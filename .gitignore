@@ -1,0 +1,51 @@
+# Root .gitignore for the my-tutor-os workspace.
+# The nested .gitignore files in deploy/ and runtime/ still apply inside those folders.
+# application/ is its own git repository. It is recorded as one embedded entry, not as files.
+
+# Secrets: env files stay out, example files stay in
+.env
+.env.*
+*.env
+!.env.example
+*.pem
+*.key
+*.p12
+*.age
+
+# Runtime state: produced by local runs, may hold credentials or learner data
+runtime/state/
+runtime/tools/
+runtime/backups/
+runtime/logs/
+runtime/baseline-upstream/
+
+# Deploy output: rehearsal backups, restore scratch, build logs
+deploy/rehearsal/
+deploy/logs/
+deploy/restore/
+
+# Dependencies and build output
+.venv/
+venv/
+node_modules/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.next/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Logs and staging
+*.log
+staging/
+
+# Factory local folders
+.factory/
+.droid/
+
+# Agent workflow records: still changing; excluded from the baseline, revisit later
+/.superpowers/

@@ -1,0 +1,34 @@
+{
+  "id": "course_http_fundamentals",
+  "title": "HTTP Fundamentals",
+  "description": "A short course on HTTP requests, responses, and APIs.",
+  "language": "en",
+  "level": "beginner",
+  "learningOutcomes": [
+    "Explain the HTTP request-response cycle",
+    "Recognize common HTTP methods",
+    "Interpret common status codes"
+  ],
+  "prerequisites": [
+    "Basic computer and internet familiarity"
+  ],
+  "modules": [
+    {
+      "id": "module_web_basics",
+      "title": "Web Basics",
+      "position": 1,
+      "lessons": [
+        "lesson_http_cycle",
+        "lesson_methods"
+      ]
+    },
+    {
+      "id": "module_api_practice",
+      "title": "API Practice",
+      "position": 2,
+      "lessons": [
+        "lesson_status_codes"
+      ]
+    }
+  ]
+}

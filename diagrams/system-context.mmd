@@ -1,0 +1,21 @@
+flowchart TB
+  U[ Learner / Creator / Org Admin ] --> WEB[Next.js Web App]
+  WEB --> API[FastAPI Modular Application]
+  API --> ID[Identity & Tenant]
+  API --> COURSE[Course & Content Domain]
+  API --> LEARN[Learning & Assessment Domain]
+  API --> AGENT[Master Agent Gateway]
+  API --> MARKET[Marketplace & Sharing]
+  ID --> DB[(PostgreSQL)]
+  COURSE --> DB
+  LEARN --> DB
+  AGENT --> DB
+  MARKET --> DB
+  API --> OBJ[(Object Storage)]
+  API --> Q[(Queue / Cache)]
+  Q --> W[Background Workers]
+  W --> LLM[LLM Gateway / Providers]
+  W --> OBJ
+  W --> DB
+  WEB --> CDN[CDN / Asset Delivery]
+  OBJ --> CDN

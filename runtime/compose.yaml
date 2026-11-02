@@ -1,0 +1,94 @@
+name: my-tutor-os-local
+services:
+  postgres:
+    image: postgres:16.6-bookworm
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Initialize local environment first}
+      POSTGRES_USER: ${POSTGRES_USER:?Initialize local environment first}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Initialize local environment first}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7.4.2-bookworm
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Initialize local environment first}
+    command: [sh, -c, 'exec redis-server --appendonly yes --requirepass "$${REDIS_PASSWORD}"']
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-56379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$${REDIS_PASSWORD}" redis-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  minio:
+    image: my-tutor-os/minio:RELEASE.2025-04-22T22-12-26Z
+    build:
+      context: ./minio
+    pull_policy: never
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Initialize local environment first}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Initialize local environment first}
+    command: server /data --console-address :9001
+    ports:
+      - "127.0.0.1:${MINIO_PORT:-59000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-59001}:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://127.0.0.1:9000/minio/health/live]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  mailpit:
+    image: axllent/mailpit:v1.22.3
+    environment:
+      MP_MAX_MESSAGES: 100
+      MP_DATABASE: /data/mailpit.db
+      MP_SMTP_AUTH_ACCEPT_ANY: "false"
+    ports:
+      - "127.0.0.1:${MAIL_SMTP_PORT:-51025}:1025"
+      - "127.0.0.1:${MAIL_HTTP_PORT:-58025}:8025"
+    # STARTTLS for rehearsal clients (flags confirmed from `mailpit --help` in v1.22.3).
+    # Only the server certificate and key are mounted; the CA key stays on the host.
+    command:
+      - --smtp-tls-cert
+      - /certs/server.crt
+      - --smtp-tls-key
+      - /certs/server.key
+    volumes:
+      - mail_data:/data
+      - ${MAIL_TLS_CERT:-C:/Users/LENOVO/AppData/Local/dt-rehearsal-mail/server.crt}:/certs/server.crt:ro
+      - ${MAIL_TLS_KEY:-C:/Users/LENOVO/AppData/Local/dt-rehearsal-mail/server.key}:/certs/server.key:ro
+  clamav:
+    # Official patch release and immutable manifest digest.
+    image: clamav/clamav:1.4.3@sha256:75fb5fd95fcbe1d7e6d240c369c1572b686ee2c95949d1042b5148de8eddebb4
+    environment:
+      CLAMAV_NO_MILTERD: "true"
+      FRESHCLAM_CHECKS: 1
+    ports:
+      - "127.0.0.1:53310:3310"
+    # Signatures only. User objects are submitted by local INSTREAM, never mounted.
+    volumes:
+      - clamav_signatures:/var/lib/clamav
+    mem_limit: 4g
+    healthcheck:
+      test: [CMD-SHELL, 'printf "PING\n" | nc -w 5 127.0.0.1 3310 | grep -q PONG']
+      interval: 15s
+      timeout: 10s
+      start_period: 120s
+      retries: 20
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+  mail_data:
+  clamav_signatures:

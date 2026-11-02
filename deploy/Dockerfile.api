@@ -1,0 +1,52 @@
+# ============================================
+# My Tutor OS product image: API and worker
+# ============================================
+# One image serves both the API (uvicorn, one worker process) and the
+# worker (deeptutor.app.platform_agent, which runs the platform worker). The
+# compose file selects the command.
+#
+# Build (from the project root):
+#   docker build -f deploy/Dockerfile.api application
+#
+# Base image pinned by manifest digest. Record changes in deploy/IMAGES.md.
+FROM python:3.13-slim-bookworm@sha256:281d39ff02e3b389401586134ff9e6572954687822a58055ec07a60ded4e0b7f
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONIOENCODING=utf-8 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    DEEPTUTOR_HOME=/var/lib/tutor/home
+
+WORKDIR /app
+
+# Dependency layers first, so source edits do not reinstall packages.
+COPY requirements/ ./requirements/
+COPY requirements.txt ./
+RUN pip install --upgrade pip \
+    && pip install -r requirements/full.txt \
+    && pip install -r requirements/platform.txt
+
+# Product source. Only what the package install and runtime need is copied.
+COPY pyproject.toml setup.py MANIFEST.in README.md build_metadata.py build_support.py alembic.ini ./
+COPY deeptutor/ ./deeptutor/
+COPY deeptutor_cli/ ./deeptutor_cli/
+COPY platform_migrations/ ./platform_migrations/
+COPY scripts/ ./scripts/
+COPY packages/ ./packages/
+COPY packaging/ ./packaging/
+RUN pip install -e . --no-deps
+
+# Non-root runtime user. Volumes for DeepTutor state, the deletion ledger,
+# and the staged-object registry are mounted at the paths below.
+RUN groupadd --system --gid 10001 tutor \
+    && useradd --system --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin tutor \
+    && mkdir -p /var/lib/tutor/home /var/lib/tutor/ledger /var/lib/tutor/staged \
+    && chown -R tutor:tutor /var/lib/tutor
+
+USER tutor
+
+EXPOSE 8000
+
+# The API command runs exactly one worker process (upstream engine constraint).
+CMD ["uvicorn", "deeptutor.app.platform_agent:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

@@ -1,0 +1,7 @@
+.env
+platform.env
+platform.env.*
+tools/
+backups/
+state/
+*.log

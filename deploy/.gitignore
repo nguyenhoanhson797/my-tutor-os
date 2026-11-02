@@ -1,0 +1,11 @@
+# Secrets: production and local rehearsal environment files
+.env
+.env.*
+!.env.example
+
+# Local rehearsal output: backups, restore scratch, build logs, rehearsal keys
+backups/
+restore/
+rehearsal/
+logs/
+*.log

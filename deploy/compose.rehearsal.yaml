@@ -1,0 +1,24 @@
+# Rehearsal-only overlay. Never used for production.
+# deploy/scripts/deploy.sh uses compose.prod.yaml alone, so this file must not be added there.
+#
+# Trusts the rehearsal CA for the local Mailpit STARTTLS sink (host.docker.internal:51025).
+# REHEARSAL_TLS_BUNDLE (deploy/.env) points at one CA bundle file outside the repository. Only that file is mounted.
+#
+# Usage (api and worker only, never caddy or data services):
+#   docker compose -f compose.prod.yaml -f compose.rehearsal.yaml --env-file .env up -d --no-deps api worker
+
+x-rehearsal-tls: &rehearsal-tls
+  SSL_CERT_FILE: /certs/ca-bundle.pem
+
+services:
+  api:
+    environment:
+      <<: *rehearsal-tls
+    volumes:
+      - ${REHEARSAL_TLS_BUNDLE:?Set REHEARSAL_TLS_BUNDLE in deploy/.env}:/certs/ca-bundle.pem:ro
+
+  worker:
+    environment:
+      <<: *rehearsal-tls
+    volumes:
+      - ${REHEARSAL_TLS_BUNDLE:?Set REHEARSAL_TLS_BUNDLE in deploy/.env}:/certs/ca-bundle.pem:ro

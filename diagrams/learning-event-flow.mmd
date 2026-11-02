@@ -1,0 +1,12 @@
+flowchart TD
+  UI[Lesson / Quiz Interaction] --> API[Learning API]
+  API --> TX[(DB Transaction)]
+  TX --> OUT[Outbox Event]
+  OUT --> Q[Queue]
+  Q --> PROC[Learning Event Processor]
+  PROC --> EVID[Mastery Evidence]
+  PROC --> PLAN[Planner Rules]
+  PLAN -->|Meaningful change| AGENT[Bounded Agent Task]
+  AGENT --> PROP[Proposal + Rationale]
+  PROP --> USER[User accepts / edits / dismisses]
+  USER --> PLANDB[(Learning Plan)]

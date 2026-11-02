@@ -1,0 +1,72 @@
+{
+  "id": "lesson_http_cycle",
+  "title": "How HTTP Requests Work",
+  "summary": "Understand how a browser and server communicate.",
+  "schemaVersion": 1,
+  "objectives": [
+    "Describe a request and response",
+    "Identify client and server roles"
+  ],
+  "estimatedMinutes": 12,
+  "difficulty": "beginner",
+  "blocks": [
+    {
+      "id": "blk_intro",
+      "type": "rich_text",
+      "schemaVersion": 1,
+      "data": {
+        "content": "HTTP is a protocol used by clients and servers to exchange requests and responses."
+      }
+    },
+    {
+      "id": "blk_takeaway",
+      "type": "callout",
+      "schemaVersion": 1,
+      "data": {
+        "variant": "key_takeaway",
+        "title": "Remember",
+        "body": "The client sends a request; the server returns a response."
+      }
+    },
+    {
+      "id": "blk_check",
+      "type": "quiz.single_choice",
+      "schemaVersion": 1,
+      "data": {
+        "prompt": "What does a server send after receiving a request?",
+        "options": [
+          {
+            "id": "a",
+            "text": "A response"
+          },
+          {
+            "id": "b",
+            "text": "A CSS stylesheet"
+          },
+          {
+            "id": "c",
+            "text": "A database schema"
+          }
+        ],
+        "feedbackMode": "after_submit",
+        "gradingPolicy": "all_or_nothing"
+      }
+    },
+    {
+      "id": "blk_reflect",
+      "type": "reflection",
+      "schemaVersion": 1,
+      "data": {
+        "prompt": "Describe one situation where your browser makes an HTTP request.",
+        "privateByDefault": true
+      }
+    }
+  ],
+  "completionPolicy": {
+    "requiredBlocks": [
+      "blk_intro",
+      "blk_check"
+    ],
+    "quizMinimumScore": 1.0
+  }
+}

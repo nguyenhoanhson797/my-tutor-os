@@ -1,0 +1,21 @@
+flowchart LR
+  subgraph TenantA[Personal or Organization Tenant A]
+    A1[Course Release A]
+    A2[Learner Progress A]
+    A3[Agent Memory A]
+    A4[Assets A]
+  end
+  subgraph TenantB[Personal or Organization Tenant B]
+    B1[Course Release B]
+    B2[Learner Progress B]
+    B3[Agent Memory B]
+    B4[Assets B]
+  end
+  AUTH[Authorization Policy Service] --> TenantA
+  AUTH --> TenantB
+  API[API / Agent Tools / Workers] --> AUTH
+  API -.must never cross.-> B3
+  A1 --> A2
+  A1 --> A3
+  B1 --> B2
+  B1 --> B3

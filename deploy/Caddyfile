@@ -1,0 +1,65 @@
+# Caddy edge for My Tutor OS.
+#
+# Environment (set in compose, from deploy/.env):
+#   PUBLIC_HOST          public hostname, for example tutor.example.com (no scheme)
+#   CADDY_TLS_DIRECTIVE  "tls internal" for the local rehearsal only; empty for
+#                        automatic Let's Encrypt. Derived from CADDY_TLS in deploy/.env.
+#
+# Route policy: only /api/v1/* reaches the product API. Every other /api/*
+# path and every /ws/* path is refused here. Everything else goes to the web
+# app, which serves product pages only (DEEPTUTOR_PRODUCT_ONLY=true).
+
+{
+	admin off
+}
+
+# Internal health endpoint for the container healthcheck. Not published.
+http://:8080 {
+	respond /caddy-health 200
+}
+
+# Plain HTTP redirects to HTTPS.
+http://{$PUBLIC_HOST} {
+	redir https://{$PUBLIC_HOST}{uri} permanent
+}
+
+{$PUBLIC_HOST} {
+	# Empty: automatic Let's Encrypt certificates. "tls internal": local rehearsal CA.
+	# Compose sets CADDY_TLS_DIRECTIVE from CADDY_TLS (see compose.prod.yaml).
+{$CADDY_TLS_DIRECTIVE}
+
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		# Replaces the app's CSP of the same name, so this must match the app's strictest value.
+		Content-Security-Policy "frame-ancestors 'none'"
+		X-Frame-Options "DENY"
+		-Server
+	}
+
+	# Product API. Upload bodies are capped above the 25 MiB asset limit.
+	@product path /api/v1/*
+	handle @product {
+		request_body {
+			max_size 32MB
+		}
+		reverse_proxy api:8000
+	}
+
+	# Upstream API paths and WebSocket routes are not part of the MVP.
+	handle /api/* {
+		respond 404
+	}
+
+	handle /ws/* {
+		respond 404
+	}
+
+	# Product web app.
+	handle {
+		reverse_proxy web:3000
+	}
+}
