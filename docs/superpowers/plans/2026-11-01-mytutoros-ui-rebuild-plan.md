@@ -159,11 +159,11 @@ Order: Phases 0, 1 and 3 run in parallel. Phase 2 needs T0.3 and Phase 1. Phase 
 
 ### Task 2.1: Draft store with ops, undo and autosave
 
-**Files:** Create `application/web/features/studio/draft/` (`applyOps.ts`, `useCourseDraft.ts`, `history.ts`). Tests `tests/studio/applyOps.test.ts` (reads `application/tests/fixtures/draft_ops/*.json`), `tests/studio/useCourseDraft.spec.tsx`.
+**Files:** Create `application/web/features/studio/draft/` (`applyOps.ts`, `useCourseDraft.ts`, `history.ts`). Tests `tests/studio/applyOps.spec.ts` (reads `application/tests/fixtures/draft_ops/*.json`), `tests/studio/useCourseDraft.spec.tsx`.
 
-**Interfaces (Consumes):** T0.3 op shapes and endpoint. **(Produces):** `applyOps(content, ops): CourseContent` (TypeScript port, same fixtures); `useCourseDraft(courseId) -> {content, revision, status: "saved"|"saving"|"offline"|"conflict", dispatch(op[]), undo(), redo(), canUndo, canRedo}`; inverse ops for undo; batches ops and posts after 800 ms idle.
+**Interfaces (Consumes):** T0.3 op shapes and endpoint. **(Produces):** `applyOps(content, ops): CourseContent` (TypeScript port, same fixtures); `useCourseDraft(courseId) -> {content, revision, status: "saved"|"saving"|"offline"|"conflict"|"invalid"|"error", dispatch(op[]), undo(), redo(), canUndo, canRedo, flush(), rejected, error, discardRejected()}`; inverse ops for undo; batches ops and posts after 800 ms idle.
 
-- [ ] Tests: every fixture gives the same result as Python; undo then redo restores content exactly; a 412 refetches, replays unsent ops on the new revision, and sets `conflict` only if replay fails.
+- [ ] Tests: every fixture gives the same result as Python; undo then redo restores content exactly; a 412 refetches, replays unsent ops on the new revision, and sets `conflict` only if replay fails; 401/403/404 surface `error` while network/408/429/5xx stay `offline`; a 422 keeps the rejected batch, blocks dispatch, and is resolved explicitly with `discardRejected()`.
 - [ ] Implement, run PASS.
 
 ### Task 2.2: Studio routes and list

@@ -244,6 +244,26 @@ cd /opt/my-tutor-os/deploy
 
 Migrations are forward only. If the previous release cannot run on the migrated schema, restore from the last backup taken before the failed deploy (section 9) instead of forcing the old code onto the new schema.
 
+### Out-of-order revision `0012_authoring_metadata`
+
+`0012_authoring_metadata` was authored after releases that could stamp `0013_agent_events`,
+`0016_learner_activity` or `0017_catalog_listing_fields`. Alembic does not insert an unapplied
+ancestor of an applied revision, so a database already stamped at one of those revisions will
+report `head` while it still lacks the authoring columns and backfill. The upgrade normalizes
+legacy authoring values in both `content` and the new columns (topic/language truncated,
+empty language becomes `en`, unknown level/visibility falls back to the defaults).
+
+Two remedies:
+
+- Replay the chain from `0011_course_invites`: `alembic stamp 0011_course_invites`, then
+  `alembic upgrade head`. Use this only where the later objects can be recreated (a restored or
+  throwaway copy), because those migrations run again.
+- Ship a forward migration with the same columns and backfill. This is the safe choice for a live
+  database that already has the later tables.
+
+Record which remedy was used in the deploy notes. Never leave the database silently un-migrated.
+
+
 ## 8. Backups
 
 ### 8.1 What is backed up
