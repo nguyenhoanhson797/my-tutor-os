@@ -21,9 +21,9 @@ Date: 2026-11-01. Status: draft for owner review. Supersedes the minimal product
 |---|---|---|
 | C1 | Reuse DeepTutor **UI code** (shell, components, design tokens). All product data still flows through the platform API `/api/v1`. Upstream DeepTutor backends (`/api/*`, `/ws/*`) stay blocked at Caddy. | Upstream backends use a different auth model (`dt_token`), single-scope SQLite storage and no tenant isolation. Exposing them would bypass every security control we verified on rehearsal-8. |
 | C2 | Upstream feature pages that need upstream backends (partners, co-writer, knowledge bases, memory workbench, space, kanban, MCP, CLI apps, whisper, agents hub) stay hidden in this rebuild. Their components are reused where a mockup panel needs them. Porting any of those features onto the platform API is a later phase. | Same as C1. |
-| C3 | Three layouts, one per mockup: **AppShell** (left sidebar, mockup 01) for learning; **MarketShell** (top nav, mockup 03) for Discover and all public pages; **StudioShell** (top bar with course tabs, mockup 02) for the builder. They share header parts: search, notifications, avatar menu. | D4: panel-for-panel fidelity. The mockups use different chrome. |
+| C3 | Three layouts, one per mockup: **AppShell** (left sidebar, mockup 01) for learning; **MarketShell** (top nav, mockup 03) for Discover and all public pages; **StudioShell** for the builder: the product sidebar stays, and the course chrome is a breadcrumb top bar with undo/redo, Preview and Publish (builder mockup, 2026-11-04). Course/Settings/Preview moved into the overflow menu when the tab strip was dropped. | D4: panel-for-panel fidelity. The mockups use different chrome. |
 | C4 | New theme `mytutor` added as a token block beside DeepTutor's `light/dark/snow/glass`. It becomes the default and only product theme. Dark mode is out of scope for this rebuild. | DeepTutor's design system is CSS-variable based; restyling is a token change plus component work, not a rewrite. |
-| C5 | Course content stays the platform block list (14 block types, `deeptutor/platform/content/registry.py`). The builder canvas edits that list directly. BlockNote is used only inside `rich_text` blocks, with markdown round-trip. | Keeps one source of truth, the existing validation, answer-key separation and learner projection. A full BlockNote document model would need a lossy two-way conversion for every block type. |
+| C5 | Course content stays the platform block list (16 block types after `divider` and `quote`, `deeptutor/platform/content/registry.py`). The builder canvas edits that list directly. BlockNote is used only inside `rich_text` blocks, with markdown round-trip. | Keeps one source of truth, the existing validation, answer-key separation and learner projection. A full BlockNote document model would need a lossy two-way conversion for every block type. |
 | C6 | Add `@dnd-kit/core` and `@dnd-kit/sortable` for drag and drop (palette to canvas, block reorder, lesson and module reorder). | No DnD library exists; dnd-kit supports keyboard and touch dragging. |
 | C7 | Add a server-side **draft operations** API (`POST /courses/{id}/ops`) with typed ops (add/update/move/remove for module, lesson, block). Both the manual builder and the agent use it. Whole-document PATCH stays for metadata. | Small conflict surface for drag and drop; one validated write path for humans and the agent. |
 | C8 | Builder agent uses **stage-then-accept** (analysis option B). The agent's tools write ops into a proposal bound to a base revision. The canvas shows the proposal as a diff overlay. The user accepts all, accepts per change, or discards. Accepting applies the ops through C7. The agent never writes the draft directly. | Prompt injection from course content cannot change a course without a human action. Reuses revision checks. |
@@ -57,7 +57,7 @@ Learner (AppShell):
 Creator (StudioShell):
 - S1 Studio: my courses (drafts, published, listing state), Create course (blank, or "Create with AI").
 - S2 Builder, tab **Course**: title, description, cover image, topic, level, language, objectives.
-- S3 Builder, tab **Builder** (mockup 02): outline tree (modules, lessons, assessments; drag to reorder; add module, add lesson), block toolbar (add block, undo, redo, text formatting, insert image, video, code, link, list), canvas (blocks rendered as learners see them, edited in place, drag handles, drop zones), properties panel (Lesson settings: title, estimated time, difficulty, objectives, prerequisites; or Block settings for the selected block), content block palette (drag onto canvas), AI Assist card, Agent chat panel (toggle), proposal diff overlay, lesson progress footer.
+- S3 Builder, tab **Builder** (builder mockup, 2026-11-04): product sidebar in place; breadcrumb top bar (Studio > course > module > lesson) with undo/redo, Preview and Publish, and course/settings/preview in the overflow menu; left rail with a Blocks | Outline switch — Block Library (search, Content/Interactive/Media/Advanced tiles, AI Assistant card) or the outline tree (modules, lessons, drag to reorder, add module/lesson); canvas with the lesson hero (title, description, duration, level), block cards rendered as learners see them, a dark floating action bar per block (move, add block, style, duplicate, delete, more), selection handles and drop zones; right inspector with Content (block editor or lesson settings), Style (presentation tone) and Advanced (visibility, completion); AI placeholders are honest ("coming soon") until the agent endpoints exist. Under 1280 px both rails become in-canvas sheets.
 - S4 Builder, tab **Settings**: assessment policy, license, visibility (private, unlisted, public), sharing and invites, listing submission and status.
 - S5 Builder, tab **Preview**: learner view of the draft (server preview).
 - S6 Asset library dialog; S7 Release history and diff; S8 Path studio: list of my paths and a path editor (drag courses into order, notes per step, cover, visibility, publish).
@@ -110,59 +110,63 @@ New data and endpoints:
 - Learner agent: `learner_chat` (lesson-grounded, learner projection only, no answer keys before policy allows), `recommend` (returns a structured recommendation; "Add to today's plan" calls the planner propose and accept flow).
 - Untrusted content: course text, uploaded material and learner messages are wrapped as data, never instructions. Proposals require human acceptance (C8).
 
-## 7. Theme tokens (Task 1.1, 2026-11-01)
+## 7. Theme tokens (redesign sampling, 2026-11-04)
 
-This section is the reference for the `:root.theme-mytutor` values. Three places must match it: `shared/theme/mytutor-tokens.ts`, the block in `app/globals.css`, and the antd theme (Task 1.2). `tests/design-token-parity.test.ts` checks all three, and checks the contrast pairs below. Sampled values come from `assets/mockups/01-learner-dashboard.png` and `03-course-marketplace.png` at 1440 px. Where the brief value failed the contrast rules, a darker value is used and the reason is noted.
+This section is the reference for the `:root, :root.theme-mytutor` values. Three places must match it: `shared/theme/mytutor-tokens.ts`, the block in `app/globals.css`, and the antd theme. `tests/design-token-parity.test.ts` checks all three, and checks the contrast pairs below. Values come from the approved product mockups (learner dashboard, builder, marketplace, overview set) at 1440 px; where a mockup value failed the contrast rules, the nearest darker step is used and the reason is noted.
 
-Source column: `sampled` (measured in the named region), `brief` (kept from the plan), `derived` (copied from another token by the rule in the region column), `new` (no mockup colour; chosen to meet the contrast rules).
+Source column: `sampled` (read from the mockups), `brief` (kept from the plan), `derived` (copied from another token by the rule in the region column), `new` (no mockup colour; chosen to meet the contrast rules).
 
 | Token | Value | Source | Region, cluster or rule | Note |
 | --- | --- | --- | --- | --- |
-| `--background` | `#fbfaf9` | sampled | Dashboard page area, most common colour (461,128 pixels, tolerance 3) | Warm off-white; brief #F5F8FC not found in mockups |
-| `--foreground` | `#001542` | sampled | Darkest pixels in the "Good morning" heading (dashboard, x 333-630, y 98-128) | 17.71:1 on card |
-| `--card` | `#ffffff` | sampled | Card fill, most common white on dashboard and marketplace | |
-| `--card-foreground` | `#001542` | derived | Same as `--foreground` (text on card) | |
-| `--popover` | `#ffffff` | derived | Same as `--card` | |
-| `--popover-foreground` | `#001542` | derived | Same as `--foreground` | |
-| `--primary` | `#136de6` | sampled | Marketplace blue cluster within tolerance 14 of #1470E8 (34,424 pixels); the editor shows #2874EE | 4.82:1 with white labels |
-| `--primary-foreground` | `#ffffff` | sampled | White button labels on primary | |
-| `--secondary` | `#f4f9fe` | derived | Same as `--surface-tint` | |
-| `--secondary-foreground` | `#001542` | derived | Same as `--foreground` | |
-| `--muted` | `#f4f9fe` | derived | Same as `--surface-tint` | |
-| `--muted-foreground` | `#48617c` | sampled | Darkest pixels in the dashboard subtitle (x 333-800, y 140-156) | 6.41:1 on card |
-| `--accent` | `#eef4fc` | brief | Brief surface tint #EEF4FC; no mockup role | |
-| `--accent-foreground` | `#001542` | derived | Same as `--foreground` | |
-| `--destructive` | `#b91c1c` | new | No red in the mockups; chosen so error text passes 4.5:1 on page and card and on the 5% and 10% tints | 6.21:1 on page, 6.47:1 on card; 5.25:1 to 5.97:1 on the 10% and 5% tints. The brief has no destructive token |
-| `--destructive-foreground` | `#ffffff` | derived | White label on destructive | 6.47:1 |
-| `--border` | `#e3eaf3` | sampled | Card edge, marketplace cluster (2,756 pixels, tolerance 3) | Brief value confirmed; dashboard edge is #E4EBF1 |
-| `--input` | `#e3eaf3` | derived | Same as `--border` | |
-| `--ring` | `#136de6` | derived | Same as `--primary` (focus ring) | |
-| `--overlay` | `rgba(14, 42, 71, 0.42)` | brief | Brief navy #0E2A47 at 42 % (modal scrim); no mockup scrim | |
-| `--accent-teal` | `#078075` | sampled | Start buttons and check marks, dashboard cluster (6,200 pixels, tolerance 14) | Brief #0F6B5F changed; 4.82:1 with white labels |
-| `--accent-navy` | `#193e59` | sampled | Continue lesson button fill, dashboard (x 838-858, y 386-392) | Brief #16324F changed; 11.20:1 with white |
-| `--surface-tint` | `#f4f9fe` | sampled | Lesson row tint, dashboard (x 290-300, y 300-310) | Brief #EEF4FC changed |
-| `--success` | `#16a34a` | brief | No green in the mockups; brief kept | 3.30:1 on card, 3.16:1 on page. Icons and fills only. Text uses `--success-foreground` |
-| `--success-foreground` | `#14532d` | new | Text on success surface | 8.30:1 on `--success-surface` |
-| `--success-surface` | `#e9f8ef` | new | Light green alert and chip fill; no mockup sample | |
-| `--warning` | `#b45309` | new | Brief #F59E0B failed: 2.15:1 on card, as text or fill. Darkened to amber-700 | 5.02:1 on card, 4.82:1 on page. Used by `ActivityMark` text and `StatusDot` fill |
-| `--warning-foreground` | `#7a4a00` | new | Text on warning surface | 7.02:1 on `--warning-surface` |
-| `--warning-surface` | `#fff7e6` | new | Light amber alert and chip fill; no mockup sample | |
-| `--flashcard` | `#7c3aed` | brief | No violet in the mockups (only the indigo banner pixels #5A5CD3); brief kept | 5.70:1 on card. No product use yet |
-| `--info` | `#136de6` | derived | Same as `--primary` | 4.82:1 on card |
-| `--info-foreground` | `#0b3d91` | new | Text on info surface | 8.91:1 on `--info-surface` |
-| `--info-surface` | `#eaf2fe` | new | Light blue alert and chip fill; no mockup sample | |
-| `--surface-raised` | `#ffffff` | derived | Same as `--card` | |
-| `--radius-card` | `12px` | brief | Cards | |
-| `--radius-control` | `8px` | brief | Controls | |
-| `--shadow-card` | `0 1px 2px rgba(14, 42, 71, 0.06)` | brief | Card shadow | |
-| `--shadow-raised` | `0 16px 40px rgba(14, 42, 71, 0.12)` | new | Raised surfaces (menus, dialogs); no mockup sample | |
-| `color-scheme` | `light` | derived | Dark mode is out of scope (spec C4) | |
+| `--background` | `#f6f8fb` | sampled | Dashboard page canvas (redesign mockups, 2026-11-04) | Cool light slate canvas under white cards |
+| `--foreground` | `#0f172a` | sampled | Headings and body ink (mockup slate-900) | 16.8:1 on background |
+| `--card` | `#ffffff` | sampled | Card fill on dashboard and marketplace | |
+| `--card-foreground` | `#0f172a` | derived | Same as --foreground (text on card) | |
+| `--popover` | `#ffffff` | derived | Same as --card | |
+| `--popover-foreground` | `#0f172a` | derived | Same as --foreground | |
+| `--primary` | `#2563eb` | sampled | Primary CTAs, links, active states (blue-600) | 5.17:1 with white label |
+| `--primary-foreground` | `#ffffff` | derived | White label on primary | |
+| `--ink` | `#1e293b` | sampled | Dark navy CTA buttons (Continue lesson, Add to today's plan) | 14.6:1 with white label |
+| `--ink-foreground` | `#ffffff` | derived | White label on ink | |
+| `--secondary` | `#f8fafc` | derived | Quiet fill beneath white cards | |
+| `--secondary-foreground` | `#0f172a` | derived | Same as --foreground | |
+| `--muted` | `#f1f5f9` | sampled | Hover fills, quiet chips, segmented track | |
+| `--muted-foreground` | `#475569` | sampled | Secondary text (mockup slate-600) | Darkened from slate-500 to pass 4.5:1 on the page canvas |
+| `--accent` | `#eff6ff` | sampled | Active nav pill, selected rows, key-takeaway callout (blue-50) | |
+| `--accent-foreground` | `#1d4ed8` | derived | Selected text (blue-700) | 6.2:1 on accent |
+| `--destructive` | `#b91c1c` | sampled | Error text and destructive buttons (red-700) | Darkened one step from red-600 to pass 4.5:1 on 10% red tints |
+| `--destructive-foreground` | `#ffffff` | derived | White label on destructive | |
+| `--border` | `#e2e8f0` | sampled | Card and divider borders (slate-200) | |
+| `--input` | `#cbd5e1` | sampled | Input and control borders (slate-300) | |
+| `--ring` | `#2563eb` | derived | Focus ring follows primary | |
+| `--overlay` | `rgba(15, 23, 42, 0.45)` | derived | Modal scrim over the cool canvas | |
+| `--violet` | `#7c3aed` | sampled | AI surfaces, flashcards, New badge (violet-600) | 5.7:1 on card |
+| `--violet-foreground` | `#5b21b6` | derived | Violet text on violet surface (violet-700) | 8.2:1 on violet surface |
+| `--violet-surface` | `#f5f3ff` | sampled | AI panel and flashcard fills (violet-50) | |
+| `--rose` | `#be123c` | sampled | Popular badge text (rose-700) | 5.7:1 on rose surface |
+| `--rose-surface` | `#fff1f2` | sampled | Popular badge fill (rose-50) | |
+| `--teal` | `#0f766e` | sampled | Recommended badge, teal accents (teal-700) | 5.3:1 on teal surface |
+| `--teal-surface` | `#f0fdfa` | sampled | Recommended badge fill (teal-50) | |
+| `--accent-teal` | `#0f766e` | derived | Legacy alias re-pointed at --teal | Removed once no code reads it |
+| `--accent-navy` | `#1e293b` | derived | Legacy alias re-pointed at --ink | Removed once no code reads it |
+| `--surface-tint` | `#f8fafc` | derived | Quiet default tag fill | |
+| `--success` | `#047857` | sampled | Start buttons, streak, Strong badge (emerald-700) | Solid green darkened one step to pass 4.5:1 with a white label |
+| `--success-foreground` | `#065f46` | derived | Success text on success surface (emerald-800) | 7.3:1 on success surface |
+| `--success-surface` | `#ecfdf5` | sampled | Strong badge, success callout fill (emerald-50) | |
+| `--warning` | `#b45309` | sampled | Warning text and Developing badge (amber-700) | 4.7:1 on page |
+| `--warning-foreground` | `#92400e` | derived | Warning text on warning surface (amber-800) | 6.8:1 on warning surface |
+| `--warning-surface` | `#fffbeb` | sampled | Tips callout and recommendation fill (amber-50) | |
+| `--star` | `#d97706` | sampled | Star rating icons (amber-600) | Darkened from amber-500 to pass 3:1 on card |
+| `--flashcard` | `#7c3aed` | derived | Same hue as --violet | |
+| `--info` | `#2563eb` | derived | Info follows primary | |
+| `--info-foreground` | `#1e40af` | derived | Info text on info surface (blue-800) | 8.0:1 on info surface |
+| `--info-surface` | `#eff6ff` | derived | Info callout fill (blue-50) | |
+| `--surface-raised` | `#ffffff` | derived | Popovers stay white | |
+| `--radius-card` | `16px` | derived | Card corners in the mockups | 16px |
+| `--radius-control` | `10px` | derived | Buttons and inputs in the mockups | 10px |
+| `--shadow-card` | `0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.06)` | derived | Resting cards: border-led, barely-there shadow | |
+| `--shadow-raised` | `0 4px 6px -2px rgba(15, 23, 42, 0.05), 0 12px 24px -6px rgba(15, 23, 42, 0.10)` | derived | Popovers and hover elevation | |
+| `--gradient-hero` | `linear-gradient(105deg, #dbeafe 0%, #e0f2fe 45%, #ccfbf1 100%)` | sampled | Marketplace hero and promo fills (blue-50 through sky-50 to mint) | |
+| `color-scheme` | `light` | derived | Light-only product (spec C4) | |
 
-### Deviations from the brief and the reason
-
-- `--background`, `--foreground`, `--muted-foreground`, `--primary`, `--accent-teal`, `--accent-navy`, `--surface-tint`: the sampled mockup value replaces the brief value, because the mockups are the visual reference.
-- `--warning`: darkened from #F59E0B to #B45309. The brief value fails 4.5:1 for text and 3:1 for icons and fills on white. Amber text is used in the product, so the darker value keeps the role.
-- `--success`: the brief #16A34A is kept. It passes 3:1 for icons and fills on white and on the page, but fails 4.5:1 for text (3.30:1). Text in success state uses `--success-foreground`, and the parity test checks that pair.
-- `--destructive`: not in the brief. Added because product code uses destructive text and buttons. #B91C1C (Tailwind red-700) is used because #DC2626 gives 3.98:1 for error text on the 10% tint over the page, below 4.5:1. #B91C1C passes 4.5:1 on the page, on the card, and on both tints.
-- `--flashcard`: brief kept. No violet appears in the mockups, and the token has no product use yet.
-- Every `new` and `derived` value above is covered by a contrast pair or parity check in `tests/design-token-parity.test.ts`.
+Contrast pairs enforced by the parity test: body and secondary text on page and card, labels on primary/ink/destructive buttons, semantic foreground-on-surface pairs (success, warning, info, violet, teal, rose), active-nav accent pair, link and star minimums. Text needs 4.5:1, icons and fills 3:1.

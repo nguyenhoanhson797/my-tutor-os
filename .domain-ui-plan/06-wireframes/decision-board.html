@@ -1,0 +1,1053 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LumaLearn — UI architecture decision board</title>
+<link rel="stylesheet" href="wireframe.css">
+<link rel="stylesheet" href="builder.css">
+<link rel="stylesheet" href="reference.css">
+</head>
+<body>
+
+<nav class="topnav">
+  <div class="brand"><span class="mark">L</span> LumaLearn <span class="badge b-quiet">UI plan</span></div>
+  <div class="links">
+    <a href="index.html">Wireframes</a>
+    <a href="#protocol">Protocol</a>
+    <a href="#model">Model</a>
+    <a href="#profiles">Profiles</a>
+    <a href="#impact">Impact</a>
+    <a href="#intents">Intents</a>
+    <a href="#screens">Screens</a>
+    <a href="#capabilities">Capabilities</a>
+    <a href="#gates">Gates</a>
+    <a href="#tests">Tests</a>
+  </div>
+  <div class="status">
+    <span class="badge b-warn">Readiness: partial</span>
+    <span class="badge b-quiet">Intents: provisional</span>
+  </div>
+</nav>
+
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero" id="top">
+    <div class="kicker">UI architecture plan · 2026-11-05 · mockup-derived</div>
+    <h1>One shell.<br>Three mockup-anchored surfaces.<br>No invented controls.</h1>
+    <p class="lede">
+      The three reference mockups define composition, not facts. This board turns them into a view system
+      grounded in the compiled platform reads: <b>Today</b> for the learner, <b>Builder</b> for the creator,
+      <b>Explore</b> for the catalog — inside one fixed shell with four modes. Prices, “Online”, review
+      states, rosters, bulk assignment, and forced upgrades are removed because the engine does not compile them.
+    </p>
+
+    <div class="stats">
+      <div class="stat"><b>1</b><span>shell, 5 fixed slots</span><small>Learn · Create · Discover · Operate</small></div>
+      <div class="stat"><b>3</b><span>mockup-anchored primary views</span><small>Today · Builder · Explore</small></div>
+      <div class="stat"><b>5</b><span>actor profiles</span><small>Learner · Creator · Org · Catalog · Operator</small></div>
+      <div class="stat"><b>0</b><span>dead or invented controls</span><small>Each conditional fact has an absence behavior</small></div>
+    </div>
+
+    <p class="note" style="margin-top:14px">
+      Sources: <code>assets/mockups/01–03</code>, <code>docs/01–08</code>, and the platform routers under
+      <code>application/deeptutor/platform</code>. Readiness is <b>partial</b>: granular reads exist, but no
+      compiled <code>ui/context</code> read does — see <a href="#gates">the gate section</a> and
+      <code>09-context-contract.md</code>.
+    </p>
+  </header>
+
+  <!-- ============ 1 PROTOCOL ============ -->
+  <section class="section" id="protocol">
+    <div class="section-head">
+      <span class="num">01</span>
+      <h2>Protocol and mockup translation</h2>
+      <p>Fixed grammar, configurable vocabulary. The profile changes labels, populations, and optional surfaces — never the slots, the math, or the write path.</p>
+    </div>
+
+    <div class="grid g3" style="margin-bottom:16px">
+      <div class="card">
+        <h3>Read compiled facts</h3>
+        <p>The UI never derives permissions, state order, labels, completion, or prices. It renders what the server compiles. Today the shell derives roles client-side; <code>ui/context</code> is the fix.</p>
+      </div>
+      <div class="card">
+        <h3>Absence is a state</h3>
+        <p>No gate fact → no gate row. No agent → no rail. No commerce → no price. A denied action is absent, not disabled. A <em>precondition</em> may disable with its reason.</p>
+      </div>
+      <div class="card">
+        <h3>One selection, every view</h3>
+        <p>Pick a course on Today, switch to Progress, then Paths: the same enrollment stays selected. The lens switch lives in the content toolbar, not the nav.</p>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="cap">What survives from each mockup <span>keep the composition, correct the facts</span></div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Mockup</th><th>Keep</th><th>Change</th><th>Remove</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><b>01 Learner dashboard</b><br><span class="sub">Today</span></td>
+              <td>Sidebar; daily agenda; continue card; streak; knowledge snapshot; recommendations; contextual agent rail.</td>
+              <td>Agent “Online” → <b>Ready / Working / Needs review / Failed</b> or absent. Goal “3/6 courses” → target date + priority (no invented progress). Recommendation gets a rationale chip and a real action.</td>
+              <td>Faux online dot; invented goal percentage; any action with no compiled write.</td>
+            </tr>
+            <tr>
+              <td><b>02 Course editor</b><br><span class="sub">Builder</span></td>
+              <td>Global rail; Block Library; lesson canvas; block settings; breadcrumb; Preview / Publish.</td>
+              <td>Only compiled block types. Block settings map to assessment policy (attempts, feedback, required). Course structure moves to the overview; Publish stays gated.</td>
+              <td>Unsupported types (Select Card, Quiz on Video/Image, Audio, Timeline); “Randomize options”; course “In review” / “Archived”; AI card when the agent is unavailable.</td>
+            </tr>
+            <tr>
+              <td><b>03 Marketplace</b><br><span class="sub">Explore</span></td>
+              <td>Featured hero; left filters; course grid; creator attribution; curated rail; “Recently added”.</td>
+              <td>Ratings only when <code>rating_count &gt; 0</code>. “Enroll” → Enroll / Continue / Sign in. Duration and counts from the listing. Preview only for signed-in actors.</td>
+              <td>All prices and checkout; “Top Organizations” without a compiled ranking; certificate claims.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid g4" style="margin-top:14px">
+      <div class="card"><span class="badge b-u">U</span><h3 style="margin-top:8px">Universal</h3><p>Every profile needs it. Fixed structure.</p></div>
+      <div class="card"><span class="badge b-v">V</span><h3 style="margin-top:8px">Variant</h3><p>Same surface, different shape or population. Rendered from facts.</p></div>
+      <div class="card"><span class="badge b-c">C</span><h3 style="margin-top:8px">Conditional</h3><p>Exists only when its compiled trigger exists. Absence behavior required.</p></div>
+      <div class="card"><span class="badge b-a">A</span><h3 style="margin-top:8px">Absent</h3><p>Not compiled. The control must not exist — no placeholder.</p></div>
+    </div>
+  </section>
+
+  <!-- ============ 2 MODEL ============ -->
+  <section class="section" id="model">
+    <div class="section-head">
+      <span class="num">02</span>
+      <h2>Fixed grammar and domain graph</h2>
+      <p>The engine guarantees these. A profile may rename them, not change them. “Not compiled” is a first-class finding, not a gap to fill with UI.</p>
+    </div>
+
+    <div class="graph">
+      <div class="gstack">
+        <p class="glabel">Identity and scope</p>
+        <div class="gnode tenant"><b>Tenant</b><span>personal | organization · active tenant explicit</span></div>
+        <div class="gnode tenant"><b>User + Membership</b><span>owner · admin · creator · learner · viewer · is_operator</span></div>
+        <div class="gnode tenant"><b>Workspace</b><span>switch only where a membership exists</span></div>
+        <div class="arrow">↓ owns</div>
+      </div>
+
+      <div class="gstack">
+        <p class="glabel">Work and release</p>
+        <div class="gnode work"><b>Course draft</b><span>content JSONB · revision · visibility private|unlisted|public</span></div>
+        <div class="arrow">↓ publish (immutable)</div>
+        <div class="gnode work"><b>Course release</b><span>release_number · content_hash · pinned by enrollment</span></div>
+        <div class="arrow">↓ contains</div>
+        <div class="gnode work"><b>Module → Lesson → Block</b><span>schema inside snapshot · completionPolicy per block</span></div>
+        <div class="gnode work"><b>Learning path</b><span>≤ 30 ordered course releases · hidden items stay hidden</span></div>
+      </div>
+
+      <div class="gstack">
+        <p class="glabel">Proof and publication</p>
+        <div class="gnode proof"><b>Enrollment</b><span>learner ↔ pinned release · active|completed · resume block</span></div>
+        <div class="arrow">↓ produces</div>
+        <div class="gnode proof"><b>Attempt (immutable) → Mastery evidence</b><span>graded; evidence async; confidence never invented</span></div>
+        <div class="gnode proof"><b>Goal → Plan → Plan item</b><span>proposed|accepted · scheduled|skipped|snoozed · rationale</span></div>
+        <div class="gnode gate"><b>Catalog listing</b><span>pending|approved|rejected|suspended|appealed|removed</span></div>
+        <div class="gnode gate"><b>Review + Report → Audit</b><span>verified enrollment · immutable audit</span></div>
+      </div>
+    </div>
+
+    <div class="grid g3" style="margin-top:16px">
+      <div class="card">
+        <h3>Completion math is not one number</h3>
+        <p><b>Course:</b> completed lessons / total lessons in the pinned release. <b>Lesson:</b> every required block completed. <b>Path:</b> completed course enrollments / path items. <b>Mastery:</b> graded evidence only. Never merge them into “progress”.</p>
+      </div>
+      <div class="card">
+        <h3>The release is the contract</h3>
+        <p>Enrollments pin a release. A newer release does not silently change content. Upgrade is explicit, with a diff and a progress mapping; attempts and evidence stay on the old release.</p>
+      </div>
+      <div class="card">
+        <h3>Reader projection is protected</h3>
+        <p>Answer keys and <code>visibility: instructor</code> blocks are stripped before the reader sees a lesson. Preview uses the same renderer; there is no second content path.</p>
+      </div>
+    </div>
+
+    <div class="table-card" style="margin-top:16px">
+      <div class="cap">Documented but not compiled <span>the UI must not render these</span></div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Not compiled</th><th>Why</th><th>UI behavior</th></tr></thead>
+          <tbody>
+            <tr><td>Course “In review”, “Archived”, “Superseded”</td><td>Course has only <code>visibility</code>; releases are immutable</td><td class="absent">No state badge, no queue, no archive</td></tr>
+            <tr><td>Price, checkout, payouts</td><td><code>price: "free"</code>, <code>commerce_available: false</code></td><td class="absent">No price row, no buy</td></tr>
+            <tr><td>Roster, bulk assign, per-learner report</td><td>No read endpoints; report is aggregate</td><td class="absent">Aggregate only</td></tr>
+            <tr><td>Forced upgrade, per-preset completion</td><td>Explicit upgrade only; one course rule</td><td class="absent">No policy notice, no rule editor</td></tr>
+            <tr><td>Anonymous sample lesson</td><td>Anonymous detail returns metadata only</td><td class="cond">“Sign in to preview”</td></tr>
+            <tr><td>Agent “online” presence</td><td><code>/agent/status</code> is <code>available + reason</code></td><td class="cond">Ready / Working / Needs review / Failed, or absent</td></tr>
+            <tr><td>Notification preferences, group reads</td><td>No model/route</td><td class="absent">No screen</td></tr>
+            <tr><td><code>needs_review</code> progress state</td><td>Progress is not_started → in_progress → completed</td><td class="absent">No chip</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3 PROFILES ============ -->
+  <section class="section" id="profiles">
+    <div class="section-head">
+      <span class="num">03</span>
+      <h2>Profiles and the one shell</h2>
+      <p>The axis is tenant kind × role × surface context. Maturity is L1 today, L2 target. No pack configurability is promised.</p>
+    </div>
+
+    <div class="table-card">
+      <div class="cap">Slot × profile <span>labels vary; slot count and order do not</span></div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Slot</th><th>P1 Learner</th><th>P2 Creator</th><th>P3 Organization</th><th>P4 Catalog</th><th>P5 Operator</th></tr></thead>
+          <tbody>
+            <tr><td><b>1 · Today / Overview</b></td><td>Today</td><td>Studio overview</td><td>Today + org actions</td><td>Explore</td><td>Queue</td></tr>
+            <tr><td><b>2 · Work</b></td><td>My Courses · Paths</td><td>Courses · Library</td><td>Library · Assignments</td><td>Results · Collections</td><td>Listings · Reports</td></tr>
+            <tr><td><b>3 · Plan</b></td><td>Planner · Progress</td><td>Releases · Proposals</td><td>Reporting</td><td>—</td><td>Curation</td></tr>
+            <tr><td><b>4 · Context</b></td><td>Companion <span class="badge b-c">C</span></td><td>AI Assist <span class="badge b-c">C</span></td><td>—</td><td>—</td><td>Audit</td></tr>
+            <tr><td><b>5 · Account</b></td><td>Profile · memory</td><td>Workspace settings</td><td>Org settings</td><td>Sign in</td><td>Access</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid g3" style="margin-top:16px">
+      <div class="card">
+        <h3>P1 · Learner</h3>
+        <p><b>Job:</b> finish the next lesson. <b>Population:</b> my enrollments, today's plan, my paths. <b>Never sees:</b> org roster, report, publish, listings queue.</p>
+        <p style="margin-top:8px"><span class="badge b-c">agent conditional</span> <span class="badge b-c">assignment conditional</span> <span class="badge b-c">plan conditional</span></p>
+      </div>
+      <div class="card">
+        <h3>P2 · Creator</h3>
+        <p><b>Job:</b> make a draft publishable. <b>Population:</b> my editable drafts, proposals, releases. <b>Never sees:</b> learner answers, other learners' progress, commerce.</p>
+        <p style="margin-top:8px"><span class="badge b-c">publish gate</span> <span class="badge b-c">AI conditional</span> <span class="badge b-a">no review state</span></p>
+      </div>
+      <div class="card">
+        <h3>P3 · Organization</h3>
+        <p><b>Job:</b> consistent program + aggregate health. <b>Population:</b> org library, assignments, aggregate report. <b>Never sees:</b> individual learner records in the report.</p>
+        <p style="margin-top:8px"><span class="badge b-c">org tenant</span> <span class="badge b-a">no roster</span> <span class="badge b-a">no bulk</span></p>
+      </div>
+      <div class="card">
+        <h3>P4 · Catalog</h3>
+        <p><b>Job:</b> decide whether to start. <b>Population:</b> approved listings only. <b>Never sees:</b> price, checkout, unapproved listings, anonymous preview.</p>
+        <p style="margin-top:8px"><span class="badge b-c">auth for preview</span> <span class="badge b-c">reviews if any</span> <span class="badge b-a">no commerce</span></p>
+      </div>
+      <div class="card">
+        <h3>P5 · Operator</h3>
+        <p><b>Job:</b> keep listings safe. <b>Population:</b> listings by state, open reports, appeals, audit. <b>Never sees:</b> a bulk action or claim that does not exist.</p>
+        <p style="margin-top:8px"><span class="badge b-c">operator flag</span> <span class="badge b-a">no bulk</span> <span class="badge b-a">no assignment</span></p>
+      </div>
+      <div class="card">
+        <h3>One selection, every lens</h3>
+        <p>Course, lesson, draft, listing, and report selection persist across lens changes and reloads. Switching lens never resets the population to “all”.</p>
+        <p style="margin-top:8px"><code>?course=…&amp;lesson=…</code> · <code>?course=…&amp;lens=progress</code></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4 IMPACT ============ -->
+  <section class="section" id="impact">
+    <div class="section-head">
+      <span class="num">04</span>
+      <h2>Impact and absence</h2>
+      <p>Every conditional control has a trigger, a surface, and an absence behavior. Full matrix (50 rows) in <code>04-impact.md</code>; this is the load-bearing subset.</p>
+    </div>
+
+    <div class="table-card">
+      <div class="cap">Load-bearing facts <span>trigger → surface → absence</span></div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Fact</th><th>Surface</th><th>Class</th><th>Trigger</th><th>If absent</th></tr></thead>
+          <tbody>
+            <tr><td>Mode switcher</td><td>Shell</td><td><span class="badge b-v">V</span></td><td>Role + operator flag</td><td>Mode not listed</td></tr>
+            <tr><td>Workspace switcher</td><td>Shell</td><td><span class="badge b-c">C</span></td><td>&gt;1 membership or org tenant</td><td>Static tenant label</td></tr>
+            <tr><td>Today plan items</td><td>Today</td><td><span class="badge b-c">C</span></td><td>Accepted plan dated today</td><td>“No plan for today” + real action</td></tr>
+            <tr><td>Resume card</td><td>Today</td><td><span class="badge b-c">C</span></td><td>Active enrollment + resume block</td><td>No card; My Courses entry</td></tr>
+            <tr><td>Streak</td><td>Today</td><td><span class="badge b-c">C</span></td><td>current or longest &gt; 0</td><td>No streak card</td></tr>
+            <tr><td>Knowledge snapshot</td><td>Today / Progress</td><td><span class="badge b-c">C</span></td><td>Graded attempts exist</td><td>“No graded evidence yet”</td></tr>
+            <tr><td>Agent rail</td><td>Today / Lesson</td><td><span class="badge b-c">C</span></td><td><code>agent.available</code></td><td>Whole rail absent</td></tr>
+            <tr><td>Agent state</td><td>Agent surfaces</td><td><span class="badge b-c">C</span></td><td>Task row</td><td>No chip; no “Online”</td></tr>
+            <tr><td>Rating</td><td>Card / listing</td><td><span class="badge b-c">C</span></td><td><code>rating_count &gt; 0</code></td><td>“No reviews yet”; never 0.0</td></tr>
+            <tr><td>Price / checkout</td><td>Listing</td><td><span class="badge b-a">A</span></td><td><code>commerce_available = false</code></td><td>No price row, no buy</td></tr>
+            <tr><td>Preview</td><td>Listing detail</td><td><span class="badge b-c">C</span></td><td>Signed-in actor</td><td>“Sign in to preview”</td></tr>
+            <tr><td>Reviews list</td><td>Listing detail</td><td><span class="badge b-c">C</span></td><td>Auth + rows</td><td>Auth prompt or empty</td></tr>
+            <tr><td>Publish</td><td>Builder header</td><td><span class="badge b-c">C</span></td><td>Creator + verified email</td><td>No Publish; Preview remains</td></tr>
+            <tr><td>Validation issues</td><td>Builder</td><td><span class="badge b-u">U</span></td><td>Validate report</td><td>“No issues” state</td></tr>
+            <tr><td>AI Assistant card</td><td>Builder library + inspector</td><td><span class="badge b-c">C</span></td><td>Agent available + creator</td><td>Card and Generate with AI absent</td></tr>
+            <tr><td>Release diff / upgrade</td><td>Releases</td><td><span class="badge b-c">C</span></td><td>Newer release + enrollment</td><td>No banner</td></tr>
+            <tr><td>Assignment / due</td><td>Today / Course</td><td><span class="badge b-c">C</span></td><td>Assignment row</td><td>No due chip</td></tr>
+            <tr><td>Org report</td><td>Organization</td><td><span class="badge b-c">C</span></td><td><code>organization.manage</code></td><td>Tab absent</td></tr>
+            <tr><td>Roster / bulk / forced upgrade</td><td>Organization / Course</td><td><span class="badge b-a">A</span></td><td>Not compiled</td><td>No control at all</td></tr>
+            <tr><td>Course review state</td><td>Course</td><td><span class="badge b-a">A</span></td><td>Not compiled</td><td>No badge or queue</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid g2" style="margin-top:14px">
+      <div class="card">
+        <h3>Rejected substitutes</h3>
+        <ul class="list">
+          <li><b>Disabled</b> Publish for a viewer → absent.</li>
+          <li><code>0%</code> for an empty course → “No lessons yet”.</li>
+          <li><code>0.0 ★</code> for no reviews → “No reviews yet”.</li>
+          <li>“Done” lane = mastery → separate quantities.</li>
+          <li>Per-module percentage → lesson checklist + course percent.</li>
+          <li>“All courses” on My Courses → actor's enrollments only.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Non-negotiable</h3>
+        <p>If a fact is not declared, the control does not exist. A dead button is worse than a missing one: it teaches a workflow the product cannot complete.</p>
+        <p style="margin-top:8px" class="sub">The one exception is a <b>precondition</b>: Publish stays visible with “2 validation issues” or “Verify email”, because the action is legal after a fix.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5 INTENTS ============ -->
+  <section class="section" id="intents">
+    <div class="section-head">
+      <span class="num">05</span>
+      <h2>Intents, ranked</h2>
+      <p>Provisional: no user observation. Ranking is frequency × consequence from the mockups, docs, and contract. Validate before locking the shell.</p>
+    </div>
+
+    <div class="grid g4">
+      <div class="card intent">
+        <h3>Daily <small>high / high</small></h3>
+        <ul class="list">
+          <li><b>What do I do today?</b> → Today</li>
+          <li><b>Where did I leave off?</b> → resume card</li>
+          <li><b>What must I fix?</b> → Studio / Builder</li>
+          <li><b>Why this lesson?</b> → rationale chip</li>
+        </ul>
+        <p class="sub" style="margin-top:8px">Evidence: <code>none</code> · confidence medium–high</p>
+      </div>
+      <div class="card intent weekly">
+        <h3>Weekly <small>medium / medium</small></h3>
+        <ul class="list">
+          <li><b>Am I learning it?</b> → Progress</li>
+          <li><b>Is my plan realistic?</b> → Planner</li>
+          <li><b>Why this recommendation?</b> → agent provenance</li>
+        </ul>
+        <p class="sub" style="margin-top:8px">Evidence: <code>none</code> · confidence medium</p>
+      </div>
+      <div class="card intent on">
+        <h3>On demand <small>bounded / high</small></h3>
+        <ul class="list">
+          <li><b>Is this worth starting?</b> → Explore</li>
+          <li><b>Can my group use it?</b> → Listing / Org</li>
+          <li><b>Is this listing safe?</b> → Operate</li>
+          <li><b>Can I reuse it?</b> → license</li>
+        </ul>
+        <p class="sub" style="margin-top:8px">Evidence: <code>none</code> · confidence high</p>
+      </div>
+      <div class="card intent audit">
+        <h3>Audit / hover <small>low / medium–high</small></h3>
+        <ul class="list">
+          <li><b>What changed?</b> → release diff</li>
+          <li><b>Who removed this?</b> → audit</li>
+          <li><b>What evidence?</b> → evidence popover</li>
+          <li><b>What is required first?</b> → prerequisite chip</li>
+        </ul>
+        <p class="sub" style="margin-top:8px">Evidence: <code>none</code> · confidence medium–high</p>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3>Surface allocation</h3>
+      <p><b>Primary:</b> Today, Builder, Explore. <b>Secondary:</b> Progress, Planner, Studio overview, Listing detail, Organization, Operate queue. <b>Overlays:</b> agent, publish, settings, upgrade, import, share. <b>Hover:</b> rationale, evidence, prerequisite, license.</p>
+      <p style="margin-top:6px" class="sub">The lens switch belongs to the content toolbar. Extra views never inflate the nav.</p>
+    </div>
+  </section>
+
+  <!-- ============ 6 SCREENS ============ -->
+  <section class="section" id="screens">
+    <div class="section-head">
+      <span class="num">06</span>
+      <h2>The three mockup-anchored screens</h2>
+      <p>Composition from the references; labels and facts from the compiled reads. Each screen carries one question, one population, one action, one failure.</p>
+    </div>
+
+    <!-- TODAY -->
+    <div class="builder-full" style="margin-bottom:22px">
+      <div class="sub" style="margin-bottom:7px"><b>Today — P1 Learner</b> · /learn/today</div>
+      <div class="r2">
+  <div class="r2-top">
+    <div class="r2-brand"><span class="r2-logo">L</span><span class="bname">LumaLearn</span></div>
+    <div class="r2-crumbs">
+      <span class="r2-back">←</span>
+      <span>Learn</span><span class="sep">›</span>
+      <b>Today</b>
+    </div>
+    <div class="r2-actions">
+      <span class="r2-search">⌕ Search courses, lessons…</span>
+      <span class="r2-icon">◉<span class="dot"></span></span>
+      <span class="r2-avatar">AC</span>
+    </div>
+  </div>
+  <div class="r2-body">
+    <aside class="r2-rail">
+      <div class="r2-nav on"><span class="ic">⌂</span><span class="label">Learn</span></div>
+      <div class="r2-nav"><span class="ic">◉</span><span class="label">Discover</span></div>
+      <div class="r2-nav"><span class="ic">▤</span><span class="label">My Courses</span></div>
+      <div class="r2-nav"><span class="ic">↝</span><span class="label">Paths</span></div>
+      <div class="r2-nav"><span class="ic">▦</span><span class="label">Planner</span></div>
+      <div class="r2-nav"><span class="ic">▥</span><span class="label">Progress</span></div>
+      <div class="r2-nav"><span class="ic">✦</span><span class="label">Companion</span></div>
+      <div class="r2-rail-title">Workspace</div>
+      <div class="r2-nav"><span class="ic">◌</span><span class="label">Personal</span></div>
+      <div class="r2-rail-card">
+        <span class="spark">✦</span>
+        <b>Build your future</b>
+        <p>Structured courses. Personal AI. Real progress.</p>
+        <span class="r2-btn soft">Explore paths →</span>
+      </div>
+    </aside>
+
+    <main class="r2-canvas">
+      <div class="r2-hero">
+        <span class="r2-hero-chip">Tue, Apr 29 · Day 12</span>
+        <h2>Good morning, Alex</h2>
+        <p>38% through Fullstack Web Development — one lesson keeps the streak alive.</p>
+        <div class="r2-hero-meta"><span>◷ Next lesson · 15 min</span><span>▮ Module 4 · Frontend Engineering</span></div>
+        <div class="r2-hero-art">
+          <div class="r2-sun-glow"></div>
+          <div class="r2-sun"></div>
+          <div class="r2-horizon"></div>
+          <span class="r2-twinkle t1">✦</span><span class="r2-twinkle t2">✦</span><span class="r2-twinkle t3">✦</span>
+        </div>
+      </div>
+
+      <div class="r2-canvas-head">
+        <div><b>Your learning today</b><p class="sub">Accepted plan items dated today + assignments due.</p></div>
+        <a href="#">View full plan →</a>
+      </div>
+
+      <div class="r2-plan-row next">
+        <span class="r2-row-ic">▤</span>
+        <div class="grow">
+          <b>Lesson 4.1 · React Components</b>
+          <span class="meta">Fullstack Web Development · Module 4 · 15 min</span>
+          <span class="r2-pill violet">Plan item · rationale: next prerequisite</span>
+        </div>
+        <span class="r2-btn primary sm">Start</span>
+      </div>
+      <div class="r2-plan-row">
+        <span class="r2-row-ic">▤</span>
+        <div class="grow"><b>Lesson 4.2 · State Management</b><span class="meta">Module 4 · 20 min</span></div>
+        <span class="r2-btn sm">Start</span>
+      </div>
+      <div class="r2-plan-row">
+        <span class="r2-row-ic">↻</span>
+        <div class="grow"><b>Spaced review · JavaScript fundamentals</b><span class="meta">Review · 5 cards · 10 min</span></div>
+        <span class="r2-btn sm">Review</span>
+      </div>
+      <div class="annotation"><b>Population:</b> accepted-plan items dated today + assignments due + resume. Not “all recommendations”.</div>
+
+      <div class="r2-course">
+        <div>
+          <span class="r2-k">Continue learning</span>
+          <b>Fullstack Web Development</b>
+          <span class="mod">Module 4 · Frontend Engineering</span>
+          <div class="r2-progress"><i style="width:38%"></i></div>
+          <span class="meta-line">38% · 12 lessons · 3 assessments</span>
+          <div style="display:flex;gap:6px;margin-top:7px"><span class="r2-btn primary sm">Continue lesson →</span><span class="r2-btn sm">View course</span></div>
+        </div>
+        <div class="r2-cover">&lt;/&gt;</div>
+      </div>
+
+      <div class="r2-split">
+        <div class="r2-panel">
+          <span class="r2-k">Learning streak</span>
+          <span class="big">7 days</span>
+          <span class="sub2">Keep it up! You’re on a roll.</span>
+          <div class="r2-week">
+            <div><span class="r2-dot on"></span><span class="d">Mon</span></div>
+            <div><span class="r2-dot on"></span><span class="d">Tue</span></div>
+            <div><span class="r2-dot on"></span><span class="d">Wed</span></div>
+            <div><span class="r2-dot on"></span><span class="d">Thu</span></div>
+            <div><span class="r2-dot on"></span><span class="d">Fri</span></div>
+            <div><span class="r2-dot on"></span><span class="d">Sat</span></div>
+            <div><span class="r2-dot"></span><span class="d">Sun</span></div>
+          </div>
+        </div>
+        <div class="r2-panel">
+          <span class="r2-k">Knowledge snapshot · graded only</span>
+          <div class="r2-kl-row"><b>React</b><span class="r2-badge teal">Strong</span></div>
+          <div class="r2-progress" style="margin:2px 0 7px"><i style="width:82%;background:#0f766e"></i></div>
+          <div class="r2-kl-row"><b>SQL</b><span class="r2-badge amber">Developing</span></div>
+          <div class="r2-progress" style="margin:2px 0 4px"><i style="width:46%;background:#d97706"></i></div>
+          <span class="sub2">2 attempts · 3 evidence rows</span>
+        </div>
+      </div>
+    </main>
+
+    <aside class="r2-insp">
+      <div class="r2-agent">
+        <div class="agent-head">
+          <span class="r2-k"><span class="spark">✦</span> Your learning agent</span>
+          <span class="pill teal">Ready</span>
+        </div>
+        <b>Hi Alex</b>
+        <p>I found a prerequisite gap in SQL before the backend module. Here is why.</p>
+        <div class="annotation"><b>Never “Online”.</b> State comes from the task/job.</div>
+      </div>
+      <div class="r2-insp-panel">
+        <span class="r2-k">Recommendation</span>
+        <b>Review SQL fundamentals</b>
+        <p>Based on 2 graded attempts and the Module 3 prerequisite.</p>
+        <div class="row-actions"><span class="r2-btn primary sm">Review plan</span><span class="r2-btn sm">Dismiss</span></div>
+      </div>
+      <div class="r2-insp-panel">
+        <span class="r2-k">Goal</span>
+        <b>Become a Fullstack Engineer</b>
+        <p>Target 30 Nov · priority 2 · linked to 1 course</p>
+      </div>
+      <div class="r2-insp-panel">
+        <span class="r2-k">Ask</span>
+        <div class="r2-ask">Ask about this lesson…<span class="send">➤</span></div>
+      </div>
+    </aside>
+  </div>
+</div>
+      <div class="grid g4" style="margin-top:12px">
+        <div class="callout"><b>Question</b><p>What do I do now, and where did I leave off?</p></div>
+        <div class="callout"><b>Reads</b><p><code>/plans/today</code> · <code>/enrollments?summary=true</code> · <code>/recommendations</code> · <code>/me/streak</code> · <code>/mastery/topics</code> · <code>/agent/status</code></p></div>
+        <div class="callout ok"><b>Action</b><p>Start the first plan item; the selection survives the jump to the reader.</p></div>
+        <div class="callout fail"><b>Failure</b><p>No plan → “No plan for today” + set goal / explore. Agent off → rail absent, page still works. No attempts → “No graded evidence yet”.</p></div>
+      </div>
+      <div class="callout warn" style="margin-top:10px"><b>Mockup corrections</b><p>“Online” removed. “3/6 courses” removed (no goal progress read). “Add to today's plan” only when a proposal exists.</p></div>
+    </div>
+
+    <!-- BUILDER -->
+    <div class="builder-full" style="margin-bottom:22px">
+      <div class="sub" style="margin-bottom:7px"><b>Builder — P2 Creator</b> · /create/courses/:id/builder</div>
+      <div class="b2">
+  <div class="b2-top">
+    <div class="b2-brand"><span class="b2-logo">L</span><span class="bname">LumaLearn</span></div>
+    <div class="b2-crumbs">
+      <span class="b2-back">←</span>
+      <span>My Courses</span><span class="sep">›</span>
+      <span>Fullstack Web Development</span><span class="sep">›</span>
+      <span>Module 1: Web Fundamentals</span><span class="sep">›</span>
+      <b>Lesson 1</b>
+    </div>
+    <div class="b2-actions">
+      <span class="b2-icon">↶</span><span class="b2-icon">↷</span>
+      <span class="b2-btn"><span class="b2-play">▶</span> Preview</span>
+      <span class="b2-btn primary">Publish</span>
+      <span class="b2-icon">⌂</span>
+      <span class="b2-avatar">JD</span>
+    </div>
+  </div>
+  <div class="b2-body">
+    <aside class="b2-rail">
+      <div class="b2-nav"><span class="ic">⌂</span><span class="label">Home</span></div>
+      <div class="b2-nav"><span class="ic">◉</span><span class="label">Discover</span></div>
+      <div class="b2-nav"><span class="ic">▤</span><span class="label">My Courses</span></div>
+      <div class="b2-nav on"><span class="ic">✦</span><span class="label">Create</span></div>
+      <div class="b2-nav"><span class="ic">▥</span><span class="label">Analytics</span></div>
+      <div class="b2-nav"><span class="ic">◇</span><span class="label">Marketplace</span></div>
+      <div class="b2-nav"><span class="ic">⚙</span><span class="label">Settings</span></div>
+      <div class="b2-rail-card">
+        <span class="spark">✦</span>
+        <b>Create your first course with AI</b>
+        <span class="b2-btn soft">Try AI Builder →</span>
+      </div>
+    </aside>
+
+    <section class="b2-lib">
+      <h3>Block Library</h3>
+      <div class="b2-search"><span>⌕</span><span>Search blocks...</span></div>
+      <div class="b2-tabs"><span class="on">Basic</span><span>Interactive</span><span>Media</span><span>Advanced</span></div>
+
+      <div class="b2-sec">Content</div>
+      <div class="b2-blocks">
+        <div class="b2-blockbtn"><span class="bic">¶</span>Text</div>
+        <div class="b2-blockbtn"><span class="bic">H</span>Heading</div>
+        <div class="b2-blockbtn"><span class="bic">◉</span>Callout</div>
+        <div class="b2-blockbtn"><span class="bic">▧</span>Image</div>
+        <div class="b2-blockbtn"><span class="bic">—</span>Divider</div>
+        <div class="b2-blockbtn"><span class="bic">❝</span>Quote</div>
+      </div>
+
+      <div class="b2-sec">Interactive</div>
+      <div class="b2-blocks">
+        <div class="b2-blockbtn"><span class="bic">?</span>Quiz</div>
+        <div class="b2-blockbtn"><span class="bic">☑</span>Multiple Choice</div>
+        <div class="b2-blockbtn"><span class="bic">⇄</span>True / False</div>
+        <div class="b2-blockbtn"><span class="bic">_</span>Fill Blank</div>
+        <div class="b2-blockbtn"><span class="bic">▤</span>Flashcards</div>
+        <div class="b2-blockbtn"><span class="bic">✎</span>Reflection</div>
+      </div>
+
+      <div class="b2-sec">Media</div>
+      <div class="b2-blocks">
+        <div class="b2-blockbtn"><span class="bic">▶</span>Video</div>
+        <div class="b2-blockbtn"><span class="bic">▢</span>File</div>
+        <div class="b2-blockbtn"><span class="bic">&lt;/&gt;</span>Embed</div>
+      </div>
+
+      <div class="b2-sec">Advanced</div>
+      <div class="b2-blocks">
+        <div class="b2-blockbtn"><span class="bic">{ }</span>Code</div>
+        <div class="b2-blockbtn"><span class="bic">◇</span>Diagram</div>
+      </div>
+
+      <div class="b2-lib-ai">
+        <span class="bulb">✦</span>
+        <div><b>AI Assistant</b>Turn this lesson into a quiz or add more examples...</div>
+        <span class="chev">›</span>
+      </div>
+    </section>
+
+    <main class="b2-canvas">
+      <div class="b2-hero">
+        <span class="b2-hero-chip">Lesson 1</span>
+        <h2>Understanding React</h2>
+        <p>Learn the core concepts of React, from components to state management.</p>
+        <div class="b2-hero-meta"><span>◷ 15 min</span><span>▮ Beginner</span></div>
+        <div class="b2-hero-art">
+          <div class="b2-glow"></div>
+          <div class="b2-laptop"></div>
+          <div class="b2-atom"><i></i><i></i><i></i><span></span></div>
+        </div>
+      </div>
+
+      <div class="b2-float">
+        <span>✥ Move</span><span class="sep">|</span>
+        <span>Add Block ▾</span><span class="sep">|</span>
+        <span>Style ▾</span><span class="sep">|</span>
+        <span>⧉</span><span>🗑</span><span>⋯</span>
+      </div>
+
+      <div class="b2-block">
+        <div class="b2-block-bar"><span>B</span><span>I</span><span>🔗</span><span>≡</span><span>⋯</span></div>
+        <div class="b2-block-inner">
+          <div>
+            <h3>What is React?</h3>
+            <p>React is a JavaScript library for building user interfaces, maintained by Facebook.</p>
+          </div>
+          <div class="b2-block-img"><div class="atom-small"><i></i><i></i><i></i><span></span></div></div>
+        </div>
+        <div class="b2-callout"><span class="bulb">💡</span><div><b>Key Takeaway</b><br>React lets you build fast, interactive and reusable UI components.</div></div>
+      </div>
+
+      <div class="b2-quiz selected">
+        <div class="b2-quiz-body">
+          <div class="b2-quiz-head"><span class="b2-chip">Quiz</span><b>Quick Check</b></div>
+          <p>What is the main purpose of React?</p>
+          <div class="b2-opt on"><span class="dot"></span> To build user interfaces</div>
+          <div class="b2-opt"><span class="dot"></span> To manage databases</div>
+          <div class="b2-opt"><span class="dot"></span> To handle server-side logic</div>
+          <span class="b2-btn primary sm">Check Answer</span>
+        </div>
+        <div class="b2-quiz-art"><div class="b2-browser"></div><div class="b2-cursor">➤</div></div>
+      </div>
+
+      <div class="b2-video">
+        <div class="b2-video-thumb"><span class="play">▶</span><span class="dur">08:24</span></div>
+        <div><b>React in Action</b><p>Watch this short video to see React components in action.</p></div>
+      </div>
+    </main>
+
+    <aside class="b2-insp">
+      <div class="b2-tabs2"><span class="on">Block Settings</span><span>Style</span><span>Advanced</span></div>
+      <div class="b2-insp-head">
+        <span class="b2-quizicon">?</span>
+        <div><b>Quiz</b><p>Add a multiple choice quiz to test understanding.</p></div>
+      </div>
+
+      <h4>Quiz Content</h4>
+      <div class="b2-field-label">Question</div>
+      <div class="b2-editor">
+        <div class="b2-editor-bar"><span>B</span><span>I</span><span>🔗</span><span>🖼</span><span>≡</span><span>⋯</span></div>
+        <div class="b2-editor-text">What is the main purpose of React?</div>
+      </div>
+
+      <div class="b2-options-head"><b>Options</b><span>+ Add Option</span></div>
+      <div class="b2-opt-row on"><span class="r"></span><span>To build user interfaces</span><span class="tr">🗑</span></div>
+      <div class="b2-opt-row"><span class="r"></span><span>To manage databases</span><span class="tr">🗑</span></div>
+      <div class="b2-opt-row"><span class="r"></span><span>To handle server-side logic</span><span class="tr">🗑</span></div>
+      <div class="b2-addopt">+ Add Option</div>
+
+      <h4>Settings</h4>
+      <div class="b2-toggle-row"><span>Allow multiple attempts</span><span class="b2-toggle on"></span></div>
+      <div class="b2-toggle-row"><span>Feedback</span><span class="b2-select">Immediate ▾</span></div>
+      <div class="b2-toggle-row"><span>Required to complete</span><span class="b2-toggle on"></span></div>
+
+      <h4>Style</h4>
+      <div class="b2-toggle-row"><span>Theme</span><span class="b2-select">Modern ▾</span></div>
+      <div class="b2-toggle-row"><span>Lesson difficulty</span><span class="b2-dots"><i class="g"></i><i class="y"></i><i class="o"></i><i class="r"></i></span></div>
+
+      <div class="b2-tip">ⓘ Tip: You can also ask AI to create a quiz for this lesson.<span class="b2-btn soft sm">✦ Generate with AI</span></div>
+    </aside>
+  </div>
+</div>
+      <div class="grid g4" style="margin-top:12px">
+        <div class="callout"><b>Question</b><p>What must I build, fix, or publish next?</p></div>
+        <div class="callout"><b>Reads</b><p><code>GET /courses/:id</code> · <code>POST /courses/:id/validate</code> · <code>GET /courses/:id/preview</code> · <code>GET /courses/:id/releases</code> · <code>/agent/status</code></p></div>
+        <div class="callout ok"><b>Action</b><p>Pick a block, edit on canvas, tune settings, then validate → preview → publish.</p></div>
+        <div class="callout fail"><b>Failure</b><p>Stale revision → diff/reload. Unverified email → remedy. Agent off → AI Library card and Generate with AI absent. Unsupported block type → not in the library.</p></div>
+      </div>
+      <div class="callout warn" style="margin-top:10px"><b>Mockup corrections</b><p>Only compiled block types appear; Select Card, Quiz on Video/Image, Audio, and Timeline are removed. “Randomize options” is omitted. The permanent outline tree is replaced by the breadcrumb + course overview. Publish stays visible but gated.</p></div>
+    </div>
+
+    <!-- EXPLORE -->
+    <div class="builder-full" style="margin-bottom:22px">
+      <div class="sub" style="margin-bottom:7px"><b>Explore — P4 Catalog</b> · /discover</div>
+      <div class="r2">
+  <div class="r2-top">
+    <div class="r2-brand"><span class="r2-logo">L</span><span class="bname">LumaLearn</span></div>
+    <div class="r2-crumbs">
+      <span class="r2-back">←</span>
+      <span>Discover</span><span class="sep">›</span>
+      <b>Browse courses</b>
+    </div>
+    <div class="r2-actions">
+      <span class="r2-search">⌕ Search courses, topics, creators…</span>
+      <span class="r2-icon">◉<span class="dot"></span></span>
+      <span class="r2-avatar">AC</span>
+    </div>
+  </div>
+  <div class="r2-body explore">
+    <aside class="r2-rail">
+      <div class="r2-nav"><span class="ic">⌂</span><span class="label">Learn</span></div>
+      <div class="r2-nav on"><span class="ic">◉</span><span class="label">Discover</span></div>
+      <div class="r2-nav"><span class="ic">▤</span><span class="label">My Courses</span></div>
+      <div class="r2-nav"><span class="ic">↝</span><span class="label">Paths</span></div>
+      <div class="r2-nav"><span class="ic">▦</span><span class="label">Planner</span></div>
+      <div class="r2-nav"><span class="ic">▥</span><span class="label">Progress</span></div>
+      <div class="r2-nav"><span class="ic">✦</span><span class="label">Companion</span></div>
+      <div class="r2-rail-card">
+        <span class="spark">✦</span>
+        <b>Create your first course with AI</b>
+        <p>Structured courses. Personal AI. Real progress.</p>
+        <span class="r2-btn soft">Try AI Builder →</span>
+      </div>
+    </aside>
+
+    <aside class="r2-filters">
+      <h3>Filters</h3>
+      <div class="r2-search-box"><span>⌕</span><span>Search topics…</span></div>
+      <div class="r2-sec">Topic</div>
+      <div class="r2-check on"><span class="box">✓</span>Programming</div>
+      <div class="r2-check"><span class="box"></span>Data Science</div>
+      <div class="r2-check"><span class="box"></span>Design</div>
+      <div class="r2-check"><span class="box"></span>Business</div>
+      <div class="r2-sec">Level</div>
+      <div class="r2-check on"><span class="box">✓</span>Beginner</div>
+      <div class="r2-check"><span class="box"></span>Intermediate</div>
+      <div class="r2-check"><span class="box"></span>Advanced</div>
+      <div class="r2-sec">Duration</div>
+      <div class="r2-check"><span class="box"></span>&lt; 1 hour</div>
+      <div class="r2-check on"><span class="box">✓</span>1–3 hours</div>
+      <div class="r2-check"><span class="box"></span>3–6 hours</div>
+      <div class="r2-check"><span class="box"></span>6+ hours</div>
+      <div class="r2-sec">Language</div>
+      <div class="r2-check on"><span class="box">✓</span>English</div>
+      <div class="annotation" style="margin-top:10px"><b>No price filter.</b> Commerce is not compiled.</div>
+    </aside>
+
+    <main class="r2-canvas">
+      <div class="r2-hero">
+        <span class="r2-hero-chip">Featured course</span>
+        <h2>Fullstack Web Development</h2>
+        <p>Go from zero to deployable. Learn modern web development with HTML, CSS, JavaScript, React, Node.js, and more.</p>
+        <div class="r2-hero-meta"><span>▤ 3 modules</span><span>▤ 12 lessons</span><span>▮ 3 assessments</span><span>Beginner</span></div>
+        <div class="r2-hero-actions"><span class="r2-btn inverse sm">Continue learning</span><span class="r2-btn ghostlight sm">View details</span></div>
+        <div class="r2-hero-art">
+          <div class="r2-glow"></div>
+          <div class="r2-laptop"></div>
+          <div class="r2-atom"><i></i><i></i><i></i><span></span></div>
+        </div>
+      </div>
+
+      <div class="r2-canvas-head">
+        <div><b>Explore courses</b><p class="sub">Approved listings only.</p></div>
+        <span class="r2-sort">Most popular ▾</span>
+      </div>
+
+      <div class="r2-cards">
+        <div class="r2-card">
+          <div class="cover c1"><span class="tag">FEATURED</span>&lt;/&gt;</div>
+          <div class="r2-cbody">
+            <b>Fullstack Web Development</b>
+            <span class="r2-by">John Doe · <span class="r2-rate">4.8</span> (128)</span>
+            <div class="r2-stats2"><span>3 modules</span><span>12 lessons</span><span>4h</span></div>
+            <span class="r2-btn primary block sm">Continue</span>
+          </div>
+        </div>
+        <div class="r2-card">
+          <div class="cover c2">◉</div>
+          <div class="r2-cbody">
+            <b>Database Design with PostgreSQL</b>
+            <span class="r2-by">Alex Rivera · <span class="r2-norating">No reviews yet</span></span>
+            <div class="r2-stats2"><span>8 modules</span><span>18 lessons</span><span>6h</span></div>
+            <span class="r2-btn block sm">Enroll</span>
+          </div>
+        </div>
+        <div class="r2-card">
+          <div class="cover c3">▦</div>
+          <div class="r2-cbody">
+            <b>Cloud Deployment with Docker</b>
+            <span class="r2-by">Emily Carter · <span class="r2-rate">4.6</span> (42)</span>
+            <div class="r2-stats2"><span>10 modules</span><span>15 lessons</span><span>5h</span></div>
+            <span class="r2-btn block sm">View details</span>
+          </div>
+        </div>
+        <div class="r2-card">
+          <div class="cover c4">◇</div>
+          <div class="r2-cbody">
+            <b>System Design Fundamentals</b>
+            <span class="r2-by">Michael Tan · <span class="r2-norating">No reviews yet</span></span>
+            <div class="r2-stats2"><span>9 modules</span><span>20 lessons</span><span>7h</span></div>
+            <span class="r2-btn block sm">View details</span>
+          </div>
+        </div>
+      </div>
+      <div class="annotation"><b>Action variants:</b> Enroll (signed in, not enrolled) · Continue (enrolled) · Sign in to enroll (anonymous).</div>
+    </main>
+
+    <aside class="r2-insp">
+      <div class="r2-insp-panel">
+        <span class="r2-k">Curated by LumaLearn</span>
+        <div class="r2-collection">
+          <span class="cic r2-cic blue">▤</span>
+          <div class="grow"><b>Career essentials</b><p>Build in-demand skills · 25 courses</p></div>
+          <span class="chev">›</span>
+        </div>
+        <div class="r2-collection">
+          <span class="cic r2-cic violet">✦</span>
+          <div class="grow"><b>AI and machine learning</b><p>Explore the future of technology · 18 courses</p></div>
+          <span class="chev">›</span>
+        </div>
+        <div class="r2-collection">
+          <span class="cic r2-cic rose">✎</span>
+          <div class="grow"><b>Creative skills</b><p>Design, write, and create · 16 courses</p></div>
+          <span class="chev">›</span>
+        </div>
+      </div>
+      <div class="r2-insp-panel">
+        <span class="r2-k">Recently added</span>
+        <b>Newest approved listings</b>
+        <p>Sorted by <code>newest</code>.</p>
+      </div>
+      <div class="annotation"><b>No “Top Organizations”</b> without a compiled ranking. Collections are compiled.</div>
+    </aside>
+  </div>
+</div>
+      <div class="grid g4" style="margin-top:12px">
+        <div class="callout"><b>Question</b><p>Is this course worth starting, and can I preview it?</p></div>
+        <div class="callout"><b>Reads</b><p><code>/catalog/featured</code> · <code>/catalog/listings</code> · <code>/catalog/collections</code> · <code>/catalog/listings/:id</code> · reviews (auth)</p></div>
+        <div class="callout ok"><b>Action</b><p>Filter → open → sign in → preview → enroll. Enrollment pins the current release.</p></div>
+        <div class="callout fail"><b>Failure</b><p>Anonymous → metadata only, “Sign in to preview”. No reviews → “No reviews yet”. No results → clear filters, no invented fill.</p></div>
+      </div>
+      <div class="callout warn" style="margin-top:10px"><b>Mockup corrections</b><p>All prices removed. Ratings only with <code>rating_count &gt; 0</code>. Certificates and “Top Organizations” removed. Featured hero uses compiled counts.</p></div>
+    </div>
+  </section>
+
+  <!-- ============ 7 CAPABILITIES ============ -->
+  <section class="section" id="capabilities">
+    <div class="section-head">
+      <span class="num">07</span>
+      <h2>Conditional capability registry</h2>
+      <p>Trigger, surface, absence, owner slice. A capability without a trigger is not a capability.</p>
+    </div>
+
+    <div class="table-card">
+      <div class="cap">Registry <span>the shell asks the server, not the client</span></div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Capability</th><th>Trigger</th><th>Surface</th><th>Absence</th><th>Slice</th></tr></thead>
+          <tbody>
+            <tr><td>Learn mode</td><td>Any signed-in actor</td><td>Mode switcher</td><td>Not listed</td><td>S0</td></tr>
+            <tr><td>Create mode</td><td><code>creator|owner|admin</code></td><td>Mode switcher</td><td>Not listed</td><td>S0</td></tr>
+            <tr><td>Operate mode</td><td><code>is_operator</code></td><td>Mode switcher</td><td>Not listed</td><td>S0</td></tr>
+            <tr><td>Workspace switcher</td><td>≥2 memberships or org tenant</td><td>Top bar</td><td>Static tenant label</td><td>S0</td></tr>
+            <tr><td>Agent rail</td><td><code>agent.available</code></td><td>Today / Lesson / Builder</td><td>Rail absent</td><td>S1/S3</td></tr>
+            <tr><td>Agent state</td><td>Task row</td><td>Rail / inspector</td><td>No chip</td><td>S1/S3</td></tr>
+            <tr><td>Plan focus</td><td>Accepted plan</td><td>Today header</td><td>No chip</td><td>S5</td></tr>
+            <tr><td>Assignment due</td><td>Assignment row</td><td>Today / Course</td><td>No chip</td><td>S6</td></tr>
+            <tr><td>Org report</td><td><code>organization.manage</code></td><td>Learn → Work</td><td>Tab absent</td><td>S6</td></tr>
+            <tr><td>Publish</td><td>Creator + verified email</td><td>Builder header</td><td>No action</td><td>S3</td></tr>
+            <tr><td>Validation gate</td><td>Validation report</td><td>Builder</td><td>“No issues”</td><td>S3</td></tr>
+            <tr><td>Release diff</td><td>Newer release + enrollment</td><td>Course / Releases</td><td>No banner</td><td>S5</td></tr>
+            <tr><td>Proposal</td><td>Pending proposal</td><td>Builder</td><td>No panel</td><td>S3</td></tr>
+            <tr><td>Execution ledger</td><td>Job row</td><td>Studio / Import</td><td>No panel</td><td>S3</td></tr>
+            <tr><td>Rating</td><td><code>rating_count &gt; 0</code></td><td>Card / listing</td><td>“No reviews yet”</td><td>S4</td></tr>
+            <tr><td>Review list</td><td>Auth + rows</td><td>Listing detail</td><td>Auth prompt / empty</td><td>S4</td></tr>
+            <tr><td>Preview</td><td>Signed-in</td><td>Listing detail</td><td>“Sign in to preview”</td><td>S4</td></tr>
+            <tr><td>Price</td><td><code>commerce_available</code></td><td>Listing</td><td class="absent">No price</td><td>—</td></tr>
+            <tr><td>Roster / bulk / forced upgrade</td><td>—</td><td>—</td><td class="absent">No control</td><td>—</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 8 PER PROFILE ============ -->
+  <section class="section" id="perprofile">
+    <div class="section-head">
+      <span class="num">08</span>
+      <h2>What each profile actually gets</h2>
+      <p>Same grammar; different visible facts. Absence is shown explicitly so no one builds the missing control “for consistency”.</p>
+    </div>
+
+    <div class="table-card">
+      <div class="cap">Per-profile result <span>present · conditional · absent</span></div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Surface</th><th>P1 Learner</th><th>P2 Creator</th><th>P3 Organization</th><th>P4 Catalog</th><th>P5 Operator</th></tr></thead>
+          <tbody>
+            <tr><td>Today / dashboard</td><td class="present">Yes</td><td class="cond">Studio overview</td><td class="present">Yes + org actions</td><td class="cond">Explore</td><td class="absent">No</td></tr>
+            <tr><td>Lesson reader</td><td class="present">Yes</td><td class="cond">Preview only</td><td class="present">Yes</td><td class="cond">Signed-in preview</td><td class="absent">No</td></tr>
+            <tr><td>Builder</td><td class="absent">No</td><td class="present">Yes</td><td class="cond">Creator role</td><td class="absent">No</td><td class="absent">No</td></tr>
+            <tr><td>Publish</td><td class="absent">No</td><td class="present">Gated</td><td class="cond">Creator role</td><td class="absent">No</td><td class="absent">No</td></tr>
+            <tr><td>Catalog browse</td><td class="present">Yes</td><td class="present">Yes</td><td class="present">Yes</td><td class="present">Yes</td><td class="cond">Curation</td></tr>
+            <tr><td>Price / checkout</td><td class="absent">Absent</td><td class="absent">Absent</td><td class="absent">Absent</td><td class="absent">Absent</td><td class="absent">Absent</td></tr>
+            <tr><td>Reviews</td><td class="cond">If enrolled</td><td class="absent">Own listing no</td><td class="cond">If enrolled</td><td class="cond">Auth only</td><td class="cond">Read in queue</td></tr>
+            <tr><td>Roster</td><td class="absent">No</td><td class="absent">No</td><td class="absent">No</td><td class="absent">No</td><td class="absent">No</td></tr>
+            <tr><td>Aggregate report</td><td class="absent">No</td><td class="absent">No</td><td class="present">Admin/owner</td><td class="absent">No</td><td class="absent">No</td></tr>
+            <tr><td>Moderation queue</td><td class="absent">No</td><td class="absent">No</td><td class="absent">No</td><td class="absent">No</td><td class="present">Yes</td></tr>
+            <tr><td>Agent rail</td><td class="cond">If available</td><td class="cond">If available</td><td class="cond">If available</td><td class="cond">If available</td><td class="absent">No</td></tr>
+            <tr><td>Assignment / due</td><td class="cond">If assigned</td><td class="absent">No</td><td class="cond">If assigned</td><td class="absent">No</td><td class="absent">No</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 9 GATES ============ -->
+  <section class="section" id="gates">
+    <div class="section-head">
+      <span class="num">09</span>
+      <h2>Permission and non-functional gate</h2>
+      <p>Rendered as the actor, not the administrator. Denied is absent. Accessibility and scale are part of done, not polish.</p>
+    </div>
+
+    <div class="two-col">
+      <div class="table-card">
+        <div class="cap">Role × action <span>✓ allowed · — absent</span></div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Action</th><th>Learner</th><th>Creator</th><th>Admin</th><th>Owner</th><th>Operator</th></tr></thead>
+            <tbody>
+              <tr><td>Read course/release</td><td class="present">✓</td><td class="present">✓</td><td class="present">✓</td><td class="present">✓</td><td class="cond">moderation</td></tr>
+              <tr><td>Learn / progress</td><td class="present">✓</td><td class="present">✓</td><td class="present">✓</td><td class="present">✓</td><td class="absent">—</td></tr>
+              <tr><td>Create / edit course</td><td class="absent">—</td><td class="present">✓</td><td class="present">✓</td><td class="present">✓</td><td class="absent">—</td></tr>
+              <tr><td>Publish / share</td><td class="absent">—</td><td class="present">gated</td><td class="present">gated</td><td class="present">gated</td><td class="absent">—</td></tr>
+              <tr><td>Manage organization</td><td class="absent">—</td><td class="absent">—</td><td class="present">✓</td><td class="present">✓</td><td class="absent">—</td></tr>
+              <tr><td>Moderate listing</td><td class="absent">—</td><td class="absent">—</td><td class="absent">—</td><td class="absent">—</td><td class="present">✓</td></tr>
+              <tr><td>Read learner notes/answers</td><td class="present">own</td><td class="absent">—</td><td class="absent">—</td><td class="absent">—</td><td class="absent">—</td></tr>
+              <tr><td>Bulk assign</td><td class="absent">—</td><td class="absent">—</td><td class="absent">—</td><td class="absent">—</td><td class="absent">—</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Non-functional gate</h3>
+        <div class="checklist" style="margin-top:8px">
+          <div class="check"><span class="tick">✓</span><span><b>Accessibility:</b> WCAG 2.2 AA, keyboard path for reader/editor/quiz, visible focus, color-independent status, reduced motion.</span></div>
+          <div class="check"><span class="tick">✓</span><span><b>Scale:</b> cursor pagination on lists; cap + omitted count; no unbounded master list; virtualize long queues.</span></div>
+          <div class="check"><span class="tick">✓</span><span><b>Navigation:</b> deep links for course/lesson/draft/listing; back/forward; stale link explains and offers a remedy.</span></div>
+          <div class="check"><span class="tick">✓</span><span><b>Conflict:</b> revision conflict shows diff/reload; optimistic writes only with rollback.</span></div>
+          <div class="check"><span class="tick">✓</span><span><b>Responsive:</b> Learn uses a bottom mode bar and single column; Create is desktop/tablet; filters become a sheet. The board's stacked mobile view is a reading fallback, not the product spec.</span></div>
+          <div class="check"><span class="tick">✓</span><span><b>i18n:</b> compiled labels and plurals; date/number formats; RTL; text expansion.</span></div>
+          <div class="check"><span class="tick">✓</span><span><b>Bulk:</b> declared out — no multi-select without scope, permission, and confirm.</span></div>
+          <div class="check"><span class="tick">✓</span><span><b>Privacy:</b> aggregate report only; memory inspect/edit/export; personalization off still learns.</span></div>
+          <div class="check"><span class="no">!</span><span><b>Readiness blocker:</b> the shell's capability decisions need <code>ui/context</code>; until then, the adapter must not infer permissions from role names in the client.</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 10 TESTS ============ -->
+  <section class="section" id="tests">
+    <div class="section-head">
+      <span class="num">10</span>
+      <h2>Findings, decisions, test matrix</h2>
+      <p>What this plan rejects, what it accepts, and how each profile is verified. Full UAT in <code>07-tests.md</code>.</p>
+    </div>
+
+    <div class="grid g2">
+      <div class="card">
+        <h3>Findings that shaped the plan</h3>
+        <ul class="list">
+          <li>The mockups show <b>three different shells</b> (left rail, top nav, top nav). The plan unifies them into one top bar + contextual rail.</li>
+          <li>The learner mockup's <b>agent “Online”</b> and <b>goal 3/6</b> have no compiled facts.</li>
+          <li>The marketplace mockup's <b>prices</b> contradict <code>commerce_available=false</code>.</li>
+          <li>The builder reference's <b>Block Library</b> includes types the registry does not compile; only the compiled set appears.</li>
+          <li><b>Course review/archive</b> exists in docs but not in code; the plan removes it.</li>
+          <li><b>Anonymous preview</b> is impossible: anonymous listing detail returns metadata only.</li>
+          <li><b>Reviews</b> require authentication and verified enrollment; anonymous users cannot read them.</li>
+          <li><b>Mastery evidence</b> is asynchronous; a missing worker can leave `/mastery` stale while attempts exist.</li>
+          <li>The <b>organization report</b> is aggregate-only; no roster read exists.</li>
+          <li>There is <b>no compiled <code>ui/context</code></b>; the shell currently would derive permissions client-side.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>Decisions</h3>
+        <table>
+          <tbody>
+            <tr><td><b>D1</b></td><td>One shell, four modes, five slots.</td><td><span class="badge b-ok">accepted</span></td></tr>
+            <tr><td><b>D2</b></td><td>Mockups supply composition, not facts.</td><td><span class="badge b-ok">accepted</span></td></tr>
+            <tr><td><b>D3</b></td><td>No commerce until checkout/refunds/payouts are planned.</td><td><span class="badge b-ok">accepted</span></td></tr>
+            <tr><td><b>D4</b></td><td>No roster, bulk assign, per-learner report, forced upgrade.</td><td><span class="badge b-ok">accepted</span></td></tr>
+            <tr><td><b>D5</b></td><td>Agent is on-demand; no “online”; absent when unavailable.</td><td><span class="badge b-ok">accepted</span></td></tr>
+            <tr><td><b>D6</b></td><td>Completion, path progress, mastery are separate labels.</td><td><span class="badge b-ok">accepted</span></td></tr>
+            <tr><td><b>D7</b></td><td><code>ui/context</code> is the first build slice; readiness blocked until then.</td><td><span class="badge b-warn">proposed</span></td></tr>
+            <tr><td><b>D8</b></td><td>Intents are provisional until the validation plan runs.</td><td><span class="badge b-warn">provisional</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="table-card" style="margin-top:16px">
+      <div class="cap">Test matrix <span>profile × acceptance</span></div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Test</th><th>P1 Learner</th><th>P2 Creator</th><th>P3 Org</th><th>P4 Catalog</th><th>P5 Operator</th></tr></thead>
+          <tbody>
+            <tr><td>Population is pinned</td><td class="present">My enrollments</td><td class="present">My drafts</td><td class="present">Org library</td><td class="present">Approved only</td><td class="present">One state</td></tr>
+            <tr><td>Grouping honored</td><td class="present">Course/day</td><td class="present">Outline</td><td class="present">Due date</td><td class="present">Featured/filter</td><td class="present">State</td></tr>
+            <tr><td>Absence test</td><td class="present">No roster/commerce</td><td class="present">No review state</td><td class="present">No individual row</td><td class="present">No price</td><td class="present">No bulk</td></tr>
+            <tr><td>Completion math</td><td class="present">Lessons</td><td class="present">Publish gate</td><td class="present">Aggregate</td><td class="absent">n/a</td><td class="absent">n/a</td></tr>
+            <tr><td>Deep link / stale</td><td class="present">Course/lesson</td><td class="present">Draft revision</td><td class="present">Org scope</td><td class="present">Listing</td><td class="present">Queue</td></tr>
+            <tr><td>Keyboard / screen reader</td><td class="present">Reader + quiz</td><td class="present">Builder</td><td class="present">Tables</td><td class="present">Cards</td><td class="present">Queue</td></tr>
+            <tr><td>Large population</td><td class="present">Capped plan</td><td class="present">Paginated</td><td class="present">Paginated</td><td class="present">Cursor</td><td class="present">Capped queue</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h3>Definition of done for the UI plan</h3>
+      <div class="checklist" style="margin-top:8px">
+        <div class="check"><span class="tick">✓</span><span>Fixed grammar written; profile facts sourced from routers/models.</span></div>
+        <div class="check"><span class="tick">✓</span><span>Every surface traces to a question and a compiled fact.</span></div>
+        <div class="check"><span class="tick">✓</span><span>Populations and groupings declared per view; no silent widening.</span></div>
+        <div class="check"><span class="tick">✓</span><span>Absence tests pass; no dead controls, no empty placeholders.</span></div>
+        <div class="check"><span class="tick">✓</span><span>Completion, path, mastery, and publish readiness separated.</span></div>
+        <div class="check"><span class="tick">✓</span><span>Permission matrix rendered as each actor; denied cells absent.</span></div>
+        <div class="check"><span class="tick">✓</span><span>Readiness stated: granular reads exist, <code>ui/context</code> blocked-on-compiler.</span></div>
+        <div class="check"><span class="tick">✓</span><span>Intents marked provisional with a validation plan.</span></div>
+        <div class="check"><span class="tick">✓</span><span>Doc set recorded in <code>.domain-ui-plan/</code>; README indexes it.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="foot">
+    <span>LumaLearn UI architecture · 2026-11-05 · review</span>
+    <span>Mockups: <code>assets/mockups/01–03</code> · Records: <code>.domain-ui-plan/</code></span>
+  </div>
+</div>
+</body>
+</html>

@@ -49,3 +49,10 @@ staging/
 
 # Agent workflow records: still changing; excluded from the baseline, revisit later
 /.superpowers/
+
+# Local agent, audit, and browser-capture artifacts
+# These can hold credentials, session state, screenshots, and scratch files.
+/.ui-audit/
+/.ui-audit-redesign/
+/.ui-audit-plan/
+/.zcode/
