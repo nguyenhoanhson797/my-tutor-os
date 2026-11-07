@@ -1,46 +1,30 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { Button } from "@/shared/ui/Button";
+import { focusRing } from "@/shared/ui/styles";
+import { ANTD_CSS as SOURCE, allSelectors, declarationsFor, specificity, staticSelector } from "./antd-css";
 
-// Vitest runs from the web app root (application/web), where shared/ lives.
-const CSS = readFileSync(path.resolve(process.cwd(), "shared/ui/antd-overrides.css"), "utf8");
-const SOURCE = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
-
-/**
- * Declarations of every rule whose selector list contains `selector` exactly.
- * Throws when no rule matches, so an assertion can never pass against nothing.
- */
-function declarationsFor(selector: string): string {
-  const bodies: string[] = [];
-  for (const match of SOURCE.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const selectors = match[1].split(",").map(part => part.trim());
-    if (selectors.includes(selector)) bodies.push(match[2]);
-  }
-  if (bodies.length === 0) throw new Error(`no antd override rule has the selector ${selector}`);
-  return bodies.join("\n");
-}
-
-/**
- * Selector specificity as [ids, classes], where classes count attributes and pseudo-classes
- * too. `:where()` adds nothing; `:not()` and `:is()` add their argument. An escaped colon
- * (as in a Tailwind variant class) is part of a class name, not a pseudo-class.
- */
-function specificity(selector: string): [number, number] {
-  const flat = selector
-    .replace(/:where\((?:[^()]|\([^()]*\))*\)/g, "")
-    .replace(/\\:/g, "_")
-    .replace(/:not\(|:is\(/g, "(");
-  const ids = (flat.match(/#[\w-]+/g) ?? []).length;
-  const classes =
-    (flat.match(/\.[\w-]+/g) ?? []).length +
-    (flat.match(/\[[^\]]*\]/g) ?? []).length +
-    (flat.match(/(?<!:):[\w-]+/g) ?? []).length;
-  return [ids, classes];
-}
+// The override stylesheet is read from disk (SOURCE has its comments removed). Selectors come
+// from that file and class names from the Button markup a feature renders, so a rename on
+// either side fails here instead of passing against a copy.
 
 function compareSpecificity(a: [number, number], b: [number, number]): number {
   for (let i = 0; i < 2; i += 1) if (a[i] !== b[i]) return a[i] - b[i];
   return 0;
+}
+
+/** The class names on the Button that features render, from the real component's markup. */
+function renderedButtonClasses(): string[] {
+  const markup = renderToStaticMarkup(createElement(Button, null, "Save"));
+  const match = /<button[^>]*\sclass="([^"]*)"/.exec(markup);
+  if (!match) throw new Error(`no button class in ${markup}`);
+  return match[1].split(/\s+/).filter(Boolean);
+}
+
+/** The CSS selector a focus-visible variant class produces: focus-visible:ring-2 -> .focus-visible\:ring-2:focus-visible. */
+function focusVisibleSelector(className: string): string {
+  return `.${className.replace(/:/g, "\\:")}:focus-visible`;
 }
 
 describe("antd overrides draw theme shape and brand roles", () => {
@@ -105,10 +89,23 @@ describe("antd overrides draw theme shape and brand roles", () => {
 });
 
 describe("focus stays visible on antd buttons", () => {
-  it("the resting edge and shadow lose to a focus ring utility", () => {
-    const resting = specificity(":where(.ant-btn:not(.ant-btn-text):not(.ant-btn-link))");
-    const focusRing = specificity(".focus-visible\\:ring-2:focus-visible");
-    expect(compareSpecificity(resting, focusRing)).toBeLessThan(0);
+  const classes = renderedButtonClasses();
+  const ringClasses = focusRing.split(/\s+/).filter(name => name.startsWith("focus-visible:"));
+
+  it("the rendered Button carries every focus-visible utility of the shared focus style", () => {
+    expect(ringClasses.length).toBeGreaterThan(0);
+    for (const name of ringClasses) expect(classes, name).toContain(name);
+  });
+
+  it("the focus ring beats the resting edge and shadow, as the stylesheet and markup give them", () => {
+    const ring = ringClasses.find(name => name.endsWith(":ring-2"));
+    if (!ring) throw new Error("the shared focus style has no focus-visible:ring-2");
+    expect(classes).toContain("ant-btn");
+    const resting = allSelectors().filter(s => s.startsWith(":where(") && staticSelector(s) === ".ant-btn");
+    expect(resting.length, "resting edge rules").toBeGreaterThan(0);
+    for (const rule of resting) {
+      expect(compareSpecificity(specificity(rule), specificity(focusVisibleSelector(ring))), rule).toBeLessThan(0);
+    }
   });
 
   it("the specificity helper reads the selectors it is meant to", () => {
@@ -118,8 +115,9 @@ describe("focus stays visible on antd buttons", () => {
   });
 
   it("hover and press shadows skip :focus-visible, so the ring is never replaced", () => {
-    expect(SOURCE).toMatch(/:not\(:disabled\):not\(:focus-visible\):hover\s*\{/);
-    expect(SOURCE).toMatch(/:not\(:disabled\):not\(:focus-visible\):active\s*\{/);
+    const states = allSelectors().filter(s => staticSelector(s) === ".ant-btn" && /:(hover|active)$/.test(s));
+    expect(states.map(s => s.slice(s.lastIndexOf(":"))).sort()).toEqual([":active", ":hover"]);
+    for (const state of states) expect(state).toMatch(/:not\(:focus-visible\)/);
   });
 });
 

@@ -28,7 +28,7 @@ interface StyleRule {
 }
 
 /** The declared value of `name` on one element after the cascade. "" when nothing declares it. */
-function declaredHere(node: Element, name: string): string {
+function declaredHere(node: HTMLElement, name: string): string {
   const inline = node.style.getPropertyValue(name).trim();
   if (inline !== "") return inline;
   let best: { spec: [number, number]; value: string } | null = null;
@@ -51,8 +51,8 @@ function declaredHere(node: Element, name: string): string {
 }
 
 /** The nearest element that declares `name`, and what it declares (`initial` included). */
-function declaredOn(el: Element, name: string): { value: string; from: Element } | null {
-  for (let node: Element | null = el; node; node = node.parentElement) {
+function declaredOn(el: HTMLElement, name: string): { value: string; from: HTMLElement } | null {
+  for (let node: HTMLElement | null = el; node; node = node.parentElement) {
     const value = declaredHere(node, name);
     if (value !== "") return { value, from: node };
   }
@@ -60,7 +60,7 @@ function declaredOn(el: Element, name: string): { value: string; from: Element }
 }
 
 /** Resolves a value for `el` the way var() does. Missing or `initial` takes the fallback. */
-function resolve(el: Element, value: string): string {
+function resolve(el: HTMLElement, value: string): string {
   const match = /^var\((--[\w-]+)(?:,\s*(.+))?\)$/.exec(value.trim());
   if (!match) return value.trim();
   const [, name, fallback] = match;
