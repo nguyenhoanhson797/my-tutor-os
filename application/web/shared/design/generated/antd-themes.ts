@@ -601,7 +601,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         "colorPrimaryHover": "#4446cb",
         "colorPrimaryActive": "#3738ac",
         "colorText": "#161929",
-        "colorTextSecondary": "#5e6275",
+        "colorTextSecondary": "#5d6174",
         "colorTextTertiary": "#6c7184",
         "colorTextQuaternary": "#6c7184",
         "colorBgLayout": "#fdfaf4",

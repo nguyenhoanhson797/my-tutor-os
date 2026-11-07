@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { themes } from "@/shared/design/source/themes.mjs";
 import { ROLE_NAMES } from "@/shared/design/source/theme-format.mjs";
 import {
+  CONTRAST_PAIRS,
   contrastRatio,
   parseColor,
   validateTheme,
@@ -110,6 +111,21 @@ describe("contrastRatio", () => {
   it("composites alpha over the background", () => {
     expect(contrastRatio("rgba(0, 0, 0, 0)", "#ffffff")).toBeCloseTo(1, 1);
     expect(contrastRatio("oklch(0 0 0)", "#ffffff")).toBeCloseTo(21, 0);
+  });
+});
+
+describe("text on the tints the shell uses is gated", () => {
+  // Shell uses: text-muted-foreground and text-foreground on bg-accent (brandSoft),
+  // bg-secondary (surfaceSubtle) and bg-muted (surfaceMuted).
+  it.each([
+    ["textMuted", "brandSoft"],
+    ["text", "brandSoft"],
+    ["textMuted", "surfaceSubtle"],
+    ["textMuted", "surfaceMuted"],
+    ["text", "surfaceSubtle"],
+    ["text", "surfaceMuted"],
+  ])("%s on %s needs 4.5:1", (fg, bg) => {
+    expect(CONTRAST_PAIRS).toContainEqual(expect.objectContaining({ fg, bg, min: 4.5 }));
   });
 });
 
