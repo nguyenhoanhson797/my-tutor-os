@@ -20,7 +20,7 @@ const toneClasses: Record<CalloutTone, { box: string; text: string }> = {
   success: { box: "bg-success-surface", text: "text-success-foreground" },
   warning: { box: "bg-warning-surface", text: "text-warning-foreground" },
   violet: { box: "bg-violet-surface", text: "text-violet-foreground" },
-  danger: { box: "bg-destructive/10", text: "text-destructive" },
+  danger: { box: "bg-[color:var(--color-danger-soft)]", text: "text-[color:var(--color-danger)]" },
 };
 
 export function Callout({ tone = "info", icon, title, children, className, ...props }: CalloutProps) {

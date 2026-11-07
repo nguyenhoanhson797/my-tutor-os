@@ -92,36 +92,32 @@
   color: var(--color-ink-foreground);
 }
 .mt-btn-ink.ant-btn:not(:disabled):hover {
-  background: color-mix(in srgb, var(--color-ink) 88%, white);
-  border-color: color-mix(in srgb, var(--color-ink) 88%, white);
+  background: color-mix(in srgb, var(--color-ink) 88%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--color-ink) 88%, var(--color-surface));
   color: var(--color-ink-foreground);
 }
 
-/*
- * The solid teal, success and danger fills keep white text: the theme schema
- * has no foreground role for these fills yet (only brand and ink have one). Add
- * tealForeground / successForeground / dangerForeground roles to lift this.
- */
+/* Each solid fill takes the foreground role of its own fill (see the theme's *Foreground roles). */
 .mt-btn-start.ant-btn:not(:disabled) {
   background: var(--color-teal);
   border-color: var(--color-teal);
-  color: #ffffff;
+  color: var(--color-teal-foreground);
 }
 .mt-btn-start.ant-btn:not(:disabled):hover {
   background: color-mix(in srgb, var(--color-teal) 88%, black);
   border-color: color-mix(in srgb, var(--color-teal) 88%, black);
-  color: #ffffff;
+  color: var(--color-teal-foreground);
 }
 
 .mt-btn-success.ant-btn:not(:disabled) {
   background: var(--color-success);
   border-color: var(--color-success);
-  color: #ffffff;
+  color: var(--color-success-foreground);
 }
 .mt-btn-success.ant-btn:not(:disabled):hover {
   background: color-mix(in srgb, var(--color-success) 88%, black);
   border-color: color-mix(in srgb, var(--color-success) 88%, black);
-  color: #ffffff;
+  color: var(--color-success-foreground);
 }
 
 .mt-btn-soft.ant-btn:not(:disabled) {
@@ -160,12 +156,12 @@
 .mt-btn-danger.ant-btn:not(:disabled) {
   background: var(--color-danger);
   border-color: var(--color-danger);
-  color: #ffffff;
+  color: var(--color-danger-foreground);
 }
 .mt-btn-danger.ant-btn:not(:disabled):hover {
   background: color-mix(in srgb, var(--color-danger) 88%, black);
   border-color: color-mix(in srgb, var(--color-danger) 88%, black);
-  color: #ffffff;
+  color: var(--color-danger-foreground);
 }
 
 /* ---- Brand glyphs: antd paints these white (colorWhite) on a colorPrimary fill. ---- */

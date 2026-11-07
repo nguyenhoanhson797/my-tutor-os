@@ -61,7 +61,7 @@ export function Field({
       {error ? (
         <p
           id={errorId}
-          className="text-xs font-medium leading-5 text-destructive"
+          className="text-xs font-medium leading-5 text-[color:var(--color-danger)]"
         >
           {error}
         </p>

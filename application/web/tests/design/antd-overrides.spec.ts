@@ -5,7 +5,10 @@ import { describe, expect, it } from "vitest";
 // Vitest runs from the web app root (application/web), where shared/ lives.
 const CSS = readFileSync(path.resolve(process.cwd(), "shared/ui/antd-overrides.css"), "utf8");
 
-/** Declarations of every rule whose selector list contains `selector` exactly. */
+/**
+ * Declarations of every rule whose selector list contains `selector` exactly.
+ * Throws when no rule matches, so an assertion can never pass against nothing.
+ */
 function declarationsFor(selector: string): string {
   const source = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
   const bodies: string[] = [];
@@ -13,6 +16,7 @@ function declarationsFor(selector: string): string {
     const selectors = match[1].split(",").map(part => part.trim());
     if (selectors.includes(selector)) bodies.push(match[2]);
   }
+  if (bodies.length === 0) throw new Error(`no antd override rule has the selector ${selector}`);
   return bodies.join("\n");
 }
 
@@ -65,9 +69,21 @@ describe("antd overrides draw theme shape and brand roles", () => {
     }
   });
 
-  it("keeps the product button variants free of raw hex foregrounds", () => {
-    for (const selector of [".mt-btn-start", ".mt-btn-success"]) {
-      expect(declarationsFor(selector), selector).not.toMatch(/#[0-9a-f]{3,6}\b/i);
+  it("gives each solid product button its own foreground role, not a raw hex", () => {
+    const solidButtons: Array<[string, string]> = [
+      ["mt-btn-start", "teal"],
+      ["mt-btn-success", "success"],
+      ["mt-btn-danger", "danger"],
+    ];
+    for (const [name, fill] of solidButtons) {
+      for (const state of [":not(:disabled)", ":not(:disabled):hover"]) {
+        const selector = `.${name}.ant-btn${state}`;
+        const body = declarationsFor(selector);
+        expect(body, selector).not.toMatch(/#[0-9a-f]{3,6}\b/i);
+        expect(body, selector).toMatch(
+          new RegExp(`(?<![-\\w])color:\\s*var\\(--color-${fill}-foreground\\)`),
+        );
+      }
     }
   });
 });

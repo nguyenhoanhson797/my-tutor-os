@@ -13,7 +13,7 @@ const tones: Record<StatusTone, string> = {
   info: "bg-info-surface text-info-foreground",
   success: "bg-success-surface text-success-foreground",
   warning: "bg-warning-surface text-warning-foreground",
-  danger: "bg-destructive/10 text-destructive",
+  danger: "bg-[color:var(--color-danger-soft)] text-[color:var(--color-danger)]",
 };
 
 export function StatusChip({

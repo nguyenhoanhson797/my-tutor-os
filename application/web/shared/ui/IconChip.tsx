@@ -28,14 +28,15 @@ const toneClasses: Record<IconChipTone, string> = {
   teal: "bg-teal-surface text-[color:var(--color-teal-soft-foreground)]",
 };
 
+// Each glyph uses the foreground role of its own fill (see the theme's *Foreground roles).
 const filledToneClasses: Record<IconChipTone, string> = {
-  neutral: "bg-[var(--color-text-muted)] text-white",
+  neutral: "bg-[var(--color-text-muted)] text-[color:var(--color-text-muted-foreground)]",
   info: "bg-[var(--color-brand)] text-[color:var(--color-brand-foreground)]",
-  success: "bg-[var(--color-success)] text-white",
-  warning: "bg-[var(--color-star)] text-white",
-  violet: "bg-[var(--color-violet)] text-white",
-  rose: "bg-[var(--color-rose)] text-white",
-  teal: "bg-[var(--color-teal)] text-white",
+  success: "bg-[var(--color-success)] text-[color:var(--color-success-foreground)]",
+  warning: "bg-[var(--color-star)] text-[color:var(--color-star-foreground)]",
+  violet: "bg-[var(--color-violet)] text-[color:var(--color-violet-foreground)]",
+  rose: "bg-[var(--color-rose)] text-[color:var(--color-rose-foreground)]",
+  teal: "bg-[var(--color-teal)] text-[color:var(--color-teal-foreground)]",
 };
 
 const sizeClasses = {

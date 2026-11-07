@@ -231,7 +231,7 @@
   height: 22px;
   border-radius: 6px;
   background: var(--violet);
-  color: #ffffff;
+  color: var(--color-violet-foreground);
 }
 .flashcard .actions button {
   background: var(--card);

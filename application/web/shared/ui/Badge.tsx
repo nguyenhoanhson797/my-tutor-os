@@ -28,7 +28,7 @@ const toneClasses: Record<BadgeTone, string> = {
   info: "bg-info-surface text-info-foreground",
   success: "bg-success-surface text-success-foreground",
   warning: "bg-warning-surface text-warning-foreground",
-  danger: "bg-destructive/10 text-destructive",
+  danger: "bg-[color:var(--color-danger-soft)] text-[color:var(--color-danger)]",
   violet: "bg-violet-surface text-violet-foreground",
   rose: "bg-rose-surface text-[color:var(--color-rose-soft-foreground)]",
   teal: "bg-teal-surface text-[color:var(--color-teal-soft-foreground)]",

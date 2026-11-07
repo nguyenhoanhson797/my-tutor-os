@@ -13,7 +13,7 @@ const toneStyles = {
   info: "border-info/20 bg-info-surface text-info-foreground",
   success: "border-success/20 bg-success-surface text-success-foreground",
   warning: "border-warning/20 bg-warning-surface text-warning-foreground",
-  danger: "border-destructive/20 bg-destructive/10 text-destructive",
+  danger: "border-destructive/20 bg-[color:var(--color-danger-soft)] text-[color:var(--color-danger)]",
 };
 
 const icons = {

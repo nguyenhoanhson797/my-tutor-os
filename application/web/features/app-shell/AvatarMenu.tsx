@@ -63,7 +63,7 @@ export function AvatarMenu({
         aria-label={name}
         className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-2 focus-visible:outline focus-visible:outline-2 hover:bg-muted min-[900px]:pr-3"
       >
-        <Avatar size={32} className="bg-ink font-semibold text-white">{initials(name)}</Avatar>
+        <Avatar size={32} className="bg-ink font-semibold text-[color:var(--color-ink-foreground)]">{initials(name)}</Avatar>
         <span className="hidden text-sm font-semibold text-foreground min-[900px]:inline">{name}</span>
         <ChevronDown size={16} aria-hidden className="hidden text-muted-foreground min-[900px]:inline" />
       </button>
