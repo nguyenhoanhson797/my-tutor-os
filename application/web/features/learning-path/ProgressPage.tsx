@@ -274,7 +274,7 @@ export function ProgressPage() {
               {completed.map(course => (
                 <li
                   key={course.id}
-                  className="flex items-center justify-between gap-2 rounded-xl bg-secondary px-3 py-2.5"
+                  className="flex items-center justify-between gap-2 rounded-control bg-secondary px-3 py-2.5"
                 >
                   <span className="text-sm font-medium text-foreground">{completionTitle(course.course_id)}</span>
                   <Badge tone="success">{t("Completed")}</Badge>

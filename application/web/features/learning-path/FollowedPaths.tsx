@@ -132,12 +132,12 @@ export function FollowedPaths() {
   return (
     <Card
       variant="outlined"
-      className="border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-card)]"
+      className="border-border bg-card shadow-card"
       styles={{ body: { padding: 20 } }}
     >
       {!initialLoading ? (
         <div className="mb-4 flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-[var(--foreground)]">
+          <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
             {t("Paths you follow")}
           </h2>
         </div>
@@ -151,7 +151,7 @@ export function FollowedPaths() {
 
       {sessionStatus === "anonymous" ? (
         <div className="space-y-2">
-          <p className="text-sm text-[var(--muted-foreground)]">
+          <p className="text-sm text-muted-foreground">
             {t("Sign in to see the learning paths you follow.")}
           </p>
           <Button type="primary" size="small" href={signInHref("/learn/paths")}>
@@ -161,7 +161,7 @@ export function FollowedPaths() {
       ) : null}
 
       {sessionStatus === "signed-in" && status === "error" ? (
-        <p role="alert" className="text-sm text-[var(--destructive)]">
+        <p role="alert" className="text-sm text-destructive">
           {error}{" "}
           <Button type="link" size="small" className="!px-1" onClick={() => setAttempt(value => value + 1)}>
             {t("Retry")}
@@ -170,13 +170,13 @@ export function FollowedPaths() {
       ) : null}
 
       {sessionStatus === "signed-in" && status === "ready" && !hasEntries ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-[var(--border)] px-4 py-3 text-sm">
-          <span className="text-[var(--muted-foreground)]">
+        <div className="flex flex-wrap items-center gap-3 rounded-card border border-dashed border-border px-4 py-3 text-sm">
+          <span className="text-muted-foreground">
             {t("You are not following any learning paths yet.")}
           </span>
           <Link
             href="/discover?kind=path"
-            className="ml-auto font-medium text-[var(--primary)] hover:underline"
+            className="ml-auto font-medium text-brand-text hover:underline"
           >
             {t("Browse learning paths")}
           </Link>
@@ -192,7 +192,7 @@ export function FollowedPaths() {
               return (
                 <li key={entry.path.id} className="space-y-2">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-[var(--foreground)]">
+                    <h3 className="text-sm font-semibold text-foreground">
                       {listingId ? (
                         <Link href={pathPath(listingId)} className="hover:underline">
                           {entry.path.title}
@@ -201,7 +201,7 @@ export function FollowedPaths() {
                         entry.path.title
                       )}
                     </h3>
-                    <span className="text-xs text-[var(--muted-foreground)]">
+                    <span className="text-xs text-muted-foreground">
                       {t("{{done}} of {{total}} courses", {
                         done: entry.progress.courses_done,
                         total: entry.progress.courses_total,
@@ -211,13 +211,13 @@ export function FollowedPaths() {
                   {entry.progress.courses_total > 0 ? (
                     <>
                       <Progress percent={percent} showInfo={false} size="small" />
-                      <p className="text-xs text-[var(--muted-foreground)]">
+                      <p className="text-xs text-muted-foreground">
                         {t("{{percent}}% complete", { percent })}
                       </p>
                     </>
                   ) : null}
                   {entry.path.description ? (
-                    <p className="text-xs text-[var(--muted-foreground)]">{entry.path.description}</p>
+                    <p className="text-xs text-muted-foreground">{entry.path.description}</p>
                   ) : null}
                 </li>
               );

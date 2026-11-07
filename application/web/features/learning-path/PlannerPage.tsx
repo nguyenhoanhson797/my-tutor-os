@@ -43,9 +43,9 @@ import type {
 } from "@/features/learner-home/types";
 
 const primary =
-  "inline-flex h-8 items-center justify-center rounded-lg bg-teal px-3 text-sm font-medium text-[var(--primary-foreground)] transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex h-8 items-center justify-center rounded-control bg-teal px-3 text-sm font-medium text-[color:var(--color-teal-foreground)] transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const quiet =
-  "inline-flex h-8 items-center justify-center rounded-lg border border-border px-3 text-sm font-medium text-foreground transition hover:bg-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex h-8 items-center justify-center rounded-control border border-border px-3 text-sm font-medium text-foreground transition hover:bg-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function dayKey(date: Dayjs): string {
   return date.format("YYYY-MM-DD");
@@ -76,12 +76,12 @@ function DayCell({ dateKey, count }: { dateKey: string; count: number }) {
   return (
     <div
       ref={setNodeRef}
-      className={`h-full min-h-8 rounded-md px-1 text-[11px] ${
-        isOver ? "bg-secondary ring-1 ring-[var(--primary)]" : ""
+      className={`h-full min-h-8 rounded-control px-1 text-[11px] ${
+        isOver ? "bg-secondary ring-1 ring-primary" : ""
       }`}
     >
       {count > 0 ? (
-        <span className="inline-flex rounded bg-teal px-1 text-[var(--primary-foreground)]">
+        <span className="inline-flex rounded-chip bg-teal px-1 text-[color:var(--color-teal-foreground)]">
           {t("{{count}} items", { count })}
         </span>
       ) : null}
@@ -109,7 +109,7 @@ function PlanItemRow({
     data: { planId: plan.id, index, date: item.date },
   });
   return (
-    <li className="rounded-xl border border-border p-3">
+    <li className="rounded-card border border-border p-3">
       <div className="flex items-start gap-2">
         <button
           type="button"
@@ -117,7 +117,7 @@ function PlanItemRow({
           {...attributes}
           {...listeners}
           aria-label={t("Move {{title}}", { title: item.title })}
-          className="mt-0.5 cursor-grab rounded p-0.5 text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="mt-0.5 cursor-grab rounded-control p-0.5 text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <GripVertical size={16} aria-hidden="true" />
         </button>
@@ -452,15 +452,15 @@ export function PlannerPage() {
         </div>
       ) : null}
       {plans.status === "error" ? (
-        <p role="alert" className="mt-5 rounded-lg bg-[var(--destructive)]/5 p-3 text-sm text-destructive">
+        <p role="alert" className="mt-5 rounded-card bg-destructive-surface p-3 text-sm text-destructive-soft-foreground">
           {t("Your plans could not be loaded.")}
         </p>
       ) : null}
       {goals.status === "ready" && goals.data.length > 0 ? (
-        <section className="mt-5 rounded-xl border border-border bg-card p-4 shadow-card">
+        <section className="mt-5 rounded-card border border-border bg-card p-4 shadow-card">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
-              <Target size={18} aria-hidden="true" className="text-primary" />
+              <Target size={18} aria-hidden="true" className="text-brand-text" />
               {t("Your goals")}
             </h2>
             <div className="flex flex-wrap items-center gap-2">
@@ -487,7 +487,7 @@ export function PlannerPage() {
             {goals.data.map(goal => (
               <li
                 key={goal.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border px-3 py-2"
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-foreground">
@@ -530,7 +530,7 @@ export function PlannerPage() {
       ) : null}
 
       {plans.status === "ready" && data.length === 0 ? (
-        <section className="mt-5 rounded-xl border border-border bg-card p-6 shadow-card">
+        <section className="mt-5 rounded-card border border-border bg-card p-6 shadow-card">
           <h2 className="text-base font-semibold text-foreground">{t("Study plan")}</h2>
           <p className="mt-1 max-w-xl text-sm text-muted-foreground">
             {goals.status === "ready" && goals.data.length > 0
@@ -572,7 +572,7 @@ export function PlannerPage() {
           <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
             <div className="space-y-4">
               <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
-                <CalendarDays size={18} aria-hidden="true" className="text-primary" />
+                <CalendarDays size={18} aria-hidden="true" className="text-brand-text" />
                 {t("Agenda")}
               </h2>
               {data.map(plan => (
@@ -591,7 +591,7 @@ export function PlannerPage() {
                   <p className="mt-1 text-sm text-muted-foreground">{plan.schedule.rationale}</p>
                   {plan.schedule.assumptions.length > 0 ? (
                     <details className="mt-2">
-                      <summary className="cursor-pointer text-xs text-primary">
+                      <summary className="cursor-pointer text-xs text-brand-text">
                         {t("Assumptions")}
                       </summary>
                       <ul className="mt-1 list-disc pl-5 text-xs text-muted-foreground">

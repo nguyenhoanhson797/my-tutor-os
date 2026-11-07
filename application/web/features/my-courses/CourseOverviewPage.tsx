@@ -16,7 +16,7 @@ import type {
 } from "@/features/learner-home/types";
 
 const resumeClass =
-  "inline-flex h-9 items-center justify-center rounded-control bg-ink px-4 text-sm font-medium text-white transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex h-9 items-center justify-center rounded-control bg-ink px-4 text-sm font-medium text-ink-foreground transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
   const { t } = useTranslation();
@@ -64,12 +64,12 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
       <main className="mx-auto w-full max-w-5xl px-4 py-6 lg:px-6">
         <Link
           href="/learn/courses"
-          className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+          className="inline-flex items-center gap-1.5 text-sm text-brand-text hover:underline"
         >
           <ArrowLeft size={15} aria-hidden="true" />
           {t("Back to My Courses")}
         </Link>
-        <p role="alert" className="mt-4 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+        <p role="alert" className="mt-4 rounded-card bg-destructive-surface p-3 text-sm text-destructive-soft-foreground">
           {t("Course could not be loaded.")}
         </p>
       </main>
@@ -87,13 +87,13 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
     <main className="mx-auto w-full max-w-5xl px-4 py-6 lg:px-6">
       <Link
         href="/learn/courses"
-        className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+        className="inline-flex items-center gap-1.5 text-sm text-brand-text hover:underline"
       >
         <ArrowLeft size={15} aria-hidden="true" />
         {t("Back to My Courses")}
       </Link>
 
-      <header className="mt-4 rounded-xl border border-border bg-card p-5 shadow-card">
+      <header className="mt-4 rounded-card border border-border bg-card p-5 shadow-card">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <p className="text-xs font-medium text-muted-foreground">
@@ -124,7 +124,7 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
           <Progress
             percent={percent}
             showInfo={false}
-            strokeColor="var(--primary)"
+            strokeColor="var(--color-brand)"
             aria-label={t("Course progress")}
           />
         </div>
@@ -154,17 +154,17 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
                   return (
                     <li
                       key={lesson.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-2 hover:bg-secondary"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-control px-2 py-2 hover:bg-secondary"
                     >
                       <Link
                         href={`/learn/courses/${encodeURIComponent(enrollmentData.id)}/lessons/${encodeURIComponent(lesson.id)}`}
-                        className="flex min-w-0 items-center gap-2 text-sm text-foreground hover:text-primary"
+                        className="flex min-w-0 items-center gap-2 text-sm text-foreground hover:text-brand-text"
                       >
                         {isCompleted ? (
                           <CheckCircle2
                             size={17}
                             aria-hidden="true"
-                            className="shrink-0 text-[var(--success)]"
+                            className="shrink-0 text-success"
                           />
                         ) : (
                           <Circle

@@ -23,9 +23,9 @@ import type {
 } from "@/features/learner-home/types";
 
 const resumeClass =
-  "inline-flex h-8 items-center justify-center rounded-control bg-ink px-3 text-sm font-medium text-white transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex h-8 items-center justify-center rounded-control bg-ink px-3 text-sm font-medium text-ink-foreground transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const outlineButton =
-  "inline-flex h-8 items-center justify-center rounded-lg border border-border px-3 text-sm font-medium text-primary transition hover:bg-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex h-8 items-center justify-center rounded-control border border-border px-3 text-sm font-medium text-brand-text transition hover:bg-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function Loading() {
   const { t } = useTranslation();
@@ -38,7 +38,7 @@ function Loading() {
 
 function ErrorLine({ message }: { message: string }) {
   return (
-    <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+    <p role="alert" className="rounded-card bg-destructive-surface p-3 text-sm text-destructive-soft-foreground">
       {message}
     </p>
   );
@@ -95,7 +95,7 @@ function EnrollmentCard({
         <Progress
           percent={Math.round(enrollment.percent)}
           showInfo={false}
-          strokeColor="var(--primary)"
+          strokeColor="var(--color-brand)"
           aria-label={t("Course progress")}
         />
       </div>
