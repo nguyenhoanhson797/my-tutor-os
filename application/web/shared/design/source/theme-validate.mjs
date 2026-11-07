@@ -281,7 +281,11 @@ function copyLayer(layer) {
   return copy;
 }
 
-function resolveRoles(input, baseRoles, path, errors) {
+/**
+ * Resolves a roles object over `baseRoles`. With `explicit`, every role must be
+ * given: a root dark set may not borrow the light value for an omitted role.
+ */
+function resolveRoles(input, baseRoles, path, errors, explicit = false) {
   const roles = {};
   for (const name of ROLE_NAMES) roles[name] = baseRoles[name];
   if (input !== undefined) {
@@ -296,20 +300,29 @@ function resolveRoles(input, baseRoles, path, errors) {
       }
     }
   }
+  // A non-object roles value has already reported "must be an object"; no per-role noise.
+  const shapeRejected = input !== undefined && !isObject(input);
   for (const name of ROLE_NAMES) {
     // A value that was given but rejected has already reported its own error.
     const given = isObject(input) && hasOwn(input, name);
-    if (typeof roles[name] !== "string" && !given) errors.push(`${childPath(path, name)}: missing`);
+    const absent = explicit
+      ? !given && !shapeRejected
+      : typeof roles[name] !== "string" && !given;
+    if (absent) errors.push(`${childPath(path, name)}: missing`);
   }
   return roles;
 }
 
-function resolveGradient(input, base, path, errors) {
+function resolveGradient(input, base, path, errors, explicit = false) {
   if (!isObject(input)) {
     errors.push(`${path}: must be an object`);
     return copyGradient(base);
   }
   checkKeys(input, path, GRADIENT_KEYS, errors);
+  if (explicit) {
+    if (!hasOwn(input, "angle")) errors.push(`${childPath(path, "angle")}: missing`);
+    if (!hasOwn(input, "stops")) errors.push(`${childPath(path, "stops")}: missing`);
+  }
   const angle = hasOwn(input, "angle")
     ? numberIn(input.angle, BOUNDS.gradientAngle, childPath(path, "angle"), errors) ?? base.angle
     : base.angle;
@@ -340,10 +353,13 @@ function resolveGradient(input, base, path, errors) {
   return { angle, stops };
 }
 
-function resolveGradients(input, baseGradients, path, errors) {
+function resolveGradients(input, baseGradients, path, errors, explicit = false) {
   const gradients = {};
   for (const name of GRADIENT_ROLES) gradients[name] = copyGradient(baseGradients[name]);
-  if (input === undefined) return gradients;
+  if (input === undefined) {
+    if (explicit) for (const name of GRADIENT_ROLES) errors.push(`${childPath(path, name)}: missing`);
+    return gradients;
+  }
   if (!isObject(input)) {
     errors.push(`${path}: must be an object`);
     return gradients;
@@ -351,13 +367,19 @@ function resolveGradients(input, baseGradients, path, errors) {
   checkKeys(input, path, GRADIENT_ROLES, errors);
   for (const name of GRADIENT_ROLES) {
     if (hasOwn(input, name)) {
-      gradients[name] = resolveGradient(input[name], baseGradients[name], childPath(path, name), errors);
+      gradients[name] = resolveGradient(input[name], baseGradients[name], childPath(path, name), errors, explicit);
+    } else if (explicit) {
+      errors.push(`${childPath(path, name)}: missing`);
     }
   }
   return gradients;
 }
 
-function resolveDark(input, base, lightRoles, lightGradients, errors) {
+/**
+ * The dark set. A root theme (no `extends`) must give every dark role and
+ * gradient itself; an `extends` theme inherits what it leaves out.
+ */
+function resolveDark(input, base, lightRoles, lightGradients, errors, root) {
   const inherited = base.dark ? { roles: { ...base.dark.roles }, gradients: copyGradients(base.dark.gradients) } : null;
   if (input === undefined) return inherited;
   if (input === null) return null;
@@ -369,8 +391,8 @@ function resolveDark(input, base, lightRoles, lightGradients, errors) {
   const baseRoles = base.dark ? base.dark.roles : lightRoles;
   const baseGradients = base.dark ? base.dark.gradients : lightGradients;
   return {
-    roles: resolveRoles(own(input, "roles"), baseRoles, "dark.roles", errors),
-    gradients: resolveGradients(own(input, "gradients"), baseGradients, "dark.gradients", errors),
+    roles: resolveRoles(own(input, "roles"), baseRoles, "dark.roles", errors, root),
+    gradients: resolveGradients(own(input, "gradients"), baseGradients, "dark.gradients", errors, root),
   };
 }
 
@@ -686,7 +708,7 @@ export function validateTheme(input, options) {
 
   const roles = resolveRoles(own(input, "roles"), base.roles, "roles", errors);
   const gradients = resolveGradients(own(input, "gradients"), base.gradients, "gradients", errors);
-  const dark = resolveDark(own(input, "dark"), base, roles, gradients, errors);
+  const dark = resolveDark(own(input, "dark"), base, roles, gradients, errors, base === ROOT_BASE);
   const fonts = resolveFonts(own(input, "fonts"), base.fonts, errors);
   const shape = resolveShape(own(input, "shape"), base.shape, errors);
 

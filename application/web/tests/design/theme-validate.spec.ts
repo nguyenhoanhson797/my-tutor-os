@@ -1,4 +1,8 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { themes } from "@/shared/design/source/themes.mjs";
+import { ROLE_NAMES } from "@/shared/design/source/theme-format.mjs";
 import {
   contrastRatio,
   parseColor,
@@ -7,6 +11,13 @@ import {
 import { mytutorBuiltin } from "./fixtures";
 
 const builtins = () => ({ mytutor: mytutorBuiltin() });
+
+/** The checked-in built-in JSON for `id`, read fresh so tests can break a copy. */
+function builtinSource(id: string): Record<string, any> {
+  return JSON.parse(
+    fs.readFileSync(path.join(process.cwd(), "shared", "design", "themes", `${id}.theme.json`), "utf8"),
+  );
+}
 
 function minimal(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -335,6 +346,57 @@ describe("hostile input", () => {
       expect(result.errors).toEqual([
         "roles.brand: must be a colour (#rgb, #rrggbb, #rrggbbaa, rgb(), rgba() or oklch())",
       ]);
+    }
+  });
+});
+
+describe("dark sets on root themes", () => {
+  it("a root theme must spell out every dark role, not borrow the light value", () => {
+    const json = builtinSource("mytutor");
+    delete json.dark.roles.brand;
+    const result = validateTheme(json, { builtins: {} });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors).toEqual(["dark.roles.brand: missing"]);
+  });
+
+  it("a root dark set with no roles reports every dark role", () => {
+    const json = builtinSource("mytutor");
+    delete json.dark.roles;
+    const result = validateTheme(json, { builtins: {} });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors).toHaveLength(ROLE_NAMES.length);
+      for (const name of ROLE_NAMES) expect(result.errors).toContain(`dark.roles.${name}: missing`);
+    }
+  });
+
+  it("a root theme must spell out every dark gradient", () => {
+    const json = builtinSource("mytutor");
+    delete json.dark.gradients.hero;
+    const result = validateTheme(json, { builtins: {} });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors).toEqual(["dark.gradients.hero: missing"]);
+  });
+
+  it("a root dark gradient must give its angle and stops", () => {
+    const json = builtinSource("mytutor");
+    delete json.dark.gradients.brand.stops;
+    const result = validateTheme(json, { builtins: {} });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors).toEqual(["dark.gradients.brand.stops: missing"]);
+  });
+
+  it("a theme that extends a built-in still inherits the dark roles it leaves out", () => {
+    const base = themes.find((theme: { id: string }) => theme.id === "mytutor");
+    if (!base?.dark) throw new Error("the mytutor built-in must ship a dark set");
+    const result = validateTheme(
+      { schemaVersion: 1, id: "test-theme", label: "T", description: "d", extends: "mytutor", dark: { roles: { canvas: "#000000" } } },
+      { builtins: { mytutor: base } },
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.theme.dark?.roles.canvas).toBe("#000000");
+      expect(result.theme.dark?.roles.text).toBe(base.dark.roles.text);
     }
   });
 });
