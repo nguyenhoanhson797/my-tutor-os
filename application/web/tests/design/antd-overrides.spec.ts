@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Button } from "@/shared/ui/Button";
 import { focusRing } from "@/shared/ui/styles";
-import { ANTD_CSS as SOURCE, allSelectors, declarationsFor, specificity, staticSelector } from "./antd-css";
+import { ANTD_CSS as SOURCE, allSelectors, declarationsFor, specificity, staticSelector, valueOf } from "./antd-css";
 
 // The override stylesheet is read from disk (SOURCE has its comments removed). Selectors come
 // from that file and class names from the Button markup a feature renders, so a rename on
@@ -179,8 +179,11 @@ describe("filled and outline hovers follow antd's variant rules", () => {
     expect(declarationsFor(".ant-btn-primary:not(.ant-btn-dangerous):not(:disabled):hover")).toMatch(
       /border-color:\s*var\(--color-border-control-filled, var\(--color-brand-hover\)\)/,
     );
+    // antd's solid variant gives every state a transparent edge (variant.js:20, 73). The hover
+    // fill is antd's colorErrorHover, which is not the base danger colour and is not exposed
+    // as a CSS variable, so the edge stays transparent and the background shows through it.
     expect(declarationsFor(".ant-btn-primary.ant-btn-dangerous:not(:disabled):hover")).toMatch(
-      /border-color:\s*var\(--color-border-control-filled, color-mix\(in srgb, var\(--color-danger\) 88%, black\)\)/,
+      /border-color:\s*var\(--color-border-control-filled, transparent\)/,
     );
   });
 
@@ -188,6 +191,26 @@ describe("filled and outline hovers follow antd's variant rules", () => {
     const body = declarationsFor(".mt-btn-outline-primary.ant-btn:not(:disabled):hover");
     expect(body).toMatch(/border-color:\s*var\(--color-brand-hover\)/);
     expect(body).toMatch(/color:\s*var\(--color-brand-hover-text\)/);
+  });
+});
+
+describe("drawer panels round only the corners away from their edge", () => {
+  // border-radius runs top-left, top-right, bottom-right, bottom-left. The side a drawer is
+  // attached to stays square; the two corners on the far side take the card radius.
+  const PLACEMENTS: Array<[string, string]> = [
+    ["left", "0 var(--radius-card) var(--radius-card) 0"],
+    ["right", "var(--radius-card) 0 0 var(--radius-card)"],
+    ["top", "0 0 var(--radius-card) var(--radius-card)"],
+    ["bottom", "var(--radius-card) var(--radius-card) 0 0"],
+  ];
+  for (const [placement, radius] of PLACEMENTS) {
+    it(`.ant-drawer-${placement} rounds its inner corners and keeps the edge square`, () => {
+      expect(valueOf(declarationsFor(`.ant-drawer-${placement} .ant-drawer-section`), "border-radius")).toBe(radius);
+    });
+  }
+
+  it("no rule rounds all four corners of the drawer panel", () => {
+    expect(allSelectors()).not.toContain(".ant-drawer-section");
   });
 });
 

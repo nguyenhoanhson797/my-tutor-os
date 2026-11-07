@@ -94,13 +94,23 @@
   box-shadow: var(--shadow-card);
 }
 
-/* antd 6.6.8 renders the modal box as .ant-modal-container and the drawer panel as .ant-drawer-section. */
-.ant-modal-container,
-.ant-drawer-section {
-  border-radius: var(--radius-card);
-}
+/* antd 6.6.8 renders the modal box as .ant-modal-container and the drawer panel as .ant-drawer-section.
+   A drawer panel is square on the edge it is attached to and rounds the corners away from that edge. */
 .ant-modal-container {
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-popover);
+}
+.ant-drawer-left .ant-drawer-section {
+  border-radius: 0 var(--radius-card) var(--radius-card) 0;
+}
+.ant-drawer-right .ant-drawer-section {
+  border-radius: var(--radius-card) 0 0 var(--radius-card);
+}
+.ant-drawer-top .ant-drawer-section {
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+}
+.ant-drawer-bottom .ant-drawer-section {
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
 }
 .ant-dropdown-menu {
   border-radius: var(--radius-card);
@@ -120,12 +130,14 @@
 .ant-btn-primary.ant-btn-dangerous:not(:disabled) {
   border-color: var(--color-border-control-filled, var(--color-danger));
 }
-/* On hover the edge follows the fill's hover colour, as antd's solid variant does. Pop keeps its ink edge. */
+/* On hover the edge follows the fill's hover colour. Pop keeps its ink edge. A dangerous fill's hover
+   is antd's colorErrorHover, which is not the base danger colour and has no CSS variable here, so its
+   edge is transparent: the fill shows through, as antd's solid variant draws it (variant.js:73). */
 .ant-btn-primary:not(.ant-btn-dangerous):not(:disabled):hover {
   border-color: var(--color-border-control-filled, var(--color-brand-hover));
 }
 .ant-btn-primary.ant-btn-dangerous:not(:disabled):hover {
-  border-color: var(--color-border-control-filled, color-mix(in srgb, var(--color-danger) 88%, black));
+  border-color: var(--color-border-control-filled, transparent);
 }
 
 .mt-btn-ink.ant-btn:not(:disabled) {

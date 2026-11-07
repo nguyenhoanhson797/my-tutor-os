@@ -47,6 +47,15 @@ function Fixture() {
       <Drawer open title="Drawer">
         Body
       </Drawer>
+      <Drawer open placement="left" title="Left">
+        Body
+      </Drawer>
+      <Drawer open placement="top" title="Top">
+        Body
+      </Drawer>
+      <Drawer open placement="bottom" title="Bottom">
+        Body
+      </Drawer>
     </>
   );
 }
