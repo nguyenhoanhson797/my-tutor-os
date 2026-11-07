@@ -52,3 +52,59 @@ def test_unknown_theme_is_rejected_with_422(client):
 
     assert response.status_code == 422
     assert not settings_file.exists()
+
+
+@pytest.mark.parametrize("theme", ["pop", "friendly", "mytutor-contrast"])
+def test_new_builtin_themes_are_accepted_and_persisted(client, theme):
+    test_client, settings_file = client
+
+    response = test_client.put("/api/settings/theme", json={"theme": theme})
+
+    assert response.status_code == 200
+    assert json.loads(settings_file.read_text(encoding="utf-8"))["theme"] == theme
+
+
+def test_color_mode_dark_is_accepted_and_persisted(client):
+    test_client, settings_file = client
+
+    response = test_client.put("/api/settings/ui", json={"color_mode": "dark"})
+
+    assert response.status_code == 200
+    assert response.json()["color_mode"] == "dark"
+    assert json.loads(settings_file.read_text(encoding="utf-8"))["color_mode"] == "dark"
+
+
+def test_color_mode_outside_light_dark_system_is_rejected_with_422(client):
+    test_client, settings_file = client
+
+    response = test_client.put("/api/settings/ui", json={"color_mode": "sepia"})
+
+    assert response.status_code == 422
+    assert not settings_file.exists()
+
+
+def test_stored_row_without_color_mode_loads_as_light(client):
+    from mytutoros.api.routers import settings as settings_router_module
+
+    _, settings_file = client
+    settings_file.write_text(json.dumps({"theme": "dark"}), encoding="utf-8")
+
+    loaded = settings_router_module.load_ui_settings()
+
+    assert loaded["color_mode"] == "light"
+
+
+def test_themes_endpoint_lists_the_four_builtins_in_picker_order(client):
+    test_client, _ = client
+
+    response = test_client.get("/api/settings/themes")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "themes": [
+            {"id": "pop", "name": "Pop"},
+            {"id": "mytutor", "name": "MyTutorOS"},
+            {"id": "friendly", "name": "Friendly"},
+            {"id": "mytutor-contrast", "name": "High contrast"},
+        ]
+    }

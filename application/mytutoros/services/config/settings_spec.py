@@ -111,6 +111,10 @@ class SettingSpec:
     # Human-readable consequence, surfaced verbatim by the agent alongside the
     # ``effect`` code so the user learns what they still have to do.
     effect_detail: str = ""
+    # Stored values an older install may hold (or that ``previous`` returns after
+    # a change). Apply accepts them so a revert works, but they are never offered
+    # as choices, so the setup agent cannot propose them.
+    legacy_values: tuple[str, ...] = ()
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def current_choice(self) -> SettingChoice | None:
@@ -153,10 +157,16 @@ _RESPONSE_LANGUAGE_CHOICES: tuple[tuple[str, str, str], ...] = (
 )
 
 _THEME_CHOICES: tuple[tuple[str, str, str], ...] = (
-    ("snow", "Default", "Pure-white neutral theme."),
-    ("light", "Light", "Warm light theme."),
-    ("dark", "Dark", "Dark theme."),
-    ("glass", "Glass", "Translucent theme with blur."),
+    ("pop", "Pop", "Bold outlines, hard shadows and bright colours."),
+    ("mytutor", "MyTutorOS", "Clean light surfaces, violet brand and teal learning accents."),
+    ("friendly", "Friendly", "Soft indigo and cream with rounded corners and gentle shadows."),
+    ("mytutor-contrast", "High contrast", "Maximum contrast for low-vision learners."),
+)
+
+_COLOR_MODE_CHOICES: tuple[tuple[str, str, str], ...] = (
+    ("light", "Light", "Light surfaces."),
+    ("dark", "Dark", "Dark surfaces."),
+    ("system", "Match system", "Follow the device's light or dark setting."),
 )
 
 
@@ -193,10 +203,17 @@ def _static_choices(
     return _choices
 
 
+def _legacy_theme_ids() -> tuple[str, ...]:
+    from mytutoros.services.settings.interface_settings import LEGACY_THEME_IDS
+
+    return LEGACY_THEME_IDS
+
+
 def _interface_specs() -> list[SettingSpec]:
     language_read = _read_ui("language", "en")
     response_read = _read_ui("response_language", "en")
     theme_read = _read_ui("theme", "snow")
+    color_mode_read = _read_ui("color_mode", "light")
     return [
         SettingSpec(
             key="interface.language",
@@ -231,6 +248,18 @@ def _interface_specs() -> list[SettingSpec]:
             read=theme_read,
             choices=_static_choices(_THEME_CHOICES, theme_read),
             write=_write_ui("theme"),
+            legacy_values=_legacy_theme_ids(),
+        ),
+        SettingSpec(
+            key="interface.color_mode",
+            area="interface",
+            scope="personal",
+            effect="instant",
+            label="Colour mode",
+            summary="Light, dark, or follow the system setting.",
+            read=color_mode_read,
+            choices=_static_choices(_COLOR_MODE_CHOICES, color_mode_read),
+            write=_write_ui("color_mode"),
         ),
     ]
 

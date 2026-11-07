@@ -139,6 +139,8 @@ def _choice_error(spec: SettingSpec, value: str) -> str | None:
             "It has to be set up in Settings first."
         )
     match = next((choice for choice in choices if choice.value == value), None)
+    if match is None and value in spec.legacy_values:
+        return None
     if match is None:
         offered = ", ".join(choice.value for choice in choices)
         return (

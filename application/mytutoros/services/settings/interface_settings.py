@@ -21,9 +21,29 @@ from mytutoros.tools.builtin import USER_TOGGLEABLE_TOOL_NAMES
 
 UiLanguage = Literal["en", "zh", "fr", "de", "uk", "pl", "vi"]
 
+# Built-in theme ids, in picker order. Each has a matching
+# web/shared/design/themes/<id>.theme.json; a parity test keeps them in step.
+BUILTIN_THEME_IDS: tuple[str, ...] = ("pop", "mytutor", "friendly", "mytutor-contrast")
+# Values written before the theme system. Still accepted so old rows load and
+# save; the frontend resolves them to the default theme.
+LEGACY_THEME_IDS: tuple[str, ...] = ("light", "dark", "glass", "snow")
+ThemeId = Literal[
+    "pop",
+    "mytutor",
+    "friendly",
+    "mytutor-contrast",
+    "light",
+    "dark",
+    "glass",
+    "snow",
+]
+ColorMode = Literal["light", "dark", "system"]
+
 DEFAULT_UI_SETTINGS: dict[str, Any] = {
     # "snow" is the pure-white neutral theme, shown as "Default" in the UI.
     "theme": "snow",
+    # Light is the default mode; rows saved before color_mode existed read as light.
+    "color_mode": "light",
     "language": "en",
     "response_language": "en",
     # When true, TTS verbalizes LaTeX (fractions, powers, Greek). Dollar

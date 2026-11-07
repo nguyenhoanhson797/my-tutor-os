@@ -134,12 +134,43 @@ async def test_no_row_accepts_a_free_form_value(isolated_settings: Path) -> None
 async def test_apply_personal_setting_persists(isolated_settings: Path) -> None:
     from mytutoros.services.settings.interface_settings import get_ui_settings
 
-    outcome = await apply_setting("interface.theme", "dark")
+    outcome = await apply_setting("interface.theme", "pop")
 
     assert outcome.ok
-    assert outcome.value == "dark"
+    assert outcome.value == "pop"
     assert outcome.previous == "snow"
-    assert get_ui_settings()["theme"] == "dark"
+    assert get_ui_settings()["theme"] == "pop"
+
+
+@pytest.mark.asyncio
+async def test_color_mode_offers_light_dark_and_system(isolated_settings: Path) -> None:
+    from mytutoros.services.settings.interface_settings import get_ui_settings
+
+    choices = setting_specs()["interface.color_mode"].choices()
+    assert [choice.value for choice in choices] == ["light", "dark", "system"]
+
+    outcome = await apply_setting("interface.color_mode", "dark")
+
+    assert outcome.ok
+    assert outcome.previous == "light"
+    assert get_ui_settings()["color_mode"] == "dark"
+
+
+@pytest.mark.asyncio
+async def test_theme_choices_are_the_four_builtins_and_unknown_values_are_refused(
+    isolated_settings: Path,
+) -> None:
+    choices = setting_specs()["interface.theme"].choices()
+
+    assert [choice.value for choice in choices] == [
+        "pop",
+        "mytutor",
+        "friendly",
+        "mytutor-contrast",
+    ]
+    assert "glass" not in {choice.value for choice in choices}
+    outcome = await apply_setting("interface.theme", "neon")
+    assert not outcome.ok
 
 
 @pytest.mark.asyncio
@@ -173,7 +204,7 @@ async def test_apply_can_be_reverted_with_the_returned_previous(
 ) -> None:
     from mytutoros.services.settings.interface_settings import get_ui_settings
 
-    forward = await apply_setting("interface.theme", "glass")
+    forward = await apply_setting("interface.theme", "friendly")
     back = await apply_setting("interface.theme", forward.previous)
 
     assert back.ok
@@ -313,7 +344,7 @@ async def test_a_non_admin_can_still_write_a_personal_row(
     monkeypatch.setattr(access, "_is_admin", lambda: False)
     monkeypatch.setattr(access, "_is_partner_turn", lambda: False)
 
-    outcome = await apply_setting("interface.theme", "dark")
+    outcome = await apply_setting("interface.theme", "pop")
 
     assert outcome.ok
 
@@ -327,7 +358,7 @@ async def test_a_partner_turn_is_refused_for_every_scope(
 
     monkeypatch.setattr(access, "_is_partner_turn", lambda: True)
 
-    personal = await apply_setting("interface.theme", "dark")
+    personal = await apply_setting("interface.theme", "pop")
     global_row = await apply_setting("document_parsing.engine", "markitdown")
 
     assert not personal.ok
@@ -405,7 +436,7 @@ async def test_inspect_filters_by_area(isolated_settings: Path) -> None:
 @pytest.mark.asyncio
 async def test_apply_tool_marks_the_ui_slice_stale(isolated_settings: Path) -> None:
     """The frontend caches UI preferences; the result has to invalidate them."""
-    result = await ApplySettingTool().execute(key="interface.theme", value="dark")
+    result = await ApplySettingTool().execute(key="interface.theme", value="pop")
 
     assert result.success
     assert result.metadata.get("setup_applied") == {"key": "interface.theme"}
