@@ -72,7 +72,7 @@ export function PanelEmpty({ message }: { message: string }) {
   // A one-line state, not an illustration: empty panels should not outweigh
   // the panels that carry real work.
   return (
-    <p className="rounded-card border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">
+    <p className="rounded-control border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">
       {message}
     </p>
   );

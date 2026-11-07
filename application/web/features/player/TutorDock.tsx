@@ -36,7 +36,7 @@ export function TutorDock({ embedded = false }: { embedded?: boolean }) {
     : "";
 
   return (
-    <div className="flex h-full min-h-0 flex-col rounded-panel border border-border bg-card shadow-raised">
+    <div className="flex h-full min-h-0 flex-col rounded-card border border-border bg-card shadow-card">
       {embedded ? null : (
         <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">

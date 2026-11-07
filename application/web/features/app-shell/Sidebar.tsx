@@ -63,8 +63,8 @@ function RailRow({
       aria-current={active ? "page" : undefined}
       className={
         active
-          ? "flex h-11 items-center gap-3 rounded-control bg-primary px-2 text-sm font-semibold text-primary-foreground shadow-control"
-          : "flex h-11 items-center gap-3 rounded-control px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-card/70 hover:text-foreground"
+          ? "flex h-11 items-center gap-3 rounded-card bg-primary px-2 text-sm font-semibold text-primary-foreground shadow-control"
+          : "flex h-11 items-center gap-3 rounded-card px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-card/70 hover:text-foreground"
       }
     >
       <span

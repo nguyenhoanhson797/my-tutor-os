@@ -170,7 +170,7 @@ export function FollowedPaths() {
       ) : null}
 
       {sessionStatus === "signed-in" && status === "ready" && !hasEntries ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-card border border-dashed border-border px-4 py-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 rounded-control border border-dashed border-border px-4 py-3 text-sm">
           <span className="text-muted-foreground">
             {t("You are not following any learning paths yet.")}
           </span>

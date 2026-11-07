@@ -61,7 +61,7 @@ export function TodayPlanList({
             return (
               <li
                 key={row.key}
-                className={`flex items-center gap-3 rounded-control px-3 py-3 ${
+                className={`flex items-center gap-3 rounded-card px-3 py-3 ${
                   review ? "bg-violet-surface" : "bg-secondary"
                 }`}
               >

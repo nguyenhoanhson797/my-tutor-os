@@ -64,7 +64,7 @@ export function KnowledgeSnapshot({ state }: { state: PanelState<MasteryTopicVie
             return (
               <li
                 key={topic.topic}
-                className="rounded-control border border-border bg-card px-3 py-2.5"
+                className="rounded-card border border-border bg-card px-3 py-2.5"
               >
                 <div className="flex items-start gap-3">
                   <IconChip tone="info" size="sm">

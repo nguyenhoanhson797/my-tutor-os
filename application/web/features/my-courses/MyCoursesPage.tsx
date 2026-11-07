@@ -38,7 +38,7 @@ function Loading() {
 
 function ErrorLine({ message }: { message: string }) {
   return (
-    <p role="alert" className="rounded-card bg-destructive-surface p-3 text-sm text-destructive-soft-foreground">
+    <p role="alert" className="rounded-control bg-destructive-surface p-3 text-sm text-destructive-soft-foreground">
       {message}
     </p>
   );

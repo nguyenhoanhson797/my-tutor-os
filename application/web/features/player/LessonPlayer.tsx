@@ -122,7 +122,7 @@ export function LessonLayout({ onSwitchMode }: { onSwitchMode?: () => void }) {
           <ArrowLeft size={15} aria-hidden="true" />
           {t("Back to course")}
         </Link>
-        <p role="alert" className="mt-4 rounded-card bg-destructive-surface p-3 text-sm text-destructive-soft-foreground">
+        <p role="alert" className="mt-4 rounded-control bg-destructive-surface p-3 text-sm text-destructive-soft-foreground">
           {t("Lesson could not be loaded.")}
         </p>
       </main>

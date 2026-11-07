@@ -452,7 +452,7 @@ export function PlannerPage() {
         </div>
       ) : null}
       {plans.status === "error" ? (
-        <p role="alert" className="mt-5 rounded-card bg-destructive-surface p-3 text-sm text-destructive-soft-foreground">
+        <p role="alert" className="mt-5 rounded-control bg-destructive-surface p-3 text-sm text-destructive-soft-foreground">
           {t("Your plans could not be loaded.")}
         </p>
       ) : null}
@@ -487,7 +487,7 @@ export function PlannerPage() {
             {goals.data.map(goal => (
               <li
                 key={goal.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-border px-3 py-2"
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-foreground">
