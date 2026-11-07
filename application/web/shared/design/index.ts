@@ -23,6 +23,7 @@ export {
   isKnownThemeId,
   listThemes,
   registerTheme,
+  themeFrameVars,
   themeHasDark,
 } from "./runtime";
 export type { RegisterThemeResult, ThemeListing } from "./runtime";

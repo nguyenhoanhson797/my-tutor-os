@@ -21,12 +21,15 @@ const ID_RE = /^[a-z][a-z0-9-]{1,39}$/;
 const FORBIDDEN_CSS = ["url(", "@import", ";}", "</style"];
 
 /**
- * Component radius that MyTutorOS has always rendered at 12px: antd Button
- * (large), Table and Alert. No shape role is 12 (panel is 20 for the Tailwind
- * surfaces, card 16), so these three stay one fixed value until antd radii are
- * themed per built-in. Changing it would change MyTutorOS and High contrast.
+ * Radius for the antd components MyTutorOS has always drawn at 12px: Button
+ * (large), Table and Alert. No single shape role is 12, so they take the
+ * midpoint of the chip and card roles. That is 12 for MyTutorOS and High
+ * contrast (chip 8, card 16), so their output is unchanged; every other
+ * built-in gets a value from its own shape.
  */
-const ANTD_FIXED_RADIUS = 12;
+function antdLargeRadius(radius) {
+  return (radius.chip + radius.card) / 2;
+}
 
 /** Shadow role -> CSS custom property. */
 const SHADOW_VARS = Object.freeze({
@@ -327,6 +330,7 @@ function withLightBrandText(config, roles) {
 export function compileAntd(theme, mode) {
   const { roles } = modeSource(theme, mode);
   const radius = theme.shape.radius;
+  const largeRadius = antdLargeRadius(radius);
   const shadow = name =>
     formatShadow(theme.shape.shadow[name], layer =>
       layer.role !== undefined
@@ -372,7 +376,7 @@ export function compileAntd(theme, mode) {
         controlHeightLG: 44,
         borderRadius: radius.control,
         borderRadiusSM: radius.chip,
-        borderRadiusLG: ANTD_FIXED_RADIUS,
+        borderRadiusLG: largeRadius,
         fontWeight: 500,
         primaryShadow: "none",
         defaultShadow: "none",
@@ -428,7 +432,7 @@ export function compileAntd(theme, mode) {
       Modal: { borderRadiusLG: radius.card, titleFontSize: 17 },
       Drawer: {},
       Progress: { defaultColor: roles.brand, remainingColor: roles.surfaceMuted },
-      Table: { headerBg: roles.surfaceSubtle, borderRadius: ANTD_FIXED_RADIUS },
+      Table: { headerBg: roles.surfaceSubtle, borderRadius: largeRadius },
       Tooltip: { borderRadius: radius.chip, colorBgSpotlight: tooltipFill(roles) },
       Segmented: {
         itemSelectedBg: roles.surface,
@@ -437,7 +441,7 @@ export function compileAntd(theme, mode) {
       },
       Pagination: { itemActiveBg: roles.brandSoft },
       Empty: { colorTextDisabled: roles.textSubtle },
-      Alert: { borderRadiusLG: ANTD_FIXED_RADIUS },
+      Alert: { borderRadiusLG: largeRadius },
       Avatar: { borderRadius: 999 },
     },
   };

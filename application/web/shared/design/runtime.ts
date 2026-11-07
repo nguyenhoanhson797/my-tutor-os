@@ -18,6 +18,7 @@ import {
   type ThemeId,
 } from "./generated/tokens";
 import { compileTheme, themeCss } from "./source/theme-compile.mjs";
+import { LEGACY_ALIASES } from "./source/legacy-aliases.mjs";
 import { validateTheme } from "./source/theme-validate.mjs";
 import type { ResolvedMode, ResolvedTheme } from "./theme-types";
 
@@ -178,4 +179,25 @@ export function getThemeDefinition(id: string): ThemeDefinition | null {
       ? { roles: theme.dark.roles, cssVars: compileTheme(theme, "dark").cssVars }
       : null,
   };
+}
+
+/**
+ * CSS custom properties for a scoped element that shows `id` in `mode`. The
+ * design preview uses these instead of applyRuntimeThemeStyles: that writes
+ * `:root[data-theme=…]` rules, which reach only the document root, so a scoped
+ * preview frame would never receive them. Legacy aliases are included so kit
+ * components that still read `--primary`, `--card` and friends render as well.
+ * Returns null for an unknown id.
+ */
+export function themeFrameVars(id: string, mode: ResolvedMode): Record<string, string> | null {
+  const definition = getThemeDefinition(id);
+  if (!definition) return null;
+  const source = mode === "dark" && definition.dark ? definition.dark.cssVars : definition.cssVars;
+  const aliases: Record<string, string> = {};
+  for (const [name, target] of Object.entries(LEGACY_ALIASES)) {
+    // --gradient-hero is already in cssVars; aliasing it to itself would be cyclic.
+    if (name === "--gradient-hero") continue;
+    aliases[name] = target.startsWith("--") ? `var(${target})` : target;
+  }
+  return { ...aliases, ...source };
 }

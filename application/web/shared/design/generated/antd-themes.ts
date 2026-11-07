@@ -51,7 +51,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "controlHeightLG": 44,
           "borderRadius": 6,
           "borderRadiusSM": 4,
-          "borderRadiusLG": 12,
+          "borderRadiusLG": 8,
           "fontWeight": 500,
           "primaryShadow": "none",
           "defaultShadow": "none",
@@ -127,7 +127,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         },
         "Table": {
           "headerBg": "#fbf8ca",
-          "borderRadius": 12
+          "borderRadius": 8
         },
         "Tooltip": {
           "borderRadius": 4,
@@ -147,7 +147,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "colorTextDisabled": "#636363"
         },
         "Alert": {
-          "borderRadiusLG": 12
+          "borderRadiusLG": 8
         },
         "Avatar": {
           "borderRadius": 999
@@ -196,7 +196,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "controlHeightLG": 44,
           "borderRadius": 6,
           "borderRadiusSM": 4,
-          "borderRadiusLG": 12,
+          "borderRadiusLG": 8,
           "fontWeight": 500,
           "primaryShadow": "none",
           "defaultShadow": "none",
@@ -275,7 +275,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         },
         "Table": {
           "headerBg": "#252213",
-          "borderRadius": 12
+          "borderRadius": 8
         },
         "Tooltip": {
           "borderRadius": 4,
@@ -295,7 +295,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "colorTextDisabled": "#a7a1b2"
         },
         "Alert": {
-          "borderRadiusLG": 12
+          "borderRadiusLG": 8
         },
         "Avatar": {
           "borderRadius": 999
@@ -629,7 +629,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "controlHeightLG": 44,
           "borderRadius": 12,
           "borderRadiusSM": 8,
-          "borderRadiusLG": 12,
+          "borderRadiusLG": 14,
           "fontWeight": 500,
           "primaryShadow": "none",
           "defaultShadow": "none",
@@ -704,7 +704,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         },
         "Table": {
           "headerBg": "#eeeffa",
-          "borderRadius": 12
+          "borderRadius": 14
         },
         "Tooltip": {
           "borderRadius": 8,
@@ -724,7 +724,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "colorTextDisabled": "#6c7184"
         },
         "Alert": {
-          "borderRadiusLG": 12
+          "borderRadiusLG": 14
         },
         "Avatar": {
           "borderRadius": 999
@@ -773,7 +773,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "controlHeightLG": 44,
           "borderRadius": 12,
           "borderRadiusSM": 8,
-          "borderRadiusLG": 12,
+          "borderRadiusLG": 14,
           "fontWeight": 500,
           "primaryShadow": "none",
           "defaultShadow": "none",
@@ -851,7 +851,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         },
         "Table": {
           "headerBg": "#231f45",
-          "borderRadius": 12
+          "borderRadius": 14
         },
         "Tooltip": {
           "borderRadius": 8,
@@ -871,7 +871,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "colorTextDisabled": "#a9a3d6"
         },
         "Alert": {
-          "borderRadiusLG": 12
+          "borderRadiusLG": 14
         },
         "Avatar": {
           "borderRadius": 999

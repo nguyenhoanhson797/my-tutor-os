@@ -7,6 +7,7 @@ import {
   formatShadow,
   themeCss,
 } from "@/shared/design/source/theme-compile.mjs";
+import { themes } from "@/shared/design/source/themes.mjs";
 import { validateTheme } from "@/shared/design/source/theme-validate.mjs";
 import { mytutorBuiltin } from "./fixtures";
 
@@ -194,5 +195,17 @@ describe("compileTheme and compileAntd", () => {
     };
     const antd = compileAntd(theme as never, "dark") as { token: Record<string, unknown> };
     expect(antd.token.boxShadow).toBe("0 1px 2px rgba(17, 24, 39, 0.5)");
+  });
+
+  it("sizes the large antd radii from each theme's own shape", () => {
+    for (const theme of themes) {
+      const antd = compileAntd(theme as never, "light") as {
+        components: Record<string, Record<string, unknown>>;
+      };
+      const expected = (theme.shape.radius.chip + theme.shape.radius.card) / 2;
+      expect(antd.components.Button?.borderRadiusLG, theme.id).toBe(expected);
+      expect(antd.components.Table?.borderRadius, theme.id).toBe(expected);
+      expect(antd.components.Alert?.borderRadiusLG, theme.id).toBe(expected);
+    }
   });
 });
