@@ -50,9 +50,10 @@ test("the product default is pop in every mode", () => {
   assert.equal(getSystemTheme(), "pop");
 });
 
-test("the shipped appearance picker offers the default theme only", () => {
-  assert.deepEqual(appearanceThemeIds(true), ["pop"]);
-  assert.deepEqual(appearanceThemeIds(false), ["pop"]);
+test("the appearance picker offers the four built-in themes in picker order", () => {
+  const expected = ["pop", "mytutor", "friendly", "mytutor-contrast"];
+  assert.deepEqual(appearanceThemeIds(true), expected);
+  assert.deepEqual(appearanceThemeIds(false), expected);
 });
 
 test("the theme registry includes every selectable id", () => {

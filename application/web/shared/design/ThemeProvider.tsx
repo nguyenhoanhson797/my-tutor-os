@@ -18,8 +18,8 @@ import {
   setColorMode as applyColorModePreference,
   setTheme as applyThemePreference,
   subscribeToColorModeChanges,
+  subscribeToSystemScheme,
   subscribeToThemeChanges,
-  SYSTEM_DARK_QUERY,
   systemPrefersDark,
   type ColorMode,
 } from "@/lib/theme";
@@ -55,24 +55,6 @@ const ThemeContext = createContext<ThemeContextValue>({
 });
 
 const noop = () => undefined;
-
-/**
- * Listens for OS colour-scheme changes. Returns the unsubscribe function.
- * Safari before 14 has no MediaQueryList.addEventListener, only the deprecated
- * addListener pair, so that pair is the fallback.
- */
-function subscribeToSystemScheme(listener: () => void): () => void {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return noop;
-  }
-  const query = window.matchMedia(SYSTEM_DARK_QUERY);
-  if (typeof query.addEventListener === "function") {
-    query.addEventListener("change", listener);
-    return () => query.removeEventListener("change", listener);
-  }
-  query.addListener(listener);
-  return () => query.removeListener(listener);
-}
 
 /**
  * Applies the active theme and colour mode to <html> (data-theme, data-mode,

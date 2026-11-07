@@ -6,12 +6,14 @@ import { useSettings, type SettingsContextValue } from "./SettingsStore";
 type UiSettingsSlice = Pick<
   SettingsContextValue,
   | "theme"
+  | "colorMode"
   | "language"
   | "responseLanguage"
   | "codeBlockTheme"
   | "codeBlockShowLineNumbers"
   | "codeBlockWrapLongLines"
   | "updateTheme"
+  | "updateColorMode"
   | "updateLanguage"
   | "updateResponseLanguage"
   | "updateCodeBlockTheme"
@@ -26,12 +28,14 @@ export function UiSettingsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<UiSettingsSlice>(
     () => ({
       theme: source.theme,
+      colorMode: source.colorMode,
       language: source.language,
       responseLanguage: source.responseLanguage,
       codeBlockTheme: source.codeBlockTheme,
       codeBlockShowLineNumbers: source.codeBlockShowLineNumbers,
       codeBlockWrapLongLines: source.codeBlockWrapLongLines,
       updateTheme: source.updateTheme,
+      updateColorMode: source.updateColorMode,
       updateLanguage: source.updateLanguage,
       updateResponseLanguage: source.updateResponseLanguage,
       updateCodeBlockTheme: source.updateCodeBlockTheme,
@@ -40,12 +44,14 @@ export function UiSettingsProvider({ children }: { children: ReactNode }) {
     }),
     [
       source.theme,
+      source.colorMode,
       source.language,
       source.responseLanguage,
       source.codeBlockTheme,
       source.codeBlockShowLineNumbers,
       source.codeBlockWrapLongLines,
       source.updateTheme,
+      source.updateColorMode,
       source.updateLanguage,
       source.updateResponseLanguage,
       source.updateCodeBlockTheme,

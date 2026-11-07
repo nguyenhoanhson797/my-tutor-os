@@ -46,14 +46,11 @@ export function isProductMode(): boolean {
 /** Every built-in theme id a stored preference or a settings sync may carry. */
 export const THEME_IDS: readonly Theme[] = GENERATED_THEME_IDS;
 
-/** Theme tiles the appearance picker offers, in registry order. The high-contrast
- * theme stays in the registry for a later settings/backend rollout; the shipped
- * picker offers the default theme only until the platform settings schema
- * accepts additional ids. */
+/** Theme tiles the appearance picker offers: the built-in themes, in picker order. */
 export function appearanceThemeIds(
   _productMode: boolean = isProductMode(),
 ): readonly ThemeId[] {
-  return [DEFAULT_THEME_ID];
+  return GENERATED_THEME_IDS;
 }
 
 /** Resolve any stored value to a theme that exists: a built-in or a registered runtime theme. */
@@ -166,6 +163,24 @@ export function subscribeToColorModeChanges(listener: ColorModeChangeListener): 
 export function systemPrefersDark(): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
   return window.matchMedia(SYSTEM_DARK_QUERY).matches;
+}
+
+/**
+ * Listens for OS colour-scheme changes. Returns the unsubscribe function.
+ * Safari before 14 has no MediaQueryList.addEventListener, only the deprecated
+ * addListener pair, so that pair is the fallback.
+ */
+export function subscribeToSystemScheme(listener: () => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return () => undefined;
+  }
+  const query = window.matchMedia(SYSTEM_DARK_QUERY);
+  if (typeof query.addEventListener === "function") {
+    query.addEventListener("change", listener);
+    return () => query.removeEventListener("change", listener);
+  }
+  query.addListener(listener);
+  return () => query.removeListener(listener);
 }
 
 /**

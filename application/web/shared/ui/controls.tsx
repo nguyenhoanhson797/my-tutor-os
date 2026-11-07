@@ -74,6 +74,7 @@ export function Rating({ value, count, showValue = true, className }: RatingProp
 export interface SegmentedOption<T extends string> {
   value: T;
   label: React.ReactNode;
+  disabled?: boolean;
 }
 
 export function SegmentedControl<T extends string>({
