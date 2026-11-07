@@ -97,7 +97,7 @@ export function NotificationsPage() {
       </header>
 
       {notice ? (
-        <p role="status" className="mt-3 text-sm text-success-foreground">
+        <p role="status" className="mt-3 text-sm text-success">
           {notice}
         </p>
       ) : null}

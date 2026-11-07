@@ -173,7 +173,7 @@ export function AccountPage() {
             className={`mt-3 text-sm ${
               messageKind === "alert"
                 ? "text-destructive"
-                : "text-success-foreground"
+                : "text-success"
             }`}
           >
             {message}

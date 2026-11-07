@@ -436,7 +436,7 @@ export function PlannerPage() {
       </header>
 
       {notice ? (
-        <p role="status" className="mt-3 text-sm text-success-foreground">
+        <p role="status" className="mt-3 text-sm text-success">
           {notice}
         </p>
       ) : null}
@@ -602,7 +602,7 @@ export function PlannerPage() {
                     </details>
                   ) : null}
                   {plan.schedule.unscheduled.map(item => (
-                    <p key={item.lesson_id} className="mt-1 text-xs text-warning-foreground">
+                    <p key={item.lesson_id} className="mt-1 text-xs text-warning">
                       {t("Unscheduled lesson: {{reason}}", { reason: item.reason })}
                     </p>
                   ))}
