@@ -42,11 +42,15 @@
   transform: translate(var(--control-lift), var(--control-lift));
 }
 
+/*
+ * antd 6.6.8 draws a select's outlined box on its root (.ant-select), and an InputNumber's on
+ * .ant-input-number (its prefix is a child). No antd source emits an affix-wrapper class for
+ * InputNumber, so none is targeted here.
+ */
 .ant-input:not(.ant-input-affix-wrapper .ant-input),
 .ant-input-affix-wrapper,
 .ant-input-number,
-.ant-input-number-affix-wrapper,
-.ant-select-selector {
+.ant-select {
   border-width: var(--border-width-control);
   border-style: solid;
   border-color: var(--color-border-control);
@@ -57,24 +61,24 @@
 .ant-input:not(.ant-input-affix-wrapper .ant-input):not(:disabled):not(:focus):hover,
 .ant-input-affix-wrapper:not(.ant-input-affix-wrapper-disabled):not(.ant-input-affix-wrapper-focused):hover,
 .ant-input-number:not(.ant-input-number-disabled):not(.ant-input-number-focused):hover,
-.ant-input-number-affix-wrapper:not(.ant-input-number-affix-wrapper-disabled):not(.ant-input-number-affix-wrapper-focused):hover,
-.ant-select:not(.ant-select-disabled):not(.ant-select-focused) .ant-select-selector:hover {
+.ant-select:not(.ant-select-disabled):not(.ant-select-focused):hover {
   box-shadow: var(--shadow-control-hover);
   transform: translate(calc(var(--control-lift) * -1), calc(var(--control-lift) * -1));
 }
 .ant-input:not(.ant-input-affix-wrapper .ant-input):hover,
 .ant-input-affix-wrapper:hover,
 .ant-input-number:hover,
-.ant-input-number-affix-wrapper:hover,
-.ant-select:not(.ant-select-disabled):hover .ant-select-selector {
+.ant-select:not(.ant-select-disabled):not(.ant-select-focused):hover {
   border-color: var(--color-border-strong);
 }
-/* Focus rules carry one more class than the hover rules, so focus still shows while hovered. */
+/*
+ * Focus rules carry one more class than the hover rules, so focus still shows while hovered.
+ * A select has no such margin, so its hover rules exclude the focused state instead.
+ */
 .ant-input:not(.ant-input-affix-wrapper .ant-input):focus,
 .ant-input-affix-wrapper.ant-input-affix-wrapper-focused,
 .ant-input-number.ant-input-number-focused,
-.ant-input-number-affix-wrapper.ant-input-number-affix-wrapper-focused,
-.ant-select.ant-select-focused .ant-select-selector {
+.ant-select.ant-select-focused {
   border-color: var(--color-focus-ring);
   box-shadow: var(--shadow-focus);
 }
@@ -87,11 +91,12 @@
   box-shadow: var(--shadow-card);
 }
 
-.ant-modal-content,
-.ant-drawer-content {
+/* antd 6.6.8 renders the modal box as .ant-modal-container and the drawer panel as .ant-drawer-section. */
+.ant-modal-container,
+.ant-drawer-section {
   border-radius: var(--radius-card);
 }
-.ant-modal-content {
+.ant-modal-container {
   box-shadow: var(--shadow-popover);
 }
 .ant-dropdown-menu {

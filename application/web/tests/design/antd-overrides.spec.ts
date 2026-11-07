@@ -56,7 +56,7 @@ describe("antd overrides draw theme shape and brand roles", () => {
     expect(declarationsFor(".ant-input:not(.ant-input-affix-wrapper .ant-input)")).toMatch(
       /border-radius:\s*var\(--radius-control\)/,
     );
-    expect(declarationsFor(".ant-modal-content")).toMatch(/box-shadow:\s*var\(--shadow-popover\)/);
+    expect(declarationsFor(".ant-modal-container")).toMatch(/box-shadow:\s*var\(--shadow-popover\)/);
     expect(declarationsFor(".ant-dropdown-menu")).toMatch(/box-shadow:\s*var\(--shadow-popover\)/);
   });
 
