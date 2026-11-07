@@ -175,3 +175,30 @@ describe("dead antd selectors are gone", () => {
     }
   });
 });
+
+describe("filled and outline hovers follow antd's variant rules", () => {
+  it("a filled primary button's hover edge follows its hover fill, unless the theme names a filled edge", () => {
+    expect(declarationsFor(".ant-btn-primary:not(.ant-btn-dangerous):not(:disabled):hover")).toMatch(
+      /border-color:\s*var\(--color-border-control-filled, var\(--color-brand-hover\)\)/,
+    );
+    expect(declarationsFor(".ant-btn-primary.ant-btn-dangerous:not(:disabled):hover")).toMatch(
+      /border-color:\s*var\(--color-border-control-filled, color-mix\(in srgb, var\(--color-danger\) 88%, black\)\)/,
+    );
+  });
+
+  it("the outline primary hover edge is brand-hover, and its text is the derived hover-text role", () => {
+    const body = declarationsFor(".mt-btn-outline-primary.ant-btn:not(:disabled):hover");
+    expect(body).toMatch(/border-color:\s*var\(--color-brand-hover\)/);
+    expect(body).toMatch(/color:\s*var\(--color-brand-hover-text\)/);
+  });
+});
+
+describe("control transitions keep antd's colour fades", () => {
+  it("the resting button and input transitions cover background, border, colour, shadow and lift", () => {
+    // Whitespace-tolerant: the declaration is wrapped across lines in the stylesheet.
+    const expected =
+      /transition:\s*background-color var\(--motion-fast\),\s*border-color var\(--motion-fast\),\s*color var\(--motion-fast\),\s*box-shadow var\(--motion-fast\),\s*transform var\(--motion-fast\)/;
+    expect(declarationsFor(":where(.ant-btn:not(.ant-btn-text):not(.ant-btn-link))")).toMatch(expected);
+    expect(declarationsFor(".ant-input:not(.ant-input-affix-wrapper .ant-input)")).toMatch(expected);
+  });
+});

@@ -25,7 +25,9 @@
   border-style: solid;
   border-color: var(--color-border-control);
   box-shadow: var(--shadow-control);
-  transition: box-shadow var(--motion-fast), transform var(--motion-fast);
+  /* Lists antd's colour fades too: antd's own transition is `all`, which these rules replace. */
+  transition: background-color var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast),
+    box-shadow var(--motion-fast), transform var(--motion-fast);
 }
 
 /*
@@ -56,7 +58,8 @@
   border-color: var(--color-border-control);
   border-radius: var(--radius-control);
   box-shadow: var(--shadow-control);
-  transition: box-shadow var(--motion-fast), transform var(--motion-fast);
+  transition: background-color var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast),
+    box-shadow var(--motion-fast), transform var(--motion-fast);
 }
 .ant-input:not(.ant-input-affix-wrapper .ant-input):not(:disabled):not(:focus):hover,
 .ant-input-affix-wrapper:not(.ant-input-affix-wrapper-disabled):not(.ant-input-affix-wrapper-focused):hover,
@@ -116,6 +119,13 @@
 }
 .ant-btn-primary.ant-btn-dangerous:not(:disabled) {
   border-color: var(--color-border-control-filled, var(--color-danger));
+}
+/* On hover the edge follows the fill's hover colour, as antd's solid variant does. Pop keeps its ink edge. */
+.ant-btn-primary:not(.ant-btn-dangerous):not(:disabled):hover {
+  border-color: var(--color-border-control-filled, var(--color-brand-hover));
+}
+.ant-btn-primary.ant-btn-dangerous:not(:disabled):hover {
+  border-color: var(--color-border-control-filled, color-mix(in srgb, var(--color-danger) 88%, black));
 }
 
 .mt-btn-ink.ant-btn:not(:disabled) {
@@ -179,10 +189,11 @@
   border-color: var(--color-brand-text);
   color: var(--color-brand-text);
 }
+/* Hover edge is the brand hover colour. Hover text is brand-hover where that reads at 4.5:1, else brand text. */
 .mt-btn-outline-primary.ant-btn:not(:disabled):hover {
   background: var(--color-brand-soft);
-  border-color: var(--color-brand-text);
-  color: var(--color-brand-text);
+  border-color: var(--color-brand-hover);
+  color: var(--color-brand-hover-text);
 }
 
 .mt-btn-danger.ant-btn:not(:disabled) {

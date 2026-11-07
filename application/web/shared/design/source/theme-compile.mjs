@@ -197,7 +197,24 @@ export function compileModeVars(theme, mode) {
   }
   vars["--gradient-hero"] = gradientCss(source.gradients.hero);
   vars["--gradient-brand"] = gradientCss(source.gradients.brand);
+  vars["--color-brand-hover-text"] = `var(${SEMANTIC_ROLES[outlineHoverTextRole(source.roles)]})`;
   return vars;
+}
+
+/** The backgrounds an outline primary button's hover text sits on: its surface, the canvas and its brand tint. */
+const OUTLINE_HOVER_BACKGROUNDS = ["surface", "canvas", "brandSoft"];
+
+/**
+ * The role an outline primary button's hover text takes. brandHover (the base hover colour)
+ * is used only where it reads at 4.5:1 on every background in OUTLINE_HOVER_BACKGROUNDS;
+ * elsewhere the text takes brandText, which the validator keeps readable.
+ *
+ * @param {Record<string, string>} roles the roles for one mode
+ * @returns {"brandHover" | "brandText"}
+ */
+function outlineHoverTextRole(roles) {
+  const readable = OUTLINE_HOVER_BACKGROUNDS.every(bg => contrastRatio(roles.brandHover, roles[bg]) >= 4.5);
+  return readable ? "brandHover" : "brandText";
 }
 
 /** A role colour as a concrete value for antd, which cannot read CSS variables. */
