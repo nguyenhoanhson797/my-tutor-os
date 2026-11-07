@@ -1,0 +1,200 @@
+{
+  "name": "move_block from Integers to index 0 of Fractions",
+  "input": {
+    "title": "Algebra",
+    "modules": [
+      {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "title": "Numbers",
+        "position": 0,
+        "lessons": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "title": "Integers",
+            "position": 0,
+            "blocks": [
+              {
+                "id": "30000000-0000-4000-8000-000000000001",
+                "type": "rich_text",
+                "schemaVersion": 1,
+                "data": {
+                  "markdown": "Integers are whole numbers."
+                }
+              },
+              {
+                "id": "30000000-0000-4000-8000-000000000002",
+                "type": "quiz.true_false",
+                "schemaVersion": 1,
+                "data": {
+                  "prompt": "Is 2 an integer?",
+                  "answer": {
+                    "value": true
+                  },
+                  "explanation": "Two is a counting number."
+                }
+              }
+            ]
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "title": "Fractions",
+            "position": 1,
+            "blocks": [
+              {
+                "id": "30000000-0000-4000-8000-000000000003",
+                "type": "heading",
+                "schemaVersion": 1,
+                "data": {
+                  "text": "Fractions",
+                  "level": 2
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000002",
+        "title": "Geometry",
+        "position": 1,
+        "lessons": [
+          {
+            "id": "20000000-0000-4000-8000-000000000003",
+            "title": "Angles",
+            "position": 0,
+            "blocks": [
+              {
+                "id": "30000000-0000-4000-8000-000000000004",
+                "type": "rich_text",
+                "schemaVersion": 1,
+                "data": {
+                  "markdown": "An angle is formed by two rays."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "ops": [
+    {
+      "op": "move_block",
+      "id": "30000000-0000-4000-8000-000000000001",
+      "lesson_id": "20000000-0000-4000-8000-000000000002",
+      "index": 0
+    }
+  ],
+  "expected": {
+    "objectives": [],
+    "prerequisites": [],
+    "title": "Algebra",
+    "description": "",
+    "topic": "",
+    "level": "beginner",
+    "language": "en",
+    "visibility": "private",
+    "modules": [
+      {
+        "objectives": [],
+        "prerequisites": [],
+        "id": "10000000-0000-4000-8000-000000000001",
+        "title": "Numbers",
+        "position": 0,
+        "lessons": [
+          {
+            "objectives": [],
+            "prerequisites": [],
+            "id": "20000000-0000-4000-8000-000000000001",
+            "title": "Integers",
+            "position": 0,
+            "topics": [],
+            "blocks": [
+              {
+                "id": "30000000-0000-4000-8000-000000000002",
+                "type": "quiz.true_false",
+                "schemaVersion": 1,
+                "data": {
+                  "prompt": "Is 2 an integer?",
+                  "explanation": "Two is a counting number.",
+                  "answer": {
+                    "value": true
+                  }
+                },
+                "visibility": "learner"
+              }
+            ]
+          },
+          {
+            "objectives": [],
+            "prerequisites": [],
+            "id": "20000000-0000-4000-8000-000000000002",
+            "title": "Fractions",
+            "position": 1,
+            "topics": [],
+            "blocks": [
+              {
+                "id": "30000000-0000-4000-8000-000000000001",
+                "type": "rich_text",
+                "schemaVersion": 1,
+                "data": {
+                  "markdown": "Integers are whole numbers."
+                },
+                "visibility": "learner"
+              },
+              {
+                "id": "30000000-0000-4000-8000-000000000003",
+                "type": "heading",
+                "schemaVersion": 1,
+                "data": {
+                  "text": "Fractions",
+                  "level": 2
+                },
+                "visibility": "learner"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "objectives": [],
+        "prerequisites": [],
+        "id": "10000000-0000-4000-8000-000000000002",
+        "title": "Geometry",
+        "position": 1,
+        "lessons": [
+          {
+            "objectives": [],
+            "prerequisites": [],
+            "id": "20000000-0000-4000-8000-000000000003",
+            "title": "Angles",
+            "position": 0,
+            "topics": [],
+            "blocks": [
+              {
+                "id": "30000000-0000-4000-8000-000000000004",
+                "type": "rich_text",
+                "schemaVersion": 1,
+                "data": {
+                  "markdown": "An angle is formed by two rays."
+                },
+                "visibility": "learner"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "license": {
+      "id": "all-rights-reserved",
+      "attribution": [],
+      "allow_edit": true,
+      "allow_remix": false,
+      "allow_export": false
+    },
+    "assessment_policy": {
+      "max_attempts": 3,
+      "feedback": "immediate"
+    }
+  }
+}

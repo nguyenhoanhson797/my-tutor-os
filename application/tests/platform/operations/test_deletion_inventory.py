@@ -1,0 +1,251 @@
+"""Account deletion reaches agent events and locks the user row before memberships."""
+
+from datetime import timedelta
+import importlib
+import pkgutil
+from uuid import uuid4
+
+from sqlalchemy import event, select
+
+import mytutoros.platform as platform_package
+from mytutoros.platform.agent.events import AgentEvent
+from mytutoros.platform.agent.models import AgentTask
+from mytutoros.platform.context import ActorContext
+from mytutoros.platform.courses.models import CourseDraft
+from mytutoros.platform.database import Base
+from mytutoros.platform.identity.models import ExternalIdentity, User, utcnow
+from mytutoros.platform.identity.service import signup
+from mytutoros.platform.jobs.models import Job
+from mytutoros.platform.memory.models import MemoryConsolidation, MemoryNote
+from mytutoros.platform.operations.inventory import (
+    DIRECT,
+    ENROLLMENT_CHILDREN,
+    EXEMPT,
+    PENDING_DECISION,
+    RECONCILED,
+    TASK_CHILDREN,
+)
+from mytutoros.platform.operations.ledger import DeletionLedger
+from mytutoros.platform.operations.models import LifecycleState
+from mytutoros.platform.operations.service import LifecycleCoordinator
+from mytutoros.platform.operations.workspace import DisposableCaches, WorkspaceLifecycle
+from mytutoros.platform.sharing.models import CourseInvite
+
+
+class _Storage:
+    def delete(self, key):
+        raise AssertionError("No synthetic assets exist")
+
+
+def _coordinator(tmp_path):
+    path = tmp_path / "external-ledger.jsonl"
+    path.touch()
+    return LifecycleCoordinator(
+        DeletionLedger(path),
+        WorkspaceLifecycle(tmp_path / "upstream"),
+        _Storage(),
+        DisposableCaches(),
+    )
+
+
+def _subject_with_agent_event(pg_factory):
+    with pg_factory() as session, session.begin():
+        LifecycleState.__table__.create(session.connection(), checkfirst=True)
+        AgentTask.__table__.create(session.connection(), checkfirst=True)
+        AgentEvent.__table__.create(session.connection(), checkfirst=True)
+        user, tenant = signup(session, "events@test.invalid", "synthetic-password-123", "Synthetic")
+        job = Job(
+            tenant_id=tenant.id,
+            actor_id=user.id,
+            session_id=uuid4(),
+            kind="agent.tutor",
+            resource_kind="agent_task",
+            resource_id=uuid4(),
+            resource_tenant_id=tenant.id,
+            idempotency_key=uuid4().hex,
+            request_digest="0" * 64,
+        )
+        session.add(job)
+        session.flush()
+        task = AgentTask(
+            tenant_id=tenant.id,
+            user_id=user.id,
+            job_id=job.id,
+            task_type="tutor",
+            inputs={},
+        )
+        session.add(task)
+        session.flush()
+        session.add(AgentEvent(task_id=task.id, seq=1, type="status", payload={}))
+        session.flush()
+        return ActorContext(user.id, tenant.id, uuid4(), frozenset({"owner"}))
+
+
+def test_deleting_subject_with_agent_events_removes_them(pg_factory, tmp_path):
+    service = _coordinator(tmp_path)
+    actor = _subject_with_agent_event(pg_factory)
+    with pg_factory() as session, session.begin():
+        service.delete(session, actor)
+    with pg_factory() as session:
+        assert session.scalars(select(AgentEvent)).all() == []
+        assert session.scalars(select(AgentTask)).all() == []
+
+
+def test_deleting_subject_removes_memory_notes_and_consolidation_rows(pg_factory, tmp_path):
+    service = _coordinator(tmp_path)
+    actor = _subject_with_agent_event(pg_factory)
+    other = uuid4()
+    with pg_factory() as session, session.begin():
+        MemoryNote.__table__.create(session.connection(), checkfirst=True)
+        MemoryConsolidation.__table__.create(session.connection(), checkfirst=True)
+        for owner in (actor.user_id, other):
+            session.add(
+                MemoryNote(
+                    tenant_id=actor.tenant_id,
+                    user_id=owner,
+                    enrollment_id=uuid4(),
+                    text="A note",
+                    sources=[],
+                )
+            )
+            session.add(
+                MemoryConsolidation(
+                    tenant_id=actor.tenant_id, user_id=owner, day=utcnow().date(), state="done"
+                )
+            )
+    with pg_factory() as session, session.begin():
+        service.delete(session, actor)
+    with pg_factory() as session:
+        assert [row.user_id for row in session.scalars(select(MemoryNote))] == [other]
+        assert [row.user_id for row in session.scalars(select(MemoryConsolidation))] == [other]
+
+
+def test_user_row_is_locked_before_membership_rows(pg_factory, tmp_path):
+    service = _coordinator(tmp_path)
+    actor = _subject_with_agent_event(pg_factory)
+    statements = []
+
+    def record(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    with pg_factory() as session:
+        engine = session.get_bind()
+        event.listen(engine, "before_cursor_execute", record)
+        try:
+            service.delete(session, actor)
+        finally:
+            event.remove(engine, "before_cursor_execute", record)
+            session.rollback()
+    locks = [
+        " ".join(statement.split()) for statement in statements if "FOR UPDATE" in statement.upper()
+    ]
+    user_lock = next((i for i, sql in enumerate(locks) if "FROM platform_users" in sql), None)
+    membership_lock = next(
+        (i for i, sql in enumerate(locks) if "FROM platform_memberships" in sql), None
+    )
+    assert user_lock is not None and membership_lock is not None, locks
+    assert user_lock < membership_lock, locks
+
+
+def _signed_up(pg_factory, email):
+    with pg_factory() as session, session.begin():
+        LifecycleState.__table__.create(session.connection(), checkfirst=True)
+        user, tenant = signup(session, email, "synthetic-password-123", "Synthetic")
+        return ActorContext(user.id, tenant.id, uuid4(), frozenset({"owner"}))
+
+
+def test_deleting_subject_removes_linked_external_identities(pg_factory, tmp_path):
+    service = _coordinator(tmp_path)
+    actor = _signed_up(pg_factory, "linked@test.invalid")
+    with pg_factory() as session, session.begin():
+        ExternalIdentity.__table__.create(session.connection(), checkfirst=True)
+        session.add(
+            ExternalIdentity(
+                user_id=actor.user_id,
+                provider="google",
+                subject=uuid4().hex,
+                email_at_link="linked@test.invalid",
+            )
+        )
+    with pg_factory() as session, session.begin():
+        service.delete(session, actor)
+    with pg_factory() as session:
+        remaining = session.scalars(
+            select(ExternalIdentity).where(ExternalIdentity.user_id == actor.user_id)
+        ).all()
+        assert remaining == []
+
+
+def test_deleting_subject_removes_invites_they_sent_or_received(pg_factory, tmp_path):
+    service = _coordinator(tmp_path)
+    actor = _signed_up(pg_factory, "inviter@test.invalid")
+    with pg_factory() as session, session.begin():
+        CourseDraft.__table__.create(session.connection(), checkfirst=True)
+        CourseInvite.__table__.create(session.connection(), checkfirst=True)
+        other, _ = signup(session, "other@test.invalid", "synthetic-password-123", "Other")
+        course = CourseDraft(
+            tenant_id=actor.tenant_id,
+            owner_id=actor.user_id,
+            title="Synthetic",
+            content={"modules": []},
+        )
+        session.add(course)
+        session.flush()
+        shared = {
+            "course_id": course.id,
+            "source_tenant_id": actor.tenant_id,
+            "actions": ["read"],
+            "expires_at": utcnow() + timedelta(days=1),
+        }
+        session.add_all(
+            [
+                CourseInvite(created_by=actor.user_id, invited_email="a@test.invalid", **shared),
+                CourseInvite(created_by=other.id, invited_email="inviter@test.invalid", **shared),
+                CourseInvite(created_by=other.id, invited_email="unrelated@test.invalid", **shared),
+            ]
+        )
+    with pg_factory() as session, session.begin():
+        service.delete(session, actor)
+    with pg_factory() as session:
+        remaining = [invite.invited_email for invite in session.scalars(select(CourseInvite))]
+        assert remaining == ["unrelated@test.invalid"]
+
+
+def test_deleting_subject_replaces_email_with_placeholder(pg_factory, tmp_path):
+    service = _coordinator(tmp_path)
+    email = "tombstone@test.invalid"
+    actor = _signed_up(pg_factory, email)
+    with pg_factory() as session, session.begin():
+        service.delete(session, actor)
+    with pg_factory() as session:
+        assert session.get(User, actor.user_id).email == f"deleted-{actor.user_id}@invalid.local"
+        assert session.scalars(select(User).where(User.email == email)).all() == []
+
+
+def _platform_metadata():
+    for module in pkgutil.walk_packages(platform_package.__path__, "mytutoros.platform."):
+        importlib.import_module(module.name)
+    return Base.metadata
+
+
+def test_every_table_referencing_a_user_is_reconciled_or_listed():
+    metadata = _platform_metadata()
+    parents = {
+        table.name: {foreign_key.column.table.name for foreign_key in table.foreign_keys}
+        for table in metadata.sorted_tables
+    }
+    # Tables that reference users, directly or through another such table.
+    reached = {"platform_users"}
+    changed = True
+    while changed:
+        changed = False
+        for name, references in parents.items():
+            if name not in reached and references & reached:
+                reached.add(name)
+                changed = True
+    reached.discard("platform_users")
+    listed = set(DIRECT) | set(ENROLLMENT_CHILDREN) | set(TASK_CHILDREN) | set(RECONCILED)
+    unlisted = reached - listed - set(EXEMPT) - set(PENDING_DECISION)
+    assert sorted(unlisted) == [], "Add to deletion or to EXEMPT/PENDING_DECISION with a reason"
+    stale = (set(EXEMPT) | set(PENDING_DECISION)) - reached
+    assert sorted(stale) == [], "Remove names that no longer reference users"

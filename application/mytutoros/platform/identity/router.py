@@ -1,0 +1,429 @@
+import asyncio
+import hmac
+import secrets
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Request, Response
+from fastapi.responses import RedirectResponse
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+
+from mytutoros.platform import challenge
+from mytutoros.platform.clientip import client_ip
+from mytutoros.platform.dependencies import check_csrf, get_session, require_actor
+from mytutoros.platform.errors import PlatformError
+from mytutoros.platform.identity import google
+from mytutoros.platform.identity.models import Membership, Tenant, User, utcnow
+from mytutoros.platform.identity.security import digest
+from mytutoros.platform.identity.service import (
+    OPERATOR_PERMISSIONS,
+    authenticate,
+    consume_identity_token,
+    create_session,
+    issue_identity_token,
+    load_session,
+    signup,
+)
+from mytutoros.platform.ratelimit import (
+    SIGN_IN_FAILURES_BEFORE_LOCK,
+    enforce,
+    lock_seconds,
+)
+
+router = APIRouter()
+
+HOUR = 3600
+SIGN_IN_WINDOW = 15 * 60
+
+
+def _enforce_limits(request, *limits):
+    limiter = request.app.state.rate_limiter
+    if limiter is None:
+        raise PlatformError("service_unavailable", "Rate limit store unavailable")
+    for key, limit, window in limits:
+        enforce(limiter, key, limit, window)
+
+
+def _client_ip(request):
+    return client_ip(request)
+
+
+class Credentials(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: str = Field(max_length=320)
+    password: str = Field(max_length=1024)
+
+
+class Signup(Credentials):
+    display_name: str = Field(min_length=1, max_length=120)
+    challenge_token: str | None = Field(default=None, max_length=2048)
+
+
+class TokenRequest(BaseModel):
+    token: str = Field(max_length=128)
+
+
+class Recovery(TokenRequest):
+    password: str = Field(min_length=12, max_length=1024)
+
+
+class EmailRequest(BaseModel):
+    email: str = Field(max_length=320)
+
+
+class WorkspaceRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    kind: str = "organization"
+
+
+class WorkspaceSwitch(BaseModel):
+    tenant_id: UUID
+
+
+def session_view(session, record):
+    user = session.get(User, record.user_id) if record.user_id else None
+    if user and (user.disabled or user.deleted_at):
+        raise PlatformError("unauthenticated")
+    ledger = session.info.get("deletion_ledger")
+    if user and ledger is not None and ledger.contains(user.id):
+        raise PlatformError("unauthenticated")
+    memberships = (
+        session.execute(
+            select(Membership, Tenant)
+            .join(Tenant, Tenant.id == Membership.tenant_id)
+            .where(Membership.user_id == record.user_id, Membership.revoked_at.is_(None))
+        ).all()
+        if user
+        else []
+    )
+    tenant = next((tenant for member, tenant in memberships if tenant.id == record.tenant_id), None)
+    return dict(
+        user=dict(
+            id=str(user.id),
+            email=user.email,
+            display_name=user.display_name,
+            email_verified=user.email_verified,
+        )
+        if user
+        else None,
+        tenant=dict(id=str(tenant.id), name=tenant.name, kind=tenant.kind) if tenant else None,
+        memberships=[
+            dict(tenant_id=str(tenant.id), name=tenant.name, role=member.role)
+            for member, tenant in memberships
+        ],
+        # Same rule as actor_for_user and admin.service.require_operator: operator flag plus an
+        # active membership in the session's tenant. Anyone else gets an empty list.
+        permissions=sorted(OPERATOR_PERMISSIONS) if user and user.is_operator and tenant else [],
+        csrf_token=record.csrf_token,
+    )
+
+
+def set_cookie(response, request, token):
+    response.set_cookie(
+        "mt_session",
+        token,
+        httponly=True,
+        secure=not request.app.state.settings.insecure_loopback_cookies,
+        samesite="lax",
+        path="/",
+        max_age=86400,
+    )
+    response.headers["Cache-Control"] = "no-store"
+
+
+@router.get("/auth/session")
+def current_session(request: Request, response: Response, session=Depends(get_session)):
+    try:
+        record = load_session(session, request.cookies.get("mt_session"))
+    except PlatformError:
+        # Every session row needs a bound: count only creations, never reuse of a live session.
+        _enforce_limits(
+            request,
+            (
+                f"anon-session:{_client_ip(request)}",
+                request.app.state.settings.anonymous_sessions_per_hour,
+                HOUR,
+            ),
+        )
+        record, token = create_session(session)
+        set_cookie(response, request, token)
+    response.headers["Cache-Control"] = "no-store"
+    if record.user_id and request.headers.get("x-tenant-id"):
+        from mytutoros.platform.identity.service import actor_for_user
+
+        try:
+            selected = UUID(request.headers["x-tenant-id"])
+        except ValueError as exc:
+            raise PlatformError("validation_error") from exc
+        actor_for_user(session, record.user_id, selected, record.id)
+        return session_view(session, AuthSessionView(record, selected))
+    return session_view(session, record)
+
+
+class AuthSessionView:
+    def __init__(self, record, tenant_id):
+        self.user_id, self.tenant_id, self.csrf_token = record.user_id, tenant_id, record.csrf_token
+
+
+def establish(request, response, session, user, tenant):
+    old = load_session(session, request.cookies.get("mt_session"))
+    old.revoked_at = utcnow()
+    record, token = create_session(session, user, tenant)
+    set_cookie(response, request, token)
+    return session_view(session, record)
+
+
+@router.post("/auth/signup", status_code=201)
+def signup_route(body: Signup, request: Request, response: Response, session=Depends(get_session)):
+    check_csrf(request, session)
+    _enforce_limits(request, (f"signup-ip:{_client_ip(request)}", 5, HOUR))
+    settings = request.app.state.settings
+    if settings.signup_challenge == "turnstile":
+        passed = asyncio.run(
+            challenge.verify_turnstile(body.challenge_token or "", _client_ip(request), settings)
+        )
+        if not passed:
+            raise PlatformError("challenge_failed", "Sign-up challenge failed", status_code=403)
+    account, tenant = signup(session, body.email, body.password, body.display_name)
+    adapter_configured = getattr(request.app.state, "email_adapter", None) is not None
+    if tenant is None:
+        # The address is taken: tell its owner. The caller gets no account either way.
+        if adapter_configured:
+            send_identity_email(request, account, None, "already_registered")
+    elif adapter_configured:
+        send_identity_email(
+            request, account, issue_identity_token(session, account, "verification"), "verification"
+        )
+    # Sign-up never authenticates, so GET /auth/session cannot reveal whether the address exists.
+    view = establish(request, response, session, None, None)
+    return {"status": "check_email", "csrf_token": view["csrf_token"]}
+
+
+@router.post("/auth/login")
+def login_route(
+    body: Credentials, request: Request, response: Response, session=Depends(get_session)
+):
+    check_csrf(request, session)
+    email_key = digest(body.email.strip().casefold())
+    _enforce_limits(request, (f"login-ip:{_client_ip(request)}", 10, SIGN_IN_WINDOW))
+    # Every attempt, correct or not, is refused during a lock. Refused attempts are not counted.
+    limiter = request.app.state.rate_limiter
+    fail_key, lock_key = f"signin-fail:{email_key}", f"signin-lock:{email_key}"
+    locked_for = limiter.lock_remaining(lock_key)
+    if locked_for:
+        raise _sign_in_locked(locked_for)
+    try:
+        user, tenant = authenticate(session, body.email, body.password)
+    except PlatformError as exc:
+        if exc.code != "unauthenticated":
+            raise
+        # Only wrong passwords count. The eleventh one starts a lock that doubles up to 30 seconds.
+        failures = limiter.count_failure(fail_key, SIGN_IN_WINDOW)
+        if failures <= SIGN_IN_FAILURES_BEFORE_LOCK:
+            raise
+        delay = lock_seconds(failures)
+        limiter.start_lock(lock_key, delay)
+        raise _sign_in_locked(delay) from exc
+    limiter.clear(fail_key, lock_key)
+    return establish(request, response, session, user, tenant)
+
+
+def _sign_in_locked(seconds):
+    return PlatformError(
+        "rate_limited",
+        "Too many attempts. Try again later.",
+        details={"retry_after_seconds": seconds},
+    )
+
+
+@router.post("/auth/logout", status_code=204)
+def logout(request: Request, session=Depends(get_session), actor=Depends(require_actor)):
+    load_session(session, request.cookies.get("mt_session")).revoked_at = utcnow()
+    response = Response(status_code=204)
+    response.delete_cookie(
+        "mt_session",
+        path="/",
+        httponly=True,
+        secure=not request.app.state.settings.insecure_loopback_cookies,
+        samesite="lax",
+    )
+    return response
+
+
+GOOGLE_COOKIE = "mt_google"
+GOOGLE_COOKIE_PATH = "/api/v1/auth/google"
+
+
+def _google_settings(request):
+    settings = request.app.state.settings
+    if not (settings.google_client_id and settings.google_client_secret and settings.signing_key):
+        raise PlatformError("service_unavailable", "Google sign-in is not configured")
+    return settings
+
+
+def _google_redirect_uri(settings):
+    return settings.public_base_url.rstrip("/") + "/api/v1/auth/google/callback"
+
+
+@router.get("/auth/google/start")
+def google_start(request: Request):
+    settings = _google_settings(request)
+    discovery = google.fetch_discovery()
+    state, nonce = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+    verifier, challenge = google.new_pkce_pair()
+    url = google.authorization_url(
+        discovery, settings, state, nonce, challenge, _google_redirect_uri(settings)
+    )
+    response = RedirectResponse(url, status_code=302)
+    response.set_cookie(
+        GOOGLE_COOKIE,
+        google.seal_state(state, nonce, verifier, settings.signing_key),
+        max_age=google.STATE_TTL_SECONDS,
+        httponly=True,
+        secure=not settings.insecure_loopback_cookies,
+        samesite="lax",
+        path=GOOGLE_COOKIE_PATH,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@router.get("/auth/google/callback")
+def google_callback(
+    request: Request, code: str = "", state: str = "", session=Depends(get_session)
+):
+    settings = _google_settings(request)
+    sealed = google.open_state(request.cookies.get(GOOGLE_COOKIE), settings.signing_key)
+    if sealed is None or not code or not hmac.compare_digest(sealed["state"], state):
+        raise PlatformError("invalid_state", "Sign-in expired or invalid. Start again.", 400)
+    discovery = google.fetch_discovery()
+    tokens = google.exchange_code(
+        discovery, settings, code, sealed["verifier"], _google_redirect_uri(settings)
+    )
+    claims = google.verify_id_token(
+        tokens.get("id_token", ""),
+        google.fetch_jwks(discovery),
+        settings.google_client_id,
+        sealed["nonce"],
+    )
+    if claims.get("email_verified") is not True:
+        raise PlatformError(
+            "google_email_unverified", "Google account email is not verified", status_code=403
+        )
+    user, tenant = google.sign_in_user(session, claims)
+    response = RedirectResponse(settings.public_base_url.rstrip("/") + "/", status_code=302)
+    old = request.cookies.get("mt_session")
+    if old:
+        try:
+            load_session(session, old).revoked_at = utcnow()
+        except PlatformError:
+            pass
+    record, token = create_session(session, user, tenant)
+    set_cookie(response, request, token)
+    response.delete_cookie(GOOGLE_COOKIE, path=GOOGLE_COOKIE_PATH)
+    return response
+
+
+def send_identity_email(request, user, token, purpose):
+    adapter = getattr(request.app.state, "email_adapter", None)
+    if adapter is None:
+        raise PlatformError("service_unavailable", "Local email adapter is not configured")
+    adapter.send(user.email, purpose, token)
+
+
+@router.post("/auth/verification/request", status_code=202)
+def verify_request(request: Request, session=Depends(get_session), actor=Depends(require_actor)):
+    _enforce_limits(request, (f"verify:{actor.user_id}", 3, HOUR))
+    user = session.get(User, actor.user_id)
+    send_identity_email(
+        request, user, issue_identity_token(session, user, "verification"), "verification"
+    )
+    return {"status": "accepted"}
+
+
+@router.post("/auth/verification/confirm")
+def verify_confirm(body: TokenRequest, request: Request, session=Depends(get_session)):
+    check_csrf(request, session)
+    consume_identity_token(session, body.token, "verification")
+    return {"status": "verified"}
+
+
+@router.post("/auth/recovery/request", status_code=202)
+def recovery_request(body: EmailRequest, request: Request, session=Depends(get_session)):
+    check_csrf(request, session)
+    if getattr(request.app.state, "email_adapter", None) is None:
+        raise PlatformError("service_unavailable", "Local email adapter is not configured")
+    _enforce_limits(request, (f"recovery:{digest(body.email.strip().casefold())}", 5, HOUR))
+    user = session.scalar(
+        select(User).where(
+            User.email == body.email.strip().casefold(),
+            User.deleted_at.is_(None),
+            User.disabled.is_(False),
+        )
+    )
+    if user:
+        send_identity_email(
+            request, user, issue_identity_token(session, user, "recovery"), "recovery"
+        )
+    return {"status": "accepted"}
+
+
+@router.post("/auth/recovery/confirm")
+def recovery_confirm(body: Recovery, request: Request, session=Depends(get_session)):
+    check_csrf(request, session)
+    consume_identity_token(session, body.token, "recovery", body.password)
+    return {"status": "accepted"}
+
+
+@router.get("/workspaces")
+def workspaces(session=Depends(get_session), actor=Depends(require_actor)):
+    rows = session.execute(
+        select(Membership, Tenant)
+        .join(Tenant, Tenant.id == Membership.tenant_id)
+        .where(Membership.user_id == actor.user_id, Membership.revoked_at.is_(None))
+    ).all()
+    return {
+        "items": [
+            dict(id=str(tenant.id), name=tenant.name, kind=tenant.kind, role=member.role)
+            for member, tenant in rows
+        ],
+        "next_cursor": None,
+    }
+
+
+@router.post("/workspaces", status_code=201)
+def create_workspace(
+    body: WorkspaceRequest, session=Depends(get_session), actor=Depends(require_actor)
+):
+    if body.kind != "organization":
+        raise PlatformError("validation_error")
+    tenant = Tenant(name=body.name.strip(), kind="organization")
+    session.add(tenant)
+    session.flush()
+    session.add(Membership(user_id=actor.user_id, tenant_id=tenant.id, role="owner"))
+    return dict(id=str(tenant.id), name=tenant.name, kind=tenant.kind, role="owner")
+
+
+@router.post("/workspaces/switch")
+def switch_workspace(
+    body: WorkspaceSwitch,
+    request: Request,
+    session=Depends(get_session),
+    actor=Depends(require_actor),
+):
+    membership = session.scalar(
+        select(Membership).where(
+            Membership.user_id == actor.user_id,
+            Membership.tenant_id == body.tenant_id,
+            Membership.revoked_at.is_(None),
+        )
+    )
+    if membership is None:
+        raise PlatformError("not_found")
+    record = load_session(session, request.cookies.get("mt_session"))
+    record.tenant_id = body.tenant_id
+    return session_view(session, record)
+
+
+def register(registry):
+    registry.register_domain("identity", router, {}, {})

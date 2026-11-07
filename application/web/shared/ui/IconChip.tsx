@@ -1,0 +1,62 @@
+import type { HTMLAttributes, ReactNode } from "react";
+import { cn } from "./styles";
+
+/**
+ * Tinted icon squares (mockup 2026-11-04): the 36-40px rounded chips behind
+ * lucide icons in card headers, lesson rows, quick actions and collections.
+ */
+export type IconChipTone = "neutral" | "info" | "success" | "warning" | "violet" | "rose" | "teal";
+
+export interface IconChipProps extends HTMLAttributes<HTMLSpanElement> {
+  tone?: IconChipTone;
+  size?: "sm" | "md" | "lg";
+  /**
+   * Solid saturated fill with a white glyph (the mockup's Content Blocks and
+   * collections rail). Default is the quiet tinted chip.
+   */
+  filled?: boolean;
+  children: ReactNode;
+}
+
+const toneClasses: Record<IconChipTone, string> = {
+  neutral: "bg-muted text-muted-foreground",
+  info: "bg-info-surface text-info",
+  success: "bg-success-surface text-success",
+  warning: "bg-warning-surface text-warning",
+  violet: "bg-violet-surface text-violet",
+  rose: "bg-rose-surface text-rose",
+  teal: "bg-teal-surface text-teal",
+};
+
+const filledToneClasses: Record<IconChipTone, string> = {
+  neutral: "bg-[var(--color-text-muted)] text-white",
+  info: "bg-[var(--color-brand)] text-white",
+  success: "bg-[var(--color-success)] text-white",
+  warning: "bg-[var(--color-star)] text-white",
+  violet: "bg-[var(--color-violet)] text-white",
+  rose: "bg-[var(--color-rose)] text-white",
+  teal: "bg-[var(--color-teal)] text-white",
+};
+
+const sizeClasses = {
+  sm: "h-7 w-7 rounded-lg [&>svg]:h-4 [&>svg]:w-4",
+  md: "h-9 w-9 rounded-[10px] [&>svg]:h-5 [&>svg]:w-5",
+  lg: "h-11 w-11 rounded-xl [&>svg]:h-6 [&>svg]:w-6",
+};
+
+export function IconChip({ tone = "info", size = "md", filled = false, className, children, ...props }: IconChipProps) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center",
+        filled ? filledToneClasses[tone] : toneClasses[tone],
+        sizeClasses[size],
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </span>
+  );
+}

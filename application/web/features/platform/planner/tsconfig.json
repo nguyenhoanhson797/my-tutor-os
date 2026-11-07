@@ -1,0 +1,6 @@
+{
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": { "incremental": false, "plugins": [], "types": ["node", "@testing-library/jest-dom"] },
+  "include": ["*.ts", "*.tsx", "../../../next-env.d.ts"],
+  "exclude": ["../../../node_modules"]
+}

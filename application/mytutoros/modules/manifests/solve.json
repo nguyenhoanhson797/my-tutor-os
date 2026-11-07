@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "id": "solve",
+  "distribution": "mytutoros-solve",
+  "requires": [],
+  "optional": [],
+  "paths": [
+    "mytutoros/capabilities/solve",
+    "mytutoros/tools/solve_tool.py"
+  ],
+  "capabilities": {
+    "deep_solve": {
+      "class_path": "mytutoros.capabilities.solve.capability:DeepSolveCapability",
+      "config_model": "mytutoros.runtime.request_contracts:DeepSolveRequestConfig",
+      "manifest": {
+        "name": "deep_solve",
+        "description": "Multi-step problem solving driven by the chat agent loop.",
+        "stages": [
+          "responding"
+        ],
+        "tools_used": [
+          "solve_plan",
+          "solve_finish_step",
+          "solve_replan",
+          "rag",
+          "exec",
+          "geogebra_analysis",
+          "reason"
+        ],
+        "cli_aliases": [
+          "solve"
+        ]
+      },
+      "order": 2
+    }
+  },
+  "loops": {
+    "solve": {
+      "class_path": "mytutoros.capabilities.solve.loop:SolveLoopCapability"
+    }
+  },
+  "tools": {
+    "solve_plan": {
+      "class_path": "mytutoros.capabilities.solve.tools:SolvePlanTool",
+      "order": 60
+    },
+    "solve_finish_step": {
+      "class_path": "mytutoros.capabilities.solve.tools:SolveFinishStepTool",
+      "order": 61
+    },
+    "solve_replan": {
+      "class_path": "mytutoros.capabilities.solve.tools:SolveReplanTool",
+      "order": 62
+    }
+  },
+  "routes": [],
+  "commands": [],
+  "navigation": [],
+  "services": [],
+  "requirements": [],
+  "executables": []
+}

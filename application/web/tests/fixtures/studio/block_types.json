@@ -1,0 +1,312 @@
+{
+  "input": {
+    "title": "Block types",
+    "modules": [
+      {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "title": "Module",
+        "position": 0,
+        "lessons": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "title": "Lesson",
+            "position": 0,
+            "blocks": []
+          }
+        ]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "callout",
+      "data": {
+        "markdown": "Note",
+        "variant": "info"
+      },
+      "expected": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "callout",
+        "schemaVersion": 1,
+        "data": {
+          "markdown": "Note",
+          "variant": "info"
+        },
+        "visibility": "learner"
+      }
+    },
+    {
+      "name": "image",
+      "data": {
+        "alt": "Diagram"
+      },
+      "expected": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "image",
+        "schemaVersion": 1,
+        "data": {
+          "alt": "Diagram",
+          "decorative": false
+        },
+        "visibility": "learner"
+      }
+    },
+    {
+      "name": "file_embed",
+      "data": {
+        "title": "Handout"
+      },
+      "expected": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "file_embed",
+        "schemaVersion": 1,
+        "data": {
+          "title": "Handout"
+        },
+        "visibility": "learner"
+      }
+    },
+    {
+      "name": "video",
+      "data": {
+        "title": "Lesson video",
+        "url": "https://www.youtube.com/embed/abc123"
+      },
+      "expected": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "video",
+        "schemaVersion": 1,
+        "data": {
+          "url": "https://www.youtube.com/embed/abc123",
+          "title": "Lesson video"
+        },
+        "visibility": "learner"
+      }
+    },
+    {
+      "name": "code",
+      "data": {
+        "code": "print(1)",
+        "language": "python"
+      },
+      "expected": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "code",
+        "schemaVersion": 1,
+        "data": {
+          "code": "print(1)",
+          "language": "python"
+        },
+        "visibility": "learner"
+      }
+    },
+    {
+      "name": "diagram",
+      "data": {
+        "source": "graph TD; A-->B;",
+        "format": "mermaid",
+        "alt": "Flow"
+      },
+      "expected": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "diagram",
+        "schemaVersion": 1,
+        "data": {
+          "source": "graph TD; A-->B;",
+          "format": "mermaid",
+          "alt": "Flow"
+        },
+        "visibility": "learner"
+      }
+    },
+    {
+      "name": "quiz.single_choice",
+      "data": {
+        "prompt": "Pick one",
+        "options": [
+          {
+            "id": "a",
+            "text": "A"
+          },
+          {
+            "id": "b",
+            "text": "B"
+          }
+        ],
+        "answer": {
+          "option_id": "a"
+        }
+      },
+      "expected": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "quiz.single_choice",
+        "schemaVersion": 1,
+        "data": {
+          "prompt": "Pick one",
+          "options": [
+            {
+              "id": "a",
+              "text": "A"
+            },
+            {
+              "id": "b",
+              "text": "B"
+            }
+          ],
+          "answer": {
+            "option_id": "a"
+          }
+        },
+        "visibility": "learner"
+      }
+    },
+    {
+      "name": "quiz.multiple_choice",
+      "data": {
+        "prompt": "Pick many",
+        "options": [
+          {
+            "id": "a",
+            "text": "A"
+          },
+          {
+            "id": "b",
+            "text": "B"
+          }
+        ],
+        "answer": {
+          "option_ids": [
+            "a"
+          ]
+        },
+        "scoring": "all_or_nothing"
+      },
+      "expected": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "quiz.multiple_choice",
+        "schemaVersion": 1,
+        "data": {
+          "prompt": "Pick many",
+          "options": [
+            {
+              "id": "a",
+              "text": "A"
+            },
+            {
+              "id": "b",
+              "text": "B"
+            }
+          ],
+          "answer": {
+            "option_ids": [
+              "a"
+            ]
+          },
+          "scoring": "all_or_nothing"
+        },
+        "visibility": "learner"
+      }
+    },
+    {
+      "name": "quiz.fill_blank",
+      "data": {
+        "prompt": "Fill",
+        "answer": {
+          "accepted": [
+            "x"
+          ],
+          "case_sensitive": false,
+          "trim": true,
+          "collapse_whitespace": true
+        }
+      },
+      "expected": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "quiz.fill_blank",
+        "schemaVersion": 1,
+        "data": {
+          "prompt": "Fill",
+          "answer": {
+            "accepted": [
+              "x"
+            ],
+            "case_sensitive": false,
+            "trim": true,
+            "collapse_whitespace": true
+          }
+        },
+        "visibility": "learner"
+      }
+    },
+    {
+      "name": "flashcards",
+      "data": {
+        "cards": [
+          {
+            "id": "c1",
+            "front": "Front",
+            "back": "Back"
+          }
+        ]
+      },
+      "expected": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "flashcards",
+        "schemaVersion": 1,
+        "data": {
+          "cards": [
+            {
+              "id": "c1",
+              "front": "Front",
+              "back": "Back"
+            }
+          ]
+        },
+        "visibility": "learner"
+      }
+    },
+    {
+      "name": "reflection",
+      "data": {
+        "prompt": "Reflect"
+      },
+      "expected": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "reflection",
+        "schemaVersion": 1,
+        "data": {
+          "prompt": "Reflect"
+        },
+        "visibility": "learner"
+      }
+    },
+    {
+      "name": "divider",
+      "data": {},
+      "expected": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "divider",
+        "schemaVersion": 1,
+        "data": {},
+        "visibility": "learner"
+      }
+    },
+    {
+      "name": "quote",
+      "data": {
+        "markdown": "Brevity is the soul of wit.",
+        "attribution": "Shakespeare"
+      },
+      "expected": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "quote",
+        "schemaVersion": 1,
+        "data": {
+          "markdown": "Brevity is the soul of wit.",
+          "attribution": "Shakespeare"
+        },
+        "visibility": "learner"
+      }
+    }
+  ]
+}

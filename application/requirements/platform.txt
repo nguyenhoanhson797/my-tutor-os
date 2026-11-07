@@ -1,0 +1,7 @@
+# Product-owned additions; preserve compatible versions installed by upstream full.txt.
+SQLAlchemy==2.1.6
+boto3==1.43.123
+alembic==1.18.4
+psycopg[binary]==3.3.3
+redis==6.4.0
+authlib==1.9.1

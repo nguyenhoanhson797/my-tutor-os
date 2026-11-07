@@ -1,0 +1,122 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { platformFetch } from "@/features/platform/api";
+import { LessonExperience, type LessonMode } from "@/features/tutor/LessonExperience";
+
+import { createBackend, type BackendOptions, type Init } from "./fixtures";
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (key: string, values?: Record<string, unknown>) =>
+      values
+        ? key.replace(/\{\{\s*(\w+)\s*\}\}/g, (_match, name: string) => String(values[name] ?? ""))
+        : key,
+    i18n: { language: "en" },
+  }),
+}));
+
+vi.mock("@/features/platform/api", async () => {
+  const actual = await vi.importActual<typeof import("@/features/platform/api")>(
+    "@/features/platform/api",
+  );
+  return { ...actual, platformFetch: vi.fn() };
+});
+
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, "", "/");
+});
+
+function mount(
+  options: BackendOptions,
+  initialMode?: LessonMode,
+  wrap?: (path: string, init: Init | undefined, next: () => Promise<unknown>) => Promise<unknown>,
+) {
+  const backend = createBackend(options);
+  vi.mocked(platformFetch).mockImplementation(async (path: string, init?: Init) => {
+    const next = () => backend.respond(path, init);
+    return (wrap ? wrap(path, init, next) : next()) as never;
+  });
+  render(<LessonExperience enrollmentId="e1" lessonId="l1" initialMode={initialMode} />);
+  return backend;
+}
+
+const tutorIsOpen = () => screen.queryByRole("log");
+const lessonIsOpen = () => screen.queryByRole("button", { name: "Tutor view" });
+
+describe("which view opens", () => {
+  it("opens the lesson page when the learner has not chosen", async () => {
+    mount({ view: "lesson" });
+
+    expect(await screen.findByRole("button", { name: "Tutor view" })).toBeInTheDocument();
+    expect(tutorIsOpen()).not.toBeInTheDocument();
+  });
+
+  it("opens the tutor when the saved choice is the tutor", async () => {
+    mount({ view: "tutor" });
+
+    expect(await screen.findByRole("log")).toBeInTheDocument();
+    expect(lessonIsOpen()).not.toBeInTheDocument();
+  });
+
+  it("lets ?mode=lesson beat a saved tutor choice without saving anything", async () => {
+    const backend = mount({ view: "tutor" }, "lesson");
+
+    expect(await screen.findByRole("button", { name: "Tutor view" })).toBeInTheDocument();
+    expect(tutorIsOpen()).not.toBeInTheDocument();
+    await waitFor(() => expect(backend.callsTo("/lesson-settings", "GET")).toHaveLength(1));
+    expect(backend.callsTo("/lesson-settings", "PUT")).toHaveLength(0);
+  });
+
+  it("lets ?mode=tutor beat a saved lesson choice without saving anything", async () => {
+    const backend = mount({ view: "lesson" }, "tutor");
+
+    expect(await screen.findByRole("log")).toBeInTheDocument();
+    expect(backend.callsTo("/lesson-settings", "PUT")).toHaveLength(0);
+  });
+
+  it("saves the choice when the learner switches in the page, and keeps the URL in step", async () => {
+    const backend = mount({ view: "lesson" });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Tutor view" }));
+
+    expect(await screen.findByRole("log")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(backend.callsTo("/lesson-settings", "PUT")[0]?.init).toMatchObject({
+        body: { view: "tutor" },
+      }),
+    );
+    expect(window.location.search).toContain("mode=tutor");
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Lesson view" })[0]);
+    expect(await screen.findByRole("button", { name: "Tutor view" })).toBeInTheDocument();
+    await waitFor(() => expect(backend.state.view).toBe("lesson"));
+    expect(window.location.search).toContain("mode=lesson");
+  });
+
+  it("draws neither view while the saved choice loads", async () => {
+    let release = () => {};
+    const gate = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    mount({ view: "tutor" }, undefined, async (path, _init, next) => {
+      if (path === "/lesson-settings") await gate;
+      return next();
+    });
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Loading…");
+    expect(tutorIsOpen()).not.toBeInTheDocument();
+    expect(lessonIsOpen()).not.toBeInTheDocument();
+
+    release();
+    expect(await screen.findByRole("log")).toBeInTheDocument();
+  });
+
+  it("opens the lesson page when the saved choice cannot be read", async () => {
+    mount({ settingsFail: true });
+
+    expect(await screen.findByRole("button", { name: "Tutor view" })).toBeInTheDocument();
+    expect(tutorIsOpen()).not.toBeInTheDocument();
+  });
+});

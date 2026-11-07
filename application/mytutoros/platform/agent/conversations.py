@@ -1,0 +1,278 @@
+"""Builder conversations, stored on ``platform_agent_conversations``.
+
+A conversation row records that a person has a conversation under an identifier; the
+turns are still the person's agent tasks, now linked by the task's ``conversation_id``
+column. The identifier stays scoped to its owner, exactly as the task-input queries
+always behaved, and rows created before migration 0020 are answered through their
+``inputs`` fallback.
+"""
+
+from uuid import UUID, uuid5
+
+from sqlalchemy import and_, func, or_, select
+from sqlalchemy.dialects.postgresql import distinct_on
+
+from mytutoros.platform.agent.models import AgentConversation, AgentTask
+from mytutoros.platform.errors import PlatformError
+from mytutoros.platform.identity.models import utcnow
+
+HOME_KIND = "home"
+HOME_TITLE_CHARS = 80
+LESSON_KIND = "lesson"
+# What a lesson thread read returns, and so what a reload can show.
+LESSON_THREAD_TURNS = 200
+# A fixed project namespace: changing it would orphan every stored lesson thread.
+_LESSON_NAMESPACE = UUID("6f1b7e0a-3c52-4d0e-9a41-5b8e2f7c91d4")
+
+
+def _turns_filter(user_id, tenant_id, conversation_id):
+    # The column is primary; the inputs fallback answers rows the column never met
+    # (and is unreachable once migration 0020 has backfilled them).
+    return and_(
+        AgentTask.user_id == user_id,
+        AgentTask.tenant_id == tenant_id,
+        or_(
+            AgentTask.conversation_id == conversation_id,
+            and_(
+                AgentTask.conversation_id.is_(None),
+                AgentTask.inputs["conversation_id"].astext == str(conversation_id),
+            ),
+        ),
+    )
+
+
+def _turns_statement(user_id, tenant_id, conversation_id):
+    return (
+        select(AgentTask)
+        .where(_turns_filter(user_id, tenant_id, conversation_id))
+        .order_by(AgentTask.created_at)
+    )
+
+
+def ensure_conversation(session, actor, conversation_id, kind=None):
+    """Record the conversation row when this person has no turn in it yet.
+
+    ``kind`` names the surface that owns the conversation. A row without a kind takes
+    the given one; a row already carrying a different kind is refused.
+
+    Called from start_task inside the per-user advisory lock, so a concurrent start
+    cannot race the insert for the same owner.
+    """
+    conversation_id = UUID(str(conversation_id))
+    existing = session.scalar(
+        select(AgentConversation).where(
+            AgentConversation.id == conversation_id,
+            AgentConversation.tenant_id == actor.tenant_id,
+            AgentConversation.user_id == actor.user_id,
+        )
+    )
+    if existing is not None:
+        if kind is not None:
+            if existing.kind is None:
+                existing.kind = kind
+            elif existing.kind != kind:
+                raise PlatformError(
+                    "validation_error", "This conversation belongs to another surface"
+                )
+        return existing
+    row = AgentConversation(
+        id=conversation_id,
+        tenant_id=actor.tenant_id,
+        user_id=actor.user_id,
+        kind=kind,
+        created_at=utcnow(),
+    )
+    session.add(row)
+    session.flush()
+    return row
+
+
+def conversation_messages(session, user_id, tenant_id, conversation_id, limit=20, task_types=None):
+    """The latest ``limit`` user/assistant messages of one conversation, oldest first.
+
+    The newest answered turns are read first, so a long conversation keeps its recent
+    context instead of its opening turns. ``task_types``, when given, reads only turns of
+    those task types, so one surface never sees another surface's replies.
+    """
+    where = [_turns_filter(user_id, tenant_id, conversation_id), AgentTask.output.is_not(None)]
+    if task_types is not None:
+        where.append(AgentTask.task_type.in_(sorted(task_types)))
+    rows = session.scalars(
+        select(AgentTask).where(*where).order_by(AgentTask.created_at.desc()).limit(limit)
+    ).all()
+    messages = []
+    for row in reversed(rows):
+        text = (row.inputs or {}).get("message")
+        if isinstance(text, str) and text.strip():
+            messages.append({"role": "user", "content": text[:4000]})
+        reply = ((row.output or {}).get("text") or "").strip()
+        if reply:
+            messages.append({"role": "assistant", "content": reply[:4000]})
+    return messages[-limit:]
+
+
+def get_conversation(session, actor, conversation_id):
+    conversation = session.scalar(
+        select(AgentConversation).where(
+            AgentConversation.id == conversation_id,
+            AgentConversation.tenant_id == actor.tenant_id,
+            AgentConversation.user_id == actor.user_id,
+        )
+    )
+    first = session.scalars(
+        _turns_statement(actor.user_id, actor.tenant_id, conversation_id).limit(1)
+    ).first()
+    if conversation is None and first is None:
+        raise PlatformError("not_found")
+    messages = conversation_messages(session, actor.user_id, actor.tenant_id, conversation_id)
+    return {
+        "id": str(conversation_id),
+        "course_id": (first.inputs or {}).get("course_id") if first is not None else None,
+        "messages": messages,
+    }
+
+
+def list_home_conversations(session, actor, limit=20):
+    """This person's home conversations, most recent activity first.
+
+    Only rows of kind ``home`` owned by the actor are listed. Activity is the newest
+    turn; a conversation with no turn sorts by its creation time. ``title`` is the first
+    user message, cut to 80 characters, and ``turns`` counts the agent tasks.
+    """
+    last_turn = func.max(AgentTask.created_at)
+    rows = session.execute(
+        select(
+            AgentConversation.id,
+            AgentConversation.created_at,
+            last_turn.label("last_message_at"),
+            func.count(AgentTask.id).label("turns"),
+        )
+        .outerjoin(
+            AgentTask,
+            and_(
+                AgentTask.conversation_id == AgentConversation.id,
+                AgentTask.tenant_id == AgentConversation.tenant_id,
+                AgentTask.user_id == AgentConversation.user_id,
+            ),
+        )
+        .where(
+            AgentConversation.tenant_id == actor.tenant_id,
+            AgentConversation.user_id == actor.user_id,
+            AgentConversation.kind == HOME_KIND,
+        )
+        .group_by(AgentConversation.id, AgentConversation.created_at)
+        .order_by(
+            func.coalesce(last_turn, AgentConversation.created_at).desc(),
+            AgentConversation.id,
+        )
+        .limit(limit)
+    ).all()
+    titles = {}
+    if rows:
+        first_messages = session.execute(
+            select(AgentTask.conversation_id, AgentTask.inputs["message"].astext)
+            .where(
+                AgentTask.conversation_id.in_([row.id for row in rows]),
+                AgentTask.tenant_id == actor.tenant_id,
+                AgentTask.user_id == actor.user_id,
+                AgentTask.inputs["message"].astext.is_not(None),
+            )
+            .ext(distinct_on(AgentTask.conversation_id))
+            .order_by(AgentTask.conversation_id, AgentTask.created_at)
+        ).all()
+        titles = {
+            conversation_id: text[:HOME_TITLE_CHARS] for conversation_id, text in first_messages
+        }
+    return {
+        "items": [
+            {
+                "id": str(row.id),
+                "created_at": row.created_at.isoformat(),
+                "last_message_at": (
+                    row.last_message_at.isoformat() if row.last_message_at is not None else None
+                ),
+                "title": titles.get(row.id, ""),
+                "turns": row.turns,
+            }
+            for row in rows
+        ]
+    }
+
+
+def lesson_conversation_id(actor, enrollment_id, lesson_id):
+    """The id of this learner's one thread for a lesson. Derived on the server, never sent."""
+    name = f"lesson-thread:{actor.tenant_id}:{actor.user_id}:{enrollment_id}:{lesson_id}"
+    return uuid5(_LESSON_NAMESPACE, name)
+
+
+def bind_lesson_thread(actor, inputs):
+    """A copy of a lesson chat's inputs filed under the lesson's own thread.
+
+    With an enrollment and a lesson the thread id is derived, and a different id from the
+    client is refused. Without both, there is no thread to join, so any client id is
+    refused. A ``null`` id counts as absent: the router dumps every input field.
+    """
+    bound = dict(inputs)
+    sent = bound.get("conversation_id")
+    enrollment_id, lesson_id = bound.get("enrollment_id"), bound.get("lesson_id")
+    if not (enrollment_id and lesson_id):
+        if sent:
+            raise PlatformError("validation_error", "This conversation belongs to another surface")
+        return bound
+    derived = lesson_conversation_id(actor, enrollment_id, lesson_id)
+    if sent and str(sent) != str(derived):
+        raise PlatformError("validation_error", "This conversation belongs to another surface")
+    bound["conversation_id"] = str(derived)
+    return bound
+
+
+def lesson_thread(session, actor, enrollment_id, lesson_id):
+    """The stored tutor turns of one lesson thread, oldest first.
+
+    Only answered lesson chat turns are returned, the newest ``LESSON_THREAD_TURNS`` of them.
+    ``anchor_block_id`` is the block the learner was on, from the stored ``block_ids``.
+    """
+    from mytutoros.platform.learning.service import _enrollment, _lesson
+
+    row = _enrollment(session, actor, UUID(str(enrollment_id)))
+    _lesson(session, actor, row, lesson_id)
+    conversation_id = lesson_conversation_id(actor, enrollment_id, lesson_id)
+    rows = session.scalars(
+        select(AgentTask)
+        .where(
+            _turns_filter(actor.user_id, actor.tenant_id, conversation_id),
+            AgentTask.task_type == "learner_chat",
+            AgentTask.output.is_not(None),
+        )
+        .order_by(AgentTask.created_at.desc(), AgentTask.id)
+        .limit(LESSON_THREAD_TURNS)
+    ).all()
+    turns = []
+    for task in reversed(rows):
+        inputs, output = task.inputs or {}, task.output or {}
+        block_ids = inputs.get("block_ids") or []
+        turns.append(
+            {
+                "task_id": str(task.id),
+                "anchor_block_id": str(block_ids[0]) if block_ids else None,
+                "message": inputs.get("message") or "",
+                "reply": output.get("text") or "",
+                "remembered": output.get("remembered") or [],
+                "turn": inputs.get("turn") if inputs.get("turn") in ("adapt", "start") else "chat",
+                "created_at": task.created_at.isoformat(),
+            }
+        )
+    return {"conversation_id": str(conversation_id), "turns": turns}
+
+
+__all__ = [
+    "LESSON_KIND",
+    "LESSON_THREAD_TURNS",
+    "bind_lesson_thread",
+    "conversation_messages",
+    "ensure_conversation",
+    "get_conversation",
+    "lesson_conversation_id",
+    "lesson_thread",
+    "list_home_conversations",
+]

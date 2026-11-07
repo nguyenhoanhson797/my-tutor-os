@@ -1,0 +1,386 @@
+"""Task 3.4: cost and rate limits. Brief: briefs/task-3.4-brief.md.
+
+Daily caps are a rolling 24-hour window per user over AgentTask.usage.
+"""
+
+import asyncio
+import json
+import threading
+from types import SimpleNamespace
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+import pytest
+from sqlalchemy import func, select, update
+
+from mytutoros.platform.agent import tasks
+from mytutoros.platform.agent.gateway import SDKGateway, restricted_capability
+from mytutoros.platform.agent.models import AgentTask
+from mytutoros.platform.agent.policy import AgentPolicy
+from mytutoros.platform.agent.router import register
+from mytutoros.platform.app import create_app
+from mytutoros.platform.config import PlatformSettings
+from mytutoros.platform.errors import PlatformError
+from mytutoros.platform.identity.models import User
+from mytutoros.platform.ratelimit import RateDecision
+
+DAY_SECONDS = 86400
+HOUR_SECONDS = 3600
+PRICES = {"PLATFORM_LLM_PRICE_IN_PER_MTOK": "2.0", "PLATFORM_LLM_PRICE_OUT_PER_MTOK": "8.0"}
+ORIGIN = {"Origin": "http://localhost:3000"}
+LEARNER_PASSWORD = "Strong-password-482!"
+
+
+async def _healthy_probe():
+    return True
+
+
+READY_SELECTION = {"profile_id": "offline-test", "model_id": "offline-test"}
+
+
+def _gateway(model_selection=READY_SELECTION, policy=None):
+    return SDKGateway(
+        policy or AgentPolicy(enabled=True),
+        complete=lambda: None,
+        model_selection=model_selection,
+        turn_host_factory=lambda registry, store: pytest.fail("No turn host in limit tests"),
+        probe=_healthy_probe,
+        spawn=lambda refresh: refresh(),
+    )
+
+
+def _setup_tutor(db):
+    session, actor, _, enrollment, lesson, *_ = db
+    AgentTask.__table__.create(session.connection())
+    register(session.info["platform_registry"])
+    return session, actor, enrollment, lesson
+
+
+def _start(session, actor, enrollment, lesson, key):
+    return tasks.start_task(
+        session,
+        actor,
+        "tutor",
+        {"prompt": "Help", "enrollment_id": str(enrollment), "lesson_id": str(lesson)},
+        key,
+        _gateway(),
+    )
+
+
+def _task_count(session):
+    return session.scalar(select(func.count()).select_from(AgentTask))
+
+
+def test_usage_cost_uses_model_price(monkeypatch):
+    for name, value in PRICES.items():
+        monkeypatch.setenv(name, value)
+
+    async def fixture(prompt, system):
+        return json.dumps({"text": "A grounded explanation"})
+
+    events = []
+
+    async def emit(event):
+        events.append(event)
+
+    context = SimpleNamespace(
+        enabled_tools=[],
+        knowledge_bases=[],
+        attachments=[],
+        runtime=SimpleNamespace(answer_by=None),
+        user_message=json.dumps(
+            {
+                "task_type": "tutor",
+                "context": {"lesson": {"title": "Authorized"}},
+                "prompt": "Explain",
+            }
+        ),
+    )
+    capability = restricted_capability(fixture, AgentPolicy(enabled=True))
+    asyncio.run(capability.run(context, SimpleNamespace(emit=emit)))
+    summary = events[0].metadata["cost_summary"]
+    expected = (summary["prompt_tokens"] * 2.0 + summary["completion_tokens"] * 8.0) / 1_000_000
+    assert expected > 0
+    assert summary["total_cost_usd"] == pytest.approx(expected)
+
+
+def test_daily_cost_cap_returns_429(planner_db, monkeypatch):
+    for name, value in PRICES.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("PLATFORM_AGENT_DAILY_USD", "0.50")
+    session, actor, enrollment, lesson = _setup_tutor(planner_db)
+    _start(session, actor, enrollment, lesson, "first")
+    session.execute(update(AgentTask).values(usage={"total_cost_usd": 0.60, "total_tokens": 1000}))
+    with pytest.raises(PlatformError) as refused:
+        _start(session, actor, enrollment, lesson, "second")
+    assert refused.value.code == "rate_limited"
+    assert 0 < refused.value.details["retry_after_seconds"] <= DAY_SECONDS
+    assert _task_count(session) == 1
+
+
+def test_daily_cost_cap_is_off_without_prices(planner_db, monkeypatch):
+    for name in PRICES:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("PLATFORM_AGENT_DAILY_USD", "0.50")
+    session, actor, enrollment, lesson = _setup_tutor(planner_db)
+    _start(session, actor, enrollment, lesson, "first")
+    session.execute(update(AgentTask).values(usage={"total_cost_usd": 0.60, "total_tokens": 1000}))
+    assert _start(session, actor, enrollment, lesson, "second")["id"]
+    assert _task_count(session) == 2
+
+
+def test_daily_token_cap_returns_429(planner_db, monkeypatch):
+    monkeypatch.delenv("PLATFORM_AGENT_DAILY_TOKENS", raising=False)
+    session, actor, enrollment, lesson = _setup_tutor(planner_db)
+    _start(session, actor, enrollment, lesson, "first")
+    session.execute(update(AgentTask).values(usage={"total_cost_usd": 0.0, "total_tokens": 400000}))
+    with pytest.raises(PlatformError) as refused:
+        _start(session, actor, enrollment, lesson, "second")
+    assert refused.value.code == "rate_limited"
+    assert 0 < refused.value.details["retry_after_seconds"] <= DAY_SECONDS
+    assert _task_count(session) == 1
+
+
+def test_verified_user_available_without_grant():
+    gateway = _gateway(model_selection=None)
+    assert gateway.status()["available"] is True
+
+
+class _NoMail:
+    def send(self, address, purpose, token):
+        pass
+
+
+class _CountingLimiter:
+    """In-memory stand-in for the Redis RateLimiter, with the same methods the app calls."""
+
+    def __init__(self):
+        self.hits = {}
+        self.failures = {}
+        self.locks = {}
+
+    def hit(self, key, limit, window_seconds):
+        self.hits[key] = self.hits.get(key, 0) + 1
+        if self.hits[key] <= limit:
+            return RateDecision(allowed=True)
+        return RateDecision(allowed=False, retry_after=window_seconds)
+
+    def count_failure(self, name, window_seconds):
+        self.failures[name] = self.failures.get(name, 0) + 1
+        return self.failures[name]
+
+    def lock_remaining(self, name):
+        return self.locks.get(name, 0)
+
+    def start_lock(self, name, seconds):
+        self.locks[name] = seconds
+
+    def clear(self, *names):
+        for name in names:
+            self.failures.pop(name, None)
+            self.locks.pop(name, None)
+
+
+def _route_app(planner_db, pg_factory, tmp_path, *, verified, limiter, gateway=None):
+    session, actor, _, enrollment, lesson, *_ = planner_db
+    AgentTask.__table__.create(session.connection())
+    if verified:
+        session.execute(update(User).where(User.id == actor.user_id).values(email_verified=True))
+    email = session.get(User, actor.user_id).email
+    # The app runs in its own sessions, so the fixture's rows must be committed first.
+    session.commit()
+    ledger = tmp_path / "deletions.jsonl"
+    ledger.write_text("")
+    app = create_app(
+        PlatformSettings(
+            insecure_loopback_cookies=True, deletion_ledger_path=str(ledger), redis_url=None
+        ),
+        session_factory=pg_factory,
+        email_adapter=_NoMail(),
+        rate_limiter=limiter,
+        # The existing 20-a-day task count would refuse before the 31st request, so raise it
+        # here; the 30-an-hour limit is then the rule under test.
+        agent_gateway=gateway or _gateway(policy=AgentPolicy(enabled=True, daily_tasks=100)),
+    )
+    return app, email, enrollment, lesson
+
+
+def _login(client, email):
+    csrf = client.get("/api/v1/auth/session").json()["csrf_token"]
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": LEARNER_PASSWORD},
+        headers={**ORIGIN, "X-CSRF-Token": csrf},
+    )
+    assert response.status_code == 200, response.text
+
+
+def _post_start(client, enrollment, lesson, key):
+    csrf = client.get("/api/v1/auth/session").json()["csrf_token"]
+    return client.post(
+        "/api/v1/agent/tasks",
+        json={
+            "task_type": "tutor",
+            "inputs": {
+                "prompt": "Help",
+                "enrollment_id": str(enrollment),
+                "lesson_id": str(lesson),
+            },
+        },
+        headers={**ORIGIN, "X-CSRF-Token": csrf, "Idempotency-Key": key},
+    )
+
+
+def test_task_rate_limit(planner_db, pg_factory, tmp_path):
+    app, email, enrollment, lesson = _route_app(
+        planner_db, pg_factory, tmp_path, verified=True, limiter=_CountingLimiter()
+    )
+    with TestClient(app) as learner:
+        _login(learner, email)
+        for index in range(30):
+            response = _post_start(learner, enrollment, lesson, f"task-{uuid4()}-{index}")
+            assert response.status_code == 202, response.text
+        refused = _post_start(learner, enrollment, lesson, f"task-{uuid4()}-30")
+    assert refused.status_code == 429
+    assert refused.json()["code"] == "rate_limited"
+    assert 0 < refused.json()["details"]["retry_after_seconds"] <= HOUR_SECONDS
+
+
+def test_task_rate_limit_fails_closed_when_store_is_down(planner_db, pg_factory, tmp_path):
+    limiter = _CountingLimiter()
+    app, email, enrollment, lesson = _route_app(
+        planner_db, pg_factory, tmp_path, verified=True, limiter=limiter
+    )
+    with TestClient(app) as learner:
+        _login(learner, email)
+        # Only the task route's limiter call fails here; sign-in has already completed.
+        limiter.hit = lambda key, limit, window_seconds: RateDecision(
+            allowed=False, retry_after=window_seconds, unavailable=True
+        )
+        response = _post_start(learner, enrollment, lesson, f"down-{uuid4()}")
+    assert response.status_code == 503
+    assert response.json()["code"] == "service_unavailable"
+
+
+def test_unverified_user_refused(planner_db, pg_factory, tmp_path):
+    app, email, enrollment, lesson = _route_app(
+        planner_db, pg_factory, tmp_path, verified=False, limiter=_CountingLimiter()
+    )
+    with TestClient(app) as learner:
+        _login(learner, email)
+        start = _post_start(learner, enrollment, lesson, f"unverified-{uuid4()}")
+        status = learner.get("/api/v1/agent/status")
+    assert start.status_code == 403
+    assert start.json()["code"] == "email_not_verified"
+    assert status.status_code == 403
+    assert status.json()["code"] == "email_not_verified"
+
+
+def test_task_start_without_a_rate_limit_store_is_refused_503(planner_db, pg_factory, tmp_path):
+    app, email, enrollment, lesson = _route_app(
+        planner_db, pg_factory, tmp_path, verified=True, limiter=_CountingLimiter()
+    )
+    with TestClient(app) as learner:
+        _login(learner, email)
+        # Sign-in needs the limiter, so the store goes away only after it.
+        app.state.rate_limiter = None
+        response = _post_start(learner, enrollment, lesson, f"no-store-{uuid4()}")
+    assert response.status_code == 503
+    assert response.json()["code"] == "service_unavailable"
+    assert response.json()["details"]["reason"] == "rate_limit_store_missing"
+
+
+def test_task_start_refused_when_agent_is_disabled_even_without_a_rate_store(
+    planner_db, pg_factory, tmp_path, monkeypatch
+):
+    # Production wiring: the gateway reads PLATFORM_AGENT_ENABLED. Disabled must refuse first,
+    # before the rate limit and before any task row is created.
+    monkeypatch.delenv("PLATFORM_AGENT_ENABLED", raising=False)
+    monkeypatch.setenv("PLATFORM_LLM_BASE_URL", "https://provider.example.test/v1")
+    monkeypatch.setenv("PLATFORM_LLM_MODEL", "offline-test")
+    monkeypatch.setenv("PLATFORM_LLM_API_KEY", "offline-fixture-not-a-real-key")
+    gateway = SDKGateway.from_environment()
+    app, email, enrollment, lesson = _route_app(
+        planner_db, pg_factory, tmp_path, verified=True, limiter=_CountingLimiter(), gateway=gateway
+    )
+    with TestClient(app) as learner:
+        _login(learner, email)
+        app.state.rate_limiter = None
+        response = _post_start(learner, enrollment, lesson, f"disabled-{uuid4()}")
+    session = planner_db[0]
+    # The disabled refusal is the existing provider_unavailable contract (policy.require_available).
+    assert response.status_code == 503, response.text
+    assert response.json()["code"] == "provider_unavailable"
+    assert _task_count(session) == 0
+
+
+def test_request_fields_cannot_choose_a_model(planner_db, pg_factory, tmp_path):
+    app, email, enrollment, lesson = _route_app(
+        planner_db, pg_factory, tmp_path, verified=True, limiter=_CountingLimiter()
+    )
+    base_inputs = {"prompt": "Help", "enrollment_id": str(enrollment), "lesson_id": str(lesson)}
+    with TestClient(app) as learner:
+        _login(learner, email)
+        csrf = learner.get("/api/v1/auth/session").json()["csrf_token"]
+        headers = {**ORIGIN, "X-CSRF-Token": csrf}
+        in_inputs = learner.post(
+            "/api/v1/agent/tasks",
+            json={"task_type": "tutor", "inputs": {**base_inputs, "model": "other-model"}},
+            headers={**headers, "Idempotency-Key": f"model-{uuid4()}"},
+        )
+        top_level = learner.post(
+            "/api/v1/agent/tasks",
+            json={
+                "task_type": "tutor",
+                "inputs": base_inputs,
+                "llm_selection": {"profile_id": "other", "model_id": "other-model"},
+            },
+            headers={**headers, "Idempotency-Key": f"selection-{uuid4()}"},
+        )
+    assert in_inputs.status_code == 422
+    assert top_level.status_code == 422
+
+
+def _start_in_own_session(factory, registry, actor, enrollment, lesson, key, barrier, outcomes):
+    session = factory()
+    session.info["platform_registry"] = registry
+    try:
+        barrier.wait()
+        _start(session, actor, enrollment, lesson, key)
+        session.commit()
+        outcomes.append(("ok", None))
+    except PlatformError as error:
+        session.rollback()
+        outcomes.append(("refused", error.code))
+    finally:
+        session.close()
+
+
+def test_two_concurrent_starts_for_the_last_slot_only_one_passes(
+    planner_db, pg_factory, monkeypatch
+):
+    monkeypatch.delenv("PLATFORM_AGENT_DAILY_TOKENS", raising=False)
+    for name in PRICES:
+        monkeypatch.delenv(name, raising=False)
+    session, actor, enrollment, lesson = _setup_tutor(planner_db)
+    _start(session, actor, enrollment, lesson, "first")
+    # One slot left: 390000 of the 400000 daily tokens are used. A start reserves the
+    # per-task token cap (10000) while it is queued or running.
+    session.execute(update(AgentTask).values(usage={"total_cost_usd": 0.0, "total_tokens": 390000}))
+    session.commit()
+    registry = session.info["platform_registry"]
+    barrier = threading.Barrier(2)
+    outcomes = []
+    threads = [
+        threading.Thread(
+            target=_start_in_own_session,
+            args=(pg_factory, registry, actor, enrollment, lesson, key, barrier, outcomes),
+        )
+        for key in ("race-a", "race-b")
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=60)
+    assert sorted(outcomes) == [("ok", None), ("refused", "rate_limited")]
+    assert _task_count(session) == 2

@@ -1,0 +1,553 @@
+import type { ComponentProps } from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { AgentHomePage } from "@/features/learner-home/AgentHomePage";
+import { OnboardingFlow } from "@/features/learner-home/onboarding/OnboardingFlow";
+import { platformFetch } from "@/features/platform/api";
+import type { PlatformFetchOptions } from "@/features/platform/api";
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (key: string, values?: Record<string, unknown>) =>
+      values
+        ? key.replace(/\{\{\s*(\w+)\s*\}\}/g, (_match, name: string) => String(values[name] ?? ""))
+        : key,
+    i18n: { language: "en" },
+  }),
+}));
+
+const search = new URLSearchParams();
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => search,
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/learn/today",
+}));
+
+vi.mock("@/features/platform/identity/SessionProvider", () => ({
+  usePlatformSession: () => ({
+    session: {
+      user: { id: "u1", email: "alex@example.com", display_name: "Alex", email_verified: true },
+      tenant: { id: "t1", name: "Workspace", kind: "personal" },
+      memberships: [],
+      csrf_token: "csrf",
+    },
+    loading: false,
+    error: null,
+    errorStatus: null,
+    refresh: async () => ({}),
+    accept: () => undefined,
+  }),
+}));
+
+vi.mock("@/features/platform/api", async () => {
+  const actual = await vi.importActual<typeof import("@/features/platform/api")>(
+    "@/features/platform/api",
+  );
+  return { ...actual, platformFetch: vi.fn() };
+});
+
+const BACKGROUND = "What's your background? For example, “I write TypeScript every day.”";
+const GOAL = "What do you want to learn, and why?";
+const STYLE = "How do you like to learn?";
+const LEAD = "How much should your tutor lead?";
+
+const release = {
+  id: "r1",
+  course_id: "c1",
+  title: "Fullstack Engineering",
+  description: "",
+  release_number: 2,
+  content_hash: "h",
+  published_at: "2026-04-01T00:00:00Z",
+  modules: [
+    {
+      id: "m1",
+      title: "Frontend Engineering",
+      position: 1,
+      lessons: [{ id: "l1", title: "React Components", position: 1, blocks: [] }],
+    },
+  ],
+};
+
+const enrollment = {
+  id: "e1",
+  release_id: "r1",
+  course_id: "c1",
+  learner_id: "u1",
+  status: "active",
+  resume_lesson_id: "l1",
+  completed_lesson_ids: [],
+  progress_percent: 38,
+  current_lesson_id: "l1",
+  current_lesson_title: "React Components",
+  module_title: "Frontend Engineering",
+  percent: 38,
+  last_activity_at: "2026-04-28T10:00:00Z",
+  counts: { modules: 4, lessons: 12, assessments: 3 },
+};
+
+/** A brand-new learner: nothing enrolled, no goals, no threads, onboarding not started. */
+const fresh: Record<string, unknown> = {
+  "/me/streak": { current_days: 0, longest_days: 0, week: [] },
+  "/plans/today": [],
+  "/enrollments": { items: [], next_cursor: null },
+  "/releases/r1": release,
+  "/mastery/topics": [],
+  "/goals": { items: [], next_cursor: null },
+  "/recommendations": [],
+  "/courses/accessible": { items: [], next_cursor: null },
+  "/learning-profile": { revision: 1, availability: [], preferences: {} },
+  "/agent/status": { available: true, reason: null, model: "test-model" },
+  "/catalog/listings": { items: [], next_cursor: null },
+  "/agent/home/conversations": { items: [] },
+  "/onboarding": { state: null, tutor_lead: null },
+  "/memory/preferences": { personalization: true },
+  "PUT /onboarding": (_path: string, options?: PlatformFetchOptions) => ({
+    state: (options?.body as { state: string }).state,
+    tutor_lead: (options?.body as { tutor_lead?: string }).tutor_lead ?? null,
+  }),
+  "POST /memory": (_path: string, options?: PlatformFetchOptions) => ({
+    id: "f1",
+    source: "user",
+    confidence: 1,
+    user_confirmed: true,
+    provenance: {},
+    revision: 1,
+    updated_at: "2026-11-06T10:00:00+00:00",
+    ...(options?.body as object),
+  }),
+  "PATCH /memory/f1": (_path: string, options?: PlatformFetchOptions) => ({
+    id: "f1",
+    source: "user",
+    revision: 2,
+    ...(options?.body as object),
+  }),
+};
+
+function serve(overrides: Record<string, unknown> = {}) {
+  const table = { ...fresh, ...overrides };
+  vi.mocked(platformFetch).mockImplementation((async (
+    path: string,
+    options?: PlatformFetchOptions,
+  ) => {
+    const base = path.split("?")[0];
+    const key = options?.method && options.method !== "GET" ? `${options.method} ${base}` : base;
+    const hit = key in table ? table[key] : table[base];
+    if (hit === undefined) throw new Error(`unexpected request ${key}`);
+    return typeof hit === "function"
+      ? (hit as (requestPath: string, requestOptions?: PlatformFetchOptions) => unknown)(
+          path,
+          options,
+        )
+      : hit;
+  }) as unknown as typeof platformFetch);
+}
+
+function posted(prefix: string) {
+  return vi
+    .mocked(platformFetch)
+    .mock.calls.filter(([path, options]) => path === prefix && options?.method === "POST");
+}
+
+function saved() {
+  return vi
+    .mocked(platformFetch)
+    .mock.calls.filter(([path, options]) => path === "/onboarding" && options?.method === "PUT")
+    .map(([, options]) => options?.body);
+}
+
+function paths() {
+  return vi.mocked(platformFetch).mock.calls.map(([path]) => path);
+}
+
+async function flow() {
+  return screen.findByRole("region", { name: "Getting to know you" });
+}
+
+function answerText(question: string, value: string) {
+  fireEvent.change(screen.getByLabelText(question), { target: { value } });
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+}
+
+async function answerPace(minutes: string, days: string[]) {
+  fireEvent.click(await screen.findByRole("button", { name: minutes }));
+  for (const day of days) fireEvent.click(screen.getByRole("button", { name: day }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+}
+
+async function skipQuestion() {
+  fireEvent.click(await screen.findByRole("button", { name: "Skip this question" }));
+}
+
+async function cardFor(text: string) {
+  return within(await screen.findByRole("group", { name: `Got it: ${text}` }));
+}
+
+beforeEach(() => {
+  vi.mocked(platformFetch).mockReset();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe("onboarding on the home", () => {
+  it("shows a new learner the flow instead of the composer and the cards", async () => {
+    serve();
+    render(<AgentHomePage />);
+
+    await flow();
+    expect(screen.getByText(/Hi! I'm your learning agent/)).toBeInTheDocument();
+    expect(screen.getByLabelText(BACKGROUND)).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Ask your learning agent…" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Start learning" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Tell me about yourself" })).not.toBeInTheDocument();
+  });
+
+  it("shows a learner who already studies the starter card, and it opens the flow", async () => {
+    serve({
+      "/enrollments": { items: [enrollment], next_cursor: null },
+      "/courses/accessible": {
+        items: [
+          {
+            id: "c1",
+            title: "Fullstack Engineering",
+            creator_display_name: "Ada",
+            module_count: 4,
+            enrolled: true,
+            grant_source: "enrolled",
+            release_id: "r1",
+          },
+        ],
+        next_cursor: null,
+      },
+    });
+    render(<AgentHomePage />);
+
+    const start = await screen.findByRole("button", { name: "Tell me about yourself" });
+    expect(screen.queryByRole("region", { name: "Getting to know you" })).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Ask your learning agent…" })).toBeInTheDocument();
+
+    fireEvent.click(start);
+
+    await flow();
+    expect(screen.getByLabelText(BACKGROUND)).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Ask your learning agent…" })).not.toBeInTheDocument();
+  });
+
+  it("offers the starter card to a skipped learner, and nothing to done or unavailable ones", async () => {
+    serve({ "/onboarding": { state: "skipped", tutor_lead: null } });
+    const skipped = render(<AgentHomePage />);
+    expect(await screen.findByRole("button", { name: "Tell me about yourself" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Ask your learning agent…" })).toBeInTheDocument();
+    skipped.unmount();
+
+    serve({ "/onboarding": { state: "done", tutor_lead: "only_when_asked" } });
+    const done = render(<AgentHomePage />);
+    await screen.findByRole("textbox", { name: "Ask your learning agent…" });
+    expect(screen.queryByRole("button", { name: "Tell me about yourself" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Getting to know you" })).not.toBeInTheDocument();
+    done.unmount();
+
+    serve({
+      "/onboarding": () => {
+        throw new Error("down");
+      },
+    });
+    render(<AgentHomePage />);
+    await screen.findByRole("textbox", { name: "Ask your learning agent…" });
+    expect(screen.queryByRole("button", { name: "Tell me about yourself" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Getting to know you" })).not.toBeInTheDocument();
+  });
+
+  it("skips onboarding and lands on the home with the starter card", async () => {
+    serve();
+    render(<AgentHomePage />);
+    await flow();
+
+    fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
+
+    expect(await screen.findByRole("button", { name: "Tell me about yourself" })).toBeInTheDocument();
+    expect(saved()).toEqual([{ state: "skipped" }]);
+    expect(screen.queryByRole("region", { name: "Getting to know you" })).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Ask your learning agent…" })).toBeInTheDocument();
+  });
+
+  it("finishes with the pace and the lead level, then shows neither flow nor starter card", async () => {
+    serve();
+    render(<AgentHomePage />);
+    await flow();
+
+    answerText(BACKGROUND, "I write TypeScript every day");
+    await skipQuestion(); // goal
+    await answerPace("30 min", ["Monday", "Wednesday", "Friday"]);
+    const paceCard = await cardFor("I study 30 minutes a day on Mon, Wed and Fri.");
+    fireEvent.click(paceCard.getByRole("button", { name: "Confirm" }));
+    await paceCard.findByText("Confirmed");
+    await skipQuestion(); // style
+    fireEvent.click(await screen.findByRole("radio", { name: "Kick off each lesson, then let me drive" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
+
+    await screen.findByRole("textbox", { name: "Ask your learning agent…" });
+    expect(saved()).toEqual([
+      {
+        state: "done",
+        pace: { minutes: 30, weekdays: [0, 2, 4] },
+        tutor_lead: "kick_off_each_lesson",
+      },
+    ]);
+    expect(screen.queryByRole("button", { name: "Tell me about yourself" })).not.toBeInTheDocument();
+  });
+
+  it("leaves the pace out when its card was not confirmed", async () => {
+    serve();
+    render(<AgentHomePage />);
+    await flow();
+
+    await skipQuestion(); // background
+    await skipQuestion(); // goal
+    await answerPace("45 min", ["Tuesday"]);
+    await cardFor("I study 45 minutes a day on Tue.");
+    await skipQuestion(); // style
+    await skipQuestion(); // lead
+    fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
+
+    await screen.findByRole("textbox", { name: "Ask your learning agent…" });
+    expect(saved()).toEqual([{ state: "done" }]);
+  });
+
+  it("keeps the flow and says so when finishing fails", async () => {
+    serve({
+      "PUT /onboarding": () => {
+        throw new Error("Could not save your onboarding.");
+      },
+    });
+    render(<AgentHomePage />);
+    await flow();
+    for (let step = 0; step < 5; step += 1) await skipQuestion();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not save your onboarding.");
+    expect(screen.getByRole("region", { name: "Getting to know you" })).toBeInTheDocument();
+    // jsdom never finishes the spinner's exit animation, so the name can keep a "loading" prefix.
+    expect(screen.getByRole("button", { name: /Finish/ })).toBeEnabled();
+  });
+
+  it("works when the agent status fails", async () => {
+    serve({
+      "/agent/status": () => {
+        throw new Error("offline");
+      },
+    });
+    render(<AgentHomePage />);
+    await flow();
+    for (let step = 0; step < 5; step += 1) await skipQuestion();
+    fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
+
+    await waitFor(() => expect(saved()).toEqual([{ state: "done" }]));
+  });
+});
+
+describe("the flow's cards", () => {
+  function renderFlow(props: Partial<ComponentProps<typeof OnboardingFlow>> = {}) {
+    return render(
+      <OnboardingFlow
+        personalization
+        onFinish={vi.fn(async () => undefined)}
+        onSkip={vi.fn(async () => undefined)}
+        {...props}
+      />,
+    );
+  }
+
+  it("posts one confirmed fact when the check is clicked, even twice", async () => {
+    let release!: () => void;
+    const held = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    serve({
+      "POST /memory": async (_path: string, options?: PlatformFetchOptions) => {
+        await held;
+        return { id: "f1", source: "user", revision: 1, ...(options?.body as object) };
+      },
+    });
+    renderFlow();
+
+    answerText(BACKGROUND, "I write TypeScript every day");
+    const card = await cardFor("I write TypeScript every day");
+    const confirm = card.getByRole("button", { name: "Confirm" });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    release();
+
+    await card.findByText("Confirmed");
+    expect(posted("/memory")).toHaveLength(1);
+    expect(posted("/memory")[0][1]).toMatchObject({
+      method: "POST",
+      body: { category: "profile", text: "I write TypeScript every day", user_confirmed: true },
+    });
+    expect(card.queryByRole("button", { name: "Confirm" })).not.toBeInTheDocument();
+  });
+
+  it("stores the edited text when a card is edited before it is confirmed", async () => {
+    serve();
+    renderFlow();
+
+    answerText(BACKGROUND, "I write TypeScript every day");
+    const card = await cardFor("I write TypeScript every day");
+    fireEvent.click(card.getByRole("button", { name: "Edit" }));
+    fireEvent.change(card.getByLabelText("Edit this fact"), {
+      target: { value: "I write Rust every day" },
+    });
+    fireEvent.click(card.getByRole("button", { name: "Save" }));
+
+    const edited = await cardFor("I write Rust every day");
+    expect(posted("/memory")).toHaveLength(0);
+    fireEvent.click(edited.getByRole("button", { name: "Confirm" }));
+
+    await edited.findByText("Confirmed");
+    expect(posted("/memory")[0][1]).toMatchObject({
+      body: { category: "profile", text: "I write Rust every day", user_confirmed: true },
+    });
+  });
+
+  it("corrects the stored fact when a confirmed card is edited", async () => {
+    serve();
+    renderFlow();
+
+    answerText(BACKGROUND, "I write TypeScript every day");
+    const card = await cardFor("I write TypeScript every day");
+    fireEvent.click(card.getByRole("button", { name: "Confirm" }));
+    await card.findByText("Confirmed");
+    fireEvent.click(card.getByRole("button", { name: "Edit" }));
+    fireEvent.change(card.getByLabelText("Edit this fact"), {
+      target: { value: "I write Go every day" },
+    });
+    fireEvent.click(card.getByRole("button", { name: "Save" }));
+
+    await cardFor("I write Go every day");
+    const patch = vi
+      .mocked(platformFetch)
+      .mock.calls.find(([path, options]) => path === "/memory/f1" && options?.method === "PATCH");
+    expect(patch?.[1]).toMatchObject({
+      revision: 1,
+      body: { category: "profile", text: "I write Go every day", user_confirmed: true },
+    });
+  });
+
+  it("never posts a fact the learner did not confirm", async () => {
+    const onFinish = vi.fn(async () => undefined);
+    serve();
+    renderFlow({ onFinish });
+
+    answerText(BACKGROUND, "I write TypeScript every day");
+    await cardFor("I write TypeScript every day");
+    answerText(GOAL, "Learn Rust");
+    await cardFor("Learn Rust");
+    for (let step = 0; step < 3; step += 1) await skipQuestion();
+    fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
+
+    await waitFor(() => expect(onFinish).toHaveBeenCalledWith({}));
+    expect(posted("/memory")).toHaveLength(0);
+  });
+
+  it("keeps the card and shows an alert when the fact cannot be saved, and the retry works", async () => {
+    let failing = true;
+    serve({
+      "POST /memory": (_path: string, options?: PlatformFetchOptions) => {
+        if (failing) throw new Error("Could not save that.");
+        return { id: "f1", source: "user", revision: 1, ...(options?.body as object) };
+      },
+    });
+    renderFlow();
+
+    answerText(BACKGROUND, "I write TypeScript every day");
+    const card = await cardFor("I write TypeScript every day");
+    fireEvent.click(card.getByRole("button", { name: "Confirm" }));
+
+    expect(await card.findByRole("alert")).toHaveTextContent("Could not save that.");
+    // jsdom never finishes the spinner's exit animation, so the name can keep a "loading" prefix.
+    expect(card.getByRole("button", { name: /Confirm/ })).toBeEnabled();
+    expect(card.queryByText("Confirmed")).not.toBeInTheDocument();
+
+    // antd clears the button's spinner one tick after the alert appears; a click before is ignored.
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    failing = false;
+    fireEvent.click(card.getByRole("button", { name: /Confirm/ }));
+    await card.findByText("Confirmed");
+    expect(posted("/memory")).toHaveLength(2);
+  });
+
+  it("asks only about pace and the lead level when personalization is off, and posts no fact", async () => {
+    const onFinish = vi.fn(async () => undefined);
+    serve();
+    renderFlow({ personalization: false, onFinish });
+
+    expect(screen.getByText(/Personalization is off, so I won't store/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(BACKGROUND)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(GOAL)).not.toBeInTheDocument();
+
+    await answerPace("60 min", ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]);
+    const card = await cardFor("I study 60 minutes every day.");
+    fireEvent.click(card.getByRole("button", { name: "Confirm" }));
+    await card.findByText("Confirmed");
+
+    expect(screen.queryByLabelText(STYLE)).not.toBeInTheDocument();
+    expect(await screen.findByRole("radiogroup", { name: LEAD })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Only when I ask" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
+
+    await waitFor(() =>
+      expect(onFinish).toHaveBeenCalledWith({
+        pace: { minutes: 60, weekdays: [0, 1, 2, 3, 4, 5, 6] },
+        tutor_lead: "only_when_asked",
+      }),
+    );
+    expect(posted("/memory")).toHaveLength(0);
+  });
+
+  it("blocks answers longer than 300 characters in the field", async () => {
+    serve();
+    renderFlow();
+
+    const field = screen.getByLabelText(BACKGROUND) as HTMLTextAreaElement;
+    expect(field).toHaveAttribute("maxlength", "300");
+    fireEvent.change(field, { target: { value: "x".repeat(400) } });
+    expect(field.value.length).toBeLessThanOrEqual(300);
+  });
+
+  it("does not read the agent status or call a model", async () => {
+    serve();
+    renderFlow();
+
+    answerText(BACKGROUND, "I write TypeScript every day");
+    const card = await cardFor("I write TypeScript every day");
+    fireEvent.click(card.getByRole("button", { name: "Confirm" }));
+    await card.findByText("Confirmed");
+
+    expect(paths().filter(path => path.startsWith("/agent"))).toEqual([]);
+  });
+
+  it("turns the style chips and the weekdays into facts in the learner's words", async () => {
+    serve();
+    renderFlow();
+
+    await skipQuestion(); // background
+    await skipQuestion(); // goal
+    await skipQuestion(); // pace
+    fireEvent.click(await screen.findByRole("button", { name: "Reading" }));
+    fireEvent.click(screen.getByRole("button", { name: "Examples" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(await screen.findByText("Reading and Examples")).toBeInTheDocument();
+    await cardFor("I learn best with reading and examples.");
+  });
+});

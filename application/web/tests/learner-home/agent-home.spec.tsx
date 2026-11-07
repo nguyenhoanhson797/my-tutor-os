@@ -1,0 +1,797 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { PlatformApiError, platformFetch } from "@/features/platform/api";
+import type { PlatformFetchOptions } from "@/features/platform/api";
+import { AgentHomePage } from "@/features/learner-home/AgentHomePage";
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (key: string, values?: Record<string, unknown>) =>
+      values
+        ? key.replace(/\{\{\s*(\w+)\s*\}\}/g, (_match, name: string) => String(values[name] ?? ""))
+        : key,
+    i18n: { language: "en" },
+  }),
+}));
+
+const search = new URLSearchParams();
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => search,
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/learn/today",
+}));
+
+vi.mock("@/features/platform/identity/SessionProvider", () => ({
+  usePlatformSession: () => ({
+    session: {
+      user: { id: "u1", email: "alex@example.com", display_name: "Alex", email_verified: true },
+      tenant: { id: "t1", name: "Workspace", kind: "personal" },
+      memberships: [],
+      csrf_token: "csrf",
+    },
+    loading: false,
+    error: null,
+    errorStatus: null,
+    refresh: async () => ({}),
+    accept: () => undefined,
+  }),
+}));
+
+vi.mock("@/features/platform/api", async () => {
+  const actual = await vi.importActual<typeof import("@/features/platform/api")>(
+    "@/features/platform/api",
+  );
+  return { ...actual, platformFetch: vi.fn() };
+});
+
+const release = {
+  id: "r1",
+  course_id: "c1",
+  title: "Fullstack Engineering",
+  description: "",
+  release_number: 2,
+  content_hash: "h",
+  published_at: "2026-04-01T00:00:00Z",
+  modules: [
+    {
+      id: "m1",
+      title: "Frontend Engineering",
+      position: 1,
+      lessons: [
+        { id: "l1", title: "React Components", position: 1, blocks: [] },
+        { id: "l2", title: "State Management", position: 2, blocks: [] },
+      ],
+    },
+  ],
+};
+
+const enrollment = {
+  id: "e1",
+  release_id: "r1",
+  course_id: "c1",
+  learner_id: "u1",
+  status: "active",
+  resume_lesson_id: "l1",
+  completed_lesson_ids: [],
+  progress_percent: 38,
+  current_lesson_id: "l1",
+  current_lesson_title: "React Components",
+  module_title: "Frontend Engineering",
+  percent: 38,
+  last_activity_at: "2026-04-28T10:00:00Z",
+  counts: { modules: 4, lessons: 12, assessments: 3 },
+};
+
+const course = {
+  id: "c1",
+  title: "Fullstack Engineering",
+  creator_display_name: "Ada",
+  module_count: 4,
+  enrolled: true,
+  grant_source: "enrolled",
+  release_id: "r1",
+};
+
+/** Answers for every endpoint the home reads when a test does not override it. */
+const defaults: Record<string, unknown> = {
+  "/me/streak": {
+    current_days: 7,
+    longest_days: 12,
+    week: [
+      { date: "2026-04-24", active: true },
+      { date: "2026-04-25", active: true },
+      { date: "2026-04-26", active: true },
+      { date: "2026-04-27", active: true },
+      { date: "2026-04-28", active: true },
+      { date: "2026-04-29", active: true },
+      { date: "2026-04-30", active: false },
+    ],
+  },
+  "/plans/today": [],
+  "/enrollments": { items: [enrollment], next_cursor: null },
+  "/releases/r1": release,
+  "/mastery/topics": [],
+  "/goals": { items: [], next_cursor: null },
+  "/recommendations": [],
+  "/courses/accessible": { items: [course], next_cursor: null },
+  "/learning-profile": { revision: 1, availability: [], preferences: { time_zone: "Asia/Tokyo" } },
+  "/agent/status": { available: true, reason: null, model: "test-model" },
+  "/catalog/listings": { items: [], next_cursor: null },
+  "/agent/home/conversations": { items: [] },
+};
+
+/**
+ * Serves the home's endpoints. An override is a plain value, or a function that
+ * receives the request (and may throw or return a promise). A key is either the
+ * path or "METHOD path" for a mutation.
+ */
+function serve(overrides: Record<string, unknown> = {}) {
+  vi.mocked(platformFetch).mockImplementation((async (
+    path: string,
+    options?: PlatformFetchOptions,
+  ) => {
+    const base = path.split("?")[0];
+    const key = options?.method && options.method !== "GET" ? `${options.method} ${base}` : base;
+    const hit =
+      key in overrides ? overrides[key] : base in overrides ? overrides[base] : defaults[base];
+    if (hit === undefined) throw new Error(`unexpected request ${key}`);
+    return typeof hit === "function"
+      ? (hit as (requestPath: string, requestOptions?: PlatformFetchOptions) => unknown)(
+          path,
+          options,
+        )
+      : hit;
+  }) as unknown as typeof platformFetch);
+}
+
+function calls() {
+  return vi.mocked(platformFetch).mock.calls;
+}
+
+function calledPaths() {
+  return calls().map(([path]) => path);
+}
+
+type TurnBody = { task_type: string; inputs: Record<string, unknown> };
+
+function turnsPosted(): TurnBody[] {
+  return calls()
+    .filter(([path, options]) => path === "/agent/tasks" && options?.method === "POST")
+    .map(([, options]) => options?.body as TurnBody);
+}
+
+/** A response the test releases by hand, to hold a request in flight. */
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(done => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+function replyWith(text: string) {
+  return { events: [{ seq: 1, type: "content", payload: { text } }], next_seq: 1, done: true };
+}
+
+function typeAndSend(text: string) {
+  const input = screen.getByRole("textbox", { name: "Ask your learning agent…" });
+  fireEvent.change(input, { target: { value: text } });
+  fireEvent.keyDown(input, { key: "Enter", code: "Enter", keyCode: 13 });
+}
+
+const todayItem = {
+  id: "c-today",
+  created_at: "2026-04-30T01:00:00Z",
+  last_message_at: "2026-04-30T01:00:00Z",
+  title: "Quiz me on React",
+  turns: 1,
+};
+
+const storedToday = {
+  id: "c-today",
+  course_id: null,
+  messages: [
+    { role: "user", content: "Quiz me on React" },
+    { role: "assistant", content: "Sure, what is a component?" },
+  ],
+};
+
+// Yesterday in the learner's zone (Asia/Tokyo), though it is still the same day in UTC.
+const yesterdayItem = {
+  id: "c-old",
+  created_at: "2026-04-29T10:00:00Z",
+  last_message_at: "2026-04-29T10:00:00Z",
+  title: "Explain closures",
+  turns: 4,
+};
+
+beforeEach(() => {
+  search.delete("prompt");
+  vi.mocked(platformFetch).mockReset();
+  serve();
+  // The clock is 2026-04-30 05:30 in Asia/Tokyo, so "today" is April 30 there.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-04-29T20:30:00Z"));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe("agent home", () => {
+  it("greets the learner with the date in the learning profile time zone", async () => {
+    render(<AgentHomePage />);
+
+    expect(await screen.findByRole("heading", { name: "Good morning, Alex" })).toBeInTheDocument();
+    expect(screen.getByText("Thursday, April 30, 2026")).toBeInTheDocument();
+    expect(screen.queryByText("Wednesday, April 29, 2026")).not.toBeInTheDocument();
+  });
+
+  it("shows the composer, the starter prompts and the home cards on an empty home", async () => {
+    render(<AgentHomePage />);
+
+    expect(
+      await screen.findByRole("textbox", { name: "Ask your learning agent…" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "What should I study today?" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: "Quiz me on React Components" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Explain React Components another way" }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Your learning today")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New chat" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "History" })).not.toBeInTheDocument();
+  });
+
+  it("resumes today's thread with its turns and hides the cards", async () => {
+    serve({
+      "/agent/home/conversations": { items: [todayItem] },
+      "/agent/conversations/c-today": storedToday,
+      "POST /agent/tasks": { id: "t1" },
+      "/agent/tasks/t1/events": replyWith("Good question."),
+    });
+    render(<AgentHomePage />);
+
+    expect(await screen.findByText("Sure, what is a component?")).toBeInTheDocument();
+    expect(screen.getByText("Quiz me on React")).toBeInTheDocument();
+    expect(screen.queryByText("Your learning today")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New chat" })).toBeInTheDocument();
+
+    typeAndSend("Next question");
+    expect(await screen.findByText("Good question.")).toBeInTheDocument();
+    expect(turnsPosted()).toEqual([
+      {
+        task_type: "home_chat",
+        inputs: { message: "Next question", conversation_id: "c-today" },
+      },
+    ]);
+  });
+
+  it("does not resume yesterday's thread, and lists it under History", async () => {
+    serve({ "/agent/home/conversations": { items: [yesterdayItem] } });
+    render(<AgentHomePage />);
+
+    expect(await screen.findByText("Your learning today")).toBeInTheDocument();
+    expect(calledPaths()).not.toContain("/agent/conversations/c-old");
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    const dialog = await screen.findByRole("dialog", { name: "History" });
+    expect(within(dialog).getByRole("button", { name: /Explain closures/ })).toBeInTheDocument();
+    expect(within(dialog).getByText("Turns: 4")).toBeInTheDocument();
+  });
+
+  it("opens a history item as the active thread", async () => {
+    serve({
+      "/agent/home/conversations": { items: [yesterdayItem] },
+      "/agent/conversations/c-old": {
+        id: "c-old",
+        course_id: null,
+        messages: [
+          { role: "user", content: "How do closures work?" },
+          { role: "assistant", content: "A closure keeps its scope." },
+        ],
+      },
+    });
+    render(<AgentHomePage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "History" }));
+    const dialog = await screen.findByRole("dialog", { name: "History" });
+    fireEvent.click(within(dialog).getByRole("button", { name: /Explain closures/ }));
+
+    expect(await screen.findByText("A closure keeps its scope.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "History" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Your learning today")).not.toBeInTheDocument();
+  });
+
+  it("starts a fresh thread when the history item it opens is gone", async () => {
+    // The server drops the thread from the list as it reports it gone.
+    let listed: unknown[] = [yesterdayItem];
+    serve({
+      "/agent/home/conversations": () => ({ items: listed }),
+      "/agent/conversations/c-old": () => {
+        listed = [];
+        throw new PlatformApiError(404, {
+          code: "not_found",
+          message: "Conversation not found",
+          details: {},
+          request_id: "r4",
+        });
+      },
+    });
+    render(<AgentHomePage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "History" }));
+    const dialog = await screen.findByRole("dialog", { name: "History" });
+    fireEvent.click(within(dialog).getByRole("button", { name: /Explain closures/ }));
+
+    // The refreshed list no longer has the thread, so History goes away.
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "History" })).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole("dialog", { name: "History" })).not.toBeInTheDocument();
+    expect(screen.getByText("Your learning today")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Ask your learning agent…" })).toBeInTheDocument();
+  });
+
+  it("does not stay locked when a stored thread comes back unreadable", async () => {
+    serve({
+      "/agent/home/conversations": { items: [yesterdayItem] },
+      "/agent/conversations/c-old": { id: "c-old", course_id: null, messages: null },
+    });
+    render(<AgentHomePage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "History" }));
+    const dialog = await screen.findByRole("dialog", { name: "History" });
+    fireEvent.click(within(dialog).getByRole("button", { name: /Explain closures/ }));
+
+    expect(await screen.findByText("Your learning today")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Ask your learning agent…" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "History" })).toBeEnabled();
+  });
+
+  it("puts the learner's bubbles on the end side and the agent's on the start side, with distinct fills", async () => {
+    serve({
+      "/agent/home/conversations": { items: [todayItem] },
+      "/agent/conversations/c-today": storedToday,
+    });
+    render(<AgentHomePage />);
+
+    const learner = await screen.findByText("Quiz me on React");
+    const agent = screen.getByText("Sure, what is a component?");
+    expect(learner.closest(".ant-bubble")).toHaveClass("ant-bubble-end");
+    expect(agent.closest(".ant-bubble")).toHaveClass("ant-bubble-start");
+    expect(learner.closest(".ant-bubble-content")).toHaveClass("bg-primary");
+    expect(agent.closest(".ant-bubble-content")).toHaveClass("bg-muted");
+    expect(learner.closest(".ant-bubble-content")).toHaveClass("whitespace-pre-wrap");
+    expect(agent.closest(".ant-bubble-content")).toHaveClass("whitespace-pre-wrap");
+  });
+
+  it("keeps quick actions on one scrollable row and lets chip labels grow past one line", async () => {
+    serve({
+      "/agent/home/conversations": { items: [todayItem] },
+      "/agent/conversations/c-today": storedToday,
+    });
+    render(<AgentHomePage />);
+
+    const nav = await screen.findByRole("navigation", { name: "Quick actions" });
+    expect(nav).toHaveClass("flex-nowrap", "overflow-x-auto");
+    const progress = within(nav).getByRole("link", { name: "Progress" });
+    expect(progress).toHaveClass("min-h-8", "shrink-0");
+    expect(progress).not.toHaveClass("h-8");
+  });
+
+  it("keeps New chat in the header beside History, not on the quick-action row", async () => {
+    serve({
+      "/agent/home/conversations": { items: [todayItem] },
+      "/agent/conversations/c-today": storedToday,
+    });
+    render(<AgentHomePage />);
+
+    const newChat = await screen.findByRole("button", { name: "New chat" });
+    const nav = screen.getByRole("navigation", { name: "Quick actions" });
+    expect(within(nav).queryByRole("button", { name: "New chat" })).not.toBeInTheDocument();
+    expect(newChat.parentElement).toBe(screen.getByRole("button", { name: "History" }).parentElement);
+  });
+
+  it("fills the viewport with an open thread: the thread flexes, the rest keeps its size", async () => {
+    serve({
+      "/agent/home/conversations": { items: [todayItem] },
+      "/agent/conversations/c-today": storedToday,
+    });
+    render(<AgentHomePage />);
+
+    const thread = await screen.findByLabelText("Conversation");
+    const page = thread.parentElement;
+    expect(page).toHaveClass(
+      "flex-col",
+      "min-h-0",
+      "h-[calc(100dvh-var(--layout-topbar-height)-2rem)]",
+      "md:h-[calc(100dvh-var(--layout-topbar-height)-3rem)]",
+    );
+    expect(thread).toHaveClass("flex-1", "min-h-48");
+    expect(screen.getByRole("navigation", { name: "Quick actions" })).toHaveClass("shrink-0");
+    const composerBox = screen.getByRole("textbox", { name: "Ask your learning agent…" }).closest(".shrink-0");
+    expect(composerBox?.parentElement).toBe(page);
+  });
+
+  it("lets starter prompt chips grow with a long label instead of a fixed height", async () => {
+    render(<AgentHomePage />);
+
+    const prompt = await screen.findByRole("button", { name: "What should I study today?" });
+    expect(prompt).toHaveClass("min-h-8");
+    expect(prompt).not.toHaveClass("h-8");
+  });
+
+  it("posts a home chat turn from a starter prompt and then shows the quick actions", async () => {
+    serve({
+      "POST /agent/tasks": { id: "t1" },
+      "/agent/tasks/t1/events": replyWith("Let's start with components."),
+    });
+    render(<AgentHomePage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "What should I study today?" }));
+
+    expect(await screen.findByText("Let's start with components.")).toBeInTheDocument();
+    const [turn] = turnsPosted();
+    expect(turn).toEqual({
+      task_type: "home_chat",
+      inputs: { message: "What should I study today?", conversation_id: expect.any(String) },
+    });
+    expect(screen.queryByText("Your learning today")).not.toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Quick actions" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Progress" })).toHaveAttribute("href", "/learn/progress");
+    expect(await screen.findByRole("link", { name: "Continue" })).toHaveAttribute(
+      "href",
+      "/learn/courses/e1/lessons/l1",
+    );
+  });
+
+  it("starts a new chat with a fresh conversation id and brings the cards back", async () => {
+    serve({
+      "POST /agent/tasks": { id: "t1" },
+      "/agent/tasks/t1/events": replyWith("Here is a plan."),
+    });
+    render(<AgentHomePage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "What should I study today?" }));
+    expect(await screen.findByText("Here is a plan.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+    expect(await screen.findByText("Your learning today")).toBeInTheDocument();
+    expect(screen.queryByText("Here is a plan.")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "What should I study today?" }));
+    await waitFor(() => expect(turnsPosted()).toHaveLength(2));
+    const [first, second] = turnsPosted();
+    expect(second.inputs.conversation_id).toEqual(expect.any(String));
+    expect(second.inputs.conversation_id).not.toBe(first.inputs.conversation_id);
+  });
+
+  it("keeps the composer and sends with no enrollments, with the start card below it", async () => {
+    serve({
+      "/enrollments": { items: [], next_cursor: null },
+      "/courses/accessible": { items: [], next_cursor: null },
+      "POST /agent/tasks": { id: "t1" },
+      "/agent/tasks/t1/events": replyWith("Let's begin with your goal."),
+    });
+    render(<AgentHomePage />);
+
+    const input = await screen.findByRole("textbox", { name: "Ask your learning agent…" });
+    const startCard = await screen.findByText("Start learning");
+    expect(input.compareDocumentPosition(startCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    typeAndSend("Hello");
+    expect(await screen.findByText("Let's begin with your goal.")).toBeInTheDocument();
+    const [turn] = turnsPosted();
+    expect(turn.inputs).toEqual({ message: "Hello", conversation_id: expect.any(String) });
+  });
+
+  it("keeps the learner's text and shows the limit message when the tutor is rate limited", async () => {
+    serve({
+      "POST /agent/tasks": () => {
+        throw new PlatformApiError(429, {
+          code: "rate_limited",
+          message: "Too many requests",
+          details: {},
+          request_id: "r1",
+        });
+      },
+    });
+    render(<AgentHomePage />);
+
+    await screen.findByRole("textbox", { name: "Ask your learning agent…" });
+    typeAndSend("Hello");
+
+    expect(
+      await screen.findByText("You have reached the tutor limit for now. Try again later."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Hello")).toBeInTheDocument();
+    // The alert is a thread-column child; it must not shrink, or the composer would move.
+    expect(screen.getByRole("alert")).toHaveClass("shrink-0");
+    expect(screen.getByRole("textbox", { name: "Ask your learning agent…" })).toBeEnabled();
+  });
+
+  it("pre-fills the composer from ?prompt= without sending", async () => {
+    search.set("prompt", "Hello");
+    render(<AgentHomePage />);
+
+    expect(await screen.findByRole("textbox", { name: "Ask your learning agent…" })).toHaveValue(
+      "Hello",
+    );
+    expect(turnsPosted()).toEqual([]);
+  });
+
+  it("keeps the thread and an in-flight turn when a dashboard panel finishes loading", async () => {
+    const mastery = deferred<unknown[]>();
+    const events = deferred<unknown>();
+    serve({
+      "/agent/home/conversations": { items: [todayItem] },
+      "/agent/conversations/c-today": storedToday,
+      "/mastery/topics": () => mastery.promise,
+      "POST /agent/tasks": { id: "t1" },
+      "/agent/tasks/t1/events": () => events.promise,
+    });
+    render(<AgentHomePage />);
+
+    expect(await screen.findByText("Sure, what is a component?")).toBeInTheDocument();
+    typeAndSend("Plan my week");
+    expect(await screen.findByText("Plan my week")).toBeInTheDocument();
+
+    // A dashboard panel finishing re-renders the page while the turn is still running.
+    await act(async () => {
+      mastery.resolve([]);
+    });
+    expect(screen.getByText("Plan my week")).toBeInTheDocument();
+    expect(screen.getByText("Sure, what is a component?")).toBeInTheDocument();
+
+    await act(async () => {
+      events.resolve(replyWith("Here is your plan."));
+    });
+    expect(await screen.findByText("Here is your plan.")).toBeInTheDocument();
+    expect(screen.getByText("Plan my week")).toBeInTheDocument();
+    expect(screen.getByText("Sure, what is a component?")).toBeInTheDocument();
+  });
+
+  it("opens a fresh thread when today's stored thread is gone, and stops offering it", async () => {
+    // The server drops the thread from the list as it reports it gone.
+    let listed: unknown[] = [todayItem];
+    serve({
+      "/agent/home/conversations": () => ({ items: listed }),
+      "/agent/conversations/c-today": () => {
+        listed = [];
+        throw new PlatformApiError(404, {
+          code: "not_found",
+          message: "Conversation not found",
+          details: {},
+          request_id: "r2",
+        });
+      },
+    });
+    render(<AgentHomePage />);
+
+    expect(await screen.findByText("Your learning today")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Ask your learning agent…" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New chat" })).not.toBeInTheDocument();
+    // The refreshed list no longer has the thread, so History goes away.
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "History" })).not.toBeInTheDocument(),
+    );
+  });
+
+  it("still renders the home when the conversation list fails", async () => {
+    serve({
+      "/agent/home/conversations": () => {
+        throw new Error("offline");
+      },
+    });
+    render(<AgentHomePage />);
+
+    expect(await screen.findByText("Your learning today")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Ask your learning agent…" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "History" })).not.toBeInTheDocument();
+  });
+
+  it("lists a new chat under History once its first turn has finished", async () => {
+    let listed: unknown[] = [];
+    serve({
+      "/agent/home/conversations": () => ({ items: listed }),
+      "POST /agent/tasks": { id: "t1" },
+      "/agent/tasks/t1/events": () => {
+        listed = [
+          {
+            id: "c-new",
+            created_at: "2026-04-30T01:00:00Z",
+            last_message_at: "2026-04-30T01:00:00Z",
+            title: "What should I study today?",
+            turns: 1,
+          },
+        ];
+        return replyWith("Start with components.");
+      },
+    });
+    render(<AgentHomePage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "What should I study today?" }));
+    expect(await screen.findByText("Start with components.")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "History" })).toBeInTheDocument();
+  });
+
+  it("shows the offline note and search, with no composer, when the agent status is forbidden", async () => {
+    serve({
+      "/agent/status": () => {
+        throw new PlatformApiError(403, {
+          code: "forbidden",
+          message: "Forbidden",
+          details: {},
+          request_id: "r3",
+        });
+      },
+    });
+    render(<AgentHomePage />);
+
+    expect(
+      await screen.findByText("Your agent is offline. Everything below still works."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Search your courses and lessons")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("textbox", { name: "Ask your learning agent…" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "What should I study today?" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps one conversation id across the turns of a thread", async () => {
+    // Each turn is its own task, so the two replies get distinct message keys.
+    let posted = 0;
+    serve({
+      "POST /agent/tasks": () => ({ id: `t${++posted}` }),
+      "/agent/tasks/t1/events": () => replyWith("Reply 1"),
+      "/agent/tasks/t2/events": () => replyWith("Reply 2"),
+    });
+    render(<AgentHomePage />);
+
+    await screen.findByRole("textbox", { name: "Ask your learning agent…" });
+    typeAndSend("First");
+    expect(await screen.findByText("Reply 1")).toBeInTheDocument();
+    typeAndSend("Second");
+    expect(await screen.findByText("Reply 2")).toBeInTheDocument();
+
+    const [first, second] = turnsPosted();
+    expect(first.inputs.conversation_id).toEqual(expect.any(String));
+    expect(second.inputs.conversation_id).toBe(first.inputs.conversation_id);
+  });
+
+  it("moves focus to the composer after New chat", async () => {
+    serve({
+      "POST /agent/tasks": { id: "t1" },
+      "/agent/tasks/t1/events": replyWith("Here is a plan."),
+    });
+    render(<AgentHomePage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "What should I study today?" }));
+    expect(await screen.findByText("Here is a plan.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+    expect(await screen.findByText("Your learning today")).toBeInTheDocument();
+    // The New chat button has unmounted; focus must land on the composer, not on the body.
+    const input = screen.getByRole("textbox", { name: "Ask your learning agent…" });
+    await waitFor(() => expect(document.activeElement).toBe(input));
+  });
+
+  it("moves focus to the greeting after New chat when the agent is offline", async () => {
+    serve({
+      "/agent/status": () => {
+        throw new PlatformApiError(403, {
+          code: "forbidden",
+          message: "Forbidden",
+          details: {},
+          request_id: "r5",
+        });
+      },
+      "/agent/home/conversations": { items: [todayItem] },
+      "/agent/conversations/c-today": storedToday,
+    });
+    render(<AgentHomePage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "New chat" }));
+    const heading = await screen.findByRole("heading", { name: "Good morning, Alex" });
+    // With no composer on the offline home, focus moves to the greeting block.
+    await waitFor(() => expect(document.activeElement).toBe(heading.closest("[tabindex='-1']")));
+  });
+
+  it("holds the composer and the starter prompts while a History thread loads", async () => {
+    const stored = deferred<unknown>();
+    serve({
+      "/agent/home/conversations": { items: [yesterdayItem] },
+      "/agent/conversations/c-old": () => stored.promise,
+      "POST /agent/tasks": { id: "t1" },
+      "/agent/tasks/t1/events": replyWith("Sent to the wrong thread."),
+    });
+    render(<AgentHomePage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "History" }));
+    const dialog = await screen.findByRole("dialog", { name: "History" });
+    fireEvent.click(within(dialog).getByRole("button", { name: /Explain closures/ }));
+
+    const chip = screen.getByRole("button", { name: "What should I study today?" });
+    expect(chip).toBeDisabled();
+    expect(screen.getByRole("textbox", { name: "Ask your learning agent…" })).toBeDisabled();
+    // Nothing may post under the id of the thread that is about to be replaced.
+    typeAndSend("Too early");
+    fireEvent.click(chip);
+    expect(turnsPosted()).toEqual([]);
+
+    await act(async () => {
+      stored.resolve({
+        id: "c-old",
+        course_id: null,
+        messages: [
+          { role: "user", content: "How do closures work?" },
+          { role: "assistant", content: "A closure keeps its scope." },
+        ],
+      });
+    });
+    expect(await screen.findByText("A closure keeps its scope.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Ask your learning agent…" })).toBeEnabled();
+    expect(turnsPosted()).toEqual([]);
+  });
+
+  it("holds New chat and the composer while a History thread loads", async () => {
+    const stored = deferred<unknown>();
+    serve({
+      "/agent/home/conversations": { items: [todayItem, yesterdayItem] },
+      "/agent/conversations/c-today": storedToday,
+      "/agent/conversations/c-old": () => stored.promise,
+    });
+    render(<AgentHomePage />);
+
+    expect(await screen.findByText("Sure, what is a component?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    const dialog = await screen.findByRole("dialog", { name: "History" });
+    fireEvent.click(within(dialog).getByRole("button", { name: /Explain closures/ }));
+
+    expect(screen.getByRole("button", { name: "New chat" })).toBeDisabled();
+    expect(screen.getByRole("textbox", { name: "Ask your learning agent…" })).toBeDisabled();
+
+    await act(async () => {
+      stored.resolve({
+        id: "c-old",
+        course_id: null,
+        messages: [
+          { role: "user", content: "How do closures work?" },
+          { role: "assistant", content: "A closure keeps its scope." },
+        ],
+      });
+    });
+    expect(await screen.findByText("A closure keeps its scope.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New chat" })).toBeEnabled();
+  });
+
+  it("does not open History while a turn is in flight", async () => {
+    const events = deferred<unknown>();
+    serve({
+      "/agent/home/conversations": { items: [todayItem, yesterdayItem] },
+      "/agent/conversations/c-today": storedToday,
+      "POST /agent/tasks": { id: "t1" },
+      "/agent/tasks/t1/events": () => events.promise,
+    });
+    render(<AgentHomePage />);
+
+    expect(await screen.findByText("Sure, what is a component?")).toBeInTheDocument();
+    typeAndSend("Plan my week");
+    expect(await screen.findByText("Plan my week")).toBeInTheDocument();
+    // Opening another thread now would replace the screen and drop this turn's reply.
+    expect(screen.getByRole("button", { name: "History" })).toBeDisabled();
+
+    await act(async () => {
+      events.resolve(replyWith("Here is your plan."));
+    });
+    expect(await screen.findByText("Here is your plan.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "History" })).toBeEnabled();
+  });
+});

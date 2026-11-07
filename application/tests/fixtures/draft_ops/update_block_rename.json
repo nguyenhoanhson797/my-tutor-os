@@ -1,0 +1,95 @@
+{
+  "name": "update_block may replace the block id",
+  "input": {
+    "title": "Algebra",
+    "modules": [
+      {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "title": "Numbers",
+        "position": 0,
+        "lessons": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "title": "Integers",
+            "position": 0,
+            "blocks": [
+              {
+                "id": "30000000-0000-4000-8000-000000000001",
+                "type": "rich_text",
+                "schemaVersion": 1,
+                "data": {
+                  "markdown": "Integers are whole numbers."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "ops": [
+    {
+      "op": "update_block",
+      "id": "30000000-0000-4000-8000-000000000001",
+      "block": {
+        "id": "30000000-0000-4000-8000-000000000002",
+        "type": "rich_text",
+        "schemaVersion": 1,
+        "data": {
+          "markdown": "Renamed block."
+        }
+      }
+    }
+  ],
+  "expected": {
+    "objectives": [],
+    "prerequisites": [],
+    "title": "Algebra",
+    "description": "",
+    "topic": "",
+    "level": "beginner",
+    "language": "en",
+    "visibility": "private",
+    "modules": [
+      {
+        "objectives": [],
+        "prerequisites": [],
+        "id": "10000000-0000-4000-8000-000000000001",
+        "title": "Numbers",
+        "position": 0,
+        "lessons": [
+          {
+            "objectives": [],
+            "prerequisites": [],
+            "id": "20000000-0000-4000-8000-000000000001",
+            "title": "Integers",
+            "position": 0,
+            "topics": [],
+            "blocks": [
+              {
+                "id": "30000000-0000-4000-8000-000000000002",
+                "type": "rich_text",
+                "schemaVersion": 1,
+                "data": {
+                  "markdown": "Renamed block."
+                },
+                "visibility": "learner"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "license": {
+      "id": "all-rights-reserved",
+      "attribution": [],
+      "allow_edit": true,
+      "allow_remix": false,
+      "allow_export": false
+    },
+    "assessment_policy": {
+      "max_attempts": 3,
+      "feedback": "immediate"
+    }
+  }
+}

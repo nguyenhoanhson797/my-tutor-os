@@ -1,0 +1,229 @@
+/* eslint-disable */
+/**
+ * GENERATED FILE - do not edit by hand.
+ * Source: shared/design/source/*.mjs
+ * Regenerate: npm run tokens:build
+ */
+module.exports = {
+  "colors": {
+    "border": "color-mix(in srgb, var(--color-border) calc(<alpha-value> * 100%), transparent)",
+    "border-subtle": "color-mix(in srgb, var(--color-border-subtle) calc(<alpha-value> * 100%), transparent)",
+    "border-strong": "color-mix(in srgb, var(--color-border-strong) calc(<alpha-value> * 100%), transparent)",
+    "input": "color-mix(in srgb, var(--color-border-strong) calc(<alpha-value> * 100%), transparent)",
+    "ring": "color-mix(in srgb, var(--color-focus-ring) calc(<alpha-value> * 100%), transparent)",
+    "background": "color-mix(in srgb, var(--background) calc(<alpha-value> * 100%), transparent)",
+    "canvas": "color-mix(in srgb, var(--color-canvas) calc(<alpha-value> * 100%), transparent)",
+    "foreground": "color-mix(in srgb, var(--foreground) calc(<alpha-value> * 100%), transparent)",
+    "primary": {
+      "DEFAULT": "color-mix(in srgb, var(--primary) calc(<alpha-value> * 100%), transparent)",
+      "foreground": "color-mix(in srgb, var(--primary-foreground) calc(<alpha-value> * 100%), transparent)"
+    },
+    "secondary": {
+      "DEFAULT": "color-mix(in srgb, var(--secondary) calc(<alpha-value> * 100%), transparent)",
+      "foreground": "color-mix(in srgb, var(--secondary-foreground) calc(<alpha-value> * 100%), transparent)"
+    },
+    "destructive": {
+      "DEFAULT": "color-mix(in srgb, var(--destructive) calc(<alpha-value> * 100%), transparent)",
+      "foreground": "color-mix(in srgb, var(--destructive-foreground) calc(<alpha-value> * 100%), transparent)"
+    },
+    "muted": {
+      "DEFAULT": "color-mix(in srgb, var(--muted) calc(<alpha-value> * 100%), transparent)",
+      "foreground": "color-mix(in srgb, var(--muted-foreground) calc(<alpha-value> * 100%), transparent)"
+    },
+    "accent": {
+      "DEFAULT": "color-mix(in srgb, var(--accent) calc(<alpha-value> * 100%), transparent)",
+      "foreground": "color-mix(in srgb, var(--accent-foreground) calc(<alpha-value> * 100%), transparent)"
+    },
+    "popover": {
+      "DEFAULT": "color-mix(in srgb, var(--popover) calc(<alpha-value> * 100%), transparent)",
+      "foreground": "color-mix(in srgb, var(--popover-foreground) calc(<alpha-value> * 100%), transparent)"
+    },
+    "card": {
+      "DEFAULT": "color-mix(in srgb, var(--card) calc(<alpha-value> * 100%), transparent)",
+      "foreground": "color-mix(in srgb, var(--card-foreground) calc(<alpha-value> * 100%), transparent)"
+    },
+    "surface": {
+      "DEFAULT": "color-mix(in srgb, var(--color-surface) calc(<alpha-value> * 100%), transparent)",
+      "muted": "color-mix(in srgb, var(--color-surface-muted) calc(<alpha-value> * 100%), transparent)",
+      "subtle": "color-mix(in srgb, var(--color-surface-subtle) calc(<alpha-value> * 100%), transparent)",
+      "raised": "color-mix(in srgb, var(--color-surface-raised) calc(<alpha-value> * 100%), transparent)",
+      "inverse": "color-mix(in srgb, var(--color-surface-inverse) calc(<alpha-value> * 100%), transparent)"
+    },
+    "brand": {
+      "DEFAULT": "color-mix(in srgb, var(--color-brand) calc(<alpha-value> * 100%), transparent)",
+      "hover": "color-mix(in srgb, var(--color-brand-hover) calc(<alpha-value> * 100%), transparent)",
+      "strong": "color-mix(in srgb, var(--color-brand-strong) calc(<alpha-value> * 100%), transparent)",
+      "foreground": "color-mix(in srgb, var(--color-brand-foreground) calc(<alpha-value> * 100%), transparent)",
+      "soft": "color-mix(in srgb, var(--color-brand-soft) calc(<alpha-value> * 100%), transparent)",
+      "soft-foreground": "color-mix(in srgb, var(--color-brand-soft-foreground) calc(<alpha-value> * 100%), transparent)",
+      "soft-border": "color-mix(in srgb, var(--color-brand-soft-border) calc(<alpha-value> * 100%), transparent)"
+    },
+    "ink": {
+      "DEFAULT": "color-mix(in srgb, var(--ink) calc(<alpha-value> * 100%), transparent)",
+      "foreground": "color-mix(in srgb, var(--ink-foreground) calc(<alpha-value> * 100%), transparent)"
+    },
+    "violet": {
+      "DEFAULT": "color-mix(in srgb, var(--violet) calc(<alpha-value> * 100%), transparent)",
+      "foreground": "color-mix(in srgb, var(--violet-foreground) calc(<alpha-value> * 100%), transparent)",
+      "surface": "color-mix(in srgb, var(--violet-surface) calc(<alpha-value> * 100%), transparent)"
+    },
+    "rose": {
+      "DEFAULT": "color-mix(in srgb, var(--rose) calc(<alpha-value> * 100%), transparent)",
+      "surface": "color-mix(in srgb, var(--rose-surface) calc(<alpha-value> * 100%), transparent)"
+    },
+    "teal": {
+      "DEFAULT": "color-mix(in srgb, var(--teal) calc(<alpha-value> * 100%), transparent)",
+      "surface": "color-mix(in srgb, var(--teal-surface) calc(<alpha-value> * 100%), transparent)"
+    },
+    "success": {
+      "DEFAULT": "color-mix(in srgb, var(--success) calc(<alpha-value> * 100%), transparent)",
+      "foreground": "color-mix(in srgb, var(--success-foreground) calc(<alpha-value> * 100%), transparent)",
+      "surface": "color-mix(in srgb, var(--success-surface) calc(<alpha-value> * 100%), transparent)"
+    },
+    "warning": {
+      "DEFAULT": "color-mix(in srgb, var(--warning) calc(<alpha-value> * 100%), transparent)",
+      "foreground": "color-mix(in srgb, var(--warning-foreground) calc(<alpha-value> * 100%), transparent)",
+      "surface": "color-mix(in srgb, var(--warning-surface) calc(<alpha-value> * 100%), transparent)"
+    },
+    "info": {
+      "DEFAULT": "color-mix(in srgb, var(--info) calc(<alpha-value> * 100%), transparent)",
+      "foreground": "color-mix(in srgb, var(--info-foreground) calc(<alpha-value> * 100%), transparent)",
+      "surface": "color-mix(in srgb, var(--info-surface) calc(<alpha-value> * 100%), transparent)"
+    },
+    "star": "color-mix(in srgb, var(--star) calc(<alpha-value> * 100%), transparent)"
+  },
+  "borderRadius": {
+    "xs": "var(--radius-xs)",
+    "sm": "var(--radius-sm)",
+    "DEFAULT": "var(--radius-sm)",
+    "md": "var(--radius-md)",
+    "lg": "var(--radius-lg)",
+    "xl": "var(--radius-xl)",
+    "2xl": "var(--radius-2xl)",
+    "card": "var(--radius-card)",
+    "control": "var(--radius-control)",
+    "full": "var(--radius-full)"
+  },
+  "boxShadow": {
+    "card": "var(--shadow-card)",
+    "raised": "var(--shadow-raised)",
+    "popover": "var(--shadow-popover)",
+    "focus": "var(--shadow-focus)"
+  },
+  "fontFamily": {
+    "sans": [
+      "var(--font-sans)",
+      "Inter",
+      "PingFang SC",
+      "Hiragino Sans GB",
+      "Microsoft YaHei",
+      "Noto Sans SC",
+      "system-ui",
+      "sans-serif"
+    ],
+    "serif": [
+      "var(--font-serif)",
+      "Songti SC",
+      "STSong",
+      "Noto Serif SC",
+      "Source Han Serif SC",
+      "SimSun",
+      "Georgia",
+      "serif"
+    ],
+    "mono": [
+      "ui-monospace",
+      "SFMono-Regular",
+      "Menlo",
+      "Monaco",
+      "Consolas",
+      "'Liberation Mono'",
+      "monospace"
+    ]
+  },
+  "fontSize": {
+    "micro": [
+      "11px",
+      {
+        "lineHeight": "14px",
+        "letterSpacing": "0.01em"
+      }
+    ],
+    "caption": [
+      "12px",
+      {
+        "lineHeight": "16px",
+        "letterSpacing": "0"
+      }
+    ],
+    "xs": [
+      "12px",
+      {
+        "lineHeight": "16px",
+        "letterSpacing": "0"
+      }
+    ],
+    "sm": [
+      "14px",
+      {
+        "lineHeight": "20px",
+        "letterSpacing": "0"
+      }
+    ],
+    "base": [
+      "16px",
+      {
+        "lineHeight": "24px",
+        "letterSpacing": "0"
+      }
+    ],
+    "lg": [
+      "18px",
+      {
+        "lineHeight": "28px",
+        "letterSpacing": "-0.01em"
+      }
+    ],
+    "xl": [
+      "20px",
+      {
+        "lineHeight": "28px",
+        "letterSpacing": "-0.01em"
+      }
+    ],
+    "2xl": [
+      "24px",
+      {
+        "lineHeight": "32px",
+        "letterSpacing": "-0.015em"
+      }
+    ],
+    "3xl": [
+      "30px",
+      {
+        "lineHeight": "36px",
+        "letterSpacing": "-0.02em"
+      }
+    ],
+    "4xl": [
+      "36px",
+      {
+        "lineHeight": "42px",
+        "letterSpacing": "-0.025em"
+      }
+    ]
+  },
+  "backgroundImage": {
+    "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",
+    "gradient-conic": "conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))",
+    "gradient-hero": "var(--gradient-hero)",
+    "gradient-brand": "var(--gradient-brand)"
+  },
+  "zIndex": {
+    "sticky": "10",
+    "header": "20",
+    "drawer": "30",
+    "modal": "40",
+    "toast": "50"
+  }
+};

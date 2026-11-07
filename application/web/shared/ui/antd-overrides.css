@@ -1,0 +1,116 @@
+/**
+ * Central antd overrides. Nothing outside shared/ui may style antd internals.
+ * AntdRegistry emits antd's styles inside the `antd` cascade layer; these rules
+ * stay unlayered, so they win over antd defaults without !important. Tailwind
+ * utilities are unlayered too and come later, so per-instance classes still win.
+ */
+
+  .ant-btn {
+    font-weight: var(--weight-medium);
+    box-shadow: none;
+  }
+
+  .mt-btn-ink.ant-btn:not(:disabled) {
+    background: var(--color-ink);
+    border-color: var(--color-ink);
+    color: var(--color-ink-foreground);
+  }
+  .mt-btn-ink.ant-btn:not(:disabled):hover {
+    background: color-mix(in srgb, var(--color-ink) 88%, white);
+    border-color: color-mix(in srgb, var(--color-ink) 88%, white);
+    color: var(--color-ink-foreground);
+  }
+
+  .mt-btn-start.ant-btn:not(:disabled) {
+    background: var(--color-teal);
+    border-color: var(--color-teal);
+    color: #ffffff;
+  }
+  .mt-btn-start.ant-btn:not(:disabled):hover {
+    background: color-mix(in srgb, var(--color-teal) 88%, black);
+    border-color: color-mix(in srgb, var(--color-teal) 88%, black);
+    color: #ffffff;
+  }
+
+  .mt-btn-success.ant-btn:not(:disabled) {
+    background: var(--color-success);
+    border-color: var(--color-success);
+    color: #ffffff;
+  }
+  .mt-btn-success.ant-btn:not(:disabled):hover {
+    background: color-mix(in srgb, var(--color-success) 88%, black);
+    border-color: color-mix(in srgb, var(--color-success) 88%, black);
+    color: #ffffff;
+  }
+
+  .mt-btn-soft.ant-btn:not(:disabled) {
+    background: var(--color-brand-soft);
+    border-color: transparent;
+    color: var(--color-brand-soft-foreground);
+  }
+  .mt-btn-soft.ant-btn:not(:disabled):hover {
+    background: color-mix(in srgb, var(--color-brand-soft) 78%, var(--color-brand));
+    border-color: transparent;
+    color: var(--color-brand-soft-foreground);
+  }
+
+  .mt-btn-secondary.ant-btn:not(:disabled) {
+    background: var(--color-surface);
+    border-color: var(--color-border);
+    color: var(--color-text);
+  }
+  .mt-btn-secondary.ant-btn:not(:disabled):hover {
+    background: var(--color-surface-subtle);
+    border-color: var(--color-border-strong);
+    color: var(--color-text);
+  }
+
+  .mt-btn-outline-primary.ant-btn:not(:disabled) {
+    background: var(--color-surface);
+    border-color: var(--color-brand);
+    color: var(--color-brand);
+  }
+  .mt-btn-outline-primary.ant-btn:not(:disabled):hover {
+    background: var(--color-brand-soft);
+    border-color: var(--color-brand-hover);
+    color: var(--color-brand-hover);
+  }
+
+  .mt-btn-danger.ant-btn:not(:disabled) {
+    background: var(--color-danger);
+    border-color: var(--color-danger);
+    color: #ffffff;
+  }
+  .mt-btn-danger.ant-btn:not(:disabled):hover {
+    background: color-mix(in srgb, var(--color-danger) 88%, black);
+    border-color: color-mix(in srgb, var(--color-danger) 88%, black);
+    color: #ffffff;
+  }
+
+  .ant-card {
+    border-radius: var(--radius-xl);
+    border-color: var(--color-border);
+    box-shadow: var(--shadow-card);
+  }
+
+  .ant-input,
+  .ant-input-affix-wrapper,
+  .ant-input-number,
+  .ant-select-selector,
+  .ant-picker {
+    border-radius: var(--radius-md);
+  }
+
+  .ant-tabs-tab {
+    font-weight: var(--weight-medium);
+  }
+
+  .ant-table-thead > tr > th {
+    color: var(--color-text-muted);
+    font-weight: var(--weight-semibold);
+  }
+
+  .ant-modal-content,
+  .ant-drawer-content {
+    border-radius: var(--radius-xl);
+  }

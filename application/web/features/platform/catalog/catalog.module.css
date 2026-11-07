@@ -1,0 +1,23 @@
+/* Operator / catalog console surfaces. Token-based: see shared/design/source. */
+
+.workspace { max-width: 1120px; margin: 0 auto; padding: 32px 24px; color: var(--color-text); }
+.header { padding: 28px; background: var(--gradient-hero); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xl); margin-bottom: 24px; }
+.header h1 { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; color: var(--color-text); margin: 6px 0 12px; }
+.eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; font-weight: 700; color: var(--color-brand-strong); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 24px; }
+.workspace label { display: grid; gap: 6px; font-size: 14px; }
+.workspace input, .workspace select, .workspace textarea { padding: 10px 12px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); }
+.workspace textarea { min-height: 90px; }
+.workspace button, .action { padding: 10px 15px; border: 1px solid var(--color-brand); background: var(--color-brand); color: var(--color-brand-foreground); border-radius: var(--radius-md); cursor: pointer; display: inline-block; font-weight: 600; text-decoration: none; }
+.workspace button:hover, .action:hover { background: var(--color-brand-hover); border-color: var(--color-brand-hover); }
+.workspace button:disabled { opacity: .5; cursor: wait; }
+.workspace button:focus-visible, .workspace a:focus-visible, .workspace input:focus-visible, .workspace textarea:focus-visible, .workspace select:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
+.card { border: 1px solid var(--color-border); border-radius: var(--radius-xl); padding: 22px; background: var(--color-surface); box-shadow: var(--shadow-card); }
+.card h2 { font-size: 21px; font-weight: 700; letter-spacing: -0.01em; color: var(--color-text); margin: 10px 0; }
+.card p { line-height: 1.6; overflow-wrap: anywhere; }
+.meta { font-size: 13px; color: var(--color-text-muted); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; align-items: center; }
+.section { margin-top: 28px; border-top: 1px solid var(--color-border); padding-top: 24px; }
+.notice { padding: 14px 18px; background: var(--color-warning-soft); border: 1px solid color-mix(in srgb, var(--color-warning) 26%, transparent); border-radius: var(--radius-md); color: var(--color-warning-soft-foreground); margin: 16px 0; }
+.form { display: grid; gap: 14px; max-width: 650px; }

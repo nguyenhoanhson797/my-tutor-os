@@ -1,0 +1,764 @@
+import asyncio
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import timedelta
+import logging
+from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
+
+from sqlalchemy import func, select, text
+
+from mytutoros.platform.catalog.models import CatalogListing
+from mytutoros.platform.config import PlatformSettings
+from mytutoros.platform.context import ResolvedResource, ResourceRef
+from mytutoros.platform.courses.models import CourseDraft, CourseRelease
+from mytutoros.platform.database import session_scope
+from mytutoros.platform.errors import PlatformError
+from mytutoros.platform.identity.models import Membership, User, utcnow
+from mytutoros.platform.identity.service import actor_for_user
+from mytutoros.platform.jobs.dispatcher import REVOKED_CODES, AuthorizationRevoked, PhasedJobHandler
+from mytutoros.platform.jobs.models import Job
+from mytutoros.platform.jobs.service import cancel_job, enqueue_job, get_job, heartbeat_job
+from mytutoros.platform.learning.models import Enrollment
+from mytutoros.platform.organizations.models import Group, GroupMember, LinkRedemption
+from mytutoros.platform.permissions import authorize
+from mytutoros.platform.sharing.models import CourseGrant
+
+from .adapters import AgentContextAdapter
+from .call_guard import JobScope, tag
+from .conversations import HOME_KIND, LESSON_KIND, bind_lesson_thread, ensure_conversation
+from .memory_recorder import MemoryRecorder, store_remembered
+from .models import AgentTask
+from .policy import TOOL_TASK_TYPES, WRITE_TASK_TYPES, TaskInputs, validate_output
+
+logger = logging.getLogger(__name__)
+
+JOB_KIND = "agent.execute.v1"
+_GATE_ATTEMPTS = 3
+
+# Deterministic failures would fail the same way on a retry; only transient provider
+# or wall-clock failures keep the dispatcher's retry policy.
+_NO_RETRY_CODES = frozenset(
+    {
+        "budget_exhausted",
+        "validation_error",
+        "not_found",
+        "forbidden",
+        "no_final_answer",
+        "op_invalid",
+        "conflict",
+        "rate_limited",
+    }
+)
+
+
+def _merge_usage(prior, current):
+    """Add the usage of an earlier failed attempt to the final one, field by field."""
+    if not prior:
+        return current
+    if not current:
+        return prior
+    merged = dict(current)
+    for key, value in prior.items():
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            existing = merged.get(key)
+            if isinstance(existing, (int, float)) and not isinstance(existing, bool):
+                merged[key] = existing + value
+    return merged
+
+
+def _gate_ids(session, actor, row):
+    """Ids of every row the write-time authorization reads, read without locks."""
+    if row.task_type == "tutor":
+        # A column select, not session.get: an identity-map object would hide a release
+        # change committed by another transaction, and the write would skip its owner lock.
+        enrollment = session.execute(
+            select(Enrollment.id, Enrollment.release_id, Enrollment.course_id).where(
+                Enrollment.id == UUID(str(row.inputs["enrollment_id"]))
+            )
+        ).one_or_none()
+        enrollments = [enrollment.id] if enrollment else []
+        releases = [enrollment.release_id] if enrollment else []
+        courses = [enrollment.course_id] if enrollment else []
+    else:
+        enrollment = None
+        if row.inputs.get("course_id"):
+            courses = [UUID(str(row.inputs["course_id"]))]
+        elif row.inputs.get("enrollment_id"):
+            enrollment = session.execute(
+                select(Enrollment.id, Enrollment.release_id, Enrollment.course_id).where(
+                    Enrollment.id == UUID(str(row.inputs["enrollment_id"])),
+                    Enrollment.learner_id == actor.user_id,
+                    Enrollment.tenant_id == actor.tenant_id,
+                )
+            ).one_or_none()
+            courses = [enrollment.course_id] if enrollment else []
+        else:
+            courses = []
+        enrollments = [enrollment.id] if enrollment else []
+        releases = [enrollment.release_id] if enrollment else []
+    grants = []
+    if courses:
+        # Every grant, revoked or not: a revoke committed later must still wait on our lock.
+        grants = session.execute(
+            select(CourseGrant.id, CourseGrant.scope, CourseGrant.target_id).where(
+                CourseGrant.course_id.in_(courses)
+            )
+        ).all()
+    groups = sorted({target for _, scope, target in grants if scope == "group"})
+    orgs = {target for _, scope, target in grants if scope == "organization"}
+    grant_ids = sorted(grant_id for grant_id, _, _ in grants)
+    group_members, redemptions, memberships = [], [], []
+    if groups:
+        group_members = session.scalars(
+            select(GroupMember.id).where(
+                GroupMember.user_id == actor.user_id, GroupMember.group_id.in_(groups)
+            )
+        ).all()
+        orgs |= set(session.scalars(select(Group.tenant_id).where(Group.id.in_(groups))).all())
+    if grant_ids:
+        redemptions = session.scalars(
+            select(LinkRedemption.id).where(
+                LinkRedemption.grant_id.in_(grant_ids), LinkRedemption.user_id == actor.user_id
+            )
+        ).all()
+    memberships = session.scalars(
+        select(Membership.id).where(
+            Membership.user_id == actor.user_id,
+            Membership.tenant_id.in_(sorted({actor.tenant_id, *orgs})),
+        )
+    ).all()
+    # The release guard reads its owner's user row (deletion status, ledger) and the
+    # catalog policy reads listings that name the release. Both must be locked too.
+    owners = []
+    listings = []
+    if releases:
+        owners = session.scalars(
+            select(CourseRelease.owner_id).where(CourseRelease.id.in_(releases))
+        ).all()
+        listings = session.scalars(
+            select(CatalogListing.id).where(CatalogListing.release_id.in_(releases))
+        ).all()
+    return {
+        "groups": sorted(groups),
+        "group_members": sorted(group_members),
+        "redemptions": sorted(redemptions),
+        "enrollments": sorted(enrollments),
+        "grants": grant_ids,
+        "user": sorted({actor.user_id, *owners}),
+        "memberships": sorted(memberships),
+        "releases": sorted(releases),
+        "courses": sorted(courses),
+        "listings": sorted(listings),
+    }
+
+
+def _share(session, model, ids):
+    if ids:
+        session.execute(
+            select(model.id).where(model.id.in_(ids)).order_by(model.id).with_for_update(read=True)
+        )
+
+
+# Global lock order for the write path, shared with account deletion
+# (operations/service.py, reconcile_subject). Job and AgentTask come first, taken in
+# _lock_for_write; the gate tables follow in this order. A new gate table must be added
+# here at its place in the order.
+GATE_LOCK_ORDER = (
+    "platform_organization_groups",
+    "platform_organization_group_members",
+    "platform_share_link_redemptions",
+    "platform_learning_enrollments",
+    "platform_course_grants",
+    "platform_users",
+    "platform_memberships",
+    "platform_course_releases",
+    "platform_courses",
+    "platform_catalog_listings",
+)
+# Each gate table's model and the key it has in _gate_ids. _lock_write_gates walks
+# GATE_LOCK_ORDER, so production and the constant share one order.
+_GATE_TABLES = {
+    "platform_organization_groups": (Group, "groups"),
+    "platform_organization_group_members": (GroupMember, "group_members"),
+    "platform_share_link_redemptions": (LinkRedemption, "redemptions"),
+    "platform_learning_enrollments": (Enrollment, "enrollments"),
+    "platform_course_grants": (CourseGrant, "grants"),
+    "platform_users": (User, "user"),
+    "platform_memberships": (Membership, "memberships"),
+    "platform_course_releases": (CourseRelease, "releases"),
+    "platform_courses": (CourseDraft, "courses"),
+    "platform_catalog_listings": (CatalogListing, "listings"),
+}
+
+
+class _GateChanged(Exception):
+    """The gate set moved while it was being locked; the savepoint is rolled back."""
+
+
+def _lock_write_gates(session, lease, row):
+    # Deletion's own order is the same: jobs, agent tasks, group members, redemptions,
+    # enrollments, grants, user, membership, releases (read, disposition insert),
+    # drafts (update), listings (update). Locks are FOR SHARE, so a revoke committed
+    # before this point is seen, and one committed after waits for this write.
+    # Tenant takes no lock: no product path changes Tenant.kind after insert.
+    # InstructionDisposition takes no lock: it is read after the owner's User row lock,
+    # and deletion inserts it while holding that lock.
+    gates = _gate_ids(session, lease.actor, row)
+    for table in GATE_LOCK_ORDER:
+        model, key = _GATE_TABLES[table]
+        _share(session, model, gates[key])
+    return gates
+
+
+def _lock_for_write(session, lease):
+    session.execute(select(Job.id).where(Job.id == lease.job_id).with_for_update())
+    row = session.scalar(
+        select(AgentTask).where(AgentTask.id == lease.resource.id).with_for_update()
+    )
+    if row is None:
+        # A missing task is an integrity error, raised by the task check that follows.
+        return
+    for _ in range(_GATE_ATTEMPTS):
+        try:
+            # The gate locks live in a savepoint. If the set moved, rolling back drops
+            # them, so the retry never waits on a gate while holding a later one.
+            with session.begin_nested():
+                gates = _lock_write_gates(session, lease, row)
+                # Re-read the gates now that they are locked; a grant committed in
+                # between changes the set, and the write retries with the new one.
+                if _gate_ids(session, lease.actor, row) != gates:
+                    raise _GateChanged
+            return
+        except _GateChanged:
+            continue
+    raise PlatformError("conflict", "Authorization changed while the write was locking")
+
+
+def owned(session, actor, task_id):
+    actor_for_user(session, actor.user_id, actor.tenant_id, actor.session_id)
+    row = session.info.get("agent_pending", {}).get(task_id) or session.get(AgentTask, task_id)
+    if not row or row.tenant_id != actor.tenant_id or row.user_id != actor.user_id:
+        raise PlatformError("not_found")
+    AgentContextAdapter().build(session, actor, row.task_type, row.inputs)
+    return row
+
+
+def resolve_task(session, actor, task_id):
+    row = owned(session, actor, task_id)
+    return ResolvedResource(
+        ResourceRef("agent_task", row.id, row.tenant_id, row.user_id),
+        frozenset({"agent.run", "job.read", "job.cancel"}),
+    )
+
+
+DAY_SECONDS = 86400
+
+
+IN_FLIGHT_STATES = ("queued", "running")
+
+
+def _enforce_daily_caps(session, actor, policy):
+    """Refuse a start when the user's agent tasks in the last 24 hours reach a daily cap.
+
+    Usage is summed per user over a rolling 24 hours. A queued or running task has no usage
+    yet, so it counts the per-task caps as a reservation. The cost cap applies only when both
+    platform prices are set. A refused start creates no task row and no job. Callers hold the
+    per-user advisory lock taken at the top of start_task.
+    """
+    settings = PlatformSettings()
+    rows = session.execute(
+        select(AgentTask.usage, AgentTask.created_at, Job.state)
+        .outerjoin(Job, Job.id == AgentTask.job_id)
+        .where(
+            AgentTask.tenant_id == actor.tenant_id,
+            AgentTask.user_id == actor.user_id,
+            AgentTask.created_at >= utcnow() - timedelta(seconds=DAY_SECONDS),
+        )
+        .order_by(AgentTask.created_at)
+    ).all()
+    if not rows:
+        return
+    cost = 0.0
+    tokens = 0
+    for usage, _, state in rows:
+        if usage is None and state in IN_FLIGHT_STATES:
+            tokens += policy.max_total_tokens
+            cost += policy.max_cost_usd
+        else:
+            cost += float((usage or {}).get("total_cost_usd") or 0)
+            tokens += int((usage or {}).get("total_tokens") or 0)
+    priced = (
+        settings.llm_price_in_per_mtok is not None and settings.llm_price_out_per_mtok is not None
+    )
+    if tokens < settings.agent_daily_tokens and not (priced and cost >= settings.agent_daily_usd):
+        return
+    # The oldest counted task leaving the window is the earliest a start can succeed. The start
+    # is still refused then if the usage left in the window reaches the cap.
+    retry = int((rows[0][1] + timedelta(seconds=DAY_SECONDS) - utcnow()).total_seconds())
+    raise PlatformError(
+        "rate_limited",
+        "Daily assistance limit reached",
+        details={"retry_after_seconds": min(max(retry, 1), DAY_SECONDS)},
+    )
+
+
+def view(session, actor, row):
+    job = get_job(session, actor, row.job_id)
+    result = {
+        "id": str(row.id),
+        "job_id": str(row.job_id),
+        "task_type": row.task_type,
+        "state": job.state,
+        "attempt_count": job.attempt_count,
+        "error_code": job.error_code,
+        "output": row.output if job.state == "succeeded" else None,
+        "usage": row.usage if job.state == "succeeded" else None,
+        "review_required": row.task_type != "tutor",
+        "created_at": row.created_at.isoformat(),
+    }
+    conversation_id = row.conversation_id or row.inputs.get("conversation_id")
+    if conversation_id:
+        result["conversation_id"] = str(conversation_id)
+    return result
+
+
+def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
+    inputs = TaskInputs.model_validate(inputs).model_dump(mode="json")
+    if task_type == "learner_chat":
+        # Bound before the digest, so a replay digests the same inputs as the first call.
+        inputs = bind_lesson_thread(actor, inputs)
+    if task_type == "builder_chat" and not inputs.get("conversation_id"):
+        # Every builder turn belongs to exactly one conversation, even the first.
+        # Deriving it from the idempotency key keeps a retry on the same conversation
+        # instead of changing the request digest.
+        inputs["conversation_id"] = str(
+            uuid5(
+                NAMESPACE_URL,
+                f"agent-conversation:{actor.tenant_id}:{actor.user_id}:{idempotency_key}",
+            )
+        )
+    AgentContextAdapter().build(session, actor, task_type, inputs)
+    gateway.require_available()
+    if not idempotency_key or len(idempotency_key) > 128:
+        raise PlatformError("validation_error", "Idempotency-Key is required")
+    session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:scope, 0))"),
+        {"scope": f"agent:{actor.tenant_id}:{actor.user_id}"},
+    )
+    previous = session.scalar(
+        select(Job).where(
+            Job.tenant_id == actor.tenant_id,
+            Job.actor_id == actor.user_id,
+            Job.kind == JOB_KIND,
+            Job.idempotency_key == idempotency_key,
+        )
+    )
+    payload = {"task_type": task_type, "inputs": inputs}
+    if previous:
+        from mytutoros.platform.events.outbox import request_digest
+
+        ref = ResourceRef(
+            previous.resource_kind,
+            previous.resource_id,
+            previous.resource_tenant_id,
+            previous.resource_owner_id,
+        )
+        if previous.request_digest != request_digest([JOB_KIND, ref, payload]):
+            raise PlatformError("idempotency_conflict")
+        return view(session, actor, owned(session, actor, previous.resource_id))
+    count = session.scalar(
+        select(func.count())
+        .select_from(AgentTask)
+        .where(
+            AgentTask.tenant_id == actor.tenant_id,
+            AgentTask.user_id == actor.user_id,
+            AgentTask.created_at >= utcnow() - timedelta(days=1),
+        )
+    )
+    if count >= gateway.policy.daily_tasks:
+        raise PlatformError("rate_limited", "Daily assistance limit reached")
+    _enforce_daily_caps(session, actor, gateway.policy)
+
+    conversation_id = inputs.get("conversation_id")
+    if conversation_id:
+        # The conversation row commits with the task, so a stored conversation always
+        # has its first turn. Home and lesson chats file their conversation under their own
+        # surface; a conversation already filed under another one is refused.
+        ensure_conversation(
+            session,
+            actor,
+            conversation_id,
+            kind={"home_chat": HOME_KIND, "learner_chat": LESSON_KIND}.get(task_type),
+        )
+    row = AgentTask(
+        id=uuid4(),
+        tenant_id=actor.tenant_id,
+        user_id=actor.user_id,
+        task_type=task_type,
+        inputs=inputs,
+        conversation_id=UUID(str(conversation_id)) if conversation_id else None,
+    )
+    # The resolver must see the pending object before enqueue authorization, but
+    # defer its FK insert until the foundation job exists.
+    session.info.setdefault("agent_pending", {})[row.id] = row
+    try:
+        job = enqueue_job(
+            session,
+            actor,
+            JOB_KIND,
+            ResourceRef("agent_task", row.id, row.tenant_id, row.user_id),
+            idempotency_key,
+            payload,
+        )
+        row.job_id = job.id
+        session.add(row)
+        session.flush()
+    finally:
+        session.info["agent_pending"].pop(row.id, None)
+    return view(session, actor, row)
+
+
+def get_task(session, actor, task_id):
+    return view(session, actor, owned(session, actor, task_id))
+
+
+def cancel_task(session, actor, task_id):
+    row = owned(session, actor, task_id)
+    cancel_job(session, actor, row.job_id)
+    return view(session, actor, row)
+
+
+@dataclass(frozen=True)
+class LoadedTask:
+    task_id: UUID
+    task_type: str
+    prompt: str
+    context: dict
+    # The job attempt's transaction bookkeeping, shared by every session the run opens.
+    scope: JobScope
+    user_id: UUID
+    tenant_id: UUID
+    inputs: dict
+
+
+class AgentTaskHandler(PhasedJobHandler):
+    def __init__(self, gateway, factory, registry, storage, scanner, deletion_ledger):
+        self.gateway = gateway
+        self.factory = factory
+        self.registry = registry
+        self.storage = storage
+        self.scanner = scanner
+        self.deletion_ledger = deletion_ledger
+
+    def _task(self, session, lease):
+        if self.deletion_ledger is None:
+            raise RuntimeError("Agent worker requires external deletion authority")
+        self.deletion_ledger.require_ready()
+        # A missing or mismatched row is corruption, not a revocation; only the
+        # owned() check below reports withdrawn access.
+        row = session.get(AgentTask, lease.resource.id)
+        if (
+            row is None
+            or row.job_id != lease.job_id
+            or row.task_type != lease.payload["task_type"]
+            or row.inputs != lease.payload["inputs"]
+        ):
+            raise PlatformError("integrity_error", "Agent task does not match its job")
+        return owned(session, lease.actor, row.id)
+
+    def load(self, session, lease):
+        scope = JobScope()
+        tag(session, scope)
+        row = self._task(session, lease)
+        context, _ = AgentContextAdapter().build(session, lease.actor, row.task_type, row.inputs)
+        return LoadedTask(
+            row.id,
+            row.task_type,
+            row.inputs.get("prompt") or "",
+            context,
+            scope,
+            row.user_id,
+            row.tenant_id,
+            dict(row.inputs),
+        )
+
+    def _pulse(self, loaded, lease):
+        # Each renewal is its own short transaction so it never retains the Job row lock.
+        with session_scope(self.factory) as current:
+            current.info.update(
+                platform_registry=self.registry,
+                platform_storage=self.storage,
+                platform_scanner=self.scanner,
+            )
+            current.info["deletion_ledger"] = self.deletion_ledger
+            # The only session allowed to begin while a model call is in flight. It
+            # commits before it returns and holds no row lock afterwards.
+            tag(current, loaded.scope, heartbeat=True)
+            try:
+                heartbeat_job(current, lease)
+            except PlatformError as error:
+                # Only withdrawn access ends the job as a revocation; other
+                # heartbeat errors keep their own meaning.
+                if error.code in REVOKED_CODES:
+                    raise AuthorizationRevoked() from error
+                raise
+
+    @contextmanager
+    def _agent_session(self):
+        """A short read transaction for the worker's own authorization checks."""
+        with session_scope(self.factory) as current:
+            current.info.update(
+                platform_registry=self.registry,
+                platform_storage=self.storage,
+                platform_scanner=self.scanner,
+            )
+            current.info["deletion_ledger"] = self.deletion_ledger
+            yield current
+
+    def _record_usage(self, task_id, usage):
+        """Persist usage from a failed attempt, which never reaches the write phase."""
+        from mytutoros.platform.agent.gateway import platform_priced
+
+        priced = platform_priced(usage)
+        if not priced:
+            return
+        try:
+            with session_scope(self.factory) as current:
+                row = current.get(AgentTask, task_id, with_for_update=True)
+                if row is None:
+                    return
+                row.usage = _merge_usage(row.usage, priced)
+                current.flush()
+        except Exception as error:
+            # Accounting must not mask the original task failure.
+            logger.warning(
+                "Agent usage for task %s was not stored: %s", task_id, type(error).__name__
+            )
+
+    def _stop_retries(self, lease):
+        """Make a deterministic task failure final without changing the dispatcher."""
+        try:
+            with session_scope(self.factory) as current:
+                job = current.get(Job, lease.job_id, with_for_update=True)
+                if job is None:
+                    return
+                job.max_attempts = max(job.attempt_count, 1)
+                current.flush()
+        except Exception as error:
+            logger.warning(
+                "Job %s retry policy was not updated: %s", lease.job_id, type(error).__name__
+            )
+
+    def _run_tool_task(self, loaded, lease):
+        from mytutoros.platform.agent.loop import budget_for, run_platform_agent
+        from mytutoros.platform.agent.proposals import ProposalRecorder
+        from mytutoros.platform.agent.tools import build_agent_tools
+        from mytutoros.runtime.agentic.usage import UsageTracker
+
+        require = getattr(self.gateway, "require_tool_runtime", None)
+        if require is None:
+            require = self.gateway.require_available
+        try:
+            require()
+        except PlatformError as error:
+            self._store_event(loaded.task_id, "error", {"code": error.code}, loaded.scope)
+            raise
+
+        tool_calls = 0
+
+        def emit(event_type, payload):
+            nonlocal tool_calls
+            if event_type == "tool_call":
+                tool_calls += 1
+            self._store_event(loaded.task_id, event_type, payload, loaded.scope)
+
+        def pulse():
+            self._pulse(loaded, lease)
+
+        usage = UsageTracker()
+        recorder = None
+        if loaded.task_type in WRITE_TASK_TYPES:
+            course = loaded.context.get("course") or {}
+            recorder = ProposalRecorder(
+                course_id=str(course.get("id")),
+                base_revision=int(loaded.context.get("revision") or course.get("revision") or 0),
+                base_content=course,
+            )
+        memory_recorder = None
+        if loaded.task_type in {"home_chat", "learner_chat"}:
+            # The context says whether personalization was on when the turn began; the
+            # write phase reads the switch again before it stores anything. A turn the
+            # server started has no learner words to quote, so nothing can be staged.
+            message = None if loaded.inputs.get("turn") else loaded.inputs.get("message")
+            memory_recorder = MemoryRecorder(message, enabled=loaded.context.get("personalization"))
+        tools = build_agent_tools(
+            loaded.task_type,
+            context=loaded.context,
+            recorder=recorder,
+            complete=getattr(self.gateway, "completion", None),
+            emit=emit,
+            usage=usage,
+            memory_recorder=memory_recorder,
+        )
+        task = {
+            "task_type": loaded.task_type,
+            "user_id": loaded.user_id,
+            "tenant_id": loaded.tenant_id,
+            "course_id": loaded.inputs.get("course_id"),
+            "inputs": loaded.inputs,
+            "prompt": loaded.prompt,
+        }
+        outcome = asyncio.run(
+            run_platform_agent(
+                task,
+                tools,
+                budget_for(loaded.task_type),
+                session_factory=self._agent_session,
+                client=getattr(self.gateway, "tool_client", None),
+                context=loaded.context,
+                pulse=pulse,
+                emit=emit,
+                usage=usage,
+            )
+        )
+        if outcome.status != "ok":
+            code = outcome.code or "provider_unavailable"
+            payload = {"code": code}
+            for event in outcome.events or []:
+                # A wall-clock stop records {"reason": "time"}; keep that detail.
+                if event.get("type") == "error" and event.get("reason"):
+                    payload["reason"] = event["reason"]
+            emit("error", payload)
+            # Tokens were spent even though the task failed; they still count against
+            # the daily cap and must survive the failed job (which has no write phase).
+            self._record_usage(loaded.task_id, outcome.usage)
+            if code in _NO_RETRY_CODES:
+                self._stop_retries(lease)
+            raise PlatformError(code)
+        text = (outcome.proposal or {}).get("text") or ""
+        # The task row is the proposal's durable identity: the API id is exactly the
+        # id accept and discard resolve.
+        proposal = recorder.snapshot(proposal_id=loaded.task_id) if recorder is not None else None
+        output = {"text": text}
+        if memory_recorder is not None and memory_recorder.facts:
+            # Stored by the write phase, never here.
+            output["remembered"] = memory_recorder.staged()
+        if proposal is not None:
+            # Stored on the task, never applied here. A person accepts it later.
+            output["proposal"] = proposal
+            emit(
+                "proposal",
+                {
+                    "base_revision": proposal["base_revision"],
+                    "summary": proposal["summary"],
+                    "ops": len(proposal["ops"]),
+                },
+            )
+        try:
+            output = validate_output(loaded.task_type, output)
+        except PlatformError:
+            # A model answer that fails the output contract is deterministic; the
+            # tokens that produced it were still spent.
+            emit("error", {"code": "validation_error"})
+            self._record_usage(loaded.task_id, outcome.usage)
+            self._stop_retries(lease)
+            raise
+        # The learner surfaces read the answer from the event log, so a learner
+        # chat or home chat task publishes its final text the same way the turn
+        # gateway does. Other tool tasks keep their existing event sequence: a
+        # proposal task reports through `proposal`, not as chat text.
+        # Emitted only after the output contract holds, so a rejected answer never
+        # reaches a reader as if it were final.
+        if loaded.task_type in {"learner_chat", "home_chat"} and output.get("text"):
+            emit("content", {"text": output["text"]})
+        from mytutoros.platform.agent.gateway import platform_priced
+
+        usage_out = platform_priced(outcome.usage) or {
+            "total_tokens": 0,
+            "total_cost_usd": 0,
+        }
+        return (
+            output,
+            usage_out,
+            {
+                "adapter_version": "tool-loop-v1",
+                "task_type": loaded.task_type,
+                "tool_calls": tool_calls,
+            },
+        )
+
+    def run(self, loaded, lease):
+        if loaded.task_type in TOOL_TASK_TYPES:
+            return self._run_tool_task(loaded, lease)
+
+        def pulse():
+            self._pulse(loaded, lease)
+
+        def emit(event_type, payload):
+            # The gateway calls this only between model calls, so each event gets its own
+            # short transaction and no transaction is open while the model runs.
+            self._store_event(loaded.task_id, event_type, payload, loaded.scope)
+
+        output, usage, provenance = self.gateway.run(
+            lease.actor,
+            loaded.task_type,
+            loaded.context,
+            loaded.prompt,
+            str(loaded.task_id),
+            pulse,
+            emit=emit,
+            guard=loaded.scope,
+        )
+        output = validate_output(loaded.task_type, output)
+        self.gateway.policy.check_usage(usage)
+        return output, usage, provenance
+
+    def _store_event(self, task_id, event_type, payload, scope=None):
+        """Store one event in its own short transaction. A failed write is logged and
+        skipped; it never fails the job."""
+        from .events import append_event
+
+        try:
+            with session_scope(self.factory) as current:
+                if scope is not None:
+                    tag(current, scope)
+                append_event(
+                    current,
+                    task_id,
+                    event_type,
+                    payload,
+                    secrets=getattr(self.gateway, "secrets", ()),
+                )
+        except Exception as error:
+            # The class name only: a database error message can echo the payload.
+            logger.warning(
+                "Agent event %s for task %s was not stored: %s",
+                event_type,
+                task_id,
+                type(error).__name__,
+            )
+
+    def write(self, session, lease, outcome):
+        # Fresh transaction: lock the job, task and gate rows first, then authorize, so
+        # the check reads committed state and a concurrent revoke waits for this write.
+        # Dispatcher completion fences cancellation.
+        _lock_for_write(session, lease)
+        row = self._task(session, lease)
+        authorize(session, lease.actor, "agent.run", lease.resource)
+        row.output, usage, row.provenance = outcome
+        row.usage = _merge_usage(row.usage, usage)
+        if isinstance((row.output or {}).get("proposal"), dict):
+            # The durable proposal row commits with the output it mirrors. The output
+            # snapshot stays because the task view contract serves it; the proposal
+            # table is what accept/discard/list read and update.
+            from .proposals import record_task_proposal
+
+            record_task_proposal(session, row)
+        if isinstance((row.output or {}).get("remembered"), list):
+            store_remembered(session, lease.actor, row)
+        session.flush()
+        return {"task_id": str(row.id)}
+
+
+def task_handler(gateway, factory, registry, storage=None, scanner=None, deletion_ledger=None):
+    return AgentTaskHandler(gateway, factory, registry, storage, scanner, deletion_ledger)

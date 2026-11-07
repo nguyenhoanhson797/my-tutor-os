@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+import type { TFunction } from "i18next";
+
+import {
+  newConversationId,
+  pickTodayConversation,
+  suggestedPrompts,
+  toChatMessages,
+} from "@/features/learner-home/homeThreads";
+import type { EnrollmentSummaryView, HomeConversationView } from "@/features/learner-home/types";
+
+const t = ((key: string, values?: Record<string, unknown>) =>
+  values
+    ? key.replace(/\{\{\s*(\w+)\s*\}\}/g, (_match, name: string) => String(values[name] ?? ""))
+    : key) as unknown as TFunction;
+
+function thread(
+  id: string,
+  created_at: string,
+  last_message_at: string | null,
+): HomeConversationView {
+  return { id, created_at, last_message_at, title: "", turns: 1 };
+}
+
+const now = new Date("2026-11-06T02:00:00Z");
+
+describe("pickTodayConversation", () => {
+  it("uses the learner zone to decide which calendar day an item falls on", () => {
+    const item = thread("c1", "2026-11-05T19:00:00Z", "2026-11-05T20:00:00Z");
+
+    // 02:00Z is 18:00 on 5 Nov in Los Angeles, and 20:00Z is 12:00 on 5 Nov.
+    expect(pickTodayConversation([item], now, "America/Los_Angeles")).toBe(item);
+    // In UTC the same instants fall on 6 Nov and 5 Nov, so the item is not today.
+    expect(pickTodayConversation([item], now, "UTC")).toBeNull();
+  });
+
+  it("picks the newest item by timestamp, not by list position", () => {
+    // The newest item sits in the middle of the list, so "first match" and
+    // "last match" both return the wrong thread.
+    const middle = thread("middle", "2026-11-05T19:00:00Z", "2026-11-05T19:30:00Z");
+    const newest = thread("newest", "2026-11-05T19:10:00Z", "2026-11-05T20:45:00Z");
+    const oldest = thread("oldest", "2026-11-05T18:50:00Z", "2026-11-05T19:05:00Z");
+
+    expect(pickTodayConversation([middle, newest, oldest], now, "America/Los_Angeles")).toBe(
+      newest,
+    );
+  });
+
+  it("falls back to created_at when a thread has no turns yet", () => {
+    const fresh = thread("fresh", "2026-11-05T21:00:00Z", null);
+
+    expect(pickTodayConversation([fresh], now, "America/Los_Angeles")).toBe(fresh);
+  });
+});
+
+describe("suggestedPrompts", () => {
+  it("offers only the study prompt when there is no enrollment", () => {
+    expect(suggestedPrompts(null, t)).toEqual(["What should I study today?"]);
+  });
+
+  it("adds the quiz and re-explain prompts for the current lesson", () => {
+    const enrollments = [
+      {
+        id: "e1",
+        current_lesson_title: "Closures",
+      },
+    ] as unknown as EnrollmentSummaryView[];
+
+    expect(suggestedPrompts(enrollments, t)).toEqual([
+      "What should I study today?",
+      "Quiz me on Closures",
+      "Explain Closures another way",
+    ]);
+  });
+});
+
+describe("toChatMessages", () => {
+  it("maps the user and assistant turns with stable keys", () => {
+    expect(
+      toChatMessages({
+        id: "c1",
+        course_id: null,
+        messages: [
+          { role: "user", content: "hi" },
+          { role: "assistant", content: "hello" },
+        ],
+      }),
+    ).toEqual([
+      { key: "c1:0", role: "user", content: "hi" },
+      { key: "c1:1", role: "ai", content: "hello" },
+    ]);
+  });
+});
+
+describe("newConversationId", () => {
+  it("returns a fresh UUID for each new thread", () => {
+    const first = newConversationId();
+    const second = newConversationId();
+
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    expect(second).not.toBe(first);
+  });
+});

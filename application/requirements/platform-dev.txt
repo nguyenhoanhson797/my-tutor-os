@@ -1,0 +1,3 @@
+# Scoped product lint tooling; no global installs.
+ruff==0.16.0
+import-linter==2.11

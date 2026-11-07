@@ -1,0 +1,201 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ProductAppShell } from "@/features/product-shell/ProductAppShell";
+import { invalidateSession } from "@/features/platform/api";
+import { invalidateUiContext } from "@/features/platform/ui-context";
+import type { SessionView } from "@/features/platform/contracts";
+import { uiContext } from "@/tests/ui-context/fixtures";
+
+const fixture = vi.hoisted(() => {
+  const replace = vi.fn();
+  const push = vi.fn();
+  return { pathname: "/learn/today", replace, router: { replace, push } };
+});
+vi.mock("next/navigation", () => ({
+  usePathname: () => fixture.pathname,
+  useRouter: () => fixture.router,
+}));
+vi.mock("@/context/AppShellContext", () => ({ useAppShell: () => ({ theme: "snow", setTheme: vi.fn() }) }));
+
+const signed: SessionView = {
+  user: { id: "user-1", email: "learner@example.test", display_name: "Alex Carter", email_verified: true },
+  tenant: { id: "tenant-1", name: "Personal", kind: "personal" },
+  memberships: [{ tenant_id: "tenant-1", name: "Personal", role: "owner" }],
+  csrf_token: "session-token",
+  permissions: [],
+};
+const anonymous = { csrf_token: "csrf", user: null, tenant: null, memberships: [], permissions: [] };
+
+let session: SessionView;
+let context: ReturnType<typeof uiContext> | null;
+let calls: { url: string; init?: RequestInit }[];
+let respond: (url: string, init?: RequestInit) => Response;
+
+function json(value: unknown, status = 200) {
+  return new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
+}
+
+function renderShell() {
+  return render(
+    <ProductAppShell>
+      <p>Page content</p>
+    </ProductAppShell>,
+  );
+}
+
+describe("ProductAppShell", () => {
+  beforeEach(() => {
+    fixture.pathname = "/learn/today";
+    fixture.replace.mockClear();
+    fixture.router.push.mockClear();
+    invalidateSession();
+    invalidateUiContext();
+    session = signed;
+    context = uiContext();
+    calls = [];
+    respond = url => {
+      if (url.endsWith("/auth/session")) return json(session);
+      if (url.includes("/ui/context")) return json(context);
+      return json({});
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, init });
+        return respond(url, init);
+      }),
+    );
+    vi.stubGlobal("matchMedia", () => ({
+      matches: false,
+      media: "",
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+  });
+  afterEach(async () => {
+    // Antd's menu schedules a state update after the test body. Let it run inside act, then unmount.
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it("renders the page inside the shell for a signed-in learner", async () => {
+    renderShell();
+    expect(await screen.findByText("Page content")).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Product navigation" })).toBeInTheDocument();
+  });
+
+  it("mounts the notification bell and links to all notifications", async () => {
+    respond = url => {
+      if (url.endsWith("/auth/session")) return json(session);
+      if (url.includes("/ui/context")) return json(context);
+      if (url.includes("/notifications/unread-count")) return json({ count: 1 });
+      if (url.includes("/notifications?")) {
+        return json({
+          items: [
+            {
+              id: "n1",
+              kind: "invite",
+              title: "Course invitation",
+              body: "",
+              ref: null,
+              created_at: "2026-04-29T10:00:00Z",
+              read: false,
+            },
+          ],
+          next_cursor: null,
+        });
+      }
+      return json({});
+    };
+    renderShell();
+
+    fireEvent.click(await screen.findByRole("button", { name: /^Notifications/ }));
+    expect(await screen.findByRole("link", { name: "View all notifications" })).toHaveAttribute(
+      "href",
+      "/notifications",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Mark all as read" }));
+    await waitFor(() =>
+      expect(calls.some(call => call.url.endsWith("/notifications/read"))).toBe(true),
+    );
+  });
+
+  it("sends a signed-out visitor on a protected page to sign in and back to that page", async () => {
+    respond = url => {
+      if (url.endsWith("/auth/session")) return json(anonymous);
+      if (url.includes("/ui/context")) return new Response("{}", { status: 401 });
+      return json({});
+    };
+    renderShell();
+    await waitFor(() => expect(fixture.replace).toHaveBeenCalledWith("/signin?next=%2Flearn%2Ftoday"));
+    expect(screen.queryByText("Page content")).not.toBeInTheDocument();
+  });
+
+  it("navigates to search with the encoded query and ignores an empty query", async () => {
+    renderShell();
+    const input = await screen.findByRole("searchbox", { name: "Search courses, lessons, or topics" });
+    fireEvent.change(input, { target: { value: "  linear algebra  " } });
+    fireEvent.keyDown(input, { key: "Enter", code: "Enter" });
+
+    await waitFor(() =>
+      expect(fixture.router.push).toHaveBeenCalledWith("/search?q=linear%20algebra"),
+    );
+    expect(calls.some(call => call.url.includes("/search?q="))).toBe(false);
+
+    fixture.router.push.mockClear();
+    fireEvent.change(input, { target: { value: "   " } });
+    fireEvent.keyDown(input, { key: "Enter", code: "Enter" });
+    expect(fixture.router.push).not.toHaveBeenCalled();
+  });
+
+  it("signs out from the avatar menu and returns to sign-in", async () => {
+    renderShell();
+    fireEvent.click(await screen.findByRole("button", { name: "Alex Carter" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+    await waitFor(() => expect(fixture.replace).toHaveBeenCalledWith("/signin"));
+    const logout = calls.find(call => call.url.endsWith("/auth/logout"));
+    expect(logout?.init?.method).toBe("POST");
+  });
+
+  describe("role-based entries — compiled by the server, never derived", () => {
+    async function openMenu() {
+      renderShell();
+      fireEvent.click(await screen.findByRole("button", { name: "Alex Carter" }));
+      // Let the antd menu finish its state updates inside act before the assertions run.
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 50));
+      });
+    }
+
+    it("hides Admin and the Create mode from a learner", async () => {
+      session = { ...signed, user: { ...signed.user!, email_verified: false } };
+      context = uiContext({ create: false, publish: false, role: "learner", emailVerified: false });
+      await openMenu();
+      await screen.findByRole("menuitem", { name: "Sign out" });
+      expect(screen.queryByRole("menuitem", { name: "Admin" })).toBeNull();
+      expect(screen.queryByRole("link", { name: "Create" })).toBeNull();
+    });
+
+    it("shows Admin and the Operate mode to a platform operator", async () => {
+      session = { ...signed, permissions: ["catalog.moderate", "platform.operator"] };
+      context = uiContext({ operate: true });
+      await openMenu();
+      expect(await screen.findByRole("menuitem", { name: "Admin" })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Operate" })).toHaveAttribute("href", "/operator");
+    });
+
+    it("shows the Create mode and promo to a compiled creator", async () => {
+      renderShell();
+      expect(await screen.findByRole("link", { name: "Create" })).toHaveAttribute("href", "/create");
+      expect(screen.getByText("Build your future")).toBeInTheDocument();
+    });
+  });
+});

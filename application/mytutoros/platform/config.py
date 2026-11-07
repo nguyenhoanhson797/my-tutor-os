@@ -1,0 +1,124 @@
+from dataclasses import dataclass, field
+import os
+from urllib.parse import urlparse
+
+
+class ConfigError(RuntimeError):
+    """Startup configuration is missing or inconsistent. The app must not start."""
+
+
+def _optional_float(name):
+    value = os.environ.get(name)
+    return float(value) if value else None
+
+
+@dataclass
+class PlatformSettings:
+    database_url: str = field(default_factory=lambda: os.environ.get("PLATFORM_DATABASE_URL", ""))
+    frontend_origins: tuple[str, ...] = field(
+        default_factory=lambda: tuple(
+            os.environ.get("PLATFORM_FRONTEND_ORIGINS", "http://localhost:3000").split(",")
+        )
+    )
+    insecure_loopback_cookies: bool = field(
+        default_factory=lambda: (
+            os.environ.get("PLATFORM_INSECURE_LOOPBACK_COOKIES", "").lower() == "true"
+        )
+    )
+    s3_endpoint_url: str | None = field(
+        default_factory=lambda: os.environ.get("PLATFORM_S3_ENDPOINT_URL")
+    )
+    s3_bucket: str = field(
+        default_factory=lambda: os.environ.get("PLATFORM_S3_BUCKET", "platform-assets")
+    )
+    s3_access_key: str | None = field(
+        default_factory=lambda: os.environ.get("PLATFORM_S3_ACCESS_KEY")
+    )
+    s3_secret_key: str | None = field(
+        default_factory=lambda: os.environ.get("PLATFORM_S3_SECRET_KEY")
+    )
+    max_asset_bytes: int = 25 * 1024 * 1024
+    smtp_host: str | None = field(default_factory=lambda: os.environ.get("PLATFORM_SMTP_HOST"))
+    smtp_port: int = field(
+        default_factory=lambda: int(os.environ.get("PLATFORM_SMTP_PORT", "1025"))
+    )
+    deletion_ledger_path: str = field(
+        default_factory=lambda: os.environ.get("PLATFORM_DELETION_LEDGER_PATH", "")
+    )
+    maintenance: bool = field(
+        default_factory=lambda: os.environ.get("PLATFORM_MAINTENANCE", "").lower() == "true"
+    )
+    staged_objects_path: str = field(
+        default_factory=lambda: os.environ.get("PLATFORM_STAGED_OBJECTS_PATH", "")
+    )
+    clamav_host: str | None = field(default_factory=lambda: os.environ.get("PLATFORM_CLAMAV_HOST"))
+    clamav_port: int | None = field(
+        default_factory=lambda: (
+            int(os.environ["PLATFORM_CLAMAV_PORT"])
+            if os.environ.get("PLATFORM_CLAMAV_PORT")
+            else None
+        )
+    )
+    agent_state_root: str | None = field(
+        default_factory=lambda: os.environ.get("PLATFORM_AGENT_STATE_ROOT")
+    )
+    redis_url: str | None = field(default_factory=lambda: os.environ.get("PLATFORM_REDIS_URL"))
+    signing_key: str | None = field(default_factory=lambda: os.environ.get("PLATFORM_SIGNING_KEY"))
+    public_base_url: str = field(
+        default_factory=lambda: os.environ.get("PLATFORM_PUBLIC_BASE_URL", "http://localhost:3000")
+    )
+    google_client_id: str | None = field(
+        default_factory=lambda: os.environ.get("PLATFORM_GOOGLE_CLIENT_ID")
+    )
+    google_client_secret: str | None = field(
+        default_factory=lambda: os.environ.get("PLATFORM_GOOGLE_CLIENT_SECRET")
+    )
+    signup_challenge: str = field(
+        default_factory=lambda: os.environ.get("PLATFORM_SIGNUP_CHALLENGE", "turnstile")
+    )
+    turnstile_secret_key: str | None = field(
+        default_factory=lambda: os.environ.get("PLATFORM_TURNSTILE_SECRET_KEY")
+    )
+    smtp_username: str | None = field(
+        default_factory=lambda: os.environ.get("PLATFORM_SMTP_USERNAME")
+    )
+    smtp_password: str | None = field(
+        default_factory=lambda: os.environ.get("PLATFORM_SMTP_PASSWORD")
+    )
+    smtp_from: str = field(
+        default_factory=lambda: os.environ.get("PLATFORM_SMTP_FROM", "no-reply@localhost")
+    )
+    anonymous_sessions_per_hour: int = field(
+        default_factory=lambda: int(os.environ.get("PLATFORM_ANONYMOUS_SESSIONS_PER_HOUR", "600"))
+    )
+    # Address of the one reverse proxy allowed to set X-Forwarded-For (Caddy in production).
+    trusted_proxy: str | None = field(
+        default_factory=lambda: os.environ.get("PLATFORM_TRUSTED_PROXY") or None
+    )
+    # USD per million tokens. The cost cap applies only when both prices are set.
+    llm_price_in_per_mtok: float | None = field(
+        default_factory=lambda: _optional_float("PLATFORM_LLM_PRICE_IN_PER_MTOK")
+    )
+    llm_price_out_per_mtok: float | None = field(
+        default_factory=lambda: _optional_float("PLATFORM_LLM_PRICE_OUT_PER_MTOK")
+    )
+    # Rolling 24-hour limits per user, over the usage of that user's agent tasks.
+    agent_daily_usd: float = field(
+        default_factory=lambda: float(os.environ.get("PLATFORM_AGENT_DAILY_USD", "1.00"))
+    )
+    agent_daily_tokens: int = field(
+        default_factory=lambda: int(os.environ.get("PLATFORM_AGENT_DAILY_TOKENS", "400000"))
+    )
+    # Characters (system plus prompt) one memory consolidation may send to the model.
+    memory_consolidation_max_chars: int = field(
+        default_factory=lambda: int(
+            os.environ.get("PLATFORM_MEMORY_CONSOLIDATION_MAX_CHARS", "12000")
+        )
+    )
+
+    def __post_init__(self):
+        if self.insecure_loopback_cookies and any(
+            urlparse(origin).hostname not in {"localhost", "127.0.0.1", "::1"}
+            for origin in self.frontend_origins
+        ):
+            raise ValueError("Insecure cookies require loopback-only frontend origins")

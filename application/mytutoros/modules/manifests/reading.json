@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "id": "reading",
+  "distribution": "mytutoros-reading",
+  "requires": [
+    "knowledge",
+    "parsing",
+    "mastery",
+    "notebook"
+  ],
+  "optional": [],
+  "paths": [
+    "mytutoros/capabilities/reading",
+    "mytutoros/reading",
+    "mytutoros/video_learning",
+    "mytutoros/api/routers/reading.py",
+    "mytutoros/api/routers/reading_extensions.py",
+    "mytutoros/api/routers/video_learning.py",
+    "mytutoros/api/routers/voice.py",
+    "mytutoros/services/reading_hints.py"
+  ],
+  "capabilities": {
+    "immersive_reading": {
+      "class_path": "mytutoros.capabilities.reading.mode:ImmersiveReadingCapability",
+      "config_model": "mytutoros.runtime.request_contracts:ImmersiveReadingRequestConfig",
+      "manifest": {
+        "name": "immersive_reading",
+        "description": "Read a document alongside the assistant, which cites the exact page or section behind every claim.",
+        "stages": [
+          "responding"
+        ],
+        "tools_used": [
+          "reading_list_tabs",
+          "reading_switch_tab",
+          "material_outline",
+          "search_material",
+          "read_material",
+          "view_figure",
+          "reader_goto",
+          "reader_annotate",
+          "web_search",
+          "exec",
+          "reason"
+        ],
+        "cli_aliases": [
+          "reading",
+          "read"
+        ]
+      },
+      "order": 9
+    }
+  },
+  "loops": {
+    "immersive_reading": {
+      "class_path": "mytutoros.capabilities.reading.capability:ReadingCapability"
+    }
+  },
+  "tools": {
+    "reading_list_tabs": {
+      "class_path": "mytutoros.capabilities.reading.tools:ReadingListTabsTool",
+      "order": 85
+    },
+    "reading_switch_tab": {
+      "class_path": "mytutoros.capabilities.reading.tools:ReadingSwitchTabTool",
+      "order": 86
+    },
+    "material_outline": {
+      "class_path": "mytutoros.capabilities.reading.tools:MaterialOutlineTool",
+      "order": 87
+    },
+    "search_material": {
+      "class_path": "mytutoros.capabilities.reading.tools:SearchMaterialTool",
+      "order": 88
+    },
+    "read_material": {
+      "class_path": "mytutoros.capabilities.reading.tools:ReadMaterialTool",
+      "order": 89
+    },
+    "view_figure": {
+      "class_path": "mytutoros.capabilities.reading.tools:ViewFigureTool",
+      "order": 90
+    },
+    "reader_goto": {
+      "class_path": "mytutoros.capabilities.reading.tools:ReaderGotoTool",
+      "order": 91
+    },
+    "reader_annotate": {
+      "class_path": "mytutoros.capabilities.reading.tools:ReaderAnnotateTool",
+      "order": 92
+    }
+  },
+  "routes": [
+    {
+      "reference": "mytutoros.api.routers.reading:router",
+      "options": {
+        "prefix": "/api/reading",
+        "tags": [
+          "reading"
+        ]
+      },
+      "auth": "learning",
+      "order": 650
+    },
+    {
+      "reference": "mytutoros.api.routers.reading_extensions:router",
+      "options": {
+        "prefix": "/api/reading",
+        "tags": [
+          "reading-extensions"
+        ]
+      },
+      "auth": "learning",
+      "order": 656
+    },
+    {
+      "reference": "mytutoros.api.routers.video_learning:settings_router",
+      "options": {
+        "prefix": "/api/settings/video-learning",
+        "tags": [
+          "video-learning-settings"
+        ]
+      },
+      "auth": "admin",
+      "order": 722
+    },
+    {
+      "reference": "mytutoros.api.routers.voice:router",
+      "options": {
+        "prefix": "/api/voice",
+        "tags": [
+          "voice"
+        ]
+      },
+      "auth": "learning",
+      "order": 775
+    },
+    {
+      "reference": "mytutoros.api.routers.video_learning:router",
+      "options": {
+        "prefix": "/api/video-learning",
+        "tags": [
+          "video-learning"
+        ]
+      },
+      "auth": "learning",
+      "order": 778
+    }
+  ],
+  "commands": [],
+  "navigation": [
+    "/reading",
+    "/learning/reading",
+    "/learning/watching"
+  ],
+  "services": [],
+  "requirements": [
+    "youtube-transcript-api>=1.2.0,<2.0.0"
+  ],
+  "executables": [],
+  "entry_points": {
+    "mytutoros.reading_extensions": {
+      "read_aloud": "mytutoros.reading.read_aloud:ReadAloudExtension",
+      "guided_learning": "mytutoros.reading.study_guidance:StudyGuidanceExtension",
+      "vocabulary": "mytutoros.reading.vocabulary:VocabularyExtension",
+      "quiz": "mytutoros.reading.quiz:ReadingQuizExtension",
+      "translation": "mytutoros.reading.translation:TranslationExtension"
+    }
+  }
+}

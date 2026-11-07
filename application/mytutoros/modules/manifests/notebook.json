@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "id": "notebook",
+  "distribution": "mytutoros-notebook",
+  "requires": [],
+  "optional": [],
+  "paths": [
+    "mytutoros/services/notebook",
+    "mytutoros_cli/notebook.py",
+    "mytutoros/api/routers/notebook.py"
+  ],
+  "capabilities": {},
+  "loops": {},
+  "tools": {
+    "list_notebook": {
+      "class_path": "mytutoros.tools.builtin:ListNotebookTool",
+      "order": 18
+    },
+    "list_favorites": {
+      "class_path": "mytutoros.tools.builtin:ListFavoritesTool",
+      "order": 19
+    },
+    "save_favorite": {
+      "class_path": "mytutoros.tools.builtin:SaveFavoriteTool",
+      "order": 20
+    }
+  },
+  "routes": [
+    {
+      "reference": "mytutoros.api.routers.notebook:router",
+      "options": {
+        "prefix": "/api",
+        "tags": [
+          "notebooks"
+        ]
+      },
+      "auth": "learning",
+      "order": 631
+    }
+  ],
+  "commands": [
+    {
+      "name": "notebook",
+      "register": "mytutoros_cli.notebook:register",
+      "help": "Manage notebook."
+    }
+  ],
+  "navigation": [
+    "/notebooks",
+    "/learning/practice"
+  ],
+  "services": [],
+  "requirements": [],
+  "executables": []
+}

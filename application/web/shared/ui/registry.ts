@@ -1,0 +1,204 @@
+/**
+ * Component + theme registry.
+ *
+ * This is the stable contract a future component/theme plugin can target:
+ *   - a plugin declares themes (token role maps) or component variants;
+ *   - the host registers them here at startup;
+ *   - feature code keeps importing from `@/shared/ui`, never from the plugin.
+ *
+ * Runtime third-party code loading is intentionally NOT implemented: executing
+ * untrusted component code in the app is a security decision, not a UI one.
+ */
+
+import {
+  THEMES,
+  THEME_IDS,
+  type ThemeDefinition,
+} from "@/shared/design/generated/tokens";
+
+export type ComponentCategory = "primitive" | "atom" | "molecule" | "pattern" | "shell";
+export type ComponentStatus = "stable" | "experimental" | "deprecated";
+
+export interface ComponentContract {
+  id: string;
+  category: ComponentCategory;
+  version: number;
+  description: string;
+  variants?: readonly string[];
+  sizes?: readonly string[];
+  slots?: readonly string[];
+  tokens: readonly string[];
+  a11y?: string;
+  status: ComponentStatus;
+}
+
+export const COMPONENT_REGISTRY: Record<string, ComponentContract> = {
+  Button: {
+    id: "Button",
+    category: "atom",
+    version: 2,
+    description: "antd-backed action with the product variant layer.",
+    variants: ["primary", "ink", "secondary", "soft", "success", "start", "danger", "ghost"],
+    sizes: ["sm", "md", "lg"],
+    tokens: ["brand", "ink", "teal", "success", "danger"],
+    a11y: "Native button/anchor semantics from antd; focus ring from the token layer.",
+    status: "stable",
+  },
+  Card: {
+    id: "Card",
+    category: "molecule",
+    version: 2,
+    description: "White surface with 16px radius, hairline border and resting shadow.",
+    variants: ["default", "interactive"],
+    slots: ["header", "body", "footer"],
+    tokens: ["surface", "border", "radius.xl", "shadow.card"],
+    status: "stable",
+  },
+  Badge: {
+    id: "Badge",
+    category: "atom",
+    version: 2,
+    description: "Tinted status pill with a readable foreground token.",
+    variants: ["neutral", "info", "success", "warning", "danger", "violet", "rose", "teal"],
+    tokens: ["surface", "*-soft", "*-soft-foreground"],
+    status: "stable",
+  },
+  ProgressBar: {
+    id: "ProgressBar",
+    category: "atom",
+    version: 2,
+    description: "Rounded progress track used by learning and marketplace cards.",
+    variants: ["primary", "success", "warning", "violet", "rose", "teal", "ink"],
+    sizes: ["sm", "md"],
+    tokens: ["surface.muted", "brand", "success", "teal"],
+    a11y: "role=progressbar with aria-valuenow.",
+    status: "stable",
+  },
+  SearchField: {
+    id: "SearchField",
+    category: "atom",
+    version: 1,
+    description: "Search input with the shell styling and clear affordance.",
+    tokens: ["surface", "border", "text.subtle", "radius.md"],
+    a11y: "Requires a label prop; renders aria-label.",
+    status: "stable",
+  },
+  SegmentedControl: {
+    id: "SegmentedControl",
+    category: "molecule",
+    version: 1,
+    description: "antd Segmented with the product track/selected tokens.",
+    tokens: ["surface", "surface.muted", "radius.md"],
+    status: "stable",
+  },
+  BrandLogo: {
+    id: "BrandLogo",
+    category: "atom",
+    version: 1,
+    description: "MyTutorOS logo from /brand SVGs; switches to the dark wordmark on dark themes.",
+    variants: ["symbol", "word", "full"],
+    tokens: ["colorScheme"],
+    a11y: "img with the product name, or hidden when decorative.",
+    status: "stable",
+  },
+  CoverArt: {
+    id: "CoverArt",
+    category: "molecule",
+    version: 1,
+    description: "Deterministic abstract course artwork for missing cover URLs.",
+    variants: ["6 palettes", "5 motifs"],
+    tokens: ["brand", "teal", "violet", "ink"],
+    a11y: "role=img with a course-cover label.",
+    status: "stable",
+  },
+  PageHeader: {
+    id: "PageHeader",
+    category: "pattern",
+    version: 1,
+    description: "Page intro with eyebrow, title, description, icon and actions.",
+    slots: ["icon", "title", "description", "actions"],
+    tokens: ["text", "text.muted", "brand"],
+    status: "stable",
+  },
+  SectionHeader: {
+    id: "SectionHeader",
+    category: "pattern",
+    version: 1,
+    description: "Card/section title row with optional action.",
+    slots: ["icon", "title", "description", "action"],
+    tokens: ["text", "text.muted"],
+    status: "stable",
+  },
+  AppShell: {
+    id: "AppShell",
+    category: "shell",
+    version: 1,
+    description: "Learner shell: 240px sidebar, 64px topbar, optional 320px rail.",
+    slots: ["sidebar", "topbar", "rail", "children"],
+    tokens: ["layout.sidebarWidth", "layout.topbarHeight", "layout.railWidth", "surface"],
+    status: "experimental",
+  },
+  WorkspaceShell: {
+    id: "WorkspaceShell",
+    category: "shell",
+    version: 1,
+    description: "Top-nav shell for marketplace and studio routes.",
+    slots: ["brand", "nav", "search", "actions", "children"],
+    tokens: ["layout.topbarHeight", "surface", "border"],
+    status: "experimental",
+  },
+  StudioShell: {
+    id: "StudioShell",
+    category: "shell",
+    version: 1,
+    description: "Workspace nav plus course tabs and a three-pane builder body.",
+    slots: ["nav", "courseHeader", "tabs", "actions", "children"],
+    tokens: ["layout.studioOutlineWidth", "layout.studioCanvasWidth", "layout.studioInspectorWidth"],
+    status: "experimental",
+  },
+};
+
+const registered = new Map<string, ComponentContract>();
+
+/** Register a host or plugin component contract at startup. */
+export function registerComponentContract(contract: ComponentContract): void {
+  registered.set(contract.id, contract);
+}
+
+export function componentContracts(): readonly ComponentContract[] {
+  return [...Object.values(COMPONENT_REGISTRY), ...registered.values()];
+}
+
+/** Theme registry exposed to the appearance UI and future theme plugins. */
+export const THEME_REGISTRY: Record<string, ThemeDefinition> = THEMES;
+export const THEME_ORDER = THEME_IDS;
+
+export interface UiPluginManifest {
+  id: string;
+  version: string;
+  /** Themes contributed by the plugin, keyed by id. */
+  themes?: Record<string, ThemeDefinition>;
+  /** Extra variants for registered components, keyed by component id. */
+  variants?: Record<string, Record<string, Record<string, string>>>;
+  /** Components that conform to a registered contract id. */
+  components?: string[];
+}
+
+/**
+ * Validate a plugin manifest without executing it. Runtime installation is a
+ * later, explicitly authorised feature; this function is the gate it will use.
+ */
+export function validatePluginManifest(manifest: UiPluginManifest): string[] {
+  const errors: string[] = [];
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(manifest.id)) errors.push("invalid plugin id");
+  if (!manifest.version) errors.push("missing version");
+  for (const id of Object.keys(manifest.themes ?? {})) {
+    if (THEME_REGISTRY[id]) errors.push(`theme id already registered: ${id}`);
+  }
+  for (const componentId of manifest.components ?? []) {
+    if (!COMPONENT_REGISTRY[componentId]) {
+      errors.push(`unknown component contract: ${componentId}`);
+    }
+  }
+  return errors;
+}

@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "id": "books",
+  "distribution": "mytutoros-books",
+  "requires": [
+    "knowledge",
+    "parsing",
+    "questions",
+    "visualize",
+    "mastery"
+  ],
+  "optional": [
+    "notebook",
+    "renderer-manim"
+  ],
+  "paths": [
+    "mytutoros/book",
+    "mytutoros_cli/book.py",
+    "mytutoros/api/routers/book.py",
+    "mytutoros/multi_user/book_access.py"
+  ],
+  "capabilities": {},
+  "loops": {},
+  "tools": {},
+  "routes": [
+    {
+      "reference": "mytutoros.api.routers.book:router",
+      "options": {
+        "prefix": "/api",
+        "tags": [
+          "books"
+        ]
+      },
+      "auth": "learning",
+      "order": 646
+    },
+    {
+      "reference": "mytutoros.api.routers.book:ws_router",
+      "options": {
+        "prefix": "/ws",
+        "tags": [
+          "books"
+        ]
+      },
+      "auth": "public",
+      "order": 649
+    }
+  ],
+  "commands": [
+    {
+      "name": "book",
+      "register": "mytutoros_cli.book:register",
+      "help": "Manage book."
+    }
+  ],
+  "navigation": [
+    "/books",
+    "/learning/books"
+  ],
+  "services": [],
+  "requirements": [],
+  "executables": [],
+  "http_paths": [
+    "/api/multi-user/admin/books"
+  ]
+}

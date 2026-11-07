@@ -1,0 +1,163 @@
+import "./setup";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { OutlineTree, resolveOutlineDrag } from "@/features/studio/outline/OutlineTree";
+import { block, contentOf, lesson, makeDraft, module, renderWorkspace } from "./helpers";
+
+function fixture() {
+  return contentOf([
+    module("m1", "Module 1", 0, [
+      lesson("l1", "Intro", 0, [block("b1", "rich_text", { markdown: "Hello" })]),
+      lesson("l2", "Quiz", 1, [
+        block("b2", "quiz.true_false", { prompt: "True?", answer: { value: true } }),
+      ]),
+    ]),
+    module("m2", "Module 2", 1, [lesson("l3", "Deep dive", 0)]),
+  ]);
+}
+
+describe("OutlineTree", () => {
+  it("renders collapsible modules with lesson and assessment counts", () => {
+    const content = fixture();
+    renderWorkspace(<OutlineTree />, { content });
+    expect(screen.getByText("2 lessons · 1 assessment")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Collapse Module 1" }));
+    expect(screen.queryByText("Intro")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Expand Module 1" }));
+    expect(screen.getByText("Intro")).toBeInTheDocument();
+  });
+
+  it("labels a quiz-only lesson as an assessment", () => {
+    const content = fixture();
+    renderWorkspace(<OutlineTree />, { content });
+    expect(screen.getByLabelText("Assessment")).toBeInTheDocument();
+    expect(screen.getByText("Quiz")).toBeInTheDocument();
+  });
+
+  it("moves a lesson with the keyboard: Space to pick up, arrows to move, Space to drop", async () => {
+    const content = fixture();
+    const { draft } = renderWorkspace(<OutlineTree />, { content });
+    const handle = screen.getByRole("button", { name: "Move lesson Intro" });
+    handle.focus();
+    fireEvent.keyDown(handle, { key: " ", code: "Space" });
+    fireEvent.keyDown(handle, { key: "ArrowDown", code: "ArrowDown" });
+    fireEvent.keyDown(handle, { key: " ", code: "Space" });
+    await waitFor(() =>
+      expect(draft.dispatch).toHaveBeenCalledWith([
+        { op: "move_lesson", id: "l1", module_id: "m1", index: 1 },
+      ]),
+    );
+  });
+
+  it("drags a lesson to another module", () => {
+    const content = fixture();
+    expect(
+      resolveOutlineDrag(
+        content,
+        { id: "l1", data: { kind: "lesson", moduleId: "m1", index: 0 } },
+        { id: "m2", data: { kind: "module", moduleId: "m2" } },
+      ),
+    ).toEqual([{ op: "move_lesson", id: "l1", module_id: "m2", index: 1 }]);
+  });
+
+  it("drags a module to a new position (dropping on the following module is a no-op)", () => {
+    const content = fixture();
+    expect(
+      resolveOutlineDrag(
+        content,
+        { id: "m1", data: { kind: "module", moduleId: "m1" } },
+        { id: "m2", data: { kind: "module", moduleId: "m2" } },
+      ),
+    ).toEqual([]);
+    content.modules.push(module("m3", "Module 3", 2, []));
+    expect(
+      resolveOutlineDrag(
+        content,
+        { id: "m1", data: { kind: "module", moduleId: "m1" } },
+        { id: "m3", data: { kind: "module", moduleId: "m3" } },
+      ),
+    ).toEqual([{ op: "move_module", id: "m1", index: 1 }]);
+  });
+
+  it("renames a lesson inline", async () => {
+    const content = fixture();
+    const { draft } = renderWorkspace(<OutlineTree />, { content });
+    fireEvent.doubleClick(screen.getByText("Intro"));
+    const input = screen.getByLabelText("Lesson title");
+    fireEvent.change(input, { target: { value: "Introduction" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() =>
+      expect(draft.dispatch).toHaveBeenCalledWith([
+        { op: "update_lesson", id: "l1", patch: { title: "Introduction" } },
+      ]),
+    );
+  });
+
+  it("asks for confirmation before deleting a lesson", async () => {
+    const content = fixture();
+    const { draft } = renderWorkspace(<OutlineTree />, { content });
+    fireEvent.click(screen.getByRole("button", { name: "Delete lesson Intro" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    await waitFor(() =>
+      expect(draft.dispatch).toHaveBeenCalledWith([{ op: "remove_lesson", id: "l1" }]),
+    );
+  });
+
+  it("keeps add and delete actions visible without hover", () => {
+    const content = fixture();
+    renderWorkspace(<OutlineTree />, { content });
+    for (const name of [
+      "Add lesson to Module 1",
+      "Delete lesson Intro",
+      "Delete module Module 1",
+    ]) {
+      const button = screen.getByRole("button", { name });
+      expect(button.className).not.toContain("opacity-0");
+    }
+  });
+
+  it("adds modules and lessons through the dispatch", async () => {
+    const content = fixture();
+    const { draft } = renderWorkspace(<OutlineTree />, { content });
+    fireEvent.click(screen.getByRole("button", { name: "Add module" }));
+    expect(draft.dispatch).toHaveBeenLastCalledWith([
+      expect.objectContaining({
+        op: "add_module",
+        index: 2,
+        module: expect.objectContaining({ title: "Module 3", lessons: [] }),
+      }),
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Add lesson to Module 1" }));
+    expect(draft.dispatch).toHaveBeenLastCalledWith([
+      expect.objectContaining({
+        op: "add_lesson",
+        module_id: "m1",
+        index: 2,
+        lesson: expect.objectContaining({ title: "New lesson", blocks: [] }),
+      }),
+    ]);
+  });
+
+  it("refuses add, delete, rename and keyboard drag while the draft is blocked", () => {
+    const content = fixture();
+    const draft = { ...makeDraft(content), status: "invalid" as const };
+    renderWorkspace(<OutlineTree />, { content, draft });
+
+    expect(screen.getByRole("button", { name: "Add module" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Add module" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add lesson to Module 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete lesson Intro" }));
+
+    fireEvent.doubleClick(screen.getByText("Intro"));
+    const input = screen.getByLabelText("Lesson title");
+    fireEvent.change(input, { target: { value: "Renamed while blocked" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    const handle = screen.getByRole("button", { name: "Move lesson Intro" });
+    fireEvent.keyDown(handle, { key: " ", code: "Space" });
+    fireEvent.keyDown(handle, { key: "ArrowDown", code: "ArrowDown" });
+    fireEvent.keyDown(handle, { key: " ", code: "Space" });
+
+    expect(draft.dispatch).not.toHaveBeenCalled();
+  });
+});

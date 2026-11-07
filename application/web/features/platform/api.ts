@@ -1,0 +1,87 @@
+import type { SessionView } from "./contracts";
+export type { SessionView } from "./contracts";
+
+export interface PlatformErrorPayload { code: string; message: string; details: Record<string, unknown>; request_id: string }
+export class PlatformApiError extends Error {
+  constructor(public readonly status: number, public readonly payload: PlatformErrorPayload) { super(payload.message); this.name = "PlatformApiError"; }
+  get code() { return this.payload.code; }
+  get details() { return this.payload.details; }
+  get request_id() { return this.payload.request_id; }
+}
+export interface PlatformFetchOptions extends Omit<RequestInit, "body"> {
+  body?: unknown; revision?: number; idempotencyKey?: string;
+}
+let session: SessionView | null = null;
+let pending: Promise<SessionView> | null = null;
+let generation = 0;
+const listeners = new Set<() => void>();
+export function getSession(): SessionView | null { return session; }
+export function subscribeSession(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }
+export function setSession(value: SessionView) { generation++; pending = null; session = value; listeners.forEach(listener => listener()); }
+export function invalidateSession() { generation++; pending = null; session = null; listeners.forEach(listener => listener()); }
+
+function apiPath(path: string) {
+  if (!path.startsWith("/") || path.startsWith("//") || /[\\#]/.test(path) || /%(?:2f|5c|2e)/i.test(path) || path.split("?")[0].split("/").some(part => part === "." || part === "..")) throw new Error("Expected a same-origin product API path");
+  return path.startsWith("/api/v1/") ? path : `/api/v1${path}`;
+}
+async function readResponse<T>(response: Response): Promise<T> {
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new PlatformApiError(response.status, { code: data?.code || "service_unavailable", message: data?.message || "The service could not complete this request.", details: data?.details || {}, request_id: data?.request_id || response.headers.get("X-Request-ID") || "" });
+  }
+  if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
+}
+export async function loadSession(force = false): Promise<SessionView> {
+  if (force) invalidateSession();
+  if (session) return session;
+  if (pending) return pending;
+  const version = generation;
+  const request = fetch("/api/v1/auth/session", { credentials: "include", cache: "no-store", headers: { Accept: "application/json" } }).then(readResponse<SessionView>).then(value => {
+    if (version === generation) { session = value; listeners.forEach(listener => listener()); }
+    return value;
+  }).finally(() => { if (version === generation) pending = null; });
+  pending = request;
+  return request;
+}
+export async function platformFetch<T>(path: string, options: PlatformFetchOptions = {}): Promise<T> {
+  const url = apiPath(path);
+  const { body, revision, idempotencyKey, ...init } = options;
+  const method = (init.method || "GET").toUpperCase();
+  const mutating = !["GET", "HEAD", "OPTIONS"].includes(method);
+  const current = mutating ? await loadSession() : session;
+  const headers = new Headers(init.headers);
+  headers.set("Accept", "application/json");
+  if (current?.tenant) headers.set("X-Tenant-ID", current.tenant.id);
+  else headers.delete("X-Tenant-ID");
+  if (mutating) {
+    if (!current?.csrf_token) throw new Error("A session handshake is required before saving.");
+    headers.set("X-CSRF-Token", current.csrf_token);
+  }
+  if (revision !== undefined) headers.set("If-Match", `"${revision}"`);
+  if (idempotencyKey) headers.set("Idempotency-Key", idempotencyKey);
+  const form = typeof FormData !== "undefined" && body instanceof FormData;
+  const blob = typeof Blob !== "undefined" && body instanceof Blob;
+  if (body !== undefined && !form && !blob) headers.set("Content-Type", "application/json");
+  if (blob && !headers.has("Content-Type")) headers.set("Content-Type", body.type || "application/octet-stream");
+  const response = await fetch(url, { ...init, method, headers, credentials: "include", cache: "no-store", body: body === undefined ? undefined : form || blob ? body : JSON.stringify(body) });
+  if (response.status === 401) invalidateSession();
+  return readResponse<T>(response);
+}
+
+/**
+ * GET with an optional ETag. Returns `null` when the server answers 304 (not
+ * modified) so callers can keep their cached value without re-downloading.
+ * The sanctioned home for this conditional read; the client never invents the
+ * endpoint or skips the 401 handling.
+ */
+export async function platformFetchConditional<T>(path: string, etag: string | null): Promise<T | null> {
+  const url = apiPath(path);
+  const headers = new Headers({ Accept: "application/json" });
+  if (session?.tenant) headers.set("X-Tenant-ID", session.tenant.id);
+  if (etag) headers.set("If-None-Match", `"${etag}"`);
+  const response = await fetch(url, { method: "GET", headers, credentials: "include", cache: "no-store" });
+  if (response.status === 304) return null;
+  if (response.status === 401) invalidateSession();
+  return readResponse<T>(response);
+}

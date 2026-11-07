@@ -1,0 +1,294 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { Award, BookOpen, Brain, Flame, TrendingUp } from "lucide-react";
+import { Skeleton } from "@/shared/ui/antd";
+import { useTranslation } from "react-i18next";
+
+import type { AccessibleCourse } from "@/features/platform/explore/access";
+import { Badge, Card, CardHeader, IconChip, ProgressBar, StatTile, type ProgressTone } from "@/shared/ui";
+
+import {
+  fetchAccessibleCourses,
+  fetchEnrollmentSummaries,
+  fetchMasteryTopics,
+  fetchStreak,
+  settle,
+} from "@/features/learner-home/api";
+import type {
+  EnrollmentSummaryView,
+  MasteryTopicView,
+  PanelState,
+  StreakView,
+} from "@/features/learner-home/types";
+
+function topicTone(level: MasteryTopicView["level"]): ProgressTone {
+  if (level === "strong") return "success";
+  if (level === "developing") return "warning";
+  return "primary";
+}
+
+export function ProgressPage() {
+  const { t } = useTranslation();
+  const [streak, setStreak] = useState<PanelState<StreakView>>({ status: "loading" });
+  const [topics, setTopics] = useState<PanelState<MasteryTopicView[]>>({ status: "loading" });
+  const [enrollments, setEnrollments] = useState<PanelState<EnrollmentSummaryView[]>>({
+    status: "loading",
+  });
+  const [courses, setCourses] = useState<AccessibleCourse[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    void settle(fetchStreak()).then(result => {
+      if (active) setStreak(result.ok ? { status: "ready", data: result.value } : { status: "error" });
+    });
+    void settle(fetchMasteryTopics()).then(result => {
+      if (active) setTopics(result.ok ? { status: "ready", data: result.value } : { status: "error" });
+    });
+    void settle(fetchEnrollmentSummaries()).then(result => {
+      if (active) {
+        setEnrollments(result.ok ? { status: "ready", data: result.value.items } : { status: "error" });
+      }
+    });
+    void settle(fetchAccessibleCourses()).then(result => {
+      if (active && result.ok) setCourses(result.value.items);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const completed = useMemo(
+    () => (enrollments.status === "ready" ? enrollments.data.filter(row => row.status === "completed") : []),
+    [enrollments],
+  );
+  const totalCourses = enrollments.status === "ready" ? enrollments.data.length : 0;
+  const completedCourses = completed.length;
+  const completionPercent = totalCourses ? Math.round((completedCourses / totalCourses) * 100) : 0;
+  const strongTopics = topics.status === "ready" ? topics.data.filter(topic => topic.level === "strong").length : 0;
+  const completionTitle = (courseId: string) =>
+    courses.find(course => course.id === courseId)?.title ?? t("Course");
+
+  return (
+    <main className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-6">
+      <header>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("Progress")}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {t("Streak history, topic mastery and completions from your own records.")}
+        </p>
+      </header>
+
+      <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatTile
+          icon={<Flame size={18} />}
+          iconTone="warning"
+          value={
+            streak.status === "ready"
+              ? t("{{count}} d", { count: streak.data.current_days })
+              : "—"
+          }
+          label={t("Current streak")}
+        />
+        <StatTile
+          icon={<TrendingUp size={18} />}
+          iconTone="success"
+          value={`${completionPercent}%`}
+          label={t("Courses completed")}
+          delta={totalCourses ? `${completedCourses}/${totalCourses}` : undefined}
+        />
+        <StatTile
+          icon={<Award size={18} />}
+          iconTone="info"
+          value={completedCourses}
+          label={t("Certificates earned")}
+        />
+        <StatTile
+          icon={<Brain size={18} />}
+          iconTone="violet"
+          value={strongTopics}
+          label={t("Strong topics")}
+        />
+      </div>
+
+      <div className="mt-5 grid gap-5 md:grid-cols-2">
+        <Card className="p-5">
+          <CardHeader
+            icon={
+              <IconChip tone="warning" size="sm">
+                <Flame size={16} />
+              </IconChip>
+            }
+            title={t("Learning streak")}
+          />
+          {streak.status === "loading" ? (
+            <div role="status" aria-label={t("Loading…")}>
+              <Skeleton active paragraph={{ rows: 2 }} />
+            </div>
+          ) : null}
+          {streak.status === "error" ? (
+            <p role="alert" className="text-sm text-destructive">
+              {t("Your streak could not be loaded.")}
+            </p>
+          ) : null}
+          {streak.status === "ready" ? (
+            <div className="mt-3">
+              <p className="text-3xl font-bold tracking-tight text-foreground">
+                {t(streak.data.current_days === 1 ? "{{count}} day" : "{{count}} days", {
+                  count: streak.data.current_days,
+                })}
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {t(
+                  streak.data.longest_days === 1
+                    ? "Longest streak: {{count}} day"
+                    : "Longest streak: {{count}} days",
+                  { count: streak.data.longest_days },
+                )}
+              </p>
+              <ul className="mt-4 flex items-end gap-2" aria-label={t("This week")}>
+                {streak.data.week.map(day => (
+                  <li key={day.date} className="flex flex-col items-center gap-1.5">
+                    <span
+                      aria-label={
+                        day.active
+                          ? t("Active on {{date}}", { date: day.date })
+                          : t("Inactive on {{date}}", { date: day.date })
+                      }
+                      className={`h-7 w-7 rounded-full border ${
+                        day.active ? "border-success bg-success" : "border-input bg-card"
+                      }`}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </Card>
+
+        <Card className="p-5">
+          <CardHeader
+            icon={
+              <IconChip tone="info" size="sm">
+                <Brain size={16} />
+              </IconChip>
+            }
+            title={t("Topic mastery")}
+          />
+          {topics.status === "loading" ? (
+            <div role="status" aria-label={t("Loading…")} className="mt-3">
+              <Skeleton active paragraph={{ rows: 3 }} />
+            </div>
+          ) : null}
+          {topics.status === "error" ? (
+            <p role="alert" className="mt-3 text-sm text-destructive">
+              {t("Your topic map could not be loaded.")}
+            </p>
+          ) : null}
+          {topics.status === "ready" && topics.data.length === 0 ? (
+            <p className="mt-3 text-sm text-muted-foreground">
+              {t("No topic mastery yet. Complete a graded assessment to see topics here.")}
+            </p>
+          ) : null}
+          {topics.status === "ready" && topics.data.length > 0 ? (
+            <ul className="mt-3 space-y-4">
+              {topics.data.map(topic => {
+                const label =
+                  topic.level === "strong"
+                    ? t("Strong")
+                    : topic.level === "developing"
+                      ? t("Developing")
+                      : t("New");
+                return (
+                  <li key={topic.topic}>
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <span className="truncate text-sm font-medium text-foreground">
+                        {topic.topic}
+                      </span>
+                      <Badge
+                        tone={
+                          topic.level === "strong"
+                            ? "success"
+                            : topic.level === "developing"
+                              ? "warning"
+                              : "info"
+                        }
+                      >
+                        {label}
+                      </Badge>
+                    </div>
+                    <ProgressBar
+                      value={topic.score === null ? 0 : Math.round(topic.score * 100)}
+                      tone={topicTone(topic.level)}
+                      label={
+                        topic.score === null
+                          ? t("{{topic}}: not scored yet", { topic: topic.topic })
+                          : t("{{topic}}: score {{score}}", {
+                              topic: topic.topic,
+                              score: Math.round(topic.score * 100),
+                            })
+                      }
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+        </Card>
+      </div>
+
+      <Card className="mt-5 p-5">
+        <CardHeader
+          icon={
+            <IconChip tone="success" size="sm">
+              <BookOpen size={16} />
+            </IconChip>
+          }
+          title={t("Completed courses")}
+          action={
+            enrollments.status === "ready" ? (
+              <span className="text-xs text-muted-foreground">
+                {t("{{done}} of {{total}} courses completed", {
+                  done: completedCourses,
+                  total: totalCourses,
+                })}
+              </span>
+            ) : undefined
+          }
+        />
+        <div className="mt-3">
+          {enrollments.status === "loading" ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t("Loading…")}
+            </p>
+          ) : null}
+          {enrollments.status === "error" ? (
+            <p role="alert" className="text-sm text-destructive">
+              {t("Your courses could not be loaded.")}
+            </p>
+          ) : null}
+          {enrollments.status === "ready" && completed.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("No completed courses yet.")}</p>
+          ) : null}
+          {completed.length > 0 ? (
+            <ul className="space-y-2">
+              {completed.map(course => (
+                <li
+                  key={course.id}
+                  className="flex items-center justify-between gap-2 rounded-xl bg-secondary px-3 py-2.5"
+                >
+                  <span className="text-sm font-medium text-foreground">{completionTitle(course.course_id)}</span>
+                  <Badge tone="success">{t("Completed")}</Badge>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      </Card>
+
+      <p className="mt-4 flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Flame size={14} aria-hidden="true" />
+        {t("Topic levels come from graded attempts only.")}
+      </p>
+    </main>
+  );
+}
