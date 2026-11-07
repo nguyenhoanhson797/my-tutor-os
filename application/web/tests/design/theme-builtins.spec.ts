@@ -407,6 +407,31 @@ describe("dark sets", () => {
       expect(contrastRatio(activePage, roles.brandSoft), `${id} Pagination.itemActiveColor on brandSoft`).toBeGreaterThanOrEqual(4.5);
     });
 
+    it(`${id}: antd light links, tabs and pagination text stay readable`, () => {
+      // Light antd reads `brand` as text for links and tab state. Where brand fails 4.5:1
+      // on the surfaces (Pop) the readable role is used; pagination text sits on brandSoft.
+      const antd = ANTD_THEMES[id as keyof typeof ANTD_THEMES].light as unknown as {
+        token: Record<string, string>;
+        components: Record<string, Record<string, string | undefined>>;
+      };
+      const roles = built(id).roles;
+      const textTokens: Array<[string, string | undefined]> = [
+        ["token.colorLink", antd.token.colorLink],
+        ["token.colorLinkHover", antd.token.colorLinkHover],
+        ["Tabs.itemSelectedColor", antd.components.Tabs?.itemSelectedColor],
+        ["Tabs.itemHoverColor", antd.components.Tabs?.itemHoverColor],
+      ];
+      for (const [name, colour] of textTokens) {
+        expect(colour, `${id} light ${name} is set`).toMatch(/^#[0-9a-f]{6}$/i);
+        for (const background of ["canvas", "surface"]) {
+          const ratio = contrastRatio(colour as string, roles[background]);
+          expect(ratio, `${id} light ${name} on ${background}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+      const activePage = antd.components.Pagination?.itemActiveColor ?? antd.token.colorPrimary;
+      expect(contrastRatio(activePage, roles.brandSoft), `${id} light Pagination on brandSoft`).toBeGreaterThanOrEqual(4.5);
+    });
+
     it(`${id}: tooltip, popover and primary button labels reach 4.5:1 in both modes`, () => {
       // antd's label colour is white (colorTextLightSolid) unless a component overrides it.
       // Tooltip text is that white on the Tooltip fill; popover text is colorText on the

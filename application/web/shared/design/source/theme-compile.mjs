@@ -277,9 +277,48 @@ function primaryLabel(roles) {
 }
 
 /**
+ * Light-only brand text. antd reads `brand` as text for links and tab state.
+ * Where brand fails 4.5:1 on the surfaces (Pop's pale pink), those tokens read
+ * `brandText` instead. Where brand fails on `brandSoft` (Friendly's butter), the
+ * pagination active item reads `brandSoftForeground`. A brand that passes both
+ * changes nothing, so MyTutorOS and High contrast light output is unchanged.
+ *
+ * @param {{ token: object, components: object }} config light antd config
+ * @param {Record<string, string>} roles light roles
+ * @returns {{ token: object, components: object }}
+ */
+function withLightBrandText(config, roles) {
+  const token = { ...config.token };
+  const components = { ...config.components };
+  const onSurfaces =
+    contrastRatio(roles.brand, roles.canvas) >= LABEL_MIN_CONTRAST &&
+    contrastRatio(roles.brand, roles.surface) >= LABEL_MIN_CONTRAST;
+  if (!onSurfaces) {
+    Object.assign(token, {
+      colorLink: roles.brandText,
+      colorLinkHover: roles.brandText,
+      colorPrimaryText: roles.brandText,
+      colorPrimaryTextHover: roles.brandText,
+      colorPrimaryTextActive: roles.brandText,
+    });
+    components.Tabs = { ...config.components.Tabs, itemSelectedColor: roles.brandText, itemHoverColor: roles.brandText };
+  }
+  const onSoft = contrastRatio(roles.brand, roles.brandSoft) >= LABEL_MIN_CONTRAST;
+  if (!onSoft) {
+    components.Pagination = {
+      ...config.components.Pagination,
+      itemActiveColor: roles.brandSoftForeground,
+      itemActiveColorHover: roles.brandSoftForeground,
+    };
+  }
+  return { token, components };
+}
+
+/**
  * antd ThemeConfig for `mode`, without `algorithm` (added at runtime).
  * Radii come from `shape.radius`; shadows are resolved to concrete colours.
- * Dark adds the brand-text overrides in withDarkText.
+ * Dark adds the brand-text overrides in withDarkText; light reads brandText
+ * only where brand is not readable as text (withLightBrandText).
  *
  * @param {object} theme ResolvedTheme
  * @param {"light" | "dark"} mode
@@ -402,7 +441,7 @@ export function compileAntd(theme, mode) {
       Avatar: { borderRadius: 999 },
     },
   };
-  return mode === "dark" ? withDarkText(config, roles) : config;
+  return mode === "dark" ? withDarkText(config, roles) : withLightBrandText(config, roles);
 }
 
 /**

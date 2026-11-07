@@ -28,8 +28,8 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         "colorWarning": "#de9300",
         "colorError": "#e62b34",
         "colorInfo": "#2784d5",
-        "colorLink": "#feb4f7",
-        "colorLinkHover": "#e9a1e3",
+        "colorLink": "#a3195b",
+        "colorLinkHover": "#a3195b",
         "borderRadius": 6,
         "borderRadiusLG": 12,
         "borderRadiusSM": 4,
@@ -39,7 +39,10 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         "fontFamily": "var(--font-body), system-ui, sans-serif",
         "fontSize": 14,
         "boxShadow": "none",
-        "boxShadowSecondary": "4px 4px 0 #060606"
+        "boxShadowSecondary": "4px 4px 0 #060606",
+        "colorPrimaryText": "#a3195b",
+        "colorPrimaryTextHover": "#a3195b",
+        "colorPrimaryTextActive": "#a3195b"
       },
       "components": {
         "Button": {
@@ -97,8 +100,8 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         },
         "Tabs": {
           "inkBarColor": "#feb4f7",
-          "itemSelectedColor": "#feb4f7",
-          "itemHoverColor": "#e9a1e3",
+          "itemSelectedColor": "#a3195b",
+          "itemHoverColor": "#a3195b",
           "titleFontSize": 14
         },
         "Menu": {
@@ -136,7 +139,9 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "borderRadius": 6
         },
         "Pagination": {
-          "itemActiveBg": "#ffe5fc"
+          "itemActiveBg": "#ffe5fc",
+          "itemActiveColor": "#a3195b",
+          "itemActiveColorHover": "#a3195b"
         },
         "Empty": {
           "colorTextDisabled": "#636363"
@@ -711,7 +716,9 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "borderRadius": 12
         },
         "Pagination": {
-          "itemActiveBg": "#fddb7c"
+          "itemActiveBg": "#fddb7c",
+          "itemActiveColor": "#844100",
+          "itemActiveColorHover": "#844100"
         },
         "Empty": {
           "colorTextDisabled": "#6c7184"
