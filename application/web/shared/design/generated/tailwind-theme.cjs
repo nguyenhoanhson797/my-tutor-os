@@ -24,7 +24,9 @@ module.exports = {
     },
     "destructive": {
       "DEFAULT": "color-mix(in srgb, var(--destructive) calc(<alpha-value> * 100%), transparent)",
-      "foreground": "color-mix(in srgb, var(--destructive-foreground) calc(<alpha-value> * 100%), transparent)"
+      "foreground": "color-mix(in srgb, var(--destructive-foreground) calc(<alpha-value> * 100%), transparent)",
+      "surface": "color-mix(in srgb, var(--destructive-surface) calc(<alpha-value> * 100%), transparent)",
+      "soft-foreground": "color-mix(in srgb, var(--destructive-soft-foreground) calc(<alpha-value> * 100%), transparent)"
     },
     "muted": {
       "DEFAULT": "color-mix(in srgb, var(--muted) calc(<alpha-value> * 100%), transparent)",

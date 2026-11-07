@@ -108,7 +108,9 @@
   --accent: var(--color-brand-soft);
   --accent-foreground: var(--color-brand-soft-foreground);
   --destructive: var(--color-danger);
-  --destructive-foreground: #ffffff;
+  --destructive-foreground: var(--color-danger-foreground);
+  --destructive-surface: var(--color-danger-soft);
+  --destructive-soft-foreground: var(--color-danger-soft-foreground);
   --border: var(--color-border);
   --input: var(--color-border-strong);
   --ring: var(--color-focus-ring);

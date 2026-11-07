@@ -268,6 +268,8 @@ export function buildTailwindTheme() {
     destructive: {
       DEFAULT: alpha("--destructive"),
       foreground: alpha("--destructive-foreground"),
+      surface: alpha("--destructive-surface"),
+      "soft-foreground": alpha("--destructive-soft-foreground"),
     },
     muted: {
       DEFAULT: alpha("--muted"),
