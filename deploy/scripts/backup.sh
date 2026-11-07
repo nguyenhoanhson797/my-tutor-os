@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Nightly backup of My Tutor OS: PostgreSQL, MinIO data, and DeepTutor state.
+# Nightly backup of My Tutor OS: PostgreSQL, MinIO data, and MyTutorOS state.
 #
 # Each part is streamed through age (public-key encryption) to a local backup
 # directory, checksummed, copied off the server with rclone, verified against
@@ -62,7 +62,7 @@ log "Archive MinIO data volume"
 docker run --rm --user 0:0 --entrypoint tar --volume "$(prod_volume minio_data):/src:ro" "$APP_IMAGE" -C /src -cf - . \
 	| age -r "$BACKUP_AGE_RECIPIENT" -o "$OUT_DIR/minio-data.tar.age"
 
-log "Archive DeepTutor state volume"
+log "Archive MyTutorOS state volume"
 docker run --rm --user 0:0 --entrypoint tar --volume "$(prod_volume deeptutor_state):/src:ro" "$APP_IMAGE" -C /src -cf - . \
 	| age -r "$BACKUP_AGE_RECIPIENT" -o "$OUT_DIR/deeptutor-state.tar.age"
 

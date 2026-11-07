@@ -2,7 +2,7 @@
 # My Tutor OS product image: API and worker
 # ============================================
 # One image serves both the API (uvicorn, one worker process) and the
-# worker (deeptutor.app.platform_agent, which runs the platform worker). The
+# worker (mytutoros.app.platform_agent, which runs the platform worker). The
 # compose file selects the command.
 #
 # Build (from the project root):
@@ -16,7 +16,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONIOENCODING=utf-8 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    DEEPTUTOR_HOME=/var/lib/tutor/home
+    MYTUTOROS_HOME=/var/lib/tutor/home
 
 WORKDIR /app
 
@@ -29,15 +29,15 @@ RUN pip install --upgrade pip \
 
 # Product source. Only what the package install and runtime need is copied.
 COPY pyproject.toml setup.py MANIFEST.in README.md build_metadata.py build_support.py alembic.ini ./
-COPY deeptutor/ ./deeptutor/
-COPY deeptutor_cli/ ./deeptutor_cli/
+COPY mytutoros/ ./mytutoros/
+COPY mytutoros_cli/ ./mytutoros_cli/
 COPY platform_migrations/ ./platform_migrations/
 COPY scripts/ ./scripts/
 COPY packages/ ./packages/
 COPY packaging/ ./packaging/
 RUN pip install -e . --no-deps
 
-# Non-root runtime user. Volumes for DeepTutor state, the deletion ledger,
+# Non-root runtime user. Volumes for MyTutorOS state, the deletion ledger,
 # and the staged-object registry are mounted at the paths below.
 RUN groupadd --system --gid 10001 tutor \
     && useradd --system --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin tutor \
@@ -49,4 +49,4 @@ USER tutor
 EXPOSE 8000
 
 # The API command runs exactly one worker process (upstream engine constraint).
-CMD ["uvicorn", "deeptutor.app.platform_agent:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+CMD ["uvicorn", "mytutoros.app.platform_agent:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

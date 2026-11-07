@@ -16,8 +16,8 @@ ARG NEXT_PUBLIC_API_BASE=""
 ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY=""
 # next.config.js reads this at build time for the redirect table, so it must be
 # set here as well as at runtime.
-ARG DEEPTUTOR_PRODUCT_ONLY=true
-ENV DEEPTUTOR_PRODUCT_ONLY=${DEEPTUTOR_PRODUCT_ONLY} \
+ARG MYTUTOROS_PRODUCT_ONLY=true
+ENV MYTUTOROS_PRODUCT_ONLY=${MYTUTOROS_PRODUCT_ONLY} \
     NEXT_PUBLIC_AUTH_ENABLED=false \
     NEXT_PUBLIC_TURNSTILE_SITE_KEY=${NEXT_PUBLIC_TURNSTILE_SITE_KEY} \
     NEXT_TELEMETRY_DISABLED=1
@@ -28,8 +28,8 @@ COPY web/package.json web/package-lock.json ./
 RUN npm ci --legacy-peer-deps
 
 COPY web/ ./
-# next.config.js reads the app version from /app/deeptutor/__version__.py.
-COPY deeptutor/__version__.py /app/deeptutor/__version__.py
+# next.config.js reads the app version from /app/mytutoros/__version__.py.
+COPY mytutoros/__version__.py /app/mytutoros/__version__.py
 
 RUN npm run build
 

@@ -139,7 +139,7 @@ start_restored_api() {
 		-e PLATFORM_DELETION_LEDGER_PATH=/var/lib/tutor/ledger/deletion-ledger.jsonl \
 		-e PLATFORM_STAGED_OBJECTS_PATH=/var/lib/tutor/staged/staged-objects.jsonl \
 		-e PLATFORM_AGENT_STATE_ROOT=/var/lib/tutor/home/agent \
-		-e DEEPTUTOR_HOME=/var/lib/tutor/home \
+		-e MYTUTOROS_HOME=/var/lib/tutor/home \
 		-e PLATFORM_AGENT_ENABLED=false \
 		-e PLATFORM_REDIS_URL="redis://$REDIS:6379/0" \
 		--volume "$VOL_STATE:/var/lib/tutor/home" \
@@ -183,7 +183,7 @@ age -d -i "$IDENTITY" "$BACKUP_DIR/postgres.dump.age" \
 	| docker exec -i "$PG" pg_restore -U "$PG_USER" -d "$PG_DB" --no-owner --exit-on-error
 record "postgresql restore" "PASS"
 
-log "5. Restore DeepTutor state and MinIO data into scratch volumes"
+log "5. Restore MyTutorOS state and MinIO data into scratch volumes"
 age -d -i "$IDENTITY" "$BACKUP_DIR/deeptutor-state.tar.age" \
 	| docker run --rm -i --user 0:0 --network none --entrypoint tar --volume "$VOL_STATE:/dst" "$APP_IMAGE" -C /dst -xf -
 age -d -i "$IDENTITY" "$BACKUP_DIR/minio-data.tar.age" \
@@ -200,7 +200,7 @@ log "7. Check the deleted account row and the live ledger record"
 row_count="$(docker exec "$PG" psql -U "$PG_USER" -d "$PG_DB" -tAc "select count(*) from platform_users where id = '$SUBJECT'" 2>/dev/null | tr -d '[:space:]' || true)"
 if [ "$row_count" = "1" ]; then record "restored account row present" "PASS"; else record "restored account row present" "FAIL (count=$row_count)"; fi
 
-if docker exec "$API" python -c "import sys; from deeptutor.platform.operations.ledger import DeletionLedger; sys.exit(0 if DeletionLedger('/var/lib/tutor/ledger/deletion-ledger.jsonl').contains('$SUBJECT') else 1)" >/dev/null 2>&1; then
+if docker exec "$API" python -c "import sys; from mytutoros.platform.operations.ledger import DeletionLedger; sys.exit(0 if DeletionLedger('/var/lib/tutor/ledger/deletion-ledger.jsonl').contains('$SUBJECT') else 1)" >/dev/null 2>&1; then
 	record "ledger suppresses deleted account" "PASS"
 else
 	record "ledger suppresses deleted account" "FAIL"

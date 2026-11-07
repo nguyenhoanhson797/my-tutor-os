@@ -1,6 +1,6 @@
 # Isolated local runtime
 
-This folder owns developer tooling and local infrastructure, not DeepTutor's private SQLite/files or product migrations. Product persistence uses real PostgreSQL. No cloud provisioning, paid models, external email or public deployment is configured.
+This folder owns developer tooling and local infrastructure, not MyTutorOS's private SQLite/files or product migrations. Product persistence uses real PostgreSQL. No cloud provisioning, paid models, external email or public deployment is configured.
 
 ## Windows setup
 

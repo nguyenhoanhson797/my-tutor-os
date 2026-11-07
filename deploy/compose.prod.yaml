@@ -64,7 +64,7 @@ services:
         # Public site key for the sign-up widget. Not secret. Inlined at build time.
         NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY-}
         # Build-time copy of the product-only switch (redirect table).
-        DEEPTUTOR_PRODUCT_ONLY: "true"
+        MYTUTOROS_PRODUCT_ONLY: "true"
     image: my-tutor-os-prod/web:${APP_TAG:?Set APP_TAG (the release tag) in deploy/.env}
     logging: *logging
     environment:
@@ -73,11 +73,11 @@ services:
       PORT: "3000"
       # Server-side rewrite target for the web proxy (not used for /api/v1,
       # which Caddy routes straight to the API).
-      DEEPTUTOR_API_BASE_URL: http://api:8000
-      DEEPTUTOR_AUTH_ENABLED: "false"
+      MYTUTOROS_API_BASE_URL: http://api:8000
+      MYTUTOROS_AUTH_ENABLED: "false"
       # Product-only switch: non-product pages return 404, / redirects to
       # /learn, and /login and /register redirect.
-      DEEPTUTOR_PRODUCT_ONLY: "true"
+      MYTUTOROS_PRODUCT_ONLY: "true"
     networks:
       - edge
     healthcheck:
@@ -100,7 +100,7 @@ services:
     logging: *logging
     command:
       - uvicorn
-      - deeptutor.app.platform_agent:create_app
+      - mytutoros.app.platform_agent:create_app
       - --factory
       - --host
       - 0.0.0.0
@@ -135,7 +135,7 @@ services:
       # Keep this line literal. deploy/scripts/common.sh treats the agent as off only when this exact line
       # reads "false". A passthrough or any other form counts as on, so the enabled-path checks apply.
       PLATFORM_AGENT_ENABLED: "false"
-      DEEPTUTOR_HOME: /var/lib/tutor/home
+      MYTUTOROS_HOME: /var/lib/tutor/home
       PLATFORM_SIGNING_KEY: ${PLATFORM_SIGNING_KEY:?Set PLATFORM_SIGNING_KEY in deploy/.env}
       PLATFORM_PUBLIC_BASE_URL: https://${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/.env}
       # Caddy's fixed edge address. The API reads X-Forwarded-For only from this peer.
@@ -189,7 +189,7 @@ services:
     command:
       - python
       - -m
-      - deeptutor.app.platform_agent
+      - mytutoros.app.platform_agent
     environment: *app-environment
     volumes:
       - deeptutor_state:/var/lib/tutor/home
@@ -203,7 +203,7 @@ services:
         condition: service_healthy
     # Liveness only: the worker command runs as PID 1. It has no HTTP port.
     healthcheck:
-      test: [CMD-SHELL, "grep -q deeptutor.app.platform_agent /proc/1/cmdline"]
+      test: [CMD-SHELL, "grep -q mytutoros.app.platform_agent /proc/1/cmdline"]
       interval: 30s
       timeout: 5s
       retries: 5

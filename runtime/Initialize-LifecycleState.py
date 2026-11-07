@@ -1,7 +1,7 @@
 """Provision a fresh local authority, never replace an existing ledger."""
 import os
 from pathlib import Path
-from deeptutor.platform.operations.ledger import DeletionLedger
+from mytutoros.platform.operations.ledger import DeletionLedger
 
 root = Path(__file__).resolve().parent
 ledger_path = root / 'state' / 'deletion-ledger.jsonl'

@@ -7,7 +7,7 @@
 #
 # Route policy: only /api/v1/* reaches the product API. Every other /api/*
 # path and every /ws/* path is refused here. Everything else goes to the web
-# app, which serves product pages only (DEEPTUTOR_PRODUCT_ONLY=true).
+# app, which serves product pages only (MYTUTOROS_PRODUCT_ONLY=true).
 
 {
 	admin off
