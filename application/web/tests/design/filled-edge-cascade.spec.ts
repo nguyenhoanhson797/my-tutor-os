@@ -9,7 +9,7 @@ import { declarationsFor, specificity, valueOf } from "./antd-css";
 // guaranteed-invalid, so a var() that reads it takes its fallback.
 // jsdom's getComputedStyle reports an `initial` custom property as empty, the same as one
 // nothing declares, so the declarations are read directly from the inline style and the
-// stylesheet rules that match each element, ranked by specificity (later rules win ties).css, not a guess.
+// stylesheet rules that match each element, ranked by specificity (later rules win ties).
 
 const TOKENS = readFileSync(path.resolve(process.cwd(), "shared/design/generated/tokens.css"), "utf8");
 const FILLED = "--color-border-control-filled";
