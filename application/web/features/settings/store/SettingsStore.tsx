@@ -30,6 +30,7 @@ import { invalidateLLMOptionsCache } from "@/lib/llm-options";
 import { setModelReasoningEffort } from "@/lib/reasoning-effort";
 import { applyExtensionPayload } from "@/lib/settings-extensions";
 import {
+  getStoredColorMode,
   isProductMode,
   normalizeColorMode,
   normalizeTheme,
@@ -932,7 +933,12 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }), [theme, colorMode, language, responseLanguage, codeBlockTheme, codeBlockShowLineNumbers, codeBlockWrapLongLines]);
   const applyUi = useCallback((ui: UiSettings) => {
     const nextTheme = normalizeTheme(ui.theme);
-    const nextMode = normalizeColorMode(ui.color_mode);
+    // A restored draft saved before the mode existed has no color_mode. Keep
+    // the mode the browser already shows instead of resetting it to light.
+    const nextMode =
+      ui.color_mode === undefined
+        ? getStoredColorMode()
+        : normalizeColorMode(ui.color_mode);
     setTheme(nextTheme);
     setColorMode(nextMode);
     setLanguage(ui.language);
@@ -1792,7 +1798,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       for (const { key, payload, save } of applyingExtensions) {
         if (save) await save();
         else await applyExtensionPayload(key, payload);
-        if (key === "ui") applyUi(payload as UiSettings);
+        // A ui save closure already applies the theme and mode; apply here
+        // only when there is no closure (a restored draft payload).
+        if (key === "ui" && !save) applyUi(payload as UiSettings);
       }
 
       if (catalogEditable) {

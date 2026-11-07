@@ -153,3 +153,12 @@ test("appearance copy: the old only-theme paragraph and the old section descript
   assert.doesNotMatch(source, /Pick the colour palette and interface style/);
   assert.match(source, /Pick a theme and whether it shows light or dark\./);
 });
+
+test("appearance source contract: the preview card uses design-scale text sizes, not arbitrary ones", () => {
+  const source = fs.readFileSync(
+    path.join(process.cwd(), "components", "settings", "ThemePreviewCard.tsx"),
+    "utf8",
+  );
+
+  assert.doesNotMatch(source, /text-\[\d/, "Preview labels must use a token text size");
+});

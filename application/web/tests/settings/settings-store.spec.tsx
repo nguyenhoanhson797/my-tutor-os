@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
   router: { push: vi.fn() },
   setColorMode: vi.fn(),
+  setTheme: vi.fn(),
 }));
 
 vi.mock("@/lib/api", () => ({
@@ -37,11 +38,15 @@ const shell = {
 };
 vi.mock("@/context/AppShellContext", () => ({ useAppShell: () => shell }));
 vi.mock("@/lib/llm-options", () => ({ invalidateLLMOptionsCache: vi.fn() }));
-// Spy on the applied colour mode while keeping the real storage and document writes.
+// Spy on the applied theme and colour mode while keeping the real storage and document writes.
 vi.mock("@/lib/theme", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/theme")>();
   return {
     ...actual,
+    setTheme: (theme: string) => {
+      mocks.setTheme(theme);
+      actual.setTheme(theme);
+    },
     setColorMode: (mode: ColorMode) => {
       mocks.setColorMode(mode);
       actual.setColorMode(mode);
@@ -84,14 +89,19 @@ function reply(payload: unknown, ok = true) {
 
 let live: Catalog;
 let loadedUi: Record<string, unknown>;
+let storedDraft: unknown;
 
 beforeEach(() => {
   live = defaultCatalog();
   loadedUi = {};
+  storedDraft = null;
+  localStorage.clear();
+  mocks.setColorMode.mockClear();
+  mocks.setTheme.mockClear();
   mocks.fetch.mockImplementation(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     if (url === "/api/settings") return reply({ catalog: live, ui: loadedUi });
-    if (url === "/api/settings/draft" && method === "GET") return reply({ draft: null });
+    if (url === "/api/settings/draft" && method === "GET") return reply({ draft: storedDraft });
     if (url === "/api/settings/apply") return reply({ catalog: live });
     return reply({});
   });
@@ -151,8 +161,14 @@ it("updateColorMode stages the mode: the draft is dirty and the document does no
   expect(document.documentElement.dataset.mode).toBe(before);
 });
 
-it("discard restores the previous mode and does not call setColorMode", async () => {
+it("discard restores the previous mode and leaves the document and browser storage untouched", async () => {
   await mount();
+  const before = {
+    mode: document.documentElement.dataset.mode,
+    theme: document.documentElement.dataset.theme,
+    storedMode: localStorage.getItem("mytutoros-color-mode"),
+    storedTheme: localStorage.getItem("mytutoros-theme"),
+  };
   await act(async () => {
     await settings.updateColorMode("dark");
   });
@@ -164,9 +180,14 @@ it("discard restores the previous mode and does not call setColorMode", async ()
   expect(settings.colorMode).toBe("light");
   expect(settings.hasUnsavedChanges).toBe(false);
   expect(mocks.setColorMode).not.toHaveBeenCalled();
+  expect(mocks.setTheme).not.toHaveBeenCalled();
+  expect(document.documentElement.dataset.mode).toBe(before.mode);
+  expect(document.documentElement.dataset.theme).toBe(before.theme);
+  expect(localStorage.getItem("mytutoros-color-mode")).toBe(before.storedMode);
+  expect(localStorage.getItem("mytutoros-theme")).toBe(before.storedTheme);
 });
 
-it("apply sends color_mode in the UI payload and calls setColorMode with the staged mode", async () => {
+it("apply sends color_mode in the UI payload and applies the staged mode and theme exactly once", async () => {
   await mount();
   await act(async () => {
     await settings.updateColorMode("dark");
@@ -178,7 +199,10 @@ it("apply sends color_mode in the UI payload and calls setColorMode with the sta
 
   const [ui] = uiPutBodies();
   expect(ui.color_mode).toBe("dark");
+  expect(mocks.setColorMode).toHaveBeenCalledTimes(1);
   expect(mocks.setColorMode).toHaveBeenCalledWith("dark");
+  expect(mocks.setTheme).toHaveBeenCalledTimes(1);
+  expect(mocks.setTheme).toHaveBeenCalledWith("pop");
 });
 
 it("saving an unrelated setting with a legacy backend theme sends a valid theme id from the contract", async () => {
@@ -198,4 +222,35 @@ it("saving an unrelated setting with a legacy backend theme sends a valid theme 
   expect(contractThemeIds).toContain(ui.theme);
   expect(contractUiThemeIds).toContain(ui.theme);
   expect(contractColorModes).toContain(ui.color_mode);
+});
+
+it("applying a restored ui draft without color_mode keeps the browser's current mode", async () => {
+  localStorage.setItem("mytutoros-color-mode", "dark");
+  storedDraft = {
+    extensions: {
+      ui: {
+        theme: "pop",
+        language: "en",
+        response_language: "en",
+        code_block_theme: "github",
+        code_block_show_line_numbers: true,
+        code_block_wrap_long_lines: false,
+      },
+    },
+  };
+  await mount();
+  // The draft is restored after the catalog loads; let that request settle.
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  await act(async () => {
+    await settings.applyCatalog();
+  });
+
+  expect(mocks.setColorMode).toHaveBeenCalledTimes(1);
+  expect(mocks.setColorMode).toHaveBeenCalledWith("dark");
+  expect(localStorage.getItem("mytutoros-color-mode")).toBe("dark");
+  expect(document.documentElement.dataset.mode).toBe("dark");
+  expect(settings.colorMode).toBe("dark");
 });
