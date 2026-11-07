@@ -81,7 +81,7 @@ export function RecommendationGrid({
                   <CoverArt seed={item.seed} title={title} />
                   <Badge
                     tone={item.kind === "review" ? "violet" : "info"}
-                    className="absolute left-2.5 top-2.5"
+                    className="absolute left-2.5 top-2.5 shadow-card"
                   >
                     {kindLabel}
                   </Badge>

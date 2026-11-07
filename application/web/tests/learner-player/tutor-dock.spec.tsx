@@ -110,7 +110,10 @@ describe("tutor dock", () => {
     vi.mocked(platformFetch).mockImplementation(answerTask() as never);
     renderDock();
 
-    expect(await screen.findByText("§1")).toBeInTheDocument();
+    const section = await screen.findByText("§1");
+    expect(section).toBeInTheDocument();
+    // The section number sits on the chip's resting and hover (brand-soft) backgrounds.
+    expect(section).toHaveClass("text-brand-soft-foreground");
     expect(screen.getByText("The proof")).toBeInTheDocument();
 
     const input = screen.getByRole("textbox");
