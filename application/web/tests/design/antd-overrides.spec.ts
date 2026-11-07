@@ -140,13 +140,20 @@ describe("control chrome lifts and presses by the theme's lift", () => {
 });
 
 describe("filled buttons take the theme's filled edge", () => {
-  it("antd primary and the solid product fills read --color-border-control-filled", () => {
-    expect(declarationsFor(".ant-btn-primary:not(.ant-btn-dangerous):not(:disabled)")).toMatch(
-      /border-color:\s*var\(--color-border-control-filled,/,
-    );
-    expect(declarationsFor(".ant-btn-primary.ant-btn-dangerous:not(:disabled)")).toMatch(
-      /border-color:\s*var\(--color-border-control-filled,/,
-    );
+  it("antd primary edges read --color-border-control-filled and fall back to transparent", () => {
+    // antd paints the fill itself, and the background shows through a transparent border, so the
+    // edge equals the real fill in every mode. A colour fallback would differ in dark mode.
+    for (const selector of [
+      ".ant-btn-primary:not(.ant-btn-dangerous):not(:disabled)",
+      ".ant-btn-primary.ant-btn-dangerous:not(:disabled)",
+    ]) {
+      expect(declarationsFor(selector), selector).toMatch(
+        /border-color:\s*var\(--color-border-control-filled, transparent\)/,
+      );
+    }
+  });
+
+  it("the solid product fills read --color-border-control-filled", () => {
     for (const name of ["mt-btn-start", "mt-btn-success", "mt-btn-danger"]) {
       expect(declarationsFor(`.${name}.ant-btn:not(:disabled)`)).toMatch(
         /border-color:\s*var\(--color-border-control-filled,/,
@@ -175,9 +182,9 @@ describe("dead antd selectors are gone", () => {
 });
 
 describe("filled and outline hovers follow antd's variant rules", () => {
-  it("a filled primary button's hover edge follows its hover fill, unless the theme names a filled edge", () => {
+  it("an antd primary hover edge is transparent, so the painted hover fill shows through", () => {
     expect(declarationsFor(".ant-btn-primary:not(.ant-btn-dangerous):not(:disabled):hover")).toMatch(
-      /border-color:\s*var\(--color-border-control-filled, var\(--color-brand-hover\)\)/,
+      /border-color:\s*var\(--color-border-control-filled, transparent\)/,
     );
     // antd's solid variant gives every state a transparent edge (variant.js:20, 73). The hover
     // fill is antd's colorErrorHover, which is not the base danger colour and is not exposed

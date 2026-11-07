@@ -123,19 +123,21 @@
 
 /* ---- Product button variants. Later than the shape rules, so they set their own edges. ---- */
 
-/* Filled buttons take the theme's filled edge (Pop: ink), else their own fill. */
+/* antd's primaries paint their own fill (colorPrimary, which differs from --color-brand in dark mode),
+   so their edge is transparent: the background shows through the border (background-clip is
+   border-box), and the edge equals the real fill in every mode and state, as antd's solid variant
+   draws it (variant.js:73). Pop keeps its ink edge through --color-border-control-filled. */
 .ant-btn-primary:not(.ant-btn-dangerous):not(:disabled) {
-  border-color: var(--color-border-control-filled, var(--color-brand));
+  border-color: var(--color-border-control-filled, transparent);
 }
 .ant-btn-primary.ant-btn-dangerous:not(:disabled) {
-  border-color: var(--color-border-control-filled, var(--color-danger));
+  border-color: var(--color-border-control-filled, transparent);
 }
-/* On hover the edge follows the fill's hover colour. Pop keeps its ink edge. A dangerous fill's hover
-   is antd's colorErrorHover, which is not the base danger colour and has no CSS variable here, so its
-   edge is transparent: the fill shows through, as antd's solid variant draws it (variant.js:73). */
 .ant-btn-primary:not(.ant-btn-dangerous):not(:disabled):hover {
-  border-color: var(--color-border-control-filled, var(--color-brand-hover));
+  border-color: var(--color-border-control-filled, transparent);
 }
+/* A dangerous fill's hover is antd's colorErrorHover, which is not the base danger colour and has no
+   CSS variable here (antd emits literal colours), so the edge stays transparent rather than guessing it. */
 .ant-btn-primary.ant-btn-dangerous:not(:disabled):hover {
   border-color: var(--color-border-control-filled, transparent);
 }

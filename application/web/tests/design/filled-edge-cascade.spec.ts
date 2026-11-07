@@ -16,11 +16,11 @@ const FILLED = "--color-border-control-filled";
 const THEMES = ["mytutor", "mytutor-contrast", "friendly", "pop"] as const;
 const MODES = ["light", "dark"] as const;
 
-/** The primary button edge, read from the real override rule. */
-const EDGE = valueOf(
-  declarationsFor(".ant-btn-primary:not(.ant-btn-dangerous):not(:disabled)"),
-  "border-color",
-);
+/** The antd primary edges (rest, and dangerous rest), read from the real override rules. */
+const EDGES = [
+  valueOf(declarationsFor(".ant-btn-primary:not(.ant-btn-dangerous):not(:disabled)"), "border-color"),
+  valueOf(declarationsFor(".ant-btn-primary.ant-btn-dangerous:not(:disabled)"), "border-color"),
+];
 
 interface StyleRule {
   selectorText?: string;
@@ -96,17 +96,21 @@ function setDocument(theme: string, mode: (typeof MODES)[number]) {
   return root;
 }
 
-/** The variable a filled edge is expected to resolve to: Pop's ink, else the brand fill. */
-function expectedEdgeVar(theme: string): string {
-  return theme === "pop" ? "var(--color-ink)" : "var(--color-brand)";
+/**
+ * What an antd primary edge must resolve to: Pop's ink, else transparent. antd paints the fill
+ * itself, and the background shows through a transparent border, so the edge equals the fill in
+ * every mode. A brand-coloured fallback would differ from antd's dark-mode fill.
+ */
+function expectedEdge(theme: string): string {
+  return theme === "pop" ? "var(--color-ink)" : "transparent";
 }
 
 describe("the filled-edge variable on <html data-theme>", () => {
   for (const theme of THEMES) {
     for (const mode of MODES) {
-      it(`${theme} ${mode}: the primary button edge resolves to ${theme === "pop" ? "ink" : "its brand fill"}`, () => {
+      it(`${theme} ${mode}: the antd primary edges resolve to ${theme === "pop" ? "ink" : "transparent"}`, () => {
         const root = setDocument(theme, mode);
-        expect(resolve(root, EDGE)).toBe(resolve(root, expectedEdgeVar(theme)));
+        for (const edge of EDGES) expect(resolve(root, edge), edge).toBe(resolve(root, expectedEdge(theme)));
       });
     }
   }
@@ -131,7 +135,7 @@ describe("the filled-edge variable in a gallery preview frame", () => {
         for (const [name, value] of Object.entries(vars)) frame.style.setProperty(name, value);
         document.body.appendChild(frame);
         frames.push(frame);
-        expect(resolve(frame, EDGE)).toBe(resolve(frame, expectedEdgeVar(theme)));
+        for (const edge of EDGES) expect(resolve(frame, edge), edge).toBe(resolve(frame, expectedEdge(theme)));
       });
     }
   }
