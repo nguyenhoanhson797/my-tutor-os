@@ -2,7 +2,8 @@
 # Create deploy/.env from the template and fill generated secrets.
 #
 # Only values still equal to REPLACE_WITH_GENERATED_SECRET or
-# REPLACE_WITH_GENERATED_USER are changed. Existing values are never replaced,
+# REPLACE_WITH_GENERATED_USER, and an empty POSTGRES_PASSWORD or REDIS_PASSWORD,
+# are changed. Existing values are never replaced,
 # so the script is safe to run again. Owner-supplied values (SMTP, Google,
 # Turnstile, backups) are left as placeholders for the owner to fill.
 #
@@ -43,6 +44,10 @@ while IFS= read -r line || [ -n "$line" ]; do
 		;;
 	*=REPLACE_WITH_GENERATED_USER)
 		printf '%s=%s\n' "$key" "tutor-$(openssl rand -hex 6)" >>"$TMP_FILE"
+		generated+=("$key")
+		;;
+	POSTGRES_PASSWORD= | REDIS_PASSWORD=)
+		printf '%s=%s\n' "$key" "$(openssl rand -hex 32)" >>"$TMP_FILE"
 		generated+=("$key")
 		;;
 	*)

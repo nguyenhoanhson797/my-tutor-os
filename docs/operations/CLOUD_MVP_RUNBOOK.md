@@ -147,7 +147,7 @@ chmod 600 .env
 ./scripts/generate-secrets.sh
 ```
 
-`generate-secrets.sh` replaces only these placeholders, with random values:
+`generate-secrets.sh` fills only these keys, with random values. `POSTGRES_PASSWORD` and `REDIS_PASSWORD` are empty in the template; the others hold placeholders:
 
 - `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `MINIO_ROOT_PASSWORD`
 - `MINIO_ROOT_USER`

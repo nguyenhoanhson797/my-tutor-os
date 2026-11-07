@@ -87,6 +87,9 @@ is_agent_provider_key() {
 # Keys that must be non-empty before the agent can be enabled (runbook section 10, gates 1 and 3).
 AGENT_REQUIRED_KEYS="PLATFORM_LLM_BASE_URL PLATFORM_LLM_MODEL PLATFORM_LLM_API_KEY PLATFORM_LLM_PRICE_IN_PER_MTOK PLATFORM_LLM_PRICE_OUT_PER_MTOK"
 
+# Keys the template leaves empty for generate-secrets.sh to fill.
+GENERATED_EMPTY_KEYS="POSTGRES_PASSWORD REDIS_PASSWORD"
+
 # Refuse to deploy while template placeholders remain. Names only, no values.
 # While the agent is off, the three provider keys are skipped. The price keys are always checked.
 # While the agent is on, the required agent keys must also be present and non-empty.
@@ -108,6 +111,9 @@ check_no_placeholders() {
 		fi
 		if [[ "$value" == *REPLACE_WITH_* || "$value" == *example.invalid* ]]; then
 			bad+=("$key")
+		fi
+		if [ -z "$value" ] && [[ " $GENERATED_EMPTY_KEYS " == *" $key "* ]]; then
+			bad+=("$key (empty)")
 		fi
 	done <"$ENV_FILE"
 	if [ "$agent_on" -eq 1 ]; then
