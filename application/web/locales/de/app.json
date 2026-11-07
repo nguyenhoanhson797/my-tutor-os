@@ -7298,5 +7298,18 @@
   "Please show me an example of this.": "Bitte zeige mir ein Beispiel dafür.",
   "Please introduce this lesson.": "Bitte stelle diese Lektion vor.",
   "I got that question wrong. Help me understand it.": "Ich habe diese Frage falsch beantwortet. Hilf mir, sie zu verstehen.",
-  "Next steps": "Nächste Schritte"
+  "Next steps": "Nächste Schritte",
+  "Themes": "Designs",
+  "Each built-in theme in light and dark. Frames show a theme without changing your appearance setting.": "Jedes integrierte Design in hellem und dunklem Modus. Die Rahmen zeigen ein Design, ohne deine Darstellungseinstellung zu ändern.",
+  "Active: {{label}} · {{scheme}} · {{tokens}} role tokens": "Aktiv: {{label}} · {{scheme}} · {{tokens}} Rollen-Tokens",
+  "Preview theme JSON": "Theme-JSON in der Vorschau",
+  "Developer only. Paste a theme definition to check it and preview it in the frame below. Nothing is saved, and the page keeps its current theme.": "Nur für Entwickler. Füge eine Theme-Definition ein, um sie zu prüfen und im Rahmen unten anzusehen. Nichts wird gespeichert, und die Seite behält ihr aktuelles Design.",
+  "Theme JSON": "Theme-JSON",
+  "The text is not valid JSON.": "Der Text ist kein gültiges JSON.",
+  "The theme was not previewed. Fix these errors:": "Das Design wurde nicht angezeigt. Behebe diese Fehler:",
+  "Choose Preview to show the theme here.": "Wähle „Vorschau“, um das Design hier anzuzeigen.",
+  "Theme preview": "Design-Vorschau",
+  "Card": "Karte",
+  "Muted text": "Gedämpfter Text",
+  "Brand text": "Markentext"
 }

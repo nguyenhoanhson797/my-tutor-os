@@ -7306,5 +7306,18 @@
   "Please show me an example of this.": "Pokaż mi proszę przykład.",
   "Please introduce this lesson.": "Przedstaw proszę tę lekcję.",
   "I got that question wrong. Help me understand it.": "Moja odpowiedź na to pytanie była błędna. Pomóż mi to zrozumieć.",
-  "Next steps": "Następne kroki"
+  "Next steps": "Następne kroki",
+  "Themes": "Motywy",
+  "Each built-in theme in light and dark. Frames show a theme without changing your appearance setting.": "Każdy wbudowany motyw w trybie jasnym i ciemnym. Ramki pokazują motyw bez zmiany ustawienia wyglądu.",
+  "Active: {{label}} · {{scheme}} · {{tokens}} role tokens": "Aktywny: {{label}} · {{scheme}} · {{tokens}} tokenów ról",
+  "Preview theme JSON": "Podgląd JSON motywu",
+  "Developer only. Paste a theme definition to check it and preview it in the frame below. Nothing is saved, and the page keeps its current theme.": "Tylko dla deweloperów. Wklej definicję motywu, aby go sprawdzić i zobaczyć w ramce poniżej. Nic nie jest zapisywane, a strona zachowuje bieżący motyw.",
+  "Theme JSON": "JSON motywu",
+  "The text is not valid JSON.": "Tekst nie jest poprawnym JSON-em.",
+  "The theme was not previewed. Fix these errors:": "Motyw nie został wyświetlony w podglądzie. Popraw te błędy:",
+  "Choose Preview to show the theme here.": "Wybierz „Podgląd”, aby zobaczyć motyw tutaj.",
+  "Theme preview": "Podgląd motywu",
+  "Card": "Karta",
+  "Muted text": "Stonowany tekst",
+  "Brand text": "Tekst marki"
 }

@@ -7298,5 +7298,18 @@
   "Please show me an example of this.": "Please show me an example of this.",
   "Please introduce this lesson.": "Please introduce this lesson.",
   "I got that question wrong. Help me understand it.": "I got that question wrong. Help me understand it.",
-  "Next steps": "Next steps"
+  "Next steps": "Next steps",
+  "Themes": "Themes",
+  "Each built-in theme in light and dark. Frames show a theme without changing your appearance setting.": "Each built-in theme in light and dark. Frames show a theme without changing your appearance setting.",
+  "Active: {{label}} · {{scheme}} · {{tokens}} role tokens": "Active: {{label}} · {{scheme}} · {{tokens}} role tokens",
+  "Preview theme JSON": "Preview theme JSON",
+  "Developer only. Paste a theme definition to check it and preview it in the frame below. Nothing is saved, and the page keeps its current theme.": "Developer only. Paste a theme definition to check it and preview it in the frame below. Nothing is saved, and the page keeps its current theme.",
+  "Theme JSON": "Theme JSON",
+  "The text is not valid JSON.": "The text is not valid JSON.",
+  "The theme was not previewed. Fix these errors:": "The theme was not previewed. Fix these errors:",
+  "Choose Preview to show the theme here.": "Choose Preview to show the theme here.",
+  "Theme preview": "Theme preview",
+  "Card": "Card",
+  "Muted text": "Muted text",
+  "Brand text": "Brand text"
 }

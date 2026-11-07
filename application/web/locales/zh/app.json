@@ -7298,5 +7298,18 @@
   "Please show me an example of this.": "请给我一个例子。",
   "Please introduce this lesson.": "请介绍一下这节课。",
   "I got that question wrong. Help me understand it.": "这道题我答错了。请帮我弄明白。",
-  "Next steps": "下一步"
+  "Next steps": "下一步",
+  "Themes": "主题",
+  "Each built-in theme in light and dark. Frames show a theme without changing your appearance setting.": "每个内置主题的浅色和深色效果。预览框只显示主题，不会更改你的外观设置。",
+  "Active: {{label}} · {{scheme}} · {{tokens}} role tokens": "当前：{{label}} · {{scheme}} · {{tokens}} 个角色令牌",
+  "Preview theme JSON": "预览主题 JSON",
+  "Developer only. Paste a theme definition to check it and preview it in the frame below. Nothing is saved, and the page keeps its current theme.": "仅限开发者使用。粘贴主题定义，检查后在下方的框中预览。不会保存任何内容，页面保持当前主题。",
+  "Theme JSON": "主题 JSON",
+  "The text is not valid JSON.": "这段文本不是有效的 JSON。",
+  "The theme was not previewed. Fix these errors:": "主题未能预览。请修正以下错误：",
+  "Choose Preview to show the theme here.": "选择“预览”即可在此显示主题。",
+  "Theme preview": "主题预览",
+  "Card": "卡片",
+  "Muted text": "次要文字",
+  "Brand text": "品牌文字"
 }

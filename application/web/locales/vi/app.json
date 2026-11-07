@@ -7298,5 +7298,18 @@
   "Please show me an example of this.": "Bạn hãy cho tôi một ví dụ về điều này.",
   "Please introduce this lesson.": "Bạn hãy giới thiệu bài học này.",
   "I got that question wrong. Help me understand it.": "Tôi đã trả lời sai câu hỏi đó. Hãy giúp tôi hiểu nó.",
-  "Next steps": "Các bước tiếp theo"
+  "Next steps": "Các bước tiếp theo",
+  "Themes": "Chủ đề",
+  "Each built-in theme in light and dark. Frames show a theme without changing your appearance setting.": "Mỗi chủ đề có sẵn ở chế độ sáng và tối. Khung hiển thị chủ đề mà không thay đổi cài đặt giao diện của bạn.",
+  "Active: {{label}} · {{scheme}} · {{tokens}} role tokens": "Đang dùng: {{label}} · {{scheme}} · {{tokens}} token vai trò",
+  "Preview theme JSON": "Xem trước JSON chủ đề",
+  "Developer only. Paste a theme definition to check it and preview it in the frame below. Nothing is saved, and the page keeps its current theme.": "Chỉ dành cho nhà phát triển. Dán định nghĩa chủ đề để kiểm tra và xem trước trong khung bên dưới. Không lưu gì cả, và trang giữ nguyên chủ đề hiện tại.",
+  "Theme JSON": "JSON chủ đề",
+  "The text is not valid JSON.": "Văn bản không phải JSON hợp lệ.",
+  "The theme was not previewed. Fix these errors:": "Chủ đề chưa được xem trước. Hãy sửa các lỗi sau:",
+  "Choose Preview to show the theme here.": "Chọn Xem trước để hiển thị chủ đề tại đây.",
+  "Theme preview": "Xem trước chủ đề",
+  "Card": "Thẻ",
+  "Muted text": "Chữ phụ",
+  "Brand text": "Chữ thương hiệu"
 }
