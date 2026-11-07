@@ -215,6 +215,10 @@ design does not promise correctness. It gives the learner recourse instead:
 - **Switching views lands on the same block** (the hash or resume block, as today).
 - **One persistent thread per lesson (owner).** The agent can read lesson threads when
   it plans from the home.
+- **Confirmed 2026-11-07 (owner):** the lesson page is the default view, the learner's
+  last choice is remembered, and the thread is derived from the learner, enrollment and
+  lesson, never chosen by the client. Details are in
+  `2026-11-07-chat-lesson-view-design.md`.
 
 ### 6.4 Tutor lead level (owner)
 
