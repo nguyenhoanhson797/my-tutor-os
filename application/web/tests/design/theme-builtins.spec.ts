@@ -183,6 +183,19 @@ describe("built-in theme JSON", () => {
     }
   });
 
+  it("the schema and the validator agree that only the control border takes a filledRole", () => {
+    const pop = JSON.parse(read("shared/design/themes/pop.theme.json"));
+    expect(pop.shape.border.control.filledRole).toBe("ink");
+
+    const panel = structuredClone(pop);
+    panel.shape.border.panel = { ...panel.shape.border.panel, filledRole: "ink" };
+    expect(errorsOf(validateTheme(panel, { builtins: {} })).join("\n"), "validator").toMatch(/filledRole/);
+    expect(schemaErrors(schema, panel, "theme", schema).join("\n"), "schema").toMatch(/filledRole/);
+
+    expect(errorsOf(validateTheme(pop, { builtins: {} })), "validator control").toEqual([]);
+    expect(schemaErrors(schema, pop, "theme", schema), "schema control").toEqual([]);
+  });
+
   it("the schema enums match the theme format", () => {
     expect(schema.$defs.roleName.enum).toEqual(ROLE_NAMES);
     expect(schema.$defs.fontFamily.enum).toEqual(Object.keys(FONT_FAMILIES));

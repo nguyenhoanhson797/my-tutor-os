@@ -154,7 +154,15 @@
       }
     },
     "borderRole": { "type": "string", "enum": ["control", "panel"] },
-    "borderSpec": {
+    "panelBorderSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "width": { "type": "number", "minimum": 0, "maximum": 4 },
+        "role": { "$ref": "#/$defs/roleName" }
+      }
+    },
+    "controlBorderSpec": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -167,8 +175,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "control": { "$ref": "#/$defs/borderSpec" },
-        "panel": { "$ref": "#/$defs/borderSpec" }
+        "control": { "$ref": "#/$defs/controlBorderSpec" },
+        "panel": { "$ref": "#/$defs/panelBorderSpec" }
       }
     },
     "shadowRole": {
