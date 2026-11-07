@@ -1,71 +1,31 @@
 /**
- * Theme definitions. A theme maps semantic roles to concrete values. The build
- * step turns each theme into:
- *   - a `[data-theme]` CSS block + legacy variable aliases,
- *   - a typed record in generated/tokens.ts,
- *   - an antd ThemeConfig in generated/antd-themes.ts.
+ * Built-in themes. Each built-in is a JSON document in shared/design/themes/
+ * (`<id>.theme.json`). This module loads and validates them with
+ * theme-validate.mjs; generate.mjs compiles the result (theme-compile.mjs) into
+ * the generated artifacts.
  *
- * Adding a user-selectable theme = add an entry here + `npm run tokens:build`.
- * Nothing in feature code needs to change.
+ * Adding a built-in = add its JSON file, list its id in THEME_PICKER_ORDER, then
+ * run `npm run tokens:build`. Nothing in feature code changes.
  */
 
-/**
- * Role name -> CSS custom property used by generate.mjs today. Transitional:
- * the canonical role vocabulary (with brandText, without gradient roles) lives in
- * theme-format.mjs and the canonical CONTRAST_PAIRS in theme-validate.mjs. This
- * list stays until the generated tokens move to the theme format, so the current
- * generated output does not change.
- */
-export const SEMANTIC_ROLES = {
-  canvas: "--color-canvas",
-  surface: "--color-surface",
-  surfaceMuted: "--color-surface-muted",
-  surfaceSubtle: "--color-surface-subtle",
-  surfaceRaised: "--color-surface-raised",
-  surfaceInverse: "--color-surface-inverse",
-  text: "--color-text",
-  textMuted: "--color-text-muted",
-  textSubtle: "--color-text-subtle",
-  textInverse: "--color-text-inverse",
-  border: "--color-border",
-  borderSubtle: "--color-border-subtle",
-  borderStrong: "--color-border-strong",
-  brand: "--color-brand",
-  brandHover: "--color-brand-hover",
-  brandStrong: "--color-brand-strong",
-  brandForeground: "--color-brand-foreground",
-  brandSoft: "--color-brand-soft",
-  brandSoftForeground: "--color-brand-soft-foreground",
-  brandSoftBorder: "--color-brand-soft-border",
-  ink: "--color-ink",
-  inkForeground: "--color-ink-foreground",
-  teal: "--color-teal",
-  tealSoft: "--color-teal-soft",
-  tealSoftForeground: "--color-teal-soft-foreground",
-  violet: "--color-violet",
-  violetSoft: "--color-violet-soft",
-  violetSoftForeground: "--color-violet-soft-foreground",
-  rose: "--color-rose",
-  roseSoft: "--color-rose-soft",
-  roseSoftForeground: "--color-rose-soft-foreground",
-  success: "--color-success",
-  successSoft: "--color-success-soft",
-  successSoftForeground: "--color-success-soft-foreground",
-  warning: "--color-warning",
-  warningSoft: "--color-warning-soft",
-  warningSoftForeground: "--color-warning-soft-foreground",
-  danger: "--color-danger",
-  dangerSoft: "--color-danger-soft",
-  dangerSoftForeground: "--color-danger-soft-foreground",
-  info: "--color-info",
-  infoSoft: "--color-info-soft",
-  infoSoftForeground: "--color-info-soft-foreground",
-  star: "--color-star",
-  overlay: "--color-overlay",
-  focusRing: "--color-focus-ring",
-  gradientHero: "--gradient-hero",
-  gradientBrand: "--gradient-brand",
-};
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { SEMANTIC_ROLES } from "./theme-format.mjs";
+import { CONTRAST_PAIRS, validateTheme } from "./theme-validate.mjs";
+
+export { CONTRAST_PAIRS, SEMANTIC_ROLES };
+
+/** Built-in ids in picker order. Each needs a file in shared/design/themes. */
+export const THEME_PICKER_ORDER = ["mytutor", "mytutor-contrast"];
+
+export const DEFAULT_THEME_ID = "mytutor";
+
+// Not `new URL(relative, import.meta.url)`: under vitest's jsdom environment the
+// global URL constructor is jsdom's and resolves that to an http:// URL.
+const THEMES_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "themes");
+const FILE_SUFFIX = ".theme.json";
 
 /**
  * Legacy product variables. They keep ~1,000 existing `var(--…)` references
@@ -117,159 +77,64 @@ export const LEGACY_ALIASES = {
   "--info": "--color-info",
   "--info-foreground": "--color-info-soft-foreground",
   "--info-surface": "--color-info-soft",
-  "--radius-card": "--radius-xl",
-  "--radius-control": "--radius-md",
-  "--shadow-card": "--shadow-card",
-  "--shadow-raised": "--shadow-raised",
   "--gradient-hero": "--gradient-hero",
 };
 
-const mytutorRoles = {
-  canvas: "#faf9ff",
-  surface: "#ffffff",
-  surfaceMuted: "#f1f5f9",
-  surfaceSubtle: "#f8fafc",
-  surfaceRaised: "#ffffff",
-  surfaceInverse: "#0f172a",
-  text: "#0f172a",
-  textMuted: "#475569",
-  textSubtle: "#5b6b82",
-  textInverse: "#ffffff",
-  border: "#e2e8f0",
-  borderSubtle: "#eef2f7",
-  borderStrong: "#cbd5e1",
-  brand: "#7c3aed",
-  brandHover: "#6d28d9",
-  brandStrong: "#5b21b6",
-  brandForeground: "#ffffff",
-  brandSoft: "#f5f3ff",
-  brandSoftForeground: "#5b21b6",
-  brandSoftBorder: "#ddd6fe",
-  ink: "#1e293b",
-  inkForeground: "#ffffff",
-  teal: "#0f766e",
-  tealSoft: "#f0fdfa",
-  tealSoftForeground: "#115e59",
-  violet: "#7c3aed",
-  violetSoft: "#f5f3ff",
-  violetSoftForeground: "#5b21b6",
-  rose: "#be123c",
-  roseSoft: "#fff1f2",
-  roseSoftForeground: "#9f1239",
-  success: "#047857",
-  successSoft: "#ecfdf5",
-  successSoftForeground: "#065f46",
-  warning: "#b45309",
-  warningSoft: "#fffbeb",
-  warningSoftForeground: "#92400e",
-  danger: "#b91c1c",
-  dangerSoft: "#fef2f2",
-  dangerSoftForeground: "#991b1b",
-  info: "#2563eb",
-  infoSoft: "#eff6ff",
-  infoSoftForeground: "#1e40af",
-  star: "#d97706",
-  overlay: "rgba(15, 23, 42, 0.45)",
-  focusRing: "#7c3aed",
-  gradientHero: "linear-gradient(105deg, #ede9fe 0%, #f5f3ff 45%, #ccfbf1 100%)",
-  gradientBrand: "linear-gradient(120deg, #7c3aed 0%, #6d28d9 55%, #4c1d95 100%)",
-};
-
 /**
- * Same structure, WCAG AAA-leaning surfaces: pure white canvas, near-black
- * text, darker role colours, visible borders. Proves theme switching and gives
- * low-vision learners a real option.
+ * Loads and validates the built-in theme files. Problems are collected, not
+ * thrown, so the build can list every one and exit 1.
+ *
+ * @param {{ dir?: string }} [options]
+ * @returns {{ themes: import("./theme-format.mjs").ResolvedTheme[], sources: Record<string, object>, errors: string[] }}
+ *   themes: resolved themes in picker order (a failed built-in is absent);
+ *   sources: raw JSON by id; errors: each prefixed with the theme id.
  */
-const contrastRoles = {
-  canvas: "#ffffff",
-  surface: "#ffffff",
-  surfaceMuted: "#f2f4f7",
-  surfaceSubtle: "#f7f8fa",
-  surfaceRaised: "#ffffff",
-  surfaceInverse: "#000000",
-  text: "#000000",
-  textMuted: "#1f2937",
-  textSubtle: "#374151",
-  textInverse: "#ffffff",
-  border: "#4b5563",
-  borderSubtle: "#6b7280",
-  borderStrong: "#1f2937",
-  brand: "#5b21b6",
-  brandHover: "#4c1d95",
-  brandStrong: "#2e1065",
-  brandForeground: "#ffffff",
-  brandSoft: "#ede9fe",
-  brandSoftForeground: "#4c1d95",
-  brandSoftBorder: "#5b21b6",
-  ink: "#000000",
-  inkForeground: "#ffffff",
-  teal: "#115e59",
-  tealSoft: "#ecfdf5",
-  tealSoftForeground: "#064e3b",
-  violet: "#5b21b6",
-  violetSoft: "#ede9fe",
-  violetSoftForeground: "#4c1d95",
-  rose: "#9f1239",
-  roseSoft: "#fff1f2",
-  roseSoftForeground: "#881337",
-  success: "#065f46",
-  successSoft: "#ecfdf5",
-  successSoftForeground: "#064e3b",
-  warning: "#92400e",
-  warningSoft: "#fffbeb",
-  warningSoftForeground: "#78350f",
-  danger: "#991b1b",
-  dangerSoft: "#fef2f2",
-  dangerSoftForeground: "#7f1d1d",
-  info: "#1e40af",
-  infoSoft: "#eff6ff",
-  infoSoftForeground: "#1e3a8a",
-  star: "#92400e",
-  overlay: "rgba(0, 0, 0, 0.55)",
-  focusRing: "#5b21b6",
-  gradientHero: "linear-gradient(105deg, #ede9fe 0%, #f5f3ff 45%, #ccfbf1 100%)",
-  gradientBrand: "linear-gradient(120deg, #5b21b6 0%, #2e1065 100%)",
-};
+export function loadBuiltinThemes({ dir = THEMES_DIR } = {}) {
+  const errors = [];
+  const sources = {};
+  const themes = [];
+  const resolved = {};
 
-export const themes = [
-  {
-    id: "mytutor",
-    label: "MyTutorOS",
-    description: "Clean light surfaces, violet brand and teal learning accents.",
-    colorScheme: "light",
-    roles: mytutorRoles,
-  },
-  {
-    id: "mytutor-contrast",
-    label: "High contrast",
-    description: "Maximum contrast for low-vision learners.",
-    colorScheme: "light",
-    roles: contrastRoles,
-  },
-];
+  for (const name of fs.readdirSync(dir)) {
+    if (!name.endsWith(FILE_SUFFIX)) continue;
+    const id = name.slice(0, -FILE_SUFFIX.length);
+    if (!THEME_PICKER_ORDER.includes(id)) errors.push(`${name}: not listed in THEME_PICKER_ORDER`);
+  }
 
-export const DEFAULT_THEME_ID = "mytutor";
+  for (const id of THEME_PICKER_ORDER) {
+    const file = path.join(dir, `${id}${FILE_SUFFIX}`);
+    let json;
+    try {
+      json = JSON.parse(fs.readFileSync(file, "utf8"));
+    } catch (error) {
+      const reason = error.code === "ENOENT" ? "file missing" : error.message;
+      errors.push(`${id}: cannot load ${path.basename(file)}: ${reason}`);
+      continue;
+    }
+    sources[id] = json;
+    const result = validateTheme(json, { builtins: resolved });
+    if (!result.ok) {
+      for (const message of result.errors) errors.push(`${id}: ${message}`);
+      continue;
+    }
+    if (result.theme.id !== id) {
+      errors.push(`${id}: file declares id "${result.theme.id}"`);
+      continue;
+    }
+    resolved[id] = result.theme;
+    themes.push(result.theme);
+  }
 
-/** Contrast pairs enforced by tests for every theme. */
-export const CONTRAST_PAIRS = [
-  { fg: "text", bg: "canvas", min: 4.5, role: "body text on canvas" },
-  { fg: "text", bg: "surface", min: 4.5, role: "body text on card" },
-  { fg: "textMuted", bg: "canvas", min: 4.5, role: "secondary text on canvas" },
-  { fg: "textMuted", bg: "surface", min: 4.5, role: "secondary text on card" },
-  { fg: "textSubtle", bg: "surface", min: 4.5, role: "subtle text on card" },
-  { fg: "brandForeground", bg: "brand", min: 4.5, role: "label on primary button" },
-  { fg: "brand", bg: "surface", min: 4.5, role: "link on card" },
-  { fg: "brand", bg: "canvas", min: 4.5, role: "link on canvas" },
-  { fg: "brandForeground", bg: "brandStrong", min: 4.5, role: "label on strong brand" },
-  { fg: "brandSoftForeground", bg: "brandSoft", min: 4.5, role: "active nav label" },
-  { fg: "inkForeground", bg: "ink", min: 4.5, role: "label on ink button" },
-  { fg: "textInverse", bg: "surfaceInverse", min: 4.5, role: "inverse text" },
-  { fg: "successSoftForeground", bg: "successSoft", min: 4.5, role: "success chip" },
-  { fg: "warningSoftForeground", bg: "warningSoft", min: 4.5, role: "warning chip" },
-  { fg: "dangerSoftForeground", bg: "dangerSoft", min: 4.5, role: "danger chip" },
-  { fg: "infoSoftForeground", bg: "infoSoft", min: 4.5, role: "info chip" },
-  { fg: "violetSoftForeground", bg: "violetSoft", min: 4.5, role: "violet chip" },
-  { fg: "tealSoftForeground", bg: "tealSoft", min: 4.5, role: "teal chip" },
-  { fg: "roseSoftForeground", bg: "roseSoft", min: 4.5, role: "rose chip" },
-  { fg: "star", bg: "surface", min: 3, role: "star icon" },
-];
+  return { themes, sources, errors };
+}
+
+const LOADED = loadBuiltinThemes();
+
+/** Resolved built-in themes in picker order. */
+export const themes = LOADED.themes;
+
+/** Raw built-in JSON by id (the runtime reads these). */
+export const BUILTIN_THEME_JSON = LOADED.sources;
+
+/** Problems found in the built-in files. Empty when every built-in is valid. */
+export const BUILTIN_THEME_ERRORS = LOADED.errors;

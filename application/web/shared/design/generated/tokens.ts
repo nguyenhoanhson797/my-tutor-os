@@ -1,7 +1,7 @@
 /* eslint-disable */
 /**
  * GENERATED FILE - do not edit by hand.
- * Source: shared/design/source/*.mjs
+ * Source: shared/design/source/*.mjs and shared/design/themes/*.theme.json
  * Regenerate: npm run tokens:build
  */
 /** Every selectable theme, in picker order. */
@@ -26,6 +26,7 @@ export const ROLE_VARS = {
   "borderSubtle": "--color-border-subtle",
   "borderStrong": "--color-border-strong",
   "brand": "--color-brand",
+  "brandText": "--color-brand-text",
   "brandHover": "--color-brand-hover",
   "brandStrong": "--color-brand-strong",
   "brandForeground": "--color-brand-foreground",
@@ -57,10 +58,48 @@ export const ROLE_VARS = {
   "infoSoftForeground": "--color-info-soft-foreground",
   "star": "--color-star",
   "overlay": "--color-overlay",
-  "focusRing": "--color-focus-ring",
-  "gradientHero": "--gradient-hero",
-  "gradientBrand": "--gradient-brand"
+  "focusRing": "--color-focus-ring"
 } as const;
+
+/** Allow-listed font family -> the next/font CSS variable that defines it. */
+export const FONT_VARS = {
+  "Inter": "--font-inter",
+  "Lora": "--font-lora",
+  "Bricolage Grotesque": "--font-bricolage",
+  "Nunito Sans": "--font-nunito-sans",
+  "Lexend": "--font-lexend",
+  "Nunito": "--font-nunito"
+} as const;
+
+export type ShadowLayer = {
+  readonly x: number;
+  readonly y: number;
+  readonly blur: number;
+  readonly spread: number;
+  readonly role?: string;
+  readonly color?: string;
+  readonly opacity?: number;
+};
+
+export type ThemeShape = {
+  readonly radius: { readonly chip: number; readonly control: number; readonly card: number; readonly panel: number };
+  readonly border: {
+    readonly control: { readonly width: number; readonly role: string };
+    readonly panel: { readonly width: number; readonly role: string };
+  };
+  readonly shadow: {
+    readonly control: readonly ShadowLayer[];
+    readonly controlHover: readonly ShadowLayer[];
+    readonly controlActive: readonly ShadowLayer[];
+    readonly card: readonly ShadowLayer[];
+    readonly raised: readonly ShadowLayer[];
+    readonly popover: readonly ShadowLayer[];
+  };
+  readonly controlLift: number;
+  readonly pagePattern:
+    | { readonly kind: "none" }
+    | { readonly kind: "grid" | "dots"; readonly role: string; readonly opacity: number; readonly size: number };
+};
 
 export type ThemeDefinition = {
   id: string;
@@ -69,6 +108,10 @@ export type ThemeDefinition = {
   colorScheme: "light" | "dark";
   roles: Record<string, string>;
   cssVars: Record<string, string>;
+  fonts: { display: string; body: string; reading: string };
+  shape: ThemeShape;
+  hasDark: boolean;
+  dark: { roles: Record<string, string>; cssVars: Record<string, string> } | null;
 };
 
 export const THEMES = {
@@ -92,6 +135,7 @@ export const THEMES = {
       "borderSubtle": "#eef2f7",
       "borderStrong": "#cbd5e1",
       "brand": "#7c3aed",
+      "brandText": "#7c3aed",
       "brandHover": "#6d28d9",
       "brandStrong": "#5b21b6",
       "brandForeground": "#ffffff",
@@ -123,11 +167,113 @@ export const THEMES = {
       "infoSoftForeground": "#1e40af",
       "star": "#d97706",
       "overlay": "rgba(15, 23, 42, 0.45)",
-      "focusRing": "#7c3aed",
-      "gradientHero": "linear-gradient(105deg, #ede9fe 0%, #f5f3ff 45%, #ccfbf1 100%)",
-      "gradientBrand": "linear-gradient(120deg, #7c3aed 0%, #6d28d9 55%, #4c1d95 100%)"
+      "focusRing": "#7c3aed"
     },
+    "fonts": {
+      "display": "Inter",
+      "body": "Inter",
+      "reading": "Lora"
+    },
+    "shape": {
+      "radius": {
+        "chip": 8,
+        "control": 10,
+        "card": 16,
+        "panel": 20
+      },
+      "border": {
+        "control": {
+          "width": 1,
+          "role": "borderStrong"
+        },
+        "panel": {
+          "width": 1,
+          "role": "border"
+        }
+      },
+      "shadow": {
+        "control": [],
+        "controlHover": [],
+        "controlActive": [],
+        "card": [
+          {
+            "x": 0,
+            "y": 1,
+            "blur": 2,
+            "spread": 0,
+            "color": "rgba(15, 23, 42, 0.06)"
+          },
+          {
+            "x": 0,
+            "y": 8,
+            "blur": 20,
+            "spread": -12,
+            "color": "rgba(15, 23, 42, 0.18)"
+          }
+        ],
+        "raised": [
+          {
+            "x": 0,
+            "y": 4,
+            "blur": 6,
+            "spread": -2,
+            "color": "rgba(15, 23, 42, 0.05)"
+          },
+          {
+            "x": 0,
+            "y": 12,
+            "blur": 24,
+            "spread": -6,
+            "color": "rgba(15, 23, 42, 0.10)"
+          }
+        ],
+        "popover": [
+          {
+            "x": 0,
+            "y": 8,
+            "blur": 16,
+            "spread": -8,
+            "color": "rgba(15, 23, 42, 0.12)"
+          },
+          {
+            "x": 0,
+            "y": 24,
+            "blur": 48,
+            "spread": -12,
+            "color": "rgba(15, 23, 42, 0.18)"
+          }
+        ]
+      },
+      "controlLift": 0,
+      "pagePattern": {
+        "kind": "none"
+      }
+    },
+    "hasDark": false,
+    "dark": null,
     "cssVars": {
+      "--font-display": "var(--font-inter), system-ui, sans-serif",
+      "--font-body": "var(--font-inter), system-ui, sans-serif",
+      "--font-reading": "var(--font-lora), serif",
+      "--font-sans": "var(--font-body)",
+      "--font-serif": "var(--font-reading)",
+      "--radius-chip": "8px",
+      "--radius-control": "10px",
+      "--radius-card": "16px",
+      "--radius-panel": "20px",
+      "--border-width-control": "1px",
+      "--color-border-control": "var(--color-border-strong)",
+      "--border-width-panel": "1px",
+      "--color-border-panel": "var(--color-border)",
+      "--shadow-control": "none",
+      "--shadow-control-hover": "none",
+      "--shadow-control-active": "none",
+      "--shadow-card": "0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.18)",
+      "--shadow-raised": "0 4px 6px -2px rgba(15, 23, 42, 0.05), 0 12px 24px -6px rgba(15, 23, 42, 0.10)",
+      "--shadow-popover": "0 8px 16px -8px rgba(15, 23, 42, 0.12), 0 24px 48px -12px rgba(15, 23, 42, 0.18)",
+      "--control-lift": "0",
+      "--page-pattern": "none",
+      "--page-pattern-size": "0",
       "--color-canvas": "#faf9ff",
       "--color-surface": "#ffffff",
       "--color-surface-muted": "#f1f5f9",
@@ -142,6 +288,7 @@ export const THEMES = {
       "--color-border-subtle": "#eef2f7",
       "--color-border-strong": "#cbd5e1",
       "--color-brand": "#7c3aed",
+      "--color-brand-text": "#7c3aed",
       "--color-brand-hover": "#6d28d9",
       "--color-brand-strong": "#5b21b6",
       "--color-brand-foreground": "#ffffff",
@@ -219,11 +366,7 @@ export const THEMES = {
       "--flashcard": "#7c3aed",
       "--info": "#2563eb",
       "--info-foreground": "#1e40af",
-      "--info-surface": "#eff6ff",
-      "--radius-card": "16px",
-      "--radius-control": "10px",
-      "--shadow-card": "0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.18)",
-      "--shadow-raised": "0 4px 6px -2px rgba(15, 23, 42, 0.05), 0 12px 24px -6px rgba(15, 23, 42, 0.10)"
+      "--info-surface": "#eff6ff"
     }
   },
   "mytutor-contrast": {
@@ -246,6 +389,7 @@ export const THEMES = {
       "borderSubtle": "#6b7280",
       "borderStrong": "#1f2937",
       "brand": "#5b21b6",
+      "brandText": "#5b21b6",
       "brandHover": "#4c1d95",
       "brandStrong": "#2e1065",
       "brandForeground": "#ffffff",
@@ -277,11 +421,113 @@ export const THEMES = {
       "infoSoftForeground": "#1e3a8a",
       "star": "#92400e",
       "overlay": "rgba(0, 0, 0, 0.55)",
-      "focusRing": "#5b21b6",
-      "gradientHero": "linear-gradient(105deg, #ede9fe 0%, #f5f3ff 45%, #ccfbf1 100%)",
-      "gradientBrand": "linear-gradient(120deg, #5b21b6 0%, #2e1065 100%)"
+      "focusRing": "#5b21b6"
     },
+    "fonts": {
+      "display": "Inter",
+      "body": "Inter",
+      "reading": "Lora"
+    },
+    "shape": {
+      "radius": {
+        "chip": 8,
+        "control": 10,
+        "card": 16,
+        "panel": 20
+      },
+      "border": {
+        "control": {
+          "width": 1,
+          "role": "borderStrong"
+        },
+        "panel": {
+          "width": 1,
+          "role": "border"
+        }
+      },
+      "shadow": {
+        "control": [],
+        "controlHover": [],
+        "controlActive": [],
+        "card": [
+          {
+            "x": 0,
+            "y": 1,
+            "blur": 2,
+            "spread": 0,
+            "color": "rgba(15, 23, 42, 0.06)"
+          },
+          {
+            "x": 0,
+            "y": 8,
+            "blur": 20,
+            "spread": -12,
+            "color": "rgba(15, 23, 42, 0.18)"
+          }
+        ],
+        "raised": [
+          {
+            "x": 0,
+            "y": 4,
+            "blur": 6,
+            "spread": -2,
+            "color": "rgba(15, 23, 42, 0.05)"
+          },
+          {
+            "x": 0,
+            "y": 12,
+            "blur": 24,
+            "spread": -6,
+            "color": "rgba(15, 23, 42, 0.10)"
+          }
+        ],
+        "popover": [
+          {
+            "x": 0,
+            "y": 8,
+            "blur": 16,
+            "spread": -8,
+            "color": "rgba(15, 23, 42, 0.12)"
+          },
+          {
+            "x": 0,
+            "y": 24,
+            "blur": 48,
+            "spread": -12,
+            "color": "rgba(15, 23, 42, 0.18)"
+          }
+        ]
+      },
+      "controlLift": 0,
+      "pagePattern": {
+        "kind": "none"
+      }
+    },
+    "hasDark": false,
+    "dark": null,
     "cssVars": {
+      "--font-display": "var(--font-inter), system-ui, sans-serif",
+      "--font-body": "var(--font-inter), system-ui, sans-serif",
+      "--font-reading": "var(--font-lora), serif",
+      "--font-sans": "var(--font-body)",
+      "--font-serif": "var(--font-reading)",
+      "--radius-chip": "8px",
+      "--radius-control": "10px",
+      "--radius-card": "16px",
+      "--radius-panel": "20px",
+      "--border-width-control": "1px",
+      "--color-border-control": "var(--color-border-strong)",
+      "--border-width-panel": "1px",
+      "--color-border-panel": "var(--color-border)",
+      "--shadow-control": "none",
+      "--shadow-control-hover": "none",
+      "--shadow-control-active": "none",
+      "--shadow-card": "0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.18)",
+      "--shadow-raised": "0 4px 6px -2px rgba(15, 23, 42, 0.05), 0 12px 24px -6px rgba(15, 23, 42, 0.10)",
+      "--shadow-popover": "0 8px 16px -8px rgba(15, 23, 42, 0.12), 0 24px 48px -12px rgba(15, 23, 42, 0.18)",
+      "--control-lift": "0",
+      "--page-pattern": "none",
+      "--page-pattern-size": "0",
       "--color-canvas": "#ffffff",
       "--color-surface": "#ffffff",
       "--color-surface-muted": "#f2f4f7",
@@ -296,6 +542,7 @@ export const THEMES = {
       "--color-border-subtle": "#6b7280",
       "--color-border-strong": "#1f2937",
       "--color-brand": "#5b21b6",
+      "--color-brand-text": "#5b21b6",
       "--color-brand-hover": "#4c1d95",
       "--color-brand-strong": "#2e1065",
       "--color-brand-foreground": "#ffffff",
@@ -373,11 +620,7 @@ export const THEMES = {
       "--flashcard": "#5b21b6",
       "--info": "#1e40af",
       "--info-foreground": "#1e3a8a",
-      "--info-surface": "#eff6ff",
-      "--radius-card": "16px",
-      "--radius-control": "10px",
-      "--shadow-card": "0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.18)",
-      "--shadow-raised": "0 4px 6px -2px rgba(15, 23, 42, 0.05), 0 12px 24px -6px rgba(15, 23, 42, 0.10)"
+      "--info-surface": "#eff6ff"
     }
   }
 } as const satisfies Record<
@@ -385,10 +628,352 @@ export const THEMES = {
   ThemeDefinition
 >;
 
+/** Raw built-in theme JSON per id (the runtime reads these). */
+export const BUILTIN_THEME_SOURCES = {
+  "mytutor": {
+    "schemaVersion": 1,
+    "id": "mytutor",
+    "label": "MyTutorOS",
+    "description": "Clean light surfaces, violet brand and teal learning accents.",
+    "roles": {
+      "canvas": "#faf9ff",
+      "surface": "#ffffff",
+      "surfaceMuted": "#f1f5f9",
+      "surfaceSubtle": "#f8fafc",
+      "surfaceRaised": "#ffffff",
+      "surfaceInverse": "#0f172a",
+      "text": "#0f172a",
+      "textMuted": "#475569",
+      "textSubtle": "#5b6b82",
+      "textInverse": "#ffffff",
+      "border": "#e2e8f0",
+      "borderSubtle": "#eef2f7",
+      "borderStrong": "#cbd5e1",
+      "brand": "#7c3aed",
+      "brandText": "#7c3aed",
+      "brandHover": "#6d28d9",
+      "brandStrong": "#5b21b6",
+      "brandForeground": "#ffffff",
+      "brandSoft": "#f5f3ff",
+      "brandSoftForeground": "#5b21b6",
+      "brandSoftBorder": "#ddd6fe",
+      "ink": "#1e293b",
+      "inkForeground": "#ffffff",
+      "teal": "#0f766e",
+      "tealSoft": "#f0fdfa",
+      "tealSoftForeground": "#115e59",
+      "violet": "#7c3aed",
+      "violetSoft": "#f5f3ff",
+      "violetSoftForeground": "#5b21b6",
+      "rose": "#be123c",
+      "roseSoft": "#fff1f2",
+      "roseSoftForeground": "#9f1239",
+      "success": "#047857",
+      "successSoft": "#ecfdf5",
+      "successSoftForeground": "#065f46",
+      "warning": "#b45309",
+      "warningSoft": "#fffbeb",
+      "warningSoftForeground": "#92400e",
+      "danger": "#b91c1c",
+      "dangerSoft": "#fef2f2",
+      "dangerSoftForeground": "#991b1b",
+      "info": "#2563eb",
+      "infoSoft": "#eff6ff",
+      "infoSoftForeground": "#1e40af",
+      "star": "#d97706",
+      "overlay": "rgba(15, 23, 42, 0.45)",
+      "focusRing": "#7c3aed"
+    },
+    "gradients": {
+      "hero": {
+        "angle": 105,
+        "stops": [
+          {
+            "color": "#ede9fe",
+            "at": 0
+          },
+          {
+            "color": "#f5f3ff",
+            "at": 45
+          },
+          {
+            "color": "#ccfbf1",
+            "at": 100
+          }
+        ]
+      },
+      "brand": {
+        "angle": 120,
+        "stops": [
+          {
+            "color": "#7c3aed",
+            "at": 0
+          },
+          {
+            "color": "#6d28d9",
+            "at": 55
+          },
+          {
+            "color": "#4c1d95",
+            "at": 100
+          }
+        ]
+      }
+    },
+    "fonts": {
+      "display": "Inter",
+      "body": "Inter",
+      "reading": "Lora"
+    },
+    "shape": {
+      "radius": {
+        "chip": 8,
+        "control": 10,
+        "card": 16,
+        "panel": 20
+      },
+      "border": {
+        "control": {
+          "width": 1,
+          "role": "borderStrong"
+        },
+        "panel": {
+          "width": 1,
+          "role": "border"
+        }
+      },
+      "shadow": {
+        "control": [],
+        "controlHover": [],
+        "controlActive": [],
+        "card": [
+          {
+            "x": 0,
+            "y": 1,
+            "blur": 2,
+            "spread": 0,
+            "color": "rgba(15, 23, 42, 0.06)"
+          },
+          {
+            "x": 0,
+            "y": 8,
+            "blur": 20,
+            "spread": -12,
+            "color": "rgba(15, 23, 42, 0.18)"
+          }
+        ],
+        "raised": [
+          {
+            "x": 0,
+            "y": 4,
+            "blur": 6,
+            "spread": -2,
+            "color": "rgba(15, 23, 42, 0.05)"
+          },
+          {
+            "x": 0,
+            "y": 12,
+            "blur": 24,
+            "spread": -6,
+            "color": "rgba(15, 23, 42, 0.10)"
+          }
+        ],
+        "popover": [
+          {
+            "x": 0,
+            "y": 8,
+            "blur": 16,
+            "spread": -8,
+            "color": "rgba(15, 23, 42, 0.12)"
+          },
+          {
+            "x": 0,
+            "y": 24,
+            "blur": 48,
+            "spread": -12,
+            "color": "rgba(15, 23, 42, 0.18)"
+          }
+        ]
+      },
+      "controlLift": 0,
+      "pagePattern": {
+        "kind": "none"
+      }
+    }
+  },
+  "mytutor-contrast": {
+    "schemaVersion": 1,
+    "id": "mytutor-contrast",
+    "label": "High contrast",
+    "description": "Maximum contrast for low-vision learners.",
+    "roles": {
+      "canvas": "#ffffff",
+      "surface": "#ffffff",
+      "surfaceMuted": "#f2f4f7",
+      "surfaceSubtle": "#f7f8fa",
+      "surfaceRaised": "#ffffff",
+      "surfaceInverse": "#000000",
+      "text": "#000000",
+      "textMuted": "#1f2937",
+      "textSubtle": "#374151",
+      "textInverse": "#ffffff",
+      "border": "#4b5563",
+      "borderSubtle": "#6b7280",
+      "borderStrong": "#1f2937",
+      "brand": "#5b21b6",
+      "brandText": "#5b21b6",
+      "brandHover": "#4c1d95",
+      "brandStrong": "#2e1065",
+      "brandForeground": "#ffffff",
+      "brandSoft": "#ede9fe",
+      "brandSoftForeground": "#4c1d95",
+      "brandSoftBorder": "#5b21b6",
+      "ink": "#000000",
+      "inkForeground": "#ffffff",
+      "teal": "#115e59",
+      "tealSoft": "#ecfdf5",
+      "tealSoftForeground": "#064e3b",
+      "violet": "#5b21b6",
+      "violetSoft": "#ede9fe",
+      "violetSoftForeground": "#4c1d95",
+      "rose": "#9f1239",
+      "roseSoft": "#fff1f2",
+      "roseSoftForeground": "#881337",
+      "success": "#065f46",
+      "successSoft": "#ecfdf5",
+      "successSoftForeground": "#064e3b",
+      "warning": "#92400e",
+      "warningSoft": "#fffbeb",
+      "warningSoftForeground": "#78350f",
+      "danger": "#991b1b",
+      "dangerSoft": "#fef2f2",
+      "dangerSoftForeground": "#7f1d1d",
+      "info": "#1e40af",
+      "infoSoft": "#eff6ff",
+      "infoSoftForeground": "#1e3a8a",
+      "star": "#92400e",
+      "overlay": "rgba(0, 0, 0, 0.55)",
+      "focusRing": "#5b21b6"
+    },
+    "gradients": {
+      "hero": {
+        "angle": 105,
+        "stops": [
+          {
+            "color": "#ede9fe",
+            "at": 0
+          },
+          {
+            "color": "#f5f3ff",
+            "at": 45
+          },
+          {
+            "color": "#ccfbf1",
+            "at": 100
+          }
+        ]
+      },
+      "brand": {
+        "angle": 120,
+        "stops": [
+          {
+            "color": "#5b21b6",
+            "at": 0
+          },
+          {
+            "color": "#2e1065",
+            "at": 100
+          }
+        ]
+      }
+    },
+    "fonts": {
+      "display": "Inter",
+      "body": "Inter",
+      "reading": "Lora"
+    },
+    "shape": {
+      "radius": {
+        "chip": 8,
+        "control": 10,
+        "card": 16,
+        "panel": 20
+      },
+      "border": {
+        "control": {
+          "width": 1,
+          "role": "borderStrong"
+        },
+        "panel": {
+          "width": 1,
+          "role": "border"
+        }
+      },
+      "shadow": {
+        "control": [],
+        "controlHover": [],
+        "controlActive": [],
+        "card": [
+          {
+            "x": 0,
+            "y": 1,
+            "blur": 2,
+            "spread": 0,
+            "color": "rgba(15, 23, 42, 0.06)"
+          },
+          {
+            "x": 0,
+            "y": 8,
+            "blur": 20,
+            "spread": -12,
+            "color": "rgba(15, 23, 42, 0.18)"
+          }
+        ],
+        "raised": [
+          {
+            "x": 0,
+            "y": 4,
+            "blur": 6,
+            "spread": -2,
+            "color": "rgba(15, 23, 42, 0.05)"
+          },
+          {
+            "x": 0,
+            "y": 12,
+            "blur": 24,
+            "spread": -6,
+            "color": "rgba(15, 23, 42, 0.10)"
+          }
+        ],
+        "popover": [
+          {
+            "x": 0,
+            "y": 8,
+            "blur": 16,
+            "spread": -8,
+            "color": "rgba(15, 23, 42, 0.12)"
+          },
+          {
+            "x": 0,
+            "y": 24,
+            "blur": 48,
+            "spread": -12,
+            "color": "rgba(15, 23, 42, 0.18)"
+          }
+        ]
+      },
+      "controlLift": 0,
+      "pagePattern": {
+        "kind": "none"
+      }
+    }
+  }
+} as const;
+
 /** Default theme roles, keyed by semantic name. */
 export const ROLES = THEMES[DEFAULT_THEME_ID].roles;
 
-/** Default theme values, keyed by CSS custom property (roles + legacy aliases). */
+/** Default theme values, keyed by CSS custom property (roles, shape and legacy aliases). */
 export const MYTUTOR_TOKENS = THEMES[DEFAULT_THEME_ID].cssVars;
 export type MytutorTokenName = keyof typeof MYTUTOR_TOKENS;
 
@@ -471,9 +1056,6 @@ export const SHARED_TOKENS = {
   },
   "shadows": {
     "none": "none",
-    "card": "0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.18)",
-    "raised": "0 4px 6px -2px rgba(15, 23, 42, 0.05), 0 12px 24px -6px rgba(15, 23, 42, 0.10)",
-    "popover": "0 8px 16px -8px rgba(15, 23, 42, 0.12), 0 24px 48px -12px rgba(15, 23, 42, 0.18)",
     "focus": "0 0 0 3px color-mix(in srgb, var(--color-focus-ring) 28%, transparent)"
   },
   "motion": {

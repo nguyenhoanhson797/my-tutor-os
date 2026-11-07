@@ -108,16 +108,21 @@ test("legacy aliases exist and never self-reference", () => {
     "--warning",
     "--violet",
     "--teal",
-    "--radius-card",
-    "--radius-control",
-    "--shadow-card",
-    "--shadow-raised",
     "--gradient-hero",
   ];
   for (const alias of aliases) {
     assert.match(css, new RegExp(`${alias}:`), `missing legacy alias ${alias}`);
   }
   assert.doesNotMatch(css, /(--[\w-]+):\s*var\(\1\)/, "self-referential CSS variable");
+});
+
+test("each theme block defines the shape variables that left the shared scale", () => {
+  for (const id of THEME_IDS) {
+    const block = cssBlock(new RegExp(`\\[data-theme="${id}"\\]`));
+    for (const name of ["--radius-card", "--radius-control", "--shadow-card", "--shadow-raised"]) {
+      assert.match(block, new RegExp(`${name}:`), `${id} is missing ${name}`);
+    }
+  }
 });
 
 test("every contrast pair passes in every theme", () => {
@@ -148,8 +153,7 @@ test("layout landmarks match the mockups", () => {
 });
 
 test("radii and type scale match the mockups", () => {
-  assert.equal(SHARED_TOKENS.radii.xl, "16px");
-  assert.equal(SHARED_TOKENS.radii.md, "10px");
+  assert.deepEqual(THEMES.mytutor.shape.radius, { chip: 8, control: 10, card: 16, panel: 20 });
   assert.deepEqual(SHARED_TOKENS.typography.fontSize["3xl"], [
     "30px",
     "36px",
@@ -169,6 +173,21 @@ test("tailwind consumes the generated theme", () => {
   assert.match(tailwindTs, /gradient-hero/);
   assert.match(tailwindTs, /gradient-brand/);
   assert.match(tailwindTs, /soft-border/);
+});
+
+test("tailwind exposes the theme-owned radius, shadow, font, pattern and text utilities", () => {
+  const expected = [
+    /"chip": "var\(--radius-chip\)"/,
+    /"panel": "var\(--radius-panel\)"/,
+    /"control-hover": "var\(--shadow-control-hover\)"/,
+    /"control-active": "var\(--shadow-control-active\)"/,
+    /"page-pattern": "var\(--page-pattern\)"/,
+    /"pattern": "var\(--page-pattern-size\)"/,
+    /"brand-text": "color-mix/,
+    /"display": \[\s*"var\(--font-display\)"/,
+    /"reading": \[\s*"var\(--font-reading\)"/,
+  ];
+  for (const pattern of expected) assert.match(tailwindTs, pattern, `missing ${pattern}`);
 });
 
 test("globals imports the generated token stylesheet", () => {

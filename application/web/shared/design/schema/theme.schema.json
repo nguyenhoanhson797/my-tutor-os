@@ -1,0 +1,225 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "theme.schema.json",
+  "title": "MyTutorOS theme document",
+  "description": "Documents the theme format enforced by shared/design/source/theme-validate.mjs. The validator is authoritative: it resolves extends, applies bounds, runs the contrast pairs and rejects unknown keys. A theme without extends must spell out roles, gradients, fonts and shape; a theme with extends may omit any of them. Colours are CSS colour strings the validator parses: #rgb, #rrggbb, #rrggbbaa, rgb(), rgba() or oklch().",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "label", "description"],
+  "anyOf": [
+    { "required": ["extends"] },
+    { "required": ["roles", "gradients", "fonts", "shape"] }
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,39}$" },
+    "label": { "type": "string", "minLength": 1, "maxLength": 40 },
+    "description": { "type": "string", "maxLength": 200 },
+    "extends": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,39}$" },
+    "roles": { "$ref": "#/$defs/roles" },
+    "gradients": { "$ref": "#/$defs/gradients" },
+    "dark": {
+      "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/darkMode" }]
+    },
+    "fonts": { "$ref": "#/$defs/fonts" },
+    "shape": { "$ref": "#/$defs/shape" }
+  },
+  "$defs": {
+    "colour": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "roleName": {
+      "type": "string",
+      "enum": [
+        "canvas",
+        "surface",
+        "surfaceMuted",
+        "surfaceSubtle",
+        "surfaceRaised",
+        "surfaceInverse",
+        "text",
+        "textMuted",
+        "textSubtle",
+        "textInverse",
+        "border",
+        "borderSubtle",
+        "borderStrong",
+        "brand",
+        "brandText",
+        "brandHover",
+        "brandStrong",
+        "brandForeground",
+        "brandSoft",
+        "brandSoftForeground",
+        "brandSoftBorder",
+        "ink",
+        "inkForeground",
+        "teal",
+        "tealSoft",
+        "tealSoftForeground",
+        "violet",
+        "violetSoft",
+        "violetSoftForeground",
+        "rose",
+        "roseSoft",
+        "roseSoftForeground",
+        "success",
+        "successSoft",
+        "successSoftForeground",
+        "warning",
+        "warningSoft",
+        "warningSoftForeground",
+        "danger",
+        "dangerSoft",
+        "dangerSoftForeground",
+        "info",
+        "infoSoft",
+        "infoSoftForeground",
+        "star",
+        "overlay",
+        "focusRing"
+      ]
+    },
+    "roles": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/roleName" },
+      "additionalProperties": { "$ref": "#/$defs/colour" }
+    },
+    "stop": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["color", "at"],
+      "properties": {
+        "color": { "$ref": "#/$defs/colour" },
+        "at": { "type": "number", "minimum": 0, "maximum": 100 }
+      }
+    },
+    "gradient": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["angle", "stops"],
+      "properties": {
+        "angle": { "type": "number", "minimum": 0, "maximum": 360 },
+        "stops": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 4,
+          "items": { "$ref": "#/$defs/stop" }
+        }
+      }
+    },
+    "gradients": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hero": { "$ref": "#/$defs/gradient" },
+        "brand": { "$ref": "#/$defs/gradient" }
+      }
+    },
+    "darkMode": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "roles": { "$ref": "#/$defs/roles" },
+        "gradients": { "$ref": "#/$defs/gradients" }
+      }
+    },
+    "fontFamily": {
+      "type": "string",
+      "enum": ["Inter", "Lora", "Bricolage Grotesque", "Nunito Sans", "Lexend", "Nunito"]
+    },
+    "fonts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "display": { "$ref": "#/$defs/fontFamily" },
+        "body": { "$ref": "#/$defs/fontFamily" },
+        "reading": { "$ref": "#/$defs/fontFamily" }
+      }
+    },
+    "radiusRole": { "type": "string", "enum": ["chip", "control", "card", "panel"] },
+    "radius": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "chip": { "type": "number", "minimum": 0, "maximum": 32 },
+        "control": { "type": "number", "minimum": 0, "maximum": 32 },
+        "card": { "type": "number", "minimum": 0, "maximum": 32 },
+        "panel": { "type": "number", "minimum": 0, "maximum": 32 }
+      }
+    },
+    "borderRole": { "type": "string", "enum": ["control", "panel"] },
+    "borderSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "width": { "type": "number", "minimum": 0, "maximum": 4 },
+        "role": { "$ref": "#/$defs/roleName" }
+      }
+    },
+    "border": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "control": { "$ref": "#/$defs/borderSpec" },
+        "panel": { "$ref": "#/$defs/borderSpec" }
+      }
+    },
+    "shadowRole": {
+      "type": "string",
+      "enum": ["control", "controlHover", "controlActive", "card", "raised", "popover"]
+    },
+    "shadowLayer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "blur"],
+      "properties": {
+        "x": { "type": "number", "minimum": -16, "maximum": 16 },
+        "y": { "type": "number", "minimum": -32, "maximum": 32 },
+        "blur": { "type": "number", "minimum": 0, "maximum": 64 },
+        "spread": { "type": "number", "minimum": -16, "maximum": 16 },
+        "role": { "$ref": "#/$defs/roleName" },
+        "color": { "$ref": "#/$defs/colour" },
+        "opacity": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "shadowList": {
+      "type": "array",
+      "maxItems": 4,
+      "items": { "$ref": "#/$defs/shadowLayer" }
+    },
+    "shadow": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "control": { "$ref": "#/$defs/shadowList" },
+        "controlHover": { "$ref": "#/$defs/shadowList" },
+        "controlActive": { "$ref": "#/$defs/shadowList" },
+        "card": { "$ref": "#/$defs/shadowList" },
+        "raised": { "$ref": "#/$defs/shadowList" },
+        "popover": { "$ref": "#/$defs/shadowList" }
+      }
+    },
+    "patternKind": { "type": "string", "enum": ["none", "grid", "dots"] },
+    "pagePattern": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "$ref": "#/$defs/patternKind" },
+        "role": { "$ref": "#/$defs/roleName" },
+        "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "size": { "type": "number", "minimum": 8, "maximum": 200 }
+      }
+    },
+    "shape": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "radius": { "$ref": "#/$defs/radius" },
+        "border": { "$ref": "#/$defs/border" },
+        "shadow": { "$ref": "#/$defs/shadow" },
+        "controlLift": { "type": "number", "minimum": 0, "maximum": 3 },
+        "pagePattern": { "$ref": "#/$defs/pagePattern" }
+      }
+    }
+  }
+}

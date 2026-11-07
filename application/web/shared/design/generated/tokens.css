@@ -1,7 +1,7 @@
 /* eslint-disable */
 /**
  * GENERATED FILE - do not edit by hand.
- * Source: shared/design/source/*.mjs
+ * Source: shared/design/source/*.mjs and shared/design/themes/*.theme.json
  * Regenerate: npm run tokens:build
  */
 
@@ -54,9 +54,6 @@
   --radius-2xl: 20px;
   --radius-full: 999px;
   --shadow-none: none;
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.18);
-  --shadow-raised: 0 4px 6px -2px rgba(15, 23, 42, 0.05), 0 12px 24px -6px rgba(15, 23, 42, 0.10);
-  --shadow-popover: 0 8px 16px -8px rgba(15, 23, 42, 0.12), 0 24px 48px -12px rgba(15, 23, 42, 0.18);
   --shadow-focus: 0 0 0 3px color-mix(in srgb, var(--color-focus-ring) 28%, transparent);
   --motion-fast: 120ms;
   --motion-base: 180ms;
@@ -138,13 +135,33 @@
   --info: var(--color-info);
   --info-foreground: var(--color-info-soft-foreground);
   --info-surface: var(--color-info-soft);
-  --radius-card: var(--radius-xl);
-  --radius-control: var(--radius-md);
 }
 
-/* Theme blocks. Switch by setting data-theme on <html>. */
-:root, :root[data-theme="mytutor"], :root.theme-mytutor {
+/* Theme blocks. Switch by setting data-theme on <html>; dark blocks also need data-mode. */
+:root, :root[data-theme="mytutor"] {
   color-scheme: light;
+  --font-display: var(--font-inter), system-ui, sans-serif;
+  --font-body: var(--font-inter), system-ui, sans-serif;
+  --font-reading: var(--font-lora), serif;
+  --font-sans: var(--font-body);
+  --font-serif: var(--font-reading);
+  --radius-chip: 8px;
+  --radius-control: 10px;
+  --radius-card: 16px;
+  --radius-panel: 20px;
+  --border-width-control: 1px;
+  --color-border-control: var(--color-border-strong);
+  --border-width-panel: 1px;
+  --color-border-panel: var(--color-border);
+  --shadow-control: none;
+  --shadow-control-hover: none;
+  --shadow-control-active: none;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.18);
+  --shadow-raised: 0 4px 6px -2px rgba(15, 23, 42, 0.05), 0 12px 24px -6px rgba(15, 23, 42, 0.10);
+  --shadow-popover: 0 8px 16px -8px rgba(15, 23, 42, 0.12), 0 24px 48px -12px rgba(15, 23, 42, 0.18);
+  --control-lift: 0;
+  --page-pattern: none;
+  --page-pattern-size: 0;
   --color-canvas: #faf9ff;
   --color-surface: #ffffff;
   --color-surface-muted: #f1f5f9;
@@ -159,6 +176,7 @@
   --color-border-subtle: #eef2f7;
   --color-border-strong: #cbd5e1;
   --color-brand: #7c3aed;
+  --color-brand-text: #7c3aed;
   --color-brand-hover: #6d28d9;
   --color-brand-strong: #5b21b6;
   --color-brand-foreground: #ffffff;
@@ -194,8 +212,31 @@
   --gradient-hero: linear-gradient(105deg, #ede9fe 0%, #f5f3ff 45%, #ccfbf1 100%);
   --gradient-brand: linear-gradient(120deg, #7c3aed 0%, #6d28d9 55%, #4c1d95 100%);
 }
+
 :root[data-theme="mytutor-contrast"] {
   color-scheme: light;
+  --font-display: var(--font-inter), system-ui, sans-serif;
+  --font-body: var(--font-inter), system-ui, sans-serif;
+  --font-reading: var(--font-lora), serif;
+  --font-sans: var(--font-body);
+  --font-serif: var(--font-reading);
+  --radius-chip: 8px;
+  --radius-control: 10px;
+  --radius-card: 16px;
+  --radius-panel: 20px;
+  --border-width-control: 1px;
+  --color-border-control: var(--color-border-strong);
+  --border-width-panel: 1px;
+  --color-border-panel: var(--color-border);
+  --shadow-control: none;
+  --shadow-control-hover: none;
+  --shadow-control-active: none;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.18);
+  --shadow-raised: 0 4px 6px -2px rgba(15, 23, 42, 0.05), 0 12px 24px -6px rgba(15, 23, 42, 0.10);
+  --shadow-popover: 0 8px 16px -8px rgba(15, 23, 42, 0.12), 0 24px 48px -12px rgba(15, 23, 42, 0.18);
+  --control-lift: 0;
+  --page-pattern: none;
+  --page-pattern-size: 0;
   --color-canvas: #ffffff;
   --color-surface: #ffffff;
   --color-surface-muted: #f2f4f7;
@@ -210,6 +251,7 @@
   --color-border-subtle: #6b7280;
   --color-border-strong: #1f2937;
   --color-brand: #5b21b6;
+  --color-brand-text: #5b21b6;
   --color-brand-hover: #4c1d95;
   --color-brand-strong: #2e1065;
   --color-brand-foreground: #ffffff;

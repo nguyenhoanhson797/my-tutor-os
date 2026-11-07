@@ -585,6 +585,15 @@ video {
   .hide-scrollbar::-webkit-scrollbar {
     display: none;
   }
+
+  /* Theme-owned borders: width and colour come from the active theme block. */
+  .border-control {
+    border: var(--border-width-control) solid var(--color-border-control);
+  }
+
+  .border-panel {
+    border: var(--border-width-panel) solid var(--color-border-panel);
+  }
 }
 
 /* ─── Scrollbar ─── */

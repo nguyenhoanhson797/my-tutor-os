@@ -20,6 +20,14 @@ import { parseColor } from "./theme-validate.mjs";
 const ID_RE = /^[a-z][a-z0-9-]{1,39}$/;
 const FORBIDDEN_CSS = ["url(", "@import", ";}", "</style"];
 
+/**
+ * Component radius that MyTutorOS has always rendered at 12px: antd Button
+ * (large), Table and Alert. No shape role is 12 (panel is 20 for the Tailwind
+ * surfaces, card 16), so these three stay one fixed value until antd radii are
+ * themed per built-in. Changing it would change MyTutorOS and High contrast.
+ */
+const ANTD_FIXED_RADIUS = 12;
+
 /** Shadow role -> CSS custom property. */
 const SHADOW_VARS = Object.freeze({
   control: "--shadow-control",
@@ -248,7 +256,7 @@ export function compileAntd(theme, mode) {
         controlHeightLG: 44,
         borderRadius: radius.control,
         borderRadiusSM: radius.chip,
-        borderRadiusLG: radius.panel,
+        borderRadiusLG: ANTD_FIXED_RADIUS,
         fontWeight: 500,
         primaryShadow: "none",
         defaultShadow: "none",
@@ -303,7 +311,7 @@ export function compileAntd(theme, mode) {
       Modal: { borderRadiusLG: radius.card, titleFontSize: 17 },
       Drawer: {},
       Progress: { defaultColor: roles.brand, remainingColor: roles.surfaceMuted },
-      Table: { headerBg: roles.surfaceSubtle, borderRadius: radius.panel },
+      Table: { headerBg: roles.surfaceSubtle, borderRadius: ANTD_FIXED_RADIUS },
       Tooltip: { borderRadius: radius.chip, colorBgSpotlight: roles.ink },
       Segmented: {
         itemSelectedBg: roles.surface,
@@ -312,7 +320,7 @@ export function compileAntd(theme, mode) {
       },
       Pagination: { itemActiveBg: roles.brandSoft },
       Empty: { colorTextDisabled: roles.textSubtle },
-      Alert: { borderRadiusLG: radius.panel },
+      Alert: { borderRadiusLG: ANTD_FIXED_RADIUS },
       Avatar: { borderRadius: 999 },
     },
   };

@@ -1,6 +1,7 @@
 /**
  * Pure generators for the design-system artifacts. No IO here; the CLI in
- * scripts/build-tokens.mjs writes the output.
+ * scripts/build-tokens.mjs writes the output. Every theme-dependent value comes
+ * from theme-compile.mjs, so build output and runtime output share one compiler.
  */
 
 import {
@@ -13,18 +14,20 @@ import {
   typography,
   zIndex,
 } from "./primitives.mjs";
+import { compileAntd, compileModeVars, compileTheme, themeCss } from "./theme-compile.mjs";
+import { FONT_FAMILIES, SEMANTIC_ROLES } from "./theme-format.mjs";
 import {
+  BUILTIN_THEME_JSON,
   CONTRAST_PAIRS,
   DEFAULT_THEME_ID,
   LEGACY_ALIASES,
-  SEMANTIC_ROLES,
   themes,
 } from "./themes.mjs";
 
 const BANNER = `/* eslint-disable */
 /**
  * GENERATED FILE - do not edit by hand.
- * Source: shared/design/source/*.mjs
+ * Source: shared/design/source/*.mjs and shared/design/themes/*.theme.json
  * Regenerate: npm run tokens:build
  */
 `;
@@ -41,10 +44,6 @@ export const SHARED = {
 
 function cssValue(value) {
   return String(value).replace(/\s+/g, " ").trim();
-}
-
-function cssVarNameGroup(key, prefix) {
-  return `--${prefix}-${key}`;
 }
 
 /**
@@ -86,8 +85,8 @@ function sharedCss() {
     lines.push(`  --z-${key}: ${value};`);
   }
   // Legacy aliases: resolved at the element, so theme blocks override them.
-  // Skip aliases that name a token defined above (`--shadow-card`,
-  // `--gradient-hero`) - re-declaring them would self-reference.
+  // Skip aliases that name a token defined above (`--gradient-hero`) -
+  // re-declaring them would self-reference.
   for (const [alias, target] of Object.entries(LEGACY_ALIASES)) {
     if (alias === target) continue;
     lines.push(`  ${alias}: ${target.startsWith("--") ? `var(${target})` : target};`);
@@ -96,79 +95,54 @@ function sharedCss() {
   return lines.join("\n");
 }
 
-function themeCss(theme, index) {
-  const selectors =
-    index === 0
-      ? `:root, :root[data-theme="${theme.id}"], :root.theme-mytutor`
-      : `:root[data-theme="${theme.id}"]`;
-  const lines = [`${selectors} {`, `  color-scheme: ${theme.colorScheme};`];
-  for (const [role, cssVar] of Object.entries(SEMANTIC_ROLES)) {
-    lines.push(`  ${cssVar}: ${cssValue(theme.roles[role])};`);
-  }
-  lines.push("}");
-  return lines.join("\n");
-}
-
 export function buildCss() {
+  const blocks = themes.map(theme =>
+    themeCss(theme, { isDefault: theme.id === DEFAULT_THEME_ID }),
+  );
   return [
     BANNER,
     "/* Theme-independent scale, layout and legacy alias contract. */",
     sharedCss(),
     "",
-    "/* Theme blocks. Switch by setting data-theme on <html>. */",
-    ...themes.map((theme, index) => themeCss(theme, index)),
+    "/* Theme blocks. Switch by setting data-theme on <html>; dark blocks also need data-mode. */",
+    blocks.join("\n\n"),
     "",
   ].join("\n");
 }
 
-function resolveRole(roles, name) {
-  return roles[name];
-}
-
+/** Legacy alias values for one theme: role aliases resolve to that theme's colours. */
 function legacyValues(theme) {
   const values = {};
   for (const [alias, target] of Object.entries(LEGACY_ALIASES)) {
-    if (target.startsWith("--")) {
-      const role = Object.entries(SEMANTIC_ROLES).find(([, cssVar]) => cssVar === target)?.[0];
-      if (role) {
-        values[alias] = theme.roles[role];
-        continue;
-      }
-      const shared = target.match(/^--(radius|shadow|motion|text|weight|family)-(.+)$/);
-      if (shared) {
-        const [, group, key] = shared;
-        const source =
-          group === "radius" ? radii[key] : group === "shadow" ? shadows[key] : undefined;
-        if (source) values[alias] = source;
-        continue;
-      }
-    } else {
+    if (!target.startsWith("--")) {
       values[alias] = target;
+      continue;
     }
+    const role = Object.entries(SEMANTIC_ROLES).find(([, cssVar]) => cssVar === target)?.[0];
+    if (role) values[alias] = theme.roles[role];
   }
   return values;
 }
 
 function themeRecord(theme) {
-  const cssVars = {};
-  for (const [role, cssVar] of Object.entries(SEMANTIC_ROLES)) {
-    cssVars[cssVar] = theme.roles[role];
-  }
-  Object.assign(cssVars, legacyValues(theme));
+  const light = compileTheme(theme, "light");
   return {
     id: theme.id,
     label: theme.label,
     description: theme.description,
-    colorScheme: theme.colorScheme,
+    colorScheme: "light",
     roles: theme.roles,
-    cssVars,
+    fonts: theme.fonts,
+    shape: theme.shape,
+    hasDark: theme.dark !== null,
+    dark: theme.dark ? { roles: theme.dark.roles, cssVars: compileModeVars(theme, "dark") } : null,
+    cssVars: { ...light.cssVars, ...legacyValues(theme) },
   };
 }
 
 export function buildTokensTs() {
   const records = {};
   for (const theme of themes) records[theme.id] = themeRecord(theme);
-  const defaultTheme = records[DEFAULT_THEME_ID];
   return `${BANNER}/** Every selectable theme, in picker order. */
 export const THEME_IDS = ${JSON.stringify(themes.map(theme => theme.id))} as const;
 export type ThemeId = (typeof THEME_IDS)[number];
@@ -178,6 +152,39 @@ export const DEFAULT_THEME_ID = ${JSON.stringify(DEFAULT_THEME_ID)} as const;
 /** Semantic role name -> CSS custom property. */
 export const ROLE_VARS = ${JSON.stringify(SEMANTIC_ROLES, null, 2)} as const;
 
+/** Allow-listed font family -> the next/font CSS variable that defines it. */
+export const FONT_VARS = ${JSON.stringify(FONT_FAMILIES, null, 2)} as const;
+
+export type ShadowLayer = {
+  readonly x: number;
+  readonly y: number;
+  readonly blur: number;
+  readonly spread: number;
+  readonly role?: string;
+  readonly color?: string;
+  readonly opacity?: number;
+};
+
+export type ThemeShape = {
+  readonly radius: { readonly chip: number; readonly control: number; readonly card: number; readonly panel: number };
+  readonly border: {
+    readonly control: { readonly width: number; readonly role: string };
+    readonly panel: { readonly width: number; readonly role: string };
+  };
+  readonly shadow: {
+    readonly control: readonly ShadowLayer[];
+    readonly controlHover: readonly ShadowLayer[];
+    readonly controlActive: readonly ShadowLayer[];
+    readonly card: readonly ShadowLayer[];
+    readonly raised: readonly ShadowLayer[];
+    readonly popover: readonly ShadowLayer[];
+  };
+  readonly controlLift: number;
+  readonly pagePattern:
+    | { readonly kind: "none" }
+    | { readonly kind: "grid" | "dots"; readonly role: string; readonly opacity: number; readonly size: number };
+};
+
 export type ThemeDefinition = {
   id: string;
   label: string;
@@ -185,6 +192,10 @@ export type ThemeDefinition = {
   colorScheme: "light" | "dark";
   roles: Record<string, string>;
   cssVars: Record<string, string>;
+  fonts: { display: string; body: string; reading: string };
+  shape: ThemeShape;
+  hasDark: boolean;
+  dark: { roles: Record<string, string>; cssVars: Record<string, string> } | null;
 };
 
 export const THEMES = ${JSON.stringify(records, null, 2)} as const satisfies Record<
@@ -192,10 +203,13 @@ export const THEMES = ${JSON.stringify(records, null, 2)} as const satisfies Rec
   ThemeDefinition
 >;
 
+/** Raw built-in theme JSON per id (the runtime reads these). */
+export const BUILTIN_THEME_SOURCES = ${JSON.stringify(BUILTIN_THEME_JSON, null, 2)} as const;
+
 /** Default theme roles, keyed by semantic name. */
 export const ROLES = THEMES[DEFAULT_THEME_ID].roles;
 
-/** Default theme values, keyed by CSS custom property (roles + legacy aliases). */
+/** Default theme values, keyed by CSS custom property (roles, shape and legacy aliases). */
 export const MYTUTOR_TOKENS = THEMES[DEFAULT_THEME_ID].cssVars;
 export type MytutorTokenName = keyof typeof MYTUTOR_TOKENS;
 
@@ -207,127 +221,19 @@ export const LAYOUT = ${JSON.stringify(layout, null, 2)} as const;
 `;
 }
 
-function antdComponents(roles) {
-  return {
-    Button: {
-      controlHeight: 36,
-      controlHeightSM: 32,
-      controlHeightLG: 44,
-      borderRadius: 10,
-      borderRadiusSM: 8,
-      borderRadiusLG: 12,
-      fontWeight: 500,
-      primaryShadow: "none",
-      defaultShadow: "none",
-      dangerShadow: "none",
-      colorPrimary: roles.brand,
-      colorPrimaryHover: roles.brandHover,
-      colorPrimaryActive: roles.brandStrong,
-    },
-    Card: {
-      borderRadiusLG: 16,
-      paddingLG: 24,
-      colorBorderSecondary: roles.borderSubtle,
-      headerFontSize: 16,
-      headerHeight: 48,
-    },
-    Checkbox: { borderRadiusSM: 4, colorPrimary: roles.brand },
-    Radio: { colorPrimary: roles.brand },
-    Switch: { colorPrimary: roles.brand },
-    Input: {
-      controlHeight: 36,
-      activeBorderColor: roles.brand,
-      hoverBorderColor: roles.borderStrong,
-      activeShadow: `0 0 0 3px ${roles.brandSoft}`,
-    },
-    InputNumber: {
-      controlHeight: 36,
-      activeBorderColor: roles.brand,
-      hoverBorderColor: roles.borderStrong,
-      activeShadow: `0 0 0 3px ${roles.brandSoft}`,
-    },
-    Select: {
-      controlHeight: 36,
-      optionSelectedBg: roles.brandSoft,
-      borderRadius: 10,
-    },
-    DatePicker: { controlHeight: 36 },
-    Tabs: {
-      inkBarColor: roles.brand,
-      itemSelectedColor: roles.brand,
-      itemHoverColor: roles.brandHover,
-      titleFontSize: 14,
-    },
-    Menu: {
-      itemSelectedBg: roles.brandSoft,
-      itemSelectedColor: roles.brandSoftForeground,
-      itemBorderRadius: 10,
-      itemHeight: 40,
-      itemHoverBg: roles.surfaceMuted,
-      itemHoverColor: roles.text,
-    },
-    Tag: { defaultBg: roles.surfaceSubtle, borderRadiusSM: 999 },
-    Modal: { borderRadiusLG: 16, titleFontSize: 17 },
-    Drawer: {},
-    Progress: { defaultColor: roles.brand, remainingColor: roles.surfaceMuted },
-    Table: { headerBg: roles.surfaceSubtle, borderRadius: 12 },
-    Tooltip: { borderRadius: 8, colorBgSpotlight: roles.ink },
-    Segmented: {
-      itemSelectedBg: roles.surface,
-      trackBg: roles.surfaceMuted,
-      borderRadius: 10,
-    },
-    Pagination: { itemActiveBg: roles.brandSoft },
-    Empty: { colorTextDisabled: roles.textSubtle },
-    Alert: { borderRadiusLG: 12 },
-    Avatar: { borderRadius: 999 },
-  };
-}
-
-function antdTheme(theme) {
-  const roles = theme.roles;
-  return {
-    token: {
-      colorPrimary: roles.brand,
-      colorPrimaryHover: roles.brandHover,
-      colorPrimaryActive: roles.brandStrong,
-      colorText: roles.text,
-      colorTextSecondary: roles.textMuted,
-      colorTextTertiary: roles.textSubtle,
-      colorTextQuaternary: roles.textSubtle,
-      colorBgLayout: roles.canvas,
-      colorBgContainer: roles.surface,
-      colorBgElevated: roles.surfaceRaised,
-      colorBorder: roles.border,
-      colorBorderSecondary: roles.borderSubtle,
-      colorSuccess: roles.success,
-      colorWarning: roles.warning,
-      colorError: roles.danger,
-      colorInfo: roles.info,
-      colorLink: roles.brand,
-      colorLinkHover: roles.brandHover,
-      borderRadius: 10,
-      borderRadiusLG: 16,
-      borderRadiusSM: 8,
-      controlHeight: 36,
-      controlHeightSM: 32,
-      controlHeightLG: 44,
-      fontFamily: "var(--font-sans), system-ui, sans-serif",
-      fontSize: 14,
-      boxShadow: shadows.card,
-      boxShadowSecondary: shadows.raised,
-    },
-    components: antdComponents(roles),
-  };
-}
-
 export function buildAntdThemesTs() {
   const records = {};
-  for (const theme of themes) records[theme.id] = antdTheme(theme);
+  for (const theme of themes) {
+    records[theme.id] = {
+      light: compileAntd(theme, "light"),
+      dark: theme.dark ? compileAntd(theme, "dark") : null,
+    };
+  }
   return `${BANNER}import type { ThemeConfig } from "antd";
 import type { ThemeId } from "./tokens";
 
-export const ANTD_THEMES: Record<ThemeId, ThemeConfig> = ${JSON.stringify(
+/** antd ThemeConfig per built-in and mode. dark is null for a light-only theme. */
+export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfig | null }> = ${JSON.stringify(
     records,
     null,
     2,
@@ -393,6 +299,7 @@ export function buildTailwindTheme() {
       "soft-foreground": alpha("--color-brand-soft-foreground"),
       "soft-border": alpha("--color-brand-soft-border"),
     },
+    "brand-text": alpha("--color-brand-text"),
     ink: {
       DEFAULT: alpha("--ink"),
       foreground: alpha("--ink-foreground"),
@@ -443,11 +350,16 @@ export function buildTailwindTheme() {
       lg: "var(--radius-lg)",
       xl: "var(--radius-xl)",
       "2xl": "var(--radius-2xl)",
-      card: "var(--radius-card)",
+      chip: "var(--radius-chip)",
       control: "var(--radius-control)",
+      card: "var(--radius-card)",
+      panel: "var(--radius-panel)",
       full: "var(--radius-full)",
     },
     boxShadow: {
+      control: "var(--shadow-control)",
+      "control-hover": "var(--shadow-control-hover)",
+      "control-active": "var(--shadow-control-active)",
       card: "var(--shadow-card)",
       raised: "var(--shadow-raised)",
       popover: "var(--shadow-popover)",
@@ -475,6 +387,9 @@ export function buildTailwindTheme() {
         "serif",
       ],
       mono: typography.fontFamily.mono.split(", "),
+      display: ["var(--font-display)"],
+      body: ["var(--font-body)"],
+      reading: ["var(--font-reading)"],
     },
     fontSize: fontSizes,
     backgroundImage: {
@@ -482,6 +397,10 @@ export function buildTailwindTheme() {
       "gradient-conic": "conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))",
       "gradient-hero": "var(--gradient-hero)",
       "gradient-brand": "var(--gradient-brand)",
+      "page-pattern": "var(--page-pattern)",
+    },
+    backgroundSize: {
+      pattern: "var(--page-pattern-size)",
     },
     zIndex: {
       sticky: "10",
@@ -499,7 +418,7 @@ export function buildTokensJson() {
   return JSON.stringify(
     {
       version: 1,
-      generatedFrom: "shared/design/source",
+      generatedFrom: "shared/design/source and shared/design/themes",
       defaultTheme: DEFAULT_THEME_ID,
       themes: Object.fromEntries(themes.map(theme => [theme.id, themeRecord(theme)])),
       shared: SHARED,

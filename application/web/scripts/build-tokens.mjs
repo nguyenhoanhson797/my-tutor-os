@@ -5,8 +5,12 @@
  *   node scripts/build-tokens.mjs          write generated artifacts
  *   node scripts/build-tokens.mjs --check  fail if artifacts are stale
  *
- * The source of truth is shared/design/source/*.mjs. Generated files are
- * committed so Next/Tailwind/antd never depend on a build step at runtime.
+ * The source of truth is shared/design/source/*.mjs plus the built-in theme
+ * files in shared/design/themes/*.theme.json. Generated files are committed so
+ * Next/Tailwind/antd never depend on a build step at runtime.
+ *
+ * Built-in themes are validated first. Any problem is printed and the script
+ * exits 1 without writing or checking artifacts.
  */
 
 import fs from "node:fs";
@@ -20,6 +24,13 @@ import {
   buildTokensJson,
   buildTokensTs,
 } from "../shared/design/source/generate.mjs";
+import { BUILTIN_THEME_ERRORS } from "../shared/design/source/themes.mjs";
+
+if (BUILTIN_THEME_ERRORS.length > 0) {
+  console.error("built-in themes are invalid:");
+  for (const message of BUILTIN_THEME_ERRORS) console.error(`  ${message}`);
+  process.exit(1);
+}
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");

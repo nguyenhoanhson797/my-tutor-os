@@ -78,7 +78,8 @@ export const FONT_FAMILIES = Object.freeze({
 export const BOUNDS = Object.freeze({
   radius: Object.freeze([0, 32]),
   borderWidth: Object.freeze([0, 4]),
-  shadowOffset: Object.freeze([-16, 16]),
+  shadowOffsetX: Object.freeze([-16, 16]),
+  shadowOffsetY: Object.freeze([-32, 32]),
   shadowBlur: Object.freeze([0, 64]),
   shadowSpread: Object.freeze([-16, 16]),
   lift: Object.freeze([0, 3]),

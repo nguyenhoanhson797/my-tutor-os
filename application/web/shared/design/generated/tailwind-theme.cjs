@@ -1,7 +1,7 @@
 /* eslint-disable */
 /**
  * GENERATED FILE - do not edit by hand.
- * Source: shared/design/source/*.mjs
+ * Source: shared/design/source/*.mjs and shared/design/themes/*.theme.json
  * Regenerate: npm run tokens:build
  */
 module.exports = {
@@ -58,6 +58,7 @@ module.exports = {
       "soft-foreground": "color-mix(in srgb, var(--color-brand-soft-foreground) calc(<alpha-value> * 100%), transparent)",
       "soft-border": "color-mix(in srgb, var(--color-brand-soft-border) calc(<alpha-value> * 100%), transparent)"
     },
+    "brand-text": "color-mix(in srgb, var(--color-brand-text) calc(<alpha-value> * 100%), transparent)",
     "ink": {
       "DEFAULT": "color-mix(in srgb, var(--ink) calc(<alpha-value> * 100%), transparent)",
       "foreground": "color-mix(in srgb, var(--ink-foreground) calc(<alpha-value> * 100%), transparent)"
@@ -100,11 +101,16 @@ module.exports = {
     "lg": "var(--radius-lg)",
     "xl": "var(--radius-xl)",
     "2xl": "var(--radius-2xl)",
-    "card": "var(--radius-card)",
+    "chip": "var(--radius-chip)",
     "control": "var(--radius-control)",
+    "card": "var(--radius-card)",
+    "panel": "var(--radius-panel)",
     "full": "var(--radius-full)"
   },
   "boxShadow": {
+    "control": "var(--shadow-control)",
+    "control-hover": "var(--shadow-control-hover)",
+    "control-active": "var(--shadow-control-active)",
     "card": "var(--shadow-card)",
     "raised": "var(--shadow-raised)",
     "popover": "var(--shadow-popover)",
@@ -139,6 +145,15 @@ module.exports = {
       "Consolas",
       "'Liberation Mono'",
       "monospace"
+    ],
+    "display": [
+      "var(--font-display)"
+    ],
+    "body": [
+      "var(--font-body)"
+    ],
+    "reading": [
+      "var(--font-reading)"
     ]
   },
   "fontSize": {
@@ -217,7 +232,11 @@ module.exports = {
     "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",
     "gradient-conic": "conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))",
     "gradient-hero": "var(--gradient-hero)",
-    "gradient-brand": "var(--gradient-brand)"
+    "gradient-brand": "var(--gradient-brand)",
+    "page-pattern": "var(--page-pattern)"
+  },
+  "backgroundSize": {
+    "pattern": "var(--page-pattern-size)"
   },
   "zIndex": {
     "sticky": "10",

@@ -297,7 +297,9 @@ function resolveRoles(input, baseRoles, path, errors) {
     }
   }
   for (const name of ROLE_NAMES) {
-    if (typeof roles[name] !== "string") errors.push(`${childPath(path, name)}: missing`);
+    // A value that was given but rejected has already reported its own error.
+    const given = isObject(input) && hasOwn(input, name);
+    if (typeof roles[name] !== "string" && !given) errors.push(`${childPath(path, name)}: missing`);
   }
   return roles;
 }
@@ -444,8 +446,8 @@ function resolveLayer(input, path, errors) {
     return null;
   }
   checkKeys(input, path, LAYER_KEYS, errors);
-  const x = numberIn(own(input, "x"), BOUNDS.shadowOffset, childPath(path, "x"), errors);
-  const y = numberIn(own(input, "y"), BOUNDS.shadowOffset, childPath(path, "y"), errors);
+  const x = numberIn(own(input, "x"), BOUNDS.shadowOffsetX, childPath(path, "x"), errors);
+  const y = numberIn(own(input, "y"), BOUNDS.shadowOffsetY, childPath(path, "y"), errors);
   const blur = numberIn(own(input, "blur"), BOUNDS.shadowBlur, childPath(path, "blur"), errors);
   const spread = hasOwn(input, "spread")
     ? numberIn(input.spread, BOUNDS.shadowSpread, childPath(path, "spread"), errors)
@@ -554,8 +556,85 @@ function resolveShape(input, base, errors) {
   return shape;
 }
 
+function objectOr(value) {
+  return isObject(value) ? value : {};
+}
+
 /**
- * Validates a theme definition and resolves it against a built-in base.
+ * Stands in for the base of a theme without `extends`. It only supplies
+ * structure so resolution can run. Every value it would supply is reported
+ * missing by requireRootFields or resolveRoles, so a theme built from it is
+ * never returned without its own values.
+ */
+const EMPTY_SHADOWS = Object.freeze(
+  Object.fromEntries(SHADOW_ROLES.map(role => [role, Object.freeze([])])),
+);
+const ROOT_BASE = Object.freeze({
+  roles: Object.freeze({}),
+  gradients: Object.freeze({
+    hero: Object.freeze({ angle: 0, stops: Object.freeze([]) }),
+    brand: Object.freeze({ angle: 0, stops: Object.freeze([]) }),
+  }),
+  dark: null,
+  fonts: Object.freeze({}),
+  shape: Object.freeze({
+    radius: Object.freeze({}),
+    border: Object.freeze({ control: Object.freeze({}), panel: Object.freeze({}) }),
+    shadow: EMPTY_SHADOWS,
+    controlLift: 0,
+    pagePattern: Object.freeze({ kind: "none" }),
+  }),
+});
+
+/**
+ * A theme without `extends` inherits nothing, so it must spell out everything
+ * that resolution would otherwise take from a base. Roles are reported by
+ * resolveRoles; this reports the gradients, fonts and shape fields.
+ */
+function requireRootFields(input, errors) {
+  const gradients = objectOr(own(input, "gradients"));
+  for (const name of GRADIENT_ROLES) {
+    const gradient = own(gradients, name);
+    if (!isObject(gradient)) {
+      errors.push(`gradients.${name}: missing`);
+      continue;
+    }
+    if (!hasOwn(gradient, "angle")) errors.push(`gradients.${name}.angle: missing`);
+    if (!hasOwn(gradient, "stops")) errors.push(`gradients.${name}.stops: missing`);
+  }
+
+  const fonts = objectOr(own(input, "fonts"));
+  for (const slot of FONT_SLOTS) {
+    if (!hasOwn(fonts, slot)) errors.push(`fonts.${slot}: missing`);
+  }
+
+  const shape = objectOr(own(input, "shape"));
+  const radius = objectOr(own(shape, "radius"));
+  for (const key of RADIUS_ROLES) {
+    if (!hasOwn(radius, key)) errors.push(`shape.radius.${key}: missing`);
+  }
+  const border = objectOr(own(shape, "border"));
+  for (const key of BORDER_ROLES) {
+    if (!hasOwn(border, key)) {
+      errors.push(`shape.border.${key}: missing`);
+      continue;
+    }
+    const spec = own(border, key);
+    if (!isObject(spec)) continue; // resolveBorder already reports "must be an object"
+    if (!hasOwn(spec, "width")) errors.push(`shape.border.${key}.width: missing`);
+    if (!hasOwn(spec, "role")) errors.push(`shape.border.${key}.role: missing`);
+  }
+  const shadow = objectOr(own(shape, "shadow"));
+  for (const role of SHADOW_ROLES) {
+    if (!hasOwn(shadow, role)) errors.push(`shape.shadow.${role}: missing`);
+  }
+  if (!hasOwn(shape, "controlLift")) errors.push("shape.controlLift: missing");
+  if (!hasOwn(shape, "pagePattern")) errors.push("shape.pagePattern: missing");
+}
+
+/**
+ * Validates a theme definition and resolves it against a built-in base. A theme
+ * without `extends` is a root theme and must be complete (see requireRootFields).
  *
  * @param {unknown} input theme JSON (untrusted)
  * @param {{ builtins: Record<string, import("./theme-format.mjs").ResolvedTheme>, reservedIds?: string[] }} options
@@ -593,12 +672,17 @@ export function validateTheme(input, options) {
     errors.push("description: must be a string of at most 200 characters");
   }
 
-  const extendsId = own(input, "extends");
-  if (typeof extendsId !== "string" || !hasOwn(builtins, extendsId)) {
-    errors.push("extends: must name a built-in theme");
-    return { ok: false, errors };
+  let base = ROOT_BASE;
+  if (hasOwn(input, "extends")) {
+    const extendsId = own(input, "extends");
+    if (typeof extendsId !== "string" || !hasOwn(builtins, extendsId)) {
+      errors.push("extends: must name a built-in theme");
+      return { ok: false, errors };
+    }
+    base = builtins[extendsId];
+  } else {
+    requireRootFields(input, errors);
   }
-  const base = builtins[extendsId];
 
   const roles = resolveRoles(own(input, "roles"), base.roles, "roles", errors);
   const gradients = resolveGradients(own(input, "gradients"), base.gradients, "gradients", errors);

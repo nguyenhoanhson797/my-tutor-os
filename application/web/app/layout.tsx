@@ -10,19 +10,21 @@ import { ThemeProvider } from "@/shared/design";
 import { I18nClientBridge } from "@/i18n/I18nClientBridge";
 
 // Inter is the product typeface: neutral, high legibility at the 13-15px UI
-// sizes the mockups use, and a close match for their grotesk headings.
-const fontSans = Inter({
+// sizes the mockups use, and a close match for their grotesk headings. The
+// theme blocks (shared/design/themes) map display and body text onto this
+// variable; FONT_VARS in shared/design/generated/tokens.ts lists the mapping.
+const fontInter = Inter({
   subsets: ["latin", "vietnamese"],
   display: "swap",
-  variable: "--font-sans",
+  variable: "--font-inter",
 });
 
 // Lora remains for the few serif spots still referenced by product pages;
 // drop it when the auth/admin restyles land.
-const fontSerif = Lora({
+const fontLora = Lora({
   subsets: ["latin", "vietnamese"],
   display: "swap",
-  variable: "--font-serif",
+  variable: "--font-lora",
 });
 
 export const viewport: Viewport = { interactiveWidget: "resizes-content" };
@@ -51,7 +53,7 @@ export default function RootLayout({
       lang="en"
       suppressHydrationWarning
       data-scroll-behavior="smooth"
-      className={`${fontSans.variable} ${fontSerif.variable}`}
+      className={`${fontInter.variable} ${fontLora.variable}`}
     >
       <head>
         <ThemeScript />

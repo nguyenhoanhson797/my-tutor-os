@@ -27,7 +27,7 @@ describe("mytutorAntdTheme", () => {
     const tokens = mytutorAntdTheme.token ?? {};
     expect(tokens.borderRadius).toBe(parseInt(SHARED_TOKENS.radii.md, 10));
     expect(tokens.borderRadiusLG).toBe(parseInt(SHARED_TOKENS.radii.xl, 10));
-    expect(tokens.fontFamily).toContain("var(--font-sans)");
+    expect(tokens.fontFamily).toContain("var(--font-body)");
   });
 
   it("sizes controls for the 36px mockup rhythm", () => {
