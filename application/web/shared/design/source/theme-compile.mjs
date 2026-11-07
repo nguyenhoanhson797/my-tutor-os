@@ -201,8 +201,54 @@ function concreteColour(value, opacity) {
 }
 
 /**
+ * Dark-only text tokens. In dark mode `brand` is a fill (it sits under white
+ * labels) and fails 4.5:1 as text on dark surfaces, so antd text that takes its
+ * colour from the brand uses `brandText` (links, selected and active tab text,
+ * active page text) or `brandSoftForeground` (hover text). Both are readable on
+ * canvas and surface; the Pagination active item text is checked against
+ * `brandSoft`, its own fill. Light output never reads this.
+ *
+ * @param {object} config antd config for dark mode
+ * @param {Record<string, string>} roles dark roles
+ * @returns {{ token: object, components: object }}
+ */
+function withDarkText(config, roles) {
+  const overrides = {
+    token: {
+      colorLink: roles.brandText,
+      colorLinkHover: roles.brandSoftForeground,
+      colorLinkActive: roles.brandText,
+      colorPrimaryText: roles.brandText,
+      colorPrimaryTextHover: roles.brandSoftForeground,
+      colorPrimaryTextActive: roles.brandText,
+    },
+    components: {
+      Tabs: {
+        itemSelectedColor: roles.brandText,
+        itemHoverColor: roles.brandSoftForeground,
+        itemActiveColor: roles.brandText,
+      },
+      Pagination: {
+        itemActiveColor: roles.brandSoftForeground,
+        itemActiveColorHover: roles.brandSoftForeground,
+      },
+      Menu: {
+        horizontalItemSelectedColor: roles.brandText,
+        horizontalItemHoverColor: roles.brandSoftForeground,
+      },
+    },
+  };
+  const components = { ...config.components };
+  for (const [name, values] of Object.entries(overrides.components)) {
+    components[name] = { ...config.components[name], ...values };
+  }
+  return { token: { ...config.token, ...overrides.token }, components };
+}
+
+/**
  * antd ThemeConfig for `mode`, without `algorithm` (added at runtime).
  * Radii come from `shape.radius`; shadows are resolved to concrete colours.
+ * Dark adds the brand-text overrides in withDarkText.
  *
  * @param {object} theme ResolvedTheme
  * @param {"light" | "dark"} mode
@@ -218,7 +264,7 @@ export function compileAntd(theme, mode) {
         : safeColour(layer.color),
     );
 
-  return {
+  const config = {
     token: {
       colorPrimary: roles.brand,
       colorPrimaryHover: roles.brandHover,
@@ -324,6 +370,7 @@ export function compileAntd(theme, mode) {
       Avatar: { borderRadius: 999 },
     },
   };
+  return mode === "dark" ? withDarkText(config, roles) : config;
 }
 
 /**

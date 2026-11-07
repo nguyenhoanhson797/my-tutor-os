@@ -371,6 +371,39 @@ describe("dark sets", () => {
       expect(antd?.token?.colorBgContainer).toBe(roles.surface);
       expect(antd?.token?.colorText).toBe(roles.text);
     });
+
+    it(`${id}: antd dark brand text tokens reach 4.5:1 on dark canvas and surface`, () => {
+      const antd = ANTD_THEMES[id as keyof typeof ANTD_THEMES].dark as unknown as {
+        token: Record<string, string | undefined>;
+        components: Record<string, Record<string, string | undefined>>;
+      };
+      const roles = built(id).dark?.roles ?? {};
+      const textTokens: Array<[string, string | undefined]> = [
+        ["token.colorLink", antd.token.colorLink],
+        ["token.colorLinkHover", antd.token.colorLinkHover],
+        ["token.colorLinkActive", antd.token.colorLinkActive],
+        ["token.colorPrimaryText", antd.token.colorPrimaryText],
+        ["token.colorPrimaryTextHover", antd.token.colorPrimaryTextHover],
+        ["token.colorPrimaryTextActive", antd.token.colorPrimaryTextActive],
+        ["Tabs.itemSelectedColor", antd.components.Tabs?.itemSelectedColor],
+        ["Tabs.itemHoverColor", antd.components.Tabs?.itemHoverColor],
+        ["Tabs.itemActiveColor", antd.components.Tabs?.itemActiveColor],
+        ["Menu.horizontalItemSelectedColor", antd.components.Menu?.horizontalItemSelectedColor],
+        ["Menu.horizontalItemHoverColor", antd.components.Menu?.horizontalItemHoverColor],
+        ["Pagination.itemActiveColor", antd.components.Pagination?.itemActiveColor],
+        ["Pagination.itemActiveColorHover", antd.components.Pagination?.itemActiveColorHover],
+      ];
+      for (const [name, colour] of textTokens) {
+        expect(colour, `${id} ${name} is set in dark`).toMatch(/^#[0-9a-f]{6}$/i);
+        for (const background of ["canvas", "surface"]) {
+          const ratio = contrastRatio(colour as string, roles[background]);
+          expect(ratio, `${id} ${name} on dark ${background}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+      // Pagination's active item text sits on the brandSoft fill, not on canvas or surface.
+      const activePage = antd.components.Pagination?.itemActiveColor as string;
+      expect(contrastRatio(activePage, roles.brandSoft), `${id} Pagination.itemActiveColor on brandSoft`).toBeGreaterThanOrEqual(4.5);
+    });
   }
 });
 

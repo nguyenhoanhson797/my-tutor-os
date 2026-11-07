@@ -166,8 +166,8 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         "colorWarning": "#fbbf24",
         "colorError": "#f87171",
         "colorInfo": "#60a5fa",
-        "colorLink": "#7c3aed",
-        "colorLinkHover": "#6d28d9",
+        "colorLink": "#c4b5fd",
+        "colorLinkHover": "#ddd6fe",
         "borderRadius": 10,
         "borderRadiusLG": 16,
         "borderRadiusSM": 8,
@@ -177,7 +177,11 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         "fontFamily": "var(--font-body), system-ui, sans-serif",
         "fontSize": 14,
         "boxShadow": "0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.18)",
-        "boxShadowSecondary": "0 4px 6px -2px rgba(15, 23, 42, 0.05), 0 12px 24px -6px rgba(15, 23, 42, 0.10)"
+        "boxShadowSecondary": "0 4px 6px -2px rgba(15, 23, 42, 0.05), 0 12px 24px -6px rgba(15, 23, 42, 0.10)",
+        "colorLinkActive": "#c4b5fd",
+        "colorPrimaryText": "#c4b5fd",
+        "colorPrimaryTextHover": "#ddd6fe",
+        "colorPrimaryTextActive": "#c4b5fd"
       },
       "components": {
         "Button": {
@@ -234,9 +238,10 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         },
         "Tabs": {
           "inkBarColor": "#7c3aed",
-          "itemSelectedColor": "#7c3aed",
-          "itemHoverColor": "#6d28d9",
-          "titleFontSize": 14
+          "itemSelectedColor": "#c4b5fd",
+          "itemHoverColor": "#ddd6fe",
+          "titleFontSize": 14,
+          "itemActiveColor": "#c4b5fd"
         },
         "Menu": {
           "itemSelectedBg": "#2e1065",
@@ -244,7 +249,9 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "itemBorderRadius": 10,
           "itemHeight": 40,
           "itemHoverBg": "#1e293b",
-          "itemHoverColor": "#f8fafc"
+          "itemHoverColor": "#f8fafc",
+          "horizontalItemSelectedColor": "#c4b5fd",
+          "horizontalItemHoverColor": "#ddd6fe"
         },
         "Tag": {
           "defaultBg": "#0b1222",
@@ -273,7 +280,9 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "borderRadius": 10
         },
         "Pagination": {
-          "itemActiveBg": "#2e1065"
+          "itemActiveBg": "#2e1065",
+          "itemActiveColor": "#ddd6fe",
+          "itemActiveColorHover": "#ddd6fe"
         },
         "Empty": {
           "colorTextDisabled": "#94a3b8"
@@ -444,8 +453,8 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         "colorWarning": "#fcd34d",
         "colorError": "#fca5a5",
         "colorInfo": "#93c5fd",
-        "colorLink": "#6d28d9",
-        "colorLinkHover": "#5b21b6",
+        "colorLink": "#c4b5fd",
+        "colorLinkHover": "#ffffff",
         "borderRadius": 10,
         "borderRadiusLG": 16,
         "borderRadiusSM": 8,
@@ -455,7 +464,11 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         "fontFamily": "var(--font-body), system-ui, sans-serif",
         "fontSize": 14,
         "boxShadow": "0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.18)",
-        "boxShadowSecondary": "0 4px 6px -2px rgba(15, 23, 42, 0.05), 0 12px 24px -6px rgba(15, 23, 42, 0.10)"
+        "boxShadowSecondary": "0 4px 6px -2px rgba(15, 23, 42, 0.05), 0 12px 24px -6px rgba(15, 23, 42, 0.10)",
+        "colorLinkActive": "#c4b5fd",
+        "colorPrimaryText": "#c4b5fd",
+        "colorPrimaryTextHover": "#ffffff",
+        "colorPrimaryTextActive": "#c4b5fd"
       },
       "components": {
         "Button": {
@@ -512,9 +525,10 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         },
         "Tabs": {
           "inkBarColor": "#6d28d9",
-          "itemSelectedColor": "#6d28d9",
-          "itemHoverColor": "#5b21b6",
-          "titleFontSize": 14
+          "itemSelectedColor": "#c4b5fd",
+          "itemHoverColor": "#ffffff",
+          "titleFontSize": 14,
+          "itemActiveColor": "#c4b5fd"
         },
         "Menu": {
           "itemSelectedBg": "#2e1065",
@@ -522,7 +536,9 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "itemBorderRadius": 10,
           "itemHeight": 40,
           "itemHoverBg": "#1a1a1a",
-          "itemHoverColor": "#ffffff"
+          "itemHoverColor": "#ffffff",
+          "horizontalItemSelectedColor": "#c4b5fd",
+          "horizontalItemHoverColor": "#ffffff"
         },
         "Tag": {
           "defaultBg": "#0a0a0a",
@@ -551,7 +567,9 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "borderRadius": 10
         },
         "Pagination": {
-          "itemActiveBg": "#2e1065"
+          "itemActiveBg": "#2e1065",
+          "itemActiveColor": "#ffffff",
+          "itemActiveColorHover": "#ffffff"
         },
         "Empty": {
           "colorTextDisabled": "#d1d5db"
