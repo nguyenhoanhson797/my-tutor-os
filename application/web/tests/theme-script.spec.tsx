@@ -56,38 +56,47 @@ afterEach(() => {
   document.documentElement.className = "";
 });
 
-// The product is light-only (spec C4): every path applies theme-mytutor and
-// rewrites stale stored preferences, whatever the system or flag says.
+// The product is light-only (spec C4): every path applies the shared theme class and
+// rewrites stale stored preferences, whatever the system or flag says. The default
+// theme is pop; a stored mytutor preference is kept as MyTutorOS.
 describe("ThemeScript single product theme", () => {
-  it("applies mytutor with no stored preference", () => {
+  it("applies pop with no stored preference", () => {
     withProductFlag("1", () => {
       const result = runInlineScript({});
       expect(result.classes).toEqual(["theme-mytutor"]);
-      expect(result.stored).toBe("mytutor");
+      expect(result.stored).toBe("pop");
     });
   });
 
-  it("applies mytutor on a dark-system preference", () => {
+  it("applies pop on a dark-system preference", () => {
     withProductFlag("1", () => {
       const result = runInlineScript({ prefersDark: true });
       expect(result.classes).toEqual(["theme-mytutor"]);
-      expect(result.stored).toBe("mytutor");
+      expect(result.stored).toBe("pop");
     });
   });
 
-  it("rewrites a stored legacy snow preference to mytutor", () => {
+  it("rewrites a stored legacy snow preference to pop", () => {
     withProductFlag("1", () => {
       const result = runInlineScript({ stored: "snow" });
       expect(result.classes).toEqual(["theme-mytutor"]);
+      expect(result.stored).toBe("pop");
+    });
+  });
+
+  it("keeps a stored mytutor preference as MyTutorOS", () => {
+    withProductFlag("1", () => {
+      const result = runInlineScript({ stored: "mytutor" });
+      expect(result.classes).toEqual(["theme-mytutor"]);
       expect(result.stored).toBe("mytutor");
     });
   });
 
-  it("applies mytutor outside product mode too (single-theme app)", () => {
+  it("applies pop outside product mode too (single-theme app)", () => {
     withProductFlag(undefined, () => {
       const result = runInlineScript({ prefersDark: true, stored: "dark" });
       expect(result.classes).toEqual(["theme-mytutor"]);
-      expect(result.stored).toBe("mytutor");
+      expect(result.stored).toBe("pop");
     });
   });
 
@@ -102,12 +111,12 @@ describe("ThemeScript single product theme", () => {
   it("agrees with getSystemTheme() in every mode", () => {
     withProductFlag("1", () => {
       expect(isProductMode()).toBe(true);
-      expect(getSystemTheme()).toBe("mytutor");
+      expect(getSystemTheme()).toBe("pop");
       expect(runInlineScript({}).stored).toBe(getSystemTheme());
     });
     withProductFlag(undefined, () => {
       expect(isProductMode()).toBe(false);
-      expect(getSystemTheme()).toBe("mytutor");
+      expect(getSystemTheme()).toBe("pop");
       expect(runInlineScript({ stored: "glass" }).stored).toBe(getSystemTheme());
     });
   });

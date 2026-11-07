@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { Button } from "antd";
 import { describe, expect, it } from "vitest";
 import { AntdProvider } from "@/shared/antd/AntdProvider";
-import { ROLES } from "@/shared/design/generated/tokens";
+import { ROLES, THEMES } from "@/shared/design/generated/tokens";
 
 function injectedStyles(): string {
   return Array.from(document.querySelectorAll("style"))
@@ -12,7 +12,7 @@ function injectedStyles(): string {
 }
 
 describe("AntdProvider", () => {
-  it("renders an antd Button with the mytutor primary colour", () => {
+  it("renders an antd Button with the default theme's primary colour", () => {
     render(
       <AntdProvider>
         <Button type="primary">Start</Button>
@@ -20,7 +20,8 @@ describe("AntdProvider", () => {
     );
 
     expect(screen.getByRole("button", { name: "Start" })).toBeTruthy();
-    expect(ROLES.brand).toBe("#7c3aed");
+    // The default theme is pop, so ROLES is pop's light set and antd receives its brand.
+    expect(ROLES.brand).toBe(THEMES.pop.roles.brand);
     expect(injectedStyles()).toContain(ROLES.brand.toLowerCase());
   });
 

@@ -62,7 +62,7 @@ function cssBlock(selectorPattern: RegExp): string {
 
 test("the default theme is the generated default", () => {
   assert.equal(tokensJson.defaultTheme, DEFAULT_THEME_ID);
-  assert.equal(DEFAULT_THEME_ID, "mytutor");
+  assert.equal(DEFAULT_THEME_ID, "pop");
   assert.deepEqual([...THEME_IDS], Object.keys(THEMES));
 });
 

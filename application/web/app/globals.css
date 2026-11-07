@@ -423,7 +423,7 @@ video {
 .dt-page-title {
   font-size: 27px;
   /* A UI layout token: see features/ui-layout/{classic,modern}. */
-  font-family: var(--dt-page-title-font, theme("fontFamily.sans"));
+  font-family: var(--dt-page-title-font, var(--font-display));
 }
 
 .dt-page-action,
@@ -528,6 +528,13 @@ video {
     font: inherit;
   }
 
+  /* Headings take the theme's display face; utilities still override per element. */
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+
   summary::-webkit-details-marker {
     display: none;
   }
@@ -545,6 +552,13 @@ video {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+    }
+
+    /* The theme blocks set --control-lift on :root[data-theme] (0,2,0), so a bare
+       :root would lose to them. Same specificity here, later in source, wins. */
+    :root,
+    :root[data-theme] {
+      --control-lift: 0px;
     }
   }
 }
@@ -640,7 +654,7 @@ video {
 
 /* ─── Prose: base ─── */
 .prose {
-  @apply font-serif text-[16px];
+  @apply font-reading text-[16px];
 }
 
 .prose pre {
@@ -713,7 +727,7 @@ video {
 .prose h4,
 .prose h5,
 .prose h6 {
-  @apply font-sans;
+  @apply font-display;
 }
 
 .prose h1 {
@@ -772,13 +786,8 @@ video {
 /* ─── Highlight / Mark ─── */
 .prose mark {
   @apply rounded px-1 py-0.5;
-  background: #fef08a;
-  color: #422006;
-}
-
-.dark .prose mark {
-  background: #854d0e;
-  color: #fef9c3;
+  background: var(--color-warning-soft);
+  color: var(--color-warning-soft-foreground);
 }
 
 /* ─── Subscript / Superscript ─── */
@@ -811,7 +820,7 @@ video {
 /* ─── Links ─── */
 .prose a {
   @apply underline underline-offset-2;
-  color: var(--primary);
+  color: var(--color-brand-text);
 }
 
 /* ─── Lists ─── */

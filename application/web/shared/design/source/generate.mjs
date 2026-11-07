@@ -210,7 +210,7 @@ export const BUILTIN_THEME_SOURCES = ${JSON.stringify(BUILTIN_THEME_JSON, null, 
 export const ROLES = THEMES[DEFAULT_THEME_ID].roles;
 
 /** Default theme values, keyed by CSS custom property (roles, shape and legacy aliases). */
-export const MYTUTOR_TOKENS = THEMES[DEFAULT_THEME_ID].cssVars;
+export const MYTUTOR_TOKENS = THEMES.mytutor.cssVars;
 export type MytutorTokenName = keyof typeof MYTUTOR_TOKENS;
 
 /** Theme-independent scale and layout contract. */

@@ -4,12 +4,12 @@ import { ANTD_THEMES } from "@/shared/design/generated/antd-themes";
 import { DEFAULT_THEME_ID, type ThemeId } from "@/shared/design/generated/tokens";
 
 /**
- * antd theme for the product. Values are generated from the same semantic
- * tokens as the CSS variables (`shared/design/source`), so antd and the app
- * cannot drift. Prefer `antdThemeFor(activeTheme)` over the default export when
- * a ConfigProvider can read the active theme.
+ * MyTutorOS antd theme, pinned to the `mytutor` built-in (not the default, which
+ * is pop). Values are generated from the same semantic tokens as the CSS
+ * variables (`shared/design/source`), so antd and the app cannot drift. Prefer
+ * `antdThemeFor(activeTheme)` when a ConfigProvider can read the active theme.
  */
-export const mytutorAntdTheme: ThemeConfig = ANTD_THEMES[DEFAULT_THEME_ID].light;
+export const mytutorAntdTheme: ThemeConfig = ANTD_THEMES.mytutor.light;
 
 /**
  * Light antd config for a theme. Dark configs are not wired yet (the product is

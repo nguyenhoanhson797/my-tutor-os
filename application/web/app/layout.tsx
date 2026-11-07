@@ -1,5 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Lora } from "next/font/google";
+import {
+  Bricolage_Grotesque,
+  Inter,
+  Lexend,
+  Lora,
+  Nunito,
+  Nunito_Sans,
+} from "next/font/google";
 import "./globals.css";
 import ThemeScript from "@/components/ThemeScript";
 import ToastViewport from "@/components/common/ToastViewport";
@@ -17,6 +24,7 @@ const fontInter = Inter({
   subsets: ["latin", "vietnamese"],
   display: "swap",
   variable: "--font-inter",
+  preload: false,
 });
 
 // Lora remains for the few serif spots still referenced by product pages;
@@ -25,6 +33,42 @@ const fontLora = Lora({
   subsets: ["latin", "vietnamese"],
   display: "swap",
   variable: "--font-lora",
+  preload: false,
+});
+
+// The remaining built-in families (shared/design/themes). Pop uses Lexend and
+// Nunito and Friendly uses Bricolage Grotesque and Nunito Sans. Only Pop's two
+// families are the default, so only they preload; the others load on demand.
+const fontBricolage = Bricolage_Grotesque({
+  subsets: ["latin", "vietnamese"],
+  weight: "variable",
+  display: "swap",
+  variable: "--font-bricolage",
+  preload: false,
+});
+
+const fontNunitoSans = Nunito_Sans({
+  subsets: ["latin", "vietnamese"],
+  weight: "variable",
+  display: "swap",
+  variable: "--font-nunito-sans",
+  preload: false,
+});
+
+const fontLexend = Lexend({
+  subsets: ["latin", "vietnamese"],
+  weight: "variable",
+  display: "swap",
+  variable: "--font-lexend",
+  preload: true,
+});
+
+const fontNunito = Nunito({
+  subsets: ["latin", "vietnamese"],
+  weight: "variable",
+  display: "swap",
+  variable: "--font-nunito",
+  preload: true,
 });
 
 export const viewport: Viewport = { interactiveWidget: "resizes-content" };
@@ -53,7 +97,14 @@ export default function RootLayout({
       lang="en"
       suppressHydrationWarning
       data-scroll-behavior="smooth"
-      className={`${fontInter.variable} ${fontLora.variable}`}
+      className={[
+        fontInter.variable,
+        fontLora.variable,
+        fontBricolage.variable,
+        fontNunitoSans.variable,
+        fontLexend.variable,
+        fontNunito.variable,
+      ].join(" ")}
     >
       <head>
         <ThemeScript />

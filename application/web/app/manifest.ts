@@ -1,7 +1,9 @@
 import type { MetadataRoute } from "next";
-import { DEFAULT_THEME_ID, THEMES } from "@/shared/design/generated/tokens";
+import { THEMES } from "@/shared/design/generated/tokens";
 
-const roles = THEMES[DEFAULT_THEME_ID].roles;
+// The installed app keeps its MyTutorOS brand chrome (name and icons), so its
+// colours are the mytutor set, not whichever theme is the default.
+const roles = THEMES.mytutor.roles;
 
 export default function manifest(): MetadataRoute.Manifest {
   return {

@@ -18,9 +18,10 @@ import { CONTRAST_PAIRS, validateTheme } from "./theme-validate.mjs";
 export { CONTRAST_PAIRS, SEMANTIC_ROLES };
 
 /** Built-in ids in picker order. Each needs a file in shared/design/themes. */
-export const THEME_PICKER_ORDER = ["mytutor", "mytutor-contrast"];
+export const THEME_PICKER_ORDER = ["pop", "mytutor", "friendly", "mytutor-contrast"];
 
-export const DEFAULT_THEME_ID = "mytutor";
+/** Fresh visitors, and stored values that are unknown or legacy, resolve to this. */
+export const DEFAULT_THEME_ID = "pop";
 
 // Not `new URL(relative, import.meta.url)`: under vitest's jsdom environment the
 // global URL constructor is jsdom's and resolves that to an http:// URL.

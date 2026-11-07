@@ -15,7 +15,7 @@ import {
   RADIUS_ROLES,
   SEMANTIC_ROLES,
 } from "./theme-format.mjs";
-import { parseColor } from "./theme-validate.mjs";
+import { contrastRatio, parseColor } from "./theme-validate.mjs";
 
 const ID_RE = /^[a-z][a-z0-9-]{1,39}$/;
 const FORBIDDEN_CSS = ["url(", "@import", ";}", "</style"];
@@ -245,6 +245,37 @@ function withDarkText(config, roles) {
   return { token: { ...config.token, ...overrides.token }, components };
 }
 
+const WHITE = "#ffffff";
+const LABEL_MIN_CONTRAST = 4.5;
+
+/**
+ * Tooltip fill. antd sets tooltip text to white, so the fill must take white at
+ * 4.5:1. `ink` does in every built-in light set and in the MyTutorOS, High
+ * contrast and Friendly dark sets, so those keep it. Pop dark flips `ink` to
+ * near-white, which would put white text on white; it falls back to its dark
+ * surface instead.
+ *
+ * @param {Record<string, string>} roles roles for the mode being compiled
+ * @returns {string} the Tooltip `colorBgSpotlight`
+ */
+function tooltipFill(roles) {
+  return contrastRatio(WHITE, roles.ink) >= LABEL_MIN_CONTRAST ? roles.ink : roles.surfaceMuted;
+}
+
+/**
+ * Primary button label override. antd's label is white. Where white does not
+ * reach 4.5:1 on the brand fill (Pop's pale pink), the label is `brandForeground`.
+ * Otherwise no key is emitted, so MyTutorOS and High contrast output is unchanged.
+ *
+ * @param {Record<string, string>} roles roles for the mode being compiled
+ * @returns {{ primaryColor?: string }}
+ */
+function primaryLabel(roles) {
+  return contrastRatio(WHITE, roles.brand) >= LABEL_MIN_CONTRAST
+    ? {}
+    : { primaryColor: roles.brandForeground };
+}
+
 /**
  * antd ThemeConfig for `mode`, without `algorithm` (added at runtime).
  * Radii come from `shape.radius`; shadows are resolved to concrete colours.
@@ -310,6 +341,7 @@ export function compileAntd(theme, mode) {
         colorPrimary: roles.brand,
         colorPrimaryHover: roles.brandHover,
         colorPrimaryActive: roles.brandStrong,
+        ...primaryLabel(roles),
       },
       Card: {
         borderRadiusLG: radius.card,
@@ -358,7 +390,7 @@ export function compileAntd(theme, mode) {
       Drawer: {},
       Progress: { defaultColor: roles.brand, remainingColor: roles.surfaceMuted },
       Table: { headerBg: roles.surfaceSubtle, borderRadius: ANTD_FIXED_RADIUS },
-      Tooltip: { borderRadius: radius.chip, colorBgSpotlight: roles.ink },
+      Tooltip: { borderRadius: radius.chip, colorBgSpotlight: tooltipFill(roles) },
       Segmented: {
         itemSelectedBg: roles.surface,
         trackBg: roles.surfaceMuted,

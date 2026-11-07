@@ -30,7 +30,10 @@ import { contrastRatio, validateTheme } from "@/shared/design/source/theme-valid
 const webRoot = process.cwd();
 const read = (relative: string) => fs.readFileSync(path.join(webRoot, relative), "utf8");
 
-const BUILT_IN_IDS = ["mytutor", "mytutor-contrast"];
+// Picker order. Every built-in id is checked for JSON validity, dark sets and antd contrast.
+const BUILT_IN_IDS = ["pop", "mytutor", "friendly", "mytutor-contrast"];
+// Only MyTutorOS and High contrast have a captured pre-change baseline to compare against.
+const BASELINE_IDS = ["mytutor", "mytutor-contrast"];
 const BEFORE_CSS = read("tests/fixtures/design-before/tokens.css");
 const GENERATED_CSS = read("shared/design/generated/tokens.css");
 
@@ -192,7 +195,7 @@ describe("built-in theme JSON", () => {
   it("the loader resolves the picker order with no errors", () => {
     expect(BUILTIN_THEME_ERRORS).toEqual([]);
     expect(themes.map(theme => theme.id)).toEqual(BUILT_IN_IDS);
-    expect(DEFAULT_THEME_ID).toBe("mytutor");
+    expect(DEFAULT_THEME_ID).toBe("pop");
   });
 
   it("reports a broken built-in by id and keeps the valid ones", () => {
@@ -201,15 +204,14 @@ describe("built-in theme JSON", () => {
       const broken = JSON.parse(read("shared/design/themes/mytutor.theme.json"));
       broken.roles.brand = "url(https://example.com/x.png)";
       fs.writeFileSync(path.join(dir, "mytutor.theme.json"), JSON.stringify(broken));
-      fs.writeFileSync(
-        path.join(dir, "mytutor-contrast.theme.json"),
-        read("shared/design/themes/mytutor-contrast.theme.json"),
-      );
+      for (const id of ["pop", "friendly", "mytutor-contrast"]) {
+        fs.writeFileSync(path.join(dir, `${id}.theme.json`), read(`shared/design/themes/${id}.theme.json`));
+      }
       const loaded = loadBuiltinThemes({ dir });
       expect(loaded.errors).toEqual([
         "mytutor: roles.brand: must be a colour (#rgb, #rrggbb, #rrggbbaa, rgb(), rgba() or oklch())",
       ]);
-      expect(loaded.themes.map(theme => theme.id)).toEqual(["mytutor-contrast"]);
+      expect(loaded.themes.map(theme => theme.id)).toEqual(["pop", "friendly", "mytutor-contrast"]);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -234,7 +236,7 @@ describe("built-in theme JSON", () => {
 });
 
 describe("generated tokens.css keeps the built-in values", () => {
-  for (const id of BUILT_IN_IDS) {
+  for (const id of BASELINE_IDS) {
     it(`${id}: every role and gradient variable matches the captured baseline`, () => {
       const before = lightBlock(BEFORE_CSS, id);
       const after = lightBlock(GENERATED_CSS, id);
@@ -251,7 +253,7 @@ describe("generated tokens.css keeps the built-in values", () => {
     const raisedShadow = BEFORE_CSS.match(/--shadow-raised: ([^;]+);/)?.[1];
     expect(cardShadow).toBeDefined();
     expect(raisedShadow).toBeDefined();
-    for (const id of BUILT_IN_IDS) {
+    for (const id of BASELINE_IDS) {
       const block = lightBlock(GENERATED_CSS, id);
       expect(block.get("--radius-card")).toBe("16px");
       expect(block.get("--radius-control")).toBe("10px");
@@ -267,7 +269,7 @@ describe("generated tokens.css keeps the built-in values", () => {
     expect(popoverShadow).toBeDefined();
     expect(radiusSm).toBeDefined();
     expect(radius2xl).toBeDefined();
-    for (const id of BUILT_IN_IDS) {
+    for (const id of BASELINE_IDS) {
       const block = lightBlock(GENERATED_CSS, id);
       expect(block.get("--shadow-popover"), `${id} popover`).toBe(popoverShadow);
       expect(block.get("--radius-chip"), `${id} chip = --radius-sm`).toBe(radiusSm);
@@ -279,7 +281,7 @@ describe("generated tokens.css keeps the built-in values", () => {
 describe("generated antd and typed records", () => {
   const beforeAntd = antdFixture(read("tests/fixtures/design-before/antd-themes.ts.txt"));
 
-  for (const id of BUILT_IN_IDS) {
+  for (const id of BASELINE_IDS) {
     it(`ANTD_THEMES.${id}.light equals the baseline except token.fontFamily`, () => {
       const before = structuredClone(beforeAntd[id]);
       const after = structuredClone(ANTD_THEMES[id as keyof typeof ANTD_THEMES].light) as {
@@ -404,16 +406,96 @@ describe("dark sets", () => {
       const activePage = antd.components.Pagination?.itemActiveColor as string;
       expect(contrastRatio(activePage, roles.brandSoft), `${id} Pagination.itemActiveColor on brandSoft`).toBeGreaterThanOrEqual(4.5);
     });
+
+    it(`${id}: tooltip, popover and primary button labels reach 4.5:1 in both modes`, () => {
+      // antd's label colour is white (colorTextLightSolid) unless a component overrides it.
+      // Tooltip text is that white on the Tooltip fill; popover text is colorText on the
+      // elevated surface; primary button text is Button.primaryColor on colorPrimary.
+      for (const mode of ["light", "dark"] as const) {
+        const antd = ANTD_THEMES[id as keyof typeof ANTD_THEMES][mode] as unknown as {
+          token: Record<string, string>;
+          components: Record<string, Record<string, string | undefined>>;
+        };
+        const tooltipFill = antd.components.Tooltip?.colorBgSpotlight as string;
+        expect(contrastRatio("#ffffff", tooltipFill), `${id} ${mode} tooltip`).toBeGreaterThanOrEqual(4.5);
+        expect(
+          contrastRatio(antd.token.colorText, antd.token.colorBgElevated),
+          `${id} ${mode} popover`,
+        ).toBeGreaterThanOrEqual(4.5);
+        const label = antd.components.Button?.primaryColor ?? "#ffffff";
+        expect(
+          contrastRatio(label, antd.token.colorPrimary),
+          `${id} ${mode} primary button`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    });
   }
 });
 
+describe("Pop and Friendly", () => {
+  const source = (id: string) => JSON.parse(read(`shared/design/themes/${id}.theme.json`));
+
+  it("Pop keeps its brand label and brand text readable in both modes", () => {
+    const pop = built("pop");
+    for (const roles of [pop.roles, pop.dark?.roles ?? {}]) {
+      expect(contrastRatio(roles.brandForeground, roles.brand)).toBeGreaterThanOrEqual(4.5);
+      for (const background of ["canvas", "surface"]) {
+        expect(contrastRatio(roles.brandText, roles[background])).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it("Pop is hard-edged: 2px ink control borders, offset shadows, grid pattern, lift 1", () => {
+    const shape = source("pop").shape;
+    expect(shape.radius).toEqual({ chip: 4, control: 6, card: 12, panel: 16 });
+    expect(shape.border.control).toEqual({ width: 2, role: "ink" });
+    expect(shape.border.panel).toEqual({ width: 1, role: "borderSubtle" });
+    expect(shape.shadow.control).toEqual([{ x: 3, y: 3, blur: 0, spread: 0, role: "ink" }]);
+    expect(shape.shadow.card).toEqual([]);
+    expect(shape.controlLift).toBe(1);
+    expect(shape.pagePattern).toEqual({ kind: "grid", role: "tealSoft", opacity: 0.4, size: 100 });
+  });
+
+  it("Friendly is soft: 1px borders, blurred shadows, no lift and no pattern", () => {
+    const shape = source("friendly").shape;
+    expect(shape.radius).toEqual({ chip: 8, control: 12, card: 20, panel: 24 });
+    expect(shape.border.control).toEqual({ width: 1, role: "border" });
+    expect(shape.shadow.card).toEqual([]);
+    expect(shape.shadow.control[0]).toMatchObject({ role: "ink", opacity: 0.1 });
+    expect(shape.controlLift).toBe(0);
+    expect(shape.pagePattern).toEqual({ kind: "none" });
+  });
+
+  it("Pop and Friendly use their mockup font families", () => {
+    expect(THEMES.pop.fonts).toEqual({ display: "Lexend", body: "Nunito", reading: "Nunito" });
+    expect(THEMES.friendly.fonts).toEqual({
+      display: "Bricolage Grotesque",
+      body: "Nunito Sans",
+      reading: "Nunito Sans",
+    });
+  });
+});
+
 describe("font and border wiring", () => {
-  it("next/font variables are --font-inter and --font-lora", () => {
+  it("next/font loads the six theme families as variables, preloading only Lexend and Nunito", () => {
     const layout = read("app/layout.tsx");
-    expect(layout).toContain('variable: "--font-inter"');
-    expect(layout).toContain('variable: "--font-lora"');
+    for (const variable of [
+      "--font-inter",
+      "--font-lora",
+      "--font-bricolage",
+      "--font-nunito-sans",
+      "--font-lexend",
+      "--font-nunito",
+    ]) {
+      expect(layout).toContain(`variable: "${variable}"`);
+    }
     expect(layout).not.toContain('variable: "--font-sans"');
     expect(layout).not.toContain('variable: "--font-serif"');
+    const preloaded = [...layout.matchAll(/(\w+)\(\{([^}]*)\}\)/g)]
+      .filter(match => /preload:\s*true/.test(match[2]))
+      .map(match => match[1])
+      .sort();
+    expect(preloaded).toEqual(["Lexend", "Nunito"]);
   });
 
   it("border-control and border-panel are utilities in globals.css", () => {
@@ -427,6 +509,24 @@ describe("font and border wiring", () => {
     );
     expect(rule("border-panel")).toBe(
       "border: var(--border-width-panel) solid var(--color-border-panel);",
+    );
+  });
+
+  it("headings use the display font and prose uses the reading and display slots", () => {
+    const css = read("app/globals.css");
+    expect(css).toMatch(/\n\s*h1,\s*h2,\s*h3\s*\{\s*font-family:\s*var\(--font-display\);\s*\}/);
+    expect(css).toMatch(/\.prose\s*\{\s*@apply font-reading text-\[16px\];\s*\}/);
+    expect(css).toMatch(/\.prose h1,\s*\.prose h2,\s*\.prose h3,\s*\.prose h4,\s*\.prose h5,\s*\.prose h6\s*\{\s*@apply font-display;\s*\}/);
+    expect(css).toMatch(/\.prose a\s*\{[^}]*color:\s*var\(--color-brand-text\);/);
+    expect(css).not.toContain(".dark .prose mark");
+    expect(css).toMatch(/\.prose mark\s*\{[^}]*var\(--color-warning-soft\)/);
+  });
+
+  it("reduced motion zeroes the control lift at the theme blocks' specificity", () => {
+    const css = read("app/globals.css");
+    // Theme blocks set --control-lift on :root[data-theme] (0,2,0); a bare :root would lose.
+    expect(css).toMatch(
+      /prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?:root,\s*:root\[data-theme\]\s*\{\s*--control-lift:\s*0px;\s*\}/,
     );
   });
 });
