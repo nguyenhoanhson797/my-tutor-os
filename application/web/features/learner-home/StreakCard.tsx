@@ -59,7 +59,7 @@ export function StreakCard({ state }: { state: PanelState<StreakView> }) {
                   }
                   className={`flex h-6 w-6 items-center justify-center rounded-full border ${
                     day.active
-                      ? "border-success bg-success text-[color:var(--color-brand-foreground)]"
+                      ? "border-success bg-success text-[color:var(--color-success-foreground)]"
                       : "border-border bg-card text-transparent"
                   }`}
                 >

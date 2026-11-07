@@ -52,16 +52,16 @@ export function NotificationBell({
         destroyOnHidden
       >
         {error ? (
-          <p role="alert" className="mb-3 text-sm text-[var(--destructive)]">
+          <p role="alert" className="mb-3 text-sm text-destructive">
             {error}
           </p>
         ) : null}
         {loading ? (
-          <p role="status" className="mb-3 text-sm text-[var(--muted-foreground)]">
+          <p role="status" className="mb-3 text-sm text-muted-foreground">
             {t("Loading…")}
           </p>
         ) : items.length === 0 ? (
-          <p className="text-sm text-[var(--muted-foreground)]">{t("No notifications yet.")}</p>
+          <p className="text-sm text-muted-foreground">{t("No notifications yet.")}</p>
         ) : (
           <NotificationList items={items} />
         )}
@@ -73,7 +73,7 @@ export function NotificationBell({
         <Link
           href="/notifications"
           onClick={() => change(false)}
-          className="mt-3 block text-sm font-medium text-[var(--primary)] hover:underline"
+          className="mt-3 block text-sm font-medium text-brand-text hover:underline"
         >
           {t("View all notifications")}
         </Link>

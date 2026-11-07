@@ -41,7 +41,7 @@ export function KnowledgeSnapshot({ state }: { state: PanelState<MasteryTopicVie
       extra={
         <Link
           href="/learn/progress"
-          className="text-[13px] font-medium text-primary hover:underline"
+          className="text-[13px] font-medium text-brand-text hover:underline"
         >
           {t("View details")}
         </Link>
@@ -64,7 +64,7 @@ export function KnowledgeSnapshot({ state }: { state: PanelState<MasteryTopicVie
             return (
               <li
                 key={topic.topic}
-                className="rounded-xl border border-border bg-card px-3 py-2.5"
+                className="rounded-control border border-border bg-card px-3 py-2.5"
               >
                 <div className="flex items-start gap-3">
                   <IconChip tone="info" size="sm">

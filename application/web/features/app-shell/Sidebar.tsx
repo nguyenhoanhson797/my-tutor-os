@@ -63,12 +63,12 @@ function RailRow({
       aria-current={active ? "page" : undefined}
       className={
         active
-          ? "flex h-11 items-center gap-3 rounded-xl bg-primary px-2 text-sm font-semibold text-primary-foreground shadow-sm"
-          : "flex h-11 items-center gap-3 rounded-xl px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-card/70 hover:text-foreground"
+          ? "flex h-11 items-center gap-3 rounded-control bg-primary px-2 text-sm font-semibold text-primary-foreground shadow-control"
+          : "flex h-11 items-center gap-3 rounded-control px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-card/70 hover:text-foreground"
       }
     >
       <span
-        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-control ${
           active ? "bg-primary-foreground/20" : "bg-card text-brand-soft-foreground"
         }`}
       >
@@ -143,8 +143,8 @@ function WorkspaceGroup({
               aria-current={workspace.active ? "true" : undefined}
               className={
                 workspace.active
-                  ? "flex h-9 items-center gap-2.5 rounded-lg bg-card px-3 text-sm font-semibold text-brand-soft-foreground shadow-sm"
-                  : "flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-card/70 hover:text-foreground"
+                  ? "flex h-9 items-center gap-2.5 rounded-control bg-card px-3 text-sm font-semibold text-brand-soft-foreground shadow-control"
+                  : "flex h-9 items-center gap-2.5 rounded-control px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-card/70 hover:text-foreground"
               }
             >
               <Icon size={16} aria-hidden className="shrink-0" />
@@ -161,7 +161,7 @@ function CreatorPromo() {
   const { t } = useTranslation();
   return (
     <div className="mt-6 rounded-card border border-brand-soft-border bg-card p-4 text-foreground">
-      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-soft text-brand-soft-foreground">
+      <span className="flex h-8 w-8 items-center justify-center rounded-control bg-brand-soft text-brand-soft-foreground">
         <Sprout size={17} aria-hidden />
       </span>
       <span className="mt-3 block text-sm font-bold">{t("Build your future")}</span>
@@ -170,7 +170,7 @@ function CreatorPromo() {
       </span>
       <Link
         href="/create?new=1"
-        className="mt-3 inline-flex h-8 items-center rounded-control bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-brand-hover"
+        className="mt-3 inline-flex h-8 items-center rounded-control bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-control transition-colors hover:bg-brand-hover"
       >
         {t("Create course")}
       </Link>

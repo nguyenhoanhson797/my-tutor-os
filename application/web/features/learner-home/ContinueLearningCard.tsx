@@ -17,7 +17,7 @@ import { HomePanel, PanelEmpty, PanelError, PanelLoading } from "./panel";
 import type { EnrollmentSummaryView, PanelState } from "./types";
 
 const primary =
-  "inline-flex h-9 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-[var(--ink)] px-4 text-sm font-semibold text-[var(--ink-foreground)] transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]";
+  "inline-flex h-9 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-ink px-4 text-sm font-semibold text-ink-foreground transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const secondary =
   "inline-flex h-9 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-border bg-card px-4 text-sm font-medium text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -45,7 +45,7 @@ export function ContinueLearningCard({
       {model ? (
         <>
           <div className="flex gap-4">
-            <div className="h-[112px] w-[112px] shrink-0 overflow-hidden rounded-lg border border-border">
+            <div className="h-[112px] w-[112px] shrink-0 overflow-hidden rounded-control border border-border">
               <CoverArt
                 seed={model.enrollment.course_id}
                 title={model.title || t("Your course")}

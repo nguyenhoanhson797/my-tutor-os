@@ -9,12 +9,12 @@ import { Card, type IconChipTone } from "@/shared/ui";
 /** Section glyphs are coloured line icons in the mockup, not tinted chips. */
 const ICON_TONE: Record<IconChipTone, string> = {
   neutral: "text-muted-foreground",
-  info: "text-[var(--color-info)]",
-  success: "text-[var(--color-success)]",
-  warning: "text-[var(--color-warning)]",
-  violet: "text-[var(--color-violet)]",
-  rose: "text-[var(--color-rose)]",
-  teal: "text-[var(--color-teal)]",
+  info: "text-info",
+  success: "text-success",
+  warning: "text-warning",
+  violet: "text-violet",
+  rose: "text-rose",
+  teal: "text-teal",
 };
 
 /** Shared card chrome for the learner home panels. */
@@ -72,7 +72,7 @@ export function PanelEmpty({ message }: { message: string }) {
   // A one-line state, not an illustration: empty panels should not outweigh
   // the panels that carry real work.
   return (
-    <p className="rounded-lg border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">
+    <p className="rounded-card border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">
       {message}
     </p>
   );

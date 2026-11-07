@@ -74,7 +74,7 @@ export function AccountPage() {
         styles={{ body: { padding: 20 } }}
       >
         <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
-          <UserRound size={18} aria-hidden="true" className="text-primary" />
+          <UserRound size={18} aria-hidden="true" className="text-brand-text" />
           {t("Profile")}
         </h2>
         <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
@@ -106,7 +106,7 @@ export function AccountPage() {
         styles={{ body: { padding: 20 } }}
       >
         <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
-          <Brain size={18} aria-hidden="true" className="text-primary" />
+          <Brain size={18} aria-hidden="true" className="text-brand-text" />
           {t("What your agent knows")}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -114,7 +114,7 @@ export function AccountPage() {
         </p>
         <Link
           href="/account/memory"
-          className="mt-3 inline-block text-sm font-semibold text-primary underline underline-offset-4 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="mt-3 inline-block text-sm font-semibold text-brand-text underline underline-offset-4 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {t("Open what your agent knows")}
         </Link>
@@ -122,7 +122,7 @@ export function AccountPage() {
 
       <Card
         variant="outlined"
-        className="mt-4 border-[var(--destructive)]/30 bg-card"
+        className="mt-4 border-destructive/30 bg-card"
         styles={{ body: { padding: 20 } }}
       >
         <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">

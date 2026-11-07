@@ -85,7 +85,7 @@ export function MemoryItem({ text, source, evidence, title, onSave, onDelete }: 
   const label = shortLabel(text);
 
   return (
-    <li className="rounded-xl border border-border bg-card px-4 py-3">
+    <li className="rounded-card border border-border bg-card px-4 py-3">
       <Stack gap={2}>
         <Inline gap={2} wrap>
           <Badge tone={source === "user" ? "info" : "violet"}>

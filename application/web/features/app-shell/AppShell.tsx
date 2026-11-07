@@ -73,7 +73,7 @@ export function AppShell({
 
   return (
     <ShellChromeProvider value={chrome}>
-      <div className="flex h-dvh overflow-hidden bg-[var(--color-canvas)] bg-page-pattern bg-pattern">
+      <div className="flex h-dvh overflow-hidden bg-canvas bg-page-pattern bg-pattern">
         <a
           href="#platform-main"
           className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-30 focus:bg-card focus:p-2 focus:text-foreground"

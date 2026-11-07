@@ -43,7 +43,7 @@ export function RecommendationGrid({
       extra={
         <Link
           href="/discover"
-          className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+          className="inline-flex items-center gap-1 text-sm font-medium text-brand-text hover:underline"
         >
           {t("Explore all courses")}
           <ArrowRight size={15} aria-hidden="true" />
@@ -81,7 +81,7 @@ export function RecommendationGrid({
                   <CoverArt seed={item.seed} title={title} />
                   <Badge
                     tone={item.kind === "review" ? "violet" : "info"}
-                    className="absolute left-2.5 top-2.5 shadow-sm"
+                    className="absolute left-2.5 top-2.5"
                   >
                     {kindLabel}
                   </Badge>

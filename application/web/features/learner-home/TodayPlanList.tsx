@@ -11,7 +11,7 @@ import { PanelEmpty, PanelError, PanelLoading, HomePanel } from "./panel";
 import type { LessonIndex, PanelState, PlanTodayItem } from "./types";
 
 const startClass =
-  "inline-flex h-8 min-w-16 shrink-0 items-center justify-center rounded-control bg-success px-3 text-sm font-semibold text-[color:var(--color-brand-foreground)] transition hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex h-8 min-w-16 shrink-0 items-center justify-center rounded-control bg-success px-3 text-sm font-semibold text-[color:var(--color-success-foreground)] transition hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const startReviewClass =
   "inline-flex h-8 min-w-16 shrink-0 items-center justify-center rounded-control border border-border bg-card px-3 text-sm font-medium text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -37,7 +37,7 @@ export function TodayPlanList({
       extra={
         <Link
           href="/learn/planner"
-          className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+          className="inline-flex items-center gap-1 text-sm font-medium text-brand-text hover:underline"
         >
           {t("View full plan")}
           <ChevronRight size={15} aria-hidden="true" />
@@ -61,7 +61,7 @@ export function TodayPlanList({
             return (
               <li
                 key={row.key}
-                className={`flex items-center gap-3 rounded-xl px-3 py-3 ${
+                className={`flex items-center gap-3 rounded-control px-3 py-3 ${
                   review ? "bg-violet-surface" : "bg-secondary"
                 }`}
               >

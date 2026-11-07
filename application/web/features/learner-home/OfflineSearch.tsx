@@ -19,7 +19,7 @@ const MIN_QUERY_LENGTH = 2;
 
 /** Results read as links: token colour and an underline that is always visible, with a focus ring. */
 const linkClass =
-  "font-medium text-primary underline underline-offset-4 hover:text-brand-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm";
+  "font-medium text-brand-text underline underline-offset-4 hover:text-brand-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-chip";
 
 /**
  * Offline replacement for the agent composer: a note plus a course and lesson

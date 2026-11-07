@@ -27,9 +27,9 @@ export function HomeCards({ dashboard }: { dashboard: HomeDashboard }) {
 
   if (firstRun) {
     return (
-      <section className="mt-6 max-w-2xl rounded-xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-[var(--shadow-card)]">
-        <h2 className="text-lg font-semibold text-[var(--foreground)]">{t("Start learning")}</h2>
-        <p className="mt-2 text-sm text-[var(--muted-foreground)]">
+      <section className="mt-6 max-w-2xl rounded-card border border-border bg-card p-6 shadow-card">
+        <h2 className="text-lg font-semibold text-foreground">{t("Start learning")}</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
           {t(
             "Pick a course that matches your goal, or set a goal and let the planner build the schedule.",
           )}
@@ -37,13 +37,13 @@ export function HomeCards({ dashboard }: { dashboard: HomeDashboard }) {
         <div className="mt-4 flex flex-wrap gap-2">
           <Link
             href="/discover"
-            className="inline-flex h-9 items-center justify-center rounded-lg bg-[var(--primary)] px-4 text-sm font-medium text-[var(--primary-foreground)] transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+            className="inline-flex h-9 items-center justify-center rounded-control bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {t("Browse courses")}
           </Link>
           <Link
             href="/learn/planner"
-            className="inline-flex h-9 items-center justify-center rounded-lg border border-[var(--border)] px-4 text-sm font-medium text-[var(--foreground)] transition hover:bg-[var(--surface-tint)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+            className="inline-flex h-9 items-center justify-center rounded-control border border-border px-4 text-sm font-medium text-foreground transition hover:bg-surface-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {t("Set a learning goal")}
           </Link>

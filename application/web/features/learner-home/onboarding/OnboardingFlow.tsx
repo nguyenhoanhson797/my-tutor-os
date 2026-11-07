@@ -139,7 +139,7 @@ export function OnboardingFlow({
       content: (
         <span>
           {t("That's everything. You can see and change all of this under “What your agent knows”.")}{" "}
-          <Link href="/account/memory" className="font-semibold text-primary underline">
+          <Link href="/account/memory" className="font-semibold text-brand-text underline">
             {t("What your agent knows")}
           </Link>
         </span>
