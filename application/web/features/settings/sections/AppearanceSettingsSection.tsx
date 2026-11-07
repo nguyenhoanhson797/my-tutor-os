@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { CodeBlockThemeId } from "@/components/common/code-block-themes";
@@ -8,8 +9,16 @@ import { CODE_BLOCK_THEME_OPTIONS } from "@/components/common/code-block-themes"
 import { Toggle } from "@/components/settings/Toggle";
 import { useUiSettings } from "@/features/settings/store";
 import { ThemePreviewCard } from "@/components/settings/ThemePreviewCard";
-import { THEMES } from "@/shared/design";
-import { appearanceThemeIds, type Theme } from "@/lib/theme";
+import { SegmentedControl } from "@/shared/ui";
+import { THEMES, themeHasDark } from "@/shared/design";
+import {
+  appearanceThemeIds,
+  resolveMode,
+  subscribeToSystemScheme,
+  systemPrefersDark,
+  type ColorMode,
+  type Theme,
+} from "@/lib/theme";
 import {
   SettingRow,
   SettingSection,
@@ -42,14 +51,27 @@ export default function AppearanceSettingsPage() {
   const { t } = useTranslation();
   const {
     theme,
+    colorMode,
     codeBlockTheme,
     codeBlockShowLineNumbers,
     codeBlockWrapLongLines,
     updateTheme,
+    updateColorMode,
     updateCodeBlockTheme,
     updateCodeBlockShowLineNumbers,
     updateCodeBlockWrapLongLines,
   } = useUiSettings();
+
+  // The OS preference previews Match system, and follows changes while the page is open.
+  const systemDark = useSyncExternalStore(
+    subscribeToSystemScheme,
+    systemPrefersDark,
+    () => false,
+  );
+  // A theme without a dark set always paints light, so the control shows Light for it.
+  // The staged preference is kept, so switching back to a dark theme restores it.
+  const supportsDark = themeHasDark(theme);
+  const shownMode: ColorMode = supportsDark ? colorMode : "light";
 
   // All code-block values come straight from the settings context (backed by
   // AppShellContext, the single source of truth), so the toggles reflect the
@@ -79,9 +101,7 @@ export default function AppearanceSettingsPage() {
 
       <SettingSection
         title={t("Theme")}
-        description={t(
-          "Pick the colour palette and interface style. Each tile previews the theme it applies.",
-        )}
+        description={t("Pick a theme and whether it shows light or dark.")}
       >
         <div className="py-3.5">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -90,17 +110,38 @@ export default function AppearanceSettingsPage() {
                 key={id}
                 theme={id}
                 label={themeLabels[id]}
+                mode={resolveMode(colorMode, id, systemDark)}
                 selected={theme === id}
                 onSelect={updateTheme}
               />
             ))}
           </div>
-          <p className="mt-4 text-[11.5px] leading-relaxed text-muted-foreground/80">
-            {t(
-              "MyTutorOS uses a clean light theme with a blue accent. It is the only theme while the product is in production mode.",
-            )}
-          </p>
         </div>
+
+        <SettingRow
+          title={t("Mode")}
+          control={
+            <SegmentedControl<ColorMode>
+              label={t("Mode")}
+              value={shownMode}
+              onChange={(next) => void updateColorMode(next)}
+              options={[
+                { value: "light", label: t("Light") },
+                { value: "dark", label: t("Dark"), disabled: !supportsDark },
+                {
+                  value: "system",
+                  label: t("Match system"),
+                  disabled: !supportsDark,
+                },
+              ]}
+            />
+          }
+        />
+        {!supportsDark && (
+          <p className="pb-3 text-xs leading-relaxed text-muted-foreground">
+            {t("This theme has no dark version.")}
+          </p>
+        )}
       </SettingSection>
 
       <SettingSection
