@@ -15,9 +15,9 @@ import { TutorDock } from "./TutorDock";
 import { LessonSessionProvider, useLesson } from "./useLessonSession";
 
 const primary =
-  "inline-flex h-9 items-center justify-center rounded-control bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]";
+  "inline-flex h-9 items-center justify-center rounded-control bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const secondary =
-  "inline-flex h-9 items-center justify-center rounded-control border border-border px-4 text-sm font-medium text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]";
+  "inline-flex h-9 items-center justify-center rounded-control border border-border px-4 text-sm font-medium text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /**
  * Until the docked tutor has been reviewed on real lessons, the drawer layout
@@ -117,12 +117,12 @@ export function LessonLayout({ onSwitchMode }: { onSwitchMode?: () => void }) {
       <main className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-6">
         <Link
           href={`/learn/courses/${encodeURIComponent(enrollmentId)}`}
-          className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+          className="inline-flex items-center gap-1.5 text-sm text-brand-text hover:underline"
         >
           <ArrowLeft size={15} aria-hidden="true" />
           {t("Back to course")}
         </Link>
-        <p role="alert" className="mt-4 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+        <p role="alert" className="mt-4 rounded-card bg-destructive-surface p-3 text-sm text-destructive-soft-foreground">
           {t("Lesson could not be loaded.")}
         </p>
       </main>
@@ -134,7 +134,7 @@ export function LessonLayout({ onSwitchMode }: { onSwitchMode?: () => void }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href={`/learn/courses/${encodeURIComponent(enrollmentId)}`}
-          className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+          className="inline-flex items-center gap-1.5 text-sm text-brand-text hover:underline"
         >
           <ArrowLeft size={15} aria-hidden="true" />
           {t("Back to course")}
@@ -180,7 +180,7 @@ export function LessonLayout({ onSwitchMode }: { onSwitchMode?: () => void }) {
               className="flex-1"
               percent={total ? Math.round((done / total) * 100) : 0}
               showInfo={false}
-              strokeColor="var(--primary)"
+              strokeColor="var(--color-brand)"
               aria-label={t("Lesson progress")}
             />
           </div>
@@ -189,7 +189,7 @@ export function LessonLayout({ onSwitchMode }: { onSwitchMode?: () => void }) {
         {(notice || actionError) && (
           <div className="mt-4">
             {notice && !TUTOR_MODE ? (
-              <p role="status" className="text-sm text-[var(--success-foreground)]">
+              <p role="status" className="text-sm text-success">
                 {notice}
               </p>
             ) : null}

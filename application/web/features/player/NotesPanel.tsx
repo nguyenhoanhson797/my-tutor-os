@@ -29,7 +29,7 @@ export function NotesPanel() {
   return (
     <div>
       <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-        <StickyNote size={16} aria-hidden="true" className="text-primary" />
+        <StickyNote size={16} aria-hidden="true" className="text-brand-text" />
         {t("Private notes")}
       </h2>
       <p className="mt-1 text-xs text-muted-foreground">
@@ -43,7 +43,7 @@ export function NotesPanel() {
         aria-label={t("Lesson block")}
         value={selectedBlock}
         onChange={event => selectBlock(event.target.value)}
-        className="mt-1 w-full rounded-control border border-border bg-card p-2 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+        className="mt-1 w-full rounded-control border border-border bg-card p-2 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <option value="">{t("Choose a block")}</option>
         {blocks.map((block, index) => (

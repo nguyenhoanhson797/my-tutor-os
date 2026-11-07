@@ -89,7 +89,7 @@ export function LessonPractice({
             });
             onAnswered?.();
           }}
-          style={{ backgroundColor: "var(--primary)", borderColor: "var(--primary)" }}
+          style={{ backgroundColor: "var(--color-brand)", borderColor: "var(--color-brand)" }}
         >
           {exhausted
             ? t("Attempt limit reached")

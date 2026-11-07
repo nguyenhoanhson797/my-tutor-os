@@ -4,8 +4,8 @@
    messages and cards, a row of chips and a composer. */
 
 .theme {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--color-canvas);
+  color: var(--color-text);
 }
 
 .shell {
@@ -21,8 +21,8 @@
   align-items: center;
   gap: 6px;
   padding: 14px 10px;
-  border-right: 1px solid var(--border);
-  background: var(--card);
+  border-right: 1px solid var(--color-border);
+  background: var(--color-surface);
 }
 
 .railButton {
@@ -32,21 +32,21 @@
   width: 40px;
   height: 40px;
   border: 1px solid transparent;
-  border-radius: 10px;
-  color: var(--muted-foreground);
+  border-radius: var(--radius-control);
+  color: var(--color-text-muted);
   background: transparent;
   transition: color 120ms ease, background 120ms ease;
 }
 .railButton:hover {
-  color: var(--foreground);
-  background: var(--muted);
+  color: var(--color-text);
+  background: var(--color-surface-muted);
 }
 .railButton[aria-current="true"] {
-  color: var(--primary);
-  background: var(--accent);
+  color: var(--color-brand-text);
+  background: var(--color-brand-soft);
 }
 .railButton:focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
 
@@ -67,7 +67,7 @@
   padding: 14px 20px;
 }
 .headerBar {
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--color-border);
 }
 .avatar {
   display: inline-flex;
@@ -76,20 +76,20 @@
   width: 38px;
   height: 38px;
   flex: none;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  color: var(--primary);
-  background: var(--card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  color: var(--color-brand-text);
+  background: var(--color-surface);
 }
 .headerTitle {
   font-size: 15px;
   font-weight: 600;
   line-height: 1.3;
-  color: var(--foreground);
+  color: var(--color-text);
 }
 .headerMeta {
   font-size: 12.5px;
-  color: var(--muted-foreground);
+  color: var(--color-text-muted);
 }
 .headerActions {
   display: flex;
@@ -104,29 +104,29 @@
   gap: 6px;
   height: 34px;
   padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--foreground);
+  color: var(--color-text);
   background: transparent;
 }
 .chip:hover {
-  border-color: var(--primary);
-  color: var(--primary);
+  border-color: var(--color-brand);
+  color: var(--color-brand-text);
 }
 .chip:focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
 .chipPrimary {
   composes: chip;
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--primary-foreground);
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: var(--color-brand-foreground);
 }
 .chipPrimary:hover {
-  color: var(--primary-foreground);
+  color: var(--color-brand-foreground);
   filter: brightness(1.06);
 }
 
@@ -141,22 +141,22 @@
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
-  color: var(--muted-foreground);
+  color: var(--color-text-muted);
 }
 .leadSelect {
   height: 34px;
   min-width: 0;
   max-width: 230px;
   padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   font-size: 12.5px;
   text-overflow: ellipsis;
-  color: var(--foreground);
-  background: var(--card);
+  color: var(--color-text);
+  background: var(--color-surface);
 }
 .leadSelect:focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
 .leadSelect:disabled {
@@ -182,20 +182,20 @@
 .bubble {
   max-width: 78%;
   padding: 13px 16px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   font-size: 14.5px;
   line-height: 1.62;
   white-space: pre-wrap;
 }
 .tutor {
   align-self: flex-start;
-  background: var(--card);
+  background: var(--color-surface);
 }
 .learner {
   align-self: flex-end;
-  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
-  background: var(--card);
+  border-color: color-mix(in srgb, var(--color-brand) 55%, var(--color-border));
+  background: var(--color-surface);
 }
 .openerTitle {
   display: block;
@@ -205,23 +205,23 @@
   display: block;
   margin-top: 4px;
   font-size: 12.5px;
-  color: var(--muted-foreground);
+  color: var(--color-text-muted);
 }
 .remembered {
   margin-top: 8px;
   font-size: 12.5px;
   line-height: 1.5;
-  color: var(--muted-foreground);
+  color: var(--color-text-muted);
 }
 
 /* A section heading of the lesson, as a label between messages. */
 .sectionLabel {
   margin-top: 6px;
   padding-bottom: 4px;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
   font-size: 13px;
   font-weight: 600;
-  color: var(--muted-foreground);
+  color: var(--color-text-muted);
 }
 
 /* A reading block said by the tutor. Unlike a typed reply it holds rich content, so it does
@@ -231,20 +231,20 @@
   min-width: 0;
   max-width: 100%;
   padding: 13px 16px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   font-size: 14.5px;
   line-height: 1.62;
   overflow-wrap: anywhere;
-  background: var(--card);
+  background: var(--color-surface);
 }
 
 /* A card: a question, flashcards, a reflection or the end of the lesson. */
 .blockCard {
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
   padding: 14px 16px 16px;
-  background: var(--card);
+  background: var(--color-surface);
 }
 
 .actions {
@@ -260,28 +260,28 @@
   gap: 6px;
   height: 34px;
   padding: 0 13px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   font-size: 13px;
   font-weight: 600;
-  color: var(--foreground);
+  color: var(--color-text);
   background: transparent;
 }
 .action:hover {
-  border-color: var(--primary);
+  border-color: var(--color-brand);
 }
 .actionPrimary {
   composes: action;
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--primary-foreground);
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: var(--color-brand-foreground);
 }
 .actionPrimary:hover {
   filter: brightness(1.06);
 }
 .action:focus-visible,
 .actionPrimary:focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
 
@@ -292,10 +292,10 @@
 
 .feedback {
   padding: 4px 0 4px 12px;
-  border-left: 3px solid var(--warning);
+  border-left: 3px solid var(--color-warning);
   font-size: 13.5px;
   line-height: 1.6;
-  color: var(--muted-foreground);
+  color: var(--color-text-muted);
 }
 
 .jump {
@@ -308,19 +308,19 @@
   width: 34px;
   height: 34px;
   margin: 0 auto;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  color: var(--foreground);
-  background: var(--card);
-  box-shadow: 0 6px 18px rgb(0 0 0 / 35%);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  color: var(--color-text);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-popover);
 }
 .jump:hover {
-  border-color: var(--primary);
-  color: var(--primary);
+  border-color: var(--color-brand);
+  color: var(--color-brand-text);
 }
 
 .composerBar {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border);
 }
 /* Always in the page, so focus can return here after a step. */
 .chipRow {
@@ -336,9 +336,9 @@
   padding-top: 10px;
 }
 .chipRow:focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--color-focus-ring);
   outline-offset: -2px;
-  border-radius: 10px;
+  border-radius: var(--radius-control);
 }
 .composer {
   display: flex;
@@ -355,17 +355,17 @@
   width: 100%;
   padding: 12px 14px;
   resize: none;
-  border: 1px solid var(--input);
-  border-radius: 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
   font-size: 14px;
-  color: var(--foreground);
-  background: var(--card);
+  color: var(--color-text);
+  background: var(--color-surface);
 }
 .composerInput::placeholder {
-  color: var(--muted-foreground);
+  color: var(--color-text-muted);
 }
 .composerInput:focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--color-focus-ring);
   outline-offset: 1px;
 }
 .send {
@@ -375,16 +375,16 @@
   width: 44px;
   height: 44px;
   flex: none;
-  border: 1px solid var(--primary);
-  border-radius: 999px;
-  color: var(--primary-foreground);
-  background: var(--primary);
+  border: 1px solid var(--color-brand);
+  border-radius: var(--radius-full);
+  color: var(--color-brand-foreground);
+  background: var(--color-brand);
 }
 .send:disabled {
   opacity: 0.4;
 }
 .send:focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
 .offline {
@@ -393,7 +393,7 @@
   margin: 0 auto;
   padding: 10px 20px 12px;
   font-size: 12.5px;
-  color: var(--muted-foreground);
+  color: var(--color-text-muted);
 }
 
 @media (min-width: 900px) {
