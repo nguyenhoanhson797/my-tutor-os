@@ -75,3 +75,87 @@ describe("feature code uses theme-owned radius, shadow and colour classes", () =
     }
   });
 });
+
+describe("raw design patterns: tricky strings", () => {
+  const flagged = (line: string) => RAW_DESIGN_CLASS_PATTERNS.some(pattern => pattern.test(line));
+
+  const MUST_MATCH = [
+    // brand used as text
+    "text-primary",
+    "hover:text-primary",
+    "text-primary/80",
+    "text-[var(--primary)]",
+    "text-[color:var(--primary)]",
+    "text-[var(--color-brand)]",
+    "text-[color:var(--color-brand)]",
+    // white and black with every colour prefix
+    "bg-white",
+    "text-white",
+    "text-black/70",
+    "from-white",
+    "shadow-white",
+    "accent-black",
+    "caret-white",
+    "ring-offset-white",
+    // colour functions beyond rgb
+    "hsl(210 40% 50%)",
+    "hsla(210, 40%, 50%, 0.5)",
+    "oklch(0.7 0.1 200)",
+    "oklab(0.7 0.1 0.1)",
+    "lch(70% 40 200)",
+    // size names and arbitrary forms for radius and shadow, including xs
+    "rounded-xs",
+    "rounded-t-xs",
+    "rounded-(--radius)",
+    "shadow-xs",
+    "shadow-(--shadow-x)",
+    "rounded-[10px]",
+    "shadow-[0_1px_2px_black]",
+    "rounded-sm",
+    "shadow-lg",
+    // colour values, palette and layout-free hex
+    "#fff",
+    "#1a2b3c",
+    "rgba(0, 0, 0, 0.5)",
+    "text-slate-500",
+  ];
+
+  const MUST_NOT_MATCH = [
+    // theme-owned radius and shadow utilities
+    "rounded-control",
+    "rounded-card",
+    "rounded-chip",
+    "rounded-full",
+    "rounded-panel",
+    "shadow-card",
+    "shadow-control",
+    "shadow-raised",
+    "shadow-popover",
+    // CSS properties and named theme shadows are not design classes
+    "box-shadow: var(--shadow-popover);",
+    "drop-shadow-lg",
+    "text-shadow-lg",
+    // theme colour utilities
+    "bg-primary",
+    "text-brand-text",
+    "text-primary-foreground",
+    "text-[var(--color-brand-text)]",
+    "text-[color:var(--color-brand-foreground)]",
+    "bg-blackout",
+    "text-whiteboard",
+    // a selector that starts with a hash but is not a hex colour
+    "#platform-main {",
+  ];
+
+  for (const line of MUST_MATCH) {
+    it(`flags ${line}`, () => {
+      expect(flagged(line)).toBe(true);
+    });
+  }
+
+  for (const line of MUST_NOT_MATCH) {
+    it(`does not flag ${line}`, () => {
+      expect(flagged(line)).toBe(false);
+    });
+  }
+});
