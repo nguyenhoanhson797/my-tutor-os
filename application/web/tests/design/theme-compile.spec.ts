@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  assertSafeCss,
   compileAntd,
   compileShapeVars,
   compileTheme,
@@ -60,10 +61,31 @@ describe("compileShapeVars", () => {
 
   it("maps fonts to the allow-listed variables with fallbacks", () => {
     const vars = compileShapeVars(mytutorBuiltin());
+    expect(vars["--font-display"]).toBe("var(--font-bricolage), system-ui, sans-serif");
     expect(vars["--font-body"]).toBe("var(--font-inter), system-ui, sans-serif");
     expect(vars["--font-reading"]).toBe("var(--font-lora), serif");
     expect(vars["--font-sans"]).toBe("var(--font-body)");
     expect(vars["--font-serif"]).toBe("var(--font-reading)");
+  });
+
+  it("gives only the reading slot a serif fallback for Lora", () => {
+    const base = mytutorBuiltin();
+    const lora = { ...base, fonts: { display: "Lora", body: "Lora", reading: "Lora" } };
+    const vars = compileShapeVars(lora as never);
+    expect(vars["--font-display"]).toBe("var(--font-lora), system-ui, sans-serif");
+    expect(vars["--font-body"]).toBe("var(--font-lora), system-ui, sans-serif");
+    expect(vars["--font-reading"]).toBe("var(--font-lora), serif");
+
+    const sansReading = { ...base, fonts: { display: "Inter", body: "Inter", reading: "Inter" } };
+    expect(compileShapeVars(sansReading as never)["--font-reading"]).toBe(
+      "var(--font-inter), system-ui, sans-serif",
+    );
+  });
+
+  it("throws for a font outside the allow-list reaching the compiler", () => {
+    const base = mytutorBuiltin();
+    const hostile = { ...base, fonts: { ...base.fonts, body: "Comic Sans MS" } };
+    expect(() => compileShapeVars(hostile as never)).toThrow(TypeError);
   });
 
   it("emits the card shadow from literal colours", () => {
@@ -112,6 +134,28 @@ describe("themeCss", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(themeCss(result.theme, { isDefault: false })).toContain("--color-brand: #5b21b6;");
+  });
+});
+
+describe("assertSafeCss", () => {
+  it.each([
+    "a{b:url(x)}",
+    "@import 'x.css';",
+    "@IMPORT 'x.css';",
+    "a{b:c;}",
+    "a{b:c</style>",
+    "a{b:c</STYLE>",
+  ])("throws for forbidden output %s", css => {
+    expect(() => assertSafeCss(css)).toThrow(TypeError);
+  });
+
+  it("accepts ordinary declarations", () => {
+    expect(() => assertSafeCss(":root {\n  --color-brand: #5b21b6;\n}")).not.toThrow();
+  });
+
+  it("refuses a theme id that would break out of the selector", () => {
+    const hostile = { ...mytutorBuiltin(), id: 'a"}body{color:red}:root{' };
+    expect(() => themeCss(hostile as never, { isDefault: false })).toThrow(TypeError);
   });
 });
 

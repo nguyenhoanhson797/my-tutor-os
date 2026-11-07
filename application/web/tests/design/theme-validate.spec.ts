@@ -47,8 +47,22 @@ describe("parseColor", () => {
     "oklch(1 2 3); }",
     "\\75 rl(a)",
     "var(--x)",
+    "rgb(\u00a01, 2, 3)",
+    "rgb(1,\u20092, 3)",
+    "rgb(1, 2, 3)\u00a0",
+    "oklch(0.9\u00a00.1 120)",
+    "oklch(0.9 0.1 " + "9".repeat(400) + ")",
+    "oklch(" + "9".repeat(400) + " 0 0)",
+    "oklch(0.5 0.1 0 / " + "9".repeat(400) + ")",
+    "rgb(" + "9".repeat(400) + ", 0, 0)",
   ])("rejects %s", value => {
     expect(parseColor(value)).toBeNull();
+  });
+
+  it("never returns non-finite channels", () => {
+    for (const value of ["oklch(0.9 0.1 " + "9".repeat(400) + ")", "oklch(0.5 0.1 " + "9".repeat(400) + " / 0.5)"]) {
+      expect(parseColor(value)).toBeNull();
+    }
   });
 
   it("parses hex, rgba and oklch channels", () => {
@@ -76,6 +90,10 @@ describe("contrastRatio", () => {
 
   it("is above 4.5 for brand on white", () => {
     expect(contrastRatio("#7c3aed", "#ffffff")).toBeGreaterThan(4.5);
+  });
+
+  it("throws instead of returning NaN for an overflowing hue", () => {
+    expect(() => contrastRatio("oklch(0.9 0.1 " + "9".repeat(400) + ")", "#ffffff")).toThrow(TypeError);
   });
 
   it("composites alpha over the background", () => {
@@ -146,14 +164,14 @@ describe("validateTheme", () => {
     expectRejected(minimal({ id: "Bad Id" }), "id");
   });
 
-  it("rejects a reserved id", () => {
+  it("rejects a reserved id with the reserved-id message", () => {
     const result = validateTheme(minimal({ id: "pop" }), {
       builtins: builtins(),
       reservedIds: ["pop"],
     });
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.errors.some(error => error.startsWith("id"))).toBe(true);
+    expect(result.errors).toEqual(['id: "pop" is reserved']);
   });
 
   it("rejects a built-in id reused as a custom id", () => {
@@ -204,13 +222,119 @@ describe("validateTheme", () => {
     expect(result.errors.join("\n")).toContain("body text on canvas");
   });
 
-  it("rejects a dark mode that fails contrast", () => {
+  it("rejects a dark mode that fails contrast, naming the dark path and pair", () => {
     const result = validateTheme(
       minimal({ dark: { roles: { canvas: "#ffffff", text: "#fefefe" } } }),
       { builtins: builtins() },
     );
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.errors.join("\n")).toContain("dark");
+    expect(result.errors).toContain("dark.roles: body text on canvas is 1.01:1, needs 4.5:1");
+    expect(result.errors.every(error => error.startsWith("dark.roles:"))).toBe(true);
+  });
+
+  it("rejects an overflowing hue that would otherwise pass as near-invisible text", () => {
+    const result = validateTheme(
+      minimal({ roles: { text: "oklch(0.9 0.1 " + "9".repeat(400) + ")" } }),
+      { builtins: builtins() },
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors).toContain(
+      "roles.text: must be a colour (#rgb, #rrggbb, #rrggbbaa, rgb(), rgba() or oklch())",
+    );
+  });
+
+  it("rejects a non-ASCII space inside a colour", () => {
+    const result = validateTheme(minimal({ roles: { brand: "rgb(\u00a01, 2, 3)" } }), {
+      builtins: builtins(),
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors).toEqual([
+      "roles.brand: must be a colour (#rgb, #rrggbb, #rrggbbaa, rgb(), rgba() or oklch())",
+    ]);
+  });
+
+  it("reports an unevaluable contrast pair as an error, never a silent pass", () => {
+    const base = mytutorBuiltin();
+    base.roles.text = "red";
+    const result = validateTheme(minimal(), { builtins: { mytutor: base } });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors).toContain(
+      "roles: body text on canvas cannot be checked, a colour is not supported",
+    );
+  });
+
+  it("rejects a theme whose id collides with a built-in", () => {
+    const result = validateTheme(minimal({ id: "mytutor" }), { builtins: builtins() });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors).toEqual(['id: "mytutor" is reserved']);
+  });
+});
+
+describe("hostile input", () => {
+  const reject = (overrides: Record<string, unknown>) =>
+    validateTheme(minimal(overrides), { builtins: builtins() });
+
+  it("rejects NaN and Infinity numbers", () => {
+    const nan = reject({ shape: { radius: { card: NaN } } });
+    expect(nan.ok).toBe(false);
+    if (!nan.ok) expect(nan.errors).toEqual(["shape.radius.card: must be a number from 0 to 32"]);
+
+    const infinite = reject({
+      shape: { shadow: { card: [{ x: Infinity, y: 0, blur: 0, color: "#000000" }] } },
+    });
+    expect(infinite.ok).toBe(false);
+    if (!infinite.ok) {
+      expect(infinite.errors).toEqual(["shape.shadow.card[0].x: must be a number from -16 to 16"]);
+    }
+  });
+
+  it("rejects arrays where objects are expected", () => {
+    const roles = reject({ roles: [] });
+    expect(roles.ok).toBe(false);
+    if (!roles.ok) expect(roles.errors).toEqual(["roles: must be an object"]);
+
+    const dark = reject({ dark: [] });
+    expect(dark.ok).toBe(false);
+    if (!dark.ok) expect(dark.errors).toEqual(["dark: must be an object or null"]);
+  });
+
+  it("rejects a constructor key at top level and in roles", () => {
+    const top = reject({ constructor: {} });
+    expect(top.ok).toBe(false);
+    if (!top.ok) expect(top.errors).toEqual(["constructor: unknown key"]);
+
+    const inRoles = reject({ roles: { constructor: "#ffffff" } });
+    expect(inRoles.ok).toBe(false);
+    if (!inRoles.ok) expect(inRoles.errors).toEqual(["roles.constructor: unknown key"]);
+  });
+
+  it.each([5, ["mytutor"], {}, "constructor", "toString"])(
+    "rejects extends %s",
+    value => {
+      const result = reject({ extends: value });
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.errors).toEqual(["extends: must name a built-in theme"]);
+    },
+  );
+
+  it.each([
+    "#fff;}body{color:red}",
+    "@import url(https://x/evil.css)",
+    "\\75 rl(https://x/evil)",
+    "url(https://x)",
+    "expression(alert(1))",
+  ])("rejects a CSS-injection string %s", value => {
+    const result = reject({ roles: { brand: value } });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors).toEqual([
+        "roles.brand: must be a colour (#rgb, #rrggbb, #rrggbbaa, rgb(), rgba() or oklch())",
+      ]);
+    }
   });
 });

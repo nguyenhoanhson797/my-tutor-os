@@ -29,18 +29,22 @@ import {
 
 const UNSIGNED = String.raw`(\d+(?:\.\d+)?|\.\d+)`;
 const SIGNED = String.raw`([+-]?(?:\d+(?:\.\d+)?|\.\d+))`;
+// Only ASCII space and tab are whitespace here. \s would also match U+00A0 and
+// other Unicode spaces, which CSS does not treat as whitespace.
+const WS = String.raw`[ \t]*`;
+const WS1 = String.raw`[ \t]+`;
 const HEX_RE = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const RGB_RE = new RegExp(
-  String.raw`^rgb\(\s*${UNSIGNED}\s*,\s*${UNSIGNED}\s*,\s*${UNSIGNED}\s*\)$`,
+  String.raw`^rgb\(${WS}${UNSIGNED}${WS},${WS}${UNSIGNED}${WS},${WS}${UNSIGNED}${WS}\)$`,
   "i",
 );
 const RGBA_RE = new RegExp(
-  String.raw`^rgba\(\s*${UNSIGNED}\s*,\s*${UNSIGNED}\s*,\s*${UNSIGNED}\s*,\s*${UNSIGNED}\s*\)$`,
+  String.raw`^rgba\(${WS}${UNSIGNED}${WS},${WS}${UNSIGNED}${WS},${WS}${UNSIGNED}${WS},${WS}${UNSIGNED}${WS}\)$`,
   "i",
 );
 // Groups: 1 lightness, 2 "%" marker, 3 chroma, 4 hue, 5 alpha (optional).
 const OKLCH_RE = new RegExp(
-  String.raw`^oklch\(\s*${UNSIGNED}(%?)\s+${UNSIGNED}\s+${SIGNED}(?:\s*\/\s*${UNSIGNED})?\s*\)$`,
+  String.raw`^oklch\(${WS}${UNSIGNED}(%?)${WS1}${UNSIGNED}${WS1}${SIGNED}(?:${WS}\/${WS}${UNSIGNED})?${WS}\)$`,
   "i",
 );
 const ID_RE = /^[a-z][a-z0-9-]{1,39}$/;
@@ -127,29 +131,34 @@ export function parseColor(value) {
   if (typeof value !== "string") return null;
   if (HEX_RE.test(value)) return parseHex(value);
 
+  const finite = colour => (Object.values(colour).every(Number.isFinite) ? colour : null);
+
   let match = RGB_RE.exec(value);
   if (match) {
     const [r, g, b] = [match[1], match[2], match[3]].map(Number);
     if (r > 255 || g > 255 || b > 255) return null;
-    return { r, g, b, a: 1 };
+    return finite({ r, g, b, a: 1 });
   }
 
   match = RGBA_RE.exec(value);
   if (match) {
     const [r, g, b, a] = [match[1], match[2], match[3], match[4]].map(Number);
     if (r > 255 || g > 255 || b > 255 || a > 1) return null;
-    return { r, g, b, a };
+    return finite({ r, g, b, a });
   }
 
   match = OKLCH_RE.exec(value);
   if (match) {
+    // Long digit runs overflow to Infinity; a non-finite hue would make cos/sin
+    // NaN, so every numeric input must be finite before any conversion.
     const lightness = Number(match[1]) / (match[2] ? 100 : 1);
     const chroma = Number(match[3]);
     const hue = Number(match[4]);
     const alpha = match[5] === undefined ? 1 : Number(match[5]);
+    if (!Number.isFinite(hue) || !Number.isFinite(lightness) || !Number.isFinite(chroma)) return null;
     if (lightness > 1 || chroma > 1 || alpha > 1) return null;
     const [r, g, b] = oklchToRgb(lightness, chroma, hue);
-    return { r, g, b, a: alpha };
+    return finite({ r, g, b, a: alpha });
   }
 
   return null;
@@ -600,12 +609,21 @@ export function validateTheme(input, options) {
   const modes = [{ prefix: "roles", roles }];
   if (dark) modes.push({ prefix: "dark.roles", roles: dark.roles });
   for (const mode of modes) {
+    // A mode with missing roles already reports "missing"; skip the pairs rather than
+    // repeat that failure for every pair.
+    if (!ROLE_NAMES.every(name => typeof mode.roles[name] === "string")) continue;
     for (const pair of CONTRAST_PAIRS) {
       const fg = mode.roles[pair.fg];
       const bg = mode.roles[pair.bg];
-      if (!parseColor(fg) || !parseColor(bg)) continue;
+      // An unevaluable pair is an error, never a silent pass: NaN < min is false.
+      if (!parseColor(fg) || !parseColor(bg)) {
+        errors.push(`${mode.prefix}: ${pair.role} cannot be checked, a colour is not supported`);
+        continue;
+      }
       const ratio = contrastRatio(fg, bg);
-      if (ratio < pair.min) {
+      if (!Number.isFinite(ratio)) {
+        errors.push(`${mode.prefix}: ${pair.role} contrast is not a finite number`);
+      } else if (ratio < pair.min) {
         errors.push(`${mode.prefix}: ${pair.role} is ${ratio.toFixed(2)}:1, needs ${pair.min}:1`);
       }
     }

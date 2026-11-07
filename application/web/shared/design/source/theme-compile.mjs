@@ -65,11 +65,15 @@ function roleColor(role, opacity) {
   return `color-mix(in srgb, var(${variable}) ${num(opacity * 100)}%, transparent)`;
 }
 
-function fontStack(family) {
+/**
+ * Font stack for one slot. Only the reading slot falls back to `serif` when its
+ * family is Lora; display and body always fall back to `system-ui, sans-serif`.
+ */
+function fontStack(slot, family) {
   if (typeof family !== "string" || !hasOwn(FONT_FAMILIES, family)) {
     throw new TypeError(`theme compile: font ${JSON.stringify(String(family))} is not allow-listed`);
   }
-  const fallback = family === "Lora" ? "serif" : "system-ui, sans-serif";
+  const fallback = slot === "reading" && family === "Lora" ? "serif" : "system-ui, sans-serif";
   return `var(${FONT_FAMILIES[family]}), ${fallback}`;
 }
 
@@ -122,9 +126,9 @@ function cssLayerColour(layer) {
  */
 export function compileShapeVars(theme) {
   const vars = {};
-  vars["--font-display"] = fontStack(theme.fonts.display);
-  vars["--font-body"] = fontStack(theme.fonts.body);
-  vars["--font-reading"] = fontStack(theme.fonts.reading);
+  vars["--font-display"] = fontStack("display", theme.fonts.display);
+  vars["--font-body"] = fontStack("body", theme.fonts.body);
+  vars["--font-reading"] = fontStack("reading", theme.fonts.reading);
   vars["--font-sans"] = "var(--font-body)";
   vars["--font-serif"] = "var(--font-reading)";
 
@@ -333,7 +337,14 @@ function declarations(vars) {
   return Object.entries(vars).map(([name, value]) => `  ${name}: ${value};`);
 }
 
-function assertSafeCss(css) {
+/**
+ * Throws if CSS text contains a forbidden token (case-insensitive). Defence in
+ * depth: validated input cannot produce these, so this guards the emitter.
+ *
+ * @param {string} css
+ * @returns {void}
+ */
+export function assertSafeCss(css) {
   const lower = css.toLowerCase();
   for (const forbidden of FORBIDDEN_CSS) {
     if (lower.includes(forbidden)) throw new TypeError(`theme compile: output contains ${forbidden}`);
