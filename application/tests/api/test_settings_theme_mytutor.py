@@ -74,6 +74,29 @@ def test_color_mode_dark_is_accepted_and_persisted(client):
     assert json.loads(settings_file.read_text(encoding="utf-8"))["color_mode"] == "dark"
 
 
+def test_ui_update_with_pop_and_other_fields_is_accepted_and_persisted(client):
+    """Mirrors the web settings store sending its full UI slice in one request."""
+    test_client, settings_file = client
+    payload = {
+        "theme": "pop",
+        "color_mode": "dark",
+        "language": "zh",
+        "response_language": "en",
+    }
+
+    response = test_client.put("/api/settings/ui", json=payload)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["theme"] == "pop"
+    assert body["color_mode"] == "dark"
+    assert body["language"] == "zh"
+    stored = json.loads(settings_file.read_text(encoding="utf-8"))
+    assert stored["theme"] == "pop"
+    assert stored["color_mode"] == "dark"
+    assert stored["language"] == "zh"
+
+
 def test_color_mode_outside_light_dark_system_is_rejected_with_422(client):
     test_client, settings_file = client
 

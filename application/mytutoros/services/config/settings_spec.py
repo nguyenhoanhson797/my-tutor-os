@@ -111,9 +111,12 @@ class SettingSpec:
     # Human-readable consequence, surfaced verbatim by the agent alongside the
     # ``effect`` code so the user learns what they still have to do.
     effect_detail: str = ""
-    # Stored values an older install may hold (or that ``previous`` returns after
-    # a change). Apply accepts them so a revert works, but they are never offered
-    # as choices, so the setup agent cannot propose them.
+    # Legacy stored values (for example the backend default ``snow``). They are
+    # never offered as choices, so the setup agent is not shown them. Apply still
+    # accepts them, in either direction: apply cannot tell a revert from a forward
+    # write, and ``previous`` can legitimately be a legacy value, so a revert to it
+    # must work. The consequence is that a legacy id can also be written forward;
+    # the frontend renders every legacy id as Pop. Inert for rows without it.
     legacy_values: tuple[str, ...] = ()
     metadata: dict[str, Any] = field(default_factory=dict)
 

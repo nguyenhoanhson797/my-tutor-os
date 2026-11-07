@@ -174,6 +174,52 @@ async def test_theme_choices_are_the_four_builtins_and_unknown_values_are_refuse
 
 
 @pytest.mark.asyncio
+async def test_a_legacy_theme_is_accepted_as_a_forward_write_but_never_offered(
+    isolated_settings: Path,
+) -> None:
+    """Apply cannot tell a revert from a forward write, so a legacy id is writable.
+
+    The rule exists so a revert to a legacy ``previous`` works. Documented here
+    so the behaviour is pinned rather than accidental: the id is not offered as a
+    choice, but a forward write of it succeeds and is persisted.
+    """
+    from mytutoros.services.settings.interface_settings import get_ui_settings
+
+    offered = {choice.value for choice in setting_specs()["interface.theme"].choices()}
+    assert "dark" not in offered
+
+    first = await apply_setting("interface.theme", "pop")
+    assert first.ok
+
+    forward = await apply_setting("interface.theme", "dark")
+
+    assert forward.ok
+    assert forward.previous == "pop"
+    assert get_ui_settings()["theme"] == "dark"
+
+
+@pytest.mark.asyncio
+async def test_legacy_values_are_inert_on_rows_that_do_not_declare_them(
+    isolated_settings: Path,
+) -> None:
+    """``legacy_values`` is per row: other rows still refuse a legacy-looking value."""
+    from mytutoros.services.settings.interface_settings import get_ui_settings
+
+    assert setting_specs()["interface.color_mode"].legacy_values == ()
+    assert setting_specs()["interface.response_language"].legacy_values == ()
+    assert setting_specs()["document_parsing.engine"].legacy_values == ()
+
+    color = await apply_setting("interface.color_mode", "snow")
+    response = await apply_setting("interface.response_language", "snow")
+    parsing = await apply_setting("document_parsing.engine", "snow")
+
+    assert not color.ok
+    assert not response.ok
+    assert not parsing.ok
+    assert get_ui_settings()["color_mode"] == "light"
+
+
+@pytest.mark.asyncio
 async def test_setup_can_select_malay_reply_language(isolated_settings: Path) -> None:
     from mytutoros.services.settings.interface_settings import get_ui_settings
 
