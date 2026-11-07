@@ -88,9 +88,9 @@ export const COMPONENT_REGISTRY: Record<string, ComponentContract> = {
   SearchField: {
     id: "SearchField",
     category: "atom",
-    version: 1,
+    version: 2,
     description: "Search input with the shell styling and clear affordance.",
-    tokens: ["surface", "border", "text.subtle", "radius.md"],
+    tokens: ["surface", "border", "text.subtle", "radius.control", "shadow.focus"],
     a11y: "Requires a label prop; renders aria-label.",
     status: "stable",
   },
@@ -161,10 +161,10 @@ export const COMPONENT_REGISTRY: Record<string, ComponentContract> = {
   StudioShell: {
     id: "StudioShell",
     category: "shell",
-    version: 1,
+    version: 2,
     description: "Workspace nav plus course tabs and a three-pane builder body.",
     slots: ["nav", "courseHeader", "tabs", "actions", "children"],
-    tokens: ["layout.studioOutlineWidth", "layout.studioCanvasWidth", "layout.studioInspectorWidth"],
+    tokens: ["layout.studioOutlineWidth", "layout.studioCanvasWidth", "layout.studioInspectorWidth", "brand", "brand.hover", "brand.text"],
     status: "experimental",
   },
 };
