@@ -7311,5 +7311,8 @@
   "Theme preview": "Design-Vorschau",
   "Card": "Karte",
   "Muted text": "Gedämpfter Text",
-  "Brand text": "Markentext"
+  "Brand text": "Markentext",
+  "Primary": "Primär",
+  "Ink": "Tinte",
+  "Secondary": "Sekundär"
 }

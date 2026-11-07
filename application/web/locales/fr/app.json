@@ -7315,5 +7315,8 @@
   "Theme preview": "Aperçu du thème",
   "Card": "Carte",
   "Muted text": "Texte atténué",
-  "Brand text": "Texte de marque"
+  "Brand text": "Texte de marque",
+  "Primary": "Principal",
+  "Ink": "Encre",
+  "Secondary": "Secondaire"
 }

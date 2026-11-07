@@ -7311,5 +7311,8 @@
   "Theme preview": "Theme preview",
   "Card": "Card",
   "Muted text": "Muted text",
-  "Brand text": "Brand text"
+  "Brand text": "Brand text",
+  "Primary": "Primary",
+  "Ink": "Ink",
+  "Secondary": "Secondary"
 }

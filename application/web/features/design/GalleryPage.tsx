@@ -94,12 +94,12 @@ function ThemeFrame({ id, mode, label }: { id: string; mode: ResolvedMode; label
           {t(definition.label)} · {mode === "dark" ? t("Dark") : t("Light")}
         </p>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm">Primary</Button>
+          <Button size="sm">{t("Primary")}</Button>
           <Button size="sm" variant="ink">
-            Ink
+            {t("Ink")}
           </Button>
           <Button size="sm" variant="secondary">
-            Secondary
+            {t("Secondary")}
           </Button>
         </div>
         <Card className="space-y-2 p-3">
@@ -108,9 +108,9 @@ function ThemeFrame({ id, mode, label }: { id: string; mode: ResolvedMode; label
           <p className="text-xs font-semibold text-brand-text">{t("Brand text")}</p>
         </Card>
         <div className="flex flex-wrap gap-2">
-          <Badge tone="success">success</Badge>
-          <Badge tone="rose">rose</Badge>
-          <Badge tone="teal">teal</Badge>
+          <Badge tone="success">{t("Success")}</Badge>
+          <Badge tone="rose">{t("Rose")}</Badge>
+          <Badge tone="teal">{t("Teal")}</Badge>
         </div>
       </div>
     </ConfigProvider>

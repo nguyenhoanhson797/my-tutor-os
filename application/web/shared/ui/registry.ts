@@ -36,8 +36,8 @@ export const COMPONENT_REGISTRY: Record<string, ComponentContract> = {
   Button: {
     id: "Button",
     category: "atom",
-    version: 2,
-    description: "antd-backed action with the product variant layer; radius and shadow come from the theme's control role.",
+    version: 3,
+    description: "antd-backed action with the product variant layer; shadow and hover lift come from the theme's control role, radius from antd's size tokens.",
     variants: ["primary", "ink", "secondary", "soft", "success", "start", "danger", "ghost"],
     sizes: ["sm", "md", "lg"],
     tokens: ["brand", "brandForeground", "ink", "teal", "success", "danger", "radius.control", "shadow.control"],
@@ -47,7 +47,7 @@ export const COMPONENT_REGISTRY: Record<string, ComponentContract> = {
   Card: {
     id: "Card",
     category: "molecule",
-    version: 2,
+    version: 3,
     description: "Surface with the theme's card radius, panel border and resting shadow.",
     variants: ["default", "interactive"],
     slots: ["header", "body", "footer"],
@@ -57,7 +57,7 @@ export const COMPONENT_REGISTRY: Record<string, ComponentContract> = {
   Badge: {
     id: "Badge",
     category: "atom",
-    version: 2,
+    version: 3,
     description: "Tinted status pill with a readable foreground token.",
     variants: ["neutral", "info", "success", "warning", "danger", "violet", "rose", "teal"],
     tokens: ["surface", "*-soft", "*-soft-foreground"],
