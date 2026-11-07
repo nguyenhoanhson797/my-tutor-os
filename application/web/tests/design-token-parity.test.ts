@@ -66,6 +66,23 @@ test("the default theme is the generated default", () => {
   assert.deepEqual([...THEME_IDS], Object.keys(THEMES));
 });
 
+test("the CSS default theme is pop: bare :root plus its own data-theme, other themes are not defaults", () => {
+  // The first selector that names data-theme opens the theme section; it must be the default block.
+  const firstThemed = /^[^\n{}]*data-theme[^\n{}]*\{/m.exec(css)?.[0].trim();
+  assert.equal(firstThemed, ':root, :root[data-theme="pop"] {');
+  assert.ok(
+    css.includes(':root[data-mode="dark"]:not([data-theme]), :root[data-theme="pop"][data-mode="dark"] {'),
+    "the default dark block selector is missing",
+  );
+  // mytutor selects by data-theme only; it must not take the bare :root default.
+  assert.ok(css.includes(':root[data-theme="mytutor"] {'), "mytutor block must select by data-theme");
+  assert.doesNotMatch(css, /:root, :root\[data-theme="mytutor"\]/);
+  assert.doesNotMatch(
+    css,
+    /:root\[data-mode="dark"\]:not\(\[data-theme\]\), :root\[data-theme="mytutor"\]/,
+  );
+});
+
 test("every built-in theme ships a dark set", () => {
   for (const id of THEME_IDS) {
     const typed = THEMES[id] as unknown as { hasDark: boolean; dark: unknown };
