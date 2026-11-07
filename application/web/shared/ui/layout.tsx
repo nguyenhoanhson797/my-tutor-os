@@ -139,7 +139,7 @@ const TEXT_TONE = {
   muted: "text-muted-foreground",
   subtle: "text-[color:var(--color-text-subtle)]",
   inverse: "text-[color:var(--color-text-inverse)]",
-  brand: "text-primary",
+  brand: "text-brand-text",
   success: "text-success",
   warning: "text-warning",
   danger: "text-destructive",
@@ -257,7 +257,7 @@ export function Surface({
     <Tag
       className={cn(
         SURFACE[variant],
-        border && "border border-border",
+        border && "border-panel",
         shadow === "card" && "shadow-card",
         shadow === "raised" && "shadow-raised",
         radius !== "none" && RADIUS[radius],

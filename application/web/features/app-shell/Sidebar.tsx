@@ -69,7 +69,7 @@ function RailRow({
     >
       <span
         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
-          active ? "bg-white/20" : "bg-card text-brand-soft-foreground"
+          active ? "bg-primary-foreground/20" : "bg-card text-brand-soft-foreground"
         }`}
       >
         <Icon size={17} strokeWidth={2} aria-hidden />

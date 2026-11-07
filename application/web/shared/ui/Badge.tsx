@@ -30,8 +30,8 @@ const toneClasses: Record<BadgeTone, string> = {
   warning: "bg-warning-surface text-warning-foreground",
   danger: "bg-destructive/10 text-destructive",
   violet: "bg-violet-surface text-violet-foreground",
-  rose: "bg-rose-surface text-rose",
-  teal: "bg-teal-surface text-teal",
+  rose: "bg-rose-surface text-[color:var(--color-rose-soft-foreground)]",
+  teal: "bg-teal-surface text-[color:var(--color-teal-soft-foreground)]",
 };
 
 const dotClasses: Record<BadgeTone, string> = {

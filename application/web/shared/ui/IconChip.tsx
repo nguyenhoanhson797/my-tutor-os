@@ -11,8 +11,8 @@ export interface IconChipProps extends HTMLAttributes<HTMLSpanElement> {
   tone?: IconChipTone;
   size?: "sm" | "md" | "lg";
   /**
-   * Solid saturated fill with a white glyph (the mockup's Content Blocks and
-   * collections rail). Default is the quiet tinted chip.
+   * Solid saturated fill with a glyph in the fill's readable foreground (the
+   * mockup's Content Blocks and collections rail). Default is the quiet tinted chip.
    */
   filled?: boolean;
   children: ReactNode;
@@ -24,13 +24,13 @@ const toneClasses: Record<IconChipTone, string> = {
   success: "bg-success-surface text-success",
   warning: "bg-warning-surface text-warning",
   violet: "bg-violet-surface text-violet",
-  rose: "bg-rose-surface text-rose",
-  teal: "bg-teal-surface text-teal",
+  rose: "bg-rose-surface text-[color:var(--color-rose-soft-foreground)]",
+  teal: "bg-teal-surface text-[color:var(--color-teal-soft-foreground)]",
 };
 
 const filledToneClasses: Record<IconChipTone, string> = {
   neutral: "bg-[var(--color-text-muted)] text-white",
-  info: "bg-[var(--color-brand)] text-white",
+  info: "bg-[var(--color-brand)] text-[color:var(--color-brand-foreground)]",
   success: "bg-[var(--color-success)] text-white",
   warning: "bg-[var(--color-star)] text-white",
   violet: "bg-[var(--color-violet)] text-white",

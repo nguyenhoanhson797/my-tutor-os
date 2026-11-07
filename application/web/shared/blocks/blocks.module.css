@@ -70,7 +70,7 @@
   font-size: 0.9em;
 }
 .blocks a {
-  color: var(--primary);
+  color: var(--color-brand-text);
   text-decoration: underline;
   text-underline-offset: 2px;
   overflow-wrap: anywhere;
@@ -107,7 +107,7 @@
 }
 .blocks button[aria-pressed="true"] {
   background: var(--accent);
-  border-color: var(--primary);
+  border-color: var(--color-brand-text);
   color: var(--accent-foreground);
 }
 .blocks :is(button, input, textarea, a, summary):focus-visible {
@@ -128,8 +128,8 @@
 }
 .option:has(input:checked) {
   background: var(--card);
-  border-color: var(--primary);
-  box-shadow: 0 0 0 1px var(--primary);
+  border-color: var(--color-brand-text);
+  box-shadow: 0 0 0 1px var(--color-brand-text);
 }
 
 /* The legend floats so the panel border does not notch around it. */
@@ -138,7 +138,7 @@
   margin: 0;
   padding: 18px 20px;
   background: var(--accent);
-  border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-brand-text) 45%, transparent);
   border-radius: 14px;
 }
 .quiz legend {
@@ -154,7 +154,7 @@
 .option input {
   width: 18px;
   height: 18px;
-  accent-color: var(--primary);
+  accent-color: var(--color-brand-text);
 }
 
 .callout {
@@ -272,7 +272,7 @@
 .quote {
   margin: 0;
   padding: 4px 0 4px 20px;
-  border-left: 3px solid var(--primary);
+  border-left: 3px solid var(--color-brand-text);
   color: var(--ink);
   font-size: 17px;
   font-style: italic;

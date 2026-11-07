@@ -1,11 +1,11 @@
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
-import { cn } from "./styles";
+import { cn, panelChrome } from "./styles";
 
 /**
- * The single card recipe for the product (mockup 2026-11-04): white surface,
- * 16px radius, hairline border, barely-there shadow. Everything that used to
- * hand-type `rounded-2xl border bg-[var(--card)] …` renders through here.
+ * The single card recipe for the product: surface fill, the theme's card radius,
+ * panel border and resting shadow. Shape comes from the active theme, so a
+ * theme changes every card without any feature code changing.
  */
 export type CardProps = HTMLAttributes<HTMLDivElement> & {
   /** Hover elevation for clickable cards (course cards, quick actions). */
@@ -16,7 +16,8 @@ export function Card({ className, interactive = false, ...props }: CardProps) {
   return (
     <div
       className={cn(
-        "rounded-card border border-border bg-card shadow-card",
+        panelChrome,
+        "bg-card shadow-card",
         interactive &&
           "transition-shadow duration-[var(--motion-base)] hover:shadow-raised",
         className,
@@ -58,7 +59,7 @@ export function CardActionLink({ href, children, withChevron = true, className, 
     <a
       href={href}
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary hover:underline",
+        "inline-flex shrink-0 items-center gap-1 text-sm font-medium text-brand-text hover:underline",
         className,
       )}
       {...props}

@@ -4,7 +4,7 @@ import { forwardRef, type ComponentRef } from "react";
 import { Button as AntdButton, type ButtonProps as AntdButtonProps } from "antd";
 import { Loader2 } from "lucide-react";
 
-import { cn } from "./styles";
+import { cn, controlShape, focusRing } from "./styles";
 
 export type ButtonVariant =
   | "primary"
@@ -86,7 +86,13 @@ export const Button = forwardRef<ComponentRef<typeof AntdButton>, ButtonProps>(
         htmlType={isNativeType ? type : htmlType}
         size={antdSize(size)}
         danger={danger ?? variant === "danger"}
-        className={cn(VARIANT_CLASS[variant], className)}
+        className={cn(
+          // Ghost has no edge or resting shadow; it keeps the radius for its hover fill.
+          variant === "ghost" ? "rounded-control" : controlShape,
+          focusRing,
+          VARIANT_CLASS[variant],
+          className,
+        )}
         disabled={disabled || isLoading}
         loading={
           isLoading

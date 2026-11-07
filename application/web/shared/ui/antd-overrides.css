@@ -3,114 +3,208 @@
  * AntdRegistry emits antd's styles inside the `antd` cascade layer; these rules
  * stay unlayered, so they win over antd defaults without !important. Tailwind
  * utilities are unlayered too and come later, so per-instance classes still win.
+ *
+ * Shape comes from the theme's shape roles (radius, border, shadow). Brand is a
+ * fill only where antd paints a fill. Anything antd colours with colorPrimary as
+ * text or as a stroke uses the brand text role, because the brand fill can be
+ * pale (Pop) and unreadable on a light surface.
  */
 
-  .ant-btn {
-    font-weight: var(--weight-medium);
-    box-shadow: none;
-  }
+/* ---- Shape: every antd control reads the theme's control and panel roles. ---- */
 
-  .mt-btn-ink.ant-btn:not(:disabled) {
-    background: var(--color-ink);
-    border-color: var(--color-ink);
-    color: var(--color-ink-foreground);
-  }
-  .mt-btn-ink.ant-btn:not(:disabled):hover {
-    background: color-mix(in srgb, var(--color-ink) 88%, white);
-    border-color: color-mix(in srgb, var(--color-ink) 88%, white);
-    color: var(--color-ink-foreground);
-  }
+.ant-btn {
+  font-weight: var(--weight-medium);
+  border-radius: var(--radius-control);
+}
+.ant-btn:not(.ant-btn-text):not(.ant-btn-link) {
+  border-width: var(--border-width-control);
+  border-style: solid;
+  border-color: var(--color-border-control);
+  box-shadow: var(--shadow-control);
+}
 
-  .mt-btn-start.ant-btn:not(:disabled) {
-    background: var(--color-teal);
-    border-color: var(--color-teal);
-    color: #ffffff;
-  }
-  .mt-btn-start.ant-btn:not(:disabled):hover {
-    background: color-mix(in srgb, var(--color-teal) 88%, black);
-    border-color: color-mix(in srgb, var(--color-teal) 88%, black);
-    color: #ffffff;
-  }
+.ant-input:not(.ant-input-affix-wrapper .ant-input),
+.ant-input-affix-wrapper,
+.ant-input-number,
+.ant-input-number-affix-wrapper,
+.ant-select-selector,
+.ant-picker {
+  border-width: var(--border-width-control);
+  border-style: solid;
+  border-color: var(--color-border-control);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+}
+.ant-input:not(.ant-input-affix-wrapper .ant-input):hover,
+.ant-input-affix-wrapper:hover,
+.ant-input-number:hover,
+.ant-input-number-affix-wrapper:hover,
+.ant-picker:hover,
+.ant-select:not(.ant-select-disabled):hover .ant-select-selector {
+  border-color: var(--color-border-strong);
+}
+/* Focus rules carry one more class than the hover rules, so focus still shows while hovered. */
+.ant-input:not(.ant-input-affix-wrapper .ant-input):focus,
+.ant-input-affix-wrapper.ant-input-affix-wrapper-focused,
+.ant-input-number.ant-input-number-focused,
+.ant-input-number-affix-wrapper.ant-input-number-affix-wrapper-focused,
+.ant-picker.ant-picker-focused,
+.ant-select.ant-select-focused .ant-select-selector {
+  border-color: var(--color-focus-ring);
+  box-shadow: var(--shadow-focus);
+}
 
-  .mt-btn-success.ant-btn:not(:disabled) {
-    background: var(--color-success);
-    border-color: var(--color-success);
-    color: #ffffff;
-  }
-  .mt-btn-success.ant-btn:not(:disabled):hover {
-    background: color-mix(in srgb, var(--color-success) 88%, black);
-    border-color: color-mix(in srgb, var(--color-success) 88%, black);
-    color: #ffffff;
-  }
+.ant-card {
+  border-width: var(--border-width-panel);
+  border-style: solid;
+  border-color: var(--color-border-panel);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
 
-  .mt-btn-soft.ant-btn:not(:disabled) {
-    background: var(--color-brand-soft);
-    border-color: transparent;
-    color: var(--color-brand-soft-foreground);
-  }
-  .mt-btn-soft.ant-btn:not(:disabled):hover {
-    background: color-mix(in srgb, var(--color-brand-soft) 78%, var(--color-brand));
-    border-color: transparent;
-    color: var(--color-brand-soft-foreground);
-  }
+.ant-modal-content,
+.ant-drawer-content {
+  border-radius: var(--radius-card);
+}
+.ant-modal-content {
+  box-shadow: var(--shadow-popover);
+}
+.ant-dropdown-menu,
+.ant-popover-inner {
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-popover);
+}
 
-  .mt-btn-secondary.ant-btn:not(:disabled) {
-    background: var(--color-surface);
-    border-color: var(--color-border);
-    color: var(--color-text);
-  }
-  .mt-btn-secondary.ant-btn:not(:disabled):hover {
-    background: var(--color-surface-subtle);
-    border-color: var(--color-border-strong);
-    color: var(--color-text);
-  }
+.ant-tabs-tab {
+  font-weight: var(--weight-medium);
+}
 
-  .mt-btn-outline-primary.ant-btn:not(:disabled) {
-    background: var(--color-surface);
-    border-color: var(--color-brand);
-    color: var(--color-brand);
-  }
-  .mt-btn-outline-primary.ant-btn:not(:disabled):hover {
-    background: var(--color-brand-soft);
-    border-color: var(--color-brand-hover);
-    color: var(--color-brand-hover);
-  }
+.ant-table-thead > tr > th {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-semibold);
+}
 
-  .mt-btn-danger.ant-btn:not(:disabled) {
-    background: var(--color-danger);
-    border-color: var(--color-danger);
-    color: #ffffff;
-  }
-  .mt-btn-danger.ant-btn:not(:disabled):hover {
-    background: color-mix(in srgb, var(--color-danger) 88%, black);
-    border-color: color-mix(in srgb, var(--color-danger) 88%, black);
-    color: #ffffff;
-  }
+/* ---- Product button variants. Later than the shape rules, so they set their own edges. ---- */
 
-  .ant-card {
-    border-radius: var(--radius-xl);
-    border-color: var(--color-border);
-    box-shadow: var(--shadow-card);
-  }
+.mt-btn-ink.ant-btn:not(:disabled) {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: var(--color-ink-foreground);
+}
+.mt-btn-ink.ant-btn:not(:disabled):hover {
+  background: color-mix(in srgb, var(--color-ink) 88%, white);
+  border-color: color-mix(in srgb, var(--color-ink) 88%, white);
+  color: var(--color-ink-foreground);
+}
 
-  .ant-input,
-  .ant-input-affix-wrapper,
-  .ant-input-number,
-  .ant-select-selector,
-  .ant-picker {
-    border-radius: var(--radius-md);
-  }
+/*
+ * The solid teal, success and danger fills keep white text: the theme schema
+ * has no foreground role for these fills yet (only brand and ink have one). Add
+ * tealForeground / successForeground / dangerForeground roles to lift this.
+ */
+.mt-btn-start.ant-btn:not(:disabled) {
+  background: var(--color-teal);
+  border-color: var(--color-teal);
+  color: #ffffff;
+}
+.mt-btn-start.ant-btn:not(:disabled):hover {
+  background: color-mix(in srgb, var(--color-teal) 88%, black);
+  border-color: color-mix(in srgb, var(--color-teal) 88%, black);
+  color: #ffffff;
+}
 
-  .ant-tabs-tab {
-    font-weight: var(--weight-medium);
-  }
+.mt-btn-success.ant-btn:not(:disabled) {
+  background: var(--color-success);
+  border-color: var(--color-success);
+  color: #ffffff;
+}
+.mt-btn-success.ant-btn:not(:disabled):hover {
+  background: color-mix(in srgb, var(--color-success) 88%, black);
+  border-color: color-mix(in srgb, var(--color-success) 88%, black);
+  color: #ffffff;
+}
 
-  .ant-table-thead > tr > th {
-    color: var(--color-text-muted);
-    font-weight: var(--weight-semibold);
-  }
+.mt-btn-soft.ant-btn:not(:disabled) {
+  background: var(--color-brand-soft);
+  border-color: transparent;
+  color: var(--color-brand-soft-foreground);
+}
+.mt-btn-soft.ant-btn:not(:disabled):hover {
+  background: color-mix(in srgb, var(--color-brand-soft) 78%, var(--color-brand));
+  border-color: transparent;
+  color: var(--color-brand-soft-foreground);
+}
 
-  .ant-modal-content,
-  .ant-drawer-content {
-    border-radius: var(--radius-xl);
-  }
+.mt-btn-secondary.ant-btn:not(:disabled) {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+.mt-btn-secondary.ant-btn:not(:disabled):hover {
+  background: var(--color-surface-subtle);
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+}
+
+.mt-btn-outline-primary.ant-btn:not(:disabled) {
+  background: var(--color-surface);
+  border-color: var(--color-brand-text);
+  color: var(--color-brand-text);
+}
+.mt-btn-outline-primary.ant-btn:not(:disabled):hover {
+  background: var(--color-brand-soft);
+  border-color: var(--color-brand-text);
+  color: var(--color-brand-text);
+}
+
+.mt-btn-danger.ant-btn:not(:disabled) {
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+  color: #ffffff;
+}
+.mt-btn-danger.ant-btn:not(:disabled):hover {
+  background: color-mix(in srgb, var(--color-danger) 88%, black);
+  border-color: color-mix(in srgb, var(--color-danger) 88%, black);
+  color: #ffffff;
+}
+
+/* ---- Brand glyphs: antd paints these white (colorWhite) on a colorPrimary fill. ---- */
+
+/*
+ * White fails 3:1 on Pop's pale brand (about 1.6:1), so each glyph takes the brand
+ * foreground, which the theme validator keeps at 4.5:1 on the brand fill. Each
+ * selector carries one more class than antd's own (its rules are :where-wrapped),
+ * so the override holds whatever order the stylesheets load in.
+ */
+.ant-checkbox.ant-checkbox-checked::after {
+  border-color: var(--color-brand-foreground);
+}
+.ant-radio-wrapper .ant-radio.ant-radio-checked::after {
+  background-color: var(--color-brand-foreground);
+}
+.ant-switch.ant-switch-checked .ant-switch-handle::before {
+  background-color: var(--color-brand-foreground);
+}
+.ant-radio-group-solid {
+  --ant-radio-button-solid-checked-color: var(--color-brand-foreground);
+}
+
+/* ---- Brand text: antd colours these with colorPrimary, so they use the text role. ---- */
+
+.ant-anchor-link-active > .ant-anchor-link-title,
+.ant-dropdown-menu-item-selected,
+.ant-dropdown-menu-submenu-selected .ant-dropdown-menu-submenu-title,
+.ant-picker-cell-selected .ant-picker-calendar-date .ant-picker-calendar-date-value,
+.ant-card-actions > li > span:hover,
+.ant-card-actions > li > span a:not(.ant-card-btn):hover,
+.ant-list-item-meta-title > a:hover,
+.ant-picker-header-view > button:hover,
+.ant-pagination.ant-pagination-bordered .ant-pagination-prev:hover .ant-pagination-item-link,
+.ant-pagination.ant-pagination-bordered .ant-pagination-next:hover .ant-pagination-item-link,
+.ant-pagination.ant-pagination-bordered .ant-pagination-item:hover:not(.ant-pagination-item-active) a,
+.ant-tree-treenode:not(.ant-tree-treenode-disabled).filter-node .ant-tree-title,
+.ant-tag.ant-tag-checkable:not(.ant-tag-checkable-checked):hover,
+.ant-radio-group:not(.ant-radio-group-solid) .ant-radio-button-wrapper:hover,
+.ant-radio-group:not(.ant-radio-group-solid) .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
+  color: var(--color-brand-text);
+}
