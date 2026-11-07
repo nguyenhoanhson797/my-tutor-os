@@ -1,0 +1,154 @@
+import { describe, expect, it } from "vitest";
+import {
+  compileAntd,
+  compileShapeVars,
+  compileTheme,
+  formatShadow,
+  themeCss,
+} from "@/shared/design/source/theme-compile.mjs";
+import { validateTheme } from "@/shared/design/source/theme-validate.mjs";
+import { mytutorBuiltin } from "./fixtures";
+
+const CARD_SHADOW =
+  "0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.18)";
+
+function darkTheme() {
+  const base = mytutorBuiltin();
+  return {
+    ...base,
+    id: "night-theme",
+    dark: {
+      roles: { ...base.roles, canvas: "#0b1220", surface: "#111827", text: "#f8fafc" },
+      gradients: base.gradients,
+    },
+  };
+}
+
+function gridTheme() {
+  const base = mytutorBuiltin();
+  return {
+    ...base,
+    shape: {
+      ...base.shape,
+      pagePattern: { kind: "grid" as const, role: "tealSoft", opacity: 0.4, size: 100 },
+    },
+  };
+}
+
+describe("formatShadow", () => {
+  it("reproduces the current card shadow exactly", () => {
+    const layers = [
+      { x: 0, y: 1, blur: 2, spread: 0, color: "rgba(15, 23, 42, 0.06)" },
+      { x: 0, y: 8, blur: 20, spread: -12, color: "rgba(15, 23, 42, 0.18)" },
+    ];
+    expect(formatShadow(layers, layer => layer.color ?? "")).toBe(CARD_SHADOW);
+  });
+
+  it("returns none for no layers", () => {
+    expect(formatShadow([], () => "")).toBe("none");
+  });
+});
+
+describe("compileShapeVars", () => {
+  it("builds a grid page pattern from a role and opacity", () => {
+    const vars = compileShapeVars(gridTheme() as never);
+    expect(vars["--page-pattern"].startsWith(
+      "linear-gradient(color-mix(in srgb, var(--color-teal-soft) 40%, transparent) 1px",
+    )).toBe(true);
+    expect(vars["--page-pattern-size"]).toBe("100px");
+  });
+
+  it("maps fonts to the allow-listed variables with fallbacks", () => {
+    const vars = compileShapeVars(mytutorBuiltin());
+    expect(vars["--font-body"]).toBe("var(--font-inter), system-ui, sans-serif");
+    expect(vars["--font-reading"]).toBe("var(--font-lora), serif");
+    expect(vars["--font-sans"]).toBe("var(--font-body)");
+    expect(vars["--font-serif"]).toBe("var(--font-reading)");
+  });
+
+  it("emits the card shadow from literal colours", () => {
+    expect(compileShapeVars(mytutorBuiltin())["--shadow-card"]).toBe(CARD_SHADOW);
+  });
+});
+
+describe("themeCss", () => {
+  it("opens the default light block with the default selectors", () => {
+    const css = themeCss(mytutorBuiltin(), { isDefault: true });
+    expect(css.startsWith(':root, :root[data-theme="mytutor"] {')).toBe(true);
+    expect(css).not.toContain('[data-mode="dark"]');
+  });
+
+  it("adds a dark block only when dark is set", () => {
+    const css = themeCss(darkTheme() as never, { isDefault: false });
+    expect(css.startsWith(':root[data-theme="night-theme"] {')).toBe(true);
+    expect(css).toContain(':root[data-theme="night-theme"][data-mode="dark"] {');
+    expect(css).toContain("color-scheme: dark;");
+  });
+
+  it("prefixes the default dark block with the unthemed selector", () => {
+    const css = themeCss(darkTheme() as never, { isDefault: true });
+    expect(css).toContain(
+      ':root[data-mode="dark"]:not([data-theme]), :root[data-theme="night-theme"][data-mode="dark"] {',
+    );
+  });
+
+  it("never emits url(, @import, ;} or </style", () => {
+    for (const css of [
+      themeCss(mytutorBuiltin(), { isDefault: true }),
+      themeCss(darkTheme() as never, { isDefault: true }),
+      themeCss(gridTheme() as never, { isDefault: false }),
+    ]) {
+      for (const forbidden of ["url(", "@import", ";}", "</style"]) {
+        expect(css).not.toContain(forbidden);
+      }
+    }
+  });
+
+  it("emits CSS for a validated theme", () => {
+    const result = validateTheme(
+      { schemaVersion: 1, id: "test-theme", label: "T", description: "d", extends: "mytutor", roles: { brand: "#5b21b6" } },
+      { builtins: { mytutor: mytutorBuiltin() } },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(themeCss(result.theme, { isDefault: false })).toContain("--color-brand: #5b21b6;");
+  });
+});
+
+describe("compileTheme and compileAntd", () => {
+  it("reports the colour scheme for each mode", () => {
+    expect(compileTheme(darkTheme() as never, "dark").colorScheme).toBe("dark");
+    expect(compileTheme(mytutorBuiltin(), "light").colorScheme).toBe("light");
+  });
+
+  it("maps radii from the shape roles", () => {
+    const antd = compileAntd(mytutorBuiltin(), "light") as {
+      token: Record<string, unknown>;
+      components: Record<string, Record<string, unknown>>;
+    };
+    expect(antd.token.borderRadius).toBe(10);
+    expect(antd.token.borderRadiusLG).toBe(16);
+    expect(antd.token.borderRadiusSM).toBe(8);
+    expect(antd.token.boxShadow).toBe(CARD_SHADOW);
+    expect(antd.token.fontFamily).toBe("var(--font-body), system-ui, sans-serif");
+    expect(antd.components.Card?.borderRadiusLG).toBe(16);
+    expect(antd.components.Button?.borderRadiusLG).toBe(12);
+    expect(antd).not.toHaveProperty("algorithm");
+  });
+
+  it("resolves shadows to concrete colours for the dark mode", () => {
+    const base = mytutorBuiltin();
+    const theme = {
+      ...darkTheme(),
+      shape: {
+        ...base.shape,
+        shadow: {
+          ...base.shape.shadow,
+          card: [{ x: 0, y: 1, blur: 2, spread: 0, role: "surface", opacity: 0.5 }],
+        },
+      },
+    };
+    const antd = compileAntd(theme as never, "dark") as { token: Record<string, unknown> };
+    expect(antd.token.boxShadow).toBe("0 1px 2px rgba(17, 24, 39, 0.5)");
+  });
+});

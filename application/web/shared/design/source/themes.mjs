@@ -9,7 +9,13 @@
  * Nothing in feature code needs to change.
  */
 
-/** Role name -> CSS custom property. Order is the declaration order. */
+/**
+ * Role name -> CSS custom property used by generate.mjs today. Transitional:
+ * the canonical role vocabulary (with brandText, without gradient roles) lives in
+ * theme-format.mjs and the canonical CONTRAST_PAIRS in theme-validate.mjs. This
+ * list stays until the generated tokens move to the theme format, so the current
+ * generated output does not change.
+ */
 export const SEMANTIC_ROLES = {
   canvas: "--color-canvas",
   surface: "--color-surface",

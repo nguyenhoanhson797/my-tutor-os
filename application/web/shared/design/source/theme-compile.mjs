@@ -1,0 +1,374 @@
+/**
+ * Theme compiler: turns a validated ResolvedTheme (theme-validate.mjs) into CSS
+ * custom properties, antd ThemeConfig objects and theme CSS blocks. Pure
+ * functions, no IO, plain ESM, dependency-free.
+ *
+ * Every colour that reaches output is re-checked with parseColor, and every
+ * theme id that reaches a selector is re-checked against the id grammar, so the
+ * compiler stays safe even if it is handed an unvalidated object.
+ */
+
+import {
+  BORDER_ROLES,
+  FONT_FAMILIES,
+  PATTERN_KINDS,
+  RADIUS_ROLES,
+  SEMANTIC_ROLES,
+} from "./theme-format.mjs";
+import { parseColor } from "./theme-validate.mjs";
+
+const ID_RE = /^[a-z][a-z0-9-]{1,39}$/;
+const FORBIDDEN_CSS = ["url(", "@import", ";}", "</style"];
+
+/** Shadow role -> CSS custom property. */
+const SHADOW_VARS = Object.freeze({
+  control: "--shadow-control",
+  controlHover: "--shadow-control-hover",
+  controlActive: "--shadow-control-active",
+  card: "--shadow-card",
+  raised: "--shadow-raised",
+  popover: "--shadow-popover",
+});
+
+function hasOwn(object, key) {
+  return Object.hasOwn(object, key);
+}
+
+/** Formats a number for CSS without exponent notation (values are bounded). */
+function num(value) {
+  return String(Number(value.toFixed(4)));
+}
+
+/** Lengths: 0 prints as `0`, anything else as `<n>px`. */
+function length(value) {
+  return value === 0 ? "0" : `${num(value)}px`;
+}
+
+function safeColour(value) {
+  if (typeof value !== "string" || !parseColor(value)) {
+    throw new TypeError(`theme compile: refusing unsupported colour ${JSON.stringify(String(value))}`);
+  }
+  return value;
+}
+
+function roleVar(role) {
+  if (typeof role !== "string" || !hasOwn(SEMANTIC_ROLES, role)) {
+    throw new TypeError(`theme compile: unknown role ${JSON.stringify(String(role))}`);
+  }
+  return SEMANTIC_ROLES[role];
+}
+
+/** A role colour, optionally faded: `var(<role>)` or a colour-mix with transparent. */
+function roleColor(role, opacity) {
+  const variable = roleVar(role);
+  if (opacity === undefined) return `var(${variable})`;
+  return `color-mix(in srgb, var(${variable}) ${num(opacity * 100)}%, transparent)`;
+}
+
+function fontStack(family) {
+  if (typeof family !== "string" || !hasOwn(FONT_FAMILIES, family)) {
+    throw new TypeError(`theme compile: font ${JSON.stringify(String(family))} is not allow-listed`);
+  }
+  const fallback = family === "Lora" ? "serif" : "system-ui, sans-serif";
+  return `var(${FONT_FAMILIES[family]}), ${fallback}`;
+}
+
+function gradientCss(gradient) {
+  const stops = gradient.stops.map(stop => `${safeColour(stop.color)} ${num(stop.at)}%`);
+  return `linear-gradient(${num(gradient.angle)}deg, ${stops.join(", ")})`;
+}
+
+function modeSource(theme, mode) {
+  if (mode === "light") return { roles: theme.roles, gradients: theme.gradients };
+  if (mode === "dark") {
+    if (!theme.dark) throw new Error(`theme "${theme.id}" has no dark mode`);
+    return theme.dark;
+  }
+  throw new TypeError(`theme compile: unknown mode ${JSON.stringify(String(mode))}`);
+}
+
+/**
+ * Renders a list of shadow layers as a CSS box-shadow value.
+ * Layer form: `x y blur [spread] color`; 0 prints as `0`, spread is omitted
+ * when 0, layers are joined with `", "`. An empty list is `none`.
+ *
+ * @param {import("./theme-format.mjs").ShadowLayer[]} layers
+ * @param {(layer: import("./theme-format.mjs").ShadowLayer) => string} resolveColor
+ * @returns {string}
+ */
+export function formatShadow(layers, resolveColor) {
+  if (layers.length === 0) return "none";
+  return layers
+    .map(layer => {
+      const parts = [length(layer.x), length(layer.y), length(layer.blur)];
+      const spread = layer.spread ?? 0;
+      if (spread !== 0) parts.push(length(spread));
+      parts.push(resolveColor(layer));
+      return parts.join(" ");
+    })
+    .join(", ");
+}
+
+function cssLayerColour(layer) {
+  return layer.role !== undefined ? roleColor(layer.role, layer.opacity) : safeColour(layer.color);
+}
+
+/**
+ * Mode-independent variables: font stacks, radii, borders, shadows, control
+ * lift and the page pattern.
+ *
+ * @param {object} theme ResolvedTheme
+ * @returns {Record<string, string>}
+ */
+export function compileShapeVars(theme) {
+  const vars = {};
+  vars["--font-display"] = fontStack(theme.fonts.display);
+  vars["--font-body"] = fontStack(theme.fonts.body);
+  vars["--font-reading"] = fontStack(theme.fonts.reading);
+  vars["--font-sans"] = "var(--font-body)";
+  vars["--font-serif"] = "var(--font-reading)";
+
+  for (const role of RADIUS_ROLES) {
+    vars[`--radius-${role}`] = length(theme.shape.radius[role]);
+  }
+  for (const role of BORDER_ROLES) {
+    const border = theme.shape.border[role];
+    vars[`--border-width-${role}`] = length(border.width);
+    vars[`--color-border-${role}`] = `var(${roleVar(border.role)})`;
+  }
+  for (const [role, variable] of Object.entries(SHADOW_VARS)) {
+    vars[variable] = formatShadow(theme.shape.shadow[role], cssLayerColour);
+  }
+
+  vars["--control-lift"] = length(theme.shape.controlLift);
+
+  const pattern = theme.shape.pagePattern;
+  if (!PATTERN_KINDS.includes(pattern.kind)) {
+    throw new TypeError(`theme compile: unknown pattern kind ${JSON.stringify(String(pattern.kind))}`);
+  }
+  if (pattern.kind === "none") {
+    vars["--page-pattern"] = "none";
+  } else {
+    const colour = roleColor(pattern.role, pattern.opacity);
+    vars["--page-pattern"] =
+      pattern.kind === "grid"
+        ? `linear-gradient(${colour} 1px, transparent 1px), linear-gradient(90deg, ${colour} 1px, transparent 1px)`
+        : `radial-gradient(${colour} 1px, transparent 1px)`;
+  }
+  vars["--page-pattern-size"] = pattern.size === undefined ? "0" : length(pattern.size);
+
+  return vars;
+}
+
+/**
+ * Mode-dependent variables: every semantic role for `mode`, plus the hero and
+ * brand gradients.
+ *
+ * @param {object} theme ResolvedTheme
+ * @param {"light" | "dark"} mode
+ * @returns {Record<string, string>}
+ */
+export function compileModeVars(theme, mode) {
+  const source = modeSource(theme, mode);
+  const vars = {};
+  for (const [role, variable] of Object.entries(SEMANTIC_ROLES)) {
+    vars[variable] = safeColour(source.roles[role]);
+  }
+  vars["--gradient-hero"] = gradientCss(source.gradients.hero);
+  vars["--gradient-brand"] = gradientCss(source.gradients.brand);
+  return vars;
+}
+
+/** A role colour as a concrete value for antd, which cannot read CSS variables. */
+function concreteColour(value, opacity) {
+  const colour = safeColour(value);
+  if (opacity === undefined) return colour;
+  const parsed = parseColor(colour);
+  const alpha = parsed.a * opacity;
+  return `rgba(${Math.round(parsed.r)}, ${Math.round(parsed.g)}, ${Math.round(parsed.b)}, ${num(alpha)})`;
+}
+
+/**
+ * antd ThemeConfig for `mode`, without `algorithm` (added at runtime).
+ * Radii come from `shape.radius`; shadows are resolved to concrete colours.
+ *
+ * @param {object} theme ResolvedTheme
+ * @param {"light" | "dark"} mode
+ * @returns {{ token: object, components: object }}
+ */
+export function compileAntd(theme, mode) {
+  const { roles } = modeSource(theme, mode);
+  const radius = theme.shape.radius;
+  const shadow = name =>
+    formatShadow(theme.shape.shadow[name], layer =>
+      layer.role !== undefined
+        ? concreteColour(roles[layer.role], layer.opacity)
+        : safeColour(layer.color),
+    );
+
+  return {
+    token: {
+      colorPrimary: roles.brand,
+      colorPrimaryHover: roles.brandHover,
+      colorPrimaryActive: roles.brandStrong,
+      colorText: roles.text,
+      colorTextSecondary: roles.textMuted,
+      colorTextTertiary: roles.textSubtle,
+      colorTextQuaternary: roles.textSubtle,
+      colorBgLayout: roles.canvas,
+      colorBgContainer: roles.surface,
+      colorBgElevated: roles.surfaceRaised,
+      colorBorder: roles.border,
+      colorBorderSecondary: roles.borderSubtle,
+      colorSuccess: roles.success,
+      colorWarning: roles.warning,
+      colorError: roles.danger,
+      colorInfo: roles.info,
+      colorLink: roles.brand,
+      colorLinkHover: roles.brandHover,
+      borderRadius: radius.control,
+      borderRadiusLG: radius.card,
+      borderRadiusSM: radius.chip,
+      controlHeight: 36,
+      controlHeightSM: 32,
+      controlHeightLG: 44,
+      fontFamily: "var(--font-body), system-ui, sans-serif",
+      fontSize: 14,
+      boxShadow: shadow("card"),
+      boxShadowSecondary: shadow("raised"),
+    },
+    components: {
+      Button: {
+        controlHeight: 36,
+        controlHeightSM: 32,
+        controlHeightLG: 44,
+        borderRadius: radius.control,
+        borderRadiusSM: radius.chip,
+        borderRadiusLG: radius.panel,
+        fontWeight: 500,
+        primaryShadow: "none",
+        defaultShadow: "none",
+        dangerShadow: "none",
+        colorPrimary: roles.brand,
+        colorPrimaryHover: roles.brandHover,
+        colorPrimaryActive: roles.brandStrong,
+      },
+      Card: {
+        borderRadiusLG: radius.card,
+        paddingLG: 24,
+        colorBorderSecondary: roles.borderSubtle,
+        headerFontSize: 16,
+        headerHeight: 48,
+      },
+      Checkbox: { borderRadiusSM: 4, colorPrimary: roles.brand },
+      Radio: { colorPrimary: roles.brand },
+      Switch: { colorPrimary: roles.brand },
+      Input: {
+        controlHeight: 36,
+        activeBorderColor: roles.brand,
+        hoverBorderColor: roles.borderStrong,
+        activeShadow: `0 0 0 3px ${roles.brandSoft}`,
+      },
+      InputNumber: {
+        controlHeight: 36,
+        activeBorderColor: roles.brand,
+        hoverBorderColor: roles.borderStrong,
+        activeShadow: `0 0 0 3px ${roles.brandSoft}`,
+      },
+      Select: {
+        controlHeight: 36,
+        optionSelectedBg: roles.brandSoft,
+        borderRadius: radius.control,
+      },
+      DatePicker: { controlHeight: 36 },
+      Tabs: {
+        inkBarColor: roles.brand,
+        itemSelectedColor: roles.brand,
+        itemHoverColor: roles.brandHover,
+        titleFontSize: 14,
+      },
+      Menu: {
+        itemSelectedBg: roles.brandSoft,
+        itemSelectedColor: roles.brandSoftForeground,
+        itemBorderRadius: radius.control,
+        itemHeight: 40,
+        itemHoverBg: roles.surfaceMuted,
+        itemHoverColor: roles.text,
+      },
+      Tag: { defaultBg: roles.surfaceSubtle, borderRadiusSM: 999 },
+      Modal: { borderRadiusLG: radius.card, titleFontSize: 17 },
+      Drawer: {},
+      Progress: { defaultColor: roles.brand, remainingColor: roles.surfaceMuted },
+      Table: { headerBg: roles.surfaceSubtle, borderRadius: radius.panel },
+      Tooltip: { borderRadius: radius.chip, colorBgSpotlight: roles.ink },
+      Segmented: {
+        itemSelectedBg: roles.surface,
+        trackBg: roles.surfaceMuted,
+        borderRadius: radius.control,
+      },
+      Pagination: { itemActiveBg: roles.brandSoft },
+      Empty: { colorTextDisabled: roles.textSubtle },
+      Alert: { borderRadiusLG: radius.panel },
+      Avatar: { borderRadius: 999 },
+    },
+  };
+}
+
+/**
+ * Shape plus mode variables, the antd config and the colour scheme for `mode`.
+ *
+ * @param {object} theme ResolvedTheme
+ * @param {"light" | "dark"} mode
+ * @returns {{ cssVars: Record<string, string>, antdConfig: object, colorScheme: "light" | "dark" }}
+ */
+export function compileTheme(theme, mode) {
+  return {
+    cssVars: { ...compileShapeVars(theme), ...compileModeVars(theme, mode) },
+    antdConfig: compileAntd(theme, mode),
+    colorScheme: mode,
+  };
+}
+
+function declarations(vars) {
+  return Object.entries(vars).map(([name, value]) => `  ${name}: ${value};`);
+}
+
+function assertSafeCss(css) {
+  const lower = css.toLowerCase();
+  for (const forbidden of FORBIDDEN_CSS) {
+    if (lower.includes(forbidden)) throw new TypeError(`theme compile: output contains ${forbidden}`);
+  }
+}
+
+/**
+ * CSS for one theme. The light block carries `color-scheme`, shape variables
+ * and light mode variables. A dark block (only when `dark` is set) carries
+ * `color-scheme: dark` and dark mode variables. For the default theme the
+ * selectors also match an unthemed document.
+ *
+ * @param {object} theme ResolvedTheme
+ * @param {{ isDefault: boolean }} options
+ * @returns {string}
+ */
+export function themeCss(theme, { isDefault }) {
+  if (!ID_RE.test(theme.id)) throw new TypeError(`theme compile: invalid theme id`);
+  const id = theme.id;
+  const lightSelector = isDefault
+    ? `:root, :root[data-theme="${id}"]`
+    : `:root[data-theme="${id}"]`;
+  const lines = [
+    `${lightSelector} {`,
+    "  color-scheme: light;",
+    ...declarations({ ...compileShapeVars(theme), ...compileModeVars(theme, "light") }),
+    "}",
+  ];
+  if (theme.dark) {
+    const darkSelector = isDefault
+      ? `:root[data-mode="dark"]:not([data-theme]), :root[data-theme="${id}"][data-mode="dark"]`
+      : `:root[data-theme="${id}"][data-mode="dark"]`;
+    lines.push("", `${darkSelector} {`, "  color-scheme: dark;", ...declarations(compileModeVars(theme, "dark")), "}");
+  }
+  const css = lines.join("\n");
+  assertSafeCss(css);
+  return css;
+}
