@@ -56,14 +56,22 @@ const ThemeContext = createContext<ThemeContextValue>({
 
 const noop = () => undefined;
 
-/** Listens for OS colour-scheme changes. Returns the unsubscribe function. */
+/**
+ * Listens for OS colour-scheme changes. Returns the unsubscribe function.
+ * Safari before 14 has no MediaQueryList.addEventListener, only the deprecated
+ * addListener pair, so that pair is the fallback.
+ */
 function subscribeToSystemScheme(listener: () => void): () => void {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
     return noop;
   }
   const query = window.matchMedia(SYSTEM_DARK_QUERY);
-  query.addEventListener("change", listener);
-  return () => query.removeEventListener("change", listener);
+  if (typeof query.addEventListener === "function") {
+    query.addEventListener("change", listener);
+    return () => query.removeEventListener("change", listener);
+  }
+  query.addListener(listener);
+  return () => query.removeListener(listener);
 }
 
 /**

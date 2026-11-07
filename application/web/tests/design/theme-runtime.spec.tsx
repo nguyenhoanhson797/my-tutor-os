@@ -27,20 +27,29 @@ function runtimeTheme(id: string, overrides: Record<string, unknown> = {}) {
 }
 
 // A controllable prefers-color-scheme query that records its change listeners.
-function mockSystemScheme(initialDark: boolean) {
+// `legacy` models Safari before 14, which has only addListener/removeListener.
+function mockSystemScheme(initialDark: boolean, { legacy = false } = {}) {
   let dark = initialDark;
   const listeners = new Set<(event: { matches: boolean }) => void>();
+  const subscribe = (listener: (event: { matches: boolean }) => void) => {
+    listeners.add(listener);
+  };
+  const unsubscribe = (listener: (event: { matches: boolean }) => void) => {
+    listeners.delete(listener);
+  };
   const query = {
     get matches() {
       return dark;
     },
     media: "(prefers-color-scheme: dark)",
-    addEventListener: (_type: string, listener: (event: { matches: boolean }) => void) => {
-      listeners.add(listener);
-    },
-    removeEventListener: (_type: string, listener: (event: { matches: boolean }) => void) => {
-      listeners.delete(listener);
-    },
+    ...(legacy
+      ? { addListener: subscribe, removeListener: unsubscribe }
+      : {
+          addEventListener: (_type: string, listener: (event: { matches: boolean }) => void) =>
+            subscribe(listener),
+          removeEventListener: (_type: string, listener: (event: { matches: boolean }) => void) =>
+            unsubscribe(listener),
+        }),
   };
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
@@ -108,6 +117,21 @@ describe("runtime theme registry", () => {
     expect(result.ok).toBe(false);
   });
 
+  it("removes a stray runtime style when a built-in is applied, even from a fresh module instance", async () => {
+    // A second module instance (HMR or a re-import) has no memory of the style
+    // the first one installed, so removal must go by id, not by module state.
+    vi.resetModules();
+    const fresh = await import("@/shared/design/runtime");
+    const stray = document.createElement("style");
+    stray.id = "mt-runtime-theme";
+    stray.textContent = ':root[data-theme="stray"] { --primary: #000000; }';
+    document.head.appendChild(stray);
+
+    fresh.applyRuntimeThemeStyles("mytutor");
+
+    expect(document.querySelectorAll(STYLE_SELECTOR)).toHaveLength(0);
+  });
+
   it("treats a light-only runtime theme as light even in dark mode", () => {
     registerTheme(runtimeTheme("runtime-light", { dark: null }));
 
@@ -163,6 +187,29 @@ describe("ThemeProvider mode", () => {
       </ThemeProvider>,
     );
     expect(system.listenerCount()).toBe(1);
+
+    unmount();
+    expect(system.listenerCount()).toBe(0);
+  });
+});
+
+describe("ThemeProvider on a browser with only the deprecated media query listener API", () => {
+  it("follows the OS scheme in system mode, flips on change, and removes the listener on unmount", () => {
+    localStorage.setItem("mytutoros-color-mode", "system");
+    const system = mockSystemScheme(false, { legacy: true });
+
+    const { unmount } = render(
+      <ThemeProvider>
+        <Probe />
+      </ThemeProvider>,
+    );
+    expect(screen.getByTestId("probe").textContent).toBe("system:light");
+    expect(system.listenerCount()).toBe(1);
+
+    act(() => system.setDark(true));
+
+    expect(screen.getByTestId("probe").textContent).toBe("system:dark");
+    expect(document.documentElement.dataset.mode).toBe("dark");
 
     unmount();
     expect(system.listenerCount()).toBe(0);

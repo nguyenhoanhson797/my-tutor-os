@@ -119,17 +119,16 @@ export function registerTheme(json: unknown): RegisterThemeResult {
 
 /**
  * Makes a registered runtime theme's CSS the one installed theme style. For a
- * built-in or unknown id it removes any installed runtime style. Built-in
- * switches never touch the DOM unless a runtime style is installed.
+ * built-in or unknown id it removes the style by id from the document, whichever
+ * module instance installed it, so a stray element (HMR, a second instance)
+ * cannot survive a switch to a built-in.
  */
 export function applyRuntimeThemeStyles(id: string): void {
   if (typeof document === "undefined") return;
   const theme = runtimeThemes.get(id);
   if (!theme) {
-    if (activeRuntimeId !== null) {
-      document.getElementById(STYLE_ID)?.remove();
-      activeRuntimeId = null;
-    }
+    document.getElementById(STYLE_ID)?.remove();
+    activeRuntimeId = null;
     return;
   }
   document.getElementById(STYLE_ID)?.remove();

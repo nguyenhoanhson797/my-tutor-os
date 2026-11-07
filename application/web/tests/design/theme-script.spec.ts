@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it } from "vitest";
 import ThemeScript from "@/components/ThemeScript";
-import { getSystemTheme, isProductMode } from "@/lib/theme";
+import {
+  getSystemTheme,
+  isProductMode,
+  normalizeTheme,
+  resolveMode,
+  THEME_IDS,
+  type ColorMode,
+} from "@/lib/theme";
 
 const FLAG = "NEXT_PUBLIC_PRODUCT_ONLY";
 const THEME_KEY = "mytutoros-theme";
@@ -20,6 +27,7 @@ function runInlineScript(options: {
   theme?: string;
   mode?: string;
   prefersDark?: boolean;
+  uiLayout?: string;
 }) {
   localStorage.clear();
   if (options.theme !== undefined) localStorage.setItem(THEME_KEY, options.theme);
@@ -40,6 +48,9 @@ function runInlineScript(options: {
       removeEventListener: () => {},
     }),
   });
+  // Set after the harness reset and before the script runs, so the attribute
+  // is present only if the script itself leaves it alone.
+  if (options.uiLayout !== undefined) root.setAttribute("data-ui-layout", options.uiLayout);
   new Function(scriptText())();
   return {
     classes: [...root.classList],
@@ -94,8 +105,7 @@ describe("ThemeScript first paint: theme", () => {
   });
 
   it("clears the retired data-ui-layout attribute", () => {
-    document.documentElement.setAttribute("data-ui-layout", "modern");
-    expect(runInlineScript({}).uiLayout).toBeNull();
+    expect(runInlineScript({ uiLayout: "modern" }).uiLayout).toBeNull();
   });
 });
 
@@ -148,5 +158,36 @@ describe("ThemeScript single product theme", () => {
 
   it("agrees with getSystemTheme() when nothing is stored", () => {
     expect(runInlineScript({}).stored).toBe(getSystemTheme());
+  });
+});
+
+// The inline script repeats the theme and mode rules in plain JS (it cannot
+// import). This table pins it to the lib/theme functions for every stored
+// combination, so the two copies cannot drift apart silently.
+describe("ThemeScript agrees with lib/theme for every stored combination", () => {
+  const storedThemes: (string | undefined)[] = [
+    ...THEME_IDS,
+    "snow",
+    "light",
+    "dark",
+    "glass",
+    "neon",
+    undefined,
+  ];
+  const storedModes: (string | undefined)[] = ["light", "dark", "system", "junk", undefined];
+
+  it("resolves data-theme and data-mode exactly as normalizeTheme and resolveMode do", () => {
+    for (const storedTheme of storedThemes) {
+      for (const storedMode of storedModes) {
+        for (const prefersDark of [true, false]) {
+          const result = runInlineScript({ theme: storedTheme, mode: storedMode, prefersDark });
+          const label = `theme=${storedTheme} mode=${storedMode} prefersDark=${prefersDark}`;
+          expect(result.theme, label).toBe(normalizeTheme(storedTheme));
+          expect(result.mode, label).toBe(
+            resolveMode(storedMode as ColorMode, normalizeTheme(storedTheme), prefersDark),
+          );
+        }
+      }
+    }
   });
 });

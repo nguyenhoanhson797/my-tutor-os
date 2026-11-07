@@ -74,6 +74,8 @@ test("applying a theme writes data-theme and clears legacy classes", () => {
         remove: (...names: string[]) => names.forEach(name => classes.delete(name)),
       },
     },
+    // A built-in switch looks up the runtime style by id; this stub has none.
+    getElementById: () => null,
   };
   const globals = globalThis as unknown as { document?: unknown };
   globals.document = documentStub;
