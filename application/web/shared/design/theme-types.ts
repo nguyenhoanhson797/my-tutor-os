@@ -35,7 +35,8 @@ export type PagePattern = {
 export type ResolvedShape = {
   radius: Record<"chip" | "control" | "card" | "panel", number>;
   border: {
-    control: { width: number; role: string };
+    /** `filledRole` is the edge a filled control takes; absent, it keeps its own fill. */
+    control: { width: number; role: string; filledRole?: string };
     panel: { width: number; role: string };
   };
   shadow: Record<

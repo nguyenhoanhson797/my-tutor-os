@@ -37,6 +37,7 @@
         "surfaceInverse",
         "text",
         "textMuted",
+        "textMutedForeground",
         "textSubtle",
         "textInverse",
         "border",
@@ -53,27 +54,33 @@
         "ink",
         "inkForeground",
         "teal",
+        "tealForeground",
         "tealSoft",
         "tealSoftForeground",
         "violet",
+        "violetForeground",
         "violetSoft",
         "violetSoftForeground",
         "rose",
+        "roseForeground",
         "roseSoft",
         "roseSoftForeground",
         "success",
+        "successForeground",
         "successSoft",
         "successSoftForeground",
         "warning",
         "warningSoft",
         "warningSoftForeground",
         "danger",
+        "dangerForeground",
         "dangerSoft",
         "dangerSoftForeground",
         "info",
         "infoSoft",
         "infoSoftForeground",
         "star",
+        "starForeground",
         "overlay",
         "focusRing"
       ]
@@ -152,7 +159,8 @@
       "additionalProperties": false,
       "properties": {
         "width": { "type": "number", "minimum": 0, "maximum": 4 },
-        "role": { "$ref": "#/$defs/roleName" }
+        "role": { "$ref": "#/$defs/roleName" },
+        "filledRole": { "$ref": "#/$defs/roleName" }
       }
     },
     "border": {

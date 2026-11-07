@@ -131,13 +131,15 @@ describe("validateTheme", () => {
     const result = validateTheme(
       minimal({
         roles: { brand: "oklch(40% 0.2 275)" },
+        // A dark override must carry dark status, fill and soft colours with its canvas:
+        // the status-on-canvas pairs reject light status text on a dark canvas. Start
+        // from MyTutorOS's own dark set and change only what the assertions below check.
         dark: {
           roles: {
+            ...themes.find(theme => theme.id === "mytutor")!.dark!.roles,
             canvas: "#0b1220",
             surface: "#111827",
             text: "#f8fafc",
-            textMuted: "#cbd5e1",
-            textSubtle: "#cbd5e1",
             brandText: "#c4b5fd",
           },
         },

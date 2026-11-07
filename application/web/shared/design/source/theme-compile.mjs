@@ -151,6 +151,10 @@ export function compileShapeVars(theme) {
     vars[`--border-width-${role}`] = length(border.width);
     vars[`--color-border-${role}`] = `var(${roleVar(border.role)})`;
   }
+  // Only set when the theme names a filled edge. Filled controls read it with their
+  // own fill as the fallback, so MyTutorOS and High contrast emit nothing here.
+  const filledRole = theme.shape.border.control.filledRole;
+  if (filledRole !== undefined) vars["--color-border-control-filled"] = `var(${roleVar(filledRole)})`;
   for (const [role, variable] of Object.entries(SHADOW_VARS)) {
     vars[variable] = formatShadow(theme.shape.shadow[role], cssLayerColour);
   }
@@ -279,6 +283,35 @@ function primaryLabel(roles) {
     : { primaryColor: roles.brandForeground };
 }
 
+/** True for pure opaque white, the antd default for solid labels. */
+function isWhite(value) {
+  const colour = parseColor(value);
+  return colour !== null && colour.r === 255 && colour.g === 255 && colour.b === 255 && colour.a === 1;
+}
+
+/**
+ * Danger button label. antd paints a danger button's text with colorTextLightSolid
+ * (white). The key is emitted only when the theme's danger foreground is not white,
+ * so themes that keep white (MyTutorOS, High contrast light) emit nothing new.
+ *
+ * @param {Record<string, string>} roles roles for the mode being compiled
+ * @returns {{ dangerColor?: string }}
+ */
+function dangerLabel(roles) {
+  return isWhite(roles.dangerForeground) ? {} : { dangerColor: roles.dangerForeground };
+}
+
+/**
+ * Solid radio button label. antd paints the checked label with
+ * buttonSolidCheckedColor (white by default). Same rule as dangerLabel.
+ *
+ * @param {Record<string, string>} roles roles for the mode being compiled
+ * @returns {{ buttonSolidCheckedColor?: string }}
+ */
+function solidRadioLabel(roles) {
+  return isWhite(roles.brandForeground) ? {} : { buttonSolidCheckedColor: roles.brandForeground };
+}
+
 /**
  * Light-only brand text. antd reads `brand` as text for links and tab state.
  * Where brand fails 4.5:1 on the surfaces (Pop's pale pink), those tokens read
@@ -385,6 +418,7 @@ export function compileAntd(theme, mode) {
         colorPrimaryHover: roles.brandHover,
         colorPrimaryActive: roles.brandStrong,
         ...primaryLabel(roles),
+        ...dangerLabel(roles),
       },
       Card: {
         borderRadiusLG: radius.card,
@@ -394,7 +428,7 @@ export function compileAntd(theme, mode) {
         headerHeight: 48,
       },
       Checkbox: { borderRadiusSM: 4, colorPrimary: roles.brand },
-      Radio: { colorPrimary: roles.brand },
+      Radio: { colorPrimary: roles.brand, ...solidRadioLabel(roles) },
       Switch: { colorPrimary: roles.brand },
       Input: {
         controlHeight: 36,

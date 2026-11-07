@@ -75,6 +75,30 @@ export const CONTRAST_PAIRS = Object.freeze([
   { fg: "violetSoftForeground", bg: "violetSoft", min: 4.5, role: "violet chip" },
   { fg: "tealSoftForeground", bg: "tealSoft", min: 4.5, role: "teal chip" },
   { fg: "roseSoftForeground", bg: "roseSoft", min: 4.5, role: "rose chip" },
+  // Status roles are also text: on the canvas, on a card, and on their own soft tint.
+  { fg: "success", bg: "canvas", min: 4.5, role: "success text on canvas" },
+  { fg: "success", bg: "surface", min: 4.5, role: "success text on card" },
+  { fg: "success", bg: "successSoft", min: 4.5, role: "success text on soft tint" },
+  { fg: "danger", bg: "canvas", min: 4.5, role: "danger text on canvas" },
+  { fg: "danger", bg: "surface", min: 4.5, role: "danger text on card" },
+  { fg: "danger", bg: "dangerSoft", min: 4.5, role: "danger text on soft tint" },
+  { fg: "warning", bg: "canvas", min: 4.5, role: "warning text on canvas" },
+  { fg: "warning", bg: "surface", min: 4.5, role: "warning text on card" },
+  { fg: "warning", bg: "warningSoft", min: 4.5, role: "warning text on soft tint" },
+  { fg: "info", bg: "canvas", min: 4.5, role: "info text on canvas" },
+  { fg: "info", bg: "surface", min: 4.5, role: "info text on card" },
+  { fg: "info", bg: "infoSoft", min: 4.5, role: "info text on soft tint" },
+  { fg: "violet", bg: "canvas", min: 4.5, role: "violet text on canvas" },
+  { fg: "violet", bg: "surface", min: 4.5, role: "violet text on card" },
+  { fg: "violet", bg: "violetSoft", min: 4.5, role: "violet text on soft tint" },
+  // Solid fills: a label or text on the fill needs 4.5:1; an icon-only glyph needs 3:1.
+  { fg: "successForeground", bg: "success", min: 4.5, role: "label on success fill" },
+  { fg: "dangerForeground", bg: "danger", min: 4.5, role: "label on danger fill" },
+  { fg: "tealForeground", bg: "teal", min: 4.5, role: "label on teal fill" },
+  { fg: "violetForeground", bg: "violet", min: 4.5, role: "label on violet fill" },
+  { fg: "roseForeground", bg: "rose", min: 3, role: "glyph on rose fill" },
+  { fg: "starForeground", bg: "star", min: 3, role: "glyph on star fill" },
+  { fg: "textMutedForeground", bg: "textMuted", min: 3, role: "glyph on neutral fill" },
   { fg: "star", bg: "surface", min: 3, role: "star icon" },
   { fg: "focusRing", bg: "canvas", min: 3, role: "focus ring on canvas" },
   { fg: "focusRing", bg: "surface", min: 3, role: "focus ring on card" },
@@ -223,6 +247,9 @@ const STOP_KEYS = ["color", "at"];
 const PATTERN_KEYS = ["kind", "role", "opacity", "size"];
 const DARK_KEYS = ["roles", "gradients"];
 const BORDER_KEYS = ["width", "role"];
+// Only the control border has a filled edge: the colour a filled control takes
+// instead of its own fill. Absent, a filled control keeps its fill colour.
+const CONTROL_BORDER_KEYS = [...BORDER_KEYS, "filledRole"];
 
 function hasOwn(object, key) {
   return Object.hasOwn(object, key);
@@ -452,12 +479,17 @@ function resolveBorder(input, base, errors) {
       errors.push(`${path}: must be an object`);
       continue;
     }
-    checkKeys(value, path, BORDER_KEYS, errors);
+    checkKeys(value, path, key === "control" ? CONTROL_BORDER_KEYS : BORDER_KEYS, errors);
     const width = hasOwn(value, "width")
       ? numberIn(value.width, BOUNDS.borderWidth, `${path}.width`, errors)
       : undefined;
     const role = hasOwn(value, "role") ? roleName(value.role, `${path}.role`, errors) : undefined;
+    const filledRole = hasOwn(value, "filledRole")
+      ? roleName(value.filledRole, `${path}.filledRole`, errors)
+      : undefined;
     border[key] = { width: width ?? base[key].width, role: role ?? base[key].role };
+    const inheritedFilled = filledRole ?? base[key].filledRole;
+    if (inheritedFilled !== undefined) border[key].filledRole = inheritedFilled;
   }
   return border;
 }

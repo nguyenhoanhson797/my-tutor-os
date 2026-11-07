@@ -168,7 +168,7 @@ export type ShadowLayer = {
 export type ThemeShape = {
   readonly radius: { readonly chip: number; readonly control: number; readonly card: number; readonly panel: number };
   readonly border: {
-    readonly control: { readonly width: number; readonly role: string };
+    readonly control: { readonly width: number; readonly role: string; readonly filledRole?: string };
     readonly panel: { readonly width: number; readonly role: string };
   };
   readonly shadow: {

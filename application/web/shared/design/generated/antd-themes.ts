@@ -24,10 +24,10 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         "colorBgElevated": "#ffffff",
         "colorBorder": "#cecece",
         "colorBorderSecondary": "#dedede",
-        "colorSuccess": "#04ab62",
-        "colorWarning": "#de9300",
-        "colorError": "#e62b34",
-        "colorInfo": "#2784d5",
+        "colorSuccess": "#037e48",
+        "colorWarning": "#9a6600",
+        "colorError": "#ce262f",
+        "colorInfo": "#206db0",
         "colorLink": "#a3195b",
         "colorLinkHover": "#a3195b",
         "borderRadius": 6,
@@ -73,7 +73,8 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "colorPrimary": "#feb4f7"
         },
         "Radio": {
-          "colorPrimary": "#feb4f7"
+          "colorPrimary": "#feb4f7",
+          "buttonSolidCheckedColor": "#060606"
         },
         "Switch": {
           "colorPrimary": "#feb4f7"
@@ -204,7 +205,8 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "colorPrimary": "#f5b3dc",
           "colorPrimaryHover": "#eaa6d2",
           "colorPrimaryActive": "#d88bbd",
-          "primaryColor": "#16141a"
+          "primaryColor": "#16141a",
+          "dangerColor": "#16141a"
         },
         "Card": {
           "borderRadiusLG": 12,
@@ -218,7 +220,8 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "colorPrimary": "#f5b3dc"
         },
         "Radio": {
-          "colorPrimary": "#f5b3dc"
+          "colorPrimary": "#f5b3dc",
+          "buttonSolidCheckedColor": "#16141a"
         },
         "Switch": {
           "colorPrimary": "#f5b3dc"
@@ -491,7 +494,8 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "dangerShadow": "none",
           "colorPrimary": "#7c3aed",
           "colorPrimaryHover": "#6d28d9",
-          "colorPrimaryActive": "#5b21b6"
+          "colorPrimaryActive": "#5b21b6",
+          "dangerColor": "#0f172a"
         },
         "Card": {
           "borderRadiusLG": 16,
@@ -605,10 +609,10 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         "colorBgElevated": "#ffffff",
         "colorBorder": "#dcdde8",
         "colorBorderSecondary": "#e2e4ef",
-        "colorSuccess": "#04ab62",
-        "colorWarning": "#e18600",
-        "colorError": "#e62b34",
-        "colorInfo": "#2784d5",
+        "colorSuccess": "#03804a",
+        "colorWarning": "#a26000",
+        "colorError": "#d1272f",
+        "colorInfo": "#2170b4",
         "colorLink": "#555de3",
         "colorLinkHover": "#4446cb",
         "borderRadius": 12,
@@ -780,7 +784,8 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "dangerShadow": "none",
           "colorPrimary": "#5b52e0",
           "colorPrimaryHover": "#8a84ff",
-          "colorPrimaryActive": "#5b52d6"
+          "colorPrimaryActive": "#5b52d6",
+          "dangerColor": "#14122b"
         },
         "Card": {
           "borderRadiusLG": 20,
@@ -1067,7 +1072,8 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "dangerShadow": "none",
           "colorPrimary": "#6d28d9",
           "colorPrimaryHover": "#5b21b6",
-          "colorPrimaryActive": "#4c1d95"
+          "colorPrimaryActive": "#4c1d95",
+          "dangerColor": "#000000"
         },
         "Card": {
           "borderRadiusLG": 16,
