@@ -27,6 +27,7 @@ const tokensJson = JSON.parse(read("shared/design/generated/tokens.json")) as {
       id: string;
       roles: Record<string, string>;
       cssVars: Record<string, string>;
+      dark: { roles: Record<string, string>; cssVars: Record<string, string> } | null;
     }
   >;
   contrastPairs: Array<{ fg: string; bg: string; min: number; role: string }>;
@@ -65,24 +66,49 @@ test("the default theme is the generated default", () => {
   assert.deepEqual([...THEME_IDS], Object.keys(THEMES));
 });
 
+test("every built-in theme ships a dark set", () => {
+  for (const id of THEME_IDS) {
+    const typed = THEMES[id] as unknown as { hasDark: boolean; dark: unknown };
+    assert.equal(typed.hasDark, true, `${id} hasDark`);
+    assert.ok(typed.dark, `${id} typed dark set`);
+    assert.ok(tokensJson.themes[id].dark, `${id} generated dark set`);
+  }
+});
+
 test("every theme publishes every semantic role in CSS and in the typed record", () => {
   for (const [id, theme] of Object.entries(tokensJson.themes)) {
-    const block = cssBlock(new RegExp(`\\[data-theme="${id}"\\]`));
-    for (const [role, value] of Object.entries(theme.roles)) {
-      const cssVar = ROLE_VARS[role as keyof typeof ROLE_VARS];
-      assert.ok(cssVar, `${id}.${role} has no CSS variable`);
-      assert.match(
-        block,
-        new RegExp(
-          `${cssVar.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:\\s*${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`,
-        ),
-        `${id} CSS is missing ${role}=${value}`,
-      );
-      assert.equal(
-        (THEMES[id as keyof typeof THEMES].roles as Record<string, string>)[role],
-        value,
-        `${id} typed role ${role} differs from the generated JSON`,
-      );
+    const typed = THEMES[id as keyof typeof THEMES] as unknown as {
+      roles: Record<string, string>;
+      dark: { roles: Record<string, string> } | null;
+    };
+    assert.ok(theme.dark, `${id} has no dark set`);
+    const modes = [
+      { mode: "light", roles: theme.roles, typedRoles: typed.roles, selector: `\\[data-theme="${id}"\\] \\{` },
+      {
+        mode: "dark",
+        roles: theme.dark.roles,
+        typedRoles: typed.dark?.roles ?? {},
+        selector: `\\[data-theme="${id}"\\]\\[data-mode="dark"\\] \\{`,
+      },
+    ];
+    for (const { mode, roles, typedRoles, selector } of modes) {
+      const block = cssBlock(new RegExp(selector));
+      for (const [role, value] of Object.entries(roles)) {
+        const cssVar = ROLE_VARS[role as keyof typeof ROLE_VARS];
+        assert.ok(cssVar, `${id}.${role} has no CSS variable`);
+        assert.match(
+          block,
+          new RegExp(
+            `${cssVar.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:\\s*${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`,
+          ),
+          `${id}/${mode} CSS is missing ${role}=${value}`,
+        );
+        assert.equal(
+          typedRoles[role],
+          value,
+          `${id}/${mode} typed role ${role} differs from the generated JSON`,
+        );
+      }
     }
   }
 });
@@ -125,17 +151,21 @@ test("each theme block defines the shape variables that left the shared scale", 
   }
 });
 
-test("every contrast pair passes in every theme", () => {
+test("every contrast pair passes in every theme, in light and dark", () => {
   for (const [id, theme] of Object.entries(tokensJson.themes)) {
-    for (const pair of tokensJson.contrastPairs) {
-      const fg = theme.roles[pair.fg];
-      const bg = theme.roles[pair.bg];
-      assert.ok(fg && bg, `${id}: missing role for ${pair.role}`);
-      const ratio = contrastRatio(fg, bg);
-      assert.ok(
-        ratio >= pair.min,
-        `${id}: ${pair.role} is ${ratio.toFixed(2)}:1, below ${pair.min}:1 (${fg} on ${bg})`,
-      );
+    assert.ok(theme.dark, `${id} has no dark set`);
+    const modes = { light: theme.roles, dark: theme.dark.roles };
+    for (const [mode, roles] of Object.entries(modes)) {
+      for (const pair of tokensJson.contrastPairs) {
+        const fg = roles[pair.fg];
+        const bg = roles[pair.bg];
+        assert.ok(fg && bg, `${id}/${mode}: missing role for ${pair.role}`);
+        const ratio = contrastRatio(fg, bg);
+        assert.ok(
+          ratio >= pair.min,
+          `${id}/${mode}: ${pair.role} is ${ratio.toFixed(2)}:1, below ${pair.min}:1 (${fg} on ${bg})`,
+        );
+      }
     }
   }
 });

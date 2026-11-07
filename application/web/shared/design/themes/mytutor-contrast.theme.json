@@ -69,6 +69,74 @@
       ]
     }
   },
+  "dark": {
+    "roles": {
+      "canvas": "#000000",
+      "surface": "#000000",
+      "surfaceMuted": "#1a1a1a",
+      "surfaceSubtle": "#0a0a0a",
+      "surfaceRaised": "#111111",
+      "surfaceInverse": "#ffffff",
+      "text": "#ffffff",
+      "textMuted": "#e5e7eb",
+      "textSubtle": "#d1d5db",
+      "textInverse": "#000000",
+      "border": "#9ca3af",
+      "borderSubtle": "#6b7280",
+      "borderStrong": "#d1d5db",
+      "brand": "#6d28d9",
+      "brandText": "#c4b5fd",
+      "brandHover": "#5b21b6",
+      "brandStrong": "#4c1d95",
+      "brandForeground": "#ffffff",
+      "brandSoft": "#2e1065",
+      "brandSoftForeground": "#ffffff",
+      "brandSoftBorder": "#a78bfa",
+      "ink": "#262626",
+      "inkForeground": "#ffffff",
+      "teal": "#5eead4",
+      "tealSoft": "#042f2e",
+      "tealSoftForeground": "#ccfbf1",
+      "violet": "#c4b5fd",
+      "violetSoft": "#2e1065",
+      "violetSoftForeground": "#ede9fe",
+      "rose": "#fda4af",
+      "roseSoft": "#4c0519",
+      "roseSoftForeground": "#ffe4e6",
+      "success": "#6ee7b7",
+      "successSoft": "#022c22",
+      "successSoftForeground": "#d1fae5",
+      "warning": "#fcd34d",
+      "warningSoft": "#451a03",
+      "warningSoftForeground": "#fef3c7",
+      "danger": "#fca5a5",
+      "dangerSoft": "#450a0a",
+      "dangerSoftForeground": "#fee2e2",
+      "info": "#93c5fd",
+      "infoSoft": "#172554",
+      "infoSoftForeground": "#dbeafe",
+      "star": "#fcd34d",
+      "overlay": "rgba(0, 0, 0, 0.75)",
+      "focusRing": "#facc15"
+    },
+    "gradients": {
+      "hero": {
+        "angle": 105,
+        "stops": [
+          { "color": "#2e1065", "at": 0 },
+          { "color": "#000000", "at": 45 },
+          { "color": "#022c22", "at": 100 }
+        ]
+      },
+      "brand": {
+        "angle": 120,
+        "stops": [
+          { "color": "#6d28d9", "at": 0 },
+          { "color": "#4c1d95", "at": 100 }
+        ]
+      }
+    }
+  },
   "fonts": {
     "display": "Inter",
     "body": "Inter",

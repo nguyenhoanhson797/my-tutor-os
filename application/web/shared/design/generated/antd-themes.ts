@@ -148,7 +148,144 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         }
       }
     },
-    "dark": null
+    "dark": {
+      "token": {
+        "colorPrimary": "#7c3aed",
+        "colorPrimaryHover": "#6d28d9",
+        "colorPrimaryActive": "#5b21b6",
+        "colorText": "#f8fafc",
+        "colorTextSecondary": "#cbd5e1",
+        "colorTextTertiary": "#94a3b8",
+        "colorTextQuaternary": "#94a3b8",
+        "colorBgLayout": "#020617",
+        "colorBgContainer": "#0f172a",
+        "colorBgElevated": "#162033",
+        "colorBorder": "#1e293b",
+        "colorBorderSecondary": "#172133",
+        "colorSuccess": "#34d399",
+        "colorWarning": "#fbbf24",
+        "colorError": "#f87171",
+        "colorInfo": "#60a5fa",
+        "colorLink": "#7c3aed",
+        "colorLinkHover": "#6d28d9",
+        "borderRadius": 10,
+        "borderRadiusLG": 16,
+        "borderRadiusSM": 8,
+        "controlHeight": 36,
+        "controlHeightSM": 32,
+        "controlHeightLG": 44,
+        "fontFamily": "var(--font-body), system-ui, sans-serif",
+        "fontSize": 14,
+        "boxShadow": "0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.18)",
+        "boxShadowSecondary": "0 4px 6px -2px rgba(15, 23, 42, 0.05), 0 12px 24px -6px rgba(15, 23, 42, 0.10)"
+      },
+      "components": {
+        "Button": {
+          "controlHeight": 36,
+          "controlHeightSM": 32,
+          "controlHeightLG": 44,
+          "borderRadius": 10,
+          "borderRadiusSM": 8,
+          "borderRadiusLG": 12,
+          "fontWeight": 500,
+          "primaryShadow": "none",
+          "defaultShadow": "none",
+          "dangerShadow": "none",
+          "colorPrimary": "#7c3aed",
+          "colorPrimaryHover": "#6d28d9",
+          "colorPrimaryActive": "#5b21b6"
+        },
+        "Card": {
+          "borderRadiusLG": 16,
+          "paddingLG": 24,
+          "colorBorderSecondary": "#172133",
+          "headerFontSize": 16,
+          "headerHeight": 48
+        },
+        "Checkbox": {
+          "borderRadiusSM": 4,
+          "colorPrimary": "#7c3aed"
+        },
+        "Radio": {
+          "colorPrimary": "#7c3aed"
+        },
+        "Switch": {
+          "colorPrimary": "#7c3aed"
+        },
+        "Input": {
+          "controlHeight": 36,
+          "activeBorderColor": "#7c3aed",
+          "hoverBorderColor": "#475569",
+          "activeShadow": "0 0 0 3px #2e1065"
+        },
+        "InputNumber": {
+          "controlHeight": 36,
+          "activeBorderColor": "#7c3aed",
+          "hoverBorderColor": "#475569",
+          "activeShadow": "0 0 0 3px #2e1065"
+        },
+        "Select": {
+          "controlHeight": 36,
+          "optionSelectedBg": "#2e1065",
+          "borderRadius": 10
+        },
+        "DatePicker": {
+          "controlHeight": 36
+        },
+        "Tabs": {
+          "inkBarColor": "#7c3aed",
+          "itemSelectedColor": "#7c3aed",
+          "itemHoverColor": "#6d28d9",
+          "titleFontSize": 14
+        },
+        "Menu": {
+          "itemSelectedBg": "#2e1065",
+          "itemSelectedColor": "#ddd6fe",
+          "itemBorderRadius": 10,
+          "itemHeight": 40,
+          "itemHoverBg": "#1e293b",
+          "itemHoverColor": "#f8fafc"
+        },
+        "Tag": {
+          "defaultBg": "#0b1222",
+          "borderRadiusSM": 999
+        },
+        "Modal": {
+          "borderRadiusLG": 16,
+          "titleFontSize": 17
+        },
+        "Drawer": {},
+        "Progress": {
+          "defaultColor": "#7c3aed",
+          "remainingColor": "#1e293b"
+        },
+        "Table": {
+          "headerBg": "#0b1222",
+          "borderRadius": 12
+        },
+        "Tooltip": {
+          "borderRadius": 8,
+          "colorBgSpotlight": "#334155"
+        },
+        "Segmented": {
+          "itemSelectedBg": "#0f172a",
+          "trackBg": "#1e293b",
+          "borderRadius": 10
+        },
+        "Pagination": {
+          "itemActiveBg": "#2e1065"
+        },
+        "Empty": {
+          "colorTextDisabled": "#94a3b8"
+        },
+        "Alert": {
+          "borderRadiusLG": 12
+        },
+        "Avatar": {
+          "borderRadius": 999
+        }
+      }
+    }
   },
   "mytutor-contrast": {
     "light": {
@@ -289,6 +426,143 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         }
       }
     },
-    "dark": null
+    "dark": {
+      "token": {
+        "colorPrimary": "#6d28d9",
+        "colorPrimaryHover": "#5b21b6",
+        "colorPrimaryActive": "#4c1d95",
+        "colorText": "#ffffff",
+        "colorTextSecondary": "#e5e7eb",
+        "colorTextTertiary": "#d1d5db",
+        "colorTextQuaternary": "#d1d5db",
+        "colorBgLayout": "#000000",
+        "colorBgContainer": "#000000",
+        "colorBgElevated": "#111111",
+        "colorBorder": "#9ca3af",
+        "colorBorderSecondary": "#6b7280",
+        "colorSuccess": "#6ee7b7",
+        "colorWarning": "#fcd34d",
+        "colorError": "#fca5a5",
+        "colorInfo": "#93c5fd",
+        "colorLink": "#6d28d9",
+        "colorLinkHover": "#5b21b6",
+        "borderRadius": 10,
+        "borderRadiusLG": 16,
+        "borderRadiusSM": 8,
+        "controlHeight": 36,
+        "controlHeightSM": 32,
+        "controlHeightLG": 44,
+        "fontFamily": "var(--font-body), system-ui, sans-serif",
+        "fontSize": 14,
+        "boxShadow": "0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.18)",
+        "boxShadowSecondary": "0 4px 6px -2px rgba(15, 23, 42, 0.05), 0 12px 24px -6px rgba(15, 23, 42, 0.10)"
+      },
+      "components": {
+        "Button": {
+          "controlHeight": 36,
+          "controlHeightSM": 32,
+          "controlHeightLG": 44,
+          "borderRadius": 10,
+          "borderRadiusSM": 8,
+          "borderRadiusLG": 12,
+          "fontWeight": 500,
+          "primaryShadow": "none",
+          "defaultShadow": "none",
+          "dangerShadow": "none",
+          "colorPrimary": "#6d28d9",
+          "colorPrimaryHover": "#5b21b6",
+          "colorPrimaryActive": "#4c1d95"
+        },
+        "Card": {
+          "borderRadiusLG": 16,
+          "paddingLG": 24,
+          "colorBorderSecondary": "#6b7280",
+          "headerFontSize": 16,
+          "headerHeight": 48
+        },
+        "Checkbox": {
+          "borderRadiusSM": 4,
+          "colorPrimary": "#6d28d9"
+        },
+        "Radio": {
+          "colorPrimary": "#6d28d9"
+        },
+        "Switch": {
+          "colorPrimary": "#6d28d9"
+        },
+        "Input": {
+          "controlHeight": 36,
+          "activeBorderColor": "#6d28d9",
+          "hoverBorderColor": "#d1d5db",
+          "activeShadow": "0 0 0 3px #2e1065"
+        },
+        "InputNumber": {
+          "controlHeight": 36,
+          "activeBorderColor": "#6d28d9",
+          "hoverBorderColor": "#d1d5db",
+          "activeShadow": "0 0 0 3px #2e1065"
+        },
+        "Select": {
+          "controlHeight": 36,
+          "optionSelectedBg": "#2e1065",
+          "borderRadius": 10
+        },
+        "DatePicker": {
+          "controlHeight": 36
+        },
+        "Tabs": {
+          "inkBarColor": "#6d28d9",
+          "itemSelectedColor": "#6d28d9",
+          "itemHoverColor": "#5b21b6",
+          "titleFontSize": 14
+        },
+        "Menu": {
+          "itemSelectedBg": "#2e1065",
+          "itemSelectedColor": "#ffffff",
+          "itemBorderRadius": 10,
+          "itemHeight": 40,
+          "itemHoverBg": "#1a1a1a",
+          "itemHoverColor": "#ffffff"
+        },
+        "Tag": {
+          "defaultBg": "#0a0a0a",
+          "borderRadiusSM": 999
+        },
+        "Modal": {
+          "borderRadiusLG": 16,
+          "titleFontSize": 17
+        },
+        "Drawer": {},
+        "Progress": {
+          "defaultColor": "#6d28d9",
+          "remainingColor": "#1a1a1a"
+        },
+        "Table": {
+          "headerBg": "#0a0a0a",
+          "borderRadius": 12
+        },
+        "Tooltip": {
+          "borderRadius": 8,
+          "colorBgSpotlight": "#262626"
+        },
+        "Segmented": {
+          "itemSelectedBg": "#000000",
+          "trackBg": "#1a1a1a",
+          "borderRadius": 10
+        },
+        "Pagination": {
+          "itemActiveBg": "#2e1065"
+        },
+        "Empty": {
+          "colorTextDisabled": "#d1d5db"
+        },
+        "Alert": {
+          "borderRadiusLG": 12
+        },
+        "Avatar": {
+          "borderRadius": 999
+        }
+      }
+    }
   }
 };

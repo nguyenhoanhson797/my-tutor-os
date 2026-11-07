@@ -70,6 +70,75 @@
       ]
     }
   },
+  "dark": {
+    "roles": {
+      "canvas": "#020617",
+      "surface": "#0f172a",
+      "surfaceMuted": "#1e293b",
+      "surfaceSubtle": "#0b1222",
+      "surfaceRaised": "#162033",
+      "surfaceInverse": "#f1f5f9",
+      "text": "#f8fafc",
+      "textMuted": "#cbd5e1",
+      "textSubtle": "#94a3b8",
+      "textInverse": "#0f172a",
+      "border": "#1e293b",
+      "borderSubtle": "#172133",
+      "borderStrong": "#475569",
+      "brand": "#7c3aed",
+      "brandText": "#c4b5fd",
+      "brandHover": "#6d28d9",
+      "brandStrong": "#5b21b6",
+      "brandForeground": "#ffffff",
+      "brandSoft": "#2e1065",
+      "brandSoftForeground": "#ddd6fe",
+      "brandSoftBorder": "#5b21b6",
+      "ink": "#334155",
+      "inkForeground": "#f8fafc",
+      "teal": "#2dd4bf",
+      "tealSoft": "#042f2e",
+      "tealSoftForeground": "#99f6e4",
+      "violet": "#a78bfa",
+      "violetSoft": "#2e1065",
+      "violetSoftForeground": "#ddd6fe",
+      "rose": "#fb7185",
+      "roseSoft": "#4c0519",
+      "roseSoftForeground": "#fecdd3",
+      "success": "#34d399",
+      "successSoft": "#022c22",
+      "successSoftForeground": "#a7f3d0",
+      "warning": "#fbbf24",
+      "warningSoft": "#451a03",
+      "warningSoftForeground": "#fde68a",
+      "danger": "#f87171",
+      "dangerSoft": "#450a0a",
+      "dangerSoftForeground": "#fecaca",
+      "info": "#60a5fa",
+      "infoSoft": "#172554",
+      "infoSoftForeground": "#bfdbfe",
+      "star": "#fbbf24",
+      "overlay": "rgba(2, 6, 23, 0.7)",
+      "focusRing": "#a78bfa"
+    },
+    "gradients": {
+      "hero": {
+        "angle": 105,
+        "stops": [
+          { "color": "#2e1065", "at": 0 },
+          { "color": "#1e1b4b", "at": 45 },
+          { "color": "#042f2e", "at": 100 }
+        ]
+      },
+      "brand": {
+        "angle": 120,
+        "stops": [
+          { "color": "#6d28d9", "at": 0 },
+          { "color": "#5b21b6", "at": 55 },
+          { "color": "#2e1065", "at": 100 }
+        ]
+      }
+    }
+  },
   "fonts": {
     "display": "Inter",
     "body": "Inter",

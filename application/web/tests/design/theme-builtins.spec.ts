@@ -21,9 +21,10 @@ import {
   PATTERN_KINDS,
   RADIUS_ROLES,
   ROLE_NAMES,
+  SEMANTIC_ROLES,
   SHADOW_ROLES,
 } from "@/shared/design/source/theme-format.mjs";
-import { validateTheme } from "@/shared/design/source/theme-validate.mjs";
+import { contrastRatio, validateTheme } from "@/shared/design/source/theme-validate.mjs";
 
 // Run from the web root (vitest and the node lane both do); CommonJS-safe, so no import.meta.
 const webRoot = process.cwd();
@@ -133,17 +134,32 @@ function declarationsOf(body: string): Map<string, string> {
   return map;
 }
 
-/** Declarations of the light rule for a theme (the rule whose selector names it, without a mode). */
-function lightBlock(css: string, id: string): Map<string, string> {
+/** Declarations of one theme rule: the light rule (no data-mode) or the dark rule (data-mode="dark"). */
+function themeBlock(css: string, id: string, mode: "light" | "dark"): Map<string, string> {
   // Comments can name data-mode; strip them so they cannot leak into a selector.
   const code = css.replace(/\/\*[\s\S]*?\*\//g, "");
   for (const match of code.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     const selector = match[1];
-    if (selector.includes(`[data-theme="${id}"]`) && !selector.includes("data-mode")) {
-      return declarationsOf(match[2]);
-    }
+    if (!selector.includes(`[data-theme="${id}"]`)) continue;
+    if (selector.includes('data-mode="dark"') === (mode === "dark")) return declarationsOf(match[2]);
   }
-  throw new Error(`no light block for ${id}`);
+  throw new Error(`no ${mode} block for ${id}`);
+}
+
+/** Declarations of the light rule for a theme (the rule whose selector names it, without a mode). */
+function lightBlock(css: string, id: string): Map<string, string> {
+  return themeBlock(css, id, "light");
+}
+
+type BuiltRecord = {
+  roles: Record<string, string>;
+  hasDark: boolean;
+  dark: { roles: Record<string, string>; cssVars: Record<string, string> } | null;
+};
+
+/** The generated typed record for a built-in id. */
+function built(id: string): BuiltRecord {
+  return THEMES[id as keyof typeof THEMES] as unknown as BuiltRecord;
 }
 
 /** Parses the captured antd fixture: `export const ANTD_THEMES: ... = <json>;`. */
@@ -243,6 +259,21 @@ describe("generated tokens.css keeps the built-in values", () => {
       expect(block.get("--shadow-raised")).toBe(raisedShadow);
     }
   });
+
+  it("popover shadow, chip and panel radii keep today's values", () => {
+    const popoverShadow = BEFORE_CSS.match(/--shadow-popover: ([^;]+);/)?.[1];
+    const radiusSm = BEFORE_CSS.match(/--radius-sm: ([^;]+);/)?.[1];
+    const radius2xl = BEFORE_CSS.match(/--radius-2xl: ([^;]+);/)?.[1];
+    expect(popoverShadow).toBeDefined();
+    expect(radiusSm).toBeDefined();
+    expect(radius2xl).toBeDefined();
+    for (const id of BUILT_IN_IDS) {
+      const block = lightBlock(GENERATED_CSS, id);
+      expect(block.get("--shadow-popover"), `${id} popover`).toBe(popoverShadow);
+      expect(block.get("--radius-chip"), `${id} chip = --radius-sm`).toBe(radiusSm);
+      expect(block.get("--radius-panel"), `${id} panel = --radius-2xl`).toBe(radius2xl);
+    }
+  });
 });
 
 describe("generated antd and typed records", () => {
@@ -261,19 +292,86 @@ describe("generated antd and typed records", () => {
     });
   }
 
-  it("theme records carry shape, fonts and the raw sources, with no dark set yet", () => {
+  it("theme records carry shape, fonts and the raw sources", () => {
     expect(THEMES.mytutor.shape.radius).toEqual({ chip: 8, control: 10, card: 16, panel: 20 });
     expect(THEMES.mytutor.fonts).toEqual({ display: "Inter", body: "Inter", reading: "Lora" });
     for (const id of BUILT_IN_IDS) {
-      const theme = THEMES[id as keyof typeof THEMES];
-      expect(theme.hasDark).toBe(false);
-      expect(theme.dark).toBeNull();
       expect(BUILTIN_THEME_SOURCES[id as keyof typeof BUILTIN_THEME_SOURCES]).toEqual(
         JSON.parse(read(`shared/design/themes/${id}.theme.json`)),
       );
     }
     expect(FONT_VARS).toEqual(FONT_FAMILIES);
   });
+});
+
+describe("dark sets", () => {
+  // Light values that a dark set must not reuse: surfaces, status tints, focus, scrim, gradients.
+  const MUST_DIFFER = [
+    "--color-canvas",
+    "--color-surface",
+    "--color-text",
+    "--color-brand-soft",
+    "--color-success-soft",
+    "--color-warning-soft",
+    "--color-danger-soft",
+    "--color-info-soft",
+    "--color-focus-ring",
+    "--color-overlay",
+    "--gradient-hero",
+    "--gradient-brand",
+  ];
+
+  for (const id of BUILT_IN_IDS) {
+    it(`${id}: ships a dark set with every role, gradient and antd config`, () => {
+      const theme = built(id);
+      expect(theme.hasDark, `${id} hasDark`).toBe(true);
+      expect(theme.dark, `${id} dark`).not.toBeNull();
+      expect(Object.keys(theme.dark?.roles ?? {}).sort(), `${id} dark roles`).toEqual(
+        [...ROLE_NAMES].sort(),
+      );
+      expect(ANTD_THEMES[id as keyof typeof ANTD_THEMES].dark, `${id} antd dark`).not.toBeNull();
+    });
+
+    it(`${id}: the dark block defines every role and gradient variable`, () => {
+      const dark = themeBlock(GENERATED_CSS, id, "dark");
+      for (const variable of [...Object.values(SEMANTIC_ROLES), "--gradient-hero", "--gradient-brand"]) {
+        expect(dark.get(variable), `${id} dark ${variable}`).toBeDefined();
+      }
+    });
+
+    it(`${id}: the dark block never reuses a light surface, tint, focus, scrim or gradient`, () => {
+      const light = themeBlock(GENERATED_CSS, id, "light");
+      const dark = themeBlock(GENERATED_CSS, id, "dark");
+      for (const name of MUST_DIFFER) {
+        expect(dark.get(name), `${id} ${name} differs from light`).not.toBe(light.get(name));
+      }
+    });
+
+    it(`${id}: brand text is defined in the light and the dark block`, () => {
+      for (const mode of ["light", "dark"] as const) {
+        expect(themeBlock(GENERATED_CSS, id, mode).get("--color-brand-text"), `${id} ${mode}`).toBeDefined();
+      }
+    });
+
+    it(`${id}: the focus ring is visible on canvas and card in both modes`, () => {
+      const modes = { light: built(id).roles, dark: built(id).dark?.roles ?? {} };
+      for (const [mode, roles] of Object.entries(modes)) {
+        for (const background of ["canvas", "surface"]) {
+          const ratio = contrastRatio(roles.focusRing, roles[background]);
+          expect(ratio, `${id} ${mode} focus ring on ${background}`).toBeGreaterThanOrEqual(3);
+        }
+      }
+    });
+
+    it(`${id}: the antd dark config follows the dark roles`, () => {
+      const antd = ANTD_THEMES[id as keyof typeof ANTD_THEMES].dark;
+      const roles = built(id).dark?.roles ?? {};
+      expect(antd, `${id} antd dark`).not.toBeNull();
+      expect(antd?.token?.colorBgLayout).toBe(roles.canvas);
+      expect(antd?.token?.colorBgContainer).toBe(roles.surface);
+      expect(antd?.token?.colorText).toBe(roles.text);
+    });
+  }
 });
 
 describe("font and border wiring", () => {
