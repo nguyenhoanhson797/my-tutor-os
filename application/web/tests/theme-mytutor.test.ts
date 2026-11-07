@@ -4,8 +4,11 @@ import assert from "node:assert/strict";
 import {
   appearanceThemeIds,
   applyThemeToDocument,
+  getStoredColorMode,
   getStoredTheme,
   getSystemTheme,
+  normalizeColorMode,
+  resolveMode,
   THEME_IDS,
 } from "@/lib/theme";
 
@@ -87,4 +90,31 @@ test("applying a theme writes data-theme and clears legacy classes", () => {
   } finally {
     delete globals.document;
   }
+});
+
+test("normalizeColorMode accepts light, dark and system and defaults to light", () => {
+  assert.equal(normalizeColorMode("dark"), "dark");
+  assert.equal(normalizeColorMode("system"), "system");
+  assert.equal(normalizeColorMode("sepia"), "light");
+  assert.equal(normalizeColorMode(undefined), "light");
+});
+
+test("getStoredColorMode reads the stored mode and defaults to light", () => {
+  const globals = globalThis as unknown as { window?: unknown };
+  globals.window = {
+    localStorage: { getItem: (key: string) => (key === "mytutoros-color-mode" ? "system" : null) },
+  };
+  try {
+    assert.equal(getStoredColorMode(), "system");
+  } finally {
+    delete globals.window;
+  }
+  assert.equal(getStoredColorMode(), "light");
+});
+
+test("resolveMode follows the OS only in system mode and keeps light-only themes light", () => {
+  assert.equal(resolveMode("system", "pop", true), "dark");
+  assert.equal(resolveMode("system", "pop", false), "light");
+  assert.equal(resolveMode("dark", "mytutor", false), "dark");
+  assert.equal(resolveMode("light", "pop", true), "light");
 });

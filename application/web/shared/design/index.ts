@@ -16,3 +16,22 @@ export type {
 } from "./generated/tokens";
 export { ANTD_THEMES } from "./generated/antd-themes";
 export { ThemeProvider, useTheme } from "./ThemeProvider";
+export {
+  applyRuntimeThemeStyles,
+  getAntdTokens,
+  getThemeDefinition,
+  isKnownThemeId,
+  listThemes,
+  registerTheme,
+  themeHasDark,
+} from "./runtime";
+export type { RegisterThemeResult, ThemeListing } from "./runtime";
+export type {
+  DarkMode,
+  Gradient,
+  PagePattern,
+  ResolvedMode,
+  ResolvedShape,
+  ResolvedTheme,
+  ShadowLayer,
+} from "./theme-types";

@@ -10,10 +10,14 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
+  getStoredColorMode,
   getStoredTheme,
   getSystemTheme,
+  setColorMode as applyColorModePreference,
   setTheme as applyThemePreference,
+  subscribeToColorModeChanges,
   subscribeToThemeChanges,
+  type ColorMode,
   type Theme,
 } from "@/lib/theme";
 import {
@@ -52,6 +56,8 @@ import {
 interface AppShellContextValue {
   theme: Theme;
   setTheme: (theme: Theme) => void;
+  colorMode: ColorMode;
+  setColorMode: (mode: ColorMode) => void;
   language: AppLanguage;
   languageReady: boolean;
   setLanguage: (language: AppLanguage) => void;
@@ -85,6 +91,12 @@ export function AppShellProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(() => {
     return getStoredTheme() ?? getSystemTheme();
   });
+  // Server snapshot is light, so hydration matches SSR; the stored mode is read after mount.
+  const colorMode = useSyncExternalStore(
+    subscribeToColorModeChanges,
+    getStoredColorMode,
+    () => "light" as const,
+  );
   // Always start with "en" to match SSR; hydrate from localStorage after mount
   const [language, setLanguageState] = useState<AppLanguage>("en");
   const [languageReady, setLanguageReady] = useState(false);
@@ -218,6 +230,10 @@ export function AppShellProvider({ children }: { children: React.ReactNode }) {
     setThemeState(nextTheme);
   }, []);
 
+  const setColorMode = useCallback((nextMode: ColorMode) => {
+    applyColorModePreference(nextMode);
+  }, []);
+
   const setLanguage = useCallback((nextLanguage: AppLanguage) => {
     writeStoredLanguage(nextLanguage);
     setLanguageState(nextLanguage);
@@ -254,6 +270,8 @@ export function AppShellProvider({ children }: { children: React.ReactNode }) {
     () => ({
       theme,
       setTheme,
+      colorMode,
+      setColorMode,
       language,
       languageReady,
       setLanguage,
@@ -273,12 +291,14 @@ export function AppShellProvider({ children }: { children: React.ReactNode }) {
       codeBlockShowLineNumbers,
       codeBlockTheme,
       codeBlockWrapLongLines,
+      colorMode,
       language,
       languageReady,
       setActiveSessionId,
       setCodeBlockShowLineNumbers,
       setCodeBlockTheme,
       setCodeBlockWrapLongLines,
+      setColorMode,
       setLanguage,
       setSidebarCollapsed,
       setTheme,
