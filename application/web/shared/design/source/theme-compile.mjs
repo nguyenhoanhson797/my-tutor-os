@@ -159,7 +159,8 @@ export function compileShapeVars(theme) {
     vars[variable] = formatShadow(theme.shape.shadow[role], cssLayerColour);
   }
 
-  vars["--control-lift"] = length(theme.shape.controlLift);
+  // Always a length, so the hover and press transforms stay valid calc() terms (0 is not a number here).
+  vars["--control-lift"] = `${num(theme.shape.controlLift)}px`;
 
   const pattern = theme.shape.pagePattern;
   if (!PATTERN_KINDS.includes(pattern.kind)) {

@@ -11,8 +11,11 @@ export function cn(...values: ClassValue[]) {
  * feature code changing. The strings stay literal so Tailwind can see them.
  */
 
-/** Corner radius and resting shadow of a control (button, icon button). */
-export const controlShape = "rounded-control shadow-control";
+/**
+ * Resting shadow of a control. Its radius comes from antd's size tokens, so a
+ * button keeps antd's small, middle and large steps (ghost sets its own radius).
+ */
+export const controlShape = "shadow-control";
 
 /** Corner radius and hairline border of a surface panel (cards, dialogs). */
 export const panelChrome = "rounded-card border-panel";

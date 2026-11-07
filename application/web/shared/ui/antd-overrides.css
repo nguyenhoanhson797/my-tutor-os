@@ -12,34 +12,60 @@
 
 /* ---- Shape: every antd control reads the theme's control and panel roles. ---- */
 
+/* Button radius comes from antd's size tokens (small, middle, large), so no radius is set here. */
 .ant-btn {
   font-weight: var(--weight-medium);
-  border-radius: var(--radius-control);
 }
-.ant-btn:not(.ant-btn-text):not(.ant-btn-link) {
+/*
+ * The resting edge and shadow sit at zero specificity: a focus ring (a utility class)
+ * and a theme's filled edge both beat them, and the filled rules below set their own.
+ */
+:where(.ant-btn:not(.ant-btn-text):not(.ant-btn-link)) {
   border-width: var(--border-width-control);
   border-style: solid;
   border-color: var(--color-border-control);
   box-shadow: var(--shadow-control);
+  transition: box-shadow var(--motion-fast), transform var(--motion-fast);
+}
+
+/*
+ * Control chrome. Hover lifts a control by --control-lift onto its hover shadow and a
+ * press drops it onto the active shadow. :focus-visible is excluded, so the focus ring
+ * is never replaced. MyTutorOS has no lift and no hover shadows, so it does not move.
+ */
+.ant-btn:not(.ant-btn-text):not(.ant-btn-link):not(:disabled):not(:focus-visible):hover {
+  box-shadow: var(--shadow-control-hover);
+  transform: translate(calc(var(--control-lift) * -1), calc(var(--control-lift) * -1));
+}
+.ant-btn:not(.ant-btn-text):not(.ant-btn-link):not(:disabled):not(:focus-visible):active {
+  box-shadow: var(--shadow-control-active);
+  transform: translate(var(--control-lift), var(--control-lift));
 }
 
 .ant-input:not(.ant-input-affix-wrapper .ant-input),
 .ant-input-affix-wrapper,
 .ant-input-number,
 .ant-input-number-affix-wrapper,
-.ant-select-selector,
-.ant-picker {
+.ant-select-selector {
   border-width: var(--border-width-control);
   border-style: solid;
   border-color: var(--color-border-control);
   border-radius: var(--radius-control);
   box-shadow: var(--shadow-control);
+  transition: box-shadow var(--motion-fast), transform var(--motion-fast);
+}
+.ant-input:not(.ant-input-affix-wrapper .ant-input):not(:disabled):not(:focus):hover,
+.ant-input-affix-wrapper:not(.ant-input-affix-wrapper-disabled):not(.ant-input-affix-wrapper-focused):hover,
+.ant-input-number:not(.ant-input-number-disabled):not(.ant-input-number-focused):hover,
+.ant-input-number-affix-wrapper:not(.ant-input-number-affix-wrapper-disabled):not(.ant-input-number-affix-wrapper-focused):hover,
+.ant-select:not(.ant-select-disabled):not(.ant-select-focused) .ant-select-selector:hover {
+  box-shadow: var(--shadow-control-hover);
+  transform: translate(calc(var(--control-lift) * -1), calc(var(--control-lift) * -1));
 }
 .ant-input:not(.ant-input-affix-wrapper .ant-input):hover,
 .ant-input-affix-wrapper:hover,
 .ant-input-number:hover,
 .ant-input-number-affix-wrapper:hover,
-.ant-picker:hover,
 .ant-select:not(.ant-select-disabled):hover .ant-select-selector {
   border-color: var(--color-border-strong);
 }
@@ -48,7 +74,6 @@
 .ant-input-affix-wrapper.ant-input-affix-wrapper-focused,
 .ant-input-number.ant-input-number-focused,
 .ant-input-number-affix-wrapper.ant-input-number-affix-wrapper-focused,
-.ant-picker.ant-picker-focused,
 .ant-select.ant-select-focused .ant-select-selector {
   border-color: var(--color-focus-ring);
   box-shadow: var(--shadow-focus);
@@ -69,8 +94,7 @@
 .ant-modal-content {
   box-shadow: var(--shadow-popover);
 }
-.ant-dropdown-menu,
-.ant-popover-inner {
+.ant-dropdown-menu {
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-popover);
 }
@@ -79,12 +103,15 @@
   font-weight: var(--weight-medium);
 }
 
-.ant-table-thead > tr > th {
-  color: var(--color-text-muted);
-  font-weight: var(--weight-semibold);
-}
-
 /* ---- Product button variants. Later than the shape rules, so they set their own edges. ---- */
+
+/* Filled buttons take the theme's filled edge (Pop: ink), else their own fill. */
+.ant-btn-primary:not(.ant-btn-dangerous):not(:disabled) {
+  border-color: var(--color-border-control-filled, var(--color-brand));
+}
+.ant-btn-primary.ant-btn-dangerous:not(:disabled) {
+  border-color: var(--color-border-control-filled, var(--color-danger));
+}
 
 .mt-btn-ink.ant-btn:not(:disabled) {
   background: var(--color-ink);
@@ -100,23 +127,23 @@
 /* Each solid fill takes the foreground role of its own fill (see the theme's *Foreground roles). */
 .mt-btn-start.ant-btn:not(:disabled) {
   background: var(--color-teal);
-  border-color: var(--color-teal);
+  border-color: var(--color-border-control-filled, var(--color-teal));
   color: var(--color-teal-foreground);
 }
 .mt-btn-start.ant-btn:not(:disabled):hover {
   background: color-mix(in srgb, var(--color-teal) 88%, black);
-  border-color: color-mix(in srgb, var(--color-teal) 88%, black);
+  border-color: var(--color-border-control-filled, color-mix(in srgb, var(--color-teal) 88%, black));
   color: var(--color-teal-foreground);
 }
 
 .mt-btn-success.ant-btn:not(:disabled) {
   background: var(--color-success);
-  border-color: var(--color-success);
+  border-color: var(--color-border-control-filled, var(--color-success));
   color: var(--color-success-foreground);
 }
 .mt-btn-success.ant-btn:not(:disabled):hover {
   background: color-mix(in srgb, var(--color-success) 88%, black);
-  border-color: color-mix(in srgb, var(--color-success) 88%, black);
+  border-color: var(--color-border-control-filled, color-mix(in srgb, var(--color-success) 88%, black));
   color: var(--color-success-foreground);
 }
 
@@ -155,12 +182,12 @@
 
 .mt-btn-danger.ant-btn:not(:disabled) {
   background: var(--color-danger);
-  border-color: var(--color-danger);
+  border-color: var(--color-border-control-filled, var(--color-danger));
   color: var(--color-danger-foreground);
 }
 .mt-btn-danger.ant-btn:not(:disabled):hover {
   background: color-mix(in srgb, var(--color-danger) 88%, black);
-  border-color: color-mix(in srgb, var(--color-danger) 88%, black);
+  border-color: var(--color-border-control-filled, color-mix(in srgb, var(--color-danger) 88%, black));
   color: var(--color-danger-foreground);
 }
 
@@ -181,26 +208,9 @@
 .ant-switch.ant-switch-checked .ant-switch-handle::before {
   background-color: var(--color-brand-foreground);
 }
-.ant-radio-group-solid {
-  --ant-radio-button-solid-checked-color: var(--color-brand-foreground);
-}
 
 /* ---- Brand text: antd colours these with colorPrimary, so they use the text role. ---- */
 
-.ant-anchor-link-active > .ant-anchor-link-title,
-.ant-dropdown-menu-item-selected,
-.ant-dropdown-menu-submenu-selected .ant-dropdown-menu-submenu-title,
-.ant-picker-cell-selected .ant-picker-calendar-date .ant-picker-calendar-date-value,
-.ant-card-actions > li > span:hover,
-.ant-card-actions > li > span a:not(.ant-card-btn):hover,
-.ant-list-item-meta-title > a:hover,
-.ant-picker-header-view > button:hover,
-.ant-pagination.ant-pagination-bordered .ant-pagination-prev:hover .ant-pagination-item-link,
-.ant-pagination.ant-pagination-bordered .ant-pagination-next:hover .ant-pagination-item-link,
-.ant-pagination.ant-pagination-bordered .ant-pagination-item:hover:not(.ant-pagination-item-active) a,
-.ant-tree-treenode:not(.ant-tree-treenode-disabled).filter-node .ant-tree-title,
-.ant-tag.ant-tag-checkable:not(.ant-tag-checkable-checked):hover,
-.ant-radio-group:not(.ant-radio-group-solid) .ant-radio-button-wrapper:hover,
-.ant-radio-group:not(.ant-radio-group-solid) .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
+.ant-picker-cell-selected .ant-picker-calendar-date .ant-picker-calendar-date-value {
   color: var(--color-brand-text);
 }
