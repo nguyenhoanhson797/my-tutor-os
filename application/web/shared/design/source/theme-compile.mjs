@@ -151,16 +151,17 @@ export function compileShapeVars(theme) {
     vars[`--border-width-${role}`] = length(border.width);
     vars[`--color-border-${role}`] = `var(${roleVar(border.role)})`;
   }
-  // Only set when the theme names a filled edge. Filled controls read it with their
-  // own fill as the fallback, so MyTutorOS and High contrast emit nothing here.
+  // Always declared on every theme block. `initial` is guaranteed-invalid, so a filled control's
+  // var(--color-border-control-filled, <its fill>) takes its own fill. Without this line, the
+  // default :root block's Pop value would leak into themes that name no filled edge.
   const filledRole = theme.shape.border.control.filledRole;
-  if (filledRole !== undefined) vars["--color-border-control-filled"] = `var(${roleVar(filledRole)})`;
+  vars["--color-border-control-filled"] = filledRole === undefined ? "initial" : `var(${roleVar(filledRole)})`;
   for (const [role, variable] of Object.entries(SHADOW_VARS)) {
     vars[variable] = formatShadow(theme.shape.shadow[role], cssLayerColour);
   }
 
-  // Always a length, so the hover and press transforms stay valid calc() terms (0 is not a number here).
-  vars["--control-lift"] = `${num(theme.shape.controlLift)}px`;
+  // The base unit: unitless 0 for no lift (MyTutorOS, High contrast), px otherwise (Pop).
+  vars["--control-lift"] = length(theme.shape.controlLift);
 
   const pattern = theme.shape.pagePattern;
   if (!PATTERN_KINDS.includes(pattern.kind)) {

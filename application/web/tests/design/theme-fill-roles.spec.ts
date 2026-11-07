@@ -94,9 +94,9 @@ describe("filled control edge", () => {
     );
   });
 
-  it("MyTutorOS and High contrast emit no filled edge, so filled controls keep their own fill", () => {
-    for (const id of ["mytutor", "mytutor-contrast"]) {
-      expect(compileShapeVars(builtin(id) as never)["--color-border-control-filled"], id).toBeUndefined();
+  it("every theme declares the filled edge; unset themes say initial so the var() fallback applies", () => {
+    for (const id of ["mytutor", "mytutor-contrast", "friendly"]) {
+      expect(compileShapeVars(builtin(id) as never)["--color-border-control-filled"], id).toBe("initial");
     }
   });
 });

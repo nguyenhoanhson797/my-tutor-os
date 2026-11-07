@@ -14,7 +14,7 @@ import {
   typography,
   zIndex,
 } from "./primitives.mjs";
-import { compileAntd, compileModeVars, compileTheme, themeCss } from "./theme-compile.mjs";
+import { compileAntd, compileTheme, themeCss } from "./theme-compile.mjs";
 import { FONT_FAMILIES, SEMANTIC_ROLES } from "./theme-format.mjs";
 import {
   BUILTIN_THEME_JSON,
@@ -135,7 +135,9 @@ function themeRecord(theme) {
     fonts: theme.fonts,
     shape: theme.shape,
     hasDark: theme.dark !== null,
-    dark: theme.dark ? { roles: theme.dark.roles, cssVars: compileModeVars(theme, "dark") } : null,
+    // The full dark set (shape + dark colours), the same as runtime getThemeDefinition, so a dark
+    // preview frame gets every variable and never inherits the document's theme.
+    dark: theme.dark ? { roles: theme.dark.roles, cssVars: compileTheme(theme, "dark").cssVars } : null,
     cssVars: { ...light.cssVars, ...legacyValues(theme) },
   };
 }

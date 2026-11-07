@@ -262,6 +262,15 @@ describe("generated tokens.css keeps the built-in values", () => {
     }
   });
 
+  it("the control lift keeps the base unit: unitless 0 for MyTutorOS and High contrast", () => {
+    // Captured from the base commit 765c9ce (generated tokens.css): `--control-lift: 0;`.
+    // The fixture file above does not carry this variable, so the literal is pinned here.
+    const BASE_CONTROL_LIFT: Record<string, string> = { mytutor: "0", "mytutor-contrast": "0" };
+    for (const id of BASELINE_IDS) {
+      expect(lightBlock(GENERATED_CSS, id).get("--control-lift"), id).toBe(BASE_CONTROL_LIFT[id]);
+    }
+  });
+
   it("popover shadow, chip and panel radii keep today's values", () => {
     const popoverShadow = BEFORE_CSS.match(/--shadow-popover: ([^;]+);/)?.[1];
     const radiusSm = BEFORE_CSS.match(/--radius-sm: ([^;]+);/)?.[1];
