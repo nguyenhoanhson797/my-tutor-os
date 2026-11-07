@@ -42,7 +42,7 @@
   background: var(--color-surface-muted);
 }
 .railButton[aria-current="true"] {
-  color: var(--color-brand-text);
+  color: var(--color-brand-soft-foreground);
   background: var(--color-brand-soft);
 }
 .railButton:focus-visible {
