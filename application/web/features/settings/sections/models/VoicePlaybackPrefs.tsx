@@ -19,12 +19,12 @@ function PlaybackToggle({
   onChange: (next: boolean) => void;
 }) {
   return (
-    <div className="flex items-start justify-between gap-6 rounded-xl border border-[var(--border)]/60 bg-[var(--card)]/40 px-5 py-4">
+    <div className="flex items-start justify-between gap-6 rounded-card border border-border/60 bg-card/40 px-5 py-4">
       <div className="min-w-0 flex-1">
-        <div className="text-[13.5px] font-medium text-[var(--foreground)]">
+        <div className="text-[13.5px] font-medium text-foreground">
           {label}
         </div>
-        <p className="mt-1 text-[12px] leading-relaxed text-[var(--muted-foreground)]">
+        <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
           {description}
         </p>
       </div>
@@ -35,12 +35,12 @@ function PlaybackToggle({
         disabled={loading}
         onClick={() => onChange(!value)}
         className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
-          value ? "bg-[var(--foreground)]" : "bg-[var(--border)]"
+          value ? "bg-foreground" : "bg-border"
         }`}
         aria-label={label}
       >
         <span
-          className={`inline-block h-4 w-4 transform rounded-full bg-[var(--background)] shadow-sm transition-transform ${
+          className={`inline-block h-4 w-4 transform rounded-full bg-canvas shadow-card transition-transform ${
             value ? "translate-x-4" : "translate-x-0.5"
           }`}
         />
@@ -56,10 +56,10 @@ export function VoicePlaybackPrefs() {
   return (
     <section className="mb-8">
       <div className="mb-3">
-        <h2 className="text-[15px] font-semibold tracking-tight text-[var(--foreground)]">
+        <h2 className="text-[15px] font-semibold tracking-tight text-foreground">
           {t("Playback")}
         </h2>
-        <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--muted-foreground)]">
+        <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">
           {t("How spoken replies behave in chat.")}
         </p>
       </div>

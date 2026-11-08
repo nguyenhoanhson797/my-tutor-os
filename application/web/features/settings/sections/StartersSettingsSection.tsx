@@ -135,14 +135,14 @@ export default function StarterSettingsPage() {
       <ChatResponseTimeoutSection />
 
       {loading && (
-        <div className="flex items-center gap-2 text-[13px] text-[var(--muted-foreground)]">
+        <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
           {t("Loading starter settings...")}
         </div>
       )}
 
       {!loading && error && (
-        <div className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-[13px] text-red-600 dark:text-red-300">
+        <div className="mb-5 rounded-card border border-destructive/30 bg-destructive-surface px-4 py-3 text-[13px] text-destructive-soft-foreground">
           {error}
         </div>
       )}
@@ -180,11 +180,11 @@ export default function StarterSettingsPage() {
       )}
 
       {!loading && payload && (
-        <p className="mt-5 text-[11.5px] leading-relaxed text-[var(--muted-foreground)]">
+        <p className="mt-5 text-[11.5px] leading-relaxed text-muted-foreground">
           {t("These lines are written by the active model unless you pin one.")}{" "}
           <Link
             href="/settings/task-models"
-            className="inline-flex items-center gap-1 text-[var(--foreground)] underline-offset-2 hover:underline"
+            className="inline-flex items-center gap-1 text-foreground underline-offset-2 hover:underline"
           >
             {t("Task models")}
             <ArrowUpRight className="h-3 w-3" />

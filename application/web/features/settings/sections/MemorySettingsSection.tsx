@@ -109,14 +109,14 @@ export default function MemorySettingsPage() {
 
   if (error)
     return (
-      <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+      <p role="alert" className="text-sm text-destructive">
         {t("Failed to load settings.")} {error}
       </p>
     );
 
   if (!settings) {
     return (
-      <div className="grid h-[60vh] place-items-center text-[13px] text-[var(--muted-foreground)]">
+      <div className="grid h-[60vh] place-items-center text-[13px] text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
       </div>
     );
@@ -330,7 +330,7 @@ function NumberRow({
             const n = isFloat ? parseFloat(raw) : parseInt(raw, 10);
             if (!Number.isNaN(n)) onChange(n);
           }}
-          className="w-24 rounded-md border border-[var(--border)] bg-[var(--background)] px-2 py-1 text-right text-[12px] outline-none focus:border-ring"
+          className="w-24 rounded-control border border-border bg-canvas px-2 py-1 text-right text-[12px] outline-none focus:border-ring"
         />
       }
     />
@@ -357,12 +357,12 @@ function ToggleRow({ label, help, value, onChange }: ToggleRowProps) {
           onClick={() => onChange(!value)}
           className={
             "relative inline-flex h-5 w-9 items-center rounded-full transition " +
-            (value ? "bg-[var(--primary)]" : "bg-[var(--muted)]")
+            (value ? "bg-primary" : "bg-muted")
           }
         >
           <span
             className={
-              "inline-block h-4 w-4 transform rounded-full bg-white shadow transition " +
+              "inline-block h-4 w-4 transform rounded-full bg-surface shadow-card transition " +
               (value ? "translate-x-4" : "translate-x-0.5")
             }
           />
@@ -386,17 +386,17 @@ function SelectRow({ label, help, value, options, onChange }: SelectRowProps) {
       title={label}
       description={help}
       control={
-        <div className="flex gap-0.5 rounded-lg bg-[var(--muted)] p-0.5">
+        <div className="flex gap-0.5 rounded-control bg-muted p-0.5">
           {options.map((o) => (
             <button
               key={o.value}
               type="button"
               onClick={() => onChange(o.value)}
               className={
-                "rounded-md px-2.5 py-1 text-[12px] transition-all " +
+                "rounded-control px-2.5 py-1 text-[12px] transition-all " +
                 (value === o.value
-                  ? "bg-[var(--card)] font-medium text-[var(--foreground)] shadow-sm"
-                  : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]")
+                  ? "bg-card font-medium text-foreground shadow-card"
+                  : "text-muted-foreground hover:text-foreground")
               }
             >
               {o.label}

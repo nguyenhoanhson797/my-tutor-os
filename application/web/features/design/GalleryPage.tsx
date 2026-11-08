@@ -172,7 +172,7 @@ export function DesignGalleryPage() {
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
           Every recipe below is generated from the design tokens. Feature code imports from
-          <code className="mx-1 rounded bg-secondary px-1.5 py-0.5 text-xs">@/shared/ui</code>
+          <code className="mx-1 rounded-chip bg-secondary px-1.5 py-0.5 text-xs">@/shared/ui</code>
           only; this page is the visible contract for themes and future component plugins.
         </p>
       </header>

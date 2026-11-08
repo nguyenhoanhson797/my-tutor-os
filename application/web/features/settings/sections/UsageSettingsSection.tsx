@@ -61,13 +61,13 @@ export default function UsageSettingsSection() {
         description={t('Model usage across conversations, personalized learning, and background tasks.')}
       />
       <div className="mb-6 flex items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-3 rounded-lg border border-[var(--border)] px-1 py-1">
+        <div className="inline-flex items-center gap-3 rounded-control border border-border px-1 py-1">
           <button
             type="button"
             aria-label={t('Previous year')}
             disabled={year <= 1970}
             onClick={() => changeYear(year - 1)}
-            className="rounded-md p-1.5 hover:bg-[var(--muted)] disabled:opacity-30"
+            className="rounded-control p-1.5 hover:bg-muted disabled:opacity-30"
           >
             <ChevronLeft size={15} />
           </button>
@@ -77,7 +77,7 @@ export default function UsageSettingsSection() {
             aria-label={t('Next year')}
             disabled={year >= currentYear}
             onClick={() => changeYear(year + 1)}
-            className="rounded-md p-1.5 hover:bg-[var(--muted)] disabled:opacity-30"
+            className="rounded-control p-1.5 hover:bg-muted disabled:opacity-30"
           >
             <ChevronRight size={15} />
           </button>
@@ -87,7 +87,7 @@ export default function UsageSettingsSection() {
           aria-label={t('Refresh usage')}
           disabled={loading}
           onClick={() => setRevision(value => value + 1)}
-          className="rounded-lg p-2 text-[var(--muted-foreground)] hover:bg-[var(--muted)] disabled:opacity-40"
+          className="rounded-control p-2 text-muted-foreground hover:bg-muted disabled:opacity-40"
         >
           <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
         </button>
@@ -95,7 +95,7 @@ export default function UsageSettingsSection() {
       {error && (
         <div
           role="alert"
-          className="mb-5 flex items-center justify-between rounded-lg bg-[var(--destructive)]/5 px-3 py-2 text-xs text-[var(--destructive)]"
+          className="mb-5 flex items-center justify-between rounded-control bg-destructive-surface px-3 py-2 text-xs text-destructive-soft-foreground"
         >
           <span>
             {t('Unable to load usage statistics.')}
@@ -111,7 +111,7 @@ export default function UsageSettingsSection() {
         </div>
       )}
       {loading && !visible && (
-        <div role="status" className="py-16 text-center text-sm text-[var(--muted-foreground)]">
+        <div role="status" className="py-16 text-center text-sm text-muted-foreground">
           {t('Loading usage…')}
         </div>
       )}
@@ -125,7 +125,7 @@ export default function UsageSettingsSection() {
               [t('Cache hit rate'), percent(stats?.cache_hit_rate)],
             ].map(([label, value]) => (
               <div key={label}>
-                <dt className="mb-1.5 text-xs text-[var(--muted-foreground)]">{label}</dt>
+                <dt className="mb-1.5 text-xs text-muted-foreground">{label}</dt>
                 <dd className="text-xl font-semibold tracking-tight tabular-nums">{value}</dd>
               </div>
             ))}
@@ -140,7 +140,7 @@ export default function UsageSettingsSection() {
           <section aria-label={t('Usage by model')}>
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-sm font-medium">{t('Usage by model')}</h2>
-              <span className="text-xs text-[var(--muted-foreground)]">
+              <span className="text-xs text-muted-foreground">
                 {t('{{calls}} LLM calls · {{sessions}} sessions', {
                   calls: n(stats?.total_calls),
                   sessions: n(visible.sessions),
@@ -148,10 +148,10 @@ export default function UsageSettingsSection() {
               </span>
             </div>
             {models.length ? (
-              <div className="overflow-x-auto rounded-xl border border-[var(--border)]">
+              <div className="overflow-x-auto rounded-card border border-border">
                 <table className="w-full min-w-[720px] text-xs tabular-nums">
                   <thead>
-                    <tr className="border-b border-[var(--border)] bg-[var(--muted)]/40 text-[11px] text-[var(--muted-foreground)]">
+                    <tr className="border-b border-border bg-muted/40 text-[11px] text-muted-foreground">
                       {[
                         t('Model'),
                         t('Total tokens'),
@@ -176,7 +176,7 @@ export default function UsageSettingsSection() {
                     {models.map(model => (
                       <tr
                         key={JSON.stringify([model.provider, model.model])}
-                        className="border-b border-[var(--border)]/60 last:border-0 hover:bg-[var(--muted)]/30"
+                        className="border-b border-border/60 last:border-0 hover:bg-muted/30"
                       >
                         <th
                           scope="row"
@@ -184,7 +184,7 @@ export default function UsageSettingsSection() {
                         >
                           <span className="block">{model.model}</span>
                           {model.provider && (
-                            <span className="mt-1 block text-[10px] font-normal text-[var(--muted-foreground)]">
+                            <span className="mt-1 block text-[10px] font-normal text-muted-foreground">
                               {model.provider}
                             </span>
                           )}
@@ -212,12 +212,12 @@ export default function UsageSettingsSection() {
                 </table>
               </div>
             ) : (
-              <div className="rounded-xl border border-dashed border-[var(--border)] px-5 py-10 text-center text-sm text-[var(--muted-foreground)]">
+              <div className="rounded-card border border-dashed border-border px-5 py-10 text-center text-sm text-muted-foreground">
                 {t('No recorded model usage for this year.')}
               </div>
             )}
             {historical.length > 0 && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                 <span>{t('Historical usage without recoverable model details')}</span>
                 <span className="tabular-nums">{n(historical.reduce((sum, model) => sum + model.total_tokens, 0))} tokens</span>
               </div>

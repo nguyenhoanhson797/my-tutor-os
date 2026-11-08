@@ -5,12 +5,13 @@ import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { activityCalendar, type DailyUsage } from '@/lib/usage-statistics'
 
+const CELL_RADIUS = 'rounded-[2px]' // design-allow-raw: 2px corner on an 11px heatmap cell; a role radius (8px+) would turn the cell into a circle
 const colors = [
-  'bg-[var(--muted)]',
-  'bg-emerald-200 dark:bg-emerald-900',
-  'bg-emerald-400 dark:bg-emerald-700',
-  'bg-emerald-600 dark:bg-emerald-500',
-  'bg-emerald-800 dark:bg-emerald-300',
+  'bg-muted',
+  'bg-success/25',
+  'bg-success/50',
+  'bg-success/75',
+  'bg-success',
 ]
 export default function UsageActivity({
   days,
@@ -51,7 +52,7 @@ export default function UsageActivity({
   )
   return (
     <section
-      className="rounded-xl border border-[var(--border)] p-4 sm:p-5"
+      className="rounded-card border border-border p-4 sm:p-5"
       aria-label={t('Usage activity')}
     >
       <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
@@ -110,7 +111,7 @@ export default function UsageActivity({
                         aria-label={dayLabel(day)}
 
                         aria-pressed={selected?.date === day.date}
-                        className={`h-[11px] w-[11px] rounded-[2px] outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${future ? 'bg-[var(--muted)]/40' : colors[level]} ${selected?.date === day.date ? 'ring-1 ring-[var(--foreground)] ring-offset-1 ring-offset-[var(--background)]' : ''}`}
+                        className={`h-[11px] w-[11px] ${CELL_RADIUS} outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${future ? 'bg-muted/40' : colors[level]} ${selected?.date === day.date ? 'ring-1 ring-foreground ring-offset-1 ring-offset-canvas' : ''}`}
                         onMouseEnter={() => setSelected(day)}
                         onFocus={() => {
                           setSelected(day)
@@ -148,14 +149,14 @@ export default function UsageActivity({
           </div>
         </div>
       </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[10px] text-[var(--muted-foreground)]">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[10px] text-muted-foreground">
         <p className="min-h-4" aria-live="polite">
           {selected ? dayLabel(selected) : t('Daily activity')}
         </p>
         <div className="flex items-center gap-1.5">
           <span>{t('Less activity')}</span>
           {colors.map(color => (
-            <span key={color} className={`h-[10px] w-[10px] rounded-[2px] ${color}`} />
+            <span key={color} className={`h-[10px] w-[10px] ${CELL_RADIUS} ${color}`} />
           ))}
           <span>{t('More activity')}</span>
         </div>

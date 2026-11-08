@@ -13,7 +13,7 @@ export interface TurnCoordinationSettingsProps {
 }
 
 const controlClass =
-  "min-h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60";
+  "min-h-10 w-full rounded-card border border-border bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60";
 
 export function TurnCoordinationSettings({
   value,
@@ -47,7 +47,7 @@ export function TurnCoordinationSettings({
   };
 
   return (
-    <section className="mt-6 rounded-2xl border border-border bg-card p-5">
+    <section className="mt-6 rounded-card border border-border bg-card p-5">
       <h2 className="text-sm font-semibold text-foreground">
         {t("Turn coordination")}
       </h2>

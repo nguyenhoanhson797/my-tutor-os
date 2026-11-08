@@ -79,18 +79,18 @@ function DetailTile({
 }) {
   const dot =
     tone === "ok"
-      ? "bg-emerald-500"
+      ? "bg-success"
       : tone === "warn"
-        ? "bg-amber-500"
-        : "bg-[var(--border)]";
+        ? "bg-warning"
+        : "bg-border";
   return (
-    <div className="rounded-xl border border-[var(--border)]/60 bg-[var(--card)] px-4 py-3">
-      <div className="flex items-center gap-2 text-[11px] font-medium text-[var(--muted-foreground)]">
+    <div className="rounded-card border border-border/60 bg-card px-4 py-3">
+      <div className="flex items-center gap-2 text-[11px] font-medium text-muted-foreground">
         <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
         {label}
       </div>
       <div
-        className="mt-2 truncate text-[13px] font-medium text-[var(--foreground)]"
+        className="mt-2 truncate text-[13px] font-medium text-foreground"
         title={value}
       >
         {value || "-"}
@@ -222,7 +222,7 @@ export default function NetworkSettingsPage() {
         )}
       />
 
-      <p className="mb-7 text-[12px] text-[var(--muted-foreground)]">
+      <p className="mb-7 text-[12px] text-muted-foreground">
         {t("Network changes take effect after restart.")}
       </p>
 
@@ -247,14 +247,14 @@ export default function NetworkSettingsPage() {
       </div>
 
       {loading && (
-        <div className="flex items-center gap-2 text-[13px] text-[var(--muted-foreground)]">
+        <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
           {t("Loading network settings...")}
         </div>
       )}
 
       {!loading && error && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-[13px] text-red-600 dark:text-red-300">
+        <div className="rounded-card border border-destructive/30 bg-destructive-surface px-4 py-3 text-[13px] text-destructive-soft-foreground">
           {error}
         </div>
       )}
@@ -391,7 +391,7 @@ export default function NetworkSettingsPage() {
                 value={corsText}
                 onChange={(event) => setCorsText(event.target.value)}
               />
-              <p className="mt-2 text-[11.5px] leading-relaxed text-[var(--muted-foreground)]">
+              <p className="mt-2 text-[11.5px] leading-relaxed text-muted-foreground">
                 {t(
                   "Comma, semicolon, and newline separators are accepted. Bare host:port values are stored as http://host:port.",
                 )}
@@ -400,7 +400,7 @@ export default function NetworkSettingsPage() {
           </SettingSection>
 
           {payload.auth.enabled && !payload.auth.cookie_secure && (
-            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-[12.5px] leading-relaxed text-amber-700 dark:text-amber-300">
+            <div className="rounded-card border border-warning/30 bg-warning-surface px-4 py-3 text-[12.5px] leading-relaxed text-warning-foreground">
               {t(
                 "Auth is enabled but secure cookies are off. Cross-site HTTPS deployments should set auth.cookie_secure=true and restart so SameSite=None cookies work in modern browsers.",
               )}

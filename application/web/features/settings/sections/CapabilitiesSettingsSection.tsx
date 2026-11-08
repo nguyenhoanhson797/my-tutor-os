@@ -268,15 +268,15 @@ export default function CapabilitiesSettingsPage() {
   if (loadError) {
     return (
       <div className="grid h-[60vh] place-items-center px-6">
-        <div className="max-w-xl rounded-lg border border-[var(--border)] bg-[var(--background)] p-4 text-[13px] text-[var(--muted-foreground)]">
-          <div className="mb-2 font-medium text-[var(--foreground)]">
+        <div className="max-w-xl rounded-card border border-border bg-canvas p-4 text-[13px] text-muted-foreground">
+          <div className="mb-2 font-medium text-foreground">
             {t("Couldn't load capability settings")}
           </div>
           <div>{loadError}</div>
           <button
             type="button"
             onClick={() => void load()}
-            className="mt-3 rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1 text-[12px] hover:bg-[var(--muted)]"
+            className="mt-3 rounded-control border border-border bg-card px-3 py-1 text-[12px] hover:bg-muted"
           >
             {t("Retry")}
           </button>
@@ -287,7 +287,7 @@ export default function CapabilitiesSettingsPage() {
 
   if (!settings) {
     return (
-      <div className="grid h-[60vh] place-items-center text-[13px] text-[var(--muted-foreground)]">
+      <div className="grid h-[60vh] place-items-center text-[13px] text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
       </div>
     );
@@ -599,7 +599,7 @@ function NumberRow({
             const n = isFloat ? parseFloat(raw) : parseInt(raw, 10);
             if (!Number.isNaN(n)) onChange(n);
           }}
-          className="w-28 rounded-md border border-[var(--border)] bg-[var(--background)] px-2 py-1 text-right text-[12px] outline-none focus:border-ring"
+          className="w-28 rounded-control border border-border bg-canvas px-2 py-1 text-right text-[12px] outline-none focus:border-ring"
         />
       }
     />
@@ -626,12 +626,12 @@ function ToggleRow({ label, help, value, onChange }: ToggleRowProps) {
           onClick={() => onChange(!value)}
           className={
             "relative inline-flex h-5 w-9 items-center rounded-full transition " +
-            (value ? "bg-[var(--primary)]" : "bg-[var(--muted)]")
+            (value ? "bg-primary" : "bg-muted")
           }
         >
           <span
             className={
-              "inline-block h-4 w-4 transform rounded-full bg-white shadow transition " +
+              "inline-block h-4 w-4 transform rounded-full bg-surface shadow-card transition " +
               (value ? "translate-x-4" : "translate-x-0.5")
             }
           />

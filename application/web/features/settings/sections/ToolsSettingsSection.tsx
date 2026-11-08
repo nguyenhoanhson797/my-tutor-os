@@ -247,14 +247,14 @@ export default function ToolsSettingsPage() {
           {t("Search tools")}
         </label>
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted-foreground)]" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             id="tools-search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t("Search tools")}
             aria-label={t("Search tools")}
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] py-2.5 pl-10 pr-10 text-[13px] text-[var(--foreground)] outline-none transition-colors placeholder:text-[var(--muted-foreground)]/60 focus:border-[var(--ring)] focus:ring-2 focus:ring-[var(--ring)]/20"
+            className="w-full rounded-card border border-border bg-card py-2.5 pl-10 pr-10 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-ring focus:ring-2 focus:ring-ring/20"
             spellCheck={false}
           />
           {query && (
@@ -264,7 +264,7 @@ export default function ToolsSettingsPage() {
                   type="button"
                   onClick={() => setQuery("")}
                   aria-label={t("Clear")}
-                  className="rounded-md p-1.5 text-[var(--muted-foreground)] transition-colors hover:bg-[var(--muted)]/60 hover:text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]/30"
+                  className="rounded-control p-1.5 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring/30"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -275,7 +275,7 @@ export default function ToolsSettingsPage() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-red-500/40 bg-red-500/5 px-4 py-3 text-[12px] text-red-500">
+        <div className="rounded-card border border-destructive/40 bg-destructive-surface px-4 py-3 text-[12px] text-destructive-soft-foreground">
           {t("Failed to load tools")}: {error}
         </div>
       )}
@@ -283,14 +283,14 @@ export default function ToolsSettingsPage() {
 
 
       {!tools && !error && (
-        <div className="flex items-center gap-2 text-[12px] text-[var(--muted-foreground)]">
+        <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
           {t("Loading...")}
         </div>
       )}
 
       {filteredSections && query.trim() && filteredSections.length === 0 && (
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] px-4 py-8 text-center text-[12.5px] text-[var(--muted-foreground)]">
+        <div className="rounded-card border border-border bg-card px-4 py-8 text-center text-[12.5px] text-muted-foreground">
           {t("No tools match “{{query}}”.", { query: query.trim() })}
         </div>
       )}
@@ -304,18 +304,18 @@ export default function ToolsSettingsPage() {
               <section key={section.key}>
                 <header className="mb-3 flex items-baseline justify-between gap-3">
                   <div className="min-w-0">
-                    <h2 className="text-[14px] font-semibold tracking-tight text-[var(--foreground)]">
+                    <h2 className="text-[14px] font-semibold tracking-tight text-foreground">
                       {section.label}
                     </h2>
-                    <p className="mt-0.5 text-[11.5px] text-[var(--muted-foreground)]">
+                    <p className="mt-0.5 text-[11.5px] text-muted-foreground">
                       {section.hint}
                     </p>
                   </div>
-                  <span className="shrink-0 text-[11px] text-[var(--muted-foreground)]">
+                  <span className="shrink-0 text-[11px] text-muted-foreground">
                     {list.length}
                   </span>
                 </header>
-                <div className="border-t border-[var(--border)]/60">
+                <div className="border-t border-border/60">
                   {list.map((tool, idx) => {
                     const isOpen = expanded.has(tool.name);
                     const hints = tool.hints[hintLanguage] ?? tool.hints.en;
@@ -338,7 +338,7 @@ export default function ToolsSettingsPage() {
                         key={tool.name}
                         className={
                           idx > 0
-                            ? "border-t border-[var(--border)]/50"
+                            ? "border-t border-border/50"
                             : undefined
                         }
                       >
@@ -346,8 +346,8 @@ export default function ToolsSettingsPage() {
                           <Wrench
                             className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
                               isComingSoon || !isAvailable
-                                ? "text-[var(--muted-foreground)]/40"
-                                : "text-[var(--muted-foreground)]"
+                                ? "text-muted-foreground/40"
+                                : "text-muted-foreground"
                             }`}
                           />
                           <button
@@ -361,26 +361,26 @@ export default function ToolsSettingsPage() {
                                 <span
                                   className={`font-mono text-[13px] font-medium ${
                                     isComingSoon
-                                      ? "text-[var(--foreground)]/60"
-                                      : "text-[var(--foreground)]"
+                                      ? "text-foreground/60"
+                                      : "text-foreground"
                                   }`}
                                 >
                                   {tool.name}
                                 </span>
                                 {tool.aliases.length > 0 && (
-                                  <span className="text-[10.5px] text-[var(--muted-foreground)]/70">
+                                  <span className="text-[10.5px] text-muted-foreground/70">
                                     {tool.aliases.join(" · ")}
                                   </span>
                                 )}
                                 {isComingSoon && (
-                                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--muted)]/40 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-[var(--muted-foreground)]">
+                                  <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
                                     {language === "zh"
                                       ? "敬请期待"
                                       : "Coming soon"}
                                   </span>
                                 )}
                                 {availability && !isComingSoon && (
-                                  <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                                  <span className="inline-flex items-center rounded-full border border-warning/30 bg-warning-surface px-2 py-0.5 text-[10px] font-medium text-warning-foreground">
                                     {availability.badge}
                                   </span>
                                 )}
@@ -388,14 +388,14 @@ export default function ToolsSettingsPage() {
                               <p
                                 className={`mt-1 text-[12.5px] leading-relaxed ${
                                   isComingSoon
-                                    ? "text-[var(--muted-foreground)]/70"
-                                    : "text-[var(--muted-foreground)]"
+                                    ? "text-muted-foreground/70"
+                                    : "text-muted-foreground"
                                 }`}
                               >
                                 {hints.short_description || tool.description}
                               </p>
                               {availability && !isComingSoon && (
-                                <p className="mt-1 text-[11.5px] leading-relaxed text-amber-700 dark:text-amber-300">
+                                <p className="mt-1 text-[11.5px] leading-relaxed text-warning">
                                   {availability.detail}{" "}
                                   {availability.href && (
                                     <Link
@@ -411,7 +411,7 @@ export default function ToolsSettingsPage() {
                               )}
                             </div>
                             <ChevronDown
-                              className={`mt-1 h-4 w-4 shrink-0 text-[var(--muted-foreground)] transition-transform ${
+                              className={`mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
                                 isOpen ? "rotate-180" : ""
                               }`}
                             />
@@ -456,7 +456,7 @@ export default function ToolsSettingsPage() {
                                 <span
                                   role="note"
                                   tabIndex={0}
-                                  className="inline-flex items-center gap-1 rounded-full bg-[var(--muted)]/40 px-2 py-0.5 text-[10.5px] text-[var(--muted-foreground)]"
+                                  className="inline-flex items-center gap-1 rounded-full bg-muted/40 px-2 py-0.5 text-[10.5px] text-muted-foreground"
                                 >
                                   <Lock className="h-3 w-3" />
                                   {t("Always on")}
@@ -466,7 +466,7 @@ export default function ToolsSettingsPage() {
                           </div>
                         </div>
                         {isOpen && (
-                          <div className="space-y-4 border-t border-[var(--border)]/40 bg-[var(--background)]/40 px-5 py-4 text-[12.5px] leading-relaxed">
+                          <div className="space-y-4 border-t border-border/40 bg-canvas/40 px-5 py-4 text-[12.5px] leading-relaxed">
                             {hints.when_to_use && (
                               <Field
                                 label={t("When to use")}
@@ -491,7 +491,7 @@ export default function ToolsSettingsPage() {
                             )}
                             {tool.parameters.length > 0 && (
                               <div>
-                                <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--muted-foreground)]/80">
+                                <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">
                                   {t("Parameters")}
                                 </div>
                                 <ul className="space-y-1.5">
@@ -500,17 +500,17 @@ export default function ToolsSettingsPage() {
                                       key={p.name}
                                       className="flex items-baseline gap-2"
                                     >
-                                      <span className="font-mono text-[12px] text-[var(--foreground)]">
+                                      <span className="font-mono text-[12px] text-foreground">
                                         {p.name}
                                       </span>
-                                      <span className="text-[10.5px] text-[var(--muted-foreground)]/70">
+                                      <span className="text-[10.5px] text-muted-foreground/70">
                                         {p.type}
                                         {p.required
                                           ? ""
                                           : ` · ${t("optional")}`}
                                       </span>
                                       {p.description && (
-                                        <span className="text-[12px] text-[var(--muted-foreground)]">
+                                        <span className="text-[12px] text-muted-foreground">
                                           — {p.description}
                                         </span>
                                       )}
@@ -555,12 +555,12 @@ function ToolToggle({
       onClick={onChange}
       className={`relative inline-flex h-[18px] w-[32px] shrink-0 items-center rounded-full border transition-colors ${
         checked
-          ? "border-[var(--primary)] bg-[var(--primary)]/70"
-          : "border-[var(--border)] bg-[var(--muted)]/50"
+          ? "border-primary bg-primary/70"
+          : "border-border bg-muted/50"
       } ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
     >
       <span
-        className={`inline-block h-[12px] w-[12px] transform rounded-full bg-white shadow transition-transform ${
+        className={`inline-block h-[12px] w-[12px] transform rounded-full bg-surface shadow-card transition-transform ${
           checked ? "translate-x-[16px]" : "translate-x-[2px]"
         }`}
       />
@@ -579,11 +579,11 @@ function Field({
 }) {
   return (
     <div>
-      <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--muted-foreground)]/80">
+      <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">
         {label}
       </div>
       <p
-        className={`whitespace-pre-wrap text-[12.5px] leading-relaxed text-[var(--foreground)]/90 ${
+        className={`whitespace-pre-wrap text-[12.5px] leading-relaxed text-foreground/90 ${
           mono ? "font-mono" : ""
         }`}
       >
