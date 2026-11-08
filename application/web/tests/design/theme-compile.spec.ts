@@ -146,6 +146,14 @@ describe("assertSafeCss", () => {
     "a{b:c;}",
     "a{b:c</style>",
     "a{b:c</STYLE>",
+    "a{width:expression(alert(1))}",
+    "a{width:EXPRESSION(alert(1))}",
+    "a{background:javascript:alert(1)}",
+    "a{background:JavaScript:alert(1)}",
+    "a{-moz-binding:url(x.xml)}",
+    "a{-MOZ-BINDING:none}",
+    "a{behavior:url(x.htc)}",
+    "a{Behavior: x}",
   ])("throws for forbidden output %s", css => {
     expect(() => assertSafeCss(css)).toThrow(TypeError);
   });

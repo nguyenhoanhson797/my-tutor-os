@@ -18,7 +18,16 @@ import {
 import { contrastRatio, parseColor } from "./theme-validate.mjs";
 
 const ID_RE = /^[a-z][a-z0-9-]{1,31}$/;
-const FORBIDDEN_CSS = ["url(", "@import", ";}", "</style"];
+const FORBIDDEN_CSS = [
+  "url(",
+  "@import",
+  ";}",
+  "</style",
+  "expression(",
+  "javascript:",
+  "-moz-binding",
+  "behavior:",
+];
 
 /**
  * Radius for the antd components MyTutorOS has always drawn at 12px: Button

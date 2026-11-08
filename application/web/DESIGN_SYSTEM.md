@@ -121,6 +121,11 @@ between theme JSON and CSS. Colours are parsed, not copied; lengths and opacitie
 are bounded numbers; shadows, gradients and patterns are structured; fonts come
 from the allow-list. Nothing reaches CSS as free text.
 
+As defence in depth, `assertSafeCss` (`shared/design/source/theme-compile.mjs`)
+checks every emitted CSS block, case-insensitively, and throws on `url(`,
+`@import`, `;}`, `</style`, `expression(`, `javascript:`, `-moz-binding` and
+`behavior:`.
+
 After the shape checks, the contrast pairs (`CONTRAST_PAIRS`, 61 in total) run
 on the light roles and, when present, on the dark roles:
 
