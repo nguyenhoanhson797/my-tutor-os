@@ -244,3 +244,11 @@
 .ant-picker-cell-selected .ant-picker-calendar-date .ant-picker-calendar-date-value {
   color: var(--color-brand-text);
 }
+
+/* ---- Badge count: antd paints the count white on the danger fill. Dark sets have a pale danger
+   fill, where white reads at 2.5 to 3.6:1, so the count takes the theme's danger foreground. That
+   role is white in every light set, so light output does not change. ---- */
+
+.ant-badge-count {
+  color: var(--color-danger-foreground);
+}

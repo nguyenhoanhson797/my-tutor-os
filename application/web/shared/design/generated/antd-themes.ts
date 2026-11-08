@@ -304,9 +304,6 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         },
         "Avatar": {
           "borderRadius": 999
-        },
-        "Badge": {
-          "badgeTextColor": "#16141a"
         }
       }
     }
@@ -597,9 +594,6 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         },
         "Avatar": {
           "borderRadius": 999
-        },
-        "Badge": {
-          "badgeTextColor": "#0f172a"
         }
       }
     }
@@ -892,9 +886,6 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         },
         "Avatar": {
           "borderRadius": 999
-        },
-        "Badge": {
-          "badgeTextColor": "#14122b"
         }
       }
     }
@@ -1185,9 +1176,6 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         },
         "Avatar": {
           "borderRadius": 999
-        },
-        "Badge": {
-          "badgeTextColor": "#000000"
         }
       }
     }

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { compileAntd } from "@/shared/design/source/theme-compile.mjs";
 import { themes } from "@/shared/design/source/themes.mjs";
@@ -14,34 +16,28 @@ function segmentedDark(id: string): Segmented {
 
 const DARK_IDS = themes.filter(theme => theme.dark).map(theme => theme.id);
 
-/** The count text antd paints on the badge fill, for every theme and mode it ships. */
-function badgeCountPairs(): { id: string; mode: string; fg: string; fill: string }[] {
-  const pairs: { id: string; mode: string; fg: string; fill: string }[] = [];
+/** Every theme and mode whose antd badge count is painted from the danger role. */
+function badgeModes(): { id: string; mode: "light" | "dark"; roles: Record<string, string> }[] {
+  const modes: { id: string; mode: "light" | "dark"; roles: Record<string, string> }[] = [];
   for (const theme of themes) {
-    for (const mode of ["light", "dark"] as const) {
-      if (mode === "dark" && !theme.dark) continue;
-      const config = compileAntd(theme as never, mode) as {
-        token: { colorError: string };
-        components: { Badge?: { badgeTextColor?: string } };
-      };
-      pairs.push({
-        id: theme.id,
-        mode,
-        fg: config.components.Badge?.badgeTextColor ?? "#ffffff",
-        fill: config.token.colorError,
-      });
-    }
+    modes.push({ id: theme.id, mode: "light", roles: theme.roles as Record<string, string> });
+    if (theme.dark) modes.push({ id: theme.id, mode: "dark", roles: theme.dark.roles as Record<string, string> });
   }
-  return pairs;
+  return modes;
 }
 
 describe("antd Badge count contrast", () => {
-  it.each(badgeCountPairs().map(pair => [`${pair.id} ${pair.mode}`, pair] as const))(
-    "%s: the count text passes 4.5:1 on the danger fill",
-    (_, pair) => {
-      expect(contrastRatio(pair.fg, pair.fill)).toBeGreaterThanOrEqual(4.5);
+  it.each(badgeModes().map(entry => [`${entry.id} ${entry.mode}`, entry] as const))(
+    "%s: the count reads the danger foreground, which passes 4.5:1 on the danger fill",
+    (_, entry) => {
+      expect(contrastRatio(entry.roles.dangerForeground, entry.roles.danger)).toBeGreaterThanOrEqual(4.5);
     },
   );
+
+  it("the overrides paint the count with the danger foreground role", () => {
+    const css = readFileSync(path.join(process.cwd(), "shared", "ui", "antd-overrides.css"), "utf8");
+    expect(css).toMatch(/\.ant-badge-count\s*\{\s*color:\s*var\(--color-danger-foreground\)/);
+  });
 });
 
 describe("antd Segmented in dark modes", () => {
