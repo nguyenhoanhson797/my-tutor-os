@@ -47,7 +47,7 @@ const OKLCH_RE = new RegExp(
   String.raw`^oklch\(${WS}${UNSIGNED}(%?)${WS1}${UNSIGNED}${WS1}${SIGNED}(?:${WS}\/${WS}${UNSIGNED})?${WS}\)$`,
   "i",
 );
-const ID_RE = /^[a-z][a-z0-9-]{1,39}$/;
+const ID_RE = /^[a-z][a-z0-9-]{1,31}$/;
 
 const WHITE = Object.freeze({ r: 255, g: 255, b: 255, a: 1 });
 
@@ -733,7 +733,7 @@ export function validateTheme(input, options) {
 
   const id = own(input, "id");
   if (typeof id !== "string" || !ID_RE.test(id)) {
-    errors.push("id: must be 2 to 40 characters: a-z, 0-9 or hyphen, starting with a letter");
+    errors.push("id: must be 2 to 32 characters: a-z, 0-9 or hyphen, starting with a letter");
   } else if (hasOwn(builtins, id) || reserved.has(id)) {
     errors.push(`id: "${id}" is reserved`);
   }

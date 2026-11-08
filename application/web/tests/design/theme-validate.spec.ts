@@ -217,6 +217,18 @@ describe("validateTheme", () => {
     expectRejected(minimal({ id: "Bad Id" }), "id");
   });
 
+  it("accepts an id of exactly 32 characters and rejects one of 33", () => {
+    const id32 = "a" + "b".repeat(31);
+    const id33 = "a" + "b".repeat(32);
+    expect(validateTheme(minimal({ id: id32 }), { builtins: builtins() }).ok).toBe(true);
+    const result = validateTheme(minimal({ id: id33 }), { builtins: builtins() });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors).toEqual([
+      "id: must be 2 to 32 characters: a-z, 0-9 or hyphen, starting with a letter",
+    ]);
+  });
+
   it("rejects a reserved id with the reserved-id message", () => {
     const result = validateTheme(minimal({ id: "pop" }), {
       builtins: builtins(),

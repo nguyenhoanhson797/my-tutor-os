@@ -12,10 +12,10 @@
   ],
   "properties": {
     "schemaVersion": { "const": 1 },
-    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,39}$" },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,31}$" },
     "label": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "\\S" },
     "description": { "type": "string", "maxLength": 200 },
-    "extends": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,39}$" },
+    "extends": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,31}$" },
     "roles": { "$ref": "#/$defs/roles" },
     "gradients": { "$ref": "#/$defs/gradients" },
     "dark": {

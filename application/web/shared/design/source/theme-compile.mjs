@@ -17,7 +17,7 @@ import {
 } from "./theme-format.mjs";
 import { contrastRatio, parseColor } from "./theme-validate.mjs";
 
-const ID_RE = /^[a-z][a-z0-9-]{1,39}$/;
+const ID_RE = /^[a-z][a-z0-9-]{1,31}$/;
 const FORBIDDEN_CSS = ["url(", "@import", ";}", "</style"];
 
 /**

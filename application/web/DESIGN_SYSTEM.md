@@ -66,7 +66,7 @@ A theme is one file, `shared/design/themes/<id>.theme.json`, with
 `shared/design/schema/theme.schema.json` documents the format; the validator
 (`validateTheme`) is authoritative.
 
-- `id`: 2 to 40 characters, `a-z`, `0-9` or hyphen, starting with a letter.
+- `id`: 2 to 32 characters, `a-z`, `0-9` or hyphen, starting with a letter.
   Built-in ids are reserved for runtime themes. `label`: 1 to 40 characters.
   `description`: at most 200.
 - `extends`: a built-in id. Omitted fields inherit from it. Without `extends`
