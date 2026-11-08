@@ -127,7 +127,7 @@ describe("design/no-raw-design-classes: tricky strings that must not match", () 
   });
 });
 
-describe("design/no-raw-design-classes: round 1 additions", () => {
+describe("design/no-raw-design-classes: additional class patterns", () => {
   const MUST_MATCH_IN_CLASSNAME = ["text-brand", "text-brand/50", "shadow-inner"];
   for (const value of MUST_MATCH_IN_CLASSNAME) {
     it(`flags ${value} in a className`, () => {
@@ -186,7 +186,7 @@ describe("design/no-raw-design-classes: round 1 additions", () => {
   });
 });
 
-describe("design/no-raw-design-classes: round 2 style colours", () => {
+describe("design/no-raw-design-classes: style colours", () => {
   const MUST_MATCH_STYLE = [
     'style={{ color: "red" }}',
     'style={{ backgroundColor: "red" }}',

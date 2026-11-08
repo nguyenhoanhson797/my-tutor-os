@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { THEME_IDS, THEMES } from "@/shared/design/generated/tokens";
 import { contrastRatio, parseColor } from "@/shared/design/source/theme-validate.mjs";
 
-// Round 2: text and non-text state cues must reach their WCAG floors in every theme and mode.
+// Text and non-text state cues must reach their WCAG floors in every theme and mode.
 //  - Citation chip text (12-13px) reads at 4.5:1 on its rest fill and on its hover fill.
 //  - Working ring, turn flash and checked checkboxes are non-text indicators: 3:1 on canvas and surface.
 // The alpha and mix constants below are the values the CSS uses; the source checks tie them to the files.

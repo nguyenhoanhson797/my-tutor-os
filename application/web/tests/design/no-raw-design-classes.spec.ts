@@ -15,7 +15,7 @@ import {
 // Run from the web root (vitest and the node lane both do).
 const webRoot = process.cwd();
 
-// Every product source root is scanned (Task 11 extended the scan to the whole tree). The
+// Every product source root is scanned, including the whole tree. The
 // exclusions are the kit and the token source, which own the raw values by design.
 // Tests and vendored third-party source are not under these roots.
 const SCAN_FOLDERS = ["features", "components", "app", "shared"];

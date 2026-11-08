@@ -141,7 +141,7 @@ export const MAX_GRADIENT_STOPS = 4;
  */
 
 /**
- * Fully resolved, validated theme. Mirrored as a TypeScript type in Task 5.
+ * Fully resolved, validated theme. Mirrored as a TypeScript type in theme-types.ts.
  * @typedef {{
  *   schemaVersion: 1,
  *   id: string,
