@@ -31,6 +31,7 @@ import { setModelReasoningEffort } from "@/lib/reasoning-effort";
 import { applyExtensionPayload } from "@/lib/settings-extensions";
 import {
   getStoredColorMode,
+  getStoredTheme,
   isProductMode,
   normalizeColorMode,
   normalizeTheme,
@@ -652,6 +653,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   const [status, setStatus] = useState<SystemStatus | null>(null);
   const [theme, setTheme] = useState<UiSettings["theme"]>(DEFAULT_THEME_ID);
+  // The theme the browser applies: the last one loaded or applied. Discard returns the picker here.
+  const appliedThemeRef = useRef<UiSettings["theme"] | null>(null);
   const [colorMode, setColorMode] = useState<UiSettings["color_mode"]>("light");
   const [language, setLanguage] = useState<UiSettings["language"]>("en");
   const [responseLanguage, setResponseLanguage] =
@@ -787,7 +790,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       } else {
         setCatalogEditable(false);
       }
-      setTheme(normalizeTheme(payload.ui.theme));
+      // The browser applies its stored theme at boot (initializeTheme), so the picker
+      // shows that one; the backend's theme only seeds a browser with no stored choice.
+      const loadedTheme = getStoredTheme() ?? normalizeTheme(payload.ui.theme);
+      appliedThemeRef.current = loadedTheme;
+      setTheme(loadedTheme);
       // The browser applies its stored mode at boot, so it is the mode the page
       // shows. The backend answers light for an account that never saved one; that
       // default must not overwrite the browser's mode (a later save would write it back).
@@ -944,6 +951,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         ? getStoredColorMode()
         : normalizeColorMode(ui.color_mode);
     setTheme(nextTheme);
+    appliedThemeRef.current = nextTheme;
     setColorMode(nextMode);
     setLanguage(ui.language);
     setResponseLanguage(ui.response_language);
@@ -1915,6 +1923,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setStoredDraft(null);
       setSavedSignature(null);
       setDraft(cloneCatalog(catalog));
+      // Back to the applied theme (the same rule as the load): the stored choice, else the last applied one.
+      setTheme(getStoredTheme() ?? appliedThemeRef.current ?? DEFAULT_THEME_ID);
       setToast(t("Draft discarded"));
       // Pages holding their own copy of a discarded payload have to re-read.
       setDraftRevision((value) => value + 1);
