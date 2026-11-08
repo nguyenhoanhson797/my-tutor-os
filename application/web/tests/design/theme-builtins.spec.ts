@@ -82,6 +82,12 @@ function schemaErrors(node: Schema, value: unknown, at: string, root: Schema): s
   ) {
     errors.push(`${at}: matches none of the allowed forms`);
   }
+  if (
+    node.oneOf &&
+    node.oneOf.filter((branch: Schema) => schemaErrors(branch, value, at, root).length === 0).length !== 1
+  ) {
+    errors.push(`${at}: must match exactly one of the allowed forms`);
+  }
   if ("const" in node && value !== node.const) errors.push(`${at}: must be ${JSON.stringify(node.const)}`);
   if (node.enum && !node.enum.includes(value)) errors.push(`${at}: must be one of ${node.enum.join(", ")}`);
   if (node.type) {
@@ -194,6 +200,20 @@ describe("built-in theme JSON", () => {
 
     expect(errorsOf(validateTheme(pop, { builtins: {} })), "validator control").toEqual([]);
     expect(schemaErrors(schema, pop, "theme", schema), "schema control").toEqual([]);
+  });
+
+  it("the schema and the validator agree that a shadow layer takes exactly one of role or color, and a label needs a visible character", () => {
+    const pop = JSON.parse(read("shared/design/themes/pop.theme.json"));
+    const both = structuredClone(pop);
+    both.shape.shadow.card = [{ x: 0, y: 1, blur: 2, spread: 0, role: "ink", color: "#000000" }];
+    const neither = structuredClone(pop);
+    neither.shape.shadow.card = [{ x: 0, y: 1, blur: 2, spread: 0 }];
+    const blankLabel = structuredClone(pop);
+    blankLabel.label = "   ";
+    for (const [name, input] of [["role and color", both], ["neither", neither], ["blank label", blankLabel]] as const) {
+      expect(errorsOf(validateTheme(input, { builtins: {} })), `validator ${name}`).not.toEqual([]);
+      expect(schemaErrors(schema, input, "theme", schema), `schema ${name}`).not.toEqual([]);
+    }
   });
 
   it("the schema enums match the theme format", () => {
