@@ -127,6 +127,65 @@ describe("design/no-raw-design-classes: tricky strings that must not match", () 
   });
 });
 
+describe("design/no-raw-design-classes: round 1 additions", () => {
+  const MUST_MATCH_IN_CLASSNAME = ["text-brand", "text-brand/50", "shadow-inner"];
+  for (const value of MUST_MATCH_IN_CLASSNAME) {
+    it(`flags ${value} in a className`, () => {
+      expect(rawHits(`export const A = () => <div className="${value}" />;`)).toHaveLength(1);
+    });
+  }
+
+  const MUST_MATCH_IN_STYLE = [
+    'style={{ color: "var(--primary)" }}',
+    'style={{ color: "var(--color-brand)" }}',
+    'style={{ color: "var(--destructive)" }}',
+    'style={{ color: "white" }}',
+    'style={{ color: "black" }}',
+    "style={{ borderRadius: 8 }}",
+    'style={{ borderRadius: "10px" }}',
+    'style={{ borderTopLeftRadius: "0 10px 10px 0" }}',
+    'style={{ boxShadow: "0 0 0 1px white" }}',
+  ];
+  for (const value of MUST_MATCH_IN_STYLE) {
+    it(`flags ${value}`, () => {
+      expect(rawHits(`export const A = () => <div ${value} />;`).length).toBeGreaterThan(0);
+    });
+  }
+
+  const MUST_NOT_MATCH = [
+    'style={{ borderRadius: 0 }}',
+    'style={{ borderRadius: "50%" }}',
+    'style={{ borderRadius: "var(--radius-card)" }}',
+    'style={{ color: "var(--color-brand-text)" }}',
+    'style={{ color: "var(--ring)" }}',
+    'style={{ boxShadow: "var(--shadow-popover)" }}',
+    'style={{ boxShadow: "0 0 0 1px var(--border)" }}',
+    'className="rounded-control"',
+    'className="shadow-card"',
+    'className="bg-primary"',
+    'className="text-brand-text"',
+    'className="text-primary-foreground"',
+    'className="text-brand-soft-foreground"',
+    'href="#add-course"',
+    'href="/market#reviews"',
+    'data-testid="shadow-root"',
+  ];
+  for (const value of MUST_NOT_MATCH) {
+    it(`does not flag ${value}`, () => {
+      expect(rawHits(`export const A = () => <div ${value} />;`)).toEqual([]);
+    });
+  }
+
+  it("does not flag an import path that contains a radius name", () => {
+    expect(rawHits('import "./rounded-lg";\nexport const A = 1;')).toEqual([]);
+  });
+
+  it("does not flag English prose that uses the words rounded and shadow", () => {
+    expect(rawHits('export const note = "A rounded panel with a soft shadow on the card";')).toEqual([]);
+    expect(rawHits('export const note = "rounded corners and shadows";')).toEqual([]);
+  });
+});
+
 describe("design/no-raw-design-classes: escape hatch", () => {
   it("allows a raw value when the same line carries the marker with a reason", () => {
     expect(

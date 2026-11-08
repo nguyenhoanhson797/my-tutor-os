@@ -14,27 +14,34 @@
  *      `className={cond ? "a" : "b"}` and `` className={`x ${y}`} `` are both covered.
  *   2. It is an argument of `cn`, `clsx`, `cva`, `twMerge` or `classNames`, including nested object,
  *      array, conditional and template values (for example the variants of a `cva` call).
- *   3. It is the value of a property inside a `style={{ ... }}` object (colour and shadow values).
+ *   3. It is the value of a property inside a `style={{ ... }}` object. The pattern list also
+ *      applies to these values, and the style properties below have their own checks.
  *   4. Otherwise (a plain string such as a constant or a `tile:` field), it tokenises on whitespace
  *      into at least two Tailwind-like tokens, or into a single token that starts with a utility
  *      prefix (`bg-`, `text-`, `border-`, `rounded-`, `shadow-`, `ring-`, ...), optionally after
  *      variants (`hover:`, `md:`). A Tailwind-like token is lowercase, has no spaces, uses only
  *      `a-z 0-9 : / _ - [ ] ( ) . % , =` and contains one of `- : / [ (`.
  *
- * Not class-like, so never checked: URLs, anchors (`href="#section"`, `href="#add-course"`), element
- * ids, import paths, identifiers, and English prose (`"// rounded corners"`, `"Rounded corners"`).
- * Hex is only checked inside class-like strings, which is why anchors and ids do not match.
+ * Not class-like, so never checked: URLs, anchors (`href="#add-course"`), element ids, import
+ * paths, identifiers, and English prose (`"// rounded corners"`, `"Rounded corners"`).
  *
  * Each physical line of a checked string is tested against every pattern in
  * RAW_DESIGN_CLASS_PATTERNS. One error is reported per (line, pattern) pair, so
  * `className="rounded-lg bg-slate-100"` gives two errors.
  *
+ * STYLE PROPERTIES (inside `style={{ ... }}` objects only)
+ *   - `color` whose value is `white`, `black`, or `var(--primary|--color-brand|--brand|--destructive)`
+ *     (text in the brand or destructive fill; use the text roles instead).
+ *   - any `...Radius` property whose value is a literal length: a non-zero number (React reads a
+ *     number as px) or a string with a literal length. `0`, `%`, `inherit` and `var(...)` pass.
+ *   - `boxShadow` whose value names `white` or `black`.
+ *
  * ESCAPE HATCH
  *
  * A line is allowed when it, or the line directly above it, contains `design-allow-raw:` followed
- * by a non-empty reason. The reason runs to a closing `*\/` of a block comment or to the end of the
- * line, trimmed. A marker with no reason is itself an error (`missingReason`), reported once per
- * line anywhere in the file, so an escape hatch cannot be added silently.
+ * by a non-empty reason (the reason runs to a closing `*\/` or to the end of the line, trimmed). A
+ * marker with no reason is itself an error (`missingReason`), reported once per line anywhere in
+ * the file, so an escape hatch cannot be added silently.
  *
  * NOT CHECKED
  *
@@ -42,7 +49,13 @@
  * (out of the lint block's `files` globs), and JSX text.
  */
 
-import { ALLOW_RAW_MARKER, RAW_DESIGN_CLASS_PATTERNS } from "./raw-design-classes.mjs";
+import {
+  ALLOW_RAW_MARKER,
+  RAW_DESIGN_CLASS_PATTERNS,
+  isRawRadiusValue,
+  isRawShadowValue,
+  markerReason,
+} from "./raw-design-classes.mjs";
 
 const MESSAGE =
   "Use theme-owned names (rounded-chip|control|card|panel, shadow-control|card|raised|popover, role colours). See DESIGN_SYSTEM.md.";
@@ -63,6 +76,7 @@ const PASS_THROUGH = new Set([
   "TemplateLiteral",
   "JSXExpressionContainer",
 ]);
+const STYLE_TEXT_COLOUR = /^(?:white|black|var\(--(?:primary|color-brand|brand|destructive)\))$/i;
 
 /** A utility-like string, not a sentence: whitespace tokens that look like Tailwind classes. */
 function isClassLikeText(text) {
@@ -81,7 +95,7 @@ function calleeName(call) {
 }
 
 /**
- * Where a string sits: "class" (className/class value or cn-like argument), "style" (a value in a
+ * Where a node sits: "class" (className/class value or cn-like argument), "style" (a value in a
  * style object), or null. Walks up through the expression wrappers that can carry a class string
  * and stops at anything else, so a string passed to an unrelated call is not a class.
  */
@@ -110,16 +124,20 @@ function contextOf(node) {
   return null;
 }
 
-/**
- * The marker's reason: the text after `design-allow-raw:` up to a block-comment closer `*\/` (or
- * the end of the line), trimmed. Returns null when the line has no marker, "" when it has no reason.
- */
-function markerReason(line) {
-  const at = line.indexOf(ALLOW_RAW_MARKER);
-  if (at < 0) return null;
-  const rest = line.slice(at + ALLOW_RAW_MARKER.length);
-  const closer = rest.indexOf("*/");
-  return (closer >= 0 ? rest.slice(0, closer) : rest).trim();
+/** True when a style property holds a raw value this rule reports. */
+function isRawStyleValue(key, value) {
+  if (key === "color") return typeof value === "string" && STYLE_TEXT_COLOUR.test(value.trim());
+  if (/Radius$/.test(key)) return isRawRadiusValue(String(value));
+  if (key === "boxShadow") return typeof value === "string" && isRawShadowValue(value);
+  return false;
+}
+
+/** The static key name of an object property, or null when computed. */
+function propertyKey(node) {
+  if (node.computed) return null;
+  if (node.key.type === "Identifier") return node.key.name;
+  if (node.key.type === "Literal") return String(node.key.value);
+  return null;
 }
 
 /** @type {import("eslint").Rule.RuleModule} */
@@ -127,7 +145,7 @@ const rule = {
   meta: {
     type: "problem",
     docs: {
-      description: "Disallow raw radius, shadow, palette, white/black, hex and rgb values in class strings and style values.",
+      description: "Disallow raw radius, shadow, palette, white/black, hex, rgb and brand-as-text values in class strings and style values.",
     },
     schema: [],
     messages: {
@@ -139,23 +157,24 @@ const rule = {
     const lines = context.sourceCode.lines;
 
     const allowed = lineNumber => {
-      const same = markerReason(lines[lineNumber - 1] ?? "");
-      if (same) return true;
-      const above = lineNumber > 1 ? markerReason(lines[lineNumber - 2] ?? "") : null;
-      return Boolean(above);
+      if (markerReason(lines[lineNumber - 1] ?? "")) return true;
+      return lineNumber > 1 && Boolean(markerReason(lines[lineNumber - 2] ?? ""));
+    };
+
+    const reportLine = (lineNumber, count) => {
+      if (allowed(lineNumber)) return;
+      for (let index = 0; index < count; index += 1) {
+        context.report({ loc: { line: lineNumber, column: 0 }, messageId: "rawDesign" });
+      }
     };
 
     const check = (node, text) => {
-      const context_ = contextOf(node);
-      if (context_ === null && !isClassLikeText(text)) return;
+      const where = contextOf(node);
+      if (where === null && !isClassLikeText(text)) return;
       const startLine = node.loc.start.line;
       text.split("\n").forEach((segment, offset) => {
-        const lineNumber = startLine + offset;
         const hits = RAW_DESIGN_CLASS_PATTERNS.filter(pattern => pattern.test(segment)).length;
-        if (hits === 0 || allowed(lineNumber)) return;
-        for (let index = 0; index < hits; index += 1) {
-          context.report({ loc: { line: lineNumber, column: 0 }, messageId: "rawDesign" });
-        }
+        if (hits > 0) reportLine(startLine + offset, hits);
       });
     };
 
@@ -165,6 +184,12 @@ const rule = {
       },
       TemplateElement(node) {
         check(node, node.value.raw);
+      },
+      Property(node) {
+        if (node.parent?.type !== "ObjectExpression" || node.value.type !== "Literal") return;
+        const key = propertyKey(node);
+        if (key === null || contextOf(node.value) !== "style") return;
+        if (isRawStyleValue(key, node.value.value)) reportLine(node.loc.start.line, 1);
       },
       "Program:exit"() {
         lines.forEach((line, index) => {
