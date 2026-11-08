@@ -49,8 +49,9 @@ const config = [
           ],
         },
       ],
+      // One severity per rule: the tooltip and icon-button selectors are error too (no current hits).
       "no-restricted-syntax": [
-        "warn",
+        "error",
         {
           selector: "JSXAttribute[name.name='role'][value.value='tooltip']",
           message: "Use @/shared/ui/Tooltip instead of a local tooltip implementation.",
@@ -63,6 +64,11 @@ const config = [
           selector: "Literal[value=/dark:/]",
           message:
             "Themes are data-theme token sets now; do not add dark: utilities. Use semantic token classes.",
+        },
+        {
+          selector: "TemplateElement[value.raw=/dark:/]",
+          message:
+            "Themes are data-theme token sets now; do not add dark: utilities in template literals either. Use semantic token classes or a [data-mode=\"dark\"] rule.",
         },
       ],
     },

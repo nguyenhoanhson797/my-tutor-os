@@ -1708,3 +1708,18 @@ a[href^="#dt-locator-"]:hover {
   visibility: hidden;
   pointer-events: none;
 }
+
+/* Provider marks: light/dark logo swap, keyed on the colour-mode attribute
+   like the dark: variants were (Tailwind darkMode selector). */
+.dt-provider-mark--show-in-dark {
+  display: none;
+}
+[data-mode="dark"] .dt-provider-mark--hide-in-dark {
+  display: none;
+}
+[data-mode="dark"] .dt-provider-mark--show-in-dark {
+  display: block;
+}
+[data-mode="dark"] .dt-provider-mark--invert-in-dark {
+  filter: invert(100%);
+}

@@ -15,6 +15,12 @@ export default function ProviderIcon({
   if (!spec) {
     return <Bot size={size} strokeWidth={1.7} aria-hidden className={`shrink-0 ${className}`.trim()} />;
   }
+  // The colour-mode swap is CSS keyed on [data-mode="dark"] (app/globals.css, dt-provider-mark--*).
+  const primaryMarkClass = spec.darkFile
+    ? "dt-provider-mark--hide-in-dark"
+    : spec.mono
+      ? "dt-provider-mark--invert-in-dark"
+      : "";
   return (
     <span
       aria-hidden
@@ -28,7 +34,7 @@ export default function ProviderIcon({
         width={size}
         height={size}
         draggable={false}
-        className={`h-full w-full select-none object-contain ${spec.darkFile ? "dark:hidden" : spec.mono ? "dark:invert" : ""}`}
+        className={`h-full w-full select-none object-contain ${primaryMarkClass}`.trim()}
       />
       {spec.darkFile && (
         // eslint-disable-next-line @next/next/no-img-element
@@ -38,7 +44,7 @@ export default function ProviderIcon({
           width={size}
           height={size}
           draggable={false}
-          className="hidden h-full w-full select-none object-contain dark:block"
+          className="dt-provider-mark--show-in-dark h-full w-full select-none object-contain"
         />
       )}
     </span>

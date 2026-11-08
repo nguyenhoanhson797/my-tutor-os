@@ -211,9 +211,13 @@ Use the generated classes. The older names (`bg-primary`, `bg-card`,
 - Focus indicators use the focus ring role (`ring-ring`), not a brand colour.
 - Escape hatch: a line with `design-allow-raw: <one-line reason>` (on the same
   line or the line above) is an allowed raw use. A marker without a reason fails.
+- A light/dark logo swap (provider marks) is CSS keyed on `[data-mode="dark"]`:
+  the `dt-provider-mark--hide-in-dark`, `--show-in-dark` and `--invert-in-dark`
+  rules in `app/globals.css`, not a `dark:` class.
 - Enforced by the ESLint rule `design/no-raw-design-classes`
   (`eslint/design-plugin.mjs`, on `app/`, `components/` and `features/` TS and
-  TSX), by the `dark:` restriction in `eslint.config.mjs`, and by the scan test
+  TSX), by the `dark:` restriction in `eslint.config.mjs` (string literals and
+  template literals, error level), and by the scan test
   `tests/design/no-raw-design-classes.spec.ts` (`app/`, `components/`,
   `features/` and `shared/`, including CSS modules and stylesheets; `shared/ui`
   and `shared/design` are excluded). The patterns are in
