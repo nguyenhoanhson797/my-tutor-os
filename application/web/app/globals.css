@@ -1062,7 +1062,7 @@ video {
   position: absolute;
   inset: -3px;
   border-radius: inherit;
-  border: 1.5px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--color-brand-text) 75%, transparent);
   animation: dt-answerer-ring 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   pointer-events: none;
 }
@@ -1077,7 +1077,7 @@ video {
   font-weight: 600;
 }
 @media (prefers-reduced-motion: reduce) {
-  .dt-answerer-mark.is-working::after { animation: none; opacity: 0.7; }
+  .dt-answerer-mark.is-working::after { animation: none; opacity: 1; }
 }
 
 /* Trace detail, opening.
@@ -1133,10 +1133,10 @@ video {
    the class and strips it after the animation. */
 @keyframes turn-flash {
   0% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 42%, transparent);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-brand-text) 75%, transparent);
   }
   35% {
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 32%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-brand-text) 75%, transparent);
   }
   100% {
     box-shadow: 0 0 0 7px transparent;
@@ -1150,7 +1150,7 @@ video {
 @media (prefers-reduced-motion: reduce) {
   .turn-flash {
     animation-duration: 0.01ms;
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 30%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand-text) 75%, transparent);
   }
 }
 
@@ -1462,13 +1462,13 @@ a[href^="#dt-locator-"] {
   display: inline-flex;
   align-items: center;
   border-radius: var(--radius-chip);
-  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  background: var(--color-brand-soft);
   padding: 0 4px;
   font-family: var(--font-geist-mono, ui-monospace), monospace;
   font-size: 0.78em;
   font-weight: 500;
   line-height: 1.5;
-  color: var(--color-brand-text);
+  color: var(--color-brand-soft-foreground);
   text-decoration: none;
   vertical-align: baseline;
   transition:
@@ -1476,7 +1476,7 @@ a[href^="#dt-locator-"] {
     color 120ms ease-out;
 }
 a[href^="#dt-locator-"]:hover {
-  background: color-mix(in srgb, var(--primary) 22%, transparent);
+  background: color-mix(in srgb, var(--color-brand-soft) 84%, var(--color-brand));
 }
 
 /* Slimmer scrollbars inside the reader so the document, not the chrome,

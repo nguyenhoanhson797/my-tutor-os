@@ -32,7 +32,7 @@ const CARD_BASE =
 export function workspaceCardClass(active: boolean): string {
   return `${CARD_BASE} ${
     active
-      ? "border-[color-mix(in_srgb,var(--primary)_60%,var(--border))] bg-[color-mix(in_srgb,var(--primary)_8%,transparent)] ring-1 ring-[color-mix(in_srgb,var(--primary)_28%,transparent)]"
+      ? "border-[color-mix(in_srgb,var(--color-brand-text)_75%,transparent)] bg-[color-mix(in_srgb,var(--color-brand-text)_8%,transparent)] ring-1 ring-[color-mix(in_srgb,var(--color-brand-text)_75%,transparent)]"
       : "border-border hover:border-[color-mix(in_srgb,var(--foreground)_18%,var(--border))] hover:bg-[color-mix(in_srgb,var(--accent)_60%,transparent)]"
   }`;
 }

@@ -169,7 +169,7 @@ export function CanvasBlock({
     <li
       className={`group relative rounded-card border transition ${
         selected
-          ? "border-primary/50 bg-card ring-1 ring-primary/10"
+          ? "border-brand-text/75 bg-card ring-1 ring-primary/10"
           : "border-transparent hover:border-border hover:bg-card/60"
       }`}
       tabIndex={0}
