@@ -22,6 +22,14 @@ describe("buttonClass, fieldClass and iconButtonClass", () => {
     expect(buttonClass({ variant: "secondary" })).not.toContain("border-control-filled");
   });
 
+  it("pairs each solid fill with the foreground role of that fill", () => {
+    expect(buttonClass({ variant: "success" })).toContain("text-[color:var(--color-success-foreground)]");
+    expect(buttonClass({ variant: "success" })).not.toContain("text-success-foreground");
+    expect(buttonClass({ variant: "primary" })).toContain("text-primary-foreground");
+    expect(buttonClass({ variant: "ink" })).toContain("text-ink-foreground");
+    expect(buttonClass({ variant: "danger" })).toContain("text-destructive-foreground");
+  });
+
   it("lets a caller's class replace the recipe's, whichever side the conflict is on", () => {
     expect(buttonClass({ size: "sm" }, "h-control")).toContain("h-control");
     expect(buttonClass({ size: "sm" }, "h-control")).not.toContain("h-control-sm");

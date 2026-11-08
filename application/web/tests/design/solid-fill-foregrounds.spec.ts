@@ -9,6 +9,8 @@ const APP_ROOT = path.resolve(__dirname, "..", "..");
 const FILES = [
   "shared/ui/antd-overrides.css",
   "shared/ui/IconChip.tsx",
+  "shared/ui/control-class.ts",
+  "shared/ui/control-chrome.css",
   "shared/blocks/blocks.module.css",
   "features/app-shell/AccountMenu.tsx",
   "features/app-shell/TopNav.tsx",

@@ -27,7 +27,8 @@ const BUTTON_VARIANT: Record<ButtonClassVariant, string> = {
   primary: "border-control-filled bg-primary text-primary-foreground hover:brightness-95",
   ink: "border-ink bg-ink text-ink-foreground hover:brightness-110",
   secondary: "border-border bg-card text-foreground hover:border-border-strong hover:bg-muted",
-  success: "border-control-filled bg-success text-success-foreground hover:brightness-95",
+  // `text-success-foreground` is the text role on a soft success tint; a solid fill takes its own.
+  success: "border-control-filled bg-success text-[color:var(--color-success-foreground)] hover:brightness-95",
   start: "border-control-filled bg-teal text-[color:var(--color-teal-foreground)] hover:brightness-95",
   danger: "border-control-filled bg-destructive text-destructive-foreground hover:brightness-95",
 };
