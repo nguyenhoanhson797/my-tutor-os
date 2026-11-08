@@ -62,6 +62,9 @@ module.exports = {
       "soft-border": "color-mix(in srgb, var(--color-brand-soft-border) calc(<alpha-value> * 100%), transparent)"
     },
     "brand-text": "color-mix(in srgb, var(--color-brand-text) calc(<alpha-value> * 100%), transparent)",
+    "hero-foreground": "color-mix(in srgb, var(--color-hero-foreground) calc(<alpha-value> * 100%), transparent)",
+    "hero-muted-foreground": "color-mix(in srgb, var(--color-hero-muted-foreground) calc(<alpha-value> * 100%), transparent)",
+    "hero-accent": "color-mix(in srgb, var(--color-hero-accent) calc(<alpha-value> * 100%), transparent)",
     "ink": {
       "DEFAULT": "color-mix(in srgb, var(--ink) calc(<alpha-value> * 100%), transparent)",
       "foreground": "color-mix(in srgb, var(--ink-foreground) calc(<alpha-value> * 100%), transparent)"

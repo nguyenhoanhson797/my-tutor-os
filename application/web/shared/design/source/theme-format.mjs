@@ -64,6 +64,10 @@ export const SEMANTIC_ROLES = Object.freeze({
   overlay: "--color-overlay",
   focusRing: "--color-focus-ring",
   artScreen: "--color-art-screen",
+  // Text on the hero gradient (gradients.hero): title, subtitle and eyebrow.
+  heroForeground: "--color-hero-foreground",
+  heroMutedForeground: "--color-hero-muted-foreground",
+  heroAccent: "--color-hero-accent",
 });
 
 /** Role names, in declaration order. */

@@ -129,6 +129,12 @@ export const CONTRAST_PAIRS = Object.freeze([
   { fg: "violet", bg: "surfaceSubtle", min: 3, role: "violet glyph on subtle surface" },
   { fg: "star", bg: "canvas", min: 3, role: "star glyph on canvas" },
   { fg: "star", bg: "surfaceSubtle", min: 3, role: "star glyph on subtle surface" },
+  // Gradient pairs: the foreground is checked against every sampled point of the named gradient
+  // (gradientSamples) in the same mode, so the worst point must pass.
+  { kind: "gradient", fg: "heroForeground", gradient: "hero", min: 4.5, role: "hero title on hero gradient" },
+  { kind: "gradient", fg: "heroMutedForeground", gradient: "hero", min: 4.5, role: "hero subtitle on hero gradient" },
+  { kind: "gradient", fg: "heroAccent", gradient: "hero", min: 4.5, role: "hero eyebrow on hero gradient" },
+  { kind: "gradient", fg: "brandForeground", gradient: "brand", min: 4.5, role: "label on brand gradient" },
 ]);
 
 function parseHex(hex) {
@@ -252,6 +258,66 @@ export function contrastRatio(fg, bg) {
   const lighter = Math.max(relativeLuminance(opaqueForeground), relativeLuminance(opaqueBackground));
   const darker = Math.min(relativeLuminance(opaqueForeground), relativeLuminance(opaqueBackground));
   return (lighter + 0.05) / (darker + 0.05);
+}
+
+/** Interpolated points per gradient, at evenly spaced positions between the first and last stop. */
+const GRADIENT_INTERPOLATED_POINTS = 9;
+
+function interpolateStops(stops, at) {
+  if (at <= stops[0].at) return stops[0].colour;
+  const last = stops[stops.length - 1];
+  if (at >= last.at) return last.colour;
+  for (let index = 0; index < stops.length - 1; index += 1) {
+    const from = stops[index];
+    const to = stops[index + 1];
+    if (at >= from.at && at <= to.at) {
+      const t = to.at === from.at ? 0 : (at - from.at) / (to.at - from.at);
+      const mix = (a, b) => a + (b - a) * t;
+      return {
+        r: mix(from.colour.r, to.colour.r),
+        g: mix(from.colour.g, to.colour.g),
+        b: mix(from.colour.b, to.colour.b),
+        a: mix(from.colour.a, to.colour.a),
+      };
+    }
+  }
+  return last.colour;
+}
+
+/**
+ * The colours a gradient paints: every stop, and 9 evenly spaced positions in
+ * between, interpolated in sRGB. Returns null when a stop colour is unsupported.
+ *
+ * @param {{ stops: { color: string, at: number }[] }} gradient
+ * @returns {{ r: number, g: number, b: number, a: number }[] | null}
+ */
+export function gradientSamples(gradient) {
+  const stops = gradient.stops.map(stop => ({ at: stop.at, colour: parseColor(stop.color) }));
+  if (stops.some(stop => stop.colour === null)) return null;
+  const samples = stops.map(stop => stop.colour);
+  for (let step = 1; step <= GRADIENT_INTERPOLATED_POINTS; step += 1) {
+    samples.push(interpolateStops(stops, (step * 100) / (GRADIENT_INTERPOLATED_POINTS + 1)));
+  }
+  return samples;
+}
+
+/**
+ * The lowest contrast of `fg` over every sampled point of `gradient`, or null
+ * when either colour is unsupported.
+ *
+ * @param {string} fg
+ * @param {{ stops: { color: string, at: number }[] }} gradient
+ * @returns {number | null}
+ */
+export function worstGradientContrast(fg, gradient) {
+  const samples = gradientSamples(gradient);
+  if (!samples || !parseColor(fg)) return null;
+  const rounded = channel => Math.round(channel * 1000) / 1000;
+  return Math.min(
+    ...samples.map(({ r, g, b, a }) =>
+      contrastRatio(fg, `rgba(${rounded(r)}, ${rounded(g)}, ${rounded(b)}, ${rounded(a)})`),
+    ),
+  );
 }
 
 const TOP_KEYS = [
@@ -773,14 +839,33 @@ export function validateTheme(input, options) {
   const fonts = resolveFonts(own(input, "fonts"), base.fonts, errors);
   const shape = resolveShape(own(input, "shape"), base.shape, errors);
 
-  const modes = [{ prefix: "roles", roles }];
-  if (dark) modes.push({ prefix: "dark.roles", roles: dark.roles });
+  const modes = [{ prefix: "roles", gradientPrefix: "gradients", roles, gradients }];
+  if (dark) {
+    modes.push({ prefix: "dark.roles", gradientPrefix: "dark.gradients", roles: dark.roles, gradients: dark.gradients });
+  }
   for (const mode of modes) {
-    // A mode with missing roles already reports "missing"; skip the pairs rather than
-    // repeat that failure for every pair.
-    if (!ROLE_NAMES.every(name => typeof mode.roles[name] === "string")) continue;
+    // A mode with a missing role or gradient already reports "missing". Its pairs would be
+    // checked against borrowed light values, so skip them rather than repeat the failure.
+    const reported = errors.some(
+      error =>
+        error.endsWith(": missing") &&
+        (error.startsWith(`${mode.prefix}.`) || error.startsWith(`${mode.gradientPrefix}.`)),
+    );
+    if (reported || !ROLE_NAMES.every(name => typeof mode.roles[name] === "string")) continue;
     for (const pair of CONTRAST_PAIRS) {
       const fg = mode.roles[pair.fg];
+      if (pair.kind === "gradient") {
+        const worst = worstGradientContrast(fg, mode.gradients[pair.gradient]);
+        // An unevaluable pair is an error, never a silent pass: NaN < min is false.
+        if (worst === null) {
+          errors.push(`${mode.prefix}: ${pair.role} cannot be checked, a colour is not supported`);
+        } else if (!Number.isFinite(worst)) {
+          errors.push(`${mode.prefix}: ${pair.role} contrast is not a finite number`);
+        } else if (worst < pair.min) {
+          errors.push(`${mode.prefix}: ${pair.role} is ${worst.toFixed(2)}:1, needs ${pair.min}:1`);
+        }
+        continue;
+      }
       const bg = mode.roles[pair.bg];
       // An unevaluable pair is an error, never a silent pass: NaN < min is false.
       if (!parseColor(fg) || !parseColor(bg)) {

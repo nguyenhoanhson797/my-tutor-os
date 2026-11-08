@@ -6,6 +6,7 @@ import { ROLE_NAMES } from "@/shared/design/source/theme-format.mjs";
 import {
   CONTRAST_PAIRS,
   contrastRatio,
+  gradientSamples,
   parseColor,
   validateTheme,
 } from "@/shared/design/source/theme-validate.mjs";
@@ -153,6 +154,83 @@ describe("glyph roles are gated at 3:1 on canvas, card and subtle surface", () =
   });
 });
 
+describe("text on the hero and brand gradients is gated at 4.5:1 at every sampled point", () => {
+  const HERO_ROLES = ["heroForeground", "heroMutedForeground", "heroAccent"];
+
+  it.each(HERO_ROLES)("%s is checked against the hero gradient", fg => {
+    expect(CONTRAST_PAIRS).toContainEqual(
+      expect.objectContaining({ kind: "gradient", fg, gradient: "hero", min: 4.5 }),
+    );
+  });
+
+  it("brandForeground is checked against the brand gradient", () => {
+    expect(CONTRAST_PAIRS).toContainEqual(
+      expect.objectContaining({ kind: "gradient", fg: "brandForeground", gradient: "brand", min: 4.5 }),
+    );
+  });
+
+  it("samples every stop, then nine evenly spaced points in sRGB", () => {
+    const two = gradientSamples({
+      stops: [
+        { color: "#000000", at: 0 },
+        { color: "#ffffff", at: 100 },
+      ],
+    });
+    expect(two).toHaveLength(2 + 9);
+    // The 50% point is the middle of the sRGB ramp: index 2 + 4 (10%..50%).
+    expect(two![2 + 4].r).toBeCloseTo(127.5, 5);
+
+    const three = gradientSamples({
+      stops: [
+        { color: "#000000", at: 0 },
+        { color: "#ffffff", at: 40 },
+        { color: "#000000", at: 100 },
+      ],
+    });
+    expect(three).toHaveLength(3 + 9);
+  });
+
+  it("rejects a hero title that fails on an intermediate stop, not only the end stops", () => {
+    expectRejected(
+      minimal({
+        roles: { heroForeground: "#0f172a" },
+        gradients: {
+          hero: {
+            angle: 105,
+            stops: [
+              { color: "#ffffff", at: 0 },
+              { color: "#1e1b4b", at: 50 },
+              { color: "#ffffff", at: 100 },
+            ],
+          },
+        },
+      }),
+      "hero title on hero gradient",
+    );
+  });
+
+  it("rejects a light hero title on the built-in light hero gradient", () => {
+    expectRejected(minimal({ roles: { heroForeground: "#ffffff" } }), "roles: hero title on hero gradient");
+  });
+
+  it("rejects a brand label that falls below 4.5:1 on the brand gradient", () => {
+    expectRejected(
+      minimal({
+        gradients: {
+          brand: {
+            angle: 120,
+            stops: [
+              { color: "#fef3c7", at: 0 },
+              { color: "#fde68a", at: 100 },
+            ],
+          },
+        },
+      }),
+      "label on brand gradient",
+    );
+  });
+});
+
 describe("validateTheme", () => {
   it("accepts a minimal theme and inherits the base roles", () => {
     const result = validateTheme(
@@ -173,7 +251,8 @@ describe("validateTheme", () => {
         roles: { brand: "oklch(40% 0.2 275)" },
         // A dark override must carry dark status, fill and soft colours with its canvas:
         // the status-on-canvas pairs reject light status text on a dark canvas. Start
-        // from MyTutorOS's own dark set and change only what the assertions below check.
+        // from MyTutorOS's own dark set and gradients (the base fixture has no dark set,
+        // so the dark gradients must be spelled out), and change only what the assertions check.
         dark: {
           roles: {
             ...themes.find(theme => theme.id === "mytutor")!.dark!.roles,
@@ -182,6 +261,7 @@ describe("validateTheme", () => {
             text: "#f8fafc",
             brandText: "#c4b5fd",
           },
+          gradients: themes.find(theme => theme.id === "mytutor")!.dark!.gradients,
         },
       }),
       { builtins: builtins() },

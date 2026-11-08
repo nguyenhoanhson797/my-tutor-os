@@ -58,7 +58,10 @@
     "starForeground": "#ffffff",
     "overlay": "rgba(15, 23, 42, 0.45)",
     "focusRing": "#7c3aed",
-    "artScreen": "#151e2e"
+    "artScreen": "#151e2e",
+    "heroForeground": "#0f172a",
+    "heroMutedForeground": "#475569",
+    "heroAccent": "#7c3aed"
   },
   "gradients": {
     "hero": {
@@ -134,7 +137,10 @@
       "starForeground": "#0f172a",
       "overlay": "rgba(2, 6, 23, 0.7)",
       "focusRing": "#a78bfa",
-    "artScreen": "#0b1220"
+    "artScreen": "#0b1220",
+    "heroForeground": "#f8fafc",
+    "heroMutedForeground": "#cbd5e1",
+    "heroAccent": "#c4b5fd"
     },
     "gradients": {
       "hero": {

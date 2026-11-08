@@ -305,6 +305,9 @@ export function buildTailwindTheme() {
       "soft-border": alpha("--color-brand-soft-border"),
     },
     "brand-text": alpha("--color-brand-text"),
+    "hero-foreground": alpha("--color-hero-foreground"),
+    "hero-muted-foreground": alpha("--color-hero-muted-foreground"),
+    "hero-accent": alpha("--color-hero-accent"),
     ink: {
       DEFAULT: alpha("--ink"),
       foreground: alpha("--ink-foreground"),

@@ -126,18 +126,40 @@ checks every emitted CSS block, case-insensitively, and throws on `url(`,
 `@import`, `;}`, `</style`, `expression(`, `javascript:`, `-moz-binding` and
 `behavior:`.
 
-After the shape checks, the contrast pairs (`CONTRAST_PAIRS`, 61 in total) run
+After the shape checks, the contrast pairs (`CONTRAST_PAIRS`, 65 in total) run
 on the light roles and, when present, on the dark roles:
 
-- 44 pairs need 4.5:1: body, secondary and subtle text on canvas, card and the
+- 48 pairs need 4.5:1: body, secondary and subtle text on canvas, card and the
   tints; link text; labels on the primary, strong, ink, success, danger, teal
-  and violet fills; status and chip text on canvas, card and soft tints.
+  and violet fills; status and chip text on canvas, card and soft tints; and
+  the four gradient pairs below.
 - 17 pairs need 3:1: icon-only glyphs on the rose, star and neutral fills; the
   star icon; the focus ring on canvas and on card; the glyph roles `teal`,
   `rose`, `violet` and `star` on canvas, card and the subtle surface.
+- 4 gradient pairs need 4.5:1 at every sampled point of a gradient, not only at
+  its stops. Each gradient is sampled at every stop and at 9 evenly spaced
+  points between the first and last stop, interpolated in sRGB
+  (`gradientSamples` and `worstGradientContrast` in
+  `shared/design/source/theme-validate.mjs`). The pairs are `heroForeground`,
+  `heroMutedForeground` and `heroAccent` on `gradients.hero`, and
+  `brandForeground` on `gradients.brand`, in each mode with its own gradients.
 
 A failure names the pair and the ratio, for example
-`roles: label on primary button is 2.43:1, needs 4.5:1`.
+`roles: label on primary button is 2.43:1, needs 4.5:1`, or
+`roles: hero title on hero gradient is 3.37:1, needs 4.5:1` (a gradient failure
+reports the worst sampled point).
+
+**Text on the hero gradient uses the hero roles.** `heroForeground` (title, meta
+values, star), `heroMutedForeground` (subtitle, meta labels) and `heroAccent`
+(eyebrow) are the text colours for `bg-gradient-hero` surfaces. The utilities are
+`text-hero-foreground`, `text-hero-muted-foreground` and `text-hero-accent`. The
+two users today are the Discover hero (`features/market/FeaturedCarousel.tsx`) and
+the catalog header (`features/platform/catalog/catalog.module.css`). Do not put
+`text`, `text-muted` or `brand-text` on the hero: those roles are gated on canvas
+and card, not on the gradient. Text on `bg-gradient-brand` uses `text-brand-foreground`.
+MyTutorOS and High contrast keep the hero roles equal to their text, textMuted and
+brandText, so their hero copy renders as before. Friendly light has a darker hero
+end stop (`#a34a9e`) and light hero copy so that all three roles pass.
 
 **Glyph roles are not text roles.** `teal`, `rose`, `violet` and `star` are icon
 colours: they draw aria-hidden glyphs and never carry text. Their 3:1 pairs keep

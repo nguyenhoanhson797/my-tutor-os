@@ -83,7 +83,10 @@
         "starForeground",
         "overlay",
         "focusRing",
-        "artScreen"
+        "artScreen",
+        "heroForeground",
+        "heroMutedForeground",
+        "heroAccent"
       ]
     },
     "roles": {

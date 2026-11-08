@@ -66,7 +66,10 @@ export const ROLE_VARS = {
   "starForeground": "--color-star-foreground",
   "overlay": "--color-overlay",
   "focusRing": "--color-focus-ring",
-  "artScreen": "--color-art-screen"
+  "artScreen": "--color-art-screen",
+  "heroForeground": "--color-hero-foreground",
+  "heroMutedForeground": "--color-hero-muted-foreground",
+  "heroAccent": "--color-hero-accent"
 } as const;
 
 /** Allow-listed font family -> the next/font CSS variable that defines it. */
@@ -183,7 +186,10 @@ export const THEMES = {
       "starForeground": "#ffffff",
       "overlay": "rgba(18, 18, 18, 0.5)",
       "focusRing": "#060606",
-      "artScreen": "#151e2e"
+      "artScreen": "#151e2e",
+      "heroForeground": "#060606",
+      "heroMutedForeground": "#1f1f1f",
+      "heroAccent": "#4a044e"
     },
     "fonts": {
       "display": "Lexend",
@@ -321,7 +327,10 @@ export const THEMES = {
         "starForeground": "#16141a",
         "overlay": "rgba(0, 0, 0, 0.7)",
         "focusRing": "#f2f2f2",
-        "artScreen": "#0b1220"
+        "artScreen": "#0b1220",
+        "heroForeground": "#f5f3f7",
+        "heroMutedForeground": "#c9c4d0",
+        "heroAccent": "#f7c6e4"
       },
       "cssVars": {
         "--font-display": "var(--font-lexend), system-ui, sans-serif",
@@ -402,6 +411,9 @@ export const THEMES = {
         "--color-overlay": "rgba(0, 0, 0, 0.7)",
         "--color-focus-ring": "#f2f2f2",
         "--color-art-screen": "#0b1220",
+        "--color-hero-foreground": "#f5f3f7",
+        "--color-hero-muted-foreground": "#c9c4d0",
+        "--color-hero-accent": "#f7c6e4",
         "--gradient-hero": "linear-gradient(135deg, #2a1f3d 0%, #3d1f33 100%)",
         "--gradient-brand": "linear-gradient(120deg, #f5b3dc 0%, #d88bbd 100%)",
         "--color-brand-hover-text": "var(--color-brand-hover)"
@@ -486,6 +498,9 @@ export const THEMES = {
       "--color-overlay": "rgba(18, 18, 18, 0.5)",
       "--color-focus-ring": "#060606",
       "--color-art-screen": "#151e2e",
+      "--color-hero-foreground": "#060606",
+      "--color-hero-muted-foreground": "#1f1f1f",
+      "--color-hero-accent": "#4a044e",
       "--gradient-hero": "linear-gradient(135deg, #9c96f8 0%, #feb4f7 100%)",
       "--gradient-brand": "linear-gradient(120deg, #feb4f7 0%, #d98cd2 100%)",
       "--color-brand-hover-text": "var(--color-brand-text)",
@@ -597,7 +612,10 @@ export const THEMES = {
       "starForeground": "#ffffff",
       "overlay": "rgba(15, 23, 42, 0.45)",
       "focusRing": "#7c3aed",
-      "artScreen": "#151e2e"
+      "artScreen": "#151e2e",
+      "heroForeground": "#0f172a",
+      "heroMutedForeground": "#475569",
+      "heroAccent": "#7c3aed"
     },
     "fonts": {
       "display": "Inter",
@@ -736,7 +754,10 @@ export const THEMES = {
         "starForeground": "#0f172a",
         "overlay": "rgba(2, 6, 23, 0.7)",
         "focusRing": "#a78bfa",
-        "artScreen": "#0b1220"
+        "artScreen": "#0b1220",
+        "heroForeground": "#f8fafc",
+        "heroMutedForeground": "#cbd5e1",
+        "heroAccent": "#c4b5fd"
       },
       "cssVars": {
         "--font-display": "var(--font-inter), system-ui, sans-serif",
@@ -817,6 +838,9 @@ export const THEMES = {
         "--color-overlay": "rgba(2, 6, 23, 0.7)",
         "--color-focus-ring": "#a78bfa",
         "--color-art-screen": "#0b1220",
+        "--color-hero-foreground": "#f8fafc",
+        "--color-hero-muted-foreground": "#cbd5e1",
+        "--color-hero-accent": "#c4b5fd",
         "--gradient-hero": "linear-gradient(105deg, #2e1065 0%, #1e1b4b 45%, #042f2e 100%)",
         "--gradient-brand": "linear-gradient(120deg, #6d28d9 0%, #5b21b6 55%, #2e1065 100%)",
         "--color-brand-hover-text": "var(--color-brand-text)"
@@ -901,6 +925,9 @@ export const THEMES = {
       "--color-overlay": "rgba(15, 23, 42, 0.45)",
       "--color-focus-ring": "#7c3aed",
       "--color-art-screen": "#151e2e",
+      "--color-hero-foreground": "#0f172a",
+      "--color-hero-muted-foreground": "#475569",
+      "--color-hero-accent": "#7c3aed",
       "--gradient-hero": "linear-gradient(105deg, #ede9fe 0%, #f5f3ff 45%, #ccfbf1 100%)",
       "--gradient-brand": "linear-gradient(120deg, #7c3aed 0%, #6d28d9 55%, #4c1d95 100%)",
       "--color-brand-hover-text": "var(--color-brand-hover)",
@@ -1012,7 +1039,10 @@ export const THEMES = {
       "starForeground": "#ffffff",
       "overlay": "rgba(30, 27, 75, 0.45)",
       "focusRing": "#555de3",
-      "artScreen": "#151e2e"
+      "artScreen": "#151e2e",
+      "heroForeground": "#ffffff",
+      "heroMutedForeground": "#fafaff",
+      "heroAccent": "#fef3c7"
     },
     "fonts": {
       "display": "Bricolage Grotesque",
@@ -1151,7 +1181,10 @@ export const THEMES = {
         "starForeground": "#14122b",
         "overlay": "rgba(8, 6, 25, 0.7)",
         "focusRing": "#a9a2ff",
-        "artScreen": "#0b1220"
+        "artScreen": "#0b1220",
+        "heroForeground": "#f4f1ff",
+        "heroMutedForeground": "#c9c4ea",
+        "heroAccent": "#c4bfff"
       },
       "cssVars": {
         "--font-display": "var(--font-bricolage), system-ui, sans-serif",
@@ -1232,6 +1265,9 @@ export const THEMES = {
         "--color-overlay": "rgba(8, 6, 25, 0.7)",
         "--color-focus-ring": "#a9a2ff",
         "--color-art-screen": "#0b1220",
+        "--color-hero-foreground": "#f4f1ff",
+        "--color-hero-muted-foreground": "#c9c4ea",
+        "--color-hero-accent": "#c4bfff",
         "--gradient-hero": "linear-gradient(135deg, #3b2f7a 0%, #5a2c5e 100%)",
         "--gradient-brand": "linear-gradient(120deg, #5b52e0 0%, #4b43c9 100%)",
         "--color-brand-hover-text": "var(--color-brand-text)"
@@ -1316,7 +1352,10 @@ export const THEMES = {
       "--color-overlay": "rgba(30, 27, 75, 0.45)",
       "--color-focus-ring": "#555de3",
       "--color-art-screen": "#151e2e",
-      "--gradient-hero": "linear-gradient(135deg, #555de3 0%, #cc5cc5 100%)",
+      "--color-hero-foreground": "#ffffff",
+      "--color-hero-muted-foreground": "#fafaff",
+      "--color-hero-accent": "#fef3c7",
+      "--gradient-hero": "linear-gradient(135deg, #555de3 0%, #a34a9e 100%)",
       "--gradient-brand": "linear-gradient(120deg, #555de3 0%, #3738ac 100%)",
       "--color-brand-hover-text": "var(--color-brand-hover)",
       "--background": "#fdfaf4",
@@ -1427,7 +1466,10 @@ export const THEMES = {
       "starForeground": "#ffffff",
       "overlay": "rgba(0, 0, 0, 0.55)",
       "focusRing": "#5b21b6",
-      "artScreen": "#151e2e"
+      "artScreen": "#151e2e",
+      "heroForeground": "#000000",
+      "heroMutedForeground": "#1f2937",
+      "heroAccent": "#5b21b6"
     },
     "fonts": {
       "display": "Inter",
@@ -1566,7 +1608,10 @@ export const THEMES = {
         "starForeground": "#000000",
         "overlay": "rgba(0, 0, 0, 0.75)",
         "focusRing": "#facc15",
-        "artScreen": "#0b1220"
+        "artScreen": "#0b1220",
+        "heroForeground": "#ffffff",
+        "heroMutedForeground": "#e5e7eb",
+        "heroAccent": "#c4b5fd"
       },
       "cssVars": {
         "--font-display": "var(--font-inter), system-ui, sans-serif",
@@ -1647,6 +1692,9 @@ export const THEMES = {
         "--color-overlay": "rgba(0, 0, 0, 0.75)",
         "--color-focus-ring": "#facc15",
         "--color-art-screen": "#0b1220",
+        "--color-hero-foreground": "#ffffff",
+        "--color-hero-muted-foreground": "#e5e7eb",
+        "--color-hero-accent": "#c4b5fd",
         "--gradient-hero": "linear-gradient(105deg, #2e1065 0%, #000000 45%, #022c22 100%)",
         "--gradient-brand": "linear-gradient(120deg, #6d28d9 0%, #4c1d95 100%)",
         "--color-brand-hover-text": "var(--color-brand-text)"
@@ -1731,6 +1779,9 @@ export const THEMES = {
       "--color-overlay": "rgba(0, 0, 0, 0.55)",
       "--color-focus-ring": "#5b21b6",
       "--color-art-screen": "#151e2e",
+      "--color-hero-foreground": "#000000",
+      "--color-hero-muted-foreground": "#1f2937",
+      "--color-hero-accent": "#5b21b6",
       "--gradient-hero": "linear-gradient(105deg, #ede9fe 0%, #f5f3ff 45%, #ccfbf1 100%)",
       "--gradient-brand": "linear-gradient(120deg, #5b21b6 0%, #2e1065 100%)",
       "--color-brand-hover-text": "var(--color-brand-hover)",
@@ -1849,7 +1900,10 @@ export const BUILTIN_THEME_SOURCES = {
       "starForeground": "#ffffff",
       "overlay": "rgba(18, 18, 18, 0.5)",
       "focusRing": "#060606",
-      "artScreen": "#151e2e"
+      "artScreen": "#151e2e",
+      "heroForeground": "#060606",
+      "heroMutedForeground": "#1f1f1f",
+      "heroAccent": "#4a044e"
     },
     "gradients": {
       "hero": {
@@ -1935,7 +1989,10 @@ export const BUILTIN_THEME_SOURCES = {
         "starForeground": "#16141a",
         "overlay": "rgba(0, 0, 0, 0.7)",
         "focusRing": "#f2f2f2",
-        "artScreen": "#0b1220"
+        "artScreen": "#0b1220",
+        "heroForeground": "#f5f3f7",
+        "heroMutedForeground": "#c9c4d0",
+        "heroAccent": "#f7c6e4"
       },
       "gradients": {
         "hero": {
@@ -2106,7 +2163,10 @@ export const BUILTIN_THEME_SOURCES = {
       "starForeground": "#ffffff",
       "overlay": "rgba(15, 23, 42, 0.45)",
       "focusRing": "#7c3aed",
-      "artScreen": "#151e2e"
+      "artScreen": "#151e2e",
+      "heroForeground": "#0f172a",
+      "heroMutedForeground": "#475569",
+      "heroAccent": "#7c3aed"
     },
     "gradients": {
       "hero": {
@@ -2200,7 +2260,10 @@ export const BUILTIN_THEME_SOURCES = {
         "starForeground": "#0f172a",
         "overlay": "rgba(2, 6, 23, 0.7)",
         "focusRing": "#a78bfa",
-        "artScreen": "#0b1220"
+        "artScreen": "#0b1220",
+        "heroForeground": "#f8fafc",
+        "heroMutedForeground": "#cbd5e1",
+        "heroAccent": "#c4b5fd"
       },
       "gradients": {
         "hero": {
@@ -2380,7 +2443,10 @@ export const BUILTIN_THEME_SOURCES = {
       "starForeground": "#ffffff",
       "overlay": "rgba(30, 27, 75, 0.45)",
       "focusRing": "#555de3",
-      "artScreen": "#151e2e"
+      "artScreen": "#151e2e",
+      "heroForeground": "#ffffff",
+      "heroMutedForeground": "#fafaff",
+      "heroAccent": "#fef3c7"
     },
     "gradients": {
       "hero": {
@@ -2391,7 +2457,7 @@ export const BUILTIN_THEME_SOURCES = {
             "at": 0
           },
           {
-            "color": "#cc5cc5",
+            "color": "#a34a9e",
             "at": 100
           }
         ]
@@ -2466,7 +2532,10 @@ export const BUILTIN_THEME_SOURCES = {
         "starForeground": "#14122b",
         "overlay": "rgba(8, 6, 25, 0.7)",
         "focusRing": "#a9a2ff",
-        "artScreen": "#0b1220"
+        "artScreen": "#0b1220",
+        "heroForeground": "#f4f1ff",
+        "heroMutedForeground": "#c9c4ea",
+        "heroAccent": "#c4bfff"
       },
       "gradients": {
         "hero": {
@@ -2638,7 +2707,10 @@ export const BUILTIN_THEME_SOURCES = {
       "starForeground": "#ffffff",
       "overlay": "rgba(0, 0, 0, 0.55)",
       "focusRing": "#5b21b6",
-      "artScreen": "#151e2e"
+      "artScreen": "#151e2e",
+      "heroForeground": "#000000",
+      "heroMutedForeground": "#1f2937",
+      "heroAccent": "#5b21b6"
     },
     "gradients": {
       "hero": {
@@ -2728,7 +2800,10 @@ export const BUILTIN_THEME_SOURCES = {
         "starForeground": "#000000",
         "overlay": "rgba(0, 0, 0, 0.75)",
         "focusRing": "#facc15",
-        "artScreen": "#0b1220"
+        "artScreen": "#0b1220",
+        "heroForeground": "#ffffff",
+        "heroMutedForeground": "#e5e7eb",
+        "heroAccent": "#c4b5fd"
       },
       "gradients": {
         "hero": {
