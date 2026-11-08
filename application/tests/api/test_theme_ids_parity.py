@@ -8,11 +8,13 @@ offered in Settings but missing from the app. This test is the bridge.
 
 import json
 from pathlib import Path
+from typing import get_args
 
 from mytutoros.services.config.settings_spec import _THEME_CHOICES
 from mytutoros.services.settings.interface_settings import (
     BUILTIN_THEME_IDS,
     LEGACY_THEME_IDS,
+    ThemeId,
 )
 
 THEMES_DIR = Path(__file__).resolve().parents[2] / "web" / "shared" / "design" / "themes"
@@ -32,6 +34,10 @@ def test_frontend_theme_files_define_exactly_the_builtin_ids():
 
 def test_builtin_ids_are_the_four_published_themes_in_picker_order():
     assert BUILTIN_THEME_IDS == ("pop", "mytutor", "friendly", "mytutor-contrast")
+
+
+def test_theme_id_literal_is_the_builtin_ids_followed_by_the_legacy_ids():
+    assert get_args(ThemeId) == BUILTIN_THEME_IDS + LEGACY_THEME_IDS
 
 
 def test_legacy_ids_are_not_builtin_themes():
