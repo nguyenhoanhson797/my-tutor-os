@@ -1,4 +1,5 @@
 import nextConfig from "eslint-config-next";
+import designPlugin from "./eslint/design-plugin.mjs";
 import i18nPlugin from "./eslint/i18n-plugin.mjs";
 
 const config = [
@@ -7,10 +8,13 @@ const config = [
     files: ["app/**/*.{ts,tsx}", "components/**/*.{ts,tsx}", "features/**/*.{ts,tsx}"],
     plugins: {
       i18n: i18nPlugin,
+      design: designPlugin,
     },
     rules: {
       // During migration keep as warning; change to "error" once phase2/3 complete.
       "i18n/no-literal-ui-text": "warn",
+      // Theme-owned names only; the message lives in eslint/design-plugin.mjs. See DESIGN_SYSTEM.md.
+      "design/no-raw-design-classes": "error",
       "no-restricted-imports": [
         "error",
         {

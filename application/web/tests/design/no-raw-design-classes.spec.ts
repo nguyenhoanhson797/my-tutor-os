@@ -7,23 +7,11 @@ import { ALLOW_RAW_MARKER, RAW_DESIGN_CLASS_PATTERNS } from "@/eslint/raw-design
 // Run from the web root (vitest and the node lane both do).
 const webRoot = process.cwd();
 
-// Folders migrated to theme-owned classes. Tasks 10-11 append their folders here.
-// Batch A (Task 9): learner surfaces.
-// Batch B (Task 10): discover, platform, studio, product shell, multi-user, operator.
-const SCAN_FOLDERS = [
-  "features/app-shell",
-  "features/learner-home",
-  "features/my-courses",
-  "features/learning-path",
-  "features/player",
-  "features/tutor",
-  "features/market",
-  "features/platform",
-  "features/studio",
-  "features/product-shell",
-  "features/multi-user",
-  "features/operator",
-];
+// Every product source root is scanned (Task 11 extended the scan to the whole tree). The
+// exclusions are the kit and the token source, which own the raw values by design.
+// Tests and vendored third-party source are not under these roots.
+const SCAN_FOLDERS = ["features", "components", "app", "shared"];
+const SCAN_EXCLUDED_PREFIXES = ["shared/ui/", "shared/design/"];
 // Scanned as raw text, comments included. Only these extensions carry design classes or colours.
 const EXTENSIONS = new Set([".ts", ".tsx", ".css"]);
 
@@ -54,6 +42,7 @@ function scan(): { hits: Hit[]; allowed: Hit[] } {
   for (const folder of SCAN_FOLDERS) {
     for (const file of sourceFiles(folder)) {
       const relative = path.relative(webRoot, file).split(path.sep).join("/");
+      if (SCAN_EXCLUDED_PREFIXES.some(prefix => relative.startsWith(prefix))) continue;
       fs.readFileSync(file, "utf8")
         .split(/\r?\n/)
         .forEach((line, index) => {
