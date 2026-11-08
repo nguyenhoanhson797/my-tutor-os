@@ -1,8 +1,9 @@
 /**
  * Theme and colour-mode preference persistence.
  *
- * The theme list is generated from shared/design/source/themes.mjs. Any stored
- * value that is not a known theme id (the old light/dark/glass/snow values)
+ * The theme list is generated from shared/design/themes/*.theme.json (see
+ * shared/design/generated/tokens.ts). Any stored value that is not a known theme
+ * id (the old light/dark/glass/snow values)
  * resolves to the default, so stale localStorage and settings rows cannot tint
  * the app.
  *

@@ -12,7 +12,8 @@ contract; this file is the workflow around it.
    `/design`.
 2. **No design values in feature code.** No raw hex/rgb, no arbitrary
    `text-[NNpx]`, no `dark:` utilities. Use generated utilities and token
-   variables; change `shared/design/source/*.mjs` and run
+   variables. Theme colours and shape live in `shared/design/themes/*.theme.json`
+   (the emitters are `shared/design/source/*.mjs`); change them and run
    `npm run tokens:build` when a value is genuinely missing.
 3. **Never edit generated files.** `shared/design/generated/**`,
    `contracts/**` generated output, and `.next/**` are build artifacts.

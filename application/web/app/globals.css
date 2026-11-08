@@ -485,18 +485,11 @@ video {
 
 @layer base {
   /* ────────────────────────────────────────────────────────────────────────
-     Theme palette — one family: MyTutorOS (light-only product, spec C4).
-     Values sampled from the approved product mockups (2026-11-04 redesign):
-     slate-900 ink on a cool light canvas, blue-600 primary, emerald success,
-     amber warning, violet for AI surfaces. Tokens published here:
-       --background, --foreground, --card / --popover (+ their -foreground),
-       --primary, --ink (dark navy CTA), --secondary, --muted,
-       --accent (blue-50 active tint), --destructive, --violet, --rose,
-       --teal, --success / --warning / --info (+ -foreground / -surface),
-       --border, --input, --ring, --star, --overlay,
-       --radius-card/-control, --shadow-card/-raised, --gradient-hero.
-     Single-sourced with shared/theme/mytutor-tokens.ts; enforced by
-     tests/design-token-parity.test.ts (see spec section 7).
+     Theme colours are not defined in this file. The role variables and the
+     legacy aliases (--background, --primary, --card, --ink, ...) come from the
+     generated blocks in shared/design/generated/tokens.css: one block per
+     data-theme, with dark sets under data-mode="dark". The source is
+     shared/design/themes/*.theme.json. See DESIGN_SYSTEM.md (Themes).
    ──────────────────────────────────────────────────────────────────────── */
   html,
   body {
