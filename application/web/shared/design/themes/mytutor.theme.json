@@ -169,7 +169,7 @@
   "shape": {
     "radius": { "chip": 8, "control": 10, "card": 16, "panel": 20 },
     "border": {
-      "control": { "width": 1, "role": "borderStrong" },
+      "control": { "width": 1, "role": "border" },
       "panel": { "width": 1, "role": "border" }
     },
     "shadow": {

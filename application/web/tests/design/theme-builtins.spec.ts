@@ -536,6 +536,14 @@ describe("Pop and Friendly", () => {
     expect(shape.pagePattern).toEqual({ kind: "none" });
   });
 
+  it("MyTutorOS and High contrast keep antd's default control edge (the border role), as in the base app", () => {
+    // Plain antd buttons, inputs and selects take shape.border.control. Base drew them with antd's
+    // default colorBorder (the border role). borderStrong made them darker and was not disclosed.
+    for (const id of ["mytutor", "mytutor-contrast"]) {
+      expect(source(id).shape.border.control, id).toEqual({ width: 1, role: "border" });
+    }
+  });
+
   it("Pop and Friendly use their mockup font families", () => {
     expect(THEMES.pop.fonts).toEqual({ display: "Lexend", body: "Nunito", reading: "Nunito" });
     expect(THEMES.friendly.fonts).toEqual({

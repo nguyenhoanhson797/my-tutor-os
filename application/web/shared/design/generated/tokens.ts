@@ -632,7 +632,7 @@ export const THEMES = {
       "border": {
         "control": {
           "width": 1,
-          "role": "borderStrong"
+          "role": "border"
         },
         "panel": {
           "width": 1,
@@ -770,7 +770,7 @@ export const THEMES = {
         "--radius-card": "16px",
         "--radius-panel": "20px",
         "--border-width-control": "1px",
-        "--color-border-control": "var(--color-border-strong)",
+        "--color-border-control": "var(--color-border)",
         "--border-width-panel": "1px",
         "--color-border-panel": "var(--color-border)",
         "--color-border-control-filled": "initial",
@@ -857,7 +857,7 @@ export const THEMES = {
       "--radius-card": "16px",
       "--radius-panel": "20px",
       "--border-width-control": "1px",
-      "--color-border-control": "var(--color-border-strong)",
+      "--color-border-control": "var(--color-border)",
       "--border-width-panel": "1px",
       "--color-border-panel": "var(--color-border)",
       "--color-border-control-filled": "initial",
@@ -1486,7 +1486,7 @@ export const THEMES = {
       "border": {
         "control": {
           "width": 1,
-          "role": "borderStrong"
+          "role": "border"
         },
         "panel": {
           "width": 1,
@@ -1624,7 +1624,7 @@ export const THEMES = {
         "--radius-card": "16px",
         "--radius-panel": "20px",
         "--border-width-control": "1px",
-        "--color-border-control": "var(--color-border-strong)",
+        "--color-border-control": "var(--color-border)",
         "--border-width-panel": "1px",
         "--color-border-panel": "var(--color-border)",
         "--color-border-control-filled": "initial",
@@ -1711,7 +1711,7 @@ export const THEMES = {
       "--radius-card": "16px",
       "--radius-panel": "20px",
       "--border-width-control": "1px",
-      "--color-border-control": "var(--color-border-strong)",
+      "--color-border-control": "var(--color-border)",
       "--border-width-panel": "1px",
       "--color-border-panel": "var(--color-border)",
       "--color-border-control-filled": "initial",
@@ -2317,7 +2317,7 @@ export const BUILTIN_THEME_SOURCES = {
       "border": {
         "control": {
           "width": 1,
-          "role": "borderStrong"
+          "role": "border"
         },
         "panel": {
           "width": 1,
@@ -2853,7 +2853,7 @@ export const BUILTIN_THEME_SOURCES = {
       "border": {
         "control": {
           "width": 1,
-          "role": "borderStrong"
+          "role": "border"
         },
         "panel": {
           "width": 1,

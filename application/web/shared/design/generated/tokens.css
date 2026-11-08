@@ -305,7 +305,7 @@
   --radius-card: 16px;
   --radius-panel: 20px;
   --border-width-control: 1px;
-  --color-border-control: var(--color-border-strong);
+  --color-border-control: var(--color-border);
   --border-width-panel: 1px;
   --color-border-panel: var(--color-border);
   --color-border-control-filled: initial;
@@ -611,7 +611,7 @@
   --radius-card: 16px;
   --radius-panel: 20px;
   --border-width-control: 1px;
-  --color-border-control: var(--color-border-strong);
+  --color-border-control: var(--color-border);
   --border-width-panel: 1px;
   --color-border-panel: var(--color-border);
   --color-border-control-filled: initial;
