@@ -48,13 +48,13 @@
   width: 100%;
   max-height: 480px;
   object-fit: contain;
-  border-radius: 12px;
+  border-radius: var(--radius-control);
 }
 .blocks iframe {
   width: 100%;
   min-height: 320px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-control);
 }
 .blocks pre {
   white-space: pre;
@@ -62,7 +62,7 @@
   padding: 16px;
   background: var(--surface-tint);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-control);
   max-width: 100%;
 }
 .blocks code {
@@ -87,14 +87,14 @@
   color: var(--foreground);
   background: var(--card);
   border: 1px solid var(--input);
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   min-height: 40px;
 }
 .blocks button {
   min-height: 40px;
   padding: 8px 16px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   background: var(--card);
   color: var(--foreground);
   font-weight: 600;
@@ -122,7 +122,7 @@
   min-height: 44px;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   margin: 8px 0;
   background: var(--card);
 }
@@ -139,7 +139,7 @@
   padding: 18px 20px;
   background: var(--accent);
   border: 1px solid color-mix(in srgb, var(--color-brand-text) 45%, transparent);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
 }
 .quiz legend {
   float: left;
@@ -161,7 +161,7 @@
   padding: 18px 20px;
   background: var(--info-surface);
   border: 1px solid color-mix(in srgb, var(--info) 22%, transparent);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
 }
 .callout[data-variant="warning"] {
   background: var(--warning-surface);
@@ -206,13 +206,13 @@
   color: var(--success);
 }
 .callout[data-variant="definition"] .calloutTitle {
-  color: var(--teal);
+  color: var(--info-foreground);
 }
 .flashcard {
   padding: 18px 20px;
   background: var(--violet-surface);
   border: 1px solid color-mix(in srgb, var(--violet) 24%, transparent);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
 }
 .flashcardMeta {
   display: flex;
@@ -220,7 +220,7 @@
   gap: 8px;
   margin: 0 0 10px;
   font-weight: 600;
-  color: var(--violet);
+  color: var(--violet-foreground);
 }
 .flashcardChip {
   display: inline-flex;
@@ -229,7 +229,7 @@
   justify-content: center;
   width: 22px;
   height: 22px;
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   background: var(--violet);
   color: var(--color-violet-foreground);
 }
@@ -241,7 +241,7 @@
   align-items: flex-start;
   gap: 10px;
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: var(--warning-surface);
   border: 1px solid color-mix(in srgb, var(--warning) 26%, transparent);
   color: var(--warning-foreground);
@@ -293,7 +293,7 @@
   padding: 14px 16px;
   background: var(--success-surface);
   border-left: 4px solid var(--success);
-  border-radius: 0 10px 10px 0;
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
   color: var(--foreground);
 }
 .meta {
@@ -355,7 +355,7 @@
 .surface-dock video,
 .surface-dock iframe {
   max-height: 200px;
-  border-radius: 8px;
+  border-radius: var(--radius-chip);
 }
 .surface-dock pre {
   padding: 10px;

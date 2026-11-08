@@ -9,19 +9,19 @@
 .page h2 { font-size: 20px; font-weight: 600; color: var(--color-text); margin: 0 0 16px; }
 .muted { color: var(--color-text-muted); font-size: 14px; line-height: 1.6; }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
-.card { padding: 24px; border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-card); }
+.card { padding: 24px; border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); box-shadow: var(--shadow-card); }
 .form { display: grid; gap: 16px; }
 .form label { display: grid; gap: 8px; font-size: 14px; font-weight: 600; color: var(--color-text); }
-.form input, .form select { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); color: var(--color-text); background: var(--color-surface); }
+.form input, .form select { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); color: var(--color-text); background: var(--color-surface); }
 .form input:hover, .form select:hover { border-color: var(--color-focus-ring); }
-.page button, .link { min-height: 44px; padding: 10px 16px; border-radius: var(--radius-md); font-weight: 600; background: var(--color-brand); color: var(--color-brand-foreground); display: inline-flex; align-items: center; justify-content: center; text-decoration: none; border: 1px solid transparent; cursor: pointer; }
+.page button, .link { min-height: 44px; padding: 10px 16px; border-radius: var(--radius-control); font-weight: 600; background: var(--color-brand); color: var(--color-brand-foreground); display: inline-flex; align-items: center; justify-content: center; text-decoration: none; border: 1px solid transparent; cursor: pointer; }
 .page button:hover, .link:hover { background: var(--color-brand-hover); border-color: var(--color-brand-hover); }
 .page button:disabled { opacity: .55; cursor: wait; }
 .page button:focus-visible, .page input:focus-visible, .page select:focus-visible, .page a:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .check { display: flex !important; align-items: center; gap: 12px !important; font-weight: 400 !important; }
 .check input { width: 20px; min-height: 20px; accent-color: var(--color-brand); }
-.error { padding: 16px; border: 1px solid color-mix(in srgb, var(--color-danger) 28%, transparent); border-radius: var(--radius-md); color: var(--color-danger-soft-foreground); background: var(--color-danger-soft); }
-.notice { padding: 16px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-subtle); color: var(--color-text); overflow-wrap: anywhere; }
+.error { padding: 16px; border: 1px solid color-mix(in srgb, var(--color-danger) 28%, transparent); border-radius: var(--radius-control); color: var(--color-danger-soft-foreground); background: var(--color-danger-soft); }
+.notice { padding: 16px; border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface-subtle); color: var(--color-text); overflow-wrap: anywhere; }
 .list { display: grid; gap: 12px; padding: 0; list-style: none; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-top: 1px solid var(--color-border-subtle); padding-top: 16px; }
 .row > div { min-width: 0; overflow-wrap: anywhere; }

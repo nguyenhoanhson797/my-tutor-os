@@ -10,5 +10,5 @@
 /* :where keeps this default below every class-based rule; the inner
    :where(:not(.ant-btn)) still keeps antd's anchor buttons untouched. */
 :where(.mt-product a:where(:not(.ant-btn))) {
-  color: var(--color-brand);
+  color: var(--color-brand-text);
 }

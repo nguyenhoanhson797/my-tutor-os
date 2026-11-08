@@ -622,7 +622,7 @@ video {
 
 ::-webkit-scrollbar-thumb {
   background: var(--border);
-  border-radius: 3px;
+  border-radius: 3px; /* design-allow-raw: 3px native-scale scrollbar thumb; no theme role lies within 4 px */
 }
 
 ::-webkit-scrollbar-thumb:hover {
@@ -1044,9 +1044,9 @@ video {
   flex: none;
   align-items: center;
   justify-content: center;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
 }
-.dt-answerer-mark[data-kind="subagent"] { border-radius: 6px; }
+.dt-answerer-mark[data-kind="subagent"] { border-radius: var(--radius-chip); }
 .dt-answerer-tile {
   display: inline-flex;
   width: 100%;
@@ -1066,7 +1066,7 @@ video {
   animation: dt-answerer-ring 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   pointer-events: none;
 }
-.dt-answerer-mark[data-kind="subagent"].is-working::after { border-radius: 8px; }
+.dt-answerer-mark[data-kind="subagent"].is-working::after { border-radius: var(--radius-chip); }
 @keyframes dt-answerer-ring {
   0%, 100% { opacity: 0.25; transform: scale(0.94); }
   50% { opacity: 1; transform: scale(1.04); }
@@ -1327,7 +1327,7 @@ body[data-picker-open] .dt-breathing-text {
     height: auto;
     overflow: hidden;
     border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
-    border-radius: 16px;
+    border-radius: var(--radius-card);
     /* md–lg: the sheet overlays the conversation, so it needs real lift. */
     box-shadow:
       0 1px 2px color-mix(in srgb, var(--foreground) 4%, transparent),
@@ -1461,14 +1461,14 @@ body[data-picker-open] .dt-breathing-text {
 a[href^="#dt-locator-"] {
   display: inline-flex;
   align-items: center;
-  border-radius: 5px;
+  border-radius: var(--radius-chip);
   background: color-mix(in srgb, var(--primary) 12%, transparent);
   padding: 0 4px;
   font-family: var(--font-geist-mono, ui-monospace), monospace;
   font-size: 0.78em;
   font-weight: 500;
   line-height: 1.5;
-  color: var(--primary);
+  color: var(--color-brand-text);
   text-decoration: none;
   vertical-align: baseline;
   transition:
@@ -1505,7 +1505,7 @@ a[href^="#dt-locator-"]:hover {
 }
 .dt-reader-scroll::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--foreground) 18%, transparent);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   border: 2px solid transparent;
   background-clip: content-box;
 }
@@ -1600,7 +1600,7 @@ a[href^="#dt-locator-"]:hover {
   }
   .watching-mobile-tabs button {
     flex: 1;
-    border-radius: 8px;
+    border-radius: var(--radius-chip);
   }
   .watching-mobile-tabs button[aria-pressed="true"] {
     background: var(--muted);
@@ -1638,7 +1638,7 @@ a[href^="#dt-locator-"]:hover {
   gap: 6px;
   padding: 9px 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   font-size: 13px;
 }
 .watching-browser-button:hover,
@@ -1657,7 +1657,7 @@ a[href^="#dt-locator-"]:hover {
 .watching-video-card {
   text-align: left;
   min-width: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-card);
 }
 .watching-video-card:hover h2 {
   text-decoration: underline;
@@ -1687,7 +1687,7 @@ a[href^="#dt-locator-"]:hover {
   z-index: 46;
   padding: 16px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: var(--background);
 }
 .watching-surface[data-browsing] ~ .chat-preview-shell {
