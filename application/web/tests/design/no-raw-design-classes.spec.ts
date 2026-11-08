@@ -9,6 +9,7 @@ const webRoot = process.cwd();
 
 // Folders migrated to theme-owned classes. Tasks 10-11 append their folders here.
 // Batch A (Task 9): learner surfaces.
+// Batch B (Task 10): discover, platform, studio, product shell, multi-user, operator.
 const SCAN_FOLDERS = [
   "features/app-shell",
   "features/learner-home",
@@ -16,6 +17,12 @@ const SCAN_FOLDERS = [
   "features/learning-path",
   "features/player",
   "features/tutor",
+  "features/market",
+  "features/platform",
+  "features/studio",
+  "features/product-shell",
+  "features/multi-user",
+  "features/operator",
 ];
 // Scanned as raw text, comments included. Only these extensions carry design classes or colours.
 const EXTENSIONS = new Set([".ts", ".tsx", ".css"]);
