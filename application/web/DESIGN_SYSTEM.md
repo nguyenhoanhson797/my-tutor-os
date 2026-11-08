@@ -118,17 +118,37 @@ between theme JSON and CSS. Colours are parsed, not copied; lengths and opacitie
 are bounded numbers; shadows, gradients and patterns are structured; fonts come
 from the allow-list. Nothing reaches CSS as free text.
 
-After the shape checks, the contrast pairs (`CONTRAST_PAIRS`, 50 in total) run
+After the shape checks, the contrast pairs (`CONTRAST_PAIRS`, 61 in total) run
 on the light roles and, when present, on the dark roles:
 
 - 44 pairs need 4.5:1: body, secondary and subtle text on canvas, card and the
   tints; link text; labels on the primary, strong, ink, success, danger, teal
   and violet fills; status and chip text on canvas, card and soft tints.
-- 6 pairs need 3:1: icon-only glyphs on the rose, star and neutral fills; the
-  star icon; the focus ring on canvas and on card.
+- 17 pairs need 3:1: icon-only glyphs on the rose, star and neutral fills; the
+  star icon; the focus ring on canvas and on card; the glyph roles `teal`,
+  `rose`, `violet` and `star` on canvas, card and the subtle surface.
 
 A failure names the pair and the ratio, for example
 `roles: label on primary button is 2.43:1, needs 4.5:1`.
+
+**Glyph roles are not text roles.** `teal`, `rose`, `violet` and `star` are icon
+colours: they draw aria-hidden glyphs and never carry text. Their 3:1 pairs keep
+a glyph visible on the page, a card and the subtle surface. Do not set text in a
+glyph role. Text on a tint uses the `*-soft-foreground` role on that tint, or a
+role with a 4.5:1 pair.
+
+**Known text-on-tint combinations that are not gated.** These are measured
+ratios below 4.5:1 on the light roles. They are not gated, because the palettes
+pass the gates above and are not changed here. Do not use these pairs for text:
+
+- Pop light: teal on canvas 4.45, teal on brand-soft 3.85, teal on surface-muted
+  3.96; rose on canvas 4.32, rose on card 4.39, rose on brand-soft 3.74.
+- Friendly light: teal on canvas 4.32, teal on brand-soft 3.35, teal on
+  surface-muted 3.94; rose on canvas 3.41, rose on card 3.56, rose on brand-soft
+  2.64; text-subtle on subtle surface 4.24, on muted surface 4.24, on brand-soft
+  3.60; brand text on brand-soft 3.84.
+- Pop and Friendly dark, MyTutorOS and High contrast (light and dark): every
+  combination listed above is at or above 4.5:1.
 
 Further gates live in `tests/design/`: antd dark brand text, links and tabs
 (`theme-builtins.spec.ts`), state contrast (`state-contrast.spec.ts`,

@@ -129,6 +129,30 @@ describe("text on the tints the shell uses is gated", () => {
   });
 });
 
+describe("glyph roles are gated at 3:1 on canvas, card and subtle surface", () => {
+  const GLYPHS = ["teal", "rose", "violet", "star"];
+  const BACKGROUNDS = ["canvas", "surface", "surfaceSubtle"];
+
+  it.each(GLYPHS.flatMap(glyph => BACKGROUNDS.map(bg => [glyph, bg])))(
+    "%s on %s has a 3:1 pair",
+    (glyph, bg) => {
+      expect(CONTRAST_PAIRS).toContainEqual(expect.objectContaining({ fg: glyph, bg, min: 3 }));
+    },
+  );
+
+  it("rejects a light teal glyph that falls below 3:1 on the page", () => {
+    expectRejected(minimal({ roles: { teal: "#fbfffe" } }), "teal glyph on canvas");
+  });
+
+  it("rejects a dark rose glyph that falls below 3:1 on the card", () => {
+    // The fixture is light-only, so the dark card colour is set here as well.
+    expectRejected(
+      minimal({ dark: { roles: { surface: "#0f172a", rose: "#0f172a" } } }),
+      "dark.roles: rose glyph on card",
+    );
+  });
+});
+
 describe("validateTheme", () => {
   it("accepts a minimal theme and inherits the base roles", () => {
     const result = validateTheme(

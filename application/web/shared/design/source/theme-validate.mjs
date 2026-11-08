@@ -110,6 +110,20 @@ export const CONTRAST_PAIRS = Object.freeze([
   { fg: "star", bg: "surface", min: 3, role: "star icon" },
   { fg: "focusRing", bg: "canvas", min: 3, role: "focus ring on canvas" },
   { fg: "focusRing", bg: "surface", min: 3, role: "focus ring on card" },
+  // Glyph roles: teal, rose, violet and star are icon colours, never text. These 3:1 pairs keep
+  // a glyph drawn on the page, a card or the subtle surface visible in every theme and mode.
+  // Glyphs on the tinted surfaces are not gated; DESIGN_SYSTEM.md lists the text-on-tint cases.
+  { fg: "teal", bg: "canvas", min: 3, role: "teal glyph on canvas" },
+  { fg: "teal", bg: "surface", min: 3, role: "teal glyph on card" },
+  { fg: "teal", bg: "surfaceSubtle", min: 3, role: "teal glyph on subtle surface" },
+  { fg: "rose", bg: "canvas", min: 3, role: "rose glyph on canvas" },
+  { fg: "rose", bg: "surface", min: 3, role: "rose glyph on card" },
+  { fg: "rose", bg: "surfaceSubtle", min: 3, role: "rose glyph on subtle surface" },
+  { fg: "violet", bg: "canvas", min: 3, role: "violet glyph on canvas" },
+  { fg: "violet", bg: "surface", min: 3, role: "violet glyph on card" },
+  { fg: "violet", bg: "surfaceSubtle", min: 3, role: "violet glyph on subtle surface" },
+  { fg: "star", bg: "canvas", min: 3, role: "star glyph on canvas" },
+  { fg: "star", bg: "surfaceSubtle", min: 3, role: "star glyph on subtle surface" },
 ]);
 
 function parseHex(hex) {
