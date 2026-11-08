@@ -266,6 +266,12 @@ Use the generated classes. The older names (`bg-primary`, `bg-card`,
   (`bg-brand` with `text-brand-foreground`, `bg-success` with
   `text-success-foreground`).
 - Focus indicators use the focus ring role (`ring-ring`), not a brand colour.
+- antd select focus halo: `--shadow-focus-select` is compiled per colour mode.
+  A select whose control edge changes colour on focus keeps the soft 28 percent
+  halo (`--shadow-focus`). Where the edge already equals the focus ring in that
+  mode (Pop light and dark: ink on ink), the edge shows nothing on focus, so the
+  halo is solid: `0 0 0 3px var(--color-focus-ring)`. The rule reads only the
+  theme's own colours (`selectFocusHalo` in `theme-compile.mjs`).
 - Escape hatch: a line with `design-allow-raw: <one-line reason>` (on the same
   line or the line above) is an allowed raw use. A marker without a reason fails.
 - A light/dark logo swap (provider marks) is CSS keyed on `[data-mode="dark"]`:

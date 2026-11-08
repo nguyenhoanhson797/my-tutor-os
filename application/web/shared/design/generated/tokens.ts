@@ -416,7 +416,8 @@ export const THEMES = {
         "--color-hero-accent": "#f7c6e4",
         "--gradient-hero": "linear-gradient(135deg, #2a1f3d 0%, #3d1f33 100%)",
         "--gradient-brand": "linear-gradient(120deg, #f5b3dc 0%, #d88bbd 100%)",
-        "--color-brand-hover-text": "var(--color-brand-hover)"
+        "--color-brand-hover-text": "var(--color-brand-hover)",
+        "--shadow-focus-select": "0 0 0 3px var(--color-focus-ring)"
       }
     },
     "cssVars": {
@@ -504,6 +505,7 @@ export const THEMES = {
       "--gradient-hero": "linear-gradient(135deg, #9c96f8 0%, #feb4f7 100%)",
       "--gradient-brand": "linear-gradient(120deg, #feb4f7 0%, #d98cd2 100%)",
       "--color-brand-hover-text": "var(--color-brand-text)",
+      "--shadow-focus-select": "0 0 0 3px var(--color-focus-ring)",
       "--background": "#fdfdfd",
       "--foreground": "#060606",
       "--card": "#ffffff",
@@ -843,7 +845,8 @@ export const THEMES = {
         "--color-hero-accent": "#c4b5fd",
         "--gradient-hero": "linear-gradient(105deg, #2e1065 0%, #1e1b4b 45%, #042f2e 100%)",
         "--gradient-brand": "linear-gradient(120deg, #6d28d9 0%, #5b21b6 55%, #2e1065 100%)",
-        "--color-brand-hover-text": "var(--color-brand-text)"
+        "--color-brand-hover-text": "var(--color-brand-text)",
+        "--shadow-focus-select": "var(--shadow-focus)"
       }
     },
     "cssVars": {
@@ -931,6 +934,7 @@ export const THEMES = {
       "--gradient-hero": "linear-gradient(105deg, #ede9fe 0%, #f5f3ff 45%, #ccfbf1 100%)",
       "--gradient-brand": "linear-gradient(120deg, #7c3aed 0%, #6d28d9 55%, #4c1d95 100%)",
       "--color-brand-hover-text": "var(--color-brand-hover)",
+      "--shadow-focus-select": "var(--shadow-focus)",
       "--background": "#faf9ff",
       "--foreground": "#0f172a",
       "--card": "#ffffff",
@@ -1270,7 +1274,8 @@ export const THEMES = {
         "--color-hero-accent": "#c4bfff",
         "--gradient-hero": "linear-gradient(135deg, #3b2f7a 0%, #5a2c5e 100%)",
         "--gradient-brand": "linear-gradient(120deg, #5b52e0 0%, #4b43c9 100%)",
-        "--color-brand-hover-text": "var(--color-brand-text)"
+        "--color-brand-hover-text": "var(--color-brand-text)",
+        "--shadow-focus-select": "var(--shadow-focus)"
       }
     },
     "cssVars": {
@@ -1358,6 +1363,7 @@ export const THEMES = {
       "--gradient-hero": "linear-gradient(135deg, #555de3 0%, #a34a9e 100%)",
       "--gradient-brand": "linear-gradient(120deg, #555de3 0%, #3738ac 100%)",
       "--color-brand-hover-text": "var(--color-brand-hover)",
+      "--shadow-focus-select": "var(--shadow-focus)",
       "--background": "#fdfaf4",
       "--foreground": "#161929",
       "--card": "#ffffff",
@@ -1697,7 +1703,8 @@ export const THEMES = {
         "--color-hero-accent": "#c4b5fd",
         "--gradient-hero": "linear-gradient(105deg, #2e1065 0%, #000000 45%, #022c22 100%)",
         "--gradient-brand": "linear-gradient(120deg, #6d28d9 0%, #4c1d95 100%)",
-        "--color-brand-hover-text": "var(--color-brand-text)"
+        "--color-brand-hover-text": "var(--color-brand-text)",
+        "--shadow-focus-select": "var(--shadow-focus)"
       }
     },
     "cssVars": {
@@ -1785,6 +1792,7 @@ export const THEMES = {
       "--gradient-hero": "linear-gradient(105deg, #ede9fe 0%, #f5f3ff 45%, #ccfbf1 100%)",
       "--gradient-brand": "linear-gradient(120deg, #5b21b6 0%, #2e1065 100%)",
       "--color-brand-hover-text": "var(--color-brand-hover)",
+      "--shadow-focus-select": "var(--shadow-focus)",
       "--background": "#ffffff",
       "--foreground": "#000000",
       "--card": "#ffffff",

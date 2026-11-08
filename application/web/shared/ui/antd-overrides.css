@@ -80,10 +80,14 @@
  */
 .ant-input:not(.ant-input-affix-wrapper .ant-input):focus,
 .ant-input-affix-wrapper.ant-input-affix-wrapper-focused,
-.ant-input-number.ant-input-number-focused,
-.ant-select.ant-select-focused {
+.ant-input-number.ant-input-number-focused {
   border-color: var(--color-focus-ring);
   box-shadow: var(--shadow-focus);
+}
+/* A select whose edge does not change on focus shows a solid halo (see selectFocusHalo in theme-compile.mjs). */
+.ant-select.ant-select-focused {
+  border-color: var(--color-focus-ring);
+  box-shadow: var(--shadow-focus-select);
 }
 
 .ant-card {

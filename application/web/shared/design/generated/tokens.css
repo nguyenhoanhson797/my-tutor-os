@@ -226,6 +226,7 @@
   --gradient-hero: linear-gradient(135deg, #9c96f8 0%, #feb4f7 100%);
   --gradient-brand: linear-gradient(120deg, #feb4f7 0%, #d98cd2 100%);
   --color-brand-hover-text: var(--color-brand-text);
+  --shadow-focus-select: 0 0 0 3px var(--color-focus-ring);
 }
 
 :root[data-mode="dark"]:not([data-theme]), :root[data-theme="pop"][data-mode="dark"] {
@@ -291,6 +292,7 @@
   --gradient-hero: linear-gradient(135deg, #2a1f3d 0%, #3d1f33 100%);
   --gradient-brand: linear-gradient(120deg, #f5b3dc 0%, #d88bbd 100%);
   --color-brand-hover-text: var(--color-brand-hover);
+  --shadow-focus-select: 0 0 0 3px var(--color-focus-ring);
 }
 
 :root[data-theme="mytutor"] {
@@ -379,6 +381,7 @@
   --gradient-hero: linear-gradient(105deg, #ede9fe 0%, #f5f3ff 45%, #ccfbf1 100%);
   --gradient-brand: linear-gradient(120deg, #7c3aed 0%, #6d28d9 55%, #4c1d95 100%);
   --color-brand-hover-text: var(--color-brand-hover);
+  --shadow-focus-select: var(--shadow-focus);
 }
 
 :root[data-theme="mytutor"][data-mode="dark"] {
@@ -444,6 +447,7 @@
   --gradient-hero: linear-gradient(105deg, #2e1065 0%, #1e1b4b 45%, #042f2e 100%);
   --gradient-brand: linear-gradient(120deg, #6d28d9 0%, #5b21b6 55%, #2e1065 100%);
   --color-brand-hover-text: var(--color-brand-text);
+  --shadow-focus-select: var(--shadow-focus);
 }
 
 :root[data-theme="friendly"] {
@@ -532,6 +536,7 @@
   --gradient-hero: linear-gradient(135deg, #555de3 0%, #a34a9e 100%);
   --gradient-brand: linear-gradient(120deg, #555de3 0%, #3738ac 100%);
   --color-brand-hover-text: var(--color-brand-hover);
+  --shadow-focus-select: var(--shadow-focus);
 }
 
 :root[data-theme="friendly"][data-mode="dark"] {
@@ -597,6 +602,7 @@
   --gradient-hero: linear-gradient(135deg, #3b2f7a 0%, #5a2c5e 100%);
   --gradient-brand: linear-gradient(120deg, #5b52e0 0%, #4b43c9 100%);
   --color-brand-hover-text: var(--color-brand-text);
+  --shadow-focus-select: var(--shadow-focus);
 }
 
 :root[data-theme="mytutor-contrast"] {
@@ -685,6 +691,7 @@
   --gradient-hero: linear-gradient(105deg, #ede9fe 0%, #f5f3ff 45%, #ccfbf1 100%);
   --gradient-brand: linear-gradient(120deg, #5b21b6 0%, #2e1065 100%);
   --color-brand-hover-text: var(--color-brand-hover);
+  --shadow-focus-select: var(--shadow-focus);
 }
 
 :root[data-theme="mytutor-contrast"][data-mode="dark"] {
@@ -750,4 +757,5 @@
   --gradient-hero: linear-gradient(105deg, #2e1065 0%, #000000 45%, #022c22 100%);
   --gradient-brand: linear-gradient(120deg, #6d28d9 0%, #4c1d95 100%);
   --color-brand-hover-text: var(--color-brand-text);
+  --shadow-focus-select: var(--shadow-focus);
 }

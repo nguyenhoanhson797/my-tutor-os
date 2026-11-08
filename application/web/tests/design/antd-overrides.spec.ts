@@ -221,6 +221,27 @@ describe("drawer panels round only the corners away from their edge", () => {
   });
 });
 
+describe("antd select focus halo (task 12e)", () => {
+  it("a focused select takes the per-mode select halo; antd inputs keep the soft halo", () => {
+    expect(declarationsFor(".ant-select.ant-select-focused")).toMatch(
+      /box-shadow:\s*var\(--shadow-focus-select\)/,
+    );
+    expect(declarationsFor(".ant-select.ant-select-focused")).toMatch(
+      /border-color:\s*var\(--color-focus-ring\)/,
+    );
+    expect(declarationsFor(".ant-input:not(.ant-input-affix-wrapper .ant-input):focus")).toMatch(
+      /box-shadow:\s*var\(--shadow-focus\)/,
+    );
+    expect(declarationsFor(".ant-input-number.ant-input-number-focused")).toMatch(
+      /box-shadow:\s*var\(--shadow-focus\)/,
+    );
+  });
+
+  it("the select's focus rule beats its resting shadow", () => {
+    expect(compareSpecificity(specificity(".ant-select.ant-select-focused"), specificity(".ant-select"))).toBeGreaterThan(0);
+  });
+});
+
 describe("control transitions keep antd's colour fades", () => {
   it("the resting button and input transitions cover background, border, colour, shadow and lift", () => {
     // Whitespace-tolerant: the declaration is wrapped across lines in the stylesheet.
