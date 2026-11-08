@@ -126,8 +126,8 @@ export function OperatorConsole() {
   if (!allowed || denied) {
     return (
       <div className="mx-auto max-w-3xl space-y-2 py-16 text-center">
-        <h1 className="text-2xl font-semibold text-[var(--foreground)]">{t("Page not found")}</h1>
-        <p className="text-sm text-[var(--muted-foreground)]">
+        <h1 className="text-2xl font-semibold text-foreground">{t("Page not found")}</h1>
+        <p className="text-sm text-muted-foreground">
           {t("The page you are looking for does not exist.")}
         </p>
       </div>
@@ -136,21 +136,21 @@ export function OperatorConsole() {
 
   const reportsPanel = (
     <section aria-labelledby="operator-reports-heading" className="space-y-3">
-      <h2 id="operator-reports-heading" className="text-lg font-semibold text-[var(--foreground)]">
+      <h2 id="operator-reports-heading" className="text-lg font-semibold text-foreground">
         {t("Open reports")}
       </h2>
-      <p className="text-sm text-[var(--muted-foreground)]">
+      <p className="text-sm text-muted-foreground">
         {t("Takedown removes the listing from every public page and notifies the creator.")}
       </p>
       {reports.length ? (
         <ul className="space-y-3">
           {reports.map(report => (
-            <li key={report.id} className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4">
-              <p className="text-sm font-medium text-[var(--foreground)]">
+            <li key={report.id} className="rounded-card border border-border bg-card p-4">
+              <p className="text-sm font-medium text-foreground">
                 {t(REPORT_REASON_LABELS[report.reason] ?? "Other")}
               </p>
-              <p className="mt-1 text-sm text-[var(--muted-foreground)]">{report.description}</p>
-              <p className="mt-1 text-xs text-[var(--muted-foreground)]">
+              <p className="mt-1 text-sm text-muted-foreground">{report.description}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
                 {t("Listing: {{id}}", { id: report.listing_id })}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -174,14 +174,14 @@ export function OperatorConsole() {
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-[var(--muted-foreground)]">{t("No open reports.")}</p>
+        <p className="text-sm text-muted-foreground">{t("No open reports.")}</p>
       )}
     </section>
   );
 
   const listingsPanel = (
     <section aria-labelledby="operator-listings-heading" className="space-y-3">
-      <h2 id="operator-listings-heading" className="text-lg font-semibold text-[var(--foreground)]">
+      <h2 id="operator-listings-heading" className="text-lg font-semibold text-foreground">
         {t("Listings")}
       </h2>
       <Segmented
@@ -193,10 +193,10 @@ export function OperatorConsole() {
       {listings.length ? (
         <ul className="space-y-3">
           {listings.map(item => (
-            <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--card)] p-4">
+            <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-card p-4">
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-[var(--foreground)]">{item.title}</p>
-                <p className="text-xs text-[var(--muted-foreground)]">
+                <p className="truncate text-sm font-semibold text-foreground">{item.title}</p>
+                <p className="text-xs text-muted-foreground">
                   {t("Listing state: {{state}}", { state: t(item.state.charAt(0).toUpperCase() + item.state.slice(1)) })}
                 </p>
               </div>
@@ -222,22 +222,22 @@ export function OperatorConsole() {
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-[var(--muted-foreground)]">{t("No listings in this state.")}</p>
+        <p className="text-sm text-muted-foreground">{t("No listings in this state.")}</p>
       )}
     </section>
   );
 
   const appealsPanel = (
     <section aria-labelledby="operator-appeals-heading" className="space-y-3">
-      <h2 id="operator-appeals-heading" className="text-lg font-semibold text-[var(--foreground)]">
+      <h2 id="operator-appeals-heading" className="text-lg font-semibold text-foreground">
         {t("Pending appeals")}
       </h2>
       {appeals.length ? (
         <ul className="space-y-3">
           {appeals.map(item => (
-            <li key={item.id} className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4">
-              <p className="truncate text-sm font-semibold text-[var(--foreground)]">{item.title}</p>
-              <p className="text-xs text-[var(--muted-foreground)]">
+            <li key={item.id} className="rounded-card border border-border bg-card p-4">
+              <p className="truncate text-sm font-semibold text-foreground">{item.title}</p>
+              <p className="text-xs text-muted-foreground">
                 {t("Listing: {{id}}", { id: item.id })}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -261,36 +261,36 @@ export function OperatorConsole() {
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-[var(--muted-foreground)]">{t("No pending appeals.")}</p>
+        <p className="text-sm text-muted-foreground">{t("No pending appeals.")}</p>
       )}
     </section>
   );
 
   const auditPanel = (
     <section aria-labelledby="operator-audit-heading" className="space-y-3">
-      <h2 id="operator-audit-heading" className="text-lg font-semibold text-[var(--foreground)]">
+      <h2 id="operator-audit-heading" className="text-lg font-semibold text-foreground">
         {t("Moderation audit")}
       </h2>
       {audit.length ? (
         <ul className="space-y-2">
           {audit.map(event => (
-            <li key={event.id} className="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3">
-              <p className="text-sm text-[var(--foreground)]">
+            <li key={event.id} className="rounded-card border border-border bg-card p-3">
+              <p className="text-sm text-foreground">
                 {t("{{action}}: {{previous}} → {{next}}", {
                   action: event.action,
                   previous: event.previous_state,
                   next: event.new_state,
                 })}
               </p>
-              <p className="text-sm text-[var(--muted-foreground)]">{event.reason}</p>
-              <p className="text-xs text-[var(--muted-foreground)]">
+              <p className="text-sm text-muted-foreground">{event.reason}</p>
+              <p className="text-xs text-muted-foreground">
                 {new Date(event.created_at).toLocaleString()} · {t("Listing: {{id}}", { id: event.listing_id })}
               </p>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-[var(--muted-foreground)]">{t("No moderation actions yet.")}</p>
+        <p className="text-sm text-muted-foreground">{t("No moderation actions yet.")}</p>
       )}
     </section>
   );
@@ -298,9 +298,9 @@ export function OperatorConsole() {
   return (
     <div className="mx-auto max-w-5xl space-y-4">
       <header className="space-y-1">
-        <p className="text-sm text-[var(--muted-foreground)]">{t("Operator")}</p>
-        <h1 className="text-2xl font-semibold text-[var(--foreground)]">{t("Moderation")}</h1>
-        <p className="text-sm text-[var(--muted-foreground)]">
+        <p className="text-sm text-muted-foreground">{t("Operator")}</p>
+        <h1 className="text-2xl font-semibold text-foreground">{t("Moderation")}</h1>
+        <p className="text-sm text-muted-foreground">
           {t("Review reports, take down or restore listings, and decide appeals.")}
         </p>
       </header>
@@ -331,7 +331,7 @@ export function OperatorConsole() {
           </Button>,
         ]}
       >
-        <label htmlFor="operator-decision-reason" className="block text-sm font-medium text-[var(--foreground)]">
+        <label htmlFor="operator-decision-reason" className="block text-sm font-medium text-foreground">
           {t("Reason (required)")}
         </label>
         <Input.TextArea

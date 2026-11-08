@@ -70,13 +70,13 @@ export function LearnerProfileEditor({ username }: { username: string }) {
   }
 
   return (
-    <div className="border-t border-[var(--border)] bg-[var(--background)]/40 px-5 py-4">
+    <div className="border-t border-border bg-canvas/40 px-5 py-4">
       <div className="mb-3 flex items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-medium text-[var(--foreground)]">
+          <h3 className="text-sm font-medium text-foreground">
             {t("Learner Profile")}
           </h3>
-          <p className="text-xs text-[var(--muted-foreground)]">
+          <p className="text-xs text-muted-foreground">
             {t("Adapt explanations to this learner")}
           </p>
         </div>
@@ -84,7 +84,7 @@ export function LearnerProfileEditor({ username }: { username: string }) {
           type="button"
           onClick={() => void save()}
           disabled={loading || saving}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--foreground)] disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-control border border-border px-3 py-1.5 text-xs text-foreground disabled:opacity-50"
         >
           {saving ? (
             <Loader2 size={13} className="animate-spin" />
@@ -96,7 +96,7 @@ export function LearnerProfileEditor({ username }: { username: string }) {
       </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {fields.map((field) => (
-          <label key={field} className="text-xs text-[var(--muted-foreground)]">
+          <label key={field} className="text-xs text-muted-foreground">
             {t(fieldLabels[field])}
             <input
               value={profile[field] ?? ""}
@@ -114,13 +114,13 @@ export function LearnerProfileEditor({ username }: { username: string }) {
               type={field === "age" ? "number" : "text"}
               min={field === "age" ? 3 : undefined}
               max={field === "age" ? 120 : undefined}
-              className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--card)] px-2 py-1.5 text-sm text-[var(--foreground)]"
+              className="mt-1 w-full rounded-control border border-border bg-card px-2 py-1.5 text-sm text-foreground"
             />
           </label>
         ))}
       </div>
       {message && (
-        <p className="mt-2 text-xs text-[var(--muted-foreground)]">{message}</p>
+        <p className="mt-2 text-xs text-muted-foreground">{message}</p>
       )}
     </div>
   );

@@ -152,12 +152,12 @@ export function GuardianRelationshipsEditor({
   };
 
   return (
-    <section className="border-t border-[var(--border)] bg-[var(--background)]/40 px-5 py-4">
+    <section className="border-t border-border bg-canvas/40 px-5 py-4">
       <div className="mb-3">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-[var(--foreground)]">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
           <ShieldCheck className="h-4 w-4" /> {t("Guardian relationships")}
         </h3>
-        <p className="mt-1 text-xs text-[var(--muted-foreground)]">
+        <p className="mt-1 text-xs text-muted-foreground">
           {t("Authorize ordinary accounts to supervise {{username}}.", {
             username: learnerUsername,
           })}
@@ -165,27 +165,27 @@ export function GuardianRelationshipsEditor({
       </div>
 
       {loading ? (
-        <p className="text-xs text-[var(--muted-foreground)]">
+        <p className="text-xs text-muted-foreground">
           {t("Loading guardian relationships…")}
         </p>
       ) : (
         <>
           <div className="mb-3 grid gap-2">
             {relationships.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-[var(--border)] p-3 text-xs text-[var(--muted-foreground)]">
+              <p className="rounded-control border border-dashed border-border p-3 text-xs text-muted-foreground">
                 {t("No active guardian relationships.")}
               </p>
             ) : (
               relationships.map((relationship) => (
                 <div
                   key={relationship.id}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border)] px-3 py-2"
+                  className="flex items-center justify-between gap-3 rounded-control border border-border px-3 py-2"
                 >
                   <div className="min-w-0">
                     <div className="truncate text-xs font-medium">
                       {relationship.guardian_username}
                     </div>
-                    <div className="mt-0.5 truncate text-[11px] text-[var(--muted-foreground)]">
+                    <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
                       {relationship.permissions
                         .map((permission) =>
                           t(
@@ -201,7 +201,7 @@ export function GuardianRelationshipsEditor({
                     type="button"
                     disabled={busy}
                     onClick={() => setConfirm({ kind: "revoke", relationship })}
-                    className="rounded-md p-1.5 text-red-600 hover:bg-red-500/10 disabled:opacity-40"
+                    className="rounded-control p-1.5 text-destructive hover:bg-destructive-surface disabled:opacity-40"
                     aria-label={t("Revoke access")}
                   >
                     <ShieldOff className="h-4 w-4" />
@@ -211,13 +211,13 @@ export function GuardianRelationshipsEditor({
             )}
           </div>
 
-          <div className="rounded-lg border border-[var(--border)] p-3">
+          <div className="rounded-card border border-border p-3">
             <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
               <select
                 value={guardianId}
                 disabled={busy || candidates.length === 0}
                 onChange={(event) => setGuardianId(event.target.value)}
-                className="h-9 rounded-md border border-[var(--border)] bg-[var(--card)] px-2 text-xs"
+                className="h-9 rounded-control border border-border bg-card px-2 text-xs"
               >
                 <option value="">{t("Select a guardian")}</option>
                 {candidates.map((user) => (
@@ -230,7 +230,7 @@ export function GuardianRelationshipsEditor({
                 type="button"
                 disabled={busy || !guardianId || permissions.length === 0}
                 onClick={() => void addRelationship()}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-[var(--primary)] px-3 text-xs text-[var(--primary-foreground)] disabled:opacity-40"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-control bg-primary px-3 text-xs text-primary-foreground disabled:opacity-40"
               >
                 <UserPlus className="h-3.5 w-3.5" /> {t("Authorize guardian")}
               </button>
@@ -239,7 +239,7 @@ export function GuardianRelationshipsEditor({
               {PERMISSIONS.map((permission) => (
                 <label
                   key={permission}
-                  className="flex items-center gap-2 text-[11px] text-[var(--muted-foreground)]"
+                  className="flex items-center gap-2 text-[11px] text-muted-foreground"
                 >
                   <input
                     type="checkbox"
@@ -260,7 +260,7 @@ export function GuardianRelationshipsEditor({
           </div>
 
           {report && (
-            <p className="mt-3 text-xs text-[var(--muted-foreground)]">
+            <p className="mt-3 text-xs text-muted-foreground">
               {t(
                 "{{materials}} approved materials · {{resources}} enabled resources",
                 {
@@ -274,9 +274,9 @@ export function GuardianRelationshipsEditor({
             </p>
           )}
 
-          <div className="mt-3 rounded-lg border border-[var(--border)] p-3">
+          <div className="mt-3 rounded-card border border-border p-3">
             <label className="text-xs">
-              <span className="mb-1 block text-[var(--muted-foreground)]">
+              <span className="mb-1 block text-muted-foreground">
                 {t("New learner password")}
               </span>
               <input
@@ -286,14 +286,14 @@ export function GuardianRelationshipsEditor({
                 autoComplete="new-password"
                 disabled={busy}
                 onChange={(event) => setNewPassword(event.target.value)}
-                className="h-9 w-full rounded-md border border-[var(--border)] bg-[var(--card)] px-3"
+                className="h-9 w-full rounded-control border border-border bg-card px-3"
               />
             </label>
             <button
               type="button"
               disabled={busy || newPassword.length < 8}
               onClick={() => setConfirm({ kind: "reset" })}
-              className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-red-500/40 px-3 py-1.5 text-xs text-red-600 disabled:opacity-40"
+              className="mt-2 inline-flex items-center gap-1.5 rounded-control border border-destructive/40 px-3 py-1.5 text-xs text-destructive disabled:opacity-40"
             >
               <KeyRound className="h-3.5 w-3.5" />
               {t("Reset learner credentials")}
@@ -302,9 +302,9 @@ export function GuardianRelationshipsEditor({
         </>
       )}
 
-      {error ? <p className="mt-3 text-xs text-red-600">{error}</p> : null}
+      {error ? <p className="mt-3 text-xs text-destructive">{error}</p> : null}
       {message ? (
-        <p className="mt-3 text-xs text-emerald-600">{message}</p>
+        <p className="mt-3 text-xs text-success">{message}</p>
       ) : null}
 
       <ConfirmDialog

@@ -66,7 +66,7 @@ function grantFingerprint(grant: GrantPayload): string {
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
+    <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
       {children}
     </h3>
   );
@@ -86,7 +86,7 @@ function CheckRow({
   onToggle: () => void;
 }) {
   return (
-    <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-[var(--border)]/60 p-2 text-[var(--foreground)]">
+    <label className="flex cursor-pointer items-start gap-2 rounded-control border border-border/60 p-2 text-foreground">
       <input
         type="checkbox"
         checked={checked}
@@ -97,7 +97,7 @@ function CheckRow({
       <span className="min-w-0">
         <span className="block truncate">{label}</span>
         {description ? (
-          <span className="block truncate text-[11px] text-[var(--muted-foreground)]">
+          <span className="block truncate text-[11px] text-muted-foreground">
             {description}
           </span>
         ) : null}
@@ -127,17 +127,17 @@ function ModeSwitch({
 }) {
   const { t } = useTranslation();
   const base =
-    "rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45";
+    "rounded-control px-2 py-0.5 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45";
   return (
-    <div className="mb-2 inline-flex gap-1 rounded-lg bg-[var(--muted)]/50 p-0.5">
+    <div className="mb-2 inline-flex gap-1 rounded-control bg-muted/50 p-0.5">
       <button
         type="button"
         disabled={disabled}
         onClick={onDefault}
         className={`${base} ${
           !isCustom
-            ? "bg-[var(--card)] text-[var(--foreground)] shadow-sm"
-            : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+            ? "bg-card text-foreground shadow-card"
+            : "text-muted-foreground hover:text-foreground"
         }`}
       >
         {defaultLabel ?? t("Default · all")}
@@ -148,8 +148,8 @@ function ModeSwitch({
         onClick={onCustom}
         className={`${base} ${
           isCustom
-            ? "bg-[var(--card)] text-[var(--foreground)] shadow-sm"
-            : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+            ? "bg-card text-foreground shadow-card"
+            : "text-muted-foreground hover:text-foreground"
         }`}
       >
         {t("Custom")}
@@ -410,10 +410,10 @@ export function GrantEditor({
 
   const statusTone =
     saveState === "error"
-      ? "text-red-600 dark:text-red-400"
+      ? "text-destructive"
       : saveState === "saved" && !dirty
-        ? "text-emerald-700 dark:text-emerald-300"
-        : "text-[var(--muted-foreground)]";
+        ? "text-success"
+        : "text-muted-foreground";
 
   const toolsSummary =
     grant.enabled_tools === null
@@ -426,8 +426,8 @@ export function GrantEditor({
 
   if (loading && !resources) {
     return (
-      <div className="border-t border-[var(--border)] bg-[var(--background)]/40 p-4">
-        <div className="flex h-[420px] items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--card)] text-sm text-[var(--muted-foreground)]">
+      <div className="border-t border-border bg-canvas/40 p-4">
+        <div className="flex h-[420px] items-center justify-center rounded-panel border border-border bg-card text-sm text-muted-foreground">
           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           {t("Loading assignments...")}
         </div>
@@ -436,35 +436,35 @@ export function GrantEditor({
   }
 
   return (
-    <div className="border-t border-[var(--border)] bg-[var(--background)]/40 p-4">
-      <div className="flex h-[620px] max-h-[calc(100vh-170px)] min-h-[420px] flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-sm">
-        <div className="shrink-0 border-b border-[var(--border)] px-5 py-4">
+    <div className="border-t border-border bg-canvas/40 p-4">
+      <div className="flex h-[620px] max-h-[calc(100vh-170px)] min-h-[420px] flex-col overflow-hidden rounded-panel border border-border bg-card shadow-card">
+        <div className="shrink-0 border-b border-border px-5 py-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-[var(--foreground)]">
+              <h2 className="text-sm font-semibold text-foreground">
                 {t("Assign access")}
               </h2>
-              <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 {t("Admin resources stay linked server-side; users only receive allowed access.")}
               </p>
             </div>
-            <div className="flex flex-wrap gap-1.5 text-[11px] text-[var(--muted-foreground)]">
-              <span className="rounded-full bg-[var(--muted)]/60 px-2 py-1">
+            <div className="flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
+              <span className="rounded-full bg-muted/60 px-2 py-1">
                 {t("{{count}} models", { count: selectedModelCount })}
               </span>
-              <span className="rounded-full bg-[var(--muted)]/60 px-2 py-1">
+              <span className="rounded-full bg-muted/60 px-2 py-1">
                 {t("{{count}} KBs", { count: kbIds.size })}
               </span>
-              <span className="rounded-full bg-[var(--muted)]/60 px-2 py-1">
+              <span className="rounded-full bg-muted/60 px-2 py-1">
                 {t("{{count}} skills", { count: skillIds.size })}
               </span>
-              <span className="rounded-full bg-[var(--muted)]/60 px-2 py-1">
+              <span className="rounded-full bg-muted/60 px-2 py-1">
                 {t("{{count}} partners", { count: partnerIds.size })}
               </span>
-              <span className="rounded-full bg-[var(--muted)]/60 px-2 py-1">
+              <span className="rounded-full bg-muted/60 px-2 py-1">
                 {toolsSummary}
               </span>
-              <span className="rounded-full bg-[var(--muted)]/60 px-2 py-1">
+              <span className="rounded-full bg-muted/60 px-2 py-1">
                 {mcpSummary}
               </span>
             </div>
@@ -475,7 +475,7 @@ export function GrantEditor({
           <div className="grid gap-5 md:grid-cols-3">
             <section className="min-w-0 md:col-span-3">
               <SectionTitle>{t("Learning policy")}</SectionTitle>
-              <div className="rounded-lg border border-[var(--border)]/60 p-3">
+              <div className="rounded-card border border-border/60 p-3">
                 <CheckRow
                   label={t("Enable learning policy")}
                   description={t(
@@ -491,8 +491,8 @@ export function GrantEditor({
                 />
                 {grant.learning_policy && (
                   <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                    <label className="text-xs text-[var(--foreground)]">
-                      <span className="mb-1 block text-[11px] text-[var(--muted-foreground)]">
+                    <label className="text-xs text-foreground">
+                      <span className="mb-1 block text-[11px] text-muted-foreground">
                         {t("Age band")}
                       </span>
                       <select
@@ -503,7 +503,7 @@ export function GrantEditor({
                             event.target.value as LearningPolicy["age_band"],
                           )
                         }
-                        className="h-8 w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-2"
+                        className="h-8 w-full rounded-control border border-border bg-canvas px-2"
                       >
                         {LEARNING_AGE_BANDS.map((band) => (
                           <option key={band} value={band}>
@@ -512,33 +512,33 @@ export function GrantEditor({
                         ))}
                       </select>
                     </label>
-                    <label className="text-xs text-[var(--foreground)]">
-                      <span className="mb-1 block text-[11px] text-[var(--muted-foreground)]">
+                    <label className="text-xs text-foreground">
+                      <span className="mb-1 block text-[11px] text-muted-foreground">
                         {t("Persona")}
                       </span>
                       <select
                         value={grant.learning_policy.locked_persona}
                         disabled
-                        className="h-8 w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-2"
+                        className="h-8 w-full rounded-control border border-border bg-canvas px-2"
                       >
                         <option value="teacher">{t("Teacher")}</option>
                       </select>
                     </label>
                     <div className="text-xs">
-                      <span className="mb-1 block text-[11px] text-[var(--muted-foreground)]">
+                      <span className="mb-1 block text-[11px] text-muted-foreground">
                         {t("Modes")}
                       </span>
                       <div className="flex h-8 items-center gap-1.5">
                         <GraduationCap
                           size={14}
-                          className="text-[var(--muted-foreground)]"
+                          className="text-muted-foreground"
                         />
                         <span>{t("Chat · Immersive Reading")}</span>
                       </div>
                     </div>
                     <div className="grid gap-3 sm:col-span-3 lg:grid-cols-2">
                       <div>
-                        <div className="mb-1 text-[11px] text-[var(--muted-foreground)]">
+                        <div className="mb-1 text-[11px] text-muted-foreground">
                           {t("Assigned reading materials")}
                         </div>
                         <div className="grid gap-1 sm:grid-cols-2">
@@ -561,7 +561,7 @@ export function GrantEditor({
                             ),
                           )}
                           {(resources?.reading_materials ?? []).length === 0 ? (
-                            <p className="text-[11px] leading-relaxed text-[var(--muted-foreground)]">
+                            <p className="text-[11px] leading-relaxed text-muted-foreground">
                               {t(
                                 "Upload books in Reading before assigning them.",
                               )}
@@ -584,7 +584,7 @@ export function GrantEditor({
                         </label>
                       </div>
                       <div>
-                        <div className="mb-1 text-[11px] text-[var(--muted-foreground)]">
+                        <div className="mb-1 text-[11px] text-muted-foreground">
                           {t("Reading extensions")}
                         </div>
                         <div className="grid gap-1 sm:grid-cols-2">
@@ -619,15 +619,15 @@ export function GrantEditor({
                 {(resources?.models.llm || []).map((profile) => (
                   <div
                     key={profile.profile_id}
-                    className="rounded-lg border border-[var(--border)]/60 p-2"
+                    className="rounded-control border border-border/60 p-2"
                   >
-                    <div className="mb-1 truncate text-[var(--muted-foreground)]">
+                    <div className="mb-1 truncate text-muted-foreground">
                       {profile.name}
                     </div>
                     {(profile.models || []).map((model) => (
                       <label
                         key={model.model_id}
-                        className="flex cursor-pointer items-center gap-2 py-1 text-[var(--foreground)]"
+                        className="flex cursor-pointer items-center gap-2 py-1 text-foreground"
                       >
                         <input
                           type="checkbox"
@@ -680,7 +680,7 @@ export function GrantEditor({
               <SectionTitle>{t("Partners")}</SectionTitle>
               <div className="space-y-1.5 text-xs">
                 {(resources?.partners || []).length === 0 ? (
-                  <p className="px-1 text-[11px] leading-relaxed text-[var(--muted-foreground)]">
+                  <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">
                     {t("No partners yet. Create one under Partners to assign it.")}
                   </p>
                 ) : (
@@ -746,7 +746,7 @@ export function GrantEditor({
                 onCustom={() => setToolList("mcp_tools", [])}
               />
               {grant.mcp_tools === null ? (
-                <p className="px-1 text-[11px] leading-relaxed text-[var(--muted-foreground)]">
+                <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">
                   {t("MCP tools proxy host-side capabilities, so they stay denied by default. Switch to Custom to assign specific services.")}
                 </p>
               ) : null}
@@ -768,7 +768,7 @@ export function GrantEditor({
                             ),
                           )
                         }
-                        className="rounded px-1.5 py-0.5 text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] disabled:opacity-50"
+                        className="rounded-control px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground disabled:opacity-50"
                       >
                         {t("All")}
                       </button>
@@ -776,7 +776,7 @@ export function GrantEditor({
                         type="button"
                         disabled={controlsDisabled}
                         onClick={() => setToolList("mcp_tools", [])}
-                        className="rounded px-1.5 py-0.5 text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] disabled:opacity-50"
+                        className="rounded-control px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground disabled:opacity-50"
                       >
                         {t("None")}
                       </button>
@@ -799,7 +799,7 @@ export function GrantEditor({
                     />
                   </div>
                 ) : (
-                  <p className="text-xs text-[var(--muted-foreground)]">
+                  <p className="text-xs text-muted-foreground">
                     {t("No MCP servers configured.")}
                   </p>
                 ))}
@@ -825,7 +825,7 @@ export function GrantEditor({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--card)] px-5 py-3">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-card px-5 py-3">
           <div
             aria-live="polite"
             className={`flex min-w-0 items-center gap-1.5 text-xs ${statusTone}`}
@@ -840,7 +840,7 @@ export function GrantEditor({
           <button
             onClick={save}
             disabled={controlsDisabled || !dirty}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--foreground)] px-3 py-1.5 text-xs font-medium text-[var(--background)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-control bg-ink px-3 py-1.5 text-xs font-medium text-ink-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
           >
             {saving ? (
               <Loader2 className="h-3 w-3 animate-spin" />
