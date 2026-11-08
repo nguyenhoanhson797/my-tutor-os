@@ -132,6 +132,23 @@ describe("Discover home", () => {
     expect(lastRequest("/catalog/listings").searchParams.get("sort")).toBe("popular");
   });
 
+  it("sets the featured hero copy in the hero text roles, on the hero gradient", async () => {
+    serve({ items: [course], next_cursor: null });
+    render(<MarketDiscover />);
+    const hero = await screen.findByRole("region", { name: "Featured course" });
+    expect(hero).toHaveClass("bg-gradient-hero");
+    expect(within(hero).getByRole("heading", { name: "Linear Algebra" })).toHaveClass("text-hero-foreground");
+    expect(within(hero).getByText("Vectors, matrices and linear maps from first principles.")).toHaveClass(
+      "text-hero-muted-foreground",
+    );
+    // Meta items inherit their colour from the meta row, so check the nearest coloured ancestor.
+    expect(within(hero).getByText("2 modules").closest(".text-hero-muted-foreground")).not.toBeNull();
+    expect(within(hero).getByText("4.6").closest(".text-hero-foreground")).not.toBeNull();
+    expect(hero.querySelector("p.text-hero-accent")).not.toBeNull();
+    // The hero never carries the page text roles, which are gated on canvas and card only.
+    expect(hero.querySelector(".text-brand-text, .text-muted-foreground")).toBeNull();
+  });
+
   it("uses singular nouns for one lesson and one review", async () => {
     serve({ items: [{ ...course, lesson_count: 1, module_count: 1, rating_count: 1 }], next_cursor: null });
     render(<MarketDiscover />);

@@ -90,23 +90,23 @@ export function FeaturedCarousel({
     >
       <div className="grid min-h-[220px] md:h-[240px] md:grid-cols-[minmax(0,1fr)_42%]">
         <div className="flex min-w-0 flex-col justify-center px-6 py-5 sm:px-8">
-          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-brand-text">
+          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-hero-accent">
             {t(active.eyebrow)}
           </p>
-          <h2 className="mt-2 max-w-2xl text-[30px] font-extrabold leading-9 tracking-tight text-foreground sm:text-[40px] sm:leading-[44px]">
+          <h2 className="mt-2 max-w-2xl text-[30px] font-extrabold leading-9 tracking-tight text-hero-foreground sm:text-[40px] sm:leading-[44px]">
             {listing.title}
           </h2>
           {listing.description ? (
-            <p className="mt-2 max-w-xl line-clamp-2 text-sm leading-6 text-muted-foreground">
+            <p className="mt-2 max-w-xl line-clamp-2 text-sm leading-6 text-hero-muted-foreground">
               {listing.description}
             </p>
           ) : listing.creator?.display_name ? (
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-2 text-sm text-hero-muted-foreground">
               {t("Created by {{name}}", { name: listing.creator.display_name })}
             </p>
           ) : null}
 
-          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-hero-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <Layers size={14} aria-hidden="true" />
               {t("{{count}} modules", { count: listing.module_count })}
@@ -124,14 +124,14 @@ export function FeaturedCarousel({
               </span>
             ) : null}
             {listing.rating_avg !== null && listing.rating_count > 0 ? (
-              <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+              <span className="inline-flex items-center gap-1.5 font-medium text-hero-foreground">
                 <Star
                   size={14}
                   aria-hidden="true"
                   className="fill-[color:var(--color-star)] text-[color:var(--color-star)]"
                 />
                 {listing.rating_avg.toFixed(1)}
-                <span className="font-normal text-muted-foreground">
+                <span className="font-normal text-hero-muted-foreground">
                   ({formatCount(listing.rating_count)})
                 </span>
               </span>
