@@ -37,7 +37,7 @@ describe("antd overrides draw theme shape and brand roles", () => {
     );
     expect(declarationsFor(".ant-card")).toMatch(/border-radius:\s*var\(--radius-card\)/);
     expect(declarationsFor(".ant-card")).toMatch(/border-color:\s*var\(--color-border-panel\)/);
-    expect(declarationsFor(".ant-input:not(.ant-input-affix-wrapper .ant-input)")).toMatch(
+    expect(declarationsFor(".ant-input:not(.ant-input-affix-wrapper .ant-input):not(.ant-input-borderless)")).toMatch(
       /border-radius:\s*var\(--radius-control\)/,
     );
     expect(declarationsFor(".ant-modal-container")).toMatch(/box-shadow:\s*var\(--shadow-popover\)/);
@@ -229,7 +229,7 @@ describe("antd select focus halo (task 12e)", () => {
     expect(declarationsFor(".ant-select.ant-select-focused")).toMatch(
       /border-color:\s*var\(--color-focus-ring\)/,
     );
-    expect(declarationsFor(".ant-input:not(.ant-input-affix-wrapper .ant-input):focus")).toMatch(
+    expect(declarationsFor(".ant-input:not(.ant-input-affix-wrapper .ant-input):not(.ant-input-borderless):focus")).toMatch(
       /box-shadow:\s*var\(--shadow-focus\)/,
     );
     expect(declarationsFor(".ant-input-number.ant-input-number-focused")).toMatch(
@@ -242,12 +242,20 @@ describe("antd select focus halo (task 12e)", () => {
   });
 });
 
+describe("a borderless input keeps no control chrome", () => {
+  it("every plain .ant-input rule excludes .ant-input-borderless (the Sender textarea)", () => {
+    const plain = allSelectors().filter((selector) => selector.includes(".ant-input:not(.ant-input-affix-wrapper"));
+    expect(plain.length).toBeGreaterThanOrEqual(4);
+    for (const selector of plain) expect(selector).toContain(":not(.ant-input-borderless)");
+  });
+});
+
 describe("control transitions keep antd's colour fades", () => {
   it("the resting button and input transitions cover background, border, colour, shadow and lift", () => {
     // Whitespace-tolerant: the declaration is wrapped across lines in the stylesheet.
     const expected =
       /transition:\s*background-color var\(--motion-fast\),\s*border-color var\(--motion-fast\),\s*color var\(--motion-fast\),\s*box-shadow var\(--motion-fast\),\s*transform var\(--motion-fast\)/;
     expect(declarationsFor(":where(.ant-btn:not(.ant-btn-text):not(.ant-btn-link))")).toMatch(expected);
-    expect(declarationsFor(".ant-input:not(.ant-input-affix-wrapper .ant-input)")).toMatch(expected);
+    expect(declarationsFor(".ant-input:not(.ant-input-affix-wrapper .ant-input):not(.ant-input-borderless)")).toMatch(expected);
   });
 });

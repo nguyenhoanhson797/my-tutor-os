@@ -47,9 +47,10 @@
 /*
  * antd 6.6.8 draws a select's outlined box on its root (.ant-select), and an InputNumber's on
  * .ant-input-number (its prefix is a child). No antd source emits an affix-wrapper class for
- * InputNumber, so none is targeted here.
+ * InputNumber, so none is targeted here. A borderless input (the Sender textarea sits inside its
+ * own bordered box) keeps no edge, lift or halo of its own.
  */
-.ant-input:not(.ant-input-affix-wrapper .ant-input),
+.ant-input:not(.ant-input-affix-wrapper .ant-input):not(.ant-input-borderless),
 .ant-input-affix-wrapper,
 .ant-input-number,
 .ant-select {
@@ -61,14 +62,14 @@
   transition: background-color var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast),
     box-shadow var(--motion-fast), transform var(--motion-fast);
 }
-.ant-input:not(.ant-input-affix-wrapper .ant-input):not(:disabled):not(:focus):hover,
+.ant-input:not(.ant-input-affix-wrapper .ant-input):not(.ant-input-borderless):not(:disabled):not(:focus):hover,
 .ant-input-affix-wrapper:not(.ant-input-affix-wrapper-disabled):not(.ant-input-affix-wrapper-focused):hover,
 .ant-input-number:not(.ant-input-number-disabled):not(.ant-input-number-focused):hover,
 .ant-select:not(.ant-select-disabled):not(.ant-select-focused):hover {
   box-shadow: var(--shadow-control-hover);
   transform: translate(calc(var(--control-lift) * -1), calc(var(--control-lift) * -1));
 }
-.ant-input:not(.ant-input-affix-wrapper .ant-input):hover,
+.ant-input:not(.ant-input-affix-wrapper .ant-input):not(.ant-input-borderless):hover,
 .ant-input-affix-wrapper:hover,
 .ant-input-number:hover,
 .ant-select:not(.ant-select-disabled):not(.ant-select-focused):hover {
@@ -78,7 +79,7 @@
  * Focus rules carry one more class than the hover rules, so focus still shows while hovered.
  * A select has no such margin, so its hover rules exclude the focused state instead.
  */
-.ant-input:not(.ant-input-affix-wrapper .ant-input):focus,
+.ant-input:not(.ant-input-affix-wrapper .ant-input):not(.ant-input-borderless):focus,
 .ant-input-affix-wrapper.ant-input-affix-wrapper-focused,
 .ant-input-number.ant-input-number-focused {
   border-color: var(--color-focus-ring);
