@@ -140,7 +140,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
     return (
       <div className="mx-auto max-w-3xl space-y-4 py-12 text-center">
         <h1 className="text-2xl font-semibold text-foreground">{t("This path is not available.")}</h1>
-        <Link href="/discover" className="text-primary hover:underline">
+        <Link href="/discover" className="text-brand-text hover:underline">
           {t("Back to Discover")}
         </Link>
       </div>
@@ -158,7 +158,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
           <Button type="primary" onClick={() => setAttempt(value => value + 1)}>
             {t("Retry")}
           </Button>
-          <Link href="/discover" className="text-primary hover:underline">
+          <Link href="/discover" className="text-brand-text hover:underline">
             {t("Back to Discover")}
           </Link>
         </div>
@@ -170,7 +170,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
     return (
       <div className="mx-auto max-w-3xl space-y-4 py-12 text-center">
         <h1 className="text-2xl font-semibold text-foreground">{t("This listing is not a learning path.")}</h1>
-        <Link href="/discover" className="text-primary hover:underline">
+        <Link href="/discover" className="text-brand-text hover:underline">
           {t("Back to Discover")}
         </Link>
       </div>
@@ -215,7 +215,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
               <UserRound size={14} aria-hidden="true" />
             </span>
             {creatorId ? (
-              <Link href={creatorPath(creatorId)} className="font-semibold text-foreground hover:text-primary">
+              <Link href={creatorPath(creatorId)} className="font-semibold text-foreground hover:text-brand-text">
                 {creatorName}
               </Link>
             ) : (
@@ -229,7 +229,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
                 allowHalf
                 value={listing.rating_avg}
                 className="!text-sm"
-                style={{ color: "var(--warning-foreground)" }}
+                style={{ color: "var(--color-star)" }}
                 aria-hidden="true"
               />
               <span>{listing.rating_avg.toFixed(1)}</span>
@@ -297,7 +297,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
           </p>
         ) : null}
         </div>
-        <div className="order-first overflow-hidden rounded-xl border border-border bg-secondary md:order-none">
+        <div className="order-first overflow-hidden rounded-card border border-border bg-secondary md:order-none">
           <div className="aspect-[16/9] w-full">
             {listing.cover_url ? (
               // eslint-disable-next-line @next/next/no-img-element -- public catalog cover URLs are outside the image optimizer allowlist
@@ -335,7 +335,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
                       {item.course.listing_id ? (
                         <Link
                           href={`/courses/${encodeURIComponent(item.course.listing_id)}`}
-                          className="hover:text-primary"
+                          className="hover:text-brand-text"
                         >
                           {item.course.title}
                         </Link>
@@ -362,7 +362,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
                   {item.course.listing_id ? (
                     <Link
                       href={`/courses/${encodeURIComponent(item.course.listing_id)}`}
-                      className="hidden shrink-0 items-center gap-1 self-center text-sm font-semibold text-primary hover:underline sm:inline-flex"
+                      className="hidden shrink-0 items-center gap-1 self-center text-sm font-semibold text-brand-text hover:underline sm:inline-flex"
                     >
                       {t("View course")}
                       <ArrowRight size={14} aria-hidden="true" />
@@ -434,7 +434,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
               {creatorId ? (
                 <Link
                   href={creatorPath(creatorId)}
-                  className="text-xs font-medium text-primary hover:underline"
+                  className="text-xs font-medium text-brand-text hover:underline"
                 >
                   {t("View creator")}
                 </Link>
@@ -443,7 +443,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
           </div>
         </section>
 
-        <section className="rounded-card border border-border bg-[var(--color-surface-subtle)] p-4">
+        <section className="rounded-card border border-border bg-surface-subtle p-4">
           <p className="text-sm font-semibold text-foreground">{t("How paths work")}</p>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
             {t("Follow a path to keep it in your library. Take its courses in order, at your own pace.")}

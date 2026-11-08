@@ -43,7 +43,7 @@ export function PathCard({ listing }: PathCardProps) {
         ) : (
           <CoverArt seed={listing.id} title={listing.title} />
         )}
-        <Badge tone="info" className="absolute left-2.5 top-2.5 shadow-sm">
+        <Badge tone="info" className="absolute left-2.5 top-2.5 shadow-card">
           {t("Learning path")}
         </Badge>
       </div>

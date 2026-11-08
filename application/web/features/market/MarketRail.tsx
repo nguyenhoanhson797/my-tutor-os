@@ -55,7 +55,7 @@ export function MarketRail({ items }: { items: ListingView[] }) {
                 <li key={topic.topic}>
                   <Link
                     href={topic.href}
-                    className="flex items-center gap-2.5 rounded-lg px-1.5 py-2 transition-colors hover:bg-muted"
+                    className="flex items-center gap-2.5 rounded-control px-1.5 py-2 transition-colors hover:bg-muted"
                   >
                     <IconChip tone={TOPIC_TONES[index % TOPIC_TONES.length]} size="sm" filled>
                       {topicIcon(topic.topic)}
@@ -100,7 +100,7 @@ export function MarketRail({ items }: { items: ListingView[] }) {
                       size={30}
                       src={creator.avatarUrl ?? undefined}
                       aria-hidden="true"
-                      className="shrink-0 bg-accent text-xs font-semibold text-primary"
+                      className="shrink-0 bg-accent text-xs font-semibold text-brand-soft-foreground"
                     >
                       {creator.name.slice(0, 1).toUpperCase()}
                     </Avatar>
@@ -119,7 +119,7 @@ export function MarketRail({ items }: { items: ListingView[] }) {
                     {creator.href ? (
                       <Link
                         href={creator.href}
-                        className="flex items-center gap-2.5 rounded-lg px-1 py-1 transition-colors hover:bg-muted"
+                        className="flex items-center gap-2.5 rounded-control px-1 py-1 transition-colors hover:bg-muted"
                       >
                         {row}
                       </Link>

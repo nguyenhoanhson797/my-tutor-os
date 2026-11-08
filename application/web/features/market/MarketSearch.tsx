@@ -84,12 +84,12 @@ export function MarketSearch() {
       </header>
 
       {error ? (
-        <p role="alert" className="rounded-lg border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
+        <p role="alert" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
           {error}
         </p>
       ) : null}
       {enrollmentsError ? (
-        <p role="alert" className="rounded-lg border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
+        <p role="alert" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
           {enrollmentsError}{" "}
           <Button type="link" size="small" className="!px-1" onClick={retryEnrollments}>
             {t("Retry")}
@@ -97,7 +97,7 @@ export function MarketSearch() {
         </p>
       ) : null}
       {enrollError ? (
-        <p role="alert" className="rounded-lg border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
+        <p role="alert" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
           {enrollError}
         </p>
       ) : null}
@@ -105,7 +105,7 @@ export function MarketSearch() {
       {loading && !items.length ? <p role="status">{t("Loading courses…")}</p> : null}
       {!loading && !items.length ? (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("No courses match your search.")}>
-          <Link href="/discover" className="text-primary hover:underline">
+          <Link href="/discover" className="text-brand-text hover:underline">
             {t("Back to Discover")}
           </Link>
         </Empty>

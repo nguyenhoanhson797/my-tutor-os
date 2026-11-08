@@ -90,7 +90,7 @@ export function FeaturedCarousel({
     >
       <div className="grid min-h-[220px] md:h-[240px] md:grid-cols-[minmax(0,1fr)_42%]">
         <div className="flex min-w-0 flex-col justify-center px-6 py-5 sm:px-8">
-          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-primary">
+          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-brand-text">
             {t(active.eyebrow)}
           </p>
           <h2 className="mt-2 max-w-2xl text-[30px] font-extrabold leading-9 tracking-tight text-foreground sm:text-[40px] sm:leading-[44px]">
@@ -154,7 +154,7 @@ export function FeaturedCarousel({
           />
           <Badge
             tone="info"
-            className="absolute right-5 top-5 border border-white/60 bg-white/85 text-info-foreground shadow-sm backdrop-blur"
+            className="absolute right-5 top-5 border border-surface/60 bg-surface/85 text-info-foreground shadow-card backdrop-blur"
           >
             {t("Featured")}
           </Badge>
@@ -179,7 +179,7 @@ export function FeaturedCarousel({
             type="button"
             aria-label={t("Previous featured course")}
             onClick={() => step(-1)}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card/90 text-foreground shadow-sm backdrop-blur hover:bg-card"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card/90 text-foreground shadow-card backdrop-blur hover:bg-card"
           >
             <ChevronLeft size={16} aria-hidden="true" />
           </button>
@@ -187,7 +187,7 @@ export function FeaturedCarousel({
             type="button"
             aria-label={t("Next featured course")}
             onClick={() => step(1)}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card/90 text-foreground shadow-sm backdrop-blur hover:bg-card"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card/90 text-foreground shadow-card backdrop-blur hover:bg-card"
           >
             <ChevronRight size={16} aria-hidden="true" />
           </button>

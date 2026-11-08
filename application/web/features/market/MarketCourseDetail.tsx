@@ -113,7 +113,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
     return (
       <div className="mx-auto max-w-3xl space-y-4 py-12 text-center">
         <h1 className="text-2xl font-semibold text-foreground">{t("This course is not available.")}</h1>
-        <Link href="/discover" className="text-primary hover:underline">
+        <Link href="/discover" className="text-brand-text hover:underline">
           {t("Back to Discover")}
         </Link>
       </div>
@@ -131,7 +131,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
           <Button type="primary" onClick={() => setAttempt(value => value + 1)}>
             {t("Retry")}
           </Button>
-          <Link href="/discover" className="text-primary hover:underline">
+          <Link href="/discover" className="text-brand-text hover:underline">
             {t("Back to Discover")}
           </Link>
         </div>
@@ -167,7 +167,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
               <UserRound size={14} aria-hidden="true" />
             </span>
             {listing.creator?.id ? (
-              <Link href={creatorPath(listing.creator.id)} className="font-semibold text-foreground hover:text-primary">
+              <Link href={creatorPath(listing.creator.id)} className="font-semibold text-foreground hover:text-brand-text">
                 {creatorName}
               </Link>
             ) : (
@@ -181,7 +181,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
                 allowHalf
                 value={listing.rating_avg}
                 className="!text-sm"
-                style={{ color: "var(--warning-foreground)" }}
+                style={{ color: "var(--color-star)" }}
                 aria-hidden="true"
               />
               <span>{listing.rating_avg.toFixed(1)}</span>
@@ -250,7 +250,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
           </p>
         ) : null}
         </div>
-        <div className="order-first overflow-hidden rounded-xl border border-border bg-secondary md:order-none">
+        <div className="order-first overflow-hidden rounded-card border border-border bg-secondary md:order-none">
           <div className="aspect-[16/9] w-full">
             {listing.cover_url ? (
               // eslint-disable-next-line @next/next/no-img-element -- public catalog cover URLs are outside the image optimizer allowlist
@@ -333,7 +333,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
         ) : reviews.length ? (
           <ul className="space-y-3">
             {reviews.map(review => (
-              <li key={review.id} className="rounded-xl border border-border bg-card p-4">
+              <li key={review.id} className="rounded-card border border-border bg-card p-4">
                 <p className="text-sm font-medium text-foreground">
                   {t("{{rating}} out of 5", { rating: review.rating })}
                 </p>
@@ -412,7 +412,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
               {listing.creator?.id ? (
                 <Link
                   href={creatorPath(listing.creator.id)}
-                  className="text-xs font-medium text-primary hover:underline"
+                  className="text-xs font-medium text-brand-text hover:underline"
                 >
                   {t("View creator")}
                 </Link>
@@ -421,7 +421,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
           </div>
         </section>
 
-        <section className="rounded-card border border-border bg-[var(--color-surface-subtle)] p-4">
+        <section className="rounded-card border border-border bg-surface-subtle p-4">
           <p className="text-sm font-semibold text-foreground">{t("No payment required")}</p>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
             {t("Enroll and start learning right away.")}

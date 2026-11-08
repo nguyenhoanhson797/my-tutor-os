@@ -160,7 +160,7 @@ describe("Course detail", () => {
     const rates = Array.from(container.querySelectorAll<HTMLElement>(".ant-rate"));
     expect(rates.length).toBeGreaterThanOrEqual(2);
     for (const rate of rates) {
-      expect(rate.getAttribute("style")).toContain("--warning-foreground");
+      expect(rate.getAttribute("style")).toContain("--color-star");
     }
   });
 

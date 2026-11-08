@@ -117,7 +117,7 @@ export function MarketCreator({ creatorId }: { creatorId: string }) {
         </div>
       </header>
       {enrollmentsError ? (
-        <p role="alert" className="rounded-lg border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
+        <p role="alert" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
           {enrollmentsError}{" "}
           <Button type="link" size="small" className="!px-1" onClick={retryEnrollments}>
             {t("Retry")}
@@ -125,7 +125,7 @@ export function MarketCreator({ creatorId }: { creatorId: string }) {
         </p>
       ) : null}
       {enrollError ? (
-        <p role="alert" className="rounded-lg border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
+        <p role="alert" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
           {enrollError}
         </p>
       ) : null}

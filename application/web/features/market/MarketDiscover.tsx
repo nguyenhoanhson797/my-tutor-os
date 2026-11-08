@@ -183,7 +183,7 @@ export function MarketDiscover() {
           {error ? (
             <p
               role="alert"
-              className="rounded-lg border border-border bg-warning-surface p-3 text-sm text-warning-foreground"
+              className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground"
             >
               {error}
             </p>
@@ -191,7 +191,7 @@ export function MarketDiscover() {
           {enrollmentsError ? (
             <p
               role="alert"
-              className="rounded-lg border border-border bg-warning-surface p-3 text-sm text-warning-foreground"
+              className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground"
             >
               {enrollmentsError}{" "}
               <Button type="link" size="sm" className="!px-1" onClick={retryEnrollments}>
@@ -202,7 +202,7 @@ export function MarketDiscover() {
           {enrollError ? (
             <p
               role="alert"
-              className="rounded-lg border border-border bg-warning-surface p-3 text-sm text-warning-foreground"
+              className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground"
             >
               {enrollError}
             </p>

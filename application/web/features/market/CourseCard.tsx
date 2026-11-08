@@ -101,11 +101,11 @@ export function CourseCard({
           <CoverArt seed={listing.id} title={listing.title} />
         )}
         {coverBadge === "popular" ? (
-          <Badge tone="warning" className="absolute left-2.5 top-2.5 shadow-sm">
+          <Badge tone="warning" className="absolute left-2.5 top-2.5 shadow-card">
             {t("Popular")}
           </Badge>
         ) : (
-          <Badge tone="success" className="absolute left-2.5 top-2.5 shadow-sm">
+          <Badge tone="success" className="absolute left-2.5 top-2.5 shadow-card">
             {t("Free")}
           </Badge>
         )}

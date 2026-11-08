@@ -37,7 +37,7 @@ export function ReviewForm({ listingId, onSubmitted, onError, submit }: ReviewFo
   }
 
   return (
-    <section aria-labelledby="market-review-form-heading" className="space-y-3 rounded-xl border border-border bg-card p-4">
+    <section aria-labelledby="market-review-form-heading" className="space-y-3 rounded-card border border-border bg-card p-4">
       <h3 id="market-review-form-heading" className="text-base font-semibold text-foreground">
         {t("Write a review")}
       </h3>
@@ -49,7 +49,7 @@ export function ReviewForm({ listingId, onSubmitted, onError, submit }: ReviewFo
             onChange={setRating}
             allowClear={false}
             aria-label={t("Your rating")}
-            style={{ color: "var(--warning-foreground)" }}
+            style={{ color: "var(--color-star)" }}
           />
           <span className="text-sm text-muted-foreground" aria-live="polite">
             {t("{{rating}} out of 5", { rating })}
@@ -113,7 +113,7 @@ export function ReportForm({ listingId, onError, submit }: ReportFormProps) {
   }
 
   return (
-    <section aria-labelledby="market-report-heading" className="space-y-3 rounded-xl border border-border bg-card p-4">
+    <section aria-labelledby="market-report-heading" className="space-y-3 rounded-card border border-border bg-card p-4">
       <h2 id="market-report-heading" className="text-base font-semibold text-foreground">
         {t("Report this course")}
       </h2>

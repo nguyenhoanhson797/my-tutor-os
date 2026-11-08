@@ -32,7 +32,7 @@ export function RecentlyAdded({ items, ...cardProps }: RecentlyAddedProps) {
         </div>
         <Link
           href="/discover?sort=newest"
-          className="text-sm font-medium text-primary hover:underline"
+          className="text-sm font-medium text-brand-text hover:underline"
         >
           {t("View all")}
         </Link>
