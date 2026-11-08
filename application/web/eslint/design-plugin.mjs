@@ -29,12 +29,17 @@
  * RAW_DESIGN_CLASS_PATTERNS. One error is reported per (line, pattern) pair, so
  * `className="rounded-lg bg-slate-100"` gives two errors.
  *
- * STYLE PROPERTIES (inside `style={{ ... }}` objects only)
+ * STYLE PROPERTIES (inside `style={{ ... }}` objects only; values are plain string or number
+ * literals, or template literals with no expressions)
  *   - `color` whose value is `white`, `black`, or `var(--primary|--color-brand|--brand|--destructive)`
  *     (text in the brand or destructive fill; use the text roles instead).
+ *   - a colour key (`color`, `fill`, `stroke`, or any `...Color` such as `backgroundColor`,
+ *     `borderColor`) whose value is a CSS named colour (`red`, `rebeccapurple`, `white`, ...). The
+ *     keywords `inherit`, `currentColor`, `transparent` and `var(...)` are not named colours and pass.
  *   - any `...Radius` property whose value is a literal length: a non-zero number (React reads a
  *     number as px) or a string with a literal length. `0`, `%`, `inherit` and `var(...)` pass.
  *   - `boxShadow` whose value names `white` or `black`.
+ *   Not checked: the `background`/`border` shorthands and values built from expressions.
  *
  * ESCAPE HATCH
  *
@@ -77,6 +82,29 @@ const PASS_THROUGH = new Set([
   "JSXExpressionContainer",
 ]);
 const STYLE_TEXT_COLOUR = /^(?:white|black|var\(--(?:primary|color-brand|brand|destructive)\))$/i;
+const STYLE_COLOUR_KEY = /^(?:color|fill|stroke)$|Color$/;
+// The 148 CSS named colours. Keywords that are not colours by name (inherit, currentColor,
+// transparent, initial, unset) are deliberately absent.
+const CSS_NAMED_COLOURS = new Set(
+  (
+    "aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet " +
+    "brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan " +
+    "darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen " +
+    "darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey " +
+    "darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite " +
+    "forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew " +
+    "hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue " +
+    "lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon " +
+    "lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen " +
+    "linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen " +
+    "mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose " +
+    "moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen " +
+    "paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple " +
+    "red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue " +
+    "slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet " +
+    "wheat white whitesmoke yellow yellowgreen"
+  ).split(" "),
+);
 
 /** A utility-like string, not a sentence: whitespace tokens that look like Tailwind classes. */
 function isClassLikeText(text) {
@@ -126,10 +154,23 @@ function contextOf(node) {
 
 /** True when a style property holds a raw value this rule reports. */
 function isRawStyleValue(key, value) {
-  if (key === "color") return typeof value === "string" && STYLE_TEXT_COLOUR.test(value.trim());
   if (/Radius$/.test(key)) return isRawRadiusValue(String(value));
   if (key === "boxShadow") return typeof value === "string" && isRawShadowValue(value);
-  return false;
+  if (typeof value !== "string") return false;
+  if (key === "color" && STYLE_TEXT_COLOUR.test(value.trim())) return true;
+  return STYLE_COLOUR_KEY.test(key) && CSS_NAMED_COLOURS.has(value.trim().toLowerCase());
+}
+
+/**
+ * The static value of a style property: a string or number literal, or a template literal with
+ * no expressions (its cooked text). Anything else is undefined and not checked.
+ */
+function staticStyleValue(valueNode) {
+  if (valueNode.type === "Literal") return valueNode.value;
+  if (valueNode.type === "TemplateLiteral" && valueNode.expressions.length === 0) {
+    return valueNode.quasis[0].value.cooked;
+  }
+  return undefined;
 }
 
 /** The static key name of an object property, or null when computed. */
@@ -186,10 +227,12 @@ const rule = {
         check(node, node.value.raw);
       },
       Property(node) {
-        if (node.parent?.type !== "ObjectExpression" || node.value.type !== "Literal") return;
+        if (node.parent?.type !== "ObjectExpression") return;
+        const value = staticStyleValue(node.value);
+        if (value === undefined) return;
         const key = propertyKey(node);
         if (key === null || contextOf(node.value) !== "style") return;
-        if (isRawStyleValue(key, node.value.value)) reportLine(node.loc.start.line, 1);
+        if (isRawStyleValue(key, value)) reportLine(node.loc.start.line, 1);
       },
       "Program:exit"() {
         lines.forEach((line, index) => {

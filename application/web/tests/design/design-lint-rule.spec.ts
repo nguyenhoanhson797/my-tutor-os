@@ -186,6 +186,58 @@ describe("design/no-raw-design-classes: round 1 additions", () => {
   });
 });
 
+describe("design/no-raw-design-classes: round 2 style colours", () => {
+  const MUST_MATCH_STYLE = [
+    'style={{ color: "red" }}',
+    'style={{ backgroundColor: "red" }}',
+    'style={{ borderColor: "rebeccapurple" }}',
+    'style={{ outlineColor: "gold" }}',
+    'style={{ fill: "teal" }}',
+    'style={{ color: "rgb(1, 2, 3)" }}',
+    "style={{ color: `var(--primary)` }}",
+    "style={{ backgroundColor: `red` }}",
+    "style={{ color: `white` }}",
+  ];
+  for (const value of MUST_MATCH_STYLE) {
+    it(`flags ${value}`, () => {
+      expect(rawHits(`export const A = () => <div ${value} />;`).length).toBeGreaterThan(0);
+    });
+  }
+
+  const MUST_NOT_MATCH_STYLE = [
+    'style={{ color: "inherit" }}',
+    'style={{ color: "currentColor" }}',
+    'style={{ color: "transparent" }}',
+    'style={{ color: "var(--color-text)" }}',
+    "style={{ color: `var(--color-text)` }}",
+    'style={{ backgroundColor: "var(--color-surface)" }}',
+    'style={{ width: "red" }}',
+    'style={{ fontFamily: "gold" }}',
+  ];
+  for (const value of MUST_NOT_MATCH_STYLE) {
+    it(`does not flag ${value}`, () => {
+      expect(rawHits(`export const A = () => <div ${value} />;`)).toEqual([]);
+    });
+  }
+
+  it("does not flag a template literal with an expression, whatever it renders to", () => {
+    expect(rawHits("export const A = ({ c }) => <div style={{ color: `${c}` }} />;")).toEqual([]);
+    expect(rawHits("export const A = ({ n }) => <div style={{ borderRadius: `${n}px` }} />;")).toEqual([]);
+  });
+
+  const MUST_NOT_MATCH_CLASS = ["rounded-control", "shadow-card", "box-shadow", "bg-primary", "text-brand-text"];
+  for (const value of MUST_NOT_MATCH_CLASS) {
+    it(`does not flag ${value} in a className`, () => {
+      expect(rawHits(`export const A = () => <div className="${value}" />;`)).toEqual([]);
+    });
+  }
+
+  it("does not flag an anchor, a data attribute or prose that uses rounded and shadow", () => {
+    expect(rawHits('export const A = () => <a href="#add-course" data-testid="shadow-root" />;')).toEqual([]);
+    expect(rawHits('export const note = "A rounded panel with a soft shadow";')).toEqual([]);
+  });
+});
+
 describe("design/no-raw-design-classes: escape hatch", () => {
   it("allows a raw value when the same line carries the marker with a reason", () => {
     expect(
