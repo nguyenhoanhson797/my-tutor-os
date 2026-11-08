@@ -139,14 +139,14 @@ export default function DocumentParsingSettingsPage() {
       />
 
       {loading && (
-        <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+        <div className="flex items-center gap-2 text-size-compact text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
           {t("Loading...")}
         </div>
       )}
 
       {!loading && error && (
-        <div className="mb-5 rounded-card border border-destructive/30 bg-destructive-surface px-4 py-3 text-[13px] text-destructive-soft-foreground">
+        <div className="mb-5 rounded-card border border-destructive/30 bg-destructive-surface px-4 py-3 text-size-compact text-destructive-soft-foreground">
           {error}
         </div>
       )}
@@ -160,10 +160,10 @@ export default function DocumentParsingSettingsPage() {
           />
           <section className="mb-10">
             <header className="mb-3">
-              <h2 className="text-[15px] font-semibold tracking-tight text-foreground">
+              <h2 className="text-size-base font-strong tracking-tight text-foreground">
                 {t("Engine")}
               </h2>
-              <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">
+              <p className="mt-1 text-size-xs leading-relaxed text-muted-foreground">
                 {t(
                   "The active engine handles all parsing. Text-only is built in and extracts plain text; markitdown is lightweight and optional; MinerU and Docling produce richer structure, while Tika provides broad remote text extraction.",
                 )}
@@ -190,21 +190,21 @@ export default function DocumentParsingSettingsPage() {
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-[13px] font-medium text-foreground">
+                        <span className="text-size-compact font-label text-foreground">
                           {nameKey ? t(nameKey) : engine.name}
                         </span>
                         {active && (
-                          <span className="rounded-full bg-ink px-2 py-0.5 text-[10px] font-medium text-ink-foreground">
+                          <span className="rounded-full bg-ink px-2 py-0.5 text-size-micro font-label text-ink-foreground">
                             {t("Active")}
                           </span>
                         )}
                         {!engine.available && (
-                          <span className="rounded-full border border-border px-2 py-0.5 text-[10px] text-muted-foreground">
+                          <span className="rounded-full border border-border px-2 py-0.5 text-size-micro text-muted-foreground">
                             {t("Not installed")}
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 text-[12px] text-muted-foreground">
+                      <p className="mt-1 text-size-xs text-muted-foreground">
                         {descriptionKey
                           ? t(descriptionKey)
                           : engine.description}
@@ -324,7 +324,7 @@ function ReadinessBadge({ readiness }: { readiness?: Readiness }) {
   if (!readiness) return null;
   return (
     <span
-      className={`inline-flex items-center gap-1 text-[12px] ${
+      className={`inline-flex items-center gap-1 text-size-xs ${
         readiness.ready
           ? "text-success"
           : "text-warning"
@@ -349,7 +349,7 @@ function ReadinessNotice({ readiness }: { readiness?: Readiness }) {
   if (!readiness) return null;
   if (readiness.ready) {
     return (
-      <div className="flex items-center gap-1.5 py-3.5 text-[12px] text-success">
+      <div className="flex items-center gap-1.5 py-3.5 text-size-xs text-success">
         <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
         {t("Ready to parse.")}
       </div>
@@ -357,7 +357,7 @@ function ReadinessNotice({ readiness }: { readiness?: Readiness }) {
   }
   return (
     <div className="py-3.5">
-      <div className="flex items-start gap-2 rounded-control border border-warning/30 bg-warning-surface px-3 py-2.5 text-[12px] leading-relaxed text-warning-foreground">
+      <div className="flex items-start gap-2 rounded-control border border-warning/30 bg-warning-surface px-3 py-2.5 text-size-xs leading-relaxed text-warning-foreground">
         <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
         <span className="min-w-0">{t(readiness.message)}</span>
       </div>
@@ -485,7 +485,7 @@ function DoclingPanel({
                       setTestResult(null);
                     }
                   }}
-                  className={`rounded-control px-3 py-1 text-[12px] font-medium transition-colors disabled:opacity-40 ${
+                  className={`rounded-control px-3 py-1 text-size-xs font-label transition-colors disabled:opacity-40 ${
                     mode === m
                       ? "bg-ink text-ink-foreground"
                       : "text-muted-foreground hover:text-foreground"
@@ -510,7 +510,7 @@ function DoclingPanel({
             title={t("Server base URL")}
             control={
               <input
-                className={`${inputClass} w-[320px] max-w-[48vw] font-mono text-[12px]`}
+                className={`${inputClass} w-[320px] max-w-[48vw] font-mono text-size-xs`}
                 placeholder={DEFAULT_DOCLING_URL}
                 value={remoteDraft.url}
                 onChange={(e) => {
@@ -550,7 +550,7 @@ function DoclingPanel({
               <div className="flex items-center gap-3">
                 {testResult && (
                   <span
-                    className={`inline-flex max-w-[40vw] items-center gap-1 text-[12px] ${
+                    className={`inline-flex max-w-[40vw] items-center gap-1 text-size-xs ${
                       testResult.ok
                         ? "text-success"
                         : "text-destructive"
@@ -568,7 +568,7 @@ function DoclingPanel({
                   type="button"
                   onClick={testConnection}
                   disabled={testing || busy}
-                  className="inline-flex items-center gap-1.5 rounded-control border border-border px-3 py-1.5 text-[12px] font-medium text-foreground transition-opacity hover:opacity-80 disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 rounded-control border border-border px-3 py-1.5 text-size-xs font-label text-foreground transition-opacity hover:opacity-80 disabled:opacity-40"
                 >
                   {testing && <Loader2 className="h-3 w-3 animate-spin" />}
                   {t("Test")}
@@ -578,7 +578,7 @@ function DoclingPanel({
             }
           />
           <div className="px-1 pb-4">
-            <span className="text-[12px] text-muted-foreground">
+            <span className="text-size-xs text-muted-foreground">
               {t(
                   "Apply pending settings using the bar below.",
                 )}
@@ -755,7 +755,7 @@ function TikaPanel({
         title={t("Server base URL")}
         control={
           <input
-            className={`${inputClass} w-[320px] max-w-[48vw] font-mono text-[12px]`}
+            className={`${inputClass} w-[320px] max-w-[48vw] font-mono text-size-xs`}
             placeholder={DEFAULT_TIKA_URL}
             value={draftUrl}
             onChange={(e) => {
@@ -772,7 +772,7 @@ function TikaPanel({
           <div className="flex items-center gap-3">
             {testResult && (
               <span
-                className={`inline-flex max-w-[40vw] items-center gap-1 text-[12px] ${
+                className={`inline-flex max-w-[40vw] items-center gap-1 text-size-xs ${
                   testResult.ok
                     ? "text-success"
                     : "text-destructive"
@@ -790,7 +790,7 @@ function TikaPanel({
               type="button"
               onClick={testConnection}
               disabled={testing || busy}
-              className="inline-flex items-center gap-1.5 rounded-control border border-border px-3 py-1.5 text-[12px] font-medium text-foreground transition-opacity hover:opacity-80 disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-control border border-border px-3 py-1.5 text-size-xs font-label text-foreground transition-opacity hover:opacity-80 disabled:opacity-40"
             >
               {testing && <Loader2 className="h-3 w-3 animate-spin" />}
               {t("Test")}
@@ -800,7 +800,7 @@ function TikaPanel({
         }
       />
       <div className="px-1 pb-4">
-        <span className="text-[12px] text-muted-foreground">
+        <span className="text-size-xs text-muted-foreground">
           {t(
             "Apply pending settings using the bar below.",
           )}
@@ -945,7 +945,7 @@ function PyMuPDF4LLMPanel({
                   const v = Number(e.target.value);
                   if (Number.isFinite(v)) onSave({ image_dpi: v });
                 }}
-                className="w-24 rounded-control border border-border bg-transparent px-2 py-1 text-[12px] text-foreground"
+                className="w-24 rounded-control border border-border bg-transparent px-2 py-1 text-size-xs text-foreground"
               />
             }
           />
@@ -1046,7 +1046,7 @@ function LiteParsePanel({
               const v = Number(e.target.value);
               if (Number.isFinite(v) && v >= 0) onSave({ max_pages: v });
             }}
-            className="w-24 rounded-control border border-border bg-transparent px-2 py-1 text-[12px] text-foreground"
+            className="w-24 rounded-control border border-border bg-transparent px-2 py-1 text-size-xs text-foreground"
           />
         }
       />
@@ -1178,7 +1178,7 @@ function JobLog({
   return (
     <div className="px-1 pb-1">
       <div
-        className={`mb-2 inline-flex items-center gap-1.5 text-[12px] ${
+        className={`mb-2 inline-flex items-center gap-1.5 text-size-xs ${
           job.state === "done"
             ? "text-success"
             : job.state === "running"
@@ -1200,7 +1200,7 @@ function JobLog({
             : job.message || job.state}
       </div>
       {job.lines.length > 0 && (
-        <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-control border border-border/60 bg-card px-3 py-2 font-mono text-[11px] leading-relaxed text-muted-foreground">
+        <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-control border border-border/60 bg-card px-3 py-2 font-mono text-size-micro leading-relaxed text-muted-foreground">
           {job.lines.join("\n")}
         </pre>
       )}
@@ -1227,7 +1227,7 @@ function JobButton({
       <button
         type="button"
         onClick={onCancel}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-control border border-border px-3 py-1.5 text-[12px] font-medium text-foreground transition-opacity hover:opacity-80"
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-control border border-border px-3 py-1.5 text-size-xs font-label text-foreground transition-opacity hover:opacity-80"
       >
         {t("Cancel")}
       </button>
@@ -1238,7 +1238,7 @@ function JobButton({
       type="button"
       onClick={onStart}
       disabled={starting}
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-control bg-ink px-3 py-1.5 text-[12px] font-medium text-ink-foreground transition-opacity hover:opacity-80 disabled:opacity-40"
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-control bg-ink px-3 py-1.5 text-size-xs font-label text-ink-foreground transition-opacity hover:opacity-80 disabled:opacity-40"
     >
       {starting ? (
         <Loader2 className="h-3 w-3 animate-spin" />

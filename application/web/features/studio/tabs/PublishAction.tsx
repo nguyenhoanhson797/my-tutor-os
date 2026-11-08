@@ -26,7 +26,7 @@ export function PublishAction() {
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {issues.length > 0 ? (
         <div className="rounded-control border border-warning/40 bg-warning-surface p-3">
-          <p className="text-sm font-medium text-foreground">
+          <p className="text-sm font-label text-foreground">
             {t("This draft is not ready to publish")}
           </p>
           <ul className="mt-2 space-y-1">

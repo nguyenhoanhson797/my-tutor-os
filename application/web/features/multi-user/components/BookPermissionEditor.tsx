@@ -89,7 +89,7 @@ export function BookPermissionEditor({ userId }: { userId: string }) {
     <section className="border-t border-border bg-canvas/40 px-5 py-4">
       <div className="mb-3 flex items-start justify-between gap-4">
         <div>
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <h3 className="flex items-center gap-2 text-sm font-strong text-foreground">
             <BookOpen className="h-4 w-4" /> {t("Book access")}
           </h3>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -100,7 +100,7 @@ export function BookPermissionEditor({ userId }: { userId: string }) {
           type="button"
           onClick={() => void save()}
           disabled={!dirty || saving}
-          className="inline-flex items-center gap-1.5 rounded-control bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-40"
+          className="inline-flex items-center gap-1.5 rounded-control bg-primary px-3 py-1.5 text-xs font-label text-primary-foreground disabled:opacity-40"
         >
           {saving ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />

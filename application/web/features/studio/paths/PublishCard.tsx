@@ -45,7 +45,7 @@ export function PublishCard({
         </span>
         <div className="min-w-0 flex-1 space-y-3">
           <div>
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-base font-strong text-foreground">
               {t("Marketplace listing")}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -57,14 +57,14 @@ export function PublishCard({
 
           {listing ? (
             <div className="space-y-2">
-              <p className="text-sm font-medium text-foreground">
+              <p className="text-sm font-label text-foreground">
                 {t("Listing: {{state}}", { state: listingStateLabel(listing.state, t) })}
               </p>
               {listing.state === "approved" ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <Link
                     href={`/paths/${listing.id}`}
-                    className="text-sm font-medium text-brand-text underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                    className="text-sm font-label text-brand-text underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     {t("View in the marketplace")}
                   </Link>
@@ -81,7 +81,7 @@ export function PublishCard({
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="path-listing-category" className="text-sm font-medium">
+                  <label htmlFor="path-listing-category" className="text-sm font-label">
                     {t("Category")}
                   </label>
                   <Input
@@ -92,7 +92,7 @@ export function PublishCard({
                   />
                 </div>
                 <div>
-                  <label htmlFor="path-listing-language" className="text-sm font-medium">
+                  <label htmlFor="path-listing-language" className="text-sm font-label">
                     {t("Language")}
                   </label>
                   <Input

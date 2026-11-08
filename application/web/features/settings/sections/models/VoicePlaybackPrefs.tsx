@@ -21,10 +21,10 @@ function PlaybackToggle({
   return (
     <div className="flex items-start justify-between gap-6 rounded-card border border-border/60 bg-card/40 px-5 py-4">
       <div className="min-w-0 flex-1">
-        <div className="text-[13.5px] font-medium text-foreground">
+        <div className="text-size-compact font-label text-foreground">
           {label}
         </div>
-        <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
+        <p className="mt-1 text-size-xs leading-relaxed text-muted-foreground">
           {description}
         </p>
       </div>
@@ -56,10 +56,10 @@ export function VoicePlaybackPrefs() {
   return (
     <section className="mb-8">
       <div className="mb-3">
-        <h2 className="text-[15px] font-semibold tracking-tight text-foreground">
+        <h2 className="text-size-base font-strong tracking-tight text-foreground">
           {t("Playback")}
         </h2>
-        <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">
+        <p className="mt-1 text-size-xs leading-relaxed text-muted-foreground">
           {t("How spoken replies behave in chat.")}
         </p>
       </div>

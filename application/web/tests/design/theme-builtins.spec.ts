@@ -596,7 +596,7 @@ describe("font and border wiring", () => {
   it("headings use the display font and prose uses the reading and display slots", () => {
     const css = read("app/globals.css");
     expect(css).toMatch(/\n\s*h1,\s*h2,\s*h3\s*\{\s*font-family:\s*var\(--font-display\);\s*\}/);
-    expect(css).toMatch(/\.prose\s*\{\s*@apply font-reading text-\[16px\];\s*\}/);
+    expect(css).toMatch(/\.prose\s*\{\s*@apply font-reading text-size-base;\s*\}/);
     expect(css).toMatch(/\.prose h1,\s*\.prose h2,\s*\.prose h3,\s*\.prose h4,\s*\.prose h5,\s*\.prose h6\s*\{\s*@apply font-display;\s*\}/);
     expect(css).toMatch(/\.prose a\s*\{[^}]*color:\s*var\(--color-brand-text\);/);
     expect(css).not.toContain(".dark .prose mark");

@@ -87,7 +87,7 @@ function LoginPageContent() {
           <div>
             <label
               htmlFor="username"
-              className="block text-sm font-medium text-foreground mb-1.5"
+              className="block text-sm font-label text-foreground mb-1.5"
             >
               {t("Email or username")}
             </label>
@@ -111,7 +111,7 @@ function LoginPageContent() {
           <div>
             <label
               htmlFor="password"
-              className="block text-sm font-medium text-foreground mb-1.5"
+              className="block text-sm font-label text-foreground mb-1.5"
             >
               {t("Password")}
             </label>
@@ -142,7 +142,7 @@ function LoginPageContent() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 px-4 rounded-control font-medium text-sm
+            className="w-full py-2.5 px-4 rounded-control font-label text-sm
                        bg-primary text-primary-foreground
                        hover:opacity-90 active:opacity-80
                        disabled:opacity-50 disabled:cursor-not-allowed
@@ -157,7 +157,7 @@ function LoginPageContent() {
         {t("Don't have an account?")}{" "}
         <Link
           href="/register"
-          className="text-brand-text hover:underline font-medium"
+          className="text-brand-text hover:underline font-label"
         >
           {t("Create one")}
         </Link>

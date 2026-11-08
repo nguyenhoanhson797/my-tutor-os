@@ -389,8 +389,14 @@ export function buildTailwindTheme() {
   };
 
   const fontSizes = {};
-  for (const [key, value] of Object.entries(typography.fontSize)) {
-    fontSizes[key] = [value[0], { lineHeight: value[1], letterSpacing: value[2] }];
+  for (const key of Object.keys(typography.fontSize)) {
+    fontSizes[key] = [
+      `var(--text-${key})`,
+      { lineHeight: `var(--text-${key}-line)`, letterSpacing: `var(--text-${key}-tracking)` },
+    ];
+    // Size only (`text-size-sm`): for text whose line height comes from its own leading-* or its
+    // parent, so a step can replace an arbitrary pixel size without moving the layout.
+    fontSizes[`size-${key}`] = `var(--text-${key})`;
   }
   // Typography roles: one utility sets size, line height, tracking and weight. The size comes
   // from the shared scale, the weight from the theme (--weight-heading, --weight-strong,
@@ -482,6 +488,12 @@ export function buildTailwindTheme() {
       reading: ["var(--font-reading)"],
     },
     fontSize: fontSizes,
+    // Weights come from the theme, so a theme that sets heavier headings reaches every heading.
+    fontWeight: {
+      heading: "var(--weight-heading)",
+      strong: "var(--weight-strong)",
+      label: "var(--weight-label)",
+    },
     backgroundImage: {
       "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",
       "gradient-conic": "conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))",

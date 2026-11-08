@@ -332,7 +332,7 @@ export function CodexOAuthCard() {
       <div className="flex items-start gap-3">
         <ShieldCheck className="mt-0.5 h-5 w-5 text-brand-text" />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">{t("codex.oauth.title")}</p>
+          <p className="text-sm font-label">{t("codex.oauth.title")}</p>
           <p className="mt-1 text-xs text-muted-foreground">
             {t("codex.oauth.isolated")}
           </p>
@@ -363,7 +363,7 @@ export function CodexOAuthCard() {
             catalogEditable === false &&
             status.models.length > 0 && (
               <div className="mt-4 rounded-card border border-border bg-canvas p-3">
-                <p className="text-sm font-medium">
+                <p className="text-sm font-label">
                   {t("codex.oauth.reasoningTitle")}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -377,7 +377,7 @@ export function CodexOAuthCard() {
                     if (options.length === 0) return null;
                     return (
                       <label key={model.model} className="block">
-                        <span className="mb-1 block truncate text-xs font-medium">
+                        <span className="mb-1 block truncate text-xs font-label">
                           {model.name}
                         </span>
                         <select
@@ -408,13 +408,13 @@ export function CodexOAuthCard() {
             )}
           {remoteAccess && remoteGuidance && (
             <div className="mt-4 rounded-card border border-border bg-canvas p-3">
-              <p className="text-sm font-medium">
+              <p className="text-sm font-label">
                 {t("codex.oauth.remoteTitle")}
               </p>
               <p className="mt-2 text-xs text-muted-foreground">
                 {t("codex.oauth.remoteSteps")}
               </p>
-              <p className="mt-3 text-xs font-medium">
+              <p className="mt-3 text-xs font-label">
                 {t("codex.oauth.callbackAddress")}
               </p>
               <code className="mt-1 block break-all text-xs">
@@ -459,14 +459,14 @@ export function CodexOAuthCard() {
           )}
           {remoteGuidance && (
             <div className="mt-4 rounded-card border border-border bg-canvas p-3">
-              <p className="text-sm font-medium">
+              <p className="text-sm font-label">
                 {t("codex.oauth.callbackRecoveryTitle")}
               </p>
               <p className="mt-2 text-xs text-muted-foreground">
                 {t("codex.oauth.callbackRecoveryHint")}
               </p>
               <label
-                className="mt-3 block text-xs font-medium"
+                className="mt-3 block text-xs font-label"
                 htmlFor="codex-callback-url"
               >
                 {t("codex.oauth.callbackUrlLabel")}

@@ -17,9 +17,9 @@ import type {
 } from "@/features/learner-home/types";
 
 const resumeClass =
-  "inline-flex h-control items-center justify-center rounded-control bg-ink px-4 text-sm font-medium text-ink-foreground transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex h-control items-center justify-center rounded-control bg-ink px-4 text-sm font-label text-ink-foreground transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const editClass =
-  "inline-flex h-control items-center justify-center gap-1.5 rounded-control border-control bg-card px-4 text-sm font-medium text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex h-control items-center justify-center gap-1.5 rounded-control border-control bg-card px-4 text-sm font-label text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
   const { t } = useTranslation();
@@ -107,10 +107,10 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
       <header className="mt-4 rounded-card border border-border bg-card p-5 shadow-card">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <p className="text-xs font-medium text-muted-foreground">
+            <p className="text-xs font-label text-muted-foreground">
               {t("Course overview")}
             </p>
-            <h1 className="mt-1 text-2xl font-semibold text-foreground">{data.title}</h1>
+            <h1 className="mt-1 text-2xl font-strong text-foreground">{data.title}</h1>
             {data.description ? (
               <p className="mt-1 text-sm text-muted-foreground">{data.description}</p>
             ) : null}
@@ -150,7 +150,7 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
       </header>
 
       <section className="mt-5" aria-label={t("Course outline")}>
-        <h2 className="text-lg font-semibold text-foreground">{t("Course outline")}</h2>
+        <h2 className="text-lg font-strong text-foreground">{t("Course outline")}</h2>
         {data.modules.length === 0 ? (
           <p className="mt-2 text-sm text-muted-foreground">{t("This course has no lessons yet.")}</p>
         ) : null}
@@ -162,7 +162,7 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
               className="border-border bg-card"
               styles={{ body: { padding: 18 } }}
             >
-              <h3 className="text-sm font-semibold text-foreground">{module.title}</h3>
+              <h3 className="text-sm font-strong text-foreground">{module.title}</h3>
               <ol className="mt-2 space-y-1">
                 {module.lessons.map(lesson => {
                   const isCompleted = completed.has(lesson.id);

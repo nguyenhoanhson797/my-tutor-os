@@ -48,7 +48,7 @@ export function LearningPathPage() {
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-6">
       <header>
-        <h1 className="text-2xl font-semibold text-foreground">{t("Learning Path")}</h1>
+        <h1 className="text-2xl font-strong text-foreground">{t("Learning Path")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {t("Your goals and the topics your graded work shows.")}
         </p>
@@ -65,11 +65,11 @@ export function LearningPathPage() {
           styles={{ body: { padding: 20 } }}
         >
           <div className="mb-4 flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+            <h2 className="flex items-center gap-2 text-base font-strong text-foreground">
               <Target size={18} aria-hidden="true" className="text-brand-text" />
               {t("Your goals")}
             </h2>
-            <Link href="/learn/planner" className="text-sm font-medium text-brand-text hover:underline">
+            <Link href="/learn/planner" className="text-sm font-label text-brand-text hover:underline">
               {t("Open planner")}
             </Link>
           </div>
@@ -99,7 +99,7 @@ export function LearningPathPage() {
                     <ProgressRing value={percent / 100} size={40} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="truncate text-sm font-semibold text-foreground">
+                        <h3 className="truncate text-sm font-strong text-foreground">
                           {goal.title}
                         </h3>
                         {stateTag(goal, t)}
@@ -128,11 +128,11 @@ export function LearningPathPage() {
           styles={{ body: { padding: 20 } }}
         >
           <div className="mb-4 flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+            <h2 className="flex items-center gap-2 text-base font-strong text-foreground">
               <Compass size={18} aria-hidden="true" className="text-brand-text" />
               {t("Topic mastery")}
             </h2>
-            <Link href="/learn/progress" className="text-sm font-medium text-brand-text hover:underline">
+            <Link href="/learn/progress" className="text-sm font-label text-brand-text hover:underline">
               {t("View progress")}
             </Link>
           </div>
@@ -176,7 +176,7 @@ export function LearningPathPage() {
                       <ProgressRing value={topic.score} size={40} />
                     )}
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-foreground">{topic.topic}</p>
+                      <p className="truncate text-sm font-label text-foreground">{topic.topic}</p>
                       <div className="mt-1 flex items-center gap-2">
                         <Tag className="m-0" style={masteryColor(topic.level)}>
                           {label}

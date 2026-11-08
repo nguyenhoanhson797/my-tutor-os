@@ -299,7 +299,7 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
               } border-border`}
             >
               <div className="flex items-center justify-between border-b border-border px-3 py-2">
-                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <span className="text-xs font-strong uppercase tracking-wide text-muted-foreground">
                   {mobileRail === "left" ? t("Block Library") : t("Inspector")}
                 </span>
                 <Button
@@ -339,11 +339,11 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
       >
         <div className="space-y-3">
           <label className="block text-sm">
-            <span className="mb-1 block font-medium">{t("Video title")}</span>
+            <span className="mb-1 block font-label">{t("Video title")}</span>
             <Input value={videoTitle} onChange={event => setVideoTitle(event.target.value)} />
           </label>
           <label className="block text-sm">
-            <span className="mb-1 block font-medium">{t("Embed URL")}</span>
+            <span className="mb-1 block font-label">{t("Embed URL")}</span>
             <Input
               value={videoUrl}
               onChange={event => setVideoUrl(event.target.value)}

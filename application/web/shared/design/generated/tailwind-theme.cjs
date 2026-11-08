@@ -341,12 +341,13 @@ module.exports = {
   },
   "fontSize": {
     "micro": [
-      "11px",
+      "var(--text-micro)",
       {
-        "lineHeight": "14px",
-        "letterSpacing": "0.01em"
+        "lineHeight": "var(--text-micro-line)",
+        "letterSpacing": "var(--text-micro-tracking)"
       }
     ],
+    "size-micro": "var(--text-micro)",
     "caption": [
       "var(--text-caption)",
       {
@@ -355,62 +356,79 @@ module.exports = {
         "fontWeight": "var(--weight-regular)"
       }
     ],
+    "size-caption": "var(--text-caption)",
     "xs": [
-      "12px",
+      "var(--text-xs)",
       {
-        "lineHeight": "16px",
-        "letterSpacing": "0"
+        "lineHeight": "var(--text-xs-line)",
+        "letterSpacing": "var(--text-xs-tracking)"
       }
     ],
+    "size-xs": "var(--text-xs)",
+    "compact": [
+      "var(--text-compact)",
+      {
+        "lineHeight": "var(--text-compact-line)",
+        "letterSpacing": "var(--text-compact-tracking)"
+      }
+    ],
+    "size-compact": "var(--text-compact)",
     "sm": [
-      "14px",
+      "var(--text-sm)",
       {
-        "lineHeight": "20px",
-        "letterSpacing": "0"
+        "lineHeight": "var(--text-sm-line)",
+        "letterSpacing": "var(--text-sm-tracking)"
       }
     ],
+    "size-sm": "var(--text-sm)",
     "base": [
-      "16px",
+      "var(--text-base)",
       {
-        "lineHeight": "24px",
-        "letterSpacing": "0"
+        "lineHeight": "var(--text-base-line)",
+        "letterSpacing": "var(--text-base-tracking)"
       }
     ],
+    "size-base": "var(--text-base)",
     "lg": [
-      "18px",
+      "var(--text-lg)",
       {
-        "lineHeight": "28px",
-        "letterSpacing": "-0.01em"
+        "lineHeight": "var(--text-lg-line)",
+        "letterSpacing": "var(--text-lg-tracking)"
       }
     ],
+    "size-lg": "var(--text-lg)",
     "xl": [
-      "20px",
+      "var(--text-xl)",
       {
-        "lineHeight": "28px",
-        "letterSpacing": "-0.01em"
+        "lineHeight": "var(--text-xl-line)",
+        "letterSpacing": "var(--text-xl-tracking)"
       }
     ],
+    "size-xl": "var(--text-xl)",
     "2xl": [
-      "24px",
+      "var(--text-2xl)",
       {
-        "lineHeight": "32px",
-        "letterSpacing": "-0.015em"
+        "lineHeight": "var(--text-2xl-line)",
+        "letterSpacing": "var(--text-2xl-tracking)"
       }
     ],
+    "size-2xl": "var(--text-2xl)",
     "3xl": [
-      "30px",
+      "var(--text-3xl)",
       {
-        "lineHeight": "36px",
-        "letterSpacing": "-0.02em"
+        "lineHeight": "var(--text-3xl-line)",
+        "letterSpacing": "var(--text-3xl-tracking)"
       }
     ],
+    "size-3xl": "var(--text-3xl)",
     "4xl": [
-      "36px",
+      "var(--text-4xl)",
       {
-        "lineHeight": "42px",
-        "letterSpacing": "-0.025em"
+        "lineHeight": "var(--text-4xl-line)",
+        "letterSpacing": "var(--text-4xl-tracking)"
       }
     ],
+    "size-4xl": "var(--text-4xl)",
     "display": [
       "var(--text-4xl)",
       {
@@ -483,6 +501,11 @@ module.exports = {
         "fontWeight": "var(--weight-strong)"
       }
     ]
+  },
+  "fontWeight": {
+    "heading": "var(--weight-heading)",
+    "strong": "var(--weight-strong)",
+    "label": "var(--weight-label)"
   },
   "backgroundImage": {
     "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",

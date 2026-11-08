@@ -58,12 +58,12 @@ export function Rating({ value, count, showValue = true, className }: RatingProp
         disabled
         allowHalf
         value={value}
-        className="!text-[13px] [&_.ant-rate-star]:!mr-0.5"
+        className="!text-size-compact [&_.ant-rate-star]:!mr-0.5"
         style={{ color: "var(--color-star)" }}
         aria-hidden
       />
       {showValue ? (
-        <span className="text-xs font-medium text-foreground">{value.toFixed(1)}</span>
+        <span className="text-xs font-label text-foreground">{value.toFixed(1)}</span>
       ) : null}
       {typeof count === "number" ? (
         <span className="text-xs text-muted-foreground">({count})</span>

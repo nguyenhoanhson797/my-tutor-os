@@ -48,7 +48,7 @@ export function ReleaseHistory() {
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-foreground">{t("Release history")}</h3>
+        <h3 className="text-sm font-strong text-foreground">{t("Release history")}</h3>
         <Button size="small" disabled={releases.length < 2} onClick={() => void compare()}>
           {t("Compare latest releases")}
         </Button>
@@ -98,7 +98,7 @@ function DiffList({
   const { t } = useTranslation();
   return (
     <div className="rounded-card border border-border p-3">
-      <h4 className="text-xs font-semibold text-foreground">{title}</h4>
+      <h4 className="text-xs font-strong text-foreground">{title}</h4>
       {ids.length === 0 ? (
         <p className="text-xs text-muted-foreground">—</p>
       ) : (

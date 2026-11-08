@@ -31,7 +31,7 @@ export function LessonSettings({
         onChange={title => patch({ title })}
       />
       <label className="block text-sm">
-        <span className="mb-1 block font-medium text-foreground">
+        <span className="mb-1 block font-label text-foreground">
           {t("Estimated time (minutes)")}
         </span>
         <InputNumber

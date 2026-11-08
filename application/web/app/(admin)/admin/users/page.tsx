@@ -309,7 +309,7 @@ export default function AdminUsersPage() {
           </Link>
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h1 className="font-sans text-xl font-semibold text-foreground">
+              <h1 className="font-sans text-xl font-strong text-foreground">
                 {t("User Management")}
               </h1>
               <p className="mt-0.5 text-sm text-muted-foreground">
@@ -441,7 +441,7 @@ export default function AdminUsersPage() {
                 strokeWidth={1.5}
                 className="text-muted-foreground/50"
               />
-              <p className="mt-3 text-sm font-medium text-foreground">
+              <p className="mt-3 text-sm font-label text-foreground">
                 {t("No users yet")}
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -464,7 +464,7 @@ export default function AdminUsersPage() {
                 strokeWidth={1.5}
                 className="text-muted-foreground/50"
               />
-              <p className="mt-3 text-sm font-medium text-foreground">
+              <p className="mt-3 text-sm font-label text-foreground">
                 {t("No users match “{{query}}”", { query: query.trim() })}
               </p>
               <button
@@ -504,10 +504,10 @@ export default function AdminUsersPage() {
                       className="h-4 w-4 rounded-control border-border accent-foreground"
                     />
                   </th>
-                  <th className="px-5 py-3 font-medium">{t("Username")}</th>
-                  <th className="px-5 py-3 font-medium">{t("Role")}</th>
-                  <th className="px-5 py-3 font-medium">{t("Joined")}</th>
-                  <th className="px-5 py-3 font-medium text-right">
+                  <th className="px-5 py-3 font-label">{t("Username")}</th>
+                  <th className="px-5 py-3 font-label">{t("Role")}</th>
+                  <th className="px-5 py-3 font-label">{t("Joined")}</th>
+                  <th className="px-5 py-3 font-label text-right">
                     {t("Actions")}
                   </th>
                 </tr>
@@ -541,7 +541,7 @@ export default function AdminUsersPage() {
                               role={user.role}
                               size={32}
                             />
-                            <span className="min-w-0 truncate font-medium text-foreground">
+                            <span className="min-w-0 truncate font-label text-foreground">
                               {user.username}
                               {isSelf && (
                                 <span className="ml-2 text-xs font-normal text-muted-foreground">
@@ -553,7 +553,7 @@ export default function AdminUsersPage() {
                         </td>
                         <td className="px-5 py-3">
                           <span
-                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-label
                             ${
                               isAdmin
                                 ? "bg-warning-surface text-warning-foreground"
@@ -566,7 +566,7 @@ export default function AdminUsersPage() {
                             {t(accountRoleLabelKey(user.role))}
                           </span>
                           {!isAdmin && user.preset && (
-                            <span className="mt-1 block text-[11px] text-muted-foreground">
+                            <span className="mt-1 block text-size-micro text-muted-foreground">
                               {t("Preset: {{preset}}", {
                                 preset: t(
                                   user.preset === "learner"
@@ -739,7 +739,7 @@ export default function AdminUsersPage() {
                 size={32}
               />
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-foreground">
+                <p className="truncate text-sm font-label text-foreground">
                   {confirmTarget.user.username}
                 </p>
                 <p className="text-xs text-muted-foreground">
@@ -805,7 +805,7 @@ export default function AdminUsersPage() {
             className="w-full max-w-sm rounded-panel border border-border bg-card p-5 shadow-popover"
           >
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-foreground">
+              <h2 className="text-base font-strong text-foreground">
                 {t("Add user")}
               </h2>
               <button
@@ -860,7 +860,7 @@ export default function AdminUsersPage() {
                     disabled={createSubmitting}
                     aria-pressed={createPreset === preset}
                     onClick={() => setCreatePreset(preset)}
-                    className={`rounded-control px-2 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                    className={`rounded-control px-2 py-1.5 text-xs font-label transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                       createPreset === preset
                         ? "bg-card text-foreground shadow-card"
                         : "text-muted-foreground hover:text-foreground"
@@ -876,7 +876,7 @@ export default function AdminUsersPage() {
                   </button>
                 ))}
               </div>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+              <p className="mt-1.5 text-size-micro leading-relaxed text-muted-foreground">
                 {createPreset === "learner"
                   ? t(
                       "Chat and Immersive Reading only, with uploads and tools disabled until assigned.",
@@ -907,7 +907,7 @@ export default function AdminUsersPage() {
               <button
                 type="submit"
                 disabled={createSubmitting}
-                className="rounded-control bg-ink px-3 py-1.5 text-sm font-medium text-ink-foreground hover:opacity-90 disabled:opacity-40"
+                className="rounded-control bg-ink px-3 py-1.5 text-sm font-label text-ink-foreground hover:opacity-90 disabled:opacity-40"
               >
                 {createSubmitting ? t("Creating…") : t("Create")}
               </button>
@@ -929,7 +929,7 @@ export default function AdminUsersPage() {
             className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-panel border border-border bg-card p-5 shadow-popover"
           >
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-foreground">
+              <h2 className="text-base font-strong text-foreground">
                 {t("Import users")}
               </h2>
               <button
@@ -959,7 +959,7 @@ export default function AdminUsersPage() {
               />
             </label>
 
-            <p className="mb-3 text-[11px] leading-relaxed text-muted-foreground">
+            <p className="mb-3 text-size-micro leading-relaxed text-muted-foreground">
               {t("Header: username,password,preset. Only ordinary user accounts can be imported.")}
             </p>
 
@@ -969,7 +969,7 @@ export default function AdminUsersPage() {
 
             {importResult && (
               <div className="mb-4">
-                <p className="text-sm font-medium text-foreground">
+                <p className="text-sm font-label text-foreground">
                   {t("{{created}} created, {{failed}} failed", {
                     created: importResult.created_count,
                     failed: importResult.failed_count,
@@ -1011,7 +1011,7 @@ export default function AdminUsersPage() {
               <button
                 type="submit"
                 disabled={importSubmitting || !importFile}
-                className="flex items-center gap-1.5 rounded-control bg-ink px-3 py-1.5 text-sm font-medium text-ink-foreground hover:opacity-90 disabled:opacity-40"
+                className="flex items-center gap-1.5 rounded-control bg-ink px-3 py-1.5 text-sm font-label text-ink-foreground hover:opacity-90 disabled:opacity-40"
               >
                 <Upload size={14} />
                 {importSubmitting ? t("Importing…") : t("Import")}

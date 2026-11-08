@@ -41,7 +41,7 @@ export function KnowledgeSnapshot({ state }: { state: PanelState<MasteryTopicVie
       extra={
         <Link
           href="/learn/progress"
-          className="text-[13px] font-medium text-brand-text hover:underline"
+          className="text-size-compact font-label text-brand-text hover:underline"
         >
           {t("View details")}
         </Link>
@@ -72,7 +72,7 @@ export function KnowledgeSnapshot({ state }: { state: PanelState<MasteryTopicVie
                   </IconChip>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-sm font-semibold text-foreground">
+                      <span className="truncate text-sm font-strong text-foreground">
                         {topic.topic}
                       </span>
                       <Badge tone={badge.tone}>{t(badge.label)}</Badge>

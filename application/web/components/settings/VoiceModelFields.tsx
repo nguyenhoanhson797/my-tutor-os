@@ -39,7 +39,7 @@ export function VoiceModelFields({
       <div className="grid gap-4 lg:grid-cols-2">
         {service === 'tts' && (
           <div className="space-y-1.5">
-            <label htmlFor={timeoutId} className="text-xs font-medium">
+            <label htmlFor={timeoutId} className="text-xs font-label">
               {t('Request timeout (seconds)')}
             </label>
             <input
@@ -85,7 +85,7 @@ export function VoiceModelFields({
         )}
         {service === 'tts' && preset?.speed && (
           <div className="space-y-1.5">
-            <label htmlFor={speedId} className="text-xs font-medium">
+            <label htmlFor={speedId} className="text-xs font-label">
               {t('Speech speed')}
             </label>
             <input
@@ -127,7 +127,7 @@ export function VoiceModelFields({
       </div>
       {service === 'tts' && preset?.instructions && (
         <div className="space-y-1.5">
-          <label htmlFor={instructionId} className="text-xs font-medium">
+          <label htmlFor={instructionId} className="text-xs font-label">
             {t('Voice instructions')}
           </label>
           <textarea

@@ -170,14 +170,14 @@ export default function AttachmentSettingsPage() {
       />
 
       {loading && (
-        <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+        <div className="flex items-center gap-2 text-size-compact text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
           {t("Loading attachment settings...")}
         </div>
       )}
 
       {!loading && error && (
-        <div className="mb-5 rounded-card border border-destructive/30 bg-destructive-surface px-4 py-3 text-[13px] text-destructive-soft-foreground">
+        <div className="mb-5 rounded-card border border-destructive/30 bg-destructive-surface px-4 py-3 text-size-compact text-destructive-soft-foreground">
           {error}
         </div>
       )}
@@ -272,7 +272,7 @@ export default function AttachmentSettingsPage() {
             />
           </SettingSection>
 
-          <p className="mt-2 text-[11.5px] leading-relaxed text-muted-foreground">
+          <p className="mt-2 text-size-micro leading-relaxed text-muted-foreground">
             {t(
               "Note: images are sent to the model provider as-is — provider-side size limits still apply regardless of these caps.",
             )}

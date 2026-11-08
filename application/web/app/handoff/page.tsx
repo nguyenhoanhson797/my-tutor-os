@@ -54,7 +54,7 @@ function HandoffPageContent() {
       <div className="w-full max-w-sm rounded-panel border border-border bg-card p-7 shadow-card">
         <div className="flex items-center gap-2.5">
           <KeyRound size={18} className="text-brand-text" />
-          <h1 className="text-lg font-semibold text-foreground">
+          <h1 className="text-lg font-strong text-foreground">
             {t("Public device sign-in")}
           </h1>
         </div>
@@ -72,7 +72,7 @@ function HandoffPageContent() {
           >
             <label
               htmlFor="handoff-code"
-              className="block text-sm font-medium text-foreground"
+              className="block text-sm font-label text-foreground"
             >
               {t("Pairing code")}
             </label>
@@ -86,7 +86,7 @@ function HandoffPageContent() {
             />
             <button
               type="submit"
-              className="w-full rounded-control bg-primary px-3.5 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+              className="w-full rounded-control bg-primary px-3.5 py-2 text-sm font-label text-primary-foreground transition-opacity hover:opacity-90"
             >
               {t("Continue")}
             </button>

@@ -38,7 +38,7 @@ export function EmptyState({
         </div>
       ) : null}
       <div>
-        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+        <h3 className="text-sm font-strong text-foreground">{title}</h3>
         {description ? (
           <p className="mt-1 max-w-sm text-sm leading-5 text-muted-foreground">
             {description}

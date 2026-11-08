@@ -38,7 +38,7 @@ export function FlashcardsEditor({
         {cards.map((card, index) => (
           <li key={card.id} className="rounded-card border border-border p-3">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-medium text-muted-foreground">
+              <span className="text-xs font-label text-muted-foreground">
                 {t("Card {{index}}", { index: index + 1 })}
               </span>
               <div className="flex gap-1">

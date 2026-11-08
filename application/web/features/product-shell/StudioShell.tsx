@@ -149,7 +149,7 @@ export function StudioShell({
                 <li className="min-w-0 truncate">
                   <Link
                     href={`${base}/course`}
-                    className="text-[15px] font-semibold text-foreground hover:text-brand-text"
+                    className="text-size-base font-strong text-foreground hover:text-brand-text"
                   >
                     {courseTitle}
                   </Link>
@@ -191,8 +191,8 @@ export function StudioShell({
                     aria-current={active ? "page" : undefined}
                     className={
                       active
-                        ? "inline-flex shrink-0 items-center border-b-2 border-brand-text px-3 text-sm font-semibold text-brand-text"
-                        : "inline-flex shrink-0 items-center border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                        ? "inline-flex shrink-0 items-center border-b-2 border-brand-text px-3 text-sm font-strong text-brand-text"
+                        : "inline-flex shrink-0 items-center border-b-2 border-transparent px-3 text-sm font-label text-muted-foreground transition-colors hover:text-foreground"
                     }
                   >
                     {t(tab.label)}

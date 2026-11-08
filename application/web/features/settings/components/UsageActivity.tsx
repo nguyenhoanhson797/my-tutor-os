@@ -56,7 +56,7 @@ export default function UsageActivity({
       aria-label={t('Usage activity')}
     >
       <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-medium">{t('Usage activity')}</h2>
+        <h2 className="text-sm font-label">{t('Usage activity')}</h2>
         <span className="text-xs text-muted-foreground">
           {t('{{days}} active days · {{turns}} activities', {
             days: activeDays,
@@ -66,7 +66,7 @@ export default function UsageActivity({
       </div>
       <div className="overflow-x-auto pb-2" ref={grid}>
         <div style={{ minWidth: weeks.length * 14 + 28 }}>
-          <div className="relative ml-7 mb-2 h-4 text-[10px] text-muted-foreground">
+          <div className="relative ml-7 mb-2 h-4 text-size-micro text-muted-foreground">
             {months.map(month => (
               <span key={month.label} className="absolute" style={{ left: month.week * 14 }}>
                 {month.label}
@@ -75,7 +75,7 @@ export default function UsageActivity({
           </div>
           <div className="flex gap-2">
             <div
-              className="grid w-5 shrink-0 grid-rows-7 gap-[3px] text-[9px] leading-[11px] text-muted-foreground"
+              className="grid w-5 shrink-0 grid-rows-7 gap-[3px] text-size-micro leading-[11px] text-muted-foreground"
               aria-hidden="true"
             >
               {Array.from({ length: 7 }, (_, i) => (
@@ -149,7 +149,7 @@ export default function UsageActivity({
           </div>
         </div>
       </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[10px] text-muted-foreground">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-size-micro text-muted-foreground">
         <p className="min-h-4" aria-live="polite">
           {selected ? dayLabel(selected) : t('Daily activity')}
         </p>

@@ -70,21 +70,21 @@ export function MarketCreator({ creatorId }: { creatorId: string }) {
   if (status === "signin") {
     return (
       <div className="mx-auto max-w-3xl py-12 text-center">
-        <h1 className="text-2xl font-semibold text-foreground">{t("Sign in to view this creator.")}</h1>
+        <h1 className="text-2xl font-strong text-foreground">{t("Sign in to view this creator.")}</h1>
       </div>
     );
   }
   if (status === "missing") {
     return (
       <div className="mx-auto max-w-3xl py-12 text-center">
-        <h1 className="text-2xl font-semibold text-foreground">{t("This creator is not available.")}</h1>
+        <h1 className="text-2xl font-strong text-foreground">{t("This creator is not available.")}</h1>
       </div>
     );
   }
   if (status === "error") {
     return (
       <div className="mx-auto max-w-3xl space-y-4 py-12 text-center">
-        <h1 className="text-2xl font-semibold text-foreground">{t("This creator could not be loaded.")}</h1>
+        <h1 className="text-2xl font-strong text-foreground">{t("This creator could not be loaded.")}</h1>
         <p className="text-sm text-muted-foreground">
           {t("The creator service is temporarily unavailable. Try again in a moment.")}
         </p>
@@ -101,14 +101,14 @@ export function MarketCreator({ creatorId }: { creatorId: string }) {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
       <header className="flex items-center gap-4">
-        <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-info-surface text-lg font-bold uppercase text-info-foreground">
+        <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-info-surface text-lg font-heading uppercase text-info-foreground">
           {result.creator.display_name.slice(0, 1)}
         </span>
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="text-xs font-strong uppercase tracking-wide text-muted-foreground">
             {t("Creator")}
           </p>
-          <h1 className="truncate text-[28px] font-extrabold tracking-tight text-foreground">
+          <h1 className="truncate text-size-3xl font-heading tracking-tight text-foreground">
             {result.creator.display_name}
           </h1>
           <p className="text-sm text-muted-foreground">

@@ -74,7 +74,7 @@ export function SingleChoiceEditor({
         onChange={prompt => update({ ...data, prompt })}
       />
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">{t("Answer options")}</legend>
+        <legend className="text-sm font-label">{t("Answer options")}</legend>
         {data.options.map((option, index) => (
           <div key={option.id} className="flex items-end gap-2">
             <Radio
@@ -151,7 +151,7 @@ export function MultipleChoiceEditor({
         onChange={prompt => update({ ...data, prompt })}
       />
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">{t("Answer options")}</legend>
+        <legend className="text-sm font-label">{t("Answer options")}</legend>
         {data.options.map((option, index) => (
           <div key={option.id} className="flex items-end gap-2">
             <Checkbox
@@ -242,7 +242,7 @@ export function TrueFalseEditor({
         onChange={prompt => update({ ...data, prompt })}
       />
       <fieldset>
-        <legend className="text-sm font-medium">{t("Correct answer")}</legend>
+        <legend className="text-sm font-label">{t("Correct answer")}</legend>
         <Radio.Group
           value={data.answer.value ? "true" : "false"}
           onChange={event =>
@@ -279,7 +279,7 @@ export function FillBlankEditor({
         onChange={prompt => update({ ...data, prompt })}
       />
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">{t("Accepted answers")}</legend>
+        <legend className="text-sm font-label">{t("Accepted answers")}</legend>
         {data.answer.accepted.map((value, index) => (
           <div key={index} className="flex items-end gap-2">
             <div className="flex-1">

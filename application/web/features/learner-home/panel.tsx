@@ -36,7 +36,7 @@ export function HomePanel({
   return (
     <Card className={`p-5 ${className}`}>
       <div className="mb-3.5 flex items-center justify-between gap-2">
-        <h2 className="flex min-w-0 flex-1 items-center gap-2 text-[15px] font-bold text-foreground">
+        <h2 className="flex min-w-0 flex-1 items-center gap-2 text-size-base font-heading text-foreground">
           {icon ? (
             <span aria-hidden="true" className={ICON_TONE[iconTone]}>
               {icon}

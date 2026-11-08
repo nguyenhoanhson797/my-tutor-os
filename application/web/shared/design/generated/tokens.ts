@@ -3310,6 +3310,11 @@ export const SHARED_TOKENS = {
         "16px",
         "0"
       ],
+      "compact": [
+        "13px",
+        "18px",
+        "0"
+      ],
       "sm": [
         "14px",
         "20px",

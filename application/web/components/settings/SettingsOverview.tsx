@@ -124,8 +124,8 @@ export default function SettingsOverview() {
             className="group flex items-center justify-between gap-5 border-b border-border/50 py-4 last:border-0 rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
           >
             <div>
-              <div className="text-[14px] font-medium">{item.title}</div>
-              <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+              <div className="text-size-sm font-label">{item.title}</div>
+              <p className="mt-1 text-size-compact leading-relaxed text-muted-foreground">
                 {item.description}
               </p>
             </div>
@@ -144,8 +144,8 @@ export default function SettingsOverview() {
         ].map(item => (
           <Link key={item.href} href={item.href} className="flex items-center justify-between gap-5 border-b border-border/50 py-4 last:border-0 rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
             <div>
-              <div className="text-[14px] font-medium">{item.title}</div>
-              <p className="mt-1 text-[13px] text-muted-foreground">{item.description}</p>
+              <div className="text-size-sm font-label">{item.title}</div>
+              <p className="mt-1 text-size-compact text-muted-foreground">{item.description}</p>
             </div>
             <ArrowRight size={17} className="shrink-0 text-muted-foreground" />
           </Link>

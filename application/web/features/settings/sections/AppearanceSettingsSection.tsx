@@ -151,10 +151,10 @@ export default function AppearanceSettingsPage() {
         )}
       >
         <div className="border-t border-border/50 py-3.5 first:border-t-0">
-          <div className="text-[13.5px] font-medium text-foreground">
+          <div className="text-size-compact font-label text-foreground">
             {t("Preview")}
           </div>
-          <p className="mb-3 mt-1 text-[12px] leading-relaxed text-muted-foreground">
+          <p className="mb-3 mt-1 text-size-xs leading-relaxed text-muted-foreground">
             {t("Updates live as you change the settings below.")}
           </p>
           <RichCodeBlockPreview

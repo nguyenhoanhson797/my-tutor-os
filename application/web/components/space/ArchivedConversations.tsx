@@ -58,7 +58,7 @@ export default function ArchivedConversations({
 
   if (archiveCount(buckets) === 0) {
     return (
-      <p className="px-2 py-6 text-center text-[12.5px] text-muted-foreground">
+      <p className="px-2 py-6 text-center text-size-xs text-muted-foreground">
         {t("Nothing is archived yet.")}
       </p>
     );
@@ -80,13 +80,13 @@ export default function ArchivedConversations({
 
         >
           <div
-            className={`truncate text-[13px] font-medium text-foreground ${
+            className={`truncate text-size-compact font-label text-foreground ${
               isPlaceholderSessionTitle(session.title) ? "italic" : ""
             }`}
           >
             {displaySessionTitle(session.title, placeholder)}
           </div>
-          <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
+          <p className="mt-0.5 truncate text-size-micro text-muted-foreground">
             {[
               row.container,
               formatRelativeTime(session.updated_at, i18n.language),
@@ -116,7 +116,7 @@ export default function ArchivedConversations({
           type="button"
           onClick={() => onRestore(session.session_id)}
           disabled={disabled || busy}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-control border border-border px-2.5 py-1.5 text-[12px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-control border border-border px-2.5 py-1.5 text-size-xs font-label text-foreground transition-colors hover:bg-muted disabled:opacity-50"
         >
           {busy ? (
             <Loader2 size={13} className="animate-spin" />
@@ -137,7 +137,7 @@ export default function ArchivedConversations({
   ) =>
     rows.length > 0 ? (
       <div key={key} className="mt-5 first:mt-0">
-        <div className="flex items-center gap-1.5 px-1 pb-1.5 text-[12px] font-medium text-muted-foreground">
+        <div className="flex items-center gap-1.5 px-1 pb-1.5 text-size-xs font-label text-muted-foreground">
           <Icon size={13} strokeWidth={1.8} className="shrink-0" />
           <span className="min-w-0 truncate">{label}</span>
           <span className="tabular-nums opacity-60">{rows.length}</span>
@@ -150,7 +150,7 @@ export default function ArchivedConversations({
 
   return (
     <div className="px-1 py-1">
-      <p className="mb-4 px-1 text-[12px] leading-relaxed text-muted-foreground">
+      <p className="mb-4 px-1 text-size-xs leading-relaxed text-muted-foreground">
         {t(
           "Archiving a conversation only clears it out of the sidebar — nothing is deleted. Restore one here and it goes back where it was.",
         )}

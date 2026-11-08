@@ -38,11 +38,11 @@ export function ReviewForm({ listingId, onSubmitted, onError, submit }: ReviewFo
 
   return (
     <section aria-labelledby="market-review-form-heading" className="space-y-3 rounded-card border border-border bg-card p-4">
-      <h3 id="market-review-form-heading" className="text-base font-semibold text-foreground">
+      <h3 id="market-review-form-heading" className="text-base font-strong text-foreground">
         {t("Write a review")}
       </h3>
       <div>
-        <span className="block text-sm font-medium text-foreground">{t("Your rating")}</span>
+        <span className="block text-sm font-label text-foreground">{t("Your rating")}</span>
         <div className="flex items-center gap-3">
           <Rate
             value={rating}
@@ -56,7 +56,7 @@ export function ReviewForm({ listingId, onSubmitted, onError, submit }: ReviewFo
           </span>
         </div>
       </div>
-      <label htmlFor="market-review-text" className="block text-sm font-medium text-foreground">
+      <label htmlFor="market-review-text" className="block text-sm font-label text-foreground">
         {t("Review")}
       </label>
       <Input.TextArea
@@ -114,11 +114,11 @@ export function ReportForm({ listingId, onError, submit }: ReportFormProps) {
 
   return (
     <section aria-labelledby="market-report-heading" className="space-y-3 rounded-card border border-border bg-card p-4">
-      <h2 id="market-report-heading" className="text-base font-semibold text-foreground">
+      <h2 id="market-report-heading" className="text-base font-strong text-foreground">
         {t("Report this course")}
       </h2>
       <fieldset>
-        <legend className="block text-sm font-medium text-foreground">{t("Reason")}</legend>
+        <legend className="block text-sm font-label text-foreground">{t("Reason")}</legend>
         <Radio.Group
           value={reason}
           onChange={event => setReason(String(event.target.value))}
@@ -126,7 +126,7 @@ export function ReportForm({ listingId, onError, submit }: ReportFormProps) {
           className="!mt-2 !flex !flex-wrap !gap-x-4 !gap-y-1"
         />
       </fieldset>
-      <label htmlFor="market-report-description" className="block text-sm font-medium text-foreground">
+      <label htmlFor="market-report-description" className="block text-sm font-label text-foreground">
         {t("Description")}
       </label>
       <Input.TextArea

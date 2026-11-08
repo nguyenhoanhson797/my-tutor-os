@@ -42,7 +42,7 @@ export function SettingsLoadStatusBanner() {
     >
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        <p className="font-medium">{t("Settings are not available on this deployment yet.")}</p>
+        <p className="font-label">{t("Settings are not available on this deployment yet.")}</p>
         <p className="mt-1 text-xs leading-5 opacity-90">
           {t("The settings service did not respond. Preferences changed here may not be saved.")}
         </p>

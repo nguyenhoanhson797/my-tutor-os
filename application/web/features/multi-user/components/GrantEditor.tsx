@@ -66,7 +66,7 @@ function grantFingerprint(grant: GrantPayload): string {
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+    <h3 className="mb-2 text-xs font-strong uppercase tracking-wide text-muted-foreground">
       {children}
     </h3>
   );
@@ -97,7 +97,7 @@ function CheckRow({
       <span className="min-w-0">
         <span className="block truncate">{label}</span>
         {description ? (
-          <span className="block truncate text-[11px] text-muted-foreground">
+          <span className="block truncate text-size-micro text-muted-foreground">
             {description}
           </span>
         ) : null}
@@ -127,7 +127,7 @@ function ModeSwitch({
 }) {
   const { t } = useTranslation();
   const base =
-    "rounded-control px-2 py-0.5 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45";
+    "rounded-control px-2 py-0.5 text-size-micro font-label transition-colors disabled:cursor-not-allowed disabled:opacity-45";
   return (
     <div className="mb-2 inline-flex gap-1 rounded-control bg-muted/50 p-0.5">
       <button
@@ -441,14 +441,14 @@ export function GrantEditor({
         <div className="shrink-0 border-b border-border px-5 py-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-foreground">
+              <h2 className="text-sm font-strong text-foreground">
                 {t("Assign access")}
               </h2>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {t("Admin resources stay linked server-side; users only receive allowed access.")}
               </p>
             </div>
-            <div className="flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
+            <div className="flex flex-wrap gap-1.5 text-size-micro text-muted-foreground">
               <span className="rounded-full bg-muted/60 px-2 py-1">
                 {t("{{count}} models", { count: selectedModelCount })}
               </span>
@@ -492,7 +492,7 @@ export function GrantEditor({
                 {grant.learning_policy && (
                   <div className="mt-3 grid gap-3 sm:grid-cols-3">
                     <label className="text-xs text-foreground">
-                      <span className="mb-1 block text-[11px] text-muted-foreground">
+                      <span className="mb-1 block text-size-micro text-muted-foreground">
                         {t("Age band")}
                       </span>
                       <select
@@ -513,7 +513,7 @@ export function GrantEditor({
                       </select>
                     </label>
                     <label className="text-xs text-foreground">
-                      <span className="mb-1 block text-[11px] text-muted-foreground">
+                      <span className="mb-1 block text-size-micro text-muted-foreground">
                         {t("Persona")}
                       </span>
                       <select
@@ -525,7 +525,7 @@ export function GrantEditor({
                       </select>
                     </label>
                     <div className="text-xs">
-                      <span className="mb-1 block text-[11px] text-muted-foreground">
+                      <span className="mb-1 block text-size-micro text-muted-foreground">
                         {t("Modes")}
                       </span>
                       <div className="flex h-8 items-center gap-1.5">
@@ -538,7 +538,7 @@ export function GrantEditor({
                     </div>
                     <div className="grid gap-3 sm:col-span-3 lg:grid-cols-2">
                       <div>
-                        <div className="mb-1 text-[11px] text-muted-foreground">
+                        <div className="mb-1 text-size-micro text-muted-foreground">
                           {t("Assigned reading materials")}
                         </div>
                         <div className="grid gap-1 sm:grid-cols-2">
@@ -561,7 +561,7 @@ export function GrantEditor({
                             ),
                           )}
                           {(resources?.reading_materials ?? []).length === 0 ? (
-                            <p className="text-[11px] leading-relaxed text-muted-foreground">
+                            <p className="text-size-micro leading-relaxed text-muted-foreground">
                               {t(
                                 "Upload books in Reading before assigning them.",
                               )}
@@ -584,7 +584,7 @@ export function GrantEditor({
                         </label>
                       </div>
                       <div>
-                        <div className="mb-1 text-[11px] text-muted-foreground">
+                        <div className="mb-1 text-size-micro text-muted-foreground">
                           {t("Reading extensions")}
                         </div>
                         <div className="grid gap-1 sm:grid-cols-2">
@@ -680,7 +680,7 @@ export function GrantEditor({
               <SectionTitle>{t("Partners")}</SectionTitle>
               <div className="space-y-1.5 text-xs">
                 {(resources?.partners || []).length === 0 ? (
-                  <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">
+                  <p className="px-1 text-size-micro leading-relaxed text-muted-foreground">
                     {t("No partners yet. Create one under Partners to assign it.")}
                   </p>
                 ) : (
@@ -746,7 +746,7 @@ export function GrantEditor({
                 onCustom={() => setToolList("mcp_tools", [])}
               />
               {grant.mcp_tools === null ? (
-                <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">
+                <p className="px-1 text-size-micro leading-relaxed text-muted-foreground">
                   {t("MCP tools proxy host-side capabilities, so they stay denied by default. Switch to Custom to assign specific services.")}
                 </p>
               ) : null}
@@ -768,7 +768,7 @@ export function GrantEditor({
                             ),
                           )
                         }
-                        className="rounded-control px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground disabled:opacity-50"
+                        className="rounded-control px-1.5 py-0.5 text-size-micro text-muted-foreground hover:text-foreground disabled:opacity-50"
                       >
                         {t("All")}
                       </button>
@@ -776,7 +776,7 @@ export function GrantEditor({
                         type="button"
                         disabled={controlsDisabled}
                         onClick={() => setToolList("mcp_tools", [])}
-                        className="rounded-control px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground disabled:opacity-50"
+                        className="rounded-control px-1.5 py-0.5 text-size-micro text-muted-foreground hover:text-foreground disabled:opacity-50"
                       >
                         {t("None")}
                       </button>
@@ -840,7 +840,7 @@ export function GrantEditor({
           <button
             onClick={save}
             disabled={controlsDisabled || !dirty}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-control bg-ink px-3 py-1.5 text-xs font-medium text-ink-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-control bg-ink px-3 py-1.5 text-xs font-label text-ink-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
           >
             {saving ? (
               <Loader2 className="h-3 w-3 animate-spin" />

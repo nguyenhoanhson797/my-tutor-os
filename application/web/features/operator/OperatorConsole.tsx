@@ -126,7 +126,7 @@ export function OperatorConsole() {
   if (!allowed || denied) {
     return (
       <div className="mx-auto max-w-3xl space-y-2 py-16 text-center">
-        <h1 className="text-2xl font-semibold text-foreground">{t("Page not found")}</h1>
+        <h1 className="text-2xl font-strong text-foreground">{t("Page not found")}</h1>
         <p className="text-sm text-muted-foreground">
           {t("The page you are looking for does not exist.")}
         </p>
@@ -136,7 +136,7 @@ export function OperatorConsole() {
 
   const reportsPanel = (
     <section aria-labelledby="operator-reports-heading" className="space-y-3">
-      <h2 id="operator-reports-heading" className="text-lg font-semibold text-foreground">
+      <h2 id="operator-reports-heading" className="text-lg font-strong text-foreground">
         {t("Open reports")}
       </h2>
       <p className="text-sm text-muted-foreground">
@@ -146,7 +146,7 @@ export function OperatorConsole() {
         <ul className="space-y-3">
           {reports.map(report => (
             <li key={report.id} className="rounded-card border border-border bg-card p-4">
-              <p className="text-sm font-medium text-foreground">
+              <p className="text-sm font-label text-foreground">
                 {t(REPORT_REASON_LABELS[report.reason] ?? "Other")}
               </p>
               <p className="mt-1 text-sm text-muted-foreground">{report.description}</p>
@@ -181,7 +181,7 @@ export function OperatorConsole() {
 
   const listingsPanel = (
     <section aria-labelledby="operator-listings-heading" className="space-y-3">
-      <h2 id="operator-listings-heading" className="text-lg font-semibold text-foreground">
+      <h2 id="operator-listings-heading" className="text-lg font-strong text-foreground">
         {t("Listings")}
       </h2>
       <Segmented
@@ -195,7 +195,7 @@ export function OperatorConsole() {
           {listings.map(item => (
             <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-card p-4">
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-foreground">{item.title}</p>
+                <p className="truncate text-sm font-strong text-foreground">{item.title}</p>
                 <p className="text-xs text-muted-foreground">
                   {t("Listing state: {{state}}", { state: t(item.state.charAt(0).toUpperCase() + item.state.slice(1)) })}
                 </p>
@@ -229,14 +229,14 @@ export function OperatorConsole() {
 
   const appealsPanel = (
     <section aria-labelledby="operator-appeals-heading" className="space-y-3">
-      <h2 id="operator-appeals-heading" className="text-lg font-semibold text-foreground">
+      <h2 id="operator-appeals-heading" className="text-lg font-strong text-foreground">
         {t("Pending appeals")}
       </h2>
       {appeals.length ? (
         <ul className="space-y-3">
           {appeals.map(item => (
             <li key={item.id} className="rounded-card border border-border bg-card p-4">
-              <p className="truncate text-sm font-semibold text-foreground">{item.title}</p>
+              <p className="truncate text-sm font-strong text-foreground">{item.title}</p>
               <p className="text-xs text-muted-foreground">
                 {t("Listing: {{id}}", { id: item.id })}
               </p>
@@ -268,7 +268,7 @@ export function OperatorConsole() {
 
   const auditPanel = (
     <section aria-labelledby="operator-audit-heading" className="space-y-3">
-      <h2 id="operator-audit-heading" className="text-lg font-semibold text-foreground">
+      <h2 id="operator-audit-heading" className="text-lg font-strong text-foreground">
         {t("Moderation audit")}
       </h2>
       {audit.length ? (
@@ -299,7 +299,7 @@ export function OperatorConsole() {
     <div className="mx-auto max-w-5xl space-y-4">
       <header className="space-y-1">
         <p className="text-sm text-muted-foreground">{t("Operator")}</p>
-        <h1 className="text-2xl font-semibold text-foreground">{t("Moderation")}</h1>
+        <h1 className="text-2xl font-strong text-foreground">{t("Moderation")}</h1>
         <p className="text-sm text-muted-foreground">
           {t("Review reports, take down or restore listings, and decide appeals.")}
         </p>
@@ -331,7 +331,7 @@ export function OperatorConsole() {
           </Button>,
         ]}
       >
-        <label htmlFor="operator-decision-reason" className="block text-sm font-medium text-foreground">
+        <label htmlFor="operator-decision-reason" className="block text-sm font-label text-foreground">
           {t("Reason (required)")}
         </label>
         <Input.TextArea

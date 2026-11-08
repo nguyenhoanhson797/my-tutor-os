@@ -73,7 +73,7 @@ export function LearnerProfileEditor({ username }: { username: string }) {
     <div className="border-t border-border bg-canvas/40 px-5 py-4">
       <div className="mb-3 flex items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-medium text-foreground">
+          <h3 className="text-sm font-label text-foreground">
             {t("Learner Profile")}
           </h3>
           <p className="text-xs text-muted-foreground">

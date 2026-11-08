@@ -190,14 +190,14 @@ function Preview({ service, profile, model }: Props) {
       className={`space-y-4 p-4 ${subPanelClass}`}
     >
       <div>
-        <h4 className="text-sm font-medium">{t(`settings.servicePreview.title.${service}`)}</h4>
+        <h4 className="text-sm font-label">{t(`settings.servicePreview.title.${service}`)}</h4>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
           {t(`settings.servicePreview.description.${service}`)}
         </p>
       </div>
       {service === 'stt' ? (
         <div className="space-y-3">
-          <label className="block space-y-2 text-xs font-medium">
+          <label className="block space-y-2 text-xs font-label">
             <span>{t('settings.servicePreview.audio')}</span>
             <input
               type="file"
@@ -232,7 +232,7 @@ function Preview({ service, profile, model }: Props) {
           )}
         </div>
       ) : (
-        <label className="block space-y-2 text-xs font-medium">
+        <label className="block space-y-2 text-xs font-label">
           <span>
             {t(
               service === 'search'
@@ -308,12 +308,12 @@ function Preview({ service, profile, model }: Props) {
                   href={safeLink(row.url)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="break-words font-medium underline underline-offset-4"
+                  className="break-words font-label underline underline-offset-4"
                 >
                   {row.title || row.url}
                 </a>
               ) : (
-                <p className="font-medium">{row.title}</p>
+                <p className="font-label">{row.title}</p>
               )}
               <p className="break-words leading-relaxed text-muted-foreground">
                 {row.snippet}

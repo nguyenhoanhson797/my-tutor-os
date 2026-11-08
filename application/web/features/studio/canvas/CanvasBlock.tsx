@@ -207,7 +207,7 @@ export function CanvasBlock({
               <button
                 type="button"
                 aria-label={t("Add block after")}
-                className="flex h-7 items-center gap-1 rounded-control px-2 text-xs font-semibold text-ink-foreground/90 hover:bg-ink-foreground/10"
+                className="flex h-7 items-center gap-1 rounded-control px-2 text-xs font-strong text-ink-foreground/90 hover:bg-ink-foreground/10"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 {t("Add block")}
@@ -221,7 +221,7 @@ export function CanvasBlock({
             <button
               type="button"
               aria-label={t("Block style")}
-              className="flex h-7 items-center gap-1 rounded-control px-2 text-xs font-semibold text-ink-foreground/90 hover:bg-ink-foreground/10"
+              className="flex h-7 items-center gap-1 rounded-control px-2 text-xs font-strong text-ink-foreground/90 hover:bg-ink-foreground/10"
             >
               <Palette className="h-3.5 w-3.5" aria-hidden="true" />
               {t("Style")}

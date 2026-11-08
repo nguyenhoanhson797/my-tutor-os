@@ -129,7 +129,7 @@ export function CourseCard({
             )}
           </div>
           {hasRating ? (
-            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-foreground">
+            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-label text-foreground">
               <Star
                 size={13}
                 aria-hidden="true"
@@ -143,19 +143,19 @@ export function CourseCard({
           ) : null}
         </div>
 
-        <h2 className="line-clamp-2 text-[15px] font-bold leading-5 text-foreground" title={listing.title}>
+        <h2 className="line-clamp-2 text-size-base font-heading leading-5 text-foreground" title={listing.title}>
           <Link href={coursePath(listing.id)} className="hover:underline">
             {listing.title}
           </Link>
         </h2>
 
         {listing.description ? (
-          <p className="line-clamp-2 text-[13px] leading-5 text-muted-foreground">
+          <p className="line-clamp-2 text-size-compact leading-5 text-muted-foreground">
             {listing.description}
           </p>
         ) : null}
 
-        <dl className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+        <dl className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-size-micro text-muted-foreground">
           <div className="flex items-center gap-1">
             <Layers size={13} aria-hidden="true" />
             <dt className="sr-only">{t("Modules")}</dt>
@@ -184,7 +184,7 @@ export function CourseCard({
 
         <div className="mt-auto flex items-center justify-between gap-2 pt-2">
           {hasRating ? (
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-size-micro text-muted-foreground">
               {countText(listing.rating_count, "{{count}} review", "{{count}} reviews")}
             </span>
           ) : null}

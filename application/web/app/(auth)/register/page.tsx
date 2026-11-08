@@ -81,7 +81,7 @@ export default function RegisterPage() {
           <div>
             <label
               htmlFor="username"
-              className="block text-sm font-medium text-foreground mb-1.5"
+              className="block text-sm font-label text-foreground mb-1.5"
             >
               {t("Email or username")}
             </label>
@@ -105,7 +105,7 @@ export default function RegisterPage() {
           <div>
             <label
               htmlFor="password"
-              className="block text-sm font-medium text-foreground mb-1.5"
+              className="block text-sm font-label text-foreground mb-1.5"
             >
               {t("Password")}
             </label>
@@ -132,7 +132,7 @@ export default function RegisterPage() {
           <div>
             <label
               htmlFor="confirmPassword"
-              className="block text-sm font-medium text-foreground mb-1.5"
+              className="block text-sm font-label text-foreground mb-1.5"
             >
               {t("Confirm password")}
             </label>
@@ -163,7 +163,7 @@ export default function RegisterPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 px-4 rounded-control font-medium text-sm
+            className="w-full py-2.5 px-4 rounded-control font-label text-sm
                        bg-primary text-primary-foreground
                        hover:opacity-90 active:opacity-80
                        disabled:opacity-50 disabled:cursor-not-allowed
@@ -178,7 +178,7 @@ export default function RegisterPage() {
         {t("Already have an account?")}{" "}
         <Link
           href="/login"
-          className="text-brand-text hover:underline font-medium"
+          className="text-brand-text hover:underline font-label"
         >
           {t("Sign in")}
         </Link>

@@ -85,14 +85,14 @@ export function CreateCourseDialog({
           className="flex w-full flex-col gap-3"
         >
           <Radio value="blank" className="!items-start">
-            <span className="block font-medium">{t("Blank course")}</span>
+            <span className="block font-label">{t("Blank course")}</span>
             <span className="block text-xs text-muted-foreground">
               {t("Start from an empty outline and build it yourself.")}
             </span>
           </Radio>
           {agentAvailable ? (
             <Radio value="ai" className="!items-start">
-              <span className="block font-medium">{t("Create with AI")}</span>
+              <span className="block font-label">{t("Create with AI")}</span>
               <span className="block text-xs text-muted-foreground">
                 {t("Start a blank draft and open the builder with the agent panel.")}
               </span>

@@ -160,7 +160,7 @@ export function OutlineItem({
                   setEditing(false);
                 }
               }}
-              className="w-full rounded-control border border-border bg-card px-1.5 py-0.5 text-sm font-semibold"
+              className="w-full rounded-control border border-border bg-card px-1.5 py-0.5 text-sm font-strong"
             />
           ) : (
             <button
@@ -169,7 +169,7 @@ export function OutlineItem({
                 setTitle(module.title);
                 setEditing(true);
               }}
-              className="block w-full truncate text-left text-sm font-semibold text-foreground"
+              className="block w-full truncate text-left text-sm font-strong text-foreground"
             >
               {module.title}
             </button>
@@ -381,7 +381,7 @@ function LessonItem({
                 setEditing(true);
               }}
               className={`block w-full truncate text-left text-sm ${
-                selected ? "font-medium text-brand-soft-foreground" : "text-foreground"
+                selected ? "font-label text-brand-soft-foreground" : "text-foreground"
               }`}
             >
               {lesson.title}

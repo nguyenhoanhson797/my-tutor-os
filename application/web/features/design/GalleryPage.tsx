@@ -91,7 +91,7 @@ function ThemeFrame({ id, mode, label }: { id: string; mode: ResolvedMode; label
         style={{ ...vars, colorScheme: mode } as CSSProperties}
         className="space-y-3 rounded-card border-panel bg-canvas bg-page-pattern bg-pattern p-4 font-body text-foreground shadow-card"
       >
-        <p className="text-sm font-bold text-foreground">
+        <p className="text-sm font-heading text-foreground">
           {themeLabel(t, definition.label)} · {mode === "dark" ? t("Dark") : t("Light")}
         </p>
         <div className="flex flex-wrap gap-2">
@@ -104,9 +104,9 @@ function ThemeFrame({ id, mode, label }: { id: string; mode: ResolvedMode; label
           </Button>
         </div>
         <Card className="space-y-2 p-3">
-          <p className="text-sm font-semibold text-foreground">{t("Card")}</p>
+          <p className="text-sm font-strong text-foreground">{t("Card")}</p>
           <p className="text-xs text-muted-foreground">{t("Muted text")}</p>
-          <p className="text-xs font-semibold text-brand-text">{t("Brand text")}</p>
+          <p className="text-xs font-strong text-brand-text">{t("Brand text")}</p>
         </Card>
         <div className="flex flex-wrap gap-2">
           <Badge tone="success">{t("Success")}</Badge>
@@ -165,10 +165,10 @@ export function DesignGalleryPage() {
   return (
     <main className="mx-auto w-full max-w-6xl space-y-8">
       <header>
-        <p className="text-xs font-semibold uppercase tracking-wide text-brand-text">
+        <p className="text-xs font-strong uppercase tracking-wide text-brand-text">
           Internal · design system
         </p>
-        <h1 className="mt-2 text-[32px] font-extrabold tracking-tight text-foreground">
+        <h1 className="mt-2 text-size-3xl font-heading tracking-tight text-foreground">
           Component gallery
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
@@ -179,7 +179,7 @@ export function DesignGalleryPage() {
       </header>
 
       <section aria-labelledby="design-themes" className="space-y-3">
-        <h2 id="design-themes" className="text-lg font-bold text-foreground">
+        <h2 id="design-themes" className="text-lg font-heading text-foreground">
           {t("Themes")}
         </h2>
         <p className="text-sm text-muted-foreground">
@@ -205,7 +205,7 @@ export function DesignGalleryPage() {
       </section>
 
       <section aria-labelledby="design-theme-preview" className="space-y-3">
-        <h2 id="design-theme-preview" className="text-lg font-bold text-foreground">
+        <h2 id="design-theme-preview" className="text-lg font-heading text-foreground">
           {t("Preview theme JSON")}
         </h2>
         <p className="text-sm text-muted-foreground">
@@ -214,7 +214,7 @@ export function DesignGalleryPage() {
           )}
         </p>
         <div className="space-y-2">
-          <label htmlFor="design-theme-json" className="text-sm font-semibold text-foreground">
+          <label htmlFor="design-theme-json" className="text-sm font-strong text-foreground">
             {t("Theme JSON")}
           </label>
           <textarea
@@ -234,7 +234,7 @@ export function DesignGalleryPage() {
             data-testid="theme-preview-errors"
             className="space-y-1 rounded-control bg-[color:var(--color-danger-soft)] p-3 text-sm text-[color:var(--color-danger-soft-foreground)]"
           >
-            <p className="font-semibold">{t("The theme was not previewed. Fix these errors:")}</p>
+            <p className="font-strong">{t("The theme was not previewed. Fix these errors:")}</p>
             <ul className="list-disc space-y-0.5 pl-5">
               {errors.map((error, index) => (
                 <li key={`${index}-${error}`}>{error}</li>
@@ -258,7 +258,7 @@ export function DesignGalleryPage() {
       </section>
 
       <section aria-labelledby="design-palette" className="space-y-3">
-        <h2 id="design-palette" className="flex items-center gap-2 text-lg font-bold text-foreground">
+        <h2 id="design-palette" className="flex items-center gap-2 text-lg font-heading text-foreground">
           <Palette size={18} aria-hidden="true" /> Palette
         </h2>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
@@ -266,8 +266,8 @@ export function DesignGalleryPage() {
             <div key={role} className="overflow-hidden rounded-control border border-border bg-card">
               <div className="h-14 w-full" style={{ background: theme.roles[role] }} />
               <div className="p-2">
-                <p className="text-xs font-semibold text-foreground">{role}</p>
-                <p className="text-[11px] uppercase text-muted-foreground">{theme.roles[role]}</p>
+                <p className="text-xs font-strong text-foreground">{role}</p>
+                <p className="text-size-micro uppercase text-muted-foreground">{theme.roles[role]}</p>
               </div>
             </div>
           ))}
@@ -275,7 +275,7 @@ export function DesignGalleryPage() {
       </section>
 
       <section aria-labelledby="design-buttons" className="space-y-3">
-        <h2 id="design-buttons" className="flex items-center gap-2 text-lg font-bold text-foreground">
+        <h2 id="design-buttons" className="flex items-center gap-2 text-lg font-heading text-foreground">
           <Type size={18} aria-hidden="true" /> Buttons
         </h2>
         <Card className="space-y-4 p-4">
@@ -297,7 +297,7 @@ export function DesignGalleryPage() {
       </section>
 
       <section aria-labelledby="design-status" className="space-y-3">
-        <h2 id="design-status" className="text-lg font-bold text-foreground">
+        <h2 id="design-status" className="text-lg font-heading text-foreground">
           Status & surfaces
         </h2>
         <div className="flex flex-wrap gap-2">
@@ -328,7 +328,7 @@ export function DesignGalleryPage() {
       </section>
 
       <section aria-labelledby="design-controls" className="space-y-3">
-        <h2 id="design-controls" className="text-lg font-bold text-foreground">
+        <h2 id="design-controls" className="text-lg font-heading text-foreground">
           Controls
         </h2>
         <Card className="grid gap-4 p-4 sm:grid-cols-2">
@@ -362,7 +362,7 @@ export function DesignGalleryPage() {
       </section>
 
       <section aria-labelledby="design-data" className="space-y-3">
-        <h2 id="design-data" className="text-lg font-bold text-foreground">
+        <h2 id="design-data" className="text-lg font-heading text-foreground">
           Data display
         </h2>
         <CardGrid columns={3}>
@@ -393,7 +393,7 @@ export function DesignGalleryPage() {
       </section>
 
       <section aria-labelledby="design-brand" className="space-y-3">
-        <h2 id="design-brand" className="text-lg font-bold text-foreground">
+        <h2 id="design-brand" className="text-lg font-heading text-foreground">
           Brand logo
         </h2>
         <div className="flex flex-wrap items-center gap-8">
@@ -404,23 +404,23 @@ export function DesignGalleryPage() {
       </section>
 
       <section aria-labelledby="design-registry" className="space-y-3">
-        <h2 id="design-registry" className="text-lg font-bold text-foreground">
+        <h2 id="design-registry" className="text-lg font-heading text-foreground">
           Component registry
         </h2>
         <Card className="overflow-x-auto p-0">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
-                <th className="px-4 py-2.5 font-semibold">Component</th>
-                <th className="px-4 py-2.5 font-semibold">Category</th>
-                <th className="px-4 py-2.5 font-semibold">Version</th>
-                <th className="px-4 py-2.5 font-semibold">Variants</th>
+                <th className="px-4 py-2.5 font-strong">Component</th>
+                <th className="px-4 py-2.5 font-strong">Category</th>
+                <th className="px-4 py-2.5 font-strong">Version</th>
+                <th className="px-4 py-2.5 font-strong">Variants</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {contracts.map(contract => (
                 <tr key={contract.id}>
-                  <td className="px-4 py-2.5 font-semibold text-foreground">{contract.id}</td>
+                  <td className="px-4 py-2.5 font-strong text-foreground">{contract.id}</td>
                   <td className="px-4 py-2.5 text-muted-foreground">{contract.category}</td>
                   <td className="px-4 py-2.5 text-muted-foreground">v{contract.version}</td>
                   <td className="px-4 py-2.5 text-muted-foreground">

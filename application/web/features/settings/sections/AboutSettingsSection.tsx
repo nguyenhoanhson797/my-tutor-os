@@ -224,11 +224,11 @@ export default function AboutSettingsPage() {
         />
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <div className="mb-2 flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+            <div className="mb-2 flex items-center gap-2 text-size-micro font-label uppercase tracking-[0.16em] text-muted-foreground">
               <span className="h-1.5 w-1.5 rounded-full bg-success" />
               {t("Running version")}
             </div>
-            <div className="font-sans text-[38px] font-semibold leading-none tracking-[-0.035em] text-foreground">
+            <div className="font-sans text-size-4xl font-strong leading-none tracking-[-0.035em] text-foreground">
               {currentVersion}
             </div>
           </div>
@@ -238,7 +238,7 @@ export default function AboutSettingsPage() {
                 href={status.release.url}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="inline-flex items-center gap-1.5 rounded-control px-3 py-1.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                className="inline-flex items-center gap-1.5 rounded-control px-3 py-1.5 text-size-xs font-label text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
                 {t("Release notes")}
                 <ArrowUpRight className="h-3.5 w-3.5" />
@@ -272,7 +272,7 @@ export default function AboutSettingsPage() {
       </section>
 
       {error && (
-        <div className="mb-7 flex items-start gap-2 border-l-2 border-destructive/70 py-1 pl-3 text-[12.5px] leading-relaxed text-destructive">
+        <div className="mb-7 flex items-start gap-2 border-l-2 border-destructive/70 py-1 pl-3 text-size-xs leading-relaxed text-destructive">
           <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -289,7 +289,7 @@ export default function AboutSettingsPage() {
             status?.installation.reason || "How MyTutorOS is installed here.",
           )}
           control={
-            <span className="text-[12.5px] text-foreground">
+            <span className="text-size-xs text-foreground">
               {t(INSTALLATION_LABELS[installMode])}
             </span>
           }
@@ -300,7 +300,7 @@ export default function AboutSettingsPage() {
             "Only stable, published MyTutorOS releases are considered.",
           )}
           control={
-            <span className="text-[12.5px] text-foreground">
+            <span className="text-size-xs text-foreground">
               {t("Stable")}
             </span>
           }
@@ -326,7 +326,7 @@ export default function AboutSettingsPage() {
                 onChange={(enabled) => void changeChecks(enabled)}
               />
             ) : (
-              <span className="text-[12.5px] text-muted-foreground">
+              <span className="text-size-xs text-muted-foreground">
                 {status?.check_enabled ? t("On") : t("Off")}
               </span>
             )
@@ -350,7 +350,7 @@ export default function AboutSettingsPage() {
         />
 
         {status?.release?.migration_warning && (
-          <div className="flex items-start gap-2 border-t border-border/50 py-3.5 text-[12.5px] leading-relaxed text-warning">
+          <div className="flex items-start gap-2 border-t border-border/50 py-3.5 text-size-xs leading-relaxed text-warning">
             <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
             {t(
               "This release mentions migrations or breaking changes. Read the release notes before updating.",
@@ -360,10 +360,10 @@ export default function AboutSettingsPage() {
 
         {status?.release?.excerpt && (
           <div className="border-t border-border/50 py-4">
-            <div className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+            <div className="mb-2 text-size-micro font-label uppercase tracking-[0.14em] text-muted-foreground">
               {status.release.name || t("What changed")}
             </div>
-            <p className="max-w-2xl whitespace-pre-line text-[12.5px] leading-6 text-muted-foreground">
+            <p className="max-w-2xl whitespace-pre-line text-size-xs leading-6 text-muted-foreground">
               {status.release.excerpt}
             </p>
           </div>
@@ -371,14 +371,14 @@ export default function AboutSettingsPage() {
 
         {status && !status.installation.automatic_update && (
           <div className="border-t border-border/50 py-4">
-            <div className="mb-2 flex items-center gap-2 text-[12.5px] font-medium text-foreground">
+            <div className="mb-2 flex items-center gap-2 text-size-xs font-label text-foreground">
               <ShieldCheck className="h-4 w-4 text-muted-foreground" />
               {t("Managed by your installation")}
             </div>
-            <p className="mb-3 text-[12.5px] leading-relaxed text-muted-foreground">
+            <p className="mb-3 text-size-xs leading-relaxed text-muted-foreground">
               {t(status.installation.reason)}
             </p>
-            <code className="block overflow-x-auto rounded-control bg-accent/60 px-3 py-2 text-[11.5px] text-foreground">
+            <code className="block overflow-x-auto rounded-control bg-accent/60 px-3 py-2 text-size-micro text-foreground">
               {status.installation.command}
             </code>
           </div>
@@ -390,7 +390,7 @@ export default function AboutSettingsPage() {
             aria-live="polite"
           >
             <div
-              className={`flex items-center gap-2 text-[12.5px] font-medium ${jobTone(job.status)}`}
+              className={`flex items-center gap-2 text-size-xs font-label ${jobTone(job.status)}`}
             >
               {updateJobIsActive(job.status) ? (
                 <RotateCw className="h-3.5 w-3.5 animate-spin" />
@@ -402,7 +402,7 @@ export default function AboutSettingsPage() {
               {t(`updateJob.${job.status}`)}
             </div>
             {job.error && (
-              <p className="mt-2 text-[12px] text-destructive">
+              <p className="mt-2 text-size-xs text-destructive">
                 {job.error}
               </p>
             )}
@@ -445,7 +445,7 @@ export default function AboutSettingsPage() {
 
 function CodeValue({ value }: { value: string }) {
   return (
-    <code className="rounded-control bg-accent/60 px-2 py-1 text-[11.5px] tabular-nums text-foreground">
+    <code className="rounded-control bg-accent/60 px-2 py-1 text-size-micro tabular-nums text-foreground">
       {value}
     </code>
   );
@@ -470,10 +470,10 @@ function ResourceRow({
       className="group flex items-center justify-between gap-5 border-t border-border/50 py-3.5 first:border-t-0"
     >
       <div>
-        <div className="text-[13.5px] font-medium text-foreground">
+        <div className="text-size-compact font-label text-foreground">
           {title}
         </div>
-        <p className="mt-1 text-[12px] text-muted-foreground">
+        <p className="mt-1 text-size-xs text-muted-foreground">
           {description}
         </p>
       </div>

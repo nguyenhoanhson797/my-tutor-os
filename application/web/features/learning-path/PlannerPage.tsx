@@ -43,9 +43,9 @@ import type {
 } from "@/features/learner-home/types";
 
 const primary =
-  "inline-flex h-8 items-center justify-center rounded-control bg-teal px-3 text-sm font-medium text-[color:var(--color-teal-foreground)] transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex h-8 items-center justify-center rounded-control bg-teal px-3 text-sm font-label text-[color:var(--color-teal-foreground)] transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const quiet =
-  "inline-flex h-8 items-center justify-center rounded-control border border-border px-3 text-sm font-medium text-foreground transition hover:bg-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex h-8 items-center justify-center rounded-control border border-border px-3 text-sm font-label text-foreground transition hover:bg-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function dayKey(date: Dayjs): string {
   return date.format("YYYY-MM-DD");
@@ -76,7 +76,7 @@ function DayCell({ dateKey, count }: { dateKey: string; count: number }) {
   return (
     <div
       ref={setNodeRef}
-      className={`h-full min-h-8 rounded-control px-1 text-[11px] ${
+      className={`h-full min-h-8 rounded-control px-1 text-size-micro ${
         isOver ? "bg-secondary ring-1 ring-brand-text" : ""
       }`}
     >
@@ -122,7 +122,7 @@ function PlanItemRow({
           <GripVertical size={16} aria-hidden="true" />
         </button>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-foreground">{item.title}</p>
+          <p className="text-sm font-label text-foreground">{item.title}</p>
           <p className="text-xs text-muted-foreground">
             {item.date} · {t("{{count}} min", { count: item.minutes })} ·{" "}
             {item.kind === "review" ? t("Review") : t("Lesson")} ·{" "}
@@ -420,7 +420,7 @@ export function PlannerPage() {
     <main className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-6">
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-semibold text-foreground">{t("Planner")}</h1>
+          <h1 className="text-2xl font-strong text-foreground">{t("Planner")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {t("Calendar and agenda for your accepted plans.")}
           </p>
@@ -459,7 +459,7 @@ export function PlannerPage() {
       {goals.status === "ready" && goals.data.length > 0 ? (
         <section className="mt-5 rounded-card border border-border bg-card p-4 shadow-card">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+            <h2 className="flex items-center gap-2 text-base font-strong text-foreground">
               <Target size={18} aria-hidden="true" className="text-brand-text" />
               {t("Your goals")}
             </h2>
@@ -490,7 +490,7 @@ export function PlannerPage() {
                 className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-border px-3 py-2"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-foreground">
+                  <p className="truncate text-sm font-label text-foreground">
                     {goal.title}
                   </p>
                   <p className="text-xs text-muted-foreground">
@@ -531,7 +531,7 @@ export function PlannerPage() {
 
       {plans.status === "ready" && data.length === 0 ? (
         <section className="mt-5 rounded-card border border-border bg-card p-6 shadow-card">
-          <h2 className="text-base font-semibold text-foreground">{t("Study plan")}</h2>
+          <h2 className="text-base font-strong text-foreground">{t("Study plan")}</h2>
           <p className="mt-1 max-w-xl text-sm text-muted-foreground">
             {goals.status === "ready" && goals.data.length > 0
               ? t("No schedule yet. Propose a schedule for your goal.")
@@ -571,7 +571,7 @@ export function PlannerPage() {
         <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragEnd={onDragEnd}>
           <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
             <div className="space-y-4">
-              <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+              <h2 className="flex items-center gap-2 text-base font-strong text-foreground">
                 <CalendarDays size={18} aria-hidden="true" className="text-brand-text" />
                 {t("Agenda")}
               </h2>
@@ -583,7 +583,7 @@ export function PlannerPage() {
                   styles={{ body: { padding: 18 } }}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-foreground">
+                    <h3 className="text-sm font-strong text-foreground">
                       {plan.state === "proposed" ? t("Proposed schedule") : t("Accepted schedule")}
                     </h3>
                     <Tag className="m-0">{t("Revision {{revision}}", { revision: plan.revision })}</Tag>
@@ -672,7 +672,7 @@ export function PlannerPage() {
           </div>
         ) : (
           <form className="space-y-4" onSubmit={event => void submitGoal(event)}>
-            <label className="block text-sm font-medium text-foreground">
+            <label className="block text-sm font-label text-foreground">
               {t("Learning goal")}
               <Input
                 className="mt-1"
@@ -685,7 +685,7 @@ export function PlannerPage() {
                 }
               />
             </label>
-            <label className="block text-sm font-medium text-foreground">
+            <label className="block text-sm font-label text-foreground">
               {t("Course")}
               <Select
                 className="mt-1 w-full"
@@ -696,7 +696,7 @@ export function PlannerPage() {
               />
             </label>
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block text-sm font-medium text-foreground">
+              <label className="block text-sm font-label text-foreground">
                 {t("Target date")}
                 <Input
                   className="mt-1"
@@ -707,7 +707,7 @@ export function PlannerPage() {
                   }
                 />
               </label>
-              <label className="block text-sm font-medium text-foreground">
+              <label className="block text-sm font-label text-foreground">
                 {t("Priority")}
                 <Select
                   className="mt-1 w-full"

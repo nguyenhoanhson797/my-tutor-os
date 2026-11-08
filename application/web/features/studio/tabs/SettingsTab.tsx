@@ -36,7 +36,7 @@ function Section({
 }) {
   return (
     <section id={id} className="space-y-3 rounded-card border border-border bg-card p-4">
-      <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+      <h2 className="text-sm font-strong text-foreground">{title}</h2>
       {children}
     </section>
   );
@@ -94,7 +94,7 @@ export function SettingsTab() {
 
       <Section title={t("Assessment policy")}>
         <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t("Maximum attempts")}</span>
+          <span className="mb-1 block font-label">{t("Maximum attempts")}</span>
           <InputNumber
             aria-label={t("Maximum attempts")}
             min={1}
@@ -111,7 +111,7 @@ export function SettingsTab() {
           />
         </label>
         <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t("Feedback timing")}</span>
+          <span className="mb-1 block font-label">{t("Feedback timing")}</span>
           <Select
             aria-label={t("Feedback timing")}
             className="w-full sm:w-72"
@@ -252,7 +252,7 @@ function SharingSection() {
       </ul>
       <div className="flex flex-wrap items-end gap-2">
         <label className="block min-w-56 flex-1 text-sm">
-          <span className="mb-1 block font-medium">{t("Invite by email")}</span>
+          <span className="mb-1 block font-label">{t("Invite by email")}</span>
           <Input
             aria-label={t("Invite by email")}
             type="email"

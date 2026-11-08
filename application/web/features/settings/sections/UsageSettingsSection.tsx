@@ -71,7 +71,7 @@ export default function UsageSettingsSection() {
           >
             <ChevronLeft size={15} />
           </button>
-          <span className="min-w-12 text-center text-sm font-medium tabular-nums">{year}</span>
+          <span className="min-w-12 text-center text-sm font-label tabular-nums">{year}</span>
           <button
             type="button"
             aria-label={t('Next year')}
@@ -104,7 +104,7 @@ export default function UsageSettingsSection() {
           <button
             type="button"
             onClick={() => setRevision(value => value + 1)}
-            className="px-2 py-1 font-medium"
+            className="px-2 py-1 font-label"
           >
             {t('Retry')}
           </button>
@@ -126,7 +126,7 @@ export default function UsageSettingsSection() {
             ].map(([label, value]) => (
               <div key={label}>
                 <dt className="mb-1.5 text-xs text-muted-foreground">{label}</dt>
-                <dd className="text-xl font-semibold tracking-tight tabular-nums">{value}</dd>
+                <dd className="text-xl font-strong tracking-tight tabular-nums">{value}</dd>
               </div>
             ))}
           </dl>
@@ -139,7 +139,7 @@ export default function UsageSettingsSection() {
           />
           <section aria-label={t('Usage by model')}>
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-sm font-medium">{t('Usage by model')}</h2>
+              <h2 className="text-sm font-label">{t('Usage by model')}</h2>
               <span className="text-xs text-muted-foreground">
                 {t('{{calls}} LLM calls · {{sessions}} sessions', {
                   calls: n(stats?.total_calls),
@@ -151,7 +151,7 @@ export default function UsageSettingsSection() {
               <div className="overflow-x-auto rounded-card border border-border">
                 <table className="w-full min-w-[720px] text-xs tabular-nums">
                   <thead>
-                    <tr className="border-b border-border bg-muted/40 text-[11px] text-muted-foreground">
+                    <tr className="border-b border-border bg-muted/40 text-size-micro text-muted-foreground">
                       {[
                         t('Model'),
                         t('Total tokens'),
@@ -165,7 +165,7 @@ export default function UsageSettingsSection() {
                         <th
                           key={label}
                           scope="col"
-                          className={`px-3 py-3 font-medium ${index ? 'text-right' : 'text-left'}`}
+                          className={`px-3 py-3 font-label ${index ? 'text-right' : 'text-left'}`}
                         >
                           {label}
                         </th>
@@ -180,16 +180,16 @@ export default function UsageSettingsSection() {
                       >
                         <th
                           scope="row"
-                          className="max-w-[220px] break-words px-3 py-3 text-left font-medium"
+                          className="max-w-[220px] break-words px-3 py-3 text-left font-label"
                         >
                           <span className="block">{model.model}</span>
                           {model.provider && (
-                            <span className="mt-1 block text-[10px] font-normal text-muted-foreground">
+                            <span className="mt-1 block text-size-micro font-normal text-muted-foreground">
                               {model.provider}
                             </span>
                           )}
                         </th>
-                        <td className="px-3 py-3 text-right font-medium">
+                        <td className="px-3 py-3 text-right font-label">
                           {n(model.total_tokens)}
                         </td>
                         <td className="px-3 py-3 text-right">{n(model.prompt_tokens)}</td>

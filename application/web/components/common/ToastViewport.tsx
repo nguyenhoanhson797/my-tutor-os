@@ -51,7 +51,7 @@ export default function ToastViewport() {
             toast.tone,
           )}`}
         >
-          <span className="flex-1 text-[13px] leading-relaxed">
+          <span className="flex-1 text-size-compact leading-relaxed">
             {toast.message}
           </span>
           <button

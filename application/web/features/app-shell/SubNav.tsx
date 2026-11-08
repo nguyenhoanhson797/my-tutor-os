@@ -8,8 +8,8 @@ import { activeLinkKey, type NavLink, type ShellNav } from "./nav";
 
 const ITEM_BASE =
   "inline-flex h-control-sm shrink-0 items-center rounded-nav px-3 text-sm transition-colors focus-visible:outline focus-visible:outline-2";
-const ITEM_ACTIVE = `${ITEM_BASE} bg-brand-soft font-semibold text-brand-soft-foreground`;
-const ITEM_IDLE = `${ITEM_BASE} font-medium text-muted-foreground hover:bg-muted hover:text-foreground`;
+const ITEM_ACTIVE = `${ITEM_BASE} bg-brand-soft font-strong text-brand-soft-foreground`;
+const ITEM_IDLE = `${ITEM_BASE} font-label text-muted-foreground hover:bg-muted hover:text-foreground`;
 
 /** Whether the shell shows the second row: only Learn has one, and only with places to go. */
 export function hasSubNav(nav: ShellNav): boolean {
@@ -51,7 +51,7 @@ export function SubNav({ nav }: { nav: ShellNav }) {
       {nav.teaching.length > 0 ? (
         <>
           <span aria-hidden className="mx-2 h-5 w-px shrink-0 bg-border" />
-          <span className="shrink-0 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <span className="shrink-0 px-1 text-xs font-strong uppercase tracking-wide text-muted-foreground">
             {t("Teaching")}
           </span>
           <LinkRow links={nav.teaching} activeKey={activeKey} />

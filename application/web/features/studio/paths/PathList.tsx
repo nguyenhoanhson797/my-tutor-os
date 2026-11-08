@@ -79,7 +79,7 @@ export function PathList() {
     <section className="mx-auto w-full max-w-6xl space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-[32px] font-extrabold tracking-tight text-foreground">
+          <h1 className="text-size-3xl font-heading tracking-tight text-foreground">
             {t("Paths")}
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
@@ -144,7 +144,7 @@ export function PathList() {
                       <Route size={16} aria-hidden="true" />
                     </IconChip>
                     <div className="min-w-0 flex-1">
-                      <h2 className="truncate text-base font-semibold text-foreground group-hover:text-brand-text">
+                      <h2 className="truncate text-base font-strong text-foreground group-hover:text-brand-text">
                         {path.title}
                       </h2>
                       <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">

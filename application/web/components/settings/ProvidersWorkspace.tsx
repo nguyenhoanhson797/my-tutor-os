@@ -226,18 +226,18 @@ export function ProvidersWorkspace() {
                 >
                   <span className="flex items-center gap-2">
                     <ProviderIcon provider={p.provider} size={16} />
-                    <span className="min-w-0 flex-1 truncate text-[14px] font-medium">
+                    <span className="min-w-0 flex-1 truncate text-size-sm font-label">
                       {formatConfiguredProviderName(p.provider, p.name, uiLanguage)}
                     </span>
                   </span>
-                  <span className="mt-1 block pl-[24px] text-[12px] text-muted-foreground">
+                  <span className="mt-1 block pl-[24px] text-size-xs text-muted-foreground">
                     {t("{{count}} configured models", {
                       count: providerUsage(draft, p),
                     })}
                     {!savedIds.has(p.id) && ` · ${t("Not saved")}`}
                   </span>
                   <span className="mt-2 flex flex-wrap gap-1 pl-6">
-                    {PROVIDER_SERVICES.filter(service => providerServiceSupport(p, service, connectionTargets, providers).enabled).map(service => <span key={service} className="rounded-chip bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{t(SERVICE_TITLES[service])}</span>)}
+                    {PROVIDER_SERVICES.filter(service => providerServiceSupport(p, service, connectionTargets, providers).enabled).map(service => <span key={service} className="rounded-chip bg-muted px-1.5 py-0.5 text-size-micro text-muted-foreground">{t(SERVICE_TITLES[service])}</span>)}
                   </span>
                 </button>
               );
@@ -256,7 +256,7 @@ export function ProvidersWorkspace() {
                 className="min-w-0 overflow-hidden rounded-card border border-[color-mix(in_srgb,var(--primary)_35%,var(--border))]"
               >
                 <header className="border-b border-border bg-[color-mix(in_srgb,var(--primary)_4%,var(--background))] px-4 py-5 sm:px-6">
-                  <p className="mb-1 text-[12px] font-medium text-brand-text">
+                  <p className="mb-1 text-size-xs font-label text-brand-text">
                     {t("Configuring provider")}
                   </p>
                   <EditableRegistryName
@@ -265,7 +265,7 @@ export function ProvidersWorkspace() {
                     label={t("Rename provider")}
                     onChange={(name) => change("name", name)}
                   />
-                  <p className="mt-1 text-[13px] text-muted-foreground">
+                  <p className="mt-1 text-size-compact text-muted-foreground">
                     {optionLabel(source.provider)}
                     {!saved && ` · ${t("Not saved")}`}
                   </p>
@@ -289,7 +289,7 @@ export function ProvidersWorkspace() {
                               defaultBaseUrl || "https://api.example.com/v1"
                             }
                           />
-                          <p className="text-[13px] leading-relaxed text-muted-foreground">
+                          <p className="text-size-compact leading-relaxed text-muted-foreground">
                             {t(
                               "Leave blank to use the provider default. Enter a custom URL for a gateway or private deployment.",
                             )}
@@ -330,7 +330,7 @@ export function ProvidersWorkspace() {
                         <div className="space-y-2">
                           <RegistryField label={t("Speech App ID (legacy console only)")}
                             value={connection.app_id ?? ""} onChange={v => change("app_id", v)} />
-                          <p className="text-[13px] leading-relaxed text-muted-foreground">
+                          <p className="text-size-compact leading-relaxed text-muted-foreground">
                             {t("Use the Speech console API key. For the legacy console, enter App ID and put the access token in the key field. Ark keys are separate.")}
                           </p>
                         </div>
@@ -340,7 +340,7 @@ export function ProvidersWorkspace() {
                       )}
                       <ProviderServices key={source.id} source={source} onChange={value => change("service_overrides", value)} />
                       <details className={`p-3.5 ${subPanelClass}`}>
-                        <summary className="cursor-pointer select-none rounded-control text-[13px] font-medium marker:text-muted-foreground">
+                        <summary className="cursor-pointer select-none rounded-control text-size-compact font-label marker:text-muted-foreground">
                           {t("Advanced connection settings")}
                         </summary>
                         <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -417,7 +417,7 @@ export function ProvidersWorkspace() {
                         <Link
                           key={path}
                           href={`/settings/${path}?provider=${encodeURIComponent(source.id)}`}
-                          className="inline-flex items-center gap-1 rounded-control border border-[color-mix(in_srgb,var(--border)_80%,transparent)] px-2.5 py-1.5 text-[13px] text-muted-foreground transition-[background-color,border-color,color] duration-150 hover:border-[color-mix(in_srgb,var(--foreground)_20%,var(--border))] hover:bg-accent hover:text-foreground"
+                          className="inline-flex items-center gap-1 rounded-control border border-[color-mix(in_srgb,var(--border)_80%,transparent)] px-2.5 py-1.5 text-size-compact text-muted-foreground transition-[background-color,border-color,color] duration-150 hover:border-[color-mix(in_srgb,var(--foreground)_20%,var(--border))] hover:bg-accent hover:text-foreground"
                         >
                           {t(label)}
                           <ArrowRight size={12} />

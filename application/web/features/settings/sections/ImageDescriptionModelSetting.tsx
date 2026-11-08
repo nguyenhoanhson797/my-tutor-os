@@ -41,7 +41,7 @@ export function ImageDescriptionModelSetting({
 
   return (
     <section className="mb-10">
-      <label htmlFor="image-description-model" className="mb-2 block text-[13px] font-medium">
+      <label htmlFor="image-description-model" className="mb-2 block text-size-compact font-label">
         {t('Image description model')}
       </label>
       <select

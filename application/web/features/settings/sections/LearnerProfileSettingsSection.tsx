@@ -51,7 +51,7 @@ export default function LearnerProfileSettingsPage() {
 
   return (
     <main className="mx-auto max-w-2xl px-6 py-8">
-      <h1 className="text-xl font-semibold">{t("Learner profile")}</h1>
+      <h1 className="text-xl font-strong">{t("Learner profile")}</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         {t("Personalize explanations and reading support for your account.")}
       </p>

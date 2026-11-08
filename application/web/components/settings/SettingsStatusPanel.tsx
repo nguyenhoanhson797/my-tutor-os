@@ -36,10 +36,10 @@ export default function SettingsStatusPanel() {
           className={`h-2 w-2 shrink-0 rounded-full ${statusDotClass(online, false)}`}
         />
         <div className="flex items-baseline gap-2">
-          <span className="text-[13px] font-medium leading-none tracking-tight text-foreground">
+          <span className="text-size-compact font-label leading-none tracking-tight text-foreground">
             {t("Backend")}
           </span>
-          <span className="text-[12px] leading-none text-muted-foreground">
+          <span className="text-size-xs leading-none text-muted-foreground">
             {online ? t("Online") : t("Checking")}
           </span>
         </div>

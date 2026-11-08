@@ -137,17 +137,17 @@ export default function MemoryUsageItem() {
           className={`h-2 w-2 shrink-0 rounded-full ${pressureDotClass(ratio)}`}
         />
         <div className="flex items-baseline gap-2">
-          <span className="text-[13px] font-medium leading-none tracking-tight text-foreground">
+          <span className="text-size-compact font-label leading-none tracking-tight text-foreground">
             {t("System memory")}
           </span>
-          <span className="text-[12px] leading-none tabular-nums text-muted-foreground">
+          <span className="text-size-xs leading-none tabular-nums text-muted-foreground">
             {summary}
           </span>
         </div>
       </div>
 
       <StatusStripDivider />
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5 text-[12px] leading-none text-muted-foreground">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5 text-size-xs leading-none text-muted-foreground">
         {(usage.processes ?? []).map((row) => (
           <span key={row.label} className="tabular-nums">
             {roleLabel(row)}{" "}

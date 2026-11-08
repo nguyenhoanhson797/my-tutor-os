@@ -99,7 +99,7 @@ export default function VideoLearningSettingsPage() {
                 }
                 className={`rounded-card border p-4 text-left ${settings.default_provider === provider ? "border-primary ring-1 ring-brand-text" : "border-border"}`}
               >
-                <div className="flex items-center gap-2 font-medium">
+                <div className="flex items-center gap-2 font-label">
                   <Icon className="h-5 w-5" />
                   {provider === "youtube"
                     ? t("Native YouTube")
@@ -113,7 +113,7 @@ export default function VideoLearningSettingsPage() {
           </div>
 
           <div className="space-y-4 rounded-card border border-border p-5">
-            <h3 className="font-medium">{t("Invidious connection")}</h3>
+            <h3 className="font-label">{t("Invidious connection")}</h3>
             <label className="block text-sm">
               <span className="mb-1 block">{t("Backend API origin")}</span>
               <input

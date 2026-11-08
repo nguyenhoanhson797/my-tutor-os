@@ -276,11 +276,11 @@ export function BlockToolbar({ formatOnly = false }: { formatOnly?: boolean }) {
       >
         <div className="space-y-3">
           <label className="block text-sm">
-            <span className="mb-1 block font-medium">{t("Video title")}</span>
+            <span className="mb-1 block font-label">{t("Video title")}</span>
             <Input value={videoTitle} onChange={event => setVideoTitle(event.target.value)} />
           </label>
           <label className="block text-sm">
-            <span className="mb-1 block font-medium">{t("Embed URL")}</span>
+            <span className="mb-1 block font-label">{t("Embed URL")}</span>
             <Input value={videoUrl} onChange={event => setVideoUrl(event.target.value)} />
           </label>
         </div>

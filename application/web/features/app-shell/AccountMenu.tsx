@@ -86,7 +86,7 @@ export function AccountMenu({
             <span className="flex items-center justify-between gap-3">
               {t("Notifications")}
               {unread > 0 ? (
-                <span className="rounded-full bg-destructive px-1.5 text-xs font-semibold text-destructive-foreground">{unread}</span>
+                <span className="rounded-full bg-destructive px-1.5 text-xs font-strong text-destructive-foreground">{unread}</span>
               ) : null}
             </span>
           ),
@@ -146,12 +146,12 @@ export function AccountMenu({
           aria-current={active ? "page" : undefined}
           className={`relative inline-flex h-control shrink-0 items-center gap-2 rounded-nav pl-1.5 pr-1.5 text-sm transition-colors focus-visible:outline focus-visible:outline-2 sm:pl-2 sm:pr-3 ${
             active
-              ? `bg-primary font-semibold text-primary-foreground shadow-filled ${filledEdge}`
-              : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+              ? `bg-primary font-strong text-primary-foreground shadow-filled ${filledEdge}`
+              : "font-label text-muted-foreground hover:bg-muted hover:text-foreground"
           }`}
         >
           <span className="relative inline-flex">
-            <Avatar size={26} className="bg-ink text-xs font-semibold text-[color:var(--color-ink-foreground)]">
+            <Avatar size={26} className="bg-ink text-xs font-strong text-[color:var(--color-ink-foreground)]">
               {initials(name)}
             </Avatar>
             {unread > 0 ? (

@@ -17,9 +17,9 @@ import { HomePanel, PanelEmpty, PanelError, PanelLoading } from "./panel";
 import type { EnrollmentSummaryView, PanelState } from "./types";
 
 const primary =
-  "inline-flex h-9 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-ink px-4 text-sm font-semibold text-ink-foreground transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex h-9 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-ink px-4 text-sm font-strong text-ink-foreground transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const secondary =
-  "inline-flex h-9 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-border bg-card px-4 text-sm font-medium text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex h-9 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-border bg-card px-4 text-sm font-label text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function ContinueLearningCard({
   state,
@@ -55,7 +55,7 @@ export function ContinueLearningCard({
               <Badge tone={model.completed ? "success" : "info"} dot>
                 {model.completed ? t("Completed") : t("In progress")}
               </Badge>
-              <h3 className="mt-2 line-clamp-2 text-lg font-bold leading-6 tracking-tight text-foreground">
+              <h3 className="mt-2 line-clamp-2 text-lg font-heading leading-6 tracking-tight text-foreground">
                 {model.title || t("Your course")}
               </h3>
               {model.moduleTitle ? (

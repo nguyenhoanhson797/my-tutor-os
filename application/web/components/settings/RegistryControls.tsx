@@ -15,14 +15,14 @@ import { inputClass, subPanelClass } from "./shared";
 // on press and shows a real focus ring. Disabled buttons keep pointer events —
 // several of them explain why they are disabled through `title`.
 const registryButtonBase =
-  "inline-flex min-h-10 items-center justify-center gap-2 rounded-control border px-3 text-[13px] font-medium outline-none transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:opacity-40 disabled:active:scale-100";
+  "inline-flex min-h-10 items-center justify-center gap-2 rounded-control border px-3 text-size-compact font-label outline-none transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:opacity-40 disabled:active:scale-100";
 export const registryButton =
   `${registryButtonBase} border-border hover:border-[color-mix(in_srgb,var(--foreground)_20%,var(--border))] hover:bg-accent disabled:hover:border-border disabled:hover:bg-transparent`;
 /** Destructive action: reads as neutral until you reach for it. */
 export const registryDanger =
   `${registryButtonBase} border-border text-muted-foreground hover:border-destructive/40 hover:bg-destructive-surface hover:text-destructive-soft-foreground disabled:hover:border-border disabled:hover:bg-transparent disabled:hover:text-muted-foreground`;
 export const registryPrimary =
-  "inline-flex min-h-10 items-center justify-center gap-2 rounded-control bg-ink px-4 text-[13px] font-medium text-ink-foreground outline-none transition-[background-color,box-shadow,transform] duration-150 hover:bg-[color-mix(in_srgb,var(--foreground)_86%,var(--background))] active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:opacity-40 disabled:hover:bg-ink disabled:active:scale-100";
+  "inline-flex min-h-10 items-center justify-center gap-2 rounded-control bg-ink px-4 text-size-compact font-label text-ink-foreground outline-none transition-[background-color,box-shadow,transform] duration-150 hover:bg-[color-mix(in_srgb,var(--foreground)_86%,var(--background))] active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:opacity-40 disabled:hover:bg-ink disabled:active:scale-100";
 
 export function EditableRegistryName({
   name,
@@ -51,7 +51,7 @@ export function EditableRegistryName({
   return (
     <div className="flex min-w-0 items-center gap-2">
       <h3
-        className="min-w-0 break-all text-[18px] font-semibold tracking-tight"
+        className="min-w-0 break-all text-size-lg font-strong tracking-tight"
         onDoubleClick={() => {
           setEditing(true);
         }}
@@ -193,10 +193,10 @@ function ProbeForm({
     <section className={`space-y-3 p-4 ${subPanelClass}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-sm font-medium">
+          <p className="text-sm font-label">
             {t(listing ? "Provider model list" : "Provider connection")}
           </p>
-          <p className="mt-1 text-[13px] text-muted-foreground">
+          <p className="mt-1 text-size-compact text-muted-foreground">
             {t(
               listing
                 ? "Choose a listed model or enter any model ID below."
@@ -223,7 +223,7 @@ function ProbeForm({
       {result && (
         <div
           role="status"
-          className={`text-[13px] leading-relaxed ${result.status === "connected" ? "text-success" : "text-muted-foreground"}`}
+          className={`text-size-compact leading-relaxed ${result.status === "connected" ? "text-success" : "text-muted-foreground"}`}
         >
           {t(result.status === "connected" && input.service !== "search" ? "settings.providerServices.catalogListed" : PROBE_MESSAGES[result.status] || PROBE_MESSAGES.http_error)}
           {result.warning === "partial_models" && <p className="mt-2">{t("settings.providerServices.partial")}</p>}
@@ -261,15 +261,15 @@ function ProbeForm({
                   key={label}
                   className="rounded-control border border-[color-mix(in_srgb,var(--border)_70%,transparent)] bg-canvas px-3 py-2"
                 >
-                  <p className="text-[13px] font-medium">{t(label)}</p>
-                  <p className="mt-1 text-[12px] text-muted-foreground">
+                  <p className="text-size-compact font-label">{t(label)}</p>
+                  <p className="mt-1 text-size-xs text-muted-foreground">
                     {t(status)}
                   </p>
                 </div>
               );
             })}
           </div>
-          <p className="text-[12px] leading-relaxed text-muted-foreground">
+          <p className="text-size-xs leading-relaxed text-muted-foreground">
             {t(
               "Detected describes model modalities, not API compatibility. Provider support indicates an available integration; test a specific model to verify your account access.",
             )}
@@ -297,7 +297,7 @@ export function RegistryField({
   const id = useId();
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-[13px] font-medium">
+      <label htmlFor={id} className="block text-size-compact font-label">
         {label}
       </label>
       <input
@@ -409,7 +409,7 @@ export function RegistryModelIdField({
 
   return (
     <div ref={box} className="space-y-1.5">
-      <label htmlFor={id} className="block text-[13px] font-medium">
+      <label htmlFor={id} className="block text-size-compact font-label">
         {label}
       </label>
       <div className="relative">
@@ -481,7 +481,7 @@ export function RegistryModelIdField({
                 // list of names reads better in it than a column of typewriter
                 // text. The field stays monospaced, where an ID is edited a
                 // character at a time.
-                className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] leading-5 transition-colors ${
+                className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-size-compact leading-5 transition-colors ${
                   index === active
                     ? "bg-accent"
                     : "hover:bg-accent"

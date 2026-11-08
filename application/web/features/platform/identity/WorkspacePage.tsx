@@ -74,10 +74,10 @@ export function WorkspacePage() {
   return (
     <section className="mx-auto w-full max-w-6xl">
       <header>
-        <p className="text-xs font-semibold uppercase tracking-wide text-brand-text">
+        <p className="text-xs font-strong uppercase tracking-wide text-brand-text">
           YOUR WORKSPACES
         </p>
-        <h1 className="mt-2 text-[32px] font-extrabold tracking-tight text-foreground">
+        <h1 className="mt-2 text-size-3xl font-heading tracking-tight text-foreground">
           A home for every learning journey.
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
@@ -119,7 +119,7 @@ export function WorkspacePage() {
                 Request verification email
               </Button>
               <details className="mt-3">
-                <summary className="cursor-pointer text-sm font-medium text-warning-foreground">
+                <summary className="cursor-pointer text-sm font-label text-warning-foreground">
                   I have a verification token
                 </summary>
                 <form
@@ -127,7 +127,7 @@ export function WorkspacePage() {
                   onSubmit={event => void confirmVerification(event)}
                 >
                   <label className="min-w-64 flex-1 text-sm">
-                    <span className="mb-1 block font-medium text-warning-foreground">
+                    <span className="mb-1 block font-label text-warning-foreground">
                       Verification token
                     </span>
                     <Input name="token" required autoComplete="off" disabled={busy} />
@@ -169,12 +169,12 @@ export function WorkspacePage() {
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        <p className="text-xs font-strong uppercase tracking-wide text-muted-foreground">
                           {row.kind === "personal" ? "PERSONAL" : "ORGANIZATION"}
                         </p>
                         {active ? <Badge tone="success">Active</Badge> : null}
                       </div>
-                      <h2 className="mt-1 truncate text-lg font-bold text-foreground">
+                      <h2 className="mt-1 truncate text-lg font-heading text-foreground">
                         {row.name}
                       </h2>
                       <p className="mt-0.5 text-sm text-muted-foreground">Your role: {row.role}</p>
@@ -195,13 +195,13 @@ export function WorkspacePage() {
         </div>
 
         <section className="h-fit rounded-card border border-border bg-card p-5 shadow-card">
-          <h2 className="text-base font-bold text-foreground">Create an organization</h2>
+          <h2 className="text-base font-heading text-foreground">Create an organization</h2>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">
             Keep a team’s courses separate from your personal workspace.
           </p>
           <form onSubmit={event => void create(event)} className="mt-4 space-y-3">
             <label className="block text-sm">
-              <span className="mb-1 block font-medium text-foreground">Organization name</span>
+              <span className="mb-1 block font-label text-foreground">Organization name</span>
               <Input name="name" required maxLength={160} disabled={busy} />
             </label>
             <Button block type="submit" disabled={busy}>

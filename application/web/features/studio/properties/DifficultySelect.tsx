@@ -14,7 +14,7 @@ export function DifficultySelect({
   const { t } = useTranslation();
   return (
     <label className="block text-sm">
-      <span className="mb-1 block font-medium text-foreground">{t("Difficulty")}</span>
+      <span className="mb-1 block font-label text-foreground">{t("Difficulty")}</span>
       <Select
         aria-label={t("Difficulty")}
         className="w-full"

@@ -26,7 +26,7 @@ export function LockedFeatureNotice({
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-canvas text-muted-foreground">
           <Lock size={20} strokeWidth={1.8} />
         </div>
-        <h2 className="text-base font-semibold text-foreground">
+        <h2 className="text-base font-strong text-foreground">
           {t("Feature locked")}
         </h2>
         <p className="text-sm leading-relaxed text-muted-foreground">

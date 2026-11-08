@@ -28,7 +28,7 @@ export function Callout({ tone = "info", icon, title, children, className, ...pr
   return (
     <div className={cn("rounded-xl p-4", toneCls.box, className)} {...props}>
       {(title || icon) && (
-        <div className={cn("flex items-center gap-2 text-sm font-semibold", toneCls.text)}>
+        <div className={cn("flex items-center gap-2 text-sm font-strong", toneCls.text)}>
           {icon}
           {title ? <span>{title}</span> : null}
         </div>

@@ -152,7 +152,7 @@ function DiscoveryForm({
       </div>
       {!!result?.models.length && (onPick || onPickMany) && (
         <div className="space-y-2 rounded-control bg-muted/35 p-3">
-          <div className="block text-sm font-medium">
+          <div className="block text-sm font-label">
             <label htmlFor={pickerId}>
               {t("Choose a model from this provider")}
             </label>

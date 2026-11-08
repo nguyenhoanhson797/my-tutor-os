@@ -153,7 +153,7 @@ export function MarketDiscover() {
             <div>
               <h1
                 id="market-explore-heading"
-                className="text-2xl font-extrabold tracking-tight text-foreground"
+                className="text-2xl font-heading tracking-tight text-foreground"
               >
                 {t("Explore courses")}
               </h1>

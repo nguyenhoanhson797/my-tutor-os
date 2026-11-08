@@ -25,7 +25,7 @@ export default function AgentSetupHelp() {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 py-4">
-        <p className="text-[13px] leading-relaxed text-muted-foreground">
+        <p className="text-size-compact leading-relaxed text-muted-foreground">
           {t("settings.agentSetup.description")}
         </p>
         <button
@@ -34,7 +34,7 @@ export default function AgentSetupHelp() {
             setCopyState("idle");
             setOpen(true);
           }}
-          className="inline-flex items-center gap-2 rounded-control border border-border px-3 py-2 text-[13px] font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex items-center gap-2 rounded-control border border-border px-3 py-2 text-size-compact font-label hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Bot size={16} aria-hidden="true" />
           {t("settings.agentSetup.title")}
@@ -54,7 +54,7 @@ export default function AgentSetupHelp() {
               type="button"
               onClick={() => void copy()}
               disabled={copyState === "copying"}
-              className="inline-flex items-center gap-2 rounded-control bg-ink px-4 py-2 text-sm font-medium text-ink-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="inline-flex items-center gap-2 rounded-control bg-ink px-4 py-2 text-sm font-label text-ink-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               {copyState === "copied" ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
               {t("settings.agentSetup.copy")}

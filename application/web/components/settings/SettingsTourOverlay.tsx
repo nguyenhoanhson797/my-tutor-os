@@ -186,7 +186,7 @@ export function SettingsTourOverlay() {
         <div className="px-5 pt-4 pb-3">
           {/* Header row: step pill + skip × */}
           <div className="mb-3 flex items-center justify-between">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-muted/50 px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-muted/50 px-2.5 py-1 text-size-micro font-label text-muted-foreground">
               <Sparkles className="h-3 w-3" />
               <span>
                 {t("Step {{current}} of {{total}}", {
@@ -207,11 +207,11 @@ export function SettingsTourOverlay() {
 
           <h2
             id="tour-title"
-            className="mb-1.5 text-[14px] font-semibold text-foreground"
+            className="mb-1.5 text-size-sm font-strong text-foreground"
           >
             {t(guideStep.titleKey)}
           </h2>
-          <p className="text-[12.5px] leading-relaxed text-muted-foreground">
+          <p className="text-size-xs leading-relaxed text-muted-foreground">
             {t(guideStep.descKey)}
           </p>
         </div>
@@ -222,7 +222,7 @@ export function SettingsTourOverlay() {
             type="button"
             onClick={goBackTour}
             disabled={isFirst}
-            className="inline-flex items-center gap-1 rounded-control px-2 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1 rounded-control px-2 py-1 text-size-xs font-label text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <ChevronLeft className="h-3 w-3" />
             {t("Back")}
@@ -230,14 +230,14 @@ export function SettingsTourOverlay() {
           <button
             type="button"
             onClick={skipTour}
-            className="text-[12px] text-muted-foreground/60 transition-colors hover:text-muted-foreground"
+            className="text-size-xs text-muted-foreground/60 transition-colors hover:text-muted-foreground"
           >
             {t("Skip tour")}
           </button>
           <button
             type="button"
             onClick={advanceTour}
-            className="inline-flex items-center gap-1 rounded-control bg-ink px-3 py-1.5 text-[12px] font-medium text-ink-foreground transition-opacity hover:opacity-80"
+            className="inline-flex items-center gap-1 rounded-control bg-ink px-3 py-1.5 text-size-xs font-label text-ink-foreground transition-opacity hover:opacity-80"
           >
             {isLast ? t("Got it") : t("Next")}
             <ChevronRight className="h-3 w-3" />

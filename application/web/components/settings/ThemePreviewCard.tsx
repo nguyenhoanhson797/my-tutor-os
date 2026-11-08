@@ -211,7 +211,7 @@ export function ThemePreviewCard({
         <span
           className={`text-xs tracking-tight ${
             selected
-              ? "font-medium text-foreground"
+              ? "font-label text-foreground"
               : "text-muted-foreground group-hover:text-foreground"
           }`}
           style={{ fontFamily: displayFontFamily(definition.fonts.display) }}

@@ -67,13 +67,13 @@ export function PreviewTab() {
     <article className="mx-auto max-w-3xl space-y-4 rounded-card border border-border bg-card p-5">
       <header>
         <Tag color="blue">{t("Draft preview")}</Tag>
-        <h2 className="mt-2 text-2xl font-semibold text-foreground">{preview.title}</h2>
+        <h2 className="mt-2 text-2xl font-strong text-foreground">{preview.title}</h2>
         {preview.description ? (
           <p className="mt-1 text-sm text-muted-foreground">{preview.description}</p>
         ) : null}
       </header>
       <label className="block text-sm">
-        <span className="mb-1 block font-medium">{t("Lesson")}</span>
+        <span className="mb-1 block font-label">{t("Lesson")}</span>
         <Select
           aria-label={t("Lesson")}
           className="w-full sm:w-80"
@@ -84,7 +84,7 @@ export function PreviewTab() {
       </label>
       {lesson ? (
         <div className="space-y-4">
-          <h3 className="text-xl font-semibold text-foreground">{lesson.title}</h3>
+          <h3 className="text-xl font-strong text-foreground">{lesson.title}</h3>
           {blocks.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               {t("This lesson has no learner-visible content yet.")}

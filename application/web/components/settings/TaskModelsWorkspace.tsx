@@ -190,7 +190,7 @@ export function TaskModelsWorkspace() {
     return (
       <select
         aria-label={label}
-        className={`${selectClass} min-w-[16rem] max-w-full py-1.5 text-[13px]`}
+        className={`${selectClass} min-w-[16rem] max-w-full py-1.5 text-size-compact`}
         disabled={applying}
         value={known ? value : leading.value}
         onChange={(event) => onPick(event.target.value)}
@@ -242,7 +242,7 @@ export function TaskModelsWorkspace() {
           )}
         />
         {!rows.length && (
-          <p className="pb-3.5 text-[12px] leading-relaxed text-muted-foreground">
+          <p className="pb-3.5 text-size-xs leading-relaxed text-muted-foreground">
             {t("No models configured yet.")}{" "}
             <Link
               href="/settings/llm"

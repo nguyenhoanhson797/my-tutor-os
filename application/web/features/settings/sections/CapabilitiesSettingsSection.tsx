@@ -268,15 +268,15 @@ export default function CapabilitiesSettingsPage() {
   if (loadError) {
     return (
       <div className="grid h-[60vh] place-items-center px-6">
-        <div className="max-w-xl rounded-card border border-border bg-canvas p-4 text-[13px] text-muted-foreground">
-          <div className="mb-2 font-medium text-foreground">
+        <div className="max-w-xl rounded-card border border-border bg-canvas p-4 text-size-compact text-muted-foreground">
+          <div className="mb-2 font-label text-foreground">
             {t("Couldn't load capability settings")}
           </div>
           <div>{loadError}</div>
           <button
             type="button"
             onClick={() => void load()}
-            className="mt-3 rounded-control border border-border bg-card px-3 py-1 text-[12px] hover:bg-muted"
+            className="mt-3 rounded-control border border-border bg-card px-3 py-1 text-size-xs hover:bg-muted"
           >
             {t("Retry")}
           </button>
@@ -287,7 +287,7 @@ export default function CapabilitiesSettingsPage() {
 
   if (!settings) {
     return (
-      <div className="grid h-[60vh] place-items-center text-[13px] text-muted-foreground">
+      <div className="grid h-[60vh] place-items-center text-size-compact text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
       </div>
     );
@@ -599,7 +599,7 @@ function NumberRow({
             const n = isFloat ? parseFloat(raw) : parseInt(raw, 10);
             if (!Number.isNaN(n)) onChange(n);
           }}
-          className="w-28 rounded-control border border-border bg-canvas px-2 py-1 text-right text-[12px] outline-none focus:border-ring"
+          className="w-28 rounded-control border border-border bg-canvas px-2 py-1 text-right text-size-xs outline-none focus:border-ring"
         />
       }
     />

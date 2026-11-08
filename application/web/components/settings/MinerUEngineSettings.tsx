@@ -272,7 +272,7 @@ export function MinerUEngineSettings() {
       <div className="flex items-center gap-3">
         {testResult && (
           <span
-            className={`inline-flex max-w-[40vw] items-center gap-1 text-[12px] ${
+            className={`inline-flex max-w-[40vw] items-center gap-1 text-size-xs ${
               testResult.ok
                 ? "text-success"
                 : "text-destructive"
@@ -290,7 +290,7 @@ export function MinerUEngineSettings() {
           type="button"
           onClick={testConnection}
           disabled={testing}
-          className="inline-flex items-center gap-1.5 rounded-control border border-border px-3 py-1.5 text-[12px] font-medium text-foreground transition-opacity hover:opacity-80 disabled:opacity-40"
+          className="inline-flex items-center gap-1.5 rounded-control border border-border px-3 py-1.5 text-size-xs font-label text-foreground transition-opacity hover:opacity-80 disabled:opacity-40"
         >
           {testing && <Loader2 className="h-3 w-3 animate-spin" />}
           {label}
@@ -301,7 +301,7 @@ export function MinerUEngineSettings() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+      <div className="flex items-center gap-2 text-size-compact text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
         {t("Loading MinerU settings...")}
       </div>
@@ -310,7 +310,7 @@ export function MinerUEngineSettings() {
 
   if (error && !draft) {
     return (
-      <div className="mb-5 rounded-card border border-destructive/30 bg-destructive-surface px-4 py-3 text-[13px] text-destructive-soft-foreground">
+      <div className="mb-5 rounded-card border border-destructive/30 bg-destructive-surface px-4 py-3 text-size-compact text-destructive-soft-foreground">
         {error}
       </div>
     );
@@ -321,7 +321,7 @@ export function MinerUEngineSettings() {
   return (
     <>
       {error && (
-        <div className="mb-5 rounded-card border border-destructive/30 bg-destructive-surface px-4 py-3 text-[13px] text-destructive-soft-foreground">
+        <div className="mb-5 rounded-card border border-destructive/30 bg-destructive-surface px-4 py-3 text-size-compact text-destructive-soft-foreground">
           {error}
         </div>
       )}
@@ -349,7 +349,7 @@ export function MinerUEngineSettings() {
                     patch({ mode: m });
                     setTestResult(null);
                   }}
-                  className={`rounded-control px-3 py-1 text-[12px] font-medium transition-colors ${
+                  className={`rounded-control px-3 py-1 text-size-xs font-label transition-colors ${
                     draft.mode === m
                       ? "bg-ink text-ink-foreground"
                       : "text-muted-foreground hover:text-foreground"
@@ -394,7 +394,7 @@ export function MinerUEngineSettings() {
             )}
             control={
               <input
-                className={`${inputClass} w-[320px] max-w-[48vw] font-mono text-[12px]`}
+                className={`${inputClass} w-[320px] max-w-[48vw] font-mono text-size-xs`}
                 placeholder={t("Auto-detect from PATH")}
                 value={draft.local_cli_path}
                 onChange={(e) => patch({ local_cli_path: e.target.value })}
@@ -453,7 +453,7 @@ export function MinerUEngineSettings() {
               )}
               control={
                 <input
-                  className={`${inputClass} w-[320px] max-w-[48vw] font-mono text-[12px]`}
+                  className={`${inputClass} w-[320px] max-w-[48vw] font-mono text-size-xs`}
                   placeholder={DEFAULT_HF_ENDPOINT}
                   value={draft.model_download_endpoint}
                   onChange={(e) =>
@@ -488,7 +488,7 @@ export function MinerUEngineSettings() {
                   <button
                     type="button"
                     onClick={cancelDownload}
-                    className="inline-flex items-center gap-1.5 rounded-control border border-border px-3 py-1.5 text-[12px] font-medium text-foreground transition-opacity hover:opacity-80"
+                    className="inline-flex items-center gap-1.5 rounded-control border border-border px-3 py-1.5 text-size-xs font-label text-foreground transition-opacity hover:opacity-80"
                   >
                     {t("Cancel")}
                   </button>
@@ -497,7 +497,7 @@ export function MinerUEngineSettings() {
                     type="button"
                     onClick={startDownload}
                     disabled={startingDownload}
-                    className="inline-flex items-center gap-1.5 rounded-control bg-ink px-3 py-1.5 text-[12px] font-medium text-ink-foreground transition-opacity hover:opacity-80 disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 rounded-control bg-ink px-3 py-1.5 text-size-xs font-label text-ink-foreground transition-opacity hover:opacity-80 disabled:opacity-40"
                   >
                     {startingDownload && (
                       <Loader2 className="h-3 w-3 animate-spin" />
@@ -511,7 +511,7 @@ export function MinerUEngineSettings() {
           {download && (
             <div className="px-1 pb-4">
               <div
-                className={`mb-2 inline-flex items-center gap-1.5 text-[12px] ${
+                className={`mb-2 inline-flex items-center gap-1.5 text-size-xs ${
                   download.state === "done"
                     ? "text-success"
                     : download.state === "running"
@@ -531,7 +531,7 @@ export function MinerUEngineSettings() {
                   : download.message || download.state}
               </div>
               {download.lines.length > 0 && (
-                <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-control border border-border/60 bg-card px-3 py-2 font-mono text-[11px] leading-relaxed text-muted-foreground">
+                <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-control border border-border/60 bg-card px-3 py-2 font-mono text-size-micro leading-relaxed text-muted-foreground">
                   {download.lines.join("\n")}
                 </pre>
               )}

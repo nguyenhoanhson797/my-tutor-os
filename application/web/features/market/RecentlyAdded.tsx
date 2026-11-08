@@ -23,7 +23,7 @@ export function RecentlyAdded({ items, ...cardProps }: RecentlyAddedProps) {
     <section aria-labelledby="market-recent-heading" className="space-y-4">
       <div className="flex items-end justify-between gap-3">
         <div>
-          <h2 id="market-recent-heading" className="text-lg font-bold text-foreground">
+          <h2 id="market-recent-heading" className="text-lg font-heading text-foreground">
             {t("Recently added")}
           </h2>
           <p className="text-sm text-muted-foreground">
@@ -32,7 +32,7 @@ export function RecentlyAdded({ items, ...cardProps }: RecentlyAddedProps) {
         </div>
         <Link
           href="/discover?sort=newest"
-          className="text-sm font-medium text-brand-text hover:underline"
+          className="text-sm font-label text-brand-text hover:underline"
         >
           {t("View all")}
         </Link>

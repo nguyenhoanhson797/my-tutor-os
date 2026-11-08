@@ -63,7 +63,7 @@ export function ModelTestPanel({
     <section aria-label={t('Model connection test')} className={`space-y-3 p-4 ${subPanelClass}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm font-medium">
+          <p className="text-sm font-label">
             {service === 'search' ? t('Test search') : t('Test this model')}
           </p>
           <p className="mt-1 break-all text-xs text-muted-foreground">
@@ -79,7 +79,7 @@ export function ModelTestPanel({
               modelId: model?.id,
             })
           }
-          className="inline-flex min-h-9 items-center gap-2 rounded-control border border-border bg-canvas px-3 text-xs font-medium hover:bg-accent disabled:opacity-40"
+          className="inline-flex min-h-9 items-center gap-2 rounded-control border border-border bg-canvas px-3 text-xs font-label hover:bg-accent disabled:opacity-40"
         >
           {running ? <Loader2 size={15} className="animate-spin" /> : <FlaskConical size={15} />}
           {running ? t('Testing model…') : current ? t('Test again') : t('Test model')}
@@ -128,7 +128,7 @@ export function ModelTestPanel({
             {(context || dimension) && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-control bg-canvas p-3 text-xs">
                 <div>
-                  <p className="font-medium">
+                  <p className="font-label">
                     {context
                       ? t(
                           context.source === 'default'
@@ -175,7 +175,7 @@ export function ModelTestPanel({
           <summary className="cursor-pointer text-xs text-muted-foreground">
             {t('Test details')}
           </summary>
-          <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-control bg-canvas p-3 font-mono text-[11px] leading-5">
+          <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-control bg-canvas p-3 font-mono text-size-micro leading-5">
             {result.logs}
           </pre>
         </details>

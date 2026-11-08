@@ -46,12 +46,12 @@ export function LessonHero({ lesson, courseDescription, lessonTotal = 0 }: Lesso
   return (
     <header className="relative overflow-hidden rounded-panel bg-gradient-brand p-6 text-brand-foreground shadow-raised sm:p-8">
       <div className="relative z-10 sm:max-w-[60%]">
-        <span className="inline-flex items-center rounded-full bg-primary-foreground/20 px-2.5 py-1 text-xs font-semibold">
+        <span className="inline-flex items-center rounded-full bg-primary-foreground/20 px-2.5 py-1 text-xs font-strong">
           {lessonTotal > 0
             ? t("Lesson {{number}} of {{total}}", { number, total: lessonTotal })
             : t("Lesson {{number}}", { number })}
         </span>
-        <h1 className="mt-3 text-3xl font-extrabold tracking-tight">
+        <h1 className="mt-3 text-3xl font-heading tracking-tight">
           {lesson.lesson.title}
         </h1>
         {description ? (
@@ -60,7 +60,7 @@ export function LessonHero({ lesson, courseDescription, lessonTotal = 0 }: Lesso
           </p>
         ) : null}
         {meta.length > 0 ? (
-          <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs font-medium text-brand-foreground/90">
+          <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs font-label text-brand-foreground/90">
             {meta.map(item => (
               <li key={item}>{item}</li>
             ))}

@@ -39,7 +39,7 @@ export function Field({
     <div className={cn("grid gap-1.5", className)}>
       <label
         htmlFor={controlId}
-        className="text-sm font-medium text-foreground"
+        className="text-sm font-label text-foreground"
       >
         {label}
         {optionalLabel ? (
@@ -61,7 +61,7 @@ export function Field({
       {error ? (
         <p
           id={errorId}
-          className="text-xs font-medium leading-5 text-[color:var(--color-danger)]"
+          className="text-xs font-label leading-5 text-[color:var(--color-danger)]"
         >
           {error}
         </p>

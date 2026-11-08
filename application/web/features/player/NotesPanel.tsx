@@ -28,14 +28,14 @@ export function NotesPanel() {
 
   return (
     <div>
-      <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+      <h2 className="flex items-center gap-2 text-sm font-strong text-foreground">
         <StickyNote size={16} aria-hidden="true" className="text-brand-text" />
         {t("Private notes")}
       </h2>
       <p className="mt-1 text-xs text-muted-foreground">
         {t("Only you can view your notes and reflections.")}
       </p>
-      <label htmlFor="lesson-block-picker" className="mt-3 block text-xs font-medium text-foreground">
+      <label htmlFor="lesson-block-picker" className="mt-3 block text-xs font-label text-foreground">
         {t("Lesson block")}
       </label>
       <select
@@ -64,7 +64,7 @@ export function NotesPanel() {
       ) : null}
       {note ? (
         <div className="mt-3 space-y-2">
-          <label htmlFor="lesson-note" className="block text-xs font-medium text-foreground">
+          <label htmlFor="lesson-note" className="block text-xs font-label text-foreground">
             {t("Note")}
           </label>
           <Input.TextArea
@@ -78,7 +78,7 @@ export function NotesPanel() {
               })
             }
           />
-          <label htmlFor="lesson-reflection" className="block text-xs font-medium text-foreground">
+          <label htmlFor="lesson-reflection" className="block text-xs font-label text-foreground">
             {t("Reflection")}
           </label>
           <Input.TextArea

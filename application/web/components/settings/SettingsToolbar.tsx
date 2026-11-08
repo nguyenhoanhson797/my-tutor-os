@@ -35,12 +35,12 @@ export function SettingsToolbar() {
     >
       <PageContainer spacing="toolbar" className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0" role="status">
-          <p className="text-[13px] font-medium">
+          <p className="text-size-compact font-label">
             {draftState === "saved"
               ? t("Draft not applied yet")
               : t("Unsaved changes")}
           </p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
+          <p className="mt-0.5 text-size-micro text-muted-foreground">
             {toast || t("Applies pending changes across all settings pages.")}
           </p>
         </div>
@@ -73,7 +73,7 @@ export function SettingsToolbar() {
             type="button"
             onClick={applyCatalog}
             disabled={busy}
-            className="inline-flex items-center gap-1.5 rounded-control bg-ink px-3 py-2 text-xs font-medium text-ink-foreground disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-control bg-ink px-3 py-2 text-xs font-label text-ink-foreground disabled:opacity-40"
           >
             {applying ? (
               <Loader2 size={14} className="animate-spin" />

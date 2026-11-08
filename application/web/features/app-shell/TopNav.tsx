@@ -26,8 +26,8 @@ const TAB_ICONS = { learn: BookOpen, marketplace: Store } as const;
 
 const TAB_BASE =
   "inline-flex h-control shrink-0 items-center gap-2 rounded-nav px-3 text-sm transition-colors focus-visible:outline focus-visible:outline-2 sm:px-4";
-const TAB_ACTIVE = `${TAB_BASE} bg-primary font-semibold text-primary-foreground shadow-filled ${filledEdge}`;
-const TAB_IDLE = `${TAB_BASE} font-medium text-muted-foreground hover:bg-muted hover:text-foreground`;
+const TAB_ACTIVE = `${TAB_BASE} bg-primary font-strong text-primary-foreground shadow-filled ${filledEdge}`;
+const TAB_IDLE = `${TAB_BASE} font-label text-muted-foreground hover:bg-muted hover:text-foreground`;
 
 /**
  * The product top bar: brand, the Learn and Marketplace destinations, global

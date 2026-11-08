@@ -24,7 +24,7 @@ export function CoverUpload({
 
   return (
     <div className="space-y-2">
-      <span className="block text-sm font-medium text-foreground">{t("Cover image")}</span>
+      <span className="block text-sm font-label text-foreground">{t("Cover image")}</span>
       <label className="inline-flex cursor-pointer items-center gap-2 rounded-control border border-border px-3 py-2 text-sm hover:border-primary">
         <UploadCloud className="h-4 w-4" aria-hidden="true" />
         {t("Upload cover")}
@@ -69,7 +69,7 @@ export function CourseTab() {
   return (
     <div className="mx-auto max-w-3xl space-y-5 rounded-card border border-border bg-card p-5">
       <header>
-        <h2 className="text-lg font-semibold text-foreground">{t("Course details")}</h2>
+        <h2 className="text-lg font-strong text-foreground">{t("Course details")}</h2>
         <p className="text-sm text-muted-foreground">
           {t("These details appear on your course page and in the marketplace listing.")}
         </p>
@@ -104,7 +104,7 @@ export function CourseTab() {
         />
       </div>
       <label className="block text-sm">
-        <span className="mb-1 block font-medium text-foreground">{t("Course level")}</span>
+        <span className="mb-1 block font-label text-foreground">{t("Course level")}</span>
         <Select
           aria-label={t("Course level")}
           className="w-full"

@@ -60,7 +60,7 @@ export function NotificationDrawer({
       <Link
         href="/notifications"
         onClick={() => onOpenChange(false)}
-        className="mt-3 block text-sm font-medium text-brand-text hover:underline"
+        className="mt-3 block text-sm font-label text-brand-text hover:underline"
       >
         {t("View all notifications")}
       </Link>

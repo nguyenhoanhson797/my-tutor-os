@@ -40,7 +40,7 @@ export function CardHeader({ icon, title, action, className, ...props }: CardHea
     <div className={cn("flex items-center justify-between gap-3", className)} {...props}>
       <div className="flex min-w-0 items-center gap-2.5">
         {icon}
-        <h3 className="truncate text-base font-bold text-foreground">{title}</h3>
+        <h3 className="truncate text-base font-heading text-foreground">{title}</h3>
       </div>
       {action}
     </div>
@@ -59,7 +59,7 @@ export function CardActionLink({ href, children, withChevron = true, className, 
     <a
       href={href}
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 text-sm font-medium text-brand-text hover:underline",
+        "inline-flex shrink-0 items-center gap-1 text-sm font-label text-brand-text hover:underline",
         className,
       )}
       {...props}

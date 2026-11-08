@@ -33,18 +33,18 @@ export function ProviderServices({
       className="space-y-3 border-t border-border pt-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-medium">{t('settings.providerServices.title')}</h4>
+        <h4 className="text-sm font-label">{t('settings.providerServices.title')}</h4>
         {Object.keys(overrides).length > 0 && (
           <button
             type="button"
-            className="text-[13px] underline underline-offset-4"
+            className="text-size-compact underline underline-offset-4"
             onClick={() => onChange({})}
           >
             {t('settings.providerServices.reset')}
           </button>
         )}
       </div>
-      <p className="text-[13px] leading-relaxed text-muted-foreground">
+      <p className="text-size-compact leading-relaxed text-muted-foreground">
         {t('settings.providerServices.description')}
       </p>
       <div className="grid gap-2.5 sm:grid-cols-2">
@@ -65,7 +65,7 @@ export function ProviderServices({
               key={service}
               className={`min-w-0 rounded-card border p-3.5 transition-colors ${support.enabled ? "border-[color-mix(in_srgb,var(--primary)_22%,var(--border))] bg-[color-mix(in_srgb,var(--primary)_3%,var(--background))]" : "border-[color-mix(in_srgb,var(--border)_70%,transparent)]"}`}
             >
-              <label className="flex cursor-pointer items-start gap-3 text-[13px] leading-5">
+              <label className="flex cursor-pointer items-start gap-3 text-size-compact leading-5">
                 <input
                   type="checkbox"
                   className="mt-0.5 h-4 w-4 shrink-0 accent-brand-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -78,14 +78,14 @@ export function ProviderServices({
                   }
                 />
                 <span>
-                  <span className="block font-medium">{t(SERVICE_TITLES[service])}</span>
-                  <span className="mt-1 block text-[12px] text-muted-foreground">
+                  <span className="block font-label">{t(SERVICE_TITLES[service])}</span>
+                  <span className="mt-1 block text-size-xs text-muted-foreground">
                     {t(`settings.providerServices.evidence.${support.evidence}`)}
                   </span>
                 </span>
               </label>
               {support.enabled && service !== 'llm' && (
-                <details className="mt-3 border-t border-[color-mix(in_srgb,var(--border)_65%,transparent)] pt-3 text-[13px]">
+                <details className="mt-3 border-t border-[color-mix(in_srgb,var(--border)_65%,transparent)] pt-3 text-size-compact">
                   <summary className="cursor-pointer text-muted-foreground">
                     {t('settings.providerServices.connection')}
                   </summary>

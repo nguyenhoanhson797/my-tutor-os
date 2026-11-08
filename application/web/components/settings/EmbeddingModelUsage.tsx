@@ -46,7 +46,7 @@ export default function EmbeddingModelUsage({
       className="space-y-2 rounded-card border border-border p-3 text-xs"
       aria-label={t("Knowledge bases using this model")}
     >
-      <h3 className="font-medium">
+      <h3 className="font-label">
         {t("Knowledge bases using this model")}
         {usage && ` (${usage.length})`}
       </h3>

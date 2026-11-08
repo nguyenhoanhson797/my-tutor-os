@@ -20,6 +20,9 @@
   --text-xs: 12px;
   --text-xs-line: 16px;
   --text-xs-tracking: 0;
+  --text-compact: 13px;
+  --text-compact-line: 18px;
+  --text-compact-tracking: 0;
   --text-sm: 14px;
   --text-sm-line: 20px;
   --text-sm-tracking: 0;

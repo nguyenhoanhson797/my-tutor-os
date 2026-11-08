@@ -647,7 +647,7 @@ video {
 
 /* ─── Prose: base ─── */
 .prose {
-  @apply font-reading text-[16px];
+  @apply font-reading text-size-base;
 }
 
 .prose pre {
@@ -724,32 +724,32 @@ video {
 }
 
 .prose h1 {
-  @apply text-2xl font-bold tracking-tight mt-8 mb-4;
+  @apply text-2xl font-heading tracking-tight mt-8 mb-4;
   color: var(--foreground);
 }
 
 .prose h2 {
-  @apply text-xl font-semibold tracking-tight mt-7 mb-3;
+  @apply text-xl font-strong tracking-tight mt-7 mb-3;
   color: var(--foreground);
 }
 
 .prose h3 {
-  @apply text-lg font-semibold tracking-tight mt-6 mb-2.5;
+  @apply text-lg font-strong tracking-tight mt-6 mb-2.5;
   color: var(--foreground);
 }
 
 .prose h4 {
-  @apply text-base font-semibold tracking-tight mt-5 mb-2;
+  @apply text-base font-strong tracking-tight mt-5 mb-2;
   color: var(--foreground);
 }
 
 .prose h5 {
-  @apply text-sm font-semibold tracking-tight mt-4 mb-2;
+  @apply text-sm font-strong tracking-tight mt-4 mb-2;
   color: var(--foreground);
 }
 
 .prose h6 {
-  @apply text-sm font-semibold tracking-tight mt-4 mb-2;
+  @apply text-sm font-strong tracking-tight mt-4 mb-2;
   color: var(--muted-foreground);
 }
 
@@ -761,7 +761,7 @@ video {
 }
 
 .prose strong {
-  @apply font-semibold;
+  @apply font-strong;
   color: var(--foreground);
 }
 
@@ -803,7 +803,7 @@ video {
 
 /* ─── Keyboard ─── */
 .prose kbd {
-  @apply inline-block rounded-chip border px-1.5 py-0.5 font-mono text-[0.8em] font-medium leading-none;
+  @apply inline-block rounded-chip border px-1.5 py-0.5 font-mono text-[0.8em] font-label leading-none;
   background: var(--muted);
   border-color: var(--border);
   color: var(--foreground);
@@ -874,7 +874,7 @@ video {
 }
 
 .prose th {
-  @apply font-semibold px-4 py-2 border text-left;
+  @apply font-strong px-4 py-2 border text-left;
   background: var(--muted);
   color: var(--foreground);
   border-color: var(--border);
@@ -919,7 +919,7 @@ video {
 }
 
 .prose summary {
-  @apply cursor-pointer font-medium select-none;
+  @apply cursor-pointer font-label select-none;
   color: var(--foreground);
 }
 
@@ -933,7 +933,7 @@ video {
 }
 
 .prose dt {
-  @apply font-semibold mt-3;
+  @apply font-strong mt-3;
   color: var(--foreground);
 }
 

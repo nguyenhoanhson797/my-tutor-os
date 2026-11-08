@@ -54,9 +54,9 @@ export function FeaturePage({
   )
 }
 
-export const PAGE_TITLE_CLASS = 'dt-page-title min-w-0 break-words font-semibold leading-normal tracking-[-0.02em] text-foreground'
-export const PAGE_DESCRIPTION_CLASS = 'mt-1.5 max-w-2xl text-[12.5px] leading-relaxed text-muted-foreground'
-export const PAGE_SECTION_TITLE_CLASS = 'text-[13.5px] font-semibold text-foreground'
+export const PAGE_TITLE_CLASS = 'dt-page-title min-w-0 break-words font-strong leading-normal tracking-[-0.02em] text-foreground'
+export const PAGE_DESCRIPTION_CLASS = 'mt-1.5 max-w-2xl text-size-xs leading-relaxed text-muted-foreground'
+export const PAGE_SECTION_TITLE_CLASS = 'text-size-compact font-strong text-foreground'
 const PAGE_ACTIONS_CLASS = 'flex max-w-full shrink-0 flex-wrap items-center gap-2 [&>div]:max-w-full [&>div]:flex-wrap'
 
 /** No divider. A page icon is drawn only where the UI layout shows it
@@ -119,7 +119,7 @@ export function PageHeader({
 }
 
 export function pageActionClass(variant: 'primary' | 'secondary' = 'primary') {
-  return `dt-page-action inline-flex items-center justify-center gap-1.5 rounded-control px-3.5 py-2 text-[12.5px] font-medium leading-[18px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 ${
+  return `dt-page-action inline-flex items-center justify-center gap-1.5 rounded-control px-3.5 py-2 text-size-xs font-label leading-[18px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 ${
     variant === 'primary'
       ? 'bg-primary text-primary-foreground hover:opacity-90'
       : 'border border-border text-foreground hover:bg-muted'

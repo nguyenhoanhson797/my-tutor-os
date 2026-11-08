@@ -155,7 +155,7 @@ function VoiceLookup({
       aria-label={t('Voice')}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-medium">{t('Voice')}</h4>
+        <h4 className="text-sm font-label">{t('Voice')}</h4>
         <button
           type="button"
           disabled={loading || !hasModel}
@@ -184,7 +184,7 @@ function VoiceLookup({
         )}
       </p>
       {Boolean(result?.voices.length) && (
-        <label className="block space-y-1.5 text-xs font-medium">
+        <label className="block space-y-1.5 text-xs font-label">
           <span>{t('settings.voiceDiscovery.choose')}</span>
           <select
             className={selectClass}
@@ -217,7 +217,7 @@ function VoiceLookup({
         {t('settings.voiceDiscovery.manual')}
       </button>
       {manual && (
-        <label className="block space-y-1.5 text-xs font-medium">
+        <label className="block space-y-1.5 text-xs font-label">
           <span>{t('Voice ID')}</span>
           <input
             className={inputClass}

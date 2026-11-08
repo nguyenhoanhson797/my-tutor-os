@@ -132,7 +132,7 @@ function PickerBody({
                   className="flex items-center justify-between gap-3 rounded-control border border-border px-3 py-2"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">
+                    <p className="truncate text-sm font-label text-foreground">
                       {course.title}
                     </p>
                     <p className="text-xs text-muted-foreground">

@@ -139,7 +139,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
   if (status === "missing") {
     return (
       <div className="mx-auto max-w-3xl space-y-4 py-12 text-center">
-        <h1 className="text-2xl font-semibold text-foreground">{t("This path is not available.")}</h1>
+        <h1 className="text-2xl font-strong text-foreground">{t("This path is not available.")}</h1>
         <Link href="/discover" className="text-brand-text hover:underline">
           {t("Back to Discover")}
         </Link>
@@ -150,7 +150,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
   if (status === "error") {
     return (
       <div className="mx-auto max-w-3xl space-y-4 py-12 text-center">
-        <h1 className="text-2xl font-semibold text-foreground">{t("This path could not be loaded.")}</h1>
+        <h1 className="text-2xl font-strong text-foreground">{t("This path could not be loaded.")}</h1>
         <p className="text-sm text-muted-foreground">
           {t("The path service is temporarily unavailable. Try again in a moment.")}
         </p>
@@ -169,7 +169,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
   if (status === "not-a-path") {
     return (
       <div className="mx-auto max-w-3xl space-y-4 py-12 text-center">
-        <h1 className="text-2xl font-semibold text-foreground">{t("This listing is not a learning path.")}</h1>
+        <h1 className="text-2xl font-strong text-foreground">{t("This listing is not a learning path.")}</h1>
         <Link href="/discover" className="text-brand-text hover:underline">
           {t("Back to Discover")}
         </Link>
@@ -203,7 +203,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
             <span className="text-sm text-muted-foreground">{t(levelLabel(path.level))}</span>
           ) : null}
         </div>
-        <h1 className="text-[32px] font-extrabold leading-tight tracking-tight text-foreground">{listing.title}</h1>
+        <h1 className="text-size-3xl font-heading leading-tight tracking-tight text-foreground">{listing.title}</h1>
         {listing.description || path.description ? (
           <p className="max-w-2xl text-base leading-7 text-muted-foreground">
             {listing.description || path.description}
@@ -215,11 +215,11 @@ export function PathDetail({ listingId }: { listingId: string }) {
               <UserRound size={14} aria-hidden="true" />
             </span>
             {creatorId ? (
-              <Link href={creatorPath(creatorId)} className="font-semibold text-foreground hover:text-brand-text">
+              <Link href={creatorPath(creatorId)} className="font-strong text-foreground hover:text-brand-text">
                 {creatorName}
               </Link>
             ) : (
-              <span className="font-semibold text-foreground">{creatorName}</span>
+              <span className="font-strong text-foreground">{creatorName}</span>
             )}
           </span>
           {listing.rating_avg !== null && listing.rating_count > 0 ? (
@@ -315,7 +315,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
       </header>
 
       <section aria-labelledby="market-path-courses-heading" className="space-y-3">
-        <h2 id="market-path-courses-heading" className="text-lg font-bold text-foreground">
+        <h2 id="market-path-courses-heading" className="text-lg font-heading text-foreground">
           {t("Courses in this path")}
         </h2>
         <ol className="space-y-3">
@@ -327,11 +327,11 @@ export function PathDetail({ listingId }: { listingId: string }) {
                 </p>
               ) : item.course ? (
                 <div className="flex items-start gap-3 p-4">
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-secondary text-xs font-semibold text-muted-foreground">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-secondary text-xs font-strong text-muted-foreground">
                     {index + 1}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <h3 className="text-sm font-semibold text-foreground">
+                    <h3 className="text-sm font-strong text-foreground">
                       {item.course.listing_id ? (
                         <Link
                           href={`/courses/${encodeURIComponent(item.course.listing_id)}`}
@@ -362,7 +362,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
                   {item.course.listing_id ? (
                     <Link
                       href={`/courses/${encodeURIComponent(item.course.listing_id)}`}
-                      className="hidden shrink-0 items-center gap-1 self-center text-sm font-semibold text-brand-text hover:underline sm:inline-flex"
+                      className="hidden shrink-0 items-center gap-1 self-center text-sm font-strong text-brand-text hover:underline sm:inline-flex"
                     >
                       {t("View course")}
                       <ArrowRight size={14} aria-hidden="true" />
@@ -387,21 +387,21 @@ export function PathDetail({ listingId }: { listingId: string }) {
 
       <aside className="space-y-4">
         <section className="rounded-card border border-border bg-card p-4 shadow-card">
-          <h2 className="text-sm font-semibold text-foreground">{t("Path at a glance")}</h2>
+          <h2 className="text-sm font-strong text-foreground">{t("Path at a glance")}</h2>
           <dl className="mt-3 space-y-2.5 text-sm">
             <div className="flex items-center justify-between gap-3">
               <dt className="flex items-center gap-2 text-muted-foreground">
                 <Layers size={15} aria-hidden="true" />
                 {t("Courses")}
               </dt>
-              <dd className="font-medium text-foreground">{path.item_count}</dd>
+              <dd className="font-label text-foreground">{path.item_count}</dd>
             </div>
             <div className="flex items-center justify-between gap-3">
               <dt className="flex items-center gap-2 text-muted-foreground">
                 <BookOpen size={15} aria-hidden="true" />
                 {t("Lessons")}
               </dt>
-              <dd className="font-medium text-foreground">{listing.lesson_count}</dd>
+              <dd className="font-label text-foreground">{listing.lesson_count}</dd>
             </div>
             {listing.duration_minutes ? (
               <div className="flex items-center justify-between gap-3">
@@ -409,7 +409,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
                   <Clock size={15} aria-hidden="true" />
                   {t("Duration")}
                 </dt>
-                <dd className="font-medium text-foreground">
+                <dd className="font-label text-foreground">
                   {t("{{count}} min", { count: listing.duration_minutes })}
                 </dd>
               </div>
@@ -417,24 +417,24 @@ export function PathDetail({ listingId }: { listingId: string }) {
             {levelLabel(path.level) ? (
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted-foreground">{t("Level")}</dt>
-                <dd className="font-medium text-foreground">{t(levelLabel(path.level))}</dd>
+                <dd className="font-label text-foreground">{t(levelLabel(path.level))}</dd>
               </div>
             ) : null}
           </dl>
         </section>
 
         <section className="rounded-card border border-border bg-card p-4 shadow-card">
-          <h2 className="text-sm font-semibold text-foreground">{t("Creator")}</h2>
+          <h2 className="text-sm font-strong text-foreground">{t("Creator")}</h2>
           <div className="mt-3 flex items-center gap-2.5">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary text-sm font-semibold uppercase text-muted-foreground">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary text-sm font-strong uppercase text-muted-foreground">
               {creatorName.slice(0, 1)}
             </span>
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-foreground">{creatorName}</p>
+              <p className="truncate text-sm font-strong text-foreground">{creatorName}</p>
               {creatorId ? (
                 <Link
                   href={creatorPath(creatorId)}
-                  className="text-xs font-medium text-brand-text hover:underline"
+                  className="text-xs font-label text-brand-text hover:underline"
                 >
                   {t("View creator")}
                 </Link>
@@ -444,7 +444,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
         </section>
 
         <section className="rounded-card border border-border bg-surface-subtle p-4">
-          <p className="text-sm font-semibold text-foreground">{t("How paths work")}</p>
+          <p className="text-sm font-strong text-foreground">{t("How paths work")}</p>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
             {t("Follow a path to keep it in your library. Take its courses in order, at your own pace.")}
           </p>

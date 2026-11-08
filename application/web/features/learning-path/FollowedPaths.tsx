@@ -137,7 +137,7 @@ export function FollowedPaths() {
     >
       {!initialLoading ? (
         <div className="mb-4 flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+          <h2 className="flex items-center gap-2 text-base font-strong text-foreground">
             {t("Paths you follow")}
           </h2>
         </div>
@@ -176,7 +176,7 @@ export function FollowedPaths() {
           </span>
           <Link
             href="/discover?kind=path"
-            className="ml-auto font-medium text-brand-text hover:underline"
+            className="ml-auto font-label text-brand-text hover:underline"
           >
             {t("Browse learning paths")}
           </Link>
@@ -192,7 +192,7 @@ export function FollowedPaths() {
               return (
                 <li key={entry.path.id} className="space-y-2">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-foreground">
+                    <h3 className="text-sm font-strong text-foreground">
                       {listingId ? (
                         <Link href={pathPath(listingId)} className="hover:underline">
                           {entry.path.title}

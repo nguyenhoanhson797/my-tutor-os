@@ -23,9 +23,9 @@ import type {
 } from "@/features/learner-home/types";
 
 const resumeClass =
-  "inline-flex h-8 items-center justify-center rounded-control bg-ink px-3 text-sm font-medium text-ink-foreground transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex h-8 items-center justify-center rounded-control bg-ink px-3 text-sm font-label text-ink-foreground transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const outlineButton =
-  "inline-flex h-8 items-center justify-center rounded-control border border-border px-3 text-sm font-medium text-brand-text transition hover:bg-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex h-8 items-center justify-center rounded-control border border-border px-3 text-sm font-label text-brand-text transition hover:bg-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function Loading() {
   const { t } = useTranslation();
@@ -76,7 +76,7 @@ function EnrollmentCard({
               <span className="text-xs text-muted-foreground">{enrollment.module_title}</span>
             ) : null}
           </div>
-          <h3 className="mt-2 truncate text-base font-semibold text-foreground">{title}</h3>
+          <h3 className="mt-2 truncate text-base font-strong text-foreground">{title}</h3>
           {enrollment.current_lesson_title ? (
             <p className="mt-0.5 text-sm text-muted-foreground">
               {enrollment.current_lesson_title}
@@ -235,7 +235,7 @@ export function MyCoursesPage() {
                         )}
                       </span>
                     </div>
-                    <h3 className="mt-2 truncate text-base font-semibold text-foreground">
+                    <h3 className="mt-2 truncate text-base font-strong text-foreground">
                       {course.title}
                     </h3>
                     {course.creator_display_name ? (
@@ -270,7 +270,7 @@ export function MyCoursesPage() {
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-6">
       <header>
-        <h1 className="text-2xl font-semibold text-foreground">{t("My Courses")}</h1>
+        <h1 className="text-2xl font-strong text-foreground">{t("My Courses")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {t("Continue where you left off, or review a completed course.")}
         </p>

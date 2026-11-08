@@ -349,7 +349,7 @@ export function AgentMemoryPage() {
             action={
               <Link
                 href="/learn/today"
-                className="text-sm font-semibold text-brand-text underline underline-offset-4 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="text-sm font-strong text-brand-text underline underline-offset-4 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {t("Tell your agent about yourself")}
               </Link>

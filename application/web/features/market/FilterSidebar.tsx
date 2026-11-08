@@ -60,7 +60,7 @@ export function FilterSidebar({ filters, topics, onChange, onReset, className = 
       className={`min-w-0 space-y-5 lg:sticky lg:top-6 lg:self-start ${className}`.trim()}
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base font-bold text-foreground">{t("Filters")}</h2>
+        <h2 className="text-base font-heading text-foreground">{t("Filters")}</h2>
         <Button
           type="text"
           size="sm"
@@ -73,7 +73,7 @@ export function FilterSidebar({ filters, topics, onChange, onReset, className = 
       </div>
 
       <fieldset className="min-w-0 space-y-2 border-0 p-0">
-        <legend className="text-sm font-semibold text-foreground">{t("Type")}</legend>
+        <legend className="text-sm font-strong text-foreground">{t("Type")}</legend>
         {/* The catalog takes one `kind` value (`catalog/router.py`), so this group is single-select. */}
         <Radio.Group
           value={filters.kind ?? ""}
@@ -91,7 +91,7 @@ export function FilterSidebar({ filters, topics, onChange, onReset, className = 
       </fieldset>
 
       <fieldset className="min-w-0 space-y-2 border-0 p-0">
-        <legend className="text-sm font-semibold text-foreground">{t("Topic")}</legend>
+        <legend className="text-sm font-strong text-foreground">{t("Topic")}</legend>
         <SearchField
           label={t("Search topics")}
           placeholder={t("Search topics")}
@@ -114,7 +114,7 @@ export function FilterSidebar({ filters, topics, onChange, onReset, className = 
       </fieldset>
 
       <fieldset className="min-w-0 space-y-2 border-0 p-0">
-        <legend className="text-sm font-semibold text-foreground">{t("Level")}</legend>
+        <legend className="text-sm font-strong text-foreground">{t("Level")}</legend>
         <Checkbox.Group
           value={filters.levels}
           onChange={values => onChange({ levels: values.filter((value): value is Level => LEVELS.includes(value as Level)) })}
@@ -124,7 +124,7 @@ export function FilterSidebar({ filters, topics, onChange, onReset, className = 
       </fieldset>
 
       <fieldset className="min-w-0 space-y-2 border-0 p-0">
-        <legend className="text-sm font-semibold text-foreground">{t("Duration")}</legend>
+        <legend className="text-sm font-strong text-foreground">{t("Duration")}</legend>
         {/* The catalog accepts one duration bucket (`duration=...`), so this group is single-select. */}
         <Radio.Group
           value={filters.duration ?? ""}
@@ -141,14 +141,14 @@ export function FilterSidebar({ filters, topics, onChange, onReset, className = 
       </fieldset>
 
       <fieldset className="min-w-0 space-y-2 border-0 p-0">
-        <legend className="text-sm font-semibold text-foreground">{t("Price")}</legend>
+        <legend className="text-sm font-strong text-foreground">{t("Price")}</legend>
         {/* Every catalog listing is free, so a checked, disabled checkbox would
             read as a broken filter rather than a fact. */}
         <p className="text-sm text-muted-foreground">{t("All courses are free")}</p>
       </fieldset>
 
       <fieldset className="min-w-0 space-y-2 border-0 p-0">
-        <legend className="text-sm font-semibold text-foreground">{t("Rating")}</legend>
+        <legend className="text-sm font-strong text-foreground">{t("Rating")}</legend>
         <Checkbox
           checked={filters.minRating !== null && filters.minRating >= MIN_RATING_THRESHOLD}
           onChange={event => onChange({ minRating: event.target.checked ? MIN_RATING_THRESHOLD : null })}

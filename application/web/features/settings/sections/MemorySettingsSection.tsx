@@ -116,7 +116,7 @@ export default function MemorySettingsPage() {
 
   if (!settings) {
     return (
-      <div className="grid h-[60vh] place-items-center text-[13px] text-muted-foreground">
+      <div className="grid h-[60vh] place-items-center text-size-compact text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
       </div>
     );
@@ -330,7 +330,7 @@ function NumberRow({
             const n = isFloat ? parseFloat(raw) : parseInt(raw, 10);
             if (!Number.isNaN(n)) onChange(n);
           }}
-          className="w-24 rounded-control border border-border bg-canvas px-2 py-1 text-right text-[12px] outline-none focus:border-ring"
+          className="w-24 rounded-control border border-border bg-canvas px-2 py-1 text-right text-size-xs outline-none focus:border-ring"
         />
       }
     />
@@ -393,9 +393,9 @@ function SelectRow({ label, help, value, options, onChange }: SelectRowProps) {
               type="button"
               onClick={() => onChange(o.value)}
               className={
-                "rounded-control px-2.5 py-1 text-[12px] transition-all " +
+                "rounded-control px-2.5 py-1 text-size-xs transition-all " +
                 (value === o.value
-                  ? "bg-card font-medium text-foreground shadow-card"
+                  ? "bg-card font-label text-foreground shadow-card"
                   : "text-muted-foreground hover:text-foreground")
               }
             >

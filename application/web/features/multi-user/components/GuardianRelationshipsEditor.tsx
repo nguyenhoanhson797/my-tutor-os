@@ -154,7 +154,7 @@ export function GuardianRelationshipsEditor({
   return (
     <section className="border-t border-border bg-canvas/40 px-5 py-4">
       <div className="mb-3">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <h3 className="flex items-center gap-2 text-sm font-strong text-foreground">
           <ShieldCheck className="h-4 w-4" /> {t("Guardian relationships")}
         </h3>
         <p className="mt-1 text-xs text-muted-foreground">
@@ -182,10 +182,10 @@ export function GuardianRelationshipsEditor({
                   className="flex items-center justify-between gap-3 rounded-control border border-border px-3 py-2"
                 >
                   <div className="min-w-0">
-                    <div className="truncate text-xs font-medium">
+                    <div className="truncate text-xs font-label">
                       {relationship.guardian_username}
                     </div>
-                    <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                    <div className="mt-0.5 truncate text-size-micro text-muted-foreground">
                       {relationship.permissions
                         .map((permission) =>
                           t(
@@ -239,7 +239,7 @@ export function GuardianRelationshipsEditor({
               {PERMISSIONS.map((permission) => (
                 <label
                   key={permission}
-                  className="flex items-center gap-2 text-[11px] text-muted-foreground"
+                  className="flex items-center gap-2 text-size-micro text-muted-foreground"
                 >
                   <input
                     type="checkbox"

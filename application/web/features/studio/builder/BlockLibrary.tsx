@@ -49,7 +49,7 @@ function LibraryButton({
         <IconChip tone="violet" size="sm">
           {BLOCK_TILE_ICONS[type]}
         </IconChip>
-        <span className="line-clamp-2 text-micro font-medium leading-tight text-foreground">
+        <span className="line-clamp-2 text-micro font-label leading-tight text-foreground">
           {t(BLOCK_TILE_LABELS[type])}
         </span>
       </button>
@@ -62,7 +62,7 @@ function AssistantCard() {
   return (
     <div className="mt-auto border-t border-border p-3">
       <div className="rounded-control border border-warning-surface bg-warning-surface/50 p-3">
-        <span className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+        <span className="flex items-center gap-1.5 text-xs font-heading text-foreground">
           <Sparkles size={14} aria-hidden className="text-warning" />
           {t('AI Assistant')}
         </span>
@@ -152,7 +152,7 @@ export function BlockLibrary({ agentAvailable = false }: { agentAvailable?: bool
                 role="tab"
                 aria-selected={selected}
                 onClick={() => setFilter(selected ? null : section.key)}
-                className={`-mb-px border-b-2 px-1.5 pb-2 pt-1 text-micro font-semibold transition ${
+                className={`-mb-px border-b-2 px-1.5 pb-2 pt-1 text-micro font-strong transition ${
                   selected
                     ? 'border-brand-text text-brand-text'
                     : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -170,7 +170,7 @@ export function BlockLibrary({ agentAvailable = false }: { agentAvailable?: bool
         ) : (
           sections.map(section => (
             <section key={section.key} aria-label={t(section.label)} className="mt-4">
-              <h3 className="text-micro font-semibold uppercase tracking-wide text-muted-foreground">
+              <h3 className="text-micro font-strong uppercase tracking-wide text-muted-foreground">
                 {t(section.label)}
               </h3>
               <div className="mt-1.5 grid grid-cols-3 gap-2">

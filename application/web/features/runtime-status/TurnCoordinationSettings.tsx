@@ -48,7 +48,7 @@ export function TurnCoordinationSettings({
 
   return (
     <section className="mt-6 rounded-card border border-border bg-card p-5">
-      <h2 className="text-sm font-semibold text-foreground">
+      <h2 className="text-sm font-strong text-foreground">
         {t("Turn coordination")}
       </h2>
       <p className="mt-1 text-xs leading-5 text-muted-foreground">
@@ -123,7 +123,7 @@ export function TurnCoordinationSettings({
       ) : null}
 
       <details className="mt-5 border-t border-border pt-4">
-        <summary className="cursor-pointer text-sm font-medium text-foreground">
+        <summary className="cursor-pointer text-sm font-label text-foreground">
           {t("Advanced")}
         </summary>
         <div className="mt-4 grid gap-4 md:grid-cols-2">

@@ -233,7 +233,7 @@ export default function SettingsPageContent({ section }: { section: string }) {
   if (!page)
     return (
       <div className="space-y-4">
-        <h1 className="text-xl font-semibold">
+        <h1 className="text-xl font-strong">
           {t("This settings page is unavailable.")}
         </h1>
         <Link href="/settings/general" className="text-sm underline">
@@ -256,7 +256,7 @@ export default function SettingsPageContent({ section }: { section: string }) {
               href={settingsAnchorHref(item.key)}
               scroll={false}
               aria-current={item.key === key ? "page" : undefined}
-              className={`rounded-control px-3 py-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring ${item.key === key ? "bg-accent font-medium" : "text-muted-foreground hover:bg-accent/50"}`}
+              className={`rounded-control px-3 py-2 text-size-compact outline-none focus-visible:ring-2 focus-visible:ring-ring ${item.key === key ? "bg-accent font-label" : "text-muted-foreground hover:bg-accent/50"}`}
             >
               {zh ? item.label.zh : item.label.en}
             </Link>

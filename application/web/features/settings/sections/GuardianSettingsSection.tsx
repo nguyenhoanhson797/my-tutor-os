@@ -176,7 +176,7 @@ export default function GuardianSettingsPage() {
 
   return (
     <main className="mx-auto max-w-3xl px-6 py-8">
-      <h1 className="text-xl font-semibold">{t("Guardian management")}</h1>
+      <h1 className="text-xl font-strong">{t("Guardian management")}</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         {t("Review authorized learners and their approved learning materials.")}
       </p>
@@ -229,7 +229,7 @@ export default function GuardianSettingsPage() {
       {selectedRelationship && (
         <section className="mt-8 space-y-6 border-t border-border pt-6">
           <div className="flex items-start justify-between gap-3">
-            <h2 className="font-medium">
+            <h2 className="font-label">
               {report?.learner.username ??
                 selectedRelationship.learner_username}
             </h2>
@@ -255,7 +255,7 @@ export default function GuardianSettingsPage() {
                 <div className="text-xs text-muted-foreground">
                   {t("Approved materials")}
                 </div>
-                <div className="mt-1 text-lg font-semibold">
+                <div className="mt-1 text-lg font-strong">
                   {report.assigned_materials.length}
                 </div>
               </div>
@@ -263,7 +263,7 @@ export default function GuardianSettingsPage() {
                 <div className="text-xs text-muted-foreground">
                   {t("Enabled learning resources")}
                 </div>
-                <div className="mt-1 text-lg font-semibold">
+                <div className="mt-1 text-lg font-strong">
                   {report.grant_summary.model_count +
                     report.grant_summary.knowledge_base_count +
                     report.grant_summary.skill_count}
@@ -279,7 +279,7 @@ export default function GuardianSettingsPage() {
           {can("assign_materials") && (
             <div className="rounded-card border border-border p-4">
               <div className="mb-3 flex items-center justify-between gap-3">
-                <h3 className="text-sm font-medium">
+                <h3 className="text-sm font-label">
                   {t("Approved materials")}
                 </h3>
 
@@ -320,7 +320,7 @@ export default function GuardianSettingsPage() {
           {can("manage_restrictions") && restrictions && (
             <div className="rounded-card border border-border p-4">
               <div className="mb-3 flex items-center justify-between gap-3">
-                <h3 className="inline-flex items-center gap-2 text-sm font-medium">
+                <h3 className="inline-flex items-center gap-2 text-sm font-label">
                   <SlidersHorizontal className="h-4 w-4" />
                   {t("Learning restrictions")}
                 </h3>

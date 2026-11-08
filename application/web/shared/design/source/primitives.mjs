@@ -104,6 +104,7 @@ export const typography = {
     micro: ["11px", "14px", "0.01em"],
     caption: ["12px", "16px", "0"],
     xs: ["12px", "16px", "0"],
+    compact: ["13px", "18px", "0"],
     sm: ["14px", "20px", "0"],
     base: ["16px", "24px", "0"],
     lg: ["18px", "28px", "-0.01em"],

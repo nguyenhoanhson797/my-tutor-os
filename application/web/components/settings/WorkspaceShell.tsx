@@ -202,12 +202,12 @@ export function WorkspaceRail({
           value={search.value}
           onChange={(event) => search.onChange(event.target.value)}
           placeholder={search.placeholder}
-          className="min-h-10 w-full rounded-control border border-border bg-transparent py-2.5 pl-8 pr-3 text-[13px] outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-[color-mix(in_srgb,var(--muted-foreground)_75%,transparent)] hover:border-[color-mix(in_srgb,var(--foreground)_22%,var(--border))] focus:border-ring focus:ring-2 focus:ring-[color-mix(in_srgb,var(--ring)_16%,transparent)]"
+          className="min-h-10 w-full rounded-control border border-border bg-transparent py-2.5 pl-8 pr-3 text-size-compact outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-[color-mix(in_srgb,var(--muted-foreground)_75%,transparent)] hover:border-[color-mix(in_srgb,var(--foreground)_22%,var(--border))] focus:border-ring focus:ring-2 focus:ring-[color-mix(in_srgb,var(--ring)_16%,transparent)]"
         />
       </div>
       {filter}
       {empty ? (
-        <div className="rounded-card border border-dashed border-border px-4 py-6 text-[13px] leading-relaxed text-muted-foreground">
+        <div className="rounded-card border border-dashed border-border px-4 py-6 text-size-compact leading-relaxed text-muted-foreground">
           {empty}
         </div>
       ) : (
@@ -259,9 +259,9 @@ export function WorkspaceDetailEmpty({
       <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--muted)_65%,transparent)] text-muted-foreground">
         {icon}
       </span>
-      <p className="text-[13.5px] font-medium">{title}</p>
+      <p className="text-size-compact font-label">{title}</p>
       {hint && (
-        <p className="max-w-[38ch] text-[12.5px] leading-relaxed text-muted-foreground">
+        <p className="max-w-[38ch] text-size-xs leading-relaxed text-muted-foreground">
           {hint}
         </p>
       )}
@@ -284,7 +284,7 @@ export function WorkspaceFieldGroup({
   return (
     <section className={`space-y-3 ${className}`}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[color-mix(in_srgb,var(--border)_70%,transparent)] pb-2">
-        <h4 className="text-[12px] font-semibold tracking-tight">{title}</h4>
+        <h4 className="text-size-xs font-strong tracking-tight">{title}</h4>
         {action}
       </div>
       {children}

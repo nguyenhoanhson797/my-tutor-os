@@ -192,7 +192,7 @@ export default function DataMigrationSettingsSection() {
   )
   return (
     <section className="space-y-5">
-      <h2 className="text-lg font-semibold">{text('Data migration', '数据迁移')}</h2>
+      <h2 className="text-lg font-strong">{text('Data migration', '数据迁移')}</h2>
       <p className="text-sm leading-relaxed text-muted-foreground">
         {text(
           'Discover stored learning data, move it with its related conversations, or download an archive. Verified recovery copies are retained after migration.',
@@ -258,7 +258,7 @@ export default function DataMigrationSettingsSection() {
                   }
                 />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium">{label(row.feature)}</span>
+                  <span className="block text-sm font-label">{label(row.feature)}</span>
                   <span className="block text-xs text-muted-foreground">
                     {row.sessions !== undefined
                       ? `${row.sessions} ${text('conversations', '个对话')} · `
@@ -266,7 +266,7 @@ export default function DataMigrationSettingsSection() {
                     {row.files} {text('files', '个文件')} · {(row.bytes / 1024 / 1024).toFixed(1)}{' '}
                     MB
                   </span>
-                  <span className="mt-1 block break-all text-[11px] text-muted-foreground">
+                  <span className="mt-1 block break-all text-size-micro text-muted-foreground">
                     {row.error || row.path}
                   </span>
                 </span>
@@ -367,7 +367,7 @@ export default function DataMigrationSettingsSection() {
       ) : null}
       {operations.length ? (
         <div className="space-y-3">
-          <h3 className="text-sm font-medium">{text('Recent operations', '最近操作')}</h3>
+          <h3 className="text-sm font-label">{text('Recent operations', '最近操作')}</h3>
           {operations.slice(0, 10).map(row => (
             <div
               key={row.id}

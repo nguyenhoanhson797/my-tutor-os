@@ -320,7 +320,7 @@ export function PathEditor({ pathId }: PathEditorProps) {
           {t("Back to paths")}
         </Link>
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-semibold text-foreground sm:text-3xl">
+          <h1 className="text-2xl font-strong text-foreground sm:text-3xl">
             {title || detail.title}
           </h1>
           <Tag>{visibilityLabel(detail.visibility, t)}</Tag>
@@ -374,7 +374,7 @@ export function PathEditor({ pathId }: PathEditorProps) {
 
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-foreground">
+          <h2 className="text-base font-strong text-foreground">
             {t("Courses in this path")}
           </h2>
           {editable ? (
@@ -404,10 +404,10 @@ export function PathEditor({ pathId }: PathEditorProps) {
 
       {editable ? (
         <Card>
-          <h2 className="text-base font-semibold text-foreground">{t("Path details")}</h2>
+          <h2 className="text-base font-strong text-foreground">{t("Path details")}</h2>
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="path-title" className="text-sm font-medium">
+              <label htmlFor="path-title" className="text-sm font-label">
                 {t("Title")}
               </label>
               <Input
@@ -418,7 +418,7 @@ export function PathEditor({ pathId }: PathEditorProps) {
               />
             </div>
             <div>
-              <label htmlFor="path-topic" className="text-sm font-medium">
+              <label htmlFor="path-topic" className="text-sm font-label">
                 {t("Topic")}
               </label>
               <Input
@@ -429,7 +429,7 @@ export function PathEditor({ pathId }: PathEditorProps) {
               />
             </div>
             <div className="sm:col-span-2">
-              <label htmlFor="path-description" className="text-sm font-medium">
+              <label htmlFor="path-description" className="text-sm font-label">
                 {t("Description")}
               </label>
               <Input.TextArea
@@ -441,7 +441,7 @@ export function PathEditor({ pathId }: PathEditorProps) {
               />
             </div>
             <div>
-              <label htmlFor="path-level" className="text-sm font-medium">
+              <label htmlFor="path-level" className="text-sm font-label">
                 {t("Level")}
               </label>
               <Select
@@ -453,7 +453,7 @@ export function PathEditor({ pathId }: PathEditorProps) {
               />
             </div>
             <div>
-              <label htmlFor="path-visibility" className="text-sm font-medium">
+              <label htmlFor="path-visibility" className="text-sm font-label">
                 {t("Visibility")}
               </label>
               <Select
@@ -468,7 +468,7 @@ export function PathEditor({ pathId }: PathEditorProps) {
               />
             </div>
             <div className="sm:col-span-2">
-              <label htmlFor="path-cover" className="text-sm font-medium">
+              <label htmlFor="path-cover" className="text-sm font-label">
                 {t("Cover image")}
               </label>
               <Select
@@ -496,7 +496,7 @@ export function PathEditor({ pathId }: PathEditorProps) {
               {t("Save changes")}
             </Button>
             {saved && !dirty ? (
-              <span role="status" className="text-sm font-medium text-success">
+              <span role="status" className="text-sm font-label text-success">
                 {t("Saved")}
               </span>
             ) : null}
@@ -526,7 +526,7 @@ export function PathEditor({ pathId }: PathEditorProps) {
 
       {editable ? (
         <Card>
-          <h2 className="text-base font-semibold text-foreground">{t("Danger zone")}</h2>
+          <h2 className="text-base font-strong text-foreground">{t("Danger zone")}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {t("Deleting a path removes its order and notes for everyone. Courses are not touched.")}
           </p>

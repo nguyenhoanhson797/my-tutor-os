@@ -5,6 +5,7 @@ import { SCALE_DEFAULTS } from "@/shared/design/source/theme-format.mjs";
 import { compileAntd, compileScaleVars, compileShapeVars } from "@/shared/design/source/theme-compile.mjs";
 import { themes } from "@/shared/design/source/themes.mjs";
 import { validateTheme } from "@/shared/design/source/theme-validate.mjs";
+import { cn, THEME_TYPE_UTILITIES } from "@/shared/ui/styles";
 import { mytutorBuiltin } from "./fixtures";
 
 function resolve(extra: Record<string, unknown>) {
@@ -111,12 +112,12 @@ describe("theme scale: compiled output", () => {
   });
 });
 
-describe("theme scale: Tailwind theme", () => {
-  // The generated file is what Tailwind reads; `tokens:check` keeps it equal to the source.
-  const generated = createRequire(path.join(process.cwd(), "package.json"))(
-    "./shared/design/generated/tailwind-theme.cjs",
-  );
+// The generated file is what Tailwind reads; `tokens:check` keeps it equal to the source.
+const generated = createRequire(path.join(process.cwd(), "package.json"))(
+  "./shared/design/generated/tailwind-theme.cjs",
+);
 
+describe("theme scale: Tailwind theme", () => {
   it("scales padding, margin, gap and space steps with --space-unit, and nothing else", () => {
     for (const group of ["padding", "margin", "gap", "space"]) {
       expect(generated[group]["4"], group).toBe("calc(var(--space-unit) * 4)");
@@ -147,5 +148,56 @@ describe("theme scale: Tailwind theme", () => {
     ]);
     expect(generated.fontSize.body[1].fontWeight).toBe("var(--weight-regular)");
     expect(generated.fontSize.label[1].fontWeight).toBe("var(--weight-label)");
+  });
+
+  it("every scale step reads its var and has a size-only twin, so no step is a literal", () => {
+    // `caption` is also a role (with a weight), and the role replaces the step of that name.
+    for (const step of THEME_TYPE_UTILITIES.steps.filter((name) => name !== "caption")) {
+      expect(generated.fontSize[step], step).toEqual([
+        `var(--text-${step})`,
+        { lineHeight: `var(--text-${step}-line)`, letterSpacing: `var(--text-${step}-tracking)` },
+      ]);
+      expect(generated.fontSize[`size-${step}`], step).toBe(`var(--text-${step})`);
+    }
+    expect(generated.fontSize.compact[0]).toBe("var(--text-compact)");
+  });
+
+  it("weights come from the theme", () => {
+    expect(generated.fontWeight).toEqual({
+      heading: "var(--weight-heading)",
+      strong: "var(--weight-strong)",
+      label: "var(--weight-label)",
+    });
+  });
+});
+
+describe("cn and the theme's type utilities", () => {
+  it("knows every size step, role and weight the generator emits", () => {
+    const sizeKeys = Object.keys(generated.fontSize);
+    const known = [
+      ...THEME_TYPE_UTILITIES.steps,
+      ...THEME_TYPE_UTILITIES.steps.map((step) => `size-${step}`),
+      ...THEME_TYPE_UTILITIES.roles,
+    ];
+    expect(sizeKeys.filter((key) => !known.includes(key))).toEqual([]);
+    expect(known.filter((key) => !sizeKeys.includes(key))).toEqual([]);
+    expect(Object.keys(generated.fontWeight).sort()).toEqual([...THEME_TYPE_UTILITIES.weights].sort());
+  });
+
+  it("keeps a size or role next to a text colour, whichever comes last", () => {
+    expect(cn("text-size-sm", "text-muted-foreground")).toBe("text-size-sm text-muted-foreground");
+    expect(cn("text-muted-foreground", "text-size-sm")).toBe("text-muted-foreground text-size-sm");
+    expect(cn("text-heading-1", "text-foreground")).toBe("text-heading-1 text-foreground");
+  });
+
+  it("lets a later size, role or weight replace an earlier one", () => {
+    expect(cn("text-size-sm", "text-size-compact")).toBe("text-size-compact");
+    expect(cn("text-sm", "text-size-compact")).toBe("text-size-compact");
+    expect(cn("font-label", "font-strong")).toBe("font-strong");
+    expect(cn("font-medium", "font-label")).toBe("font-label");
+  });
+
+  it("never drops a font family for a weight", () => {
+    expect(cn("font-mono", "font-label")).toBe("font-mono font-label");
   });
 });

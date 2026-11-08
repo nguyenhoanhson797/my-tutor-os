@@ -67,7 +67,7 @@ export function ConfirmDialog({
         className="w-full max-w-sm rounded-panel border border-border bg-card p-5 shadow-popover"
       >
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-foreground">
+          <h2 className="text-base font-strong text-foreground">
             {title}
           </h2>
           <button
@@ -101,7 +101,7 @@ export function ConfirmDialog({
             type="button"
             onClick={onConfirm}
             disabled={busy}
-            className={`rounded-control px-3 py-1.5 text-sm font-medium disabled:opacity-40 transition-colors ${
+            className={`rounded-control px-3 py-1.5 text-sm font-label disabled:opacity-40 transition-colors ${
               tone === "danger"
                 ? "bg-destructive text-destructive-foreground hover:brightness-95"
                 : "bg-ink text-ink-foreground hover:opacity-90"

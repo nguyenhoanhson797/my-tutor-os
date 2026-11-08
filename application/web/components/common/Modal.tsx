@@ -147,7 +147,7 @@ export default function Modal({
           <div className="p-4 border-b border-border flex items-center justify-between shrink-0">
             <h3
               id={titleId}
-              className="font-bold text-foreground flex items-center gap-2"
+              className="font-heading text-foreground flex items-center gap-2"
             >
               {titleIcon}
               {title}

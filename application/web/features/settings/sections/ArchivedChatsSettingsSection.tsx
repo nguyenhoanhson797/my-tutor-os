@@ -171,7 +171,7 @@ export default function ArchivedChatsSettingsSection() {
               if (failed) throw new Error("Partial deletion");
             });
           }}
-          className="mb-6 inline-flex items-center gap-2 rounded-control bg-destructive-surface px-3 py-2 text-[13px] font-medium text-destructive-soft-foreground hover:bg-destructive-surface disabled:opacity-40"
+          className="mb-6 inline-flex items-center gap-2 rounded-control bg-destructive-surface px-3 py-2 text-size-compact font-label text-destructive-soft-foreground hover:bg-destructive-surface disabled:opacity-40"
         >
           {busy === "all" ? (
             <Loader2 size={15} className="animate-spin" />
@@ -192,7 +192,7 @@ export default function ArchivedChatsSettingsSection() {
             onChange={(event) => setQuery(event.target.value)}
             aria-label={t("Search archived chats")}
             placeholder={t("Search archived chats")}
-            className="min-w-0 w-full bg-transparent text-[13px] outline-none"
+            className="min-w-0 w-full bg-transparent text-size-compact outline-none"
           />
         </label>
         <select
@@ -201,7 +201,7 @@ export default function ArchivedChatsSettingsSection() {
             setKind(event.target.value as ArchiveKind | "all")
           }
           aria-label={t("Filter by conversation type")}
-          className="rounded-card border border-border bg-canvas px-3 py-2 text-[13px]"
+          className="rounded-card border border-border bg-canvas px-3 py-2 text-size-compact"
         >
           <option value="all">{t("All conversation types")}</option>
           <option value="chat">{t("Conversations")}</option>

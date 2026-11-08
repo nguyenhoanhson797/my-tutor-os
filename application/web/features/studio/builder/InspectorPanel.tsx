@@ -31,7 +31,7 @@ function TabButton({
       role="tab"
       aria-selected={active}
       onClick={onClick}
-      className={`-mb-px flex-auto whitespace-nowrap border-b-2 px-2 pb-2 pt-3 text-xs font-semibold transition ${
+      className={`-mb-px flex-auto whitespace-nowrap border-b-2 px-2 pb-2 pt-3 text-xs font-strong transition ${
         active
           ? "border-brand-text text-brand-text"
           : "border-transparent text-muted-foreground hover:text-foreground"
@@ -54,7 +54,7 @@ function AiTipCard() {
         <IconChip tone="violet" size="sm" filled>
           <Sparkles size={13} />
         </IconChip>
-        <h3 className="text-sm font-semibold text-foreground">{t("AI Assist")}</h3>
+        <h3 className="text-sm font-strong text-foreground">{t("AI Assist")}</h3>
       </div>
       <p className="mt-2 text-micro leading-5 text-muted-foreground">
         {t("Generate content, improve explanations, create quizzes and more.")}
@@ -120,7 +120,7 @@ export function InspectorPanel() {
     block && section === "style" ? (
       <div className="space-y-3">
         <label className="block text-sm">
-          <span className="mb-1 block font-medium text-foreground">{t("Tone")}</span>
+          <span className="mb-1 block font-label text-foreground">{t("Tone")}</span>
           <Select<Tone | "default">
             aria-label={t("Block tone")}
             className="w-full"
@@ -170,7 +170,7 @@ export function InspectorPanel() {
                 {BLOCK_TILE_ICONS[type]}
               </IconChip>
               <div className="min-w-0">
-                <h2 className="text-sm font-semibold text-foreground">
+                <h2 className="text-sm font-strong text-foreground">
                   {t(BLOCK_TILE_LABELS[type])}
                 </h2>
                 <p className="mt-0.5 text-micro leading-4 text-muted-foreground">
@@ -187,7 +187,7 @@ export function InspectorPanel() {
             <>
               <div className="mb-3 flex items-center gap-1.5">
                 <Settings2 size={13} className="text-muted-foreground" aria-hidden="true" />
-                <h2 className="text-sm font-semibold text-foreground">
+                <h2 className="text-sm font-strong text-foreground">
                   {t("Lesson settings")}
                 </h2>
               </div>

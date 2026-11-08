@@ -90,10 +90,10 @@ export function FeaturedCarousel({
     >
       <div className="grid min-h-[220px] md:min-h-[240px] md:grid-cols-[minmax(0,1fr)_42%]">
         <div className="flex min-w-0 flex-col justify-center px-6 py-5 sm:px-8">
-          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-hero-accent">
+          <p className="text-size-micro font-heading uppercase tracking-[0.12em] text-hero-accent">
             {t(active.eyebrow)}
           </p>
-          <h2 className="mt-2 max-w-2xl text-[30px] font-extrabold leading-9 tracking-tight text-hero-foreground sm:text-[40px] sm:leading-[44px]">
+          <h2 className="mt-2 max-w-2xl text-size-3xl font-heading leading-9 tracking-tight text-hero-foreground sm:text-size-4xl sm:leading-[44px]">
             {listing.title}
           </h2>
           {listing.description ? (
@@ -124,7 +124,7 @@ export function FeaturedCarousel({
               </span>
             ) : null}
             {listing.rating_avg !== null && listing.rating_count > 0 ? (
-              <span className="inline-flex items-center gap-1.5 font-medium text-hero-foreground">
+              <span className="inline-flex items-center gap-1.5 font-label text-hero-foreground">
                 <Star
                   size={14}
                   aria-hidden="true"

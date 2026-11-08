@@ -17,9 +17,9 @@ import { LessonSessionProvider, useLesson } from "./useLessonSession";
 
 // Solid brand fill with the kit primary's control treatment and filled edge. Focus is an outline,
 // not a ring, because an inset edge and a focus ring would share one ring variable.
-const primary = `inline-flex h-9 items-center justify-center rounded-control bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-control transition hover:brightness-95 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${filledEdge}`;
+const primary = `inline-flex h-9 items-center justify-center rounded-control bg-primary px-4 text-sm font-strong text-primary-foreground shadow-control transition hover:brightness-95 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${filledEdge}`;
 const secondary =
-  "inline-flex h-9 items-center justify-center rounded-control border border-border px-4 text-sm font-medium text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex h-9 items-center justify-center rounded-control border border-border px-4 text-sm font-label text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /**
  * Until the docked tutor has been reviewed on real lessons, the drawer layout
@@ -164,7 +164,7 @@ export function LessonLayout({ onSwitchMode }: { onSwitchMode?: () => void }) {
               {t("Module {{title}}", { title: moduleTitle })}
             </p>
           ) : null}
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-foreground">
+          <h1 className="mt-1 text-3xl font-strong tracking-tight text-foreground">
             {data.lesson.title}
           </h1>
           {quizBlocks.length > 0 ? (

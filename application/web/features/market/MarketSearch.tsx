@@ -69,7 +69,7 @@ export function MarketSearch() {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
       <header className="space-y-3">
-        <h1 className="text-[28px] font-extrabold tracking-tight text-foreground">{t("Search results")}</h1>
+        <h1 className="text-size-3xl font-heading tracking-tight text-foreground">{t("Search results")}</h1>
         <p className="text-sm text-muted-foreground">{heading}</p>
         <Input.Search
           aria-label={t("Search courses")}

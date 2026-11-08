@@ -72,7 +72,7 @@ export function ProgressPage() {
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-6">
       <header>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("Progress")}</h1>
+        <h1 className="text-2xl font-heading tracking-tight text-foreground">{t("Progress")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {t("Streak history, topic mastery and completions from your own records.")}
         </p>
@@ -132,7 +132,7 @@ export function ProgressPage() {
           ) : null}
           {streak.status === "ready" ? (
             <div className="mt-3">
-              <p className="text-3xl font-bold tracking-tight text-foreground">
+              <p className="text-3xl font-heading tracking-tight text-foreground">
                 {t(streak.data.current_days === 1 ? "{{count}} day" : "{{count}} days", {
                   count: streak.data.current_days,
                 })}
@@ -201,7 +201,7 @@ export function ProgressPage() {
                 return (
                   <li key={topic.topic}>
                     <div className="mb-1.5 flex items-center justify-between gap-2">
-                      <span className="truncate text-sm font-medium text-foreground">
+                      <span className="truncate text-sm font-label text-foreground">
                         {topic.topic}
                       </span>
                       <Badge
@@ -276,7 +276,7 @@ export function ProgressPage() {
                   key={course.id}
                   className="flex items-center justify-between gap-2 rounded-card bg-secondary px-3 py-2.5"
                 >
-                  <span className="text-sm font-medium text-foreground">{completionTitle(course.course_id)}</span>
+                  <span className="text-sm font-label text-foreground">{completionTitle(course.course_id)}</span>
                   <Badge tone="success">{t("Completed")}</Badge>
                 </li>
               ))}

@@ -64,7 +64,7 @@ export function LessonPractice({
       <div className="mt-3 flex flex-col gap-2">
         {attempt ? (
           <div role="status">
-            <p className="text-sm font-medium text-foreground">{attempt.feedback.message}</p>
+            <p className="text-sm font-label text-foreground">{attempt.feedback.message}</p>
             {attempt.feedback.explanation ? (
               <p className="mt-1 text-sm text-muted-foreground">{attempt.feedback.explanation}</p>
             ) : null}

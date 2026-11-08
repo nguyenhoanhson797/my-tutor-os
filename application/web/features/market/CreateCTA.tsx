@@ -16,7 +16,7 @@ export function CreateCTA() {
         </IconChip>
         <h2
           id="market-create-heading"
-          className="mt-3 text-sm font-bold text-info-foreground"
+          className="mt-3 text-sm font-heading text-info-foreground"
         >
           {t("Create and share your own courses")}
         </h2>

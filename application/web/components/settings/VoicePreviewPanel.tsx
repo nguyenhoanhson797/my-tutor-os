@@ -108,7 +108,7 @@ function PreviewRequest({
   return (
     <section aria-label={t('Voice preview')} className={`space-y-3 p-4 ${subPanelClass}`}>
       <div className="flex items-center justify-between gap-3">
-        <h4 className="text-sm font-medium">{t('Voice preview')}</h4>
+        <h4 className="text-sm font-label">{t('Voice preview')}</h4>
         <button
           type="button"
           className={registryButton}
@@ -119,7 +119,7 @@ function PreviewRequest({
           {t(pending ? 'Generating preview…' : 'Preview voice')}
         </button>
       </div>
-      <label htmlFor={textId} className="block text-xs font-medium">
+      <label htmlFor={textId} className="block text-xs font-label">
         {t('Preview text')}
       </label>
       <textarea

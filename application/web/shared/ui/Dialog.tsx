@@ -141,7 +141,7 @@ export function Dialog({
       >
         <header className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
           <div className="min-w-0">
-            <h2 id={titleId} className="text-base font-semibold leading-6">
+            <h2 id={titleId} className="text-base font-strong leading-6">
               {title}
             </h2>
             {description ? (

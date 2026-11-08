@@ -22,7 +22,7 @@ export function NotificationList({ items }: { items: NotificationView[] }) {
         const body = (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-medium text-foreground">{item.title}</p>
+              <p className="text-sm font-label text-foreground">{item.title}</p>
               <Tag color={item.read ? "default" : "processing"} className="m-0">
                 {item.read ? t("Read") : t("Unread")}
               </Tag>

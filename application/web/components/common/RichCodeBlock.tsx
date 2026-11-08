@@ -60,7 +60,7 @@ export default function RichCodeBlock({
     >
       {!isPlain ? (
         <div
-          className="border-b border-border px-3 py-2 text-[11px] font-medium uppercase tracking-wider"
+          className="border-b border-border px-3 py-2 text-size-micro font-label uppercase tracking-wider"
           style={{ color: textColor, opacity: 0.8 }}
         >
           {normalizedLang}

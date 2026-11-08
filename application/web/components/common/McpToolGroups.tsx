@@ -83,11 +83,11 @@ export default function McpToolGroups<T extends ProviderToolLike>({
                     );
                   }}
                 />
-                <span className="truncate font-mono text-[11.5px] text-foreground">
+                <span className="truncate font-mono text-size-micro text-foreground">
                   {group.id}
                 </span>
               </label>
-              <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+              <span className="shrink-0 text-size-micro tabular-nums text-muted-foreground">
                 {chosen}/{group.tools.length}
               </span>
               <button

@@ -49,7 +49,7 @@ export default function SettingsMain({ children }: { children: React.ReactNode }
       type="button"
       disabled={saving || applying}
       onClick={() => (hasUnsavedChanges ? setLeaving(true) : returnToApp())}
-      className="flex items-center gap-2 rounded-control px-2.5 py-1.5 text-[13px] font-medium text-foreground outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+      className="flex items-center gap-2 rounded-control px-2.5 py-1.5 text-size-compact font-label text-foreground outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
     >
       <ArrowLeft size={16} strokeWidth={1.7} />
       {t('Back to app')}

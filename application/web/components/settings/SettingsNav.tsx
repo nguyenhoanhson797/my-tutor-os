@@ -67,7 +67,7 @@ export default function SettingsNav({ onNavigate }: { onNavigate?: () => void })
           placeholder={t('Search settings')}
           value={query}
           onChange={event => setQuery(event.target.value)}
-          className="w-full rounded-full bg-muted py-2.5 pl-8 pr-7 text-[13px] ring-1 ring-inset ring-transparent outline-none placeholder:text-muted-foreground/70 focus:ring-ring"
+          className="w-full rounded-full bg-muted py-2.5 pl-8 pr-7 text-size-compact ring-1 ring-inset ring-transparent outline-none placeholder:text-muted-foreground/70 focus:ring-ring"
         />
         {query && (
           <button
@@ -85,7 +85,7 @@ export default function SettingsNav({ onNavigate }: { onNavigate?: () => void })
           .filter(group => group.pages.length)
           .map(group => (
             <div key={group.label.en} className="mb-0.5">
-              <p className="px-2.5 pb-1.5 pt-5 text-[12px] font-medium text-muted-foreground">
+              <p className="px-2.5 pb-1.5 pt-5 text-size-xs font-label text-muted-foreground">
                 {tr(group.label)}
               </p>
               <div className="space-y-0.5">
@@ -100,7 +100,7 @@ export default function SettingsNav({ onNavigate }: { onNavigate?: () => void })
                         onClick={onNavigate}
                         aria-current={active ? 'page' : undefined}
                         data-tour={`tour-nav-${page.key}`}
-                        className={`flex min-h-9 items-center gap-2 rounded-control px-2.5 py-2 text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${active ? 'bg-accent font-medium text-foreground' : 'text-foreground hover:bg-accent/60'}`}
+                        className={`flex min-h-9 items-center gap-2 rounded-control px-2.5 py-2 text-size-compact outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${active ? 'bg-accent font-label text-foreground' : 'text-foreground hover:bg-accent/60'}`}
                       >
                         <Icon size={15} strokeWidth={1.8} className="shrink-0" />
                         <span>
@@ -114,7 +114,7 @@ export default function SettingsNav({ onNavigate }: { onNavigate?: () => void })
             </div>
           ))}
         {needle && !matches.length && (
-          <p className="px-2.5 py-5 text-[13px] text-muted-foreground">
+          <p className="px-2.5 py-5 text-size-compact text-muted-foreground">
             {t('No settings match “{{query}}”.', { query: query.trim() })}
           </p>
         )}

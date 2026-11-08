@@ -50,7 +50,7 @@ export function RuntimeHealthCard({
   if (compact) {
     return (
       <div className="flex items-center gap-2">
-        <span className="text-[13px] font-medium text-foreground">
+        <span className="text-size-compact font-label text-foreground">
           {t("Turn runtime")}
         </span>
         <StatusChip tone={tone[snapshot.health]}>{label}</StatusChip>
@@ -73,7 +73,7 @@ export function RuntimeHealthCard({
             <div className="flex items-center gap-2">
               <h2
                 id="runtime-health-title"
-                className="text-sm font-semibold text-foreground"
+                className="text-sm font-strong text-foreground"
               >
                 {t("Turn runtime")}
               </h2>
@@ -145,9 +145,9 @@ export function RuntimeHealthCard({
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[11px] font-medium text-muted-foreground">{label}</dt>
+      <dt className="text-size-micro font-label text-muted-foreground">{label}</dt>
       <dd
-        className="mt-1 truncate text-sm font-semibold text-foreground"
+        className="mt-1 truncate text-sm font-strong text-foreground"
         title={value}
       >
         {value}

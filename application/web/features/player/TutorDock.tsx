@@ -39,7 +39,7 @@ export function TutorDock({ embedded = false }: { embedded?: boolean }) {
     <div className="flex h-full min-h-0 flex-col rounded-card border border-border bg-card shadow-card">
       {embedded ? null : (
         <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <h2 className="flex items-center gap-2 text-sm font-strong text-foreground">
             <MessageCircle size={16} aria-hidden="true" className="text-brand-text" />
             {t("AI Tutor")}
           </h2>
@@ -80,7 +80,7 @@ export function TutorDock({ embedded = false }: { embedded?: boolean }) {
                 }
                 className="flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-xs text-foreground hover:bg-accent hover:text-accent-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <span className="font-semibold text-brand-soft-foreground">{`§${anchorIndex + 1}`}</span>
+                <span className="font-strong text-brand-soft-foreground">{`§${anchorIndex + 1}`}</span>
                 <span className="max-w-[190px] truncate">{anchorLabel}</span>
               </button>
             </Tooltip>
@@ -183,7 +183,7 @@ function DockTab({
       id={`dock-tab-${id}`}
       aria-selected={active}
       onClick={() => onSelect(id)}
-      className={`flex items-center gap-1.5 rounded-control px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+      className={`flex items-center gap-1.5 rounded-control px-2.5 py-1.5 text-xs font-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
         active
           ? "bg-accent text-accent-foreground"
           : "text-muted-foreground hover:bg-muted hover:text-foreground"
