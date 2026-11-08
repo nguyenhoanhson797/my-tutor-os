@@ -6,12 +6,16 @@ kit. Feature code never owns design values and never imports `antd` directly.
 ## Token pipeline
 
 ```
-shared/design/source/primitives.mjs   ramps, type scale, space, radii, shadows, motion
-shared/design/source/themes.mjs       semantic role maps per theme
-shared/design/source/generate.mjs     emitters
+shared/design/themes/*.theme.json       built-in themes: roles, dark sets, shape, fonts
+shared/design/source/theme-format.mjs   closed vocabulary: roles, bounds, font allow-list
+shared/design/source/theme-validate.mjs parser, bounds and the contrast gate
+shared/design/source/theme-compile.mjs  CSS, antd and Tailwind values per theme
+shared/design/source/themes.mjs         loads the built-ins in picker order
+shared/design/source/primitives.mjs     ramps, type scale, space, radii, shadows, motion
+shared/design/source/generate.mjs       emitters
                 │  npm run tokens:build
                 ▼
-shared/design/generated/tokens.css         :root scales + [data-theme] blocks
+shared/design/generated/tokens.css         :root scales + one block per theme
 shared/design/generated/tokens.ts          THEMES, ThemeId, ROLES, LAYOUT
 shared/design/generated/antd-themes.ts     ThemeConfig per theme
 shared/design/generated/tailwind-theme.cjs Tailwind extend values
@@ -21,38 +25,237 @@ shared/design/generated/tokens.json        machine-readable contract
 - `npm run tokens:check` fails when a generated file is stale. Never edit
   `shared/design/generated/**`; change the source and rebuild.
 - Primitives are theme-independent (`--text-*`, `--space-*`, `--radius-*`,
-  `--layout-*`). Semantic roles (`canvas`, `surface`, `card`, `text`,
-  `text-muted`, `border`, `primary`, `brand-soft`, `teal`, `violet`, `rose`,
-  `success`, `warning`, `danger`, `info`) are defined per theme.
+  `--layout-*`). Colour roles (`canvas`, `surface`, `text`, `text-muted`,
+  `border`, `brand`, `brand-text`, `brand-soft`, `ink`, `success`, `warning`,
+  `danger`, `info`, `focus-ring`, ...; the full list is `SEMANTIC_ROLES` in
+  `theme-format.mjs`) are defined per theme and per colour mode.
 - A themed CSS variable holds a complete colour, so Tailwind colour utilities
   work through `color-mix` (see `tailwind.config.js`). Use the generated
-  utilities: `bg-card`, `bg-muted`, `text-muted-foreground`, `border-border`,
-  `bg-primary`, `text-success`, `rounded-card`, `rounded-control`,
-  `shadow-card`.
+  utilities, for example `bg-card`, `text-muted-foreground`, `border-border`,
+  `bg-brand`, `text-brand-text`, `text-success`, `rounded-card`,
+  `rounded-control`, `shadow-card`. The Themes section lists them all.
 - Layout dimensions come from `LAYOUT` and are consumed as CSS variables, e.g.
   `h-[var(--layout-topbar-height)]`,
   `max-w-[var(--layout-studio-canvas-width)]`,
   `w-[var(--layout-sidebar-width)]`.
-- Do not add raw hex colours, arbitrary `text-[NNpx]` sizes, or `dark:`
-  utilities. Dark mode and any future user theme are `[data-theme]` token sets;
-  `dark:` utilities are lint-flagged.
+- Do not add raw hex colours, raw radius or shadow values, arbitrary
+  `text-[NNpx]` sizes, or `dark:` utilities. Dark values are token sets
+  (`[data-mode="dark"]`), not `dark:` utilities. The rules and their checks are
+  in the Themes section.
 
 ## Themes
 
-`THEMES` in `shared/design/generated/tokens.ts` is the registry
-(`mytutor`, `mytutor-contrast`). The runtime is
-`shared/design/ThemeProvider.tsx`:
+Four built-in themes, in picker order (`THEME_PICKER_ORDER` in
+`shared/design/source/themes.mjs`):
 
-1. `lib/theme` persists the preference and notifies subscribers.
-2. `ThemeProvider` subscribes with `useSyncExternalStore` and writes
-   `<html data-theme="…">` plus `colorScheme`.
-3. CSS token blocks switch in one attribute write — no React re-render of
-   feature code and no per-theme stylesheet import.
-4. `components/ThemeScript.tsx` applies the stored theme before paint.
+| Id | Label | Notes |
+|---|---|---|
+| `pop` | Pop | The default. Fresh visitors, new accounts and unknown or legacy values resolve here. |
+| `mytutor` | MyTutorOS | The original product palette. A stored `mytutor` stays MyTutorOS. |
+| `friendly` | Friendly | Soft indigo and cream, rounded corners, gentle shadows. |
+| `mytutor-contrast` | High contrast | Maximum contrast for low-vision learners. |
 
-To add a theme: add a definition in `source/themes.mjs`, run
-`npm run tokens:build`. It appears automatically in `useTheme()`, the
-Appearance settings section and `/design`.
+The legacy ids `light`, `dark`, `glass` and `snow` are not themes. The frontend
+(`normalizeTheme` in `lib/theme.ts`) resolves them to `pop`; the backend still
+accepts them so old settings rows load.
+
+### Theme JSON
+
+A theme is one file, `shared/design/themes/<id>.theme.json`, with
+`"schemaVersion": 1`. Unknown keys are rejected at every level.
+`shared/design/schema/theme.schema.json` documents the format; the validator
+(`validateTheme`) is authoritative.
+
+- `id`: 2 to 40 characters, `a-z`, `0-9` or hyphen, starting with a letter.
+  Built-in ids are reserved for runtime themes. `label`: 1 to 40 characters.
+  `description`: at most 200.
+- `extends`: a built-in id. Omitted fields inherit from it. Without `extends`
+  the theme is a root theme and must spell out `roles`, `gradients`, `fonts` and
+  `shape`, and a full `dark` set when it has one.
+- `roles`: the colour roles in `SEMANTIC_ROLES` (`shared/design/source/theme-format.mjs`).
+  Each value is `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb()`, `rgba()` or `oklch()`.
+  Named colours, `url()`, `var()` and escapes are rejected.
+- `gradients`: `hero` and `brand`, each `{ "angle": 0-360, "stops": [2 to 4 of
+  { "color", "at": 0-100 }] }`.
+- `dark`: `{ "roles", "gradients" }` for the dark set, or `null` for a
+  light-only theme. Omitting `dark` inherits the base theme's dark set.
+- `fonts`: `display`, `body` and `reading`, each from the allow-list `Inter`,
+  `Lora`, `Bricolage Grotesque`, `Nunito Sans`, `Lexend`, `Nunito`.
+- `shape`:
+  - `radius`: `chip`, `control`, `card`, `panel`, each 0 to 32 px.
+  - `border`: `control` `{ width 0-4, role, filledRole? }` and `panel`
+    `{ width 0-4, role }`. `filledRole` is valid only on `control`.
+  - `shadow`: `control`, `controlHover`, `controlActive`, `card`, `raised`,
+    `popover`. Each is a list of up to 4 layers `{ x -16..16, y -32..32,
+    blur 0-64, spread -16..16, opacity 0-1 }`, each with exactly one of `role`
+    (a colour role) or `color` (a literal colour).
+  - `controlLift`: 0 to 3 px, the hover and press offset of controls.
+  - `pagePattern`: `{ "kind": "none" | "grid" | "dots", "role"?, "opacity"?,
+    "size" 8-200 }`.
+
+A minimal theme that validates (`extends` Pop, so it inherits Pop's shape, fonts,
+gradients and dark set):
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "ocean",
+  "label": "Ocean",
+  "description": "Pop with a blue brand.",
+  "extends": "pop",
+  "roles": {
+    "brand": "#bfdbfe",
+    "brandHover": "#93c5fd",
+    "brandStrong": "#60a5fa"
+  }
+}
+```
+
+### Validation and contrast gate
+
+`validateTheme` (`shared/design/source/theme-validate.mjs`) is the boundary
+between theme JSON and CSS. Colours are parsed, not copied; lengths and opacities
+are bounded numbers; shadows, gradients and patterns are structured; fonts come
+from the allow-list. Nothing reaches CSS as free text.
+
+After the shape checks, the contrast pairs (`CONTRAST_PAIRS`, 50 in total) run
+on the light roles and, when present, on the dark roles:
+
+- 44 pairs need 4.5:1: body, secondary and subtle text on canvas, card and the
+  tints; link text; labels on the primary, strong, ink, success, danger, teal
+  and violet fills; status and chip text on canvas, card and soft tints.
+- 6 pairs need 3:1: icon-only glyphs on the rose, star and neutral fills; the
+  star icon; the focus ring on canvas and on card.
+
+A failure names the pair and the ratio, for example
+`roles: label on primary button is 2.43:1, needs 4.5:1`.
+
+Further gates live in `tests/design/`: antd dark brand text, links and tabs
+(`theme-builtins.spec.ts`), state contrast (`state-contrast.spec.ts`,
+`outline-hover-text.spec.ts`), solid fill foregrounds
+(`solid-fill-foregrounds.spec.ts`) and the focus ring role
+(`focus-ring-role.spec.ts`).
+
+### Generated output
+
+`npm run tokens:build` compiles every built-in and writes
+`shared/design/generated/`:
+
+- `tokens.css`: the `:root` scales, one block per theme
+  (`:root, :root[data-theme="pop"]`, `:root[data-theme="<id>"][data-mode="dark"]`),
+  the shape variables and the legacy aliases (`--background`, `--primary`,
+  `--card`, ...).
+- `tokens.ts`: `THEMES`, `THEME_IDS`, `DEFAULT_THEME_ID`, `ROLES`, `LAYOUT`.
+- `antd-themes.ts`: `ANTD_THEMES[id].light` and `.dark`, the antd `ThemeConfig`.
+- `tailwind-theme.cjs`: the Tailwind `extend` values.
+- `tokens.json`: the machine-readable contract.
+
+Never edit these by hand. `npm run tokens:check` fails when they are stale, and
+`npm run check:fast` runs it.
+
+Antd radii come from `shape`: `control` for inputs, buttons and selects; `card`
+for cards and modals; `chip` for tooltips. Button (large), Table and Alert use
+the midpoint of `chip` and `card`. Checkbox (4 px) and the pill shapes (Tag,
+Avatar) are fixed values.
+
+### Colour modes
+
+- Preference: `light` (the default), `dark`, or `system` ("Match system").
+  It is stored in `localStorage` under `mytutoros-color-mode`, next to the theme
+  under `mytutoros-theme`. Both are also saved with the account (`ui.theme`,
+  `ui.color_mode`) and applied when the settings are applied.
+- `components/ThemeScript.tsx` runs before paint. It reads both keys, resolves
+  `system` from `prefers-color-scheme`, and sets `data-theme` and `data-mode` on
+  `<html>` and `style.colorScheme`.
+- `ThemeProvider` (`shared/design/ThemeProvider.tsx`) keeps the same attributes
+  in sync after load, with no React re-render of feature code.
+- A theme without a dark set always resolves to light; the picker disables Dark
+  and Match system for it.
+- Tailwind's `darkMode` is the selector `[data-mode="dark"]`
+  (`tailwind.config.js`). `dark:` utilities are not used.
+
+### Utilities
+
+Use the generated classes. The older names (`bg-primary`, `bg-card`,
+`text-foreground`, `border-border`) are aliases of the same roles.
+
+- Radius: `rounded-chip`, `rounded-control`, `rounded-card`, `rounded-panel`.
+- Shadow: `shadow-control`, `shadow-control-hover`, `shadow-control-active`,
+  `shadow-card`, `shadow-raised`, `shadow-popover`, `shadow-focus`.
+- Surfaces: `bg-canvas`, `bg-surface` (`-muted`, `-subtle`, `-raised`,
+  `-inverse`), `bg-card`, `bg-muted`, `bg-secondary`, `bg-accent`, `bg-overlay`.
+- Text and borders: `text-foreground`, `text-muted-foreground`, `text-brand-text`,
+  `border-border` (`-subtle`, `-strong`), `border-control`, `border-panel`.
+- Brand: `bg-brand` (`-hover`, `-strong`, `-foreground`, `-soft`,
+  `-soft-border`), `text-brand-soft-foreground`, `bg-primary`.
+- Status and tints: `bg-success` (`-foreground`, `-surface`), `text-success`,
+  the same pattern for `warning`, `info`, `violet`, `teal`, `rose`, `star`, and
+  `bg-destructive`, `bg-destructive-surface`, `text-destructive-soft-foreground`.
+- Focus and ink: `ring-ring` (the focus ring role), `bg-ink`, `text-ink-foreground`.
+- Patterns and gradients: `bg-page-pattern`, `bg-gradient-hero`,
+  `bg-gradient-brand`.
+- Fonts: `font-display`, `font-body`, `font-reading`.
+
+### Rules
+
+- No raw radius (`rounded-lg`, `rounded-[10px]`, px radius in CSS), no raw shadow
+  (`shadow-md`, `shadow-[...]`, a literal `box-shadow`), no palette colours
+  (`bg-blue-500`), no `white` or `black` colour utilities, and no raw hex, rgb,
+  hsl or oklch in feature code or app CSS.
+- Brand is a fill, never text: use `text-brand-text`, or the `*-soft-foreground`
+  role on a soft tint. `text-primary`, `text-brand` and `color: var(--primary)`
+  are rejected.
+- Text and icons on a solid fill use that fill's foreground role
+  (`bg-brand` with `text-brand-foreground`, `bg-success` with
+  `text-success-foreground`).
+- Focus indicators use the focus ring role (`ring-ring`), not a brand colour.
+- Escape hatch: a line with `design-allow-raw: <one-line reason>` (on the same
+  line or the line above) is an allowed raw use. A marker without a reason fails.
+- Enforced by the ESLint rule `design/no-raw-design-classes`
+  (`eslint/design-plugin.mjs`, on `app/`, `components/` and `features/` TS and
+  TSX), by the `dark:` restriction in `eslint.config.mjs`, and by the scan test
+  `tests/design/no-raw-design-classes.spec.ts` (`app/`, `components/`,
+  `features/` and `shared/`, including CSS modules and stylesheets; `shared/ui`
+  and `shared/design` are excluded). The patterns are in
+  `eslint/raw-design-classes.mjs`.
+
+### Runtime themes and the gallery preview
+
+`registerTheme(json)` (`shared/design/runtime.ts`) validates a theme, compiles it
+for light and, when present, dark, and registers it in memory. Its style is one
+`<style id="mt-runtime-theme">` element. Runtime themes are not saved: a reload
+drops them, and the first-paint script only knows the built-ins.
+
+`/design` (developer only, `noindex`, not linked from product navigation) has a
+"Preview theme JSON" box. It registers the pasted theme and shows it in its own
+frame. The user's theme and colour mode do not change.
+
+### Adding a built-in theme
+
+1. Write `shared/design/themes/<id>.theme.json` (the example above is a valid
+   start). The loader reports a file that is not in step 2.
+2. Add the id to `THEME_PICKER_ORDER` in `shared/design/source/themes.mjs`.
+3. Backend parity: add the id to `BUILTIN_THEME_IDS` and to the `ThemeId` literal
+   in `application/mytutoros/services/settings/interface_settings.py`, and add
+   its label and description to `_THEME_CHOICES` in
+   `application/mytutoros/services/config/settings_spec.py`. Then run
+   `python scripts/export_frontend_contracts.py` (in `application/`) and
+   `npm run contracts:generate`.
+4. Run `npm run tokens:build`. Update the pinned id lists in
+   `tests/design/theme-builtins.spec.ts` and
+   `application/tests/api/test_theme_ids_parity.py`.
+5. Check the theme on `/design` in both modes, then run `npm run check:fast`.
+
+The id then appears in the Appearance picker, in `useTheme()` and in `/design`.
+The first-paint script picks it up from the generated `THEME_IDS`.
+
+### Accessibility and parity summary
+
+- Colour pairs are gated for every theme in both modes (see the contrast gate).
+- Controls keep a visible focus ring in both modes. Under
+  `prefers-reduced-motion` the control lift is removed.
+- Backend parity: `application/tests/api/test_theme_ids_parity.py` keeps the
+  backend built-in ids, labels and the frontend files in step.
 
 ## Component kit
 
@@ -120,7 +323,9 @@ Every shell scrolls its own `main`; `html`/`body` are `overflow: hidden`.
 ## Checks
 
 ```bash
-npm run tokens:check        # generated artifacts match source
+npm run tokens:check        # generated theme and token artifacts match their source
+npm run contracts:check     # the generated API contract matches the backend
+npm run check:fast          # all of the above, plus node tests and the unit suite
 npm run typecheck
 npm run lint                # includes antd-import and dark: restrictions
 npm run architecture:check  # dependency-cruiser layering
