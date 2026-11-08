@@ -30,7 +30,7 @@ const tokensJson = JSON.parse(read("shared/design/generated/tokens.json")) as {
       dark: { roles: Record<string, string>; cssVars: Record<string, string> } | null;
     }
   >;
-  contrastPairs: Array<{ fg: string; bg: string; min: number; role: string }>;
+  contrastPairs: Array<{ kind?: string; fg: string; bg?: string; gradient?: string; min: number; role: string }>;
   shared: typeof SHARED_TOKENS;
 };
 const globals = read("app/globals.css");
@@ -175,7 +175,14 @@ test("every contrast pair passes in every theme, in light and dark", () => {
     for (const [mode, roles] of Object.entries(modes)) {
       for (const pair of tokensJson.contrastPairs) {
         const fg = roles[pair.fg];
-        const bg = roles[pair.bg];
+        if (pair.kind === "gradient") {
+          // Gradient pairs are sampled against the gradient stops by theme-validate, which runs in
+          // tokens:build and in the vitest suite. The stops are not in tokens.json, so here only the
+          // text role's presence per mode is checked.
+          assert.ok(fg, `${id}/${mode}: missing role for ${pair.role}`);
+          continue;
+        }
+        const bg = roles[pair.bg ?? ""];
         assert.ok(fg && bg, `${id}/${mode}: missing role for ${pair.role}`);
         const ratio = contrastRatio(fg, bg);
         assert.ok(
