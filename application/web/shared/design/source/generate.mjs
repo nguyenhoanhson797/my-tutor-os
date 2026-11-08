@@ -256,6 +256,7 @@ export function buildTailwindTheme() {
     ring: alpha("--color-focus-ring"),
     background: alpha("--background"),
     canvas: alpha("--color-canvas"),
+    overlay: alpha("--color-overlay"),
     foreground: alpha("--foreground"),
     primary: {
       DEFAULT: alpha("--primary"),

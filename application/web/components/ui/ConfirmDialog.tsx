@@ -54,7 +54,7 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay)] px-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay px-4"
       role="alertdialog"
       aria-modal="true"
       aria-label={title}

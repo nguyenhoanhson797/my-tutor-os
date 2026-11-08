@@ -290,7 +290,7 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
             <button
               type="button"
               aria-label={t("Close panel")}
-              className="absolute inset-0 bg-[var(--color-overlay)]"
+              className="absolute inset-0 bg-overlay"
               onClick={() => setMobileRail(null)}
             />
             <div

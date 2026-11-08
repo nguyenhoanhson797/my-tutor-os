@@ -13,6 +13,7 @@ module.exports = {
     "ring": "color-mix(in srgb, var(--color-focus-ring) calc(<alpha-value> * 100%), transparent)",
     "background": "color-mix(in srgb, var(--background) calc(<alpha-value> * 100%), transparent)",
     "canvas": "color-mix(in srgb, var(--color-canvas) calc(<alpha-value> * 100%), transparent)",
+    "overlay": "color-mix(in srgb, var(--color-overlay) calc(<alpha-value> * 100%), transparent)",
     "foreground": "color-mix(in srgb, var(--foreground) calc(<alpha-value> * 100%), transparent)",
     "primary": {
       "DEFAULT": "color-mix(in srgb, var(--primary) calc(<alpha-value> * 100%), transparent)",
