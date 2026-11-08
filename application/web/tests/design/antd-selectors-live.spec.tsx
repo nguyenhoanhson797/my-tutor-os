@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { Calendar, Card, Checkbox, Drawer, Dropdown, Input, InputNumber, Modal, Radio, Select, Switch, Tabs } from "antd";
+import { Badge, Calendar, Card, Checkbox, Drawer, Dropdown, Input, InputNumber, Modal, Radio, Select, Switch, Tabs } from "antd";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Button } from "@/shared/ui/Button";
 import { allSelectors, staticSelector } from "./antd-css";
@@ -37,6 +37,9 @@ function Fixture() {
       <Checkbox checked>Read</Checkbox>
       <Radio checked>Pick</Radio>
       <Switch checked />
+      <Badge count={3}>
+        <span>Bell</span>
+      </Badge>
       <Calendar fullscreen={false} />
       <Dropdown menu={{ items: [{ key: "1", label: "One" }], selectable: true, selectedKeys: ["1"] }} open>
         <span>Menu</span>
