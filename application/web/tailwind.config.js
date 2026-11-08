@@ -11,7 +11,8 @@
 const designTheme = require("./shared/design/generated/tailwind-theme.cjs")
 
 module.exports = {
-  darkMode: 'class',
+  // The colour-mode runtime sets <html data-mode="dark"> and never a `dark` class.
+  darkMode: ['selector', '[data-mode="dark"]'],
   // Preflight is imported in globals.css as @layer base, so antd (@layer antd) can override it.
   corePlugins: { preflight: false },
   content: [
