@@ -342,6 +342,22 @@ function dangerLabel(roles) {
 }
 
 /**
+ * Badge count text. antd paints a count with `badgeTextColor` (white by default) on
+ * `colorError`, which is the danger role. Dark sets have a pale danger fill, where
+ * white reads at 2.5 to 3.6:1. Where white does not reach 4.5:1 on the danger fill,
+ * the count reads `dangerForeground`, the theme's own label for that fill. Otherwise
+ * no key is emitted, so light output is unchanged.
+ *
+ * @param {Record<string, string>} roles roles for the mode being compiled
+ * @returns {{ Badge?: { badgeTextColor: string } }} the Badge component token, when needed
+ */
+function badgeComponent(roles) {
+  return contrastRatio(WHITE, roles.danger) >= LABEL_MIN_CONTRAST
+    ? {}
+    : { Badge: { badgeTextColor: roles.dangerForeground } };
+}
+
+/**
  * Solid radio button label. antd paints the checked label with
  * buttonSolidCheckedColor (white by default). Same rule as dangerLabel.
  *
@@ -517,6 +533,7 @@ export function compileAntd(theme, mode) {
       Empty: { colorTextDisabled: roles.textSubtle },
       Alert: { borderRadiusLG: largeRadius },
       Avatar: { borderRadius: 999 },
+      ...badgeComponent(roles),
     },
   };
   return mode === "dark" ? withDarkText(config, roles) : withLightBrandText(config, roles);
