@@ -77,7 +77,7 @@ function DayCell({ dateKey, count }: { dateKey: string; count: number }) {
     <div
       ref={setNodeRef}
       className={`h-full min-h-8 rounded-control px-1 text-[11px] ${
-        isOver ? "bg-secondary ring-1 ring-primary" : ""
+        isOver ? "bg-secondary ring-1 ring-brand-text" : ""
       }`}
     >
       {count > 0 ? (

@@ -90,7 +90,7 @@ function MiniPreview({ definition, mode }: { definition: ThemeDefinition; mode: 
   return (
     <svg viewBox="0 0 160 96" className="block h-full w-full" aria-hidden>
       <defs>
-        {shape.shadow.control.map((layer, index) => // design-allow-raw: theme JSON key shape.shadow (data), not a class
+        {shape.shadow.control.map((layer, index) =>
           layer.blur > 0 ? (
             <filter
               key={`blur-${index}`}
@@ -151,7 +151,7 @@ function MiniPreview({ definition, mode }: { definition: ThemeDefinition; mode: 
       <rect x="62" y="50" width="72" height="2.5" rx="1.25" fill={roles.text} opacity="0.35" />
 
       {/* Accent button: its depth layers sit beneath it, its border is the control border */}
-      {controlShadowLayers(shape.shadow.control, roles, controlRadius, idBase)} {/* design-allow-raw: theme JSON key shape.shadow (data), not a class */}
+      {controlShadowLayers(shape.shadow.control, roles, controlRadius, idBase)}
       <rect
         x={BUTTON.x}
         y={BUTTON.y}
@@ -202,7 +202,7 @@ export function ThemePreviewCard({
       >
         <MiniPreview definition={definition} mode={mode} />
         {selected && (
-          <div className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--foreground)] text-[var(--background)]">
+          <div className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-foreground text-background">
             <Check className="h-2.5 w-2.5" strokeWidth={3} />
           </div>
         )}
@@ -211,8 +211,8 @@ export function ThemePreviewCard({
         <span
           className={`text-xs tracking-tight ${
             selected
-              ? "font-medium text-[var(--foreground)]"
-              : "text-[var(--muted-foreground)] group-hover:text-[var(--foreground)]"
+              ? "font-medium text-foreground"
+              : "text-muted-foreground group-hover:text-foreground"
           }`}
           style={{ fontFamily: displayFontFamily(definition.fonts.display) }}
         >

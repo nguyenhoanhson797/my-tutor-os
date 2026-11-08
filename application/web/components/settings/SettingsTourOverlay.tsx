@@ -155,7 +155,7 @@ export function SettingsTourOverlay() {
       {/* Highlight ring around the target. A soft outer glow + a crisp
           inner outline reads more "spotlight" than a hard cut-out. */}
       <div
-        className="absolute rounded-card ring-2 ring-primary ring-offset-2 ring-offset-transparent transition-all duration-300"
+        className="absolute rounded-card ring-2 ring-ring ring-offset-2 ring-offset-transparent transition-all duration-300"
         style={{
           left: holeLeft,
           top: holeTop,

@@ -36,7 +36,7 @@ export const selectOptionClass =
   "bg-canvas text-foreground";
 
 // Nested panel inside a settings editor (provider probe, connection test, add
-// form). These used to be `bg-muted/20`, which Tailwind 3 compiles to
+// form). These used to be `bg-[var(--muted)]/20`, which Tailwind 3 compiles to
 // nothing at all for a hex custom property — so the panels had no fill and the
 // pages read as a stack of hairlines. color-mix does compile.
 export const subPanelClass =

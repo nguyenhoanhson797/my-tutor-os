@@ -57,7 +57,7 @@ export default function UsageActivity({
     >
       <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-medium">{t('Usage activity')}</h2>
-        <span className="text-xs text-[var(--muted-foreground)]">
+        <span className="text-xs text-muted-foreground">
           {t('{{days}} active days · {{turns}} activities', {
             days: activeDays,
             turns: turns.toLocaleString(i18n.language),
@@ -66,7 +66,7 @@ export default function UsageActivity({
       </div>
       <div className="overflow-x-auto pb-2" ref={grid}>
         <div style={{ minWidth: weeks.length * 14 + 28 }}>
-          <div className="relative ml-7 mb-2 h-4 text-[10px] text-[var(--muted-foreground)]">
+          <div className="relative ml-7 mb-2 h-4 text-[10px] text-muted-foreground">
             {months.map(month => (
               <span key={month.label} className="absolute" style={{ left: month.week * 14 }}>
                 {month.label}
@@ -75,7 +75,7 @@ export default function UsageActivity({
           </div>
           <div className="flex gap-2">
             <div
-              className="grid w-5 shrink-0 grid-rows-7 gap-[3px] text-[9px] leading-[11px] text-[var(--muted-foreground)]"
+              className="grid w-5 shrink-0 grid-rows-7 gap-[3px] text-[9px] leading-[11px] text-muted-foreground"
               aria-hidden="true"
             >
               {Array.from({ length: 7 }, (_, i) => (

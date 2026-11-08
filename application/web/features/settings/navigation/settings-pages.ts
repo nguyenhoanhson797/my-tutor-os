@@ -66,7 +66,6 @@ const extraPages: SettingsLeaf[] = [
     blurb: { en: 'Reading progress and recent learning actions', zh: '阅读进度与近期学习操作' },
     icon: BarChart3,
     href: '/settings/progress',
-    tile: '',
   },
   {
     key: 'data-migration',
@@ -74,7 +73,6 @@ const extraPages: SettingsLeaf[] = [
     blurb: { en: 'Discover, migrate and export learning data', zh: '查找、迁移和导出学习数据' },
     icon: Archive,
     href: '/settings/data-migration',
-    tile: '',
   },
   {
     key: 'usage',
@@ -82,7 +80,6 @@ const extraPages: SettingsLeaf[] = [
     blurb: { en: 'Model usage and conversation activity', zh: '模型用量与对话活跃情况' },
     icon: BarChart3,
     href: '/settings/usage',
-    tile: '',
   },
   {
     key: 'archive',
@@ -93,7 +90,6 @@ const extraPages: SettingsLeaf[] = [
     },
     icon: Archive,
     href: '/settings/archive',
-    tile: '',
   },
   {
     key: 'general',
@@ -104,7 +100,6 @@ const extraPages: SettingsLeaf[] = [
     },
     icon: Settings2,
     href: '/settings/general',
-    tile: '',
   },
   {
     key: 'status',
@@ -115,7 +110,6 @@ const extraPages: SettingsLeaf[] = [
     },
     icon: Activity,
     href: '/settings/status',
-    tile: '',
   },
 ]
 
@@ -123,7 +117,7 @@ export function visibleSettingsPages(access: SettingsAccess): SettingsLeaf[] {
   return [
     ...extraPages,
     ...SETTINGS_CATEGORIES.filter(category => isSettingsCategoryVisible(category, access))
-      .flatMap(category => category.children ?? [{ ...category, tile: '' }])
+      .flatMap(category => category.children ?? [{ ...category }])
       .filter(
         leaf => isSettingsLeafVisible(leaf, access) && resolveSettingsKey(leaf.key) === leaf.key
       ),

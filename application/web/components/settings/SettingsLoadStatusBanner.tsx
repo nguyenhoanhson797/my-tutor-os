@@ -17,7 +17,7 @@ export function SettingsLoadStatusBanner() {
 
   if (settingsLoading) {
     return (
-      <div className="mt-3 flex items-center gap-2 rounded-control border border-border bg-[var(--color-surface-subtle)] px-3 py-2 text-sm text-muted-foreground">
+      <div className="mt-3 flex items-center gap-2 rounded-control border border-border bg-surface-subtle px-3 py-2 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
         {t("Loading settings…")}
       </div>

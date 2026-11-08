@@ -97,7 +97,7 @@ export default function VideoLearningSettingsPage() {
                     default_provider: provider,
                   }))
                 }
-                className={`rounded-card border p-4 text-left ${settings.default_provider === provider ? "border-primary ring-1 ring-primary" : "border-border"}`}
+                className={`rounded-card border p-4 text-left ${settings.default_provider === provider ? "border-primary ring-1 ring-brand-text" : "border-border"}`}
               >
                 <div className="flex items-center gap-2 font-medium">
                   <Icon className="h-5 w-5" />
