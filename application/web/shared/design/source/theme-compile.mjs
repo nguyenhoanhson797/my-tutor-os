@@ -243,6 +243,12 @@ function concreteColour(value, opacity) {
  * canvas and surface; the Pagination active item text is checked against
  * `brandSoft`, its own fill. Light output never reads this.
  *
+ * Segmented in dark: the track is `surfaceMuted` and the selected item is
+ * `surfaceInverse` with `textInverse` labels. The dark surface roles differ by at
+ * most about 1.3:1 from each other, so a selected item cannot be a surface step
+ * away from the track (3:1 needed); the inverse surface is light on dark and
+ * clears 3:1 in every dark set. Labels take `textMuted` on the track.
+ *
  * @param {object} config antd config for dark mode
  * @param {Record<string, string>} roles dark roles
  * @returns {{ token: object, components: object }}
@@ -270,6 +276,12 @@ function withDarkText(config, roles) {
       Menu: {
         horizontalItemSelectedColor: roles.brandText,
         horizontalItemHoverColor: roles.brandSoftForeground,
+      },
+      Segmented: {
+        trackBg: roles.surfaceMuted,
+        itemColor: roles.textMuted,
+        itemSelectedBg: roles.surfaceInverse,
+        itemSelectedColor: roles.textInverse,
       },
     },
   };

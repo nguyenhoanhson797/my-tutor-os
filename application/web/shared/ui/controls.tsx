@@ -1,8 +1,10 @@
 "use client";
 
 import { Search } from "lucide-react";
-import { Input, Rate, Segmented, type InputProps } from "./antd";
+import { Input, Rate, Segmented, ConfigProvider, type InputProps } from "./antd";
 
+import { antdThemeFor } from "@/shared/antd/theme";
+import { useTheme } from "@/shared/design";
 import { cn } from "./styles";
 
 export interface SearchFieldProps extends Omit<InputProps, "onChange" | "value"> {
@@ -92,7 +94,8 @@ export function SegmentedControl<T extends string>({
   className?: string;
   block?: boolean;
 }) {
-  return (
+  const { themeId, resolvedMode } = useTheme();
+  const control = (
     <Segmented<T>
       aria-label={label}
       value={value}
@@ -102,4 +105,9 @@ export function SegmentedControl<T extends string>({
       className={cn("rounded-control", className)}
     />
   );
+  // Settings, admin and auth routes sit outside AntdProvider, so antd would paint its
+  // light defaults on a dark surface. In dark modes this control takes the active
+  // theme's dark antd tokens. Light output is unchanged.
+  if (resolvedMode !== "dark") return control;
+  return <ConfigProvider theme={antdThemeFor(themeId, "dark")}>{control}</ConfigProvider>;
 }

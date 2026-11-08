@@ -285,9 +285,11 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "colorBgSpotlight": "#2a2632"
         },
         "Segmented": {
-          "itemSelectedBg": "#201d26",
+          "itemSelectedBg": "#f2f2f2",
           "trackBg": "#2a2632",
-          "borderRadius": 6
+          "borderRadius": 6,
+          "itemColor": "#c9c4d0",
+          "itemSelectedColor": "#16141a"
         },
         "Pagination": {
           "itemActiveBg": "#3a1f2f",
@@ -573,9 +575,11 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "colorBgSpotlight": "#334155"
         },
         "Segmented": {
-          "itemSelectedBg": "#0f172a",
+          "itemSelectedBg": "#f1f5f9",
           "trackBg": "#1e293b",
-          "borderRadius": 10
+          "borderRadius": 10,
+          "itemColor": "#cbd5e1",
+          "itemSelectedColor": "#0f172a"
         },
         "Pagination": {
           "itemActiveBg": "#2e1065",
@@ -863,9 +867,11 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "colorBgSpotlight": "#4b4590"
         },
         "Segmented": {
-          "itemSelectedBg": "#1d1a3a",
+          "itemSelectedBg": "#f4f1ff",
           "trackBg": "#2a2650",
-          "borderRadius": 12
+          "borderRadius": 12,
+          "itemColor": "#c9c4ea",
+          "itemSelectedColor": "#14122b"
         },
         "Pagination": {
           "itemActiveBg": "#2e2a66",
@@ -1151,9 +1157,11 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "colorBgSpotlight": "#262626"
         },
         "Segmented": {
-          "itemSelectedBg": "#000000",
+          "itemSelectedBg": "#ffffff",
           "trackBg": "#1a1a1a",
-          "borderRadius": 10
+          "borderRadius": 10,
+          "itemColor": "#e5e7eb",
+          "itemSelectedColor": "#000000"
         },
         "Pagination": {
           "itemActiveBg": "#2e1065",
