@@ -67,7 +67,10 @@ A theme is one file, `shared/design/themes/<id>.theme.json`, with
 (`validateTheme`) is authoritative.
 
 - `id`: 2 to 32 characters, `a-z`, `0-9` or hyphen, starting with a letter.
-  Built-in ids are reserved for runtime themes. `label`: 1 to 40 characters.
+  Built-in ids are reserved for runtime themes. So are the names every plain
+  object inherits (`constructor`, `toString`, `valueOf`, `hasOwnProperty`,
+  `__proto__`, `prototype` and the other `Object.prototype` names), which the
+  validator rejects with a specific message. `label`: 1 to 40 characters.
   `description`: at most 200.
 - `extends`: a built-in id. Omitted fields inherit from it. Without `extends`
   the theme is a root theme and must spell out `roles`, `gradients`, `fonts` and

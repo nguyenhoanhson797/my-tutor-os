@@ -217,6 +217,18 @@ describe("validateTheme", () => {
     expectRejected(minimal({ id: "Bad Id" }), "id");
   });
 
+  it.each(["constructor", "toString", "valueOf", "hasOwnProperty", "prototype", "__proto__"])(
+    "rejects the inherited object name %s as an id, with a specific message",
+    name => {
+      const result = validateTheme(minimal({ id: name }), { builtins: builtins() });
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.errors).toEqual([
+        `id: "${name}" is an inherited object property name and cannot be a theme id`,
+      ]);
+    },
+  );
+
   it("accepts an id of exactly 32 characters and rejects one of 33", () => {
     const id32 = "a" + "b".repeat(31);
     const id33 = "a" + "b".repeat(32);

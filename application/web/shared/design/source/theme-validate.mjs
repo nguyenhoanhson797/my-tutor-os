@@ -48,6 +48,11 @@ const OKLCH_RE = new RegExp(
   "i",
 );
 const ID_RE = /^[a-z][a-z0-9-]{1,31}$/;
+/**
+ * Names every plain object inherits, plus `prototype`. Accepted as keys by the
+ * id grammar, but a registry lookup by one of them would hit the prototype.
+ */
+const INHERITED_ID_NAMES = new Set([...Object.getOwnPropertyNames(Object.prototype), "prototype"]);
 
 const WHITE = Object.freeze({ r: 255, g: 255, b: 255, a: 1 });
 
@@ -732,7 +737,9 @@ export function validateTheme(input, options) {
   }
 
   const id = own(input, "id");
-  if (typeof id !== "string" || !ID_RE.test(id)) {
+  if (typeof id === "string" && INHERITED_ID_NAMES.has(id)) {
+    errors.push(`id: "${id}" is an inherited object property name and cannot be a theme id`);
+  } else if (typeof id !== "string" || !ID_RE.test(id)) {
     errors.push("id: must be 2 to 32 characters: a-z, 0-9 or hyphen, starting with a letter");
   } else if (hasOwn(builtins, id) || reserved.has(id)) {
     errors.push(`id: "${id}" is reserved`);
