@@ -158,7 +158,7 @@ export function UserAvatar({
         />
       ) : (
         <span
-          className="flex h-full w-full items-center justify-center rounded-full" /* design-allow-raw: user-picked fixed fill from lib/avatar.ts (a literal palette, no theme role can express it); the glyph colour is paired per fill and checked in tests/avatar.test.ts */
+          className="flex h-full w-full items-center justify-center rounded-full"
           style={{
             backgroundColor: AVATAR_COLORS[colorName],
             color: AVATAR_GLYPH_COLORS[colorName],
