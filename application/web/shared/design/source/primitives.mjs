@@ -136,7 +136,9 @@ export const radii = {
  * shape (`shape.shadow` in shared/design/themes/*.theme.json).
  */
 export const shadows = {
-  none: "none",
+  // An invisible zero shadow, not the keyword `none`: a generated --shadow-* that
+  // Tailwind composes with a ring must be a valid box-shadow layer (theme-compile.mjs NO_SHADOW).
+  none: "0 0 #0000",
   focus: "0 0 0 3px color-mix(in srgb, var(--color-focus-ring) 28%, transparent)",
 };
 

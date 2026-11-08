@@ -53,7 +53,7 @@
   --radius-xl: 16px;
   --radius-2xl: 20px;
   --radius-full: 999px;
-  --shadow-none: none;
+  --shadow-none: 0 0 #0000;
   --shadow-focus: 0 0 0 3px color-mix(in srgb, var(--color-focus-ring) 28%, transparent);
   --motion-fast: 120ms;
   --motion-base: 180ms;
@@ -159,7 +159,7 @@
   --shadow-control: 3px 3px 0 var(--color-ink);
   --shadow-control-hover: 4px 4px 0 var(--color-ink);
   --shadow-control-active: 1px 1px 0 var(--color-ink);
-  --shadow-card: none;
+  --shadow-card: 0 0 #0000;
   --shadow-raised: 4px 4px 0 var(--color-ink);
   --shadow-popover: 6px 6px 0 var(--color-ink);
   --control-lift: 1px;
@@ -309,9 +309,9 @@
   --border-width-panel: 1px;
   --color-border-panel: var(--color-border);
   --color-border-control-filled: initial;
-  --shadow-control: none;
-  --shadow-control-hover: none;
-  --shadow-control-active: none;
+  --shadow-control: 0 0 #0000;
+  --shadow-control-hover: 0 0 #0000;
+  --shadow-control-active: 0 0 #0000;
   --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.18);
   --shadow-raised: 0 4px 6px -2px rgba(15, 23, 42, 0.05), 0 12px 24px -6px rgba(15, 23, 42, 0.10);
   --shadow-popover: 0 8px 16px -8px rgba(15, 23, 42, 0.12), 0 24px 48px -12px rgba(15, 23, 42, 0.18);
@@ -465,7 +465,7 @@
   --shadow-control: 0 1px 2px color-mix(in srgb, var(--color-ink) 10%, transparent);
   --shadow-control-hover: 0 4px 12px color-mix(in srgb, var(--color-brand) 18%, transparent);
   --shadow-control-active: 0 1px 2px color-mix(in srgb, var(--color-ink) 10%, transparent);
-  --shadow-card: none;
+  --shadow-card: 0 0 #0000;
   --shadow-raised: 0 4px 12px color-mix(in srgb, var(--color-ink) 8%, transparent);
   --shadow-popover: 0 8px 24px color-mix(in srgb, var(--color-ink) 14%, transparent);
   --control-lift: 0;
@@ -615,9 +615,9 @@
   --border-width-panel: 1px;
   --color-border-panel: var(--color-border);
   --color-border-control-filled: initial;
-  --shadow-control: none;
-  --shadow-control-hover: none;
-  --shadow-control-active: none;
+  --shadow-control: 0 0 #0000;
+  --shadow-control-hover: 0 0 #0000;
+  --shadow-control-active: 0 0 #0000;
   --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.18);
   --shadow-raised: 0 4px 6px -2px rgba(15, 23, 42, 0.05), 0 12px 24px -6px rgba(15, 23, 42, 0.10);
   --shadow-popover: 0 8px 16px -8px rgba(15, 23, 42, 0.12), 0 24px 48px -12px rgba(15, 23, 42, 0.18);

@@ -112,16 +112,25 @@ function modeSource(theme, mode) {
 }
 
 /**
+ * The shadow an empty layer list compiles to: an invisible zero shadow. The bare
+ * keyword `none` is not a box-shadow layer, so Tailwind's composed
+ * `box-shadow: <ring>, <ring>, var(--shadow-*)` drops the whole declaration,
+ * ring included, whenever a theme's shadow is empty (task 12e, B-1). `0 0 #0000`
+ * paints nothing, as `none` does, and keeps every composed list valid.
+ */
+export const NO_SHADOW = "0 0 #0000";
+
+/**
  * Renders a list of shadow layers as a CSS box-shadow value.
  * Layer form: `x y blur [spread] color`; 0 prints as `0`, spread is omitted
- * when 0, layers are joined with `", "`. An empty list is `none`.
+ * when 0, layers are joined with `", "`. An empty list is `NO_SHADOW`.
  *
  * @param {import("./theme-format.mjs").ShadowLayer[]} layers
  * @param {(layer: import("./theme-format.mjs").ShadowLayer) => string} resolveColor
  * @returns {string}
  */
 export function formatShadow(layers, resolveColor) {
-  if (layers.length === 0) return "none";
+  if (layers.length === 0) return NO_SHADOW;
   return layers
     .map(layer => {
       const parts = [length(layer.x), length(layer.y), length(layer.blur)];

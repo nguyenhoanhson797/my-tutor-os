@@ -91,7 +91,10 @@ A theme is one file, `shared/design/themes/<id>.theme.json`, with
   - `shadow`: `control`, `controlHover`, `controlActive`, `card`, `raised`,
     `popover`. Each is a list of up to 4 layers `{ x -16..16, y -32..32,
     blur 0-64, spread -16..16, opacity 0-1 }`, each with exactly one of `role`
-    (a colour role) or `color` (a literal colour).
+    (a colour role) or `color` (a literal colour). An empty list compiles to
+    `0 0 #0000`, an invisible shadow, never the keyword `none`: Tailwind composes
+    a shadow utility with a ring as one box-shadow list, and a bare `none` in
+    that list makes the browser drop the whole declaration, ring included.
   - `controlLift`: 0 to 3 px, the hover and press offset of controls.
   - `pagePattern`: `{ "kind": "none" | "grid" | "dots", "role"?, "opacity"?,
     "size" 8-200 }`.

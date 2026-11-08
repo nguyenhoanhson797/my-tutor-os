@@ -1,5 +1,8 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  NO_SHADOW,
   assertSafeCss,
   compileAntd,
   compileShapeVars,
@@ -7,12 +10,17 @@ import {
   formatShadow,
   themeCss,
 } from "@/shared/design/source/theme-compile.mjs";
+import { shadows } from "@/shared/design/source/primitives.mjs";
 import { themes } from "@/shared/design/source/themes.mjs";
 import { validateTheme } from "@/shared/design/source/theme-validate.mjs";
 import { mytutorBuiltin } from "./fixtures";
 
 const CARD_SHADOW =
   "0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.18)";
+const GENERATED_CSS = fs.readFileSync(
+  path.join(process.cwd(), "shared/design/generated/tokens.css"),
+  "utf8",
+);
 
 function darkTheme() {
   const base = mytutorBuiltin();
@@ -46,8 +54,76 @@ describe("formatShadow", () => {
     expect(formatShadow(layers, layer => layer.color ?? "")).toBe(CARD_SHADOW);
   });
 
-  it("returns none for no layers", () => {
-    expect(formatShadow([], () => "")).toBe("none");
+  it("returns an invisible zero shadow, not the bare keyword none, for no layers", () => {
+    expect(NO_SHADOW).toBe("0 0 #0000");
+    expect(formatShadow([], () => "")).toBe("0 0 #0000");
+  });
+});
+
+/** Splits a box-shadow list on its top-level commas (colours here never contain commas at depth 0). */
+function shadowLayers(value: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < value.length; i++) {
+    const ch = value[i];
+    if (ch === "(") depth++;
+    else if (ch === ")") depth--;
+    else if (ch === "," && depth === 0) {
+      parts.push(value.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  parts.push(value.slice(start).trim());
+  return parts;
+}
+
+/** Tailwind v3 composes a shadow utility with a ring as this box-shadow list. */
+function ringComposition(shadow: string): string {
+  return `var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), ${shadow}`;
+}
+
+describe("generated shadows are valid box-shadow layers (task 12e)", () => {
+  const SHADOW_KEYS = ["--shadow-control", "--shadow-control-hover", "--shadow-control-active", "--shadow-card", "--shadow-raised", "--shadow-popover"];
+
+  it("no shadow variable a built-in theme compiles to is the bare keyword none", () => {
+    for (const theme of themes) {
+      const vars = compileShapeVars(theme as never);
+      for (const key of SHADOW_KEYS) {
+        expect(vars[key], `${theme.id} ${key}`).not.toBe("none");
+        expect(shadowLayers(vars[key]).every(layer => layer !== "none"), `${theme.id} ${key}`).toBe(true);
+      }
+    }
+  });
+
+  it("no emitted --shadow-* in tokens.css is the bare keyword none", () => {
+    expect(GENERATED_CSS).not.toMatch(/--shadow-[a-z-]+:\s*none;/);
+  });
+
+  it("the Tailwind boxShadow map has no bare none value", () => {
+    const text = fs.readFileSync(path.join(process.cwd(), "shared/design/generated/tailwind-theme.cjs"), "utf8");
+    const json = JSON.parse(text.slice(text.indexOf("module.exports = ") + "module.exports = ".length).replace(/;\s*$/, ""));
+    const values = Object.values(json.boxShadow as Record<string, string>);
+    expect(values.length).toBeGreaterThan(0);
+    for (const value of values) expect(value).not.toBe("none");
+  });
+
+  it("the composed MyTutorOS and Pop kit button shadow is a valid list that keeps the ring", () => {
+    for (const id of ["mytutor", "pop", "mytutor-contrast", "friendly"]) {
+      const theme = themes.find(t => t.id === id);
+      expect(theme, id).toBeDefined();
+      const vars = compileShapeVars(theme as never);
+      const layers = shadowLayers(vars["--shadow-control"]);
+      const composed = shadowLayers(ringComposition(vars["--shadow-control"]));
+      // Two ring layers (offset, ring) plus the control's own layers.
+      expect(composed, id).toHaveLength(2 + layers.length);
+      expect(composed.filter(layer => layer === "none"), id).toEqual([]);
+    }
+  });
+
+  it("the primitive --shadow-none is a zero shadow too", () => {
+    expect(shadows.none).toBe("0 0 #0000");
+    expect(GENERATED_CSS).toContain("--shadow-none: 0 0 #0000;");
   });
 });
 
