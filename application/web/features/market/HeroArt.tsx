@@ -48,8 +48,8 @@ export function HeroArt({ className }: { className?: string }) {
 
       {/* laptop */}
       <g filter="url(#hero-drop)">
-        <rect x="188" y="58" width="240" height="146" rx="14" className="fill-ink" />
-        <rect x="198" y="68" width="220" height="126" rx="9" className="fill-ink" />
+        <rect x="188" y="58" width="240" height="146" rx="14" className="fill-surface-inverse" />
+        <rect x="198" y="68" width="220" height="126" rx="9" className="fill-surface" />
         {/* window chrome */}
         <circle cx="213" cy="82" r="3.4" className="fill-destructive" />
         <circle cx="224" cy="82" r="3.4" className="fill-warning" />
@@ -78,7 +78,7 @@ export function HeroArt({ className }: { className?: string }) {
         <rect x="466" y="158" width="46" height="46" rx="12" className="fill-brand" transform="rotate(-7 489 181)" />
         <text x="489" y="187" textAnchor="middle" fontFamily="Inter, Arial, sans-serif" fontWeight="800" fontSize="17" className="fill-brand-foreground" transform="rotate(-7 489 181)">3</text>
 
-        <rect x="128" y="16" width="52" height="44" rx="12" className="fill-ink" transform="rotate(6 154 38)" />
+        <rect x="128" y="16" width="52" height="44" rx="12" className="fill-surface" transform="rotate(6 154 38)" />
         <g fill="none" className="stroke-info" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" transform="rotate(6 154 38)">
           <path d="M144 29 136 38l8 9" />
           <path d="M164 29l8 9-8 9" />
@@ -90,7 +90,7 @@ export function HeroArt({ className }: { className?: string }) {
 
         {/* atom chip */}
         <g transform="translate(238 232)">
-          <circle r="26" className="fill-ink" />
+          <circle r="26" className="fill-surface" />
           <ellipse rx="18" ry="7" fill="none" className="stroke-info" strokeWidth="1.6" />
           <ellipse rx="18" ry="7" fill="none" className="stroke-info" strokeWidth="1.6" transform="rotate(60)" />
           <ellipse rx="18" ry="7" fill="none" className="stroke-info" strokeWidth="1.6" transform="rotate(120)" />
