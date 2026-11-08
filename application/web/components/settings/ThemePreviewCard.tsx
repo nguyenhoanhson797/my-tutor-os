@@ -187,10 +187,10 @@ export function ThemePreviewCard({
       type="button"
       onClick={() => onSelect(theme)}
       aria-pressed={selected}
-      className={`group relative flex flex-col items-stretch gap-2 rounded-card border p-1.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
+      className={`group relative flex flex-col items-stretch gap-2 rounded-card border p-1.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
         selected
-          ? "border-[var(--foreground)] bg-[var(--card)] shadow-card"
-          : "border-[var(--border)]/60 bg-transparent hover:border-[var(--border)] hover:bg-[var(--muted)]/25"
+          ? "border-foreground bg-card shadow-card"
+          : "border-border/60 bg-transparent hover:border-border hover:bg-muted/25"
       }`}
     >
       <div
@@ -222,7 +222,7 @@ export function ThemePreviewCard({
           {[roles.brand, roles.text, roles.surfaceMuted].map((color, index) => (
             <span
               key={index}
-              className="h-2.5 w-2.5 rounded-full ring-1 ring-[var(--background)]"
+              className="h-2.5 w-2.5 rounded-full ring-1 ring-background"
               style={{ background: color }}
             />
           ))}

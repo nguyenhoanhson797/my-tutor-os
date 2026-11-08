@@ -53,14 +53,14 @@ export default function RichCodeBlock({
 
   return (
     <div
-      className={`md-code-block overflow-hidden rounded-card border border-[var(--border)] ${
+      className={`md-code-block overflow-hidden rounded-card border border-border ${
         className || ""
       }`}
       style={{ backgroundColor, color: textColor }}
     >
       {!isPlain ? (
         <div
-          className="border-b border-[var(--border)] px-3 py-2 text-[11px] font-medium uppercase tracking-wider"
+          className="border-b border-border px-3 py-2 text-[11px] font-medium uppercase tracking-wider"
           style={{ color: textColor, opacity: 0.8 }}
         >
           {normalizedLang}
