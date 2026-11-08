@@ -34,6 +34,8 @@ const read = (relative: string) => fs.readFileSync(path.join(webRoot, relative),
 const BUILT_IN_IDS = ["pop", "mytutor", "friendly", "mytutor-contrast"];
 // Only MyTutorOS and High contrast have a captured pre-change baseline to compare against.
 const BASELINE_IDS = ["mytutor", "mytutor-contrast"];
+// A generated colour (hex, rgb(a) or oklch) or a gradient image.
+const COLOUR_OR_GRADIENT = /^(#[0-9a-f]{3,8}|rgba?\(|oklch\(|linear-gradient\()/i;
 const BEFORE_CSS = read("tests/fixtures/design-before/tokens.css");
 const GENERATED_CSS = read("shared/design/generated/tokens.css");
 
@@ -282,16 +284,16 @@ describe("generated tokens.css keeps the built-in values", () => {
   }
 
   it("radius and the card/raised shadows are theme variables with today's values", () => {
-    const cardShadow = BEFORE_CSS.match(/--shadow-card: ([^;]+);/)?.[1];
-    const raisedShadow = BEFORE_CSS.match(/--shadow-raised: ([^;]+);/)?.[1];
-    expect(cardShadow).toBeDefined();
-    expect(raisedShadow).toBeDefined();
+    const CARD_SHADOW = "0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.18)";
+    const RAISED_SHADOW = "0 4px 6px -2px rgba(15, 23, 42, 0.05), 0 12px 24px -6px rgba(15, 23, 42, 0.10)";
+    expect(BEFORE_CSS).toContain(`--shadow-card: ${CARD_SHADOW};`);
+    expect(BEFORE_CSS).toContain(`--shadow-raised: ${RAISED_SHADOW};`);
     for (const id of BASELINE_IDS) {
       const block = lightBlock(GENERATED_CSS, id);
       expect(block.get("--radius-card")).toBe("16px");
       expect(block.get("--radius-control")).toBe("10px");
-      expect(block.get("--shadow-card")).toBe(cardShadow);
-      expect(block.get("--shadow-raised")).toBe(raisedShadow);
+      expect(block.get("--shadow-card"), `${id} card shadow`).toBe(CARD_SHADOW);
+      expect(block.get("--shadow-raised"), `${id} raised shadow`).toBe(RAISED_SHADOW);
     }
   });
 
@@ -305,17 +307,15 @@ describe("generated tokens.css keeps the built-in values", () => {
   });
 
   it("popover shadow, chip and panel radii keep today's values", () => {
-    const popoverShadow = BEFORE_CSS.match(/--shadow-popover: ([^;]+);/)?.[1];
-    const radiusSm = BEFORE_CSS.match(/--radius-sm: ([^;]+);/)?.[1];
-    const radius2xl = BEFORE_CSS.match(/--radius-2xl: ([^;]+);/)?.[1];
-    expect(popoverShadow).toBeDefined();
-    expect(radiusSm).toBeDefined();
-    expect(radius2xl).toBeDefined();
+    const POPOVER_SHADOW = "0 8px 16px -8px rgba(15, 23, 42, 0.12), 0 24px 48px -12px rgba(15, 23, 42, 0.18)";
+    expect(BEFORE_CSS).toContain(`--shadow-popover: ${POPOVER_SHADOW};`);
+    expect(BEFORE_CSS).toContain("--radius-sm: 8px;");
+    expect(BEFORE_CSS).toContain("--radius-2xl: 20px;");
     for (const id of BASELINE_IDS) {
       const block = lightBlock(GENERATED_CSS, id);
-      expect(block.get("--shadow-popover"), `${id} popover`).toBe(popoverShadow);
-      expect(block.get("--radius-chip"), `${id} chip = --radius-sm`).toBe(radiusSm);
-      expect(block.get("--radius-panel"), `${id} panel = --radius-2xl`).toBe(radius2xl);
+      expect(block.get("--shadow-popover"), `${id} popover`).toBe(POPOVER_SHADOW);
+      expect(block.get("--radius-chip"), `${id} chip = 8px`).toBe("8px");
+      expect(block.get("--radius-panel"), `${id} panel = 20px`).toBe("20px");
     }
   });
 });
@@ -379,7 +379,7 @@ describe("dark sets", () => {
     it(`${id}: the dark block defines every role and gradient variable`, () => {
       const dark = themeBlock(GENERATED_CSS, id, "dark");
       for (const variable of [...Object.values(SEMANTIC_ROLES), "--gradient-hero", "--gradient-brand"]) {
-        expect(dark.get(variable), `${id} dark ${variable}`).toBeDefined();
+        expect(dark.get(variable), `${id} dark ${variable}`).toMatch(COLOUR_OR_GRADIENT);
       }
     });
 
@@ -391,10 +391,13 @@ describe("dark sets", () => {
       }
     });
 
-    it(`${id}: brand text is defined in the light and the dark block`, () => {
-      for (const mode of ["light", "dark"] as const) {
-        expect(themeBlock(GENERATED_CSS, id, mode).get("--color-brand-text"), `${id} ${mode}`).toBeDefined();
-      }
+    it(`${id}: brand text in the light and the dark block is that theme's brandText role`, () => {
+      expect(themeBlock(GENERATED_CSS, id, "light").get("--color-brand-text"), `${id} light`).toBe(
+        built(id).roles.brandText,
+      );
+      expect(themeBlock(GENERATED_CSS, id, "dark").get("--color-brand-text"), `${id} dark`).toBe(
+        built(id).dark?.roles.brandText,
+      );
     });
 
     it(`${id}: the focus ring is visible on canvas and card in both modes`, () => {
