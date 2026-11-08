@@ -25,6 +25,7 @@ import {
 import { ConfigProvider, Input, Select } from "@/shared/ui/antd";
 import { antdThemeFor } from "@/shared/antd/theme";
 import { COMPONENT_REGISTRY } from "@/shared/ui/registry";
+import { themeLabel } from "@/features/design/theme-label";
 import {
   getThemeDefinition,
   registerTheme,
@@ -91,7 +92,7 @@ function ThemeFrame({ id, mode, label }: { id: string; mode: ResolvedMode; label
         className="space-y-3 rounded-card border-panel bg-canvas bg-page-pattern bg-pattern p-4 font-body text-foreground shadow-card"
       >
         <p className="text-sm font-bold text-foreground">
-          {t(definition.label)} · {mode === "dark" ? t("Dark") : t("Light")}
+          {themeLabel(t, definition.label)} · {mode === "dark" ? t("Dark") : t("Light")}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button size="sm">{t("Primary")}</Button>
@@ -196,7 +197,7 @@ export function DesignGalleryPage() {
         </div>
         <p className="text-xs text-muted-foreground">
           {t("Active: {{label}} · {{scheme}} · {{tokens}} role tokens", {
-            label: t(theme.label),
+            label: themeLabel(t, theme.label),
             scheme: theme.colorScheme === "dark" ? t("Dark") : t("Light"),
             tokens: Object.keys(theme.roles).length,
           })}
