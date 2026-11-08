@@ -154,7 +154,7 @@ export function ProvidersWorkspace() {
   };
   if (!catalogEditable)
     return (
-      <p className="text-sm text-[var(--muted-foreground)]">
+      <p className="text-sm text-muted-foreground">
         {t("Only administrators can manage providers.")}
       </p>
     );
@@ -230,14 +230,14 @@ export function ProvidersWorkspace() {
                       {formatConfiguredProviderName(p.provider, p.name, uiLanguage)}
                     </span>
                   </span>
-                  <span className="mt-1 block pl-[24px] text-[12px] text-[var(--muted-foreground)]">
+                  <span className="mt-1 block pl-[24px] text-[12px] text-muted-foreground">
                     {t("{{count}} configured models", {
                       count: providerUsage(draft, p),
                     })}
                     {!savedIds.has(p.id) && ` · ${t("Not saved")}`}
                   </span>
                   <span className="mt-2 flex flex-wrap gap-1 pl-6">
-                    {PROVIDER_SERVICES.filter(service => providerServiceSupport(p, service, connectionTargets, providers).enabled).map(service => <span key={service} className="rounded bg-[var(--muted)] px-1.5 py-0.5 text-[11px] text-[var(--muted-foreground)]">{t(SERVICE_TITLES[service])}</span>)}
+                    {PROVIDER_SERVICES.filter(service => providerServiceSupport(p, service, connectionTargets, providers).enabled).map(service => <span key={service} className="rounded-chip bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{t(SERVICE_TITLES[service])}</span>)}
                   </span>
                 </button>
               );
@@ -251,12 +251,12 @@ export function ProvidersWorkspace() {
             ) : source && connection ? (
               <section
                 aria-label={t("Provider settings")}
-                // `border-[var(--primary)]/35` compiled to no rule at all, so
+                // `border-primary/35` compiled to no rule at all, so
                 // this pane was drawing preflight's default grey border.
-                className="min-w-0 overflow-hidden rounded-2xl border border-[color-mix(in_srgb,var(--primary)_35%,var(--border))]"
+                className="min-w-0 overflow-hidden rounded-card border border-[color-mix(in_srgb,var(--primary)_35%,var(--border))]"
               >
-                <header className="border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--primary)_4%,var(--background))] px-4 py-5 sm:px-6">
-                  <p className="mb-1 text-[12px] font-medium text-[var(--primary)]">
+                <header className="border-b border-border bg-[color-mix(in_srgb,var(--primary)_4%,var(--background))] px-4 py-5 sm:px-6">
+                  <p className="mb-1 text-[12px] font-medium text-brand-text">
                     {t("Configuring provider")}
                   </p>
                   <EditableRegistryName
@@ -265,7 +265,7 @@ export function ProvidersWorkspace() {
                     label={t("Rename provider")}
                     onChange={(name) => change("name", name)}
                   />
-                  <p className="mt-1 text-[13px] text-[var(--muted-foreground)]">
+                  <p className="mt-1 text-[13px] text-muted-foreground">
                     {optionLabel(source.provider)}
                     {!saved && ` · ${t("Not saved")}`}
                   </p>
@@ -289,7 +289,7 @@ export function ProvidersWorkspace() {
                               defaultBaseUrl || "https://api.example.com/v1"
                             }
                           />
-                          <p className="text-[13px] leading-relaxed text-[var(--muted-foreground)]">
+                          <p className="text-[13px] leading-relaxed text-muted-foreground">
                             {t(
                               "Leave blank to use the provider default. Enter a custom URL for a gateway or private deployment.",
                             )}
@@ -330,7 +330,7 @@ export function ProvidersWorkspace() {
                         <div className="space-y-2">
                           <RegistryField label={t("Speech App ID (legacy console only)")}
                             value={connection.app_id ?? ""} onChange={v => change("app_id", v)} />
-                          <p className="text-[13px] leading-relaxed text-[var(--muted-foreground)]">
+                          <p className="text-[13px] leading-relaxed text-muted-foreground">
                             {t("Use the Speech console API key. For the legacy console, enter App ID and put the access token in the key field. Ark keys are separate.")}
                           </p>
                         </div>
@@ -340,7 +340,7 @@ export function ProvidersWorkspace() {
                       )}
                       <ProviderServices key={source.id} source={source} onChange={value => change("service_overrides", value)} />
                       <details className={`p-3.5 ${subPanelClass}`}>
-                        <summary className="cursor-pointer select-none rounded text-[13px] font-medium marker:text-[var(--muted-foreground)]">
+                        <summary className="cursor-pointer select-none rounded-control text-[13px] font-medium marker:text-muted-foreground">
                           {t("Advanced connection settings")}
                         </summary>
                         <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -378,7 +378,7 @@ export function ProvidersWorkspace() {
                       />
                     </>
                   )}
-                  <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-4">
+                  <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
 
                       <Tooltip label={
                         providerUsage(draft, source)
@@ -403,7 +403,7 @@ export function ProvidersWorkspace() {
                     </Tooltip>
                   </div>
                   {source && (
-                    <div className="flex flex-wrap gap-2 border-t border-[var(--border)] pt-4">
+                    <div className="flex flex-wrap gap-2 border-t border-border pt-4">
                       {[
                         ["llm", "Language models"],
                         ["embedding", "Embedding models"],
@@ -417,7 +417,7 @@ export function ProvidersWorkspace() {
                         <Link
                           key={path}
                           href={`/settings/${path}?provider=${encodeURIComponent(source.id)}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[color-mix(in_srgb,var(--border)_80%,transparent)] px-2.5 py-1.5 text-[13px] text-[var(--muted-foreground)] transition-[background-color,border-color,color] duration-150 hover:border-[color-mix(in_srgb,var(--foreground)_20%,var(--border))] hover:bg-[var(--accent)] hover:text-[var(--foreground)]"
+                          className="inline-flex items-center gap-1 rounded-control border border-[color-mix(in_srgb,var(--border)_80%,transparent)] px-2.5 py-1.5 text-[13px] text-muted-foreground transition-[background-color,border-color,color] duration-150 hover:border-[color-mix(in_srgb,var(--foreground)_20%,var(--border))] hover:bg-accent hover:text-foreground"
                         >
                           {t(label)}
                           <ArrowRight size={12} />

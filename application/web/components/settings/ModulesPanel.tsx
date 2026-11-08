@@ -7,9 +7,9 @@ export default function ModulesPanel() {
   const { t } = useTranslation();
   const { modules, error, reload } = useModules();
   return (
-    <section className="my-6 rounded-xl border p-5">
+    <section className="my-6 rounded-card border p-5">
       <h2 className="text-lg font-semibold">{t("Modules")}</h2>
-      <p className="my-2 text-sm text-[var(--muted-foreground)]">
+      <p className="my-2 text-sm text-muted-foreground">
         {t("Stop MyTutorOS before changing modules. Removing a module keeps your data.")}
       </p>
       {error && <button onClick={reload}>{t("Retry")}</button>}
@@ -22,7 +22,7 @@ export default function ModulesPanel() {
           </tr></thead>
           <tbody>{modules?.map(module => <tr key={module.id} className="border-t align-top">
             <td className="py-2 pr-3"><code>{module.id}</code>
-              {module.issues.map(issue => <p key={issue} className="max-w-md text-xs text-[var(--muted-foreground)]">{issue}</p>)}
+              {module.issues.map(issue => <p key={issue} className="max-w-md text-xs text-muted-foreground">{issue}</p>)}
             </td>
             {[module.installed, module.enabled, module.ready].map((value, index) =>
               <td className="py-2 pr-3" key={index}>{value ? t("Yes") : t("No")}</td>)}

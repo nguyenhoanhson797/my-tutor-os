@@ -274,8 +274,8 @@ export function MinerUEngineSettings() {
           <span
             className={`inline-flex max-w-[40vw] items-center gap-1 text-[12px] ${
               testResult.ok
-                ? "text-emerald-600 dark:text-emerald-400"
-                : "text-red-600 dark:text-red-400"
+                ? "text-success"
+                : "text-destructive"
             }`}
           >
             {testResult.ok ? (
@@ -290,7 +290,7 @@ export function MinerUEngineSettings() {
           type="button"
           onClick={testConnection}
           disabled={testing}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-1.5 text-[12px] font-medium text-[var(--foreground)] transition-opacity hover:opacity-80 disabled:opacity-40"
+          className="inline-flex items-center gap-1.5 rounded-control border border-border px-3 py-1.5 text-[12px] font-medium text-foreground transition-opacity hover:opacity-80 disabled:opacity-40"
         >
           {testing && <Loader2 className="h-3 w-3 animate-spin" />}
           {label}
@@ -301,7 +301,7 @@ export function MinerUEngineSettings() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 text-[13px] text-[var(--muted-foreground)]">
+      <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
         {t("Loading MinerU settings...")}
       </div>
@@ -310,7 +310,7 @@ export function MinerUEngineSettings() {
 
   if (error && !draft) {
     return (
-      <div className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-[13px] text-red-600 dark:text-red-300">
+      <div className="mb-5 rounded-card border border-destructive/30 bg-destructive-surface px-4 py-3 text-[13px] text-destructive-soft-foreground">
         {error}
       </div>
     );
@@ -321,7 +321,7 @@ export function MinerUEngineSettings() {
   return (
     <>
       {error && (
-        <div className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-[13px] text-red-600 dark:text-red-300">
+        <div className="mb-5 rounded-card border border-destructive/30 bg-destructive-surface px-4 py-3 text-[13px] text-destructive-soft-foreground">
           {error}
         </div>
       )}
@@ -340,7 +340,7 @@ export function MinerUEngineSettings() {
                 )
           }
           control={
-            <div className="inline-flex rounded-lg border border-[var(--border)] p-0.5">
+            <div className="inline-flex rounded-control border border-border p-0.5">
               {(["local", "cloud"] as MinerUMode[]).map((m) => (
                 <button
                   key={m}
@@ -349,10 +349,10 @@ export function MinerUEngineSettings() {
                     patch({ mode: m });
                     setTestResult(null);
                   }}
-                  className={`rounded-md px-3 py-1 text-[12px] font-medium transition-colors ${
+                  className={`rounded-control px-3 py-1 text-[12px] font-medium transition-colors ${
                     draft.mode === m
-                      ? "bg-[var(--foreground)] text-[var(--background)]"
-                      : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                      ? "bg-ink text-ink-foreground"
+                      : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   {m === "local" ? t("Local") : t("Cloud API")}
@@ -488,7 +488,7 @@ export function MinerUEngineSettings() {
                   <button
                     type="button"
                     onClick={cancelDownload}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-1.5 text-[12px] font-medium text-[var(--foreground)] transition-opacity hover:opacity-80"
+                    className="inline-flex items-center gap-1.5 rounded-control border border-border px-3 py-1.5 text-[12px] font-medium text-foreground transition-opacity hover:opacity-80"
                   >
                     {t("Cancel")}
                   </button>
@@ -497,7 +497,7 @@ export function MinerUEngineSettings() {
                     type="button"
                     onClick={startDownload}
                     disabled={startingDownload}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--foreground)] px-3 py-1.5 text-[12px] font-medium text-[var(--background)] transition-opacity hover:opacity-80 disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 rounded-control bg-ink px-3 py-1.5 text-[12px] font-medium text-ink-foreground transition-opacity hover:opacity-80 disabled:opacity-40"
                   >
                     {startingDownload && (
                       <Loader2 className="h-3 w-3 animate-spin" />
@@ -513,10 +513,10 @@ export function MinerUEngineSettings() {
               <div
                 className={`mb-2 inline-flex items-center gap-1.5 text-[12px] ${
                   download.state === "done"
-                    ? "text-emerald-600 dark:text-emerald-400"
+                    ? "text-success"
                     : download.state === "running"
-                      ? "text-[var(--muted-foreground)]"
-                      : "text-red-600 dark:text-red-400"
+                      ? "text-muted-foreground"
+                      : "text-destructive"
                 }`}
               >
                 {download.state === "running" ? (
@@ -531,7 +531,7 @@ export function MinerUEngineSettings() {
                   : download.message || download.state}
               </div>
               {download.lines.length > 0 && (
-                <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg border border-[var(--border)]/60 bg-[var(--card)] px-3 py-2 font-mono text-[11px] leading-relaxed text-[var(--muted-foreground)]">
+                <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-control border border-border/60 bg-card px-3 py-2 font-mono text-[11px] leading-relaxed text-muted-foreground">
                   {download.lines.join("\n")}
                 </pre>
               )}
@@ -590,7 +590,7 @@ export function MinerUEngineSettings() {
                   type="button"
                   onClick={() => setShowToken((v) => !v)}
                   aria-label={showToken ? t("Hide API token") : t("Show API token")}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-control p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
                   {showToken ? (
                     <EyeOff className="h-3.5 w-3.5" />

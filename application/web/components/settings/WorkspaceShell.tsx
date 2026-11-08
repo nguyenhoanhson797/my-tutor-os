@@ -26,14 +26,14 @@ import { Search } from "lucide-react";
  */
 
 const CARD_BASE =
-  "group relative w-full rounded-xl border px-4 py-3.5 text-left outline-none transition-[background-color,border-color,box-shadow,transform] duration-150 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)]";
+  "group relative w-full rounded-card border px-4 py-3.5 text-left outline-none transition-[background-color,border-color,box-shadow,transform] duration-150 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas";
 
 /** Row in a workspace rail. `active` is the row being edited, not the runtime default. */
 export function workspaceCardClass(active: boolean): string {
   return `${CARD_BASE} ${
     active
       ? "border-[color-mix(in_srgb,var(--primary)_60%,var(--border))] bg-[color-mix(in_srgb,var(--primary)_8%,transparent)] ring-1 ring-[color-mix(in_srgb,var(--primary)_28%,transparent)]"
-      : "border-[var(--border)] hover:border-[color-mix(in_srgb,var(--foreground)_18%,var(--border))] hover:bg-[color-mix(in_srgb,var(--accent)_60%,transparent)]"
+      : "border-border hover:border-[color-mix(in_srgb,var(--foreground)_18%,var(--border))] hover:bg-[color-mix(in_srgb,var(--accent)_60%,transparent)]"
   }`;
 }
 
@@ -194,7 +194,7 @@ export function WorkspaceRail({
         <Search
           size={14}
           aria-hidden
-          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)]"
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
         />
         <input
           type="search"
@@ -202,12 +202,12 @@ export function WorkspaceRail({
           value={search.value}
           onChange={(event) => search.onChange(event.target.value)}
           placeholder={search.placeholder}
-          className="min-h-10 w-full rounded-lg border border-[var(--border)] bg-transparent py-2.5 pl-8 pr-3 text-[13px] outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-[color-mix(in_srgb,var(--muted-foreground)_75%,transparent)] hover:border-[color-mix(in_srgb,var(--foreground)_22%,var(--border))] focus:border-[var(--ring)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--ring)_16%,transparent)]"
+          className="min-h-10 w-full rounded-control border border-border bg-transparent py-2.5 pl-8 pr-3 text-[13px] outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-[color-mix(in_srgb,var(--muted-foreground)_75%,transparent)] hover:border-[color-mix(in_srgb,var(--foreground)_22%,var(--border))] focus:border-ring focus:ring-2 focus:ring-[color-mix(in_srgb,var(--ring)_16%,transparent)]"
         />
       </div>
       {filter}
       {empty ? (
-        <div className="rounded-xl border border-dashed border-[var(--border)] px-4 py-6 text-[13px] leading-relaxed text-[var(--muted-foreground)]">
+        <div className="rounded-card border border-dashed border-border px-4 py-6 text-[13px] leading-relaxed text-muted-foreground">
           {empty}
         </div>
       ) : (
@@ -232,11 +232,11 @@ export function WorkspaceRail({
               it has to look like it continues rather than like it broke. */}
           <span
             aria-hidden
-            className={`pointer-events-none absolute inset-x-0 top-0 h-5 bg-gradient-to-b from-[var(--background)] to-transparent transition-opacity duration-150 ${edges.top ? "opacity-100" : "opacity-0"}`}
+            className={`pointer-events-none absolute inset-x-0 top-0 h-5 bg-gradient-to-b from-canvas to-transparent transition-opacity duration-150 ${edges.top ? "opacity-100" : "opacity-0"}`}
           />
           <span
             aria-hidden
-            className={`pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-[var(--background)] to-transparent transition-opacity duration-150 ${edges.bottom ? "opacity-100" : "opacity-0"}`}
+            className={`pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-canvas to-transparent transition-opacity duration-150 ${edges.bottom ? "opacity-100" : "opacity-0"}`}
           />
         </div>
       )}
@@ -255,13 +255,13 @@ export function WorkspaceDetailEmpty({
   hint?: string;
 }) {
   return (
-    <div className="flex min-h-[18rem] flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[var(--border)] px-8 py-12 text-center">
-      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--muted)_65%,transparent)] text-[var(--muted-foreground)]">
+    <div className="flex min-h-[18rem] flex-col items-center justify-center gap-3 rounded-card border border-dashed border-border px-8 py-12 text-center">
+      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--muted)_65%,transparent)] text-muted-foreground">
         {icon}
       </span>
       <p className="text-[13.5px] font-medium">{title}</p>
       {hint && (
-        <p className="max-w-[38ch] text-[12.5px] leading-relaxed text-[var(--muted-foreground)]">
+        <p className="max-w-[38ch] text-[12.5px] leading-relaxed text-muted-foreground">
           {hint}
         </p>
       )}

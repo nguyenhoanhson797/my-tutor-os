@@ -18,7 +18,7 @@ import {
 
 const loading = () => (
   <div
-    className="min-h-48 animate-pulse rounded-xl bg-[var(--muted)]/30"
+    className="min-h-48 animate-pulse rounded-card bg-muted/30"
     aria-busy="true"
   />
 );
@@ -248,7 +248,7 @@ export default function SettingsPageContent({ section }: { section: string }) {
       {family.length > 1 && (
         <nav
           aria-label={t("Related settings")}
-          className="mb-8 flex flex-wrap gap-1 border-b border-[var(--border)]/60 pb-3"
+          className="mb-8 flex flex-wrap gap-1 border-b border-border/60 pb-3"
         >
           {family.map((item) => (
             <Link
@@ -256,7 +256,7 @@ export default function SettingsPageContent({ section }: { section: string }) {
               href={settingsAnchorHref(item.key)}
               scroll={false}
               aria-current={item.key === key ? "page" : undefined}
-              className={`rounded-lg px-3 py-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${item.key === key ? "bg-[var(--accent)] font-medium" : "text-[var(--muted-foreground)] hover:bg-[var(--accent)]/50"}`}
+              className={`rounded-control px-3 py-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring ${item.key === key ? "bg-accent font-medium" : "text-muted-foreground hover:bg-accent/50"}`}
             >
               {zh ? item.label.zh : item.label.en}
             </Link>

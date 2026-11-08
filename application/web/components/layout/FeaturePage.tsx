@@ -47,16 +47,16 @@ export function FeaturePage({
       ref={scrollRef}
       onScroll={onScroll}
       data-feature-page
-      className={`h-full min-h-0 w-full min-w-0 overflow-y-auto bg-[var(--background)] text-[var(--foreground)] [scrollbar-gutter:stable] ${className}`}
+      className={`h-full min-h-0 w-full min-w-0 overflow-y-auto bg-canvas text-foreground [scrollbar-gutter:stable] ${className}`}
     >
       <PageContainer>{children}</PageContainer>
     </section>
   )
 }
 
-export const PAGE_TITLE_CLASS = 'dt-page-title min-w-0 break-words font-semibold leading-normal tracking-[-0.02em] text-[var(--foreground)]'
-export const PAGE_DESCRIPTION_CLASS = 'mt-1.5 max-w-2xl text-[12.5px] leading-relaxed text-[var(--muted-foreground)]'
-export const PAGE_SECTION_TITLE_CLASS = 'text-[13.5px] font-semibold text-[var(--foreground)]'
+export const PAGE_TITLE_CLASS = 'dt-page-title min-w-0 break-words font-semibold leading-normal tracking-[-0.02em] text-foreground'
+export const PAGE_DESCRIPTION_CLASS = 'mt-1.5 max-w-2xl text-[12.5px] leading-relaxed text-muted-foreground'
+export const PAGE_SECTION_TITLE_CLASS = 'text-[13.5px] font-semibold text-foreground'
 const PAGE_ACTIONS_CLASS = 'flex max-w-full shrink-0 flex-wrap items-center gap-2 [&>div]:max-w-full [&>div]:flex-wrap'
 
 /** No divider. A page icon is drawn only where the UI layout shows it
@@ -119,10 +119,10 @@ export function PageHeader({
 }
 
 export function pageActionClass(variant: 'primary' | 'secondary' = 'primary') {
-  return `dt-page-action inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-[12.5px] font-medium leading-[18px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:opacity-60 ${
+  return `dt-page-action inline-flex items-center justify-center gap-1.5 rounded-control px-3.5 py-2 text-[12.5px] font-medium leading-[18px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 ${
     variant === 'primary'
-      ? 'bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90'
-      : 'border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--muted)]'
+      ? 'bg-primary text-primary-foreground hover:opacity-90'
+      : 'border border-border text-foreground hover:bg-muted'
   }`
 }
 

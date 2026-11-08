@@ -43,7 +43,7 @@ export default function EmbeddingModelUsage({
   }, [profileId, modelId, attempt]);
   return (
     <section
-      className="space-y-2 rounded-lg border border-[var(--border)] p-3 text-xs"
+      className="space-y-2 rounded-card border border-border p-3 text-xs"
       aria-label={t("Knowledge bases using this model")}
     >
       <h3 className="font-medium">
@@ -53,13 +53,13 @@ export default function EmbeddingModelUsage({
       {error ? (
         <div className="space-y-2">
           <p role="alert">{t("Failed to load embedding model usage")}</p>
-          <p className="text-[var(--muted-foreground)]">{t("This list shows knowledge base references, not the model connection status.")}</p>
-          <button type="button" onClick={() => setAttempt(value => value + 1)} className="rounded-md border border-[var(--border)] px-3 py-1.5 hover:bg-[var(--accent)]">{t("Retry")}</button>
+          <p className="text-muted-foreground">{t("This list shows knowledge base references, not the model connection status.")}</p>
+          <button type="button" onClick={() => setAttempt(value => value + 1)} className="rounded-control border border-border px-3 py-1.5 hover:bg-accent">{t("Retry")}</button>
         </div>
       ) : !usage ? (
         <p>{t("Loading...")}</p>
       ) : usage.length === 0 ? (
-        <p className="text-[var(--muted-foreground)]">
+        <p className="text-muted-foreground">
           {t("No knowledge bases use this model.")}
         </p>
       ) : (
@@ -72,7 +72,7 @@ export default function EmbeddingModelUsage({
               </li>
             ))}
           </ul>
-          <p className="text-amber-700 dark:text-amber-300">
+          <p className="text-warning">
             {t(
               "Deleting this model is allowed. These knowledge bases will need another embedding model before they can be used again. Their documents and indexes will be preserved.",
             )}

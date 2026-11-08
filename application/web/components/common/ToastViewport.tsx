@@ -47,7 +47,7 @@ export default function ToastViewport() {
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className={`pointer-events-auto flex max-w-sm items-start gap-3 rounded-xl border px-4 py-3 shadow-lg backdrop-blur-md ${toneClass(
+          className={`pointer-events-auto flex max-w-sm items-start gap-3 rounded-card border px-4 py-3 shadow-raised backdrop-blur-md ${toneClass(
             toast.tone,
           )}`}
         >
@@ -57,7 +57,7 @@ export default function ToastViewport() {
           <button
             type="button"
             onClick={() => dismiss(toast.id)}
-            className="rounded p-0.5 opacity-60 transition-opacity hover:opacity-100"
+            className="rounded-control p-0.5 opacity-60 transition-opacity hover:opacity-100"
             aria-label={t("Dismiss")}
           >
             <X size={14} strokeWidth={1.8} />
@@ -71,10 +71,10 @@ export default function ToastViewport() {
 function toneClass(tone: Notification["tone"]): string {
   switch (tone) {
     case "error":
-      return "border-[var(--destructive)]/30 bg-[var(--destructive)]/10 text-[var(--destructive)]";
+      return "border-destructive/30 bg-destructive-surface text-destructive-soft-foreground";
     case "success":
-      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+      return "border-success/30 bg-success-surface text-success-foreground";
     default:
-      return "border-[var(--border)] bg-[var(--card)]/95 text-[var(--foreground)]";
+      return "border-border bg-card/95 text-foreground";
   }
 }

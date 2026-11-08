@@ -134,7 +134,7 @@ function PreviewRequest({
           setText(e.target.value)
         }}
       />
-      <p className="text-xs leading-relaxed text-[var(--muted-foreground)]">
+      <p className="text-xs leading-relaxed text-muted-foreground">
         {t(
           "Uses the current form without saving. Choose text in the voice's language. The provider may charge for this synthesis."
         )}
@@ -152,7 +152,7 @@ function PreviewRequest({
         </button>
       )}
       {error && (
-        <p role="alert" className="text-xs text-red-600">
+        <p role="alert" className="text-xs text-destructive">
           {t(error)}
         </p>
       )}

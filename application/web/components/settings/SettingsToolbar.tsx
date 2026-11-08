@@ -23,7 +23,7 @@ export function SettingsToolbar() {
     return toast ? (
       <div
         role="status"
-        className="shrink-0 border-t border-[color-mix(in_srgb,var(--border)_50%,transparent)] px-5 py-3 text-center text-xs text-[var(--muted-foreground)]"
+        className="shrink-0 border-t border-[color-mix(in_srgb,var(--border)_50%,transparent)] px-5 py-3 text-center text-xs text-muted-foreground"
       >
         {toast}
       </div>
@@ -31,7 +31,7 @@ export function SettingsToolbar() {
   return (
     <div
       data-tour="tour-actions"
-      className="shrink-0 border-t border-[var(--border)] bg-[var(--background)]"
+      className="shrink-0 border-t border-border bg-canvas"
     >
       <PageContainer spacing="toolbar" className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0" role="status">
@@ -40,7 +40,7 @@ export function SettingsToolbar() {
               ? t("Draft not applied yet")
               : t("Unsaved changes")}
           </p>
-          <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
             {toast || t("Applies pending changes across all settings pages.")}
           </p>
         </div>
@@ -49,7 +49,7 @@ export function SettingsToolbar() {
             type="button"
             onClick={discardDraft}
             disabled={busy}
-            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs text-[var(--muted-foreground)] hover:bg-[var(--accent)] disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-control px-3 py-2 text-xs text-muted-foreground hover:bg-accent disabled:opacity-40"
           >
             <Undo2 size={14} />
             {t("Discard")}
@@ -59,7 +59,7 @@ export function SettingsToolbar() {
               type="button"
               onClick={() => void saveDraft()}
               disabled={busy || draftState !== "unsaved"}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-2 text-xs disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-control border border-border px-3 py-2 text-xs disabled:opacity-40"
             >
               {saving ? (
                 <Loader2 size={14} className="animate-spin" />
@@ -73,7 +73,7 @@ export function SettingsToolbar() {
             type="button"
             onClick={applyCatalog}
             disabled={busy}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--foreground)] px-3 py-2 text-xs font-medium text-[var(--background)] disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-control bg-ink px-3 py-2 text-xs font-medium text-ink-foreground disabled:opacity-40"
           >
             {applying ? (
               <Loader2 size={14} className="animate-spin" />

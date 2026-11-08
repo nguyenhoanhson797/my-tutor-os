@@ -197,7 +197,7 @@ export function ModelsWorkspace({
   };
   if (!catalogEditable)
     return (
-      <p className="text-sm text-[var(--muted-foreground)]">
+      <p className="text-sm text-muted-foreground">
         {t("Only administrators can manage models.")}
       </p>
     );
@@ -214,7 +214,7 @@ export function ModelsWorkspace({
   return (
     <div className="space-y-5">
       {!sources.length && (
-        <div className="rounded-xl border border-[var(--border)] p-5 text-sm">
+        <div className="rounded-card border border-border p-5 text-sm">
           <p>{t("Add a provider before adding models.")}</p>
           <Link
             href="/settings/connections"
@@ -313,14 +313,14 @@ export function ModelsWorkspace({
                     </span>
                     {isDefault && (
                       <span
-                        className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-[var(--primary)]"
+                        className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-brand-text"
                       >
                         <Check size={13} />
                         {t(row.service === "search" ? "settings.serviceConfig.defaultSearch" : "Default model")}
                       </span>
                     )}
                   </span>
-                  <span className="mt-1 flex items-center gap-1.5 pl-[23px] text-[12px] text-[var(--muted-foreground)]">
+                  <span className="mt-1 flex items-center gap-1.5 pl-[23px] text-[12px] text-muted-foreground">
                     <span className="max-w-[45%] truncate">{providerName}</span>
                     {row.model?.model && (
                       <>
@@ -330,7 +330,7 @@ export function ModelsWorkspace({
                     )}
                   </span>
                   {(page === "voice" || page === "multimodal" || row.service === "task") && (
-                    <span className="mt-1.5 ml-[23px] inline-flex rounded-md bg-[color-mix(in_srgb,var(--muted)_70%,transparent)] px-1.5 py-0.5 text-[11px] text-[var(--muted-foreground)]">
+                    <span className="mt-1.5 ml-[23px] inline-flex rounded-control bg-[color-mix(in_srgb,var(--muted)_70%,transparent)] px-1.5 py-0.5 text-[11px] text-muted-foreground">
                       {t(SERVICE_TITLES[row.service])}
                     </span>
                   )}
@@ -454,7 +454,7 @@ function AddModelPanel({
         <h3 className="text-base font-semibold">{title}</h3>
         <Link
           href="/settings/connections"
-          className="shrink-0 text-[13px] text-[var(--muted-foreground)] underline underline-offset-4 transition-colors hover:text-[var(--foreground)]"
+          className="shrink-0 text-[13px] text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground"
         >
           {t("Manage providers")}
         </Link>
@@ -493,7 +493,7 @@ function AddModelPanel({
         <input type="checkbox" checked={custom} onChange={e => { setCustom(e.target.checked); onProvider(""); }} />
         {t("settings.serviceConfig.custom")}
       </label>}
-      <p className="mt-3 text-[13px] leading-relaxed text-[var(--muted-foreground)]">
+      <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">
         {t(service === "search" ? "settings.serviceConfig.search" : service === "videogen" ? "settings.serviceConfig.video" : "settings.serviceConfig.providers")}
       </p>
       <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)] pt-4">
@@ -625,21 +625,21 @@ function ModelEditor({
   return (
     <section
       aria-label={t("Model settings")}
-      // `border-[var(--primary)]/35` compiled to no rule at all, so this pane
+      // `border-primary/35` compiled to no rule at all, so this pane
       // was drawing preflight's default grey border and read as unstyled.
-      className="min-w-0 overflow-clip rounded-2xl border border-[color-mix(in_srgb,var(--primary)_35%,var(--border))]"
+      className="min-w-0 overflow-clip rounded-card border border-[color-mix(in_srgb,var(--primary)_35%,var(--border))]"
     >
       {/* Opaque on purpose: it stays put over the scrolling body. */}
-      <header className="sticky top-14 z-10 border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--primary)_4%,var(--background))] px-4 py-5 sm:px-6 lg:top-0">
+      <header className="sticky top-14 z-10 border-b border-border bg-[color-mix(in_srgb,var(--primary)_4%,var(--background))] px-4 py-5 sm:px-6 lg:top-0">
         <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px]">
-          <span className="font-medium text-[var(--primary)]">
+          <span className="font-medium text-brand-text">
             {t("Currently configuring")}
           </span>
-          <span className="text-[var(--muted-foreground)]">
+          <span className="text-muted-foreground">
             {t(SERVICE_TITLES[service])}
           </span>
           {!savedModel && (
-            <span className="text-[var(--muted-foreground)]">
+            <span className="text-muted-foreground">
               · {t("Not saved")}
             </span>
           )}
@@ -651,14 +651,14 @@ function ModelEditor({
             model ? update("name", value) : updateSearch("display_name", value)
           }
         />
-        <div className="mt-2 flex items-center gap-2 text-[13px] text-[var(--muted-foreground)]">
+        <div className="mt-2 flex items-center gap-2 text-[13px] text-muted-foreground">
           <ProviderIcon provider={provider?.provider || "custom"} size={16} />
           <span className="break-all">
             {provider ? formatConfiguredProviderName(provider.provider, provider.name, uiLanguage) : t("Provider unavailable")}
           </span>
         </div>
         {model?.model && (
-          <p className="mt-2 break-all font-mono text-[12px] text-[var(--muted-foreground)]">
+          <p className="mt-2 break-all font-mono text-[12px] text-muted-foreground">
             {model.model}
           </p>
         )}
@@ -692,7 +692,7 @@ function ModelEditor({
             {/* Why the test below matters more here: nothing vouches for this
                 pairing yet, so say what request it will actually make. */}
             {provider && !declared(provider) && (
-              <p className="text-[13px] leading-relaxed text-[var(--muted-foreground)]">
+              <p className="text-[13px] leading-relaxed text-muted-foreground">
                 {t(
                   service === "search"
                     ? "settings.serviceConfig.unsupportedSearch"
@@ -702,7 +702,7 @@ function ModelEditor({
             )}
             <Link
               href={`/settings/connections${provider ? `?provider=${encodeURIComponent(provider.id)}` : ""}`}
-              className="inline-block text-[13px] text-[var(--muted-foreground)] underline underline-offset-4 transition-colors hover:text-[var(--foreground)]"
+              className="inline-block text-[13px] text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground"
             >
               {t("Manage provider connection")}
             </Link>
@@ -717,7 +717,7 @@ function ModelEditor({
                 onChange={(value) => update("model", value)}
                 placeholder={t("Choose a listed model or enter a model ID")}
               />
-              <p className="text-[13px] leading-relaxed text-[var(--muted-foreground)]">
+              <p className="text-[13px] leading-relaxed text-muted-foreground">
                 {t(
                   "The display name is used in chat. Double-click the name above or use the edit button to rename it.",
                 )}
@@ -737,7 +737,7 @@ function ModelEditor({
                   )
                 }
               />
-              <p className="text-[13px] leading-relaxed text-[var(--muted-foreground)]">
+              <p className="text-[13px] leading-relaxed text-muted-foreground">
                 {t(
                   "Search APIs use an engine configuration rather than a model ID or context window.",
                 )}
@@ -747,7 +747,7 @@ function ModelEditor({
         </div>
         {model && provider && !managed && service !== "search" && (
           <details open={service === "llm" || service === "task" || service === "embedding"}>
-          <summary className="mb-3 cursor-pointer text-[13px] text-[var(--muted-foreground)]">{t("settings.serviceConfig.discovery")}</summary>
+          <summary className="mb-3 cursor-pointer text-[13px] text-muted-foreground">{t("settings.serviceConfig.discovery")}</summary>
           <RegistryProbe
             input={providerProbeInput(
               provider,
@@ -771,11 +771,11 @@ function ModelEditor({
             options={speechOptions} preset={speechPreset} update={update} disabled={managed} />
         ) : model && <ModelParameters service={service} model={model} update={update} managed={managed} />}
         {service === "tts" && model ? <VoicePreviewPanel profileId={profile.id} modelId={model.id} maxChars={Math.min(500, speechPreset?.max_input_chars ?? 500)} /> : (service === "search" || service === "stt" || service === "imagegen" || service === "videogen") ? <ServicePreviewPanel service={service} profile={profile} model={model} /> : <ModelTestPanel service={service} profile={profile} model={model} />}
-        {(service === "search" || service === "imagegen" || service === "videogen") && <p className="text-[13px] leading-relaxed text-[var(--muted-foreground)]">
+        {(service === "search" || service === "imagegen" || service === "videogen") && <p className="text-[13px] leading-relaxed text-muted-foreground">
           {t("settings.serviceConfig.tools")} {" "}
           <Link href="/settings/tools" className="underline underline-offset-4">{t("settings.serviceConfig.openTools")}</Link>
         </p>}
-        <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-4">
+        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
 
           <button
             type="button"
@@ -875,7 +875,7 @@ function ModelParameters({
                       managed ||
                       !(model.context_window || model.context_window_tokens)
                     }
-                    className="rounded text-[13px] text-[var(--muted-foreground)] underline underline-offset-4 transition-colors hover:text-[var(--foreground)] disabled:opacity-40 disabled:hover:text-[var(--muted-foreground)]"
+                    className="rounded-control text-[13px] text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground disabled:opacity-40 disabled:hover:text-muted-foreground"
                   >
                     {t("Use default")}
                   </button>
@@ -893,7 +893,7 @@ function ModelParameters({
                   placeholder={t("Default")}
                 />
               </div>
-              <p className="text-[13px] leading-relaxed text-[var(--muted-foreground)]">
+              <p className="text-[13px] leading-relaxed text-muted-foreground">
                 {t(
                   "Keep the default, enter a custom value, or use the detected value after testing. Testing does not overwrite your choice.",
                 )}
@@ -932,7 +932,7 @@ function ModelParameters({
             </div>
           </div>
           <details className={`p-3.5 ${subPanelClass}`}>
-            <summary className="cursor-pointer select-none rounded text-[13px] font-medium marker:text-[var(--muted-foreground)]">
+            <summary className="cursor-pointer select-none rounded-control text-[13px] font-medium marker:text-muted-foreground">
               {t("Model capabilities")}
             </summary>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -1012,7 +1012,7 @@ function ModelParameters({
         </label>
       )}
       {managed && (
-        <p className="text-[13px] text-[var(--muted-foreground)]">
+        <p className="text-[13px] text-muted-foreground">
           {t(
             "This signed-in provider manages model IDs, context, and capabilities. You can rename the model and choose its reasoning effort.",
           )}

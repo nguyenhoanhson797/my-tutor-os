@@ -74,7 +74,7 @@ export function ProgressRing({
         )}
       </svg>
       {showLabel && (
-        <span className="absolute flex items-baseline text-[var(--muted-foreground)]">
+        <span className="absolute flex items-baseline text-muted-foreground">
           <span className="text-[11px] font-medium leading-none tabular-nums">
             {percent}
           </span>

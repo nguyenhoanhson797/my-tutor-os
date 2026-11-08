@@ -151,7 +151,7 @@ function VoiceLookup({
   const listed = result?.voices.some(v => v.id === value)
   return (
     <section
-      className="space-y-3 rounded-xl border border-[var(--border)] p-4"
+      className="space-y-3 rounded-card border border-border p-4"
       aria-label={t('Voice')}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -166,7 +166,7 @@ function VoiceLookup({
           {t(loading ? 'settings.voiceDiscovery.loading' : 'Refresh')}
         </button>
       </div>
-      <p role="status" className="text-xs leading-relaxed text-[var(--muted-foreground)]">
+      <p role="status" className="text-xs leading-relaxed text-muted-foreground">
         {t(
           !hasModel
             ? 'settings.voiceDiscovery.modelFirst'
@@ -204,7 +204,7 @@ function VoiceLookup({
         </label>
       )}
       {value && !listed && (
-        <p className="break-all text-xs text-[var(--muted-foreground)]">
+        <p className="break-all text-xs text-muted-foreground">
           {t('settings.voiceDiscovery.current')}: {value}
         </p>
       )}

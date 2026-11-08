@@ -132,7 +132,7 @@ export function TaskModelsWorkspace() {
   };
   if (!catalogEditable)
     return (
-      <p className="text-sm text-[var(--muted-foreground)]">
+      <p className="text-sm text-muted-foreground">
         {t("Only administrators can manage models.")}
       </p>
     );
@@ -242,11 +242,11 @@ export function TaskModelsWorkspace() {
           )}
         />
         {!rows.length && (
-          <p className="pb-3.5 text-[12px] leading-relaxed text-[var(--muted-foreground)]">
+          <p className="pb-3.5 text-[12px] leading-relaxed text-muted-foreground">
             {t("No models configured yet.")}{" "}
             <Link
               href="/settings/llm"
-              className="underline underline-offset-4 transition-colors hover:text-[var(--foreground)]"
+              className="underline underline-offset-4 transition-colors hover:text-foreground"
             >
               {t("Add a language model")}
             </Link>

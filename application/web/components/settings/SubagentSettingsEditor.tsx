@@ -439,14 +439,14 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
       />
 
       {loading && (
-        <div className="flex items-center gap-2 text-[13px] text-[var(--muted-foreground)]">
+        <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
           {tr({ zh: "加载中…", en: "Loading…" })}
         </div>
       )}
 
       {!loading && error && (
-        <div className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-[13px] text-red-600 dark:text-red-300">
+        <div className="mb-5 rounded-card border border-destructive/30 bg-destructive-surface px-4 py-3 text-[13px] text-destructive-soft-foreground">
           {error}
         </div>
       )}
@@ -493,8 +493,8 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                 <span
                   className={`inline-flex items-center gap-1.5 text-[12px] ${
                     options.available
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-amber-600 dark:text-amber-400"
+                      ? "text-success"
+                      : "text-warning"
                   }`}
                 >
                   {glyph ? createElement(glyph, { size: 15 }) : null}
@@ -538,7 +538,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
               }
               control={
                 isRemote ? (
-                  <span className="text-[12px] text-[var(--muted-foreground)]">
+                  <span className="text-[12px] text-muted-foreground">
                     {tr({ zh: "网关模型由服务端提供", en: "Gateway models are server-managed" })}
                   </span>
                 ) : (
@@ -546,7 +546,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                     type="button"
                     disabled={syncing}
                     onClick={() => void sync()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--foreground)] transition-colors hover:border-[var(--foreground)]/40 disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 rounded-control border border-border px-2.5 py-1.5 text-[12px] font-medium text-foreground transition-colors hover:border-foreground/40 disabled:opacity-60"
                   >
                     <RefreshCw
                       className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`}

@@ -140,14 +140,14 @@ export default function Modal({
         aria-label={hasTitle ? undefined : (title ?? t("Dialog"))}
         onKeyDown={handleKeyDown}
         onMouseDown={(e) => e.stopPropagation()}
-        className={`bg-[var(--card)] border border-[var(--border)] rounded-2xl shadow-2xl ${widthClasses[width]} max-h-[90vh] flex flex-col animate-in zoom-in-95`}
+        className={`bg-card border border-border rounded-panel shadow-popover ${widthClasses[width]} max-h-[90vh] flex flex-col animate-in zoom-in-95`}
       >
         {/* Header */}
         {(hasTitle || showCloseButton) && (
-          <div className="p-4 border-b border-[var(--border)] flex items-center justify-between shrink-0">
+          <div className="p-4 border-b border-border flex items-center justify-between shrink-0">
             <h3
               id={titleId}
-              className="font-bold text-[var(--foreground)] flex items-center gap-2"
+              className="font-bold text-foreground flex items-center gap-2"
             >
               {titleIcon}
               {title}
@@ -157,9 +157,9 @@ export default function Modal({
                 type="button"
                 onClick={onClose}
                 aria-label={t("Close")}
-                className="flex h-9 w-9 items-center justify-center rounded-lg p-1 transition-colors hover:bg-[var(--muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                className="flex h-9 w-9 items-center justify-center rounded-control p-1 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <X className="w-5 h-5 text-[var(--muted-foreground)]" />
+                <X className="w-5 h-5 text-muted-foreground" />
               </button>
             ) : (
               <div />
@@ -172,7 +172,7 @@ export default function Modal({
 
         {/* Footer */}
         {footer && (
-          <div className="p-4 border-t border-[var(--border)] shrink-0">
+          <div className="p-4 border-t border-border shrink-0">
             {footer}
           </div>
         )}

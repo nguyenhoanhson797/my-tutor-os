@@ -53,10 +53,10 @@ function formatBytes(bytes: number | null | undefined): string {
 
 /** Green under two thirds, amber past it, red once the OOM killer is plausible. */
 function pressureDotClass(ratio: number | null | undefined): string {
-  if (ratio == null) return "bg-emerald-500";
-  if (ratio >= 0.9) return "bg-red-400";
-  if (ratio >= 0.7) return "bg-amber-400";
-  return "bg-emerald-500";
+  if (ratio == null) return "bg-success";
+  if (ratio >= 0.9) return "bg-destructive";
+  if (ratio >= 0.7) return "bg-warning";
+  return "bg-success";
 }
 
 export default function MemoryUsageItem() {
@@ -137,21 +137,21 @@ export default function MemoryUsageItem() {
           className={`h-2 w-2 shrink-0 rounded-full ${pressureDotClass(ratio)}`}
         />
         <div className="flex items-baseline gap-2">
-          <span className="text-[13px] font-medium leading-none tracking-tight text-[var(--foreground)]">
+          <span className="text-[13px] font-medium leading-none tracking-tight text-foreground">
             {t("System memory")}
           </span>
-          <span className="text-[12px] leading-none tabular-nums text-[var(--muted-foreground)]">
+          <span className="text-[12px] leading-none tabular-nums text-muted-foreground">
             {summary}
           </span>
         </div>
       </div>
 
       <StatusStripDivider />
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5 text-[12px] leading-none text-[var(--muted-foreground)]">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5 text-[12px] leading-none text-muted-foreground">
         {(usage.processes ?? []).map((row) => (
           <span key={row.label} className="tabular-nums">
             {roleLabel(row)}{" "}
-            <span className="text-[var(--foreground)]/70">
+            <span className="text-foreground/70">
               {formatBytes(row.rss_bytes)}
             </span>
           </span>
@@ -160,7 +160,7 @@ export default function MemoryUsageItem() {
           {usage.limit_source === "cgroup"
             ? t("Container available")
             : t("System available")}{" "}
-          <span className="text-[var(--foreground)]/70">
+          <span className="text-foreground/70">
             {formatBytes(usage.available_bytes)}
           </span>
         </span>

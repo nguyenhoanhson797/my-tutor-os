@@ -54,7 +54,7 @@ export function VoiceModelFields({
               placeholder={String(DEFAULT_SPEECH_REQUEST_TIMEOUT)}
               onChange={e => update('request_timeout', e.target.value)}
             />
-            <p className="text-xs text-[var(--muted-foreground)]">
+            <p className="text-xs text-muted-foreground">
               {t(
                 '5–600 seconds. Leave blank for 60 seconds. Applies to voice previews and speech playback.'
               )}
@@ -100,7 +100,7 @@ export function VoiceModelFields({
               placeholder="1.0"
               onChange={e => update('speed', e.target.value)}
             />
-            <p className="text-xs text-[var(--muted-foreground)]">
+            <p className="text-xs text-muted-foreground">
               {preset.speed.min}–{preset.speed.max}×
             </p>
           </div>
@@ -142,30 +142,30 @@ export function VoiceModelFields({
         </div>
       )}
       {!preset?.languages.length && service === 'tts' && (
-        <p className="text-xs text-[var(--muted-foreground)]">
+        <p className="text-xs text-muted-foreground">
           {t(preset?.language_note ?? 'Language follows the text and selected voice.')}
         </p>
       )}
       {preset?.configuration_note && (
-        <p className="text-xs leading-relaxed text-[var(--muted-foreground)]">
+        <p className="text-xs leading-relaxed text-muted-foreground">
           {t(preset.configuration_note)}
         </p>
       )}
       {service === 'tts' && (
-        <p className="text-xs leading-relaxed text-[var(--muted-foreground)]">
+        <p className="text-xs leading-relaxed text-muted-foreground">
           {t(
             'Fetching the model list does not test speech synthesis. Use Preview voice to test this model and voice.'
           )}
         </p>
       )}
       {service === 'tts' && provider === 'volcengine_speech' && (
-        <p className="text-xs text-[var(--muted-foreground)]">
+        <p className="text-xs text-muted-foreground">
           {t(
             'Doubao TTS uses the model resource ID to select a version. Use a voice from that version and a Speech API key, not an Ark key.'
           )}
         </p>
       )}
-      <p className="text-xs leading-relaxed text-[var(--muted-foreground)]">
+      <p className="text-xs leading-relaxed text-muted-foreground">
         {t(
           'Suggestions depend on the provider and model. You can enter other model, voice and language IDs supported by your account.'
         )}

@@ -31,7 +31,7 @@ function rolesFor(definition: ThemeDefinition, mode: ResolvedMode): Roles {
   return mode === "dark" && definition.dark ? definition.dark.roles : definition.roles;
 }
 
-/** A shadow layer's colour: its role in this mode, or its literal colour. */
+/** A depth layer's colour: its role in this mode, or its literal colour. */
 function layerColor(roles: Roles, layer: ShadowLayer): string {
   if (layer.role) return roles[layer.role];
   return layer.color ?? "transparent";
@@ -48,7 +48,7 @@ function displayFontFamily(family: string): string {
 }
 
 /**
- * Draws the control shadow layers under a rect. A hard layer is a plain offset
+ * Draws the depth layers under a control rect. A hard layer is a plain offset
  * rect; a soft layer is blurred with a filter defined in the same SVG.
  */
 function controlShadowLayers(
@@ -90,7 +90,7 @@ function MiniPreview({ definition, mode }: { definition: ThemeDefinition; mode: 
   return (
     <svg viewBox="0 0 160 96" className="block h-full w-full" aria-hidden>
       <defs>
-        {shape.shadow.control.map((layer, index) =>
+        {shape.shadow.control.map((layer, index) => // design-allow-raw: theme JSON key shape.shadow (data), not a class
           layer.blur > 0 ? (
             <filter
               key={`blur-${index}`}
@@ -150,8 +150,8 @@ function MiniPreview({ definition, mode }: { definition: ThemeDefinition; mode: 
       <rect x="62" y="42" width="64" height="2.5" rx="1.25" fill={roles.text} opacity="0.35" />
       <rect x="62" y="50" width="72" height="2.5" rx="1.25" fill={roles.text} opacity="0.35" />
 
-      {/* Accent button: its control shadow sits beneath it, its border is the control border */}
-      {controlShadowLayers(shape.shadow.control, roles, controlRadius, idBase)}
+      {/* Accent button: its depth layers sit beneath it, its border is the control border */}
+      {controlShadowLayers(shape.shadow.control, roles, controlRadius, idBase)} {/* design-allow-raw: theme JSON key shape.shadow (data), not a class */}
       <rect
         x={BUTTON.x}
         y={BUTTON.y}

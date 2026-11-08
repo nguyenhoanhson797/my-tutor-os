@@ -68,7 +68,7 @@ export {
   fallbackAvatarFor,
 };
 
-const ADMIN_RING_COLOR = "#e0a83c";
+const ADMIN_RING_COLOR = "var(--color-warning)";
 
 interface UserAvatarProps {
   username: string;
@@ -157,7 +157,7 @@ export function UserAvatar({
         />
       ) : (
         <span
-          className="flex h-full w-full items-center justify-center rounded-full text-white"
+          className="flex h-full w-full items-center justify-center rounded-full text-white" /* design-allow-raw: fixed user-picked avatar fill from lib/avatar.ts; no role can express it; glyph is decorative (the label is on the parent) */
           style={{ backgroundColor: AVATAR_COLORS[colorName], ...ringStyle }}
         >
           {createElement(AVATAR_ICONS[iconName] ?? Sparkles, {
@@ -168,15 +168,13 @@ export function UserAvatar({
       )}
       {showBadge && (
         <span
-          className="absolute flex items-center justify-center rounded-full"
+          className="absolute flex items-center justify-center rounded-full bg-warning-surface text-warning-foreground"
           style={{
             right: -size / 14,
             bottom: -size / 14,
             width: Math.round(size * 0.38),
             height: Math.round(size * 0.38),
-            backgroundColor: "#f7ecd4",
             border: "2px solid var(--background)",
-            color: "#8a5d0b",
           }}
           aria-hidden
         >

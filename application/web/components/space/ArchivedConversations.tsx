@@ -58,7 +58,7 @@ export default function ArchivedConversations({
 
   if (archiveCount(buckets) === 0) {
     return (
-      <p className="px-2 py-6 text-center text-[12.5px] text-[var(--muted-foreground)]">
+      <p className="px-2 py-6 text-center text-[12.5px] text-muted-foreground">
         {t("Nothing is archived yet.")}
       </p>
     );
@@ -70,7 +70,7 @@ export default function ArchivedConversations({
     return (
       <div
         key={session.session_id}
-        className="flex items-center justify-between gap-4 border-t border-[var(--border)]/50 py-2.5 first:border-t-0"
+        className="flex items-center justify-between gap-4 border-t border-border/50 py-2.5 first:border-t-0"
       >
         <button
           type="button"
@@ -80,13 +80,13 @@ export default function ArchivedConversations({
 
         >
           <div
-            className={`truncate text-[13px] font-medium text-[var(--foreground)] ${
+            className={`truncate text-[13px] font-medium text-foreground ${
               isPlaceholderSessionTitle(session.title) ? "italic" : ""
             }`}
           >
             {displaySessionTitle(session.title, placeholder)}
           </div>
-          <p className="mt-0.5 truncate text-[11.5px] text-[var(--muted-foreground)]">
+          <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
             {[
               row.container,
               formatRelativeTime(session.updated_at, i18n.language),
@@ -102,7 +102,7 @@ export default function ArchivedConversations({
               onClick={() => onDelete(session.session_id)}
               disabled={disabled || busy || deletingId === session.session_id}
               aria-label={t("Delete permanently")}
-              className="shrink-0 rounded-lg p-2 text-[var(--muted-foreground)] hover:bg-red-500/10 hover:text-red-600 disabled:opacity-50"
+              className="shrink-0 rounded-control p-2 text-muted-foreground hover:bg-destructive-surface hover:text-destructive-soft-foreground disabled:opacity-50"
             >
               {deletingId === session.session_id ? (
                 <Loader2 size={15} className="animate-spin" />
@@ -116,7 +116,7 @@ export default function ArchivedConversations({
           type="button"
           onClick={() => onRestore(session.session_id)}
           disabled={disabled || busy}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--muted)] disabled:opacity-50"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-control border border-border px-2.5 py-1.5 text-[12px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
         >
           {busy ? (
             <Loader2 size={13} className="animate-spin" />
@@ -137,12 +137,12 @@ export default function ArchivedConversations({
   ) =>
     rows.length > 0 ? (
       <div key={key} className="mt-5 first:mt-0">
-        <div className="flex items-center gap-1.5 px-1 pb-1.5 text-[12px] font-medium text-[var(--muted-foreground)]">
+        <div className="flex items-center gap-1.5 px-1 pb-1.5 text-[12px] font-medium text-muted-foreground">
           <Icon size={13} strokeWidth={1.8} className="shrink-0" />
           <span className="min-w-0 truncate">{label}</span>
           <span className="tabular-nums opacity-60">{rows.length}</span>
         </div>
-        <div className="rounded-xl border border-[var(--border)]/60 px-3">
+        <div className="rounded-card border border-border/60 px-3">
           {rows.map(renderRow)}
         </div>
       </div>
@@ -150,7 +150,7 @@ export default function ArchivedConversations({
 
   return (
     <div className="px-1 py-1">
-      <p className="mb-4 px-1 text-[12px] leading-relaxed text-[var(--muted-foreground)]">
+      <p className="mb-4 px-1 text-[12px] leading-relaxed text-muted-foreground">
         {t(
           "Archiving a conversation only clears it out of the sidebar — nothing is deleted. Restore one here and it goes back where it was.",
         )}

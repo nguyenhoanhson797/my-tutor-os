@@ -15,14 +15,14 @@ import { inputClass, subPanelClass } from "./shared";
 // on press and shows a real focus ring. Disabled buttons keep pointer events —
 // several of them explain why they are disabled through `title`.
 const registryButtonBase =
-  "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border px-3 text-[13px] font-medium outline-none transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)] disabled:opacity-40 disabled:active:scale-100";
+  "inline-flex min-h-10 items-center justify-center gap-2 rounded-control border px-3 text-[13px] font-medium outline-none transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:opacity-40 disabled:active:scale-100";
 export const registryButton =
-  `${registryButtonBase} border-[var(--border)] hover:border-[color-mix(in_srgb,var(--foreground)_20%,var(--border))] hover:bg-[var(--accent)] disabled:hover:border-[var(--border)] disabled:hover:bg-transparent`;
+  `${registryButtonBase} border-border hover:border-[color-mix(in_srgb,var(--foreground)_20%,var(--border))] hover:bg-accent disabled:hover:border-border disabled:hover:bg-transparent`;
 /** Destructive action: reads as neutral until you reach for it. */
 export const registryDanger =
-  `${registryButtonBase} border-[var(--border)] text-[var(--muted-foreground)] hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:hover:border-[var(--border)] disabled:hover:bg-transparent disabled:hover:text-[var(--muted-foreground)] dark:hover:border-red-900 dark:hover:bg-red-950 dark:hover:text-red-400`;
+  `${registryButtonBase} border-border text-muted-foreground hover:border-destructive/40 hover:bg-destructive-surface hover:text-destructive-soft-foreground disabled:hover:border-border disabled:hover:bg-transparent disabled:hover:text-muted-foreground`;
 export const registryPrimary =
-  "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[var(--foreground)] px-4 text-[13px] font-medium text-[var(--background)] outline-none transition-[background-color,box-shadow,transform] duration-150 hover:bg-[color-mix(in_srgb,var(--foreground)_86%,var(--background))] active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)] disabled:opacity-40 disabled:hover:bg-[var(--foreground)] disabled:active:scale-100";
+  "inline-flex min-h-10 items-center justify-center gap-2 rounded-control bg-ink px-4 text-[13px] font-medium text-ink-foreground outline-none transition-[background-color,box-shadow,transform] duration-150 hover:bg-[color-mix(in_srgb,var(--foreground)_86%,var(--background))] active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:opacity-40 disabled:hover:bg-ink disabled:active:scale-100";
 
 export function EditableRegistryName({
   name,
@@ -65,7 +65,7 @@ export function EditableRegistryName({
           onClick={() => {
             setEditing(true);
           }}
-          className="shrink-0 rounded-md p-2 text-[var(--muted-foreground)] hover:bg-[var(--accent)] hover:text-[var(--foreground)]"
+          className="shrink-0 rounded-control p-2 text-muted-foreground hover:bg-accent hover:text-foreground"
         >
           <Pencil size={14} />
         </button>
@@ -196,7 +196,7 @@ function ProbeForm({
           <p className="text-sm font-medium">
             {t(listing ? "Provider model list" : "Provider connection")}
           </p>
-          <p className="mt-1 text-[13px] text-[var(--muted-foreground)]">
+          <p className="mt-1 text-[13px] text-muted-foreground">
             {t(
               listing
                 ? "Choose a listed model or enter any model ID below."
@@ -223,7 +223,7 @@ function ProbeForm({
       {result && (
         <div
           role="status"
-          className={`text-[13px] leading-relaxed ${result.status === "connected" ? "text-emerald-700 dark:text-emerald-400" : "text-[var(--muted-foreground)]"}`}
+          className={`text-[13px] leading-relaxed ${result.status === "connected" ? "text-success" : "text-muted-foreground"}`}
         >
           {t(result.status === "connected" && input.service !== "search" ? "settings.providerServices.catalogListed" : PROBE_MESSAGES[result.status] || PROBE_MESSAGES.http_error)}
           {result.warning === "partial_models" && <p className="mt-2">{t("settings.providerServices.partial")}</p>}
@@ -259,17 +259,17 @@ function ProbeForm({
               return (
                 <div
                   key={label}
-                  className="rounded-lg border border-[color-mix(in_srgb,var(--border)_70%,transparent)] bg-[var(--background)] px-3 py-2"
+                  className="rounded-control border border-[color-mix(in_srgb,var(--border)_70%,transparent)] bg-canvas px-3 py-2"
                 >
                   <p className="text-[13px] font-medium">{t(label)}</p>
-                  <p className="mt-1 text-[12px] text-[var(--muted-foreground)]">
+                  <p className="mt-1 text-[12px] text-muted-foreground">
                     {t(status)}
                   </p>
                 </div>
               );
             })}
           </div>
-          <p className="text-[12px] leading-relaxed text-[var(--muted-foreground)]">
+          <p className="text-[12px] leading-relaxed text-muted-foreground">
             {t(
               "Detected describes model modalities, not API compatibility. Provider support indicates an available integration; test a specific model to verify your account access.",
             )}
@@ -447,7 +447,7 @@ export function RegistryModelIdField({
               setActive(-1);
               setOpen((current) => !current);
             }}
-            className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)]"
+            className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
           >
             <ChevronDown
               size={15}
@@ -464,7 +464,7 @@ export function RegistryModelIdField({
             // Seven rows and a sliver of the eighth, then a scrollbar. The
             // point of the cap: the list is a control on the page, not a
             // second page over it — and the clipped row says it scrolls.
-            className="absolute inset-x-0 top-full z-40 mt-1 max-h-[248px] overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--popover)] py-1 shadow-lg"
+            className="absolute inset-x-0 top-full z-40 mt-1 max-h-[248px] overflow-y-auto rounded-card border border-border bg-popover py-1 shadow-popover"
           >
             {matches.map((option, index) => (
               <button
@@ -483,8 +483,8 @@ export function RegistryModelIdField({
                 // character at a time.
                 className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] leading-5 transition-colors ${
                   index === active
-                    ? "bg-[var(--accent)]"
-                    : "hover:bg-[var(--accent)]"
+                    ? "bg-accent"
+                    : "hover:bg-accent"
                 }`}
               >
                 <span className="min-w-0 flex-1 truncate">{option}</span>

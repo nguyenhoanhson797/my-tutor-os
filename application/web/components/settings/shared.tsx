@@ -23,24 +23,24 @@ import { getLocale } from "@/lib/datetime";
 // control sits on a line box, so the parent's strut left a few pixels above it
 // that a control in a differently-worded column did not have.
 export const fieldControlClass =
-  "block min-h-10 w-full rounded-lg border border-[var(--border)] px-3 py-2.5 text-[14px] leading-5 text-[var(--foreground)] outline-none transition-[border-color,box-shadow,background-color] duration-150 hover:border-[color-mix(in_srgb,var(--foreground)_22%,var(--border))] focus:border-[var(--ring)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--ring)_16%,transparent)] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-[var(--border)]";
+  "block min-h-10 w-full rounded-control border border-border px-3 py-2.5 text-[14px] leading-5 text-foreground outline-none transition-[border-color,box-shadow,background-color] duration-150 hover:border-[color-mix(in_srgb,var(--foreground)_22%,var(--border))] focus:border-ring focus:ring-2 focus:ring-[color-mix(in_srgb,var(--ring)_16%,transparent)] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-border";
 
 export const inputClass = `${fieldControlClass} bg-transparent placeholder:text-[color-mix(in_srgb,var(--muted-foreground)_75%,transparent)]`;
 
-export const nativeSelectClass = `${fieldControlClass} bg-[var(--background)] cursor-pointer`;
+export const nativeSelectClass = `${fieldControlClass} bg-canvas cursor-pointer`;
 
 // `appearance-none` strips the platform arrow, so `dt-select` paints one back.
 export const selectClass = `${nativeSelectClass} dt-select appearance-none`;
 
 export const selectOptionClass =
-  "bg-[var(--background)] text-[var(--foreground)]";
+  "bg-canvas text-foreground";
 
 // Nested panel inside a settings editor (provider probe, connection test, add
-// form). These used to be `bg-[var(--muted)]/20`, which Tailwind 3 compiles to
+// form). These used to be `bg-muted/20`, which Tailwind 3 compiles to
 // nothing at all for a hex custom property — so the panels had no fill and the
 // pages read as a stack of hairlines. color-mix does compile.
 export const subPanelClass =
-  "rounded-xl border border-[color-mix(in_srgb,var(--border)_60%,transparent)] bg-[color-mix(in_srgb,var(--muted)_30%,transparent)]";
+  "rounded-card border border-[color-mix(in_srgb,var(--border)_60%,transparent)] bg-[color-mix(in_srgb,var(--muted)_30%,transparent)]";
 
 export function stringifyExtraHeaders(
   value: CatalogProfile["extra_headers"],
@@ -55,9 +55,9 @@ export function stringifyExtraHeaders(
 }
 
 export function statusDotClass(configured: boolean, hasError: boolean): string {
-  if (hasError) return "bg-red-400";
-  if (configured) return "bg-emerald-500";
-  return "bg-[var(--border)]";
+  if (hasError) return "bg-destructive";
+  if (configured) return "bg-success";
+  return "bg-border";
 }
 
 /**
@@ -151,11 +151,11 @@ export function SettingRow({
   return (
     <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:gap-6 border-t border-[color-mix(in_srgb,var(--border)_50%,transparent)] py-5 first:border-t-0">
       <div className="min-w-0 flex-1">
-        <div className="text-[14px] font-medium text-[var(--foreground)]">
+        <div className="text-[14px] font-medium text-foreground">
           {title}
         </div>
         {description && (
-          <p className="mt-1 text-[13px] leading-relaxed text-[var(--muted-foreground)]">
+          <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
             {description}
           </p>
         )}
@@ -178,11 +178,11 @@ export function SettingSection({
   return (
     <section className="mb-10">
       <header className="mb-3">
-        <h2 className="text-[15px] font-semibold tracking-tight text-[var(--foreground)]">
+        <h2 className="text-[15px] font-semibold tracking-tight text-foreground">
           {title}
         </h2>
         {description && (
-          <p className="mt-1 text-[13px] leading-relaxed text-[var(--muted-foreground)]">
+          <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
             {description}
           </p>
         )}

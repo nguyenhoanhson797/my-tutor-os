@@ -191,7 +191,7 @@ function Preview({ service, profile, model }: Props) {
     >
       <div>
         <h4 className="text-sm font-medium">{t(`settings.servicePreview.title.${service}`)}</h4>
-        <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground)]">
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
           {t(`settings.servicePreview.description.${service}`)}
         </p>
       </div>
@@ -203,7 +203,7 @@ function Preview({ service, profile, model }: Props) {
               type="file"
               accept=".wav,.mp3,.m4a,.webm,.ogg,.flac,audio/*"
               disabled={running}
-              className={`${inputClass} file:mr-3 file:rounded-md file:border-0 file:px-3 file:py-1.5 file:text-xs`}
+              className={`${inputClass} file:mr-3 file:rounded-control file:border-0 file:px-3 file:py-1.5 file:text-xs`}
               onChange={e => {
                 clearResult()
                 const next = e.target.files?.[0] || null
@@ -286,18 +286,18 @@ function Preview({ service, profile, model }: Props) {
         <p
           role="status"
           aria-live="polite"
-          className={`text-xs leading-relaxed ${['failed', 'timeout', 'invalidAudio'].includes(state) ? 'text-red-600 dark:text-red-400' : 'text-[var(--muted-foreground)]'}`}
+          className={`text-xs leading-relaxed ${['failed', 'timeout', 'invalidAudio'].includes(state) ? 'text-destructive' : 'text-muted-foreground'}`}
         >
           {t(`settings.servicePreview.status.${message}`)}
         </p>
       )}
       {(running || state === 'cancelled' || state === 'timeout') && service === 'videogen' && (
-        <p className="text-xs text-[var(--muted-foreground)]">
+        <p className="text-xs text-muted-foreground">
           {t('settings.servicePreview.remoteTask')}
         </p>
       )}
       {result && !empty && (
-        <div className="space-y-3 rounded-lg bg-[var(--background)] p-3">
+        <div className="space-y-3 rounded-control bg-canvas p-3">
           {result.text && (
             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{result.text}</p>
           )}
@@ -315,7 +315,7 @@ function Preview({ service, profile, model }: Props) {
               ) : (
                 <p className="font-medium">{row.title}</p>
               )}
-              <p className="break-words leading-relaxed text-[var(--muted-foreground)]">
+              <p className="break-words leading-relaxed text-muted-foreground">
                 {row.snippet}
               </p>
             </div>
@@ -326,7 +326,7 @@ function Preview({ service, profile, model }: Props) {
             <img
               src={result.url}
               alt={text}
-              className="max-h-96 w-full rounded-lg object-contain"
+              className="max-h-96 w-full rounded-control object-contain"
             />
           )}
           {result.kind === 'video' && result.url && (
@@ -335,7 +335,7 @@ function Preview({ service, profile, model }: Props) {
               preload="metadata"
               src={result.url}
               aria-label={text}
-              className="max-h-96 w-full rounded-lg"
+              className="max-h-96 w-full rounded-control"
             />
           )}
           {result.url && (
