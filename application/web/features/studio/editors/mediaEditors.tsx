@@ -26,7 +26,7 @@ export function ImageEditor({ block }: { block: Extract<AuthorBlock, { type: "im
           accept="image/"
           onApproved={asset => commit({ ...block.data, asset_id: asset.id })}
         />
-        <span className="text-xs text-[var(--muted-foreground)]">
+        <span className="text-xs text-muted-foreground">
           {block.data.asset_id ? t("Image selected") : t("No image selected")}
         </span>
       </div>
@@ -82,7 +82,7 @@ export function FileEmbedEditor({
           label={t("Upload file")}
           onApproved={asset => commit({ ...block.data, asset_id: asset.id })}
         />
-        <span className="text-xs text-[var(--muted-foreground)]">
+        <span className="text-xs text-muted-foreground">
           {block.data.asset_id ? t("File selected") : t("No file selected")}
         </span>
       </div>
@@ -138,7 +138,7 @@ export function VideoEditor({ block }: { block: Extract<AuthorBlock, { type: "vi
         />
       </div>
       {invalid ? (
-        <p className="text-xs text-[var(--destructive)]">
+        <p className="text-xs text-destructive">
           {t("Use a YouTube or Vimeo embed URL over HTTPS.")}
         </p>
       ) : null}

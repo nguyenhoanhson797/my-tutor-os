@@ -23,7 +23,7 @@ export function ObjectivesEditor({
 
   return (
     <div className="space-y-2">
-      <span className="block text-sm font-medium text-[var(--foreground)]">
+      <span className="block text-sm font-medium text-foreground">
         {t("Learning objectives")}
       </span>
       <ul className="space-y-2">

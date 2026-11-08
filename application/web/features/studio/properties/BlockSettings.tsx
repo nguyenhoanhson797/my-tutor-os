@@ -28,9 +28,9 @@ export function BlockSettings({ block }: { block: AuthorBlock }) {
 
   return (
     <div className="space-y-4">
-      <h3 className="text-sm font-semibold text-[var(--foreground)]">{t("Block settings")}</h3>
+      <h3 className="text-sm font-semibold text-foreground">{t("Block settings")}</h3>
       <label className="block text-sm">
-        <span className="mb-1 block font-medium text-[var(--foreground)]">{t("Visibility")}</span>
+        <span className="mb-1 block font-medium text-foreground">{t("Visibility")}</span>
         <Select
           aria-label={t("Visibility")}
           className="w-full"
@@ -43,7 +43,7 @@ export function BlockSettings({ block }: { block: AuthorBlock }) {
         />
       </label>
       <label className="block text-sm">
-        <span className="mb-1 block font-medium text-[var(--foreground)]">
+        <span className="mb-1 block font-medium text-foreground">
           {t("Completion mode")}
         </span>
         <Select

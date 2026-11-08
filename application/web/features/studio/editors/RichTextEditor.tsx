@@ -58,7 +58,7 @@ export function RichTextEditor({ value, onChange }: RichTextEditorProps) {
 
   return (
     <div
-      className="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2"
+      className="rounded-control border border-border bg-card p-2"
       onFocus={() => {
         focused.current = true;
         register(target);

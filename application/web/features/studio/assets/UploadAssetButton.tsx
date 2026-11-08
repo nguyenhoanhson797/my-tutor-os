@@ -23,7 +23,7 @@ export function UploadAssetButton({
 
   return (
     <div className="space-y-1">
-      <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-sm hover:border-[var(--primary)]">
+      <label className="inline-flex cursor-pointer items-center gap-2 rounded-control border border-border px-3 py-2 text-sm hover:border-primary">
         <UploadCloud className="h-4 w-4" aria-hidden="true" />
         {label}
         <input
@@ -40,7 +40,7 @@ export function UploadAssetButton({
       </label>
       {state === "uploading" || state === "scanning" ? <Tag color="gold">{t("Scanning")}</Tag> : null}
       {state === "rejected" ? <Tag color="red">{t("Rejected")}</Tag> : null}
-      {error ? <p className="text-xs text-[var(--destructive)]">{error}</p> : null}
+      {error ? <p className="text-xs text-destructive">{error}</p> : null}
     </div>
   );
 }

@@ -137,14 +137,14 @@ export function PathList() {
               <Card key={path.id} className="flex h-full flex-col justify-between">
                 <Link
                   href={`/create/paths/${path.id}`}
-                  className="group block rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                  className="group block rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   <div className="flex items-start gap-3">
                     <IconChip tone="info" size="sm">
                       <Route size={16} aria-hidden="true" />
                     </IconChip>
                     <div className="min-w-0 flex-1">
-                      <h2 className="truncate text-base font-semibold text-foreground group-hover:text-primary">
+                      <h2 className="truncate text-base font-semibold text-foreground group-hover:text-brand-text">
                         {path.title}
                       </h2>
                       <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">

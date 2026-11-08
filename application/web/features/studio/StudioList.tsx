@@ -87,10 +87,10 @@ export function StudioList({ agentAvailable = false }: StudioListProps) {
     <section className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-[var(--foreground)] sm:text-3xl">
+          <h1 className="text-2xl font-semibold text-foreground sm:text-3xl">
             {t("Studio")}
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-[var(--muted-foreground)]">
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
             {t("Build a course, check every block, and publish a release your learners can rely on.")}
           </p>
         </div>

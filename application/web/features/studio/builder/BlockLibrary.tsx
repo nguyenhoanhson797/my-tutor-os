@@ -44,7 +44,7 @@ function LibraryButton({
         aria-label={label}
         disabled={disabled}
         onClick={onPick}
-        className="flex min-h-[72px] w-full flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-1.5 py-2.5 text-center transition hover:border-brand-soft-border hover:bg-brand-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex min-h-[72px] w-full flex-col items-center justify-center gap-1.5 rounded-card border border-border bg-card px-1.5 py-2.5 text-center transition hover:border-brand-soft-border hover:bg-brand-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
       >
         <IconChip tone="violet" size="sm">
           {BLOCK_TILE_ICONS[type]}
@@ -61,7 +61,7 @@ function AssistantCard() {
   const { t } = useTranslation()
   return (
     <div className="mt-auto border-t border-border p-3">
-      <div className="rounded-lg border border-warning-surface bg-warning-surface/50 p-3">
+      <div className="rounded-control border border-warning-surface bg-warning-surface/50 p-3">
         <span className="flex items-center gap-1.5 text-xs font-bold text-foreground">
           <Sparkles size={14} aria-hidden className="text-warning" />
           {t('AI Assistant')}
@@ -154,7 +154,7 @@ export function BlockLibrary({ agentAvailable = false }: { agentAvailable?: bool
                 onClick={() => setFilter(selected ? null : section.key)}
                 className={`-mb-px border-b-2 px-1.5 pb-2 pt-1 text-micro font-semibold transition ${
                   selected
-                    ? 'border-primary text-primary'
+                    ? 'border-primary text-brand-text'
                     : 'border-transparent text-muted-foreground hover:text-foreground'
                 }`}
               >

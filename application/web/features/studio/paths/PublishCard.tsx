@@ -40,15 +40,15 @@ export function PublishCard({
   return (
     <Card>
       <div className="flex items-start gap-3">
-        <span className="rounded-lg bg-[var(--accent)] p-2 text-[var(--primary)]">
+        <span className="rounded-control bg-accent p-2 text-brand-soft-foreground">
           <Store className="h-5 w-5" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1 space-y-3">
           <div>
-            <h2 className="text-base font-semibold text-[var(--foreground)]">
+            <h2 className="text-base font-semibold text-foreground">
               {t("Marketplace listing")}
             </h2>
-            <p className="mt-1 text-sm text-[var(--muted-foreground)]">
+            <p className="mt-1 text-sm text-muted-foreground">
               {t(
                 "Submitting runs the automated checks. Once it is live, learners find the path in the marketplace.",
               )}
@@ -57,14 +57,14 @@ export function PublishCard({
 
           {listing ? (
             <div className="space-y-2">
-              <p className="text-sm font-medium text-[var(--foreground)]">
+              <p className="text-sm font-medium text-foreground">
                 {t("Listing: {{state}}", { state: listingStateLabel(listing.state, t) })}
               </p>
               {listing.state === "approved" ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <Link
                     href={`/paths/${listing.id}`}
-                    className="text-sm font-medium text-[var(--primary)] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+                    className="text-sm font-medium text-brand-text underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                   >
                     {t("View in the marketplace")}
                   </Link>

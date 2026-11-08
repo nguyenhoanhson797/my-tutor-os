@@ -23,17 +23,17 @@ export function PublishAction() {
       >
         {t("Publish release")}
       </Button>
-      {error ? <p className="text-sm text-[var(--destructive)]">{error}</p> : null}
+      {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {issues.length > 0 ? (
-        <div className="rounded-lg border border-[var(--warning)]/40 bg-[var(--warning-surface)] p-3">
-          <p className="text-sm font-medium text-[var(--foreground)]">
+        <div className="rounded-control border border-warning/40 bg-warning-surface p-3">
+          <p className="text-sm font-medium text-foreground">
             {t("This draft is not ready to publish")}
           </p>
           <ul className="mt-2 space-y-1">
             {issues.map((issue, index) => (
               <li key={`${issue.code}-${issue.path}-${index}`}>
                 <Link
-                  className="text-sm text-[var(--primary)] underline underline-offset-2"
+                  className="text-sm text-brand-text underline underline-offset-2"
                   href={issueHref(courseId, issue, draft.content)}
                 >
                   {issue.message}

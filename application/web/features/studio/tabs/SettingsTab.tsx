@@ -35,8 +35,8 @@ function Section({
   id?: string;
 }) {
   return (
-    <section id={id} className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--card)] p-4">
-      <h2 className="text-sm font-semibold text-[var(--foreground)]">{title}</h2>
+    <section id={id} className="space-y-3 rounded-card border border-border bg-card p-4">
+      <h2 className="text-sm font-semibold text-foreground">{title}</h2>
       {children}
     </section>
   );
@@ -230,10 +230,10 @@ function SharingSection() {
         {grants.map(grant => (
           <li
             key={grant.id}
-            className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-sm"
+            className="flex flex-wrap items-center gap-2 rounded-control border border-border px-3 py-2 text-sm"
           >
             <Tag>{grantScopeLabel(grant.scope, t)}</Tag>
-            <span className="text-[var(--muted-foreground)]">{grantTargetLabel(grant, t)}</span>
+            <span className="text-muted-foreground">{grantTargetLabel(grant, t)}</span>
             {grant.revoked_at ? <Tag color="red">{t("Revoked")}</Tag> : null}
             <Button
               size="small"
@@ -247,7 +247,7 @@ function SharingSection() {
           </li>
         ))}
         {grants.length === 0 ? (
-          <li className="text-sm text-[var(--muted-foreground)]">{t("No grants yet.")}</li>
+          <li className="text-sm text-muted-foreground">{t("No grants yet.")}</li>
         ) : null}
       </ul>
       <div className="flex flex-wrap items-end gap-2">
@@ -268,7 +268,7 @@ function SharingSection() {
         </Button>
       </div>
       {token ? (
-        <p className="break-all text-xs text-[var(--muted-foreground)]">
+        <p className="break-all text-xs text-muted-foreground">
           {t("Share token")}: <code>{token}</code>
         </p>
       ) : null}
@@ -327,7 +327,7 @@ function ListingSection() {
       {loading ? (
         <Skeleton active paragraph={{ rows: 1 }} />
       ) : !releaseId ? (
-        <p className="text-sm text-[var(--muted-foreground)]">
+        <p className="text-sm text-muted-foreground">
           {t("Publish a release before submitting a listing.")}
         </p>
       ) : (

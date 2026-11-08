@@ -104,7 +104,7 @@ export function QuoteEditor({ block }: { block: Extract<AuthorBlock, { type: "qu
 export function DividerEditor() {
   const { t } = useTranslation();
   return (
-    <p className="text-sm text-[var(--muted-foreground)]">
+    <p className="text-sm text-muted-foreground">
       {t("A divider adds a visual break between sections. It has no content to edit.")}
     </p>
   );
@@ -162,7 +162,7 @@ export function DiagramEditor({ block }: { block: Extract<AuthorBlock, { type: "
         }}
       />
       {unsafe ? (
-        <p className="text-xs text-[var(--destructive)]">
+        <p className="text-xs text-destructive">
           {t("Mermaid directives, links and HTML are not allowed.")}
         </p>
       ) : null}

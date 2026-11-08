@@ -44,9 +44,9 @@ export function LessonHero({ lesson, courseDescription, lessonTotal = 0 }: Lesso
   ].filter((item): item is string => item !== null);
 
   return (
-    <header className="relative overflow-hidden rounded-2xl bg-gradient-brand p-6 text-brand-foreground shadow-raised sm:p-8">
+    <header className="relative overflow-hidden rounded-panel bg-gradient-brand p-6 text-brand-foreground shadow-raised sm:p-8">
       <div className="relative z-10 sm:max-w-[60%]">
-        <span className="inline-flex items-center rounded-full bg-white/20 px-2.5 py-1 text-xs font-semibold">
+        <span className="inline-flex items-center rounded-full bg-primary-foreground/20 px-2.5 py-1 text-xs font-semibold">
           {lessonTotal > 0
             ? t("Lesson {{number}} of {{total}}", { number, total: lessonTotal })
             : t("Lesson {{number}}", { number })}

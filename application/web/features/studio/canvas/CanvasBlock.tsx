@@ -70,7 +70,7 @@ function BlockDragHandle({
       disabled={disabled}
       onKeyDown={onKeyDown}
       onClick={event => event.stopPropagation()}
-      className="flex h-7 w-7 cursor-grab items-center justify-center rounded-md text-white/70 hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-40"
+      className="flex h-7 w-7 cursor-grab items-center justify-center rounded-control text-ink-foreground/70 hover:bg-ink-foreground/10 hover:text-ink-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-foreground active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-40"
     >
       <GripVertical className="h-4 w-4" aria-hidden="true" />
     </button>
@@ -167,7 +167,7 @@ export function CanvasBlock({
 
   return (
     <li
-      className={`group relative rounded-lg border transition ${
+      className={`group relative rounded-card border transition ${
         selected
           ? "border-primary/50 bg-card ring-1 ring-primary/10"
           : "border-transparent hover:border-border hover:bg-card/60"
@@ -181,10 +181,10 @@ export function CanvasBlock({
     >
       {showBar ? (
         <div
-          className="absolute -top-4 right-3 z-20 flex items-center gap-0.5 rounded-lg bg-[var(--ink)] px-1 py-1 text-white shadow-[var(--shadow-raised)]"
+          className="absolute -top-4 right-3 z-20 flex items-center gap-0.5 rounded-control bg-ink px-1 py-1 text-ink-foreground shadow-raised"
           onClick={event => event.stopPropagation()}
         >
-          <Tooltip title={t("Drag to reorder")} color="var(--ink)">
+          <Tooltip title={t("Drag to reorder")} color="var(--color-ink)">
             <span>
               <BlockDragHandle
                 blockId={block.id}
@@ -207,7 +207,7 @@ export function CanvasBlock({
               <button
                 type="button"
                 aria-label={t("Add block after")}
-                className="flex h-7 items-center gap-1 rounded-md px-2 text-xs font-semibold text-white/90 hover:bg-white/10"
+                className="flex h-7 items-center gap-1 rounded-control px-2 text-xs font-semibold text-ink-foreground/90 hover:bg-ink-foreground/10"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 {t("Add block")}
@@ -221,14 +221,14 @@ export function CanvasBlock({
             <button
               type="button"
               aria-label={t("Block style")}
-              className="flex h-7 items-center gap-1 rounded-md px-2 text-xs font-semibold text-white/90 hover:bg-white/10"
+              className="flex h-7 items-center gap-1 rounded-control px-2 text-xs font-semibold text-ink-foreground/90 hover:bg-ink-foreground/10"
             >
               <Palette className="h-3.5 w-3.5" aria-hidden="true" />
               {t("Style")}
             </button>
           </Dropdown>
-          <span className="mx-0.5 h-5 w-px bg-white/15" aria-hidden="true" />
-          <Tooltip title={t("Duplicate")} color="var(--ink)">
+          <span className="mx-0.5 h-5 w-px bg-ink-foreground/15" aria-hidden="true" />
+          <Tooltip title={t("Duplicate")} color="var(--color-ink)">
             <button
               type="button"
               aria-label={t("Duplicate block")}
@@ -244,12 +244,12 @@ export function CanvasBlock({
                   },
                 ]);
               }}
-              className="flex h-7 w-7 items-center justify-center rounded-md text-white/70 hover:bg-white/10 hover:text-white disabled:opacity-40"
+              className="flex h-7 w-7 items-center justify-center rounded-control text-ink-foreground/70 hover:bg-ink-foreground/10 hover:text-ink-foreground disabled:opacity-40"
             >
               <Copy className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </Tooltip>
-          <Tooltip title={t("Delete")} color="var(--ink)">
+          <Tooltip title={t("Delete")} color="var(--color-ink)">
             <button
               type="button"
               aria-label={t("Delete block")}
@@ -258,7 +258,7 @@ export function CanvasBlock({
                 event.stopPropagation();
                 draft.dispatch([{ op: "remove_block", id: block.id }]);
               }}
-              className="flex h-7 w-7 items-center justify-center rounded-md text-white/70 hover:bg-[var(--destructive)] hover:text-white disabled:opacity-40"
+              className="flex h-7 w-7 items-center justify-center rounded-control text-ink-foreground/70 hover:bg-destructive hover:text-destructive-foreground disabled:opacity-40"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -286,7 +286,7 @@ export function CanvasBlock({
             <button
               type="button"
               aria-label={t("More block actions")}
-              className="flex h-7 w-7 items-center justify-center rounded-md text-white/70 hover:bg-white/10 hover:text-white"
+              className="flex h-7 w-7 items-center justify-center rounded-control text-ink-foreground/70 hover:bg-ink-foreground/10 hover:text-ink-foreground"
             >
               <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -298,11 +298,11 @@ export function CanvasBlock({
         <>
           <span
             aria-hidden="true"
-            className="absolute -left-[5px] top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border-2 border-[var(--card)] bg-[var(--primary)]"
+            className="absolute -left-[5px] top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border-2 border-surface bg-primary"
           />
           <span
             aria-hidden="true"
-            className="absolute -right-[5px] top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border-2 border-[var(--card)] bg-[var(--primary)]"
+            className="absolute -right-[5px] top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border-2 border-surface bg-primary"
           />
         </>
       ) : null}

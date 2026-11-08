@@ -95,7 +95,7 @@ export function OutlineTree() {
   }, [content]);
 
   if (!content) {
-    return <p className="text-sm text-[var(--muted-foreground)]">{t("Loading outline…")}</p>;
+    return <p className="text-sm text-muted-foreground">{t("Loading outline…")}</p>;
   }
 
   function handleDragEnd(event: DragEndEvent) {

@@ -151,7 +151,7 @@ export function StudioShell({
             </Link>
           </Tooltip>
 
-          <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-control bg-gradient-brand text-brand-foreground shadow-sm sm:flex">
+          <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-control bg-gradient-brand text-brand-foreground shadow-card sm:flex">
             <BookOpen size={18} aria-hidden />
           </span>
 
@@ -161,7 +161,7 @@ export function StudioShell({
                 <li className="min-w-0 truncate">
                   <Link
                     href={`${base}/course`}
-                    className="text-[15px] font-semibold text-foreground hover:text-primary"
+                    className="text-[15px] font-semibold text-foreground hover:text-brand-text"
                   >
                     {courseTitle}
                   </Link>
@@ -203,7 +203,7 @@ export function StudioShell({
                     aria-current={active ? "page" : undefined}
                     className={
                       active
-                        ? "inline-flex shrink-0 items-center border-b-2 border-primary px-3 text-sm font-semibold text-primary"
+                        ? "inline-flex shrink-0 items-center border-b-2 border-primary px-3 text-sm font-semibold text-brand-text"
                         : "inline-flex shrink-0 items-center border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
                     }
                   >

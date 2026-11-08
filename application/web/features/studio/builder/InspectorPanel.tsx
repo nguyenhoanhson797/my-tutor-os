@@ -33,7 +33,7 @@ function TabButton({
       onClick={onClick}
       className={`-mb-px flex-auto whitespace-nowrap border-b-2 px-2 pb-2 pt-3 text-xs font-semibold transition ${
         active
-          ? "border-primary text-primary"
+          ? "border-primary text-brand-text"
           : "border-transparent text-muted-foreground hover:text-foreground"
       }`}
     >
@@ -49,7 +49,7 @@ function TabButton({
 function AiTipCard() {
   const { t } = useTranslation();
   return (
-    <div className="mt-5 rounded-xl border border-brand-soft-border bg-brand-soft p-3">
+    <div className="mt-5 rounded-card border border-brand-soft-border bg-brand-soft p-3">
       <div className="flex items-center gap-2">
         <IconChip tone="violet" size="sm" filled>
           <Sparkles size={13} />
