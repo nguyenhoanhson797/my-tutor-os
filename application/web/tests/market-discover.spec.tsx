@@ -149,6 +149,15 @@ describe("Discover home", () => {
     expect(hero.querySelector(".text-brand-text, .text-muted-foreground")).toBeNull();
   });
 
+  it("gives the featured hero a minimum height, so the CTA row grows instead of being clipped", async () => {
+    serve({ items: [course], next_cursor: null });
+    render(<MarketDiscover />);
+    const hero = await screen.findByRole("region", { name: "Featured course" });
+    const grid = hero.querySelector(".grid");
+    expect(grid).toHaveClass("md:min-h-[240px]");
+    expect(grid).not.toHaveClass("md:h-[240px]");
+  });
+
   it("uses singular nouns for one lesson and one review", async () => {
     serve({ items: [{ ...course, lesson_count: 1, module_count: 1, rating_count: 1 }], next_cursor: null });
     render(<MarketDiscover />);
