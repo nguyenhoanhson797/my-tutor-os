@@ -12,7 +12,7 @@ import type { SessionView } from "@/features/platform/contracts";
 import { SessionProvider, usePlatformSession } from "@/features/platform/identity/SessionProvider";
 import { invalidateUiContext, useUiContext } from "@/features/platform/ui-context";
 import { isInvitePath, isStudioCourseRoute, signInHref } from "@/features/platform/shell/routes";
-import { anonymousRail, isPublicDiscoverPath, railFromContext } from "@/features/app-shell/nav";
+import { anonymousNav, isPublicDiscoverPath, navFromContext } from "@/features/app-shell/nav";
 import { AppShell } from "@/features/app-shell/AppShell";
 
 // Sign-in, sign-up and email verification render without the shell's chrome.
@@ -37,8 +37,8 @@ function ProductGate({ children }: { children: React.ReactNode }) {
   const publicPage = bare || isInvitePath(pathname);
   const signedIn = !!session?.user;
   const signedOut = !loading && !error && !signedIn;
-  // Discover is public: a signed-out visitor browses it on the anonymous rail
-  // instead of being pushed to sign-in. No context is read, none is guessed.
+  // The marketplace is public: a signed-out visitor browses it on the anonymous
+  // nav instead of being pushed to sign-in. No context is read, none is guessed.
   const publicMarket = signedOut && isPublicDiscoverPath(pathname);
 
   useEffect(() => {
@@ -91,8 +91,9 @@ function ProductGate({ children }: { children: React.ReactNode }) {
     body = (
       <AppShell
         userName=""
-        rail={anonymousRail()}
-        anonymous
+        nav={anonymousNav()}
+        language={language}
+        onLanguageChange={setLanguage}
         onSignOut={() => undefined}
       >
         {children}
@@ -130,7 +131,7 @@ function ProductGate({ children }: { children: React.ReactNode }) {
     body = (
       <AppShell
         userName={session?.user?.display_name ?? ""}
-        rail={railFromContext(uiContext, pathname)}
+        nav={navFromContext(uiContext, pathname)}
         admin={uiContext.capabilities.operate}
         onSignOut={() => void signOut()}
         onSwitchWorkspace={tenantId => void switchWorkspace(tenantId)}

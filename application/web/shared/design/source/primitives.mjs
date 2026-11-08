@@ -153,14 +153,14 @@ export const motion = {
 
 /**
  * Layout contract measured from assets/mockups (1536x1024):
- *  - dashboard/sidebar shell: 240 sidebar + 64 topbar + 320 rail
+ *  - product shell: 64 topbar + 44 section row (Learn only) + 320 rail
  *  - discover: 220 filters + 4-up grid + 300 rail
  *  - builder: 260 outline + 760 canvas + 320 inspector
  * Landmark tests assert these values.
  */
 export const layout = {
-  sidebarWidth: "240px",
   topbarHeight: "64px",
+  subnavHeight: "44px",
   railWidth: "320px",
   gutter: "24px",
   contentMax: "1440px",

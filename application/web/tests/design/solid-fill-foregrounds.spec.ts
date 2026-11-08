@@ -10,7 +10,8 @@ const FILES = [
   "shared/ui/antd-overrides.css",
   "shared/ui/IconChip.tsx",
   "shared/blocks/blocks.module.css",
-  "features/app-shell/AvatarMenu.tsx",
+  "features/app-shell/AccountMenu.tsx",
+  "features/app-shell/TopNav.tsx",
 ];
 
 // `white` as a colour value only: not part of a compound such as `white-space` or `text-white`.

@@ -37,7 +37,7 @@ shared/design/generated/tokens.json        machine-readable contract
 - Layout dimensions come from `LAYOUT` and are consumed as CSS variables, e.g.
   `h-[var(--layout-topbar-height)]`,
   `max-w-[var(--layout-studio-canvas-width)]`,
-  `w-[var(--layout-sidebar-width)]`.
+  `h-[var(--layout-subnav-height)]`.
 - Do not add raw hex colours, raw radius or shadow values, arbitrary
   `text-[NNpx]` sizes, or `dark:` utilities. Dark values are token sets
   (`[data-mode="dark"]`), not `dark:` utilities. The rules and their checks are
@@ -98,6 +98,8 @@ A theme is one file, `shared/design/themes/<id>.theme.json`, with
     `0 0 #0000`, an invisible shadow, never the keyword `none`: Tailwind composes
     a shadow utility with a ring as one box-shadow list, and a bare `none` in
     that list makes the browser drop the whole declaration, ring included.
+  - `radius.nav` is optional (0 to 32 px): the radius of nav items and tabs.
+    Absent, it is the control radius. Pop and Friendly use 32, a pill.
   - `controlLift`: 0 to 3 px, the hover and press offset of controls.
   - `pagePattern`: `{ "kind": "none" | "grid" | "dots", "role"?, "opacity"?,
     "size" 8-200 }`. `bg-page-pattern bg-pattern` sizes both axes with the
@@ -105,6 +107,34 @@ A theme is one file, `shared/design/themes/<id>.theme.json`, with
     opacity: its line is about 7.9 CIE76 delta E from the light canvas, against
     the mockup's 8.05 (0.4 gave 15.1). The dark set uses the same shape, at about
     5.3 delta E.
+
+- `scale` (optional; every key falls back to the stock value, so a theme file
+  without it renders exactly as before). Lengths are px; bounds are in
+  `SCALE_BOUNDS` (`theme-format.mjs`).
+  - `spaceUnit` 3-6 (stock 4): the step behind Tailwind's `p-*`, `m-*`, `gap-*`
+    and `space-*` utilities. `p-4` is `calc(var(--space-unit) * 4)`, where
+    `--space-unit` is `spaceUnit / 16` rem, so the stock scale is unchanged and
+    still follows the browser's text size. Widths, heights and insets are not
+    scaled. Ant Design reads it as `sizeUnit`.
+  - `control`: `height` 36, `heightSm` 32, `heightLg` 44 (kept in order),
+    `paddingX` 12, `iconSize` 16. Utilities `h-control`, `h-control-sm`,
+    `h-control-lg`, `w-control` (and `-sm`, `-lg`, for square icon buttons),
+    `px-control`, `h-icon`, `w-icon`. Ant Design reads the heights.
+  - `pad`: `card` 16, `cardLg` 24, `panel` 20, `page` 24. Utilities `p-card`,
+    `p-card-lg`, `p-panel`, `p-page` (and the `px-`, `py-`, `pt-` forms).
+  - `gap`: `stack` 12, `section` 24. Utilities `gap-stack`, `gap-section`,
+    `space-y-section`, `mt-section`.
+  - `type`: `headingWeight` 700, `strongWeight` 600, `labelWeight` 500 (400-900).
+    The typography roles read them: `text-display`, `text-heading-1` to
+    `text-heading-4`, `text-body`, `text-body-sm`, `text-label`, `text-label-sm`,
+    `text-caption`. Each sets size, line height, tracking and weight in one
+    class; the sizes come from the shared `--text-*` scale and the weights from
+    the theme. Use a role instead of `text-[Npx]` plus `font-*`.
+
+  Prefer a semantic utility (`p-card`, `gap-section`, `text-heading-2`) over a
+  numeric one when the value is a design decision (a card's padding, the space
+  between sections); the numeric steps stay for incidental spacing. A theme that
+  wants denser or airier spacing changes `scale`, never a component.
 
 A minimal theme that validates (`extends` Pop, so it inherits Pop's shape, fonts,
 gradients and dark set):
@@ -392,21 +422,40 @@ not a design one.
 
 ## Shells and navigation
 
-One shell, four modes, five fixed slots (`.domain-ui-plan/01-scope.md`):
+One shell, three destinations: a top bar with **Learn**, **Marketplace** and
+**Account**. There is no sidebar in any theme.
 
-- `features/app-shell/AppShell.tsx` — the one product shell: 240 px rail, 64 px
-  topbar, scrolling `main` (`fullBleed` for course-scoped studio panes). Used by
-  Learn, Discover (including signed-out visitors on the anonymous rail), Create
-  and Operate.
-- `features/app-shell/nav.ts` — the rail model, compiled from
-  `GET /api/v1/ui/context` (`railFromContext`): one row per compiled mode, then
-  the active mode's sections (slot 2 onward; slot 1 renders as the mode row).
-  `anonymousRail()` is the signed-out variant (Discover only). There is no
-  client-side role→capability mapping anywhere.
+- `features/app-shell/AppShell.tsx` — the one product shell: 64 px top bar, a
+  44 px section row (Learn only), scrolling `main` (`fullBleed` for course-scoped
+  studio panes). It sets `--layout-chrome-height` for pages that fill the
+  viewport.
+- `features/app-shell/TopNav.tsx` — brand, the Learn and Marketplace tabs, the
+  expanding search icon (`TopNavSearch.tsx`) and the Account menu
+  (`AccountMenu.tsx`). Tabs use the theme's `nav` radius, control height and
+  filled edge, so Pop draws ink-edged pills and MyTutorOS plain ones. Below 640 px
+  the labels collapse to icons.
+- Learn holds the compiled Learn sections (Today, My Courses, Paths, Progress,
+  plus Organization for a managing organization) and, as a **Teaching** group,
+  the compiled Create sections (Studio, Paths). Authoring is an edit mode of what
+  you teach: `/create/**` keeps its URLs, the course studio draws its own course
+  header directly under the top bar, and a course you authored shows **Edit
+  course** on its Learn overview.
+- Marketplace is the compiled Discover mode. Signed-out visitors browse it with
+  Sign in and Create account in place of Account.
+- Account holds notifications, Settings, Account and data, workspace switching,
+  language, the operator entry (only when compiled) and sign-out.
+- `features/app-shell/nav.ts` — the nav model, compiled from
+  `GET /api/v1/ui/context` (`navFromContext`): the tabs, Learn's sections, the
+  Teaching group and the operator entry. `anonymousNav()` is the signed-out
+  variant (Marketplace only). `activeTabFor(pathname)` decides which tab is
+  current from the route. There is no client-side role→capability mapping
+  anywhere.
 - `features/platform/ui-context.ts` — the context store: one fetch, TTL + ETag
   revalidation, fail-closed on error (shell error, never a guessed nav).
 - `features/product-shell/StudioShell.tsx` — course-scoped studio chrome inside
   the one shell: back, title, draft state, tabs, save/publish.
+- Settings (`app/(settings)`) keeps its own full-screen layout, with its unsaved
+  changes guard on "Back to app"; Account → Settings opens it.
 - `features/studio/builder/BlockLibrary.tsx` — the builder's block-first left
   column (default); `Structure` keeps the outline one tab away. The AI
   assistant card exists only when `capabilities.agent.available` is true.

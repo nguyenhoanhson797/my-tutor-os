@@ -195,8 +195,8 @@ test("every contrast pair passes in every theme, in light and dark", () => {
 });
 
 test("layout landmarks match the mockups", () => {
-  assert.equal(LAYOUT.sidebarWidth, "240px");
   assert.equal(LAYOUT.topbarHeight, "64px");
+  assert.equal(LAYOUT.subnavHeight, "44px");
   assert.equal(LAYOUT.railWidth, "320px");
   assert.equal(LAYOUT.gutter, "24px");
   assert.equal(LAYOUT.marketFiltersWidth, "220px");
@@ -207,7 +207,7 @@ test("layout landmarks match the mockups", () => {
 });
 
 test("radii and type scale match the mockups", () => {
-  assert.deepEqual(THEMES.mytutor.shape.radius, { chip: 8, control: 10, card: 16, panel: 20 });
+  assert.deepEqual(THEMES.mytutor.shape.radius, { chip: 8, control: 10, card: 16, panel: 20, nav: 10 });
   assert.deepEqual(SHARED_TOKENS.typography.fontSize["3xl"], [
     "30px",
     "36px",

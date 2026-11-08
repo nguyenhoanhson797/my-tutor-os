@@ -7314,5 +7314,11 @@
   "Brand text": "Brand text",
   "Primary": "Primary",
   "Ink": "Ink",
-  "Secondary": "Secondary"
+  "Secondary": "Secondary",
+  "Marketplace": "Marketplace",
+  "Teaching": "Teaching",
+  "Section navigation": "Section navigation",
+  "Close search": "Close search",
+  "Account, {{count}} unread notifications": "Account, {{count}} unread notifications",
+  "Edit course": "Edit course"
 }

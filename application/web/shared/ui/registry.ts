@@ -144,9 +144,9 @@ export const COMPONENT_REGISTRY: Record<string, ComponentContract> = {
     id: "AppShell",
     category: "shell",
     version: 2,
-    description: "Learner shell: 240px sidebar, 64px topbar, optional 320px rail.",
-    slots: ["sidebar", "topbar", "rail", "children"],
-    tokens: ["layout.sidebarWidth", "layout.topbarHeight", "layout.railWidth", "surface", "canvas", "page.pattern"],
+    description: "Product shell: 64px top bar (Learn, Marketplace, Account), 44px section row, optional 320px rail.",
+    slots: ["topbar", "subnav", "rail", "children"],
+    tokens: ["layout.topbarHeight", "layout.subnavHeight", "layout.railWidth", "surface", "canvas", "page.pattern"],
     status: "experimental",
   },
   WorkspaceShell: {

@@ -269,6 +269,9 @@ module.exports = {
     "icon": "var(--control-icon-size)"
   },
   "width": {
+    "control": "var(--control-height)",
+    "control-sm": "var(--control-height-sm)",
+    "control-lg": "var(--control-height-lg)",
     "icon": "var(--control-icon-size)"
   },
   "borderRadius": {

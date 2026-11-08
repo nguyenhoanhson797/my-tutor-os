@@ -30,8 +30,8 @@ async function loadBell(force = false): Promise<BellData> {
   };
 }
 
-/** Bell entry in the product top bar: unread count, drawer list and mark-read. */
-export function TopBarNotifications() {
+/** Notification state for the surface that shows the unread count and the drawer. */
+export function useNotifications() {
   const { t } = useTranslation();
   const [items, setItems] = useState<NotificationView[]>([]);
   const [count, setCount] = useState(0);
@@ -89,17 +89,31 @@ export function TopBarNotifications() {
     }
   }
 
+  return {
+    items,
+    count,
+    loading,
+    busy,
+    error: failed ? t("Notifications are unavailable right now.") : null,
+    refresh: () => void refresh(),
+    markAll: () => void markAll(),
+  };
+}
+
+/** Bell entry: unread count, drawer list and mark-read. */
+export function TopBarNotifications() {
+  const notifications = useNotifications();
   return (
     <NotificationBell
-      count={count}
-      items={items}
-      loading={loading}
-      busy={busy}
-      error={failed ? t("Notifications are unavailable right now.") : null}
+      count={notifications.count}
+      items={notifications.items}
+      loading={notifications.loading}
+      busy={notifications.busy}
+      error={notifications.error}
       onOpenChange={open => {
-        if (open) void refresh();
+        if (open) notifications.refresh();
       }}
-      onMarkAllRead={() => void markAll()}
+      onMarkAllRead={notifications.markAll}
     />
   );
 }

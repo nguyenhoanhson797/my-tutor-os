@@ -7322,5 +7322,11 @@
   "Brand text": "Текст бренду",
   "Primary": "Основний",
   "Ink": "Чорнильний",
-  "Secondary": "Вторинний"
+  "Secondary": "Вторинний",
+  "Marketplace": "Маркетплейс",
+  "Teaching": "Викладання",
+  "Section navigation": "Навігація розділами",
+  "Close search": "Закрити пошук",
+  "Account, {{count}} unread notifications": "Обліковий запис, непрочитаних сповіщень: {{count}}",
+  "Edit course": "Редагувати курс"
 }

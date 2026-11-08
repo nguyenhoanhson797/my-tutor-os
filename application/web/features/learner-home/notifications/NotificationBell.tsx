@@ -9,6 +9,65 @@ import { useTranslation } from "react-i18next";
 import type { NotificationView } from "@/features/learner-home/types";
 import { NotificationList } from "./NotificationList";
 
+interface NotificationDrawerProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  items: NotificationView[];
+  onMarkAllRead?: () => void;
+  busy?: boolean;
+  loading?: boolean;
+  error?: string | null;
+}
+
+/** The notification list drawer. The bell and the account menu both open it. */
+export function NotificationDrawer({
+  open,
+  onOpenChange,
+  items,
+  onMarkAllRead,
+  busy = false,
+  loading = false,
+  error = null,
+}: NotificationDrawerProps) {
+  const { t } = useTranslation();
+  return (
+    <Drawer
+      title={t("Notifications")}
+      open={open}
+      onClose={() => onOpenChange(false)}
+      size="min(380px, 100vw)"
+      destroyOnHidden
+    >
+      {error ? (
+        <p role="alert" className="mb-3 text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+      {loading ? (
+        <p role="status" className="mb-3 text-sm text-muted-foreground">
+          {t("Loading…")}
+        </p>
+      ) : items.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("No notifications yet.")}</p>
+      ) : (
+        <NotificationList items={items} />
+      )}
+      {onMarkAllRead && items.some(item => !item.read) ? (
+        <Button className="mt-3" block disabled={busy} onClick={onMarkAllRead}>
+          {t("Mark all as read")}
+        </Button>
+      ) : null}
+      <Link
+        href="/notifications"
+        onClick={() => onOpenChange(false)}
+        className="mt-3 block text-sm font-medium text-brand-text hover:underline"
+      >
+        {t("View all notifications")}
+      </Link>
+    </Drawer>
+  );
+}
+
 export function NotificationBell({
   count,
   items,
@@ -44,40 +103,15 @@ export function NotificationBell({
           onClick={() => change(true)}
         />
       </Badge>
-      <Drawer
-        title={t("Notifications")}
+      <NotificationDrawer
         open={open}
-        onClose={() => change(false)}
-        size="min(380px, 100vw)"
-        destroyOnHidden
-      >
-        {error ? (
-          <p role="alert" className="mb-3 text-sm text-destructive">
-            {error}
-          </p>
-        ) : null}
-        {loading ? (
-          <p role="status" className="mb-3 text-sm text-muted-foreground">
-            {t("Loading…")}
-          </p>
-        ) : items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("No notifications yet.")}</p>
-        ) : (
-          <NotificationList items={items} />
-        )}
-        {onMarkAllRead && items.some(item => !item.read) ? (
-          <Button className="mt-3" block disabled={busy} onClick={onMarkAllRead}>
-            {t("Mark all as read")}
-          </Button>
-        ) : null}
-        <Link
-          href="/notifications"
-          onClick={() => change(false)}
-          className="mt-3 block text-sm font-medium text-brand-text hover:underline"
-        >
-          {t("View all notifications")}
-        </Link>
-      </Drawer>
+        onOpenChange={change}
+        items={items}
+        onMarkAllRead={onMarkAllRead}
+        busy={busy}
+        loading={loading}
+        error={error}
+      />
     </>
   );
 }

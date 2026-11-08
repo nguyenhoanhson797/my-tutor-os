@@ -1,120 +1,121 @@
 import { describe, expect, it } from "vitest";
 import {
-  activeModeKey,
-  anonymousRail,
-  isPublicDiscoverPath,
+  activeLinkKey,
+  activeTabFor,
+  anonymousNav,
   isNavActive,
-  railFromContext,
+  isPublicDiscoverPath,
+  navFromContext,
 } from "@/features/app-shell/nav";
 import { uiContext } from "@/tests/ui-context/fixtures";
 
-describe("railFromContext — the compiled rail grammar", () => {
-  it("renders the modes the server compiled, then the active mode's sections", () => {
-    const rail = railFromContext(uiContext(), "/learn/today");
-    expect(rail.modes.map(mode => [mode.label, mode.href])).toEqual([
-      ["Learn", "/learn/today"],
-      ["Create", "/create"],
-      ["Discover", "/discover"],
+const pairs = (links: { label: string; href: string }[]) => links.map(link => [link.label, link.href]);
+
+describe("navFromContext — the compiled shell nav", () => {
+  it("gives Learn and Marketplace as tabs, and Learn's sections in order", () => {
+    const nav = navFromContext(uiContext(), "/learn/today");
+    expect(nav.tabs).toEqual([
+      { key: "learn", href: "/learn/today" },
+      { key: "marketplace", href: "/discover" },
     ]);
-    // The mode's landing (Today) renders as the mode row, never twice. Paths and
-    // Planner are reached from quick actions, not the rail (Task 3).
-    expect(rail.sections.map(section => [section.label, section.href])).toEqual([
+    expect(pairs(nav.learn)).toEqual([
+      ["Today", "/learn/today"],
       ["My Courses", "/learn/courses"],
+      ["Paths", "/learn/paths"],
       ["Progress", "/learn/progress"],
     ]);
-    expect(rail.activeModeKey).toBe("learn");
-    expect(rail.canCreate).toBe(true);
+    expect(nav.activeTab).toBe("learn");
+    expect(nav.anonymous).toBe(false);
   });
 
-  it("gives a creator the Create mode and its second slot onward", () => {
-    const rail = railFromContext(uiContext(), "/create");
-    expect(rail.modes.map(mode => mode.label)).toEqual(["Learn", "Create", "Discover"]);
-    expect(rail.sections.map(section => section.href)).toEqual(["/create/paths"]);
-    expect(rail.activeModeKey).toBe("create");
+  it("puts the compiled Create sections in the Teaching group", () => {
+    const nav = navFromContext(uiContext(), "/create");
+    expect(pairs(nav.teaching)).toEqual([
+      ["Studio", "/create"],
+      ["Paths", "/create/paths"],
+    ]);
+    expect(nav.activeTab).toBe("learn");
   });
 
-  it("never renders a mode the server did not compile", () => {
-    const rail = railFromContext(uiContext({ create: false, operate: false }), "/learn/today");
-    expect(rail.modes.map(mode => mode.label)).toEqual(["Learn", "Discover"]);
-    expect(rail.canCreate).toBe(false);
+  it("never renders a Teaching group the server did not compile", () => {
+    const nav = navFromContext(uiContext({ create: false, operate: false }), "/learn/today");
+    expect(nav.teaching).toEqual([]);
+    expect(nav.operate).toBeNull();
   });
 
-  it("shows the Operate mode only to an operator", () => {
-    const rail = railFromContext(uiContext({ operate: true }), "/operator");
-    expect(rail.modes.map(mode => [mode.label, mode.href])).toContainEqual(["Operate", "/operator"]);
-    expect(rail.activeModeKey).toBe("operate");
-    expect(rail.sections).toEqual([]);
+  it("carries the operator entry only for an operator", () => {
+    const nav = navFromContext(uiContext({ operate: true }), "/operator");
+    expect(nav.operate).toMatchObject({ label: "Queue", href: "/operator" });
+    expect(nav.activeTab).toBe("account");
+    // Operate is not a top-level tab.
+    expect(nav.tabs.map(tab => tab.key)).toEqual(["learn", "marketplace"]);
   });
 
   it("never renders a Companion row, even when the agent is available", () => {
-    const rail = railFromContext(uiContext({ agentAvailable: true }), "/learn/today");
-    expect(rail.sections.map(section => section.href)).not.toContain("/companion");
-    expect(rail.modes.map(mode => mode.href)).not.toContain("/companion");
+    const nav = navFromContext(uiContext({ agentAvailable: true }), "/learn/today");
+    const hrefs = [...nav.tabs, ...nav.learn, ...nav.teaching].map(link => link.href);
+    expect(hrefs).not.toContain("/companion");
   });
 
   it("adds the Organization slot only for a managing org tenant", () => {
-    const rail = railFromContext(
+    const nav = navFromContext(
       uiContext({ tenantKind: "organization", orgManage: true, role: "owner" }),
       "/learn/today",
     );
-    expect(rail.sections.map(section => section.href)).toContain("/organizations");
-    expect(rail.workspaces).toEqual([
+    expect(nav.learn.map(link => link.href)).toContain("/organizations");
+    expect(nav.workspaces).toEqual([
       { tenantId: "tenant-1", name: "Northwind", kind: "organization", active: true },
     ]);
   });
 
-  it("carries the memberships as workspace rows with the active one marked", () => {
+  it("carries the memberships as workspaces with the active one marked", () => {
     const context = uiContext();
     context.memberships = [
       { tenant_id: "tenant-1", name: "Personal", kind: "personal", role: "owner" },
       { tenant_id: "tenant-2", name: "Northwind", kind: "organization", role: "learner" },
     ];
-    const rail = railFromContext(context, "/learn/today");
-    expect(rail.workspaces.map(workspace => [workspace.name, workspace.active])).toEqual([
+    const nav = navFromContext(context, "/learn/today");
+    expect(nav.workspaces.map(workspace => [workspace.name, workspace.active])).toEqual([
       ["Personal", true],
       ["Northwind", false],
     ]);
   });
 });
 
-describe("activeModeKey — navigation state, not capability derivation", () => {
-  const modes = uiContext({ operate: true }).modes;
+describe("activeTabFor — navigation state, not capability derivation", () => {
   it.each([
     ["/learn/today", "learn"],
     ["/learn/courses/e1/lessons/l1", "learn"],
     ["/learn/planner", "learn"],
     ["/learn/paths", "learn"],
-    ["/create/courses/c1/builder", "create"],
-    ["/discover", "discover"],
-    ["/courses/listing-1", "discover"],
-    ["/creators/u1", "discover"],
-    ["/search?q=x", "discover"],
-    ["/operator", "operate"],
+    ["/create", "learn"],
+    ["/create/paths", "learn"],
+    ["/create/courses/c1/builder", "learn"],
+    ["/discover", "marketplace"],
+    ["/courses/listing-1", "marketplace"],
+    ["/paths/listing-1", "marketplace"],
+    ["/creators/u1", "marketplace"],
+    ["/search?q=x", "marketplace"],
+    ["/settings/profile", "account"],
+    ["/account", "account"],
+    ["/notifications", "account"],
+    ["/workspaces", "account"],
+    ["/operator", "account"],
+    ["/platform-admin", "account"],
+    [null, "learn"],
   ])("maps %s to %s", (pathname, expected) => {
-    expect(activeModeKey(pathname, modes)).toBe(expected);
-  });
-
-  it("keeps the first compiled mode for cross-mode surfaces like settings", () => {
-    expect(activeModeKey("/settings/profile", modes)).toBe("learn");
-  });
-
-  it("keeps Learn active on planner and paths even when they are not rail sections", () => {
-    // Learn is always compiled first, so the fallback hides this gap; a
-    // reordered mode list makes the Learn route prefixes the only match.
-    const reordered = [...modes].reverse();
-    expect(reordered[0].key).toBe("operate");
-    expect(activeModeKey("/learn/planner", reordered)).toBe("learn");
-    expect(activeModeKey("/learn/paths", reordered)).toBe("learn");
+    expect(activeTabFor(pathname)).toBe(expected);
   });
 });
 
-describe("anonymousRail — the signed-out rail is public and nothing more", () => {
-  it("offers Discover only, with no workspace rows and no create capability", () => {
-    const rail = anonymousRail();
-    expect(rail.modes).toEqual([{ key: "mode:discover", href: "/discover", label: "Discover", kind: "mode" }]);
-    expect(rail.sections).toEqual([]);
-    expect(rail.workspaces).toEqual([]);
-    expect(rail.canCreate).toBe(false);
+describe("anonymousNav — the signed-out nav is public and nothing more", () => {
+  it("offers the Marketplace only, with no workspaces and no teaching", () => {
+    const nav = anonymousNav();
+    expect(nav.tabs).toEqual([{ key: "marketplace", href: "/discover" }]);
+    expect(nav.learn).toEqual([]);
+    expect(nav.teaching).toEqual([]);
+    expect(nav.workspaces).toEqual([]);
+    expect(nav.anonymous).toBe(true);
   });
 });
 
@@ -125,6 +126,7 @@ describe("isPublicDiscoverPath", () => {
     ["/paths/listing-1", true],
     ["/search", true],
     ["/learn/today", false],
+    ["/learn/paths", false],
     ["/", false],
     [null, false],
   ])("%s → %s", (pathname, expected) => {
@@ -137,5 +139,26 @@ describe("isNavActive", () => {
     expect(isNavActive("/learn/courses", "/learn/courses")).toBe(true);
     expect(isNavActive("/learn/courses/e1", "/learn/courses")).toBe(true);
     expect(isNavActive("/learn/today", "/learn/courses")).toBe(false);
+  });
+});
+
+describe("activeLinkKey — the longest matching link marks the page", () => {
+  const nav = navFromContext(uiContext(), "/create/paths");
+  const links = [...nav.learn, ...nav.teaching];
+
+  it("marks authored Paths, not Studio, on /create/paths", () => {
+    expect(activeLinkKey("/create/paths", links)).toBe("create:paths");
+  });
+
+  it("marks Studio on a course studio route", () => {
+    expect(activeLinkKey("/create/courses/c1/builder", links)).toBe("create:studio");
+  });
+
+  it("marks My Courses on a lesson", () => {
+    expect(activeLinkKey("/learn/courses/e1/lessons/l1", links)).toBe("learn:courses");
+  });
+
+  it("marks nothing on a page the nav does not list", () => {
+    expect(activeLinkKey("/learn/planner", links)).toBeNull();
   });
 });

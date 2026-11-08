@@ -7314,5 +7314,11 @@
   "Brand text": "Chữ thương hiệu",
   "Primary": "Chính",
   "Ink": "Mực",
-  "Secondary": "Phụ"
+  "Secondary": "Phụ",
+  "Marketplace": "Chợ khóa học",
+  "Teaching": "Giảng dạy",
+  "Section navigation": "Điều hướng phần",
+  "Close search": "Đóng tìm kiếm",
+  "Account, {{count}} unread notifications": "Tài khoản, {{count}} thông báo chưa đọc",
+  "Edit course": "Chỉnh sửa khóa học"
 }

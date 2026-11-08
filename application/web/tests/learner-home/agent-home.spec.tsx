@@ -409,8 +409,8 @@ describe("agent home", () => {
     expect(page).toHaveClass(
       "flex-col",
       "min-h-0",
-      "h-[calc(100dvh-var(--layout-topbar-height)-2rem)]",
-      "md:h-[calc(100dvh-var(--layout-topbar-height)-3rem)]",
+      "h-[calc(100dvh-var(--layout-chrome-height)-2rem)]",
+      "md:h-[calc(100dvh-var(--layout-chrome-height)-var(--pad-page)*2)]",
     );
     expect(thread).toHaveClass("flex-1", "min-h-48");
     expect(screen.getByRole("navigation", { name: "Quick actions" })).toHaveClass("shrink-0");

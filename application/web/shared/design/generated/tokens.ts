@@ -3376,8 +3376,8 @@ export const SHARED_TOKENS = {
     "ease-out": "cubic-bezier(0.16, 1, 0.3, 1)"
   },
   "layout": {
-    "sidebarWidth": "240px",
     "topbarHeight": "64px",
+    "subnavHeight": "44px",
     "railWidth": "320px",
     "gutter": "24px",
     "contentMax": "1440px",
@@ -3415,8 +3415,8 @@ export const SHARED_TOKENS = {
 
 /** Layout landmarks asserted by the fidelity tests. */
 export const LAYOUT = {
-  "sidebarWidth": "240px",
   "topbarHeight": "64px",
+  "subnavHeight": "44px",
   "railWidth": "320px",
   "gutter": "24px",
   "contentMax": "1440px",

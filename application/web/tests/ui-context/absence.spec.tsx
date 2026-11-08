@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { CourseCard } from "@/features/market/CourseCard";
 import { PathCard } from "@/features/market/PathCard";
-import { railFromContext } from "@/features/app-shell/nav";
+import { navFromContext } from "@/features/app-shell/nav";
 import type { ListingView } from "@/features/market/types";
 import { uiContext } from "./fixtures";
 
@@ -61,24 +61,33 @@ describe("absence — what the plan refuses to ship", () => {
   });
 
   it("never renders a Companion row, whatever the agent's availability", () => {
-    // The Companion surface is retired (Task 8): the rail has no agent row, and
+    // The Companion surface is retired (Task 8): the nav has no agent row, and
     // the agent capability alone does not add one.
     for (const agentAvailable of [false, true]) {
-      const rail = railFromContext(uiContext({ agentAvailable }), "/learn/today");
-      expect(rail.sections.map(section => section.href)).not.toContain("/companion");
-      expect(rail.modes.map(mode => mode.href)).not.toContain("/companion");
+      const nav = navFromContext(uiContext({ agentAvailable }), "/learn/today");
+      const hrefs = [...nav.tabs, ...nav.learn, ...nav.teaching].map(link => link.href);
+      expect(hrefs).not.toContain("/companion");
     }
     expect(uiContext().capabilities.agent.available).toBe(false);
   });
 
   it("renders exactly the compiled nav rows, nothing invented client-side", () => {
-    const rail = railFromContext(uiContext(), "/learn/today");
-    // Modes + sections only; the rail never adds a destination of its own.
-    // Learn's rail is Today (the mode row), My Courses and Progress (Task 3).
-    expect(rail.modes).toHaveLength(3);
-    expect(rail.sections).toHaveLength(2);
-    for (const row of [...rail.modes, ...rail.sections]) {
-      expect(["/learn/today", "/discover", "/create", "/learn/courses", "/learn/progress"]).toContain(row.href);
+    const nav = navFromContext(uiContext(), "/learn/today");
+    // Tabs, Learn sections and the Teaching group only; the nav never adds a
+    // destination of its own.
+    expect(nav.tabs).toHaveLength(2);
+    expect(nav.learn).toHaveLength(4);
+    expect(nav.teaching).toHaveLength(2);
+    for (const row of [...nav.tabs, ...nav.learn, ...nav.teaching]) {
+      expect([
+        "/learn/today",
+        "/discover",
+        "/create",
+        "/create/paths",
+        "/learn/courses",
+        "/learn/paths",
+        "/learn/progress",
+      ]).toContain(row.href);
     }
   });
 

@@ -241,6 +241,27 @@ describe("course overview", () => {
     expect(screen.getByText("Your enrollment is pinned to release 2.")).toBeInTheDocument();
   });
 
+  it("offers Edit course, Learn's edit mode, only for a course the viewer authored", async () => {
+    vi.mocked(platformFetch).mockImplementation(async (path: string) => {
+      if (path.split("?")[0] === "/courses") {
+        return { items: [{ id: "c1", title: "Fullstack Engineering" }], next_cursor: null } as never;
+      }
+      return respond(path) as never;
+    });
+    render(<CourseOverviewPage enrollmentId="e1" />);
+    expect(await screen.findByRole("link", { name: "Edit course" })).toHaveAttribute(
+      "href",
+      "/create/courses/c1/builder",
+    );
+    expect(screen.getByRole("link", { name: "Resume" })).toBeInTheDocument();
+  });
+
+  it("offers no Edit course for a course someone else authored", async () => {
+    render(<CourseOverviewPage enrollmentId="e1" />);
+    await screen.findByText("Frontend Engineering");
+    expect(screen.queryByRole("link", { name: "Edit course" })).toBeNull();
+  });
+
   it("shows loading and error states for the overview", async () => {
     vi.mocked(platformFetch).mockImplementation(() => new Promise(() => undefined) as never);
     const { unmount } = render(<CourseOverviewPage enrollmentId="e1" />);

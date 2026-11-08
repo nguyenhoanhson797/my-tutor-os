@@ -9,13 +9,11 @@ import {
   ArrowLeft,
   BookOpen,
   Eye,
-  Menu,
   MoreHorizontal,
   Redo2,
   Undo2,
 } from "lucide-react";
 
-import { useShellChrome } from "@/features/app-shell/ShellChrome";
 import { STUDIO_TABS, type StudioTab } from "@/features/studio/tabs";
 
 export { STUDIO_TABS, type StudioTab } from "@/features/studio/tabs";
@@ -62,8 +60,9 @@ export interface StudioShellProps {
 
 /**
  * Course-scoped studio chrome inside the one product shell: back, title, draft
- * state, section tabs and publish actions above the three-pane workspace. The
- * global rail, search and account live in the shell around it.
+ * state, section tabs and publish actions above the three-pane workspace. This
+ * is Learn's edit mode for a course you own; the top bar above it stays the
+ * shell's.
  */
 export function StudioShell({
   courseId,
@@ -87,7 +86,6 @@ export function StudioShell({
   const { t } = useTranslation();
   const router = useRouter();
   const { message } = App.useApp();
-  const chrome = useShellChrome();
   const base = `/create/courses/${encodeURIComponent(courseId)}`;
   const nowMinute = useSyncExternalStore(subscribeToMinute, currentMinute, serverMinute);
   const savedMinutes =
@@ -131,16 +129,6 @@ export function StudioShell({
     <div className="flex h-full min-h-0 flex-col">
       <header className="shrink-0 border-b border-border bg-card">
         <div className="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-0 px-4 sm:px-6">
-          {chrome ? (
-            <button
-              type="button"
-              onClick={chrome.openMenu}
-              aria-label={t("Open navigation")}
-              className="-ml-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
-            >
-              <Menu size={20} aria-hidden />
-            </button>
-          ) : null}
           <Tooltip title={t("Back to studio")}>
             <Link
               href="/create"
@@ -279,12 +267,6 @@ export function StudioShell({
             >
               <Button aria-label={t("More actions")} icon={<MoreHorizontal size={16} />} />
             </Dropdown>
-            {chrome?.account ? (
-              <>
-                <span className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden />
-                {chrome.account}
-              </>
-            ) : null}
           </div>
         </div>
       </header>

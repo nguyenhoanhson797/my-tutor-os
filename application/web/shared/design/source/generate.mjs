@@ -429,7 +429,7 @@ export function buildTailwindTheme() {
     space: { ...unitScale, ...gapNames },
     height: controlSizes,
     minHeight: controlSizes,
-    width: { icon: controlSizes.icon },
+    width: controlSizes,
     borderRadius: {
       xs: "var(--radius-xs)",
       sm: "var(--radius-sm)",

@@ -7318,5 +7318,11 @@
   "Brand text": "Texte de marque",
   "Primary": "Principal",
   "Ink": "Encre",
-  "Secondary": "Secondaire"
+  "Secondary": "Secondaire",
+  "Marketplace": "Place de marché",
+  "Teaching": "Enseignement",
+  "Section navigation": "Navigation des sections",
+  "Close search": "Fermer la recherche",
+  "Account, {{count}} unread notifications": "Compte, {{count}} notifications non lues",
+  "Edit course": "Modifier le cours"
 }

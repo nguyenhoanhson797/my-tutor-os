@@ -7322,5 +7322,11 @@
   "Brand text": "Tekst marki",
   "Primary": "Główny",
   "Ink": "Atramentowy",
-  "Secondary": "Drugorzędny"
+  "Secondary": "Drugorzędny",
+  "Marketplace": "Rynek",
+  "Teaching": "Nauczanie",
+  "Section navigation": "Nawigacja po sekcjach",
+  "Close search": "Zamknij wyszukiwanie",
+  "Account, {{count}} unread notifications": "Konto, nieprzeczytane powiadomienia: {{count}}",
+  "Edit course": "Edytuj kurs"
 }

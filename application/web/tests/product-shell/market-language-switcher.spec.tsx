@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AppShellProvider, useAppShell } from "@/context/AppShellContext";
 import { LANGUAGE_STORAGE_KEY } from "@/context/app-shell-storage";
 import { AppShell } from "@/features/app-shell/AppShell";
-import { anonymousRail } from "@/features/app-shell/nav";
+import { anonymousNav } from "@/features/app-shell/nav";
 import { apiFetch } from "@/lib/api";
 
 const state = vi.hoisted(() => ({ pathname: "/discover" }));
@@ -25,7 +25,7 @@ function LanguageProbe() {
   return <output data-testid="language">{language}</output>;
 }
 
-// The language switcher is the subject here; the anonymous rail keeps the
+// The language switcher is the subject here; the anonymous nav keeps the
 // visitor surfaces (sign-in actions plus the switcher) exactly as the market
 // shell used to render them.
 function AnonymousShell() {
@@ -33,8 +33,7 @@ function AnonymousShell() {
   return (
     <AppShell
       userName=""
-      rail={anonymousRail()}
-      anonymous
+      nav={anonymousNav()}
       language={language}
       onLanguageChange={setLanguage}
       onSignOut={() => undefined}

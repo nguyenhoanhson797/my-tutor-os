@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Circle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Circle, Pencil } from "lucide-react";
 import { Card, Progress, Skeleton, Tag } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
 
 import { platformFetch } from "@/features/platform/api";
+import { listCourses } from "@/features/studio/api";
 
 import { fetchRelease, settle } from "@/features/learner-home/api";
 import type {
@@ -16,7 +17,9 @@ import type {
 } from "@/features/learner-home/types";
 
 const resumeClass =
-  "inline-flex h-9 items-center justify-center rounded-control bg-ink px-4 text-sm font-medium text-ink-foreground transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex h-control items-center justify-center rounded-control bg-ink px-4 text-sm font-medium text-ink-foreground transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const editClass =
+  "inline-flex h-control items-center justify-center gap-1.5 rounded-control border-control bg-card px-4 text-sm font-medium text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
   const { t } = useTranslation();
@@ -24,6 +27,8 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
     status: "loading",
   });
   const [release, setRelease] = useState<PanelState<CourseReleaseView>>({ status: "loading" });
+  // Set only when the viewer authored this course: Learn's edit mode for it.
+  const [editHref, setEditHref] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -40,6 +45,12 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
         return;
       }
       setEnrollment({ status: "ready", data: result.value });
+      void settle(listCourses()).then(owned => {
+        if (!active || !owned.ok) return;
+        if (owned.value.items.some(course => course.id === result.value.course_id)) {
+          setEditHref(`/create/courses/${encodeURIComponent(result.value.course_id)}/builder`);
+        }
+      });
       const content = await settle(fetchRelease(result.value.release_id));
       if (!active) return;
       setRelease(content.ok ? { status: "ready", data: content.value } : { status: "error" });
@@ -107,14 +118,22 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
               {t("Your enrollment is pinned to release {{number}}.", { number: data.release_number })}
             </p>
           </div>
-          {resumeLesson ? (
-            <Link
-              href={`/learn/courses/${encodeURIComponent(enrollmentData.id)}/lessons/${encodeURIComponent(resumeLesson)}`}
-              className={resumeClass}
-            >
-              {t("Resume")}
-            </Link>
-          ) : null}
+          <div className="flex shrink-0 items-center gap-2">
+            {editHref ? (
+              <Link href={editHref} className={editClass}>
+                <Pencil size={15} aria-hidden="true" />
+                {t("Edit course")}
+              </Link>
+            ) : null}
+            {resumeLesson ? (
+              <Link
+                href={`/learn/courses/${encodeURIComponent(enrollmentData.id)}/lessons/${encodeURIComponent(resumeLesson)}`}
+                className={resumeClass}
+              >
+                {t("Resume")}
+              </Link>
+            ) : null}
+          </div>
         </div>
         <div className="mt-4">
           <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
