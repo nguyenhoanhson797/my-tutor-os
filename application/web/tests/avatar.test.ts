@@ -4,10 +4,35 @@ import assert from "node:assert/strict";
 import {
   AVATAR_COLOR_NAMES,
   AVATAR_COLORS,
+  AVATAR_GLYPH_COLORS,
   AVATAR_ICON_NAMES,
   fallbackAvatarFor,
   parseAvatarMarker,
 } from "../lib/avatar";
+
+// WCAG relative luminance and contrast ratio for #rrggbb values.
+function relativeLuminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map(i => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+test("every palette fill reaches 4.5:1 with its glyph colour", () => {
+  assert.deepEqual(Object.keys(AVATAR_GLYPH_COLORS).sort(), Object.keys(AVATAR_COLORS).sort());
+  for (const [name, fill] of Object.entries(AVATAR_COLORS)) {
+    const glyph = AVATAR_GLYPH_COLORS[name];
+    assert.match(glyph, /^#[0-9a-f]{6}$/);
+    const ratio = contrastRatio(fill, glyph);
+    assert.ok(ratio >= 4.5, `${name} fill ${fill} with glyph ${glyph} is ${ratio.toFixed(2)}:1`);
+  }
+});
 
 test("icon and color tables are well-formed", () => {
   assert.equal(AVATAR_ICON_NAMES.length, 16);

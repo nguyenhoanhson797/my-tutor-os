@@ -25,6 +25,7 @@ import { useTranslation } from "react-i18next";
 import {
   AVATAR_COLOR_NAMES,
   AVATAR_COLORS,
+  AVATAR_GLYPH_COLORS,
   AVATAR_ICON_NAMES,
   fallbackAvatarFor,
   parseAvatarMarker,
@@ -157,8 +158,12 @@ export function UserAvatar({
         />
       ) : (
         <span
-          className="flex h-full w-full items-center justify-center rounded-full text-white" /* design-allow-raw: fixed user-picked avatar fill from lib/avatar.ts; no role can express it; glyph is decorative (the label is on the parent) */
-          style={{ backgroundColor: AVATAR_COLORS[colorName], ...ringStyle }}
+          className="flex h-full w-full items-center justify-center rounded-full" /* design-allow-raw: user-picked fixed fill from lib/avatar.ts (a literal palette, no theme role can express it); the glyph colour is paired per fill and checked in tests/avatar.test.ts */
+          style={{
+            backgroundColor: AVATAR_COLORS[colorName],
+            color: AVATAR_GLYPH_COLORS[colorName],
+            ...ringStyle,
+          }}
         >
           {createElement(AVATAR_ICONS[iconName] ?? Sparkles, {
             size: Math.round(size * 0.55),
