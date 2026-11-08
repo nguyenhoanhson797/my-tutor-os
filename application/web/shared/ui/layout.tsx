@@ -248,7 +248,7 @@ export function Surface({
   variant = "card",
   border = false,
   shadow = "none",
-  radius = "xl",
+  radius = "card",
   padding,
   className,
   ...props

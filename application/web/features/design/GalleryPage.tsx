@@ -89,7 +89,7 @@ function ThemeFrame({ id, mode, label }: { id: string; mode: ResolvedMode; label
         role={label ? "region" : undefined}
         aria-label={label}
         style={{ ...vars, colorScheme: mode } as CSSProperties}
-        className="space-y-3 rounded-card border-panel bg-canvas bg-page-pattern bg-pattern p-4 font-body text-foreground shadow-card"
+        className="space-y-3 rounded-card border-panel bg-canvas bg-page-pattern bg-pattern p-card font-body text-foreground shadow-card"
       >
         <p className="text-sm font-heading text-foreground">
           {themeLabel(t, definition.label)} · {mode === "dark" ? t("Dark") : t("Light")}

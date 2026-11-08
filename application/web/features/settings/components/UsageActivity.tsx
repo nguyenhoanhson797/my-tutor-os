@@ -52,7 +52,7 @@ export default function UsageActivity({
   )
   return (
     <section
-      className="rounded-card border border-border p-4 sm:p-5"
+      className="rounded-card border border-border p-card sm:p-5"
       aria-label={t('Usage activity')}
     >
       <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">

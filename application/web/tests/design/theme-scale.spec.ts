@@ -200,4 +200,28 @@ describe("cn and the theme's type utilities", () => {
   it("never drops a font family for a weight", () => {
     expect(cn("font-mono", "font-label")).toBe("font-mono font-label");
   });
+
+  it("registers every spacing, radius and shadow name the generator adds", () => {
+    const named = (scale: Record<string, string>) => Object.keys(scale).filter((key) => !/^[\d.]+$/.test(key));
+    const spacing = new Set(
+      ["padding", "margin", "gap", "height", "width"].flatMap((group) => named(generated[group])),
+    );
+    expect([...spacing].sort()).toEqual([...THEME_TYPE_UTILITIES.spacing].sort());
+    const tailwindRadii = ["xs", "sm", "DEFAULT", "md", "lg", "xl", "2xl", "full"];
+    expect(named(generated.borderRadius).filter((key) => !tailwindRadii.includes(key)).sort()).toEqual(
+      [...THEME_TYPE_UTILITIES.radius].sort(),
+    );
+    expect(named(generated.boxShadow).sort()).toEqual([...THEME_TYPE_UTILITIES.shadow].sort());
+  });
+
+  it("lets a later token utility replace an earlier Tailwind one, and the reverse", () => {
+    expect(cn("h-9", "h-control")).toBe("h-control");
+    expect(cn("h-control", "h-8")).toBe("h-8");
+    expect(cn("min-h-10", "min-h-control")).toBe("min-h-control");
+    expect(cn("p-4", "p-card")).toBe("p-card");
+    expect(cn("gap-4", "gap-section")).toBe("gap-section");
+    expect(cn("rounded-md", "rounded-control")).toBe("rounded-control");
+    expect(cn("rounded-control", "rounded-full")).toBe("rounded-full");
+    expect(cn("shadow-md", "shadow-control")).toBe("shadow-control");
+  });
 });

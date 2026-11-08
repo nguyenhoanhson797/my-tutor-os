@@ -146,7 +146,7 @@ export function AddProviderPanel({
         {visible.map(option => (
           <label
             key={option.value}
-            className={`relative flex min-h-24 min-w-0 flex-col rounded-card border p-4 text-left cursor-pointer outline-none has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--ring)] ${vendor === option.value ? 'border-primary bg-accent' : 'border-border bg-canvas hover:bg-accent'}`}
+            className={`relative flex min-h-24 min-w-0 flex-col rounded-card border p-card text-left cursor-pointer outline-none has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--ring)] ${vendor === option.value ? 'border-primary bg-accent' : 'border-border bg-canvas hover:bg-accent'}`}
           >
             {/* Anchor the hidden radio to its card so focus cannot scroll the settings shell. */}
             <input type="radio" className="sr-only" name={radioName} value={option.value} aria-label={option.value === 'custom' ? t('Custom') : option.label} checked={vendor === option.value} onChange={() => onVendor(option.value)} />
@@ -179,7 +179,7 @@ export function AddProviderPanel({
         </p>
       )}
       {custom && (
-        <div className="space-y-3 rounded-card border border-border bg-canvas p-4">
+        <div className="space-y-3 rounded-card border border-border bg-canvas p-card">
           <label className="block space-y-1.5 text-size-compact font-label">
             <span>{t('settings.providerServices.name')}</span>
             <input className={inputClass} value={name} onChange={e => setName(e.target.value)} />

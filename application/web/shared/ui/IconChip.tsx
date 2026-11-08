@@ -40,9 +40,9 @@ const filledToneClasses: Record<IconChipTone, string> = {
 };
 
 const sizeClasses = {
-  sm: "h-7 w-7 rounded-lg [&>svg]:h-4 [&>svg]:w-4",
-  md: "h-9 w-9 rounded-[10px] [&>svg]:h-5 [&>svg]:w-5",
-  lg: "h-11 w-11 rounded-xl [&>svg]:h-6 [&>svg]:w-6",
+  sm: "h-7 w-7 rounded-control [&>svg]:h-4 [&>svg]:w-4",
+  md: "h-9 w-9 rounded-control [&>svg]:h-5 [&>svg]:w-5",
+  lg: "h-11 w-11 rounded-card [&>svg]:h-6 [&>svg]:w-6",
 };
 
 export function IconChip({ tone = "info", size = "md", filled = false, className, children, ...props }: IconChipProps) {

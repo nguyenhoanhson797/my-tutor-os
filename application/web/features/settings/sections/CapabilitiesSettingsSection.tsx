@@ -268,7 +268,7 @@ export default function CapabilitiesSettingsPage() {
   if (loadError) {
     return (
       <div className="grid h-[60vh] place-items-center px-6">
-        <div className="max-w-xl rounded-card border border-border bg-canvas p-4 text-size-compact text-muted-foreground">
+        <div className="max-w-xl rounded-card border border-border bg-canvas p-card text-size-compact text-muted-foreground">
           <div className="mb-2 font-label text-foreground">
             {t("Couldn't load capability settings")}
           </div>

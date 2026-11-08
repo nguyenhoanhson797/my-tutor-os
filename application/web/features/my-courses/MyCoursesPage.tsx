@@ -6,6 +6,7 @@ import { BookOpen, Bookmark, Clock, GraduationCap, Users } from "lucide-react";
 import { Card, Empty, Progress, Skeleton, Tabs, Tag } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
 
+import { buttonClass } from "@/shared/ui";
 import { platformFetch } from "@/features/platform/api";
 import type { AccessibleCourse } from "@/features/platform/explore/access";
 
@@ -22,10 +23,8 @@ import type {
   PanelState,
 } from "@/features/learner-home/types";
 
-const resumeClass =
-  "inline-flex h-8 items-center justify-center rounded-control bg-ink px-3 text-sm font-label text-ink-foreground transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const outlineButton =
-  "inline-flex h-8 items-center justify-center rounded-control border border-border px-3 text-sm font-label text-brand-text transition hover:bg-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const resumeClass = buttonClass({ variant: "ink", size: "sm" });
+const outlineButton = buttonClass({ variant: "secondary", size: "sm" }, "text-brand-text");
 
 function Loading() {
   const { t } = useTranslation();

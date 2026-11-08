@@ -16,6 +16,7 @@ import {
   SettingsSection,
   Stack,
   Text,
+  fieldClass,
 } from "@/shared/ui";
 import { Input, Switch } from "@/shared/ui/antd";
 
@@ -53,7 +54,7 @@ type Load =
   | { status: "ready" };
 
 const CONTROL_CLASS =
-  "min-h-10 w-full rounded-control border border-border bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  fieldClass("md", "bg-card");
 
 function errorText(cause: unknown, fallback: string): string {
   return cause instanceof Error && cause.message ? cause.message : fallback;

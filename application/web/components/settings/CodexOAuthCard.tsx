@@ -1,5 +1,6 @@
 "use client";
 
+import { fieldClass } from "@/shared/ui";
 import { useStagedSettings } from "@/features/settings/store/useStagedSettings";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ExternalLink, RefreshCw, ShieldCheck, Unplug } from "lucide-react";
@@ -328,7 +329,7 @@ export function CodexOAuthCard() {
       : messageKey;
 
   return (
-    <section className="rounded-card border border-border bg-muted/30 p-4">
+    <section className="rounded-card border border-border bg-muted/30 p-card">
       <div className="flex items-start gap-3">
         <ShieldCheck className="mt-0.5 h-5 w-5 text-brand-text" />
         <div className="min-w-0 flex-1">
@@ -381,7 +382,7 @@ export function CodexOAuthCard() {
                           {model.name}
                         </span>
                         <select
-                          className="h-9 w-full rounded-control border border-border bg-canvas px-3 text-sm text-foreground outline-none focus:border-ring disabled:cursor-not-allowed disabled:opacity-60"
+                          className={fieldClass("md", "bg-canvas")}
                           value={model.model in efforts ? efforts[model.model] || "" : model.reasoning_effort || ""}
                           disabled={pending}
                           onChange={(event) =>

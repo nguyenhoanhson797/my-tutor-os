@@ -2,7 +2,8 @@
  * design/no-raw-design-classes
  *
  * Reports raw design values (palette utilities, white/black utilities, arbitrary or size-named
- * radius and shadow classes, brand-as-text, hex and rgb colours) in feature code. The pattern list is
+ * radius and shadow classes, brand-as-text, hex and rgb colours, arbitrary pixel font sizes,
+ * fixed font weights and fixed control heights) in feature code. The pattern list is
  * shared with the scan test (tests/design/no-raw-design-classes.spec.ts) through
  * eslint/raw-design-classes.mjs, so both honour the same values and the same escape hatch.
  *
@@ -63,7 +64,7 @@ import {
 } from "./raw-design-classes.mjs";
 
 const MESSAGE =
-  "Use theme-owned names (rounded-chip|control|card|panel, shadow-control|card|raised|popover, role colours). See DESIGN_SYSTEM.md.";
+  "Use theme-owned names (rounded-chip|control|card|panel, shadow-control|card|raised|popover, role colours, type steps text-size-*|roles, weights font-label|strong|heading, h-control*). See DESIGN_SYSTEM.md.";
 
 const CLASS_FUNCTIONS = new Set(["cn", "clsx", "cva", "twMerge", "classNames"]);
 const TOKEN_CHARS = /^!?[a-z0-9:/_[\]().%,=-]+$/;

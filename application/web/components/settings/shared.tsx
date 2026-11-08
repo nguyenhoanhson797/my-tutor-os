@@ -7,6 +7,7 @@ import type {
 } from "@/features/settings/store/SettingsStore";
 import type { AppLanguage } from "@/i18n/init";
 import { getLocale } from "@/lib/datetime";
+import { cn, fieldClass } from "@/shared/ui";
 
 // Tailwind 3 silently drops `<color>-[var(--token)]/NN`: our tokens are hex
 // literals, so it cannot split them into channels and emits no rule at all.
@@ -22,12 +23,11 @@ import { getLocale } from "@/lib/datetime";
 // `block` is there for the same reason from the other side: an inline-block
 // control sits on a line box, so the parent's strut left a few pixels above it
 // that a control in a differently-worded column did not have.
-export const fieldControlClass =
-  "block min-h-10 w-full rounded-control border border-border px-3 py-2.5 text-size-sm leading-5 text-foreground outline-none transition-[border-color,box-shadow,background-color] duration-150 hover:border-[color-mix(in_srgb,var(--foreground)_22%,var(--border))] focus:border-ring focus:ring-2 focus:ring-[color-mix(in_srgb,var(--ring)_16%,transparent)] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-border";
+export const fieldControlClass = fieldClass("md", "px-3 py-2.5 leading-5 bg-transparent");
 
-export const inputClass = `${fieldControlClass} bg-transparent placeholder:text-[color-mix(in_srgb,var(--muted-foreground)_75%,transparent)]`;
+export const inputClass = fieldControlClass;
 
-export const nativeSelectClass = `${fieldControlClass} bg-canvas cursor-pointer`;
+export const nativeSelectClass = cn(fieldControlClass, "bg-canvas cursor-pointer");
 
 // `appearance-none` strips the platform arrow, so `dt-select` paints one back.
 export const selectClass = `${nativeSelectClass} dt-select appearance-none`;

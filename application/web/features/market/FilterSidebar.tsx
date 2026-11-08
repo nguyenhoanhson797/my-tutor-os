@@ -97,7 +97,7 @@ export function FilterSidebar({ filters, topics, onChange, onReset, className = 
           placeholder={t("Search topics")}
           value={topicQuery}
           onChange={setTopicQuery}
-          className="h-9"
+          className="h-control"
         />
         {availableTopics.length ? (
           <Checkbox.Group

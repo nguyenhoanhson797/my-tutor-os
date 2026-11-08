@@ -319,7 +319,7 @@ export default function DataMigrationSettingsSection() {
           </button>
         </div>
         {preview ? (
-          <div className="space-y-3 rounded-card border border-border p-4">
+          <div className="space-y-3 rounded-card border border-border p-card">
             <p className="text-sm">
               {preview.sessions} {text('conversations', '个对话')} · {preview.files}{' '}
               {text('files', '个文件')} · {(preview.bytes / 1024 / 1024).toFixed(1)} MB

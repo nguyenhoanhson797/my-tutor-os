@@ -18,6 +18,7 @@ import {
 } from "@dnd-kit/core";
 import { useTranslation } from "react-i18next";
 
+import { buttonClass } from "@/shared/ui";
 import { platformFetch } from "@/features/platform/api";
 import type { AccessibleCourse } from "@/features/platform/explore/access";
 
@@ -42,10 +43,8 @@ import type {
   PlanScheduleItem,
 } from "@/features/learner-home/types";
 
-const primary =
-  "inline-flex h-8 items-center justify-center rounded-control bg-teal px-3 text-sm font-label text-[color:var(--color-teal-foreground)] transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const quiet =
-  "inline-flex h-8 items-center justify-center rounded-control border border-border px-3 text-sm font-label text-foreground transition hover:bg-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const primary = buttonClass({ variant: "start", size: "sm" });
+const quiet = buttonClass({ variant: "secondary", size: "sm" });
 
 function dayKey(date: Dayjs): string {
   return date.format("YYYY-MM-DD");
@@ -76,7 +75,7 @@ function DayCell({ dateKey, count }: { dateKey: string; count: number }) {
   return (
     <div
       ref={setNodeRef}
-      className={`h-full min-h-8 rounded-control px-1 text-size-micro ${
+      className={`h-full min-h-control-sm rounded-control px-1 text-size-micro ${
         isOver ? "bg-secondary ring-1 ring-brand-text" : ""
       }`}
     >
@@ -457,7 +456,7 @@ export function PlannerPage() {
         </p>
       ) : null}
       {goals.status === "ready" && goals.data.length > 0 ? (
-        <section className="mt-5 rounded-card border border-border bg-card p-4 shadow-card">
+        <section className="mt-5 rounded-card border border-border bg-card p-card shadow-card">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-base font-strong text-foreground">
               <Target size={18} aria-hidden="true" className="text-brand-text" />
@@ -530,7 +529,7 @@ export function PlannerPage() {
       ) : null}
 
       {plans.status === "ready" && data.length === 0 ? (
-        <section className="mt-5 rounded-card border border-border bg-card p-6 shadow-card">
+        <section className="mt-5 rounded-card border border-border bg-card p-card-lg shadow-card">
           <h2 className="text-base font-strong text-foreground">{t("Study plan")}</h2>
           <p className="mt-1 max-w-xl text-sm text-muted-foreground">
             {goals.status === "ready" && goals.data.length > 0

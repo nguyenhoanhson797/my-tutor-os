@@ -26,7 +26,7 @@ const toneClasses: Record<CalloutTone, { box: string; text: string }> = {
 export function Callout({ tone = "info", icon, title, children, className, ...props }: CalloutProps) {
   const toneCls = toneClasses[tone];
   return (
-    <div className={cn("rounded-xl p-4", toneCls.box, className)} {...props}>
+    <div className={cn("rounded-card p-card", toneCls.box, className)} {...props}>
       {(title || icon) && (
         <div className={cn("flex items-center gap-2 text-sm font-strong", toneCls.text)}>
           {icon}

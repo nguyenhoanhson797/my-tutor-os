@@ -333,7 +333,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
         ) : reviews.length ? (
           <ul className="space-y-3">
             {reviews.map(review => (
-              <li key={review.id} className="rounded-card border border-border bg-card p-4">
+              <li key={review.id} className="rounded-card border border-border bg-card p-card">
                 <p className="text-sm font-label text-foreground">
                   {t("{{rating}} out of 5", { rating: review.rating })}
                 </p>
@@ -364,7 +364,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
       </div>
 
       <aside className="space-y-4">
-        <section className="rounded-card border border-border bg-card p-4 shadow-card">
+        <section className="rounded-card border border-border bg-card p-card shadow-card">
           <h2 className="text-sm font-strong text-foreground">{t("Course at a glance")}</h2>
           <dl className="mt-3 space-y-2.5 text-sm">
             <div className="flex items-center justify-between gap-3">
@@ -401,7 +401,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
           </dl>
         </section>
 
-        <section className="rounded-card border border-border bg-card p-4 shadow-card">
+        <section className="rounded-card border border-border bg-card p-card shadow-card">
           <h2 className="text-sm font-strong text-foreground">{t("Creator")}</h2>
           <div className="mt-3 flex items-center gap-2.5">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary text-sm font-strong uppercase text-muted-foreground">
@@ -421,7 +421,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
           </div>
         </section>
 
-        <section className="rounded-card border border-border bg-surface-subtle p-4">
+        <section className="rounded-card border border-border bg-surface-subtle p-card">
           <p className="text-sm font-strong text-foreground">{t("No payment required")}</p>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
             {t("Enroll and start learning right away.")}

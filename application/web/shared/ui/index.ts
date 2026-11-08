@@ -51,3 +51,5 @@ export type { StatusChipProps, StatusTone } from "./StatusChip";
 export { Tooltip } from "./Tooltip";
 export type { TooltipProps } from "./Tooltip";
 export { cn, filledEdge } from "./styles";
+export { buttonClass, fieldClass, iconButtonClass } from "./control-class";
+export type { ButtonClassSize, ButtonClassVariant, IconButtonClassSize } from "./control-class";

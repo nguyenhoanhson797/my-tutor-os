@@ -5,6 +5,7 @@ import { KeyRound, ShieldCheck, ShieldOff, UserPlus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { buttonClass, fieldClass } from "@/shared/ui";
 import type { UserRecord } from "@/lib/admin-api";
 import {
   authorizeGuardianRelationship,
@@ -217,7 +218,7 @@ export function GuardianRelationshipsEditor({
                 value={guardianId}
                 disabled={busy || candidates.length === 0}
                 onChange={(event) => setGuardianId(event.target.value)}
-                className="h-9 rounded-control border border-border bg-card px-2 text-xs"
+                className={fieldClass("md", "bg-card px-2 text-size-xs")}
               >
                 <option value="">{t("Select a guardian")}</option>
                 {candidates.map((user) => (
@@ -230,7 +231,7 @@ export function GuardianRelationshipsEditor({
                 type="button"
                 disabled={busy || !guardianId || permissions.length === 0}
                 onClick={() => void addRelationship()}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-control bg-primary px-3 text-xs text-primary-foreground disabled:opacity-40"
+                className={buttonClass({ variant: "primary" }, "gap-1.5 px-3 text-size-xs")}
               >
                 <UserPlus className="h-3.5 w-3.5" /> {t("Authorize guardian")}
               </button>
@@ -286,7 +287,7 @@ export function GuardianRelationshipsEditor({
                 autoComplete="new-password"
                 disabled={busy}
                 onChange={(event) => setNewPassword(event.target.value)}
-                className="h-9 w-full rounded-control border border-border bg-card px-3"
+                className={fieldClass("md", "bg-card")}
               />
             </label>
             <button

@@ -802,7 +802,7 @@ export default function AdminUsersPage() {
           <form
             onClick={(e) => e.stopPropagation()}
             onSubmit={handleCreateSubmit}
-            className="w-full max-w-sm rounded-panel border border-border bg-card p-5 shadow-popover"
+            className="w-full max-w-sm rounded-panel border border-border bg-card p-panel shadow-popover"
           >
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-strong text-foreground">
@@ -926,7 +926,7 @@ export default function AdminUsersPage() {
           <form
             onClick={(e) => e.stopPropagation()}
             onSubmit={handleImportSubmit}
-            className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-panel border border-border bg-card p-5 shadow-popover"
+            className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-panel border border-border bg-card p-panel shadow-popover"
           >
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-strong text-foreground">

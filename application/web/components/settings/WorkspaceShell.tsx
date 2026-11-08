@@ -1,5 +1,6 @@
 "use client";
 
+import { fieldClass } from "@/shared/ui";
 import {
   useCallback,
   useEffect,
@@ -202,7 +203,7 @@ export function WorkspaceRail({
           value={search.value}
           onChange={(event) => search.onChange(event.target.value)}
           placeholder={search.placeholder}
-          className="min-h-10 w-full rounded-control border border-border bg-transparent py-2.5 pl-8 pr-3 text-size-compact outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-[color-mix(in_srgb,var(--muted-foreground)_75%,transparent)] hover:border-[color-mix(in_srgb,var(--foreground)_22%,var(--border))] focus:border-ring focus:ring-2 focus:ring-[color-mix(in_srgb,var(--ring)_16%,transparent)]"
+          className={fieldClass("md", "bg-transparent py-2.5 pl-8 pr-3 text-size-compact")}
         />
       </div>
       {filter}

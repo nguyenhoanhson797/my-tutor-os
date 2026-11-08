@@ -10,16 +10,14 @@ import {
 import { useTranslation } from "react-i18next";
 
 import type { AccessibleCourse } from "@/features/platform/explore/access";
-import { Badge, CoverArt, ProgressBar } from "@/shared/ui";
+import { Badge, buttonClass, CoverArt, ProgressBar } from "@/shared/ui";
 
 import { buildContinueModel } from "./dashboard-model";
 import { HomePanel, PanelEmpty, PanelError, PanelLoading } from "./panel";
 import type { EnrollmentSummaryView, PanelState } from "./types";
 
-const primary =
-  "inline-flex h-9 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-ink px-4 text-sm font-strong text-ink-foreground transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const secondary =
-  "inline-flex h-9 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-border bg-card px-4 text-sm font-label text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const primary = buttonClass({ variant: "ink" }, "flex-1");
+const secondary = buttonClass({ variant: "secondary" }, "flex-1");
 
 export function ContinueLearningCard({
   state,

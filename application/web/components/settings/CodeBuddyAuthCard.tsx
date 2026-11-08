@@ -112,7 +112,7 @@ export function CodeBuddyAuthCard() {
             : "codebuddy.auth.failed";
 
   return (
-    <div className="rounded-card border border-border bg-muted/20 p-4">
+    <div className="rounded-card border border-border bg-muted/20 p-card">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-size-compact font-label text-foreground">

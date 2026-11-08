@@ -35,7 +35,7 @@ export function SearchField({
       allowClear
       prefix={<Search aria-hidden className="h-4 w-4 text-[color:var(--color-text-subtle)]" />}
       className={cn(
-        "h-9 rounded-control border-transparent bg-muted hover:bg-[color-mix(in_srgb,var(--color-surface-muted)_78%,var(--color-border-strong))]",
+        "h-control rounded-control border-transparent bg-muted hover:bg-[color-mix(in_srgb,var(--color-surface-muted)_78%,var(--color-border-strong))]",
         className,
       )}
       {...props}

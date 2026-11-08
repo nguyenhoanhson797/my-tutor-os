@@ -61,7 +61,7 @@ export function RuntimeHealthCard({
   const status = snapshot.data;
   return (
     <section
-      className="rounded-card border border-border bg-card p-5 shadow-card"
+      className="rounded-card border border-border bg-card p-panel shadow-card"
       aria-labelledby="runtime-health-title"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">

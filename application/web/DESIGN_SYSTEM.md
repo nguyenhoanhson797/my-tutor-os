@@ -130,6 +130,19 @@ A theme is one file, `shared/design/themes/<id>.theme.json`, with
     `text-caption`. Each sets size, line height, tracking and weight in one
     class; the sizes come from the shared `--text-*` scale and the weights from
     the theme. Use a role instead of `text-[Npx]` plus `font-*`.
+  - Type utilities beyond the roles: every scale step is a var-backed utility
+    (`text-sm` reads `--text-sm`, `--text-sm-line`, `--text-sm-tracking`), and
+    each has a size-only twin, `text-size-<step>` (`text-size-compact` is 13px,
+    the step between `xs` and `sm`). Use the twin where the line height comes
+    from a `leading-*` or the parent. Weights are `font-label`, `font-strong`
+    and `font-heading`, which read the theme's `labelWeight`, `strongWeight` and
+    `headingWeight`. `font-normal` stays the shared 400. `font-medium`,
+    `font-semibold`, `font-bold`, `font-extrabold` and `text-[Npx]` are rejected.
+  - `cn()` (`shared/ui/styles.ts`) registers these names with tailwind-merge:
+    without it `cn("text-size-sm", "text-muted-foreground")` drops the size, as
+    the library reads `text-size-sm` as a colour. A new generated spacing,
+    radius, shadow, size or weight name must be added there; the test in
+    `tests/design/theme-scale.spec.ts` fails until it is.
 
   Prefer a semantic utility (`p-card`, `gap-section`, `text-heading-2`) over a
   numeric one when the value is a design decision (a card's padding, the space
@@ -300,14 +313,27 @@ Use the generated classes. The older names (`bg-primary`, `bg-card`,
 
 - No raw radius (`rounded-lg`, `rounded-[10px]`, px radius in CSS), no raw shadow
   (`shadow-md`, `shadow-[...]`, a literal `box-shadow`), no palette colours
-  (`bg-blue-500`), no `white` or `black` colour utilities, and no raw hex, rgb,
-  hsl or oklch in feature code or app CSS.
+  (`bg-blue-500`), no `white` or `black` colour utilities, no raw hex, rgb,
+  hsl or oklch, no arbitrary pixel font size (`text-[13px]`), no fixed font
+  weight (`font-medium`, `font-semibold`, `font-bold`, `font-extrabold`) and no
+  fixed control height (`h-9` on a `rounded-control` element) in feature code or
+  app CSS.
 - Brand is a fill, never text: use `text-brand-text`, or the `*-soft-foreground`
   role on a soft tint. `text-primary`, `text-brand` and `color: var(--primary)`
   are rejected.
 - Text and icons on a solid fill use that fill's foreground role
   (`bg-brand` with `text-brand-foreground`, `bg-success` with
   `text-success-foreground`).
+- Controls that are not antd components (a link styled as a button, a native
+  input, select or textarea) take their size, fill and chrome from
+  `buttonClass`, `fieldClass` and `iconButtonClass` (`shared/ui/control-class.ts`,
+  exported from `@/shared/ui`). They use `h-control*`, the theme's control edge
+  width and colour, resting and hover shadow and hover lift (`.mt-btn` and
+  `.mt-field` in `shared/ui/control-chrome.css`, the same roles
+  `antd-overrides.css` gives antd controls), so a hand-built control looks like
+  an antd one in every theme. Do not write `inline-flex h-9 rounded-control
+  border ...` by hand; the lint rule rejects a fixed `h-8` to `h-11` on a
+  `rounded-control` element.
 - Focus indicators use the focus ring role (`ring-ring`), not a brand colour.
 - antd select focus halo: `--shadow-focus-select` is compiled per colour mode.
   A select whose control edge changes colour on focus keeps the soft 28 percent

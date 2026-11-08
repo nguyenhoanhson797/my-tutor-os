@@ -1,5 +1,6 @@
 "use client";
 
+import { fieldClass } from "@/shared/ui";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
@@ -503,7 +504,7 @@ export function GrantEditor({
                             event.target.value as LearningPolicy["age_band"],
                           )
                         }
-                        className="h-8 w-full rounded-control border border-border bg-canvas px-2"
+                        className={fieldClass("sm", "bg-canvas")}
                       >
                         {LEARNING_AGE_BANDS.map((band) => (
                           <option key={band} value={band}>
@@ -519,7 +520,7 @@ export function GrantEditor({
                       <select
                         value={grant.learning_policy.locked_persona}
                         disabled
-                        className="h-8 w-full rounded-control border border-border bg-canvas px-2"
+                        className={fieldClass("sm", "bg-canvas")}
                       >
                         <option value="teacher">{t("Teacher")}</option>
                       </select>

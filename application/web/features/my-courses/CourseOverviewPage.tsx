@@ -6,6 +6,7 @@ import { ArrowLeft, CheckCircle2, Circle, Pencil } from "lucide-react";
 import { Card, Progress, Skeleton, Tag } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
 
+import { buttonClass } from "@/shared/ui";
 import { platformFetch } from "@/features/platform/api";
 import { listCourses } from "@/features/studio/api";
 
@@ -16,10 +17,8 @@ import type {
   PanelState,
 } from "@/features/learner-home/types";
 
-const resumeClass =
-  "inline-flex h-control items-center justify-center rounded-control bg-ink px-4 text-sm font-label text-ink-foreground transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const editClass =
-  "inline-flex h-control items-center justify-center gap-1.5 rounded-control border-control bg-card px-4 text-sm font-label text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const resumeClass = buttonClass({ variant: "ink" });
+const editClass = buttonClass({ variant: "secondary" }, "gap-1.5");
 
 export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
   const { t } = useTranslation();
@@ -104,7 +103,7 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
         {t("Back to My Courses")}
       </Link>
 
-      <header className="mt-4 rounded-card border border-border bg-card p-5 shadow-card">
+      <header className="mt-4 rounded-card border border-border bg-card p-panel shadow-card">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <p className="text-xs font-label text-muted-foreground">

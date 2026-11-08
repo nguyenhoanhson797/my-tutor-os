@@ -36,7 +36,7 @@ export function InlineAlert({
     <div
       role={tone === "danger" ? "alert" : "status"}
       className={cn(
-        "flex items-start gap-3 rounded-xl border px-4 py-3 text-sm",
+        "flex items-start gap-3 rounded-card border px-4 py-3 text-sm",
         toneStyles[tone],
         className,
       )}

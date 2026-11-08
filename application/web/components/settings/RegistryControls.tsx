@@ -15,14 +15,14 @@ import { inputClass, subPanelClass } from "./shared";
 // on press and shows a real focus ring. Disabled buttons keep pointer events —
 // several of them explain why they are disabled through `title`.
 const registryButtonBase =
-  "inline-flex min-h-10 items-center justify-center gap-2 rounded-control border px-3 text-size-compact font-label outline-none transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:opacity-40 disabled:active:scale-100";
+  "inline-flex min-h-control items-center justify-center gap-2 rounded-control border px-3 text-size-compact font-label outline-none transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:opacity-40 disabled:active:scale-100";
 export const registryButton =
   `${registryButtonBase} border-border hover:border-[color-mix(in_srgb,var(--foreground)_20%,var(--border))] hover:bg-accent disabled:hover:border-border disabled:hover:bg-transparent`;
 /** Destructive action: reads as neutral until you reach for it. */
 export const registryDanger =
   `${registryButtonBase} border-border text-muted-foreground hover:border-destructive/40 hover:bg-destructive-surface hover:text-destructive-soft-foreground disabled:hover:border-border disabled:hover:bg-transparent disabled:hover:text-muted-foreground`;
 export const registryPrimary =
-  "inline-flex min-h-10 items-center justify-center gap-2 rounded-control bg-ink px-4 text-size-compact font-label text-ink-foreground outline-none transition-[background-color,box-shadow,transform] duration-150 hover:bg-[color-mix(in_srgb,var(--foreground)_86%,var(--background))] active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:opacity-40 disabled:hover:bg-ink disabled:active:scale-100";
+  "inline-flex min-h-control items-center justify-center gap-2 rounded-control bg-ink px-4 text-size-compact font-label text-ink-foreground outline-none transition-[background-color,box-shadow,transform] duration-150 hover:bg-[color-mix(in_srgb,var(--foreground)_86%,var(--background))] active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:opacity-40 disabled:hover:bg-ink disabled:active:scale-100";
 
 export function EditableRegistryName({
   name,

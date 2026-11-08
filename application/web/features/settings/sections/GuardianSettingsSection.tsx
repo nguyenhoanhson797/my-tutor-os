@@ -1,5 +1,6 @@
 "use client";
 
+import { fieldClass } from "@/shared/ui";
 import { useStagedSettings } from "@/features/settings/store/useStagedSettings";
 import { useEffect, useState } from "react";
 import {
@@ -250,7 +251,7 @@ export default function GuardianSettingsPage() {
             </p>
           ) : can("view_reports") && report ? (
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-card border border-border p-4">
+              <div className="rounded-card border border-border p-card">
                 <Library className="mb-2 h-4 w-4 text-muted-foreground" />
                 <div className="text-xs text-muted-foreground">
                   {t("Approved materials")}
@@ -259,7 +260,7 @@ export default function GuardianSettingsPage() {
                   {report.assigned_materials.length}
                 </div>
               </div>
-              <div className="rounded-card border border-border p-4">
+              <div className="rounded-card border border-border p-card">
                 <div className="text-xs text-muted-foreground">
                   {t("Enabled learning resources")}
                 </div>
@@ -277,7 +278,7 @@ export default function GuardianSettingsPage() {
           ) : null}
 
           {can("assign_materials") && (
-            <div className="rounded-card border border-border p-4">
+            <div className="rounded-card border border-border p-card">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <h3 className="text-sm font-label">
                   {t("Approved materials")}
@@ -318,7 +319,7 @@ export default function GuardianSettingsPage() {
           )}
 
           {can("manage_restrictions") && restrictions && (
-            <div className="rounded-card border border-border p-4">
+            <div className="rounded-card border border-border p-card">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <h3 className="inline-flex items-center gap-2 text-sm font-label">
                   <SlidersHorizontal className="h-4 w-4" />
@@ -345,7 +346,7 @@ export default function GuardianSettingsPage() {
                           : current,
                       )
                     }
-                    className="h-9 w-full rounded-control border border-border bg-canvas px-2"
+                    className={fieldClass("md", "bg-canvas px-2")}
                   >
                     {(["6-8", "9-12", "13-15"] as const).map((band) => (
                       <option key={band} value={band}>
@@ -405,7 +406,7 @@ export default function GuardianSettingsPage() {
           )}
 
           {can("reset_credentials") && (
-            <div className="rounded-card border border-border p-4">
+            <div className="rounded-card border border-border p-card">
               <label className="text-xs">
                 <span className="mb-1 block text-muted-foreground">
                   {t("New learner password")}
@@ -417,7 +418,7 @@ export default function GuardianSettingsPage() {
                   autoComplete="new-password"
                   disabled={busy !== null}
                   onChange={(event) => setNewPassword(event.target.value)}
-                  className="h-9 w-full rounded-control border border-border bg-canvas px-3"
+                  className={fieldClass("md", "bg-canvas")}
                 />
               </label>
               <button

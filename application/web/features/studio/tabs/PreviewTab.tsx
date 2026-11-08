@@ -64,7 +64,7 @@ export function PreviewTab() {
   if (!preview) return <Empty description={t("Nothing to preview yet.")} />;
 
   return (
-    <article className="mx-auto max-w-3xl space-y-4 rounded-card border border-border bg-card p-5">
+    <article className="mx-auto max-w-3xl space-y-4 rounded-card border border-border bg-card p-panel">
       <header>
         <Tag color="blue">{t("Draft preview")}</Tag>
         <h2 className="mt-2 text-2xl font-strong text-foreground">{preview.title}</h2>

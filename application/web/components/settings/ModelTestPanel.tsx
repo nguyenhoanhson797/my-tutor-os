@@ -1,5 +1,6 @@
 'use client'
 
+import { buttonClass } from "@/shared/ui";
 import { CheckCircle2, CircleAlert, FlaskConical, Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -79,7 +80,7 @@ export function ModelTestPanel({
               modelId: model?.id,
             })
           }
-          className="inline-flex min-h-9 items-center gap-2 rounded-control border border-border bg-canvas px-3 text-xs font-label hover:bg-accent disabled:opacity-40"
+          className={buttonClass({ variant: "secondary" }, "bg-canvas px-3 text-size-xs hover:bg-accent")}
         >
           {running ? <Loader2 size={15} className="animate-spin" /> : <FlaskConical size={15} />}
           {running ? t('Testing model…') : current ? t('Test again') : t('Test model')}

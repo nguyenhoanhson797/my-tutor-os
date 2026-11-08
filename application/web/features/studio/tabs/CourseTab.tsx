@@ -67,7 +67,7 @@ export function CourseTab() {
   if (!content) return <Skeleton active paragraph={{ rows: 6 }} />;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 rounded-card border border-border bg-card p-5">
+    <div className="mx-auto max-w-3xl space-y-5 rounded-card border border-border bg-card p-panel">
       <header>
         <h2 className="text-lg font-strong text-foreground">{t("Course details")}</h2>
         <p className="text-sm text-muted-foreground">

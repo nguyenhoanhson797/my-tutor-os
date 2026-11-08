@@ -157,7 +157,7 @@ export default function Modal({
                 type="button"
                 onClick={onClose}
                 aria-label={t("Close")}
-                className="flex h-9 w-9 items-center justify-center rounded-control p-1 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-control w-control items-center justify-center rounded-control p-1 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="w-5 h-5 text-muted-foreground" />
               </button>

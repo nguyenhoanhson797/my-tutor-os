@@ -97,7 +97,7 @@ export default function VideoLearningSettingsPage() {
                     default_provider: provider,
                   }))
                 }
-                className={`rounded-card border p-4 text-left ${settings.default_provider === provider ? "border-primary ring-1 ring-brand-text" : "border-border"}`}
+                className={`rounded-card border p-card text-left ${settings.default_provider === provider ? "border-primary ring-1 ring-brand-text" : "border-border"}`}
               >
                 <div className="flex items-center gap-2 font-label">
                   <Icon className="h-5 w-5" />
@@ -112,7 +112,7 @@ export default function VideoLearningSettingsPage() {
             ))}
           </div>
 
-          <div className="space-y-4 rounded-card border border-border p-5">
+          <div className="space-y-4 rounded-card border border-border p-panel">
             <h3 className="font-label">{t("Invidious connection")}</h3>
             <label className="block text-sm">
               <span className="mb-1 block">{t("Backend API origin")}</span>
@@ -159,7 +159,7 @@ export default function VideoLearningSettingsPage() {
             </button>
           </div>
 
-          <label className="flex items-center justify-between gap-4 rounded-card border border-border p-4 text-sm">
+          <label className="flex items-center justify-between gap-4 rounded-card border border-border p-card text-sm">
             <span>
               <strong>{t("YouTube transcript adapter")}</strong>
               <br />

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Field, InlineAlert } from "@/shared/ui";
+import { Button, Field, InlineAlert, fieldClass } from "@/shared/ui";
 import { validateTurnCoordination, type TurnCoordinationDraft } from "./model";
 
 export interface TurnCoordinationSettingsProps {
@@ -13,7 +13,7 @@ export interface TurnCoordinationSettingsProps {
 }
 
 const controlClass =
-  "min-h-10 w-full rounded-card border border-border bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60";
+  fieldClass("md", "rounded-card");
 
 export function TurnCoordinationSettings({
   value,
@@ -47,7 +47,7 @@ export function TurnCoordinationSettings({
   };
 
   return (
-    <section className="mt-6 rounded-card border border-border bg-card p-5">
+    <section className="mt-6 rounded-card border border-border bg-card p-panel">
       <h2 className="text-sm font-strong text-foreground">
         {t("Turn coordination")}
       </h2>

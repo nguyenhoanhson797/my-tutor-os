@@ -214,7 +214,7 @@ export function ModelsWorkspace({
   return (
     <div className="space-y-5">
       {!sources.length && (
-        <div className="rounded-card border border-border p-5 text-sm">
+        <div className="rounded-card border border-border p-panel text-sm">
           <p>{t("Add a provider before adding models.")}</p>
           <Link
             href="/settings/connections"

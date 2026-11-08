@@ -145,7 +145,7 @@ export function OperatorConsole() {
       {reports.length ? (
         <ul className="space-y-3">
           {reports.map(report => (
-            <li key={report.id} className="rounded-card border border-border bg-card p-4">
+            <li key={report.id} className="rounded-card border border-border bg-card p-card">
               <p className="text-sm font-label text-foreground">
                 {t(REPORT_REASON_LABELS[report.reason] ?? "Other")}
               </p>
@@ -193,7 +193,7 @@ export function OperatorConsole() {
       {listings.length ? (
         <ul className="space-y-3">
           {listings.map(item => (
-            <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-card p-4">
+            <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-card p-card">
               <div className="min-w-0">
                 <p className="truncate text-sm font-strong text-foreground">{item.title}</p>
                 <p className="text-xs text-muted-foreground">
@@ -235,7 +235,7 @@ export function OperatorConsole() {
       {appeals.length ? (
         <ul className="space-y-3">
           {appeals.map(item => (
-            <li key={item.id} className="rounded-card border border-border bg-card p-4">
+            <li key={item.id} className="rounded-card border border-border bg-card p-card">
               <p className="truncate text-sm font-strong text-foreground">{item.title}</p>
               <p className="text-xs text-muted-foreground">
                 {t("Listing: {{id}}", { id: item.id })}

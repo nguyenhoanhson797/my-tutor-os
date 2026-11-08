@@ -105,7 +105,7 @@ export function WorkspacePage() {
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-4">
           {!emailVerified ? (
-            <section className="rounded-card border border-warning/40 bg-warning-surface p-4">
+            <section className="rounded-card border border-warning/40 bg-warning-surface p-card">
               <p className="text-sm leading-6 text-warning-foreground">
                 Your email is not verified. Email delivery depends on the configured
                 provider, and local messages go to the mail sink.
@@ -154,7 +154,7 @@ export function WorkspacePage() {
               Retry workspaces
             </Button>
           ) : !rows.length ? (
-            <p className="rounded-card border border-border bg-card p-4 text-sm text-muted-foreground shadow-card">
+            <p className="rounded-card border border-border bg-card p-card text-sm text-muted-foreground shadow-card">
               No workspace memberships are available. Contact your administrator or
               create an organization below.
             </p>
@@ -165,7 +165,7 @@ export function WorkspacePage() {
                 return (
                   <article
                     key={row.id}
-                    className="flex flex-wrap items-center gap-4 rounded-card border border-border bg-card p-4 shadow-card"
+                    className="flex flex-wrap items-center gap-4 rounded-card border border-border bg-card p-card shadow-card"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
@@ -194,7 +194,7 @@ export function WorkspacePage() {
           )}
         </div>
 
-        <section className="h-fit rounded-card border border-border bg-card p-5 shadow-card">
+        <section className="h-fit rounded-card border border-border bg-card p-panel shadow-card">
           <h2 className="text-base font-heading text-foreground">Create an organization</h2>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">
             Keep a team’s courses separate from your personal workspace.

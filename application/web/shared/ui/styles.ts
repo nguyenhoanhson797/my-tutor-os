@@ -4,17 +4,33 @@ import { extendTailwindMerge } from "tailwind-merge";
 const SCALE_STEPS = ["micro", "caption", "xs", "compact", "sm", "base", "lg", "xl", "2xl", "3xl", "4xl"];
 const TYPE_ROLES = ["display", "heading-1", "heading-2", "heading-3", "heading-4", "body", "body-sm", "label", "label-sm"];
 
+const THEME_UTILITIES = {
+  steps: SCALE_STEPS,
+  roles: TYPE_ROLES,
+  weights: ["heading", "strong", "label"],
+  // Names the generated theme adds to Tailwind's spacing, radius and shadow scales.
+  spacing: ["control", "control-sm", "control-lg", "icon", "card", "card-lg", "panel", "page", "stack", "section"],
+  radius: ["chip", "nav", "control", "card", "panel"],
+  shadow: ["control", "control-hover", "control-active", "card", "raised", "popover", "filled", "focus"],
+} as const;
+
 /*
- * The theme's type utilities (size-only steps, roles, theme weights) are not in tailwind-merge's
- * default vocabulary: it reads `text-size-sm` as a text colour and drops it when a later
- * `text-muted-foreground` arrives. Registering them keeps size, role and weight conflicts
- * resolving against each other, and never against a colour or a font family.
+ * The theme's utilities are not in tailwind-merge's default vocabulary. Unregistered, it reads
+ * `text-size-sm` as a text colour and drops it when a later `text-muted-foreground` arrives, and it
+ * keeps both `h-9` and `h-control` instead of letting the later one win. Registering them keeps
+ * size, role, weight, spacing, radius and shadow conflicts resolving against each other, and never
+ * against a colour or a font family.
  */
 const twMerge = extendTailwindMerge({
   extend: {
+    theme: {
+      spacing: [...THEME_UTILITIES.spacing],
+      radius: [...THEME_UTILITIES.radius],
+      shadow: [...THEME_UTILITIES.shadow],
+    },
     classGroups: {
       "font-size": [{ text: [...SCALE_STEPS.map((step) => `size-${step}`), ...SCALE_STEPS, ...TYPE_ROLES] }],
-      "font-weight": [{ font: ["heading", "strong", "label"] }],
+      "font-weight": [{ font: [...THEME_UTILITIES.weights] }],
     },
   },
 });
@@ -24,11 +40,7 @@ export function cn(...values: ClassValue[]) {
 }
 
 /** Utility names the theme adds, exported for the test that keeps them in step with the generator. */
-export const THEME_TYPE_UTILITIES = {
-  steps: SCALE_STEPS,
-  roles: TYPE_ROLES,
-  weights: ["heading", "strong", "label"],
-} as const;
+export const THEME_TYPE_UTILITIES = THEME_UTILITIES;
 
 /*
  * Shape and focus recipes shared by the kit. Each reads the theme's shape and

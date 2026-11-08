@@ -35,7 +35,7 @@ function Section({
   id?: string;
 }) {
   return (
-    <section id={id} className="space-y-3 rounded-card border border-border bg-card p-4">
+    <section id={id} className="space-y-3 rounded-card border border-border bg-card p-card">
       <h2 className="text-sm font-strong text-foreground">{title}</h2>
       {children}
     </section>

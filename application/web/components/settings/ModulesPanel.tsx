@@ -7,7 +7,7 @@ export default function ModulesPanel() {
   const { t } = useTranslation();
   const { modules, error, reload } = useModules();
   return (
-    <section className="my-6 rounded-card border p-5">
+    <section className="my-6 rounded-card border p-panel">
       <h2 className="text-lg font-strong">{t("Modules")}</h2>
       <p className="my-2 text-sm text-muted-foreground">
         {t("Stop MyTutorOS before changing modules. Removing a module keeps your data.")}

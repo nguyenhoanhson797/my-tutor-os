@@ -207,7 +207,7 @@ export function AgentHomePage() {
     return (
       <main className="mx-auto w-full max-w-[var(--layout-content-narrow)]">
         <div role="status" aria-label={t("Loading…")} className="flex flex-col gap-4">
-          <Skeleton className="h-10 w-2/3 rounded-control" />
+          <Skeleton className="h-control-lg w-2/3 rounded-control" />
           <Skeleton className="h-12 w-full rounded-card" />
         </div>
       </main>

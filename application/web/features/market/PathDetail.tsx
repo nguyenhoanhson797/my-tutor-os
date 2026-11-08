@@ -386,7 +386,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
       </div>
 
       <aside className="space-y-4">
-        <section className="rounded-card border border-border bg-card p-4 shadow-card">
+        <section className="rounded-card border border-border bg-card p-card shadow-card">
           <h2 className="text-sm font-strong text-foreground">{t("Path at a glance")}</h2>
           <dl className="mt-3 space-y-2.5 text-sm">
             <div className="flex items-center justify-between gap-3">
@@ -423,7 +423,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
           </dl>
         </section>
 
-        <section className="rounded-card border border-border bg-card p-4 shadow-card">
+        <section className="rounded-card border border-border bg-card p-card shadow-card">
           <h2 className="text-sm font-strong text-foreground">{t("Creator")}</h2>
           <div className="mt-3 flex items-center gap-2.5">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary text-sm font-strong uppercase text-muted-foreground">
@@ -443,7 +443,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
           </div>
         </section>
 
-        <section className="rounded-card border border-border bg-surface-subtle p-4">
+        <section className="rounded-card border border-border bg-surface-subtle p-card">
           <p className="text-sm font-strong text-foreground">{t("How paths work")}</p>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
             {t("Follow a path to keep it in your library. Take its courses in order, at your own pace.")}

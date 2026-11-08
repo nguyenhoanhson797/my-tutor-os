@@ -4,16 +4,14 @@ import Link from "next/link";
 import { BookOpen, ChevronRight, RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { IconChip } from "@/shared/ui";
+import { buttonClass, IconChip } from "@/shared/ui";
 
 import { buildTodayRows, type TodayRowModel } from "./dashboard-model";
 import { PanelEmpty, PanelError, PanelLoading, HomePanel } from "./panel";
 import type { LessonIndex, PanelState, PlanTodayItem } from "./types";
 
-const startClass =
-  "inline-flex h-8 min-w-16 shrink-0 items-center justify-center rounded-control bg-success px-3 text-sm font-strong text-[color:var(--color-success-foreground)] transition hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const startReviewClass =
-  "inline-flex h-8 min-w-16 shrink-0 items-center justify-center rounded-control border border-border bg-card px-3 text-sm font-label text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const startClass = buttonClass({ variant: "success", size: "sm" }, "min-w-16 shrink-0");
+const startReviewClass = buttonClass({ variant: "secondary", size: "sm" }, "min-w-16 shrink-0");
 
 export function TodayPlanList({
   state,

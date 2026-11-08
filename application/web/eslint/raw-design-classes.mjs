@@ -29,6 +29,14 @@ export const RAW_DESIGN_CLASS_PATTERNS = [
   /(?<![\w.-])shadow-(?:\[|\()/,
   new RegExp(`\\b(?:${COLOUR_PREFIX})-(?:${PALETTE})-\\d{2,3}\\b`),
   new RegExp(`\\b(?:${VALUE_PREFIX})-(?:white|black)(?![\\w-])`),
+  // Type: a size comes from the scale (`text-sm`, `text-size-compact`, a role such as
+  // `text-heading-2`) and a weight from the theme (`font-label`, `font-strong`, `font-heading`).
+  /(?<![\w-])text-\[\d+(?:\.\d+)?px\](?![\w-])/,
+  /(?<![\w-])font-(?:medium|semibold|bold|extrabold)(?![\w-])/,
+  // A hand-built control sizes itself with `h-control*`, or comes from `buttonClass`/`fieldClass`;
+  // a fixed `h-9` on a `rounded-control` element ignores the theme's control height.
+  /rounded-control[^"'`]*(?<![\w-])(?:min-)?h-(?:8|9|10|11)(?![\w.[-])/,
+  /(?<![\w-])(?:min-)?h-(?:8|9|10|11)(?![\w.[-])[^"'`]*rounded-control/,
   // Brand as text, class forms: `text-primary`, `text-brand/50`, `text-[var(--primary)]`.
   new RegExp(`(?<![\\w-])text-(?:primary|brand)(?:\\/\\d+)?(?![\\w-])`),
   new RegExp(`(?<![\\w-])text-\\[(?:color:)?var\\(--${BRAND_VAR}\\)\\]`),

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { App, Button, Dropdown, Tooltip, type MenuProps } from "@/shared/ui/antd";
+import { iconButtonClass } from "@/shared/ui";
 import {
   ArrowLeft,
   BookOpen,
@@ -133,13 +134,13 @@ export function StudioShell({
             <Link
               href="/create"
               aria-label={t("Back to studio")}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-muted-foreground hover:bg-muted hover:text-foreground"
+              className={iconButtonClass()}
             >
               <ArrowLeft size={18} aria-hidden />
             </Link>
           </Tooltip>
 
-          <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-control bg-gradient-brand text-brand-foreground shadow-card sm:flex">
+          <span className="hidden h-control w-control shrink-0 items-center justify-center rounded-control bg-gradient-brand text-brand-foreground shadow-card sm:flex">
             <BookOpen size={18} aria-hidden />
           </span>
 

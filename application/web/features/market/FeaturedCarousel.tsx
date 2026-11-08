@@ -179,7 +179,7 @@ export function FeaturedCarousel({
             type="button"
             aria-label={t("Previous featured course")}
             onClick={() => step(-1)}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card/90 text-foreground shadow-card backdrop-blur hover:bg-card"
+            className="inline-flex h-control-sm w-control-sm items-center justify-center rounded-full border border-border bg-card/90 text-foreground shadow-card backdrop-blur hover:bg-card"
           >
             <ChevronLeft size={16} aria-hidden="true" />
           </button>
@@ -187,7 +187,7 @@ export function FeaturedCarousel({
             type="button"
             aria-label={t("Next featured course")}
             onClick={() => step(1)}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card/90 text-foreground shadow-card backdrop-blur hover:bg-card"
+            className="inline-flex h-control-sm w-control-sm items-center justify-center rounded-full border border-border bg-card/90 text-foreground shadow-card backdrop-blur hover:bg-card"
           >
             <ChevronRight size={16} aria-hidden="true" />
           </button>

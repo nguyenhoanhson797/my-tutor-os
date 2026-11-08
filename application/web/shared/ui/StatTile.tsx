@@ -21,7 +21,7 @@ export function StatTile({ icon, iconTone = "info", value, label, delta, deltaDi
   return (
     <div
       className={cn(
-        "flex items-center gap-3.5 rounded-card border border-border bg-card p-5 shadow-card",
+        "flex items-center gap-3.5 rounded-card border border-border bg-card p-panel shadow-card",
         className,
       )}
       {...props}

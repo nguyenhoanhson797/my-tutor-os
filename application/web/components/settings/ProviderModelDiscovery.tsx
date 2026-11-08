@@ -1,5 +1,6 @@
 "use client";
 
+import { buttonClass } from "@/shared/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import { CheckCircle2, Loader2, PlugZap } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -111,7 +112,7 @@ function DiscoveryForm({
           type="button"
           disabled={running || !input.base_url.trim()}
           onClick={() => void testConnection()}
-          className="inline-flex min-h-9 items-center gap-2 rounded-control border border-border px-3 text-sm hover:bg-muted disabled:opacity-50"
+          className={buttonClass({ variant: "secondary" }, "px-3")}
         >
           {running ? (
             <Loader2 size={15} className="animate-spin" />

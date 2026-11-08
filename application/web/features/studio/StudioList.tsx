@@ -139,7 +139,7 @@ export function StudioList({ agentAvailable = false }: StudioListProps) {
             <Link
               key={course.id}
               href={`/create/courses/${course.id}/builder`}
-              className="group rounded-card border border-border bg-card p-4 shadow-card transition hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="group rounded-card border border-border bg-card p-card shadow-card transition hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <div className="flex items-start gap-3">
                 <IconChip tone="info" size="sm">

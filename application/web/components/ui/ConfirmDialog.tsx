@@ -64,7 +64,7 @@ export function ConfirmDialog({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-panel border border-border bg-card p-5 shadow-popover"
+        className="w-full max-w-sm rounded-panel border border-border bg-card p-panel shadow-popover"
       >
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-base font-strong text-foreground">

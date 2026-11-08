@@ -156,6 +156,17 @@ describe("raw design patterns: tricky strings", () => {
     "#1a2b3c",
     "rgba(0, 0, 0, 0.5)",
     "text-slate-500",
+    // arbitrary pixel font sizes and fixed weights
+    "text-[13px]",
+    "md:text-[12.5px]",
+    "font-medium",
+    "hover:font-semibold",
+    "font-bold",
+    "font-extrabold",
+    // a fixed height on a hand-built control
+    "inline-flex h-9 items-center rounded-control px-4",
+    "rounded-control min-h-10 w-full",
+    "h-8 w-full rounded-control",
   ];
 
   const MUST_NOT_MATCH = [
@@ -189,6 +200,20 @@ describe("raw design patterns: tricky strings", () => {
     "background-color: var(--primary);",
     "bg-blackout",
     "text-whiteboard",
+    // type steps, roles, theme weights, em-relative sizes and token control sizes
+    "text-sm",
+    "text-size-compact",
+    "text-heading-2",
+    "text-[0.8em]",
+    "font-label",
+    "font-strong",
+    "font-heading",
+    "font-normal",
+    "font-mono",
+    "inline-flex h-control items-center rounded-control px-4",
+    "rounded-control min-h-control-sm",
+    "flex h-10 w-10 items-center justify-center rounded-full",
+    "h-9 w-9 shrink-0",
     // property access and identifiers that contain the words
     "shape.shadow.control.map((layer) => layer)",
     'data-testid="shadow-root"',

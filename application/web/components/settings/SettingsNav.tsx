@@ -100,7 +100,7 @@ export default function SettingsNav({ onNavigate }: { onNavigate?: () => void })
                         onClick={onNavigate}
                         aria-current={active ? 'page' : undefined}
                         data-tour={`tour-nav-${page.key}`}
-                        className={`flex min-h-9 items-center gap-2 rounded-control px-2.5 py-2 text-size-compact outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${active ? 'bg-accent font-label text-foreground' : 'text-foreground hover:bg-accent/60'}`}
+                        className={`flex min-h-control items-center gap-2 rounded-control px-2.5 py-2 text-size-compact outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${active ? 'bg-accent font-label text-foreground' : 'text-foreground hover:bg-accent/60'}`}
                       >
                         <Icon size={15} strokeWidth={1.8} className="shrink-0" />
                         <span>

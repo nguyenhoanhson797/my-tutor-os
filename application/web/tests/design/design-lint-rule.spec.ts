@@ -7,7 +7,7 @@ import designPlugin from "@/eslint/design-plugin.mjs";
 const linter = new Linter({ configType: "flat" });
 const RULE = "design/no-raw-design-classes";
 const MESSAGE =
-  "Use theme-owned names (rounded-chip|control|card|panel, shadow-control|card|raised|popover, role colours). See DESIGN_SYSTEM.md.";
+  "Use theme-owned names (rounded-chip|control|card|panel, shadow-control|card|raised|popover, role colours, type steps text-size-*|roles, weights font-label|strong|heading, h-control*). See DESIGN_SYSTEM.md.";
 
 function lint(code: string) {
   return linter.verify(
@@ -36,6 +36,15 @@ describe("design/no-raw-design-classes: violations", () => {
     const messages = lint('export const A = () => <div className="rounded-lg bg-slate-100" />;');
     expect(messages.map(message => message.message)).toEqual([MESSAGE, MESSAGE]);
     expect(messages.every(message => message.severity === 2)).toBe(true);
+  });
+
+  it("reports an arbitrary pixel font size, a fixed weight and a fixed control height", () => {
+    expect(rawErrors('export const A = () => <p className="text-[13px]" />;')).toHaveLength(1);
+    expect(rawErrors('export const A = () => <p className="font-semibold" />;')).toHaveLength(1);
+    expect(rawErrors('export const A = () => <a className="inline-flex h-9 rounded-control px-4" />;')).toHaveLength(1);
+    expect(
+      rawErrors('export const A = () => <a className="text-size-compact font-label h-control rounded-control" />;'),
+    ).toHaveLength(0);
   });
 
   it("reports the exact configured message text", () => {

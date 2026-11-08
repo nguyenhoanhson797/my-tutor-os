@@ -4,6 +4,7 @@
 @layer preflight, antd;
 @import "../shared/design/generated/tokens.css";
 @import "../shared/ui/antd-overrides.css";
+@import "../shared/ui/control-chrome.css";
 
 @layer preflight {
 /*

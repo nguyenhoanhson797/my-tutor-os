@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowRight, Sparkles, Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { Badge, Card, CoverArt } from "@/shared/ui";
+import { Badge, buttonClass, Card, CoverArt } from "@/shared/ui";
 import type { AccessibleCourse } from "@/features/platform/explore/access";
 
 import { buildRecommendationCards } from "./dashboard-model";
@@ -107,7 +107,7 @@ export function RecommendationGrid({
                   <div className="mt-auto pt-3">
                     <Link
                       href={item.href}
-                      className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-control border border-border bg-card px-3 text-sm font-strong text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className={buttonClass({ variant: "secondary" }, "w-full")}
                     >
                       {item.kind === "course" ? t("View course") : t("Open")}
                       <ArrowRight size={15} aria-hidden="true" />
