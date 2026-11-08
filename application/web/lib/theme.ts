@@ -130,14 +130,20 @@ export function normalizeColorMode(value: unknown): ColorMode {
   return value === "dark" || value === "system" ? value : DEFAULT_COLOR_MODE;
 }
 
+/** The stored colour mode, or null when the browser has none (or an unknown value). */
+export function readStoredColorMode(): ColorMode | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = browserStorage.readRaw("local", COLOR_MODE_STORAGE_KEY);
+    return raw === "light" || raw === "dark" || raw === "system" ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The stored colour mode. Defaults to light when absent or unknown. */
 export function getStoredColorMode(): ColorMode {
-  if (typeof window === "undefined") return DEFAULT_COLOR_MODE;
-  try {
-    return normalizeColorMode(browserStorage.readRaw("local", COLOR_MODE_STORAGE_KEY));
-  } catch {
-    return DEFAULT_COLOR_MODE;
-  }
+  return readStoredColorMode() ?? DEFAULT_COLOR_MODE;
 }
 
 function saveColorModeToStorage(mode: ColorMode): boolean {

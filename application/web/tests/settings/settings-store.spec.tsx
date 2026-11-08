@@ -254,3 +254,23 @@ it("applying a restored ui draft without color_mode keeps the browser's current 
   expect(document.documentElement.dataset.mode).toBe("dark");
   expect(settings.colorMode).toBe("dark");
 });
+
+it("a browser's stored colour mode wins over the backend default for an account that never saved one", async () => {
+  localStorage.setItem("mytutoros-color-mode", "dark");
+  // The backend answers its default light for an account that never saved a mode.
+  loadedUi = { theme: "pop", language: "en", response_language: "en", color_mode: "light" };
+  await mount();
+  expect(settings.colorMode).toBe("dark");
+
+  await act(async () => {
+    await settings.updateLanguage("zh");
+  });
+  await act(async () => {
+    await settings.applyCatalog();
+  });
+
+  const [ui] = uiPutBodies();
+  expect(ui.color_mode).toBe("dark");
+  expect(localStorage.getItem("mytutoros-color-mode")).toBe("dark");
+  expect(document.documentElement.dataset.mode).toBe("dark");
+});

@@ -34,6 +34,7 @@ import {
   isProductMode,
   normalizeColorMode,
   normalizeTheme,
+  readStoredColorMode,
   setColorMode as applyColorModePreference,
   setTheme as applyThemePreference,
   type ColorMode,
@@ -787,7 +788,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         setCatalogEditable(false);
       }
       setTheme(normalizeTheme(payload.ui.theme));
-      setColorMode(normalizeColorMode(payload.ui.color_mode));
+      // The browser applies its stored mode at boot, so it is the mode the page
+      // shows. The backend answers light for an account that never saved one; that
+      // default must not overwrite the browser's mode (a later save would write it back).
+      setColorMode(readStoredColorMode() ?? normalizeColorMode(payload.ui.color_mode));
       setLanguage(payload.ui.language);
       const loadedResponseLanguage =
         payload.ui.response_language ?? payload.ui.language;
