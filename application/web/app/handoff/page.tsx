@@ -50,16 +50,16 @@ function HandoffPageContent() {
   }, [finish, searchParams]);
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[var(--background)] px-4">
-      <div className="w-full max-w-sm rounded-2xl border border-[var(--border)] bg-[var(--card)] p-7 shadow-sm">
+    <main className="flex min-h-screen items-center justify-center bg-canvas px-4">
+      <div className="w-full max-w-sm rounded-panel border border-border bg-card p-7 shadow-card">
         <div className="flex items-center gap-2.5">
-          <KeyRound size={18} className="text-[var(--primary)]" />
-          <h1 className="text-lg font-semibold text-[var(--foreground)]">
+          <KeyRound size={18} className="text-brand-text" />
+          <h1 className="text-lg font-semibold text-foreground">
             {t("Public device sign-in")}
           </h1>
         </div>
         {status === "working" ? (
-          <p className="mt-4 text-sm text-[var(--muted-foreground)]">
+          <p className="mt-4 text-sm text-muted-foreground">
             {t("Completing sign-in…")}
           </p>
         ) : (
@@ -72,7 +72,7 @@ function HandoffPageContent() {
           >
             <label
               htmlFor="handoff-code"
-              className="block text-sm font-medium text-[var(--foreground)]"
+              className="block text-sm font-medium text-foreground"
             >
               {t("Pairing code")}
             </label>
@@ -82,18 +82,18 @@ function HandoffPageContent() {
               onChange={(event) => setManualCode(event.target.value)}
               autoComplete="one-time-code"
               spellCheck={false}
-              className="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 font-mono text-sm text-[var(--foreground)] outline-none focus:ring-2 focus:ring-ring"
+              className="w-full rounded-control border border-border bg-canvas px-3 py-2 font-mono text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
             />
             <button
               type="submit"
-              className="w-full rounded-lg bg-[var(--primary)] px-3.5 py-2 text-sm font-medium text-[var(--primary-foreground)] transition-opacity hover:opacity-90"
+              className="w-full rounded-control bg-primary px-3.5 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
             >
               {t("Continue")}
             </button>
           </form>
         )}
         {status === "error" && (
-          <p className="mt-4 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400">
+          <p className="mt-4 rounded-control bg-destructive-surface px-3 py-2 text-sm text-destructive-soft-foreground">
             {error}
           </p>
         )}

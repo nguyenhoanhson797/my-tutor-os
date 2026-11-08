@@ -110,7 +110,7 @@ export default function RootLayout({
         <ThemeScript />
       </head>
       <body
-        className="font-sans bg-[var(--background)] text-[var(--foreground)]"
+        className="font-sans bg-canvas text-foreground"
         suppressHydrationWarning
       >
         <AppShellProvider>

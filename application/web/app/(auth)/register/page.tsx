@@ -59,14 +59,14 @@ export default function RegisterPage() {
         <h1 className="flex justify-center">
           <BrandLogo variant="full" height={48} label="MyTutorOS" />
         </h1>
-        <p className="mt-1 text-sm text-[var(--muted-foreground)]">
+        <p className="mt-1 text-sm text-muted-foreground">
           {t("Create your account")}
         </p>
       </div>
 
       {/* First-user notice */}
       {!checkingFirst && isFirst && (
-        <div className="mb-4 rounded-lg border border-blue-500/30 bg-blue-500/10 px-4 py-3 text-sm text-blue-600 dark:text-blue-400">
+        <div className="mb-4 rounded-control border border-info/30 bg-info-surface px-4 py-3 text-sm text-info-foreground">
           <strong>{t("First user:")}</strong>{" "}
           {t(
             "You will be granted admin privileges and can manage other users from the admin dashboard.",
@@ -75,13 +75,13 @@ export default function RegisterPage() {
       )}
 
       {/* Card */}
-      <div className="bg-[var(--card)] border border-[var(--border)] rounded-2xl shadow-sm px-8 py-8">
+      <div className="bg-card border border-border rounded-panel shadow-card px-8 py-8">
         <form onSubmit={handleSubmit} className="space-y-5">
           {/* Email or username */}
           <div>
             <label
               htmlFor="username"
-              className="block text-sm font-medium text-[var(--foreground)] mb-1.5"
+              className="block text-sm font-medium text-foreground mb-1.5"
             >
               {t("Email or username")}
             </label>
@@ -92,9 +92,9 @@ export default function RegisterPage() {
               required
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-lg border border-[var(--border)]
-                         bg-[var(--background)] text-[var(--foreground)]
-                         placeholder:text-[var(--muted-foreground)]
+              className="w-full px-3.5 py-2.5 rounded-control border border-border
+                         bg-canvas text-foreground
+                         placeholder:text-muted-foreground
                          focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent
                          transition-shadow text-sm"
               placeholder="you@example.com"
@@ -105,7 +105,7 @@ export default function RegisterPage() {
           <div>
             <label
               htmlFor="password"
-              className="block text-sm font-medium text-[var(--foreground)] mb-1.5"
+              className="block text-sm font-medium text-foreground mb-1.5"
             >
               {t("Password")}
             </label>
@@ -116,14 +116,14 @@ export default function RegisterPage() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-lg border border-[var(--border)]
-                         bg-[var(--background)] text-[var(--foreground)]
-                         placeholder:text-[var(--muted-foreground)]
+              className="w-full px-3.5 py-2.5 rounded-control border border-border
+                         bg-canvas text-foreground
+                         placeholder:text-muted-foreground
                          focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent
                          transition-shadow text-sm"
               placeholder="••••••••"
             />
-            <p className="mt-1 text-xs text-[var(--muted-foreground)]">
+            <p className="mt-1 text-xs text-muted-foreground">
               {t("At least 8 characters")}
             </p>
           </div>
@@ -132,7 +132,7 @@ export default function RegisterPage() {
           <div>
             <label
               htmlFor="confirmPassword"
-              className="block text-sm font-medium text-[var(--foreground)] mb-1.5"
+              className="block text-sm font-medium text-foreground mb-1.5"
             >
               {t("Confirm password")}
             </label>
@@ -143,9 +143,9 @@ export default function RegisterPage() {
               required
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-lg border border-[var(--border)]
-                         bg-[var(--background)] text-[var(--foreground)]
-                         placeholder:text-[var(--muted-foreground)]
+              className="w-full px-3.5 py-2.5 rounded-control border border-border
+                         bg-canvas text-foreground
+                         placeholder:text-muted-foreground
                          focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent
                          transition-shadow text-sm"
               placeholder="••••••••"
@@ -154,7 +154,7 @@ export default function RegisterPage() {
 
           {/* Error message */}
           {error && (
-            <p className="text-sm text-red-500 bg-red-500/10 rounded-lg px-3 py-2">
+            <p className="text-sm text-destructive-soft-foreground bg-destructive-surface rounded-control px-3 py-2">
               {error}
             </p>
           )}
@@ -163,8 +163,8 @@ export default function RegisterPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 px-4 rounded-lg font-medium text-sm
-                       bg-[var(--primary)] text-[var(--primary-foreground)]
+            className="w-full py-2.5 px-4 rounded-control font-medium text-sm
+                       bg-primary text-primary-foreground
                        hover:opacity-90 active:opacity-80
                        disabled:opacity-50 disabled:cursor-not-allowed
                        transition-opacity"
@@ -174,17 +174,17 @@ export default function RegisterPage() {
         </form>
       </div>
 
-      <p className="mt-6 text-center text-sm text-[var(--muted-foreground)]">
+      <p className="mt-6 text-center text-sm text-muted-foreground">
         {t("Already have an account?")}{" "}
         <Link
           href="/login"
-          className="text-[var(--primary)] hover:underline font-medium"
+          className="text-brand-text hover:underline font-medium"
         >
           {t("Sign in")}
         </Link>
       </p>
 
-      <p className="mt-3 text-center text-xs text-[var(--muted-foreground)]">
+      <p className="mt-3 text-center text-xs text-muted-foreground">
         {t("MyTutorOS · Agent-Native Learning")}
       </p>
     </div>

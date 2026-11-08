@@ -296,41 +296,41 @@ export default function AdminUsersPage() {
     );
 
   return (
-    <div className="h-screen overflow-y-auto bg-[var(--background)] px-4 py-10 [scrollbar-gutter:stable]">
+    <div className="h-screen overflow-y-auto bg-canvas px-4 py-10 [scrollbar-gutter:stable]">
       <div className="mx-auto max-w-3xl">
         {/* Header */}
         <div className="mb-8">
           <Link
             href="/"
-            className="mb-4 inline-flex items-center gap-1.5 text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
+            className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
           >
             <ArrowLeft size={16} />
             {t("Back")}
           </Link>
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h1 className="font-sans text-xl font-semibold text-[var(--foreground)]">
+              <h1 className="font-sans text-xl font-semibold text-foreground">
                 {t("User Management")}
               </h1>
-              <p className="mt-0.5 text-sm text-[var(--muted-foreground)]">
+              <p className="mt-0.5 text-sm text-muted-foreground">
                 {t("Manage registered accounts")}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <button
                 onClick={openCreateDialog}
-                className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm
-                           border border-[var(--border)] text-[var(--foreground)]
-                           hover:bg-[var(--card)] transition-colors"
+                className="flex items-center gap-1.5 rounded-control px-3 py-1.5 text-sm
+                           border border-border text-foreground
+                           hover:bg-card transition-colors"
               >
                 <UserPlus size={14} />
                 {t("Add user")}
               </button>
               <button
                 onClick={openImportDialog}
-                className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm
-                           border border-[var(--border)] text-[var(--foreground)]
-                           hover:bg-[var(--card)] transition-colors"
+                className="flex items-center gap-1.5 rounded-control px-3 py-1.5 text-sm
+                           border border-border text-foreground
+                           hover:bg-card transition-colors"
               >
                 <Upload size={14} />
                 {t("Import users")}
@@ -338,9 +338,9 @@ export default function AdminUsersPage() {
               <button
                 onClick={load}
                 disabled={loading}
-                className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm
-                           border border-[var(--border)] text-[var(--muted-foreground)]
-                           hover:text-[var(--foreground)] hover:bg-[var(--card)]
+                className="flex items-center gap-1.5 rounded-control px-3 py-1.5 text-sm
+                           border border-border text-muted-foreground
+                           hover:text-foreground hover:bg-card
                            disabled:opacity-50 transition-colors"
               >
                 <RefreshCw
@@ -354,7 +354,7 @@ export default function AdminUsersPage() {
         </div>
 
         {actionError && (
-          <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400">
+          <div className="mb-4 rounded-control border border-destructive/30 bg-destructive-surface px-4 py-3 text-sm text-destructive-soft-foreground">
             {actionError}
           </div>
         )}
@@ -364,7 +364,7 @@ export default function AdminUsersPage() {
             <div className="relative flex-1">
               <Search
                 size={14}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)]"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
               />
               <input
                 type="search"
@@ -372,12 +372,12 @@ export default function AdminUsersPage() {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t("Search users…")}
                 aria-label={t("Search users")}
-                className="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] py-2 pl-9 pr-3 text-sm
-                           text-[var(--foreground)] placeholder:text-[var(--muted-foreground)]/70
-                           outline-none focus:border-[var(--ring)] transition-colors"
+                className="w-full rounded-control border border-border bg-card py-2 pl-9 pr-3 text-sm
+                           text-foreground placeholder:text-muted-foreground/70
+                           outline-none focus:border-ring transition-colors"
               />
             </div>
-            <span className="shrink-0 text-xs text-[var(--muted-foreground)]">
+            <span className="shrink-0 text-xs text-muted-foreground">
               {normalizedQuery
                 ? t("{{filtered}} of {{total}}", {
                     filtered: filteredUsers.length,
@@ -391,20 +391,20 @@ export default function AdminUsersPage() {
         )}
 
         {!loading && !error && selectedUsernames.length > 0 && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--card)] px-4 py-3">
-            <span className="text-sm text-[var(--muted-foreground)]">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-control border border-border bg-card px-4 py-3">
+            <span className="text-sm text-muted-foreground">
               {t("{{count}} users selected", { count: selectedUsernames.length })}
             </span>
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setSelectedUsernames([])}
-                className="rounded-lg px-3 py-1.5 text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
+                className="rounded-control px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
               >
                 {t("Clear selection")}
               </button>
               <button
                 onClick={() => setShowBatchDeleteConfirm(true)}
-                className="flex items-center gap-1.5 rounded-lg border border-red-500/40 px-3 py-1.5 text-sm text-red-600 hover:bg-red-500/10 transition-colors dark:text-red-400"
+                className="flex items-center gap-1.5 rounded-control border border-destructive/40 px-3 py-1.5 text-sm text-destructive-soft-foreground hover:bg-destructive-surface transition-colors"
               >
                 <Trash2 size={14} />
                 {t("Delete selected")}
@@ -413,25 +413,25 @@ export default function AdminUsersPage() {
           </div>
         )}
 
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] overflow-hidden shadow-sm">
+        <div className="rounded-card border border-border bg-card overflow-hidden shadow-card">
           {loading ? (
-            <div className="divide-y divide-[var(--border)]" aria-hidden>
+            <div className="divide-y divide-border" aria-hidden>
               {[0, 1, 2].map((row) => (
                 <div
                   key={row}
                   className="flex animate-pulse items-center gap-3 px-5 py-4"
                 >
-                  <div className="h-8 w-8 rounded-full bg-[var(--muted)]/60" />
+                  <div className="h-8 w-8 rounded-full bg-muted/60" />
                   <div className="flex-1 space-y-2">
-                    <div className="h-3 w-36 rounded bg-[var(--muted)]/60" />
-                    <div className="h-2.5 w-24 rounded bg-[var(--muted)]/40" />
+                    <div className="h-3 w-36 rounded-control bg-muted/60" />
+                    <div className="h-2.5 w-24 rounded-control bg-muted/40" />
                   </div>
-                  <div className="h-5 w-16 rounded-full bg-[var(--muted)]/40" />
+                  <div className="h-5 w-16 rounded-full bg-muted/40" />
                 </div>
               ))}
             </div>
           ) : error ? (
-            <div className="flex items-center justify-center py-16 text-red-500 text-sm">
+            <div className="flex items-center justify-center py-16 text-destructive text-sm">
               {error}
             </div>
           ) : users.length === 0 ? (
@@ -439,19 +439,19 @@ export default function AdminUsersPage() {
               <Users
                 size={28}
                 strokeWidth={1.5}
-                className="text-[var(--muted-foreground)]/50"
+                className="text-muted-foreground/50"
               />
-              <p className="mt-3 text-sm font-medium text-[var(--foreground)]">
+              <p className="mt-3 text-sm font-medium text-foreground">
                 {t("No users yet")}
               </p>
-              <p className="mt-1 text-sm text-[var(--muted-foreground)]">
+              <p className="mt-1 text-sm text-muted-foreground">
                 {t("Accounts you create will appear here.")}
               </p>
               <button
                 onClick={openCreateDialog}
-                className="mt-4 flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm
-                           border border-[var(--border)] text-[var(--foreground)]
-                           hover:bg-[var(--background)]/60 transition-colors"
+                className="mt-4 flex items-center gap-1.5 rounded-control px-3 py-1.5 text-sm
+                           border border-border text-foreground
+                           hover:bg-canvas/60 transition-colors"
               >
                 <UserPlus size={14} />
                 {t("Add user")}
@@ -462,16 +462,16 @@ export default function AdminUsersPage() {
               <Search
                 size={28}
                 strokeWidth={1.5}
-                className="text-[var(--muted-foreground)]/50"
+                className="text-muted-foreground/50"
               />
-              <p className="mt-3 text-sm font-medium text-[var(--foreground)]">
+              <p className="mt-3 text-sm font-medium text-foreground">
                 {t("No users match “{{query}}”", { query: query.trim() })}
               </p>
               <button
                 onClick={() => setQuery("")}
-                className="mt-4 rounded-lg px-3 py-1.5 text-sm border border-[var(--border)]
-                           text-[var(--muted-foreground)] hover:text-[var(--foreground)]
-                           hover:bg-[var(--background)]/60 transition-colors"
+                className="mt-4 rounded-control px-3 py-1.5 text-sm border border-border
+                           text-muted-foreground hover:text-foreground
+                           hover:bg-canvas/60 transition-colors"
               >
                 {t("Clear search")}
               </button>
@@ -479,7 +479,7 @@ export default function AdminUsersPage() {
           ) : (
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-[var(--border)] text-left text-xs text-[var(--muted-foreground)] uppercase tracking-wider">
+                <tr className="border-b border-border text-left text-xs text-muted-foreground uppercase tracking-wider">
                   <th className="w-12 px-5 py-3">
                     <input
                       type="checkbox"
@@ -501,7 +501,7 @@ export default function AdminUsersPage() {
                         );
                       }}
                       aria-label={t("Select displayed users")}
-                      className="h-4 w-4 rounded border-[var(--border)] accent-[var(--foreground)]"
+                      className="h-4 w-4 rounded-control border-border accent-foreground"
                     />
                   </th>
                   <th className="px-5 py-3 font-medium">{t("Username")}</th>
@@ -512,14 +512,14 @@ export default function AdminUsersPage() {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--border)]">
+              <tbody className="divide-y divide-border">
                 {filteredUsers.map((user) => {
                   const isSelf = user.username === currentUser;
                   const isAdmin = user.role === "admin";
                   const canManageAssignments = !isAdmin && Boolean(user.id);
                   return (
                     <Fragment key={user.username}>
-                      <tr className="group hover:bg-[var(--background)]/50 transition-colors">
+                      <tr className="group hover:bg-canvas/50 transition-colors">
                         <td className="px-5 py-3.5">
                           <input
                             type="checkbox"
@@ -529,7 +529,7 @@ export default function AdminUsersPage() {
                             aria-label={t("Select {{username}}", {
                               username: user.username,
                             })}
-                            className="h-4 w-4 rounded border-[var(--border)] accent-[var(--foreground)] disabled:opacity-30"
+                            className="h-4 w-4 rounded-control border-border accent-foreground disabled:opacity-30"
                           />
                         </td>
                         <td className="px-5 py-3">
@@ -541,10 +541,10 @@ export default function AdminUsersPage() {
                               role={user.role}
                               size={32}
                             />
-                            <span className="min-w-0 truncate font-medium text-[var(--foreground)]">
+                            <span className="min-w-0 truncate font-medium text-foreground">
                               {user.username}
                               {isSelf && (
-                                <span className="ml-2 text-xs font-normal text-[var(--muted-foreground)]">
+                                <span className="ml-2 text-xs font-normal text-muted-foreground">
                                   {t("(you)")}
                                 </span>
                               )}
@@ -556,8 +556,8 @@ export default function AdminUsersPage() {
                             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium
                             ${
                               isAdmin
-                                ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                                : "bg-[var(--muted)]/50 text-[var(--muted-foreground)]"
+                                ? "bg-warning-surface text-warning-foreground"
+                                : "bg-muted/50 text-muted-foreground"
                             }`}
                           >
                             {isAdmin && (
@@ -566,7 +566,7 @@ export default function AdminUsersPage() {
                             {t(accountRoleLabelKey(user.role))}
                           </span>
                           {!isAdmin && user.preset && (
-                            <span className="mt-1 block text-[11px] text-[var(--muted-foreground)]">
+                            <span className="mt-1 block text-[11px] text-muted-foreground">
                               {t("Preset: {{preset}}", {
                                 preset: t(
                                   user.preset === "learner"
@@ -579,7 +579,7 @@ export default function AdminUsersPage() {
                             </span>
                           )}
                         </td>
-                        <td className="px-5 py-3.5 text-[var(--muted-foreground)]">
+                        <td className="px-5 py-3.5 text-muted-foreground">
                           {formatDate(user.created_at, lang)}
                         </td>
                         <td className="px-5 py-3.5">
@@ -593,8 +593,8 @@ export default function AdminUsersPage() {
                                     )
                                   }
                                   aria-label={t("Manage assignments")}
-                                  className="rounded-lg p-1.5 text-[var(--muted-foreground)]
-                                           hover:bg-[var(--background)] hover:text-[var(--foreground)]
+                                  className="rounded-control p-1.5 text-muted-foreground
+                                           hover:bg-canvas hover:text-foreground
                                            transition-colors"
                                 >
                                   <SlidersHorizontal size={15} />
@@ -623,8 +623,8 @@ export default function AdminUsersPage() {
                                       ? t("Demote to user")
                                       : t("Promote to admin")
                                 }
-                                className="rounded-lg p-1.5 text-[var(--muted-foreground)]
-                                         hover:bg-[var(--background)] hover:text-[var(--foreground)]
+                                className="rounded-control p-1.5 text-muted-foreground
+                                         hover:bg-canvas hover:text-foreground
                                          disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                               >
                                 {user.role === "admin" ? (
@@ -653,8 +653,8 @@ export default function AdminUsersPage() {
                                         username: user.username,
                                       })
                                 }
-                                className="rounded-lg p-1.5 text-[var(--muted-foreground)]
-                                         hover:bg-red-500/10 hover:text-red-500
+                                className="rounded-control p-1.5 text-muted-foreground
+                                         hover:bg-destructive-surface hover:text-destructive-soft-foreground
                                          disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                               >
                                 <Trash2 size={15} />
@@ -695,7 +695,7 @@ export default function AdminUsersPage() {
           )}
         </div>
 
-        <p className="mt-8 text-center text-xs text-[var(--muted-foreground)]">
+        <p className="mt-8 text-center text-xs text-muted-foreground">
           {t("MyTutorOS Admin · User Management")}
         </p>
       </div>
@@ -730,7 +730,7 @@ export default function AdminUsersPage() {
       >
         {confirmTarget && (
           <>
-            <div className="flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--background)]/50 px-3 py-2.5">
+            <div className="flex items-center gap-3 rounded-card border border-border bg-canvas/50 px-3 py-2.5">
               <UserAvatar
                 username={confirmTarget.user.username}
                 userId={confirmTarget.user.id}
@@ -739,10 +739,10 @@ export default function AdminUsersPage() {
                 size={32}
               />
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-[var(--foreground)]">
+                <p className="truncate text-sm font-medium text-foreground">
                   {confirmTarget.user.username}
                 </p>
-                <p className="text-xs text-[var(--muted-foreground)]">
+                <p className="text-xs text-muted-foreground">
                   {t("{{role}} · joined {{date}}", {
                     role: t(accountRoleLabelKey(confirmTarget.user.role)),
                     date: formatDate(confirmTarget.user.created_at, lang),
@@ -783,7 +783,7 @@ export default function AdminUsersPage() {
             { count: selectedUsernames.length },
           )}
         </p>
-        <ul className="mt-3 max-h-40 space-y-1 overflow-y-auto text-sm text-[var(--muted-foreground)]">
+        <ul className="mt-3 max-h-40 space-y-1 overflow-y-auto text-sm text-muted-foreground">
           {selectedUsernames.map((username) => (
             <li key={username} className="truncate">
               {username}
@@ -802,24 +802,24 @@ export default function AdminUsersPage() {
           <form
             onClick={(e) => e.stopPropagation()}
             onSubmit={handleCreateSubmit}
-            className="w-full max-w-sm rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-xl"
+            className="w-full max-w-sm rounded-panel border border-border bg-card p-5 shadow-popover"
           >
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-[var(--foreground)]">
+              <h2 className="text-base font-semibold text-foreground">
                 {t("Add user")}
               </h2>
               <button
                 type="button"
                 onClick={closeCreateDialog}
                 disabled={createSubmitting}
-                className="rounded-md p-1 text-[var(--muted-foreground)] hover:bg-[var(--background)] hover:text-[var(--foreground)] disabled:opacity-40"
+                className="rounded-control p-1 text-muted-foreground hover:bg-canvas hover:text-foreground disabled:opacity-40"
                 aria-label={t("Close")}
               >
                 <X size={16} />
               </button>
             </div>
 
-            <label className="mb-3 block text-xs text-[var(--muted-foreground)]">
+            <label className="mb-3 block text-xs text-muted-foreground">
               {t("Username (or email)")}
               <input
                 type="text"
@@ -828,11 +828,11 @@ export default function AdminUsersPage() {
                 disabled={createSubmitting}
                 autoComplete="off"
                 autoFocus
-                className="mt-1 w-full rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-sm text-[var(--foreground)] outline-none focus:border-[var(--ring)]"
+                className="mt-1 w-full rounded-control border border-border bg-transparent px-3 py-2 text-sm text-foreground outline-none focus:border-ring"
               />
             </label>
 
-            <label className="mb-4 block text-xs text-[var(--muted-foreground)]">
+            <label className="mb-4 block text-xs text-muted-foreground">
               {t("Password (≥ 8 chars)")}
               <input
                 type="password"
@@ -840,16 +840,16 @@ export default function AdminUsersPage() {
                 onChange={(e) => setCreatePassword(e.target.value)}
                 disabled={createSubmitting}
                 autoComplete="new-password"
-                className="mt-1 w-full rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-sm text-[var(--foreground)] outline-none focus:border-[var(--ring)]"
+                className="mt-1 w-full rounded-control border border-border bg-transparent px-3 py-2 text-sm text-foreground outline-none focus:border-ring"
               />
             </label>
 
             <fieldset className="mb-4">
-              <legend className="mb-1.5 block text-xs text-[var(--muted-foreground)]">
+              <legend className="mb-1.5 block text-xs text-muted-foreground">
                 {t("Account preset")}
               </legend>
               <div
-                className="grid grid-cols-3 gap-1 rounded-lg bg-[var(--muted)]/50 p-1"
+                className="grid grid-cols-3 gap-1 rounded-control bg-muted/50 p-1"
                 role="group"
                 aria-label={t("Account preset")}
               >
@@ -860,10 +860,10 @@ export default function AdminUsersPage() {
                     disabled={createSubmitting}
                     aria-pressed={createPreset === preset}
                     onClick={() => setCreatePreset(preset)}
-                    className={`rounded-md px-2 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                    className={`rounded-control px-2 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                       createPreset === preset
-                        ? "bg-[var(--card)] text-[var(--foreground)] shadow-sm"
-                        : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                        ? "bg-card text-foreground shadow-card"
+                        : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     {t(
@@ -876,7 +876,7 @@ export default function AdminUsersPage() {
                   </button>
                 ))}
               </div>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--muted-foreground)]">
+              <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
                 {createPreset === "learner"
                   ? t(
                       "Chat and Immersive Reading only, with uploads and tools disabled until assigned.",
@@ -892,7 +892,7 @@ export default function AdminUsersPage() {
             </fieldset>
 
             {createError && (
-              <p className="mb-3 text-xs text-red-500">{createError}</p>
+              <p className="mb-3 text-xs text-destructive">{createError}</p>
             )}
 
             <div className="flex items-center justify-end gap-2">
@@ -900,14 +900,14 @@ export default function AdminUsersPage() {
                 type="button"
                 onClick={closeCreateDialog}
                 disabled={createSubmitting}
-                className="rounded-lg px-3 py-1.5 text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] disabled:opacity-40"
+                className="rounded-control px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground disabled:opacity-40"
               >
                 {t("Cancel")}
               </button>
               <button
                 type="submit"
                 disabled={createSubmitting}
-                className="rounded-lg bg-[var(--foreground)] px-3 py-1.5 text-sm font-medium text-[var(--background)] hover:opacity-90 disabled:opacity-40"
+                className="rounded-control bg-ink px-3 py-1.5 text-sm font-medium text-ink-foreground hover:opacity-90 disabled:opacity-40"
               >
                 {createSubmitting ? t("Creating…") : t("Create")}
               </button>
@@ -926,24 +926,24 @@ export default function AdminUsersPage() {
           <form
             onClick={(e) => e.stopPropagation()}
             onSubmit={handleImportSubmit}
-            className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-xl"
+            className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-panel border border-border bg-card p-5 shadow-popover"
           >
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-[var(--foreground)]">
+              <h2 className="text-base font-semibold text-foreground">
                 {t("Import users")}
               </h2>
               <button
                 type="button"
                 onClick={closeImportDialog}
                 disabled={importSubmitting}
-                className="rounded-md p-1 text-[var(--muted-foreground)] hover:bg-[var(--background)] hover:text-[var(--foreground)] disabled:opacity-40"
+                className="rounded-control p-1 text-muted-foreground hover:bg-canvas hover:text-foreground disabled:opacity-40"
                 aria-label={t("Close")}
               >
                 <X size={16} />
               </button>
             </div>
 
-            <label className="mb-3 block text-xs text-[var(--muted-foreground)]">
+            <label className="mb-3 block text-xs text-muted-foreground">
               {t("CSV file")}
               <input
                 type="file"
@@ -955,27 +955,27 @@ export default function AdminUsersPage() {
                 }}
                 disabled={importSubmitting}
                 autoFocus
-                className="mt-1 w-full rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-sm text-[var(--foreground)] outline-none focus:border-[var(--ring)]"
+                className="mt-1 w-full rounded-control border border-border bg-transparent px-3 py-2 text-sm text-foreground outline-none focus:border-ring"
               />
             </label>
 
-            <p className="mb-3 text-[11px] leading-relaxed text-[var(--muted-foreground)]">
+            <p className="mb-3 text-[11px] leading-relaxed text-muted-foreground">
               {t("Header: username,password,preset. Only ordinary user accounts can be imported.")}
             </p>
 
             {importError && (
-              <p className="mb-3 text-xs text-red-500">{importError}</p>
+              <p className="mb-3 text-xs text-destructive">{importError}</p>
             )}
 
             {importResult && (
               <div className="mb-4">
-                <p className="text-sm font-medium text-[var(--foreground)]">
+                <p className="text-sm font-medium text-foreground">
                   {t("{{created}} created, {{failed}} failed", {
                     created: importResult.created_count,
                     failed: importResult.failed_count,
                   })}
                 </p>
-                <ul className="mt-2 max-h-44 space-y-1 overflow-y-auto text-xs text-[var(--muted-foreground)]">
+                <ul className="mt-2 max-h-44 space-y-1 overflow-y-auto text-xs text-muted-foreground">
                   {importResult.results.map((result) => (
                     <li
                       key={`${result.row}-${result.username}`}
@@ -987,8 +987,8 @@ export default function AdminUsersPage() {
                       <span
                         className={
                           result.ok
-                            ? "shrink-0 text-emerald-600 dark:text-emerald-400"
-                            : "shrink-0 text-red-500"
+                            ? "shrink-0 text-success"
+                            : "shrink-0 text-destructive"
                         }
                       >
                         {result.ok ? t("Created") : result.error}
@@ -1004,14 +1004,14 @@ export default function AdminUsersPage() {
                 type="button"
                 onClick={closeImportDialog}
                 disabled={importSubmitting}
-                className="rounded-lg px-3 py-1.5 text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] disabled:opacity-40"
+                className="rounded-control px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground disabled:opacity-40"
               >
                 {t("Close")}
               </button>
               <button
                 type="submit"
                 disabled={importSubmitting || !importFile}
-                className="flex items-center gap-1.5 rounded-lg bg-[var(--foreground)] px-3 py-1.5 text-sm font-medium text-[var(--background)] hover:opacity-90 disabled:opacity-40"
+                className="flex items-center gap-1.5 rounded-control bg-ink px-3 py-1.5 text-sm font-medium text-ink-foreground hover:opacity-90 disabled:opacity-40"
               >
                 <Upload size={14} />
                 {importSubmitting ? t("Importing…") : t("Import")}
