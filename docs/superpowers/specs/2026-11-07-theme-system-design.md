@@ -7,7 +7,7 @@ Scope: `application/web` plus the backend theme allow-lists. Follow-up project, 
 
 Learners should be able to choose a look they like, in light or dark, and later bring their own. Today a MyTutorOS theme is build-time data that only changes colours; fonts, corners, borders and shadows are global, only themes compiled into the app can be shown, and there is no dark mode (the old `dark` theme was retired; stored `dark` values resolve to the default).
 
-The reference is the Lovable mockup (`C:\Users\LENOVO\Desktop\e-tutor-mockup`, live at https://my-tutor-os.lovable.app/). Its themes each own colours **and** shape:
+The reference is the Lovable mockup: the e-tutor mockup repository (live reference: https://my-tutor-os.lovable.app/). Its themes each own colours **and** shape:
 
 | | Friendly (mockup) | Pop (mockup) |
 |---|---|---|
@@ -19,7 +19,7 @@ The reference is the Lovable mockup (`C:\Users\LENOVO\Desktop\e-tutor-mockup`, l
 | Page background | warm off-white | white with faint cyan 100px grid |
 | Colours | indigo primary, cream canvas, butter accent, indigo→pink hero | pale pink primary with black text, lemon secondary, mint accent, lavender→pink hero |
 
-Exact mockup values: `e-tutor-mockup/src/styles.css` (`:root` = Friendly, `[data-theme="pop"]` = Pop).
+Exact mockup values: `src/styles.css` in the e-tutor mockup repository (`:root` = Friendly, `[data-theme="pop"]` = Pop).
 
 ## Goals
 
