@@ -127,6 +127,41 @@ describe("generated shadows are valid box-shadow layers (task 12e)", () => {
   });
 });
 
+describe("page pattern declares both axes (task 12e)", () => {
+  it("the Tailwind bg-pattern size names both axes, so the grid is square on both layers", () => {
+    const text = fs.readFileSync(path.join(process.cwd(), "shared/design/generated/tailwind-theme.cjs"), "utf8");
+    const json = JSON.parse(text.slice(text.indexOf("module.exports = ") + "module.exports = ".length).replace(/;\s*$/, ""));
+    expect(json.backgroundSize.pattern).toBe("var(--page-pattern-size) var(--page-pattern-size)");
+  });
+
+  it("a grid emits two gradient layers and a dots pattern one layer, both sized by one length", () => {
+    const grid = compileShapeVars(gridTheme() as never);
+    expect(grid["--page-pattern"].match(/linear-gradient\(/g)).toHaveLength(2);
+    expect(grid["--page-pattern-size"]).toBe("100px");
+    const dotsBase = mytutorBuiltin();
+    const dots = compileShapeVars({
+      ...dotsBase,
+      shape: { ...dotsBase.shape, pagePattern: { kind: "dots" as const, role: "tealSoft", opacity: 0.4, size: 24 } },
+    } as never);
+    expect(dots["--page-pattern"].startsWith("radial-gradient(")).toBe(true);
+    expect(dots["--page-pattern-size"]).toBe("24px");
+  });
+
+  it("themes without a pattern keep the keyword none, with size 0", () => {
+    for (const id of ["friendly", "mytutor", "mytutor-contrast"]) {
+      const theme = themes.find(t => t.id === id);
+      const vars = compileShapeVars(theme as never);
+      expect(vars["--page-pattern"], id).toBe("none");
+      expect(vars["--page-pattern-size"], id).toBe("0");
+    }
+  });
+
+  it("Pop's grid is tealSoft at 21 percent, not 40 (visibility matched to the mockup)", () => {
+    const pop = themes.find(t => t.id === "pop");
+    expect(compileShapeVars(pop as never)["--page-pattern"]).toContain("var(--color-teal-soft) 21%");
+  });
+});
+
 describe("compileShapeVars", () => {
   it("builds a grid page pattern from a role and opacity", () => {
     const vars = compileShapeVars(gridTheme() as never);

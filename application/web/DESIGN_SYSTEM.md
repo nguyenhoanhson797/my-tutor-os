@@ -97,7 +97,11 @@ A theme is one file, `shared/design/themes/<id>.theme.json`, with
     that list makes the browser drop the whole declaration, ring included.
   - `controlLift`: 0 to 3 px, the hover and press offset of controls.
   - `pagePattern`: `{ "kind": "none" | "grid" | "dots", "role"?, "opacity"?,
-    "size" 8-200 }`.
+    "size" 8-200 }`. `bg-page-pattern bg-pattern` sizes both axes with the
+    same length, so a grid is square on both layers. Pop uses `tealSoft` at 0.21
+    opacity: its line is about 7.9 CIE76 delta E from the light canvas, against
+    the mockup's 8.05 (0.4 gave 15.1). The dark set uses the same shape, at about
+    5.3 delta E.
 
 A minimal theme that validates (`extends` Pop, so it inherits Pop's shape, fonts,
 gradients and dark set):

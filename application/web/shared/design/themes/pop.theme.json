@@ -256,7 +256,7 @@
     "pagePattern": {
       "kind": "grid",
       "role": "tealSoft",
-      "opacity": 0.4,
+      "opacity": 0.21,
       "size": 100
     }
   }

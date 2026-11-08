@@ -236,7 +236,7 @@ test("tailwind exposes the theme-owned radius, shadow, font, pattern and text ut
     /"control-hover": "var\(--shadow-control-hover\)"/,
     /"control-active": "var\(--shadow-control-active\)"/,
     /"page-pattern": "var\(--page-pattern\)"/,
-    /"pattern": "var\(--page-pattern-size\)"/,
+    /"pattern": "var\(--page-pattern-size\) var\(--page-pattern-size\)"/,
     /"brand-text": "color-mix/,
     /"display": \[\s*"var\(--font-display\)"/,
     /"reading": \[\s*"var\(--font-reading\)"/,

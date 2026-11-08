@@ -523,7 +523,9 @@ describe("Pop and Friendly", () => {
     expect(shape.shadow.control).toEqual([{ x: 3, y: 3, blur: 0, spread: 0, role: "ink" }]);
     expect(shape.shadow.card).toEqual([]);
     expect(shape.controlLift).toBe(1);
-    expect(shape.pagePattern).toEqual({ kind: "grid", role: "tealSoft", opacity: 0.4, size: 100 });
+    // Opacity 0.21: the delta E (CIE76) of the line to the page canvas closest to the mockup's 8.05
+    // (0.4 gave 15.1, about twice as visible). See task 12e, S-1.
+    expect(shape.pagePattern).toEqual({ kind: "grid", role: "tealSoft", opacity: 0.21, size: 100 });
   });
 
   it("Friendly is soft: 1px borders, blurred shadows, no lift and no pattern", () => {

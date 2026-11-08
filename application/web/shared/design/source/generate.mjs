@@ -408,7 +408,9 @@ export function buildTailwindTheme() {
       "page-pattern": "var(--page-pattern)",
     },
     backgroundSize: {
-      pattern: "var(--page-pattern-size)",
+      // Both axes: a single value would size the second layer `100px auto`, which
+      // draws the vertical lines only (task 12e, S-1). The grid needs a square tile.
+      pattern: "var(--page-pattern-size) var(--page-pattern-size)",
     },
     zIndex: {
       sticky: "10",

@@ -242,7 +242,7 @@ module.exports = {
     "page-pattern": "var(--page-pattern)"
   },
   "backgroundSize": {
-    "pattern": "var(--page-pattern-size)"
+    "pattern": "var(--page-pattern-size) var(--page-pattern-size)"
   },
   "zIndex": {
     "sticky": "10",

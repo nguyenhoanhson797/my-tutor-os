@@ -266,7 +266,7 @@ export const THEMES = {
       "pagePattern": {
         "kind": "grid",
         "role": "tealSoft",
-        "opacity": 0.4,
+        "opacity": 0.21,
         "size": 100
       }
     },
@@ -354,7 +354,7 @@ export const THEMES = {
         "--shadow-raised": "4px 4px 0 var(--color-ink)",
         "--shadow-popover": "6px 6px 0 var(--color-ink)",
         "--control-lift": "1px",
-        "--page-pattern": "linear-gradient(color-mix(in srgb, var(--color-teal-soft) 40%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--color-teal-soft) 40%, transparent) 1px, transparent 1px)",
+        "--page-pattern": "linear-gradient(color-mix(in srgb, var(--color-teal-soft) 21%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--color-teal-soft) 21%, transparent) 1px, transparent 1px)",
         "--page-pattern-size": "100px",
         "--color-canvas": "#16141a",
         "--color-surface": "#201d26",
@@ -441,7 +441,7 @@ export const THEMES = {
       "--shadow-raised": "4px 4px 0 var(--color-ink)",
       "--shadow-popover": "6px 6px 0 var(--color-ink)",
       "--control-lift": "1px",
-      "--page-pattern": "linear-gradient(color-mix(in srgb, var(--color-teal-soft) 40%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--color-teal-soft) 40%, transparent) 1px, transparent 1px)",
+      "--page-pattern": "linear-gradient(color-mix(in srgb, var(--color-teal-soft) 21%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--color-teal-soft) 21%, transparent) 1px, transparent 1px)",
       "--page-pattern-size": "100px",
       "--color-canvas": "#fdfdfd",
       "--color-surface": "#ffffff",
@@ -2098,7 +2098,7 @@ export const BUILTIN_THEME_SOURCES = {
       "pagePattern": {
         "kind": "grid",
         "role": "tealSoft",
-        "opacity": 0.4,
+        "opacity": 0.21,
         "size": 100
       }
     }
