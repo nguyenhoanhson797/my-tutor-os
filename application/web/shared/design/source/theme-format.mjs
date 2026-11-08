@@ -102,6 +102,8 @@ export const BOUNDS = Object.freeze({
 });
 
 export const RADIUS_ROLES = Object.freeze(["chip", "control", "card", "panel"]);
+/** Radius roles a theme may leave out. Absent, `nav` (nav items and tabs) takes the control radius. */
+export const OPTIONAL_RADIUS_ROLES = Object.freeze(["nav"]);
 export const BORDER_ROLES = Object.freeze(["control", "panel"]);
 export const SHADOW_ROLES = Object.freeze([
   "control",
@@ -115,6 +117,45 @@ export const SHADOW_ROLES = Object.freeze([
   "filled",
 ]);
 export const PATTERN_KINDS = Object.freeze(["none", "grid", "dots"]);
+
+/**
+ * Scale: density, control sizes, semantic padding and gaps, and the weights the
+ * typography roles read. Every key is optional in a theme file; an absent key takes
+ * the value below, which equals what the app drew before the scale existed. Lengths
+ * are px. `spaceUnit` multiplies Tailwind's padding, margin and gap steps (4 = the
+ * stock scale); it never touches widths or heights.
+ */
+export const SCALE_DEFAULTS = Object.freeze({
+  spaceUnit: 4,
+  control: Object.freeze({ height: 36, heightSm: 32, heightLg: 44, paddingX: 12, iconSize: 16 }),
+  pad: Object.freeze({ card: 16, cardLg: 24, panel: 20, page: 24 }),
+  gap: Object.freeze({ stack: 12, section: 24 }),
+  type: Object.freeze({ headingWeight: 700, strongWeight: 600, labelWeight: 500 }),
+});
+
+/** Inclusive bounds for each scale group (px, or a CSS font weight for `type`). */
+export const SCALE_BOUNDS = Object.freeze({
+  spaceUnit: Object.freeze([3, 6]),
+  control: Object.freeze({
+    height: Object.freeze([28, 56]),
+    heightSm: Object.freeze([24, 52]),
+    heightLg: Object.freeze([32, 64]),
+    paddingX: Object.freeze([4, 24]),
+    iconSize: Object.freeze([12, 28]),
+  }),
+  pad: Object.freeze({
+    card: Object.freeze([4, 48]),
+    cardLg: Object.freeze([4, 64]),
+    panel: Object.freeze([4, 56]),
+    page: Object.freeze([4, 64]),
+  }),
+  gap: Object.freeze({ stack: Object.freeze([0, 48]), section: Object.freeze([0, 96]) }),
+  type: Object.freeze({
+    headingWeight: Object.freeze([400, 900]),
+    strongWeight: Object.freeze([400, 900]),
+    labelWeight: Object.freeze([400, 900]),
+  }),
+});
 
 /** Structural limits for shadow layers and gradient stops. */
 export const MAX_SHADOW_LAYERS = 4;
@@ -158,8 +199,15 @@ export const MAX_GRADIENT_STOPS = 4;
  *   gradients: { hero: Gradient, brand: Gradient },
  *   dark: DarkMode | null,
  *   fonts: { display: string, body: string, reading: string },
+ *   scale: {
+ *     spaceUnit: number,
+ *     control: Record<"height" | "heightSm" | "heightLg" | "paddingX" | "iconSize", number>,
+ *     pad: Record<"card" | "cardLg" | "panel" | "page", number>,
+ *     gap: Record<"stack" | "section", number>,
+ *     type: Record<"headingWeight" | "strongWeight" | "labelWeight", number>
+ *   },
  *   shape: {
- *     radius: Record<"chip" | "control" | "card" | "panel", number>,
+ *     radius: Record<"chip" | "control" | "card" | "panel" | "nav", number>,
  *     border: { control: { width: number, role: string, filledRole?: string }, panel: { width: number, role: string } },
  *     shadow: Record<"control" | "controlHover" | "controlActive" | "card" | "raised" | "popover" | "filled", ShadowLayer[]>,
  *     controlLift: number,

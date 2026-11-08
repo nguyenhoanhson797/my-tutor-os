@@ -18,6 +18,7 @@ import {
 import {
   BORDER_ROLES,
   FONT_FAMILIES,
+  OPTIONAL_RADIUS_ROLES,
   PATTERN_KINDS,
   RADIUS_ROLES,
   ROLE_NAMES,
@@ -221,7 +222,7 @@ describe("built-in theme JSON", () => {
   it("the schema enums match the theme format", () => {
     expect(schema.$defs.roleName.enum).toEqual(ROLE_NAMES);
     expect(schema.$defs.fontFamily.enum).toEqual(Object.keys(FONT_FAMILIES));
-    expect(schema.$defs.radiusRole.enum).toEqual(RADIUS_ROLES);
+    expect(schema.$defs.radiusRole.enum).toEqual([...RADIUS_ROLES, ...OPTIONAL_RADIUS_ROLES]);
     expect(schema.$defs.borderRole.enum).toEqual(BORDER_ROLES);
     expect(schema.$defs.shadowRole.enum).toEqual(SHADOW_ROLES);
     expect(schema.$defs.patternKind.enum).toEqual(PATTERN_KINDS);
@@ -337,7 +338,7 @@ describe("generated antd and typed records", () => {
   }
 
   it("theme records carry shape, fonts and the raw sources", () => {
-    expect(THEMES.mytutor.shape.radius).toEqual({ chip: 8, control: 10, card: 16, panel: 20 });
+    expect(THEMES.mytutor.shape.radius).toEqual({ chip: 8, control: 10, card: 16, panel: 20, nav: 10 });
     expect(THEMES.mytutor.fonts).toEqual({ display: "Inter", body: "Inter", reading: "Lora" });
     for (const id of BUILT_IN_IDS) {
       expect(BUILTIN_THEME_SOURCES[id as keyof typeof BUILTIN_THEME_SOURCES]).toEqual(
@@ -517,7 +518,7 @@ describe("Pop and Friendly", () => {
 
   it("Pop is hard-edged: 2px ink control borders, offset shadows, grid pattern, lift 1", () => {
     const shape = source("pop").shape;
-    expect(shape.radius).toEqual({ chip: 4, control: 6, card: 12, panel: 16 });
+    expect(shape.radius).toEqual({ chip: 4, control: 6, card: 12, panel: 16, nav: 32 });
     expect(shape.border.control).toEqual({ width: 2, role: "ink", filledRole: "ink" });
     expect(shape.border.panel).toEqual({ width: 1, role: "borderSubtle" });
     expect(shape.shadow.control).toEqual([{ x: 3, y: 3, blur: 0, spread: 0, role: "ink" }]);
@@ -530,7 +531,7 @@ describe("Pop and Friendly", () => {
 
   it("Friendly is soft: 1px borders, blurred shadows, no lift and no pattern", () => {
     const shape = source("friendly").shape;
-    expect(shape.radius).toEqual({ chip: 8, control: 12, card: 20, panel: 24 });
+    expect(shape.radius).toEqual({ chip: 8, control: 12, card: 20, panel: 24, nav: 32 });
     expect(shape.border.control).toEqual({ width: 1, role: "border" });
     expect(shape.shadow.card).toEqual([]);
     expect(shape.shadow.control[0]).toMatchObject({ role: "ink", opacity: 0.1 });

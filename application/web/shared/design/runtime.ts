@@ -172,6 +172,7 @@ export function getThemeDefinition(id: string): ThemeDefinition | null {
     roles: theme.roles,
     cssVars: compileTheme(theme, "light").cssVars,
     fonts: theme.fonts,
+    scale: theme.scale,
     // The validator guarantees the shape; its pagePattern is the wider JSDoc form.
     shape: theme.shape as ThemeDefinition["shape"],
     hasDark: theme.dark !== null,

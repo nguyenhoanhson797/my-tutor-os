@@ -133,6 +133,7 @@ function themeRecord(theme) {
     colorScheme: "light",
     roles: theme.roles,
     fonts: theme.fonts,
+    scale: theme.scale,
     shape: theme.shape,
     hasDark: theme.dark !== null,
     // The full dark set (shape + dark colours), the same as runtime getThemeDefinition, so a dark
@@ -167,8 +168,28 @@ export type ShadowLayer = {
   readonly opacity?: number;
 };
 
+export type ThemeScale = {
+  readonly spaceUnit: number;
+  readonly control: {
+    readonly height: number;
+    readonly heightSm: number;
+    readonly heightLg: number;
+    readonly paddingX: number;
+    readonly iconSize: number;
+  };
+  readonly pad: { readonly card: number; readonly cardLg: number; readonly panel: number; readonly page: number };
+  readonly gap: { readonly stack: number; readonly section: number };
+  readonly type: { readonly headingWeight: number; readonly strongWeight: number; readonly labelWeight: number };
+};
+
 export type ThemeShape = {
-  readonly radius: { readonly chip: number; readonly control: number; readonly card: number; readonly panel: number };
+  readonly radius: {
+    readonly chip: number;
+    readonly control: number;
+    readonly card: number;
+    readonly panel: number;
+    readonly nav: number;
+  };
   readonly border: {
     readonly control: { readonly width: number; readonly role: string; readonly filledRole?: string };
     readonly panel: { readonly width: number; readonly role: string };
@@ -196,6 +217,7 @@ export type ThemeDefinition = {
   roles: Record<string, string>;
   cssVars: Record<string, string>;
   fonts: { display: string; body: string; reading: string };
+  scale: ThemeScale;
   shape: ThemeShape;
   hasDark: boolean;
   dark: { roles: Record<string, string>; cssVars: Record<string, string> } | null;
@@ -243,6 +265,26 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
   )};
 `;
 }
+
+/** Tailwind's own spacing steps (the ones with a rem value); `0` and `px` keep their defaults. */
+const SPACE_STEPS = [
+  "0.5", "1", "1.5", "2", "2.5", "3", "3.5", "4", "5", "6", "7", "8", "9", "10", "11", "12", "14", "16",
+  "20", "24", "28", "32", "36", "40", "44", "48", "52", "56", "60", "64", "72", "80", "96",
+];
+
+/** Typography role -> [scale step, theme weight]. `regular` is the shared 400 weight. */
+const TYPE_ROLES = {
+  display: ["4xl", "heading"],
+  "heading-1": ["3xl", "heading"],
+  "heading-2": ["2xl", "heading"],
+  "heading-3": ["xl", "heading"],
+  "heading-4": ["lg", "strong"],
+  body: ["base", "regular"],
+  "body-sm": ["sm", "regular"],
+  label: ["sm", "label"],
+  "label-sm": ["xs", "strong"],
+  caption: ["caption", "regular"],
+};
 
 function alpha(name) {
   return `color-mix(in srgb, var(${name}) calc(<alpha-value> * 100%), transparent)`;
@@ -350,9 +392,44 @@ export function buildTailwindTheme() {
   for (const [key, value] of Object.entries(typography.fontSize)) {
     fontSizes[key] = [value[0], { lineHeight: value[1], letterSpacing: value[2] }];
   }
+  // Typography roles: one utility sets size, line height, tracking and weight. The size comes
+  // from the shared scale, the weight from the theme (--weight-heading, --weight-strong,
+  // --weight-label), so a theme that sets heavier headings reaches every heading.
+  for (const [role, [step, weight]] of Object.entries(TYPE_ROLES)) {
+    fontSizes[role] = [
+      `var(--text-${step})`,
+      { lineHeight: `var(--text-${step}-line)`, letterSpacing: `var(--text-${step}-tracking)`, fontWeight: `var(--weight-${weight})` },
+    ];
+  }
+
+  // Padding, margin, gap and space-* steps scale with the theme's --space-unit (0.25rem on the
+  // stock scale, so every step keeps its Tailwind value). Widths and heights are not scaled.
+  const unitScale = {};
+  for (const step of SPACE_STEPS) unitScale[step] = `calc(var(--space-unit) * ${step})`;
+  const gapNames = { stack: "var(--gap-stack)", section: "var(--gap-section)" };
+  const padNames = {
+    card: "var(--pad-card)",
+    "card-lg": "var(--pad-card-lg)",
+    panel: "var(--pad-panel)",
+    page: "var(--pad-page)",
+    control: "var(--control-padding-x)",
+  };
+  const controlSizes = {
+    control: "var(--control-height)",
+    "control-sm": "var(--control-height-sm)",
+    "control-lg": "var(--control-height-lg)",
+    icon: "var(--control-icon-size)",
+  };
 
   const theme = {
     colors: colorMap,
+    padding: { ...unitScale, ...padNames },
+    margin: { ...unitScale, ...gapNames },
+    gap: { ...unitScale, ...gapNames, ...padNames },
+    space: { ...unitScale, ...gapNames },
+    height: controlSizes,
+    minHeight: controlSizes,
+    width: { icon: controlSizes.icon },
     borderRadius: {
       xs: "var(--radius-xs)",
       sm: "var(--radius-sm)",
@@ -362,6 +439,7 @@ export function buildTailwindTheme() {
       xl: "var(--radius-xl)",
       "2xl": "var(--radius-2xl)",
       chip: "var(--radius-chip)",
+      nav: "var(--radius-nav)",
       control: "var(--radius-control)",
       card: "var(--radius-card)",
       panel: "var(--radius-panel)",

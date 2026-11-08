@@ -20,9 +20,12 @@ import {
   MAX_GRADIENT_STOPS,
   MAX_SHADOW_LAYERS,
   MIN_GRADIENT_STOPS,
+  OPTIONAL_RADIUS_ROLES,
   PATTERN_KINDS,
   RADIUS_ROLES,
   ROLE_NAMES,
+  SCALE_BOUNDS,
+  SCALE_DEFAULTS,
   SHADOW_ROLES,
   THEME_SCHEMA_VERSION,
 } from "./theme-format.mjs";
@@ -330,6 +333,7 @@ const TOP_KEYS = [
   "gradients",
   "dark",
   "fonts",
+  "scale",
   "shape",
 ];
 const FONT_SLOTS = ["display", "body", "reading"];
@@ -548,13 +552,54 @@ function resolveRadius(input, base, errors) {
     errors.push("shape.radius: must be an object");
     return radius;
   }
-  checkKeys(input, "shape.radius", RADIUS_ROLES, errors);
-  for (const key of RADIUS_ROLES) {
+  const allowed = [...RADIUS_ROLES, ...OPTIONAL_RADIUS_ROLES];
+  checkKeys(input, "shape.radius", allowed, errors);
+  for (const key of allowed) {
     if (hasOwn(input, key)) {
       radius[key] = numberIn(input[key], BOUNDS.radius, `shape.radius.${key}`, errors) ?? base[key];
     }
   }
   return radius;
+}
+
+/** Scale groups and their keys, in output order. The bounds live in SCALE_BOUNDS. */
+const SCALE_GROUPS = Object.freeze(["control", "pad", "gap", "type"]);
+
+/**
+ * Resolves the optional `scale` block against the base theme's scale. Every value is a bounded
+ * number, unknown keys are rejected, and the three control heights must stay in order.
+ */
+function resolveScale(input, base, errors) {
+  const scale = { spaceUnit: base.spaceUnit };
+  for (const group of SCALE_GROUPS) scale[group] = { ...base[group] };
+  if (input === undefined) return scale;
+  if (!isObject(input)) {
+    errors.push("scale: must be an object");
+    return scale;
+  }
+  checkKeys(input, "scale", ["spaceUnit", ...SCALE_GROUPS], errors);
+  if (hasOwn(input, "spaceUnit")) {
+    scale.spaceUnit = numberIn(input.spaceUnit, SCALE_BOUNDS.spaceUnit, "scale.spaceUnit", errors) ?? base.spaceUnit;
+  }
+  for (const group of SCALE_GROUPS) {
+    if (!hasOwn(input, group)) continue;
+    const value = input[group];
+    const path = `scale.${group}`;
+    if (!isObject(value)) {
+      errors.push(`${path}: must be an object`);
+      continue;
+    }
+    checkKeys(value, path, Object.keys(SCALE_BOUNDS[group]), errors);
+    for (const key of Object.keys(SCALE_BOUNDS[group])) {
+      if (!hasOwn(value, key)) continue;
+      scale[group][key] = numberIn(value[key], SCALE_BOUNDS[group][key], `${path}.${key}`, errors) ?? base[group][key];
+    }
+  }
+  const { heightSm, height, heightLg } = scale.control;
+  if (!(heightSm <= height && height <= heightLg)) {
+    errors.push("scale.control: heightSm <= height <= heightLg is required");
+  }
+  return scale;
 }
 
 function resolveBorder(input, base, errors) {
@@ -685,10 +730,10 @@ function resolveShape(input, base, errors) {
     controlLift: base.controlLift,
     pagePattern: { ...base.pagePattern },
   };
-  if (input === undefined) return shape;
+  if (input === undefined) return withNavRadius(shape);
   if (!isObject(input)) {
     errors.push("shape: must be an object");
-    return shape;
+    return withNavRadius(shape);
   }
   checkKeys(input, "shape", SHAPE_KEYS, errors);
   if (hasOwn(input, "radius")) shape.radius = resolveRadius(input.radius, base.radius, errors);
@@ -699,6 +744,14 @@ function resolveShape(input, base, errors) {
   }
   if (hasOwn(input, "pagePattern")) {
     shape.pagePattern = resolvePagePattern(input.pagePattern, base.pagePattern, errors);
+  }
+  return withNavRadius(shape);
+}
+
+/** `nav` is optional: a theme that names no nav radius draws nav items with its control radius. */
+function withNavRadius(shape) {
+  if (shape.radius.nav === undefined && typeof shape.radius.control === "number") {
+    shape.radius.nav = shape.radius.control;
   }
   return shape;
 }
@@ -724,6 +777,8 @@ const ROOT_BASE = Object.freeze({
   }),
   dark: null,
   fonts: Object.freeze({}),
+  // Optional in a theme file, so a root theme that names none gets today's values.
+  scale: SCALE_DEFAULTS,
   shape: Object.freeze({
     radius: Object.freeze({}),
     border: Object.freeze({ control: Object.freeze({}), panel: Object.freeze({}) }),
@@ -837,6 +892,8 @@ export function validateTheme(input, options) {
   const gradients = resolveGradients(own(input, "gradients"), base.gradients, "gradients", errors);
   const dark = resolveDark(own(input, "dark"), base, roles, gradients, errors, base === ROOT_BASE);
   const fonts = resolveFonts(own(input, "fonts"), base.fonts, errors);
+  // A base that predates the scale (a hand-built object) takes the stock values.
+  const scale = resolveScale(own(input, "scale"), base.scale ?? SCALE_DEFAULTS, errors);
   const shape = resolveShape(own(input, "shape"), base.shape, errors);
 
   const modes = [{ prefix: "roles", gradientPrefix: "gradients", roles, gradients }];
@@ -893,6 +950,7 @@ export function validateTheme(input, options) {
       gradients,
       dark,
       fonts,
+      scale,
       shape,
     },
   };

@@ -31,9 +31,18 @@ export type PagePattern = {
   size?: number;
 };
 
+/** Density, control sizes, semantic padding and gaps, and the weights the type roles read. */
+export type ResolvedScale = {
+  spaceUnit: number;
+  control: Record<"height" | "heightSm" | "heightLg" | "paddingX" | "iconSize", number>;
+  pad: Record<"card" | "cardLg" | "panel" | "page", number>;
+  gap: Record<"stack" | "section", number>;
+  type: Record<"headingWeight" | "strongWeight" | "labelWeight", number>;
+};
+
 /** Shape shared by both modes of a theme. */
 export type ResolvedShape = {
-  radius: Record<"chip" | "control" | "card" | "panel", number>;
+  radius: Record<"chip" | "control" | "card" | "panel" | "nav", number>;
   border: {
     /** `filledRole` is the edge a filled control takes; absent, it keeps its own fill. */
     control: { width: number; role: string; filledRole?: string };
@@ -60,5 +69,6 @@ export type ResolvedTheme = {
   gradients: ThemeGradients;
   dark: DarkMode | null;
   fonts: { display: string; body: string; reading: string };
+  scale: ResolvedScale;
   shape: ResolvedShape;
 };

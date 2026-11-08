@@ -43,8 +43,15 @@ export function mytutorBuiltin(): ResolvedTheme {
     },
     dark: null,
     fonts: { display: "Bricolage Grotesque", body: "Inter", reading: "Lora" },
+    scale: {
+      spaceUnit: 4,
+      control: { height: 36, heightSm: 32, heightLg: 44, paddingX: 12, iconSize: 16 },
+      pad: { card: 16, cardLg: 24, panel: 20, page: 24 },
+      gap: { stack: 12, section: 24 },
+      type: { headingWeight: 700, strongWeight: 600, labelWeight: 500 },
+    },
     shape: {
-      radius: { chip: 8, control: 10, card: 16, panel: 12 },
+      radius: { chip: 8, control: 10, card: 16, panel: 12, nav: 10 },
       border: {
         control: { width: 1, role: "borderStrong" },
         panel: { width: 1, role: "border" },

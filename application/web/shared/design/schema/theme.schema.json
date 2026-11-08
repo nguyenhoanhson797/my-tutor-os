@@ -22,6 +22,7 @@
       "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/darkMode" }]
     },
     "fonts": { "$ref": "#/$defs/fonts" },
+    "scale": { "$ref": "#/$defs/scale" },
     "shape": { "$ref": "#/$defs/shape" }
   },
   "$defs": {
@@ -146,15 +147,63 @@
         "reading": { "$ref": "#/$defs/fontFamily" }
       }
     },
-    "radiusRole": { "type": "string", "enum": ["chip", "control", "card", "panel"] },
+    "radiusRole": { "type": "string", "enum": ["chip", "control", "card", "panel", "nav"] },
     "radius": {
       "type": "object",
       "additionalProperties": false,
+      "description": "nav (nav items and tabs) is optional and defaults to the control radius.",
       "properties": {
         "chip": { "type": "number", "minimum": 0, "maximum": 32 },
         "control": { "type": "number", "minimum": 0, "maximum": 32 },
         "card": { "type": "number", "minimum": 0, "maximum": 32 },
-        "panel": { "type": "number", "minimum": 0, "maximum": 32 }
+        "panel": { "type": "number", "minimum": 0, "maximum": 32 },
+        "nav": { "type": "number", "minimum": 0, "maximum": 32 }
+      }
+    },
+    "scale": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional. Absent keys take the stock values: spaceUnit 4, control 36/32/44 with paddingX 12 and iconSize 16, pad card 16 / cardLg 24 / panel 20 / page 24, gap stack 12 / section 24, weights 700 / 600 / 500. Lengths are px.",
+      "properties": {
+        "spaceUnit": { "type": "number", "minimum": 3, "maximum": 6 },
+        "control": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "height": { "type": "number", "minimum": 28, "maximum": 56 },
+            "heightSm": { "type": "number", "minimum": 24, "maximum": 52 },
+            "heightLg": { "type": "number", "minimum": 32, "maximum": 64 },
+            "paddingX": { "type": "number", "minimum": 4, "maximum": 24 },
+            "iconSize": { "type": "number", "minimum": 12, "maximum": 28 }
+          }
+        },
+        "pad": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "card": { "type": "number", "minimum": 4, "maximum": 48 },
+            "cardLg": { "type": "number", "minimum": 4, "maximum": 64 },
+            "panel": { "type": "number", "minimum": 4, "maximum": 56 },
+            "page": { "type": "number", "minimum": 4, "maximum": 64 }
+          }
+        },
+        "gap": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "stack": { "type": "number", "minimum": 0, "maximum": 48 },
+            "section": { "type": "number", "minimum": 0, "maximum": 96 }
+          }
+        },
+        "type": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "headingWeight": { "type": "number", "minimum": 400, "maximum": 900 },
+            "strongWeight": { "type": "number", "minimum": 400, "maximum": 900 },
+            "labelWeight": { "type": "number", "minimum": 400, "maximum": 900 }
+          }
+        }
       }
     },
     "borderRole": { "type": "string", "enum": ["control", "panel"] },

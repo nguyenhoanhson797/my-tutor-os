@@ -92,8 +92,28 @@ export type ShadowLayer = {
   readonly opacity?: number;
 };
 
+export type ThemeScale = {
+  readonly spaceUnit: number;
+  readonly control: {
+    readonly height: number;
+    readonly heightSm: number;
+    readonly heightLg: number;
+    readonly paddingX: number;
+    readonly iconSize: number;
+  };
+  readonly pad: { readonly card: number; readonly cardLg: number; readonly panel: number; readonly page: number };
+  readonly gap: { readonly stack: number; readonly section: number };
+  readonly type: { readonly headingWeight: number; readonly strongWeight: number; readonly labelWeight: number };
+};
+
 export type ThemeShape = {
-  readonly radius: { readonly chip: number; readonly control: number; readonly card: number; readonly panel: number };
+  readonly radius: {
+    readonly chip: number;
+    readonly control: number;
+    readonly card: number;
+    readonly panel: number;
+    readonly nav: number;
+  };
   readonly border: {
     readonly control: { readonly width: number; readonly role: string; readonly filledRole?: string };
     readonly panel: { readonly width: number; readonly role: string };
@@ -121,6 +141,7 @@ export type ThemeDefinition = {
   roles: Record<string, string>;
   cssVars: Record<string, string>;
   fonts: { display: string; body: string; reading: string };
+  scale: ThemeScale;
   shape: ThemeShape;
   hasDark: boolean;
   dark: { roles: Record<string, string>; cssVars: Record<string, string> } | null;
@@ -197,12 +218,38 @@ export const THEMES = {
       "body": "Nunito",
       "reading": "Nunito"
     },
+    "scale": {
+      "spaceUnit": 4,
+      "control": {
+        "height": 36,
+        "heightSm": 32,
+        "heightLg": 44,
+        "paddingX": 12,
+        "iconSize": 16
+      },
+      "pad": {
+        "card": 16,
+        "cardLg": 24,
+        "panel": 20,
+        "page": 24
+      },
+      "gap": {
+        "stack": 12,
+        "section": 24
+      },
+      "type": {
+        "headingWeight": 700,
+        "strongWeight": 600,
+        "labelWeight": 500
+      }
+    },
     "shape": {
       "radius": {
         "chip": 4,
         "control": 6,
         "card": 12,
-        "panel": 16
+        "panel": 16,
+        "nav": 32
       },
       "border": {
         "control": {
@@ -352,6 +399,22 @@ export const THEMES = {
         "--radius-control": "6px",
         "--radius-card": "12px",
         "--radius-panel": "16px",
+        "--radius-nav": "32px",
+        "--space-unit": "0.25rem",
+        "--control-height": "36px",
+        "--control-height-sm": "32px",
+        "--control-height-lg": "44px",
+        "--control-padding-x": "12px",
+        "--control-icon-size": "16px",
+        "--pad-card": "1rem",
+        "--pad-card-lg": "1.5rem",
+        "--pad-panel": "1.25rem",
+        "--pad-page": "1.5rem",
+        "--gap-stack": "0.75rem",
+        "--gap-section": "1.5rem",
+        "--weight-heading": "700",
+        "--weight-strong": "600",
+        "--weight-label": "500",
         "--border-width-control": "2px",
         "--color-border-control": "var(--color-ink)",
         "--border-width-panel": "1px",
@@ -441,6 +504,22 @@ export const THEMES = {
       "--radius-control": "6px",
       "--radius-card": "12px",
       "--radius-panel": "16px",
+      "--radius-nav": "32px",
+      "--space-unit": "0.25rem",
+      "--control-height": "36px",
+      "--control-height-sm": "32px",
+      "--control-height-lg": "44px",
+      "--control-padding-x": "12px",
+      "--control-icon-size": "16px",
+      "--pad-card": "1rem",
+      "--pad-card-lg": "1.5rem",
+      "--pad-panel": "1.25rem",
+      "--pad-page": "1.5rem",
+      "--gap-stack": "0.75rem",
+      "--gap-section": "1.5rem",
+      "--weight-heading": "700",
+      "--weight-strong": "600",
+      "--weight-label": "500",
       "--border-width-control": "2px",
       "--color-border-control": "var(--color-ink)",
       "--border-width-panel": "1px",
@@ -636,12 +715,38 @@ export const THEMES = {
       "body": "Inter",
       "reading": "Lora"
     },
+    "scale": {
+      "spaceUnit": 4,
+      "control": {
+        "height": 36,
+        "heightSm": 32,
+        "heightLg": 44,
+        "paddingX": 12,
+        "iconSize": 16
+      },
+      "pad": {
+        "card": 16,
+        "cardLg": 24,
+        "panel": 20,
+        "page": 24
+      },
+      "gap": {
+        "stack": 12,
+        "section": 24
+      },
+      "type": {
+        "headingWeight": 700,
+        "strongWeight": 600,
+        "labelWeight": 500
+      }
+    },
     "shape": {
       "radius": {
         "chip": 8,
         "control": 10,
         "card": 16,
-        "panel": 20
+        "panel": 20,
+        "nav": 10
       },
       "border": {
         "control": {
@@ -799,6 +904,22 @@ export const THEMES = {
         "--radius-control": "10px",
         "--radius-card": "16px",
         "--radius-panel": "20px",
+        "--radius-nav": "10px",
+        "--space-unit": "0.25rem",
+        "--control-height": "36px",
+        "--control-height-sm": "32px",
+        "--control-height-lg": "44px",
+        "--control-padding-x": "12px",
+        "--control-icon-size": "16px",
+        "--pad-card": "1rem",
+        "--pad-card-lg": "1.5rem",
+        "--pad-panel": "1.25rem",
+        "--pad-page": "1.5rem",
+        "--gap-stack": "0.75rem",
+        "--gap-section": "1.5rem",
+        "--weight-heading": "700",
+        "--weight-strong": "600",
+        "--weight-label": "500",
         "--border-width-control": "1px",
         "--color-border-control": "var(--color-border)",
         "--border-width-panel": "1px",
@@ -888,6 +1009,22 @@ export const THEMES = {
       "--radius-control": "10px",
       "--radius-card": "16px",
       "--radius-panel": "20px",
+      "--radius-nav": "10px",
+      "--space-unit": "0.25rem",
+      "--control-height": "36px",
+      "--control-height-sm": "32px",
+      "--control-height-lg": "44px",
+      "--control-padding-x": "12px",
+      "--control-icon-size": "16px",
+      "--pad-card": "1rem",
+      "--pad-card-lg": "1.5rem",
+      "--pad-panel": "1.25rem",
+      "--pad-page": "1.5rem",
+      "--gap-stack": "0.75rem",
+      "--gap-section": "1.5rem",
+      "--weight-heading": "700",
+      "--weight-strong": "600",
+      "--weight-label": "500",
       "--border-width-control": "1px",
       "--color-border-control": "var(--color-border)",
       "--border-width-panel": "1px",
@@ -1083,12 +1220,38 @@ export const THEMES = {
       "body": "Nunito Sans",
       "reading": "Nunito Sans"
     },
+    "scale": {
+      "spaceUnit": 4,
+      "control": {
+        "height": 36,
+        "heightSm": 32,
+        "heightLg": 44,
+        "paddingX": 12,
+        "iconSize": 16
+      },
+      "pad": {
+        "card": 16,
+        "cardLg": 24,
+        "panel": 20,
+        "page": 24
+      },
+      "gap": {
+        "stack": 12,
+        "section": 24
+      },
+      "type": {
+        "headingWeight": 700,
+        "strongWeight": 600,
+        "labelWeight": 500
+      }
+    },
     "shape": {
       "radius": {
         "chip": 8,
         "control": 12,
         "card": 20,
-        "panel": 24
+        "panel": 24,
+        "nav": 32
       },
       "border": {
         "control": {
@@ -1231,6 +1394,22 @@ export const THEMES = {
         "--radius-control": "12px",
         "--radius-card": "20px",
         "--radius-panel": "24px",
+        "--radius-nav": "32px",
+        "--space-unit": "0.25rem",
+        "--control-height": "36px",
+        "--control-height-sm": "32px",
+        "--control-height-lg": "44px",
+        "--control-padding-x": "12px",
+        "--control-icon-size": "16px",
+        "--pad-card": "1rem",
+        "--pad-card-lg": "1.5rem",
+        "--pad-panel": "1.25rem",
+        "--pad-page": "1.5rem",
+        "--gap-stack": "0.75rem",
+        "--gap-section": "1.5rem",
+        "--weight-heading": "700",
+        "--weight-strong": "600",
+        "--weight-label": "500",
         "--border-width-control": "1px",
         "--color-border-control": "var(--color-border)",
         "--border-width-panel": "1px",
@@ -1320,6 +1499,22 @@ export const THEMES = {
       "--radius-control": "12px",
       "--radius-card": "20px",
       "--radius-panel": "24px",
+      "--radius-nav": "32px",
+      "--space-unit": "0.25rem",
+      "--control-height": "36px",
+      "--control-height-sm": "32px",
+      "--control-height-lg": "44px",
+      "--control-padding-x": "12px",
+      "--control-icon-size": "16px",
+      "--pad-card": "1rem",
+      "--pad-card-lg": "1.5rem",
+      "--pad-panel": "1.25rem",
+      "--pad-page": "1.5rem",
+      "--gap-stack": "0.75rem",
+      "--gap-section": "1.5rem",
+      "--weight-heading": "700",
+      "--weight-strong": "600",
+      "--weight-label": "500",
       "--border-width-control": "1px",
       "--color-border-control": "var(--color-border)",
       "--border-width-panel": "1px",
@@ -1515,12 +1710,38 @@ export const THEMES = {
       "body": "Inter",
       "reading": "Lora"
     },
+    "scale": {
+      "spaceUnit": 4,
+      "control": {
+        "height": 36,
+        "heightSm": 32,
+        "heightLg": 44,
+        "paddingX": 12,
+        "iconSize": 16
+      },
+      "pad": {
+        "card": 16,
+        "cardLg": 24,
+        "panel": 20,
+        "page": 24
+      },
+      "gap": {
+        "stack": 12,
+        "section": 24
+      },
+      "type": {
+        "headingWeight": 700,
+        "strongWeight": 600,
+        "labelWeight": 500
+      }
+    },
     "shape": {
       "radius": {
         "chip": 8,
         "control": 10,
         "card": 16,
-        "panel": 20
+        "panel": 20,
+        "nav": 10
       },
       "border": {
         "control": {
@@ -1678,6 +1899,22 @@ export const THEMES = {
         "--radius-control": "10px",
         "--radius-card": "16px",
         "--radius-panel": "20px",
+        "--radius-nav": "10px",
+        "--space-unit": "0.25rem",
+        "--control-height": "36px",
+        "--control-height-sm": "32px",
+        "--control-height-lg": "44px",
+        "--control-padding-x": "12px",
+        "--control-icon-size": "16px",
+        "--pad-card": "1rem",
+        "--pad-card-lg": "1.5rem",
+        "--pad-panel": "1.25rem",
+        "--pad-page": "1.5rem",
+        "--gap-stack": "0.75rem",
+        "--gap-section": "1.5rem",
+        "--weight-heading": "700",
+        "--weight-strong": "600",
+        "--weight-label": "500",
         "--border-width-control": "1px",
         "--color-border-control": "var(--color-border)",
         "--border-width-panel": "1px",
@@ -1767,6 +2004,22 @@ export const THEMES = {
       "--radius-control": "10px",
       "--radius-card": "16px",
       "--radius-panel": "20px",
+      "--radius-nav": "10px",
+      "--space-unit": "0.25rem",
+      "--control-height": "36px",
+      "--control-height-sm": "32px",
+      "--control-height-lg": "44px",
+      "--control-padding-x": "12px",
+      "--control-icon-size": "16px",
+      "--pad-card": "1rem",
+      "--pad-card-lg": "1.5rem",
+      "--pad-panel": "1.25rem",
+      "--pad-page": "1.5rem",
+      "--gap-stack": "0.75rem",
+      "--gap-section": "1.5rem",
+      "--weight-heading": "700",
+      "--weight-strong": "600",
+      "--weight-label": "500",
       "--border-width-control": "1px",
       "--color-border-control": "var(--color-border)",
       "--border-width-panel": "1px",
@@ -2092,7 +2345,8 @@ export const BUILTIN_THEME_SOURCES = {
         "chip": 4,
         "control": 6,
         "card": 12,
-        "panel": 16
+        "panel": 16,
+        "nav": 32
       },
       "border": {
         "control": {
@@ -2380,7 +2634,8 @@ export const BUILTIN_THEME_SOURCES = {
         "chip": 8,
         "control": 10,
         "card": 16,
-        "panel": 20
+        "panel": 20,
+        "nav": 10
       },
       "border": {
         "control": {
@@ -2660,7 +2915,8 @@ export const BUILTIN_THEME_SOURCES = {
         "chip": 8,
         "control": 12,
         "card": 20,
-        "panel": 24
+        "panel": 24,
+        "nav": 32
       },
       "border": {
         "control": {
@@ -2933,7 +3189,8 @@ export const BUILTIN_THEME_SOURCES = {
         "chip": 8,
         "control": 10,
         "card": 16,
-        "panel": 20
+        "panel": 20,
+        "nav": 10
       },
       "border": {
         "control": {

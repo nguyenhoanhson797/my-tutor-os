@@ -1,0 +1,151 @@
+import { createRequire } from "node:module";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { SCALE_DEFAULTS } from "@/shared/design/source/theme-format.mjs";
+import { compileAntd, compileScaleVars, compileShapeVars } from "@/shared/design/source/theme-compile.mjs";
+import { themes } from "@/shared/design/source/themes.mjs";
+import { validateTheme } from "@/shared/design/source/theme-validate.mjs";
+import { mytutorBuiltin } from "./fixtures";
+
+function resolve(extra: Record<string, unknown>) {
+  const result = validateTheme(
+    { schemaVersion: 1, id: "dense-test", label: "Dense", description: "test", extends: "mytutor", ...extra },
+    { builtins: { mytutor: mytutorBuiltin() } },
+  );
+  return result;
+}
+
+describe("theme scale: validation", () => {
+  it("every built-in carries the stock scale, so nothing moves", () => {
+    for (const theme of themes) expect(theme.scale, theme.id).toEqual(SCALE_DEFAULTS);
+  });
+
+  it("a partial scale overrides only the keys it names and inherits the rest", () => {
+    const result = resolve({ scale: { spaceUnit: 5, control: { height: 40 }, pad: { card: 20 } } });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.theme.scale.spaceUnit).toBe(5);
+    expect(result.theme.scale.control).toEqual({ ...SCALE_DEFAULTS.control, height: 40 });
+    expect(result.theme.scale.pad).toEqual({ ...SCALE_DEFAULTS.pad, card: 20 });
+    expect(result.theme.scale.gap).toEqual(SCALE_DEFAULTS.gap);
+  });
+
+  it("rejects unknown keys, non-numbers, out-of-bounds values and misordered control heights", () => {
+    const bad = (scale: unknown) => {
+      const result = resolve({ scale });
+      return result.ok ? [] : result.errors;
+    };
+    expect(bad({ margin: 4 })).toContain("scale.margin: unknown key");
+    expect(bad({ control: { colour: 1 } })).toContain("scale.control.colour: unknown key");
+    expect(bad({ spaceUnit: "4" }).join(" ")).toMatch(/scale\.spaceUnit/);
+    expect(bad({ spaceUnit: 12 }).join(" ")).toMatch(/scale\.spaceUnit/);
+    expect(bad({ pad: { card: -1 } }).join(" ")).toMatch(/scale\.pad\.card/);
+    expect(bad({ type: { headingWeight: 1200 } }).join(" ")).toMatch(/scale\.type\.headingWeight/);
+    expect(bad({ control: { height: 30, heightSm: 40 } })).toContain(
+      "scale.control: heightSm <= height <= heightLg is required",
+    );
+    expect(bad("dense")).toContain("scale: must be an object");
+  });
+
+  it("nav radius is optional and defaults to the control radius", () => {
+    const result = resolve({ shape: { radius: { control: 14 } } });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.theme.shape.radius.nav).toBe(10);
+    const ownNav = resolve({ shape: { radius: { nav: 32 } } });
+    expect(ownNav.ok && ownNav.theme.shape.radius.nav).toBe(32);
+  });
+});
+
+describe("theme scale: compiled output", () => {
+  it("the stock scale compiles to the values the app drew before", () => {
+    expect(compileScaleVars({ scale: SCALE_DEFAULTS })).toEqual({
+      "--space-unit": "0.25rem",
+      "--control-height": "36px",
+      "--control-height-sm": "32px",
+      "--control-height-lg": "44px",
+      "--control-padding-x": "12px",
+      "--control-icon-size": "16px",
+      "--pad-card": "1rem",
+      "--pad-card-lg": "1.5rem",
+      "--pad-panel": "1.25rem",
+      "--pad-page": "1.5rem",
+      "--gap-stack": "0.75rem",
+      "--gap-section": "1.5rem",
+      "--weight-heading": "700",
+      "--weight-strong": "600",
+      "--weight-label": "500",
+    });
+  });
+
+  it("a denser theme changes the variables and the antd seed tokens, and only those", () => {
+    const result = resolve({
+      scale: { spaceUnit: 5, control: { height: 40, heightLg: 48, paddingX: 16 }, type: { strongWeight: 700 } },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const vars = compileShapeVars(result.theme);
+    expect(vars["--space-unit"]).toBe("0.3125rem");
+    expect(vars["--control-height"]).toBe("40px");
+    expect(vars["--control-padding-x"]).toBe("16px");
+    const antd = compileAntd(result.theme, "light");
+    expect(antd.token).toMatchObject({
+      controlHeight: 40,
+      controlHeightLG: 48,
+      sizeUnit: 5,
+      controlPaddingHorizontal: 16,
+      fontWeightStrong: 700,
+    });
+  });
+
+  it("the stock scale adds no new antd seed tokens", () => {
+    const antd = compileAntd(themes[1], "light");
+    expect(antd.token).not.toHaveProperty("sizeUnit");
+    expect(antd.token).not.toHaveProperty("controlPaddingHorizontal");
+    expect(antd.token).not.toHaveProperty("fontWeightStrong");
+  });
+
+  it("refuses a scale that is not numeric when handed an unvalidated theme", () => {
+    expect(() => compileScaleVars({ scale: { ...SCALE_DEFAULTS, spaceUnit: "4" } })).toThrow(TypeError);
+    expect(() => compileScaleVars({ scale: { ...SCALE_DEFAULTS, spaceUnit: Number.NaN } })).toThrow(TypeError);
+  });
+});
+
+describe("theme scale: Tailwind theme", () => {
+  // The generated file is what Tailwind reads; `tokens:check` keeps it equal to the source.
+  const generated = createRequire(path.join(process.cwd(), "package.json"))(
+    "./shared/design/generated/tailwind-theme.cjs",
+  );
+
+  it("scales padding, margin, gap and space steps with --space-unit, and nothing else", () => {
+    for (const group of ["padding", "margin", "gap", "space"]) {
+      expect(generated[group]["4"], group).toBe("calc(var(--space-unit) * 4)");
+      expect(generated[group]["0.5"], group).toBe("calc(var(--space-unit) * 0.5)");
+    }
+    for (const group of ["width", "height", "inset", "translate", "maxWidth"]) {
+      expect(JSON.stringify(generated[group] ?? {}), group).not.toContain("--space-unit");
+    }
+  });
+
+  it("exposes the semantic tokens as utilities", () => {
+    expect(generated.padding).toMatchObject({
+      card: "var(--pad-card)",
+      "card-lg": "var(--pad-card-lg)",
+      panel: "var(--pad-panel)",
+      page: "var(--pad-page)",
+      control: "var(--control-padding-x)",
+    });
+    expect(generated.gap).toMatchObject({ stack: "var(--gap-stack)", section: "var(--gap-section)" });
+    expect(generated.height).toMatchObject({ control: "var(--control-height)", "control-sm": "var(--control-height-sm)" });
+    expect(generated.borderRadius.nav).toBe("var(--radius-nav)");
+  });
+
+  it("typography roles bundle size, line, tracking and a theme weight", () => {
+    expect(generated.fontSize["heading-1"]).toEqual([
+      "var(--text-3xl)",
+      { lineHeight: "var(--text-3xl-line)", letterSpacing: "var(--text-3xl-tracking)", fontWeight: "var(--weight-heading)" },
+    ]);
+    expect(generated.fontSize.body[1].fontWeight).toBe("var(--weight-regular)");
+    expect(generated.fontSize.label[1].fontWeight).toBe("var(--weight-label)");
+  });
+});

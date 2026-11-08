@@ -11,8 +11,10 @@
 import {
   BORDER_ROLES,
   FONT_FAMILIES,
+  OPTIONAL_RADIUS_ROLES,
   PATTERN_KINDS,
   RADIUS_ROLES,
+  SCALE_DEFAULTS,
   SEMANTIC_ROLES,
 } from "./theme-format.mjs";
 import { contrastRatio, parseColor } from "./theme-validate.mjs";
@@ -63,6 +65,50 @@ function num(value) {
 /** Lengths: 0 prints as `0`, anything else as `<n>px`. */
 function length(value) {
   return value === 0 ? "0" : `${num(value)}px`;
+}
+
+function finite(value, name) {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new TypeError(`theme compile: ${name} must be a finite number`);
+  }
+  return value;
+}
+
+/**
+ * Spacing that follows the user's text size: px / 16 as rem, so the scale keeps the
+ * stock Tailwind values (4px = 0.25rem) and grows with the browser's font size.
+ */
+function remLength(value, name) {
+  finite(value, name);
+  return value === 0 ? "0" : `${num(value / 16)}rem`;
+}
+
+/**
+ * Scale variables: density, control sizes, semantic padding and gaps, and the weights
+ * the typography roles read. A theme that carries no `scale` gets today's values.
+ *
+ * @param {object} theme ResolvedTheme
+ * @returns {Record<string, string>}
+ */
+export function compileScaleVars(theme) {
+  const scale = theme.scale ?? SCALE_DEFAULTS;
+  const vars = {};
+  vars["--space-unit"] = remLength(scale.spaceUnit, "scale.spaceUnit");
+  vars["--control-height"] = length(finite(scale.control.height, "scale.control.height"));
+  vars["--control-height-sm"] = length(finite(scale.control.heightSm, "scale.control.heightSm"));
+  vars["--control-height-lg"] = length(finite(scale.control.heightLg, "scale.control.heightLg"));
+  vars["--control-padding-x"] = length(finite(scale.control.paddingX, "scale.control.paddingX"));
+  vars["--control-icon-size"] = length(finite(scale.control.iconSize, "scale.control.iconSize"));
+  vars["--pad-card"] = remLength(scale.pad.card, "scale.pad.card");
+  vars["--pad-card-lg"] = remLength(scale.pad.cardLg, "scale.pad.cardLg");
+  vars["--pad-panel"] = remLength(scale.pad.panel, "scale.pad.panel");
+  vars["--pad-page"] = remLength(scale.pad.page, "scale.pad.page");
+  vars["--gap-stack"] = remLength(scale.gap.stack, "scale.gap.stack");
+  vars["--gap-section"] = remLength(scale.gap.section, "scale.gap.section");
+  vars["--weight-heading"] = String(finite(scale.type.headingWeight, "scale.type.headingWeight"));
+  vars["--weight-strong"] = String(finite(scale.type.strongWeight, "scale.type.strongWeight"));
+  vars["--weight-label"] = String(finite(scale.type.labelWeight, "scale.type.labelWeight"));
+  return vars;
 }
 
 function safeColour(value) {
@@ -165,6 +211,10 @@ export function compileShapeVars(theme) {
   for (const role of RADIUS_ROLES) {
     vars[`--radius-${role}`] = length(theme.shape.radius[role]);
   }
+  for (const role of OPTIONAL_RADIUS_ROLES) {
+    vars[`--radius-${role}`] = length(theme.shape.radius[role] ?? theme.shape.radius.control);
+  }
+  Object.assign(vars, compileScaleVars(theme));
   for (const role of BORDER_ROLES) {
     const border = theme.shape.border[role];
     vars[`--border-width-${role}`] = length(border.width);
@@ -426,6 +476,22 @@ function withLightBrandText(config, roles) {
 }
 
 /**
+ * antd seed tokens that follow the scale. Each is emitted only when it differs from antd's
+ * own default, so a theme on the stock scale emits nothing new: `sizeUnit` (antd derives its
+ * paddings, margins and gaps from it), `controlPaddingHorizontal` and `fontWeightStrong`.
+ *
+ * @param {object} scale resolved theme.scale
+ * @returns {Record<string, number>}
+ */
+function antdScaleTokens(scale) {
+  const tokens = {};
+  if (scale.spaceUnit !== 4) tokens.sizeUnit = scale.spaceUnit;
+  if (scale.control.paddingX !== 12) tokens.controlPaddingHorizontal = scale.control.paddingX;
+  if (scale.type.strongWeight !== 600) tokens.fontWeightStrong = scale.type.strongWeight;
+  return tokens;
+}
+
+/**
  * antd ThemeConfig for `mode`, without `algorithm` (added at runtime).
  * Radii come from `shape.radius`; shadows are resolved to concrete colours.
  * Dark adds the brand-text overrides in withDarkText; light reads brandText
@@ -439,6 +505,8 @@ export function compileAntd(theme, mode) {
   const { roles } = modeSource(theme, mode);
   const radius = theme.shape.radius;
   const largeRadius = antdLargeRadius(radius);
+  const scale = theme.scale ?? SCALE_DEFAULTS;
+  const { height, heightSm, heightLg } = scale.control;
   const shadow = name =>
     formatShadow(theme.shape.shadow[name], layer =>
       layer.role !== undefined
@@ -469,23 +537,24 @@ export function compileAntd(theme, mode) {
       borderRadius: radius.control,
       borderRadiusLG: radius.card,
       borderRadiusSM: radius.chip,
-      controlHeight: 36,
-      controlHeightSM: 32,
-      controlHeightLG: 44,
+      controlHeight: height,
+      controlHeightSM: heightSm,
+      controlHeightLG: heightLg,
       fontFamily: "var(--font-body), system-ui, sans-serif",
       fontSize: 14,
       boxShadow: shadow("card"),
       boxShadowSecondary: shadow("raised"),
+      ...antdScaleTokens(scale),
     },
     components: {
       Button: {
-        controlHeight: 36,
-        controlHeightSM: 32,
-        controlHeightLG: 44,
+        controlHeight: height,
+        controlHeightSM: heightSm,
+        controlHeightLG: heightLg,
         borderRadius: radius.control,
         borderRadiusSM: radius.chip,
         borderRadiusLG: largeRadius,
-        fontWeight: 500,
+        fontWeight: scale.type.labelWeight,
         primaryShadow: "none",
         defaultShadow: "none",
         dangerShadow: "none",
@@ -497,7 +566,7 @@ export function compileAntd(theme, mode) {
       },
       Card: {
         borderRadiusLG: radius.card,
-        paddingLG: 24,
+        paddingLG: scale.pad.cardLg,
         colorBorderSecondary: roles.borderSubtle,
         headerFontSize: 16,
         headerHeight: 48,
@@ -506,23 +575,23 @@ export function compileAntd(theme, mode) {
       Radio: { colorPrimary: roles.brand, ...solidRadioLabel(roles) },
       Switch: { colorPrimary: roles.brand },
       Input: {
-        controlHeight: 36,
+        controlHeight: height,
         activeBorderColor: roles.brand,
         hoverBorderColor: roles.borderStrong,
         activeShadow: `0 0 0 3px ${roles.brandSoft}`,
       },
       InputNumber: {
-        controlHeight: 36,
+        controlHeight: height,
         activeBorderColor: roles.brand,
         hoverBorderColor: roles.borderStrong,
         activeShadow: `0 0 0 3px ${roles.brandSoft}`,
       },
       Select: {
-        controlHeight: 36,
+        controlHeight: height,
         optionSelectedBg: roles.brandSoft,
         borderRadius: radius.control,
       },
-      DatePicker: { controlHeight: 36 },
+      DatePicker: { controlHeight: height },
       Tabs: {
         inkBarColor: roles.brand,
         itemSelectedColor: roles.brand,

@@ -191,7 +191,8 @@
       "chip": 4,
       "control": 6,
       "card": 12,
-      "panel": 16
+      "panel": 16,
+      "nav": 32
     },
     "border": {
       "control": {

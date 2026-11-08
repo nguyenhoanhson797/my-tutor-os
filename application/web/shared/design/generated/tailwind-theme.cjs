@@ -100,6 +100,177 @@ module.exports = {
     "star": "color-mix(in srgb, var(--star) calc(<alpha-value> * 100%), transparent)",
     "control-filled": "var(--color-border-control-filled, transparent)"
   },
+  "padding": {
+    "1": "calc(var(--space-unit) * 1)",
+    "2": "calc(var(--space-unit) * 2)",
+    "3": "calc(var(--space-unit) * 3)",
+    "4": "calc(var(--space-unit) * 4)",
+    "5": "calc(var(--space-unit) * 5)",
+    "6": "calc(var(--space-unit) * 6)",
+    "7": "calc(var(--space-unit) * 7)",
+    "8": "calc(var(--space-unit) * 8)",
+    "9": "calc(var(--space-unit) * 9)",
+    "10": "calc(var(--space-unit) * 10)",
+    "11": "calc(var(--space-unit) * 11)",
+    "12": "calc(var(--space-unit) * 12)",
+    "14": "calc(var(--space-unit) * 14)",
+    "16": "calc(var(--space-unit) * 16)",
+    "20": "calc(var(--space-unit) * 20)",
+    "24": "calc(var(--space-unit) * 24)",
+    "28": "calc(var(--space-unit) * 28)",
+    "32": "calc(var(--space-unit) * 32)",
+    "36": "calc(var(--space-unit) * 36)",
+    "40": "calc(var(--space-unit) * 40)",
+    "44": "calc(var(--space-unit) * 44)",
+    "48": "calc(var(--space-unit) * 48)",
+    "52": "calc(var(--space-unit) * 52)",
+    "56": "calc(var(--space-unit) * 56)",
+    "60": "calc(var(--space-unit) * 60)",
+    "64": "calc(var(--space-unit) * 64)",
+    "72": "calc(var(--space-unit) * 72)",
+    "80": "calc(var(--space-unit) * 80)",
+    "96": "calc(var(--space-unit) * 96)",
+    "0.5": "calc(var(--space-unit) * 0.5)",
+    "1.5": "calc(var(--space-unit) * 1.5)",
+    "2.5": "calc(var(--space-unit) * 2.5)",
+    "3.5": "calc(var(--space-unit) * 3.5)",
+    "card": "var(--pad-card)",
+    "card-lg": "var(--pad-card-lg)",
+    "panel": "var(--pad-panel)",
+    "page": "var(--pad-page)",
+    "control": "var(--control-padding-x)"
+  },
+  "margin": {
+    "1": "calc(var(--space-unit) * 1)",
+    "2": "calc(var(--space-unit) * 2)",
+    "3": "calc(var(--space-unit) * 3)",
+    "4": "calc(var(--space-unit) * 4)",
+    "5": "calc(var(--space-unit) * 5)",
+    "6": "calc(var(--space-unit) * 6)",
+    "7": "calc(var(--space-unit) * 7)",
+    "8": "calc(var(--space-unit) * 8)",
+    "9": "calc(var(--space-unit) * 9)",
+    "10": "calc(var(--space-unit) * 10)",
+    "11": "calc(var(--space-unit) * 11)",
+    "12": "calc(var(--space-unit) * 12)",
+    "14": "calc(var(--space-unit) * 14)",
+    "16": "calc(var(--space-unit) * 16)",
+    "20": "calc(var(--space-unit) * 20)",
+    "24": "calc(var(--space-unit) * 24)",
+    "28": "calc(var(--space-unit) * 28)",
+    "32": "calc(var(--space-unit) * 32)",
+    "36": "calc(var(--space-unit) * 36)",
+    "40": "calc(var(--space-unit) * 40)",
+    "44": "calc(var(--space-unit) * 44)",
+    "48": "calc(var(--space-unit) * 48)",
+    "52": "calc(var(--space-unit) * 52)",
+    "56": "calc(var(--space-unit) * 56)",
+    "60": "calc(var(--space-unit) * 60)",
+    "64": "calc(var(--space-unit) * 64)",
+    "72": "calc(var(--space-unit) * 72)",
+    "80": "calc(var(--space-unit) * 80)",
+    "96": "calc(var(--space-unit) * 96)",
+    "0.5": "calc(var(--space-unit) * 0.5)",
+    "1.5": "calc(var(--space-unit) * 1.5)",
+    "2.5": "calc(var(--space-unit) * 2.5)",
+    "3.5": "calc(var(--space-unit) * 3.5)",
+    "stack": "var(--gap-stack)",
+    "section": "var(--gap-section)"
+  },
+  "gap": {
+    "1": "calc(var(--space-unit) * 1)",
+    "2": "calc(var(--space-unit) * 2)",
+    "3": "calc(var(--space-unit) * 3)",
+    "4": "calc(var(--space-unit) * 4)",
+    "5": "calc(var(--space-unit) * 5)",
+    "6": "calc(var(--space-unit) * 6)",
+    "7": "calc(var(--space-unit) * 7)",
+    "8": "calc(var(--space-unit) * 8)",
+    "9": "calc(var(--space-unit) * 9)",
+    "10": "calc(var(--space-unit) * 10)",
+    "11": "calc(var(--space-unit) * 11)",
+    "12": "calc(var(--space-unit) * 12)",
+    "14": "calc(var(--space-unit) * 14)",
+    "16": "calc(var(--space-unit) * 16)",
+    "20": "calc(var(--space-unit) * 20)",
+    "24": "calc(var(--space-unit) * 24)",
+    "28": "calc(var(--space-unit) * 28)",
+    "32": "calc(var(--space-unit) * 32)",
+    "36": "calc(var(--space-unit) * 36)",
+    "40": "calc(var(--space-unit) * 40)",
+    "44": "calc(var(--space-unit) * 44)",
+    "48": "calc(var(--space-unit) * 48)",
+    "52": "calc(var(--space-unit) * 52)",
+    "56": "calc(var(--space-unit) * 56)",
+    "60": "calc(var(--space-unit) * 60)",
+    "64": "calc(var(--space-unit) * 64)",
+    "72": "calc(var(--space-unit) * 72)",
+    "80": "calc(var(--space-unit) * 80)",
+    "96": "calc(var(--space-unit) * 96)",
+    "0.5": "calc(var(--space-unit) * 0.5)",
+    "1.5": "calc(var(--space-unit) * 1.5)",
+    "2.5": "calc(var(--space-unit) * 2.5)",
+    "3.5": "calc(var(--space-unit) * 3.5)",
+    "stack": "var(--gap-stack)",
+    "section": "var(--gap-section)",
+    "card": "var(--pad-card)",
+    "card-lg": "var(--pad-card-lg)",
+    "panel": "var(--pad-panel)",
+    "page": "var(--pad-page)",
+    "control": "var(--control-padding-x)"
+  },
+  "space": {
+    "1": "calc(var(--space-unit) * 1)",
+    "2": "calc(var(--space-unit) * 2)",
+    "3": "calc(var(--space-unit) * 3)",
+    "4": "calc(var(--space-unit) * 4)",
+    "5": "calc(var(--space-unit) * 5)",
+    "6": "calc(var(--space-unit) * 6)",
+    "7": "calc(var(--space-unit) * 7)",
+    "8": "calc(var(--space-unit) * 8)",
+    "9": "calc(var(--space-unit) * 9)",
+    "10": "calc(var(--space-unit) * 10)",
+    "11": "calc(var(--space-unit) * 11)",
+    "12": "calc(var(--space-unit) * 12)",
+    "14": "calc(var(--space-unit) * 14)",
+    "16": "calc(var(--space-unit) * 16)",
+    "20": "calc(var(--space-unit) * 20)",
+    "24": "calc(var(--space-unit) * 24)",
+    "28": "calc(var(--space-unit) * 28)",
+    "32": "calc(var(--space-unit) * 32)",
+    "36": "calc(var(--space-unit) * 36)",
+    "40": "calc(var(--space-unit) * 40)",
+    "44": "calc(var(--space-unit) * 44)",
+    "48": "calc(var(--space-unit) * 48)",
+    "52": "calc(var(--space-unit) * 52)",
+    "56": "calc(var(--space-unit) * 56)",
+    "60": "calc(var(--space-unit) * 60)",
+    "64": "calc(var(--space-unit) * 64)",
+    "72": "calc(var(--space-unit) * 72)",
+    "80": "calc(var(--space-unit) * 80)",
+    "96": "calc(var(--space-unit) * 96)",
+    "0.5": "calc(var(--space-unit) * 0.5)",
+    "1.5": "calc(var(--space-unit) * 1.5)",
+    "2.5": "calc(var(--space-unit) * 2.5)",
+    "3.5": "calc(var(--space-unit) * 3.5)",
+    "stack": "var(--gap-stack)",
+    "section": "var(--gap-section)"
+  },
+  "height": {
+    "control": "var(--control-height)",
+    "control-sm": "var(--control-height-sm)",
+    "control-lg": "var(--control-height-lg)",
+    "icon": "var(--control-icon-size)"
+  },
+  "minHeight": {
+    "control": "var(--control-height)",
+    "control-sm": "var(--control-height-sm)",
+    "control-lg": "var(--control-height-lg)",
+    "icon": "var(--control-icon-size)"
+  },
+  "width": {
+    "icon": "var(--control-icon-size)"
+  },
   "borderRadius": {
     "xs": "var(--radius-xs)",
     "sm": "var(--radius-sm)",
@@ -109,6 +280,7 @@ module.exports = {
     "xl": "var(--radius-xl)",
     "2xl": "var(--radius-2xl)",
     "chip": "var(--radius-chip)",
+    "nav": "var(--radius-nav)",
     "control": "var(--radius-control)",
     "card": "var(--radius-card)",
     "panel": "var(--radius-panel)",
@@ -173,10 +345,11 @@ module.exports = {
       }
     ],
     "caption": [
-      "12px",
+      "var(--text-caption)",
       {
-        "lineHeight": "16px",
-        "letterSpacing": "0"
+        "lineHeight": "var(--text-caption-line)",
+        "letterSpacing": "var(--text-caption-tracking)",
+        "fontWeight": "var(--weight-regular)"
       }
     ],
     "xs": [
@@ -233,6 +406,78 @@ module.exports = {
       {
         "lineHeight": "42px",
         "letterSpacing": "-0.025em"
+      }
+    ],
+    "display": [
+      "var(--text-4xl)",
+      {
+        "lineHeight": "var(--text-4xl-line)",
+        "letterSpacing": "var(--text-4xl-tracking)",
+        "fontWeight": "var(--weight-heading)"
+      }
+    ],
+    "heading-1": [
+      "var(--text-3xl)",
+      {
+        "lineHeight": "var(--text-3xl-line)",
+        "letterSpacing": "var(--text-3xl-tracking)",
+        "fontWeight": "var(--weight-heading)"
+      }
+    ],
+    "heading-2": [
+      "var(--text-2xl)",
+      {
+        "lineHeight": "var(--text-2xl-line)",
+        "letterSpacing": "var(--text-2xl-tracking)",
+        "fontWeight": "var(--weight-heading)"
+      }
+    ],
+    "heading-3": [
+      "var(--text-xl)",
+      {
+        "lineHeight": "var(--text-xl-line)",
+        "letterSpacing": "var(--text-xl-tracking)",
+        "fontWeight": "var(--weight-heading)"
+      }
+    ],
+    "heading-4": [
+      "var(--text-lg)",
+      {
+        "lineHeight": "var(--text-lg-line)",
+        "letterSpacing": "var(--text-lg-tracking)",
+        "fontWeight": "var(--weight-strong)"
+      }
+    ],
+    "body": [
+      "var(--text-base)",
+      {
+        "lineHeight": "var(--text-base-line)",
+        "letterSpacing": "var(--text-base-tracking)",
+        "fontWeight": "var(--weight-regular)"
+      }
+    ],
+    "body-sm": [
+      "var(--text-sm)",
+      {
+        "lineHeight": "var(--text-sm-line)",
+        "letterSpacing": "var(--text-sm-tracking)",
+        "fontWeight": "var(--weight-regular)"
+      }
+    ],
+    "label": [
+      "var(--text-sm)",
+      {
+        "lineHeight": "var(--text-sm-line)",
+        "letterSpacing": "var(--text-sm-tracking)",
+        "fontWeight": "var(--weight-label)"
+      }
+    ],
+    "label-sm": [
+      "var(--text-xs)",
+      {
+        "lineHeight": "var(--text-xs-line)",
+        "letterSpacing": "var(--text-xs-tracking)",
+        "fontWeight": "var(--weight-strong)"
       }
     ]
   },
