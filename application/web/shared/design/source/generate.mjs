@@ -180,6 +180,7 @@ export type ThemeShape = {
     readonly card: readonly ShadowLayer[];
     readonly raised: readonly ShadowLayer[];
     readonly popover: readonly ShadowLayer[];
+    readonly filled: readonly ShadowLayer[];
   };
   readonly controlLift: number;
   readonly pagePattern:
@@ -341,6 +342,8 @@ export function buildTailwindTheme() {
       surface: alpha("--info-surface"),
     },
     star: alpha("--star"),
+    // Edge of a solid brand fill: the theme's filled-edge role, transparent where it has none.
+    "control-filled": "var(--color-border-control-filled, transparent)",
   };
 
   const fontSizes = {};
@@ -371,6 +374,7 @@ export function buildTailwindTheme() {
       card: "var(--shadow-card)",
       raised: "var(--shadow-raised)",
       popover: "var(--shadow-popover)",
+      filled: "var(--shadow-filled)",
       focus: "var(--shadow-focus)",
     },
     fontFamily: {

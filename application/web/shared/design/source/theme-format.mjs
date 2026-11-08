@@ -110,6 +110,9 @@ export const SHADOW_ROLES = Object.freeze([
   "card",
   "raised",
   "popover",
+  // Under a solid brand fill (a hand-rolled brand control): the kit primary's control shadow in
+  // Pop, and each other theme's own card shadow, so their current brand controls do not move.
+  "filled",
 ]);
 export const PATTERN_KINDS = Object.freeze(["none", "grid", "dots"]);
 
@@ -158,7 +161,7 @@ export const MAX_GRADIENT_STOPS = 4;
  *   shape: {
  *     radius: Record<"chip" | "control" | "card" | "panel", number>,
  *     border: { control: { width: number, role: string, filledRole?: string }, panel: { width: number, role: string } },
- *     shadow: Record<"control" | "controlHover" | "controlActive" | "card" | "raised" | "popover", ShadowLayer[]>,
+ *     shadow: Record<"control" | "controlHover" | "controlActive" | "card" | "raised" | "popover" | "filled", ShadowLayer[]>,
  *     controlLift: number,
  *     pagePattern: PagePattern
  *   }

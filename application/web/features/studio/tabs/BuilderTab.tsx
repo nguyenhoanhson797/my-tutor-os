@@ -60,7 +60,7 @@ export function BuilderTab() {
             onClick={() => setLeftTab(key)}
             className={
               leftTab === key
-                ? "-mb-px inline-flex items-center border-b-2 border-primary py-1.5 text-xs font-semibold text-brand-text"
+                ? "-mb-px inline-flex items-center border-b-2 border-brand-text py-1.5 text-xs font-semibold text-brand-text"
                 : "-mb-px inline-flex items-center border-b-2 border-transparent py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
             }
           >

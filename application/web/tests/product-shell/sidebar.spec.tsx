@@ -71,6 +71,14 @@ describe("Sidebar — the compiled rail", () => {
     expect(within(nav).getByRole("link", { name: "Learn" }).className).not.toContain("bg-primary");
   });
 
+  it("draws the active row's filled edge (theme-owned, inset so no theme's layout moves)", () => {
+    renderSidebar(<Sidebar rail={railFromContext(uiContext(), "/learn/courses")} />);
+    const nav = screen.getByRole("navigation", { name: "Product navigation" });
+    const active = within(nav).getByRole("link", { name: "My Courses" });
+    expect(active).toHaveClass("ring-2", "ring-inset", "ring-control-filled");
+    expect(within(nav).getByRole("link", { name: "Learn" })).not.toHaveClass("ring-control-filled");
+  });
+
   it("uses the lavender rail surface", () => {
     renderSidebar(<Sidebar rail={railFromContext(uiContext(), "/learn/courses")} />);
     expect(screen.getByRole("complementary", { name: "Product sidebar" }).className).toContain(

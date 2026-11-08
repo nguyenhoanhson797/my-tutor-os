@@ -89,7 +89,10 @@ A theme is one file, `shared/design/themes/<id>.theme.json`, with
   - `border`: `control` `{ width 0-4, role, filledRole? }` and `panel`
     `{ width 0-4, role }`. `filledRole` is valid only on `control`.
   - `shadow`: `control`, `controlHover`, `controlActive`, `card`, `raised`,
-    `popover`. Each is a list of up to 4 layers `{ x -16..16, y -32..32,
+    `popover`, `filled` (under a solid brand fill, for hand-rolled brand
+    controls: Pop's hard control shadow; MyTutorOS, High contrast and Friendly
+    keep their own card shadow, so their brand controls do not move). Each is a
+    list of up to 4 layers `{ x -16..16, y -32..32,
     blur 0-64, spread -16..16, opacity 0-1 }`, each with exactly one of `role`
     (a colour role) or `color` (a literal colour). An empty list compiles to
     `0 0 #0000`, an invisible shadow, never the keyword `none`: Tailwind composes
@@ -249,6 +252,16 @@ Use the generated classes. The older names (`bg-primary`, `bg-card`,
   the same pattern for `warning`, `info`, `violet`, `teal`, `rose`, `star`, and
   `bg-destructive`, `bg-destructive-surface`, `text-destructive-soft-foreground`.
 - Focus and ink: `ring-ring` (the focus ring role), `bg-ink`, `text-ink-foreground`.
+- Brand controls that are not kit Buttons (task 12e): `shadow-filled` (the
+  shadow under a solid brand fill) and `ring-control-filled` (the filled-edge
+  colour, transparent where a theme has none). Use the `filledEdge` recipe from
+  `@/shared/ui`, which is `ring-2 ring-inset ring-control-filled`: an inset ring
+  keeps the box size, so no theme's layout moves, and it never draws over an
+  outer focus ring. Focus on such a control is an outline (`focus-visible:outline`
+  in `ring-*` form is avoided on them, since a ring-inset edge would share the
+  ring variable with the focus ring). Solid fills take their text from the fill's
+  foreground role; a selected tab underline takes `border-brand-text`, not
+  `border-primary`.
 - Patterns and gradients: `bg-page-pattern`, `bg-gradient-hero`,
   `bg-gradient-brand`.
 - Fonts: `font-display`, `font-body`, `font-reading`.

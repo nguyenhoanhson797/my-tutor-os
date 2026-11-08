@@ -33,7 +33,7 @@ function TabButton({
       onClick={onClick}
       className={`-mb-px flex-auto whitespace-nowrap border-b-2 px-2 pb-2 pt-3 text-xs font-semibold transition ${
         active
-          ? "border-primary text-brand-text"
+          ? "border-brand-text text-brand-text"
           : "border-transparent text-muted-foreground hover:text-foreground"
       }`}
     >

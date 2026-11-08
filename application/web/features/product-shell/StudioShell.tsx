@@ -203,7 +203,7 @@ export function StudioShell({
                     aria-current={active ? "page" : undefined}
                     className={
                       active
-                        ? "inline-flex shrink-0 items-center border-b-2 border-primary px-3 text-sm font-semibold text-brand-text"
+                        ? "inline-flex shrink-0 items-center border-b-2 border-brand-text px-3 text-sm font-semibold text-brand-text"
                         : "inline-flex shrink-0 items-center border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
                     }
                   >

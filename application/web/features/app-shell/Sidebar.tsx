@@ -18,7 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { BrandLogo } from "@/shared/ui";
+import { BrandLogo, filledEdge } from "@/shared/ui";
 import { isNavActive, type RailModel } from "./nav";
 
 const RAIL_ICONS: Record<string, LucideIcon> = {
@@ -63,7 +63,7 @@ function RailRow({
       aria-current={active ? "page" : undefined}
       className={
         active
-          ? "flex h-11 items-center gap-3 rounded-card bg-primary px-2 text-sm font-semibold text-primary-foreground shadow-card"
+          ? `flex h-11 items-center gap-3 rounded-card bg-primary px-2 text-sm font-semibold text-primary-foreground shadow-card ${filledEdge}`
           : "flex h-11 items-center gap-3 rounded-card px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-card/70 hover:text-foreground"
       }
     >
@@ -143,7 +143,7 @@ function WorkspaceGroup({
               aria-current={workspace.active ? "true" : undefined}
               className={
                 workspace.active
-                  ? "flex h-9 items-center gap-2.5 rounded-control bg-card px-3 text-sm font-semibold text-brand-soft-foreground shadow-card"
+                  ? `flex h-9 items-center gap-2.5 rounded-control bg-card px-3 text-sm font-semibold text-brand-soft-foreground shadow-card ${filledEdge}`
                   : "flex h-9 items-center gap-2.5 rounded-control px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-card/70 hover:text-foreground"
               }
             >
@@ -170,7 +170,7 @@ function CreatorPromo() {
       </span>
       <Link
         href="/create?new=1"
-        className="mt-3 inline-flex h-8 items-center rounded-control bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-card transition-colors hover:bg-brand-hover"
+        className={`mt-3 inline-flex h-8 items-center rounded-control bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-filled transition-colors hover:bg-brand-hover ${filledEdge}`}
       >
         {t("Create course")}
       </Link>

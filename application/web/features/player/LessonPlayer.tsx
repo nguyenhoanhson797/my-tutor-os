@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, MessageCircle, Sparkles } from "lucide-react";
 import { Button, Progress, Skeleton } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
 
+import { filledEdge } from "@/shared/ui";
 import { BlockView } from "@/shared/blocks/BlockView";
 
 import { LessonPractice } from "./LessonPractice";
@@ -14,8 +15,9 @@ import { NotesPanel } from "./NotesPanel";
 import { TutorDock } from "./TutorDock";
 import { LessonSessionProvider, useLesson } from "./useLessonSession";
 
-const primary =
-  "inline-flex h-9 items-center justify-center rounded-control bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+// Solid brand fill with the kit primary's control treatment and filled edge. Focus is an outline,
+// not a ring, because an inset edge and a focus ring would share one ring variable.
+const primary = `inline-flex h-9 items-center justify-center rounded-control bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-control transition hover:brightness-95 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${filledEdge}`;
 const secondary =
   "inline-flex h-9 items-center justify-center rounded-control border border-border px-4 text-sm font-medium text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 

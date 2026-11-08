@@ -48,6 +48,7 @@ const SHADOW_VARS = Object.freeze({
   card: "--shadow-card",
   raised: "--shadow-raised",
   popover: "--shadow-popover",
+  filled: "--shadow-filled",
 });
 
 function hasOwn(object, key) {

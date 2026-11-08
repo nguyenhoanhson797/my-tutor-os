@@ -242,6 +242,15 @@
           "role": "ink"
         }
       ],
+      "filled": [
+        {
+          "x": 3,
+          "y": 3,
+          "blur": 0,
+          "spread": 0,
+          "role": "ink"
+        }
+      ],
       "popover": [
         {
           "x": 6,

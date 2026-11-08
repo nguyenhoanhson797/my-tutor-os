@@ -154,7 +154,7 @@ export function BlockLibrary({ agentAvailable = false }: { agentAvailable?: bool
                 onClick={() => setFilter(selected ? null : section.key)}
                 className={`-mb-px border-b-2 px-1.5 pb-2 pt-1 text-micro font-semibold transition ${
                   selected
-                    ? 'border-primary text-brand-text'
+                    ? 'border-brand-text text-brand-text'
                     : 'border-transparent text-muted-foreground hover:text-foreground'
                 }`}
               >

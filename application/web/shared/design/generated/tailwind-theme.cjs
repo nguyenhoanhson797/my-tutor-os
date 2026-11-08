@@ -97,7 +97,8 @@ module.exports = {
       "foreground": "color-mix(in srgb, var(--info-foreground) calc(<alpha-value> * 100%), transparent)",
       "surface": "color-mix(in srgb, var(--info-surface) calc(<alpha-value> * 100%), transparent)"
     },
-    "star": "color-mix(in srgb, var(--star) calc(<alpha-value> * 100%), transparent)"
+    "star": "color-mix(in srgb, var(--star) calc(<alpha-value> * 100%), transparent)",
+    "control-filled": "var(--color-border-control-filled, transparent)"
   },
   "borderRadius": {
     "xs": "var(--radius-xs)",
@@ -120,6 +121,7 @@ module.exports = {
     "card": "var(--shadow-card)",
     "raised": "var(--shadow-raised)",
     "popover": "var(--shadow-popover)",
+    "filled": "var(--shadow-filled)",
     "focus": "var(--shadow-focus)"
   },
   "fontFamily": {

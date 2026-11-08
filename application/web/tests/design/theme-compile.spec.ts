@@ -85,7 +85,15 @@ function ringComposition(shadow: string): string {
 }
 
 describe("generated shadows are valid box-shadow layers (task 12e)", () => {
-  const SHADOW_KEYS = ["--shadow-control", "--shadow-control-hover", "--shadow-control-active", "--shadow-card", "--shadow-raised", "--shadow-popover"];
+  const SHADOW_KEYS = [
+    "--shadow-control",
+    "--shadow-control-hover",
+    "--shadow-control-active",
+    "--shadow-card",
+    "--shadow-raised",
+    "--shadow-popover",
+    "--shadow-filled",
+  ];
 
   it("no shadow variable a built-in theme compiles to is the bare keyword none", () => {
     for (const theme of themes) {

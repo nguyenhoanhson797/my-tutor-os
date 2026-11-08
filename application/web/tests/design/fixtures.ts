@@ -65,6 +65,10 @@ export function mytutorBuiltin(): ResolvedTheme {
           { x: 0, y: 8, blur: 16, spread: -8, color: "rgba(15, 23, 42, 0.12)" },
           { x: 0, y: 24, blur: 48, spread: -12, color: "rgba(15, 23, 42, 0.18)" },
         ],
+        filled: [
+          { x: 0, y: 1, blur: 2, spread: 0, color: "rgba(15, 23, 42, 0.06)" },
+          { x: 0, y: 8, blur: 20, spread: -12, color: "rgba(15, 23, 42, 0.18)" },
+        ],
       },
       controlLift: 0,
       pagePattern: { kind: "none" },

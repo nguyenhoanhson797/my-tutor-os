@@ -40,7 +40,7 @@ export type ResolvedShape = {
     panel: { width: number; role: string };
   };
   shadow: Record<
-    "control" | "controlHover" | "controlActive" | "card" | "raised" | "popover",
+    "control" | "controlHover" | "controlActive" | "card" | "raised" | "popover" | "filled",
     ShadowLayer[]
   >;
   controlLift: number;

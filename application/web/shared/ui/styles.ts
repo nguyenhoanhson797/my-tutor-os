@@ -20,6 +20,14 @@ export const controlShape = "shadow-control";
 /** Corner radius and hairline border of a surface panel (cards, dialogs). */
 export const panelChrome = "rounded-card border-panel";
 
+/**
+ * Filled edge of a brand control that is not a kit Button: a 2px inset ring in the theme's
+ * filled-edge role (`--color-border-control-filled`). Pop draws its ink edge; a theme without a
+ * filled edge draws a transparent one. An inset ring keeps the box size, so no theme's layout moves.
+ * Inset, not a border, so the focus ring (an outer ring) is never drawn over it.
+ */
+export const filledEdge = "ring-2 ring-inset ring-control-filled";
+
 /** Keyboard focus ring, identical on every control. */
 export const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
