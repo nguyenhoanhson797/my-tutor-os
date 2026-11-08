@@ -289,6 +289,22 @@ The first-paint script picks it up from the generated `THEME_IDS`.
 - Backend parity: `application/tests/api/test_theme_ids_parity.py` keeps the
   backend built-in ids, labels and the frontend files in step.
 
+### Legacy illustration palette
+
+The Discover hero illustration (`features/market/HeroArt.tsx`) reads every
+artwork colour from an `--art-*` property on its `.dt-hero-art` element. The
+defaults in `app/globals.css` point each property at the theme role that part
+has always used, so every theme and every dark mode follows the roles.
+
+The exception is `:root[data-theme="mytutor"]` and
+`:root[data-theme="mytutor-contrast"]` in light modes. The override block sets
+the pre-theme MyTutorOS illustration values there, so those two themes keep
+their original look exactly. Other themes and all dark modes are unaffected.
+Changing a role does not change the illustration in these two themes; edit
+the override block to change it. The override block is the only place raw
+colour values for the illustration live, and each line carries the
+`design-allow-raw` reason.
+
 ## Component kit
 
 `shared/ui/**` is the only place that imports `antd` or `@ant-design/x`

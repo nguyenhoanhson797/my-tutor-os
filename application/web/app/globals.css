@@ -1723,3 +1723,84 @@ a[href^="#dt-locator-"]:hover {
 [data-mode="dark"] .dt-provider-mark--invert-in-dark {
   filter: invert(100%);
 }
+
+/* HeroArt palette. Every artwork colour is a --art-* property on the illustration. These defaults
+   point each one at the theme role that part has always used, so every theme and mode resolves as
+   before, apart from the legacy override below. */
+.dt-hero-art {
+  --art-flood: var(--color-ink);
+  --art-screen-top: var(--color-art-screen);
+  --art-screen-bottom: var(--color-art-screen);
+  --art-base-top: var(--color-border);
+  --art-base-bottom: var(--color-border-strong);
+  --art-orbit-blue: var(--info);
+  --art-orbit-teal: var(--teal);
+  --art-blob-blue: var(--info-surface);
+  --art-blob-teal: var(--teal-surface);
+  --art-blob-amber: var(--warning-surface);
+  --art-dark-surface: var(--color-surface-inverse);
+  --art-window-red: var(--destructive);
+  --art-amber: var(--warning);
+  --art-green: var(--success);
+  --art-sky: var(--info);
+  --art-violet-light: var(--violet);
+  --art-blue-light: var(--info);
+  --art-pink: var(--rose);
+  --art-hidden-shape: var(--ink);
+  --art-keyboard: var(--color-text-subtle);
+  --art-star: var(--star);
+  --art-star-glyph: var(--color-star-foreground);
+  --art-chip-orange: var(--rose);
+  --art-rose-glyph: var(--color-rose-foreground);
+  --art-chip-blue: var(--color-brand);
+  --art-brand-glyph: var(--color-brand-foreground);
+  --art-glyph-light: var(--color-surface);
+  --art-violet: var(--violet);
+  --art-violet-glyph: var(--color-violet-foreground);
+  --art-atom-chip: var(--color-surface-inverse);
+  --art-atom-orbit: var(--color-surface);
+  --art-teal-deep: var(--teal);
+  --art-db-glyph: var(--color-teal-foreground);
+  --art-blue: var(--info);
+}
+
+/* Legacy illustration palette. The pre-theme MyTutorOS illustration is kept exactly in the two themes
+   that keep the pre-theme look, in light modes only. Every other theme and every dark mode follows the
+   theme roles above. The selector is more specific than .dt-hero-art, so rule order does not matter. */
+:root[data-theme="mytutor"]:not([data-mode="dark"]) .dt-hero-art,
+:root[data-theme="mytutor-contrast"]:not([data-mode="dark"]) .dt-hero-art {
+  --art-flood: #0f172a; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-screen-top: #1e293b; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-screen-bottom: #0b1220; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-base-top: #e2e8f0; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-base-bottom: #94a3b8; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-orbit-blue: #7dd3fc; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-orbit-teal: #a7f3d0; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-blob-blue: #bae6fd; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-blob-teal: #a7f3d0; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-blob-amber: #fde68a; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-dark-surface: #0f172a; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-window-red: #f87171; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-amber: #fbbf24; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-green: #34d399; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-sky: #38bdf8; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-violet-light: #c084fc; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-blue-light: #7dd3fc; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-pink: #f472b6; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-hidden-shape: #1e293b; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-keyboard: #64748b; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-star: #fbbf24; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-star-glyph: #1c1917; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-chip-orange: #f97316; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-rose-glyph: #ffffff; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-chip-blue: #2563eb; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-brand-glyph: #ffffff; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-glyph-light: #7dd3fc; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-violet: #7c3aed; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-violet-glyph: #ffffff; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-atom-chip: #0b1220; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-atom-orbit: #38bdf8; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-teal-deep: #115e59; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-db-glyph: #2dd4bf; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-blue: #60a5fa; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+}
