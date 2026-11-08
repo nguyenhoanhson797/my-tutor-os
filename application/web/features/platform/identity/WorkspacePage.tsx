@@ -74,7 +74,7 @@ export function WorkspacePage() {
   return (
     <section className="mx-auto w-full max-w-6xl">
       <header>
-        <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+        <p className="text-xs font-semibold uppercase tracking-wide text-brand-text">
           YOUR WORKSPACES
         </p>
         <h1 className="mt-2 text-[32px] font-extrabold tracking-tight text-foreground">
@@ -88,7 +88,7 @@ export function WorkspacePage() {
       {error ? (
         <p
           role="alert"
-          className="mt-4 rounded-control border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          className="mt-4 rounded-control border border-destructive/30 bg-destructive-surface px-3 py-2 text-sm text-destructive-soft-foreground"
         >
           {error}
         </p>
