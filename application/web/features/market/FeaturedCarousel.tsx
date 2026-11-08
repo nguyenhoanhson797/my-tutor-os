@@ -154,7 +154,7 @@ export function FeaturedCarousel({
           />
           <Badge
             tone="info"
-            className="absolute right-5 top-5 border border-surface/60 bg-surface/85 text-info-foreground shadow-card backdrop-blur"
+            className="absolute right-5 top-5 border border-surface/60 bg-surface/85 text-info shadow-card backdrop-blur"
           >
             {t("Featured")}
           </Badge>

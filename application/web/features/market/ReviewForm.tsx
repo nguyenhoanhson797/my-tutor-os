@@ -137,7 +137,7 @@ export function ReportForm({ listingId, onError, submit }: ReportFormProps) {
         rows={3}
       />
       {status ? (
-        <p role="status" className="text-sm text-success-foreground">
+        <p role="status" className="text-sm text-success">
           {status}
         </p>
       ) : null}

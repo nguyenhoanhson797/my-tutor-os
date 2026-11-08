@@ -496,7 +496,7 @@ export function PathEditor({ pathId }: PathEditorProps) {
               {t("Save changes")}
             </Button>
             {saved && !dirty ? (
-              <span role="status" className="text-sm font-medium text-brand-text">
+              <span role="status" className="text-sm font-medium text-success">
                 {t("Saved")}
               </span>
             ) : null}
