@@ -368,6 +368,33 @@ describe("hostile input", () => {
   });
 });
 
+describe("light roles on root themes", () => {
+  it("a root theme without roles reports every role, including artScreen and the foreground roles", () => {
+    const json = builtinSource("mytutor");
+    delete json.roles;
+    const result = validateTheme(json, { builtins: {} });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors).toHaveLength(ROLE_NAMES.length);
+      for (const name of ROLE_NAMES) expect(result.errors).toContain(`roles.${name}: missing`);
+      expect(result.errors).toEqual(expect.arrayContaining(["roles.artScreen: missing", "roles.successForeground: missing"]));
+    }
+  });
+
+  it("a root theme that omits artScreen fails, while an extends theme inherits it", () => {
+    const root = builtinSource("mytutor");
+    delete root.roles.artScreen;
+    const rootResult = validateTheme(root, { builtins: {} });
+    expect(rootResult.ok).toBe(false);
+    if (!rootResult.ok) expect(rootResult.errors).toEqual(["roles.artScreen: missing"]);
+
+    const inherited = { schemaVersion: 1, id: "probe-inherit", label: "Probe", description: "", extends: "mytutor" };
+    const result = validateTheme(inherited, { builtins: builtins() });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.theme.roles.artScreen).toBe(mytutorBuiltin().roles.artScreen);
+  });
+});
+
 describe("dark sets on root themes", () => {
   it("a root theme must spell out every dark role, not borrow the light value", () => {
     const json = builtinSource("mytutor");
