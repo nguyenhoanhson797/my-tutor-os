@@ -57,7 +57,8 @@
     "star": "#d97706",
     "starForeground": "#ffffff",
     "overlay": "rgba(15, 23, 42, 0.45)",
-    "focusRing": "#7c3aed"
+    "focusRing": "#7c3aed",
+    "artScreen": "#151e2e"
   },
   "gradients": {
     "hero": {
@@ -132,7 +133,8 @@
       "star": "#fbbf24",
       "starForeground": "#0f172a",
       "overlay": "rgba(2, 6, 23, 0.7)",
-      "focusRing": "#a78bfa"
+      "focusRing": "#a78bfa",
+    "artScreen": "#0b1220"
     },
     "gradients": {
       "hero": {

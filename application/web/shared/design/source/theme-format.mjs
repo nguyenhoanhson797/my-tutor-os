@@ -63,6 +63,7 @@ export const SEMANTIC_ROLES = Object.freeze({
   starForeground: "--color-star-foreground",
   overlay: "--color-overlay",
   focusRing: "--color-focus-ring",
+  artScreen: "--color-art-screen",
 });
 
 /** Role names, in declaration order. */

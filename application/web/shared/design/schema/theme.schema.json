@@ -82,7 +82,8 @@
         "star",
         "starForeground",
         "overlay",
-        "focusRing"
+        "focusRing",
+        "artScreen"
       ]
     },
     "roles": {
