@@ -37,7 +37,7 @@ describe("product shell inherits the design tokens", () => {
     expect(declared["background"]).toBe("var(--color-canvas)");
   });
 
-  it("colours plain links with the brand role", () => {
-    expect(css).toMatch(/:where\(\.mt-product a:where\(:not\(\.ant-btn\)\)\)\s*\{\s*color:\s*var\(--color-brand\);/);
+  it("colours plain links with the brand text role, not the brand fill", () => {
+    expect(css).toMatch(/:where\(\.mt-product a:where\(:not\(\.ant-btn\)\)\)\s*\{\s*color:\s*var\(--color-brand-text\);/);
   });
 });
