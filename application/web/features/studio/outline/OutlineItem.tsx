@@ -122,7 +122,7 @@ export function OutlineItem({
           aria-label={t("Move module {{title}}", { title: module.title })}
           aria-pressed={grabbed}
           onKeyDown={onHandleKeyDown}
-          className="cursor-grab rounded-control p-1 text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary active:cursor-grabbing"
+          className="cursor-grab rounded-control p-1 text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing"
         >
           <GripVertical className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -341,7 +341,7 @@ function LessonItem({
           aria-label={t("Move lesson {{title}}", { title: lesson.title })}
           aria-pressed={grabbed}
           onKeyDown={onHandleKeyDown}
-          className="cursor-grab rounded-control p-0.5 text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary active:cursor-grabbing"
+          className="cursor-grab rounded-control p-0.5 text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing"
         >
           <GripVertical className="h-4 w-4" aria-hidden="true" />
         </button>

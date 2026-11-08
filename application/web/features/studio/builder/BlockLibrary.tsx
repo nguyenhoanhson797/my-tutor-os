@@ -44,7 +44,7 @@ function LibraryButton({
         aria-label={label}
         disabled={disabled}
         onClick={onPick}
-        className="flex min-h-[72px] w-full flex-col items-center justify-center gap-1.5 rounded-card border border-border bg-card px-1.5 py-2.5 text-center transition hover:border-brand-soft-border hover:bg-brand-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex min-h-[72px] w-full flex-col items-center justify-center gap-1.5 rounded-card border border-border bg-card px-1.5 py-2.5 text-center transition hover:border-brand-soft-border hover:bg-brand-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
       >
         <IconChip tone="violet" size="sm">
           {BLOCK_TILE_ICONS[type]}

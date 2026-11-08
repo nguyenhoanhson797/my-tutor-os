@@ -234,7 +234,7 @@ function SortablePathItem({
           aria-label={t("Move {{title}}", { title: item.title })}
           aria-pressed={grabbed}
           onKeyDown={onHandleKeyDown}
-          className="mt-2 cursor-grab rounded-control p-1 text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary active:cursor-grabbing"
+          className="mt-2 cursor-grab rounded-control p-1 text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing"
         >
           <GripVertical className="h-4 w-4" aria-hidden="true" />
         </button>

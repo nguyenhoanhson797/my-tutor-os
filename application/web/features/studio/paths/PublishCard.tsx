@@ -64,7 +64,7 @@ export function PublishCard({
                 <div className="flex flex-wrap items-center gap-2">
                   <Link
                     href={`/paths/${listing.id}`}
-                    className="text-sm font-medium text-brand-text underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                    className="text-sm font-medium text-brand-text underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     {t("View in the marketplace")}
                   </Link>

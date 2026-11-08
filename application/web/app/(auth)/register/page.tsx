@@ -95,7 +95,7 @@ export default function RegisterPage() {
               className="w-full px-3.5 py-2.5 rounded-lg border border-[var(--border)]
                          bg-[var(--background)] text-[var(--foreground)]
                          placeholder:text-[var(--muted-foreground)]
-                         focus:outline-none focus:ring-2 focus:ring-[var(--primary)] focus:border-transparent
+                         focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent
                          transition-shadow text-sm"
               placeholder="you@example.com"
             />
@@ -119,7 +119,7 @@ export default function RegisterPage() {
               className="w-full px-3.5 py-2.5 rounded-lg border border-[var(--border)]
                          bg-[var(--background)] text-[var(--foreground)]
                          placeholder:text-[var(--muted-foreground)]
-                         focus:outline-none focus:ring-2 focus:ring-[var(--primary)] focus:border-transparent
+                         focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent
                          transition-shadow text-sm"
               placeholder="••••••••"
             />
@@ -146,7 +146,7 @@ export default function RegisterPage() {
               className="w-full px-3.5 py-2.5 rounded-lg border border-[var(--border)]
                          bg-[var(--background)] text-[var(--foreground)]
                          placeholder:text-[var(--muted-foreground)]
-                         focus:outline-none focus:ring-2 focus:ring-[var(--primary)] focus:border-transparent
+                         focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent
                          transition-shadow text-sm"
               placeholder="••••••••"
             />

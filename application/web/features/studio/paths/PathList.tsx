@@ -137,7 +137,7 @@ export function PathList() {
               <Card key={path.id} className="flex h-full flex-col justify-between">
                 <Link
                   href={`/create/paths/${path.id}`}
-                  className="group block rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="group block rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   <div className="flex items-start gap-3">
                     <IconChip tone="info" size="sm">

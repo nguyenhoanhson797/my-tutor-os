@@ -314,7 +314,7 @@ export function PathEditor({ pathId }: PathEditorProps) {
       <header className="space-y-2">
         <Link
           href="/create/paths"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-brand-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-brand-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           {t("Back to paths")}
