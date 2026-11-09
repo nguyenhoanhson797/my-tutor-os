@@ -354,9 +354,11 @@ Use the generated classes. The older names (`bg-primary`, `bg-card`,
   fixed length (`w-[320px]`, `gap-[3px]`, `max-h-[calc(100dvh-15rem)]`), no
   fixed font weight (`font-medium`, `font-semibold`, `font-bold`,
   `font-extrabold`) and no fixed control height (`h-9` on a `rounded-control`
-  element) in feature code or app CSS. A fixed length belongs in `dimensions`,
-  `sizes` or `micro`; a fluid expression may use a token variable, e.g.
-  `max-w-[calc(100vw-var(--micro-page-inset))]`.
+  element) in feature code. A fixed length belongs in `dimensions`, `sizes` or
+  `micro`; a fluid expression may use a token variable, e.g.
+  `max-w-[calc(100vw-var(--micro-page-inset))]`. CSS keeps its radius, shadow
+  and colour checks; fixed lengths in CSS are migrated with the stylesheet that
+  owns them.
 - Brand is a fill, never text: use `text-brand-text`, or the `*-soft-foreground`
   role on a soft tint. `text-primary`, `text-brand` and `color: var(--primary)`
   are rejected.
