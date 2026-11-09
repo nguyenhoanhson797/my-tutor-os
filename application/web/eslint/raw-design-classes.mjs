@@ -85,6 +85,23 @@ export function isRawShadowValue(value) {
   return /(?<![\w-])(?:white|black)(?![\w-])/.test(withoutVars(value));
 }
 
+// Arbitrary values already owned by a dedicated pattern. Keeping them out of the
+// fixed-length check stops one class from producing two reports.
+const DEDICATED_ARBITRARY = /(?<![\w-])(?:text|rounded(?:-[trblse]{1,2})?|shadow)-\[[^\]]*\]/g;
+
+/**
+ * True when a class token is an arbitrary fixed length that should be a named
+ * token instead: `w-[320px]`, `gap-[3px]`, `max-h-[calc(100dvh-15rem)]`.
+ * Token references (`var(...)`), percentages, viewport units and character
+ * measures are not fixed lengths and pass. Font size, radius and shadow
+ * arbitrary values are left to their dedicated patterns.
+ */
+export function hasRawFixedLength(text) {
+  return /-\[[^\]]*\b\d+(?:\.\d+)?(?:px|rem)\b[^\]]*\]/.test(
+    text.replace(DEDICATED_ARBITRARY, " "),
+  );
+}
+
 /** The CSS declaration that breaks the radius or box-shadow rule on this line, or null. */
 export function cssDeclarationViolation(line) {
   const radius = RADIUS_DECLARATION.exec(line);
@@ -106,12 +123,16 @@ export function scanSource(content, extension) {
   const missingReasons = [];
   lines.forEach((line, index) => {
     if (reasons[index] === "") missingReasons.push({ line: index + 1, text: line.trim() });
+    const fixedLength =
+      (extension === ".ts" || extension === ".tsx") && hasRawFixedLength(line);
     const why =
       RAW_DESIGN_CLASS_PATTERNS.some(pattern => pattern.test(line))
         ? "raw design value"
-        : extension === ".css"
-          ? cssDeclarationViolation(line)
-          : null;
+        : fixedLength
+          ? "raw fixed length"
+          : extension === ".css"
+            ? cssDeclarationViolation(line)
+            : null;
     if (!why) return;
     const allowed = Boolean(reasons[index]) || (index > 0 && Boolean(reasons[index - 1]));
     if (!allowed) hits.push({ line: index + 1, text: line.trim(), why });

@@ -120,7 +120,7 @@ export function Dialog({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-[var(--overlay)] p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-dialog flex items-center justify-center bg-[var(--overlay)] p-4 backdrop-blur-soft"
       onMouseDown={handleBackdrop}
     >
       <div
@@ -134,7 +134,7 @@ export function Dialog({
         onKeyDown={handleKeyDown}
         className={cn(
           panelChrome,
-          "surface-raised flex max-h-[min(90vh,52rem)] w-full flex-col overflow-hidden text-foreground",
+          "surface-raised flex max-h-dialog-cap-height w-full flex-col overflow-hidden text-foreground",
           widths[size],
           className,
         )}

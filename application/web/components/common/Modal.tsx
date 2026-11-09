@@ -18,10 +18,10 @@ interface ModalProps {
 }
 
 const widthClasses = {
-  sm: "w-[400px] max-w-[calc(100vw-2rem)]",
-  md: "w-[500px] max-w-[calc(100vw-2rem)]",
-  lg: "w-[600px] max-w-[calc(100vw-2rem)]",
-  xl: "w-[800px] max-w-[calc(100vw-2rem)]",
+  sm: "w-modal-sm max-w-[calc(100vw-var(--micro-page-inset))]",
+  md: "w-modal-md max-w-[calc(100vw-var(--micro-page-inset))]",
+  lg: "w-modal-lg max-w-[calc(100vw-var(--micro-page-inset))]",
+  xl: "w-modal-xl max-w-[calc(100vw-var(--micro-page-inset))]",
 };
 
 const FOCUSABLE_SELECTOR =
@@ -140,7 +140,7 @@ export default function Modal({
         aria-label={hasTitle ? undefined : (title ?? t("Dialog"))}
         onKeyDown={handleKeyDown}
         onMouseDown={(e) => e.stopPropagation()}
-        className={`bg-card border border-border rounded-panel shadow-popover ${widthClasses[width]} max-h-[90vh] flex flex-col animate-in zoom-in-95`}
+        className={`bg-card border border-border rounded-panel shadow-popover ${widthClasses[width]} max-h-dialog-height flex flex-col animate-in zoom-in-95`}
       >
         {/* Header */}
         {(hasTitle || showCloseButton) && (

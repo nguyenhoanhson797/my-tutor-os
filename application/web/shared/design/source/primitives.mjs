@@ -124,6 +124,8 @@ export const typography = {
 };
 
 export const radii = {
+  // Micro radius for dense data marks (heatmap cells). Not a role radius.
+  micro: "2px",
   xs: "6px",
   sm: "8px",
   md: "10px",
@@ -181,11 +183,141 @@ export const layout = {
   coverRatio: "16 / 9",
 };
 
+/**
+ * Fixed component widths and heights that are not part of the page landmarks
+ * above. These replace one-off pixel values in components. Nothing here scales
+ * with the theme's space unit; a value that should scale uses the spacing scale
+ * or a `--pad-*`/`--gap-*` token instead.
+ */
+export const dimensions = {
+  // Page and panel landmarks.
+  contentFeature: "1180px",
+  reading: "760px",
+  settingsList: "272px",
+  settingsNavExpanded: "248px",
+  settingsTour: "340px",
+  panel: "420px",
+  panelTall: "620px",
+  panelViewportOffset: "170px",
+  // Modal widths.
+  modalSm: "400px",
+  modalMd: "500px",
+  modalLg: "600px",
+  modalXl: "800px",
+  // Form fields and setting rows.
+  fieldNarrow: "260px",
+  field: "320px",
+  fieldWide: "360px",
+  fieldVw: "48vw",
+  fieldVwTight: "40vw",
+  select: "200px",
+  selectWide: "220px",
+  taskModel: "16rem",
+  settingsTextarea: "96px",
+  // Menus, lists and empty states.
+  popover: "248px",
+  settingsScroll: "24rem",
+  settingsScrollXl: "calc(100dvh - 15rem)",
+  settingsEmpty: "18rem",
+  providerCard: "22rem",
+  providerList: "min(28rem, 50dvh)",
+  // Discover and studio.
+  course: "160px",
+  carousel: "220px",
+  carouselMd: "240px",
+  lessonSwitcher: "220px",
+  lessonSwitcherWide: "320px",
+  tutorAnchor: "190px",
+  search: "min(22rem, 40vw)",
+  studioHeader: "42vw",
+  studioHeaderMd: "26rem",
+  blockTile: "72px",
+  blockDrawer: "min(360px, 92%)",
+  // Dialogs and viewport-bound panels.
+  dialogHeight: "90vh",
+  dialogCapHeight: "min(90vh, 52rem)",
+  adminDialogHeight: "85vh",
+  tutorViewport: "calc(100dvh - 4rem)",
+  agentHomeViewport: "calc(100dvh - var(--layout-chrome-height) - 2rem)",
+  settingsLoading: "60vh",
+  settingsSidebar: "70dvh",
+  capabilityGate: "50vh",
+  tutorDrawer: "min(420px, 100vw)",
+  notificationDrawer: "min(380px, 100vw)",
+  // Tables and media.
+  usageTable: "720px",
+  usageColumn: "220px",
+  thumbnail: "112px",
+  composerSkeleton: "5.5rem",
+};
+
+/**
+ * Sub-control spacing and line lengths that must stay exact. Unlike the theme
+ * spacing scale, these are tied to a control's own geometry or to a dense data
+ * mark, so scaling them with `--space-unit` would break the mark.
+ */
+export const micro = {
+  iconIndent: "24px",
+  iconIndentTight: "23px",
+  handleOffset: "5px",
+  leadingControl: "18px",
+  leadingMicro: "11px",
+  blurSubtle: "1px",
+  blurSoft: "2px",
+  decorativeRingWidth: "28px",
+  pageInset: "2rem",
+  pageInsetSm: "3rem",
+};
+
+/**
+ * Square component sizes. `icon` is a glyph, `avatar` is a square container
+ * (avatar, icon tile or empty-state mark), `switch` is the toggle geometry and
+ * `heatmap` is the dense activity grid.
+ */
+export const sizes = {
+  icon: {
+    "2xs": "14px",
+    xs: "16px",
+    sm: "20px",
+    md: "24px",
+    lg: "28px",
+  },
+  avatar: {
+    xs: "24px",
+    sm: "28px",
+    md: "32px",
+    lg: "36px",
+    xl: "40px",
+    "2xl": "44px",
+    "3xl": "48px",
+    "4xl": "56px",
+  },
+  switch: {
+    track: "32px",
+    trackHeight: "18px",
+    knob: "12px",
+    on: "16px",
+    off: "2px",
+    smTrack: "36px",
+    smTrackHeight: "20px",
+    smKnob: "16px",
+    smOn: "16px",
+    smOff: "2px",
+  },
+  heatmap: {
+    cell: "11px",
+    legend: "10px",
+    gap: "3px",
+  },
+};
+
 export const breakpoints = {
   sm: "640px",
   md: "768px",
   lg: "1024px",
   xl: "1280px",
+  // The Discover layout switches to four cards and a right rail here.
+  market: "1400px",
   "2xl": "1440px",
   "3xl": "1536px",
 };
@@ -197,4 +329,5 @@ export const zIndex = {
   drawer: "30",
   modal: "40",
   toast: "50",
+  dialog: "100",
 };

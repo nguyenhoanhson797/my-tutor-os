@@ -47,7 +47,7 @@ export function LessonExperience({
   return (
     <LessonSessionProvider enrollmentId={enrollmentId} lessonId={lessonId}>
       {mode === null ? (
-        <div className="grid h-[calc(100dvh-4rem)] place-items-center">
+        <div className="grid h-tutor-viewport place-items-center">
           <p role="status" className="text-sm text-muted-foreground">
             {t("Loading…")}
           </p>

@@ -510,7 +510,7 @@ function DoclingPanel({
             title={t("Server base URL")}
             control={
               <input
-                className={`${inputClass} w-[320px] max-w-[48vw] font-mono text-size-xs`}
+                className={`${inputClass} w-field max-w-field-vw font-mono text-size-xs`}
                 placeholder={DEFAULT_DOCLING_URL}
                 value={remoteDraft.url}
                 onChange={(e) => {
@@ -534,7 +534,7 @@ function DoclingPanel({
             control={
               <input
                 type="password"
-                className={`${inputClass} w-[320px] max-w-[48vw]`}
+                className={`${inputClass} w-field max-w-field-vw`}
                 placeholder={tokenSet ? TOKEN_MASK : t("Optional API key")}
                 value={tokenDraft}
                 onChange={(e) => {
@@ -550,7 +550,7 @@ function DoclingPanel({
               <div className="flex items-center gap-3">
                 {testResult && (
                   <span
-                    className={`inline-flex max-w-[40vw] items-center gap-1 text-size-xs ${
+                    className={`inline-flex max-w-field-vw-tight items-center gap-1 text-size-xs ${
                       testResult.ok
                         ? "text-success"
                         : "text-destructive"
@@ -755,7 +755,7 @@ function TikaPanel({
         title={t("Server base URL")}
         control={
           <input
-            className={`${inputClass} w-[320px] max-w-[48vw] font-mono text-size-xs`}
+            className={`${inputClass} w-field max-w-field-vw font-mono text-size-xs`}
             placeholder={DEFAULT_TIKA_URL}
             value={draftUrl}
             onChange={(e) => {
@@ -772,7 +772,7 @@ function TikaPanel({
           <div className="flex items-center gap-3">
             {testResult && (
               <span
-                className={`inline-flex max-w-[40vw] items-center gap-1 text-size-xs ${
+                className={`inline-flex max-w-field-vw-tight items-center gap-1 text-size-xs ${
                   testResult.ok
                     ? "text-success"
                     : "text-destructive"

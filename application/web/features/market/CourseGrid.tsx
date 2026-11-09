@@ -13,7 +13,7 @@ import type { ListingView } from "./types";
  * card wider than 190 px.
  */
 export const COURSE_GRID_COLUMNS =
-  "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 min-[1400px]:grid-cols-4";
+  "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 market:grid-cols-4";
 
 export interface CourseGridProps {
   items: ListingView[];

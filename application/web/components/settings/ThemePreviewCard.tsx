@@ -202,7 +202,7 @@ export function ThemePreviewCard({
       >
         <MiniPreview definition={definition} mode={mode} />
         {selected && (
-          <div className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-foreground text-background">
+          <div className="absolute right-1.5 top-1.5 flex size-icon-xs items-center justify-center rounded-full bg-foreground text-background">
             <Check className="h-2.5 w-2.5" strokeWidth={3} />
           </div>
         )}

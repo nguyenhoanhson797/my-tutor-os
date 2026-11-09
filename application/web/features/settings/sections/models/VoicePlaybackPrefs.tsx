@@ -34,14 +34,14 @@ function PlaybackToggle({
         aria-checked={value}
         disabled={loading}
         onClick={() => onChange(!value)}
-        className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
+        className={`relative mt-0.5 inline-flex h-switch-sm-track-height w-switch-sm-track shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
           value ? "bg-foreground" : "bg-border"
         }`}
         aria-label={label}
       >
         <span
-          className={`inline-block h-4 w-4 transform rounded-full bg-canvas shadow-card transition-transform ${
-            value ? "translate-x-4" : "translate-x-0.5"
+          className={`inline-block size-switch-sm-knob transform rounded-full bg-canvas shadow-card transition-transform ${
+            value ? "translate-x-switch-sm-on" : "translate-x-switch-sm-off"
           }`}
         />
       </button>

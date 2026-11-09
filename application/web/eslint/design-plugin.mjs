@@ -58,6 +58,7 @@
 import {
   ALLOW_RAW_MARKER,
   RAW_DESIGN_CLASS_PATTERNS,
+  hasRawFixedLength,
   isRawRadiusValue,
   isRawShadowValue,
   markerReason,
@@ -215,7 +216,9 @@ const rule = {
       if (where === null && !isClassLikeText(text)) return;
       const startLine = node.loc.start.line;
       text.split("\n").forEach((segment, offset) => {
-        const hits = RAW_DESIGN_CLASS_PATTERNS.filter(pattern => pattern.test(segment)).length;
+        const hits =
+          RAW_DESIGN_CLASS_PATTERNS.filter(pattern => pattern.test(segment)).length +
+          (hasRawFixedLength(segment) ? 1 : 0);
         if (hits > 0) reportLine(startLine + offset, hits);
       });
     };

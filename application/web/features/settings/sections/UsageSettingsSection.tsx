@@ -149,7 +149,7 @@ export default function UsageSettingsSection() {
             </div>
             {models.length ? (
               <div className="overflow-x-auto rounded-card border border-border">
-                <table className="w-full min-w-[720px] text-xs tabular-nums">
+                <table className="w-full min-w-usage-table text-xs tabular-nums">
                   <thead>
                     <tr className="border-b border-border bg-muted/40 text-size-micro text-muted-foreground">
                       {[
@@ -180,7 +180,7 @@ export default function UsageSettingsSection() {
                       >
                         <th
                           scope="row"
-                          className="max-w-[220px] break-words px-3 py-3 text-left font-label"
+                          className="max-w-usage-column break-words px-3 py-3 text-left font-label"
                         >
                           <span className="block">{model.model}</span>
                           {model.provider && (

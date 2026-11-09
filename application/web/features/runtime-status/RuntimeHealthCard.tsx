@@ -66,7 +66,7 @@ export function RuntimeHealthCard({
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-card bg-muted text-muted-foreground">
+          <span className="flex size-avatar-xl items-center justify-center rounded-card bg-muted text-muted-foreground">
             <ServerCog aria-hidden className="h-5 w-5" />
           </span>
           <div>

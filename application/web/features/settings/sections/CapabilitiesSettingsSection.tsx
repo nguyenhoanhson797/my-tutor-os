@@ -267,7 +267,7 @@ export default function CapabilitiesSettingsPage() {
 
   if (loadError) {
     return (
-      <div className="grid h-[60vh] place-items-center px-6">
+      <div className="grid h-settings-loading place-items-center px-6">
         <div className="max-w-xl rounded-card border border-border bg-canvas p-card text-size-compact text-muted-foreground">
           <div className="mb-2 font-label text-foreground">
             {t("Couldn't load capability settings")}
@@ -287,7 +287,7 @@ export default function CapabilitiesSettingsPage() {
 
   if (!settings) {
     return (
-      <div className="grid h-[60vh] place-items-center text-size-compact text-muted-foreground">
+      <div className="grid h-settings-loading place-items-center text-size-compact text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
       </div>
     );
@@ -625,14 +625,14 @@ function ToggleRow({ label, help, value, onChange }: ToggleRowProps) {
           aria-checked={value}
           onClick={() => onChange(!value)}
           className={
-            "relative inline-flex h-5 w-9 items-center rounded-full transition " +
+            "relative inline-flex h-switch-sm-track-height w-switch-sm-track items-center rounded-full transition " +
             (value ? "bg-primary" : "bg-muted")
           }
         >
           <span
             className={
-              "inline-block h-4 w-4 transform rounded-full bg-surface shadow-card transition " +
-              (value ? "translate-x-4" : "translate-x-0.5")
+              "inline-block size-switch-sm-knob transform rounded-full bg-surface shadow-card transition " +
+              (value ? "translate-x-switch-sm-on" : "translate-x-switch-sm-off")
             }
           />
         </button>

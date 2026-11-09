@@ -47,7 +47,7 @@ interface ActiveThread {
  * flexes. The 2rem / 2 * --pad-page is the AppShell content padding (p-4 / md:p-page, top and bottom).
  */
 const FILL_PAGE =
-  "h-[calc(100dvh-var(--layout-chrome-height)-2rem)] md:h-[calc(100dvh-var(--layout-chrome-height)-var(--pad-page)*2)] min-h-0";
+  "h-agent-home-viewport md:h-[calc(100dvh-var(--layout-chrome-height)-var(--pad-page)*2)] min-h-0";
 
 /**
  * The learner's home: an agent conversation, with today's thread resumed when

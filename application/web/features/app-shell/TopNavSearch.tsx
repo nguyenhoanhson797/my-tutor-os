@@ -60,7 +60,7 @@ export function TopNavSearch() {
         submit();
       }}
       className={cn(
-        "flex h-control w-[min(22rem,40vw)] shrink items-center gap-2 rounded-nav bg-muted px-3 text-foreground",
+        "flex h-control w-search shrink items-center gap-2 rounded-nav bg-muted px-3 text-foreground",
         "border-control focus-within:shadow-focus",
       )}
     >
@@ -85,7 +85,7 @@ export function TopNavSearch() {
         aria-label={t("Close search")}
         onMouseDown={event => event.preventDefault()}
         onClick={close}
-        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
+        className="inline-flex size-avatar-xs shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
       >
         <X size={14} aria-hidden />
       </button>

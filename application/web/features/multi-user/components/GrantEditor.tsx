@@ -428,7 +428,7 @@ export function GrantEditor({
   if (loading && !resources) {
     return (
       <div className="border-t border-border bg-canvas/40 p-4">
-        <div className="flex h-[420px] items-center justify-center rounded-panel border border-border bg-card text-sm text-muted-foreground">
+        <div className="flex h-panel items-center justify-center rounded-panel border border-border bg-card text-sm text-muted-foreground">
           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           {t("Loading assignments...")}
         </div>
@@ -438,7 +438,7 @@ export function GrantEditor({
 
   return (
     <div className="border-t border-border bg-canvas/40 p-4">
-      <div className="flex h-[620px] max-h-[calc(100vh-170px)] min-h-[420px] flex-col overflow-hidden rounded-panel border border-border bg-card shadow-card">
+      <div className="flex h-panel-tall max-h-[calc(100vh-var(--dimension-panel-viewport-offset))] min-h-panel flex-col overflow-hidden rounded-panel border border-border bg-card shadow-card">
         <div className="shrink-0 border-b border-border px-5 py-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>

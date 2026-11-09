@@ -226,7 +226,7 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
                 {blocks.length === 0 ? (
                   <li className="rounded-card border border-dashed border-border p-10 text-center">
                     <BookOpen
-                      className="mx-auto h-6 w-6 text-muted-foreground"
+                      className="mx-auto size-icon-md text-muted-foreground"
                       aria-hidden="true"
                     />
                     <p className="mt-2 text-sm text-muted-foreground">
@@ -294,7 +294,7 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
               onClick={() => setMobileRail(null)}
             />
             <div
-              className={`relative z-10 flex h-full w-[min(360px,92%)] flex-col bg-card shadow-raised ${
+              className={`relative z-10 flex h-full w-block-drawer flex-col bg-card shadow-raised ${
                 mobileRail === "right" ? "ml-auto border-l" : "border-r"
               } border-border`}
             >

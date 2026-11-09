@@ -130,7 +130,7 @@ export function MarketDiscover() {
   const activeFilters = hasActiveFilters(filters);
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] space-y-7">
+    <div className="mx-auto w-full max-w-content-max space-y-7">
       <FeaturedCarousel
         items={visibleItems}
         signedIn={signedIn}
@@ -139,7 +139,7 @@ export function MarketDiscover() {
         onEnroll={listing => void enroll(listing)}
       />
 
-      <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)] min-[1400px]:grid-cols-[220px_minmax(0,1fr)_300px]">
+      <div className="grid gap-6 lg:grid-cols-market market:grid-cols-market-wide">
         <FilterSidebar
           filters={filters}
           topics={topics}
@@ -175,7 +175,7 @@ export function MarketDiscover() {
                 value={filters.sort ?? "popular"}
                 onChange={value => applyFilters({ sort: value as SortOption })}
                 options={SORT_OPTIONS.map(value => ({ value, label: t(SORT_LABELS[value]) }))}
-                className="min-w-[160px]"
+                className="min-w-course"
               />
             </div>
           </div>
@@ -227,7 +227,7 @@ export function MarketDiscover() {
           ) : null}
         </section>
 
-        <div className="hidden min-[1400px]:block">
+        <div className="hidden market:block">
           <MarketRail items={visibleItems} />
         </div>
       </div>

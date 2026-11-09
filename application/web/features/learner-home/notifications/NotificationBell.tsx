@@ -35,7 +35,7 @@ export function NotificationDrawer({
       title={t("Notifications")}
       open={open}
       onClose={() => onOpenChange(false)}
-      size="min(380px, 100vw)"
+      size="var(--dimension-notification-drawer)"
       destroyOnHidden
     >
       {error ? (

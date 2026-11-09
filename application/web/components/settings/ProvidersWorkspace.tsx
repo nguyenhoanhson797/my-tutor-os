@@ -230,7 +230,7 @@ export function ProvidersWorkspace() {
                       {formatConfiguredProviderName(p.provider, p.name, uiLanguage)}
                     </span>
                   </span>
-                  <span className="mt-1 block pl-[24px] text-size-xs text-muted-foreground">
+                  <span className="mt-1 block pl-icon-indent text-size-xs text-muted-foreground">
                     {t("{{count}} configured models", {
                       count: providerUsage(draft, p),
                     })}

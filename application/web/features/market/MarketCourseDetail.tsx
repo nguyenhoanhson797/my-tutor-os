@@ -147,10 +147,10 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
   const release = detail?.release;
 
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <div className="mx-auto grid w-full max-w-6xl gap-6 lg:grid-cols-with-rail">
       <div className="min-w-0 space-y-8">
       <header className="overflow-hidden rounded-card border border-border bg-card shadow-card">
-        <div className="grid gap-6 p-5 sm:p-6 md:grid-cols-[minmax(0,1fr)_300px] md:items-start">
+        <div className="grid gap-6 p-5 sm:p-6 md:grid-cols-with-market-rail md:items-start">
         <div className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="info">{t("Course")}</Badge>
@@ -163,7 +163,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
         ) : null}
         <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
           <span className="inline-flex items-center gap-2">
-            <span className="grid h-7 w-7 place-items-center rounded-full bg-secondary text-muted-foreground">
+            <span className="grid size-avatar-sm place-items-center rounded-full bg-secondary text-muted-foreground">
               <UserRound size={14} aria-hidden="true" />
             </span>
             {listing.creator?.id ? (
@@ -287,7 +287,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
                 <ol className="divide-y divide-border">
                   {module.lessons.map((lesson, index) => (
                     <li key={lesson.id} className="flex items-center gap-3 px-4 py-2.5">
-                      <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-secondary text-size-micro font-strong text-muted-foreground">
+                      <span className="grid size-icon-sm shrink-0 place-items-center rounded-full bg-secondary text-size-micro font-strong text-muted-foreground">
                         {index + 1}
                       </span>
                       <span className="text-sm text-foreground">{lesson.title}</span>
@@ -404,7 +404,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
         <section className="rounded-card border border-border bg-card p-card shadow-card">
           <h2 className="text-sm font-strong text-foreground">{t("Creator")}</h2>
           <div className="mt-3 flex items-center gap-2.5">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary text-sm font-strong uppercase text-muted-foreground">
+            <span className="grid size-avatar-lg shrink-0 place-items-center rounded-full bg-secondary text-sm font-strong uppercase text-muted-foreground">
               {creatorName.slice(0, 1)}
             </span>
             <div className="min-w-0">

@@ -70,7 +70,7 @@ function BlockDragHandle({
       disabled={disabled}
       onKeyDown={onKeyDown}
       onClick={event => event.stopPropagation()}
-      className="flex h-7 w-7 cursor-grab items-center justify-center rounded-control text-ink-foreground/70 hover:bg-ink-foreground/10 hover:text-ink-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-foreground active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-40"
+      className="flex size-avatar-sm cursor-grab items-center justify-center rounded-control text-ink-foreground/70 hover:bg-ink-foreground/10 hover:text-ink-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-foreground active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-40"
     >
       <GripVertical className="h-4 w-4" aria-hidden="true" />
     </button>
@@ -244,7 +244,7 @@ export function CanvasBlock({
                   },
                 ]);
               }}
-              className="flex h-7 w-7 items-center justify-center rounded-control text-ink-foreground/70 hover:bg-ink-foreground/10 hover:text-ink-foreground disabled:opacity-40"
+              className="flex size-avatar-sm items-center justify-center rounded-control text-ink-foreground/70 hover:bg-ink-foreground/10 hover:text-ink-foreground disabled:opacity-40"
             >
               <Copy className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -258,7 +258,7 @@ export function CanvasBlock({
                 event.stopPropagation();
                 draft.dispatch([{ op: "remove_block", id: block.id }]);
               }}
-              className="flex h-7 w-7 items-center justify-center rounded-control text-ink-foreground/70 hover:bg-destructive hover:text-destructive-foreground disabled:opacity-40"
+              className="flex size-avatar-sm items-center justify-center rounded-control text-ink-foreground/70 hover:bg-destructive hover:text-destructive-foreground disabled:opacity-40"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -286,7 +286,7 @@ export function CanvasBlock({
             <button
               type="button"
               aria-label={t("More block actions")}
-              className="flex h-7 w-7 items-center justify-center rounded-control text-ink-foreground/70 hover:bg-ink-foreground/10 hover:text-ink-foreground"
+              className="flex size-avatar-sm items-center justify-center rounded-control text-ink-foreground/70 hover:bg-ink-foreground/10 hover:text-ink-foreground"
             >
               <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -298,11 +298,11 @@ export function CanvasBlock({
         <>
           <span
             aria-hidden="true"
-            className="absolute -left-[5px] top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border-2 border-surface bg-primary"
+            className="absolute -left-handle top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border-2 border-surface bg-primary"
           />
           <span
             aria-hidden="true"
-            className="absolute -right-[5px] top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border-2 border-surface bg-primary"
+            className="absolute -right-handle top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border-2 border-surface bg-primary"
           />
         </>
       ) : null}

@@ -57,7 +57,7 @@ export function StreakCard({ state }: { state: PanelState<StreakView> }) {
                       ? t("Active on {{date}}", { date: day.date })
                       : t("Inactive on {{date}}", { date: day.date })
                   }
-                  className={`flex h-6 w-6 items-center justify-center rounded-full border ${
+                  className={`flex size-avatar-xs items-center justify-center rounded-full border ${
                     day.active
                       ? "border-success bg-success text-[color:var(--color-success-foreground)]"
                       : "border-border bg-card text-transparent"

@@ -421,7 +421,7 @@ export default function AdminUsersPage() {
                   key={row}
                   className="flex animate-pulse items-center gap-3 px-5 py-4"
                 >
-                  <div className="h-8 w-8 rounded-full bg-muted/60" />
+                  <div className="size-avatar-md rounded-full bg-muted/60" />
                   <div className="flex-1 space-y-2">
                     <div className="h-3 w-36 rounded-control bg-muted/60" />
                     <div className="h-2.5 w-24 rounded-control bg-muted/40" />
@@ -926,7 +926,7 @@ export default function AdminUsersPage() {
           <form
             onClick={(e) => e.stopPropagation()}
             onSubmit={handleImportSubmit}
-            className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-panel border border-border bg-card p-panel shadow-popover"
+            className="max-h-admin-dialog-height w-full max-w-md overflow-y-auto rounded-panel border border-border bg-card p-panel shadow-popover"
           >
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-strong text-foreground">

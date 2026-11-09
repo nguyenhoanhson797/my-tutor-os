@@ -154,7 +154,7 @@ export function ProgressPage() {
                           ? t("Active on {{date}}", { date: day.date })
                           : t("Inactive on {{date}}", { date: day.date })
                       }
-                      className={`h-7 w-7 rounded-full border ${
+                      className={`size-avatar-sm rounded-full border ${
                         day.active ? "border-success bg-success" : "border-input bg-card"
                       }`}
                     />

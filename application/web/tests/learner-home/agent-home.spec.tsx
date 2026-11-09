@@ -409,7 +409,7 @@ describe("agent home", () => {
     expect(page).toHaveClass(
       "flex-col",
       "min-h-0",
-      "h-[calc(100dvh-var(--layout-chrome-height)-2rem)]",
+      "h-agent-home-viewport",
       "md:h-[calc(100dvh-var(--layout-chrome-height)-var(--pad-page)*2)]",
     );
     expect(thread).toHaveClass("flex-1", "min-h-48");

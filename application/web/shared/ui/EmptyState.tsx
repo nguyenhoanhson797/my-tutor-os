@@ -33,7 +33,7 @@ export function EmptyState({
       {brand ? (
         <BrandLogo variant="symbol" height={compact ? 36 : 48} decorative />
       ) : icon ? (
-        <div className="flex h-11 w-11 items-center justify-center rounded-card bg-muted text-muted-foreground">
+        <div className="flex size-avatar-2xl items-center justify-center rounded-card bg-muted text-muted-foreground">
           {icon}
         </div>
       ) : null}

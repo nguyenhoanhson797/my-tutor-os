@@ -52,7 +52,7 @@ export function TutorTranscript({
 
   if (session.status !== "ready") {
     return (
-      <div className={`${styles.theme} -m-4 grid h-[calc(100dvh-4rem)] place-items-center md:-m-6`}>
+      <div className={`${styles.theme} -m-4 grid h-tutor-viewport place-items-center md:-m-6`}>
         <p role="status" className="text-sm text-muted-foreground">
           {session.status === "loading" ? t("Loading…") : t("Lesson could not be loaded.")}
         </p>
@@ -250,7 +250,7 @@ function TutorThread({
   }
 
   return (
-    <div className={`${styles.theme} ${styles.shell} -m-4 h-[calc(100dvh-4rem)] md:-m-6`}>
+    <div className={`${styles.theme} ${styles.shell} -m-4 h-tutor-viewport md:-m-6`}>
       <nav aria-label={t("Tutor views")} className={styles.rail}>
         <button
           type="button"

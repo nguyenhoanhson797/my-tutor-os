@@ -81,7 +81,7 @@ export function TutorDock({ embedded = false }: { embedded?: boolean }) {
                 className="flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-xs text-foreground hover:bg-accent hover:text-accent-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="font-strong text-brand-soft-foreground">{`§${anchorIndex + 1}`}</span>
-                <span className="max-w-[190px] truncate">{anchorLabel}</span>
+                <span className="max-w-tutor-anchor truncate">{anchorLabel}</span>
               </button>
             </Tooltip>
           ) : null}

@@ -190,7 +190,7 @@ export function TaskModelsWorkspace() {
     return (
       <select
         aria-label={label}
-        className={`${selectClass} min-w-[16rem] max-w-full py-1.5 text-size-compact`}
+        className={`${selectClass} min-w-task-model max-w-full py-1.5 text-size-compact`}
         disabled={applying}
         value={known ? value : leading.value}
         onChange={(event) => onPick(event.target.value)}

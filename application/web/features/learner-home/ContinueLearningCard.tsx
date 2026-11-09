@@ -43,7 +43,7 @@ export function ContinueLearningCard({
       {model ? (
         <>
           <div className="flex gap-4">
-            <div className="h-[112px] w-[112px] shrink-0 overflow-hidden rounded-control border border-border">
+            <div className="size-thumbnail shrink-0 overflow-hidden rounded-control border border-border">
               <CoverArt
                 seed={model.enrollment.course_id}
                 title={model.title || t("Your course")}

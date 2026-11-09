@@ -154,8 +154,8 @@ describe("Discover home", () => {
     render(<MarketDiscover />);
     const hero = await screen.findByRole("region", { name: "Featured course" });
     const grid = hero.querySelector(".grid");
-    expect(grid).toHaveClass("md:min-h-[240px]");
-    expect(grid).not.toHaveClass("md:h-[240px]");
+    expect(grid).toHaveClass("md:min-h-carousel-md");
+    expect(grid).not.toHaveClass("md:h-carousel-md");
   });
 
   it("uses singular nouns for one lesson and one review", async () => {
@@ -245,7 +245,7 @@ describe("Discover home", () => {
     const grid = screen.getByRole("region", { name: "Courses" });
     expect(grid.className).toContain("grid-cols-1");
     expect(grid.className).toContain("sm:grid-cols-2");
-    expect(grid.className).toContain("min-[1400px]:grid-cols-4");
+    expect(grid.className).toContain("market:grid-cols-4");
     expect(grid.className).not.toContain("2xl:grid-cols-3");
   });
 

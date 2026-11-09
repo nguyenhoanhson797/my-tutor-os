@@ -320,7 +320,7 @@ export function ModelsWorkspace({
                       </span>
                     )}
                   </span>
-                  <span className="mt-1 flex items-center gap-1.5 pl-[23px] text-size-xs text-muted-foreground">
+                  <span className="mt-1 flex items-center gap-1.5 pl-icon-indent-tight text-size-xs text-muted-foreground">
                     <span className="max-w-[45%] truncate">{providerName}</span>
                     {row.model?.model && (
                       <>
@@ -330,7 +330,7 @@ export function ModelsWorkspace({
                     )}
                   </span>
                   {(page === "voice" || page === "multimodal" || row.service === "task") && (
-                    <span className="mt-1.5 ml-[23px] inline-flex rounded-control bg-[color-mix(in_srgb,var(--muted)_70%,transparent)] px-1.5 py-0.5 text-size-micro text-muted-foreground">
+                    <span className="mt-1.5 ml-icon-indent-tight inline-flex rounded-control bg-[color-mix(in_srgb,var(--muted)_70%,transparent)] px-1.5 py-0.5 text-size-micro text-muted-foreground">
                       {t(SERVICE_TITLES[row.service])}
                     </span>
                   )}

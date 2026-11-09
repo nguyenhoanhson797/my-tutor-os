@@ -88,7 +88,7 @@ export function FeaturedCarousel({
       aria-roledescription="carousel"
       className="relative overflow-hidden rounded-card border border-border bg-gradient-hero"
     >
-      <div className="grid min-h-[220px] md:min-h-[240px] md:grid-cols-[minmax(0,1fr)_42%]">
+      <div className="grid min-h-carousel md:min-h-carousel-md md:grid-cols-[minmax(0,1fr)_42%]">
         <div className="flex min-w-0 flex-col justify-center px-6 py-5 sm:px-8">
           <p className="text-size-micro font-heading uppercase tracking-[0.12em] text-hero-accent">
             {t(active.eyebrow)}

@@ -464,7 +464,7 @@ export function RegistryModelIdField({
             // Seven rows and a sliver of the eighth, then a scrollbar. The
             // point of the cap: the list is a control on the page, not a
             // second page over it — and the clipped row says it scrolls.
-            className="absolute inset-x-0 top-full z-40 mt-1 max-h-[248px] overflow-y-auto rounded-card border border-border bg-popover py-1 shadow-popover"
+            className="absolute inset-x-0 top-full z-40 mt-1 max-h-popover overflow-y-auto rounded-card border border-border bg-popover py-1 shadow-popover"
           >
             {matches.map((option, index) => (
               <button

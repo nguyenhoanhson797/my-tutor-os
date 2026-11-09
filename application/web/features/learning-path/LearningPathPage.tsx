@@ -168,7 +168,7 @@ export function LearningPathPage() {
                     {topic.score === null ? (
                       <span
                         aria-hidden="true"
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-dashed border-border"
+                        className="flex size-avatar-xl shrink-0 items-center justify-center rounded-full border border-dashed border-border"
                       >
                         <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
                       </span>

@@ -6,6 +6,7 @@ import {
   ALLOW_RAW_MARKER,
   RAW_DESIGN_CLASS_PATTERNS,
   cssDeclarationViolation,
+  hasRawFixedLength,
   isRawRadiusValue,
   isRawShadowValue,
   markerReason,
@@ -109,7 +110,8 @@ describe("escape-hatch marker", () => {
 });
 
 describe("raw design patterns: tricky strings", () => {
-  const flagged = (line: string) => RAW_DESIGN_CLASS_PATTERNS.some(pattern => pattern.test(line));
+  const flagged = (line: string) =>
+    RAW_DESIGN_CLASS_PATTERNS.some(pattern => pattern.test(line)) || hasRawFixedLength(line);
 
   const MUST_MATCH = [
     // brand used as text, class and declaration forms
@@ -167,6 +169,12 @@ describe("raw design patterns: tricky strings", () => {
     "inline-flex h-9 items-center rounded-control px-4",
     "rounded-control min-h-10 w-full",
     "h-8 w-full rounded-control",
+    // arbitrary fixed lengths belong in the token source
+    "w-[320px]",
+    "min-w-[16rem]",
+    "gap-[3px]",
+    "max-h-[calc(100dvh-15rem)]",
+    "md:min-h-[240px]",
   ];
 
   const MUST_NOT_MATCH = [
@@ -214,6 +222,15 @@ describe("raw design patterns: tricky strings", () => {
     "rounded-control min-h-control-sm",
     "flex h-10 w-10 items-center justify-center rounded-full",
     "h-9 w-9 shrink-0",
+    // named token dimensions and fluid expressions are not fixed lengths
+    "w-field",
+    "min-w-task-model",
+    "size-avatar-md",
+    "gap-heatmap",
+    "max-w-[var(--layout-content-feature)]",
+    "max-h-[calc(100dvh-var(--layout-chrome-height))]",
+    "max-w-[38ch]",
+    "max-w-[85%]",
     // property access and identifiers that contain the words
     "shape.shadow.control.map((layer) => layer)",
     'data-testid="shadow-root"',
@@ -275,6 +292,15 @@ describe("CSS declarations: radius and box-shadow", () => {
     expect(isRawRadiusValue("var(--radius-md)")).toBe(false);
     expect(isRawShadowValue("0 0 0 1px white")).toBe(true);
     expect(isRawShadowValue("0 0 0 1px var(--color-border)")).toBe(false);
+  });
+
+  it("detects arbitrary fixed lengths without flagging token references", () => {
+    expect(hasRawFixedLength("w-[320px]")).toBe(true);
+    expect(hasRawFixedLength("gap-[3px]")).toBe(true);
+    expect(hasRawFixedLength("max-h-[calc(100dvh-15rem)]")).toBe(true);
+    expect(hasRawFixedLength("max-w-[var(--dimension-content-feature)]")).toBe(false);
+    expect(hasRawFixedLength("max-w-[38ch]")).toBe(false);
+    expect(hasRawFixedLength("max-w-[85%]")).toBe(false);
   });
 
   it("applies the declaration checks to CSS files only", () => {

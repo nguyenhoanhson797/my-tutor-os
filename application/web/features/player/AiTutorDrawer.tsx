@@ -17,7 +17,7 @@ export function AiTutorDrawer({ open, onClose }: { open: boolean; onClose: () =>
       title={t("AI Companion")}
       open={open}
       onClose={onClose}
-      size="min(420px, 100vw)"
+      size="var(--dimension-tutor-drawer)"
       destroyOnHidden
       styles={{ body: { padding: 0, height: "100%" } }}
     >

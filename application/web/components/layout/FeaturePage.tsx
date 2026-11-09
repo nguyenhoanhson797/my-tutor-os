@@ -24,7 +24,7 @@ export function PageContainer({
     <div
       {...props}
       data-page-container
-      className={`dt-page-container mx-auto w-full min-w-0 max-w-[1180px] px-6 md:px-9 ${spacing === 'page' ? 'py-7 lg:py-9' : 'py-3'} ${className}`}
+      className={`dt-page-container mx-auto w-full min-w-0 max-w-content-feature px-6 md:px-9 ${spacing === 'page' ? 'py-7 lg:py-9' : 'py-3'} ${className}`}
     >
       {children}
     </div>
@@ -119,7 +119,7 @@ export function PageHeader({
 }
 
 export function pageActionClass(variant: 'primary' | 'secondary' = 'primary') {
-  return `dt-page-action inline-flex items-center justify-center gap-1.5 rounded-control px-3.5 py-2 text-size-xs font-label leading-[18px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 ${
+  return `dt-page-action inline-flex items-center justify-center gap-1.5 rounded-control px-3.5 py-2 text-size-xs font-label leading-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 ${
     variant === 'primary'
       ? 'bg-primary text-primary-foreground hover:opacity-90'
       : 'border border-border text-foreground hover:bg-muted'

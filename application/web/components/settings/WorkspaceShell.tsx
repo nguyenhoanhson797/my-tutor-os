@@ -46,7 +46,7 @@ export function WorkspaceSplit({
   detail: ReactNode;
 }) {
   return (
-    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,272px)_minmax(0,1fr)] xl:gap-6">
+    <div className="grid items-start gap-5 xl:grid-cols-settings-split xl:gap-6">
       {rail}
       {detail}
     </div>
@@ -225,7 +225,7 @@ export function WorkspaceRail({
                 ? undefined
                 : { maxHeight: `${Math.max(available, 220)}px` }
             }
-            className="flex max-h-[24rem] min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain pb-0.5 pr-0.5 [scrollbar-gutter:stable] xl:max-h-[calc(100dvh-15rem)]"
+            className="flex max-h-settings-scroll min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain pb-0.5 pr-0.5 [scrollbar-gutter:stable] xl:max-h-settings-scroll-xl"
           >
             {children}
           </div>
@@ -256,8 +256,8 @@ export function WorkspaceDetailEmpty({
   hint?: string;
 }) {
   return (
-    <div className="flex min-h-[18rem] flex-col items-center justify-center gap-3 rounded-card border border-dashed border-border px-8 py-12 text-center">
-      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--muted)_65%,transparent)] text-muted-foreground">
+    <div className="flex min-h-settings-empty flex-col items-center justify-center gap-3 rounded-card border border-dashed border-border px-8 py-12 text-center">
+      <span className="flex size-avatar-xl items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--muted)_65%,transparent)] text-muted-foreground">
         {icon}
       </span>
       <p className="text-size-compact font-label">{title}</p>

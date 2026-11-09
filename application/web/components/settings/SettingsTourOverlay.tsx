@@ -150,7 +150,7 @@ export function SettingsTourOverlay() {
           click highlighted controls if they want to. The click-through
           experience is intentional: the tour describes; it does not
           block. */}
-      <div className="absolute inset-0 bg-overlay backdrop-blur-[1px] transition-opacity duration-200" />
+      <div className="absolute inset-0 bg-overlay backdrop-blur-subtle transition-opacity duration-200" />
 
       {/* Highlight ring around the target. A soft outer glow + a crisp
           inner outline reads more "spotlight" than a hard cut-out. */}
@@ -168,7 +168,7 @@ export function SettingsTourOverlay() {
 
       {/* Tooltip */}
       <div
-        className="pointer-events-auto absolute z-10 w-[340px] overflow-hidden rounded-panel border border-border bg-card shadow-popover animate-fade-in"
+        className="pointer-events-auto absolute z-10 w-settings-tour overflow-hidden rounded-panel border border-border bg-card shadow-popover animate-fade-in"
         style={{ top: tooltipTop, left: tooltipLeft }}
         role="dialog"
         aria-labelledby="tour-title"

@@ -144,7 +144,7 @@ export function StudioShell({
             <BookOpen size={18} aria-hidden />
           </span>
 
-          <div className="min-w-0 max-w-[42vw] md:my-3 md:max-w-[26rem]">
+          <div className="min-w-0 max-w-studio-header md:my-3 md:max-w-studio-header-md">
             <nav aria-label={t("Breadcrumb")}>
               <ol className="flex min-w-0 items-center gap-1.5 text-sm">
                 <li className="min-w-0 truncate">
@@ -180,7 +180,7 @@ export function StudioShell({
 
           <nav
             aria-label={t("Course sections")}
-            className="order-last -mx-4 w-[calc(100%+2rem)] overflow-x-auto border-t border-border px-4 sm:-mx-6 sm:w-[calc(100%+3rem)] sm:px-6"
+            className="order-last -mx-4 w-[calc(100%+var(--micro-page-inset))] overflow-x-auto border-t border-border px-4 sm:-mx-6 sm:w-[calc(100%+var(--micro-page-inset-sm))] sm:px-6"
           >
             <div className="flex h-10 items-stretch gap-1">
               {STUDIO_TABS.map(tab => {

@@ -61,7 +61,7 @@ export function AssetLibraryDialog({
       open={open}
       title={t("Your uploads")}
       onCancel={onCancel}
-      width={760}
+      width="var(--layout-studio-canvas-width)"
       footer={[
         <Button key="close" onClick={onCancel}>
           {t("Close")}
@@ -115,9 +115,9 @@ export function AssetLibraryDialog({
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={asset.url} alt="" className="h-full w-full object-cover" />
                     ) : asset.mime_type.startsWith("image/") ? (
-                      <ImageIcon className="h-6 w-6" aria-hidden="true" />
+                      <ImageIcon className="size-icon-md" aria-hidden="true" />
                     ) : (
-                      <FileText className="h-6 w-6" aria-hidden="true" />
+                      <FileText className="size-icon-md" aria-hidden="true" />
                     )}
                   </div>
                   <span className="block truncate text-xs text-muted-foreground">

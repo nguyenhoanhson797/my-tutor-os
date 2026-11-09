@@ -34,14 +34,22 @@ shared/design/generated/tokens.json        machine-readable contract
   utilities, for example `bg-card`, `text-muted-foreground`, `border-border`,
   `bg-brand`, `text-brand-text`, `text-success`, `rounded-card`,
   `rounded-control`, `shadow-card`. The Themes section lists them all.
-- Layout dimensions come from `LAYOUT` and are consumed as CSS variables, e.g.
-  `h-[var(--layout-topbar-height)]`,
-  `max-w-[var(--layout-studio-canvas-width)]`,
-  `h-[var(--layout-subnav-height)]`.
-- Do not add raw hex colours, raw radius or shadow values, arbitrary
-  `text-[NNpx]` sizes, or `dark:` utilities. Dark values are token sets
-  (`[data-mode="dark"]`), not `dark:` utilities. The rules and their checks are
-  in the Themes section.
+- Layout dimensions come from `layout` and are available as named utilities
+  (`h-topbar-height`, `max-w-studio-canvas-width`, `h-subnav-height`) or as
+  CSS variables in composed expressions
+  (`h-[var(--layout-topbar-height)]`). Use the named utility when the value is
+  the whole width or height.
+- Fixed component widths and heights come from `dimensions`, and fixed square
+  sizes from `sizes`: `w-modal-md`, `max-w-content-feature`, `w-field`,
+  `max-h-settings-scroll`, `size-avatar-lg`, `size-icon-sm`,
+  `w-switch-sm-track`, `gap-heatmap`. Sub-control spacing and line lengths come
+  from `micro` (`pl-icon-indent`, `leading-control`, `border-decor`,
+  `backdrop-blur-soft`).
+- Do not add raw hex colours, raw radius or shadow values, arbitrary fixed
+  lengths such as `w-[320px]`, `gap-[3px]` or `max-h-[calc(100dvh-15rem)]`,
+  arbitrary `text-[NNpx]` sizes, or `dark:` utilities. Dark values are token
+  sets (`[data-mode="dark"]`), not `dark:` utilities. The rules and their checks
+  are in the Themes section.
 
 ## Themes
 
@@ -124,6 +132,23 @@ A theme is one file, `shared/design/themes/<id>.theme.json`, with
     `p-card-lg`, `p-panel`, `p-page` (and the `px-`, `py-`, `pt-` forms).
   - `gap`: `stack` 12, `section` 24. Utilities `gap-stack`, `gap-section`,
     `space-y-section`, `mt-section`.
+  - `dimensions` (shared, theme-independent): fixed component widths and
+    heights that must not scale with `spaceUnit`. Each key is a named utility on
+    `w-`, `h-`, `min-w-`, `min-h-`, `max-w-`, `max-h-` and `size-`, e.g.
+    `w-modal-sm` to `w-modal-xl`, `w-field`/`w-field-narrow`/`w-field-wide`,
+    `max-w-content-feature`, `max-w-reading`, `max-h-popover`,
+    `max-h-settings-scroll`, `w-block-drawer`, `w-search`,
+    `min-w-usage-table`, `min-h-capability-gate`, `h-panel`.
+  - `sizes` (shared): square geometry for glyphs, avatar/icon tiles, toggles and
+    the usage heatmap. Utilities are `size-icon-*`, `size-avatar-*`,
+    `size-switch-knob`, `size-switch-sm-knob`, `size-heatmap-cell`,
+    `size-heatmap-legend`; toggle tracks use
+    `w-switch-track h-switch-track-height` (or the `-sm` pair) and move with
+    `translate-x-switch-on`/`-off`.
+  - `micro` (shared): exact sub-control spacing and line lengths:
+    `pl-icon-indent`, `ml-icon-indent-tight`, `-left-handle`, `leading-control`,
+    `leading-micro`, `border-decor`, `backdrop-blur-subtle` and
+    `backdrop-blur-soft`.
   - `type`: `headingWeight` 700, `strongWeight` 600, `labelWeight` 500 (400-900).
     The typography roles read them: `text-display`, `text-heading-1` to
     `text-heading-4`, `text-body`, `text-body-sm`, `text-label`, `text-label-sm`,
@@ -325,10 +350,13 @@ Use the generated classes. The older names (`bg-primary`, `bg-card`,
 - No raw radius (`rounded-lg`, `rounded-[10px]`, px radius in CSS), no raw shadow
   (`shadow-md`, `shadow-[...]`, a literal `box-shadow`), no palette colours
   (`bg-blue-500`), no `white` or `black` colour utilities, no raw hex, rgb,
-  hsl or oklch, no arbitrary pixel font size (`text-[13px]`), no fixed font
-  weight (`font-medium`, `font-semibold`, `font-bold`, `font-extrabold`) and no
-  fixed control height (`h-9` on a `rounded-control` element) in feature code or
-  app CSS.
+  hsl or oklch, no arbitrary pixel font size (`text-[13px]`), no arbitrary
+  fixed length (`w-[320px]`, `gap-[3px]`, `max-h-[calc(100dvh-15rem)]`), no
+  fixed font weight (`font-medium`, `font-semibold`, `font-bold`,
+  `font-extrabold`) and no fixed control height (`h-9` on a `rounded-control`
+  element) in feature code or app CSS. A fixed length belongs in `dimensions`,
+  `sizes` or `micro`; a fluid expression may use a token variable, e.g.
+  `max-w-[calc(100vw-var(--micro-page-inset))]`.
 - Brand is a fill, never text: use `text-brand-text`, or the `*-soft-foreground`
   role on a soft tint. `text-primary`, `text-brand` and `color: var(--primary)`
   are rejected.

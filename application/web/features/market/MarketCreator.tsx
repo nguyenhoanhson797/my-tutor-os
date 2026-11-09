@@ -101,7 +101,7 @@ export function MarketCreator({ creatorId }: { creatorId: string }) {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
       <header className="flex items-center gap-4">
-        <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-info-surface text-lg font-heading uppercase text-info-foreground">
+        <span className="grid size-avatar-4xl shrink-0 place-items-center rounded-full bg-info-surface text-lg font-heading uppercase text-info-foreground">
           {result.creator.display_name.slice(0, 1)}
         </span>
         <div className="min-w-0">
@@ -132,7 +132,7 @@ export function MarketCreator({ creatorId }: { creatorId: string }) {
       {result.items.length ? (
         <section
           aria-label={t("Courses")}
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 min-[1400px]:grid-cols-4"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 market:grid-cols-4"
         >
           {result.items.map(item => (
             <CourseCard

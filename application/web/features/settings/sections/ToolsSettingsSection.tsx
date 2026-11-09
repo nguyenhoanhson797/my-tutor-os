@@ -553,15 +553,15 @@ function ToolToggle({
       aria-label={label}
       disabled={disabled}
       onClick={onChange}
-      className={`relative inline-flex h-[18px] w-[32px] shrink-0 items-center rounded-full border transition-colors ${
+      className={`relative inline-flex h-switch-track-height w-switch-track shrink-0 items-center rounded-full border transition-colors ${
         checked
           ? "border-primary bg-primary/70"
           : "border-border bg-muted/50"
       } ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
     >
       <span
-        className={`inline-block h-[12px] w-[12px] transform rounded-full bg-surface shadow-card transition-transform ${
-          checked ? "translate-x-[16px]" : "translate-x-[2px]"
+        className={`inline-block size-switch-knob transform rounded-full bg-surface shadow-card transition-transform ${
+          checked ? "translate-x-switch-on" : "translate-x-switch-off"
         }`}
       />
     </button>

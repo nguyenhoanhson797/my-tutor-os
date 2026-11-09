@@ -6,11 +6,14 @@
 
 import {
   breakpoints,
+  dimensions,
   layout,
+  micro,
   motion,
   palette,
   radii,
   shadows,
+  sizes,
   typography,
   zIndex,
 } from "./primitives.mjs";
@@ -38,12 +41,19 @@ export const SHARED = {
   shadows,
   motion,
   layout,
+  dimensions,
+  micro,
+  sizes,
   breakpoints,
   zIndex,
 };
 
 function cssValue(value) {
   return String(value).replace(/\s+/g, " ").trim();
+}
+
+function kebab(key) {
+  return key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`);
 }
 
 /**
@@ -75,8 +85,18 @@ function sharedCss() {
     lines.push(`  --motion-${key}: ${value};`);
   }
   for (const [key, value] of Object.entries(layout)) {
-    const name = key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`);
-    lines.push(`  --layout-${name}: ${value};`);
+    lines.push(`  --layout-${kebab(key)}: ${value};`);
+  }
+  for (const [key, value] of Object.entries(dimensions)) {
+    lines.push(`  --dimension-${kebab(key)}: ${value};`);
+  }
+  for (const [key, value] of Object.entries(micro)) {
+    lines.push(`  --micro-${kebab(key)}: ${value};`);
+  }
+  for (const [group, entries] of Object.entries(sizes)) {
+    for (const [key, value] of Object.entries(entries)) {
+      lines.push(`  --size-${group}-${kebab(key)}: ${value};`);
+    }
   }
   for (const [key, value] of Object.entries(breakpoints)) {
     lines.push(`  --breakpoint-${key}: ${value};`);
@@ -427,16 +447,54 @@ export function buildTailwindTheme() {
     icon: "var(--control-icon-size)",
   };
 
+  // Theme-independent fixed dimensions. Every key is a named utility:
+  // w-modal-md, max-w-content-feature, size-avatar-lg, h-switch-track-height.
+  const layoutSizes = {};
+  for (const key of Object.keys(layout)) {
+    if (key === "coverRatio") continue;
+    layoutSizes[kebab(key)] = `var(--layout-${kebab(key)})`;
+  }
+  const dimensionSizes = {};
+  for (const key of Object.keys(dimensions)) {
+    dimensionSizes[kebab(key)] = `var(--dimension-${kebab(key)})`;
+  }
+  const squareSizes = {};
+  for (const [group, entries] of Object.entries(sizes)) {
+    for (const key of Object.keys(entries)) {
+      const name = `${group}-${kebab(key)}`;
+      squareSizes[name] = `var(--size-${name})`;
+    }
+  }
+  const fixedSizes = { ...layoutSizes, ...dimensionSizes, ...squareSizes };
+
+  const spacingNames = {
+    "icon-indent": "var(--micro-icon-indent)",
+    "icon-indent-tight": "var(--micro-icon-indent-tight)",
+  };
+  const switchOffsets = {
+    "switch-on": "var(--size-switch-on)",
+    "switch-off": "var(--size-switch-off)",
+    "switch-sm-on": "var(--size-switch-sm-on)",
+    "switch-sm-off": "var(--size-switch-sm-off)",
+  };
+
   const theme = {
     colors: colorMap,
-    padding: { ...unitScale, ...padNames },
-    margin: { ...unitScale, ...gapNames },
-    gap: { ...unitScale, ...gapNames, ...padNames },
-    space: { ...unitScale, ...gapNames },
-    height: controlSizes,
-    minHeight: controlSizes,
-    width: controlSizes,
+    padding: { ...unitScale, ...padNames, ...spacingNames },
+    margin: { ...unitScale, ...gapNames, ...spacingNames },
+    gap: { ...unitScale, ...gapNames, ...padNames, ...spacingNames, heatmap: "var(--size-heatmap-gap)" },
+    space: { ...unitScale, ...gapNames, ...spacingNames },
+    inset: { handle: "var(--micro-handle-offset)", ...switchOffsets },
+    translate: switchOffsets,
+    height: { ...fixedSizes, ...controlSizes },
+    minHeight: { ...fixedSizes, ...controlSizes },
+    maxHeight: fixedSizes,
+    width: { ...fixedSizes, ...controlSizes },
+    minWidth: { ...fixedSizes, ...controlSizes },
+    maxWidth: fixedSizes,
+    size: fixedSizes,
     borderRadius: {
+      micro: "var(--radius-micro)",
       xs: "var(--radius-xs)",
       sm: "var(--radius-sm)",
       DEFAULT: "var(--radius-sm)",
@@ -450,6 +508,26 @@ export function buildTailwindTheme() {
       card: "var(--radius-card)",
       panel: "var(--radius-panel)",
       full: "var(--radius-full)",
+    },
+    borderWidth: {
+      decor: "var(--micro-decorative-ring-width)",
+    },
+    lineHeight: {
+      control: "var(--micro-leading-control)",
+      micro: "var(--micro-leading-micro)",
+    },
+    blur: {
+      subtle: "var(--micro-blur-subtle)",
+      soft: "var(--micro-blur-soft)",
+    },
+    gridTemplateColumns: {
+      "with-rail": "minmax(0, 1fr) var(--layout-rail-width)",
+      "with-market-rail": "minmax(0, 1fr) var(--layout-market-rail-width)",
+      "with-field-wide": "minmax(0, 1fr) var(--dimension-field-wide)",
+      "settings-split": "minmax(0, var(--dimension-settings-list)) minmax(0, 1fr)",
+      market: "var(--layout-market-filters-width) minmax(0, 1fr)",
+      "market-wide": "var(--layout-market-filters-width) minmax(0, 1fr) var(--layout-market-rail-width)",
+      "provider-cards": "repeat(auto-fill, minmax(min(100%, var(--dimension-provider-card)), 1fr))",
     },
     boxShadow: {
       control: "var(--shadow-control)",
@@ -506,13 +584,8 @@ export function buildTailwindTheme() {
       // draws the vertical lines only (task 12e, S-1). The grid needs a square tile.
       pattern: "var(--page-pattern-size) var(--page-pattern-size)",
     },
-    zIndex: {
-      sticky: "10",
-      header: "20",
-      drawer: "30",
-      modal: "40",
-      toast: "50",
-    },
+    screens: breakpoints,
+    zIndex: { ...zIndex },
   };
 
   return `${BANNER}module.exports = ${JSON.stringify(theme, null, 2)};\n`;

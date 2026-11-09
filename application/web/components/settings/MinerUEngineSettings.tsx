@@ -272,7 +272,7 @@ export function MinerUEngineSettings() {
       <div className="flex items-center gap-3">
         {testResult && (
           <span
-            className={`inline-flex max-w-[40vw] items-center gap-1 text-size-xs ${
+            className={`inline-flex max-w-field-vw-tight items-center gap-1 text-size-xs ${
               testResult.ok
                 ? "text-success"
                 : "text-destructive"
@@ -394,7 +394,7 @@ export function MinerUEngineSettings() {
             )}
             control={
               <input
-                className={`${inputClass} w-[320px] max-w-[48vw] font-mono text-size-xs`}
+                className={`${inputClass} w-field max-w-field-vw font-mono text-size-xs`}
                 placeholder={t("Auto-detect from PATH")}
                 value={draft.local_cli_path}
                 onChange={(e) => patch({ local_cli_path: e.target.value })}
@@ -453,7 +453,7 @@ export function MinerUEngineSettings() {
               )}
               control={
                 <input
-                  className={`${inputClass} w-[320px] max-w-[48vw] font-mono text-size-xs`}
+                  className={`${inputClass} w-field max-w-field-vw font-mono text-size-xs`}
                   placeholder={DEFAULT_HF_ENDPOINT}
                   value={draft.model_download_endpoint}
                   onChange={(e) =>
@@ -552,7 +552,7 @@ export function MinerUEngineSettings() {
             )}
             control={
               <input
-                className={`${inputClass} w-[320px] max-w-[48vw]`}
+                className={`${inputClass} w-field max-w-field-vw`}
                 placeholder={DEFAULT_BASE_URL}
                 value={draft.api_base_url}
                 onChange={(e) => patch({ api_base_url: e.target.value })}
@@ -578,7 +578,7 @@ export function MinerUEngineSettings() {
                   spellCheck={false}
                   data-1p-ignore="true"
                   data-lpignore="true"
-                  className={`${inputClass} w-[320px] max-w-[48vw] pr-9 font-mono`}
+                  className={`${inputClass} w-field max-w-field-vw pr-9 font-mono`}
                   placeholder={tokenSet ? TOKEN_MASK : t("Paste API token")}
                   value={tokenDraft}
                   onChange={(e) => {

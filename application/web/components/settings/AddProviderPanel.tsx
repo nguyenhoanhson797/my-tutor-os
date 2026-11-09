@@ -141,7 +141,7 @@ export function AddProviderPanel({
       <div
         role="radiogroup"
         aria-label={t('Provider type')}
-        className="grid max-h-[min(28rem,50dvh)] grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-3 overflow-y-auto overscroll-contain p-1"
+        className="grid max-h-provider-list grid-cols-provider-cards gap-3 overflow-y-auto overscroll-contain p-1"
       >
         {visible.map(option => (
           <label

@@ -102,7 +102,7 @@ export function WorkspacePage() {
         </p>
       ) : null}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="mt-6 grid gap-6 lg:grid-cols-with-field-wide">
         <div className="space-y-4">
           {!emailVerified ? (
             <section className="rounded-card border border-warning/40 bg-warning-surface p-card">

@@ -570,7 +570,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                 title={tr({ zh: "网关 URL", en: "Gateway URL" })}
                 control={
                   <input
-                    className={`${inputClass} w-[260px]`}
+                    className={`${inputClass} w-field-narrow`}
                     disabled={busy}
                     value={config.base_url ?? ""}
                     placeholder={tr({
@@ -586,7 +586,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                 title={tr({ zh: "密钥环境变量", en: "API key environment variable" })}
                 control={
                   <input
-                    className={`${inputClass} w-[260px]`}
+                    className={`${inputClass} w-field-narrow`}
                     disabled={busy}
                     value={config.api_key_env ?? "MYTUTOROS_HERMES_REMOTE_API_KEY"}
                     onChange={(e) => setConfig((p) => ({ ...p, api_key_env: e.target.value }))}
@@ -602,7 +602,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                 })}
                 control={
                   <input
-                    className={`${inputClass} w-[260px]`}
+                    className={`${inputClass} w-field-narrow`}
                     disabled={busy}
                     value={config.profile ?? ""}
                     onChange={(e) => setConfig((p) => ({ ...p, profile: e.target.value }))}
@@ -614,7 +614,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                 title={tr({ zh: "空闲超时（秒）", en: "Idle timeout (seconds)" })}
                 control={
                   <input
-                    className={`${inputClass} w-[260px]`}
+                    className={`${inputClass} w-field-narrow`}
                     disabled={busy}
                     type="number"
                     min={1}
@@ -659,7 +659,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
             <SettingRow
               title={tr({ zh: "模型", en: "Model" })}
               control={
-                <div className="flex w-[260px] flex-col items-end gap-2">
+                <div className="flex w-field-narrow flex-col items-end gap-2">
                   <select
                     aria-label={tr({ zh: "模型", en: "Model" })}
                     className={selectClass}
@@ -714,7 +714,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                         zh: "推理强度",
                         en: "Reasoning effort",
                       })}
-                      className={`${inputClass} w-[260px]`}
+                      className={`${inputClass} w-field-narrow`}
                       disabled={busy}
                       placeholder={tr({
                         zh: "留空使用 CLI 默认值",
@@ -730,7 +730,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                     />
                   ) : (
                     <select
-                      className={`${selectClass} w-[260px]`}
+                      className={`${selectClass} w-field-narrow`}
                       disabled={busy || effortChoices.length === 0}
                       value={config.effort ?? ""}
                       onChange={(e) => void save({ effort: e.target.value })}
@@ -765,7 +765,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
               <div className="py-4">
                 <textarea
                   aria-label={tr({ zh: "系统提示", en: "System prompt" })}
-                  className={`${inputClass} min-h-[96px] resize-y leading-relaxed`}
+                  className={`${inputClass} min-h-settings-textarea resize-y leading-relaxed`}
                   disabled={busy}
                   placeholder={tr({
                     zh: "（留空使用默认委派提示）",
@@ -805,7 +805,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                 control={
                   <select
                     aria-label={tr({ zh: "权限模式", en: "Permission mode" })}
-                    className={`${selectClass} w-[260px]`}
+                    className={`${selectClass} w-field-narrow`}
                     disabled={busy}
                     value={
                       config.permission_mode ??
@@ -865,7 +865,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                   title={tr({ zh: "沙箱", en: "Sandbox" })}
                   control={
                     <select
-                      className={`${selectClass} w-[260px]`}
+                      className={`${selectClass} w-field-narrow`}
                       disabled={busy}
                       value={config.sandbox ?? DEFAULTS.sandbox}
                       onChange={(e) => void save({ sandbox: e.target.value })}
@@ -886,7 +886,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                   })}
                   control={
                     <select
-                      className={`${selectClass} w-[260px]`}
+                      className={`${selectClass} w-field-narrow`}
                       disabled={busy}
                       value={config.approval ?? DEFAULTS.approval}
                       onChange={(e) => void save({ approval: e.target.value })}

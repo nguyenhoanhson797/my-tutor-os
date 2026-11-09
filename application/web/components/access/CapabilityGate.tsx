@@ -25,7 +25,7 @@ export default function CapabilityGate({
   const { t } = useTranslation();
   if (error) {
     return (
-      <div className="grid min-h-[50vh] place-items-center p-6">
+      <div className="grid min-h-capability-gate place-items-center p-6">
         <div className="flex max-w-sm flex-col items-center gap-3 text-center">
           <p className="text-sm text-muted-foreground">
             {t("This page could not be loaded right now.")}
@@ -39,7 +39,7 @@ export default function CapabilityGate({
     return (
       <div
         aria-busy="true"
-        className="grid min-h-[50vh] place-items-center p-6 text-sm text-muted-foreground"
+        className="grid min-h-capability-gate place-items-center p-6 text-sm text-muted-foreground"
       >
         {t("Loading…")}
       </div>

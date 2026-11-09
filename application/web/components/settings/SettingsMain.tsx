@@ -58,7 +58,7 @@ export default function SettingsMain({ children }: { children: React.ReactNode }
 
   return (
     <div className="fixed inset-0 flex h-dvh overflow-hidden bg-canvas" data-settings-shell>
-      <aside className="hidden w-[248px] shrink-0 flex-col border-r border-border/60 bg-[color-mix(in_srgb,var(--muted)_25%,var(--background))] md:flex">
+      <aside className="hidden w-settings-nav-expanded shrink-0 flex-col border-r border-border/60 bg-[color-mix(in_srgb,var(--muted)_25%,var(--background))] md:flex">
         <div className="px-2.5 pb-1.5 pt-4">{returnButton}</div>
         <SettingsNav />
       </aside>
@@ -99,7 +99,7 @@ export default function SettingsMain({ children }: { children: React.ReactNode }
         title={t('Settings')}
         width="sm"
       >
-        <div className="flex h-[70dvh] flex-col pt-3">
+        <div className="flex h-settings-sidebar flex-col pt-3">
           <SettingsNav onNavigate={() => setMobileOpen(false)} />
         </div>
       </Modal>

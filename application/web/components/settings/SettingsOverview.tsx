@@ -28,7 +28,7 @@ function LanguageSelect({
   return (
     <select
       aria-label={label}
-      className={`${selectClass} min-w-[200px]`}
+      className={`${selectClass} min-w-select`}
       value={value}
       onChange={(event) => {
         const next = event.currentTarget.value;
@@ -85,7 +85,7 @@ export default function SettingsOverview() {
                   event.target.value as typeof responseLanguage,
                 )
               }
-              className={`${selectClass} min-w-[200px] pr-8`}
+              className={`${selectClass} min-w-select pr-8`}
             >
               {RESPONSE_LANGUAGE_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>

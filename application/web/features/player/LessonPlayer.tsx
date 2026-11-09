@@ -154,7 +154,7 @@ export function LessonLayout({ onSwitchMode }: { onSwitchMode?: () => void }) {
         </div>
       </div>
 
-      <article className="mx-auto max-w-[760px]">
+      <article className="mx-auto max-w-reading">
         <header className="mt-3">
           <div className="rounded-panel bg-gradient-hero p-card-lg text-hero-foreground">
             {moduleTitle ? (
@@ -248,7 +248,7 @@ export function LessonLayout({ onSwitchMode }: { onSwitchMode?: () => void }) {
         </section>
       </article>
 
-      <footer className="mx-auto mt-8 flex max-w-[760px] flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+      <footer className="mx-auto mt-8 flex max-w-reading flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
         <Button
           type="primary"
           disabled={busy}

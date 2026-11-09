@@ -29,7 +29,7 @@ export function LessonSwitcher() {
         selectBlock(null);
         selectLesson(next);
       }}
-      className="min-w-[220px] max-w-[320px] flex-1"
+      className="min-w-lesson-switcher max-w-lesson-switcher-wide flex-1"
       popupMatchSelectWidth={false}
     />
   );

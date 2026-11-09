@@ -220,7 +220,7 @@ export default function AboutSettingsPage() {
       <section className="relative mb-10 overflow-hidden border-y border-border/60 py-7">
         <div
           aria-hidden
-          className="pointer-events-none absolute -right-12 -top-16 h-40 w-40 rounded-full border-[28px] border-foreground/[0.025]"
+          className="pointer-events-none absolute -right-12 -top-16 h-40 w-40 rounded-full border-decor border-foreground/[0.025]"
         />
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>

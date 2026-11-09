@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { activityCalendar, type DailyUsage } from '@/lib/usage-statistics'
 
-const CELL_RADIUS = 'rounded-[2px]' // design-allow-raw: 2px corner on an 11px heatmap cell; a role radius (8px+) would turn the cell into a circle
+const CELL_RADIUS = 'rounded-micro'
 const colors = [
   'bg-muted',
   'bg-success/25',
@@ -75,7 +75,7 @@ export default function UsageActivity({
           </div>
           <div className="flex gap-2">
             <div
-              className="grid w-5 shrink-0 grid-rows-7 gap-[3px] text-size-micro leading-[11px] text-muted-foreground"
+              className="grid w-5 shrink-0 grid-rows-7 gap-heatmap text-size-micro leading-micro text-muted-foreground"
               aria-hidden="true"
             >
               {Array.from({ length: 7 }, (_, i) => (
@@ -87,14 +87,14 @@ export default function UsageActivity({
               ))}
             </div>
             <div
-              className="flex gap-[3px]"
+              className="flex gap-heatmap"
               role="group"
               aria-label={t('Daily usage activity')}
             >
               {weeks.map((week, w) => (
-                <div key={w} className="grid grid-rows-7 gap-[3px]">
+                <div key={w} className="grid grid-rows-7 gap-heatmap">
                   {week.map((day, d) => {
-                    if (!day) return <span key={d} className="h-[11px] w-[11px]" />
+                    if (!day) return <span key={d} className="size-heatmap-cell" />
                     const index = w * 7 + d - offset
                     const level = day.turns
                       ? Math.min(4, Math.max(1, Math.ceil((day.turns / max) * 4)))
@@ -111,7 +111,7 @@ export default function UsageActivity({
                         aria-label={dayLabel(day)}
 
                         aria-pressed={selected?.date === day.date}
-                        className={`h-[11px] w-[11px] ${CELL_RADIUS} outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${future ? 'bg-muted/40' : colors[level]} ${selected?.date === day.date ? 'ring-1 ring-foreground ring-offset-1 ring-offset-canvas' : ''}`}
+                        className={`size-heatmap-cell ${CELL_RADIUS} outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${future ? 'bg-muted/40' : colors[level]} ${selected?.date === day.date ? 'ring-1 ring-foreground ring-offset-1 ring-offset-canvas' : ''}`}
                         onMouseEnter={() => setSelected(day)}
                         onFocus={() => {
                           setSelected(day)
@@ -156,7 +156,7 @@ export default function UsageActivity({
         <div className="flex items-center gap-1.5">
           <span>{t('Less activity')}</span>
           {colors.map(color => (
-            <span key={color} className={`h-[10px] w-[10px] ${CELL_RADIUS} ${color}`} />
+            <span key={color} className={`size-heatmap-legend ${CELL_RADIUS} ${color}`} />
           ))}
           <span>{t('More activity')}</span>
         </div>

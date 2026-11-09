@@ -568,7 +568,7 @@ export function PlannerPage() {
 
       {plans.status === "ready" && data.length > 0 ? (
         <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragEnd={onDragEnd}>
-          <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="mt-5 grid gap-5 lg:grid-cols-with-field-wide">
             <div className="space-y-4">
               <h2 className="flex items-center gap-2 text-base font-strong text-foreground">
                 <CalendarDays size={18} aria-hidden="true" className="text-brand-text" />
