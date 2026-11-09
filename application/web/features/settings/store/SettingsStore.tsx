@@ -790,15 +790,26 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       } else {
         setCatalogEditable(false);
       }
-      // The browser applies its stored theme at boot (initializeTheme), so the picker
-      // shows that one; the backend's theme only seeds a browser with no stored choice.
-      const loadedTheme = getStoredTheme() ?? normalizeTheme(payload.ui.theme);
+      // A saved UI theme is the account's choice. The legacy "snow" default means
+      // nothing has been saved yet, so a fresh account keeps the browser's boot
+      // choice and the backend's default light cannot clobber it.
+      const hasSavedUi = payload.ui.theme != null && payload.ui.theme !== "snow";
+      const loadedTheme = hasSavedUi
+        ? normalizeTheme(payload.ui.theme)
+        : getStoredTheme() ?? normalizeTheme(payload.ui.theme);
       appliedThemeRef.current = loadedTheme;
       setTheme(loadedTheme);
-      // The browser applies its stored mode at boot, so it is the mode the page
-      // shows. The backend answers light for an account that never saved one; that
-      // default must not overwrite the browser's mode (a later save would write it back).
-      setColorMode(readStoredColorMode() ?? normalizeColorMode(payload.ui.color_mode));
+      const loadedMode = hasSavedUi
+        ? normalizeColorMode(payload.ui.color_mode)
+        : readStoredColorMode() ?? normalizeColorMode(payload.ui.color_mode);
+      setColorMode(loadedMode);
+      if (hasSavedUi) {
+        // The account wins for a saved learner. Persist the value as the local
+        // pre-paint cache and apply it to the document. Theme first: the mode
+        // resolves against the theme it lands on.
+        applyThemePreference(loadedTheme);
+        applyColorModePreference(loadedMode);
+      }
       setLanguage(payload.ui.language);
       const loadedResponseLanguage =
         payload.ui.response_language ?? payload.ui.language;

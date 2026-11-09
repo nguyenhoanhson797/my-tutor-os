@@ -147,8 +147,27 @@ it("loading a stored color mode keeps it as the staged preference", async () => 
   expect(settings.colorMode).toBe("system");
 });
 
+it("a saved account mode wins over the browser's pre-hydration mode", async () => {
+  localStorage.setItem("mytutoros-color-mode", "dark");
+  loadedUi = { theme: "friendly", color_mode: "light" };
+  await mount();
+  expect(settings.colorMode).toBe("light");
+  expect(mocks.setColorMode).toHaveBeenCalledWith("light");
+  expect(localStorage.getItem("mytutoros-color-mode")).toBe("light");
+});
+
+it("the legacy snow default leaves the browser's pre-hydration mode alone", async () => {
+  localStorage.setItem("mytutoros-color-mode", "dark");
+  loadedUi = { theme: "snow", color_mode: "light" };
+  await mount();
+  expect(settings.colorMode).toBe("dark");
+  expect(mocks.setColorMode).not.toHaveBeenCalled();
+});
+
 it("updateColorMode stages the mode: the draft is dirty and the document does not change", async () => {
   await mount();
+  mocks.setColorMode.mockClear();
+  mocks.setTheme.mockClear();
   const before = document.documentElement.dataset.mode;
 
   await act(async () => {
@@ -163,6 +182,8 @@ it("updateColorMode stages the mode: the draft is dirty and the document does no
 
 it("discard restores the previous mode and leaves the document and browser storage untouched", async () => {
   await mount();
+  mocks.setColorMode.mockClear();
+  mocks.setTheme.mockClear();
   const before = {
     mode: document.documentElement.dataset.mode,
     theme: document.documentElement.dataset.theme,
@@ -189,6 +210,8 @@ it("discard restores the previous mode and leaves the document and browser stora
 
 it("apply sends color_mode in the UI payload and applies the staged mode and theme exactly once", async () => {
   await mount();
+  mocks.setColorMode.mockClear();
+  mocks.setTheme.mockClear();
   await act(async () => {
     await settings.updateColorMode("dark");
   });
@@ -239,6 +262,8 @@ it("applying a restored ui draft without color_mode keeps the browser's current 
     },
   };
   await mount();
+  mocks.setColorMode.mockClear();
+  mocks.setTheme.mockClear();
   // The draft is restored after the catalog loads; let that request settle.
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -255,10 +280,10 @@ it("applying a restored ui draft without color_mode keeps the browser's current 
   expect(settings.colorMode).toBe("dark");
 });
 
-it("a browser's stored colour mode wins over the backend default for an account that never saved one", async () => {
+it("a browser's stored colour mode wins over the backend's legacy default", async () => {
   localStorage.setItem("mytutoros-color-mode", "dark");
-  // The backend answers its default light for an account that never saved a mode.
-  loadedUi = { theme: "pop", language: "en", response_language: "en", color_mode: "light" };
+  // The legacy snow theme means the account has not saved a UI choice yet.
+  loadedUi = { theme: "snow", language: "en", response_language: "en", color_mode: "light" };
   await mount();
   expect(settings.colorMode).toBe("dark");
 

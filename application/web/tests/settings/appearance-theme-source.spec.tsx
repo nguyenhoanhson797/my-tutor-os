@@ -10,8 +10,10 @@ import {
 } from "@/features/settings/store/SettingsStore";
 import { THEME_STORAGE_KEY } from "@/lib/theme";
 
-// The browser's stored theme is the one it applies at boot, so the picker must show it, not the
-// backend's copy. Discard returns the picker to the applied theme, by the same rule.
+// A saved account theme wins on load and is written back to the browser as the
+// pre-paint cache. Before the first save, the legacy "snow" backend default
+// leaves the browser's stored theme in place. Discard always returns the picker
+// to the theme that is actually applied.
 
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
@@ -75,11 +77,12 @@ beforeEach(() => {
   mocks.fetch.mockReset();
 });
 
-it("shows the browser's stored theme over a different backend theme", async () => {
+it("shows the saved backend theme over the browser's pre-hydration theme", async () => {
   localStorage.setItem(THEME_STORAGE_KEY, "mytutor");
   backendTheme("friendly");
   await mount();
-  expect(settings.theme).toBe("mytutor");
+  expect(settings.theme).toBe("friendly");
+  expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("friendly");
 });
 
 it("seeds the picker from the backend when the browser has no stored theme", async () => {
@@ -88,7 +91,15 @@ it("seeds the picker from the backend when the browser has no stored theme", asy
   expect(settings.theme).toBe("friendly");
 });
 
-it("discard returns the picker to the stored theme, not the backend's", async () => {
+it("keeps the browser theme while the backend still reports the legacy snow default", async () => {
+  localStorage.setItem(THEME_STORAGE_KEY, "mytutor");
+  backendTheme("snow");
+  await mount();
+  expect(settings.theme).toBe("mytutor");
+  expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("mytutor");
+});
+
+it("discard returns the picker to the applied theme, not the browser's old one", async () => {
   localStorage.setItem(THEME_STORAGE_KEY, "mytutor");
   backendTheme("friendly");
   await mount();
@@ -100,6 +111,6 @@ it("discard returns the picker to the stored theme, not the backend's", async ()
   await act(async () => {
     await settings.discardDraft();
   });
-  expect(settings.theme).toBe("mytutor");
-  expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("mytutor");
+  expect(settings.theme).toBe("friendly");
+  expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("friendly");
 });

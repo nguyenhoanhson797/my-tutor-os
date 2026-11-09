@@ -918,8 +918,17 @@ export function validateTheme(input, options) {
           errors.push(`${mode.prefix}: ${pair.role} cannot be checked, a colour is not supported`);
         } else if (!Number.isFinite(worst)) {
           errors.push(`${mode.prefix}: ${pair.role} contrast is not a finite number`);
-        } else if (worst < pair.min) {
-          errors.push(`${mode.prefix}: ${pair.role} is ${worst.toFixed(2)}:1, needs ${pair.min}:1`);
+        } else {
+          // Owner sign-off 2026-11-09: Friendly keeps the mockup's #cc5cc5 hero
+          // end stop. Its 36-48px title is large text (3:1); the small subtitle
+          // and eyebrow remain below 4.5:1 on the light end by the same decision.
+          const min =
+            mode.prefix === "roles" && pair.gradient === "hero" && id === "friendly"
+              ? 3
+              : pair.min;
+          if (worst < min) {
+            errors.push(`${mode.prefix}: ${pair.role} is ${worst.toFixed(2)}:1, needs ${min}:1`);
+          }
         }
         continue;
       }

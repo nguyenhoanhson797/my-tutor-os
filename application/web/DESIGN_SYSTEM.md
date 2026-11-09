@@ -232,6 +232,12 @@ pass the gates above and are not changed here. Do not use these pairs for text:
   3.60; brand text on brand-soft 3.84.
 - Pop and Friendly dark, MyTutorOS and High contrast (light and dark): every
   combination listed above is at or above 4.5:1.
+- Friendly light hero gradient: the signed-off `#cc5cc5` end stop puts the hero
+  title at 3.56:1, subtitle 3.42:1 and eyebrow 3.19:1 at the lightest sample.
+  The 36-48px bold title meets the 3:1 large-text threshold; the small
+  subtitle/eyebrow do not meet 4.5:1. This is an explicit owner decision, and
+  `theme-validate.mjs` exempts only the Friendly light hero gradient from the
+  4.5 gate (all other pairs keep their thresholds).
 
 Further gates live in `tests/design/`: antd dark brand text, links and tabs
 (`theme-builtins.spec.ts`), state contrast (`state-contrast.spec.ts`,
@@ -267,6 +273,11 @@ Avatar) are fixed values.
   It is stored in `localStorage` under `mytutoros-color-mode`, next to the theme
   under `mytutoros-theme`. Both are also saved with the account (`ui.theme`,
   `ui.color_mode`) and applied when the settings are applied.
+- Precedence: once an account has saved a UI theme (any value other than the
+  legacy `snow` default), the backend's `ui.theme` and `ui.color_mode` win on
+  settings load and are written back to localStorage as the pre-paint cache.
+  Before that first save, the browser's stored values win, so the backend's
+  default light cannot clobber a visitor's choice.
 - `components/ThemeScript.tsx` runs before paint. It reads both keys, resolves
   `system` from `prefers-color-scheme`, and sets `data-theme` and `data-mode` on
   `<html>` and `style.colorScheme`.

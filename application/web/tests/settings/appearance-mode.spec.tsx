@@ -113,15 +113,16 @@ it("the mode control is a radio group named Mode with Light, Dark and Match syst
   expect(modeRadio("Match system")).toBeEnabled();
 });
 
-it("choosing Dark stages the mode and leaves the document and storage unchanged", async () => {
+it("choosing Dark stages the mode and leaves the applied document and storage unchanged", async () => {
   await mount();
+  const stored = localStorage.getItem("mytutoros-color-mode");
   fireEvent.click(modeRadio("Dark"));
   await waitFor(() => expect(modeRadio("Dark")).toBeChecked());
 
   expect(settings.colorMode).toBe("dark");
   expect(settings.hasUnsavedChanges).toBe(true);
   expect(document.documentElement.dataset.mode).toBe("light");
-  expect(localStorage.getItem("mytutoros-color-mode")).toBeNull();
+  expect(localStorage.getItem("mytutoros-color-mode")).toBe(stored);
 });
 
 it("the theme tiles preview the staged mode", async () => {

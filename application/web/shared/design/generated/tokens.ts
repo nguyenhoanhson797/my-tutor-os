@@ -1588,7 +1588,7 @@ export const THEMES = {
       "--color-hero-foreground": "#ffffff",
       "--color-hero-muted-foreground": "#fafaff",
       "--color-hero-accent": "#fef3c7",
-      "--gradient-hero": "linear-gradient(135deg, #555de3 0%, #a34a9e 100%)",
+      "--gradient-hero": "linear-gradient(135deg, #555de3 0%, #cc5cc5 100%)",
       "--gradient-brand": "linear-gradient(120deg, #555de3 0%, #3738ac 100%)",
       "--color-brand-hover-text": "var(--color-brand-hover)",
       "--shadow-focus-select": "var(--shadow-focus)",
@@ -2815,7 +2815,7 @@ export const BUILTIN_THEME_SOURCES = {
             "at": 0
           },
           {
-            "color": "#a34a9e",
+            "color": "#cc5cc5",
             "at": 100
           }
         ]
