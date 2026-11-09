@@ -24,8 +24,8 @@ export function CoverUpload({
 
   return (
     <div className="space-y-2">
-      <span className="block text-sm font-medium text-[var(--foreground)]">{t("Cover image")}</span>
-      <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-sm hover:border-[var(--primary)]">
+      <span className="block text-sm font-label text-foreground">{t("Cover image")}</span>
+      <label className="inline-flex cursor-pointer items-center gap-2 rounded-control border border-border px-3 py-2 text-sm hover:border-primary">
         <UploadCloud className="h-4 w-4" aria-hidden="true" />
         {t("Upload cover")}
         <input
@@ -48,7 +48,7 @@ export function CoverUpload({
           <img
             src={asset.url}
             alt={t("Course cover preview")}
-            className="mt-2 max-h-40 rounded-lg object-cover"
+            className="mt-2 max-h-40 rounded-card object-cover"
           />
         </div>
       ) : null}
@@ -67,10 +67,10 @@ export function CourseTab() {
   if (!content) return <Skeleton active paragraph={{ rows: 6 }} />;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 rounded-xl border border-[var(--border)] bg-[var(--card)] p-5">
+    <div className="mx-auto max-w-3xl space-y-5 rounded-card border border-border bg-card p-panel">
       <header>
-        <h2 className="text-lg font-semibold text-[var(--foreground)]">{t("Course details")}</h2>
-        <p className="text-sm text-[var(--muted-foreground)]">
+        <h2 className="text-lg font-strong text-foreground">{t("Course details")}</h2>
+        <p className="text-sm text-muted-foreground">
           {t("These details appear on your course page and in the marketplace listing.")}
         </p>
       </header>
@@ -104,7 +104,7 @@ export function CourseTab() {
         />
       </div>
       <label className="block text-sm">
-        <span className="mb-1 block font-medium text-[var(--foreground)]">{t("Course level")}</span>
+        <span className="mb-1 block font-label text-foreground">{t("Course level")}</span>
         <Select
           aria-label={t("Course level")}
           className="w-full"
@@ -123,7 +123,7 @@ export function CourseTab() {
       />
       <CoverUpload onApproved={assetId => void save({ cover_asset_id: assetId })} />
       {saving ? (
-        <p role="status" className="text-xs text-[var(--muted-foreground)]">
+        <p role="status" className="text-xs text-muted-foreground">
           {t("Saving course details…")}
         </p>
       ) : null}

@@ -61,7 +61,7 @@ export function AccountPage() {
 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-6 lg:px-6">
-      <h1 className="text-2xl font-semibold text-foreground">{t("Account and data")}</h1>
+      <h1 className="text-2xl font-strong text-foreground">{t("Account and data")}</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         {t(
           "Export your personal learning records, or disable your account and request deletion. Organization-owned instruction remains. Published instruction may require a privacy review. Isolated backups expire after 30 days.",
@@ -73,8 +73,8 @@ export function AccountPage() {
         className="mt-5 border-border bg-card shadow-card"
         styles={{ body: { padding: 20 } }}
       >
-        <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
-          <UserRound size={18} aria-hidden="true" className="text-primary" />
+        <h2 className="flex items-center gap-2 text-base font-strong text-foreground">
+          <UserRound size={18} aria-hidden="true" className="text-brand-text" />
           {t("Profile")}
         </h2>
         <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
@@ -105,8 +105,8 @@ export function AccountPage() {
         className="mt-4 border-border bg-card shadow-card"
         styles={{ body: { padding: 20 } }}
       >
-        <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
-          <Brain size={18} aria-hidden="true" className="text-primary" />
+        <h2 className="flex items-center gap-2 text-base font-strong text-foreground">
+          <Brain size={18} aria-hidden="true" className="text-brand-text" />
           {t("What your agent knows")}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -114,7 +114,7 @@ export function AccountPage() {
         </p>
         <Link
           href="/account/memory"
-          className="mt-3 inline-block text-sm font-semibold text-primary underline underline-offset-4 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="mt-3 inline-block text-sm font-strong text-brand-text underline underline-offset-4 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {t("Open what your agent knows")}
         </Link>
@@ -122,10 +122,10 @@ export function AccountPage() {
 
       <Card
         variant="outlined"
-        className="mt-4 border-[var(--destructive)]/30 bg-card"
+        className="mt-4 border-destructive/30 bg-card"
         styles={{ body: { padding: 20 } }}
       >
-        <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+        <h2 className="flex items-center gap-2 text-base font-strong text-foreground">
           <ShieldAlert size={18} aria-hidden="true" className="text-destructive" />
           {t("Danger zone")}
         </h2>
@@ -134,7 +134,7 @@ export function AccountPage() {
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor="account-password" className="block text-xs font-medium text-foreground">
+            <label htmlFor="account-password" className="block text-xs font-label text-foreground">
               {t("Current password")}
             </label>
             <Input.Password
@@ -145,7 +145,7 @@ export function AccountPage() {
             />
           </div>
           <div>
-            <label htmlFor="account-confirmation" className="block text-xs font-medium text-foreground">
+            <label htmlFor="account-confirmation" className="block text-xs font-label text-foreground">
               {t("Type EXPORT or DELETE")}
             </label>
             <Input
@@ -173,7 +173,7 @@ export function AccountPage() {
             className={`mt-3 text-sm ${
               messageKind === "alert"
                 ? "text-destructive"
-                : "text-success-foreground"
+                : "text-success"
             }`}
           >
             {message}

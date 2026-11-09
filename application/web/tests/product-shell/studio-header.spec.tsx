@@ -1,8 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { AppShell } from "@/features/app-shell/AppShell";
-import { railFromContext } from "@/features/app-shell/nav";
-import { useShellChrome } from "@/features/app-shell/ShellChrome";
+import { navFromContext } from "@/features/app-shell/nav";
 import { isStudioCourseRoute } from "@/features/platform/shell/routes";
 import { uiContext } from "@/tests/ui-context/fixtures";
 
@@ -14,36 +13,26 @@ vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }),
 }));
 vi.mock("@/features/learner-home/notifications/TopBarNotifications", () => ({
-  TopBarNotifications: () => <span>bell</span>,
+  useNotifications: () => ({
+    items: [],
+    count: 0,
+    loading: false,
+    busy: false,
+    error: null,
+    refresh: () => undefined,
+    markAll: () => undefined,
+  }),
 }));
-vi.mock("@/features/app-shell/AvatarMenu", () => ({
-  AvatarMenu: ({ name }: { name: string }) => <span>{`avatar ${name}`}</span>,
-}));
-
-const SEARCH = "Search courses, lessons, or topics";
-
-function Probe() {
-  const chrome = useShellChrome();
-  if (!chrome) return <span>no chrome</span>;
-  return (
-    <div>
-      <div data-testid="account">{chrome.account}</div>
-      <button type="button" onClick={chrome.openMenu}>
-        probe-open
-      </button>
-    </div>
-  );
-}
 
 function shell(ownHeader?: boolean) {
   return (
     <AppShell
       userName="Ada"
-      rail={railFromContext(uiContext(), "/create/courses/c1/builder")}
+      nav={navFromContext(uiContext(), "/create/courses/c1/builder")}
       onSignOut={vi.fn()}
       ownHeader={ownHeader}
     >
-      <Probe />
+      <p>Studio body</p>
     </AppShell>
   );
 }
@@ -63,27 +52,23 @@ describe("isStudioCourseRoute", () => {
 });
 
 describe("AppShell header ownership", () => {
-  it("keeps the global top bar by default", () => {
+  it("shows the top bar and Learn's section row by default", () => {
     render(shell());
-    expect(screen.getAllByLabelText(SEARCH).length).toBeGreaterThan(0);
-    expect(within(screen.getByRole("banner")).getByText("avatar Ada")).toBeInTheDocument();
+    expect(screen.getByRole("banner")).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Section navigation" })).toBeInTheDocument();
   });
 
-  it("skips the top bar when the studio owns the header, and hands over the account cluster", () => {
+  it("keeps the top bar but drops the section row when the studio draws its own course header", () => {
     render(shell(true));
-    expect(screen.queryAllByLabelText(SEARCH)).toHaveLength(0);
-    expect(screen.queryByRole("banner")).toBeNull();
-    const account = screen.getByTestId("account");
-    expect(account).toHaveTextContent("bell");
-    expect(account).toHaveTextContent("avatar Ada");
+    expect(screen.getByRole("banner")).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Product navigation" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Account" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Section navigation" })).toBeNull();
   });
 
-  it("opens the rail drawer from the header", async () => {
+  it("marks Learn on a studio route, because authoring is part of Learn", () => {
     render(shell(true));
-    expect(screen.getAllByRole("complementary", { name: "Product sidebar", hidden: true })).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "probe-open" }));
-    await waitFor(() =>
-      expect(screen.getAllByRole("complementary", { name: "Product sidebar", hidden: true })).toHaveLength(2),
-    );
+    const nav = screen.getByRole("navigation", { name: "Product navigation" });
+    expect(nav.querySelector('a[aria-current="page"]')).toHaveTextContent("Learn");
   });
 });

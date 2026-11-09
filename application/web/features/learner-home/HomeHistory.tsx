@@ -32,9 +32,9 @@ export function HomeHistory({
               type="button"
               aria-current={item.id === activeId ? "true" : undefined}
               onClick={() => onOpen(item.id)}
-              className="flex w-full min-w-0 flex-col gap-0.5 rounded-lg border border-border bg-card px-3 py-2 text-left transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex w-full min-w-0 flex-col gap-0.5 rounded-control border border-border bg-card px-3 py-2 text-left transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span className="block truncate text-sm font-medium text-foreground">
+              <span className="block truncate text-sm font-label text-foreground">
                 {item.title || t("Untitled chat")}
               </span>
               <span className="text-xs text-muted-foreground">

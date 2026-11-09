@@ -31,17 +31,17 @@ import {
 
 /** Colored text, not a filled pill: 26 green badges is a wall, not a report. */
 const STATE_TONES: Record<ReadinessState, string> = {
-  enabled_verified: "text-emerald-600 dark:text-emerald-400",
-  available_disabled: "text-[var(--muted-foreground)]",
-  unavailable: "text-[var(--muted-foreground)] opacity-60",
-  misconfigured: "text-amber-600 dark:text-amber-400",
-  not_selected: "text-[var(--muted-foreground)] opacity-60",
+  enabled_verified: "text-success",
+  available_disabled: "text-muted-foreground",
+  unavailable: "text-muted-foreground opacity-60",
+  misconfigured: "text-warning",
+  not_selected: "text-muted-foreground opacity-60",
 };
 
 const SEVERITY_TONES: Record<ReadinessSeverity, string> = {
-  blocker: "text-amber-700 dark:text-amber-300",
-  warning: "text-amber-600 dark:text-amber-400",
-  suggestion: "text-[var(--muted-foreground)]",
+  blocker: "text-warning",
+  warning: "text-warning",
+  suggestion: "text-muted-foreground",
 };
 
 const CATALOG_SERVICES = new Set<string>([
@@ -247,11 +247,11 @@ export default function SettingsReadinessPanel({
         <div className="min-w-0">
           <h2
             id="capability-readiness-title"
-            className="text-[15px] font-semibold tracking-tight text-[var(--foreground)]"
+            className="text-size-base font-strong tracking-tight text-foreground"
           >
             {t("readiness.title")}
           </h2>
-          <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--muted-foreground)]">
+          <p className="mt-1 text-size-xs leading-relaxed text-muted-foreground">
             {summary}
           </p>
         </div>
@@ -260,7 +260,7 @@ export default function SettingsReadinessPanel({
           onClick={() => void refresh()}
           disabled={loading || !enabled}
           aria-label={t("readiness.refresh")}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-[11.5px] text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)] disabled:opacity-50"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-control border border-border px-2.5 py-1.5 text-size-micro text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
         >
           {loading ? (
             <Loader2 className="h-3 w-3 animate-spin" />
@@ -271,15 +271,15 @@ export default function SettingsReadinessPanel({
         </button>
       </header>
 
-      <div className="border-t border-[var(--border)]/60">
+      <div className="border-t border-border/60">
         {error && (
-          <p role="alert" className="py-3 text-[12.5px] text-amber-600">
+          <p role="alert" className="py-3 text-size-xs text-warning">
             {t("readiness.error")}
           </p>
         )}
 
         {!snapshot && !error && (
-          <p className="flex items-center gap-2 py-3 text-[12.5px] text-[var(--muted-foreground)]">
+          <p className="flex items-center gap-2 py-3 text-size-xs text-muted-foreground">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
             {t("readiness.loading")}
           </p>
@@ -290,29 +290,29 @@ export default function SettingsReadinessPanel({
             {/* Named like every group below it, so the one row that repeats
                 here and in its own group reads as a summary rather than as
                 the same line printed twice. */}
-            <h3 className="pt-3 pb-1 text-[12px] font-medium text-[var(--muted-foreground)]">
+            <h3 className="pt-3 pb-1 text-size-xs font-label text-muted-foreground">
               {t("readiness.attention.title")}
             </h3>
             {attention.length === 0 ? (
-              <p className="flex items-center gap-2 border-t border-[var(--border)]/50 py-2.5 text-[12.5px] text-[var(--muted-foreground)]">
-                <Check className="h-3.5 w-3.5 text-emerald-500" />
+              <p className="flex items-center gap-2 border-t border-border/50 py-2.5 text-size-xs text-muted-foreground">
+                <Check className="h-3.5 w-3.5 text-success" />
                 {t("readiness.attention.none")}
               </p>
             ) : (
-              <ul className="border-t border-[var(--border)]/50">
+              <ul className="border-t border-border/50">
                 {attention.map((item) => (
                   <li
                     key={item.key}
-                    className="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 border-b border-[var(--border)]/50 py-2.5"
+                    className="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 border-b border-border/50 py-2.5"
                   >
-                    <span className="min-w-0 text-[12.5px] text-[var(--foreground)]">
+                    <span className="min-w-0 text-size-xs text-foreground">
                       <span className={SEVERITY_TONES[item.severity]}>
                         {item.label}
                       </span>
                       {/* A code with no sentence must not leave a dangling
                           separator behind — the label stands on its own. */}
                       {item.detail && (
-                        <span className="text-[var(--muted-foreground)]">
+                        <span className="text-muted-foreground">
                           {" · "}
                           {item.detail}
                         </span>
@@ -321,7 +321,7 @@ export default function SettingsReadinessPanel({
                     {item.href && enabled && (
                       <Link
                         href={item.href}
-                        className="inline-flex items-center gap-1 text-[11.5px] text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)]"
+                        className="inline-flex items-center gap-1 text-size-micro text-muted-foreground transition-colors hover:text-foreground"
                       >
                         {t("readiness.attention.open")}
                         <ArrowUpRight className="h-3 w-3" />
@@ -367,16 +367,16 @@ function ReadinessGroup({
   return (
     <div className="pt-4">
       <div className="flex items-baseline justify-between gap-3 pb-1">
-        <h3 className="text-[12px] font-medium text-[var(--muted-foreground)]">
+        <h3 className="text-size-xs font-label text-muted-foreground">
           {t(`readiness.section.${section}`)}
         </h3>
         {ready > 0 && (
-          <span className="text-[11px] text-[var(--muted-foreground)] opacity-70">
+          <span className="text-size-micro text-muted-foreground opacity-70">
             {t("readiness.group.ready", { n: ready })}
           </span>
         )}
       </div>
-      <ul className="border-t border-[var(--border)]/50">
+      <ul className="border-t border-border/50">
         {prominent.map((row) => (
           <ReadinessRow key={row.id} row={row} />
         ))}
@@ -385,10 +385,10 @@ function ReadinessGroup({
         // Optional capabilities nobody turned on: one line away, never in the
         // way. Native disclosure — no state, no animation, keyboard-operable.
         <details className="group">
-          <summary className="cursor-pointer list-none py-2 text-[11.5px] text-[var(--muted-foreground)] transition-colors marker:content-none hover:text-[var(--foreground)]">
+          <summary className="cursor-pointer list-none py-2 text-size-micro text-muted-foreground transition-colors marker:content-none hover:text-foreground">
             {t("readiness.group.folded", { n: folded.length })}
           </summary>
-          <ul className="border-t border-[var(--border)]/50 pb-1">
+          <ul className="border-t border-border/50 pb-1">
             {folded.map((row) => (
               <ReadinessRow key={row.id} row={row} />
             ))}
@@ -406,22 +406,22 @@ function ReadinessRow({ row }: { row: PanelRow }) {
   const label = t(row.label);
 
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-b border-[var(--border)]/40 py-2">
+    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-b border-border/40 py-2">
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
         {row.href ? (
           <Link
             href={row.href}
-            className="text-[12.5px] text-[var(--foreground)] transition-opacity hover:opacity-70"
+            className="text-size-xs text-foreground transition-opacity hover:opacity-70"
           >
             {label}
           </Link>
         ) : (
-          <span className="text-[12.5px] text-[var(--foreground)]">
+          <span className="text-size-xs text-foreground">
             {label}
           </span>
         )}
         {detail && (
-          <span className="text-[11.5px] text-[var(--muted-foreground)]">
+          <span className="text-size-micro text-muted-foreground">
             {detail}
           </span>
         )}
@@ -430,13 +430,13 @@ function ReadinessRow({ row }: { row: PanelRow }) {
         {row.model && (
           <span className="flex min-w-0 items-center gap-1.5">
             {row.provider && <ProviderIcon provider={row.provider} size={12} />}
-            <span className="truncate font-mono text-[11px] text-[var(--muted-foreground)]">
+            <span className="truncate font-mono text-size-micro text-muted-foreground">
               {row.model}
             </span>
           </span>
         )}
         <span
-          className={`shrink-0 text-[11px] ${
+          className={`shrink-0 text-size-micro ${
             severity ? SEVERITY_TONES[severity] : STATE_TONES[row.state]
           }`}
         >

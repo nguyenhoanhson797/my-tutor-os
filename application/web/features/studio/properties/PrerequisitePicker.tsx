@@ -28,7 +28,7 @@ export function PrerequisitePicker({
   const known = new Set(options.map(option => option.value));
   return (
     <label className="block text-sm">
-      <span className="mb-1 block font-medium text-[var(--foreground)]">{t("Prerequisites")}</span>
+      <span className="mb-1 block font-label text-foreground">{t("Prerequisites")}</span>
       <Select
         mode="multiple"
         aria-label={t("Prerequisites")}

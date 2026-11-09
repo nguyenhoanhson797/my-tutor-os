@@ -60,8 +60,8 @@ export function BuilderTab() {
             onClick={() => setLeftTab(key)}
             className={
               leftTab === key
-                ? "-mb-px inline-flex items-center border-b-2 border-primary py-1.5 text-xs font-semibold text-primary"
-                : "-mb-px inline-flex items-center border-b-2 border-transparent py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                ? "-mb-px inline-flex items-center border-b-2 border-brand-text py-1.5 text-xs font-strong text-brand-text"
+                : "-mb-px inline-flex items-center border-b-2 border-transparent py-1.5 text-xs font-label text-muted-foreground transition-colors hover:text-foreground"
             }
           >
             {t(label)}
@@ -83,12 +83,12 @@ export function BuilderTab() {
   return (
     <RichTextFormatProvider>
       {searchParams.get("agent") === "1" ? (
-        <p className="shrink-0 border-b border-dashed border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs text-[var(--muted-foreground)]">
+        <p className="shrink-0 border-b border-dashed border-border bg-card px-4 py-2 text-xs text-muted-foreground">
           {t("The agent panel arrives with the AI builder. The query flag is already routed.")}
         </p>
       ) : null}
       <div className="flex shrink-0 items-center gap-2 border-b border-border bg-card px-4 py-2">
-        <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <span className="shrink-0 text-xs font-strong uppercase tracking-wide text-muted-foreground">
           {t("Lesson")}
         </span>
         <LessonSwitcher />

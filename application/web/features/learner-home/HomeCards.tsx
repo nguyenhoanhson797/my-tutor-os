@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
+import { buttonClass } from "@/shared/ui";
 import { ContinueLearningCard } from "./ContinueLearningCard";
 import { KnowledgeSnapshot } from "./KnowledgeSnapshot";
 import { RecommendationGrid } from "./RecommendationGrid";
@@ -27,9 +28,9 @@ export function HomeCards({ dashboard }: { dashboard: HomeDashboard }) {
 
   if (firstRun) {
     return (
-      <section className="mt-6 max-w-2xl rounded-xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-[var(--shadow-card)]">
-        <h2 className="text-lg font-semibold text-[var(--foreground)]">{t("Start learning")}</h2>
-        <p className="mt-2 text-sm text-[var(--muted-foreground)]">
+      <section className="mt-6 max-w-2xl rounded-card border border-border bg-card p-card-lg shadow-card">
+        <h2 className="text-lg font-strong text-foreground">{t("Start learning")}</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
           {t(
             "Pick a course that matches your goal, or set a goal and let the planner build the schedule.",
           )}
@@ -37,13 +38,13 @@ export function HomeCards({ dashboard }: { dashboard: HomeDashboard }) {
         <div className="mt-4 flex flex-wrap gap-2">
           <Link
             href="/discover"
-            className="inline-flex h-9 items-center justify-center rounded-lg bg-[var(--primary)] px-4 text-sm font-medium text-[var(--primary-foreground)] transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+            className={buttonClass({ variant: "primary" })}
           >
             {t("Browse courses")}
           </Link>
           <Link
             href="/learn/planner"
-            className="inline-flex h-9 items-center justify-center rounded-lg border border-[var(--border)] px-4 text-sm font-medium text-[var(--foreground)] transition hover:bg-[var(--surface-tint)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+            className={buttonClass({ variant: "secondary" })}
           >
             {t("Set a learning goal")}
           </Link>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Field, InlineAlert } from "@/shared/ui";
+import { Button, Field, InlineAlert, fieldClass } from "@/shared/ui";
 import { validateTurnCoordination, type TurnCoordinationDraft } from "./model";
 
 export interface TurnCoordinationSettingsProps {
@@ -13,7 +13,7 @@ export interface TurnCoordinationSettingsProps {
 }
 
 const controlClass =
-  "min-h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60";
+  fieldClass("md", "rounded-card");
 
 export function TurnCoordinationSettings({
   value,
@@ -47,8 +47,8 @@ export function TurnCoordinationSettings({
   };
 
   return (
-    <section className="mt-6 rounded-2xl border border-border bg-card p-5">
-      <h2 className="text-sm font-semibold text-foreground">
+    <section className="mt-6 rounded-card border border-border bg-card p-panel">
+      <h2 className="text-sm font-strong text-foreground">
         {t("Turn coordination")}
       </h2>
       <p className="mt-1 text-xs leading-5 text-muted-foreground">
@@ -123,7 +123,7 @@ export function TurnCoordinationSettings({
       ) : null}
 
       <details className="mt-5 border-t border-border pt-4">
-        <summary className="cursor-pointer text-sm font-medium text-foreground">
+        <summary className="cursor-pointer text-sm font-label text-foreground">
           {t("Advanced")}
         </summary>
         <div className="mt-4 grid gap-4 md:grid-cols-2">

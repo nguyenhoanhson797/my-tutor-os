@@ -43,7 +43,7 @@ export function MarketRail({ items }: { items: ListingView[] }) {
     <aside className="min-w-0 space-y-5" aria-label={t("Marketplace highlights")}>
       <Card className="p-5">
         <section aria-labelledby="market-topics-heading">
-          <h2 id="market-topics-heading" className="text-[15px] font-bold text-foreground">
+          <h2 id="market-topics-heading" className="text-size-base font-heading text-foreground">
             {t("Browse topics")}
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
@@ -55,16 +55,16 @@ export function MarketRail({ items }: { items: ListingView[] }) {
                 <li key={topic.topic}>
                   <Link
                     href={topic.href}
-                    className="flex items-center gap-2.5 rounded-lg px-1.5 py-2 transition-colors hover:bg-muted"
+                    className="flex items-center gap-2.5 rounded-control px-1.5 py-2 transition-colors hover:bg-muted"
                   >
                     <IconChip tone={TOPIC_TONES[index % TOPIC_TONES.length]} size="sm" filled>
                       {topicIcon(topic.topic)}
                     </IconChip>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-foreground">
+                      <span className="block truncate text-sm font-strong text-foreground">
                         {topic.topic}
                       </span>
-                      <span className="block text-[11px] text-muted-foreground">
+                      <span className="block text-size-micro text-muted-foreground">
                         {t("{{count}} in these results", { count: topic.count })}
                       </span>
                     </span>
@@ -85,7 +85,7 @@ export function MarketRail({ items }: { items: ListingView[] }) {
         <div className="my-4 h-px bg-border" />
 
         <section aria-labelledby="market-creators-heading">
-          <h2 id="market-creators-heading" className="text-[15px] font-bold text-foreground">
+          <h2 id="market-creators-heading" className="text-size-base font-heading text-foreground">
             {t("Top creators")}
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
@@ -100,15 +100,15 @@ export function MarketRail({ items }: { items: ListingView[] }) {
                       size={30}
                       src={creator.avatarUrl ?? undefined}
                       aria-hidden="true"
-                      className="shrink-0 bg-accent text-xs font-semibold text-primary"
+                      className="shrink-0 bg-accent text-xs font-strong text-brand-soft-foreground"
                     >
                       {creator.name.slice(0, 1).toUpperCase()}
                     </Avatar>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-foreground">
+                      <span className="block truncate text-sm font-label text-foreground">
                         {creator.name}
                       </span>
-                      <span className="block text-[11px] text-muted-foreground">
+                      <span className="block text-size-micro text-muted-foreground">
                         {t("{{count}} in these results", { count: creator.count })}
                       </span>
                     </span>
@@ -119,7 +119,7 @@ export function MarketRail({ items }: { items: ListingView[] }) {
                     {creator.href ? (
                       <Link
                         href={creator.href}
-                        className="flex items-center gap-2.5 rounded-lg px-1 py-1 transition-colors hover:bg-muted"
+                        className="flex items-center gap-2.5 rounded-control px-1 py-1 transition-colors hover:bg-muted"
                       >
                         {row}
                       </Link>

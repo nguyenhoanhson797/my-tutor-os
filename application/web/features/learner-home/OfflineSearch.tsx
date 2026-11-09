@@ -19,7 +19,7 @@ const MIN_QUERY_LENGTH = 2;
 
 /** Results read as links: token colour and an underline that is always visible, with a focus ring. */
 const linkClass =
-  "font-medium text-primary underline underline-offset-4 hover:text-brand-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm";
+  "font-label text-brand-text underline underline-offset-4 hover:text-brand-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-chip";
 
 /**
  * Offline replacement for the agent composer: a note plus a course and lesson
@@ -125,7 +125,7 @@ function SearchResults({
     <Stack gap={4}>
       {data.courses.length > 0 ? (
         <section className="flex flex-col gap-2">
-          <h3 className="text-sm font-semibold text-foreground">{t("Courses")}</h3>
+          <h3 className="text-sm font-strong text-foreground">{t("Courses")}</h3>
           <ul className="flex flex-col gap-1.5">
             {data.courses.map(course => {
               // Unknown enrollments (null) cannot tell an enrolled course from an
@@ -133,7 +133,7 @@ function SearchResults({
               if (enrollments === null) {
                 return (
                   <li key={course.id}>
-                    <span className="text-sm font-medium text-foreground">{course.title}</span>
+                    <span className="text-sm font-label text-foreground">{course.title}</span>
                   </li>
                 );
               }
@@ -155,7 +155,7 @@ function SearchResults({
 
       {data.lessons.length > 0 ? (
         <section className="flex flex-col gap-2">
-          <h3 className="text-sm font-semibold text-foreground">{t("Lessons")}</h3>
+          <h3 className="text-sm font-strong text-foreground">{t("Lessons")}</h3>
           <ul className="flex flex-col gap-1.5">
             {data.lessons.map(lesson => {
               const enrollment = enrollmentForCourse(enrollments, lesson.course_id);
@@ -170,7 +170,7 @@ function SearchResults({
                       {lesson.title}
                     </Link>
                   ) : (
-                    <span className="text-sm font-medium text-foreground">{lesson.title}</span>
+                    <span className="text-sm font-label text-foreground">{lesson.title}</span>
                   )}
                   <span className="text-xs text-muted-foreground">{context}</span>
                 </li>

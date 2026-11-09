@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 1,
+  "id": "mytutor-contrast",
+  "label": "High contrast",
+  "description": "Maximum contrast for low-vision learners.",
+  "roles": {
+    "canvas": "#ffffff",
+    "surface": "#ffffff",
+    "surfaceMuted": "#f2f4f7",
+    "surfaceSubtle": "#f7f8fa",
+    "surfaceRaised": "#ffffff",
+    "surfaceInverse": "#000000",
+    "text": "#000000",
+    "textMuted": "#1f2937",
+    "textMutedForeground": "#ffffff",
+    "textSubtle": "#374151",
+    "textInverse": "#ffffff",
+    "border": "#4b5563",
+    "borderSubtle": "#6b7280",
+    "borderStrong": "#1f2937",
+    "brand": "#5b21b6",
+    "brandText": "#5b21b6",
+    "brandHover": "#4c1d95",
+    "brandStrong": "#2e1065",
+    "brandForeground": "#ffffff",
+    "brandSoft": "#ede9fe",
+    "brandSoftForeground": "#4c1d95",
+    "brandSoftBorder": "#5b21b6",
+    "ink": "#000000",
+    "inkForeground": "#ffffff",
+    "teal": "#115e59",
+    "tealForeground": "#ffffff",
+    "tealSoft": "#ecfdf5",
+    "tealSoftForeground": "#064e3b",
+    "violet": "#5b21b6",
+    "violetForeground": "#ffffff",
+    "violetSoft": "#ede9fe",
+    "violetSoftForeground": "#4c1d95",
+    "rose": "#9f1239",
+    "roseForeground": "#ffffff",
+    "roseSoft": "#fff1f2",
+    "roseSoftForeground": "#881337",
+    "success": "#065f46",
+    "successForeground": "#ffffff",
+    "successSoft": "#ecfdf5",
+    "successSoftForeground": "#064e3b",
+    "warning": "#92400e",
+    "warningSoft": "#fffbeb",
+    "warningSoftForeground": "#78350f",
+    "danger": "#991b1b",
+    "dangerForeground": "#ffffff",
+    "dangerSoft": "#fef2f2",
+    "dangerSoftForeground": "#7f1d1d",
+    "info": "#1e40af",
+    "infoSoft": "#eff6ff",
+    "infoSoftForeground": "#1e3a8a",
+    "star": "#92400e",
+    "starForeground": "#ffffff",
+    "overlay": "rgba(0, 0, 0, 0.55)",
+    "focusRing": "#5b21b6",
+    "artScreen": "#151e2e",
+    "heroForeground": "#000000",
+    "heroMutedForeground": "#1f2937",
+    "heroAccent": "#5b21b6"
+  },
+  "gradients": {
+    "hero": {
+      "angle": 105,
+      "stops": [
+        { "color": "#ede9fe", "at": 0 },
+        { "color": "#f5f3ff", "at": 45 },
+        { "color": "#ccfbf1", "at": 100 }
+      ]
+    },
+    "brand": {
+      "angle": 120,
+      "stops": [
+        { "color": "#5b21b6", "at": 0 },
+        { "color": "#2e1065", "at": 100 }
+      ]
+    }
+  },
+  "dark": {
+    "roles": {
+      "canvas": "#000000",
+      "surface": "#000000",
+      "surfaceMuted": "#1a1a1a",
+      "surfaceSubtle": "#0a0a0a",
+      "surfaceRaised": "#111111",
+      "surfaceInverse": "#ffffff",
+      "text": "#ffffff",
+      "textMuted": "#e5e7eb",
+      "textMutedForeground": "#000000",
+      "textSubtle": "#d1d5db",
+      "textInverse": "#000000",
+      "border": "#9ca3af",
+      "borderSubtle": "#6b7280",
+      "borderStrong": "#d1d5db",
+      "brand": "#6d28d9",
+      "brandText": "#c4b5fd",
+      "brandHover": "#5b21b6",
+      "brandStrong": "#4c1d95",
+      "brandForeground": "#ffffff",
+      "brandSoft": "#2e1065",
+      "brandSoftForeground": "#ffffff",
+      "brandSoftBorder": "#a78bfa",
+      "ink": "#262626",
+      "inkForeground": "#ffffff",
+      "teal": "#5eead4",
+      "tealForeground": "#000000",
+      "tealSoft": "#042f2e",
+      "tealSoftForeground": "#ccfbf1",
+      "violet": "#c4b5fd",
+      "violetForeground": "#000000",
+      "violetSoft": "#2e1065",
+      "violetSoftForeground": "#ede9fe",
+      "rose": "#fda4af",
+      "roseForeground": "#000000",
+      "roseSoft": "#4c0519",
+      "roseSoftForeground": "#ffe4e6",
+      "success": "#6ee7b7",
+      "successForeground": "#000000",
+      "successSoft": "#022c22",
+      "successSoftForeground": "#d1fae5",
+      "warning": "#fcd34d",
+      "warningSoft": "#451a03",
+      "warningSoftForeground": "#fef3c7",
+      "danger": "#fca5a5",
+      "dangerForeground": "#000000",
+      "dangerSoft": "#450a0a",
+      "dangerSoftForeground": "#fee2e2",
+      "info": "#93c5fd",
+      "infoSoft": "#172554",
+      "infoSoftForeground": "#dbeafe",
+      "star": "#fcd34d",
+      "starForeground": "#000000",
+      "overlay": "rgba(0, 0, 0, 0.75)",
+      "focusRing": "#facc15",
+    "artScreen": "#0b1220",
+    "heroForeground": "#ffffff",
+    "heroMutedForeground": "#e5e7eb",
+    "heroAccent": "#c4b5fd"
+    },
+    "gradients": {
+      "hero": {
+        "angle": 105,
+        "stops": [
+          { "color": "#2e1065", "at": 0 },
+          { "color": "#000000", "at": 45 },
+          { "color": "#022c22", "at": 100 }
+        ]
+      },
+      "brand": {
+        "angle": 120,
+        "stops": [
+          { "color": "#6d28d9", "at": 0 },
+          { "color": "#4c1d95", "at": 100 }
+        ]
+      }
+    }
+  },
+  "fonts": {
+    "display": "Inter",
+    "body": "Inter",
+    "reading": "Lora"
+  },
+  "shape": {
+    "radius": { "chip": 8, "control": 10, "card": 16, "panel": 20, "nav": 10 },
+    "border": {
+      "control": { "width": 1, "role": "border" },
+      "panel": { "width": 1, "role": "border" }
+    },
+    "shadow": {
+      "control": [],
+      "controlHover": [],
+      "controlActive": [],
+      "card": [
+        { "x": 0, "y": 1, "blur": 2, "spread": 0, "color": "rgba(15, 23, 42, 0.06)" },
+        { "x": 0, "y": 8, "blur": 20, "spread": -12, "color": "rgba(15, 23, 42, 0.18)" }
+      ],
+      "raised": [
+        { "x": 0, "y": 4, "blur": 6, "spread": -2, "color": "rgba(15, 23, 42, 0.05)" },
+        { "x": 0, "y": 12, "blur": 24, "spread": -6, "color": "rgba(15, 23, 42, 0.10)" }
+      ],
+      "filled": [
+        { "x": 0, "y": 1, "blur": 2, "spread": 0, "color": "rgba(15, 23, 42, 0.06)" },
+        { "x": 0, "y": 8, "blur": 20, "spread": -12, "color": "rgba(15, 23, 42, 0.18)" }
+      ],
+      "popover": [
+        { "x": 0, "y": 8, "blur": 16, "spread": -8, "color": "rgba(15, 23, 42, 0.12)" },
+        { "x": 0, "y": 24, "blur": 48, "spread": -12, "color": "rgba(15, 23, 42, 0.18)" }
+      ]
+    },
+    "controlLift": 0,
+    "pagePattern": { "kind": "none" }
+  }
+}

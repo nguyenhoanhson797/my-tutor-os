@@ -151,11 +151,11 @@ function VoiceLookup({
   const listed = result?.voices.some(v => v.id === value)
   return (
     <section
-      className="space-y-3 rounded-xl border border-[var(--border)] p-4"
+      className="space-y-3 rounded-card border border-border p-card"
       aria-label={t('Voice')}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-medium">{t('Voice')}</h4>
+        <h4 className="text-sm font-label">{t('Voice')}</h4>
         <button
           type="button"
           disabled={loading || !hasModel}
@@ -166,7 +166,7 @@ function VoiceLookup({
           {t(loading ? 'settings.voiceDiscovery.loading' : 'Refresh')}
         </button>
       </div>
-      <p role="status" className="text-xs leading-relaxed text-[var(--muted-foreground)]">
+      <p role="status" className="text-xs leading-relaxed text-muted-foreground">
         {t(
           !hasModel
             ? 'settings.voiceDiscovery.modelFirst'
@@ -184,7 +184,7 @@ function VoiceLookup({
         )}
       </p>
       {Boolean(result?.voices.length) && (
-        <label className="block space-y-1.5 text-xs font-medium">
+        <label className="block space-y-1.5 text-xs font-label">
           <span>{t('settings.voiceDiscovery.choose')}</span>
           <select
             className={selectClass}
@@ -204,7 +204,7 @@ function VoiceLookup({
         </label>
       )}
       {value && !listed && (
-        <p className="break-all text-xs text-[var(--muted-foreground)]">
+        <p className="break-all text-xs text-muted-foreground">
           {t('settings.voiceDiscovery.current')}: {value}
         </p>
       )}
@@ -217,7 +217,7 @@ function VoiceLookup({
         {t('settings.voiceDiscovery.manual')}
       </button>
       {manual && (
-        <label className="block space-y-1.5 text-xs font-medium">
+        <label className="block space-y-1.5 text-xs font-label">
           <span>{t('Voice ID')}</span>
           <input
             className={inputClass}

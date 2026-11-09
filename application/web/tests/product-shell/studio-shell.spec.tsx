@@ -1,7 +1,6 @@
 import { App } from "antd";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ShellChromeProvider } from "@/features/app-shell/ShellChrome";
 import { StudioShell, type StudioShellProps } from "@/features/product-shell/StudioShell";
 
 const state = vi.hoisted(() => ({ push: vi.fn() }));
@@ -52,21 +51,10 @@ describe("StudioShell", () => {
     expect(within(crumbs).getAllByRole("listitem")).toHaveLength(1);
   });
 
-  it("has no account cluster or drawer button outside the app shell", () => {
+  it("leaves navigation and the account to the shell's top bar", () => {
     render(shell());
     expect(screen.queryByRole("button", { name: "Open navigation" })).toBeNull();
-  });
-
-  it("renders the shell's account cluster and a drawer opener", () => {
-    const openMenu = vi.fn();
-    render(
-      <ShellChromeProvider value={{ account: <span>acct</span>, openMenu }}>
-        {shell()}
-      </ShellChromeProvider>,
-    );
-    expect(screen.getByText("acct")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
-    expect(openMenu).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Account" })).toBeNull();
   });
 
   it("navigates to Course settings from the overflow menu", async () => {

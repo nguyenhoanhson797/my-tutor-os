@@ -23,7 +23,7 @@ export function StreakCard({ state }: { state: PanelState<StreakView> }) {
       {state.status === "ready" ? (
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="shrink-0">
-            <p className="text-3xl font-extrabold tracking-tight text-foreground">
+            <p className="text-3xl font-heading tracking-tight text-foreground">
               {t(state.data.current_days === 1 ? "{{count}} day" : "{{count}} days", {
                 count: state.data.current_days,
               })}
@@ -33,7 +33,7 @@ export function StreakCard({ state }: { state: PanelState<StreakView> }) {
                 ? t("Start your streak today.")
                 : t("Keep it up! You're on a roll.")}
             </p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
+            <p className="mt-0.5 text-size-micro text-muted-foreground">
               {t(
                 state.data.longest_days === 1
                   ? "Longest streak: {{count}} day"
@@ -48,7 +48,7 @@ export function StreakCard({ state }: { state: PanelState<StreakView> }) {
           >
             {state.data.week.map(day => (
               <li key={day.date} className="flex flex-col items-center gap-1.5">
-                <span className="text-[10px] font-medium text-muted-foreground">
+                <span className="text-size-micro font-label text-muted-foreground">
                   {weekdayLabel(day.date, i18n.language)}
                 </span>
                 <span
@@ -59,7 +59,7 @@ export function StreakCard({ state }: { state: PanelState<StreakView> }) {
                   }
                   className={`flex h-6 w-6 items-center justify-center rounded-full border ${
                     day.active
-                      ? "border-success bg-success text-[color:var(--color-brand-foreground)]"
+                      ? "border-success bg-success text-[color:var(--color-success-foreground)]"
                       : "border-border bg-card text-transparent"
                   }`}
                 >

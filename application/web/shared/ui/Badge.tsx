@@ -28,10 +28,10 @@ const toneClasses: Record<BadgeTone, string> = {
   info: "bg-info-surface text-info-foreground",
   success: "bg-success-surface text-success-foreground",
   warning: "bg-warning-surface text-warning-foreground",
-  danger: "bg-destructive/10 text-destructive",
+  danger: "bg-[color:var(--color-danger-soft)] text-[color:var(--color-danger)]",
   violet: "bg-violet-surface text-violet-foreground",
-  rose: "bg-rose-surface text-rose",
-  teal: "bg-teal-surface text-teal",
+  rose: "bg-rose-surface text-[color:var(--color-rose-soft-foreground)]",
+  teal: "bg-teal-surface text-[color:var(--color-teal-soft-foreground)]",
 };
 
 const dotClasses: Record<BadgeTone, string> = {
@@ -49,7 +49,7 @@ export function Badge({ tone = "neutral", dot = false, icon, className, children
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap",
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-strong whitespace-nowrap",
         toneClasses[tone],
         className,
       )}

@@ -27,9 +27,10 @@ const tokensJson = JSON.parse(read("shared/design/generated/tokens.json")) as {
       id: string;
       roles: Record<string, string>;
       cssVars: Record<string, string>;
+      dark: { roles: Record<string, string>; cssVars: Record<string, string> } | null;
     }
   >;
-  contrastPairs: Array<{ fg: string; bg: string; min: number; role: string }>;
+  contrastPairs: Array<{ kind?: string; fg: string; bg?: string; gradient?: string; min: number; role: string }>;
   shared: typeof SHARED_TOKENS;
 };
 const globals = read("app/globals.css");
@@ -61,28 +62,70 @@ function cssBlock(selectorPattern: RegExp): string {
 
 test("the default theme is the generated default", () => {
   assert.equal(tokensJson.defaultTheme, DEFAULT_THEME_ID);
-  assert.equal(DEFAULT_THEME_ID, "mytutor");
+  assert.equal(DEFAULT_THEME_ID, "pop");
   assert.deepEqual([...THEME_IDS], Object.keys(THEMES));
+});
+
+test("the CSS default theme is pop: bare :root plus its own data-theme, other themes are not defaults", () => {
+  // The first selector that names data-theme opens the theme section; it must be the default block.
+  const firstThemed = /^[^\n{}]*data-theme[^\n{}]*\{/m.exec(css)?.[0].trim();
+  assert.equal(firstThemed, ':root, :root[data-theme="pop"] {');
+  assert.ok(
+    css.includes(':root[data-mode="dark"]:not([data-theme]), :root[data-theme="pop"][data-mode="dark"] {'),
+    "the default dark block selector is missing",
+  );
+  // mytutor selects by data-theme only; it must not take the bare :root default.
+  assert.ok(css.includes(':root[data-theme="mytutor"] {'), "mytutor block must select by data-theme");
+  assert.doesNotMatch(css, /:root, :root\[data-theme="mytutor"\]/);
+  assert.doesNotMatch(
+    css,
+    /:root\[data-mode="dark"\]:not\(\[data-theme\]\), :root\[data-theme="mytutor"\]/,
+  );
+});
+
+test("every built-in theme ships a dark set", () => {
+  for (const id of THEME_IDS) {
+    const typed = THEMES[id] as unknown as { hasDark: boolean; dark: unknown };
+    assert.equal(typed.hasDark, true, `${id} hasDark`);
+    assert.ok(typed.dark, `${id} typed dark set`);
+    assert.ok(tokensJson.themes[id].dark, `${id} generated dark set`);
+  }
 });
 
 test("every theme publishes every semantic role in CSS and in the typed record", () => {
   for (const [id, theme] of Object.entries(tokensJson.themes)) {
-    const block = cssBlock(new RegExp(`\\[data-theme="${id}"\\]`));
-    for (const [role, value] of Object.entries(theme.roles)) {
-      const cssVar = ROLE_VARS[role as keyof typeof ROLE_VARS];
-      assert.ok(cssVar, `${id}.${role} has no CSS variable`);
-      assert.match(
-        block,
-        new RegExp(
-          `${cssVar.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:\\s*${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`,
-        ),
-        `${id} CSS is missing ${role}=${value}`,
-      );
-      assert.equal(
-        (THEMES[id as keyof typeof THEMES].roles as Record<string, string>)[role],
-        value,
-        `${id} typed role ${role} differs from the generated JSON`,
-      );
+    const typed = THEMES[id as keyof typeof THEMES] as unknown as {
+      roles: Record<string, string>;
+      dark: { roles: Record<string, string> } | null;
+    };
+    assert.ok(theme.dark, `${id} has no dark set`);
+    const modes = [
+      { mode: "light", roles: theme.roles, typedRoles: typed.roles, selector: `\\[data-theme="${id}"\\] \\{` },
+      {
+        mode: "dark",
+        roles: theme.dark.roles,
+        typedRoles: typed.dark?.roles ?? {},
+        selector: `\\[data-theme="${id}"\\]\\[data-mode="dark"\\] \\{`,
+      },
+    ];
+    for (const { mode, roles, typedRoles, selector } of modes) {
+      const block = cssBlock(new RegExp(selector));
+      for (const [role, value] of Object.entries(roles)) {
+        const cssVar = ROLE_VARS[role as keyof typeof ROLE_VARS];
+        assert.ok(cssVar, `${id}.${role} has no CSS variable`);
+        assert.match(
+          block,
+          new RegExp(
+            `${cssVar.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:\\s*${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`,
+          ),
+          `${id}/${mode} CSS is missing ${role}=${value}`,
+        );
+        assert.equal(
+          typedRoles[role],
+          value,
+          `${id}/${mode} typed role ${role} differs from the generated JSON`,
+        );
+      }
     }
   }
 });
@@ -108,10 +151,6 @@ test("legacy aliases exist and never self-reference", () => {
     "--warning",
     "--violet",
     "--teal",
-    "--radius-card",
-    "--radius-control",
-    "--shadow-card",
-    "--shadow-raised",
     "--gradient-hero",
   ];
   for (const alias of aliases) {
@@ -120,24 +159,44 @@ test("legacy aliases exist and never self-reference", () => {
   assert.doesNotMatch(css, /(--[\w-]+):\s*var\(\1\)/, "self-referential CSS variable");
 });
 
-test("every contrast pair passes in every theme", () => {
+test("each theme block defines the shape variables that left the shared scale", () => {
+  for (const id of THEME_IDS) {
+    const block = cssBlock(new RegExp(`\\[data-theme="${id}"\\]`));
+    for (const name of ["--radius-card", "--radius-control", "--shadow-card", "--shadow-raised"]) {
+      assert.match(block, new RegExp(`${name}:`), `${id} is missing ${name}`);
+    }
+  }
+});
+
+test("every contrast pair passes in every theme, in light and dark", () => {
   for (const [id, theme] of Object.entries(tokensJson.themes)) {
-    for (const pair of tokensJson.contrastPairs) {
-      const fg = theme.roles[pair.fg];
-      const bg = theme.roles[pair.bg];
-      assert.ok(fg && bg, `${id}: missing role for ${pair.role}`);
-      const ratio = contrastRatio(fg, bg);
-      assert.ok(
-        ratio >= pair.min,
-        `${id}: ${pair.role} is ${ratio.toFixed(2)}:1, below ${pair.min}:1 (${fg} on ${bg})`,
-      );
+    assert.ok(theme.dark, `${id} has no dark set`);
+    const modes = { light: theme.roles, dark: theme.dark.roles };
+    for (const [mode, roles] of Object.entries(modes)) {
+      for (const pair of tokensJson.contrastPairs) {
+        const fg = roles[pair.fg];
+        if (pair.kind === "gradient") {
+          // Gradient pairs are sampled against the gradient stops by theme-validate, which runs in
+          // tokens:build and in the vitest suite. The stops are not in tokens.json, so here only the
+          // text role's presence per mode is checked.
+          assert.ok(fg, `${id}/${mode}: missing role for ${pair.role}`);
+          continue;
+        }
+        const bg = roles[pair.bg ?? ""];
+        assert.ok(fg && bg, `${id}/${mode}: missing role for ${pair.role}`);
+        const ratio = contrastRatio(fg, bg);
+        assert.ok(
+          ratio >= pair.min,
+          `${id}/${mode}: ${pair.role} is ${ratio.toFixed(2)}:1, below ${pair.min}:1 (${fg} on ${bg})`,
+        );
+      }
     }
   }
 });
 
 test("layout landmarks match the mockups", () => {
-  assert.equal(LAYOUT.sidebarWidth, "240px");
   assert.equal(LAYOUT.topbarHeight, "64px");
+  assert.equal(LAYOUT.subnavHeight, "44px");
   assert.equal(LAYOUT.railWidth, "320px");
   assert.equal(LAYOUT.gutter, "24px");
   assert.equal(LAYOUT.marketFiltersWidth, "220px");
@@ -148,8 +207,7 @@ test("layout landmarks match the mockups", () => {
 });
 
 test("radii and type scale match the mockups", () => {
-  assert.equal(SHARED_TOKENS.radii.xl, "16px");
-  assert.equal(SHARED_TOKENS.radii.md, "10px");
+  assert.deepEqual(THEMES.mytutor.shape.radius, { chip: 8, control: 10, card: 16, panel: 20, nav: 10 });
   assert.deepEqual(SHARED_TOKENS.typography.fontSize["3xl"], [
     "30px",
     "36px",
@@ -169,6 +227,21 @@ test("tailwind consumes the generated theme", () => {
   assert.match(tailwindTs, /gradient-hero/);
   assert.match(tailwindTs, /gradient-brand/);
   assert.match(tailwindTs, /soft-border/);
+});
+
+test("tailwind exposes the theme-owned radius, shadow, font, pattern and text utilities", () => {
+  const expected = [
+    /"chip": "var\(--radius-chip\)"/,
+    /"panel": "var\(--radius-panel\)"/,
+    /"control-hover": "var\(--shadow-control-hover\)"/,
+    /"control-active": "var\(--shadow-control-active\)"/,
+    /"page-pattern": "var\(--page-pattern\)"/,
+    /"pattern": "var\(--page-pattern-size\) var\(--page-pattern-size\)"/,
+    /"brand-text": "color-mix/,
+    /"display": \[\s*"var\(--font-display\)"/,
+    /"reading": \[\s*"var\(--font-reading\)"/,
+  ];
+  for (const pattern of expected) assert.match(tailwindTs, pattern, `missing ${pattern}`);
 });
 
 test("globals imports the generated token stylesheet", () => {

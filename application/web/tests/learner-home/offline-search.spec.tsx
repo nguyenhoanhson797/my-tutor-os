@@ -250,7 +250,7 @@ describe("offline search", () => {
     await user.type(searchBox(), "clo{Enter}");
 
     const link = await screen.findByRole("link", { name: "Cloud networking" });
-    expect(link).toHaveClass("underline", "text-primary");
+    expect(link).toHaveClass("underline", "text-brand-text");
   });
 
   it("keeps one live region mounted so loading and results are announced", async () => {

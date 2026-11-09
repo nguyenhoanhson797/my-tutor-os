@@ -95,7 +95,7 @@ export function OutlineTree() {
   }, [content]);
 
   if (!content) {
-    return <p className="text-sm text-[var(--muted-foreground)]">{t("Loading outline…")}</p>;
+    return <p className="text-sm text-muted-foreground">{t("Loading outline…")}</p>;
   }
 
   function handleDragEnd(event: DragEndEvent) {
@@ -146,7 +146,7 @@ export function OutlineTree() {
 
   return (
     <section aria-label={t("Course outline")} className="flex h-full flex-col">
-      <h2 className="mb-3 text-[15px] font-semibold text-foreground">
+      <h2 className="mb-3 text-size-base font-strong text-foreground">
         {t("Course Outline")}
       </h2>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>

@@ -26,7 +26,7 @@ export function HeadingEditor({ block }: { block: Extract<AuthorBlock, { type: "
         onChange={text => commit({ ...block.data, text })}
       />
       <label className="block text-sm">
-        <span className="mb-1 block font-medium">{t("Heading level")}</span>
+        <span className="mb-1 block font-label">{t("Heading level")}</span>
         <Select
           value={block.data.level}
           onChange={level => commit({ ...block.data, level })}
@@ -61,7 +61,7 @@ export function CalloutEditor({ block }: { block: Extract<AuthorBlock, { type: "
         onChange={markdown => commit({ ...block.data, markdown })}
       />
       <label className="block text-sm">
-        <span className="mb-1 block font-medium">{t("Callout style")}</span>
+        <span className="mb-1 block font-label">{t("Callout style")}</span>
         <Select
           aria-label={t("Callout style")}
           value={block.data.variant}
@@ -104,7 +104,7 @@ export function QuoteEditor({ block }: { block: Extract<AuthorBlock, { type: "qu
 export function DividerEditor() {
   const { t } = useTranslation();
   return (
-    <p className="text-sm text-[var(--muted-foreground)]">
+    <p className="text-sm text-muted-foreground">
       {t("A divider adds a visual break between sections. It has no content to edit.")}
     </p>
   );
@@ -162,7 +162,7 @@ export function DiagramEditor({ block }: { block: Extract<AuthorBlock, { type: "
         }}
       />
       {unsafe ? (
-        <p className="text-xs text-[var(--destructive)]">
+        <p className="text-xs text-destructive">
           {t("Mermaid directives, links and HTML are not allowed.")}
         </p>
       ) : null}

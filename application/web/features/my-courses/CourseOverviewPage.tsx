@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Circle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Circle, Pencil } from "lucide-react";
 import { Card, Progress, Skeleton, Tag } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
 
+import { buttonClass } from "@/shared/ui";
 import { platformFetch } from "@/features/platform/api";
+import { listCourses } from "@/features/studio/api";
 
 import { fetchRelease, settle } from "@/features/learner-home/api";
 import type {
@@ -15,8 +17,8 @@ import type {
   PanelState,
 } from "@/features/learner-home/types";
 
-const resumeClass =
-  "inline-flex h-9 items-center justify-center rounded-control bg-ink px-4 text-sm font-medium text-white transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const resumeClass = buttonClass({ variant: "ink" });
+const editClass = buttonClass({ variant: "secondary" }, "gap-1.5");
 
 export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
   const { t } = useTranslation();
@@ -24,6 +26,8 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
     status: "loading",
   });
   const [release, setRelease] = useState<PanelState<CourseReleaseView>>({ status: "loading" });
+  // Set only when the viewer authored this course: Learn's edit mode for it.
+  const [editHref, setEditHref] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -40,6 +44,12 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
         return;
       }
       setEnrollment({ status: "ready", data: result.value });
+      void settle(listCourses()).then(owned => {
+        if (!active || !owned.ok) return;
+        if (owned.value.items.some(course => course.id === result.value.course_id)) {
+          setEditHref(`/create/courses/${encodeURIComponent(result.value.course_id)}/builder`);
+        }
+      });
       const content = await settle(fetchRelease(result.value.release_id));
       if (!active) return;
       setRelease(content.ok ? { status: "ready", data: content.value } : { status: "error" });
@@ -64,12 +74,12 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
       <main className="mx-auto w-full max-w-5xl px-4 py-6 lg:px-6">
         <Link
           href="/learn/courses"
-          className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+          className="inline-flex items-center gap-1.5 text-sm text-brand-text hover:underline"
         >
           <ArrowLeft size={15} aria-hidden="true" />
           {t("Back to My Courses")}
         </Link>
-        <p role="alert" className="mt-4 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+        <p role="alert" className="mt-4 rounded-control bg-destructive-surface p-3 text-sm text-destructive-soft-foreground">
           {t("Course could not be loaded.")}
         </p>
       </main>
@@ -87,19 +97,19 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
     <main className="mx-auto w-full max-w-5xl px-4 py-6 lg:px-6">
       <Link
         href="/learn/courses"
-        className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+        className="inline-flex items-center gap-1.5 text-sm text-brand-text hover:underline"
       >
         <ArrowLeft size={15} aria-hidden="true" />
         {t("Back to My Courses")}
       </Link>
 
-      <header className="mt-4 rounded-xl border border-border bg-card p-5 shadow-card">
+      <header className="mt-4 rounded-card border border-border bg-card p-panel shadow-card">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <p className="text-xs font-medium text-muted-foreground">
+            <p className="text-xs font-label text-muted-foreground">
               {t("Course overview")}
             </p>
-            <h1 className="mt-1 text-2xl font-semibold text-foreground">{data.title}</h1>
+            <h1 className="mt-1 text-2xl font-strong text-foreground">{data.title}</h1>
             {data.description ? (
               <p className="mt-1 text-sm text-muted-foreground">{data.description}</p>
             ) : null}
@@ -107,14 +117,22 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
               {t("Your enrollment is pinned to release {{number}}.", { number: data.release_number })}
             </p>
           </div>
-          {resumeLesson ? (
-            <Link
-              href={`/learn/courses/${encodeURIComponent(enrollmentData.id)}/lessons/${encodeURIComponent(resumeLesson)}`}
-              className={resumeClass}
-            >
-              {t("Resume")}
-            </Link>
-          ) : null}
+          <div className="flex shrink-0 items-center gap-2">
+            {editHref ? (
+              <Link href={editHref} className={editClass}>
+                <Pencil size={15} aria-hidden="true" />
+                {t("Edit course")}
+              </Link>
+            ) : null}
+            {resumeLesson ? (
+              <Link
+                href={`/learn/courses/${encodeURIComponent(enrollmentData.id)}/lessons/${encodeURIComponent(resumeLesson)}`}
+                className={resumeClass}
+              >
+                {t("Resume")}
+              </Link>
+            ) : null}
+          </div>
         </div>
         <div className="mt-4">
           <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
@@ -124,14 +142,14 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
           <Progress
             percent={percent}
             showInfo={false}
-            strokeColor="var(--primary)"
+            strokeColor="var(--color-brand)"
             aria-label={t("Course progress")}
           />
         </div>
       </header>
 
       <section className="mt-5" aria-label={t("Course outline")}>
-        <h2 className="text-lg font-semibold text-foreground">{t("Course outline")}</h2>
+        <h2 className="text-lg font-strong text-foreground">{t("Course outline")}</h2>
         {data.modules.length === 0 ? (
           <p className="mt-2 text-sm text-muted-foreground">{t("This course has no lessons yet.")}</p>
         ) : null}
@@ -143,7 +161,7 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
               className="border-border bg-card"
               styles={{ body: { padding: 18 } }}
             >
-              <h3 className="text-sm font-semibold text-foreground">{module.title}</h3>
+              <h3 className="text-sm font-strong text-foreground">{module.title}</h3>
               <ol className="mt-2 space-y-1">
                 {module.lessons.map(lesson => {
                   const isCompleted = completed.has(lesson.id);
@@ -154,17 +172,17 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
                   return (
                     <li
                       key={lesson.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-2 hover:bg-secondary"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-control px-2 py-2 hover:bg-secondary"
                     >
                       <Link
                         href={`/learn/courses/${encodeURIComponent(enrollmentData.id)}/lessons/${encodeURIComponent(lesson.id)}`}
-                        className="flex min-w-0 items-center gap-2 text-sm text-foreground hover:text-primary"
+                        className="flex min-w-0 items-center gap-2 text-sm text-foreground hover:text-brand-text"
                       >
                         {isCompleted ? (
                           <CheckCircle2
                             size={17}
                             aria-hidden="true"
-                            className="shrink-0 text-[var(--success)]"
+                            className="shrink-0 text-success"
                           />
                         ) : (
                           <Circle

@@ -1,5 +1,6 @@
 "use client";
 
+import { buttonClass } from "@/shared/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import { CheckCircle2, Loader2, PlugZap } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -111,7 +112,7 @@ function DiscoveryForm({
           type="button"
           disabled={running || !input.base_url.trim()}
           onClick={() => void testConnection()}
-          className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-[var(--border)] px-3 text-sm hover:bg-[var(--muted)] disabled:opacity-50"
+          className={buttonClass({ variant: "secondary" }, "px-3")}
         >
           {running ? (
             <Loader2 size={15} className="animate-spin" />
@@ -122,18 +123,18 @@ function DiscoveryForm({
             ? t("Testing connection…")
             : t("Test provider connection")}
         </button>
-        <span className="text-xs text-[var(--muted-foreground)]">
+        <span className="text-xs text-muted-foreground">
           {t("No model needed. Testing also retrieves available models.")}
         </span>
       </div>
       <div role="status" aria-live="polite" className="break-words text-sm">
-        {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
+        {error && <p className="text-destructive">{error}</p>}
         {result && (
           <p
             className={
               result.status === "connected"
-                ? "text-emerald-700 dark:text-emerald-400"
-                : "text-amber-700 dark:text-amber-400"
+                ? "text-success"
+                : "text-warning"
             }
           >
             {result.status === "connected" && (
@@ -151,8 +152,8 @@ function DiscoveryForm({
         )}
       </div>
       {!!result?.models.length && (onPick || onPickMany) && (
-        <div className="space-y-2 rounded-lg bg-[var(--muted)]/35 p-3">
-          <div className="block text-sm font-medium">
+        <div className="space-y-2 rounded-control bg-muted/35 p-3">
+          <div className="block text-sm font-label">
             <label htmlFor={pickerId}>
               {t("Choose a model from this provider")}
             </label>
@@ -169,7 +170,7 @@ function DiscoveryForm({
               <div className="mt-2 space-y-2">
                 <div
                   id={pickerId}
-                  className="max-h-52 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--background)] p-1"
+                  className="max-h-52 overflow-y-auto rounded-control border border-border bg-canvas p-1"
                   role="group"
                   aria-label={t("Choose a model from this provider")}
                 >
@@ -178,7 +179,7 @@ function DiscoveryForm({
                     return (
                       <label
                         key={model.id}
-                        className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-xs hover:bg-[var(--accent)]"
+                        className="flex cursor-pointer items-center gap-2 rounded-control px-2 py-2 text-xs hover:bg-accent"
                       >
                         <input
                           type="checkbox"
@@ -196,7 +197,7 @@ function DiscoveryForm({
                           {model.id}
                         </span>
                         {added && (
-                          <span className="text-[var(--muted-foreground)]">
+                          <span className="text-muted-foreground">
                             {t("Added")}
                           </span>
                         )}
@@ -218,7 +219,7 @@ function DiscoveryForm({
                     );
                     setPicked([]);
                   }}
-                  className="rounded-lg bg-[var(--foreground)] px-3 py-2 text-xs text-[var(--background)] disabled:opacity-40"
+                  className="rounded-control bg-ink px-3 py-2 text-xs text-ink-foreground disabled:opacity-40"
                 >
                   {t("Add selected models")}
                 </button>
@@ -241,7 +242,7 @@ function DiscoveryForm({
               </select>
             )}
           </div>
-          <p className="text-xs text-[var(--muted-foreground)]">
+          <p className="text-xs text-muted-foreground">
             {t(
               "You can also enter a model ID manually. Listing a model does not guarantee access to every feature.",
             )}

@@ -108,7 +108,7 @@ function PreviewRequest({
   return (
     <section aria-label={t('Voice preview')} className={`space-y-3 p-4 ${subPanelClass}`}>
       <div className="flex items-center justify-between gap-3">
-        <h4 className="text-sm font-medium">{t('Voice preview')}</h4>
+        <h4 className="text-sm font-label">{t('Voice preview')}</h4>
         <button
           type="button"
           className={registryButton}
@@ -119,7 +119,7 @@ function PreviewRequest({
           {t(pending ? 'Generating preview…' : 'Preview voice')}
         </button>
       </div>
-      <label htmlFor={textId} className="block text-xs font-medium">
+      <label htmlFor={textId} className="block text-xs font-label">
         {t('Preview text')}
       </label>
       <textarea
@@ -134,7 +134,7 @@ function PreviewRequest({
           setText(e.target.value)
         }}
       />
-      <p className="text-xs leading-relaxed text-[var(--muted-foreground)]">
+      <p className="text-xs leading-relaxed text-muted-foreground">
         {t(
           "Uses the current form without saving. Choose text in the voice's language. The provider may charge for this synthesis."
         )}
@@ -152,7 +152,7 @@ function PreviewRequest({
         </button>
       )}
       {error && (
-        <p role="alert" className="text-xs text-red-600">
+        <p role="alert" className="text-xs text-destructive">
           {t(error)}
         </p>
       )}

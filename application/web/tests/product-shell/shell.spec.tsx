@@ -92,7 +92,7 @@ describe("ProductAppShell", () => {
     expect(screen.getByRole("navigation", { name: "Product navigation" })).toBeInTheDocument();
   });
 
-  it("mounts the notification bell and links to all notifications", async () => {
+  it("opens the notification list from the Account menu and links to all notifications", async () => {
     respond = url => {
       if (url.endsWith("/auth/session")) return json(session);
       if (url.includes("/ui/context")) return json(context);
@@ -117,7 +117,9 @@ describe("ProductAppShell", () => {
     };
     renderShell();
 
-    fireEvent.click(await screen.findByRole("button", { name: /^Notifications/ }));
+    // The unread count rides on the Account trigger, so the menu is reachable by that name.
+    fireEvent.click(await screen.findByRole("button", { name: /^Account/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^Notifications/ }));
     expect(await screen.findByRole("link", { name: "View all notifications" })).toHaveAttribute(
       "href",
       "/notifications",
@@ -141,9 +143,11 @@ describe("ProductAppShell", () => {
 
   it("navigates to search with the encoded query and ignores an empty query", async () => {
     renderShell();
+    fireEvent.click(await screen.findByRole("button", { name: "Search" }));
     const input = await screen.findByRole("searchbox", { name: "Search courses, lessons, or topics" });
+    const form = input.closest("form")!;
     fireEvent.change(input, { target: { value: "  linear algebra  " } });
-    fireEvent.keyDown(input, { key: "Enter", code: "Enter" });
+    fireEvent.submit(form);
 
     await waitFor(() =>
       expect(fixture.router.push).toHaveBeenCalledWith("/search?q=linear%20algebra"),
@@ -152,13 +156,13 @@ describe("ProductAppShell", () => {
 
     fixture.router.push.mockClear();
     fireEvent.change(input, { target: { value: "   " } });
-    fireEvent.keyDown(input, { key: "Enter", code: "Enter" });
+    fireEvent.submit(form);
     expect(fixture.router.push).not.toHaveBeenCalled();
   });
 
-  it("signs out from the avatar menu and returns to sign-in", async () => {
+  it("signs out from the Account menu and returns to sign-in", async () => {
     renderShell();
-    fireEvent.click(await screen.findByRole("button", { name: "Alex Carter" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Account/ }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
     await waitFor(() => expect(fixture.replace).toHaveBeenCalledWith("/signin"));
     const logout = calls.find(call => call.url.endsWith("/auth/logout"));
@@ -168,23 +172,23 @@ describe("ProductAppShell", () => {
   describe("role-based entries — compiled by the server, never derived", () => {
     async function openMenu() {
       renderShell();
-      fireEvent.click(await screen.findByRole("button", { name: "Alex Carter" }));
+      fireEvent.click(await screen.findByRole("button", { name: /^Account/ }));
       // Let the antd menu finish its state updates inside act before the assertions run.
       await act(async () => {
         await new Promise(resolve => setTimeout(resolve, 50));
       });
     }
 
-    it("hides Admin and the Create mode from a learner", async () => {
+    it("hides Admin and the Teaching group from a learner", async () => {
       session = { ...signed, user: { ...signed.user!, email_verified: false } };
       context = uiContext({ create: false, publish: false, role: "learner", emailVerified: false });
       await openMenu();
       await screen.findByRole("menuitem", { name: "Sign out" });
       expect(screen.queryByRole("menuitem", { name: "Admin" })).toBeNull();
-      expect(screen.queryByRole("link", { name: "Create" })).toBeNull();
+      expect(screen.queryByText("Teaching")).toBeNull();
     });
 
-    it("shows Admin and the Operate mode to a platform operator", async () => {
+    it("shows Admin and the Operate entry to a platform operator", async () => {
       session = { ...signed, permissions: ["catalog.moderate", "platform.operator"] };
       context = uiContext({ operate: true });
       await openMenu();
@@ -192,10 +196,10 @@ describe("ProductAppShell", () => {
       expect(screen.getByRole("link", { name: "Operate" })).toHaveAttribute("href", "/operator");
     });
 
-    it("shows the Create mode and promo to a compiled creator", async () => {
+    it("shows the Teaching group to a compiled creator", async () => {
       renderShell();
-      expect(await screen.findByRole("link", { name: "Create" })).toHaveAttribute("href", "/create");
-      expect(screen.getByText("Build your future")).toBeInTheDocument();
+      expect(await screen.findByText("Teaching")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Studio" })).toHaveAttribute("href", "/create");
     });
   });
 });

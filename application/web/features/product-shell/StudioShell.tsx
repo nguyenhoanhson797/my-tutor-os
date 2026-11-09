@@ -5,17 +5,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { App, Button, Dropdown, Tooltip, type MenuProps } from "@/shared/ui/antd";
+import { iconButtonClass } from "@/shared/ui";
 import {
   ArrowLeft,
   BookOpen,
   Eye,
-  Menu,
   MoreHorizontal,
   Redo2,
   Undo2,
 } from "lucide-react";
 
-import { useShellChrome } from "@/features/app-shell/ShellChrome";
 import { STUDIO_TABS, type StudioTab } from "@/features/studio/tabs";
 
 export { STUDIO_TABS, type StudioTab } from "@/features/studio/tabs";
@@ -62,8 +61,9 @@ export interface StudioShellProps {
 
 /**
  * Course-scoped studio chrome inside the one product shell: back, title, draft
- * state, section tabs and publish actions above the three-pane workspace. The
- * global rail, search and account live in the shell around it.
+ * state, section tabs and publish actions above the three-pane workspace. This
+ * is Learn's edit mode for a course you own; the top bar above it stays the
+ * shell's.
  */
 export function StudioShell({
   courseId,
@@ -87,7 +87,6 @@ export function StudioShell({
   const { t } = useTranslation();
   const router = useRouter();
   const { message } = App.useApp();
-  const chrome = useShellChrome();
   const base = `/create/courses/${encodeURIComponent(courseId)}`;
   const nowMinute = useSyncExternalStore(subscribeToMinute, currentMinute, serverMinute);
   const savedMinutes =
@@ -131,27 +130,17 @@ export function StudioShell({
     <div className="flex h-full min-h-0 flex-col">
       <header className="shrink-0 border-b border-border bg-card">
         <div className="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-0 px-4 sm:px-6">
-          {chrome ? (
-            <button
-              type="button"
-              onClick={chrome.openMenu}
-              aria-label={t("Open navigation")}
-              className="-ml-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
-            >
-              <Menu size={20} aria-hidden />
-            </button>
-          ) : null}
           <Tooltip title={t("Back to studio")}>
             <Link
               href="/create"
               aria-label={t("Back to studio")}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-muted-foreground hover:bg-muted hover:text-foreground"
+              className={iconButtonClass()}
             >
               <ArrowLeft size={18} aria-hidden />
             </Link>
           </Tooltip>
 
-          <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-control bg-gradient-brand text-brand-foreground shadow-sm sm:flex">
+          <span className="hidden h-control w-control shrink-0 items-center justify-center rounded-control bg-gradient-brand text-brand-foreground shadow-card sm:flex">
             <BookOpen size={18} aria-hidden />
           </span>
 
@@ -161,7 +150,7 @@ export function StudioShell({
                 <li className="min-w-0 truncate">
                   <Link
                     href={`${base}/course`}
-                    className="text-[15px] font-semibold text-foreground hover:text-primary"
+                    className="text-size-base font-strong text-foreground hover:text-brand-text"
                   >
                     {courseTitle}
                   </Link>
@@ -203,8 +192,8 @@ export function StudioShell({
                     aria-current={active ? "page" : undefined}
                     className={
                       active
-                        ? "inline-flex shrink-0 items-center border-b-2 border-primary px-3 text-sm font-semibold text-primary"
-                        : "inline-flex shrink-0 items-center border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                        ? "inline-flex shrink-0 items-center border-b-2 border-brand-text px-3 text-sm font-strong text-brand-text"
+                        : "inline-flex shrink-0 items-center border-b-2 border-transparent px-3 text-sm font-label text-muted-foreground transition-colors hover:text-foreground"
                     }
                   >
                     {t(tab.label)}
@@ -279,12 +268,6 @@ export function StudioShell({
             >
               <Button aria-label={t("More actions")} icon={<MoreHorizontal size={16} />} />
             </Dropdown>
-            {chrome?.account ? (
-              <>
-                <span className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden />
-                {chrome.account}
-              </>
-            ) : null}
           </div>
         </div>
       </header>

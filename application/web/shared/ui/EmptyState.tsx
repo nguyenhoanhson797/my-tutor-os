@@ -33,12 +33,12 @@ export function EmptyState({
       {brand ? (
         <BrandLogo variant="symbol" height={compact ? 36 : 48} decorative />
       ) : icon ? (
-        <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+        <div className="flex h-11 w-11 items-center justify-center rounded-card bg-muted text-muted-foreground">
           {icon}
         </div>
       ) : null}
       <div>
-        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+        <h3 className="text-sm font-strong text-foreground">{title}</h3>
         {description ? (
           <p className="mt-1 max-w-sm text-sm leading-5 text-muted-foreground">
             {description}

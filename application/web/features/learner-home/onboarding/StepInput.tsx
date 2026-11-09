@@ -87,7 +87,7 @@ export function StepInput({
   return (
     <form
       aria-label={t("Your answer")}
-      className="grid gap-3 rounded-xl border border-border bg-card p-4"
+      className="grid gap-3 rounded-card border border-border bg-card p-card"
       onSubmit={event => {
         event.preventDefault();
         if (answer) onSubmit(answer);

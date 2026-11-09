@@ -3,114 +3,257 @@
  * AntdRegistry emits antd's styles inside the `antd` cascade layer; these rules
  * stay unlayered, so they win over antd defaults without !important. Tailwind
  * utilities are unlayered too and come later, so per-instance classes still win.
+ *
+ * Shape comes from the theme's shape roles (radius, border, shadow). Brand is a
+ * fill only where antd paints a fill. Anything antd colours with colorPrimary as
+ * text or as a stroke uses the brand text role, because the brand fill can be
+ * pale (Pop) and unreadable on a light surface.
  */
 
-  .ant-btn {
-    font-weight: var(--weight-medium);
-    box-shadow: none;
-  }
+/* ---- Shape: every antd control reads the theme's control and panel roles. ---- */
 
-  .mt-btn-ink.ant-btn:not(:disabled) {
-    background: var(--color-ink);
-    border-color: var(--color-ink);
-    color: var(--color-ink-foreground);
-  }
-  .mt-btn-ink.ant-btn:not(:disabled):hover {
-    background: color-mix(in srgb, var(--color-ink) 88%, white);
-    border-color: color-mix(in srgb, var(--color-ink) 88%, white);
-    color: var(--color-ink-foreground);
-  }
+/* Button radius comes from antd's size tokens (small, middle, large), so no radius is set here. */
+.ant-btn {
+  font-weight: var(--weight-medium);
+}
+/*
+ * The resting edge and shadow sit at zero specificity: a focus ring (a utility class)
+ * and a theme's filled edge both beat them, and the filled rules below set their own.
+ */
+:where(.ant-btn:not(.ant-btn-text):not(.ant-btn-link)) {
+  border-width: var(--border-width-control);
+  border-style: solid;
+  border-color: var(--color-border-control);
+  box-shadow: var(--shadow-control);
+  /* Lists antd's colour fades too: antd's own transition is `all`, which these rules replace. */
+  transition: background-color var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast),
+    box-shadow var(--motion-fast), transform var(--motion-fast);
+}
 
-  .mt-btn-start.ant-btn:not(:disabled) {
-    background: var(--color-teal);
-    border-color: var(--color-teal);
-    color: #ffffff;
-  }
-  .mt-btn-start.ant-btn:not(:disabled):hover {
-    background: color-mix(in srgb, var(--color-teal) 88%, black);
-    border-color: color-mix(in srgb, var(--color-teal) 88%, black);
-    color: #ffffff;
-  }
+/*
+ * Control chrome. Hover lifts a control by --control-lift onto its hover shadow and a
+ * press drops it onto the active shadow. :focus-visible is excluded, so the focus ring
+ * is never replaced. MyTutorOS has no lift and no hover shadows, so it does not move.
+ */
+.ant-btn:not(.ant-btn-text):not(.ant-btn-link):not(:disabled):not(:focus-visible):hover {
+  box-shadow: var(--shadow-control-hover);
+  transform: translate(calc(var(--control-lift) * -1), calc(var(--control-lift) * -1));
+}
+.ant-btn:not(.ant-btn-text):not(.ant-btn-link):not(:disabled):not(:focus-visible):active {
+  box-shadow: var(--shadow-control-active);
+  transform: translate(var(--control-lift), var(--control-lift));
+}
 
-  .mt-btn-success.ant-btn:not(:disabled) {
-    background: var(--color-success);
-    border-color: var(--color-success);
-    color: #ffffff;
-  }
-  .mt-btn-success.ant-btn:not(:disabled):hover {
-    background: color-mix(in srgb, var(--color-success) 88%, black);
-    border-color: color-mix(in srgb, var(--color-success) 88%, black);
-    color: #ffffff;
-  }
+/*
+ * antd 6.6.8 draws a select's outlined box on its root (.ant-select), and an InputNumber's on
+ * .ant-input-number (its prefix is a child). No antd source emits an affix-wrapper class for
+ * InputNumber, so none is targeted here. A borderless input (the Sender textarea sits inside its
+ * own bordered box) keeps no edge, lift or halo of its own.
+ */
+.ant-input:not(.ant-input-affix-wrapper .ant-input):not(.ant-input-borderless),
+.ant-input-affix-wrapper,
+.ant-input-number,
+.ant-select {
+  border-width: var(--border-width-control);
+  border-style: solid;
+  border-color: var(--color-border-control);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  transition: background-color var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast),
+    box-shadow var(--motion-fast), transform var(--motion-fast);
+}
+.ant-input:not(.ant-input-affix-wrapper .ant-input):not(.ant-input-borderless):not(:disabled):not(:focus):hover,
+.ant-input-affix-wrapper:not(.ant-input-affix-wrapper-disabled):not(.ant-input-affix-wrapper-focused):hover,
+.ant-input-number:not(.ant-input-number-disabled):not(.ant-input-number-focused):hover,
+.ant-select:not(.ant-select-disabled):not(.ant-select-focused):hover {
+  box-shadow: var(--shadow-control-hover);
+  transform: translate(calc(var(--control-lift) * -1), calc(var(--control-lift) * -1));
+}
+.ant-input:not(.ant-input-affix-wrapper .ant-input):not(.ant-input-borderless):hover,
+.ant-input-affix-wrapper:hover,
+.ant-input-number:hover,
+.ant-select:not(.ant-select-disabled):not(.ant-select-focused):hover {
+  border-color: var(--color-border-strong);
+}
+/*
+ * Focus rules carry one more class than the hover rules, so focus still shows while hovered.
+ * A select has no such margin, so its hover rules exclude the focused state instead.
+ */
+.ant-input:not(.ant-input-affix-wrapper .ant-input):not(.ant-input-borderless):focus,
+.ant-input-affix-wrapper.ant-input-affix-wrapper-focused,
+.ant-input-number.ant-input-number-focused {
+  border-color: var(--color-focus-ring);
+  box-shadow: var(--shadow-focus);
+}
+/* A select whose edge does not change on focus shows a solid halo (see selectFocusHalo in theme-compile.mjs). */
+.ant-select.ant-select-focused {
+  border-color: var(--color-focus-ring);
+  box-shadow: var(--shadow-focus-select);
+}
 
-  .mt-btn-soft.ant-btn:not(:disabled) {
-    background: var(--color-brand-soft);
-    border-color: transparent;
-    color: var(--color-brand-soft-foreground);
-  }
-  .mt-btn-soft.ant-btn:not(:disabled):hover {
-    background: color-mix(in srgb, var(--color-brand-soft) 78%, var(--color-brand));
-    border-color: transparent;
-    color: var(--color-brand-soft-foreground);
-  }
+.ant-card {
+  border-width: var(--border-width-panel);
+  border-style: solid;
+  border-color: var(--color-border-panel);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
 
-  .mt-btn-secondary.ant-btn:not(:disabled) {
-    background: var(--color-surface);
-    border-color: var(--color-border);
-    color: var(--color-text);
-  }
-  .mt-btn-secondary.ant-btn:not(:disabled):hover {
-    background: var(--color-surface-subtle);
-    border-color: var(--color-border-strong);
-    color: var(--color-text);
-  }
+/* antd 6.6.8 renders the modal box as .ant-modal-container and the drawer panel as .ant-drawer-section.
+   A drawer panel is square on the edge it is attached to and rounds the corners away from that edge. */
+.ant-modal-container {
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-popover);
+}
+.ant-drawer-left .ant-drawer-section {
+  border-radius: 0 var(--radius-card) var(--radius-card) 0;
+}
+.ant-drawer-right .ant-drawer-section {
+  border-radius: var(--radius-card) 0 0 var(--radius-card);
+}
+.ant-drawer-top .ant-drawer-section {
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+}
+.ant-drawer-bottom .ant-drawer-section {
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+.ant-dropdown-menu {
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-popover);
+}
 
-  .mt-btn-outline-primary.ant-btn:not(:disabled) {
-    background: var(--color-surface);
-    border-color: var(--color-brand);
-    color: var(--color-brand);
-  }
-  .mt-btn-outline-primary.ant-btn:not(:disabled):hover {
-    background: var(--color-brand-soft);
-    border-color: var(--color-brand-hover);
-    color: var(--color-brand-hover);
-  }
+.ant-tabs-tab {
+  font-weight: var(--weight-medium);
+}
 
-  .mt-btn-danger.ant-btn:not(:disabled) {
-    background: var(--color-danger);
-    border-color: var(--color-danger);
-    color: #ffffff;
-  }
-  .mt-btn-danger.ant-btn:not(:disabled):hover {
-    background: color-mix(in srgb, var(--color-danger) 88%, black);
-    border-color: color-mix(in srgb, var(--color-danger) 88%, black);
-    color: #ffffff;
-  }
+/* ---- Product button variants. Later than the shape rules, so they set their own edges. ---- */
 
-  .ant-card {
-    border-radius: var(--radius-xl);
-    border-color: var(--color-border);
-    box-shadow: var(--shadow-card);
-  }
+/* antd's primaries paint their own fill (colorPrimary, which differs from --color-brand in dark mode),
+   so their edge is transparent: the background shows through the border (background-clip is
+   border-box), and the edge equals the real fill in every mode and state, as antd's solid variant
+   draws it (variant.js:73). Pop keeps its ink edge through --color-border-control-filled. */
+.ant-btn-primary:not(.ant-btn-dangerous):not(:disabled) {
+  border-color: var(--color-border-control-filled, transparent);
+}
+.ant-btn-primary.ant-btn-dangerous:not(:disabled) {
+  border-color: var(--color-border-control-filled, transparent);
+}
+.ant-btn-primary:not(.ant-btn-dangerous):not(:disabled):hover {
+  border-color: var(--color-border-control-filled, transparent);
+}
+/* A dangerous fill's hover is antd's colorErrorHover, which is not the base danger colour and has no
+   CSS variable here (antd emits literal colours), so the edge stays transparent rather than guessing it. */
+.ant-btn-primary.ant-btn-dangerous:not(:disabled):hover {
+  border-color: var(--color-border-control-filled, transparent);
+}
 
-  .ant-input,
-  .ant-input-affix-wrapper,
-  .ant-input-number,
-  .ant-select-selector,
-  .ant-picker {
-    border-radius: var(--radius-md);
-  }
+.mt-btn-ink.ant-btn:not(:disabled) {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: var(--color-ink-foreground);
+}
+.mt-btn-ink.ant-btn:not(:disabled):hover {
+  background: color-mix(in srgb, var(--color-ink) 88%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--color-ink) 88%, var(--color-surface));
+  color: var(--color-ink-foreground);
+}
 
-  .ant-tabs-tab {
-    font-weight: var(--weight-medium);
-  }
+/* Each solid fill takes the foreground role of its own fill (see the theme's *Foreground roles). */
+.mt-btn-start.ant-btn:not(:disabled) {
+  background: var(--color-teal);
+  border-color: var(--color-border-control-filled, var(--color-teal));
+  color: var(--color-teal-foreground);
+}
+.mt-btn-start.ant-btn:not(:disabled):hover {
+  background: color-mix(in srgb, var(--color-teal) 88%, black);
+  border-color: var(--color-border-control-filled, color-mix(in srgb, var(--color-teal) 88%, black));
+  color: var(--color-teal-foreground);
+}
 
-  .ant-table-thead > tr > th {
-    color: var(--color-text-muted);
-    font-weight: var(--weight-semibold);
-  }
+.mt-btn-success.ant-btn:not(:disabled) {
+  background: var(--color-success);
+  border-color: var(--color-border-control-filled, var(--color-success));
+  color: var(--color-success-foreground);
+}
+.mt-btn-success.ant-btn:not(:disabled):hover {
+  background: color-mix(in srgb, var(--color-success) 88%, black);
+  border-color: var(--color-border-control-filled, color-mix(in srgb, var(--color-success) 88%, black));
+  color: var(--color-success-foreground);
+}
 
-  .ant-modal-content,
-  .ant-drawer-content {
-    border-radius: var(--radius-xl);
-  }
+.mt-btn-soft.ant-btn:not(:disabled) {
+  background: var(--color-brand-soft);
+  border-color: transparent;
+  color: var(--color-brand-soft-foreground);
+}
+.mt-btn-soft.ant-btn:not(:disabled):hover {
+  background: color-mix(in srgb, var(--color-brand-soft) 78%, var(--color-brand));
+  border-color: transparent;
+  color: var(--color-brand-soft-foreground);
+}
+
+.mt-btn-secondary.ant-btn:not(:disabled) {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+.mt-btn-secondary.ant-btn:not(:disabled):hover {
+  background: var(--color-surface-subtle);
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+}
+
+.mt-btn-outline-primary.ant-btn:not(:disabled) {
+  background: var(--color-surface);
+  border-color: var(--color-brand-text);
+  color: var(--color-brand-text);
+}
+/* Hover edge is the brand hover colour. Hover text is brand-hover where that reads at 4.5:1, else brand text. */
+.mt-btn-outline-primary.ant-btn:not(:disabled):hover {
+  background: var(--color-brand-soft);
+  border-color: var(--color-brand-hover);
+  color: var(--color-brand-hover-text);
+}
+
+.mt-btn-danger.ant-btn:not(:disabled) {
+  background: var(--color-danger);
+  border-color: var(--color-border-control-filled, var(--color-danger));
+  color: var(--color-danger-foreground);
+}
+.mt-btn-danger.ant-btn:not(:disabled):hover {
+  background: color-mix(in srgb, var(--color-danger) 88%, black);
+  border-color: var(--color-border-control-filled, color-mix(in srgb, var(--color-danger) 88%, black));
+  color: var(--color-danger-foreground);
+}
+
+/* ---- Brand glyphs: antd paints these white (colorWhite) on a colorPrimary fill. ---- */
+
+/*
+ * White fails 3:1 on Pop's pale brand (about 1.6:1), so each glyph takes the brand
+ * foreground, which the theme validator keeps at 4.5:1 on the brand fill. Each
+ * selector carries one more class than antd's own (its rules are :where-wrapped),
+ * so the override holds whatever order the stylesheets load in.
+ */
+.ant-checkbox.ant-checkbox-checked::after {
+  border-color: var(--color-brand-foreground);
+}
+.ant-radio-wrapper .ant-radio.ant-radio-checked::after {
+  background-color: var(--color-brand-foreground);
+}
+.ant-switch.ant-switch-checked .ant-switch-handle::before {
+  background-color: var(--color-brand-foreground);
+}
+
+/* ---- Brand text: antd colours these with colorPrimary, so they use the text role. ---- */
+
+.ant-picker-cell-selected .ant-picker-calendar-date .ant-picker-calendar-date-value {
+  color: var(--color-brand-text);
+}
+
+/* ---- Badge count: antd paints the count white on the danger fill. Dark sets have a pale danger
+   fill, where white reads at 2.5 to 3.6:1, so the count takes the theme's danger foreground. That
+   role is white in every light set, so light output does not change. ---- */
+
+.ant-badge-count {
+  color: var(--color-danger-foreground);
+}

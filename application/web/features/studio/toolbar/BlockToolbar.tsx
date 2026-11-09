@@ -110,7 +110,7 @@ export function BlockToolbar({ formatOnly = false }: { formatOnly?: boolean }) {
       aria-label={t("Block toolbar")}
       className={
         formatOnly
-          ? "flex flex-wrap items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--surface-tint)] p-0.5"
+          ? "flex flex-wrap items-center gap-0.5 rounded-control border border-border bg-surface-subtle p-0.5"
           : "flex flex-wrap items-center gap-0.5 p-0.5"
       }
     >
@@ -125,7 +125,7 @@ export function BlockToolbar({ formatOnly = false }: { formatOnly?: boolean }) {
               {t("Add block")}
             </Button>
           </Dropdown>
-          <span className="mx-1 h-5 w-px bg-[var(--border)]" aria-hidden="true" />
+          <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
           <Tooltip title={t("Undo")}>
             <Button
               type="text"
@@ -144,7 +144,7 @@ export function BlockToolbar({ formatOnly = false }: { formatOnly?: boolean }) {
               onClick={draft.redo}
             />
           </Tooltip>
-          <span className="mx-1 h-5 w-px bg-[var(--border)]" aria-hidden="true" />
+          <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
         </>
       )}
       <Tooltip title={t("Bold")}>
@@ -224,7 +224,7 @@ export function BlockToolbar({ formatOnly = false }: { formatOnly?: boolean }) {
       </Tooltip>
       {formatOnly ? null : (
         <>
-          <span className="mx-1 h-5 w-px bg-[var(--border)]" aria-hidden="true" />
+          <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
           <Tooltip title={t("Insert image")}>
             <Button
               type="text"
@@ -276,11 +276,11 @@ export function BlockToolbar({ formatOnly = false }: { formatOnly?: boolean }) {
       >
         <div className="space-y-3">
           <label className="block text-sm">
-            <span className="mb-1 block font-medium">{t("Video title")}</span>
+            <span className="mb-1 block font-label">{t("Video title")}</span>
             <Input value={videoTitle} onChange={event => setVideoTitle(event.target.value)} />
           </label>
           <label className="block text-sm">
-            <span className="mb-1 block font-medium">{t("Embed URL")}</span>
+            <span className="mb-1 block font-label">{t("Embed URL")}</span>
             <Input value={videoUrl} onChange={event => setVideoUrl(event.target.value)} />
           </label>
         </div>

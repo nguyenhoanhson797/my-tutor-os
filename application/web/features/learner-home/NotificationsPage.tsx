@@ -71,7 +71,7 @@ export function NotificationsPage() {
     <main className="mx-auto w-full max-w-4xl px-4 py-6 lg:px-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-foreground">{t("Notifications")}</h1>
+          <h1 className="text-2xl font-strong text-foreground">{t("Notifications")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {unreadFailed ? (
               <span>{t("Unread count unavailable.")}</span>
@@ -97,7 +97,7 @@ export function NotificationsPage() {
       </header>
 
       {notice ? (
-        <p role="status" className="mt-3 text-sm text-success-foreground">
+        <p role="status" className="mt-3 text-sm text-success">
           {notice}
         </p>
       ) : null}
@@ -114,7 +114,7 @@ export function NotificationsPage() {
           </div>
         ) : null}
         {state.status === "error" ? (
-          <p role="alert" className="rounded-lg bg-[var(--destructive)]/5 p-3 text-sm text-destructive">
+          <p role="alert" className="rounded-control bg-destructive-surface p-3 text-sm text-destructive-soft-foreground">
             {t("Your notifications could not be loaded.")}
           </p>
         ) : null}

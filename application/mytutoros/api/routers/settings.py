@@ -70,6 +70,8 @@ from mytutoros.services.settings.interface_settings import (
     DEFAULT_UI_SETTINGS as INTERFACE_DEFAULTS,
 )
 from mytutoros.services.settings.interface_settings import (
+    ColorMode,
+    ThemeId,
     UiLanguage,
     atomic_update,
     resolve_languages,
@@ -177,7 +179,8 @@ class SidebarNavOrder(BaseModel):
 
 
 class UISettings(BaseModel):
-    theme: Literal["light", "dark", "glass", "snow", "mytutor"] = "snow"
+    theme: ThemeId = "snow"
+    color_mode: ColorMode = "light"
     language: UiLanguage = "en"
     response_language: ResponseLanguage = "en"
     sidebar_description: Optional[str] = None
@@ -200,7 +203,8 @@ class UISettingsUpdate(BaseModel):
     # Same Literal domains as UISettings — a None default keeps them optional
     # for exclude_unset partial merges, but an explicit value is still validated
     # so PUT /ui cannot persist a theme/language the app can't render.
-    theme: Literal["light", "dark", "glass", "snow", "mytutor"] | None = None
+    theme: ThemeId | None = None
+    color_mode: ColorMode | None = None
     language: UiLanguage | None = None
     response_language: ResponseLanguage | None = None
     sidebar_description: str | None = None
@@ -223,7 +227,7 @@ class ChatResponseTimeoutUpdate(BaseModel):
 
 
 class ThemeUpdate(BaseModel):
-    theme: Literal["light", "dark", "glass", "snow", "mytutor"]
+    theme: ThemeId
 
 
 class LanguageUpdate(BaseModel):
@@ -2216,10 +2220,10 @@ async def reset_settings():
 async def get_themes():
     return {
         "themes": [
-            {"id": "snow", "name": "Default"},
-            {"id": "light", "name": "Cream"},
-            {"id": "dark", "name": "Dark"},
-            {"id": "glass", "name": "Glass"},
+            {"id": "pop", "name": "Pop"},
+            {"id": "mytutor", "name": "MyTutorOS"},
+            {"id": "friendly", "name": "Friendly"},
+            {"id": "mytutor-contrast", "name": "High contrast"},
         ]
     }
 

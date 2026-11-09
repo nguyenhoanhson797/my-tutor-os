@@ -33,7 +33,8 @@ export const AVATAR_ICON_NAMES: readonly string[] = [
 ];
 
 // Fixed hexes (not theme variables) so a user's chosen color reads the same
-// across Light/Dark/Snow/Glass themes; all carry white icons at 4.5:1+.
+// across every theme and mode. Each fill has a glyph colour (below) that
+// reaches 4.5:1 on it.
 export const AVATAR_COLORS: Record<string, string> = {
   violet: "#7c5fd3",
   blue: "#3f7cc8",
@@ -43,6 +44,20 @@ export const AVATAR_COLORS: Record<string, string> = {
   rose: "#d05c7c",
   slate: "#6b7a8c",
   pink: "#bb5fb2",
+};
+
+// Glyph colour per fill: whichever of white or black has the higher contrast.
+// White reaches 4.74:1 on violet; black reaches 4.79:1 to 7.16:1 on the rest.
+// White falls to 2.93:1 on amber, so no single glyph colour works for all.
+export const AVATAR_GLYPH_COLORS: Record<string, string> = {
+  violet: "#ffffff",
+  blue: "#000000",
+  teal: "#000000",
+  green: "#000000",
+  amber: "#000000",
+  rose: "#000000",
+  slate: "#000000",
+  pink: "#000000",
 };
 
 export const AVATAR_COLOR_NAMES = Object.keys(AVATAR_COLORS);

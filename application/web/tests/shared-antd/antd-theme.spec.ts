@@ -1,5 +1,7 @@
+import { theme as antdTheme } from "antd";
 import { describe, expect, it } from "vitest";
-import { mytutorAntdTheme } from "@/shared/antd/theme";
+import { antdThemeFor, mytutorAntdTheme } from "@/shared/antd/theme";
+import { ANTD_THEMES } from "@/shared/design/generated/antd-themes";
 import {
   MYTUTOR_TOKENS,
   SHARED_TOKENS,
@@ -27,7 +29,7 @@ describe("mytutorAntdTheme", () => {
     const tokens = mytutorAntdTheme.token ?? {};
     expect(tokens.borderRadius).toBe(parseInt(SHARED_TOKENS.radii.md, 10));
     expect(tokens.borderRadiusLG).toBe(parseInt(SHARED_TOKENS.radii.xl, 10));
-    expect(tokens.fontFamily).toContain("var(--font-sans)");
+    expect(tokens.fontFamily).toContain("var(--font-body)");
   });
 
   it("sizes controls for the 36px mockup rhythm", () => {
@@ -41,5 +43,23 @@ describe("mytutorAntdTheme", () => {
     for (const name of ["Button", "Card", "Tabs", "Menu", "Tag"] as const) {
       expect(components[name], `component token block ${name}`).toBeDefined();
     }
+  });
+});
+
+describe("antdThemeFor", () => {
+  it("uses the light tokens with no algorithm in light mode", () => {
+    const config = antdThemeFor("mytutor", "light");
+    expect(config.token).toBe(ANTD_THEMES.mytutor.light.token);
+    expect(config.algorithm).toBeUndefined();
+  });
+
+  it("adds antd's dark algorithm to the dark tokens in dark mode", () => {
+    const config = antdThemeFor("pop", "dark");
+    expect(config.token).toEqual(ANTD_THEMES.pop.dark?.token);
+    expect(config.algorithm).toBe(antdTheme.darkAlgorithm);
+  });
+
+  it("falls back to the default theme for an unknown id", () => {
+    expect(antdThemeFor("no-such-theme", "light").token).toEqual(ANTD_THEMES.pop.light.token);
   });
 });

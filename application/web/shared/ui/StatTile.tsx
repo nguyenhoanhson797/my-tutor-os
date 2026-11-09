@@ -21,7 +21,7 @@ export function StatTile({ icon, iconTone = "info", value, label, delta, deltaDi
   return (
     <div
       className={cn(
-        "flex items-center gap-3.5 rounded-card border border-border bg-card p-5 shadow-card",
+        "flex items-center gap-3.5 rounded-card border border-border bg-card p-panel shadow-card",
         className,
       )}
       {...props}
@@ -29,11 +29,11 @@ export function StatTile({ icon, iconTone = "info", value, label, delta, deltaDi
       <IconChip tone={iconTone}>{icon}</IconChip>
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <span className="text-2xl font-bold tracking-tight text-foreground">{value}</span>
+          <span className="text-2xl font-heading tracking-tight text-foreground">{value}</span>
           {delta ? (
             <span
               className={cn(
-                "inline-flex items-center gap-0.5 text-xs font-semibold",
+                "inline-flex items-center gap-0.5 text-xs font-strong",
                 deltaDirection === "up" ? "text-success" : "text-destructive",
               )}
             >

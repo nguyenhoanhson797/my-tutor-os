@@ -209,6 +209,15 @@ describe("learner home cards", () => {
     );
   });
 
+  it("keeps the card shadow on the recommendation kind badge over the cover art", async () => {
+    render(<CardsHarness />);
+
+    await screen.findAllByText("React Components");
+    const overlay = document.querySelector<HTMLElement>(".absolute.left-2\\.5.top-2\\.5");
+    expect(overlay).not.toBeNull();
+    expect(overlay).toHaveClass("shadow-card");
+  });
+
   it("shows a loading state for each card before data arrives", () => {
     vi.mocked(platformFetch).mockImplementation(() => new Promise(() => undefined) as never);
     render(<CardsHarness />);

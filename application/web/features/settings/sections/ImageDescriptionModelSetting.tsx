@@ -41,7 +41,7 @@ export function ImageDescriptionModelSetting({
 
   return (
     <section className="mb-10">
-      <label htmlFor="image-description-model" className="mb-2 block text-[13px] font-medium">
+      <label htmlFor="image-description-model" className="mb-2 block text-size-compact font-label">
         {t('Image description model')}
       </label>
       <select
@@ -68,13 +68,13 @@ export function ImageDescriptionModelSetting({
           </option>
         ))}
       </select>
-      <p className="mt-2 text-xs text-[var(--muted-foreground)]">
+      <p className="mt-2 text-xs text-muted-foreground">
         {t(
           'Select a vision model for image descriptions in documents.'
         )}
       </p>
       {failed && (
-        <p role="alert" className="mt-2 text-xs text-red-600">
+        <p role="alert" className="mt-2 text-xs text-destructive">
           {t('Failed to load image description models.')}
         </p>
       )}

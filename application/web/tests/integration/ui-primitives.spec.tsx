@@ -3,15 +3,53 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
   Button,
+  Card,
+  CardActionLink,
   Dialog,
   EmptyState,
   Field,
   IconButton,
   InlineAlert,
   StatusChip,
+  Text,
 } from "@/shared/ui";
 
 describe("shared UI primitives", () => {
+  it("gives buttons the theme control shadow and leaves their radius to antd's size tokens", () => {
+    render(<Button>Save</Button>);
+    const button = screen.getByRole("button", { name: "Save" });
+    expect(button).toHaveClass("shadow-control");
+    expect(button).not.toHaveClass("rounded-control");
+  });
+
+  it("gives cards the theme card radius and panel border", () => {
+    render(<Card>Summary</Card>);
+    const card = screen.getByText("Summary").closest("div");
+    expect(card).toHaveClass("rounded-card", "border-panel");
+  });
+
+  it("keeps the focus-visible ring on a focused button", () => {
+    render(<Button>Focus me</Button>);
+    const button = screen.getByRole("button", { name: "Focus me" });
+    button.focus();
+    expect(button).toHaveFocus();
+    expect(button.className).toContain("focus-visible:ring-2");
+  });
+
+  it("draws brand-coloured text from the text role, not the fill role", () => {
+    render(
+      <>
+        <Text tone="brand">Brand copy</Text>
+        <CardActionLink href="/x">Open</CardActionLink>
+      </>,
+    );
+    expect(screen.getByText("Brand copy")).toHaveClass("text-brand-text");
+    expect(screen.getByText("Brand copy")).not.toHaveClass("text-primary");
+    const link = screen.getByRole("link", { name: "Open" });
+    expect(link).toHaveClass("text-brand-text");
+    expect(link).not.toHaveClass("text-primary");
+  });
+
   it("keeps loading buttons named, busy, and disabled", () => {
     render(<Button loading>Save changes</Button>);
     const button = screen.getByRole("button", { name: "Save changes" });

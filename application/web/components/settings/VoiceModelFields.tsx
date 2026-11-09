@@ -39,7 +39,7 @@ export function VoiceModelFields({
       <div className="grid gap-4 lg:grid-cols-2">
         {service === 'tts' && (
           <div className="space-y-1.5">
-            <label htmlFor={timeoutId} className="text-xs font-medium">
+            <label htmlFor={timeoutId} className="text-xs font-label">
               {t('Request timeout (seconds)')}
             </label>
             <input
@@ -54,7 +54,7 @@ export function VoiceModelFields({
               placeholder={String(DEFAULT_SPEECH_REQUEST_TIMEOUT)}
               onChange={e => update('request_timeout', e.target.value)}
             />
-            <p className="text-xs text-[var(--muted-foreground)]">
+            <p className="text-xs text-muted-foreground">
               {t(
                 '5–600 seconds. Leave blank for 60 seconds. Applies to voice previews and speech playback.'
               )}
@@ -85,7 +85,7 @@ export function VoiceModelFields({
         )}
         {service === 'tts' && preset?.speed && (
           <div className="space-y-1.5">
-            <label htmlFor={speedId} className="text-xs font-medium">
+            <label htmlFor={speedId} className="text-xs font-label">
               {t('Speech speed')}
             </label>
             <input
@@ -100,7 +100,7 @@ export function VoiceModelFields({
               placeholder="1.0"
               onChange={e => update('speed', e.target.value)}
             />
-            <p className="text-xs text-[var(--muted-foreground)]">
+            <p className="text-xs text-muted-foreground">
               {preset.speed.min}–{preset.speed.max}×
             </p>
           </div>
@@ -127,7 +127,7 @@ export function VoiceModelFields({
       </div>
       {service === 'tts' && preset?.instructions && (
         <div className="space-y-1.5">
-          <label htmlFor={instructionId} className="text-xs font-medium">
+          <label htmlFor={instructionId} className="text-xs font-label">
             {t('Voice instructions')}
           </label>
           <textarea
@@ -142,30 +142,30 @@ export function VoiceModelFields({
         </div>
       )}
       {!preset?.languages.length && service === 'tts' && (
-        <p className="text-xs text-[var(--muted-foreground)]">
+        <p className="text-xs text-muted-foreground">
           {t(preset?.language_note ?? 'Language follows the text and selected voice.')}
         </p>
       )}
       {preset?.configuration_note && (
-        <p className="text-xs leading-relaxed text-[var(--muted-foreground)]">
+        <p className="text-xs leading-relaxed text-muted-foreground">
           {t(preset.configuration_note)}
         </p>
       )}
       {service === 'tts' && (
-        <p className="text-xs leading-relaxed text-[var(--muted-foreground)]">
+        <p className="text-xs leading-relaxed text-muted-foreground">
           {t(
             'Fetching the model list does not test speech synthesis. Use Preview voice to test this model and voice.'
           )}
         </p>
       )}
       {service === 'tts' && provider === 'volcengine_speech' && (
-        <p className="text-xs text-[var(--muted-foreground)]">
+        <p className="text-xs text-muted-foreground">
           {t(
             'Doubao TTS uses the model resource ID to select a version. Use a voice from that version and a Speech API key, not an Ark key.'
           )}
         </p>
       )}
-      <p className="text-xs leading-relaxed text-[var(--muted-foreground)]">
+      <p className="text-xs leading-relaxed text-muted-foreground">
         {t(
           'Suggestions depend on the provider and model. You can enter other model, voice and language IDs supported by your account.'
         )}

@@ -11,8 +11,8 @@ export interface IconChipProps extends HTMLAttributes<HTMLSpanElement> {
   tone?: IconChipTone;
   size?: "sm" | "md" | "lg";
   /**
-   * Solid saturated fill with a white glyph (the mockup's Content Blocks and
-   * collections rail). Default is the quiet tinted chip.
+   * Solid saturated fill with a glyph in the fill's readable foreground (the
+   * mockup's Content Blocks and collections rail). Default is the quiet tinted chip.
    */
   filled?: boolean;
   children: ReactNode;
@@ -24,24 +24,25 @@ const toneClasses: Record<IconChipTone, string> = {
   success: "bg-success-surface text-success",
   warning: "bg-warning-surface text-warning",
   violet: "bg-violet-surface text-violet",
-  rose: "bg-rose-surface text-rose",
-  teal: "bg-teal-surface text-teal",
+  rose: "bg-rose-surface text-[color:var(--color-rose-soft-foreground)]",
+  teal: "bg-teal-surface text-[color:var(--color-teal-soft-foreground)]",
 };
 
+// Each glyph uses the foreground role of its own fill (see the theme's *Foreground roles).
 const filledToneClasses: Record<IconChipTone, string> = {
-  neutral: "bg-[var(--color-text-muted)] text-white",
-  info: "bg-[var(--color-brand)] text-white",
-  success: "bg-[var(--color-success)] text-white",
-  warning: "bg-[var(--color-star)] text-white",
-  violet: "bg-[var(--color-violet)] text-white",
-  rose: "bg-[var(--color-rose)] text-white",
-  teal: "bg-[var(--color-teal)] text-white",
+  neutral: "bg-[var(--color-text-muted)] text-[color:var(--color-text-muted-foreground)]",
+  info: "bg-[var(--color-brand)] text-[color:var(--color-brand-foreground)]",
+  success: "bg-[var(--color-success)] text-[color:var(--color-success-foreground)]",
+  warning: "bg-[var(--color-star)] text-[color:var(--color-star-foreground)]",
+  violet: "bg-[var(--color-violet)] text-[color:var(--color-violet-foreground)]",
+  rose: "bg-[var(--color-rose)] text-[color:var(--color-rose-foreground)]",
+  teal: "bg-[var(--color-teal)] text-[color:var(--color-teal-foreground)]",
 };
 
 const sizeClasses = {
-  sm: "h-7 w-7 rounded-lg [&>svg]:h-4 [&>svg]:w-4",
-  md: "h-9 w-9 rounded-[10px] [&>svg]:h-5 [&>svg]:w-5",
-  lg: "h-11 w-11 rounded-xl [&>svg]:h-6 [&>svg]:w-6",
+  sm: "h-7 w-7 rounded-control [&>svg]:h-4 [&>svg]:w-4",
+  md: "h-9 w-9 rounded-control [&>svg]:h-5 [&>svg]:w-5",
+  lg: "h-11 w-11 rounded-card [&>svg]:h-6 [&>svg]:w-6",
 };
 
 export function IconChip({ tone = "info", size = "md", filled = false, className, children, ...props }: IconChipProps) {

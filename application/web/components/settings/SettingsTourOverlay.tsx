@@ -150,33 +150,33 @@ export function SettingsTourOverlay() {
           click highlighted controls if they want to. The click-through
           experience is intentional: the tour describes; it does not
           block. */}
-      <div className="absolute inset-0 bg-[var(--overlay)] backdrop-blur-[1px] transition-opacity duration-200" />
+      <div className="absolute inset-0 bg-overlay backdrop-blur-[1px] transition-opacity duration-200" />
 
       {/* Highlight ring around the target. A soft outer glow + a crisp
           inner outline reads more "spotlight" than a hard cut-out. */}
       <div
-        className="absolute rounded-2xl ring-2 ring-[var(--primary)] ring-offset-2 ring-offset-transparent transition-all duration-300"
+        className="absolute rounded-card ring-2 ring-ring ring-offset-2 ring-offset-transparent transition-all duration-300"
         style={{
           left: holeLeft,
           top: holeTop,
           width: holeW,
           height: holeH,
           boxShadow:
-            "0 0 0 9999px rgba(0,0,0,0.35), 0 0 32px rgba(var(--primary-rgb,212,160,90), 0.45)",
+            "0 0 0 9999px var(--color-overlay), 0 0 32px color-mix(in srgb, var(--color-brand) 45%, transparent)",
         }}
       />
 
       {/* Tooltip */}
       <div
-        className="pointer-events-auto absolute z-10 w-[340px] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.3)] animate-fade-in"
+        className="pointer-events-auto absolute z-10 w-[340px] overflow-hidden rounded-panel border border-border bg-card shadow-popover animate-fade-in"
         style={{ top: tooltipTop, left: tooltipLeft }}
         role="dialog"
         aria-labelledby="tour-title"
       >
         {/* Step progress bar — thin strip across the top of the card. */}
-        <div className="h-1 w-full bg-[var(--muted)]/40">
+        <div className="h-1 w-full bg-muted/40">
           <div
-            className="h-full bg-[var(--foreground)] transition-all duration-500"
+            className="h-full bg-foreground transition-all duration-500"
             style={{
               width: `${((tourStepIndex + 1) / totalSteps) * 100}%`,
             }}
@@ -186,7 +186,7 @@ export function SettingsTourOverlay() {
         <div className="px-5 pt-4 pb-3">
           {/* Header row: step pill + skip × */}
           <div className="mb-3 flex items-center justify-between">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--muted)]/50 px-2.5 py-1 text-[11px] font-medium text-[var(--muted-foreground)]">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-muted/50 px-2.5 py-1 text-size-micro font-label text-muted-foreground">
               <Sparkles className="h-3 w-3" />
               <span>
                 {t("Step {{current}} of {{total}}", {
@@ -199,7 +199,7 @@ export function SettingsTourOverlay() {
               type="button"
               onClick={skipTour}
               aria-label={t("Skip tour")}
-              className="rounded-md p-1 text-[var(--muted-foreground)]/60 transition-colors hover:bg-[var(--muted)]/40 hover:text-[var(--foreground)]"
+              className="rounded-control p-1 text-muted-foreground/60 transition-colors hover:bg-muted/40 hover:text-foreground"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -207,22 +207,22 @@ export function SettingsTourOverlay() {
 
           <h2
             id="tour-title"
-            className="mb-1.5 text-[14px] font-semibold text-[var(--foreground)]"
+            className="mb-1.5 text-size-sm font-strong text-foreground"
           >
             {t(guideStep.titleKey)}
           </h2>
-          <p className="text-[12.5px] leading-relaxed text-[var(--muted-foreground)]">
+          <p className="text-size-xs leading-relaxed text-muted-foreground">
             {t(guideStep.descKey)}
           </p>
         </div>
 
         {/* Footer: Back / Next */}
-        <div className="flex items-center justify-between gap-2 border-t border-[var(--border)]/60 bg-[var(--background)]/30 px-5 py-3">
+        <div className="flex items-center justify-between gap-2 border-t border-border/60 bg-canvas/30 px-5 py-3">
           <button
             type="button"
             onClick={goBackTour}
             disabled={isFirst}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-medium text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)] disabled:opacity-40 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1 rounded-control px-2 py-1 text-size-xs font-label text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <ChevronLeft className="h-3 w-3" />
             {t("Back")}
@@ -230,14 +230,14 @@ export function SettingsTourOverlay() {
           <button
             type="button"
             onClick={skipTour}
-            className="text-[12px] text-[var(--muted-foreground)]/60 transition-colors hover:text-[var(--muted-foreground)]"
+            className="text-size-xs text-muted-foreground/60 transition-colors hover:text-muted-foreground"
           >
             {t("Skip tour")}
           </button>
           <button
             type="button"
             onClick={advanceTour}
-            className="inline-flex items-center gap-1 rounded-lg bg-[var(--foreground)] px-3 py-1.5 text-[12px] font-medium text-[var(--background)] transition-opacity hover:opacity-80"
+            className="inline-flex items-center gap-1 rounded-control bg-ink px-3 py-1.5 text-size-xs font-label text-ink-foreground transition-opacity hover:opacity-80"
           >
             {isLast ? t("Got it") : t("Next")}
             <ChevronRight className="h-3 w-3" />

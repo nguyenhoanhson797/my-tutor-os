@@ -1353,7 +1353,7 @@ export async function uploadKnowledgeBaseFiles(
   if (options?.provider) form.append("rag_provider", options.provider);
   // Places the batch under an existing KB folder. A folder pick reports paths
   // relative to the chosen directory, so its ancestors are not in the payload
-  // — this is how the caller says where the subtree belongs (#866).
+  // — this is how the caller says where the subtree belongs (issue 866).
   if (options?.destSubdir) form.append("dest_subdir", options.destSubdir);
 
   const res = await apiFetch(

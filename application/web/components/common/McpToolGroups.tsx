@@ -60,7 +60,7 @@ export default function McpToolGroups<T extends ProviderToolLike>({
         const open = overrides[group.id] ?? state === "partial";
         return (
           <div key={group.id}>
-            <div className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-[var(--muted)]/50">
+            <div className="flex items-center gap-2 rounded-control px-2 py-1 hover:bg-muted/50">
               <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
                 <input
                   type="checkbox"
@@ -83,11 +83,11 @@ export default function McpToolGroups<T extends ProviderToolLike>({
                     );
                   }}
                 />
-                <span className="truncate font-mono text-[11.5px] text-[var(--foreground)]">
+                <span className="truncate font-mono text-size-micro text-foreground">
                   {group.id}
                 </span>
               </label>
-              <span className="shrink-0 text-[11px] tabular-nums text-[var(--muted-foreground)]">
+              <span className="shrink-0 text-size-micro tabular-nums text-muted-foreground">
                 {chosen}/{group.tools.length}
               </span>
               <button
@@ -97,7 +97,7 @@ export default function McpToolGroups<T extends ProviderToolLike>({
                 onClick={() =>
                   setOverrides((current) => ({ ...current, [group.id]: !open }))
                 }
-                className="shrink-0 rounded p-0.5 text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                className="shrink-0 rounded-control p-0.5 text-muted-foreground hover:text-foreground"
               >
                 <ChevronRight
                   className={`h-3.5 w-3.5 transition-transform ${

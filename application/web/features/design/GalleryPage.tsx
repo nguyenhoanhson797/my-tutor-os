@@ -2,7 +2,8 @@
 
 /* eslint-disable i18n/no-literal-ui-text -- internal reference page; labels are component/token names, not product copy */
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
+import { useTranslation } from "react-i18next";
 import { Compass, Layers, Palette, Type } from "lucide-react";
 
 import {
@@ -21,9 +22,20 @@ import {
   StatTile,
   StatusChip,
 } from "@/shared/ui";
-import { Input, Select } from "@/shared/ui/antd";
+import { ConfigProvider, Input, Select } from "@/shared/ui/antd";
+import { antdThemeFor } from "@/shared/antd/theme";
 import { COMPONENT_REGISTRY } from "@/shared/ui/registry";
-import { THEMES, useTheme, type ThemeId } from "@/shared/design";
+import { themeLabel } from "@/features/design/theme-label";
+import {
+  getThemeDefinition,
+  registerTheme,
+  THEMES,
+  THEME_IDS,
+  themeFrameVars,
+  themeHasDark,
+  useTheme,
+  type ResolvedMode,
+} from "@/shared/design";
 
 const SWATCH_ROLES = [
   "canvas",
@@ -59,57 +71,194 @@ const BADGE_TONES = ["neutral", "info", "success", "warning", "danger", "violet"
 const ICON_TONES = ["info", "success", "warning", "violet", "rose", "teal"] as const;
 
 /**
+ * One theme rendered in one mode. The variables are scoped to this element, so
+ * the frame shows its own theme without touching the document root, the saved
+ * preference, or the global theme style.
+ */
+function ThemeFrame({ id, mode, label }: { id: string; mode: ResolvedMode; label?: string }) {
+  const { t } = useTranslation();
+  const definition = getThemeDefinition(id);
+  const vars = themeFrameVars(id, mode);
+  if (!definition || !vars) return null;
+  return (
+    <ConfigProvider theme={antdThemeFor(id, mode)}>
+      <div
+        data-theme-frame
+        data-theme={id}
+        data-mode={mode}
+        role={label ? "region" : undefined}
+        aria-label={label}
+        style={{ ...vars, colorScheme: mode } as CSSProperties}
+        className="space-y-3 rounded-card border-panel bg-canvas bg-page-pattern bg-pattern p-card font-body text-foreground shadow-card"
+      >
+        <p className="text-sm font-heading text-foreground">
+          {themeLabel(t, definition.label)} · {mode === "dark" ? t("Dark") : t("Light")}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm">{t("Primary")}</Button>
+          <Button size="sm" variant="ink">
+            {t("Ink")}
+          </Button>
+          <Button size="sm" variant="secondary">
+            {t("Secondary")}
+          </Button>
+        </div>
+        <Card className="space-y-2 p-3">
+          <p className="text-sm font-strong text-foreground">{t("Card")}</p>
+          <p className="text-xs text-muted-foreground">{t("Muted text")}</p>
+          <p className="text-xs font-strong text-brand-text">{t("Brand text")}</p>
+        </Card>
+        <div className="flex flex-wrap gap-2">
+          <Badge tone="success">{t("Success")}</Badge>
+          <Badge tone="rose">{t("Rose")}</Badge>
+          <Badge tone="teal">{t("Teal")}</Badge>
+        </div>
+      </div>
+    </ConfigProvider>
+  );
+}
+
+/**
  * Internal component + token gallery. It is deliberately not linked from the
  * product navigation: it exists so a new screen can be assembled from the kit
  * without guessing variants, and so a future theme/component plugin has a
  * visible contract to target.
  */
 export function DesignGalleryPage() {
-  const { theme, themeId, themes, setTheme } = useTheme();
+  const { t } = useTranslation();
+  const { theme } = useTheme();
   const [query, setQuery] = useState("");
   const [segment, setSegment] = useState("overview");
+  const [draft, setDraft] = useState("");
+  const [errors, setErrors] = useState<string[]>([]);
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  const [previewMode, setPreviewMode] = useState<ResolvedMode>("light");
 
   const contracts = Object.values(COMPONENT_REGISTRY);
+
+  // Validates the pasted JSON and registers it. Nothing is applied to the page:
+  // the preview frame below renders the registered theme inside its own wrapper.
+  // A rejected paste leaves the last valid preview exactly as it was.
+  function runPreview() {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(draft);
+    } catch {
+      setErrors([t("The text is not valid JSON.")]);
+      return;
+    }
+    const result = registerTheme(parsed);
+    if (!result.ok) {
+      setErrors(result.errors);
+      return;
+    }
+    setErrors([]);
+    setPreviewId(result.id);
+    if (!themeHasDark(result.id)) setPreviewMode("light");
+  }
+
+  const previewModes: { value: ResolvedMode; label: string }[] = [
+    { value: "light", label: t("Light") },
+    ...(previewId && themeHasDark(previewId) ? [{ value: "dark" as const, label: t("Dark") }] : []),
+  ];
 
   return (
     <main className="mx-auto w-full max-w-6xl space-y-8">
       <header>
-        <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+        <p className="text-xs font-strong uppercase tracking-wide text-brand-text">
           Internal · design system
         </p>
-        <h1 className="mt-2 text-[32px] font-extrabold tracking-tight text-foreground">
+        <h1 className="mt-2 text-heading-1 text-foreground">
           Component gallery
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
           Every recipe below is generated from the design tokens. Feature code imports from
-          <code className="mx-1 rounded bg-secondary px-1.5 py-0.5 text-xs">@/shared/ui</code>
+          <code className="mx-1 rounded-chip bg-secondary px-1.5 py-0.5 text-xs">@/shared/ui</code>
           only; this page is the visible contract for themes and future component plugins.
         </p>
       </header>
 
       <section aria-labelledby="design-themes" className="space-y-3">
-        <h2 id="design-themes" className="text-lg font-bold text-foreground">
-          Themes
+        <h2 id="design-themes" className="text-lg font-heading text-foreground">
+          {t("Themes")}
         </h2>
-        <div className="flex flex-wrap gap-2">
-          {themes.map(item => (
-            <Button
-              key={item.id}
-              variant={item.id === themeId ? "ink" : "secondary"}
-              size="sm"
-              onClick={() => setTheme(item.id as ThemeId)}
-            >
-              {item.label}
-            </Button>
-          ))}
+        <p className="text-sm text-muted-foreground">
+          {t(
+            "Each built-in theme in light and dark. Frames show a theme without changing your appearance setting.",
+          )}
+        </p>
+        <div className="grid gap-4 md:grid-cols-2">
+          {THEME_IDS.flatMap(id => [
+            <ThemeFrame key={`${id}-light`} id={id} mode="light" />,
+            ...(THEMES[id].hasDark
+              ? [<ThemeFrame key={`${id}-dark`} id={id} mode="dark" />]
+              : []),
+          ])}
         </div>
         <p className="text-xs text-muted-foreground">
-          Active: {theme.label} · {theme.colorScheme} · {Object.keys(theme.roles).length} role tokens
+          {t("Active: {{label}} · {{scheme}} · {{tokens}} role tokens", {
+            label: themeLabel(t, theme.label),
+            scheme: theme.colorScheme === "dark" ? t("Dark") : t("Light"),
+            tokens: Object.keys(theme.roles).length,
+          })}
         </p>
       </section>
 
+      <section aria-labelledby="design-theme-preview" className="space-y-3">
+        <h2 id="design-theme-preview" className="text-lg font-heading text-foreground">
+          {t("Preview theme JSON")}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {t(
+            "Developer only. Paste a theme definition to check it and preview it in the frame below. Nothing is saved, and the page keeps its current theme.",
+          )}
+        </p>
+        <div className="space-y-2">
+          <label htmlFor="design-theme-json" className="text-sm font-strong text-foreground">
+            {t("Theme JSON")}
+          </label>
+          <textarea
+            id="design-theme-json"
+            value={draft}
+            onChange={event => setDraft(event.target.value)}
+            rows={8}
+            spellCheck={false}
+            className="w-full rounded-control border-control bg-card p-3 font-mono text-xs text-foreground"
+          />
+          <Button variant="secondary" onClick={runPreview}>
+            {t("Preview")}
+          </Button>
+        </div>
+        {errors.length > 0 ? (
+          <div
+            data-testid="theme-preview-errors"
+            className="space-y-1 rounded-control bg-[color:var(--color-danger-soft)] p-3 text-sm text-[color:var(--color-danger-soft-foreground)]"
+          >
+            <p className="font-strong">{t("The theme was not previewed. Fix these errors:")}</p>
+            <ul className="list-disc space-y-0.5 pl-5">
+              {errors.map((error, index) => (
+                <li key={`${index}-${error}`}>{error}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {previewId ? (
+          <div className="space-y-2">
+            <SegmentedControl
+              label={t("Mode")}
+              value={previewMode}
+              onChange={setPreviewMode}
+              options={previewModes}
+            />
+            <ThemeFrame id={previewId} mode={previewMode} label={t("Theme preview")} />
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">{t("Choose Preview to show the theme here.")}</p>
+        )}
+      </section>
+
       <section aria-labelledby="design-palette" className="space-y-3">
-        <h2 id="design-palette" className="flex items-center gap-2 text-lg font-bold text-foreground">
+        <h2 id="design-palette" className="flex items-center gap-2 text-lg font-heading text-foreground">
           <Palette size={18} aria-hidden="true" /> Palette
         </h2>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
@@ -117,8 +266,8 @@ export function DesignGalleryPage() {
             <div key={role} className="overflow-hidden rounded-control border border-border bg-card">
               <div className="h-14 w-full" style={{ background: theme.roles[role] }} />
               <div className="p-2">
-                <p className="text-xs font-semibold text-foreground">{role}</p>
-                <p className="text-[11px] uppercase text-muted-foreground">{theme.roles[role]}</p>
+                <p className="text-xs font-strong text-foreground">{role}</p>
+                <p className="text-size-micro uppercase text-muted-foreground">{theme.roles[role]}</p>
               </div>
             </div>
           ))}
@@ -126,7 +275,7 @@ export function DesignGalleryPage() {
       </section>
 
       <section aria-labelledby="design-buttons" className="space-y-3">
-        <h2 id="design-buttons" className="flex items-center gap-2 text-lg font-bold text-foreground">
+        <h2 id="design-buttons" className="flex items-center gap-2 text-lg font-heading text-foreground">
           <Type size={18} aria-hidden="true" /> Buttons
         </h2>
         <Card className="space-y-4 p-4">
@@ -148,7 +297,7 @@ export function DesignGalleryPage() {
       </section>
 
       <section aria-labelledby="design-status" className="space-y-3">
-        <h2 id="design-status" className="text-lg font-bold text-foreground">
+        <h2 id="design-status" className="text-lg font-heading text-foreground">
           Status & surfaces
         </h2>
         <div className="flex flex-wrap gap-2">
@@ -179,7 +328,7 @@ export function DesignGalleryPage() {
       </section>
 
       <section aria-labelledby="design-controls" className="space-y-3">
-        <h2 id="design-controls" className="text-lg font-bold text-foreground">
+        <h2 id="design-controls" className="text-lg font-heading text-foreground">
           Controls
         </h2>
         <Card className="grid gap-4 p-4 sm:grid-cols-2">
@@ -213,7 +362,7 @@ export function DesignGalleryPage() {
       </section>
 
       <section aria-labelledby="design-data" className="space-y-3">
-        <h2 id="design-data" className="text-lg font-bold text-foreground">
+        <h2 id="design-data" className="text-lg font-heading text-foreground">
           Data display
         </h2>
         <CardGrid columns={3}>
@@ -244,7 +393,7 @@ export function DesignGalleryPage() {
       </section>
 
       <section aria-labelledby="design-brand" className="space-y-3">
-        <h2 id="design-brand" className="text-lg font-bold text-foreground">
+        <h2 id="design-brand" className="text-lg font-heading text-foreground">
           Brand logo
         </h2>
         <div className="flex flex-wrap items-center gap-8">
@@ -255,23 +404,23 @@ export function DesignGalleryPage() {
       </section>
 
       <section aria-labelledby="design-registry" className="space-y-3">
-        <h2 id="design-registry" className="text-lg font-bold text-foreground">
+        <h2 id="design-registry" className="text-lg font-heading text-foreground">
           Component registry
         </h2>
         <Card className="overflow-x-auto p-0">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
-                <th className="px-4 py-2.5 font-semibold">Component</th>
-                <th className="px-4 py-2.5 font-semibold">Category</th>
-                <th className="px-4 py-2.5 font-semibold">Version</th>
-                <th className="px-4 py-2.5 font-semibold">Variants</th>
+                <th className="px-4 py-2.5 font-strong">Component</th>
+                <th className="px-4 py-2.5 font-strong">Category</th>
+                <th className="px-4 py-2.5 font-strong">Version</th>
+                <th className="px-4 py-2.5 font-strong">Variants</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {contracts.map(contract => (
                 <tr key={contract.id}>
-                  <td className="px-4 py-2.5 font-semibold text-foreground">{contract.id}</td>
+                  <td className="px-4 py-2.5 font-strong text-foreground">{contract.id}</td>
                   <td className="px-4 py-2.5 text-muted-foreground">{contract.category}</td>
                   <td className="px-4 py-2.5 text-muted-foreground">v{contract.version}</td>
                   <td className="px-4 py-2.5 text-muted-foreground">

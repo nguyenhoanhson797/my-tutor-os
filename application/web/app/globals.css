@@ -4,6 +4,7 @@
 @layer preflight, antd;
 @import "../shared/design/generated/tokens.css";
 @import "../shared/ui/antd-overrides.css";
+@import "../shared/ui/control-chrome.css";
 
 @layer preflight {
 /*
@@ -341,7 +342,7 @@ textarea {
 input::placeholder,
 textarea::placeholder {
   opacity: 1; /* 1 */
-  color: theme('colors.gray.400', #9ca3af); /* 2 */
+  color: var(--color-text-subtle); /* 2 */
 }
 
 /*
@@ -423,7 +424,7 @@ video {
 .dt-page-title {
   font-size: 27px;
   /* A UI layout token: see features/ui-layout/{classic,modern}. */
-  font-family: var(--dt-page-title-font, theme("fontFamily.sans"));
+  font-family: var(--dt-page-title-font, var(--font-display));
 }
 
 .dt-page-action,
@@ -485,18 +486,11 @@ video {
 
 @layer base {
   /* ────────────────────────────────────────────────────────────────────────
-     Theme palette — one family: MyTutorOS (light-only product, spec C4).
-     Values sampled from the approved product mockups (2026-11-04 redesign):
-     slate-900 ink on a cool light canvas, blue-600 primary, emerald success,
-     amber warning, violet for AI surfaces. Tokens published here:
-       --background, --foreground, --card / --popover (+ their -foreground),
-       --primary, --ink (dark navy CTA), --secondary, --muted,
-       --accent (blue-50 active tint), --destructive, --violet, --rose,
-       --teal, --success / --warning / --info (+ -foreground / -surface),
-       --border, --input, --ring, --star, --overlay,
-       --radius-card/-control, --shadow-card/-raised, --gradient-hero.
-     Single-sourced with shared/theme/mytutor-tokens.ts; enforced by
-     tests/design-token-parity.test.ts (see spec section 7).
+     Theme colours are not defined in this file. The role variables and the
+     legacy aliases (--background, --primary, --card, --ink, ...) come from the
+     generated blocks in shared/design/generated/tokens.css: one block per
+     data-theme, with dark sets under data-mode="dark". The source is
+     shared/design/themes/*.theme.json. See DESIGN_SYSTEM.md (Themes).
    ──────────────────────────────────────────────────────────────────────── */
   html,
   body {
@@ -528,6 +522,13 @@ video {
     font: inherit;
   }
 
+  /* Headings take the theme's display face; utilities still override per element. */
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+
   summary::-webkit-details-marker {
     display: none;
   }
@@ -546,12 +547,19 @@ video {
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
+
+    /* The theme blocks set --control-lift on :root[data-theme] (0,2,0), so a bare
+       :root would lose to them. Same specificity here, later in source, wins. */
+    :root,
+    :root[data-theme] {
+      --control-lift: 0px;
+    }
   }
 }
 
 @layer components {
   .surface-card {
-    @apply rounded-2xl border bg-[var(--card)] shadow-sm;
+    @apply rounded-card border bg-card shadow-card;
   }
 
   .muted-chip {
@@ -585,6 +593,15 @@ video {
   .hide-scrollbar::-webkit-scrollbar {
     display: none;
   }
+
+  /* Theme-owned borders: width and colour come from the active theme block. */
+  .border-control {
+    border: var(--border-width-control) solid var(--color-border-control);
+  }
+
+  .border-panel {
+    border: var(--border-width-panel) solid var(--color-border-panel);
+  }
 }
 
 /* ─── Scrollbar ─── */
@@ -599,7 +616,7 @@ video {
 
 ::-webkit-scrollbar-thumb {
   background: var(--border);
-  border-radius: 3px;
+  border-radius: 3px; /* design-allow-raw: 3px native-scale scrollbar thumb; no theme role lies within 4 px */
 }
 
 ::-webkit-scrollbar-thumb:hover {
@@ -631,17 +648,17 @@ video {
 
 /* ─── Prose: base ─── */
 .prose {
-  @apply font-serif text-[16px];
+  @apply font-reading text-size-base;
 }
 
 .prose pre {
-  @apply rounded-lg p-4 overflow-x-auto my-4;
-  background: #292524;
-  color: #d6d3d1;
+  @apply rounded-control p-4 overflow-x-auto my-4;
+  background: #292524; /* design-allow-raw: fixed dark code-block surface that the syntax colours are tuned against */
+  color: #d6d3d1; /* design-allow-raw: fixed code-block text colour that the syntax colours are tuned against */
 }
 
 .prose code:not(.md-code-block__code):not(.md-inline-code) {
-  @apply px-1.5 py-0.5 rounded text-sm font-mono;
+  @apply px-1.5 py-0.5 rounded-chip text-sm font-mono;
   background: var(--muted);
   color: var(--foreground);
 }
@@ -651,24 +668,24 @@ video {
 }
 
 .md-renderer .md-inline-code {
-  @apply px-1.5 py-0.5 rounded text-sm font-mono;
+  @apply px-1.5 py-0.5 rounded-chip text-sm font-mono;
   background: var(--muted);
   color: var(--foreground);
 }
 
 .md-renderer .md-code-block {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04); /* design-allow-raw: 4% white inner highlight on the fixed dark code block */
 }
 
 /* Force light text on dark code blocks regardless of theme. The wrapper
-   .md-code-block always uses a fixed dark background (#1f2937 / #292524),
-   so we need to override .prose pre (color: #D6D3D1) and any inherited
+   .md-code-block always uses a fixed dark background (the code-block
+   surface above), so we need to override .prose pre (its code colour above) and any inherited
    --foreground from the prose wrapper that would otherwise render as
    near-black in the light theme. Specificity (0,2,1) beats .prose pre. */
 .md-renderer .md-code-block,
 .md-renderer .md-code-block pre,
 .md-renderer .md-code-block code {
-  color: #e5e7eb;
+  color: #e5e7eb; /* design-allow-raw: fixed code-block text colour that the syntax colours are tuned against */
 }
 
 .md-renderer .md-code-block pre,
@@ -704,36 +721,36 @@ video {
 .prose h4,
 .prose h5,
 .prose h6 {
-  @apply font-sans;
+  @apply font-display;
 }
 
 .prose h1 {
-  @apply text-2xl font-bold tracking-tight mt-8 mb-4;
+  @apply text-2xl font-heading tracking-tight mt-8 mb-4;
   color: var(--foreground);
 }
 
 .prose h2 {
-  @apply text-xl font-semibold tracking-tight mt-7 mb-3;
+  @apply text-xl font-strong tracking-tight mt-7 mb-3;
   color: var(--foreground);
 }
 
 .prose h3 {
-  @apply text-lg font-semibold tracking-tight mt-6 mb-2.5;
+  @apply text-lg font-strong tracking-tight mt-6 mb-2.5;
   color: var(--foreground);
 }
 
 .prose h4 {
-  @apply text-base font-semibold tracking-tight mt-5 mb-2;
+  @apply text-base font-strong tracking-tight mt-5 mb-2;
   color: var(--foreground);
 }
 
 .prose h5 {
-  @apply text-sm font-semibold tracking-tight mt-4 mb-2;
+  @apply text-sm font-strong tracking-tight mt-4 mb-2;
   color: var(--foreground);
 }
 
 .prose h6 {
-  @apply text-sm font-semibold tracking-tight mt-4 mb-2;
+  @apply text-sm font-strong tracking-tight mt-4 mb-2;
   color: var(--muted-foreground);
 }
 
@@ -745,7 +762,7 @@ video {
 }
 
 .prose strong {
-  @apply font-semibold;
+  @apply font-strong;
   color: var(--foreground);
 }
 
@@ -762,14 +779,9 @@ video {
 
 /* ─── Highlight / Mark ─── */
 .prose mark {
-  @apply rounded px-1 py-0.5;
-  background: #fef08a;
-  color: #422006;
-}
-
-.dark .prose mark {
-  background: #854d0e;
-  color: #fef9c3;
+  @apply rounded-chip px-1 py-0.5;
+  background: var(--color-warning-soft);
+  color: var(--color-warning-soft-foreground);
 }
 
 /* ─── Subscript / Superscript ─── */
@@ -792,7 +804,7 @@ video {
 
 /* ─── Keyboard ─── */
 .prose kbd {
-  @apply inline-block rounded border px-1.5 py-0.5 font-mono text-[0.8em] font-medium leading-none;
+  @apply inline-block rounded-chip border px-1.5 py-0.5 font-mono text-[0.8em] font-label leading-none;
   background: var(--muted);
   border-color: var(--border);
   color: var(--foreground);
@@ -802,7 +814,7 @@ video {
 /* ─── Links ─── */
 .prose a {
   @apply underline underline-offset-2;
-  color: var(--primary);
+  color: var(--color-brand-text);
 }
 
 /* ─── Lists ─── */
@@ -863,7 +875,7 @@ video {
 }
 
 .prose th {
-  @apply font-semibold px-4 py-2 border text-left;
+  @apply font-strong px-4 py-2 border text-left;
   background: var(--muted);
   color: var(--foreground);
   border-color: var(--border);
@@ -877,7 +889,7 @@ video {
 
 /* ─── Images ─── */
 .prose img {
-  @apply my-4 max-w-full h-auto rounded-lg;
+  @apply my-4 max-w-full h-auto rounded-control;
 }
 
 .prose figure {
@@ -891,7 +903,7 @@ video {
 
 /* ─── Details / Summary ─── */
 .prose details {
-  @apply my-4 rounded-lg border px-4 py-2;
+  @apply my-4 rounded-card border px-4 py-2;
   background: var(--card);
   border-color: var(--border);
 }
@@ -908,7 +920,7 @@ video {
 }
 
 .prose summary {
-  @apply cursor-pointer font-medium select-none;
+  @apply cursor-pointer font-label select-none;
   color: var(--foreground);
 }
 
@@ -922,7 +934,7 @@ video {
 }
 
 .prose dt {
-  @apply font-semibold mt-3;
+  @apply font-strong mt-3;
   color: var(--foreground);
 }
 
@@ -1026,9 +1038,9 @@ video {
   flex: none;
   align-items: center;
   justify-content: center;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
 }
-.dt-answerer-mark[data-kind="subagent"] { border-radius: 6px; }
+.dt-answerer-mark[data-kind="subagent"] { border-radius: var(--radius-chip); }
 .dt-answerer-tile {
   display: inline-flex;
   width: 100%;
@@ -1044,11 +1056,11 @@ video {
   position: absolute;
   inset: -3px;
   border-radius: inherit;
-  border: 1.5px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--color-brand-text) 75%, transparent);
   animation: dt-answerer-ring 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   pointer-events: none;
 }
-.dt-answerer-mark[data-kind="subagent"].is-working::after { border-radius: 8px; }
+.dt-answerer-mark[data-kind="subagent"].is-working::after { border-radius: var(--radius-chip); }
 @keyframes dt-answerer-ring {
   0%, 100% { opacity: 0.25; transform: scale(0.94); }
   50% { opacity: 1; transform: scale(1.04); }
@@ -1059,7 +1071,7 @@ video {
   font-weight: 600;
 }
 @media (prefers-reduced-motion: reduce) {
-  .dt-answerer-mark.is-working::after { animation: none; opacity: 0.7; }
+  .dt-answerer-mark.is-working::after { animation: none; opacity: 1; }
 }
 
 /* Trace detail, opening.
@@ -1115,10 +1127,10 @@ video {
    the class and strips it after the animation. */
 @keyframes turn-flash {
   0% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 42%, transparent);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-brand-text) 75%, transparent);
   }
   35% {
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 32%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-brand-text) 75%, transparent);
   }
   100% {
     box-shadow: 0 0 0 7px transparent;
@@ -1132,7 +1144,7 @@ video {
 @media (prefers-reduced-motion: reduce) {
   .turn-flash {
     animation-duration: 0.01ms;
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 30%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand-text) 75%, transparent);
   }
 }
 
@@ -1282,11 +1294,11 @@ body[data-picker-open] .dt-breathing-text {
 }
 
 /* ----- Session viewer panel ----------------------------------------------
-   A full-screen sheet on phones; from md up an inset, rounded sheet that
+   A full-screen sheet on phones; from md up an inset sheet with softened corners that
    floats a hair off the window edge. Closed, it parks just past the right
-   edge and turns hidden once the slide finishes — so its shadow never
+   edge and turns hidden once the slide finishes — so its elevation never
    bleeds back on screen and its contents drop out of the tab order. The
-   shadow is constant rather than toggled, so nothing pops at either end. */
+   elevation is constant rather than toggled, so nothing pops at either end. */
 .dt-viewer-panel {
   transform: translateX(calc(100% + var(--viewer-inset)));
   visibility: hidden;
@@ -1309,7 +1321,7 @@ body[data-picker-open] .dt-breathing-text {
     height: auto;
     overflow: hidden;
     border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
-    border-radius: 16px;
+    border-radius: var(--radius-card);
     /* md–lg: the sheet overlays the conversation, so it needs real lift. */
     box-shadow:
       0 1px 2px color-mix(in srgb, var(--foreground) 4%, transparent),
@@ -1406,7 +1418,7 @@ body[data-picker-open] .dt-breathing-text {
 }
 .textLayer ::selection {
   /* The glyphs are transparent, so the selection tint IS the affordance. */
-  background: rgb(59 130 246 / 0.32);
+  background: color-mix(in srgb, var(--color-info) 32%, transparent);
 }
 
 /* Highlight painted by `reader_goto`: pulses to catch the eye, then SETTLES at
@@ -1416,25 +1428,25 @@ body[data-picker-open] .dt-breathing-text {
    reading the answer, not in the two seconds after the page moved. A highlight
    that vanished on a timer was simply missed. */
 .dt-reader-flash {
-  background: rgb(96 165 250 / 0.3);
+  background: color-mix(in srgb, var(--color-info) 30%, transparent);
   animation: dt-reader-flash 1.5s ease-out forwards;
   mix-blend-mode: multiply;
 }
 @keyframes dt-reader-flash {
   0%,
   22% {
-    background: rgb(96 165 250 / 0.62);
-    box-shadow: 0 0 0 3px rgb(96 165 250 / 0.55);
+    background: color-mix(in srgb, var(--color-info) 62%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-info) 55%, transparent);
   }
   100% {
-    background: rgb(96 165 250 / 0.3);
-    box-shadow: 0 0 0 1px rgb(96 165 250 / 0.28);
+    background: color-mix(in srgb, var(--color-info) 30%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-info) 28%, transparent);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .dt-reader-flash {
     animation: none;
-    box-shadow: 0 0 0 1px rgb(96 165 250 / 0.28);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-info) 28%, transparent);
   }
 }
 
@@ -1443,14 +1455,14 @@ body[data-picker-open] .dt-breathing-text {
 a[href^="#dt-locator-"] {
   display: inline-flex;
   align-items: center;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  border-radius: var(--radius-chip);
+  background: var(--color-brand-soft);
   padding: 0 4px;
   font-family: var(--font-geist-mono, ui-monospace), monospace;
   font-size: 0.78em;
   font-weight: 500;
   line-height: 1.5;
-  color: var(--primary);
+  color: var(--color-brand-soft-foreground);
   text-decoration: none;
   vertical-align: baseline;
   transition:
@@ -1458,7 +1470,7 @@ a[href^="#dt-locator-"] {
     color 120ms ease-out;
 }
 a[href^="#dt-locator-"]:hover {
-  background: color-mix(in srgb, var(--primary) 22%, transparent);
+  background: color-mix(in srgb, var(--color-brand-soft) 84%, var(--color-brand));
 }
 
 /* Slimmer scrollbars inside the reader so the document, not the chrome,
@@ -1487,7 +1499,7 @@ a[href^="#dt-locator-"]:hover {
 }
 .dt-reader-scroll::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--foreground) 18%, transparent);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   border: 2px solid transparent;
   background-clip: content-box;
 }
@@ -1582,7 +1594,7 @@ a[href^="#dt-locator-"]:hover {
   }
   .watching-mobile-tabs button {
     flex: 1;
-    border-radius: 8px;
+    border-radius: var(--radius-chip);
   }
   .watching-mobile-tabs button[aria-pressed="true"] {
     background: var(--muted);
@@ -1620,7 +1632,7 @@ a[href^="#dt-locator-"]:hover {
   gap: 6px;
   padding: 9px 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   font-size: 13px;
 }
 .watching-browser-button:hover,
@@ -1639,7 +1651,7 @@ a[href^="#dt-locator-"]:hover {
 .watching-video-card {
   text-align: left;
   min-width: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-card);
 }
 .watching-video-card:hover h2 {
   text-decoration: underline;
@@ -1669,7 +1681,7 @@ a[href^="#dt-locator-"]:hover {
   z-index: 46;
   padding: 16px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: var(--background);
 }
 .watching-surface[data-browsing] ~ .chat-preview-shell {
@@ -1696,4 +1708,100 @@ a[href^="#dt-locator-"]:hover {
 .watching-surface[data-browsing] .watching-mobile-tabs {
   visibility: hidden;
   pointer-events: none;
+}
+
+/* Provider marks: light/dark logo swap, keyed on the colour-mode attribute
+   like the dark: variants were (Tailwind darkMode selector). */
+.dt-provider-mark--show-in-dark {
+  display: none;
+}
+[data-mode="dark"] .dt-provider-mark--hide-in-dark {
+  display: none;
+}
+[data-mode="dark"] .dt-provider-mark--show-in-dark {
+  display: block;
+}
+[data-mode="dark"] .dt-provider-mark--invert-in-dark {
+  filter: invert(100%);
+}
+
+/* HeroArt palette. Every artwork colour is a --art-* property on the illustration. These defaults
+   point each one at the theme role that part has always used, so every theme and mode resolves as
+   before, apart from the legacy override below. */
+.dt-hero-art {
+  --art-flood: var(--color-ink);
+  --art-screen-top: var(--color-art-screen);
+  --art-screen-bottom: var(--color-art-screen);
+  --art-base-top: var(--color-border);
+  --art-base-bottom: var(--color-border-strong);
+  --art-orbit-blue: var(--info);
+  --art-orbit-teal: var(--teal);
+  --art-blob-blue: var(--info-surface);
+  --art-blob-teal: var(--teal-surface);
+  --art-blob-amber: var(--warning-surface);
+  --art-dark-surface: var(--color-surface-inverse);
+  --art-window-red: var(--destructive);
+  --art-amber: var(--warning);
+  --art-green: var(--success);
+  --art-sky: var(--info);
+  --art-violet-light: var(--violet);
+  --art-blue-light: var(--info);
+  --art-pink: var(--rose);
+  --art-hidden-shape: var(--ink);
+  --art-keyboard: var(--color-text-subtle);
+  --art-star: var(--star);
+  --art-star-glyph: var(--color-star-foreground);
+  --art-chip-orange: var(--rose);
+  --art-rose-glyph: var(--color-rose-foreground);
+  --art-chip-blue: var(--color-brand);
+  --art-brand-glyph: var(--color-brand-foreground);
+  --art-glyph-light: var(--color-surface);
+  --art-violet: var(--violet);
+  --art-violet-glyph: var(--color-violet-foreground);
+  --art-atom-chip: var(--color-surface-inverse);
+  --art-atom-orbit: var(--color-surface);
+  --art-teal-deep: var(--teal);
+  --art-db-glyph: var(--color-teal-foreground);
+  --art-blue: var(--info);
+}
+
+/* Legacy illustration palette. The pre-theme MyTutorOS illustration is kept exactly in the two themes
+   that keep the pre-theme look, in light modes only. Every other theme and every dark mode follows the
+   theme roles above. The selector is more specific than .dt-hero-art, so rule order does not matter. */
+:root[data-theme="mytutor"]:not([data-mode="dark"]) .dt-hero-art,
+:root[data-theme="mytutor-contrast"]:not([data-mode="dark"]) .dt-hero-art {
+  --art-flood: #0f172a; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-screen-top: #1e293b; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-screen-bottom: #0b1220; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-base-top: #e2e8f0; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-base-bottom: #94a3b8; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-orbit-blue: #7dd3fc; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-orbit-teal: #a7f3d0; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-blob-blue: #bae6fd; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-blob-teal: #a7f3d0; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-blob-amber: #fde68a; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-dark-surface: #0f172a; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-window-red: #f87171; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-amber: #fbbf24; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-green: #34d399; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-sky: #38bdf8; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-violet-light: #c084fc; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-blue-light: #7dd3fc; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-pink: #f472b6; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-hidden-shape: #1e293b; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-keyboard: #64748b; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-star: #fbbf24; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-star-glyph: #1c1917; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-chip-orange: #f97316; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-rose-glyph: #ffffff; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-chip-blue: #2563eb; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-brand-glyph: #ffffff; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-glyph-light: #7dd3fc; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-violet: #7c3aed; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-violet-glyph: #ffffff; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-atom-chip: #0b1220; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-atom-orbit: #38bdf8; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-teal-deep: #115e59; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-db-glyph: #2dd4bf; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
+  --art-blue: #60a5fa; /* design-allow-raw: pre-theme MyTutorOS illustration colour, fixed in the mytutor and mytutor-contrast light modes */
 }

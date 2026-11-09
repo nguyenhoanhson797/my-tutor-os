@@ -192,21 +192,21 @@ export default function DataMigrationSettingsSection() {
   )
   return (
     <section className="space-y-5">
-      <h2 className="text-lg font-semibold">{text('Data migration', '数据迁移')}</h2>
-      <p className="text-sm leading-relaxed text-[var(--muted-foreground)]">
+      <h2 className="text-lg font-strong">{text('Data migration', '数据迁移')}</h2>
+      <p className="text-sm leading-relaxed text-muted-foreground">
         {text(
           'Discover stored learning data, move it with its related conversations, or download an archive. Verified recovery copies are retained after migration.',
           '查找已有学习数据，将资料和关联对话一并迁移，或下载备份。迁移后会保留经过校验的恢复副本。'
         )}
       </p>
-      <p className="text-sm leading-relaxed text-[var(--muted-foreground)]">
+      <p className="text-sm leading-relaxed text-muted-foreground">
         {text(
           'Learning data moves as a complete feature bundle. Preview includes related sources and conversations. Choose a destination with no existing data for these features.',
           '学习数据按功能整体迁移，预览会列出关联资料和对话。目标工作区中对应功能应为空，以免覆盖已有学习记录。'
         )}
       </p>
       {selected.some(key => key.startsWith('historical_')) ? (
-        <p className="text-sm text-[var(--muted-foreground)]">
+        <p className="text-sm text-muted-foreground">
           {text(
             'Historical data is retained as an archive inside the destination workspace. It is not automatically merged into current learning records.',
             '历史数据将作为档案保存在目标工作区内，不会自动合并到当前学习记录。'
@@ -220,7 +220,7 @@ export default function DataMigrationSettingsSection() {
             <select
               value={source}
               onChange={event => setSource(event.target.value)}
-              className="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] p-2"
+              className="w-full rounded-control border border-border bg-canvas p-2"
             >
               {options}
             </select>
@@ -230,13 +230,13 @@ export default function DataMigrationSettingsSection() {
             <select
               value={target}
               onChange={event => setTarget(event.target.value)}
-              className="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] p-2"
+              className="w-full rounded-control border border-border bg-canvas p-2"
             >
               {options}
             </select>
           </label>
         </div>
-        <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)]">
+        <div className="divide-y divide-border rounded-card border border-border">
           {!discovery ? (
             <p className="p-4 text-sm" aria-busy="true">
               {text('Searching stored data…', '正在查找已有数据…')}
@@ -258,15 +258,15 @@ export default function DataMigrationSettingsSection() {
                   }
                 />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium">{label(row.feature)}</span>
-                  <span className="block text-xs text-[var(--muted-foreground)]">
+                  <span className="block text-sm font-label">{label(row.feature)}</span>
+                  <span className="block text-xs text-muted-foreground">
                     {row.sessions !== undefined
                       ? `${row.sessions} ${text('conversations', '个对话')} · `
                       : ''}
                     {row.files} {text('files', '个文件')} · {(row.bytes / 1024 / 1024).toFixed(1)}{' '}
                     MB
                   </span>
-                  <span className="mt-1 block break-all text-[11px] text-[var(--muted-foreground)]">
+                  <span className="mt-1 block break-all text-size-micro text-muted-foreground">
                     {row.error || row.path}
                   </span>
                 </span>
@@ -275,11 +275,11 @@ export default function DataMigrationSettingsSection() {
           )}
         </div>
         {discovery?.historical.length ? (
-          <details className="rounded-lg border border-[var(--border)] p-3 text-sm">
+          <details className="rounded-card border border-border p-3 text-sm">
             <summary>
               {text('Additional historical data', '其他历史数据')} ({discovery.historical.length})
             </summary>
-            <p className="my-2 text-xs text-[var(--muted-foreground)]">
+            <p className="my-2 text-xs text-muted-foreground">
               {text(
                 'Historical archives can be included in exports for recovery and inspection.',
                 '可在导出中包含这些历史目录，便于检查和恢复。'
@@ -304,7 +304,7 @@ export default function DataMigrationSettingsSection() {
           <button
             disabled={!selected.length}
             onClick={() => void run('preview')}
-            className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-sm disabled:opacity-40"
+            className="inline-flex items-center gap-2 rounded-control border border-border px-3 py-2 text-sm disabled:opacity-40"
           >
             <RefreshCw size={14} />
             {text('Preview migration', '预览迁移')}
@@ -312,14 +312,14 @@ export default function DataMigrationSettingsSection() {
           <button
             disabled={!selected.length}
             onClick={() => void run('export')}
-            className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-sm disabled:opacity-40"
+            className="inline-flex items-center gap-2 rounded-control border border-border px-3 py-2 text-sm disabled:opacity-40"
           >
             <Download size={14} />
             {text('Export selected data', '导出所选数据')}
           </button>
         </div>
         {preview ? (
-          <div className="space-y-3 rounded-xl border border-[var(--border)] p-4">
+          <div className="space-y-3 rounded-card border border-border p-card">
             <p className="text-sm">
               {preview.sessions} {text('conversations', '个对话')} · {preview.files}{' '}
               {text('files', '个文件')} · {(preview.bytes / 1024 / 1024).toFixed(1)} MB
@@ -328,7 +328,7 @@ export default function DataMigrationSettingsSection() {
               {text('Included features', '包含功能')}: {preview.features.map(label).join('、')}
             </p>
             {preview.dependencies.length ? (
-              <p className="text-xs text-[var(--muted-foreground)]">
+              <p className="text-xs text-muted-foreground">
                 {text(
                   'Related source data included to preserve references',
                   '为保留引用，额外包含关联来源数据'
@@ -337,14 +337,14 @@ export default function DataMigrationSettingsSection() {
               </p>
             ) : null}
             {preview.blockers.map((reason, i) => (
-              <p key={i} className="text-sm text-[var(--destructive)]">
+              <p key={i} className="text-sm text-destructive">
                 {reason}
               </p>
             ))}
             <button
               disabled={preview.blockers.length > 0}
               onClick={() => void run('migrate')}
-              className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] px-3 py-2 text-sm text-[var(--primary-foreground)] disabled:opacity-40"
+              className="inline-flex items-center gap-2 rounded-control bg-primary px-3 py-2 text-sm text-primary-foreground disabled:opacity-40"
             >
               <FolderInput size={14} />
               {text('Migrate these data', '迁移以上数据')}
@@ -361,26 +361,26 @@ export default function DataMigrationSettingsSection() {
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="text-sm text-[var(--destructive)]">
+        <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       ) : null}
       {operations.length ? (
         <div className="space-y-3">
-          <h3 className="text-sm font-medium">{text('Recent operations', '最近操作')}</h3>
+          <h3 className="text-sm font-label">{text('Recent operations', '最近操作')}</h3>
           {operations.slice(0, 10).map(row => (
             <div
               key={row.id}
-              className="space-y-1 rounded-lg border border-[var(--border)] p-3 text-xs"
+              className="space-y-1 rounded-card border border-border p-3 text-xs"
             >
               <p>
                 {statusLabel(row.status)} · {new Date(row.created_at).toLocaleString()}
               </p>
-              {row.error ? <p className="text-[var(--destructive)]">{row.error}</p> : null}
+              {row.error ? <p className="text-destructive">{row.error}</p> : null}
               {row.download_url ? (
                 <a
                   href={apiUrl(row.download_url)}
-                  className="inline-flex items-center gap-1 text-[var(--primary)]"
+                  className="inline-flex items-center gap-1 text-brand-text"
                 >
                   <Download size={12} />
                   {text('Download archive', '下载备份')}
@@ -390,13 +390,13 @@ export default function DataMigrationSettingsSection() {
                 <button
                   disabled={busy}
                   onClick={() => void recover(row.id)}
-                  className="rounded border border-[var(--border)] px-2 py-1"
+                  className="rounded-control border border-border px-2 py-1"
                 >
                   {text('Recover migration', '恢复迁移')}
                 </button>
               ) : null}
               {row.recovery_path ? (
-                <p className="break-all text-[var(--muted-foreground)]">
+                <p className="break-all text-muted-foreground">
                   {text('Recovery copy', '恢复副本')}: {row.recovery_path}
                 </p>
               ) : null}

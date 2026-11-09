@@ -38,7 +38,7 @@ export function TextField({
 
   return (
     <label htmlFor={id} className="block text-sm">
-      <span className="mb-1 block font-medium text-[var(--foreground)]">{label}</span>
+      <span className="mb-1 block font-label text-foreground">{label}</span>
       {multiline ? (
         <Input.TextArea
           id={id}
@@ -79,7 +79,7 @@ export function SelectField<T extends string>({
   const id = useId();
   return (
     <label htmlFor={id} className="block text-sm">
-      <span className="mb-1 block font-medium text-[var(--foreground)]">{label}</span>
+      <span className="mb-1 block font-label text-foreground">{label}</span>
       <Select
         id={id}
         value={value ?? undefined}

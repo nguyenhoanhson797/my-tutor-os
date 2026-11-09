@@ -112,8 +112,8 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
   if (status === "missing") {
     return (
       <div className="mx-auto max-w-3xl space-y-4 py-12 text-center">
-        <h1 className="text-2xl font-semibold text-foreground">{t("This course is not available.")}</h1>
-        <Link href="/discover" className="text-primary hover:underline">
+        <h1 className="text-2xl font-strong text-foreground">{t("This course is not available.")}</h1>
+        <Link href="/discover" className="text-brand-text hover:underline">
           {t("Back to Discover")}
         </Link>
       </div>
@@ -123,7 +123,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
   if (status === "error") {
     return (
       <div className="mx-auto max-w-3xl space-y-4 py-12 text-center">
-        <h1 className="text-2xl font-semibold text-foreground">{t("This course could not be loaded.")}</h1>
+        <h1 className="text-2xl font-strong text-foreground">{t("This course could not be loaded.")}</h1>
         <p className="text-sm text-muted-foreground">
           {t("The course service is temporarily unavailable. Try again in a moment.")}
         </p>
@@ -131,7 +131,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
           <Button type="primary" onClick={() => setAttempt(value => value + 1)}>
             {t("Retry")}
           </Button>
-          <Link href="/discover" className="text-primary hover:underline">
+          <Link href="/discover" className="text-brand-text hover:underline">
             {t("Back to Discover")}
           </Link>
         </div>
@@ -157,7 +157,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
           {listing.topic ? <span className="text-sm text-muted-foreground">{listing.topic}</span> : null}
           {listing.level ? <span className="text-sm text-muted-foreground">{t(levelLabel(listing.level))}</span> : null}
         </div>
-        <h1 className="text-[32px] font-extrabold leading-tight tracking-tight text-foreground">{listing.title}</h1>
+        <h1 className="text-heading-1 text-foreground">{listing.title}</h1>
         {listing.description ? (
           <p className="max-w-2xl text-base leading-7 text-muted-foreground">{listing.description}</p>
         ) : null}
@@ -167,11 +167,11 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
               <UserRound size={14} aria-hidden="true" />
             </span>
             {listing.creator?.id ? (
-              <Link href={creatorPath(listing.creator.id)} className="font-semibold text-foreground hover:text-primary">
+              <Link href={creatorPath(listing.creator.id)} className="font-strong text-foreground hover:text-brand-text">
                 {creatorName}
               </Link>
             ) : (
-              <span className="font-semibold text-foreground">{creatorName}</span>
+              <span className="font-strong text-foreground">{creatorName}</span>
             )}
           </span>
           {listing.rating_avg !== null && listing.rating_count > 0 ? (
@@ -181,7 +181,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
                 allowHalf
                 value={listing.rating_avg}
                 className="!text-sm"
-                style={{ color: "var(--warning-foreground)" }}
+                style={{ color: "var(--color-star)" }}
                 aria-hidden="true"
               />
               <span>{listing.rating_avg.toFixed(1)}</span>
@@ -250,7 +250,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
           </p>
         ) : null}
         </div>
-        <div className="order-first overflow-hidden rounded-xl border border-border bg-secondary md:order-none">
+        <div className="order-first overflow-hidden rounded-card border border-border bg-secondary md:order-none">
           <div className="aspect-[16/9] w-full">
             {listing.cover_url ? (
               // eslint-disable-next-line @next/next/no-img-element -- public catalog cover URLs are outside the image optimizer allowlist
@@ -268,7 +268,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
       </header>
 
       <section aria-labelledby="market-syllabus-heading" className="space-y-3">
-        <h2 id="market-syllabus-heading" className="text-lg font-bold text-foreground">
+        <h2 id="market-syllabus-heading" className="text-lg font-heading text-foreground">
           {t("Syllabus")}
         </h2>
         {release ? (
@@ -279,7 +279,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
                 className="overflow-hidden rounded-card border border-border bg-card shadow-card"
               >
                 <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-                  <h3 className="text-sm font-semibold text-foreground">{module.title}</h3>
+                  <h3 className="text-sm font-strong text-foreground">{module.title}</h3>
                   <span className="text-xs text-muted-foreground">
                     {countText(module.lessons.length, "{{count}} lesson", "{{count}} lessons")}
                   </span>
@@ -287,7 +287,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
                 <ol className="divide-y divide-border">
                   {module.lessons.map((lesson, index) => (
                     <li key={lesson.id} className="flex items-center gap-3 px-4 py-2.5">
-                      <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-secondary text-[11px] font-semibold text-muted-foreground">
+                      <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-secondary text-size-micro font-strong text-muted-foreground">
                         {index + 1}
                       </span>
                       <span className="text-sm text-foreground">{lesson.title}</span>
@@ -305,7 +305,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
       </section>
 
       <section aria-labelledby="market-reviews-heading" className="space-y-3">
-        <h2 id="market-reviews-heading" className="text-lg font-bold text-foreground">
+        <h2 id="market-reviews-heading" className="text-lg font-heading text-foreground">
           {t("Reviews")}
         </h2>
         {!signedIn ? (
@@ -333,8 +333,8 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
         ) : reviews.length ? (
           <ul className="space-y-3">
             {reviews.map(review => (
-              <li key={review.id} className="rounded-xl border border-border bg-card p-4">
-                <p className="text-sm font-medium text-foreground">
+              <li key={review.id} className="rounded-card border border-border bg-card p-card">
+                <p className="text-sm font-label text-foreground">
                   {t("{{rating}} out of 5", { rating: review.rating })}
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">{review.text}</p>
@@ -364,22 +364,22 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
       </div>
 
       <aside className="space-y-4">
-        <section className="rounded-card border border-border bg-card p-4 shadow-card">
-          <h2 className="text-sm font-semibold text-foreground">{t("Course at a glance")}</h2>
+        <section className="rounded-card border border-border bg-card p-card shadow-card">
+          <h2 className="text-sm font-strong text-foreground">{t("Course at a glance")}</h2>
           <dl className="mt-3 space-y-2.5 text-sm">
             <div className="flex items-center justify-between gap-3">
               <dt className="flex items-center gap-2 text-muted-foreground">
                 <Layers size={15} aria-hidden="true" />
                 {t("Modules")}
               </dt>
-              <dd className="font-medium text-foreground">{listing.module_count}</dd>
+              <dd className="font-label text-foreground">{listing.module_count}</dd>
             </div>
             <div className="flex items-center justify-between gap-3">
               <dt className="flex items-center gap-2 text-muted-foreground">
                 <BookOpen size={15} aria-hidden="true" />
                 {t("Lessons")}
               </dt>
-              <dd className="font-medium text-foreground">{listing.lesson_count}</dd>
+              <dd className="font-label text-foreground">{listing.lesson_count}</dd>
             </div>
             {listing.duration_minutes ? (
               <div className="flex items-center justify-between gap-3">
@@ -387,7 +387,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
                   <Clock size={15} aria-hidden="true" />
                   {t("Duration")}
                 </dt>
-                <dd className="font-medium text-foreground">
+                <dd className="font-label text-foreground">
                   {t("{{count}} min", { count: listing.duration_minutes })}
                 </dd>
               </div>
@@ -395,24 +395,24 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
             {listing.level ? (
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted-foreground">{t("Level")}</dt>
-                <dd className="font-medium text-foreground">{t(levelLabel(listing.level))}</dd>
+                <dd className="font-label text-foreground">{t(levelLabel(listing.level))}</dd>
               </div>
             ) : null}
           </dl>
         </section>
 
-        <section className="rounded-card border border-border bg-card p-4 shadow-card">
-          <h2 className="text-sm font-semibold text-foreground">{t("Creator")}</h2>
+        <section className="rounded-card border border-border bg-card p-card shadow-card">
+          <h2 className="text-sm font-strong text-foreground">{t("Creator")}</h2>
           <div className="mt-3 flex items-center gap-2.5">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary text-sm font-semibold uppercase text-muted-foreground">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary text-sm font-strong uppercase text-muted-foreground">
               {creatorName.slice(0, 1)}
             </span>
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-foreground">{creatorName}</p>
+              <p className="truncate text-sm font-strong text-foreground">{creatorName}</p>
               {listing.creator?.id ? (
                 <Link
                   href={creatorPath(listing.creator.id)}
-                  className="text-xs font-medium text-primary hover:underline"
+                  className="text-xs font-label text-brand-text hover:underline"
                 >
                   {t("View creator")}
                 </Link>
@@ -421,8 +421,8 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
           </div>
         </section>
 
-        <section className="rounded-card border border-border bg-[var(--color-surface-subtle)] p-4">
-          <p className="text-sm font-semibold text-foreground">{t("No payment required")}</p>
+        <section className="rounded-card border border-border bg-surface-subtle p-card">
+          <p className="text-sm font-strong text-foreground">{t("No payment required")}</p>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
             {t("Enroll and start learning right away.")}
           </p>

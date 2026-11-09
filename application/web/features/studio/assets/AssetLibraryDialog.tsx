@@ -69,7 +69,7 @@ export function AssetLibraryDialog({
       ]}
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-[var(--muted-foreground)]">
+        <p className="text-sm text-muted-foreground">
           {t("Files you uploaded. Attach them to any course you edit.")}
         </p>
         <UploadAssetButton
@@ -108,9 +108,9 @@ export function AssetLibraryDialog({
                     onSelect(asset);
                     onCancel();
                   }}
-                  className="w-full rounded-lg border border-[var(--border)] p-2 text-left disabled:cursor-not-allowed disabled:opacity-60"
+                  className="w-full rounded-control border border-border p-2 text-left disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <div className="mb-2 flex h-20 items-center justify-center overflow-hidden rounded bg-[var(--surface-tint)]">
+                  <div className="mb-2 flex h-20 items-center justify-center overflow-hidden rounded-control bg-surface-subtle">
                     {asset.mime_type.startsWith("image/") && approved && asset.url ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={asset.url} alt="" className="h-full w-full object-cover" />
@@ -120,7 +120,7 @@ export function AssetLibraryDialog({
                       <FileText className="h-6 w-6" aria-hidden="true" />
                     )}
                   </div>
-                  <span className="block truncate text-xs text-[var(--muted-foreground)]">
+                  <span className="block truncate text-xs text-muted-foreground">
                     {assetKind(asset.mime_type, key => t(key))}
                   </span>
                   <Tag

@@ -121,15 +121,15 @@ export default function SettingsOverview() {
           <Link
             key={item.href}
             href={item.href}
-            className="group flex items-center justify-between gap-5 border-b border-[var(--border)]/50 py-4 last:border-0 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
+            className="group flex items-center justify-between gap-5 border-b border-border/50 py-4 last:border-0 rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
           >
             <div>
-              <div className="text-[14px] font-medium">{item.title}</div>
-              <p className="mt-1 text-[13px] leading-relaxed text-[var(--muted-foreground)]">
+              <div className="text-size-sm font-label">{item.title}</div>
+              <p className="mt-1 text-size-compact leading-relaxed text-muted-foreground">
                 {item.description}
               </p>
             </div>
-            <ArrowRight size={17} className="shrink-0 text-[var(--muted-foreground)]" />
+            <ArrowRight size={17} className="shrink-0 text-muted-foreground" />
           </Link>
         ))}
       </SettingSection>}
@@ -142,12 +142,12 @@ export default function SettingsOverview() {
           { href: "/settings/search", title: t("Web search"), description: t("Connect a search service to find information on the web.") },
           { href: "/settings/task-models", title: t("Background task models"), description: t("Choose models for automatic tasks such as titles and suggestions.") },
         ].map(item => (
-          <Link key={item.href} href={item.href} className="flex items-center justify-between gap-5 border-b border-[var(--border)]/50 py-4 last:border-0 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
+          <Link key={item.href} href={item.href} className="flex items-center justify-between gap-5 border-b border-border/50 py-4 last:border-0 rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
             <div>
-              <div className="text-[14px] font-medium">{item.title}</div>
-              <p className="mt-1 text-[13px] text-[var(--muted-foreground)]">{item.description}</p>
+              <div className="text-size-sm font-label">{item.title}</div>
+              <p className="mt-1 text-size-compact text-muted-foreground">{item.description}</p>
             </div>
-            <ArrowRight size={17} className="shrink-0 text-[var(--muted-foreground)]" />
+            <ArrowRight size={17} className="shrink-0 text-muted-foreground" />
           </Link>
         ))}
       </SettingSection>}

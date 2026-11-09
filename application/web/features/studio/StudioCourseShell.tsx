@@ -162,7 +162,7 @@ function StudioDraftShell({
             <li key={`${issue.code}-${issue.path}-${index}`}>
               <Link
                 href={issueHref(courseId, issue, draft.content)}
-                className="text-[var(--primary)] underline underline-offset-2"
+                className="text-brand-text underline underline-offset-2"
                 onClick={clearIssues}
               >
                 {issue.message}

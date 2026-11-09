@@ -123,7 +123,7 @@ export function Grid({ columns = 1, gap = 4, className, ...props }: GridProps) {
 }
 
 const TEXT_SIZE = {
-  micro: "text-[length:var(--text-micro)] leading-[var(--text-micro-line)]",
+  micro: "text-micro",
   caption: "text-caption",
   xs: "text-xs",
   sm: "text-sm",
@@ -139,7 +139,7 @@ const TEXT_TONE = {
   muted: "text-muted-foreground",
   subtle: "text-[color:var(--color-text-subtle)]",
   inverse: "text-[color:var(--color-text-inverse)]",
-  brand: "text-primary",
+  brand: "text-brand-text",
   success: "text-success",
   warning: "text-warning",
   danger: "text-destructive",
@@ -147,10 +147,10 @@ const TEXT_TONE = {
 
 const TEXT_WEIGHT = {
   regular: "font-normal",
-  medium: "font-medium",
-  semibold: "font-semibold",
-  bold: "font-bold",
-  extrabold: "font-extrabold",
+  medium: "font-label",
+  semibold: "font-strong",
+  bold: "font-heading",
+  extrabold: "font-heading",
 } as const;
 
 export interface TextProps extends ComponentPropsWithoutRef<"p"> {
@@ -186,12 +186,12 @@ export function Text({
 }
 
 const HEADING_SIZE = {
-  "4xl": "text-4xl font-extrabold tracking-[-0.025em]",
-  "3xl": "text-3xl font-extrabold tracking-[-0.02em]",
-  "2xl": "text-2xl font-bold tracking-[-0.015em]",
-  xl: "text-xl font-bold tracking-[-0.01em]",
-  lg: "text-lg font-semibold",
-  base: "text-base font-semibold",
+  "4xl": "text-display",
+  "3xl": "text-heading-1",
+  "2xl": "text-heading-2",
+  xl: "text-heading-3",
+  lg: "text-heading-4",
+  base: "text-base font-strong",
 } as const;
 
 export interface HeadingProps
@@ -248,7 +248,7 @@ export function Surface({
   variant = "card",
   border = false,
   shadow = "none",
-  radius = "xl",
+  radius = "card",
   padding,
   className,
   ...props
@@ -257,7 +257,7 @@ export function Surface({
     <Tag
       className={cn(
         SURFACE[variant],
-        border && "border border-border",
+        border && "border-panel",
         shadow === "card" && "shadow-card",
         shadow === "raised" && "shadow-raised",
         radius !== "none" && RADIUS[radius],

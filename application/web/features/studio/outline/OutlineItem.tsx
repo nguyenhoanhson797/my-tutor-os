@@ -113,8 +113,8 @@ export function OutlineItem({
   }
 
   return (
-    <li ref={setModuleRef} className="rounded-lg">
-      <div className="group flex items-center gap-1 rounded-lg px-1 py-1.5 hover:bg-[var(--surface-tint)]">
+    <li ref={setModuleRef} className="rounded-control">
+      <div className="group flex items-center gap-1 rounded-control px-1 py-1.5 hover:bg-surface-subtle">
         <button
           type="button"
           {...moduleAttributes}
@@ -122,7 +122,7 @@ export function OutlineItem({
           aria-label={t("Move module {{title}}", { title: module.title })}
           aria-pressed={grabbed}
           onKeyDown={onHandleKeyDown}
-          className="cursor-grab rounded p-1 text-[var(--muted-foreground)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)] active:cursor-grabbing"
+          className="cursor-grab rounded-control p-1 text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing"
         >
           <GripVertical className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -135,7 +135,7 @@ export function OutlineItem({
               : t("Collapse {{title}}", { title: module.title })
           }
           aria-expanded={!collapsed}
-          className="rounded p-1 text-[var(--muted-foreground)]"
+          className="rounded-control p-1 text-muted-foreground"
         >
           {collapsed ? (
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -143,7 +143,7 @@ export function OutlineItem({
             <ChevronDown className="h-4 w-4" aria-hidden="true" />
           )}
         </button>
-        <Folder className="h-4 w-4 shrink-0 text-[var(--muted-foreground)]" aria-hidden="true" />
+        <Folder className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           {editing ? (
             <input
@@ -160,7 +160,7 @@ export function OutlineItem({
                   setEditing(false);
                 }
               }}
-              className="w-full rounded border border-[var(--border)] bg-[var(--card)] px-1.5 py-0.5 text-sm font-semibold"
+              className="w-full rounded-control border border-border bg-card px-1.5 py-0.5 text-sm font-strong"
             />
           ) : (
             <button
@@ -169,13 +169,13 @@ export function OutlineItem({
                 setTitle(module.title);
                 setEditing(true);
               }}
-              className="block w-full truncate text-left text-sm font-semibold text-[var(--foreground)]"
+              className="block w-full truncate text-left text-sm font-strong text-foreground"
             >
               {module.title}
             </button>
           )}
           {!editing ? (
-            <p className="text-xs leading-snug text-[var(--muted-foreground)]">{summaryText}</p>
+            <p className="text-xs leading-snug text-muted-foreground">{summaryText}</p>
           ) : null}
           <span role="status" aria-live="polite" className="sr-only">
             {announcement}
@@ -207,7 +207,7 @@ export function OutlineItem({
         </Popconfirm>
       </div>
       {!collapsed ? (
-        <ol className="ml-6 mt-1 space-y-0.5 border-l border-[var(--border)] pl-2">
+        <ol className="ml-6 mt-1 space-y-0.5 border-l border-border pl-2">
           {module.lessons.map((lesson, index) => (
             <LessonItem
               key={lesson.id}
@@ -330,8 +330,8 @@ function LessonItem({
   return (
     <li ref={setLessonRef}>
       <div
-        className={`group flex items-center gap-1 rounded-lg px-1 py-1 ${
-          selected ? "bg-[var(--accent)]" : "hover:bg-[var(--surface-tint)]"
+        className={`group flex items-center gap-1 rounded-control px-1 py-1 ${
+          selected ? "bg-accent" : "hover:bg-surface-subtle"
         }`}
       >
         <button
@@ -341,16 +341,16 @@ function LessonItem({
           aria-label={t("Move lesson {{title}}", { title: lesson.title })}
           aria-pressed={grabbed}
           onKeyDown={onHandleKeyDown}
-          className="cursor-grab rounded p-0.5 text-[var(--muted-foreground)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)] active:cursor-grabbing"
+          className="cursor-grab rounded-control p-0.5 text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing"
         >
           <GripVertical className="h-4 w-4" aria-hidden="true" />
         </button>
         {assessment ? (
-          <span role="img" aria-label={t("Assessment")} className="text-[var(--accent-teal)]">
+          <span role="img" aria-label={t("Assessment")} className="text-teal">
             <ListChecks className="h-4 w-4" aria-hidden="true" />
           </span>
         ) : (
-          <span className="text-xs text-[var(--muted-foreground)]" aria-hidden="true">
+          <span className="text-xs text-muted-foreground" aria-hidden="true">
             {index + 1}
           </span>
         )}
@@ -370,7 +370,7 @@ function LessonItem({
                   setEditing(false);
                 }
               }}
-              className="w-full rounded border border-[var(--border)] bg-[var(--card)] px-1.5 py-0.5 text-sm"
+              className="w-full rounded-control border border-border bg-card px-1.5 py-0.5 text-sm"
             />
           ) : (
             <button
@@ -381,14 +381,14 @@ function LessonItem({
                 setEditing(true);
               }}
               className={`block w-full truncate text-left text-sm ${
-                selected ? "font-medium text-[var(--primary)]" : "text-[var(--foreground)]"
+                selected ? "font-label text-brand-soft-foreground" : "text-foreground"
               }`}
             >
               {lesson.title}
             </button>
           )}
           {assessment && !editing ? (
-            <span className="block text-xs text-[var(--accent-teal)]">{t("Assessment")}</span>
+            <span className="block text-xs text-muted-foreground">{t("Assessment")}</span>
           ) : null}
           <span role="status" aria-live="polite" className="sr-only">
             {announcement}

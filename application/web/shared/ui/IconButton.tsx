@@ -2,7 +2,7 @@
 
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Tooltip } from "./Tooltip";
-import { cn } from "./styles";
+import { iconButtonClass, type IconButtonClassSize } from "./control-class";
 
 export interface IconButtonProps extends Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
@@ -10,15 +10,9 @@ export interface IconButtonProps extends Omit<
 > {
   label: string;
   icon: ReactNode;
-  size?: "sm" | "md" | "lg";
+  size?: IconButtonClassSize;
   tooltipSide?: "top" | "right" | "bottom" | "left";
 }
-
-const sizes = {
-  sm: "h-8 w-8 rounded-lg",
-  md: "h-10 w-10 rounded-xl",
-  lg: "h-12 w-12 rounded-xl",
-};
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
   function IconButton(
@@ -39,13 +33,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
           ref={ref}
           type={type}
           aria-label={label}
-          className={cn(
-            "inline-flex shrink-0 items-center justify-center text-muted-foreground transition-colors duration-[var(--motion-fast)] hover:bg-muted hover:text-foreground",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-            "disabled:pointer-events-none disabled:opacity-45",
-            sizes[size],
-            className,
-          )}
+          className={iconButtonClass(size, className)}
           {...props}
         >
           {icon}

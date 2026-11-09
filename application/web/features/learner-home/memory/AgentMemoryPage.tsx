@@ -16,6 +16,7 @@ import {
   SettingsSection,
   Stack,
   Text,
+  fieldClass,
 } from "@/shared/ui";
 import { Input, Switch } from "@/shared/ui/antd";
 
@@ -53,7 +54,7 @@ type Load =
   | { status: "ready" };
 
 const CONTROL_CLASS =
-  "min-h-10 w-full rounded-control border border-border bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  fieldClass("md", "bg-card");
 
 function errorText(cause: unknown, fallback: string): string {
   return cause instanceof Error && cause.message ? cause.message : fallback;
@@ -276,8 +277,8 @@ export function AgentMemoryPage() {
       <main className="mx-auto w-full max-w-3xl px-4 py-6 lg:px-6">
         {header}
         <div role="status" aria-label={t("Loading…")} className="grid gap-3">
-          <div aria-hidden="true" className="h-24 animate-pulse rounded-xl bg-muted" />
-          <div aria-hidden="true" className="h-24 animate-pulse rounded-xl bg-muted" />
+          <div aria-hidden="true" className="h-24 animate-pulse rounded-card bg-muted" />
+          <div aria-hidden="true" className="h-24 animate-pulse rounded-card bg-muted" />
         </div>
       </main>
     );
@@ -349,7 +350,7 @@ export function AgentMemoryPage() {
             action={
               <Link
                 href="/learn/today"
-                className="text-sm font-semibold text-primary underline underline-offset-4 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="text-sm font-strong text-brand-text underline underline-offset-4 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {t("Tell your agent about yourself")}
               </Link>

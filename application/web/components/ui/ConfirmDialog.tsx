@@ -54,7 +54,7 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay)] px-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay px-4"
       role="alertdialog"
       aria-modal="true"
       aria-label={title}
@@ -64,17 +64,17 @@ export function ConfirmDialog({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-xl"
+        className="w-full max-w-sm rounded-panel border border-border bg-card p-panel shadow-popover"
       >
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-[var(--foreground)]">
+          <h2 className="text-base font-strong text-foreground">
             {title}
           </h2>
           <button
             type="button"
             onClick={onCancel}
             disabled={busy}
-            className="rounded-md p-1 text-[var(--muted-foreground)] hover:bg-[var(--background)] hover:text-[var(--foreground)] disabled:opacity-40"
+            className="rounded-control p-1 text-muted-foreground hover:bg-canvas hover:text-foreground disabled:opacity-40"
             aria-label={t("Close")}
           >
             <X size={16} />
@@ -82,7 +82,7 @@ export function ConfirmDialog({
         </div>
 
         {children && (
-          <div className="mb-4 text-sm text-[var(--muted-foreground)]">
+          <div className="mb-4 text-sm text-muted-foreground">
             {children}
           </div>
         )}
@@ -93,7 +93,7 @@ export function ConfirmDialog({
             onClick={onCancel}
             disabled={busy}
             autoFocus
-            className="rounded-lg px-3 py-1.5 text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] disabled:opacity-40"
+            className="rounded-control px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground disabled:opacity-40"
           >
             {resolvedCancelLabel}
           </button>
@@ -101,10 +101,10 @@ export function ConfirmDialog({
             type="button"
             onClick={onConfirm}
             disabled={busy}
-            className={`rounded-lg px-3 py-1.5 text-sm font-medium disabled:opacity-40 transition-colors ${
+            className={`rounded-control px-3 py-1.5 text-sm font-label disabled:opacity-40 transition-colors ${
               tone === "danger"
-                ? "bg-red-600 text-white hover:bg-red-700"
-                : "bg-[var(--foreground)] text-[var(--background)] hover:opacity-90"
+                ? "bg-destructive text-destructive-foreground hover:brightness-95"
+                : "bg-ink text-ink-foreground hover:opacity-90"
             }`}
           >
             {busy ? (busyLabel ?? confirmLabel) : confirmLabel}

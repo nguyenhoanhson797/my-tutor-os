@@ -87,10 +87,10 @@ export function StudioList({ agentAvailable = false }: StudioListProps) {
     <section className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-[var(--foreground)] sm:text-3xl">
+          <h1 className="text-2xl font-strong text-foreground sm:text-3xl">
             {t("Studio")}
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-[var(--muted-foreground)]">
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
             {t("Build a course, check every block, and publish a release your learners can rely on.")}
           </p>
         </div>
@@ -139,14 +139,14 @@ export function StudioList({ agentAvailable = false }: StudioListProps) {
             <Link
               key={course.id}
               href={`/create/courses/${course.id}/builder`}
-              className="group rounded-card border border-border bg-card p-4 shadow-card transition hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="group rounded-card border border-border bg-card p-card shadow-card transition hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <div className="flex items-start gap-3">
                 <IconChip tone="info" size="sm">
                   <BookOpen size={16} aria-hidden="true" />
                 </IconChip>
                 <div className="min-w-0 flex-1">
-                  <h2 className="truncate text-base font-semibold text-foreground">
+                  <h2 className="truncate text-base font-strong text-foreground">
                     {course.title}
                   </h2>
                   <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">

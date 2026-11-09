@@ -88,25 +88,25 @@ export function FeaturedCarousel({
       aria-roledescription="carousel"
       className="relative overflow-hidden rounded-card border border-border bg-gradient-hero"
     >
-      <div className="grid min-h-[220px] md:h-[240px] md:grid-cols-[minmax(0,1fr)_42%]">
+      <div className="grid min-h-[220px] md:min-h-[240px] md:grid-cols-[minmax(0,1fr)_42%]">
         <div className="flex min-w-0 flex-col justify-center px-6 py-5 sm:px-8">
-          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-primary">
+          <p className="text-size-micro font-heading uppercase tracking-[0.12em] text-hero-accent">
             {t(active.eyebrow)}
           </p>
-          <h2 className="mt-2 max-w-2xl text-[30px] font-extrabold leading-9 tracking-tight text-foreground sm:text-[40px] sm:leading-[44px]">
+          <h2 className="mt-2 max-w-2xl text-heading-1 text-hero-foreground sm:text-display">
             {listing.title}
           </h2>
           {listing.description ? (
-            <p className="mt-2 max-w-xl line-clamp-2 text-sm leading-6 text-muted-foreground">
+            <p className="mt-2 max-w-xl line-clamp-2 text-sm leading-6 text-hero-muted-foreground">
               {listing.description}
             </p>
           ) : listing.creator?.display_name ? (
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-2 text-sm text-hero-muted-foreground">
               {t("Created by {{name}}", { name: listing.creator.display_name })}
             </p>
           ) : null}
 
-          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-hero-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <Layers size={14} aria-hidden="true" />
               {t("{{count}} modules", { count: listing.module_count })}
@@ -124,14 +124,14 @@ export function FeaturedCarousel({
               </span>
             ) : null}
             {listing.rating_avg !== null && listing.rating_count > 0 ? (
-              <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+              <span className="inline-flex items-center gap-1.5 font-label text-hero-foreground">
                 <Star
                   size={14}
                   aria-hidden="true"
                   className="fill-[color:var(--color-star)] text-[color:var(--color-star)]"
                 />
                 {listing.rating_avg.toFixed(1)}
-                <span className="font-normal text-muted-foreground">
+                <span className="font-normal text-hero-muted-foreground">
                   ({formatCount(listing.rating_count)})
                 </span>
               </span>
@@ -154,7 +154,7 @@ export function FeaturedCarousel({
           />
           <Badge
             tone="info"
-            className="absolute right-5 top-5 border border-white/60 bg-white/85 text-info-foreground shadow-sm backdrop-blur"
+            className="absolute right-5 top-5 border border-surface/60 bg-surface/85 text-info shadow-card backdrop-blur"
           >
             {t("Featured")}
           </Badge>
@@ -179,7 +179,7 @@ export function FeaturedCarousel({
             type="button"
             aria-label={t("Previous featured course")}
             onClick={() => step(-1)}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card/90 text-foreground shadow-sm backdrop-blur hover:bg-card"
+            className="inline-flex h-control-sm w-control-sm items-center justify-center rounded-full border border-border bg-card/90 text-foreground shadow-card backdrop-blur hover:bg-card"
           >
             <ChevronLeft size={16} aria-hidden="true" />
           </button>
@@ -187,7 +187,7 @@ export function FeaturedCarousel({
             type="button"
             aria-label={t("Next featured course")}
             onClick={() => step(1)}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card/90 text-foreground shadow-sm backdrop-blur hover:bg-card"
+            className="inline-flex h-control-sm w-control-sm items-center justify-center rounded-full border border-border bg-card/90 text-foreground shadow-card backdrop-blur hover:bg-card"
           >
             <ChevronRight size={16} aria-hidden="true" />
           </button>

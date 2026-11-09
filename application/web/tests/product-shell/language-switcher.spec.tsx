@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { AppShellProvider, useAppShell } from "@/context/AppShellContext";
 import { LANGUAGE_STORAGE_KEY } from "@/context/app-shell-storage";
-import { AvatarMenu } from "@/features/app-shell/AvatarMenu";
+import { AccountMenu } from "@/features/app-shell/AccountMenu";
 import { LANGUAGE_NATIVE_NAMES } from "@/i18n/languages";
 import { apiFetch } from "@/lib/api";
 
@@ -16,13 +16,13 @@ vi.mock("@/lib/api", () => ({
   apiUrl: (path: string) => path,
 }));
 
-// The product shell wires the avatar menu to the app-shell language setter, as ProductAppShell does.
+// The product shell wires the account menu to the app-shell language setter, as ProductAppShell does.
 function SwitcherHarness() {
   const { language, setLanguage } = useAppShell();
   return (
     <>
       <output data-testid="language">{language}</output>
-      <AvatarMenu
+      <AccountMenu
         name="Ada Learner"
         onSignOut={() => {}}
         language={language}
@@ -30,6 +30,14 @@ function SwitcherHarness() {
       />
     </>
   );
+}
+
+// The languages live in a submenu of the Account menu, so open both.
+async function openLanguages() {
+  fireEvent.click(screen.getByRole("button", { name: "Account" }));
+  // antd labels the submenu arrow, so the title reads "Languageright".
+  fireEvent.click(await screen.findByRole("menuitem", { name: /^Language/ }));
+  await screen.findByRole("menuitem", { name: "English" });
 }
 
 beforeEach(() => {
@@ -45,7 +53,7 @@ afterEach(() => {
 it("lists each language in its own name, in switcher order", async () => {
   render(<AppShellProvider><SwitcherHarness /></AppShellProvider>);
 
-  fireEvent.click(screen.getByRole("button", { name: "Ada Learner" }));
+  await openLanguages();
 
   const names = await screen.findAllByRole("menuitem");
   const labels = names.map((item) => item.textContent ?? "");
@@ -64,7 +72,7 @@ it("marks the current language as selected and moves the mark when the language 
   render(<AppShellProvider><SwitcherHarness /></AppShellProvider>);
   await waitFor(() => expect(screen.getByTestId("language")).toHaveTextContent("en"));
 
-  fireEvent.click(screen.getByRole("button", { name: "Ada Learner" }));
+  await openLanguages();
   const english = await screen.findByRole("menuitem", { name: "English" });
   expect(english.querySelector('[aria-current="true"]')).not.toBeNull();
   expect(document.querySelectorAll('[aria-current="true"]')).toHaveLength(1);
@@ -72,7 +80,7 @@ it("marks the current language as selected and moves the mark when the language 
   fireEvent.click(screen.getByRole("menuitem", { name: "Deutsch" }));
   await waitFor(() => expect(screen.getByTestId("language")).toHaveTextContent("de"));
 
-  fireEvent.click(screen.getByRole("button", { name: "Ada Learner" }));
+  await openLanguages();
   const german = await screen.findByRole("menuitem", { name: "Deutsch" });
   expect(german.querySelector('[aria-current="true"]')).not.toBeNull();
   expect(document.querySelectorAll('[aria-current="true"]')).toHaveLength(1);
@@ -84,7 +92,7 @@ it("choosing Tiếng Việt updates the UI language and stores it in the browser
   render(<AppShellProvider><SwitcherHarness /></AppShellProvider>);
   await waitFor(() => expect(screen.getByTestId("language")).toHaveTextContent("en"));
 
-  fireEvent.click(screen.getByRole("button", { name: "Ada Learner" }));
+  await openLanguages();
   fireEvent.click(await screen.findByRole("menuitem", { name: "Tiếng Việt" }));
 
   await waitFor(() => expect(screen.getByTestId("language")).toHaveTextContent("vi"));

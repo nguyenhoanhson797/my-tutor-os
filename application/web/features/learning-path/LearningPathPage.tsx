@@ -21,10 +21,10 @@ function stateTag(goal: GoalView, t: (key: string) => string) {
 
 function masteryColor(level: MasteryTopicView["level"]) {
   if (level === "strong")
-    return { background: "var(--success-surface)", color: "var(--success-foreground)", borderColor: "var(--success-surface)" };
+    return { background: "var(--color-success-soft)", color: "var(--color-success-soft-foreground)", borderColor: "var(--color-success-soft)" };
   if (level === "developing")
-    return { background: "var(--warning-surface)", color: "var(--warning-foreground)", borderColor: "var(--warning-surface)" };
-  return { background: "var(--info-surface)", color: "var(--info-foreground)", borderColor: "var(--info-surface)" };
+    return { background: "var(--color-warning-soft)", color: "var(--color-warning-soft-foreground)", borderColor: "var(--color-warning-soft)" };
+  return { background: "var(--color-info-soft)", color: "var(--color-info-soft-foreground)", borderColor: "var(--color-info-soft)" };
 }
 
 export function LearningPathPage() {
@@ -48,8 +48,8 @@ export function LearningPathPage() {
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-6">
       <header>
-        <h1 className="text-2xl font-semibold text-[var(--foreground)]">{t("Learning Path")}</h1>
-        <p className="mt-1 text-sm text-[var(--muted-foreground)]">
+        <h1 className="text-2xl font-strong text-foreground">{t("Learning Path")}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
           {t("Your goals and the topics your graded work shows.")}
         </p>
       </header>
@@ -61,15 +61,15 @@ export function LearningPathPage() {
       <div className="mt-5 grid gap-5 md:grid-cols-2">
         <Card
           variant="outlined"
-          className="border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-card)]"
+          className="border-border bg-card shadow-card"
           styles={{ body: { padding: 20 } }}
         >
           <div className="mb-4 flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-base font-semibold text-[var(--foreground)]">
-              <Target size={18} aria-hidden="true" className="text-[var(--primary)]" />
+            <h2 className="flex items-center gap-2 text-base font-strong text-foreground">
+              <Target size={18} aria-hidden="true" className="text-brand-text" />
               {t("Your goals")}
             </h2>
-            <Link href="/learn/planner" className="text-sm font-medium text-[var(--primary)] hover:underline">
+            <Link href="/learn/planner" className="text-sm font-label text-brand-text hover:underline">
               {t("Open planner")}
             </Link>
           </div>
@@ -79,12 +79,12 @@ export function LearningPathPage() {
             </div>
           ) : null}
           {goals.status === "error" ? (
-            <p role="alert" className="text-sm text-[var(--destructive)]">
+            <p role="alert" className="text-sm text-destructive">
               {t("Your goals could not be loaded.")}
             </p>
           ) : null}
           {goals.status === "ready" && goals.data.length === 0 ? (
-            <p className="text-sm text-[var(--muted-foreground)]">
+            <p className="text-sm text-muted-foreground">
               {t("No goals yet. Create a goal in the planner.")}
             </p>
           ) : null}
@@ -99,12 +99,12 @@ export function LearningPathPage() {
                     <ProgressRing value={percent / 100} size={40} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="truncate text-sm font-semibold text-[var(--foreground)]">
+                        <h3 className="truncate text-sm font-strong text-foreground">
                           {goal.title}
                         </h3>
                         {stateTag(goal, t)}
                       </div>
-                      <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
+                      <p className="mt-0.5 text-xs text-muted-foreground">
                         <span>
                           {t("{{done}} of {{total}} lessons", {
                             done: goal.progress.done,
@@ -124,15 +124,15 @@ export function LearningPathPage() {
 
         <Card
           variant="outlined"
-          className="border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-card)]"
+          className="border-border bg-card shadow-card"
           styles={{ body: { padding: 20 } }}
         >
           <div className="mb-4 flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-base font-semibold text-[var(--foreground)]">
-              <Compass size={18} aria-hidden="true" className="text-[var(--primary)]" />
+            <h2 className="flex items-center gap-2 text-base font-strong text-foreground">
+              <Compass size={18} aria-hidden="true" className="text-brand-text" />
               {t("Topic mastery")}
             </h2>
-            <Link href="/learn/progress" className="text-sm font-medium text-[var(--primary)] hover:underline">
+            <Link href="/learn/progress" className="text-sm font-label text-brand-text hover:underline">
               {t("View progress")}
             </Link>
           </div>
@@ -142,12 +142,12 @@ export function LearningPathPage() {
             </div>
           ) : null}
           {topics.status === "error" ? (
-            <p role="alert" className="text-sm text-[var(--destructive)]">
+            <p role="alert" className="text-sm text-destructive">
               {t("Your topic map could not be loaded.")}
             </p>
           ) : null}
           {topics.status === "ready" && topics.data.length === 0 ? (
-            <p className="text-sm text-[var(--muted-foreground)]">
+            <p className="text-sm text-muted-foreground">
               {t("No topics yet. Topics appear after graded assessments.")}
             </p>
           ) : null}
@@ -163,25 +163,25 @@ export function LearningPathPage() {
                 return (
                   <li
                     key={topic.topic}
-                    className="flex items-center gap-3 rounded-xl border border-[var(--border)] p-3"
+                    className="flex items-center gap-3 rounded-card border border-border p-3"
                   >
                     {topic.score === null ? (
                       <span
                         aria-hidden="true"
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-dashed border-[var(--border)]"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-dashed border-border"
                       >
-                        <span className="h-1.5 w-1.5 rounded-full bg-[var(--muted-foreground)]" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
                       </span>
                     ) : (
                       <ProgressRing value={topic.score} size={40} />
                     )}
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-[var(--foreground)]">{topic.topic}</p>
+                      <p className="truncate text-sm font-label text-foreground">{topic.topic}</p>
                       <div className="mt-1 flex items-center gap-2">
                         <Tag className="m-0" style={masteryColor(topic.level)}>
                           {label}
                         </Tag>
-                        <span className="text-xs text-[var(--muted-foreground)]">
+                        <span className="text-xs text-muted-foreground">
                           {topic.score === null
                             ? t("Not scored yet")
                             : t("Score {{score}}", { score: Math.round(topic.score * 100) })}

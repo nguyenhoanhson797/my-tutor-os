@@ -17,7 +17,7 @@ export function SettingsLoadStatusBanner() {
 
   if (settingsLoading) {
     return (
-      <div className="mt-3 flex items-center gap-2 rounded-control border border-border bg-[var(--color-surface-subtle)] px-3 py-2 text-sm text-muted-foreground">
+      <div className="mt-3 flex items-center gap-2 rounded-control border border-border bg-surface-subtle px-3 py-2 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
         {t("Loading settings…")}
       </div>
@@ -42,7 +42,7 @@ export function SettingsLoadStatusBanner() {
     >
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        <p className="font-medium">{t("Settings are not available on this deployment yet.")}</p>
+        <p className="font-label">{t("Settings are not available on this deployment yet.")}</p>
         <p className="mt-1 text-xs leading-5 opacity-90">
           {t("The settings service did not respond. Preferences changed here may not be saved.")}
         </p>

@@ -12,9 +12,6 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: vi.fn() }),
 }));
 vi.mock("@/context/AppShellContext", () => ({ useAppShell: () => ({ theme: "snow", setTheme: vi.fn() }) }));
-vi.mock("@/features/learner-home/notifications/TopBarNotifications", () => ({
-  TopBarNotifications: () => null,
-}));
 
 const anonymous: SessionView = {
   user: null,
@@ -62,15 +59,15 @@ async function renderDiscover() {
   await screen.findByText("Discover body");
 }
 
-describe("Discover under the one shell", () => {
-  it("shows sign-in actions and the anonymous Discover-only rail to a visitor", async () => {
+describe("Marketplace under the one shell", () => {
+  it("shows sign-in actions and the Marketplace-only nav to a visitor", async () => {
     await renderDiscover();
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/signin");
     expect(screen.getByRole("link", { name: "Create account" })).toHaveAttribute("href", "/signup");
     const nav = screen.getByRole("navigation", { name: "Product navigation" });
-    expect(within(nav).getAllByRole("link").map(link => link.textContent)).toEqual(["Discover"]);
-    expect(within(nav).getByRole("link", { name: "Discover" })).toHaveAttribute("aria-current", "page");
-    expect(within(nav).queryByRole("link", { name: "My Courses" })).toBeNull();
+    expect(within(nav).getAllByRole("link").map(link => link.textContent)).toEqual(["Marketplace"]);
+    expect(within(nav).getByRole("link", { name: "Marketplace" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("navigation", { name: "Section navigation" })).toBeNull();
   });
 
   it("replaces sign-in actions with the account menu once signed in", async () => {
@@ -79,23 +76,25 @@ describe("Discover under the one shell", () => {
     await renderDiscover();
     expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Create account" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Account" })).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Product navigation" });
-    expect(within(nav).getByRole("link", { name: "Discover" })).toHaveAttribute("aria-current", "page");
-    // The Discover mode is active, so its sections are the only ones painted;
-    // Learn's sections return when the actor is in the Learn mode.
-    expect(within(nav).queryByRole("link", { name: "My Courses" })).toBeNull();
+    expect(within(nav).getByRole("link", { name: "Marketplace" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Learn" })).not.toHaveAttribute("aria-current");
     expect(within(nav).getAllByRole("link").map(link => link.getAttribute("href"))).toEqual([
       "/learn/today",
-      "/create",
       "/discover",
     ]);
+    // Learn's section row belongs to Learn; the Marketplace shows none.
+    expect(screen.queryByRole("navigation", { name: "Section navigation" })).toBeNull();
   });
 
   it("sends a search to the Search page with the query in q", async () => {
     await renderDiscover();
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
     const input = screen.getByRole("searchbox", { name: "Search courses, lessons, or topics" });
     fireEvent.change(input, { target: { value: "algebra" } });
-    fireEvent.keyDown(input, { key: "Enter", code: "Enter", keyCode: 13 });
+    fireEvent.submit(input.closest("form")!);
     expect(state.push).toHaveBeenCalledWith("/search?q=algebra");
   });
 });
+

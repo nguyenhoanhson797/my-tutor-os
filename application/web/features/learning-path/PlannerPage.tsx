@@ -18,6 +18,7 @@ import {
 } from "@dnd-kit/core";
 import { useTranslation } from "react-i18next";
 
+import { buttonClass } from "@/shared/ui";
 import { platformFetch } from "@/features/platform/api";
 import type { AccessibleCourse } from "@/features/platform/explore/access";
 
@@ -42,10 +43,8 @@ import type {
   PlanScheduleItem,
 } from "@/features/learner-home/types";
 
-const primary =
-  "inline-flex h-8 items-center justify-center rounded-lg bg-teal px-3 text-sm font-medium text-[var(--primary-foreground)] transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const quiet =
-  "inline-flex h-8 items-center justify-center rounded-lg border border-border px-3 text-sm font-medium text-foreground transition hover:bg-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const primary = buttonClass({ variant: "start", size: "sm" });
+const quiet = buttonClass({ variant: "secondary", size: "sm" });
 
 function dayKey(date: Dayjs): string {
   return date.format("YYYY-MM-DD");
@@ -76,12 +75,12 @@ function DayCell({ dateKey, count }: { dateKey: string; count: number }) {
   return (
     <div
       ref={setNodeRef}
-      className={`h-full min-h-8 rounded-md px-1 text-[11px] ${
-        isOver ? "bg-secondary ring-1 ring-[var(--primary)]" : ""
+      className={`h-full min-h-control-sm rounded-control px-1 text-size-micro ${
+        isOver ? "bg-secondary ring-1 ring-brand-text" : ""
       }`}
     >
       {count > 0 ? (
-        <span className="inline-flex rounded bg-teal px-1 text-[var(--primary-foreground)]">
+        <span className="inline-flex rounded-chip bg-teal px-1 text-[color:var(--color-teal-foreground)]">
           {t("{{count}} items", { count })}
         </span>
       ) : null}
@@ -109,7 +108,7 @@ function PlanItemRow({
     data: { planId: plan.id, index, date: item.date },
   });
   return (
-    <li className="rounded-xl border border-border p-3">
+    <li className="rounded-card border border-border p-3">
       <div className="flex items-start gap-2">
         <button
           type="button"
@@ -117,12 +116,12 @@ function PlanItemRow({
           {...attributes}
           {...listeners}
           aria-label={t("Move {{title}}", { title: item.title })}
-          className="mt-0.5 cursor-grab rounded p-0.5 text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="mt-0.5 cursor-grab rounded-control p-0.5 text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <GripVertical size={16} aria-hidden="true" />
         </button>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-foreground">{item.title}</p>
+          <p className="text-sm font-label text-foreground">{item.title}</p>
           <p className="text-xs text-muted-foreground">
             {item.date} · {t("{{count}} min", { count: item.minutes })} ·{" "}
             {item.kind === "review" ? t("Review") : t("Lesson")} ·{" "}
@@ -420,7 +419,7 @@ export function PlannerPage() {
     <main className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-6">
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-semibold text-foreground">{t("Planner")}</h1>
+          <h1 className="text-2xl font-strong text-foreground">{t("Planner")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {t("Calendar and agenda for your accepted plans.")}
           </p>
@@ -436,7 +435,7 @@ export function PlannerPage() {
       </header>
 
       {notice ? (
-        <p role="status" className="mt-3 text-sm text-success-foreground">
+        <p role="status" className="mt-3 text-sm text-success">
           {notice}
         </p>
       ) : null}
@@ -452,15 +451,15 @@ export function PlannerPage() {
         </div>
       ) : null}
       {plans.status === "error" ? (
-        <p role="alert" className="mt-5 rounded-lg bg-[var(--destructive)]/5 p-3 text-sm text-destructive">
+        <p role="alert" className="mt-5 rounded-control bg-destructive-surface p-3 text-sm text-destructive-soft-foreground">
           {t("Your plans could not be loaded.")}
         </p>
       ) : null}
       {goals.status === "ready" && goals.data.length > 0 ? (
-        <section className="mt-5 rounded-xl border border-border bg-card p-4 shadow-card">
+        <section className="mt-5 rounded-card border border-border bg-card p-card shadow-card">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
-              <Target size={18} aria-hidden="true" className="text-primary" />
+            <h2 className="flex items-center gap-2 text-base font-strong text-foreground">
+              <Target size={18} aria-hidden="true" className="text-brand-text" />
               {t("Your goals")}
             </h2>
             <div className="flex flex-wrap items-center gap-2">
@@ -487,10 +486,10 @@ export function PlannerPage() {
             {goals.data.map(goal => (
               <li
                 key={goal.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-border px-3 py-2"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-foreground">
+                  <p className="truncate text-sm font-label text-foreground">
                     {goal.title}
                   </p>
                   <p className="text-xs text-muted-foreground">
@@ -530,8 +529,8 @@ export function PlannerPage() {
       ) : null}
 
       {plans.status === "ready" && data.length === 0 ? (
-        <section className="mt-5 rounded-xl border border-border bg-card p-6 shadow-card">
-          <h2 className="text-base font-semibold text-foreground">{t("Study plan")}</h2>
+        <section className="mt-5 rounded-card border border-border bg-card p-card-lg shadow-card">
+          <h2 className="text-base font-strong text-foreground">{t("Study plan")}</h2>
           <p className="mt-1 max-w-xl text-sm text-muted-foreground">
             {goals.status === "ready" && goals.data.length > 0
               ? t("No schedule yet. Propose a schedule for your goal.")
@@ -571,8 +570,8 @@ export function PlannerPage() {
         <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragEnd={onDragEnd}>
           <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
             <div className="space-y-4">
-              <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
-                <CalendarDays size={18} aria-hidden="true" className="text-primary" />
+              <h2 className="flex items-center gap-2 text-base font-strong text-foreground">
+                <CalendarDays size={18} aria-hidden="true" className="text-brand-text" />
                 {t("Agenda")}
               </h2>
               {data.map(plan => (
@@ -583,7 +582,7 @@ export function PlannerPage() {
                   styles={{ body: { padding: 18 } }}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-foreground">
+                    <h3 className="text-sm font-strong text-foreground">
                       {plan.state === "proposed" ? t("Proposed schedule") : t("Accepted schedule")}
                     </h3>
                     <Tag className="m-0">{t("Revision {{revision}}", { revision: plan.revision })}</Tag>
@@ -591,7 +590,7 @@ export function PlannerPage() {
                   <p className="mt-1 text-sm text-muted-foreground">{plan.schedule.rationale}</p>
                   {plan.schedule.assumptions.length > 0 ? (
                     <details className="mt-2">
-                      <summary className="cursor-pointer text-xs text-primary">
+                      <summary className="cursor-pointer text-xs text-brand-text">
                         {t("Assumptions")}
                       </summary>
                       <ul className="mt-1 list-disc pl-5 text-xs text-muted-foreground">
@@ -602,7 +601,7 @@ export function PlannerPage() {
                     </details>
                   ) : null}
                   {plan.schedule.unscheduled.map(item => (
-                    <p key={item.lesson_id} className="mt-1 text-xs text-warning-foreground">
+                    <p key={item.lesson_id} className="mt-1 text-xs text-warning">
                       {t("Unscheduled lesson: {{reason}}", { reason: item.reason })}
                     </p>
                   ))}
@@ -672,7 +671,7 @@ export function PlannerPage() {
           </div>
         ) : (
           <form className="space-y-4" onSubmit={event => void submitGoal(event)}>
-            <label className="block text-sm font-medium text-foreground">
+            <label className="block text-sm font-label text-foreground">
               {t("Learning goal")}
               <Input
                 className="mt-1"
@@ -685,7 +684,7 @@ export function PlannerPage() {
                 }
               />
             </label>
-            <label className="block text-sm font-medium text-foreground">
+            <label className="block text-sm font-label text-foreground">
               {t("Course")}
               <Select
                 className="mt-1 w-full"
@@ -696,7 +695,7 @@ export function PlannerPage() {
               />
             </label>
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block text-sm font-medium text-foreground">
+              <label className="block text-sm font-label text-foreground">
                 {t("Target date")}
                 <Input
                   className="mt-1"
@@ -707,7 +706,7 @@ export function PlannerPage() {
                   }
                 />
               </label>
-              <label className="block text-sm font-medium text-foreground">
+              <label className="block text-sm font-label text-foreground">
                 {t("Priority")}
                 <Select
                   className="mt-1 w-full"

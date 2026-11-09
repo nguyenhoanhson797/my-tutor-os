@@ -1,0 +1,37 @@
+/**
+ * Chrome of the kit's own buttons and fields (`.mt-btn`, `.mt-field`), for controls that are not
+ * antd components: links styled as buttons, native inputs, selects and textareas. It reads the same
+ * theme roles antd-overrides.css gives antd controls (edge width and colour, resting and hover
+ * shadow, lift), so a hand-built control and an antd one look alike in every theme.
+ *
+ * Fill, size and text come from the recipes in control-class.ts. The resting edge sits at zero
+ * specificity so a variant's own edge colour (a utility) and a focus ring both win over it.
+ */
+
+:where(.mt-btn, .mt-field) {
+  border-width: var(--border-width-control);
+  border-style: solid;
+  border-color: var(--color-border-control);
+  box-shadow: var(--shadow-control);
+  transition: background-color var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast),
+    box-shadow var(--motion-fast), transform var(--motion-fast);
+}
+
+/* Hover lifts a control onto its hover shadow and a press drops it onto the active shadow. */
+.mt-btn:not(:disabled):not([aria-disabled="true"]):not(:focus-visible):hover,
+.mt-field:not(:disabled):not(:focus):hover {
+  box-shadow: var(--shadow-control-hover);
+  transform: translate(calc(var(--control-lift) * -1), calc(var(--control-lift) * -1));
+}
+.mt-btn:not(:disabled):not([aria-disabled="true"]):not(:focus-visible):active {
+  box-shadow: var(--shadow-control-active);
+  transform: translate(var(--control-lift), var(--control-lift));
+}
+
+.mt-field:not(:disabled):hover {
+  border-color: var(--color-border-strong);
+}
+.mt-field:focus {
+  border-color: var(--color-focus-ring);
+  box-shadow: var(--shadow-focus);
+}

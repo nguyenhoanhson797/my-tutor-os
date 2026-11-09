@@ -74,10 +74,10 @@ export function WorkspacePage() {
   return (
     <section className="mx-auto w-full max-w-6xl">
       <header>
-        <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+        <p className="text-xs font-strong uppercase tracking-wide text-brand-text">
           YOUR WORKSPACES
         </p>
-        <h1 className="mt-2 text-[32px] font-extrabold tracking-tight text-foreground">
+        <h1 className="mt-2 text-heading-1 text-foreground">
           A home for every learning journey.
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
@@ -88,7 +88,7 @@ export function WorkspacePage() {
       {error ? (
         <p
           role="alert"
-          className="mt-4 rounded-control border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          className="mt-4 rounded-control border border-destructive/30 bg-destructive-surface px-3 py-2 text-sm text-destructive-soft-foreground"
         >
           {error}
         </p>
@@ -105,7 +105,7 @@ export function WorkspacePage() {
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-4">
           {!emailVerified ? (
-            <section className="rounded-card border border-warning/40 bg-warning-surface p-4">
+            <section className="rounded-card border border-warning/40 bg-warning-surface p-card">
               <p className="text-sm leading-6 text-warning-foreground">
                 Your email is not verified. Email delivery depends on the configured
                 provider, and local messages go to the mail sink.
@@ -119,7 +119,7 @@ export function WorkspacePage() {
                 Request verification email
               </Button>
               <details className="mt-3">
-                <summary className="cursor-pointer text-sm font-medium text-warning-foreground">
+                <summary className="cursor-pointer text-sm font-label text-warning-foreground">
                   I have a verification token
                 </summary>
                 <form
@@ -127,7 +127,7 @@ export function WorkspacePage() {
                   onSubmit={event => void confirmVerification(event)}
                 >
                   <label className="min-w-64 flex-1 text-sm">
-                    <span className="mb-1 block font-medium text-warning-foreground">
+                    <span className="mb-1 block font-label text-warning-foreground">
                       Verification token
                     </span>
                     <Input name="token" required autoComplete="off" disabled={busy} />
@@ -154,7 +154,7 @@ export function WorkspacePage() {
               Retry workspaces
             </Button>
           ) : !rows.length ? (
-            <p className="rounded-card border border-border bg-card p-4 text-sm text-muted-foreground shadow-card">
+            <p className="rounded-card border border-border bg-card p-card text-sm text-muted-foreground shadow-card">
               No workspace memberships are available. Contact your administrator or
               create an organization below.
             </p>
@@ -165,16 +165,16 @@ export function WorkspacePage() {
                 return (
                   <article
                     key={row.id}
-                    className="flex flex-wrap items-center gap-4 rounded-card border border-border bg-card p-4 shadow-card"
+                    className="flex flex-wrap items-center gap-4 rounded-card border border-border bg-card p-card shadow-card"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        <p className="text-xs font-strong uppercase tracking-wide text-muted-foreground">
                           {row.kind === "personal" ? "PERSONAL" : "ORGANIZATION"}
                         </p>
                         {active ? <Badge tone="success">Active</Badge> : null}
                       </div>
-                      <h2 className="mt-1 truncate text-lg font-bold text-foreground">
+                      <h2 className="mt-1 truncate text-lg font-heading text-foreground">
                         {row.name}
                       </h2>
                       <p className="mt-0.5 text-sm text-muted-foreground">Your role: {row.role}</p>
@@ -194,14 +194,14 @@ export function WorkspacePage() {
           )}
         </div>
 
-        <section className="h-fit rounded-card border border-border bg-card p-5 shadow-card">
-          <h2 className="text-base font-bold text-foreground">Create an organization</h2>
+        <section className="h-fit rounded-card border border-border bg-card p-panel shadow-card">
+          <h2 className="text-base font-heading text-foreground">Create an organization</h2>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">
             Keep a team’s courses separate from your personal workspace.
           </p>
           <form onSubmit={event => void create(event)} className="mt-4 space-y-3">
             <label className="block text-sm">
-              <span className="mb-1 block font-medium text-foreground">Organization name</span>
+              <span className="mb-1 block font-label text-foreground">Organization name</span>
               <Input name="name" required maxLength={160} disabled={busy} />
             </label>
             <Button block type="submit" disabled={busy}>

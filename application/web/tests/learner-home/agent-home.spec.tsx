@@ -380,8 +380,8 @@ describe("agent home", () => {
     const nav = await screen.findByRole("navigation", { name: "Quick actions" });
     expect(nav).toHaveClass("flex-nowrap", "overflow-x-auto");
     const progress = within(nav).getByRole("link", { name: "Progress" });
-    expect(progress).toHaveClass("min-h-8", "shrink-0");
-    expect(progress).not.toHaveClass("h-8");
+    expect(progress).toHaveClass("min-h-control-sm", "shrink-0");
+    expect(progress).not.toHaveClass("h-control-sm");
   });
 
   it("keeps New chat in the header beside History, not on the quick-action row", async () => {
@@ -409,8 +409,8 @@ describe("agent home", () => {
     expect(page).toHaveClass(
       "flex-col",
       "min-h-0",
-      "h-[calc(100dvh-var(--layout-topbar-height)-2rem)]",
-      "md:h-[calc(100dvh-var(--layout-topbar-height)-3rem)]",
+      "h-[calc(100dvh-var(--layout-chrome-height)-2rem)]",
+      "md:h-[calc(100dvh-var(--layout-chrome-height)-var(--pad-page)*2)]",
     );
     expect(thread).toHaveClass("flex-1", "min-h-48");
     expect(screen.getByRole("navigation", { name: "Quick actions" })).toHaveClass("shrink-0");
@@ -422,8 +422,8 @@ describe("agent home", () => {
     render(<AgentHomePage />);
 
     const prompt = await screen.findByRole("button", { name: "What should I study today?" });
-    expect(prompt).toHaveClass("min-h-8");
-    expect(prompt).not.toHaveClass("h-8");
+    expect(prompt).toHaveClass("min-h-control-sm");
+    expect(prompt).not.toHaveClass("h-control-sm");
   });
 
   it("posts a home chat turn from a starter prompt and then shows the quick actions", async () => {

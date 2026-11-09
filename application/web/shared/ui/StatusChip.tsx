@@ -13,7 +13,7 @@ const tones: Record<StatusTone, string> = {
   info: "bg-info-surface text-info-foreground",
   success: "bg-success-surface text-success-foreground",
   warning: "bg-warning-surface text-warning-foreground",
-  danger: "bg-destructive/10 text-destructive",
+  danger: "bg-[color:var(--color-danger-soft)] text-[color:var(--color-danger)]",
 };
 
 export function StatusChip({
@@ -26,7 +26,7 @@ export function StatusChip({
   return (
     <span
       className={cn(
-        "inline-flex min-h-6 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium leading-none",
+        "inline-flex min-h-6 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-label leading-none",
         tones[tone],
         className,
       )}

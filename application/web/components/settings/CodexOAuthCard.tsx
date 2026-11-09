@@ -1,5 +1,6 @@
 "use client";
 
+import { fieldClass } from "@/shared/ui";
 import { useStagedSettings } from "@/features/settings/store/useStagedSettings";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ExternalLink, RefreshCw, ShieldCheck, Unplug } from "lucide-react";
@@ -328,45 +329,45 @@ export function CodexOAuthCard() {
       : messageKey;
 
   return (
-    <section className="rounded-xl border border-[var(--border)] bg-[var(--muted)]/30 p-4">
+    <section className="rounded-card border border-border bg-muted/30 p-card">
       <div className="flex items-start gap-3">
-        <ShieldCheck className="mt-0.5 h-5 w-5 text-[var(--primary)]" />
+        <ShieldCheck className="mt-0.5 h-5 w-5 text-brand-text" />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">{t("codex.oauth.title")}</p>
-          <p className="mt-1 text-xs text-[var(--muted-foreground)]">
+          <p className="text-sm font-label">{t("codex.oauth.title")}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
             {t("codex.oauth.isolated")}
           </p>
-          <p className="mt-1 text-xs text-[var(--muted-foreground)]">
+          <p className="mt-1 text-xs text-muted-foreground">
             {t("codex.oauth.ownerBound")}
           </p>
           {!connected && (
-            <p className="mt-1 text-xs text-[var(--muted-foreground)]">
+            <p className="mt-1 text-xs text-muted-foreground">
               {t("codex.oauth.localOnly")}
             </p>
           )}
-          <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
+          <p className="mt-1 text-xs text-warning">
             {t("codex.oauth.experimental")}
           </p>
           {displayMessageKey && (
-            <p className="mt-3 text-sm text-[var(--foreground)]">
+            <p className="mt-3 text-sm text-foreground">
               {t(displayMessageKey, {
                 port: callbackPort,
               })}
             </p>
           )}
           {connected && status?.model_count !== undefined && (
-            <p className="mt-1 text-xs text-[var(--muted-foreground)]">
+            <p className="mt-1 text-xs text-muted-foreground">
               {t("codex.oauth.modelCount", { count: status.model_count })}
             </p>
           )}
           {connected &&
             catalogEditable === false &&
             status.models.length > 0 && (
-              <div className="mt-4 rounded-lg border border-[var(--border)] bg-[var(--background)] p-3">
-                <p className="text-sm font-medium">
+              <div className="mt-4 rounded-card border border-border bg-canvas p-3">
+                <p className="text-sm font-label">
                   {t("codex.oauth.reasoningTitle")}
                 </p>
-                <p className="mt-1 text-xs text-[var(--muted-foreground)]">
+                <p className="mt-1 text-xs text-muted-foreground">
                   {t("codex.oauth.reasoningDescription")}
                 </p>
                 <div className="mt-3 space-y-3">
@@ -377,11 +378,11 @@ export function CodexOAuthCard() {
                     if (options.length === 0) return null;
                     return (
                       <label key={model.model} className="block">
-                        <span className="mb-1 block truncate text-xs font-medium">
+                        <span className="mb-1 block truncate text-xs font-label">
                           {model.name}
                         </span>
                         <select
-                          className="h-9 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 text-sm text-[var(--foreground)] outline-none focus:border-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-60"
+                          className={fieldClass("md", "bg-canvas")}
                           value={model.model in efforts ? efforts[model.model] || "" : model.reasoning_effort || ""}
                           disabled={pending}
                           onChange={(event) =>
@@ -407,25 +408,25 @@ export function CodexOAuthCard() {
               </div>
             )}
           {remoteAccess && remoteGuidance && (
-            <div className="mt-4 rounded-lg border border-[var(--border)] bg-[var(--background)] p-3">
-              <p className="text-sm font-medium">
+            <div className="mt-4 rounded-card border border-border bg-canvas p-3">
+              <p className="text-sm font-label">
                 {t("codex.oauth.remoteTitle")}
               </p>
-              <p className="mt-2 text-xs text-[var(--muted-foreground)]">
+              <p className="mt-2 text-xs text-muted-foreground">
                 {t("codex.oauth.remoteSteps")}
               </p>
-              <p className="mt-3 text-xs font-medium">
+              <p className="mt-3 text-xs font-label">
                 {t("codex.oauth.callbackAddress")}
               </p>
               <code className="mt-1 block break-all text-xs">
                 {remoteGuidance.redirect_uri}
               </code>
-              <p className="mt-2 text-xs text-[var(--muted-foreground)]">
+              <p className="mt-2 text-xs text-muted-foreground">
                 {t("codex.oauth.expiresIn", {
                   seconds: remoteGuidance.expires_in,
                 })}
               </p>
-              <pre className="mt-3 overflow-x-auto rounded-md bg-[var(--muted)] p-2 text-xs">
+              <pre className="mt-3 overflow-x-auto rounded-control bg-muted p-2 text-xs">
                 <code>{sshCommand}</code>
               </pre>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -458,15 +459,15 @@ export function CodexOAuthCard() {
             </div>
           )}
           {remoteGuidance && (
-            <div className="mt-4 rounded-lg border border-[var(--border)] bg-[var(--background)] p-3">
-              <p className="text-sm font-medium">
+            <div className="mt-4 rounded-card border border-border bg-canvas p-3">
+              <p className="text-sm font-label">
                 {t("codex.oauth.callbackRecoveryTitle")}
               </p>
-              <p className="mt-2 text-xs text-[var(--muted-foreground)]">
+              <p className="mt-2 text-xs text-muted-foreground">
                 {t("codex.oauth.callbackRecoveryHint")}
               </p>
               <label
-                className="mt-3 block text-xs font-medium"
+                className="mt-3 block text-xs font-label"
                 htmlFor="codex-callback-url"
               >
                 {t("codex.oauth.callbackUrlLabel")}
@@ -480,7 +481,7 @@ export function CodexOAuthCard() {
                 value={callbackUrl}
                 onChange={(event) => setCallbackUrl(event.target.value)}
                 placeholder={remoteGuidance.redirect_uri}
-                className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--card)] px-2 py-1.5 text-xs"
+                className="mt-1 w-full rounded-control border border-border bg-card px-2 py-1.5 text-xs"
               />
               <div className="mt-3">
                 <Button

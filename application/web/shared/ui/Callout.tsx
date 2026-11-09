@@ -20,15 +20,15 @@ const toneClasses: Record<CalloutTone, { box: string; text: string }> = {
   success: { box: "bg-success-surface", text: "text-success-foreground" },
   warning: { box: "bg-warning-surface", text: "text-warning-foreground" },
   violet: { box: "bg-violet-surface", text: "text-violet-foreground" },
-  danger: { box: "bg-destructive/10", text: "text-destructive" },
+  danger: { box: "bg-[color:var(--color-danger-soft)]", text: "text-[color:var(--color-danger)]" },
 };
 
 export function Callout({ tone = "info", icon, title, children, className, ...props }: CalloutProps) {
   const toneCls = toneClasses[tone];
   return (
-    <div className={cn("rounded-xl p-4", toneCls.box, className)} {...props}>
+    <div className={cn("rounded-card p-card", toneCls.box, className)} {...props}>
       {(title || icon) && (
-        <div className={cn("flex items-center gap-2 text-sm font-semibold", toneCls.text)}>
+        <div className={cn("flex items-center gap-2 text-sm font-strong", toneCls.text)}>
           {icon}
           {title ? <span>{title}</span> : null}
         </div>

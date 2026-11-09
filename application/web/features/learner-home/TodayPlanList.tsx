@@ -4,16 +4,14 @@ import Link from "next/link";
 import { BookOpen, ChevronRight, RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { IconChip } from "@/shared/ui";
+import { buttonClass, IconChip } from "@/shared/ui";
 
 import { buildTodayRows, type TodayRowModel } from "./dashboard-model";
 import { PanelEmpty, PanelError, PanelLoading, HomePanel } from "./panel";
 import type { LessonIndex, PanelState, PlanTodayItem } from "./types";
 
-const startClass =
-  "inline-flex h-8 min-w-16 shrink-0 items-center justify-center rounded-control bg-success px-3 text-sm font-semibold text-[color:var(--color-brand-foreground)] transition hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const startReviewClass =
-  "inline-flex h-8 min-w-16 shrink-0 items-center justify-center rounded-control border border-border bg-card px-3 text-sm font-medium text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const startClass = buttonClass({ variant: "success", size: "sm" }, "min-w-16 shrink-0");
+const startReviewClass = buttonClass({ variant: "secondary", size: "sm" }, "min-w-16 shrink-0");
 
 export function TodayPlanList({
   state,
@@ -37,7 +35,7 @@ export function TodayPlanList({
       extra={
         <Link
           href="/learn/planner"
-          className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+          className="inline-flex items-center gap-1 text-sm font-label text-brand-text hover:underline"
         >
           {t("View full plan")}
           <ChevronRight size={15} aria-hidden="true" />
@@ -61,7 +59,7 @@ export function TodayPlanList({
             return (
               <li
                 key={row.key}
-                className={`flex items-center gap-3 rounded-xl px-3 py-3 ${
+                className={`flex items-center gap-3 rounded-card px-3 py-3 ${
                   review ? "bg-violet-surface" : "bg-secondary"
                 }`}
               >
@@ -69,7 +67,7 @@ export function TodayPlanList({
                   {review ? <RotateCcw size={18} /> : <BookOpen size={18} />}
                 </IconChip>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-foreground">{row.title}</p>
+                  <p className="truncate text-sm font-strong text-foreground">{row.title}</p>
                   {row.context ? (
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">{row.context}</p>
                   ) : review ? (

@@ -12,7 +12,7 @@ export function DropZone({ lessonId, index }: { lessonId: string; index: number 
       ref={setNodeRef}
       aria-hidden="true"
       className={`h-2 rounded-full transition ${
-        isOver ? "bg-[var(--primary)]/40" : "bg-transparent"
+        isOver ? "bg-primary/40" : "bg-transparent"
       }`}
     />
   );

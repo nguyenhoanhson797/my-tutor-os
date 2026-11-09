@@ -42,11 +42,12 @@ interface ActiveThread {
 }
 
 /**
- * With a thread open, the page fills the viewport below the top bar and only the thread
- * flexes. The 2rem / 3rem is the AppShell content padding (p-4 / md:p-6, top and bottom).
+ * With a thread open, the page fills the viewport below the shell chrome (the top bar and,
+ * on Learn, the section row; the AppShell sets --layout-chrome-height) and only the thread
+ * flexes. The 2rem / 2 * --pad-page is the AppShell content padding (p-4 / md:p-page, top and bottom).
  */
 const FILL_PAGE =
-  "h-[calc(100dvh-var(--layout-topbar-height)-2rem)] md:h-[calc(100dvh-var(--layout-topbar-height)-3rem)] min-h-0";
+  "h-[calc(100dvh-var(--layout-chrome-height)-2rem)] md:h-[calc(100dvh-var(--layout-chrome-height)-var(--pad-page)*2)] min-h-0";
 
 /**
  * The learner's home: an agent conversation, with today's thread resumed when
@@ -206,8 +207,8 @@ export function AgentHomePage() {
     return (
       <main className="mx-auto w-full max-w-[var(--layout-content-narrow)]">
         <div role="status" aria-label={t("Loading…")} className="flex flex-col gap-4">
-          <Skeleton className="h-10 w-2/3 rounded-lg" />
-          <Skeleton className="h-12 w-full rounded-xl" />
+          <Skeleton className="h-control-lg w-2/3 rounded-control" />
+          <Skeleton className="h-12 w-full rounded-card" />
         </div>
       </main>
     );

@@ -61,6 +61,7 @@ import type {
 
 const VALID_UI: UiSettings = {
   theme: 'mytutor',
+  color_mode: 'light',
   language: 'en',
   response_language: 'en',
   code_block_theme: 'dracula',

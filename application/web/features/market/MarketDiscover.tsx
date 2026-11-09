@@ -153,7 +153,7 @@ export function MarketDiscover() {
             <div>
               <h1
                 id="market-explore-heading"
-                className="text-2xl font-extrabold tracking-tight text-foreground"
+                className="text-2xl font-heading tracking-tight text-foreground"
               >
                 {t("Explore courses")}
               </h1>
@@ -183,7 +183,7 @@ export function MarketDiscover() {
           {error ? (
             <p
               role="alert"
-              className="rounded-lg border border-border bg-warning-surface p-3 text-sm text-warning-foreground"
+              className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground"
             >
               {error}
             </p>
@@ -191,7 +191,7 @@ export function MarketDiscover() {
           {enrollmentsError ? (
             <p
               role="alert"
-              className="rounded-lg border border-border bg-warning-surface p-3 text-sm text-warning-foreground"
+              className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground"
             >
               {enrollmentsError}{" "}
               <Button type="link" size="sm" className="!px-1" onClick={retryEnrollments}>
@@ -202,7 +202,7 @@ export function MarketDiscover() {
           {enrollError ? (
             <p
               role="alert"
-              className="rounded-lg border border-border bg-warning-surface p-3 text-sm text-warning-foreground"
+              className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground"
             >
               {enrollError}
             </p>

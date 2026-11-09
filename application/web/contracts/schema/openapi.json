@@ -12130,11 +12130,14 @@
         "properties": {
           "theme": {
             "enum": [
+              "pop",
+              "mytutor",
+              "friendly",
+              "mytutor-contrast",
               "light",
               "dark",
               "glass",
-              "snow",
-              "mytutor"
+              "snow"
             ],
             "title": "Theme",
             "type": "string"
@@ -13109,6 +13112,22 @@
             ],
             "title": "Code Block Wrap Long Lines"
           },
+          "color_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "light",
+                  "dark",
+                  "system"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color Mode"
+          },
           "language": {
             "anyOf": [
               {
@@ -13182,11 +13201,14 @@
             "anyOf": [
               {
                 "enum": [
+                  "pop",
+                  "mytutor",
+                  "friendly",
+                  "mytutor-contrast",
                   "light",
                   "dark",
                   "glass",
-                  "snow",
-                  "mytutor"
+                  "snow"
                 ],
                 "type": "string"
               },
@@ -29603,6 +29625,15 @@
           },
           {
             "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
             "name": "Authorization",
             "required": false,
             "schema": {
@@ -36862,6 +36893,15 @@
         "description": "Create new notebook\n\nArgs:\n    request: Create request\n\nReturns:\n    Created notebook information",
         "operationId": "create_notebook_api_notebooks_post",
         "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
           {
             "in": "header",
             "name": "Authorization",

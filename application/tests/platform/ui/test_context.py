@@ -59,6 +59,7 @@ def test_personal_owner_context(learner_http):
     assert [section["key"] for section in modes["learn"]["sections"]] == [
         "today",
         "courses",
+        "paths",
         "progress",
     ]
     assert modes["create"]["sections"][0] == {
@@ -91,6 +92,7 @@ def test_agent_available_does_not_add_a_rail_section(learner_http):
     assert [section["key"] for section in learn["sections"]] == [
         "today",
         "courses",
+        "paths",
         "progress",
     ]
     assert body["capabilities"]["agent"]["available"] is True
@@ -100,11 +102,11 @@ def test_agent_available_does_not_add_a_rail_section(learner_http):
 def test_etag_changes_with_catalog_revision(learner_http, monkeypatch):
     from mytutoros.platform.ui import catalog
 
-    assert catalog.CATALOG_REVISION == 2
+    assert catalog.CATALOG_REVISION == 3
     with TestClient(learner_http.app()) as client:
         learner_http.account(client, learner_http.email())
         before = _get(client).headers["ETag"]
-        monkeypatch.setattr(catalog, "CATALOG_REVISION", 3)
+        monkeypatch.setattr(catalog, "CATALOG_REVISION", 4)
         after = _get(client).headers["ETag"]
     assert after != before
 

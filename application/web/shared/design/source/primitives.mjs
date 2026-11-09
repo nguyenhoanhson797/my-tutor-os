@@ -104,6 +104,7 @@ export const typography = {
     micro: ["11px", "14px", "0.01em"],
     caption: ["12px", "16px", "0"],
     xs: ["12px", "16px", "0"],
+    compact: ["13px", "18px", "0"],
     sm: ["14px", "20px", "0"],
     base: ["16px", "24px", "0"],
     lg: ["18px", "28px", "-0.01em"],
@@ -111,6 +112,7 @@ export const typography = {
     "2xl": ["24px", "32px", "-0.015em"],
     "3xl": ["30px", "36px", "-0.02em"],
     "4xl": ["36px", "42px", "-0.025em"],
+    "5xl": ["48px", "52px", "-0.03em"],
   },
   fontWeight: {
     regular: "400",
@@ -131,13 +133,14 @@ export const radii = {
   full: "999px",
 };
 
+/**
+ * Theme-independent shadows only. Card, raised and popover shadows are theme
+ * shape (`shape.shadow` in shared/design/themes/*.theme.json).
+ */
 export const shadows = {
-  none: "none",
-  card: "0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.18)",
-  raised:
-    "0 4px 6px -2px rgba(15, 23, 42, 0.05), 0 12px 24px -6px rgba(15, 23, 42, 0.10)",
-  popover:
-    "0 8px 16px -8px rgba(15, 23, 42, 0.12), 0 24px 48px -12px rgba(15, 23, 42, 0.18)",
+  // An invisible zero shadow, not the keyword `none`: a generated --shadow-* that
+  // Tailwind composes with a ring must be a valid box-shadow layer (theme-compile.mjs NO_SHADOW).
+  none: "0 0 #0000",
   focus: "0 0 0 3px color-mix(in srgb, var(--color-focus-ring) 28%, transparent)",
 };
 
@@ -152,14 +155,14 @@ export const motion = {
 
 /**
  * Layout contract measured from assets/mockups (1536x1024):
- *  - dashboard/sidebar shell: 240 sidebar + 64 topbar + 320 rail
+ *  - product shell: 64 topbar + 44 section row (Learn only) + 320 rail
  *  - discover: 220 filters + 4-up grid + 300 rail
  *  - builder: 260 outline + 760 canvas + 320 inspector
  * Landmark tests assert these values.
  */
 export const layout = {
-  sidebarWidth: "240px",
   topbarHeight: "64px",
+  subnavHeight: "44px",
   railWidth: "320px",
   gutter: "24px",
   contentMax: "1440px",

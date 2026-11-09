@@ -1,5 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Lora } from "next/font/google";
+import {
+  Bricolage_Grotesque,
+  Inter,
+  Lexend,
+  Lora,
+  Nunito,
+  Nunito_Sans,
+} from "next/font/google";
 import "./globals.css";
 import ThemeScript from "@/components/ThemeScript";
 import ToastViewport from "@/components/common/ToastViewport";
@@ -10,19 +17,58 @@ import { ThemeProvider } from "@/shared/design";
 import { I18nClientBridge } from "@/i18n/I18nClientBridge";
 
 // Inter is the product typeface: neutral, high legibility at the 13-15px UI
-// sizes the mockups use, and a close match for their grotesk headings.
-const fontSans = Inter({
+// sizes the mockups use, and a close match for their grotesk headings. The
+// theme blocks (shared/design/themes) map display and body text onto this
+// variable; FONT_VARS in shared/design/generated/tokens.ts lists the mapping.
+const fontInter = Inter({
   subsets: ["latin", "vietnamese"],
   display: "swap",
-  variable: "--font-sans",
+  variable: "--font-inter",
+  preload: false,
 });
 
 // Lora remains for the few serif spots still referenced by product pages;
 // drop it when the auth/admin restyles land.
-const fontSerif = Lora({
+const fontLora = Lora({
   subsets: ["latin", "vietnamese"],
   display: "swap",
-  variable: "--font-serif",
+  variable: "--font-lora",
+  preload: false,
+});
+
+// The remaining built-in families (shared/design/themes). Pop uses Lexend and
+// Nunito and Friendly uses Bricolage Grotesque and Nunito Sans. Only Pop's two
+// families are the default, so only they preload; the others load on demand.
+const fontBricolage = Bricolage_Grotesque({
+  subsets: ["latin", "vietnamese"],
+  weight: "variable",
+  display: "swap",
+  variable: "--font-bricolage",
+  preload: false,
+});
+
+const fontNunitoSans = Nunito_Sans({
+  subsets: ["latin", "vietnamese"],
+  weight: "variable",
+  display: "swap",
+  variable: "--font-nunito-sans",
+  preload: false,
+});
+
+const fontLexend = Lexend({
+  subsets: ["latin", "vietnamese"],
+  weight: "variable",
+  display: "swap",
+  variable: "--font-lexend",
+  preload: true,
+});
+
+const fontNunito = Nunito({
+  subsets: ["latin", "vietnamese"],
+  weight: "variable",
+  display: "swap",
+  variable: "--font-nunito",
+  preload: true,
 });
 
 export const viewport: Viewport = { interactiveWidget: "resizes-content" };
@@ -51,13 +97,20 @@ export default function RootLayout({
       lang="en"
       suppressHydrationWarning
       data-scroll-behavior="smooth"
-      className={`${fontSans.variable} ${fontSerif.variable}`}
+      className={[
+        fontInter.variable,
+        fontLora.variable,
+        fontBricolage.variable,
+        fontNunitoSans.variable,
+        fontLexend.variable,
+        fontNunito.variable,
+      ].join(" ")}
     >
       <head>
         <ThemeScript />
       </head>
       <body
-        className="font-sans bg-[var(--background)] text-[var(--foreground)]"
+        className="font-sans bg-canvas text-foreground"
         suppressHydrationWarning
       >
         <AppShellProvider>

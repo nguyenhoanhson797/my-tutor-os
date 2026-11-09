@@ -96,11 +96,11 @@ function PickerBody({
 
   return (
     <div>
-      <p className="pb-2 text-sm text-[var(--muted-foreground)]">
+      <p className="pb-2 text-sm text-muted-foreground">
         {t("Only your published releases can be added. A draft appears here once you publish it.")}
       </p>
       {state === "loading" ? (
-        <p className="text-sm text-[var(--muted-foreground)]">{t("Loading courses…")}</p>
+        <p className="text-sm text-muted-foreground">{t("Loading courses…")}</p>
       ) : null}
       {state === "error" ? (
         <Alert
@@ -116,7 +116,7 @@ function PickerBody({
       ) : null}
       {state === "ready" ? (
         entries.length === 0 ? (
-          <p className="text-sm text-[var(--muted-foreground)]">
+          <p className="text-sm text-muted-foreground">
             {t("None of your courses have a published release yet.")}
           </p>
         ) : (
@@ -129,13 +129,13 @@ function PickerBody({
               return (
                 <li
                   key={release.id}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border)] px-3 py-2"
+                  className="flex items-center justify-between gap-3 rounded-control border border-border px-3 py-2"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-[var(--foreground)]">
+                    <p className="truncate text-sm font-label text-foreground">
                       {course.title}
                     </p>
-                    <p className="text-xs text-[var(--muted-foreground)]">
+                    <p className="text-xs text-muted-foreground">
                       {t("Release {{number}}", { number: release.release_number })}
                       {already ? ` · ${t("Already in this path")}` : ""}
                     </p>

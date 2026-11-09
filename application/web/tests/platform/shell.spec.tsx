@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProductAppShell } from "@/features/product-shell/ProductAppShell";
 import { invalidateSession } from "@/features/platform/api";
@@ -14,9 +14,6 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: state.replace, push: state.push }),
 }));
 vi.mock("@/context/AppShellContext", () => ({ useAppShell: () => ({ theme: "snow", setTheme: vi.fn() }) }));
-vi.mock("@/features/learner-home/notifications/TopBarNotifications", () => ({
-  TopBarNotifications: () => null,
-}));
 
 // Session response shape on GET /api/v1/auth/session.
 const session = (email_verified: boolean): SessionView => ({
@@ -60,49 +57,60 @@ async function renderShell() {
   await screen.findByText("Home");
 }
 
-function navRows() {
+function tabRows() {
   const nav = screen.getByRole("navigation", { name: "Product navigation" });
   return within(nav).getAllByRole("link").map(link => [link.textContent, link.getAttribute("href")]);
 }
 
-describe("MyTutorOS product shell — one shell, compiled modes", () => {
-  it("renders the Learn mode rail for a verified creator at /learn/today", async () => {
+function sectionRows() {
+  const nav = screen.getByRole("navigation", { name: "Section navigation" });
+  return within(nav).getAllByRole("link").map(link => [link.textContent, link.getAttribute("href")]);
+}
+
+describe("MyTutorOS product shell — one shell, three destinations", () => {
+  it("renders Learn, Marketplace and its sections for a verified creator at /learn/today", async () => {
     await renderShell();
-    expect(navRows()).toEqual([
+    expect(tabRows()).toEqual([
       ["Learn", "/learn/today"],
-      ["Create", "/create"],
-      ["Discover", "/discover"],
-      ["My Courses", "/learn/courses"],
-      ["Progress", "/learn/progress"],
+      ["Marketplace", "/discover"],
     ]);
-    // The promo card stays outside the navigation and follows the compiled create capability.
-    expect(screen.getByText("Build your future")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Account" })).toBeInTheDocument();
+    // Learn's sections, then the Teaching group the server compiled for a creator.
+    expect(sectionRows()).toEqual([
+      ["Today", "/learn/today"],
+      ["My Courses", "/learn/courses"],
+      ["Paths", "/learn/paths"],
+      ["Progress", "/learn/progress"],
+      ["Studio", "/create"],
+      ["Paths", "/create/paths"],
+    ]);
+    expect(screen.getByText("Teaching")).toBeInTheDocument();
   });
 
-  it("renders no create or operate rows for a learner the server compiled without them", async () => {
+  it("renders no Teaching group for a learner the server compiled without create", async () => {
     currentContext = uiContext({ create: false, publish: false, role: "learner" });
     currentSession = session(false);
     await renderShell();
-    const nav = screen.getByRole("navigation", { name: "Product navigation" });
-    expect(within(nav).queryByRole("link", { name: "Create" })).toBeNull();
-    expect(within(nav).queryByRole("link", { name: "Operate" })).toBeNull();
-    expect(screen.queryByText("Build your future")).toBeNull();
+    expect(screen.queryByText("Teaching")).toBeNull();
+    expect(sectionRows().map(([label]) => label)).toEqual(["Today", "My Courses", "Paths", "Progress"]);
   });
 
-  it("shows the Operate mode only to an operator", async () => {
+  it("keeps the operator entry in the Account menu, only for an operator", async () => {
     currentContext = uiContext({ operate: true });
     state.pathname = "/operator";
     await renderShell();
-    const nav = screen.getByRole("navigation", { name: "Product navigation" });
-    expect(within(nav).getByRole("link", { name: "Operate" })).toHaveAttribute("href", "/operator");
+    const account = screen.getByRole("button", { name: "Account" });
+    expect(account).toHaveAttribute("aria-current", "page");
+    expect(tabRows().map(([label]) => label)).toEqual(["Learn", "Marketplace"]);
+    fireEvent.click(account);
+    expect(await screen.findByRole("link", { name: "Operate" })).toHaveAttribute("href", "/operator");
   });
 
   it("renders no Companion row, even when the agent is available", async () => {
     currentContext = uiContext({ agentAvailable: true });
     await renderShell();
-    expect(navRows().map(([, href]) => href)).not.toContain("/companion");
+    expect([...tabRows(), ...sectionRows()].map(([, href]) => href)).not.toContain("/companion");
   });
-
   it("fails closed when the context cannot be read: error with retry, no nav", async () => {
     contextStatus = 503;
     render(<ProductAppShell><h1>Home</h1></ProductAppShell>);
@@ -126,7 +134,7 @@ describe("MyTutorOS product shell — one shell, compiled modes", () => {
     expect(screen.queryByRole("navigation", { name: "Product navigation" })).toBeNull();
   });
 
-  it("browses Discover signed-out on the anonymous rail without a context", async () => {
+  it("browses the Marketplace signed-out without a context", async () => {
     currentSession = {
       user: null,
       tenant: null,
@@ -139,7 +147,7 @@ describe("MyTutorOS product shell — one shell, compiled modes", () => {
     render(<ProductAppShell><h1>Discover body</h1></ProductAppShell>);
     await screen.findByText("Discover body");
     const nav = screen.getByRole("navigation", { name: "Product navigation" });
-    expect(within(nav).getAllByRole("link").map(link => link.textContent)).toEqual(["Discover"]);
+    expect(within(nav).getAllByRole("link").map(link => link.textContent)).toEqual(["Marketplace"]);
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/signin");
   });
 

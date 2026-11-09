@@ -28,10 +28,11 @@ export function BrandLogo({
   decorative = false,
   className,
 }: BrandLogoProps) {
-  const { theme } = useTheme();
+  const { resolvedMode } = useTheme();
   const art = ARTWORK[variant];
-  // The symbol keeps its colors on dark surfaces; only the navy wordmark flips to white.
-  const colorway = theme.colorScheme === "dark" ? "dark" : "color";
+  // The symbol keeps its colors on dark surfaces; only the navy wordmark flips to white. The
+  // resolved mode decides, not the theme: Pop and Friendly are light themes that also have a dark set.
+  const colorway = resolvedMode === "dark" ? "dark" : "color";
   return (
     // eslint-disable-next-line @next/next/no-img-element -- static SVG, nothing for the image optimizer to do
     <img

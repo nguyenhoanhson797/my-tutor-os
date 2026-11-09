@@ -6,6 +6,7 @@ import { BookOpen, Bookmark, Clock, GraduationCap, Users } from "lucide-react";
 import { Card, Empty, Progress, Skeleton, Tabs, Tag } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
 
+import { buttonClass } from "@/shared/ui";
 import { platformFetch } from "@/features/platform/api";
 import type { AccessibleCourse } from "@/features/platform/explore/access";
 
@@ -22,10 +23,8 @@ import type {
   PanelState,
 } from "@/features/learner-home/types";
 
-const resumeClass =
-  "inline-flex h-8 items-center justify-center rounded-control bg-ink px-3 text-sm font-medium text-white transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const outlineButton =
-  "inline-flex h-8 items-center justify-center rounded-lg border border-border px-3 text-sm font-medium text-primary transition hover:bg-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const resumeClass = buttonClass({ variant: "ink", size: "sm" });
+const outlineButton = buttonClass({ variant: "secondary", size: "sm" }, "text-brand-text");
 
 function Loading() {
   const { t } = useTranslation();
@@ -38,7 +37,7 @@ function Loading() {
 
 function ErrorLine({ message }: { message: string }) {
   return (
-    <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+    <p role="alert" className="rounded-control bg-destructive-surface p-3 text-sm text-destructive-soft-foreground">
       {message}
     </p>
   );
@@ -76,7 +75,7 @@ function EnrollmentCard({
               <span className="text-xs text-muted-foreground">{enrollment.module_title}</span>
             ) : null}
           </div>
-          <h3 className="mt-2 truncate text-base font-semibold text-foreground">{title}</h3>
+          <h3 className="mt-2 truncate text-base font-strong text-foreground">{title}</h3>
           {enrollment.current_lesson_title ? (
             <p className="mt-0.5 text-sm text-muted-foreground">
               {enrollment.current_lesson_title}
@@ -95,7 +94,7 @@ function EnrollmentCard({
         <Progress
           percent={Math.round(enrollment.percent)}
           showInfo={false}
-          strokeColor="var(--primary)"
+          strokeColor="var(--color-brand)"
           aria-label={t("Course progress")}
         />
       </div>
@@ -235,7 +234,7 @@ export function MyCoursesPage() {
                         )}
                       </span>
                     </div>
-                    <h3 className="mt-2 truncate text-base font-semibold text-foreground">
+                    <h3 className="mt-2 truncate text-base font-strong text-foreground">
                       {course.title}
                     </h3>
                     {course.creator_display_name ? (
@@ -270,7 +269,7 @@ export function MyCoursesPage() {
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-6">
       <header>
-        <h1 className="text-2xl font-semibold text-foreground">{t("My Courses")}</h1>
+        <h1 className="text-2xl font-strong text-foreground">{t("My Courses")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {t("Continue where you left off, or review a completed course.")}
         </p>

@@ -68,12 +68,12 @@ export default function TooltipLayer({
           ? { left: position.left, top: position.top }
           : { left: 0, top: 0 }
       }
-      className={`pointer-events-none fixed z-[1000] max-w-72 rounded-lg bg-[var(--foreground)] px-2.5 py-1.5 text-left text-[11px] font-medium leading-snug text-[var(--background)] shadow-lg [overflow-wrap:anywhere] ${position ? "opacity-100" : "opacity-0"}`}
+      className={`pointer-events-none fixed z-[1000] max-w-72 rounded-control bg-[var(--foreground)] px-2.5 py-1.5 text-left text-size-micro font-label leading-snug text-[var(--background)] shadow-lg [overflow-wrap:anywhere] ${position ? "opacity-100" : "opacity-0"}`}
     >
       {shortcut ? (
         <span className="flex items-center gap-2">
           <span>{label}</span>
-          <kbd className="inline-flex items-center gap-0.5 font-sans text-[11px] font-normal tracking-wide opacity-60">
+          <kbd className="inline-flex items-center gap-0.5 font-sans text-size-micro font-normal tracking-wide opacity-60">
             {shortcutKeys(shortcut).map((key) => (
               <span key={key}>{key}</span>
             ))}

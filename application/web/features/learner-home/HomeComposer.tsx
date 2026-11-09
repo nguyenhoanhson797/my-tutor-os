@@ -44,7 +44,7 @@ export function HomeComposer({
     // 5.5rem is the measured height of the composer card, so the status resolving does not jump.
     return (
       <div role="status" aria-label={t("Loading…")}>
-        <Skeleton className="h-[5.5rem] w-full rounded-xl" />
+        <Skeleton className="h-[5.5rem] w-full rounded-card" />
       </div>
     );
   }

@@ -171,7 +171,7 @@ export default function ArchivedChatsSettingsSection() {
               if (failed) throw new Error("Partial deletion");
             });
           }}
-          className="mb-6 inline-flex items-center gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-[13px] font-medium text-red-600 hover:bg-red-500/15 disabled:opacity-40 dark:text-red-400"
+          className="mb-6 inline-flex items-center gap-2 rounded-control bg-destructive-surface px-3 py-2 text-size-compact font-label text-destructive-soft-foreground hover:bg-destructive-surface disabled:opacity-40"
         >
           {busy === "all" ? (
             <Loader2 size={15} className="animate-spin" />
@@ -182,17 +182,17 @@ export default function ArchivedChatsSettingsSection() {
         </button>
       </div>
       <div className="mb-6 flex flex-wrap gap-2">
-        <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-[var(--border)] px-3 py-2">
+        <label className="flex min-w-0 flex-1 items-center gap-2 rounded-card border border-border px-3 py-2">
           <Search
             size={16}
-            className="shrink-0 text-[var(--muted-foreground)]"
+            className="shrink-0 text-muted-foreground"
           />
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             aria-label={t("Search archived chats")}
             placeholder={t("Search archived chats")}
-            className="min-w-0 w-full bg-transparent text-[13px] outline-none"
+            className="min-w-0 w-full bg-transparent text-size-compact outline-none"
           />
         </label>
         <select
@@ -201,7 +201,7 @@ export default function ArchivedChatsSettingsSection() {
             setKind(event.target.value as ArchiveKind | "all")
           }
           aria-label={t("Filter by conversation type")}
-          className="rounded-xl border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-[13px]"
+          className="rounded-card border border-border bg-canvas px-3 py-2 text-size-compact"
         >
           <option value="all">{t("All conversation types")}</option>
           <option value="chat">{t("Conversations")}</option>
@@ -214,27 +214,27 @@ export default function ArchivedChatsSettingsSection() {
             onClick={() => void refresh()}
             disabled={loading || !!busy}
             aria-label={t("Refresh")}
-            className="rounded-xl border border-[var(--border)] p-2.5 disabled:opacity-40"
+            className="rounded-card border border-border p-2.5 disabled:opacity-40"
           >
             <RefreshCw size={16} />
           </button>
         </Tooltip>
       </div>
       {error && (
-        <p role="alert" className="mb-4 text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="mb-4 text-sm text-destructive">
           {error}
         </p>
       )}
       {loading ? (
         <div
           role="status"
-          className="flex items-center gap-2 py-8 text-sm text-[var(--muted-foreground)]"
+          className="flex items-center gap-2 py-8 text-sm text-muted-foreground"
         >
           <Loader2 size={16} className="animate-spin" />
           {t("Loading...")}
         </div>
       ) : count > 0 && archiveCount(visible) === 0 ? (
-        <p className="py-8 text-center text-sm text-[var(--muted-foreground)]">
+        <p className="py-8 text-center text-sm text-muted-foreground">
           {t("No archived chats match your search.")}
         </p>
       ) : !error || count > 0 ? (

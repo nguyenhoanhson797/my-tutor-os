@@ -89,8 +89,8 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
     const emptyModule = draft.content?.modules.find(module => module.lessons.length === 0);
     if (emptyModule) {
       return (
-        <div className="flex h-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[var(--border)] p-10 text-center">
-          <p className="text-sm text-[var(--muted-foreground)]">
+        <div className="flex h-full flex-col items-center justify-center gap-3 rounded-card border border-dashed border-border p-10 text-center">
+          <p className="text-sm text-muted-foreground">
             {t("This module has no lessons yet.")}
           </p>
           <Button
@@ -114,7 +114,7 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
       );
     }
     return (
-      <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-[var(--border)] p-10 text-sm text-[var(--muted-foreground)]">
+      <div className="flex h-full items-center justify-center rounded-card border border-dashed border-border p-10 text-sm text-muted-foreground">
         {t("Pick a lesson above to edit its blocks.")}
       </div>
     );
@@ -224,7 +224,7 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
               />
               <ol className="mt-7 space-y-5">
                 {blocks.length === 0 ? (
-                  <li className="rounded-xl border border-dashed border-border p-10 text-center">
+                  <li className="rounded-card border border-dashed border-border p-10 text-center">
                     <BookOpen
                       className="mx-auto h-6 w-6 text-muted-foreground"
                       aria-hidden="true"
@@ -290,7 +290,7 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
             <button
               type="button"
               aria-label={t("Close panel")}
-              className="absolute inset-0 bg-[var(--overlay)]"
+              className="absolute inset-0 bg-overlay"
               onClick={() => setMobileRail(null)}
             />
             <div
@@ -299,7 +299,7 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
               } border-border`}
             >
               <div className="flex items-center justify-between border-b border-border px-3 py-2">
-                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <span className="text-xs font-strong uppercase tracking-wide text-muted-foreground">
                   {mobileRail === "left" ? t("Block Library") : t("Inspector")}
                 </span>
                 <Button
@@ -339,11 +339,11 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
       >
         <div className="space-y-3">
           <label className="block text-sm">
-            <span className="mb-1 block font-medium">{t("Video title")}</span>
+            <span className="mb-1 block font-label">{t("Video title")}</span>
             <Input value={videoTitle} onChange={event => setVideoTitle(event.target.value)} />
           </label>
           <label className="block text-sm">
-            <span className="mb-1 block font-medium">{t("Embed URL")}</span>
+            <span className="mb-1 block font-label">{t("Embed URL")}</span>
             <Input
               value={videoUrl}
               onChange={event => setVideoUrl(event.target.value)}

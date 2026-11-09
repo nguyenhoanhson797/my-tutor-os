@@ -1,5 +1,5 @@
 /* MyTutorOS product theme. Scoped to .mt-product so non-product pages (tests, previews) keep the root tokens.
-   Colours come from the generated tokens; do not redeclare palette variables here, or they shadow the active theme.
+   Colours come from the generated tokens; do not redeclare palette variables here, or they override the active theme.
    tests/product-shell/palette-alignment.spec.ts enforces this. */
 .mt-product {
   color: var(--color-text);
@@ -10,5 +10,5 @@
 /* :where keeps this default below every class-based rule; the inner
    :where(:not(.ant-btn)) still keeps antd's anchor buttons untouched. */
 :where(.mt-product a:where(:not(.ant-btn))) {
-  color: var(--color-brand);
+  color: var(--color-brand-text);
 }

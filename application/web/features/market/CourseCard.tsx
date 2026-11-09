@@ -101,17 +101,17 @@ export function CourseCard({
           <CoverArt seed={listing.id} title={listing.title} />
         )}
         {coverBadge === "popular" ? (
-          <Badge tone="warning" className="absolute left-2.5 top-2.5 shadow-sm">
+          <Badge tone="warning" className="absolute left-2.5 top-2.5 shadow-card">
             {t("Popular")}
           </Badge>
         ) : (
-          <Badge tone="success" className="absolute left-2.5 top-2.5 shadow-sm">
+          <Badge tone="success" className="absolute left-2.5 top-2.5 shadow-card">
             {t("Free")}
           </Badge>
         )}
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-card">
         <div className="flex min-w-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
             <Avatar
@@ -129,7 +129,7 @@ export function CourseCard({
             )}
           </div>
           {hasRating ? (
-            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-foreground">
+            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-label text-foreground">
               <Star
                 size={13}
                 aria-hidden="true"
@@ -143,19 +143,19 @@ export function CourseCard({
           ) : null}
         </div>
 
-        <h2 className="line-clamp-2 text-[15px] font-bold leading-5 text-foreground" title={listing.title}>
-          <Link href={coursePath(listing.id)} className="hover:underline">
+        <h2 className="line-clamp-2 text-size-lg font-heading text-foreground" title={listing.title}>
+          <Link href={coursePath(listing.id)} className="text-inherit hover:underline">
             {listing.title}
           </Link>
         </h2>
 
         {listing.description ? (
-          <p className="line-clamp-2 text-[13px] leading-5 text-muted-foreground">
+          <p className="line-clamp-2 text-size-compact leading-5 text-muted-foreground">
             {listing.description}
           </p>
         ) : null}
 
-        <dl className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+        <dl className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-size-micro text-muted-foreground">
           <div className="flex items-center gap-1">
             <Layers size={13} aria-hidden="true" />
             <dt className="sr-only">{t("Modules")}</dt>
@@ -184,7 +184,7 @@ export function CourseCard({
 
         <div className="mt-auto flex items-center justify-between gap-2 pt-2">
           {hasRating ? (
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-size-micro text-muted-foreground">
               {countText(listing.rating_count, "{{count}} review", "{{count}} reviews")}
             </span>
           ) : null}

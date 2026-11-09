@@ -25,6 +25,7 @@ import { useTranslation } from "react-i18next";
 import {
   AVATAR_COLOR_NAMES,
   AVATAR_COLORS,
+  AVATAR_GLYPH_COLORS,
   AVATAR_ICON_NAMES,
   fallbackAvatarFor,
   parseAvatarMarker,
@@ -68,7 +69,7 @@ export {
   fallbackAvatarFor,
 };
 
-const ADMIN_RING_COLOR = "#e0a83c";
+const ADMIN_RING_COLOR = "var(--color-warning)";
 
 interface UserAvatarProps {
   username: string;
@@ -157,8 +158,12 @@ export function UserAvatar({
         />
       ) : (
         <span
-          className="flex h-full w-full items-center justify-center rounded-full text-white"
-          style={{ backgroundColor: AVATAR_COLORS[colorName], ...ringStyle }}
+          className="flex h-full w-full items-center justify-center rounded-full"
+          style={{
+            backgroundColor: AVATAR_COLORS[colorName],
+            color: AVATAR_GLYPH_COLORS[colorName],
+            ...ringStyle,
+          }}
         >
           {createElement(AVATAR_ICONS[iconName] ?? Sparkles, {
             size: Math.round(size * 0.55),
@@ -168,15 +173,13 @@ export function UserAvatar({
       )}
       {showBadge && (
         <span
-          className="absolute flex items-center justify-center rounded-full"
+          className="absolute flex items-center justify-center rounded-full bg-warning-surface text-warning-foreground"
           style={{
             right: -size / 14,
             bottom: -size / 14,
             width: Math.round(size * 0.38),
             height: Math.round(size * 0.38),
-            backgroundColor: "#f7ecd4",
             border: "2px solid var(--background)",
-            color: "#8a5d0b",
           }}
           aria-hidden
         >

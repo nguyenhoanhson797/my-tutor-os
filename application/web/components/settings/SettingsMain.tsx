@@ -49,7 +49,7 @@ export default function SettingsMain({ children }: { children: React.ReactNode }
       type="button"
       disabled={saving || applying}
       onClick={() => (hasUnsavedChanges ? setLeaving(true) : returnToApp())}
-      className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] font-medium text-foreground outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:opacity-40"
+      className="flex items-center gap-2 rounded-control px-2.5 py-1.5 text-size-compact font-label text-foreground outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
     >
       <ArrowLeft size={16} strokeWidth={1.7} />
       {t('Back to app')}
@@ -57,7 +57,7 @@ export default function SettingsMain({ children }: { children: React.ReactNode }
   )
 
   return (
-    <div className="fixed inset-0 flex h-dvh overflow-hidden bg-[var(--background)]" data-settings-shell>
+    <div className="fixed inset-0 flex h-dvh overflow-hidden bg-canvas" data-settings-shell>
       <aside className="hidden w-[248px] shrink-0 flex-col border-r border-border/60 bg-[color-mix(in_srgb,var(--muted)_25%,var(--background))] md:flex">
         <div className="px-2.5 pb-1.5 pt-4">{returnButton}</div>
         <SettingsNav />
@@ -72,7 +72,7 @@ export default function SettingsMain({ children }: { children: React.ReactNode }
             aria-label={t('Settings sections')}
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen(true)}
-            className="rounded-md p-2 hover:bg-accent"
+            className="rounded-control p-2 hover:bg-accent"
           >
             <Menu size={20} />
           </button>
@@ -113,11 +113,11 @@ export default function SettingsMain({ children }: { children: React.ReactNode }
       >
         <div className="space-y-5 p-5">
           {leaveFailed && (
-            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+            <p role="alert" className="text-sm text-destructive">
               {toast}
             </p>
           )}
-          <p className="text-sm leading-relaxed text-[var(--muted-foreground)]">
+          <p className="text-sm leading-relaxed text-muted-foreground">
             {t(
               'Save a draft before leaving. You can return and apply it later; your current settings will keep working.'
             )}
@@ -127,7 +127,7 @@ export default function SettingsMain({ children }: { children: React.ReactNode }
               type="button"
               disabled={saving}
               onClick={() => setLeaving(false)}
-              className="rounded-lg border border-[var(--border)] px-3 py-2 text-sm"
+              className="rounded-control border border-border px-3 py-2 text-sm"
             >
               {t('Keep editing')}
             </button>
@@ -138,7 +138,7 @@ export default function SettingsMain({ children }: { children: React.ReactNode }
                 if (await saveDraft()) returnToApp()
                 else setLeaveFailed(true)
               }}
-              className="rounded-lg bg-[var(--foreground)] px-3 py-2 text-sm text-[var(--background)] disabled:opacity-40"
+              className="rounded-control bg-ink px-3 py-2 text-sm text-ink-foreground disabled:opacity-40"
             >
               {t('Save draft and return')}
             </button>
@@ -147,7 +147,7 @@ export default function SettingsMain({ children }: { children: React.ReactNode }
             type="button"
             disabled={saving}
             onClick={returnToApp}
-            className="text-xs text-[var(--muted-foreground)] underline underline-offset-4"
+            className="text-xs text-muted-foreground underline underline-offset-4"
           >
             {t('Leave without saving')}
           </button>

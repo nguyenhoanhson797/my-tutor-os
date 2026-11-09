@@ -129,7 +129,7 @@ export default function ChatResponseTimeoutSection() {
         }
       />
       {message && (
-        <p className="px-1 pb-3 text-[11.5px] text-[var(--muted-foreground)]">
+        <p className="px-1 pb-3 text-size-micro text-muted-foreground">
           {message}
         </p>
       )}

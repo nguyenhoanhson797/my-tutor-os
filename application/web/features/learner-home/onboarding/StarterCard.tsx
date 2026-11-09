@@ -20,7 +20,7 @@ export function StarterCard({ onStart }: { onStart: () => void }) {
           className="mt-0.5 shrink-0 text-[color:var(--color-violet)]"
         />
         <div className="min-w-0">
-          <h2 className="text-[15px] font-bold text-foreground">
+          <h2 className="text-size-base font-heading text-foreground">
             {t("Help your agent get to know you")}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">

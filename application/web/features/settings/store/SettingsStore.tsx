@@ -29,7 +29,19 @@ import { asJsonOrThrow } from "@/shared/api/client";
 import { invalidateLLMOptionsCache } from "@/lib/llm-options";
 import { setModelReasoningEffort } from "@/lib/reasoning-effort";
 import { applyExtensionPayload } from "@/lib/settings-extensions";
-import { isProductMode, normalizeTheme, setTheme as applyThemePreference, type Theme } from "@/lib/theme";
+import {
+  getStoredColorMode,
+  getStoredTheme,
+  isProductMode,
+  normalizeColorMode,
+  normalizeTheme,
+  readStoredColorMode,
+  setColorMode as applyColorModePreference,
+  setTheme as applyThemePreference,
+  type ColorMode,
+  type Theme,
+} from "@/lib/theme";
+import { DEFAULT_THEME_ID } from "@/shared/design/generated/tokens";
 import {
   detachProfileConnection,
   modelTestKey,
@@ -88,11 +100,8 @@ export type {
 // ─── Domain types ─────────────────────────────────────────────────────────
 
 export type UiSettings = {
-  // Theme ids come from the generated design-token registry. The backend
-  // ThemeUpdate schema still lists the legacy ids, so the picker only offers
-  // the default theme until that schema is extended; normalizeTheme keeps
-  // stale server rows safe.
   theme: Theme;
+  color_mode: ColorMode;
   language: AppLanguage;
   response_language: ResponseLanguage;
   code_block_theme: string;
@@ -467,6 +476,7 @@ export type SettingsContextValue = {
   reloadSettings: () => Promise<void>;
   hasUnsavedChanges: boolean;
   theme: UiSettings["theme"];
+  colorMode: UiSettings["color_mode"];
   language: UiSettings["language"];
   responseLanguage: UiSettings["response_language"];
   codeBlockTheme: UiSettings["code_block_theme"];
@@ -477,6 +487,7 @@ export type SettingsContextValue = {
 
   // UI prefs
   updateTheme: (next: UiSettings["theme"]) => Promise<void>;
+  updateColorMode: (next: UiSettings["color_mode"]) => Promise<void>;
   updateLanguage: (next: UiSettings["language"]) => Promise<void>;
   updateResponseLanguage: (
     next: UiSettings["response_language"],
@@ -641,7 +652,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   } = useAppShell();
 
   const [status, setStatus] = useState<SystemStatus | null>(null);
-  const [theme, setTheme] = useState<UiSettings["theme"]>("mytutor");
+  const [theme, setTheme] = useState<UiSettings["theme"]>(DEFAULT_THEME_ID);
+  // The theme the browser applies: the last one loaded or applied. Discard returns the picker here.
+  const appliedThemeRef = useRef<UiSettings["theme"] | null>(null);
+  const [colorMode, setColorMode] = useState<UiSettings["color_mode"]>("light");
   const [language, setLanguage] = useState<UiSettings["language"]>("en");
   const [responseLanguage, setResponseLanguage] =
     useState<UiSettings["response_language"]>("en");
@@ -776,7 +790,15 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       } else {
         setCatalogEditable(false);
       }
-      setTheme(normalizeTheme(payload.ui.theme));
+      // The browser applies its stored theme at boot (initializeTheme), so the picker
+      // shows that one; the backend's theme only seeds a browser with no stored choice.
+      const loadedTheme = getStoredTheme() ?? normalizeTheme(payload.ui.theme);
+      appliedThemeRef.current = loadedTheme;
+      setTheme(loadedTheme);
+      // The browser applies its stored mode at boot, so it is the mode the page
+      // shows. The backend answers light for an account that never saved one; that
+      // default must not overwrite the browser's mode (a later save would write it back).
+      setColorMode(readStoredColorMode() ?? normalizeColorMode(payload.ui.color_mode));
       setLanguage(payload.ui.language);
       const loadedResponseLanguage =
         payload.ui.response_language ?? payload.ui.language;
@@ -915,17 +937,27 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   // Preferences are drafts too. Browser-wide appearance/language changes only
   // when Apply succeeds, so Discard has no global side effects to undo.
   const liveUi = useMemo<UiSettings>(() => ({
-    theme, language, response_language: responseLanguage,
+    theme, color_mode: colorMode, language, response_language: responseLanguage,
     code_block_theme: codeBlockTheme,
     code_block_show_line_numbers: codeBlockShowLineNumbers,
     code_block_wrap_long_lines: codeBlockWrapLongLines,
-  }), [theme, language, responseLanguage, codeBlockTheme, codeBlockShowLineNumbers, codeBlockWrapLongLines]);
+  }), [theme, colorMode, language, responseLanguage, codeBlockTheme, codeBlockShowLineNumbers, codeBlockWrapLongLines]);
   const applyUi = useCallback((ui: UiSettings) => {
     const nextTheme = normalizeTheme(ui.theme);
+    // A restored draft saved before the mode existed has no color_mode. Keep
+    // the mode the browser already shows instead of resetting it to light.
+    const nextMode =
+      ui.color_mode === undefined
+        ? getStoredColorMode()
+        : normalizeColorMode(ui.color_mode);
     setTheme(nextTheme);
+    appliedThemeRef.current = nextTheme;
+    setColorMode(nextMode);
     setLanguage(ui.language);
     setResponseLanguage(ui.response_language);
+    // The theme goes first: the mode resolves against the theme it lands on.
     applyThemePreference(nextTheme);
+    applyColorModePreference(nextMode);
     writeStoredLanguage(ui.language);
     writeStoredResponseLanguage(ui.response_language);
     syncLoadedCodeBlockSettingsToAppShell(ui);
@@ -939,6 +971,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     });
   }, [liveUi, registerExtension, applyUi]);
   const updateTheme = useCallback(async (theme: UiSettings["theme"]) => stageUi({ theme }), [stageUi]);
+  const updateColorMode = useCallback(async (color_mode: UiSettings["color_mode"]) => stageUi({ color_mode }), [stageUi]);
   const updateLanguage = useCallback(async (language: UiSettings["language"]) => stageUi({ language }), [stageUi]);
   const updateResponseLanguage = useCallback(async (response_language: UiSettings["response_language"]) => stageUi({ response_language }), [stageUi]);
   const updateCodeBlockTheme = useCallback(async (code_block_theme: CodeBlockThemeId) => stageUi({ code_block_theme }), [stageUi]);
@@ -1777,7 +1810,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       for (const { key, payload, save } of applyingExtensions) {
         if (save) await save();
         else await applyExtensionPayload(key, payload);
-        if (key === "ui") applyUi(payload as UiSettings);
+        // A ui save closure already applies the theme and mode; apply here
+        // only when there is no closure (a restored draft payload).
+        if (key === "ui" && !save) applyUi(payload as UiSettings);
       }
 
       if (catalogEditable) {
@@ -1888,6 +1923,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setStoredDraft(null);
       setSavedSignature(null);
       setDraft(cloneCatalog(catalog));
+      // Back to the applied theme (the same rule as the load): the stored choice, else the last applied one.
+      setTheme(getStoredTheme() ?? appliedThemeRef.current ?? DEFAULT_THEME_ID);
       setToast(t("Draft discarded"));
       // Pages holding their own copy of a discarded payload have to re-read.
       setDraftRevision((value) => value + 1);
@@ -2183,6 +2220,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       reloadSettings: loadSettings,
       hasUnsavedChanges,
       theme: editedUi.theme,
+      colorMode: editedUi.color_mode,
       language: editedUi.language,
       responseLanguage: editedUi.response_language,
       codeBlockTheme: editedUi.code_block_theme,
@@ -2191,6 +2229,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       toast,
       setToast,
       updateTheme,
+      updateColorMode,
       updateLanguage,
       updateResponseLanguage,
       updateCodeBlockTheme,
@@ -2313,6 +2352,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       updateModelField,
       updateProfileField,
       updateTheme,
+      updateColorMode,
     ],
   );
 

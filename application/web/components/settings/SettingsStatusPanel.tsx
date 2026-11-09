@@ -29,17 +29,17 @@ export default function SettingsStatusPanel() {
   return (
     <section
       data-tour="tour-status"
-      className="flex flex-wrap items-center gap-x-5 gap-y-2.5 border-y border-[var(--border)]/60 py-2.5"
+      className="flex flex-wrap items-center gap-x-5 gap-y-2.5 border-y border-border/60 py-2.5"
     >
       <div className="flex items-center gap-2.5">
         <span
           className={`h-2 w-2 shrink-0 rounded-full ${statusDotClass(online, false)}`}
         />
         <div className="flex items-baseline gap-2">
-          <span className="text-[13px] font-medium leading-none tracking-tight text-[var(--foreground)]">
+          <span className="text-size-compact font-label leading-none tracking-tight text-foreground">
             {t("Backend")}
           </span>
-          <span className="text-[12px] leading-none text-[var(--muted-foreground)]">
+          <span className="text-size-xs leading-none text-muted-foreground">
             {online ? t("Online") : t("Checking")}
           </span>
         </div>

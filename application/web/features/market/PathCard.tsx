@@ -43,12 +43,12 @@ export function PathCard({ listing }: PathCardProps) {
         ) : (
           <CoverArt seed={listing.id} title={listing.title} />
         )}
-        <Badge tone="info" className="absolute left-2.5 top-2.5 shadow-sm">
+        <Badge tone="info" className="absolute left-2.5 top-2.5 shadow-card">
           {t("Learning path")}
         </Badge>
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-card">
         <div className="flex min-w-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
             <Avatar
@@ -66,7 +66,7 @@ export function PathCard({ listing }: PathCardProps) {
             )}
           </div>
           {hasRating ? (
-            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-foreground">
+            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-label text-foreground">
               <Star
                 size={13}
                 aria-hidden="true"
@@ -80,19 +80,19 @@ export function PathCard({ listing }: PathCardProps) {
           ) : null}
         </div>
 
-        <h2 className="line-clamp-2 text-[15px] font-bold leading-5 text-foreground" title={listing.title}>
-          <Link href={pathPath(listing.id)} className="hover:underline">
+        <h2 className="line-clamp-2 text-size-lg font-heading text-foreground" title={listing.title}>
+          <Link href={pathPath(listing.id)} className="text-inherit hover:underline">
             {listing.title}
           </Link>
         </h2>
 
         {listing.description ? (
-          <p className="line-clamp-2 text-[13px] leading-5 text-muted-foreground">
+          <p className="line-clamp-2 text-size-compact leading-5 text-muted-foreground">
             {listing.description}
           </p>
         ) : null}
 
-        <dl className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+        <dl className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-size-micro text-muted-foreground">
           <div className="flex items-center gap-1">
             <Route size={13} aria-hidden="true" />
             <dt className="sr-only">{t("Courses")}</dt>
@@ -114,7 +114,7 @@ export function PathCard({ listing }: PathCardProps) {
 
         <div className="mt-auto flex items-center justify-between gap-2 pt-2">
           {hasRating ? (
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-size-micro text-muted-foreground">
               {countText(listing.rating_count, "{{count}} review", "{{count}} reviews")}
             </span>
           ) : null}

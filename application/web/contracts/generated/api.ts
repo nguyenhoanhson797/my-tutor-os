@@ -16913,7 +16913,15 @@ export interface components {
        * Theme
        * @enum {string}
        */
-      readonly theme: "light" | "dark" | "glass" | "snow" | "mytutor";
+      readonly theme:
+        | "pop"
+        | "mytutor"
+        | "friendly"
+        | "mytutor-contrast"
+        | "light"
+        | "dark"
+        | "glass"
+        | "snow";
     };
     /**
      * TikaRemoteTest
@@ -17419,6 +17427,8 @@ export interface components {
       readonly code_block_theme?: string | null;
       /** Code Block Wrap Long Lines */
       readonly code_block_wrap_long_lines?: boolean | null;
+      /** Color Mode */
+      readonly color_mode?: ("light" | "dark" | "system") | null;
       /** Language */
       readonly language?:
         ("en" | "zh" | "fr" | "de" | "uk" | "pl" | "vi") | null;
@@ -17447,7 +17457,18 @@ export interface components {
       readonly sidebar_nav_order?:
         components["schemas"]["SidebarNavOrder"] | null;
       /** Theme */
-      readonly theme?: ("light" | "dark" | "glass" | "snow" | "mytutor") | null;
+      readonly theme?:
+        | (
+            | "pop"
+            | "mytutor"
+            | "friendly"
+            | "mytutor-contrast"
+            | "light"
+            | "dark"
+            | "glass"
+            | "snow"
+          )
+        | null;
     };
     /** UnitText */
     readonly UnitText: {
@@ -24345,6 +24366,7 @@ export interface operations {
       readonly query?: never;
       readonly header?: {
         readonly Authorization?: string | null;
+        readonly "Idempotency-Key"?: string;
       };
       readonly path: {
         readonly kb_name: string;
@@ -29322,6 +29344,7 @@ export interface operations {
       readonly query?: never;
       readonly header?: {
         readonly Authorization?: string | null;
+        readonly "Idempotency-Key"?: string;
       };
       readonly path?: never;
       readonly cookie?: {

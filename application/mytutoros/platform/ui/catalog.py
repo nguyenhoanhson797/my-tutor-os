@@ -10,7 +10,7 @@ omitted by the service, never rendered disabled.
 SCHEMA_VERSION = 1
 # Bump when the compiled rail or section set changes, so clients holding an old
 # etag revalidate and receive the new catalog instead of a 304.
-CATALOG_REVISION = 2
+CATALOG_REVISION = 3
 CONTEXT_TTL_SECONDS = 60
 
 # UI-facing agent task states, mirrored by the conversation surface. The gateway
@@ -42,14 +42,20 @@ LABELS = {
 
 # Sections per mode, in fixed slot order (01-scope.md). `population` names the
 # compiled read a view consumes, so a section without its read is never listed.
-# The Learn rail is Today, My Courses and Progress. Paths, Planner and the
-# Companion are not rail sections: the agent home on Today replaces the Companion.
+# Learn is Today, My Courses, Paths and Progress. Planner and the Companion are
+# not sections: the agent home on Today replaces the Companion.
 LEARN_SECTIONS = (
     {"key": "today", "label": "Today", "href": "/learn/today", "population": "today"},
     {
         "key": "courses",
         "label": "My Courses",
         "href": "/learn/courses",
+        "population": "my_enrollments",
+    },
+    {
+        "key": "paths",
+        "label": "Paths",
+        "href": "/learn/paths",
         "population": "my_enrollments",
     },
     {

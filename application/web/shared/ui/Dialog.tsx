@@ -10,7 +10,7 @@ import {
 } from "react";
 import { X } from "lucide-react";
 import { IconButton } from "./IconButton";
-import { cn } from "./styles";
+import { cn, panelChrome } from "./styles";
 
 const FOCUSABLE =
   'a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
@@ -133,14 +133,15 @@ export function Dialog({
         tabIndex={-1}
         onKeyDown={handleKeyDown}
         className={cn(
-          "surface-raised flex max-h-[min(90vh,52rem)] w-full flex-col overflow-hidden rounded-2xl border border-border text-foreground",
+          panelChrome,
+          "surface-raised flex max-h-[min(90vh,52rem)] w-full flex-col overflow-hidden text-foreground",
           widths[size],
           className,
         )}
       >
         <header className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
           <div className="min-w-0">
-            <h2 id={titleId} className="text-base font-semibold leading-6">
+            <h2 id={titleId} className="text-base font-strong leading-6">
               {title}
             </h2>
             {description ? (

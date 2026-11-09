@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowRight, Sparkles, Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { Badge, Card, CoverArt } from "@/shared/ui";
+import { Badge, buttonClass, Card, CoverArt } from "@/shared/ui";
 import type { AccessibleCourse } from "@/features/platform/explore/access";
 
 import { buildRecommendationCards } from "./dashboard-model";
@@ -43,7 +43,7 @@ export function RecommendationGrid({
       extra={
         <Link
           href="/discover"
-          className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+          className="inline-flex items-center gap-1 text-sm font-label text-brand-text hover:underline"
         >
           {t("Explore all courses")}
           <ArrowRight size={15} aria-hidden="true" />
@@ -81,20 +81,20 @@ export function RecommendationGrid({
                   <CoverArt seed={item.seed} title={title} />
                   <Badge
                     tone={item.kind === "review" ? "violet" : "info"}
-                    className="absolute left-2.5 top-2.5 shadow-sm"
+                    className="absolute left-2.5 top-2.5 shadow-card"
                   >
                     {kindLabel}
                   </Badge>
                 </div>
                 <div className="flex flex-1 flex-col p-3.5">
-                  <h3 className="line-clamp-2 text-sm font-bold leading-5 text-foreground">{title}</h3>
+                  <h3 className="line-clamp-2 text-sm font-heading leading-5 text-foreground">{title}</h3>
                   {meta.filter(Boolean).length > 0 ? (
                     <p className="mt-1 truncate text-xs text-muted-foreground">
                       {meta.filter(Boolean).join(" · ")}
                     </p>
                   ) : null}
                   {rating && rating.avg != null && rating.count > 0 ? (
-                    <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-foreground">
+                    <p className="mt-1.5 flex items-center gap-1 text-xs font-label text-foreground">
                       <Star
                         size={13}
                         aria-hidden="true"
@@ -107,7 +107,7 @@ export function RecommendationGrid({
                   <div className="mt-auto pt-3">
                     <Link
                       href={item.href}
-                      className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-control border border-border bg-card px-3 text-sm font-semibold text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className={buttonClass({ variant: "secondary" }, "w-full")}
                     >
                       {item.kind === "course" ? t("View course") : t("Open")}
                       <ArrowRight size={15} aria-hidden="true" />

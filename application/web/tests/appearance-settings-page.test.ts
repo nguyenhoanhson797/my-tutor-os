@@ -121,3 +121,44 @@ test("appearance source contract: preview contains a line that demonstrates wrap
     "The preview needs a 120+ character line so Wrap long lines has a visible effect",
   );
 });
+
+test("appearance source contract: the theme grid renders the picker ids, then the Mode row, then code blocks", () => {
+  const source = readAppearancePage();
+
+  const gridIndex = source.indexOf("appearanceThemeIds().map");
+  const modeIndex = source.indexOf('title={t("Mode")}');
+  const codeBlocksIndex = source.indexOf('title={t("Code blocks")}');
+
+  assert.notEqual(gridIndex, -1, "Theme grid should map appearanceThemeIds()");
+  assert.notEqual(modeIndex, -1, "Mode row should exist");
+  assert.ok(gridIndex < modeIndex, "Mode row should come after the theme grid");
+  assert.ok(modeIndex < codeBlocksIndex, "Mode row should come before Code blocks");
+});
+
+test("appearance source contract: the mode control is driven by the staged colour mode", () => {
+  const source = readAppearancePage();
+
+  assert.match(source, /colorMode/);
+  assert.match(source, /updateColorMode/);
+  assert.match(source, /label=\{t\("Mode"\)\}/);
+  assert.match(source, /t\("Match system"\)/);
+  assert.match(source, /t\("This theme has no dark version\."\)/);
+});
+
+test("appearance copy: the old only-theme paragraph and the old section description are gone", () => {
+  const source = readAppearancePage();
+
+  assert.doesNotMatch(source, /clean light theme/);
+  assert.doesNotMatch(source, /only theme/);
+  assert.doesNotMatch(source, /Pick the colour palette and interface style/);
+  assert.match(source, /Pick a theme and whether it shows light or dark\./);
+});
+
+test("appearance source contract: the preview card uses design-scale text sizes, not arbitrary ones", () => {
+  const source = fs.readFileSync(
+    path.join(process.cwd(), "components", "settings", "ThemePreviewCard.tsx"),
+    "utf8",
+  );
+
+  assert.doesNotMatch(source, /text-\[\d/, "Preview labels must use a token text size");
+});

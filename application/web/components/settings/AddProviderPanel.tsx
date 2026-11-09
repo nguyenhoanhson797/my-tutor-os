@@ -40,7 +40,7 @@ export function ProviderProtocol({
 }) {
   const { t } = useTranslation()
   return (
-    <label className="block space-y-1.5 text-[13px] font-medium">
+    <label className="block space-y-1.5 text-size-compact font-label">
       <span>{t('settings.providerServices.protocol')}</span>
       <select
         className={selectClass}
@@ -109,7 +109,7 @@ export function AddProviderPanel({
   } catch {}
   return (
     <section aria-label={t('Add provider')} className={`min-w-0 space-y-5 p-4 sm:p-6 ${subPanelClass}`}>
-      <h3 className="text-base font-semibold">{t('Add provider')}</h3>
+      <h3 className="text-base font-strong">{t('Add provider')}</h3>
       <input
         type="search"
         className={inputClass}
@@ -132,7 +132,7 @@ export function AddProviderPanel({
               setFilter(item)
               onVendor('')
             }}
-            className={`rounded-full border px-3 py-1.5 text-[13px] ${filter === item ? 'border-[var(--foreground)] bg-[var(--foreground)] text-[var(--background)]' : 'border-[var(--border)] hover:bg-[var(--accent)]'}`}
+            className={`rounded-full border px-3 py-1.5 text-size-compact ${filter === item ? 'border-foreground bg-ink text-ink-foreground' : 'border-border hover:bg-accent'}`}
           >
             {t(`settings.providerServices.filter.${item}`)}
           </button>
@@ -146,24 +146,24 @@ export function AddProviderPanel({
         {visible.map(option => (
           <label
             key={option.value}
-            className={`relative flex min-h-24 min-w-0 flex-col rounded-xl border p-4 text-left cursor-pointer outline-none has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--ring)] ${vendor === option.value ? 'border-[var(--primary)] bg-[var(--accent)]' : 'border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]'}`}
+            className={`relative flex min-h-24 min-w-0 flex-col rounded-card border p-card text-left cursor-pointer outline-none has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--ring)] ${vendor === option.value ? 'border-primary bg-accent' : 'border-border bg-canvas hover:bg-accent'}`}
           >
             {/* Anchor the hidden radio to its card so focus cannot scroll the settings shell. */}
             <input type="radio" className="sr-only" name={radioName} value={option.value} aria-label={option.value === 'custom' ? t('Custom') : option.label} checked={vendor === option.value} onChange={() => onVendor(option.value)} />
-            <span className="flex items-start gap-2.5 text-[15px] font-medium leading-6">
+            <span className="flex items-start gap-2.5 text-size-base font-label leading-6">
               <ProviderIcon provider={option.value} size={20} />
               <span className="min-w-0 break-words">{option.value === 'custom' ? t('Custom') : option.label}</span>
             </span>
             <span className="mt-3 flex flex-wrap gap-1.5">
               {option.value === 'custom' ? (
-                <span className="text-[13px] text-[var(--muted-foreground)]">
+                <span className="text-size-compact text-muted-foreground">
                   {t('settings.providerServices.customHint')}
                 </span>
               ) : (
                 option.services.map(service => (
                   <span
                     key={service}
-                    className="rounded bg-[var(--muted)] px-2 py-0.5 text-[12px] text-[var(--muted-foreground)]"
+                    className="rounded-chip bg-muted px-2 py-0.5 text-size-xs text-muted-foreground"
                   >
                     {t(SERVICE_TITLES[service])}
                   </span>
@@ -174,35 +174,35 @@ export function AddProviderPanel({
         ))}
       </div>
       {!visible.length && (
-        <p role="status" className="py-3 text-[13px] text-[var(--muted-foreground)]">
+        <p role="status" className="py-3 text-size-compact text-muted-foreground">
           {t('settings.providerServices.noMatch')}
         </p>
       )}
       {custom && (
-        <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--background)] p-4">
-          <label className="block space-y-1.5 text-[13px] font-medium">
+        <div className="space-y-3 rounded-card border border-border bg-canvas p-card">
+          <label className="block space-y-1.5 text-size-compact font-label">
             <span>{t('settings.providerServices.name')}</span>
             <input className={inputClass} value={name} onChange={e => setName(e.target.value)} />
           </label>
-          <label className="block space-y-1.5 text-[13px] font-medium">
+          <label className="block space-y-1.5 text-size-compact font-label">
             <span>{t('Provider URL')}</span>
             <input className={inputClass} value={url} onChange={e => setUrl(e.target.value)} />
           </label>
           {url && !validUrl && (
-            <p role="status" className="text-[13px] text-red-600">
+            <p role="status" className="text-size-compact text-destructive">
               {t('Enter a valid HTTP or HTTPS provider address.')}
             </p>
           )}
           <ProviderProtocol value={protocol} onChange={setProtocol} allowAuto={false} />
-          <p className="text-[13px] leading-relaxed text-[var(--muted-foreground)]">
+          <p className="text-size-compact leading-relaxed text-muted-foreground">
             {t('settings.providerServices.customDescription')}
           </p>
         </div>
       )}
-      <p className="text-[13px] leading-relaxed text-[var(--muted-foreground)]">
+      <p className="text-size-compact leading-relaxed text-muted-foreground">
         {t('settings.providerServices.addHint')}
       </p>
-      <div className="flex gap-2 border-t border-[var(--border)] pt-4">
+      <div className="flex gap-2 border-t border-border pt-4">
         <button
           type="button"
           className={registryPrimary}

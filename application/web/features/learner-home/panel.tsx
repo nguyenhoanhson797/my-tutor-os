@@ -9,12 +9,12 @@ import { Card, type IconChipTone } from "@/shared/ui";
 /** Section glyphs are coloured line icons in the mockup, not tinted chips. */
 const ICON_TONE: Record<IconChipTone, string> = {
   neutral: "text-muted-foreground",
-  info: "text-[var(--color-info)]",
-  success: "text-[var(--color-success)]",
-  warning: "text-[var(--color-warning)]",
-  violet: "text-[var(--color-violet)]",
-  rose: "text-[var(--color-rose)]",
-  teal: "text-[var(--color-teal)]",
+  info: "text-info",
+  success: "text-success",
+  warning: "text-warning",
+  violet: "text-violet",
+  rose: "text-rose",
+  teal: "text-teal",
 };
 
 /** Shared card chrome for the learner home panels. */
@@ -36,7 +36,7 @@ export function HomePanel({
   return (
     <Card className={`p-5 ${className}`}>
       <div className="mb-3.5 flex items-center justify-between gap-2">
-        <h2 className="flex min-w-0 flex-1 items-center gap-2 text-[15px] font-bold text-foreground">
+        <h2 className="flex min-w-0 flex-1 items-center gap-2 text-size-base font-heading text-foreground">
           {icon ? (
             <span aria-hidden="true" className={ICON_TONE[iconTone]}>
               {icon}
@@ -72,7 +72,7 @@ export function PanelEmpty({ message }: { message: string }) {
   // A one-line state, not an illustration: empty panels should not outweigh
   // the panels that carry real work.
   return (
-    <p className="rounded-lg border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">
+    <p className="rounded-control border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">
       {message}
     </p>
   );

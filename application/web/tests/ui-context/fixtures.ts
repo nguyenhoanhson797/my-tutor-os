@@ -19,10 +19,11 @@ export interface ContextOverrides {
 }
 
 function sectionsFor(kind: "learn" | "create" | "discover" | "operate", orgManage: boolean) {
-  // Mirrors LEARN_SECTIONS in catalog.py (Task 3): Today, My Courses, Progress.
+  // Mirrors LEARN_SECTIONS in catalog.py: Today, My Courses, Paths, Progress.
   const learn = [
     { key: "today", label: "Today", href: "/learn/today", population: "today" },
     { key: "courses", label: "My Courses", href: "/learn/courses", population: "my_enrollments" },
+    { key: "paths", label: "Paths", href: "/learn/paths", population: "my_enrollments" },
     { key: "progress", label: "Progress", href: "/learn/progress", population: "my_enrollments" },
   ];
   if (orgManage) {

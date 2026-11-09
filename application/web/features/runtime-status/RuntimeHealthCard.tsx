@@ -50,7 +50,7 @@ export function RuntimeHealthCard({
   if (compact) {
     return (
       <div className="flex items-center gap-2">
-        <span className="text-[13px] font-medium text-foreground">
+        <span className="text-size-compact font-label text-foreground">
           {t("Turn runtime")}
         </span>
         <StatusChip tone={tone[snapshot.health]}>{label}</StatusChip>
@@ -61,19 +61,19 @@ export function RuntimeHealthCard({
   const status = snapshot.data;
   return (
     <section
-      className="rounded-2xl border border-border bg-card p-5 shadow-sm"
+      className="rounded-card border border-border bg-card p-panel shadow-card"
       aria-labelledby="runtime-health-title"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+          <span className="flex h-10 w-10 items-center justify-center rounded-card bg-muted text-muted-foreground">
             <ServerCog aria-hidden className="h-5 w-5" />
           </span>
           <div>
             <div className="flex items-center gap-2">
               <h2
                 id="runtime-health-title"
-                className="text-sm font-semibold text-foreground"
+                className="text-sm font-strong text-foreground"
               >
                 {t("Turn runtime")}
               </h2>
@@ -145,9 +145,9 @@ export function RuntimeHealthCard({
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[11px] font-medium text-muted-foreground">{label}</dt>
+      <dt className="text-size-micro font-label text-muted-foreground">{label}</dt>
       <dd
-        className="mt-1 truncate text-sm font-semibold text-foreground"
+        className="mt-1 truncate text-sm font-strong text-foreground"
         title={value}
       >
         {value}

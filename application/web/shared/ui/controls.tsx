@@ -1,8 +1,10 @@
 "use client";
 
 import { Search } from "lucide-react";
-import { Input, Rate, Segmented, type InputProps } from "./antd";
+import { Input, Rate, Segmented, ConfigProvider, type InputProps } from "./antd";
 
+import { antdThemeFor } from "@/shared/antd/theme";
+import { useTheme } from "@/shared/design";
 import { cn } from "./styles";
 
 export interface SearchFieldProps extends Omit<InputProps, "onChange" | "value"> {
@@ -33,7 +35,7 @@ export function SearchField({
       allowClear
       prefix={<Search aria-hidden className="h-4 w-4 text-[color:var(--color-text-subtle)]" />}
       className={cn(
-        "h-9 rounded-control border-transparent bg-muted hover:bg-[color-mix(in_srgb,var(--color-surface-muted)_78%,var(--color-border-strong))]",
+        "h-control rounded-control border-transparent bg-muted hover:bg-[color-mix(in_srgb,var(--color-surface-muted)_78%,var(--color-border-strong))]",
         className,
       )}
       {...props}
@@ -56,12 +58,12 @@ export function Rating({ value, count, showValue = true, className }: RatingProp
         disabled
         allowHalf
         value={value}
-        className="!text-[13px] [&_.ant-rate-star]:!mr-0.5"
+        className="!text-size-compact [&_.ant-rate-star]:!mr-0.5"
         style={{ color: "var(--color-star)" }}
         aria-hidden
       />
       {showValue ? (
-        <span className="text-xs font-medium text-foreground">{value.toFixed(1)}</span>
+        <span className="text-xs font-label text-foreground">{value.toFixed(1)}</span>
       ) : null}
       {typeof count === "number" ? (
         <span className="text-xs text-muted-foreground">({count})</span>
@@ -74,6 +76,7 @@ export function Rating({ value, count, showValue = true, className }: RatingProp
 export interface SegmentedOption<T extends string> {
   value: T;
   label: React.ReactNode;
+  disabled?: boolean;
 }
 
 export function SegmentedControl<T extends string>({
@@ -91,7 +94,8 @@ export function SegmentedControl<T extends string>({
   className?: string;
   block?: boolean;
 }) {
-  return (
+  const { themeId, resolvedMode } = useTheme();
+  const control = (
     <Segmented<T>
       aria-label={label}
       value={value}
@@ -101,4 +105,9 @@ export function SegmentedControl<T extends string>({
       className={cn("rounded-control", className)}
     />
   );
+  // Settings, admin and auth routes sit outside AntdProvider, so antd would paint its
+  // light defaults on a dark surface. In dark modes this control takes the active
+  // theme's dark antd tokens. Light output is unchanged.
+  if (resolvedMode !== "dark") return control;
+  return <ConfigProvider theme={antdThemeFor(themeId, "dark")}>{control}</ConfigProvider>;
 }

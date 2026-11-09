@@ -68,7 +68,7 @@ function DropBoundary({
       ref={setNodeRef}
       aria-hidden="true"
       className={`my-0.5 h-1.5 rounded-full transition ${
-        litBoundary ? "bg-[var(--primary)]" : "bg-transparent"
+        litBoundary ? "bg-primary" : "bg-transparent"
       }`}
     />
   );
@@ -104,7 +104,7 @@ function PathItemRow({ item, index, announcement, onNote, onRemove }: RowProps) 
       className="mt-2"
     />
   ) : item.note ? (
-    <p className="mt-1 rounded bg-[var(--surface-tint)] px-2 py-1 text-sm text-[var(--muted-foreground)]">
+    <p className="mt-1 rounded-control bg-surface-subtle px-2 py-1 text-sm text-muted-foreground">
       {item.note}
     </p>
   ) : null;
@@ -134,14 +134,14 @@ function PathItemRow({ item, index, announcement, onNote, onRemove }: RowProps) 
   );
 
   return (
-    <div className="flex items-start gap-2 rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2">
+    <div className="flex items-start gap-2 rounded-control border border-border bg-card px-3 py-2">
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
-          <span className="text-xs font-semibold text-[var(--muted-foreground)]" aria-hidden="true">
+          <span className="text-xs font-strong text-muted-foreground" aria-hidden="true">
             {index + 1}
           </span>
-          <h3 className="truncate text-sm font-semibold text-[var(--foreground)]">{item.title}</h3>
-          <span className="ml-auto shrink-0 text-xs text-[var(--muted-foreground)]">
+          <h3 className="truncate text-sm font-strong text-foreground">{item.title}</h3>
+          <span className="ml-auto shrink-0 text-xs text-muted-foreground">
             <span>{lessons}</span>
             {minutes !== null ? (
               <>
@@ -225,7 +225,7 @@ function SortablePathItem({
   }
 
   return (
-    <li ref={setNodeRef} className="rounded-lg">
+    <li ref={setNodeRef} className="rounded-control">
       <div className="flex items-start gap-1">
         <button
           type="button"
@@ -234,7 +234,7 @@ function SortablePathItem({
           aria-label={t("Move {{title}}", { title: item.title })}
           aria-pressed={grabbed}
           onKeyDown={onHandleKeyDown}
-          className="mt-2 cursor-grab rounded p-1 text-[var(--muted-foreground)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)] active:cursor-grabbing"
+          className="mt-2 cursor-grab rounded-control p-1 text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing"
         >
           <GripVertical className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -255,7 +255,7 @@ function SortablePathItem({
 
 function StaticPathItem(props: RowProps) {
   return (
-    <li className="rounded-lg">
+    <li className="rounded-control">
       <PathItemRow {...props} />
     </li>
   );
@@ -377,7 +377,7 @@ export function PathItemList({ items, editable, onChange }: PathItemListProps) {
         </ol>
       </SortableContext>
       {items.length > 0 && editable ? (
-        <p className="mt-2 text-xs text-[var(--muted-foreground)]">
+        <p className="mt-2 text-xs text-muted-foreground">
           {t("Drag the handle or use the keyboard: pick a course up with Space, move it with the arrow keys, drop it with Space.")}
         </p>
       ) : null}
