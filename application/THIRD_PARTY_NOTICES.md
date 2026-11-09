@@ -1,5 +1,26 @@
 # Third-party notices
 
+## Google Fonts (self-hosted by `next/font`)
+
+The web app self-hosts the following families through `next/font/google`. Each
+family is licensed under the SIL Open Font License 1.1. The full license text
+and copyright notice for every family is kept in
+`application/web/fonts/licenses/<family>-OFL.txt`.
+
+| Family | Theme use | License |
+| --- | --- | --- |
+| Inter | MyTutorOS display/body | SIL OFL 1.1 |
+| Lora | reading/serif fallback | SIL OFL 1.1 |
+| Lexend | Pop display | SIL OFL 1.1 |
+| Nunito | Pop body/reading | SIL OFL 1.1 |
+| Nunito Sans | Friendly body/reading | SIL OFL 1.1 |
+| Bricolage Grotesque | Friendly display | SIL OFL 1.1 |
+
+The files were downloaded from the Google Fonts repository (`google/fonts`,
+`ofl/<family>/OFL.txt`) for the exact families loaded by
+`application/web/app/layout.tsx`. The build subsets them to the Latin and
+Vietnamese ranges and serves them as WOFF2.
+
 ## CSSwitch
 
 - Project: [SuperJJ007/CSSwitch](https://github.com/SuperJJ007/CSSwitch)

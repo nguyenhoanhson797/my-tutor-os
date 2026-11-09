@@ -77,7 +77,10 @@ try {
       if (error.code !== "ENOENT") throw error;
     }
 
-    if (current === generated) continue;
+    // A Windows checkout can hold CRLF while the generator writes LF. The bytes
+    // differ but the contract is not stale, so compare with normalised endings.
+    const normalizeEol = text => text.replace(/\r\n/g, "\n");
+    if (current !== null && normalizeEol(current) === normalizeEol(generated)) continue;
     hasDrift = true;
     if (check) {
       console.error(`Generated contract is stale: contracts/generated/${output.name}`);

@@ -63,7 +63,7 @@ def status(request: Request, actor=Depends(require_verified_actor)):
 def start(
     body: StartTask,
     request: Request,
-    idempotency_key: str | None = Header(None),
+    idempotency_key: str = Header(alias="Idempotency-Key"),
     session=Depends(get_session),
     actor=Depends(require_verified_actor),
 ):

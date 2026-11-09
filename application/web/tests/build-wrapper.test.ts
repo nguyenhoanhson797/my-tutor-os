@@ -39,18 +39,13 @@ test("the build wrapper restores tsconfig and writes next-env's dev-cache line e
   );
   assert.match(
     source,
-    /import "\.\/\.next\/types\/routes\.d\.ts";/,
-    "wrapper must name the route types typegen writes in next-env.d.ts",
+    /nextEnvContents/,
+    "wrapper must import the active-dist next-env helper",
   );
   assert.match(
     source,
-    /import "\.\/\.next\/types\/root-params\.d\.ts";/,
-    "wrapper must name the root-params types typegen writes in next-env.d.ts",
-  );
-  assert.match(
-    source,
-    /function missingGeneratedRouteTypes\(\)[\s\S]*existsSync/,
-    "wrapper must fail when next-env.d.ts imports a missing file",
+    /function missingGeneratedRouteTypes\(distDir\)[\s\S]*existsSync/,
+    "wrapper must check the route types of its active dist directory",
   );
   assert.match(
     source,
@@ -59,7 +54,7 @@ test("the build wrapper restores tsconfig and writes next-env's dev-cache line e
   );
   assert.match(
     source,
-    /finally\s*{[\s\S]*writeFileSync\(nextEnvPath, NEXT_ENV_CONTENTS, "utf8"\)/,
+    /finally\s*{[\s\S]*writeFileSync\(nextEnvPath, nextEnvContents\(distDir\), "utf8"\)/,
     "next-env.d.ts must be written in the finally block on every path",
   );
   assert.match(

@@ -58,9 +58,18 @@ def test_composition_root_mounts_agent_router_and_no_upstream_router(pg_factory,
         session_factory=pg_factory,
     )
 
-    paths = set(app.openapi()["paths"])
+    schema = app.openapi()
+    paths = set(schema["paths"])
     assert "/api/v1/agent/status" in paths
     assert "/api/v1/agent/tasks" in paths
+    # The header is required by the service, so the OpenAPI contract must say so.
+    for path in ("/api/v1/agent/tasks", "/api/v1/plans/{plan_id}/accept"):
+        header = next(
+            parameter
+            for parameter in schema["paths"][path]["post"]["parameters"]
+            if parameter["name"] == "Idempotency-Key" and parameter["in"] == "header"
+        )
+        assert header["required"] is True
     assert app.state.agent_gateway.turn_host_factory is open_turn_host
     endpoints = list(_endpoint_modules(app.routes))
     assert any(module == "mytutoros.platform.agent.router" for _, module in endpoints)

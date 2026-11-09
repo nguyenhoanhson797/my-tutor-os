@@ -112,7 +112,7 @@ def plan(
 def accept(
     plan_id: UUID,
     if_match: str | None = Header(default=None),
-    idempotency_key: str | None = Header(default=None),
+    idempotency_key: str = Header(alias="Idempotency-Key"),
     actor=Depends(require_actor),
     session=Depends(get_session),
 ):

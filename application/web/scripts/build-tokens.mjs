@@ -46,13 +46,16 @@ const artifacts = [
 
 const check = process.argv.includes("--check");
 let stale = false;
+// A Windows checkout can hold CRLF while the generator writes LF. The bytes
+// differ but the artifact is not stale, so compare with normalised endings.
+const normalizeEol = text => text.replace(/\r\n/g, "\n");
 
 fs.mkdirSync(outDir, { recursive: true });
 
 for (const [name, contents] of artifacts) {
   const file = path.join(outDir, name);
   const current = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
-  if (current === contents) {
+  if (current !== null && normalizeEol(current) === normalizeEol(contents)) {
     if (!check) console.log(`unchanged ${name}`);
     continue;
   }

@@ -5,7 +5,7 @@ import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { clearGeneratedRouteTypes, configureTypeIncludes } from "./next-type-includes.mjs";
+import { clearGeneratedRouteTypes, configureTypeIncludes, nextEnvContents } from "./next-type-includes.mjs";
 
 const webRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -26,24 +26,16 @@ const nextBin = path.join(
 const generatedPaths = [path.join(webRoot, "tsconfig.json")];
 
 // next-env.d.ts always imports the route types that typegen and build write to
-// .next/types, whatever the file held before the build. It is written explicitly
-// on every path, not restored from a snapshot.
+// the active dist directory, whatever the file held before the build. It is
+// written explicitly on every path, not restored from a snapshot.
 const nextEnvPath = path.join(webRoot, "next-env.d.ts");
-const NEXT_ENV_CONTENTS = `/// <reference types="next" />
-/// <reference types="next/image-types/global" />
-import "./.next/types/routes.d.ts";
-import "./.next/types/root-params.d.ts";
-
-// NOTE: This file should not be edited
-// see https://nextjs.org/docs/app/api-reference/config/typescript for more information.
-`;
 
 // skipLibCheck hides errors in .d.ts files, so a missing target in next-env.d.ts
 // would pass silently. The build fails instead.
-function missingGeneratedRouteTypes() {
+function missingGeneratedRouteTypes(distDir) {
   return [
-    path.join(webRoot, ".next", "types", "routes.d.ts"),
-    path.join(webRoot, ".next", "types", "root-params.d.ts"),
+    path.join(webRoot, distDir, "types", "routes.d.ts"),
+    path.join(webRoot, distDir, "types", "root-params.d.ts"),
   ].filter((filePath) => !existsSync(filePath));
 }
 
@@ -149,7 +141,7 @@ if (isEntry) {
   const buildTsconfigPath = prepareBuildTsconfig(snapshots, distDir);
   const isVercel = process.env.VERCEL === "1";
   let result;
-  clearGeneratedRouteTypes(webRoot);
+  clearGeneratedRouteTypes(webRoot, distDir);
   try {
     // On Vercel (process.env.VERCEL === "1") do NOT force --webpack: the
     // post-build validator expects Turbopack's output layout and fails with
@@ -176,14 +168,14 @@ if (isEntry) {
   } finally {
     if (buildTsconfigPath) rmSync(buildTsconfigPath, { force: true });
     restoreAll(snapshots);
-    writeFileSync(nextEnvPath, NEXT_ENV_CONTENTS, "utf8");
+    writeFileSync(nextEnvPath, nextEnvContents(distDir), "utf8");
   }
   if (result.error) {
     console.error(result.error);
     process.exit(1);
   }
   const status = result.status ?? 1;
-  const missingTypes = status === 0 ? missingGeneratedRouteTypes() : [];
+  const missingTypes = status === 0 ? missingGeneratedRouteTypes(distDir) : [];
   if (missingTypes.length > 0) {
     console.error(`next-env.d.ts imports missing files: ${missingTypes.join(", ")}`);
     process.exit(1);

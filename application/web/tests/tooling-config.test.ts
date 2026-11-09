@@ -106,17 +106,15 @@ test("typecheck regenerates Next route types and checks the build's generated ty
   assert.match(source, /"-p",\s*isolatedTsconfigPath/);
   assert.match(source, /finally\s*{\s*rmSync\(isolatedTsconfigPath/);
   assert.doesNotMatch(source, /writeFileSync\(tsconfigPath/);
-  assert.match(source, /import "\.\/\.next\/types\/routes\.d\.ts";/);
-  assert.match(source, /import "\.\/\.next\/types\/root-params\.d\.ts";/);
-  assert.doesNotMatch(source, /\.next\/dev\//);
+  assert.match(source, /nextEnvContents/);
   assert.match(
     source,
-    /function missingGeneratedRouteTypes\(\)[\s\S]*path\.join\(webRoot, "\.next", "types", "routes\.d\.ts"\)[\s\S]*path\.join\(webRoot, "\.next", "types", "root-params\.d\.ts"\)[\s\S]*existsSync/,
+    /function missingGeneratedRouteTypes\(\)[\s\S]*path\.join\(webRoot, distDir, "types", "routes\.d\.ts"\)[\s\S]*path\.join\(webRoot, distDir, "types", "root-params\.d\.ts"\)[\s\S]*existsSync/,
   );
   assert.match(source, /else if \(missingGeneratedRouteTypes\(\)\.length > 0\)/);
   assert.match(
     source,
-    /finally\s*{[\s\S]*writeFileSync\(nextEnvPath, NEXT_ENV_CONTENTS, "utf8"\)/,
+    /finally\s*{[\s\S]*writeFileSync\(nextEnvPath, nextEnvContents\(distDir\), "utf8"\)/,
   );
   assert.doesNotMatch(source, /readFileSync\(\s*nextEnvPath/);
 });

@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { clearGeneratedRouteTypes } from "../scripts/next-type-includes.mjs";
+import { clearGeneratedRouteTypes, nextEnvContents } from "../scripts/next-type-includes.mjs";
 
 let root: string;
 
@@ -41,9 +41,22 @@ describe("generated route types", () => {
     expect(() => clearGeneratedRouteTypes(root)).not.toThrow();
   });
 
+  it("clears only the active dist directory, never a live dev server's .next", () => {
+    const stale = plant(".next-prod/types/link.d.ts");
+    const dev = plant(".next/types/routes.d.ts");
+    clearGeneratedRouteTypes(root, ".next-prod");
+    expect(existsSync(stale)).toBe(false);
+    expect(existsSync(dev)).toBe(true);
+  });
+
+  it("points next-env at the active dist directory", () => {
+    expect(nextEnvContents(".next-prod")).toContain('"./.next-prod/types/routes.d.ts"');
+    expect(nextEnvContents(".next")).toContain('"./.next/types/routes.d.ts"');
+  });
+
   it("typecheck clears the generated types before typegen writes them", () => {
     const source = readFileSync(path.resolve(process.cwd(), "scripts/typecheck.mjs"), "utf8");
-    const clear = source.indexOf("clearGeneratedRouteTypes(webRoot)");
+    const clear = source.indexOf("clearGeneratedRouteTypes(webRoot, distDir)");
     const typegen = source.indexOf('[nextBin, "typegen", webRoot]');
     expect(clear).toBeGreaterThan(-1);
     expect(typegen).toBeGreaterThan(clear);
@@ -51,7 +64,7 @@ describe("generated route types", () => {
 
   it("build clears the generated types before next build writes them", () => {
     const source = readFileSync(path.resolve(process.cwd(), "scripts/build.mjs"), "utf8");
-    const clear = source.indexOf("clearGeneratedRouteTypes(webRoot)");
+    const clear = source.indexOf("clearGeneratedRouteTypes(webRoot, distDir)");
     const build = source.indexOf("result = spawnSync(");
     expect(clear).toBeGreaterThan(-1);
     expect(build).toBeGreaterThan(clear);
