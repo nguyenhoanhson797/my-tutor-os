@@ -186,12 +186,31 @@
     "body": "Nunito Sans",
     "reading": "Nunito Sans"
   },
+  "scale": {
+    "control": {
+      "height": 40,
+      "heightSm": 36,
+      "heightLg": 48,
+      "paddingX": 16,
+      "iconSize": 16
+    },
+    "pad": {
+      "card": 20,
+      "cardLg": 32,
+      "panel": 24,
+      "page": 20
+    },
+    "gap": {
+      "stack": 16,
+      "section": 20
+    }
+  },
   "shape": {
     "radius": {
       "chip": 8,
-      "control": 12,
+      "control": 16,
       "card": 20,
-      "panel": 24,
+      "panel": 20,
       "nav": 32
     },
     "border": {

@@ -79,7 +79,7 @@ export function PathList() {
     <section className="mx-auto w-full max-w-6xl space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-size-3xl font-heading tracking-tight text-foreground">
+          <h1 className="text-heading-1 text-foreground">
             {t("Paths")}
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">

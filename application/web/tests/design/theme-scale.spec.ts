@@ -17,8 +17,22 @@ function resolve(extra: Record<string, unknown>) {
 }
 
 describe("theme scale: validation", () => {
-  it("every built-in carries the stock scale, so nothing moves", () => {
-    for (const theme of themes) expect(theme.scale, theme.id).toEqual(SCALE_DEFAULTS);
+  it("the stock themes carry the stock scale, so nothing moves", () => {
+    for (const theme of themes.filter(({ id }) => id === "mytutor" || id === "mytutor-contrast")) {
+      expect(theme.scale, theme.id).toEqual(SCALE_DEFAULTS);
+    }
+  });
+
+  it("Pop and Friendly carry the mockup density scale", () => {
+    const expected = {
+      ...SCALE_DEFAULTS,
+      control: { ...SCALE_DEFAULTS.control, height: 40, heightSm: 36, heightLg: 48, paddingX: 16 },
+      pad: { card: 20, cardLg: 32, panel: 24, page: 20 },
+      gap: { stack: 16, section: 20 },
+    };
+    for (const id of ["pop", "friendly"]) {
+      expect(themes.find((theme) => theme.id === id)?.scale, id).toEqual(expected);
+    }
   });
 
   it("a partial scale overrides only the keys it names and inherits the rest", () => {
@@ -143,11 +157,19 @@ describe("theme scale: Tailwind theme", () => {
 
   it("typography roles bundle size, line, tracking and a theme weight", () => {
     expect(generated.fontSize["heading-1"]).toEqual([
-      "var(--text-3xl)",
-      { lineHeight: "var(--text-3xl-line)", letterSpacing: "var(--text-3xl-tracking)", fontWeight: "var(--weight-heading)" },
+      "var(--text-4xl)",
+      { lineHeight: "var(--text-4xl-line)", letterSpacing: "var(--text-4xl-tracking)", fontWeight: "var(--weight-heading)" },
     ]);
     expect(generated.fontSize.body[1].fontWeight).toBe("var(--weight-regular)");
     expect(generated.fontSize.label[1].fontWeight).toBe("var(--weight-label)");
+  });
+
+  it("maps display and heading roles to the mockup scale", () => {
+    expect(generated.fontSize.display[0]).toBe("var(--text-5xl)");
+    expect(generated.fontSize["heading-1"][0]).toBe("var(--text-4xl)");
+    expect(generated.fontSize["heading-2"][0]).toBe("var(--text-3xl)");
+    expect(generated.fontSize["heading-3"][0]).toBe("var(--text-2xl)");
+    expect(generated.fontSize["heading-4"][0]).toBe("var(--text-lg)");
   });
 
   it("every scale step reads its var and has a size-only twin, so no step is a literal", () => {

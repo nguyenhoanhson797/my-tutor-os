@@ -93,7 +93,7 @@ export function FeaturedCarousel({
           <p className="text-size-micro font-heading uppercase tracking-[0.12em] text-hero-accent">
             {t(active.eyebrow)}
           </p>
-          <h2 className="mt-2 max-w-2xl text-size-3xl font-heading leading-9 tracking-tight text-hero-foreground sm:text-size-4xl sm:leading-[44px]">
+          <h2 className="mt-2 max-w-2xl text-heading-1 text-hero-foreground sm:text-display">
             {listing.title}
           </h2>
           {listing.description ? (

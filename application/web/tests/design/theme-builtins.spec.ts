@@ -518,7 +518,7 @@ describe("Pop and Friendly", () => {
 
   it("Pop is hard-edged: 2px ink control borders, offset shadows, grid pattern, lift 1", () => {
     const shape = source("pop").shape;
-    expect(shape.radius).toEqual({ chip: 4, control: 6, card: 12, panel: 16, nav: 32 });
+    expect(shape.radius).toEqual({ chip: 4, control: 8, card: 12, panel: 12, nav: 32 });
     expect(shape.border.control).toEqual({ width: 2, role: "ink", filledRole: "ink" });
     expect(shape.border.panel).toEqual({ width: 1, role: "borderSubtle" });
     expect(shape.shadow.control).toEqual([{ x: 3, y: 3, blur: 0, spread: 0, role: "ink" }]);
@@ -531,7 +531,7 @@ describe("Pop and Friendly", () => {
 
   it("Friendly is soft: 1px borders, blurred shadows, no lift and no pattern", () => {
     const shape = source("friendly").shape;
-    expect(shape.radius).toEqual({ chip: 8, control: 12, card: 20, panel: 24, nav: 32 });
+    expect(shape.radius).toEqual({ chip: 8, control: 16, card: 20, panel: 20, nav: 32 });
     expect(shape.border.control).toEqual({ width: 1, role: "border" });
     expect(shape.shadow.card).toEqual([]);
     expect(shape.shadow.control[0]).toMatchObject({ role: "ink", opacity: 0.1 });

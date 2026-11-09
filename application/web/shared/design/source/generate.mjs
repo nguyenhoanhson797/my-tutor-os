@@ -274,10 +274,10 @@ const SPACE_STEPS = [
 
 /** Typography role -> [scale step, theme weight]. `regular` is the shared 400 weight. */
 const TYPE_ROLES = {
-  display: ["4xl", "heading"],
-  "heading-1": ["3xl", "heading"],
-  "heading-2": ["2xl", "heading"],
-  "heading-3": ["xl", "heading"],
+  display: ["5xl", "heading"],
+  "heading-1": ["4xl", "heading"],
+  "heading-2": ["3xl", "heading"],
+  "heading-3": ["2xl", "heading"],
   "heading-4": ["lg", "strong"],
   body: ["base", "regular"],
   "body-sm": ["sm", "regular"],

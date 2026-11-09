@@ -112,6 +112,7 @@ export const typography = {
     "2xl": ["24px", "32px", "-0.015em"],
     "3xl": ["30px", "36px", "-0.02em"],
     "4xl": ["36px", "42px", "-0.025em"],
+    "5xl": ["48px", "52px", "-0.03em"],
   },
   fontWeight: {
     regular: "400",

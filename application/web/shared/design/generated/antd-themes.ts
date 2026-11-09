@@ -30,26 +30,27 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         "colorInfo": "#206db0",
         "colorLink": "#a3195b",
         "colorLinkHover": "#a3195b",
-        "borderRadius": 6,
+        "borderRadius": 8,
         "borderRadiusLG": 12,
         "borderRadiusSM": 4,
-        "controlHeight": 36,
-        "controlHeightSM": 32,
-        "controlHeightLG": 44,
+        "controlHeight": 40,
+        "controlHeightSM": 36,
+        "controlHeightLG": 48,
         "fontFamily": "var(--font-body), system-ui, sans-serif",
         "fontSize": 14,
         "boxShadow": "0 0 #0000",
         "boxShadowSecondary": "4px 4px 0 #060606",
+        "controlPaddingHorizontal": 16,
         "colorPrimaryText": "#a3195b",
         "colorPrimaryTextHover": "#a3195b",
         "colorPrimaryTextActive": "#a3195b"
       },
       "components": {
         "Button": {
-          "controlHeight": 36,
-          "controlHeightSM": 32,
-          "controlHeightLG": 44,
-          "borderRadius": 6,
+          "controlHeight": 40,
+          "controlHeightSM": 36,
+          "controlHeightLG": 48,
+          "borderRadius": 8,
           "borderRadiusSM": 4,
           "borderRadiusLG": 8,
           "fontWeight": 500,
@@ -63,7 +64,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         },
         "Card": {
           "borderRadiusLG": 12,
-          "paddingLG": 24,
+          "paddingLG": 32,
           "colorBorderSecondary": "#dedede",
           "headerFontSize": 16,
           "headerHeight": 48
@@ -80,24 +81,24 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "colorPrimary": "#feb4f7"
         },
         "Input": {
-          "controlHeight": 36,
+          "controlHeight": 40,
           "activeBorderColor": "#feb4f7",
           "hoverBorderColor": "#868686",
           "activeShadow": "0 0 0 3px #ffe5fc"
         },
         "InputNumber": {
-          "controlHeight": 36,
+          "controlHeight": 40,
           "activeBorderColor": "#feb4f7",
           "hoverBorderColor": "#868686",
           "activeShadow": "0 0 0 3px #ffe5fc"
         },
         "Select": {
-          "controlHeight": 36,
+          "controlHeight": 40,
           "optionSelectedBg": "#ffe5fc",
-          "borderRadius": 6
+          "borderRadius": 8
         },
         "DatePicker": {
-          "controlHeight": 36
+          "controlHeight": 40
         },
         "Tabs": {
           "inkBarColor": "#feb4f7",
@@ -108,7 +109,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         "Menu": {
           "itemSelectedBg": "#ffe5fc",
           "itemSelectedColor": "#a3195b",
-          "itemBorderRadius": 6,
+          "itemBorderRadius": 8,
           "itemHeight": 40,
           "itemHoverBg": "#eeeffa",
           "itemHoverColor": "#060606"
@@ -137,7 +138,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         "Segmented": {
           "itemSelectedBg": "#ffffff",
           "trackBg": "#eeeffa",
-          "borderRadius": 6
+          "borderRadius": 8
         },
         "Pagination": {
           "itemActiveBg": "#ffe5fc",
@@ -175,16 +176,17 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         "colorInfo": "#93c5fd",
         "colorLink": "#f7c6e4",
         "colorLinkHover": "#f7c6e4",
-        "borderRadius": 6,
+        "borderRadius": 8,
         "borderRadiusLG": 12,
         "borderRadiusSM": 4,
-        "controlHeight": 36,
-        "controlHeightSM": 32,
-        "controlHeightLG": 44,
+        "controlHeight": 40,
+        "controlHeightSM": 36,
+        "controlHeightLG": 48,
         "fontFamily": "var(--font-body), system-ui, sans-serif",
         "fontSize": 14,
         "boxShadow": "0 0 #0000",
         "boxShadowSecondary": "4px 4px 0 #f2f2f2",
+        "controlPaddingHorizontal": 16,
         "colorLinkActive": "#f7c6e4",
         "colorPrimaryText": "#f7c6e4",
         "colorPrimaryTextHover": "#f7c6e4",
@@ -192,10 +194,10 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
       },
       "components": {
         "Button": {
-          "controlHeight": 36,
-          "controlHeightSM": 32,
-          "controlHeightLG": 44,
-          "borderRadius": 6,
+          "controlHeight": 40,
+          "controlHeightSM": 36,
+          "controlHeightLG": 48,
+          "borderRadius": 8,
           "borderRadiusSM": 4,
           "borderRadiusLG": 8,
           "fontWeight": 500,
@@ -210,7 +212,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         },
         "Card": {
           "borderRadiusLG": 12,
-          "paddingLG": 24,
+          "paddingLG": 32,
           "colorBorderSecondary": "#2e2a36",
           "headerFontSize": 16,
           "headerHeight": 48
@@ -227,24 +229,24 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "colorPrimary": "#f5b3dc"
         },
         "Input": {
-          "controlHeight": 36,
+          "controlHeight": 40,
           "activeBorderColor": "#f5b3dc",
           "hoverBorderColor": "#5b5566",
           "activeShadow": "0 0 0 3px #3a1f2f"
         },
         "InputNumber": {
-          "controlHeight": 36,
+          "controlHeight": 40,
           "activeBorderColor": "#f5b3dc",
           "hoverBorderColor": "#5b5566",
           "activeShadow": "0 0 0 3px #3a1f2f"
         },
         "Select": {
-          "controlHeight": 36,
+          "controlHeight": 40,
           "optionSelectedBg": "#3a1f2f",
-          "borderRadius": 6
+          "borderRadius": 8
         },
         "DatePicker": {
-          "controlHeight": 36
+          "controlHeight": 40
         },
         "Tabs": {
           "inkBarColor": "#f5b3dc",
@@ -256,7 +258,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         "Menu": {
           "itemSelectedBg": "#3a1f2f",
           "itemSelectedColor": "#f7c6e4",
-          "itemBorderRadius": 6,
+          "itemBorderRadius": 8,
           "itemHeight": 40,
           "itemHoverBg": "#2a2632",
           "itemHoverColor": "#f5f3f7",
@@ -287,7 +289,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         "Segmented": {
           "itemSelectedBg": "#f2f2f2",
           "trackBg": "#2a2632",
-          "borderRadius": 6,
+          "borderRadius": 8,
           "itemColor": "#c9c4d0",
           "itemSelectedColor": "#16141a"
         },
@@ -619,23 +621,24 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         "colorInfo": "#2170b4",
         "colorLink": "#555de3",
         "colorLinkHover": "#4446cb",
-        "borderRadius": 12,
+        "borderRadius": 16,
         "borderRadiusLG": 20,
         "borderRadiusSM": 8,
-        "controlHeight": 36,
-        "controlHeightSM": 32,
-        "controlHeightLG": 44,
+        "controlHeight": 40,
+        "controlHeightSM": 36,
+        "controlHeightLG": 48,
         "fontFamily": "var(--font-body), system-ui, sans-serif",
         "fontSize": 14,
         "boxShadow": "0 0 #0000",
-        "boxShadowSecondary": "0 4px 12px rgba(38, 44, 71, 0.08)"
+        "boxShadowSecondary": "0 4px 12px rgba(38, 44, 71, 0.08)",
+        "controlPaddingHorizontal": 16
       },
       "components": {
         "Button": {
-          "controlHeight": 36,
-          "controlHeightSM": 32,
-          "controlHeightLG": 44,
-          "borderRadius": 12,
+          "controlHeight": 40,
+          "controlHeightSM": 36,
+          "controlHeightLG": 48,
+          "borderRadius": 16,
           "borderRadiusSM": 8,
           "borderRadiusLG": 14,
           "fontWeight": 500,
@@ -648,7 +651,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         },
         "Card": {
           "borderRadiusLG": 20,
-          "paddingLG": 24,
+          "paddingLG": 32,
           "colorBorderSecondary": "#e2e4ef",
           "headerFontSize": 16,
           "headerHeight": 48
@@ -664,24 +667,24 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "colorPrimary": "#555de3"
         },
         "Input": {
-          "controlHeight": 36,
+          "controlHeight": 40,
           "activeBorderColor": "#555de3",
           "hoverBorderColor": "#b9bcd1",
           "activeShadow": "0 0 0 3px #fddb7c"
         },
         "InputNumber": {
-          "controlHeight": 36,
+          "controlHeight": 40,
           "activeBorderColor": "#555de3",
           "hoverBorderColor": "#b9bcd1",
           "activeShadow": "0 0 0 3px #fddb7c"
         },
         "Select": {
-          "controlHeight": 36,
+          "controlHeight": 40,
           "optionSelectedBg": "#fddb7c",
-          "borderRadius": 12
+          "borderRadius": 16
         },
         "DatePicker": {
-          "controlHeight": 36
+          "controlHeight": 40
         },
         "Tabs": {
           "inkBarColor": "#555de3",
@@ -692,7 +695,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         "Menu": {
           "itemSelectedBg": "#fddb7c",
           "itemSelectedColor": "#844100",
-          "itemBorderRadius": 12,
+          "itemBorderRadius": 16,
           "itemHeight": 40,
           "itemHoverBg": "#eeeffa",
           "itemHoverColor": "#161929"
@@ -721,7 +724,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         "Segmented": {
           "itemSelectedBg": "#ffffff",
           "trackBg": "#eeeffa",
-          "borderRadius": 12
+          "borderRadius": 16
         },
         "Pagination": {
           "itemActiveBg": "#fddb7c",
@@ -759,16 +762,17 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         "colorInfo": "#8fc3ff",
         "colorLink": "#c4bfff",
         "colorLinkHover": "#e0dcff",
-        "borderRadius": 12,
+        "borderRadius": 16,
         "borderRadiusLG": 20,
         "borderRadiusSM": 8,
-        "controlHeight": 36,
-        "controlHeightSM": 32,
-        "controlHeightLG": 44,
+        "controlHeight": 40,
+        "controlHeightSM": 36,
+        "controlHeightLG": 48,
         "fontFamily": "var(--font-body), system-ui, sans-serif",
         "fontSize": 14,
         "boxShadow": "0 0 #0000",
         "boxShadowSecondary": "0 4px 12px rgba(75, 69, 144, 0.08)",
+        "controlPaddingHorizontal": 16,
         "colorLinkActive": "#c4bfff",
         "colorPrimaryText": "#c4bfff",
         "colorPrimaryTextHover": "#e0dcff",
@@ -776,10 +780,10 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
       },
       "components": {
         "Button": {
-          "controlHeight": 36,
-          "controlHeightSM": 32,
-          "controlHeightLG": 44,
-          "borderRadius": 12,
+          "controlHeight": 40,
+          "controlHeightSM": 36,
+          "controlHeightLG": 48,
+          "borderRadius": 16,
           "borderRadiusSM": 8,
           "borderRadiusLG": 14,
           "fontWeight": 500,
@@ -793,7 +797,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         },
         "Card": {
           "borderRadiusLG": 20,
-          "paddingLG": 24,
+          "paddingLG": 32,
           "colorBorderSecondary": "#2e2a55",
           "headerFontSize": 16,
           "headerHeight": 48
@@ -809,24 +813,24 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
           "colorPrimary": "#5b52e0"
         },
         "Input": {
-          "controlHeight": 36,
+          "controlHeight": 40,
           "activeBorderColor": "#5b52e0",
           "hoverBorderColor": "#5b5490",
           "activeShadow": "0 0 0 3px #2e2a66"
         },
         "InputNumber": {
-          "controlHeight": 36,
+          "controlHeight": 40,
           "activeBorderColor": "#5b52e0",
           "hoverBorderColor": "#5b5490",
           "activeShadow": "0 0 0 3px #2e2a66"
         },
         "Select": {
-          "controlHeight": 36,
+          "controlHeight": 40,
           "optionSelectedBg": "#2e2a66",
-          "borderRadius": 12
+          "borderRadius": 16
         },
         "DatePicker": {
-          "controlHeight": 36
+          "controlHeight": 40
         },
         "Tabs": {
           "inkBarColor": "#5b52e0",
@@ -838,7 +842,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         "Menu": {
           "itemSelectedBg": "#2e2a66",
           "itemSelectedColor": "#e0dcff",
-          "itemBorderRadius": 12,
+          "itemBorderRadius": 16,
           "itemHeight": 40,
           "itemHoverBg": "#2a2650",
           "itemHoverColor": "#f4f1ff",
@@ -869,7 +873,7 @@ export const ANTD_THEMES: Record<ThemeId, { light: ThemeConfig; dark: ThemeConfi
         "Segmented": {
           "itemSelectedBg": "#f4f1ff",
           "trackBg": "#2a2650",
-          "borderRadius": 12,
+          "borderRadius": 16,
           "itemColor": "#c9c4ea",
           "itemSelectedColor": "#14122b"
         },

@@ -26,7 +26,7 @@ export function Greeting({
       <div className="flex items-start gap-4">
         <BrandLogo variant="symbol" height={44} decorative className="mt-0.5" />
         <div className="min-w-0 flex-1">
-          <h1 className="text-size-3xl font-heading leading-9 tracking-tight text-foreground">
+          <h1 className="text-heading-2 text-foreground">
             {heading}
           </h1>
           <p className="mt-1.5 text-sm leading-6 tracking-[-0.01em] text-muted-foreground">

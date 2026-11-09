@@ -1,7 +1,7 @@
 import { clsx, type ClassValue } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
 
-const SCALE_STEPS = ["micro", "caption", "xs", "compact", "sm", "base", "lg", "xl", "2xl", "3xl", "4xl"];
+const SCALE_STEPS = ["micro", "caption", "xs", "compact", "sm", "base", "lg", "xl", "2xl", "3xl", "4xl", "5xl"];
 const TYPE_ROLES = ["display", "heading-1", "heading-2", "heading-3", "heading-4", "body", "body-sm", "label", "label-sm"];
 
 const THEME_UTILITIES = {

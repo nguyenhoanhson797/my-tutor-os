@@ -429,7 +429,23 @@ module.exports = {
       }
     ],
     "size-4xl": "var(--text-4xl)",
+    "5xl": [
+      "var(--text-5xl)",
+      {
+        "lineHeight": "var(--text-5xl-line)",
+        "letterSpacing": "var(--text-5xl-tracking)"
+      }
+    ],
+    "size-5xl": "var(--text-5xl)",
     "display": [
+      "var(--text-5xl)",
+      {
+        "lineHeight": "var(--text-5xl-line)",
+        "letterSpacing": "var(--text-5xl-tracking)",
+        "fontWeight": "var(--weight-heading)"
+      }
+    ],
+    "heading-1": [
       "var(--text-4xl)",
       {
         "lineHeight": "var(--text-4xl-line)",
@@ -437,7 +453,7 @@ module.exports = {
         "fontWeight": "var(--weight-heading)"
       }
     ],
-    "heading-1": [
+    "heading-2": [
       "var(--text-3xl)",
       {
         "lineHeight": "var(--text-3xl-line)",
@@ -445,19 +461,11 @@ module.exports = {
         "fontWeight": "var(--weight-heading)"
       }
     ],
-    "heading-2": [
+    "heading-3": [
       "var(--text-2xl)",
       {
         "lineHeight": "var(--text-2xl-line)",
         "letterSpacing": "var(--text-2xl-tracking)",
-        "fontWeight": "var(--weight-heading)"
-      }
-    ],
-    "heading-3": [
-      "var(--text-xl)",
-      {
-        "lineHeight": "var(--text-xl-line)",
-        "letterSpacing": "var(--text-xl-tracking)",
         "fontWeight": "var(--weight-heading)"
       }
     ],

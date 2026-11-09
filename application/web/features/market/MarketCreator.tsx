@@ -108,7 +108,7 @@ export function MarketCreator({ creatorId }: { creatorId: string }) {
           <p className="text-xs font-strong uppercase tracking-wide text-muted-foreground">
             {t("Creator")}
           </p>
-          <h1 className="truncate text-size-3xl font-heading tracking-tight text-foreground">
+          <h1 className="truncate text-heading-1 text-foreground">
             {result.creator.display_name}
           </h1>
           <p className="text-sm text-muted-foreground">

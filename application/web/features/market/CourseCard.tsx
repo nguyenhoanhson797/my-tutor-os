@@ -111,7 +111,7 @@ export function CourseCard({
         )}
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-card">
         <div className="flex min-w-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
             <Avatar
@@ -143,8 +143,8 @@ export function CourseCard({
           ) : null}
         </div>
 
-        <h2 className="line-clamp-2 text-size-base font-heading leading-5 text-foreground" title={listing.title}>
-          <Link href={coursePath(listing.id)} className="hover:underline">
+        <h2 className="line-clamp-2 text-size-lg font-heading text-foreground" title={listing.title}>
+          <Link href={coursePath(listing.id)} className="text-inherit hover:underline">
             {listing.title}
           </Link>
         </h2>

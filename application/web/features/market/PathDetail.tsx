@@ -203,7 +203,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
             <span className="text-sm text-muted-foreground">{t(levelLabel(path.level))}</span>
           ) : null}
         </div>
-        <h1 className="text-size-3xl font-heading leading-tight tracking-tight text-foreground">{listing.title}</h1>
+        <h1 className="text-heading-1 text-foreground">{listing.title}</h1>
         {listing.description || path.description ? (
           <p className="max-w-2xl text-base leading-7 text-muted-foreground">
             {listing.description || path.description}

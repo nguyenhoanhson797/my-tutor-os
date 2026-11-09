@@ -77,7 +77,7 @@ export function WorkspacePage() {
         <p className="text-xs font-strong uppercase tracking-wide text-brand-text">
           YOUR WORKSPACES
         </p>
-        <h1 className="mt-2 text-size-3xl font-heading tracking-tight text-foreground">
+        <h1 className="mt-2 text-heading-1 text-foreground">
           A home for every learning journey.
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">

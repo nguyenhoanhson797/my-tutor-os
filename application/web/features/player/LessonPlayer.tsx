@@ -156,19 +156,19 @@ export function LessonLayout({ onSwitchMode }: { onSwitchMode?: () => void }) {
 
       <article className="mx-auto max-w-[760px]">
         <header className="mt-3">
-          {moduleTitle ? (
-            <p className="text-sm text-muted-foreground">
-              {t("Module {{title}}", { title: moduleTitle })}
-            </p>
-          ) : null}
-          <h1 className="mt-1 text-3xl font-strong tracking-tight text-foreground">
-            {data.lesson.title}
-          </h1>
-          {quizBlocks.length > 0 ? (
-            <p className="mt-2 text-sm text-muted-foreground">
-              {t("{{count}} attempts per assessment", { count: data.assessment_policy.max_attempts })}
-            </p>
-          ) : null}
+          <div className="rounded-panel bg-gradient-hero p-card-lg text-hero-foreground">
+            {moduleTitle ? (
+              <p className="text-sm text-hero-muted-foreground">
+                {t("Module {{title}}", { title: moduleTitle })}
+              </p>
+            ) : null}
+            <h1 className="mt-1 text-heading-1">{data.lesson.title}</h1>
+            {quizBlocks.length > 0 ? (
+              <p className="mt-2 text-sm text-hero-muted-foreground">
+                {t("{{count}} attempts per assessment", { count: data.assessment_policy.max_attempts })}
+              </p>
+            ) : null}
+          </div>
 
           {/* Progress is a quiet line, not a card: reading first, tracking second. */}
           <div className="mt-4 flex items-center gap-3">
