@@ -7320,5 +7320,9 @@
   "Section navigation": "分区导航",
   "Close search": "关闭搜索",
   "Account, {{count}} unread notifications": "账户，{{count}} 条未读通知",
-  "Edit course": "编辑课程"
+  "Edit course": "编辑课程",
+  "Verify your email": "验证您的邮箱",
+  "Your email is not verified. You can still create and edit private draft courses. Publishing, inviting learners, uploading files, and accepting invitations stay blocked until your email is verified.": "您的邮箱尚未验证。您仍然可以创建和编辑私人草稿课程。在邮箱验证之前，发布、邀请学习者、上传文件和接受邀请仍会被阻止。",
+  "Resend verification email": "重新发送验证邮件",
+  "Too many verification emails were requested. Wait a few minutes, then try again.": "请求的验证邮件过多。请等待几分钟后重试。"
 }

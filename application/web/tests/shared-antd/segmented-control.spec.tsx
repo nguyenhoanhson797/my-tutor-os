@@ -1,5 +1,6 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { THEMES } from "@/shared/design/generated/tokens";
 import { SegmentedControl } from "@/shared/ui/controls";
 
 const theme = vi.hoisted(() => ({ themeId: "pop", resolvedMode: "dark" as "light" | "dark" }));
@@ -31,8 +32,9 @@ describe("SegmentedControl in dark modes", () => {
       />,
     );
     const css = emittedCss();
-    expect(css).toContain("--ant-segmented-track-bg:#2a2632");
-    expect(css).toContain("--ant-segmented-item-selected-bg:#f2f2f2");
+    const roles = THEMES.pop.dark!.roles;
+    expect(css).toContain(`--ant-segmented-track-bg:${roles.surfaceMuted}`);
+    expect(css).toContain(`--ant-segmented-item-selected-bg:${roles.surfaceInverse}`);
     expect(css).not.toContain("--ant-segmented-track-bg:#f5f5f5");
   });
 });

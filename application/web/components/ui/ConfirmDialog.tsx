@@ -3,6 +3,7 @@
 import { useEffect, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Button, IconButton } from "@/shared/ui";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -70,15 +71,13 @@ export function ConfirmDialog({
           <h2 className="text-base font-strong text-foreground">
             {title}
           </h2>
-          <button
-            type="button"
+          <IconButton
+            label={t("Close")}
+            size="sm"
+            icon={<X size={16} />}
             onClick={onCancel}
             disabled={busy}
-            className="rounded-control p-1 text-muted-foreground hover:bg-canvas hover:text-foreground disabled:opacity-40"
-            aria-label={t("Close")}
-          >
-            <X size={16} />
-          </button>
+          />
         </div>
 
         {children && (
@@ -88,27 +87,23 @@ export function ConfirmDialog({
         )}
 
         <div className="flex items-center justify-end gap-2">
-          <button
+          <Button
             type="button"
+            variant="secondary"
             onClick={onCancel}
             disabled={busy}
             autoFocus
-            className="rounded-control px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground disabled:opacity-40"
           >
             {resolvedCancelLabel}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant={tone === "danger" ? "danger" : "ink"}
             onClick={onConfirm}
             disabled={busy}
-            className={`rounded-control px-3 py-1.5 text-sm font-label disabled:opacity-40 transition-colors ${
-              tone === "danger"
-                ? "bg-destructive text-destructive-foreground hover:brightness-95"
-                : "bg-ink text-ink-foreground hover:opacity-90"
-            }`}
           >
             {busy ? (busyLabel ?? confirmLabel) : confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { CapabilityAccessProvider } from "@/components/access/CapabilityAccessContext";
 import CapabilityGate from "@/components/access/CapabilityGate";
+import { AntdProvider } from "@/shared/antd/AntdProvider";
 
 /** Settings owns its navigation, independently of the conversation sidebar. */
 export default function SettingsRouteLayout({
@@ -8,8 +9,10 @@ export default function SettingsRouteLayout({
   children: React.ReactNode;
 }) {
   return (
-    <CapabilityAccessProvider>
-      <CapabilityGate>{children}</CapabilityGate>
-    </CapabilityAccessProvider>
+    <AntdProvider>
+      <CapabilityAccessProvider>
+        <CapabilityGate>{children}</CapabilityGate>
+      </CapabilityAccessProvider>
+    </AntdProvider>
   );
 }

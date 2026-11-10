@@ -7328,5 +7328,9 @@
   "Section navigation": "Навігація розділами",
   "Close search": "Закрити пошук",
   "Account, {{count}} unread notifications": "Обліковий запис, непрочитаних сповіщень: {{count}}",
-  "Edit course": "Редагувати курс"
+  "Edit course": "Редагувати курс",
+  "Verify your email": "Підтвердьте свою електронну адресу",
+  "Your email is not verified. You can still create and edit private draft courses. Publishing, inviting learners, uploading files, and accepting invitations stay blocked until your email is verified.": "Вашу електронну адресу не підтверджено. Ви все ще можете створювати й редагувати приватні чернетки курсів. Публікація, запрошення учнів, завантаження файлів і прийняття запрошень залишаються заблокованими, доки вашу електронну адресу не буде підтверджено.",
+  "Resend verification email": "Надіслати лист підтвердження ще раз",
+  "Too many verification emails were requested. Wait a few minutes, then try again.": "Запитано забагато листів підтвердження. Зачекайте кілька хвилин і спробуйте знову."
 }

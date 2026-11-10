@@ -1,14 +1,14 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Loader2, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSettings } from '@/features/settings/store/SettingsStore'
 import { apiFetch, apiUrl } from '@/lib/api'
 import { modelTestFingerprint } from '@/lib/model-settings'
 import type { VoiceChoice } from '@/lib/model-catalog-types'
 import { inputClass, selectClass } from './shared'
-import { registryButton } from './RegistryControls'
+import { Button } from '@/shared/ui'
 
 type Result = {
   status: 'ready' | 'unsupported'
@@ -156,15 +156,16 @@ function VoiceLookup({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-sm font-label">{t('Voice')}</h4>
-        <button
+        <Button
           type="button"
+          variant="secondary"
+          loading={loading}
           disabled={loading || !hasModel}
           onClick={() => setAttempt(a => a + 1)}
-          className={registryButton}
         >
-          {loading ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+          {loading ? null : <RefreshCw size={14} />}
           {t(loading ? 'settings.voiceDiscovery.loading' : 'Refresh')}
-        </button>
+        </Button>
       </div>
       <p role="status" className="text-xs leading-relaxed text-muted-foreground">
         {t(
@@ -208,14 +209,14 @@ function VoiceLookup({
           {t('settings.voiceDiscovery.current')}: {value}
         </p>
       )}
-      <button
+      <Button
         type="button"
-        className="text-xs underline underline-offset-4"
+        variant="link"
         aria-expanded={manual}
         onClick={() => setManual(v => !v)}
       >
         {t('settings.voiceDiscovery.manual')}
-      </button>
+      </Button>
       {manual && (
         <label className="block space-y-1.5 text-xs font-label">
           <span>{t('Voice ID')}</span>

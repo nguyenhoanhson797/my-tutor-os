@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { loadSession, platformFetch } from "@/features/platform/api";
-import { BrandLogo } from "@/shared/ui";
+import { BrandLogo, Button } from "@/shared/ui";
 import type { SessionView } from "@/features/platform/contracts";
 import { usePlatformSession } from "./SessionProvider";
 import { TurnstileWidget } from "./TurnstileWidget";
@@ -155,12 +155,12 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
                 "You can sign in now and verify your email later. Publishing, inviting learners, uploading files and accepting invitations need a verified email.",
               )}
             </p>
-            <Link
-              className={styles.primary}
+            <Button
+              variant="primary"
               href={nextParam ? `/signin?next=${encodeURIComponent(safeReturnPath(nextParam))}` : "/signin"}
             >
               {t("Sign in")}
-            </Link>
+            </Button>
           </div>
         ) : (
           <form className={styles.form} onSubmit={event => void submit(event)} aria-busy={busy}>
@@ -229,7 +229,13 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
                 {notice}
               </p>
             ) : null}
-            <button className={styles.primary} disabled={busy || !!session?.user} type="submit">
+            <Button
+              type="submit"
+              variant="primary"
+              block
+              loading={busy}
+              disabled={busy || !!session?.user}
+            >
               {busy
                 ? t("Please wait…")
                 : reset
@@ -239,13 +245,13 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
                     : signup
                       ? t("Create account")
                       : t("Sign in")}
-            </button>
+            </Button>
           </form>
         )}
         {!recovery && !checkEmail ? (
-          <a className={styles.google} href="/api/v1/auth/google/start">
+          <Button variant="secondary" block href="/api/v1/auth/google/start">
             {t("Continue with Google")}
-          </a>
+          </Button>
         ) : null}
         {!checkEmail ? (
           <div className={styles.links}>
@@ -253,8 +259,9 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
               {signup ? t("Already have an account? Sign in") : t("Create an account")}
             </Link>
             {!signup ? (
-              <button
+              <Button
                 type="button"
+                variant="link"
                 disabled={busy}
                 onClick={() => {
                   setRecovery(!recovery);
@@ -264,11 +271,12 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
                 }}
               >
                 {recovery ? t("Back to sign in") : t("Forgot password?")}
-              </button>
+              </Button>
             ) : null}
             {recovery && !reset ? (
-              <button
+              <Button
                 type="button"
+                variant="link"
                 disabled={busy}
                 onClick={() => {
                   setReset(true);
@@ -277,7 +285,7 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
                 }}
               >
                 {t("I have a recovery token")}
-              </button>
+              </Button>
             ) : null}
           </div>
         ) : null}

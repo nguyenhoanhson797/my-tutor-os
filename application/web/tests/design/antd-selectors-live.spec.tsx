@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { Badge, Calendar, Card, Checkbox, Drawer, Dropdown, Input, InputNumber, Modal, Radio, Select, Switch, Tabs } from "antd";
+import { Badge, Button as AntdButton, Calendar, Card, Checkbox, Drawer, Dropdown, Input, InputNumber, Modal, Radio, Select, Switch, Tabs } from "antd";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Button } from "@/shared/ui/Button";
 import { allSelectors, staticSelector } from "./antd-css";
@@ -26,13 +26,18 @@ function Fixture() {
       <Button variant="start">Start</Button>
       <Button variant="danger">Danger</Button>
       <Button variant="ghost">Ghost</Button>
-      <Button className="mt-btn-outline-primary">Outline</Button>
+      <Button variant="outline">Outline</Button>
+      {/* Raw antd primaries still exist inside antd-owned popups (for example Popconfirm). */}
+      <AntdButton type="primary">Raw primary</AntdButton>
+      <AntdButton type="primary" danger>
+        Raw danger
+      </AntdButton>
       <Card title="Card">Body</Card>
       <Input placeholder="plain" />
       <Input prefix="@" placeholder="affix" />
       <InputNumber defaultValue={1} />
       <InputNumber prefix="$" defaultValue={2} />
-      <Select defaultValue="a" options={[{ value: "a", label: "A" }]} />
+      <Select open defaultValue="a" options={[{ value: "a", label: "A" }]} />
       <Tabs items={[{ key: "1", label: "One", children: "Tab body" }]} />
       <Checkbox checked>Read</Checkbox>
       <Radio checked>Pick</Radio>
@@ -41,7 +46,7 @@ function Fixture() {
         <span>Bell</span>
       </Badge>
       <Calendar fullscreen={false} />
-      <Dropdown menu={{ items: [{ key: "1", label: "One" }], selectable: true, selectedKeys: ["1"] }} open>
+      <Dropdown menu={{ items: [{ key: "1", label: <a href="/settings">One</a> }], selectable: true, selectedKeys: ["1"] }} open>
         <span>Menu</span>
       </Dropdown>
       <Modal open title="Modal" footer={null}>

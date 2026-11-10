@@ -44,7 +44,7 @@ test("settings source contract: model output language offers the extended regist
 
   assert.match(overview, /RESPONSE_LANGUAGE_OPTIONS\.map/);
   const responseRow = overview.indexOf('t("Model output language")');
-  const responseControl = overview.indexOf("<select", responseRow);
+  const responseControl = overview.indexOf("<Select", responseRow);
   const responseHandler = overview.indexOf(
     "updateResponseLanguage",
     responseControl,

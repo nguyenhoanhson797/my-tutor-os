@@ -17,6 +17,7 @@ export function hasSubNav(nav: ShellNav): boolean {
 }
 
 function LinkRow({ links, activeKey }: { links: NavLink[]; activeKey: string | null }) {
+  const { t } = useTranslation();
   return (
     <>
       {links.map(link => (
@@ -26,7 +27,7 @@ function LinkRow({ links, activeKey }: { links: NavLink[]; activeKey: string | n
           aria-current={link.key === activeKey ? "page" : undefined}
           className={link.key === activeKey ? ITEM_ACTIVE : ITEM_IDLE}
         >
-          {link.label}
+          {t(link.label)}
         </Link>
       ))}
     </>

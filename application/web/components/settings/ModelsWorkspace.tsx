@@ -38,10 +38,8 @@ import {
   RegistryField,
   RegistryModelIdField,
   RegistryProbe,
-  registryButton,
-  registryDanger,
-  registryPrimary,
 } from "./RegistryControls";
+import { Button } from "@/shared/ui";
 import { inputClass, selectClass, subPanelClass } from "./shared";
 import {
   WorkspaceDetailEmpty,
@@ -231,14 +229,15 @@ export function ModelsWorkspace({
             // description row above the split that only repeated the page
             // description, costing a band of height and telling nobody anything.
             action={
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                block
                 onClick={start}
-                className={`${registryButton} w-full py-2`}
               >
                 <Plus size={14} />
                 {addLabel}
-              </button>
+              </Button>
             }
             search={{
               label: t(page === "search" ? "settings.serviceConfig.findSearch" : "Find model"),
@@ -497,17 +496,17 @@ function AddModelPanel({
         {t(service === "search" ? "settings.serviceConfig.search" : service === "videogen" ? "settings.serviceConfig.video" : "settings.serviceConfig.providers")}
       </p>
       <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)] pt-4">
-        <button
+        <Button
           type="button"
+          variant="ink"
           disabled={!provider || !visible.some(source => source.id === provider)}
           onClick={onCreate}
-          className={registryPrimary}
         >
           {t("Continue")}
-        </button>
-        <button type="button" onClick={onCancel} className={registryButton}>
+        </Button>
+        <Button type="button" variant="secondary" onClick={onCancel}>
           {t("Cancel")}
-        </button>
+        </Button>
       </div>
     </section>
   );
@@ -777,8 +776,9 @@ function ModelEditor({
         </p>}
         <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
 
-          <button
+          <Button
             type="button"
+            variant="secondary"
             disabled={applying || !savedModel || Boolean(active)}
             onClick={() =>
               void stageRegistry({
@@ -788,21 +788,21 @@ function ModelEditor({
                 model_id: model?.id,
               })
             }
-            className={registryButton}
           >
-            {active && <Check size={13} />}{" "}
+            {active && <Check size={13} />}
             {t(active ? (service === "search" ? "settings.serviceConfig.defaultSearch" : "Default model") : "Set as default")}
-          </button>
+          </Button>
           <Tooltip label={assignedToTask ? t("Choose another background task model before removing this model.") : t(service === "search" ? "settings.serviceConfig.removeSearch" : "Remove model")} side="top">
-            <button
+            <Button
               type="button"
+              variant="danger-soft"
+              className="ml-auto"
               aria-label={t(service === "search" ? "settings.serviceConfig.removeSearch" : "Remove model")}
               disabled={applying || managed || assignedToTask}
               onClick={() => void remove()}
-              className={`${registryDanger} ml-auto`}
             >
               <Trash2 size={14} />
-            </button>
+            </Button>
           </Tooltip>
         </div>
       </div>
@@ -868,17 +868,18 @@ function ModelParameters({
                   <label htmlFor={contextId} className="text-size-compact font-label">
                     {t("Context length (tokens)")}
                   </label>
-                  <button
+                  <Button
                     type="button"
+                    variant="link"
                     onClick={() => update("context_window", "")}
                     disabled={
                       managed ||
                       !(model.context_window || model.context_window_tokens)
                     }
-                    className="rounded-control text-size-compact text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground disabled:opacity-40 disabled:hover:text-muted-foreground"
+                    className="text-size-compact"
                   >
                     {t("Use default")}
-                  </button>
+                  </Button>
                 </div>
                 <input
                   id={contextId}

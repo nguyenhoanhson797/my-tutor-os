@@ -9,9 +9,8 @@ import {
   SettingRow,
   SettingSection,
   SettingsPageHeader,
-  selectClass,
-  selectOptionClass,
 } from "./shared";
+import { Select } from "@/shared/ui/antd";
 import { RESPONSE_LANGUAGE_OPTIONS, useUiSettings } from "@/features/settings/store";
 import { useSettings } from "@/features/settings/store/SettingsStore";
 
@@ -26,21 +25,18 @@ function LanguageSelect({
 }) {
   const { t } = useTranslation();
   return (
-    <select
+    <Select
       aria-label={label}
-      className={`${selectClass} min-w-[200px]`}
+      className="min-w-[200px]"
       value={value}
-      onChange={(event) => {
-        const next = event.currentTarget.value;
+      onChange={next => {
         if (isAppLanguage(next)) onChange(next);
       }}
-    >
-      {APP_LANGUAGES.map(({ code, labelKey }) => (
-        <option key={code} value={code} className={selectOptionClass}>
-          {t(labelKey)}
-        </option>
-      ))}
-    </select>
+      options={APP_LANGUAGES.map(({ code, labelKey }) => ({
+        value: code,
+        label: t(labelKey),
+      }))}
+    />
   );
 }
 
@@ -77,22 +73,20 @@ export default function SettingsOverview() {
             "Sets the default language for chat and capability responses.",
           )}
           control={
-            <select
+            <Select
               aria-label={t("Model output language")}
+              className="min-w-[200px]"
               value={responseLanguage}
-              onChange={(event) =>
+              onChange={value =>
                 void updateResponseLanguage(
-                  event.target.value as typeof responseLanguage,
+                  value as typeof responseLanguage,
                 )
               }
-              className={`${selectClass} min-w-[200px] pr-8`}
-            >
-              {RESPONSE_LANGUAGE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              options={RESPONSE_LANGUAGE_OPTIONS.map(option => ({
+                value: option.value,
+                label: option.label,
+              }))}
+            />
           }
         />
       </SettingSection>

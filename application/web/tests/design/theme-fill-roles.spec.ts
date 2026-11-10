@@ -109,8 +109,9 @@ describe("antd solid labels", () => {
   });
 
   it("Pop light sets the solid radio label to its brand foreground", () => {
-    const config = compileAntd(builtin("pop") as never, "light") as AntdConfig;
-    expect(config.components.Radio.buttonSolidCheckedColor).toBe("#060606");
+    const pop = builtin("pop");
+    const config = compileAntd(pop as never, "light") as AntdConfig;
+    expect(config.components.Radio.buttonSolidCheckedColor).toBe(pop.roles.brandForeground);
   });
 
   it("Pop dark sets danger button labels and the solid radio label to dark foregrounds", () => {

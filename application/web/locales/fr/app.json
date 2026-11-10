@@ -7324,5 +7324,9 @@
   "Section navigation": "Navigation des sections",
   "Close search": "Fermer la recherche",
   "Account, {{count}} unread notifications": "Compte, {{count}} notifications non lues",
-  "Edit course": "Modifier le cours"
+  "Edit course": "Modifier le cours",
+  "Verify your email": "Vérifiez votre adresse e-mail",
+  "Your email is not verified. You can still create and edit private draft courses. Publishing, inviting learners, uploading files, and accepting invitations stay blocked until your email is verified.": "Votre adresse e-mail n'est pas vérifiée. Vous pouvez toujours créer et modifier des cours brouillons privés. La publication, l'invitation d'apprenants, le téléversement de fichiers et l'acceptation d'invitations restent bloqués jusqu'à ce que votre adresse e-mail soit vérifiée.",
+  "Resend verification email": "Renvoyer l'e-mail de vérification",
+  "Too many verification emails were requested. Wait a few minutes, then try again.": "Trop d'e-mails de vérification ont été demandés. Patientez quelques minutes, puis réessayez."
 }

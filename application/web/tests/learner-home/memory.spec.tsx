@@ -338,9 +338,8 @@ describe("what your agent knows", () => {
     render(<AgentMemoryPage />);
     await ready();
 
-    fireEvent.change(screen.getByLabelText("How much should your tutor lead?"), {
-      target: { value: "kick_off_each_lesson" },
-    });
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "How much should your tutor lead?" }));
+    fireEvent.click(await screen.findByTitle("Kick off each lesson, then let me drive"));
 
     await waitFor(() => expect(mutations()).toHaveLength(1));
     expect(mutations()[0]).toEqual([
@@ -354,10 +353,11 @@ describe("what your agent knows", () => {
         },
       },
     ]);
-    await waitFor(() =>
-      expect(screen.getByLabelText("How much should your tutor lead?")).toHaveValue(
-        "kick_off_each_lesson",
-      ),
+    const leadSelect = screen
+      .getByRole("combobox", { name: "How much should your tutor lead?" })
+      .closest(".ant-select");
+    expect(leadSelect?.querySelector(".ant-select-content")?.textContent).toBe(
+      "Kick off each lesson, then let me drive",
     );
   });
 
@@ -371,7 +371,7 @@ describe("what your agent knows", () => {
     });
     render(<AgentMemoryPage />);
     await ready();
-    expect(screen.getByLabelText("How much should your tutor lead?")).toHaveValue("only_when_asked");
+    expect(await screen.findByTitle("Only when I ask")).toBeInTheDocument();
   });
 
   it("adds a fact the learner typed as a confirmed fact", async () => {

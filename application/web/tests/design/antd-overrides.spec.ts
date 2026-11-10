@@ -23,9 +23,6 @@ function renderedButtonClasses(): string[] {
 }
 
 /** The CSS selector a focus-visible variant class produces: focus-visible:ring-2 -> .focus-visible\:ring-2:focus-visible. */
-function focusVisibleSelector(className: string): string {
-  return `.${className.replace(/:/g, "\\:")}:focus-visible`;
-}
 
 describe("antd overrides draw theme shape and brand roles", () => {
   it("shapes antd buttons, inputs, cards and popups from the theme roles", () => {
@@ -42,6 +39,8 @@ describe("antd overrides draw theme shape and brand roles", () => {
     );
     expect(declarationsFor(".ant-modal-container")).toMatch(/box-shadow:\s*var\(--shadow-popover\)/);
     expect(declarationsFor(".ant-dropdown-menu")).toMatch(/box-shadow:\s*var\(--shadow-popover\)/);
+    expect(declarationsFor(".ant-dropdown-menu")).toMatch(/border-color:\s*var\(--color-border-strong\)/);
+    expect(declarationsFor(".ant-dropdown-menu .ant-dropdown-menu-title-content a")).toMatch(/color:\s*inherit/);
   });
 
   it("leaves antd button radius to antd's size tokens", () => {
@@ -68,44 +67,17 @@ describe("antd overrides draw theme shape and brand roles", () => {
       declarationsFor(".ant-picker-cell-selected .ant-picker-calendar-date .ant-picker-calendar-date-value"),
     ).toMatch(/color:\s*var\(--color-brand-text\)/);
   });
-
-  it("gives each solid product button its own foreground role, not a raw hex", () => {
-    const solidButtons: Array<[string, string]> = [
-      ["mt-btn-start", "teal"],
-      ["mt-btn-success", "success"],
-      ["mt-btn-danger", "danger"],
-    ];
-    for (const [name, fill] of solidButtons) {
-      for (const state of [":not(:disabled)", ":not(:disabled):hover"]) {
-        const selector = `.${name}.ant-btn${state}`;
-        const body = declarationsFor(selector);
-        expect(body, selector).not.toMatch(/#[0-9a-f]{3,6}\b/i);
-        expect(body, selector).toMatch(
-          new RegExp(`(?<![-\\w])color:\\s*var\\(--color-${fill}-foreground\\)`),
-        );
-      }
-    }
-  });
 });
 
-describe("focus stays visible on antd buttons", () => {
+describe("focus stays visible on the kit Button", () => {
   const classes = renderedButtonClasses();
   const ringClasses = focusRing.split(/\s+/).filter(name => name.startsWith("focus-visible:"));
 
   it("the rendered Button carries every focus-visible utility of the shared focus style", () => {
     expect(ringClasses.length).toBeGreaterThan(0);
     for (const name of ringClasses) expect(classes, name).toContain(name);
-  });
-
-  it("the focus ring beats the resting edge and shadow, as the stylesheet and markup give them", () => {
-    const ring = ringClasses.find(name => name.endsWith(":ring-2"));
-    if (!ring) throw new Error("the shared focus style has no focus-visible:ring-2");
-    expect(classes).toContain("ant-btn");
-    const resting = allSelectors().filter(s => s.startsWith(":where(") && staticSelector(s) === ".ant-btn");
-    expect(resting.length, "resting edge rules").toBeGreaterThan(0);
-    for (const rule of resting) {
-      expect(compareSpecificity(specificity(rule), specificity(focusVisibleSelector(ring))), rule).toBeLessThan(0);
-    }
+    expect(classes).toContain("mt-btn");
+    expect(classes).not.toContain("ant-btn");
   });
 
   it("the specificity helper reads the selectors it is meant to", () => {
@@ -154,11 +126,9 @@ describe("filled buttons take the theme's filled edge", () => {
   });
 
   it("the solid product fills read --color-border-control-filled", () => {
-    for (const name of ["mt-btn-start", "mt-btn-success", "mt-btn-danger"]) {
-      expect(declarationsFor(`.${name}.ant-btn:not(:disabled)`)).toMatch(
-        /border-color:\s*var\(--color-border-control-filled,/,
-      );
-    }
+    // The kit recipe's filled variants take the filled-edge role. The classes are asserted in
+    // control-class.spec.ts; this CSS layer no longer carries a second copy of the fill rules.
+    expect(SOURCE).not.toMatch(/\.mt-btn-(?:start|success|danger)\.ant-btn/);
   });
 });
 
@@ -192,12 +162,6 @@ describe("filled and outline hovers follow antd's variant rules", () => {
     expect(declarationsFor(".ant-btn-primary.ant-btn-dangerous:not(:disabled):hover")).toMatch(
       /border-color:\s*var\(--color-border-control-filled, transparent\)/,
     );
-  });
-
-  it("the outline primary hover edge is brand-hover, and its text is the derived hover-text role", () => {
-    const body = declarationsFor(".mt-btn-outline-primary.ant-btn:not(:disabled):hover");
-    expect(body).toMatch(/border-color:\s*var\(--color-brand-hover\)/);
-    expect(body).toMatch(/color:\s*var\(--color-brand-hover-text\)/);
   });
 });
 
@@ -237,8 +201,20 @@ describe("antd select focus halo (task 12e)", () => {
     );
   });
 
+  it("does not draw a second UA outline inside an affixed input", () => {
+    expect(declarationsFor(".ant-input-affix-wrapper input:focus")).toMatch(/outline:\s*none/);
+    expect(declarationsFor(".ant-input-affix-wrapper input:focus-visible")).toMatch(/outline:\s*none/);
+  });
+
   it("the select's focus rule beats its resting shadow", () => {
     expect(compareSpecificity(specificity(".ant-select.ant-select-focused"), specificity(".ant-select"))).toBeGreaterThan(0);
+  });
+
+  it("frames the select dropdown with the panel border and popover shadow", () => {
+    const body = declarationsFor(".ant-select-dropdown");
+    expect(body).toMatch(/border-width:\s*var\(--border-width-panel\)/);
+    expect(body).toMatch(/border-color:\s*var\(--color-border-strong\)/);
+    expect(body).toMatch(/box-shadow:\s*var\(--shadow-popover\)/);
   });
 });
 

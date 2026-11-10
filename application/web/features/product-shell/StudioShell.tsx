@@ -4,8 +4,8 @@ import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
-import { App, Button, Dropdown, Tooltip, type MenuProps } from "@/shared/ui/antd";
-import { iconButtonClass } from "@/shared/ui";
+import { App, Dropdown, Tooltip, type MenuProps } from "@/shared/ui/antd";
+import { Button, iconButtonClass } from "@/shared/ui";
 import {
   ArrowLeft,
   BookOpen,
@@ -235,7 +235,8 @@ export function StudioShell({
             </Button>
             {onSave ? (
               <Button
-                className="mt-btn-outline-primary hidden md:inline-flex"
+                variant="outline"
+                className="hidden md:inline-flex"
                 onClick={() => void save()}
                 disabled={saveDisabled}
               >
