@@ -1,10 +1,16 @@
 "use client";
 
-import { forwardRef, type ComponentRef } from "react";
-import { Button as AntdButton, type ButtonProps as AntdButtonProps } from "antd";
+import {
+  forwardRef,
+  type AnchorHTMLAttributes,
+  type ButtonHTMLAttributes,
+  type MouseEventHandler,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { Loader2 } from "lucide-react";
 
-import { cn, controlShape, focusRing } from "./styles";
+import { buttonClass, type ButtonClassSize } from "./control-class";
 
 export type ButtonVariant =
   | "primary"
@@ -14,94 +20,168 @@ export type ButtonVariant =
   | "success"
   | "start"
   | "danger"
-  | "ghost";
+  | "danger-soft"
+  | "danger-text"
+  | "outline"
+  | "ghost"
+  | "link";
 export type ButtonSize = "sm" | "md" | "lg";
 
+type NativeButtonType = "button" | "submit" | "reset";
+/** antd's visual types are still accepted at the compatibility boundary. */
+type ButtonVisualType = "primary" | "default" | "dashed" | "text" | "link";
+
 export interface ButtonProps
-  extends Omit<AntdButtonProps, "type" | "size" | "variant"> {
+  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type" | "children" | "onClick"> {
+  children?: ReactNode;
   variant?: ButtonVariant;
   size?: ButtonSize | "small" | "middle" | "large";
   /**
-   * Accepts antd's visual type ("primary", "default", ...) and the native
-   * button type ("button", "submit", "reset"). Native values map to antd's
-   * `htmlType`, so existing form buttons keep working.
+   * A visual type selects the matching variant when `variant` is omitted. A native type
+   * ("button", "submit", "reset") controls form behaviour instead, exactly like `htmlType`.
    */
-  type?: AntdButtonProps["type"] | "button" | "submit" | "reset";
+  type?: ButtonVisualType | NativeButtonType;
+  htmlType?: NativeButtonType;
+  /** Renders an anchor when present; the same recipe applies. */
+  href?: string;
+  target?: AnchorHTMLAttributes<HTMLAnchorElement>["target"];
+  rel?: string;
+  download?: boolean | string;
+  /** Fills the available width. */
+  block?: boolean;
+  icon?: ReactNode;
+  loading?: boolean;
+  danger?: boolean;
+  ghost?: boolean;
+  onClick?: MouseEventHandler<HTMLElement>;
 }
 
-const VARIANT_CLASS: Record<ButtonVariant, string> = {
-  primary: "",
-  ink: "mt-btn-ink",
-  secondary: "mt-btn-secondary",
-  soft: "mt-btn-soft",
-  success: "mt-btn-success",
-  start: "mt-btn-start",
-  danger: "mt-btn-danger",
-  ghost: "",
-};
+function variantFor(
+  type: ButtonProps["type"],
+  danger: boolean | undefined,
+  ghost: boolean | undefined,
+): ButtonVariant {
+  if (ghost) return danger ? "danger-text" : "ghost";
+  if (danger) {
+    return type === "text" || type === "link" ? "danger-text" : "danger";
+  }
+  switch (type) {
+    case "primary":
+      return "primary";
+    case "default":
+    case "dashed":
+      return "secondary";
+    case "text":
+      return "ghost";
+    case "link":
+      return "link";
+    case "button":
+      return "secondary";
+    case "submit":
+    case "reset":
+      return "primary";
+    default:
+      // The kit's own default is the product's primary action, as the design gallery shows.
+      return "primary";
+  }
+}
 
-const VARIANT_TYPE: Record<ButtonVariant, AntdButtonProps["type"]> = {
-  primary: "primary",
-  ink: "default",
-  secondary: "default",
-  soft: "default",
-  success: "primary",
-  start: "primary",
-  danger: "primary",
-  ghost: "text",
-};
+function kitSize(size: ButtonProps["size"]): ButtonClassSize {
+  if (size === "sm" || size === "small") return "sm";
+  if (size === "lg" || size === "large") return "lg";
+  return "md";
+}
 
-function antdSize(size: ButtonProps["size"]): AntdButtonProps["size"] {
-  if (size === "sm" || size === "small") return "small";
-  if (size === "lg" || size === "large") return "large";
-  return "middle";
+function nativeHtmlType(
+  type: ButtonProps["type"],
+  htmlType: ButtonProps["htmlType"],
+): NativeButtonType {
+  if (type === "button" || type === "submit" || type === "reset") return type;
+  return htmlType ?? "button";
 }
 
 /**
- * The design-system button. antd owns behavior (focus, loading, link rendering,
- * keyboard); our variant layer owns the visual contract. Feature code must use
- * this component (or the antd compatibility export) instead of importing antd.
+ * The only button component. It renders a native button or anchor with `buttonClass`, so the
+ * product recipe owns every visual state and no vendor stylesheet can override it on a different
+ * route. The compatibility export in `@/shared/ui/antd` maps antd's type/size API onto this
+ * component.
  */
-export const Button = forwardRef<ComponentRef<typeof AntdButton>, ButtonProps>(
+export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonProps>(
   function Button(
     {
-      variant = "primary",
+      variant,
       size = "md",
       type,
+      htmlType,
       className,
       danger,
-      htmlType,
+      ghost,
+      block,
+      icon,
       loading,
       disabled,
+      children,
+      href,
+      target,
+      rel,
+      download,
+      onClick,
       ...props
     },
     ref,
   ) {
-    const isNativeType = type === "button" || type === "submit" || type === "reset";
+    const resolvedVariant = variant ?? variantFor(type, danger, ghost);
     const isLoading = Boolean(loading);
-    return (
-      <AntdButton
-        ref={ref}
-        type={isNativeType ? VARIANT_TYPE[variant] : (type ?? VARIANT_TYPE[variant])}
-        htmlType={isNativeType ? type : htmlType}
-        size={antdSize(size)}
-        danger={danger ?? variant === "danger"}
-        className={cn(
-          // Ghost has no edge or resting shadow; it keeps the radius for its hover fill.
-          variant === "ghost" ? "rounded-control" : controlShape,
-          focusRing,
-          VARIANT_CLASS[variant],
-          className,
+    const isDisabled = Boolean(disabled || isLoading);
+    const classes = buttonClass(
+      { variant: resolvedVariant, size: kitSize(size) },
+      block && "w-full",
+      className,
+    );
+    const content = (
+      <>
+        {isLoading ? (
+          <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
+        ) : (
+          icon
         )}
-        disabled={disabled || isLoading}
-        loading={
-          isLoading
-            ? { icon: <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> }
-            : false
-        }
-        aria-busy={isLoading || undefined}
+        {children}
+      </>
+    );
+
+    if (href !== undefined) {
+      return (
+        <a
+          {...(props as AnchorHTMLAttributes<HTMLAnchorElement>)}
+          ref={ref as Ref<HTMLAnchorElement>}
+          href={isDisabled ? undefined : href}
+          target={target}
+          rel={rel}
+          download={download}
+          role={isDisabled ? "link" : undefined}
+          aria-disabled={isDisabled || undefined}
+          aria-busy={isLoading || undefined}
+          tabIndex={isDisabled ? -1 : props.tabIndex}
+          className={classes}
+          onClick={isDisabled ? undefined : onClick}
+        >
+          {content}
+        </a>
+      );
+    }
+
+    return (
+      <button
         {...props}
-      />
+        ref={ref as Ref<HTMLButtonElement>}
+        type={nativeHtmlType(type, htmlType)}
+        disabled={isDisabled}
+        aria-busy={isLoading || undefined}
+        className={classes}
+        onClick={onClick}
+      >
+        {content}
+      </button>
     );
   },
 );

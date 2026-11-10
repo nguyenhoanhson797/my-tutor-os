@@ -77,7 +77,7 @@ export function AccountMenu({
     {
       type: "group",
       key: "you",
-      label: name,
+      label: <span>{name}</span>,
       children: [
         {
           key: "notifications",
@@ -99,7 +99,7 @@ export function AccountMenu({
     {
       type: "group",
       key: "workspaces",
-      label: t("Workspace"),
+      label: <span>{t("Workspace")}</span>,
       children: [
         ...workspaceItems,
         { key: "manage-workspaces", label: <Link href="/workspaces">{t("Switch workspace")}</Link> },

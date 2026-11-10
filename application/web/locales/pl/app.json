@@ -7328,5 +7328,9 @@
   "Section navigation": "Nawigacja po sekcjach",
   "Close search": "Zamknij wyszukiwanie",
   "Account, {{count}} unread notifications": "Konto, nieprzeczytane powiadomienia: {{count}}",
-  "Edit course": "Edytuj kurs"
+  "Edit course": "Edytuj kurs",
+  "Verify your email": "Zweryfikuj swój adres e-mail",
+  "Your email is not verified. You can still create and edit private draft courses. Publishing, inviting learners, uploading files, and accepting invitations stay blocked until your email is verified.": "Twój adres e-mail nie jest zweryfikowany. Nadal możesz tworzyć i edytować prywatne kursy w wersji roboczej. Publikowanie, zapraszanie uczniów, przesyłanie plików i przyjmowanie zaproszeń pozostają zablokowane do czasu weryfikacji adresu e-mail.",
+  "Resend verification email": "Wyślij ponownie e-mail weryfikacyjny",
+  "Too many verification emails were requested. Wait a few minutes, then try again.": "Zażądano zbyt wielu e-maili weryfikacyjnych. Odczekaj kilka minut i spróbuj ponownie."
 }

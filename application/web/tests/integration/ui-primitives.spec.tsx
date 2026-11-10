@@ -15,11 +15,10 @@ import {
 } from "@/shared/ui";
 
 describe("shared UI primitives", () => {
-  it("gives buttons the theme control shadow and leaves their radius to antd's size tokens", () => {
+  it("gives buttons the theme control shadow and control radius", () => {
     render(<Button>Save</Button>);
     const button = screen.getByRole("button", { name: "Save" });
-    expect(button).toHaveClass("shadow-control");
-    expect(button).not.toHaveClass("rounded-control");
+    expect(button).toHaveClass("shadow-control", "rounded-control");
   });
 
   it("gives cards the theme card radius and panel border", () => {

@@ -18,7 +18,7 @@ import {
   Text,
   fieldClass,
 } from "@/shared/ui";
-import { Input, Switch } from "@/shared/ui/antd";
+import { Input, Select, Switch } from "@/shared/ui/antd";
 
 import { courseTitle, fetchAccessibleCourses, fetchEnrollmentSummaries, settle } from "../api";
 import {
@@ -371,19 +371,17 @@ export function AgentMemoryPage() {
         >
           <Stack gap={4}>
             <Field label={t("How much should your tutor lead?")}>
-              <select
-                className={CONTROL_CLASS}
+              <Select
+                aria-label={t("How much should your tutor lead?")}
+                className="w-full"
                 value={lead ?? ""}
                 disabled={busy === "lead"}
-                onChange={event => void chooseLead(event.target.value)}
-              >
-                {lead === null ? <option value="">{t("Not set yet")}</option> : null}
-                {TUTOR_LEADS.map(level => (
-                  <option key={level} value={level}>
-                    {leadLabels[level]}
-                  </option>
-                ))}
-              </select>
+                onChange={value => void chooseLead(value)}
+                options={[
+                  ...(lead === null ? [{ value: "", label: t("Not set yet") }] : []),
+                  ...TUTOR_LEADS.map(level => ({ value: level, label: leadLabels[level] })),
+                ]}
+              />
             </Field>
             {list(groups.learning.map(factItem))}
           </Stack>

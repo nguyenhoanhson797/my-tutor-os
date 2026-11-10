@@ -50,7 +50,7 @@ Four built-in themes, in picker order (`THEME_PICKER_ORDER` in
 
 | Id | Label | Notes |
 |---|---|---|
-| `pop` | Pop | The default. Fresh visitors, new accounts and unknown or legacy values resolve here. |
+| `pop` | Pop | The default (fresh visitors, new accounts, unknown or legacy values). Pink brand with light-yellow secondary surfaces on a white canvas, hard ink edges and shadows. |
 | `mytutor` | MyTutorOS | The original product palette. A stored `mytutor` stays MyTutorOS. |
 | `friendly` | Friendly | Soft indigo and cream, rounded corners, gentle shadows. |
 | `mytutor-contrast` | High contrast | Maximum contrast for low-vision learners. |
@@ -324,6 +324,18 @@ Use the generated classes. The older names (`bg-primary`, `bg-card`,
 - Text and icons on a solid fill use that fill's foreground role
   (`bg-brand` with `text-brand-foreground`, `bg-success` with
   `text-success-foreground`).
+- **One button recipe.** `Button` is the only boxed-button component. It renders
+  a native `<button>` or `<a>` and compiles `buttonClass`, so its size, edge,
+  shadow, hover and focus states are the product recipe and no vendor stylesheet
+  can override them on a different route. The compatibility export in
+  `@/shared/ui/antd` maps antd `type`/`size` onto that same kit Button, so
+  `primary`, `default`, `text` and `link` call sites cannot grow a second set of
+  fills or hover colours. Do not add product button variants to
+  `antd-overrides.css`; the `.ant-btn` rules there are only for raw antd buttons
+  inside antd-owned popups. Settings panels, dialogs, auth and the handoff form
+  use the same component; a quiet destructive action uses `danger-soft` (neutral
+  at rest, destructive tint on hover) and a destructive text/icon action uses
+  `danger-text`, instead of a local destructive recipe.
 - Controls that are not antd components (a link styled as a button, a native
   input, select or textarea) take their size, fill and chrome from
   `buttonClass`, `fieldClass` and `iconButtonClass` (`shared/ui/control-class.ts`,
@@ -331,16 +343,15 @@ Use the generated classes. The older names (`bg-primary`, `bg-card`,
   width and colour, resting and hover shadow and hover lift (`.mt-btn` and
   `.mt-field` in `shared/ui/control-chrome.css`, the same roles
   `antd-overrides.css` gives antd controls), so a hand-built control looks like
-  an antd one in every theme. Do not write `inline-flex h-9 rounded-control
-  border ...` by hand; the lint rule rejects a fixed `h-8` to `h-11` on a
-  `rounded-control` element.
+  an antd one in every theme. A secondary control is white at rest and fills
+  with the theme's secondary role (Pop: light yellow) on hover. Do not write
+  `inline-flex h-9 rounded-control border ...` by hand; the lint rule rejects a
+  fixed `h-8` to `h-11` on a `rounded-control` element.
 - Focus indicators use the focus ring role (`ring-ring`), not a brand colour.
-- antd select focus halo: `--shadow-focus-select` is compiled per colour mode.
-  A select whose control edge changes colour on focus keeps the soft 28 percent
-  halo (`--shadow-focus`). Where the edge already equals the focus ring in that
-  mode (Pop light and dark: ink on ink), the edge shows nothing on focus, so the
-  halo is solid: `0 0 0 3px var(--color-focus-ring)`. The rule reads only the
-  theme's own colours (`selectFocusHalo` in `theme-compile.mjs`).
+- antd select focus halo: `--shadow-focus-select` uses the same soft 28 percent
+  `--shadow-focus` halo as inputs. A hard ring around a control that already has
+  a 2px border reads as a thicker border, so select and input focus look alike.
+  The rule reads only the theme's own colours.
 - Escape hatch: a line with `design-allow-raw: <one-line reason>` (on the same
   line or the line above) is an allowed raw use. A marker without a reason fails.
 - A light/dark logo swap (provider marks) is CSS keyed on `[data-mode="dark"]`:

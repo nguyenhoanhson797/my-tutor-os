@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { KeyRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Button } from "@/shared/ui";
 import { normalizeInternalReturnPath } from "@/shared/auth/return-url";
 import {
   completeSessionHandoff,
@@ -84,12 +85,13 @@ function HandoffPageContent() {
               spellCheck={false}
               className="w-full rounded-control border border-border bg-canvas px-3 py-2 font-mono text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
             />
-            <button
+            <Button
               type="submit"
-              className="w-full rounded-control bg-primary px-3.5 py-2 text-sm font-label text-primary-foreground transition-opacity hover:opacity-90"
+              variant="primary"
+              block
             >
               {t("Continue")}
-            </button>
+            </Button>
           </form>
         )}
         {status === "error" && (

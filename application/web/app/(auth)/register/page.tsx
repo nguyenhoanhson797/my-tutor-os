@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { register, checkIsFirstUser, fetchAuthStatus } from "@/lib/auth";
-import { BrandLogo } from "@/shared/ui";
+import { BrandLogo, Button } from "@/shared/ui";
 
 export default function RegisterPage() {
   const { t } = useTranslation();
@@ -160,17 +160,14 @@ export default function RegisterPage() {
           )}
 
           {/* Submit */}
-          <button
+          <Button
             type="submit"
-            disabled={loading}
-            className="w-full py-2.5 px-4 rounded-control font-label text-sm
-                       bg-primary text-primary-foreground
-                       hover:opacity-90 active:opacity-80
-                       disabled:opacity-50 disabled:cursor-not-allowed
-                       transition-opacity"
+            variant="primary"
+            block
+            loading={loading}
           >
             {loading ? t("Creating account…") : t("Create account")}
-          </button>
+          </Button>
         </form>
       </div>
 

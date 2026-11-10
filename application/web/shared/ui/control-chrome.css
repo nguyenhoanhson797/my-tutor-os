@@ -17,13 +17,22 @@
     box-shadow var(--motion-fast), transform var(--motion-fast);
 }
 
-/* Hover lifts a control onto its hover shadow and a press drops it onto the active shadow. */
-.mt-btn:not(:disabled):not([aria-disabled="true"]):not(:focus-visible):hover,
+/* Flat variants (ghost, link, danger-text) have no edge or resting shadow; their hover only
+   changes fill and text colour. This outranks the base chrome without !important. */
+.mt-btn.mt-btn-flat {
+  border-width: 0;
+  box-shadow: none;
+}
+
+/* Hover lifts a boxed control onto its hover shadow and a press drops it onto the active shadow.
+   Flat variants (ghost, link, danger-text) opt out with .mt-btn-flat: they change only their fill
+   and text colour. */
+.mt-btn:not(.mt-btn-flat):not(:disabled):not([aria-disabled="true"]):not(:focus-visible):hover,
 .mt-field:not(:disabled):not(:focus):hover {
   box-shadow: var(--shadow-control-hover);
   transform: translate(calc(var(--control-lift) * -1), calc(var(--control-lift) * -1));
 }
-.mt-btn:not(:disabled):not([aria-disabled="true"]):not(:focus-visible):active {
+.mt-btn:not(.mt-btn-flat):not(:disabled):not([aria-disabled="true"]):not(:focus-visible):active {
   box-shadow: var(--shadow-control-active);
   transform: translate(var(--control-lift), var(--control-lift));
 }
