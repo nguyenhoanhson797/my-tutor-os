@@ -82,7 +82,7 @@ It comes from `PLATFORM_PUBLIC_BASE_URL` plus `/api/v1/auth/google/callback`
      as test users. Publish the app before opening signup to the public.
 3. **APIs & Services → Credentials → Create credentials → OAuth client ID**
    - Application type: **Web application**.
-   - Name: `LumaLearn production` (or your brand).
+   - Name: `MyTutorOS production` (or your brand).
    - Authorized JavaScript origins: `https://<PUBLIC_HOST>` (no path).
    - Authorized redirect URIs: `https://<PUBLIC_HOST>/api/v1/auth/google/callback`
      (exact; no trailing slash).

@@ -6,9 +6,9 @@ tags:
 - testing
 - lean
 created: '2026-11-09T15:26:19Z'
-updated: '2026-11-09T15:49:53Z'
+updated: '2026-11-11T12:52:15Z'
 about:
-- '[[ship-the-lumalearn-course-native-learning-mvp]]'
+- '[[ship-the-mytutoros-course-native-learning-mvp]]'
 description: Use the smallest sufficient check; zero new tests is valid; admit permanent
   tests only for a named recurring failure.
 version: 3

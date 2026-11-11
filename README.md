@@ -1,6 +1,6 @@
-# LumaLearn — MyTutorOS-derived Product Blueprint
+# MyTutorOS — Product Blueprint
 
-> **Working title:** LumaLearn (placeholder used in the visual references; choose a final brand later)  
+> **Brand:** MyTutorOS  
 > **Purpose:** Product, UX, architecture, data, security, and delivery blueprint for turning a MyTutorOS fork into a hosted, course-native AI learning platform.  
 > **Prepared:** 2026-10-30  
 > **Upstream baseline for planning:** HKUDS/DeepTutor `v1.7.0` (tagged 2026-10-28)

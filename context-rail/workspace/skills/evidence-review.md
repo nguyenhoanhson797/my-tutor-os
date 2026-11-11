@@ -6,9 +6,9 @@ tags:
 - validator
 - reviewer
 created: '2026-11-09T15:50:21Z'
-updated: '2026-11-09T15:50:21Z'
+updated: '2026-11-11T12:52:15Z'
 about:
-- '[[ship-the-lumalearn-course-native-learning-mvp]]'
+- '[[ship-the-mytutoros-course-native-learning-mvp]]'
 description: Verify candidate binding, check freshness, acceptance mapping and scope;
   refuse missing evidence.
 version: 1

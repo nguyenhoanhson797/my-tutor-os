@@ -7,9 +7,9 @@ tags:
 - roadmap
 - phase-0
 created: '2026-11-09T15:05:00Z'
-updated: '2026-11-09T16:10:22Z'
+updated: '2026-11-11T12:52:15Z'
 about:
-- '[[ship-the-lumalearn-course-native-learning-mvp]]'
+- '[[ship-the-mytutoros-course-native-learning-mvp]]'
 ---
 # CTO review — 2026-11-09
 

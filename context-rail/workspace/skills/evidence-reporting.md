@@ -6,9 +6,9 @@ tags:
 - worker
 - implementer
 created: '2026-11-09T15:50:20Z'
-updated: '2026-11-09T15:50:20Z'
+updated: '2026-11-11T12:52:15Z'
 about:
-- '[[ship-the-lumalearn-course-native-learning-mvp]]'
+- '[[ship-the-mytutoros-course-native-learning-mvp]]'
 description: Report real commands, check results, acceptance mapping, test justification
   and unknowns.
 version: 1

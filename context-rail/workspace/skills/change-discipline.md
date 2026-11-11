@@ -6,9 +6,9 @@ tags:
 - worker
 - implementer
 created: '2026-11-09T15:50:17Z'
-updated: '2026-11-09T15:50:17Z'
+updated: '2026-11-11T12:52:15Z'
 about:
-- '[[ship-the-lumalearn-course-native-learning-mvp]]'
+- '[[ship-the-mytutoros-course-native-learning-mvp]]'
 description: Keep one item, one worktree, one minimal candidate commit and no store
   or scope writes.
 version: 1

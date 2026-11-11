@@ -7,9 +7,9 @@ tags:
 - management
 - release
 created: '2026-11-09T15:50:13Z'
-updated: '2026-11-09T15:50:13Z'
+updated: '2026-11-11T12:52:15Z'
 about:
-- '[[ship-the-lumalearn-course-native-learning-mvp]]'
+- '[[ship-the-mytutoros-course-native-learning-mvp]]'
 description: Gate candidate commits, checks, review, tag, deploy, smoke and rollback.
 version: 1
 schema: 1

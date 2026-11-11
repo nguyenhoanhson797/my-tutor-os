@@ -9,9 +9,9 @@ tags:
 - launch-blocker
 - agent
 created: '2026-11-09T14:31:49Z'
-updated: '2026-11-09T15:02:49Z'
+updated: '2026-11-11T12:52:15Z'
 part_of:
-- '[[ship-the-lumalearn-course-native-learning-mvp]]'
+- '[[ship-the-mytutoros-course-native-learning-mvp]]'
 ---
 Implementation complete; closeout pending the release candidate commit.
 

@@ -7,9 +7,9 @@ tags:
 - milestone
 - phase-gate
 created: '2026-11-09T07:21:44Z'
-updated: '2026-11-09T15:03:07Z'
+updated: '2026-11-11T12:52:15Z'
 part_of:
-- '[[ship-the-lumalearn-course-native-learning-mvp]]'
+- '[[ship-the-mytutoros-course-native-learning-mvp]]'
 ---
 Phase gate PHASE-1.
 

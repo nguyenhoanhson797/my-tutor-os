@@ -1,4 +1,4 @@
-# LumaLearn — mockup-based UI plan
+# MyTutorOS — mockup-based UI plan
 
 Status: review
 Date: 2026-11-05

@@ -7,9 +7,9 @@ tags:
 - management
 - reporting
 created: '2026-11-09T15:50:14Z'
-updated: '2026-11-09T15:50:14Z'
+updated: '2026-11-11T12:52:15Z'
 about:
-- '[[ship-the-lumalearn-course-native-learning-mvp]]'
+- '[[ship-the-mytutoros-course-native-learning-mvp]]'
 description: Report state, progress, next, blockers and one ask without vanity metrics.
 version: 1
 schema: 1

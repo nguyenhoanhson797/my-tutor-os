@@ -1,0 +1,15 @@
+{
+  "id": "01M75APP9FWZC1EE1BJHCBJQK7",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.updated",
+  "at": "2026-11-11T12:53:09Z",
+  "actor": "human",
+  "about": [
+    "charter"
+  ],
+  "data": {
+    "path": "charter.md"
+  },
+  "digest": "c0f24b6a1136b1775e5fbb93cc7a63f8a31a14fc8f58ad3e5a59f8cdcb8cdd21"
+}

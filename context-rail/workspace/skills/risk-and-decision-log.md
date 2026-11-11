@@ -7,9 +7,9 @@ tags:
 - management
 - risk
 created: '2026-11-09T15:50:11Z'
-updated: '2026-11-09T15:50:11Z'
+updated: '2026-11-11T12:52:15Z'
 about:
-- '[[ship-the-lumalearn-course-native-learning-mvp]]'
+- '[[ship-the-mytutoros-course-native-learning-mvp]]'
 description: Record risks and decisions with triggers, owners, mitigations and review
   points; supersede rather than rewrite.
 version: 1

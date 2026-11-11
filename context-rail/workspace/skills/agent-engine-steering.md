@@ -7,9 +7,9 @@ tags:
 - management
 - agent
 created: '2026-11-09T15:50:16Z'
-updated: '2026-11-09T15:50:16Z'
+updated: '2026-11-11T12:52:15Z'
 about:
-- '[[ship-the-lumalearn-course-native-learning-mvp]]'
+- '[[ship-the-mytutoros-course-native-learning-mvp]]'
 description: Change the tool loop, LangGraph or Deep Agents engine only with a flag,
   allowlist, evidence and rollback.
 version: 1

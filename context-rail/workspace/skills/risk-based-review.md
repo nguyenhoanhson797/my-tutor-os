@@ -6,9 +6,9 @@ tags:
 - validator
 - reviewer
 created: '2026-11-09T15:50:23Z'
-updated: '2026-11-09T15:50:23Z'
+updated: '2026-11-11T12:52:15Z'
 about:
-- '[[ship-the-lumalearn-course-native-learning-mvp]]'
+- '[[ship-the-mytutoros-course-native-learning-mvp]]'
 description: Review auth, tenancy, uploads, agent permissions, data integrity, money
   and concurrency before style.
 version: 1

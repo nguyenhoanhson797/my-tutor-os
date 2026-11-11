@@ -1,5 +1,5 @@
 {
-  "package_name": "LumaLearn-MyTutorOS-Blueprint",
+  "package_name": "MyTutorOS-Blueprint",
   "package_version": "1.0.0",
   "created_date": "2026-10-30",
   "upstream_project": "https://github.com/HKUDS/DeepTutor",
@@ -12,7 +12,7 @@
   "contains_upstream_source_code": false,
   "contains_ai_generated_visual_references": true,
   "notes": [
-    "Working title LumaLearn is a placeholder.",
+    "Product brand is MyTutorOS.",
     "Reconfirm upstream tag and commit before implementation.",
     "This plan is not legal advice."
   ]

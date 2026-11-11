@@ -7,9 +7,9 @@ tags:
 - testing
 - lean
 created: '2026-11-09T15:26:08Z'
-updated: '2026-11-09T15:49:56Z'
+updated: '2026-11-11T12:52:15Z'
 about:
-- '[[ship-the-lumalearn-course-native-learning-mvp]]'
+- '[[ship-the-mytutoros-course-native-learning-mvp]]'
 ---
 # Lean testing convention
 

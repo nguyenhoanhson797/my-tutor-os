@@ -4,10 +4,10 @@ preset: charter
 title: Charter
 tags: []
 created: '2026-11-09T06:29:03Z'
-updated: '2026-11-09T06:29:03Z'
+updated: '2026-11-11T12:53:09Z'
 schema: 1
 project:
-  goal: ship-the-lumalearn-course-native-learning-mvp
+  goal: ship-the-mytutoros-course-native-learning-mvp
   vision: structured-courses-first-personal-agent-second
   scope:
   - fork-baseline-and-audit
@@ -24,7 +24,7 @@ project:
 protected_files:
 - rail.yaml
 - charter.md
-- project/ship-the-lumalearn-course-native-learning-mvp.md
+- project/ship-the-mytutoros-course-native-learning-mvp.md
 - project/structured-courses-first-personal-agent-second.md
 - project/wont.md
 - project/fork-baseline-and-audit.md

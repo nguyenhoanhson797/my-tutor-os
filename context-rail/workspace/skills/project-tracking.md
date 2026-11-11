@@ -7,9 +7,9 @@ tags:
 - management
 - tracking
 created: '2026-11-09T15:50:04Z'
-updated: '2026-11-09T15:50:04Z'
+updated: '2026-11-11T12:52:15Z'
 about:
-- '[[ship-the-lumalearn-course-native-learning-mvp]]'
+- '[[ship-the-mytutoros-course-native-learning-mvp]]'
 description: Keep a live evidence-based project picture from rail overview, status,
   next, gate and ledger.
 version: 1
