@@ -2,7 +2,7 @@
 
 import { useTranslation } from "react-i18next";
 import { Select } from "@/shared/ui/antd";
-import type { AuthorBlock } from "@/features/platform/contracts";
+import type { AuthorBlock } from "@/shared/contracts/platform";
 import { useStudio } from "../StudioContext";
 import { TextField } from "./fields";
 

@@ -165,7 +165,14 @@ export function OutlineItem({
           ) : (
             <button
               type="button"
+              aria-keyshortcuts="F2"
               onDoubleClick={() => {
+                setTitle(module.title);
+                setEditing(true);
+              }}
+              onKeyDown={event => {
+                if (event.key !== "F2") return;
+                event.preventDefault();
                 setTitle(module.title);
                 setEditing(true);
               }}
@@ -376,7 +383,14 @@ function LessonItem({
             <button
               type="button"
               onClick={onSelect}
+              aria-keyshortcuts="F2"
               onDoubleClick={() => {
+                setTitle(lesson.title);
+                setEditing(true);
+              }}
+              onKeyDown={event => {
+                if (event.key !== "F2") return;
+                event.preventDefault();
                 setTitle(lesson.title);
                 setEditing(true);
               }}

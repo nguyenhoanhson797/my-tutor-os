@@ -16,7 +16,7 @@ import {
   SettingSection,
   SettingsPageHeader,
   inputClass,
-} from "@/components/settings/shared";
+} from "@/features/settings/components/shared";
 import { useSettings } from "@/features/settings/store/SettingsStore";
 import { apiFetch, apiUrl } from "@/lib/api";
 import {

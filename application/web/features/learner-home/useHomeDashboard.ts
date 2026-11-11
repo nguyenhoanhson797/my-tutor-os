@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import type { AccessibleCourse } from "@/features/platform/explore/access";
+import type { AccessibleCourse } from "@/shared/contracts/access";
 
 import {
   buildLessonIndex,

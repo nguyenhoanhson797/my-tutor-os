@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SHORTCUTS, matchesShortcut, shortcutKeys } from '@/lib/shortcuts'
+import { SHORTCUTS, matchesShortcut, shortcutKeys } from '@/shared/ui/shortcuts'
 
 const key = (init: KeyboardEventInit) => new KeyboardEvent('keydown', init)
 

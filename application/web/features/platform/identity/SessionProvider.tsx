@@ -1,8 +1,8 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { PlatformApiError, getSession, invalidateSession, loadSession, platformFetch, setSession, subscribeSession } from "@/features/platform/api";
-import type { SessionView } from "@/features/platform/contracts";
+import { PlatformApiError, getSession, invalidateSession, loadSession, platformFetch, setSession, subscribeSession } from "@/shared/api/platform";
+import type { SessionView } from "@/shared/contracts/platform";
 
 type SessionState = {
   session: SessionView | null;

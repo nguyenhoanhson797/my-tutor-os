@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useSyncExternalStore } from "react";
 import type { UiContextView } from "@/shared/contracts/ui-context";
 
-import { PlatformApiError, platformFetchConditional } from "./api";
+import { PlatformApiError, platformFetchConditional } from "@/shared/api/platform";
 
 /**
  * Client store for the compiled shell context. One contract, one fetch: the

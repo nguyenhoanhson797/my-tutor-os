@@ -7,7 +7,7 @@ import {
   DEFAULT_CODE_BLOCK_THEME_ID,
   getCodeBlockTheme,
   getCodeBlockThemeBackground,
-} from "../components/common/code-block-themes";
+} from "@/features/settings/model/code-block-themes";
 
 test("code-block-themes: default theme ID is oneDark", () => {
   assert.equal(DEFAULT_CODE_BLOCK_THEME_ID, "oneDark");

@@ -1,5 +1,5 @@
 import type { TutorLead } from "@/features/learner-home/memory/types";
-import type { LearnerBlock } from "@/features/platform/contracts";
+import type { LearnerBlock } from "@/shared/contracts/platform";
 
 /**
  * The lesson chat thread is a pure function of the lesson's blocks, how far the

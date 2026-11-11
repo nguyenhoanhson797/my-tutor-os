@@ -4,10 +4,11 @@ import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslation } from 'react-i18next'
-import { SettingsPageHeader } from '@/components/settings/shared'
+import { SettingsPageHeader } from '@/features/settings/components/shared'
 import { fetchUsageStatistics, usageYear, type UsageStatistics } from '@/lib/usage-statistics'
 import UsageActivity from '../components/UsageActivity'
 import { isApiError } from '@/shared/api/errors'
+import { InlineAlert } from '@/shared/ui'
 
 export default function UsageSettingsSection() {
   const { t, i18n } = useTranslation()
@@ -93,22 +94,24 @@ export default function UsageSettingsSection() {
         </button>
       </div>
       {error && (
-        <div
-          role="alert"
-          className="mb-5 flex items-center justify-between rounded-control bg-destructive-surface px-3 py-2 text-xs text-destructive-soft-foreground"
+        <InlineAlert
+          tone="danger"
+          className="mb-5 items-center text-xs"
+          action={
+            <button
+              type="button"
+              onClick={() => setRevision(value => value + 1)}
+              className="px-2 py-1 font-label"
+            >
+              {t('Retry')}
+            </button>
+          }
         >
           <span>
             {t('Unable to load usage statistics.')}
             {snapshot?.error && <span className="mt-1 block break-words">{t(snapshot.error)}</span>}
           </span>
-          <button
-            type="button"
-            onClick={() => setRevision(value => value + 1)}
-            className="px-2 py-1 font-label"
-          >
-            {t('Retry')}
-          </button>
-        </div>
+        </InlineAlert>
       )}
       {loading && !visible && (
         <div role="status" className="py-16 text-center text-sm text-muted-foreground">

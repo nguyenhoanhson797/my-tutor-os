@@ -11,6 +11,7 @@ import { Tooltip } from "@/shared/ui/Tooltip";
 import { useLesson } from "./useLessonSession";
 import { NotesPanel } from "./NotesPanel";
 
+import { InlineAlert } from "@/shared/ui";
 type Tab = "tutor" | "notes";
 
 /**
@@ -133,9 +134,9 @@ export function TutorDock({ embedded = false }: { embedded?: boolean }) {
           </div>
 
           {chat.error ? (
-            <p role="alert" className="px-3 pb-1 text-sm text-destructive">
+            <InlineAlert appearance="plain" tone="danger" className="px-3 pb-1 text-sm text-destructive">
               {chat.error}
-            </p>
+            </InlineAlert>
           ) : null}
           {notice ? (
             <p role="status" className="px-3 pb-1 text-xs text-success">

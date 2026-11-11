@@ -12,7 +12,7 @@ import {
   useSettings,
   type SettingsContextValue,
 } from "@/features/settings/store/SettingsStore";
-import { applyModeToDocument } from "@/lib/theme";
+import { applyModeToDocument } from "@/shared/design/theme";
 import { THEMES, registerTheme, themeHasDark } from "@/shared/design";
 
 const mocks = vi.hoisted(() => ({

@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { platformFetch } from "../api";
+import { platformFetch } from "@/shared/api/platform";
 import { usePlatformSession } from "../identity/SessionProvider";
-import type { PageResult } from "../contracts";
+import type { PageResult } from "@/shared/contracts/platform";
 import { Button, Card, Field, InlineAlert, PageContainer, PageHeader, buttonClass } from "@/shared/ui";
 import { Input, Select } from "@/shared/ui/antd";
 import { IdSelect, useReleaseOptions } from "./IdSelect";

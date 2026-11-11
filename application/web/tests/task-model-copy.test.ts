@@ -21,7 +21,7 @@ function findWebRoot(): string {
 }
 
 const WEB = findWebRoot();
-const PAGE = path.join(WEB, "components/settings/TaskModelsWorkspace.tsx");
+const PAGE = path.join(WEB, "features/settings/components/TaskModelsWorkspace.tsx");
 const TASKS_PY = path.join(
   WEB,
   "..",

@@ -42,7 +42,7 @@ describe("insertIndex", () => {
   });
 });
 
-import type { AuthorBlock } from "@/features/platform/contracts";
+import type { AuthorBlock } from "@/shared/contracts/platform";
 import { applyOps, type CourseContent, type DraftOp } from "@/features/studio/draft/applyOps";
 import { resolveBlockDrag } from "@/features/studio/canvas/BlockCanvas";
 import { resolveOutlineDrag } from "@/features/studio/outline/OutlineTree";

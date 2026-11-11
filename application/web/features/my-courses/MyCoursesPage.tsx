@@ -3,13 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { BookOpen, Bookmark, Clock, GraduationCap, Plus, Users } from "lucide-react";
-import { Button, Card, Empty, Progress, Skeleton, Tabs, Tag } from "@/shared/ui/antd";
+import { Button, Card, Empty, Skeleton, Tabs, Tag } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
 
-import { PageContainer, PageHeader, buttonClass } from "@/shared/ui";
+import { PageContainer, PageHeader, ProgressBar, buttonClass } from "@/shared/ui";
 import { canAuthor } from "@/shared/contracts/ui-context";
 import { useUiContext } from "@/features/platform/ui-context";
-import type { AccessibleCourse } from "@/features/platform/explore/access";
+import type { AccessibleCourse } from "@/shared/contracts/access";
 import { CreateCourseDialog } from "@/features/studio/CreateCourseDialog";
 import { useAuthoredCourses } from "@/features/studio/useAuthoredCourses";
 
@@ -31,6 +31,7 @@ import { EditLink } from "@/features/studio/EditLink";
 import { CreatedCourseCard } from "./CreatedCourseCard";
 import { mergeCourseRows, type CourseRow } from "./mergeCourses";
 
+import { InlineAlert } from "@/shared/ui";
 const resumeClass = buttonClass({ variant: "ink", size: "sm" });
 const outlineButton = buttonClass({ variant: "secondary", size: "sm" }, "text-brand-text");
 
@@ -45,9 +46,9 @@ function Loading() {
 
 function ErrorLine({ message }: { message: string }) {
   return (
-    <p role="alert" className="rounded-control bg-destructive-surface p-3 text-sm text-destructive-soft-foreground">
+    <InlineAlert appearance="surface" tone="danger" className="rounded-control bg-destructive-surface p-3 text-sm text-destructive-soft-foreground">
       {message}
-    </p>
+    </InlineAlert>
   );
 }
 
@@ -104,11 +105,9 @@ function EnrollmentCard({
           <span>{t("Course progress")}</span>
           <span>{t("{{percent}}% complete", { percent: Math.round(enrollment.percent) })}</span>
         </div>
-        <Progress
-          percent={Math.round(enrollment.percent)}
-          showInfo={false}
-          strokeColor="var(--color-brand)"
-          aria-label={t("Course progress")}
+        <ProgressBar
+          value={Math.round(enrollment.percent)}
+          label={t("Course progress")}
         />
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">

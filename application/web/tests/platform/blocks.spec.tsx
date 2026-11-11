@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { LessonBlocks, safeUrl } from '@/features/platform/blocks/LessonBlocks'
-import type { LearnerBlock } from '@/features/platform/contracts'
+import type { LearnerBlock } from '@/shared/contracts/platform'
 
 describe('lesson link targets', () => {
   it('allows same-origin paths and https links', () => {

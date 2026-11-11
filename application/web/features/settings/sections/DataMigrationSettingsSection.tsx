@@ -5,9 +5,10 @@ import { useTranslation } from 'react-i18next'
 import { Download, FolderInput, RefreshCw } from 'lucide-react'
 import { apiFetch, apiUrl } from '@/lib/api'
 import { useChatWorkspaces } from '@/hooks/useChatWorkspaces'
-import { activeWorkspaceId } from '@/lib/workspace-scope'
-import { SettingsPageHeader } from '@/components/settings/shared'
+import { activeWorkspaceId } from '@/shared/state/workspace-scope'
+import { SettingsPageHeader } from '@/features/settings/components/shared'
 import { Select } from '@/shared/ui/antd'
+import { InlineAlert } from '@/shared/ui'
 
 type Feature = {
   feature: string
@@ -389,9 +390,9 @@ export default function DataMigrationSettingsSection() {
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="text-sm text-destructive">
+        <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
           {error}
-        </p>
+        </InlineAlert>
       ) : null}
       {operations.length ? (
         <div className="space-y-3">

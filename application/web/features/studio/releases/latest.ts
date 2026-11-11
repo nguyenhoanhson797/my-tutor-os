@@ -1,4 +1,4 @@
-import type { ReleaseSummary } from "@/features/platform/contracts";
+import type { ReleaseSummary } from "@/shared/contracts/platform";
 
 /**
  * Releases come back in server (id) order, not newest-first. The live version

@@ -4,9 +4,7 @@ import path from "node:path";
 import test from "node:test";
 
 const SOURCE_ROOTS = [
-  "app",
-  "components",
-  "context",
+  "app",  "context",
   "features",
   "hooks",
   "lib",
@@ -45,7 +43,9 @@ test("the frontend has no retired transport, URL, or compatibility surface", () 
     // product learner-asset URL builder; the /api/v1/assets prefix is the
     // product API, not the retired chat v1 surface.
     const isSharedProductContract = file.split(path.sep).join("/").includes("/shared/contracts/platform.ts") ||
-      file.split(path.sep).join("/").includes("/shared/blocks/assetUrl.ts");
+      file.split(path.sep).join("/").includes("/shared/contracts/access.ts") ||
+      file.split(path.sep).join("/").includes("/shared/blocks/assetUrl.ts") ||
+      file.split(path.sep).join("/").includes("/shared/api/platform.ts");
     for (const pattern of isProduct || isSharedProductContract ? forbidden.slice(1) : forbidden) {
       assert.doesNotMatch(
         source,

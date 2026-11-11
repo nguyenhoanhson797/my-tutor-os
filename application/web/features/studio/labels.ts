@@ -1,4 +1,4 @@
-import type { AuthorBlock } from "@/features/platform/contracts";
+import type { AuthorBlock } from "@/shared/contracts/platform";
 import type { GrantView } from "./api";
 import type { CourseContent } from "./draft/applyOps";
 import { BLOCK_LABELS, findBlock } from "./model";

@@ -11,7 +11,7 @@ import {
   type Catalog,
   type SettingsContextValue,
 } from "@/features/settings/store/SettingsStore";
-import type { ColorMode } from "@/lib/theme";
+import type { ColorMode } from "@/shared/design/theme";
 
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
@@ -39,8 +39,8 @@ const shell = {
 vi.mock("@/context/AppShellContext", () => ({ useAppShell: () => shell }));
 vi.mock("@/lib/llm-options", () => ({ invalidateLLMOptionsCache: vi.fn() }));
 // Spy on the applied theme and colour mode while keeping the real storage and document writes.
-vi.mock("@/lib/theme", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/theme")>();
+vi.mock("@/shared/design/theme", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/shared/design/theme")>();
   return {
     ...actual,
     setTheme: (theme: string) => {

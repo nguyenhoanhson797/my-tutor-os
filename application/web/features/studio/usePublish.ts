@@ -3,8 +3,8 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { App } from "@/shared/ui/antd";
-import type { ValidationIssue } from "@/features/platform/contracts";
-import { PlatformApiError } from "@/features/platform/api";
+import type { ValidationIssue } from "@/shared/contracts/platform";
+import { PlatformApiError } from "@/shared/api/platform";
 import { DraftSaveError } from "./draft/useCourseDraft";
 import { getCourse, publishCourse, validateCourse } from "./api";
 import { draftBlocked } from "./draftStatus";

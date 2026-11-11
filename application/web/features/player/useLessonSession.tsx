@@ -3,8 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { platformFetch } from "@/features/platform/api";
-import type { AssessmentResponse } from "@/features/platform/contracts";
+import { platformFetch } from "@/shared/api/platform";
+import type { AssessmentResponse } from "@/shared/contracts/platform";
 import { fetchAgentStatus, fetchRelease, settle } from "@/features/learner-home/api";
 import { newId } from "@/features/learner-home/ids";
 import { useLearnerChat } from "@/features/learner-home/useLearnerChat";

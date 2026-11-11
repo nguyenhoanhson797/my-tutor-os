@@ -14,6 +14,7 @@ export type ButtonVariant =
   | "success"
   | "start"
   | "danger"
+  | "link"
   | "ghost";
 export type ButtonSize = "sm" | "md" | "lg";
 
@@ -37,6 +38,7 @@ const VARIANT_CLASS: Record<ButtonVariant, string> = {
   success: "mt-btn-success",
   start: "mt-btn-start",
   danger: "mt-btn-danger",
+  link: "text-brand-text",
   ghost: "",
 };
 
@@ -48,6 +50,7 @@ const VARIANT_TYPE: Record<ButtonVariant, AntdButtonProps["type"]> = {
   success: "primary",
   start: "primary",
   danger: "primary",
+  link: "link",
   ghost: "text",
 };
 
@@ -87,8 +90,11 @@ export const Button = forwardRef<ComponentRef<typeof AntdButton>, ButtonProps>(
         size={antdSize(size)}
         danger={danger ?? variant === "danger"}
         className={cn(
-          // Ghost has no edge or resting shadow; it keeps the radius for its hover fill.
-          variant === "ghost" ? "rounded-control" : controlShape,
+          // Ghost and link have no edge or resting shadow; they keep the radius
+          // for their hover fill.
+          variant === "ghost" || variant === "link"
+            ? "rounded-control"
+            : controlShape,
           focusRing,
           VARIANT_CLASS[variant],
           className,

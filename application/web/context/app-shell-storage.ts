@@ -1,7 +1,7 @@
 "use client";
 
 import { browserStorage } from "@/shared/storage";
-import { activeWorkspaceId } from "@/lib/workspace-scope";
+import { activeWorkspaceId } from "@/shared/state/workspace-scope";
 import {
   normalizeLanguage as normalizeAppLanguage,
   type AppLanguage,
@@ -73,7 +73,6 @@ const RESPONSE_LANGUAGE_ALIASES: Record<string, ResponseLanguage> = {
 export const ACTIVE_SESSION_STORAGE_KEY = "mytutoros.activeSessionId.tab";
 export const LANGUAGE_STORAGE_KEY = "mytutoros-language";
 export const RESPONSE_LANGUAGE_STORAGE_KEY = "mytutoros-response-language";
-export const SIDEBAR_COLLAPSED_STORAGE_KEY = "mytutoros.sidebarCollapsed";
 export const CHAT_RESPONSE_TIMEOUT_STORAGE_KEY =
   "mytutoros.chatResponseTimeout";
 export const CODE_BLOCK_THEME_STORAGE_KEY = "mytutoros.code-block-theme";
@@ -130,7 +129,6 @@ export function writeStoredChatResponseTimeout(seconds: number): void {
 export const ACTIVE_SESSION_EVENT = "mytutoros:active-session";
 export const LANGUAGE_EVENT = "mytutoros:language";
 export const RESPONSE_LANGUAGE_EVENT = "mytutoros:response-language";
-export const SIDEBAR_COLLAPSED_EVENT = "mytutoros:sidebar-collapsed";
 export const CODE_BLOCK_SETTINGS_EVENT = "mytutoros:code-block-settings";
 
 export function normalizeLanguage(
@@ -264,35 +262,6 @@ export function writeStoredActiveSessionId(sessionId: string | null): void {
     );
   } catch {
     // sessionStorage may be unavailable
-  }
-}
-
-export function readStoredSidebarCollapsed(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return (
-      browserStorage.readRaw("local", SIDEBAR_COLLAPSED_STORAGE_KEY) === "1"
-    );
-  } catch {
-    return false;
-  }
-}
-
-export function writeStoredSidebarCollapsed(collapsed: boolean): void {
-  if (typeof window === "undefined") return;
-  try {
-    browserStorage.writeRaw(
-      "local",
-      SIDEBAR_COLLAPSED_STORAGE_KEY,
-      collapsed ? "1" : "0",
-    );
-    window.dispatchEvent(
-      new CustomEvent(SIDEBAR_COLLAPSED_EVENT, {
-        detail: { collapsed },
-      }),
-    );
-  } catch {
-    // localStorage may be unavailable
   }
 }
 

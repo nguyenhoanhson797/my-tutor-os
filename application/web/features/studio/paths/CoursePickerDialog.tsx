@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Modal } from "@/shared/ui/antd";
 
-import type { ReleaseSummary } from "@/features/platform/contracts";
+import type { ReleaseSummary } from "@/shared/contracts/platform";
 
 import { latestRelease } from "../releases/latest";
 import {

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { platformFetch } from "../api";
-import type { PageResult } from "../contracts";
+import { platformFetch } from "@/shared/api/platform";
+import type { PageResult } from "@/shared/contracts/platform";
 import { Button, Card, Field, InlineAlert } from "@/shared/ui";
 import { Input, Select } from "@/shared/ui/antd";
 import { IdSelect, useCourseOptions } from "./IdSelect";

@@ -22,7 +22,7 @@ import {
   subscribeToThemeChanges,
   systemPrefersDark,
   type ColorMode,
-} from "@/lib/theme";
+} from "@/shared/design/theme";
 
 import { DEFAULT_THEME_ID, THEMES, type ThemeDefinition } from "./generated/tokens";
 import { getThemeDefinition } from "./runtime";

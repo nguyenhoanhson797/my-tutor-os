@@ -39,7 +39,7 @@ import {
   MimoGlyph,
   OpenClawGlyph,
   OpencodeGlyph,
-} from "@/components/agents/agent-icons";
+} from "@/features/settings/components/agent-icons";
 import type { ServiceName } from "@/features/settings/store/SettingsStore";
 import type { SettingsAccess } from "@/features/settings/navigation/settings-access";
 

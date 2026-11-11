@@ -1,6 +1,6 @@
-import { getSession, platformFetch } from "@/features/platform/api";
-import type { PageResult } from "@/features/platform/contracts";
-import type { AccessibleCourse } from "@/features/platform/explore/access";
+import { getSession, platformFetch } from "@/shared/api/platform";
+import type { PageResult } from "@/shared/contracts/platform";
+import type { AccessibleCourse } from "@/shared/contracts/access";
 
 import type {
   CatalogRatingView,

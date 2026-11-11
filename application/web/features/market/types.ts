@@ -1,47 +1,17 @@
 /** Public catalog shapes, matching `application/mytutoros/platform/catalog/service.py`. */
 
-export type Level = "beginner" | "intermediate" | "advanced";
+import type {
+  CatalogLevel,
+  CatalogListingCreator,
+  CatalogListingView,
+} from "@/shared/contracts/catalog";
+
+export type Level = CatalogLevel;
 export type DurationBucket = "lt60" | "60to180" | "180to360" | "gt360";
 export type SortOption = "popular" | "newest" | "rating";
 
-export interface ListingCreator {
-  id: string | null;
-  display_name: string | null;
-  avatar_url: string | null;
-}
-
-export interface ListingView {
-  id: string;
-  /** `course` or `path`; the catalog always sends it, though older callers may not. */
-  kind?: "course" | "path";
-  title: string;
-  description: string;
-  category: string;
-  language: string;
-  topic: string | null;
-  level: Level | null;
-  duration_minutes: number | null;
-  cover_url: string | null;
-  rating_avg: number | null;
-  rating_count: number;
-  price: "free";
-  /**
-   * For a course listing this is the module count. A path listing reuses it as
-   * its course count, and `lesson_count`/`assessment_count` as the totals across
-   * every course in the path (see `paths/service._sync_listing`).
-   */
-  module_count: number;
-  lesson_count: number;
-  assessment_count: number;
-  creator: ListingCreator | null;
-  state: string;
-  commerce_available: false;
-  /** Present for signed-in callers only. */
-  release_id?: string;
-  /** Present for signed-in callers only, and only for a path listing. */
-  path_id?: string;
-  creator_id?: string;
-}
+export type ListingCreator = CatalogListingCreator;
+export type ListingView = CatalogListingView;
 
 export interface ReviewView {
   id: string;
@@ -51,10 +21,7 @@ export interface ReviewView {
   created_at: string;
 }
 
-export interface PageResult<T> {
-  items: T[];
-  next_cursor: string | null;
-}
+export type { PageResult } from "@/shared/contracts/platform";
 
 /** Anonymous detail answers with the listing only; a signed-in reader also gets the learner release. */
 export interface ListingDetail {

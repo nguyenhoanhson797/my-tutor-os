@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { useDraggable } from '@dnd-kit/core'
 import { useTranslation } from 'react-i18next'
 import { Search, Sparkles } from 'lucide-react'
-import type { BlockType } from '@/features/platform/contracts'
+import type { BlockType } from '@/shared/contracts/platform'
 
 import { Input } from '@/shared/ui/antd'
 import { IconChip, Tooltip } from '@/shared/ui'

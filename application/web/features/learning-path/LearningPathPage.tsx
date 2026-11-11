@@ -7,7 +7,7 @@ import { Button, Card, Skeleton, Tag } from "@/shared/ui/antd";
 import { PageContainer, PageHeader } from "@/shared/ui";
 import { useTranslation } from "react-i18next";
 
-import { ProgressRing } from "@/components/space/learning/ProgressRing";
+import { ProgressRing } from "@/features/learning-path/ProgressRing";
 import { canAuthor } from "@/shared/contracts/ui-context";
 import { useUiContext } from "@/features/platform/ui-context";
 import { CreatePathDialog } from "@/features/studio/paths/CreatePathDialog";
@@ -17,6 +17,7 @@ import type { GoalView, MasteryTopicView, PanelState } from "@/features/learner-
 
 import { FollowedPaths } from "@/features/learning-path/FollowedPaths";
 
+import { InlineAlert } from "@/shared/ui";
 function stateTag(goal: GoalView, t: (key: string) => string) {
   if (goal.status === "completed") return <Tag color="success">{t("Completed")}</Tag>;
   if (goal.status === "overdue") return <Tag color="warning">{t("Overdue")}</Tag>;
@@ -96,9 +97,9 @@ export function LearningPathPage() {
             </div>
           ) : null}
           {goals.status === "error" ? (
-            <p role="alert" className="text-sm text-destructive">
+            <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
               {t("Your goals could not be loaded.")}
-            </p>
+            </InlineAlert>
           ) : null}
           {goals.status === "ready" && goals.data.length === 0 ? (
             <p className="text-sm text-muted-foreground">
@@ -159,9 +160,9 @@ export function LearningPathPage() {
             </div>
           ) : null}
           {topics.status === "error" ? (
-            <p role="alert" className="text-sm text-destructive">
+            <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
               {t("Your topic map could not be loaded.")}
-            </p>
+            </InlineAlert>
           ) : null}
           {topics.status === "ready" && topics.data.length === 0 ? (
             <p className="text-sm text-muted-foreground">

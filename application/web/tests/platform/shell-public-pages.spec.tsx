@@ -1,7 +1,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ProductAppShell } from "@/features/product-shell/ProductAppShell";
-import { invalidateSession } from "@/features/platform/api";
+import { invalidateSession } from "@/shared/api/platform";
 
 // Verification and invitation links are opened by signed-out visitors. Their own pages must
 // render, not the shell's "Sign in to open your courses" gate.

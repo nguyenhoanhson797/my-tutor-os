@@ -232,7 +232,7 @@ values, star), `heroMutedForeground` (subtitle, meta labels) and `heroAccent`
 (eyebrow) are the text colours for `bg-gradient-hero` surfaces. The utilities are
 `text-hero-foreground`, `text-hero-muted-foreground` and `text-hero-accent`. The
 two users today are the Discover hero (`features/market/FeaturedCarousel.tsx`) and
-the catalog header (`features/platform/catalog/catalog.module.css`). Do not put
+the marketplace header inside the same surface. Do not put
 `text`, `text-muted` or `brand-text` on the hero: those roles are gated on canvas
 and card, not on the gradient. Text on `bg-gradient-brand` uses `text-brand-foreground`.
 MyTutorOS and High contrast keep the hero roles equal to their text, textMuted and
@@ -303,7 +303,7 @@ Avatar) are fixed values.
   settings load and are written back to localStorage as the pre-paint cache.
   Before that first save, the browser's stored values win, so the backend's
   default light cannot clobber a visitor's choice.
-- `components/ThemeScript.tsx` runs before paint. It reads both keys, resolves
+- `shared/app/ThemeScript.tsx` runs before paint. It reads both keys, resolves
   `system` from `prefers-color-scheme`, and sets `data-theme` and `data-mode` on
   `<html>` and `style.colorScheme`.
 - `ThemeProvider` (`shared/design/ThemeProvider.tsx`) keeps the same attributes
@@ -388,10 +388,10 @@ Use the generated classes. The older names (`bg-primary`, `bg-card`,
   the `dt-provider-mark--hide-in-dark`, `--show-in-dark` and `--invert-in-dark`
   rules in `app/globals.css`, not a `dark:` class.
 - Enforced by the ESLint rule `design/no-raw-design-classes`
-  (`eslint/design-plugin.mjs`, on `app/`, `components/` and `features/` TS and
+  (`eslint/design-plugin.mjs`, on `app/`, `features/` and `shared/ui` TS and
   TSX), by the `dark:` restriction in `eslint.config.mjs` (string literals and
   template literals, error level), and by the scan test
-  `tests/design/no-raw-design-classes.spec.ts` (`app/`, `components/`,
+  `tests/design/no-raw-design-classes.spec.ts` (`app/`, `features/`,
   `features/` and `shared/`, including CSS modules and stylesheets; `shared/ui`
   and `shared/design` are excluded). The patterns are in
   `eslint/raw-design-classes.mjs`.
@@ -453,7 +453,9 @@ colour values for the illustration live, and each line carries the
 ## Component kit
 
 `shared/ui/**` is the only place that imports `antd` or `@ant-design/x`
-(enforced by `eslint.config.mjs`). Layout:
+(enforced by `eslint.config.mjs`). The compatibility bridge
+`shared/ui/antd.ts` is frozen: it exists for the upstream/settings migration and
+must not gain new importers. New product code imports `@/shared/ui`. Layout:
 
 ```
 shared/ui/*.tsx            typed wrappers, variants as props

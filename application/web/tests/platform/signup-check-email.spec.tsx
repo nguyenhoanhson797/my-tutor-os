@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { platformFetch } from "@/features/platform/api";
-import type { SessionView } from "@/features/platform/contracts";
+import { platformFetch } from "@/shared/api/platform";
+import type { SessionView } from "@/shared/contracts/platform";
 import { AuthPage } from "@/features/platform/identity/AuthPage";
 
 // Sign-up never signs the user in. The API answers with the same body for new and
@@ -17,8 +17,8 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/features/platform/identity/SessionProvider", () => ({
   usePlatformSession: () => ({ session: null, accept: spies.accept }),
 }));
-vi.mock("@/features/platform/api", async importOriginal => {
-  const actual = await importOriginal<typeof import("@/features/platform/api")>();
+vi.mock("@/shared/api/platform", async importOriginal => {
+  const actual = await importOriginal<typeof import("@/shared/api/platform")>();
   return {
     ...actual,
     platformFetch: vi.fn(),

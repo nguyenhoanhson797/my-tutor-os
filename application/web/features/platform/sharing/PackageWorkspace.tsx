@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { platformFetch } from "../api";
+import { platformFetch } from "@/shared/api/platform";
 import { usePlatformSession } from "../identity/SessionProvider";
 import { isEmailVerified, VERIFICATION_REASON } from "../identity/verification";
 import { Button, Card, Field, InlineAlert, PageContainer, PageHeader, buttonClass } from "@/shared/ui";

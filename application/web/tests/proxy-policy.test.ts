@@ -20,6 +20,7 @@ import {
   isCodexCallbackPath,
   isProductOnlyAllowed,
   isRetiredPagePath,
+  isStaticOrInternalPath,
   isWebSocketPath,
 } from "../lib/proxy-policy";
 import { prepareBackendForwardHeaders } from "../lib/backend-forward";
@@ -240,9 +241,13 @@ test("static suffixes do not exempt dynamic upstream routes", () => {
   for (const route of dynamicRoutes) {
     assert.equal(isAuthExempt(route), false, `auth gate: ${route}`);
   }
-  for (const route of ["/settings/z.css", "/settings/z.json", "/chat/z.js", "/knowledge-bases/z.png"]) {
+  for (const route of ["/chat/z.js", "/knowledge-bases/z.png", "/learning/z.wasm"]) {
     assert.equal(isProductOnlyAllowed(route), false, `product-only: ${route}`);
   }
+  // Settings is a product page now. A suffix must still not turn it into a
+  // static file: the route is served by the page, never by the public-file gate.
+  assert.equal(isProductOnlyAllowed("/settings/z.css"), true);
+  assert.equal(isStaticOrInternalPath("/settings/z.css"), false);
 });
 
 test("public files are exempt by exact name or public asset directory only", () => {

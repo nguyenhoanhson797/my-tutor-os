@@ -13,7 +13,7 @@ import {
   type ReactElement,
 } from "react";
 import type { TooltipSide } from "./tooltip-position";
-import type { Shortcut } from "@/lib/shortcuts";
+import type { Shortcut } from "@/shared/ui/shortcuts";
 
 const loadTooltipLayer = () => import("./TooltipLayer");
 const TooltipLayer = lazy(loadTooltipLayer);

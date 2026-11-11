@@ -1,4 +1,4 @@
-import type { SessionView } from "../contracts";
+import type { SessionView } from "@/shared/contracts/platform";
 
 export function isEmailVerified(session: SessionView | null | undefined): boolean {
   return session?.user?.email_verified === true;

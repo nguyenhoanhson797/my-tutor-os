@@ -5,7 +5,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BlockCanvas } from "@/features/studio/canvas/BlockCanvas";
 import { BlockEditor } from "@/features/studio/editors/BlockEditor";
-import type { AuthorBlock } from "@/features/platform/contracts";
+import type { AuthorBlock } from "@/shared/contracts/platform";
 import { BLOCK_TYPES, createBlock } from "@/features/studio/model";
 import { InspectorPanel } from "@/features/studio/builder/InspectorPanel";
 import { RichTextEditor } from "@/features/studio/editors/RichTextEditor";
@@ -15,8 +15,8 @@ import { StudioProvider } from "@/features/studio/StudioContext";
 import { block, contentOf, lesson, makeDraft, module, renderWorkspace, workspace } from "./helpers";
 
 const api = vi.hoisted(() => vi.fn());
-vi.mock("@/features/platform/api", async importOriginal => ({
-  ...(await importOriginal<typeof import("@/features/platform/api")>()),
+vi.mock("@/shared/api/platform", async importOriginal => ({
+  ...(await importOriginal<typeof import("@/shared/api/platform")>()),
   platformFetch: api,
 }));
 

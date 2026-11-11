@@ -7,11 +7,13 @@ import { Button, Popconfirm, Rate } from "@/shared/ui/antd";
 import { ArrowRight, BookOpen, Clock, Layers, UserRound } from "lucide-react";
 import { Badge, CoverArt } from "@/shared/ui";
 
-import { PlatformApiError, loadSession, platformFetch } from "@/features/platform/api";
+import { PlatformApiError, loadSession, platformFetch } from "@/shared/api/platform";
 
 import { creatorPath, signUpForPathHref } from "./links";
+import { countText, levelLabel as catalogLevelLabel } from "./market-model";
 import type { PathDetail as PathDetailData, PathListingDetail, PathProgress, PageResult, PathSummary } from "./types";
 
+import { InlineAlert } from "@/shared/ui";
 type DetailStatus = "loading" | "ready" | "missing" | "error" | "not-a-path";
 type FollowStatus = "unknown" | "loading" | "followed" | "not-followed" | "error";
 
@@ -21,10 +23,7 @@ interface FollowedEntry {
 }
 
 function levelLabel(level: PathDetailData["level"]): string {
-  if (level === "beginner") return "Beginner";
-  if (level === "intermediate") return "Intermediate";
-  if (level === "advanced") return "Advanced";
-  return "";
+  return catalogLevelLabel(level) ?? "";
 }
 
 /**
@@ -43,9 +42,6 @@ export function PathDetail({ listingId }: { listingId: string }) {
   const [followStatus, setFollowStatus] = useState<FollowStatus>("unknown");
   const [working, setWorking] = useState(false);
   const [actionError, setActionError] = useState("");
-
-  const countText = (count: number, singular: string, plural: string) =>
-    t(count === 1 ? singular : plural, { count });
 
   useEffect(() => {
     let active = true;
@@ -233,7 +229,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
                 aria-hidden="true"
               />
               <span>{listing.rating_avg.toFixed(1)}</span>
-              <span>{countText(listing.rating_count, "{{count}} review", "{{count}} reviews")}</span>
+              <span>{countText(t, listing.rating_count, "{{count}} review", "{{count}} reviews")}</span>
             </span>
           ) : (
             <span>{t("No ratings yet")}</span>
@@ -242,11 +238,11 @@ export function PathDetail({ listingId }: { listingId: string }) {
         <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
           <div>
             <dt className="sr-only">{t("Courses")}</dt>
-            <dd>{countText(path.item_count, "{{count}} course", "{{count}} courses")}</dd>
+            <dd>{countText(t, path.item_count, "{{count}} course", "{{count}} courses")}</dd>
           </div>
           <div>
             <dt className="sr-only">{t("Lessons")}</dt>
-            <dd>{countText(listing.lesson_count, "{{count}} lesson", "{{count}} lessons")}</dd>
+            <dd>{countText(t, listing.lesson_count, "{{count}} lesson", "{{count}} lessons")}</dd>
           </div>
           {listing.duration_minutes ? (
             <div>
@@ -287,14 +283,14 @@ export function PathDetail({ listingId }: { listingId: string }) {
           </Button>
         </div>
         {followStatus === "error" ? (
-          <p role="alert" className="text-sm text-destructive">
+          <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
             {t("Could not tell whether you follow this path.")}
-          </p>
+          </InlineAlert>
         ) : null}
         {actionError ? (
-          <p role="alert" className="text-sm text-destructive">
+          <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
             {actionError}
-          </p>
+          </InlineAlert>
         ) : null}
         </div>
         <div className="order-first overflow-hidden rounded-card border border-border bg-secondary md:order-none">
@@ -349,7 +345,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
                     <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                       <span className="inline-flex items-center gap-1">
                         <BookOpen size={13} aria-hidden="true" />
-                        {countText(item.course.lesson_count, "{{count}} lesson", "{{count}} lessons")}
+                        {countText(t, item.course.lesson_count, "{{count}} lesson", "{{count}} lessons")}
                       </span>
                       {item.course.duration_minutes ? (
                         <span className="inline-flex items-center gap-1">
@@ -376,6 +372,7 @@ export function PathDetail({ listingId }: { listingId: string }) {
         {path.hidden_item_count > 0 ? (
           <p className="text-sm text-muted-foreground">
             {countText(
+              t,
               path.hidden_item_count,
               "{{count}} course in this path is not available to you.",
               "{{count}} courses in this path are not available to you.",

@@ -6,12 +6,12 @@ import { useTranslation } from "react-i18next";
 
 import { apiFetch, apiUrl } from "@/lib/api";
 import { EXTENSION_ENDPOINTS } from "@/lib/settings-extensions";
-import { Toggle } from "@/components/settings/Toggle";
+import { Toggle } from "@/features/settings/components/Toggle";
 import {
   SettingRow,
   SettingSection,
   SettingsPageHeader,
-} from "@/components/settings/shared";
+} from "@/features/settings/components/shared";
 import { useSettings } from "@/features/settings/store/SettingsStore";
 import { fieldClass } from "@/shared/ui";
 

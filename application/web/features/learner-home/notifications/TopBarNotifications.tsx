@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { platformFetch } from "@/features/platform/api";
+import { platformFetch } from "@/shared/api/platform";
 
 import { fetchNotifications, fetchUnreadCount, invalidateLearnerCache, settle } from "../api";
 import type { NotificationView } from "../types";

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, Loader2, Server, Youtube } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { SettingsPageHeader } from "@/components/settings/shared";
+import { SettingsPageHeader } from "@/features/settings/components/shared";
 import { fieldClass } from "@/shared/ui";
 import { Select } from "@/shared/ui/antd";
 import {

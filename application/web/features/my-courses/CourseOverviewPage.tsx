@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, Circle, Pencil } from "lucide-react";
-import { Card, Progress, Skeleton, Tag } from "@/shared/ui/antd";
+import { Card, Skeleton, Tag } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
 
-import { PageContainer, buttonClass } from "@/shared/ui";
-import { platformFetch } from "@/features/platform/api";
+import { PageContainer, ProgressBar, buttonClass } from "@/shared/ui";
+import { platformFetch } from "@/shared/api/platform";
 import { listCourses } from "@/features/studio/api";
 import { courseEditHref } from "@/features/studio/links";
 
@@ -18,6 +18,7 @@ import type {
   PanelState,
 } from "@/features/learner-home/types";
 
+import { InlineAlert } from "@/shared/ui";
 const resumeClass = buttonClass({ variant: "ink" });
 const editClass = buttonClass({ variant: "secondary" }, "gap-1.5");
 
@@ -80,9 +81,9 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
           <ArrowLeft size={15} aria-hidden="true" />
           {t("Back to My Courses")}
         </Link>
-        <p role="alert" className="mt-4 rounded-control bg-destructive-surface p-3 text-sm text-destructive-soft-foreground">
+        <InlineAlert appearance="surface" tone="danger" className="mt-4 rounded-control bg-destructive-surface p-3 text-sm text-destructive-soft-foreground">
           {t("Course could not be loaded.")}
-        </p>
+        </InlineAlert>
       </PageContainer>
     );
   }
@@ -140,12 +141,7 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
             <span>{t("Course progress")}</span>
             <span>{t("{{percent}}% complete", { percent })}</span>
           </div>
-          <Progress
-            percent={percent}
-            showInfo={false}
-            strokeColor="var(--color-brand)"
-            aria-label={t("Course progress")}
-          />
+          <ProgressBar value={percent} label={t("Course progress")} />
         </div>
       </header>
 

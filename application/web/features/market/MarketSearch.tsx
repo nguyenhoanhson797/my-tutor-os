@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { Button, Input } from "@/shared/ui/antd";
 import { EmptyState, PageContainer, PageHeader } from "@/shared/ui";
-import { platformFetch } from "@/features/platform/api";
+import { platformFetch } from "@/shared/api/platform";
 
 import { CourseCard } from "./CourseCard";
 import { PathCard } from "./PathCard";
@@ -14,6 +14,7 @@ import { QUERY_PARAM, type ListingKind } from "./filters";
 import type { ListingView, PageResult } from "./types";
 import { useCatalogEnrollments } from "./useCatalogEnrollments";
 
+import { InlineAlert } from "@/shared/ui";
 /** P6 Search results. The catalog's q filter is public, so no session is required. */
 export function MarketSearch() {
   const { t } = useTranslation();
@@ -84,22 +85,22 @@ export function MarketSearch() {
       </header>
 
       {error ? (
-        <p role="alert" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
+        <InlineAlert appearance="surface" tone="warning" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
           {error}
-        </p>
+        </InlineAlert>
       ) : null}
       {enrollmentsError ? (
-        <p role="alert" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
+        <InlineAlert appearance="surface" tone="warning" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
           {enrollmentsError}{" "}
           <Button type="link" size="small" className="!px-1" onClick={retryEnrollments}>
             {t("Retry")}
           </Button>
-        </p>
+        </InlineAlert>
       ) : null}
       {enrollError ? (
-        <p role="alert" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
+        <InlineAlert appearance="surface" tone="warning" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
           {enrollError}
-        </p>
+        </InlineAlert>
       ) : null}
 
       {loading && !items.length ? <p role="status">{t("Loading courses…")}</p> : null}

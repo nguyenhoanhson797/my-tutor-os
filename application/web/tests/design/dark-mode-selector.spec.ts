@@ -4,7 +4,7 @@ import postcss from "postcss";
 import tailwindcss, { type Config } from "tailwindcss";
 import { describe, expect, it } from "vitest";
 
-// The colour-mode runtime (lib/theme.ts, components/ThemeScript.tsx) writes <html data-mode="dark">
+// The colour-mode runtime (lib/theme.ts, shared/app/ThemeScript.tsx) writes <html data-mode="dark">
 // and never adds a `dark` class, so `dark:` variants must key off that attribute.
 // The web root is the working directory (vitest and the node lane both run there).
 const requireFromWebRoot = createRequire(path.join(process.cwd(), "package.json"));

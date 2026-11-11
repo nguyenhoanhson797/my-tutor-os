@@ -1,4 +1,4 @@
-import type { LearnerBlock } from "@/features/platform/contracts";
+import type { LearnerBlock } from "@/shared/contracts/platform";
 import type { AttemptView } from "@/features/learner-home/types";
 
 /**

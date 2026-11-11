@@ -19,7 +19,7 @@ const webRoot = process.cwd();
 // Every product source root is scanned, including the whole tree. The
 // exclusions are the kit and the token source, which own the raw values by design.
 // Tests and vendored third-party source are not under these roots.
-const SCAN_FOLDERS = ["features", "components", "app", "shared"];
+const SCAN_FOLDERS = ["features", "app", "shared"];
 const SCAN_EXCLUDED_PREFIXES = ["shared/ui/", "shared/design/"];
 // Scanned as raw text, comments included. Only these extensions carry design classes or colours.
 const EXTENSIONS = new Set([".ts", ".tsx", ".css"]);

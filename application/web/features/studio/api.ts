@@ -1,4 +1,5 @@
-import { PlatformApiError, platformFetch } from "@/features/platform/api";
+import { PlatformApiError, platformFetch } from "@/shared/api/platform";
+import type { CatalogListingView } from "@/shared/contracts/catalog";
 import type {
   CourseDraft,
   CourseLicense,
@@ -6,7 +7,7 @@ import type {
   PageResult,
   ReleaseSummary,
   ValidationIssue,
-} from "@/features/platform/contracts";
+} from "@/shared/contracts/platform";
 
 /**
  * Local extension types for the 0.4/0.5 authoring fields and the studio
@@ -86,27 +87,11 @@ export interface InviteView {
   expires_at: string;
 }
 
-export interface ListingView {
-  id: string;
-  title: string;
-  description: string;
-  category: string;
-  language: string;
-  topic: string | null;
-  level: StudioLevel | null;
-  duration_minutes: number | null;
-  cover_url: string | null;
+export interface ListingView extends CatalogListingView {
+  /** Studio listings always resolve a numeric rating from the server. */
   rating_avg: number;
-  rating_count: number;
-  price: "free";
-  module_count: number;
-  lesson_count: number;
-  assessment_count: number;
-  state: string;
-  release_id?: string;
-  creator_id?: string;
-  commerce_available: boolean;
 }
+export type { CatalogListingView } from "@/shared/contracts/catalog";
 
 export interface StudioPreview extends StudioCourse {}
 

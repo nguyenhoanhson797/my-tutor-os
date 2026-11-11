@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { platformFetch } from "@/features/platform/api";
+import { platformFetch } from "@/shared/api/platform";
 import { VerifyEmailPage } from "@/features/platform/identity/VerifyEmailPage";
 
 // A router object can change identity between renders. The confirmation must still
@@ -14,8 +14,8 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => fixture.params,
 }));
 
-vi.mock("@/features/platform/api", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/features/platform/api")>();
+vi.mock("@/shared/api/platform", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/shared/api/platform")>();
   return { ...actual, platformFetch: vi.fn() };
 });
 

@@ -14,8 +14,8 @@ vi.mock("@/features/platform/identity/SessionProvider", () => ({
   usePlatformSession: () => ({ session: null, accept: vi.fn() }),
 }));
 
-vi.mock("@/features/platform/api", async importOriginal => {
-  const actual = await importOriginal<typeof import("@/features/platform/api")>();
+vi.mock("@/shared/api/platform", async importOriginal => {
+  const actual = await importOriginal<typeof import("@/shared/api/platform")>();
   return {
     ...actual,
     platformFetch: vi.fn(),

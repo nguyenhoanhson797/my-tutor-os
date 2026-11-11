@@ -19,10 +19,12 @@ import {
   subscribeToThemeChanges,
   type ColorMode,
   type Theme,
-} from "@/lib/theme";
+} from "@/shared/design/theme";
 import {
   ACTIVE_SESSION_EVENT,
   ACTIVE_SESSION_STORAGE_KEY,
+  LANGUAGE_EVENT,
+  LANGUAGE_STORAGE_KEY,
   CODE_BLOCK_SHOW_LINE_NUMBERS_STORAGE_KEY,
   CODE_BLOCK_SETTINGS_EVENT,
   CODE_BLOCK_THEME_STORAGE_KEY,
@@ -30,10 +32,6 @@ import {
   DEFAULT_CODE_BLOCK_SHOW_LINE_NUMBERS,
   DEFAULT_CODE_BLOCK_THEME,
   DEFAULT_CODE_BLOCK_WRAP_LONG_LINES,
-  LANGUAGE_EVENT,
-  LANGUAGE_STORAGE_KEY,
-  SIDEBAR_COLLAPSED_EVENT,
-  SIDEBAR_COLLAPSED_STORAGE_KEY,
   normalizeCodeBlockShowLineNumbers,
   normalizeCodeBlockTheme,
   normalizeCodeBlockWrapLongLines,
@@ -43,13 +41,11 @@ import {
   readStoredCodeBlockTheme,
   readStoredCodeBlockWrapLongLines,
   readStoredLanguage,
-  readStoredSidebarCollapsed,
   writeStoredActiveSessionId,
   writeStoredCodeBlockShowLineNumbers,
   writeStoredCodeBlockTheme,
   writeStoredCodeBlockWrapLongLines,
   writeStoredLanguage,
-  writeStoredSidebarCollapsed,
   type AppLanguage,
 } from "@/context/app-shell-storage";
 
@@ -63,8 +59,6 @@ interface AppShellContextValue {
   setLanguage: (language: AppLanguage) => void;
   activeSessionId: string | null;
   setActiveSessionId: (sessionId: string | null) => void;
-  sidebarCollapsed: boolean;
-  setSidebarCollapsed: (collapsed: boolean) => void;
   codeBlockTheme: string;
   setCodeBlockTheme: (theme: string) => void;
   codeBlockShowLineNumbers: boolean;
@@ -103,8 +97,6 @@ export function AppShellProvider({ children }: { children: React.ReactNode }) {
   const [activeSessionId, setActiveSessionIdState] = useState<string | null>(
     () => readStoredActiveSessionId(),
   );
-  // Always start expanded to match SSR; hydrate from localStorage after mount
-  const [sidebarCollapsed, setSidebarCollapsedState] = useState<boolean>(false);
   // Code block settings - start with defaults, hydrate from localStorage after mount
   const [codeBlockTheme, setCodeBlockThemeState] = useState<string>(
     DEFAULT_CODE_BLOCK_THEME,
@@ -125,7 +117,6 @@ export function AppShellProvider({ children }: { children: React.ReactNode }) {
   const [preferencesHydrated, setPreferencesHydrated] = useState(false);
   if (mounted && !preferencesHydrated) {
     setPreferencesHydrated(true);
-    setSidebarCollapsedState(readStoredSidebarCollapsed());
     setCodeBlockThemeState(readStoredCodeBlockTheme());
     setCodeBlockShowLineNumbersState(readStoredCodeBlockShowLineNumbers());
     setCodeBlockWrapLongLinesState(readStoredCodeBlockWrapLongLines());
@@ -150,9 +141,6 @@ export function AppShellProvider({ children }: { children: React.ReactNode }) {
       }
       if (event.key === ACTIVE_SESSION_STORAGE_KEY) {
         setActiveSessionIdState(event.newValue);
-      }
-      if (event.key === SIDEBAR_COLLAPSED_STORAGE_KEY) {
-        setSidebarCollapsedState(event.newValue === "1");
       }
       if (event.key === CODE_BLOCK_THEME_STORAGE_KEY) {
         setCodeBlockThemeState(normalizeCodeBlockTheme(event.newValue));
@@ -180,11 +168,6 @@ export function AppShellProvider({ children }: { children: React.ReactNode }) {
       setActiveSessionIdState(detail?.sessionId ?? null);
     };
 
-    const onSidebarCollapsed = (event: Event) => {
-      const detail = (event as CustomEvent<{ collapsed?: boolean }>).detail;
-      setSidebarCollapsedState(Boolean(detail?.collapsed));
-    };
-
     const onCodeBlockSettings = (event: Event) => {
       const detail = (
         event as CustomEvent<{
@@ -210,14 +193,12 @@ export function AppShellProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener("storage", onStorage);
     window.addEventListener(LANGUAGE_EVENT, onLanguage);
     window.addEventListener(ACTIVE_SESSION_EVENT, onActiveSession);
-    window.addEventListener(SIDEBAR_COLLAPSED_EVENT, onSidebarCollapsed);
     window.addEventListener(CODE_BLOCK_SETTINGS_EVENT, onCodeBlockSettings);
 
     return () => {
       window.removeEventListener("storage", onStorage);
       window.removeEventListener(LANGUAGE_EVENT, onLanguage);
       window.removeEventListener(ACTIVE_SESSION_EVENT, onActiveSession);
-      window.removeEventListener(SIDEBAR_COLLAPSED_EVENT, onSidebarCollapsed);
       window.removeEventListener(
         CODE_BLOCK_SETTINGS_EVENT,
         onCodeBlockSettings,
@@ -243,11 +224,6 @@ export function AppShellProvider({ children }: { children: React.ReactNode }) {
   const setActiveSessionId = useCallback((sessionId: string | null) => {
     writeStoredActiveSessionId(sessionId);
     setActiveSessionIdState(sessionId);
-  }, []);
-
-  const setSidebarCollapsed = useCallback((collapsed: boolean) => {
-    writeStoredSidebarCollapsed(collapsed);
-    setSidebarCollapsedState(collapsed);
   }, []);
 
   const setCodeBlockTheme = useCallback((nextTheme: string) => {
@@ -277,8 +253,6 @@ export function AppShellProvider({ children }: { children: React.ReactNode }) {
       setLanguage,
       activeSessionId,
       setActiveSessionId,
-      sidebarCollapsed,
-      setSidebarCollapsed,
       codeBlockTheme,
       setCodeBlockTheme,
       codeBlockShowLineNumbers,
@@ -300,9 +274,7 @@ export function AppShellProvider({ children }: { children: React.ReactNode }) {
       setCodeBlockWrapLongLines,
       setColorMode,
       setLanguage,
-      setSidebarCollapsed,
       setTheme,
-      sidebarCollapsed,
       theme,
     ],
   );

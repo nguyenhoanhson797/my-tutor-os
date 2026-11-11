@@ -10,7 +10,7 @@ import {
   normalizeColorMode,
   resolveMode,
   THEME_IDS,
-} from "@/lib/theme";
+} from "@/shared/design/theme";
 
 function withStoredValue(value: string, run: () => void): void {
   const values = new Map<string, string>([["mytutoros-theme", value]]);

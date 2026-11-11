@@ -7,8 +7,8 @@ import { CreateCourseDialog } from "@/features/studio/CreateCourseDialog";
 const api = vi.hoisted(() => vi.fn());
 const nav = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 
-vi.mock("@/features/platform/api", async importOriginal => ({
-  ...(await importOriginal<typeof import("@/features/platform/api")>()),
+vi.mock("@/shared/api/platform", async importOriginal => ({
+  ...(await importOriginal<typeof import("@/shared/api/platform")>()),
   platformFetch: api,
 }));
 vi.mock("next/navigation", () => ({

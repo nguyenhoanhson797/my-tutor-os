@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Skeleton, Tag } from "@/shared/ui/antd";
-import type { ReleaseSummary } from "@/features/platform/contracts";
+import type { ReleaseSummary } from "@/shared/contracts/platform";
 import type { CourseContent } from "../draft/applyOps";
 import { errorMessage, listReleases, releaseDiff, type ReleaseDiff } from "../api";
 import { blockLabel } from "../labels";

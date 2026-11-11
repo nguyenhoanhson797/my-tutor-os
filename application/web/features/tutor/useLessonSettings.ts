@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { TUTOR_LEADS } from "@/features/learner-home/memory/types";
 import type { LessonSettingsView, LessonViewMode } from "@/features/learner-home/types";
-import { platformFetch } from "@/features/platform/api";
+import { platformFetch } from "@/shared/api/platform";
 
 import type { LeadLevel } from "./thread";
 

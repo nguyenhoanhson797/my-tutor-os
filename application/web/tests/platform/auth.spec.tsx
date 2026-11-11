@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { PlatformApiError, platformFetch } from "@/features/platform/api";
+import { PlatformApiError, platformFetch } from "@/shared/api/platform";
 import { AuthPage } from "@/features/platform/identity/AuthPage";
 import { VerifyEmailPage } from "@/features/platform/identity/VerifyEmailPage";
 
@@ -22,8 +22,8 @@ vi.mock("@/features/platform/identity/SessionProvider", () => ({
   usePlatformSession: () => ({ session: null, accept: vi.fn() }),
 }));
 
-vi.mock("@/features/platform/api", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/features/platform/api")>();
+vi.mock("@/shared/api/platform", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/shared/api/platform")>();
   return {
     ...actual,
     platformFetch: vi.fn(),

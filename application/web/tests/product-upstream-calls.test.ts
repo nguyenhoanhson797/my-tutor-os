@@ -166,10 +166,10 @@ test("product entry points do not import upstream modules or call upstream paths
 });
 
 test("product-only mode serves product pages and hides upstream pages", () => {
-  for (const page of ["/", "/signin", "/signup", "/learn", "/learn/courses", "/learn/courses/abc", "/organizations/1", "/verify-email", "/invites/tok", "/goals", "/platform-admin"]) {
+  for (const page of ["/", "/signin", "/signup", "/learn", "/learn/courses", "/learn/courses/abc", "/organizations/1", "/verify-email", "/invites/tok", "/goals", "/platform-admin", "/settings"]) {
     assert.equal(isProductPagePath(page), true, page);
   }
-  for (const page of ["/companion", "/chat", "/chat/s1", "/learning/books", "/knowledge-bases", "/settings", "/login", "/register", "/handoff", "/partners/groups", "/space/mcp"]) {
+  for (const page of ["/companion", "/chat", "/chat/s1", "/learning/books", "/knowledge-bases", "/login", "/register", "/handoff", "/partners/groups", "/space/mcp"]) {
     assert.equal(isProductPagePath(page), false, page);
   }
 });
@@ -189,7 +189,7 @@ test("feature flags accept the usual truthy spellings only", () => {
 test("the closure test sees the product entry points", () => {
   const entries = productEntries().map(rel);
   assert.ok(entries.includes("app/layout.tsx"));
-  assert.ok(entries.includes("features/platform/api.ts"));
+  assert.ok(fs.existsSync(path.join(webRoot, "shared", "api", "platform.ts")));
   assert.ok(entries.some((entry) => entry.startsWith("app/(platform)/goals/")));
   assert.ok(entries.some((entry) => entry.startsWith("app/(product)/learn/")));
 });

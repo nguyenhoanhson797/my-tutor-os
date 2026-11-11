@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import type { ReleaseSummary } from "@/features/platform/contracts";
+import type { ReleaseSummary } from "@/shared/contracts/platform";
 
 import {
   listCourses,

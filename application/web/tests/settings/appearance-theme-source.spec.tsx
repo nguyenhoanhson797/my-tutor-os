@@ -8,7 +8,7 @@ import {
   useSettings,
   type SettingsContextValue,
 } from "@/features/settings/store/SettingsStore";
-import { THEME_STORAGE_KEY } from "@/lib/theme";
+import { THEME_STORAGE_KEY } from "@/shared/design/theme";
 
 // A saved account theme wins on load and is written back to the browser as the
 // pre-paint cache. Before the first save, the legacy "snow" backend default

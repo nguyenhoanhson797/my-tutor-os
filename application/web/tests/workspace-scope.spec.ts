@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { activeWorkspaceId, navigateTask, rememberWorkspaceId, scopedUrl } from "@/lib/workspace-scope";
+import { activeWorkspaceId, navigateTask, rememberWorkspaceId, scopedUrl } from "@/shared/state/workspace-scope";
 import { apiUrl, wsUrl } from "@/lib/api";
 
 beforeEach(() => {

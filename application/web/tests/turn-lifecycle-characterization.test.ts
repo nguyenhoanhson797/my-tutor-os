@@ -5,7 +5,7 @@ import type {
   ChatMessage,
   StreamEvent,
   StreamEventType,
-} from "../features/chat/model/protocol";
+} from "@/shared/contracts/turn";
 
 const waitForInputKind: StreamEventType = "wait_for_input";
 

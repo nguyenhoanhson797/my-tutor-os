@@ -7,10 +7,24 @@ const adminApi = readFileSync(
   path.resolve(process.cwd(), "lib/admin-api.ts"),
   "utf8",
 );
-const usersPage = readFileSync(
-  path.resolve(process.cwd(), "app/(admin)/admin/users/page.tsx"),
-  "utf8",
-);
+// The route is a thin wrapper; the page and its import dialog live in the
+// multi-user feature.
+const usersPage = [
+  readFileSync(
+    path.resolve(
+      process.cwd(),
+      "features/multi-user/components/admin/AdminUsersPage.tsx",
+    ),
+    "utf8",
+  ),
+  readFileSync(
+    path.resolve(
+      process.cwd(),
+      "features/multi-user/components/admin/ImportUsersDialog.tsx",
+    ),
+    "utf8",
+  ),
+].join("\n");
 const authRouter = readFileSync(
   path.resolve(process.cwd(), "..", "mytutoros", "api", "routers", "auth.py"),
   "utf8",

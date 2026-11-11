@@ -15,7 +15,7 @@ import {
   SettingRow,
   SettingSection,
   SettingsPageHeader,
-} from "@/components/settings/shared";
+} from "@/features/settings/components/shared";
 import { useSettings } from "@/features/settings/store/SettingsStore";
 import { apiFetch, apiUrl } from "@/lib/api";
 import { EXTENSION_ENDPOINTS } from "@/lib/settings-extensions";

@@ -1,7 +1,7 @@
 import { App } from "antd";
 import { render } from "@testing-library/react";
 import { vi } from "vitest";
-import type { AuthorBlock, BlockType } from "@/features/platform/contracts";
+import type { AuthorBlock, BlockType } from "@/shared/contracts/platform";
 import type { CourseDraftController } from "@/features/studio/draft/useCourseDraft";
 import type {
   CourseContent,

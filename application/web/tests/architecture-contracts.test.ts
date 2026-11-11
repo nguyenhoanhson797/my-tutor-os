@@ -7,9 +7,7 @@ import test from "node:test";
 const root = process.cwd();
 const portablePath = (value: string) => value.replaceAll("\\", "/");
 const sourceRoots = [
-  "app",
-  "components",
-  "context",
+  "app",  "context",
   "features",
   "hooks",
   "lib",
@@ -34,7 +32,7 @@ const allSources = sourceRoots.flatMap(sourceFiles);
 
 test("browser storage methods stay behind the shared boundary", () => {
   const violations = allSources
-    .filter((file) => !portablePath(file).endsWith("components/ThemeScript.tsx"))
+    .filter((file) => !portablePath(file).endsWith("shared/app/ThemeScript.tsx"))
     .filter((file) => !portablePath(file).includes("shared/storage/"))
     .filter((file) =>
       /(?:window\.)?(?:localStorage|sessionStorage)\.(?:getItem|setItem|removeItem)/.test(
@@ -50,7 +48,7 @@ test("raw fetch is limited to the shared API client and media preview", () => {
     "shared/api/client.ts",
     // The product client talks to /api/v1 with CSRF and tenant headers. It
     // must not pass through the upstream workspace scope or 401 redirect.
-    "features/platform/api.ts",
+    "shared/api/platform.ts",
     // Public listing metadata is rendered in <head> by the server, before the
     // browser module exists, so it cannot use the client. Anonymous read only,
     // and it returns nothing but a title and description.
@@ -94,8 +92,8 @@ test("the canonical tooltip owns every tooltip role and guards import paths", ()
     "shared/ui/Tooltip.tsx",
     "shared/ui/TooltipLayer.tsx",
   ].sort());
-  assert.equal(fs.existsSync(path.join(root, "components/common/Tooltip.tsx")), false);
   assert.equal(fs.existsSync(path.join(root, "components/ui/Tooltip.tsx")), false);
+  assert.equal(fs.existsSync(path.join(root, "components/common/Tooltip.tsx")), false);
 
   const legacyImports = allSources
     .filter((file) =>

@@ -3,14 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { initI18n } from "@/i18n/init";
 import { FollowedPaths } from "@/features/learning-path/FollowedPaths";
-import { PlatformApiError, platformFetch } from "@/features/platform/api";
+import { PlatformApiError, platformFetch } from "@/shared/api/platform";
 
 initI18n("en");
 
 const sessionMock = vi.hoisted(() => vi.fn());
 
-vi.mock("@/features/platform/api", async importOriginal => ({
-  ...(await importOriginal<typeof import("@/features/platform/api")>()),
+vi.mock("@/shared/api/platform", async importOriginal => ({
+  ...(await importOriginal<typeof import("@/shared/api/platform")>()),
   platformFetch: vi.fn(),
   loadSession: sessionMock,
 }));

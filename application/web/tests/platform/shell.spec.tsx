@@ -3,9 +3,9 @@ import path from "node:path";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProductAppShell } from "@/features/product-shell/ProductAppShell";
-import { invalidateSession } from "@/features/platform/api";
+import { invalidateSession } from "@/shared/api/platform";
 import { invalidateUiContext } from "@/features/platform/ui-context";
-import type { SessionView } from "@/features/platform/contracts";
+import type { SessionView } from "@/shared/contracts/platform";
 import { uiContext } from "@/tests/ui-context/fixtures";
 
 const state = vi.hoisted(() => ({ pathname: "/learn/today", replace: vi.fn(), push: vi.fn() }));

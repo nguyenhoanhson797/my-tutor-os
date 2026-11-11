@@ -2,7 +2,7 @@
 
 import { useTranslation } from "react-i18next";
 
-import { Toggle } from "@/components/settings/Toggle";
+import { Toggle } from "@/features/settings/components/Toggle";
 import { useVoiceAutoplayPreference } from "@/hooks/useVoiceAutoplay";
 import { useVoiceMathSpeakPreference } from "@/hooks/useVoiceMathSpeak";
 

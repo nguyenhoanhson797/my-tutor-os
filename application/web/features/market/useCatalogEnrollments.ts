@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { loadSession, platformFetch } from "@/features/platform/api";
+import { loadSession, platformFetch } from "@/shared/api/platform";
 
 import type { EnrollmentSummary, ListingView, PageResult } from "./types";
 

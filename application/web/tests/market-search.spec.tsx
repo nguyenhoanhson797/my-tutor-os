@@ -20,8 +20,8 @@ vi.mock("next/navigation", () => ({
 }));
 
 const api = vi.hoisted(() => ({ fetch: vi.fn(), session: vi.fn() }));
-vi.mock("@/features/platform/api", async importOriginal => {
-  const actual = await importOriginal<typeof import("@/features/platform/api")>();
+vi.mock("@/shared/api/platform", async importOriginal => {
+  const actual = await importOriginal<typeof import("@/shared/api/platform")>();
   return { ...actual, platformFetch: api.fetch, loadSession: api.session };
 });
 

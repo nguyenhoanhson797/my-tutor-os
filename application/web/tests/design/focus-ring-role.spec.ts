@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 // Focus indicators must use the focus-ring role (`ring`/`outline-ring`), not
 // the brand/primary colour: brand fails 3:1 as a non-text indicator in some
 // themes (Pop light 1.58, Friendly dark and High contrast dark 2.96).
-const ROOTS = ["features", "components", "app"].map(dir => path.join(process.cwd(), dir));
+const ROOTS = ["features", "app"].map(dir => path.join(process.cwd(), dir));
 
 function sourceFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {

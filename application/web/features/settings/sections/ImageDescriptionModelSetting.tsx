@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Select } from '@/shared/ui/antd'
+import { InlineAlert } from '@/shared/ui'
 import { listLLMOptions, type LLMOption } from '@/lib/llm-options'
 
 type Selection = { profile_id: string; model_id: string }
@@ -68,9 +69,9 @@ export function ImageDescriptionModelSetting({
         )}
       </p>
       {failed && (
-        <p role="alert" className="mt-2 text-xs text-destructive">
+        <InlineAlert appearance="plain" tone="danger" className="mt-2 text-xs text-destructive">
           {t('Failed to load image description models.')}
-        </p>
+        </InlineAlert>
       )}
     </section>
   )

@@ -11,8 +11,8 @@ import { DraftSaveError } from "@/features/studio/draft/useCourseDraft";
 import { block, contentOf, lesson, module, renderWorkspace, makeDraft } from "./helpers";
 
 const api = vi.hoisted(() => vi.fn());
-vi.mock("@/features/platform/api", async importOriginal => ({
-  ...(await importOriginal<typeof import("@/features/platform/api")>()),
+vi.mock("@/shared/api/platform", async importOriginal => ({
+  ...(await importOriginal<typeof import("@/shared/api/platform")>()),
   platformFetch: api,
 }));
 

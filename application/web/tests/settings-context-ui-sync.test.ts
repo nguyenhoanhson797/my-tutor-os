@@ -50,16 +50,19 @@ import {
   readStoredCodeBlockWrapLongLines,
 } from "../context/app-shell-storage";
 
-const settingsContextPath = path.join(
+const settingsStoreDir = path.join(
   process.cwd(),
   "features",
   "settings",
   "store",
-  "SettingsStore.tsx",
 );
 
+// The provider composes loader and preference hooks; read them as one unit so
+// these source contracts still follow the behaviour wherever it lives.
 function readSettingsContextSource() {
-  return fs.readFileSync(settingsContextPath, "utf8");
+  return ["SettingsStore.tsx", "useSettingsLoader.ts", "useUiPreferences.ts"]
+    .map((file) => fs.readFileSync(path.join(settingsStoreDir, file), "utf8"))
+    .join("\n");
 }
 
 test("settings-context: syncLoadedCodeBlockSettingsToAppShell writes backend-loaded values into app-shell storage", () => {

@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef, ReactNode } from "react";
+import { forwardRef, type ComponentPropsWithoutRef, type ReactNode } from "react";
 
 import { cn } from "./styles";
 import { Heading, Inline, Stack, Text } from "./layout";
@@ -9,6 +9,13 @@ export interface PageHeaderProps extends Omit<ComponentPropsWithoutRef<"header">
   description?: ReactNode;
   icon?: ReactNode;
   actions?: ReactNode;
+  /** Inline content beside the title (counts, status chips, back links). */
+  meta?: ReactNode;
+  /** Visual title level; the semantic heading level follows it. */
+  level?: 1 | 2;
+  titleId?: string;
+  /** Optional guided-tour hook rendered as `data-tour`. */
+  tour?: string;
 }
 
 /** The standard page intro: optional eyebrow, title, description and actions. */
@@ -18,6 +25,10 @@ export function PageHeader({
   description,
   icon,
   actions,
+  meta,
+  level = 1,
+  titleId,
+  tour,
   className,
   ...props
 }: PageHeaderProps) {
@@ -37,9 +48,18 @@ export function PageHeader({
               {eyebrow}
             </Text>
           ) : null}
-          <Heading level={1} size="2xl" className="break-words">
-            {title}
-          </Heading>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Heading
+              level={level}
+              size={level === 1 ? "2xl" : "base"}
+              id={titleId}
+              data-tour={tour}
+              className="break-words"
+            >
+              {title}
+            </Heading>
+            {meta}
+          </div>
           {description ? (
             <Text size="sm" tone="muted" className="max-w-2xl">
               {description}
@@ -55,23 +75,40 @@ export function PageHeader({
 export interface PageContainerProps extends ComponentPropsWithoutRef<"div"> {
   /**
    * `form` keeps the shared page edge but caps the content at reading width,
-   * for single-column form pages.
+   * for single-column form pages. `feature` is the 1180px feature-page beam
+   * used by settings and other full-screen consoles.
    */
-  width?: "full" | "form";
+  width?: "full" | "form" | "feature";
+  /** Vertical rhythm; the shell owns horizontal padding. */
+  spacing?: "none" | "page" | "toolbar";
 }
 
 /**
- * The frame every product page sits in. It owns only the width: the app shell
- * already pads the scroll area, so adding padding here would move the page's
- * left edge away from its neighbours.
+ * The frame every product page sits in. It owns only the width and optional
+ * vertical rhythm: the app shell already pads the scroll area, so adding
+ * horizontal padding here would move the page's left edge away from its
+ * neighbours.
  */
-export function PageContainer({ width = "full", className, children, ...props }: PageContainerProps) {
-  return (
-    <div className={cn("mx-auto w-full max-w-content-narrow", className)} {...props}>
-      {width === "form" ? <div className="max-w-reading">{children}</div> : children}
-    </div>
-  );
-}
+export const PageContainer = forwardRef<HTMLDivElement, PageContainerProps>(
+  function PageContainer(
+    { width = "full", spacing = "none", className, children, ...props },
+    ref,
+  ) {
+    const widthClass =
+      width === "feature" ? "max-w-content-feature" : "max-w-content-narrow";
+    const spacingClass =
+      spacing === "page" ? "py-7 lg:py-9" : spacing === "toolbar" ? "py-3" : "";
+    return (
+      <div
+        ref={ref}
+        className={cn("mx-auto w-full min-w-0", widthClass, spacingClass, className)}
+        {...props}
+      >
+        {width === "form" ? <div className="max-w-reading">{children}</div> : children}
+      </div>
+    );
+  },
+);
 
 export interface SectionHeaderProps extends Omit<ComponentPropsWithoutRef<"div">, "title"> {
   icon?: ReactNode;

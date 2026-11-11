@@ -65,10 +65,11 @@ test("administrators can create, review, revoke, and reset guardian access", () 
 });
 
 test("settings visibility is shared by the navigator and independent pages", () => {
-  const nav = readWebFile("components", "settings", "SettingsNav.tsx");
+  const nav = readWebFile("features", "settings", "components", "SettingsNav.tsx");
   const settingsPage = readWebFile(
-    "components",
+    "features",
     "settings",
+    "components",
     "SettingsPageContent.tsx",
   );
   const layout = readWebFile("app", "(settings)", "settings", "layout.tsx");

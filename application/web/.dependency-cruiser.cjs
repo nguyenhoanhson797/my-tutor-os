@@ -13,10 +13,22 @@ module.exports = {
       to: { path: "^(?!contracts/|node_modules/)" },
     },
     {
+      name: "shared-contracts-are-leaves",
+      severity: "error",
+      from: { path: "^shared/contracts/" },
+      to: { path: "^(?!shared/contracts/|contracts/|node_modules/)" },
+    },
+    {
       name: "shared-does-not-depend-up",
       severity: "error",
       from: { path: "^shared/" },
-      to: { path: "^(app|components|context|features)/" },
+      to: { path: "^(app|features|context|lib)/" },
+    },
+    {
+      name: "shared-api-is-not-ui",
+      severity: "error",
+      from: { path: "^shared/api/" },
+      to: { path: "^(app|features|context)/" },
     },
     {
       name: "feature-domain-does-not-render",
@@ -25,13 +37,16 @@ module.exports = {
         path: "^features/[^/]+/(model|store|transport)/",
         pathNot: "^features/settings/store/SettingsStore\\.tsx$",
       },
-      to: { path: "^(app|components|context)/" },
+      to: {
+        path: "^(app|context)/",
+        pathNot: "^context/app-shell-storage\\.ts$",
+      },
     },
     {
       name: "lib-does-not-depend-on-ui",
       severity: "error",
       from: { path: "^lib/" },
-      to: { path: "^(app|components|context)/" },
+      to: { path: "^(app|features|context)/" },
     },
     {
       name: "no-route-page-imports",

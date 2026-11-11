@@ -7,7 +7,7 @@ const readWebFile = (...parts: string[]) =>
   readFileSync(path.join(process.cwd(), ...parts), "utf8");
 
 test("runtime RAM and long-term memory use distinct Chinese labels", () => {
-  const usage = readWebFile("components", "settings", "MemoryUsageItem.tsx");
+  const usage = readWebFile("features", "settings", "components", "MemoryUsageItem.tsx");
   const zh = JSON.parse(readWebFile("locales", "zh", "app.json")) as Record<
     string,
     string

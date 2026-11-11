@@ -9,7 +9,8 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import type { AccessibleCourse } from "@/features/platform/explore/access";
+import type { AccessibleCourse } from "@/shared/contracts/access";
+import { countText } from "@/shared/i18n/count";
 import { Badge, buttonClass, CoverArt, ProgressBar } from "@/shared/ui";
 
 import { buildContinueModel } from "./dashboard-model";
@@ -28,8 +29,6 @@ export function ContinueLearningCard({
 }) {
   const { t } = useTranslation();
   const model = state.status === "ready" ? buildContinueModel(state.data, courses) : null;
-  const countText = (count: number, singular: string, plural: string) =>
-    t(count === 1 ? singular : plural, { count });
 
   return (
     <HomePanel title={t("Continue learning")} className="flex h-full flex-col">
@@ -94,14 +93,14 @@ export function ContinueLearningCard({
               <Layers size={14} aria-hidden="true" className="shrink-0" />
               <dt className="sr-only">{t("Modules")}</dt>
               <dd className="whitespace-nowrap">
-                {countText(model.enrollment.counts.modules, "{{count}} module", "{{count}} modules")}
+                {countText(t, model.enrollment.counts.modules, "{{count}} module", "{{count}} modules")}
               </dd>
             </div>
             <div className="flex items-center gap-1">
               <ListChecks size={14} aria-hidden="true" className="shrink-0" />
               <dt className="sr-only">{t("Lessons")}</dt>
               <dd className="whitespace-nowrap">
-                {countText(model.enrollment.counts.lessons, "{{count}} lesson", "{{count}} lessons")}
+                {countText(t, model.enrollment.counts.lessons, "{{count}} lesson", "{{count}} lessons")}
               </dd>
             </div>
             <div className="flex items-center gap-1">
@@ -109,6 +108,7 @@ export function ContinueLearningCard({
               <dt className="sr-only">{t("Assessments")}</dt>
               <dd className="whitespace-nowrap">
                 {countText(
+                  t,
                   model.enrollment.counts.assessments,
                   "{{count}} assessment",
                   "{{count}} assessments",

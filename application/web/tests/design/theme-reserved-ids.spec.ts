@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeTheme } from "@/lib/theme";
+import { normalizeTheme } from "@/shared/design/theme";
 import {
   getThemeDefinition,
   isKnownThemeId,

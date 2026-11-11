@@ -14,6 +14,8 @@ export { Rating, SearchField, SegmentedControl } from "./controls";
 export type { RatingProps, SearchFieldProps, SegmentedOption } from "./controls";
 export { Dialog } from "./Dialog";
 export type { DialogProps } from "./Dialog";
+export { ConfirmDialog } from "./ConfirmDialog";
+export type { ConfirmDialogProps } from "./ConfirmDialog";
 export { EmptyState } from "./EmptyState";
 export type { EmptyStateProps } from "./EmptyState";
 export { Field } from "./Field";

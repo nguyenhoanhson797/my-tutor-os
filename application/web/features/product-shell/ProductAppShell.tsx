@@ -7,8 +7,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
 import { useAppShell } from "@/context/AppShellContext";
-import { invalidateSession, platformFetch, setSession } from "@/features/platform/api";
-import type { SessionView } from "@/features/platform/contracts";
+import { invalidateSession, platformFetch, setSession } from "@/shared/api/platform";
+import type { SessionView } from "@/shared/contracts/platform";
 import { SessionProvider, usePlatformSession } from "@/features/platform/identity/SessionProvider";
 import { invalidateUiContext, useUiContext } from "@/features/platform/ui-context";
 import { isInvitePath, isStudioCourseRoute, signInHref } from "@/features/platform/shell/routes";
@@ -16,6 +16,7 @@ import { anonymousNav, isPublicDiscoverPath, navFromContext } from "@/features/a
 import { AppShell } from "@/features/app-shell/AppShell";
 import { Button } from "@/shared/ui";
 
+import { InlineAlert } from "@/shared/ui";
 // Sign-in, sign-up and email verification render without the shell's chrome.
 const BARE_PATHS = ["/signin", "/signup", "/verify-email"];
 
@@ -104,9 +105,9 @@ function ProductGate({ children }: { children: React.ReactNode }) {
       <GateNotice
         title={errorStatus === null || errorStatus >= 500 ? t("Unable to connect") : undefined}
       >
-        <p role="alert" className="text-sm text-muted-foreground">
+        <InlineAlert appearance="plain" tone="info" className="text-sm text-muted-foreground">
           {error}
-        </p>
+        </InlineAlert>
         <Button onClick={() => void refresh().catch(() => undefined)}>{t("Retry connection")}</Button>
       </GateNotice>
     );
@@ -143,11 +144,11 @@ function ProductGate({ children }: { children: React.ReactNode }) {
     // retry — never a cached nav that may grant access.
     body = (
       <GateNotice title={t("The workspace could not be loaded")}>
-        <p role="alert" className="text-sm text-muted-foreground">
+        <InlineAlert appearance="plain" tone="info" className="text-sm text-muted-foreground">
           {contextError.kind === "signed-out"
             ? t("Your session has ended. Sign in again to continue.")
             : t("The UI context service is unavailable.")}
-        </p>
+        </InlineAlert>
         <Button onClick={() => void refreshContext().catch(() => undefined)}>
           {t("Retry connection")}
         </Button>
@@ -179,9 +180,9 @@ function ProductGate({ children }: { children: React.ReactNode }) {
   const content = (
     <>
       {actionError ? (
-        <p role="alert" className="bg-destructive-surface px-4 py-2 text-center text-sm text-destructive-soft-foreground">
+        <InlineAlert appearance="surface" tone="danger" className="bg-destructive-surface px-4 py-2 text-center text-sm text-destructive-soft-foreground">
           {actionError}
-        </p>
+        </InlineAlert>
       ) : null}
       <div key={`${session?.user?.id ?? "anonymous"}:${session?.tenant?.id ?? "none"}`}>{body}</div>
     </>

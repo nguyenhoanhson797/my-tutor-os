@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { BlockView } from "@/shared/blocks/BlockView";
 import styles from "@/shared/blocks/blocks.module.css";
-import type { AuthorBlock, BlockType, LearnerBlock } from "@/features/platform/contracts";
+import type { AuthorBlock, BlockType, LearnerBlock } from "@/shared/contracts/platform";
 import { BLOCK_LABELS, BLOCK_TYPES, duplicateBlock } from "../model";
 import { useStudio } from "../StudioContext";
 import { draftBlocked } from "../draftStatus";

@@ -1,4 +1,4 @@
-import type { ValidationIssue } from "@/features/platform/contracts";
+import type { ValidationIssue } from "@/shared/contracts/platform";
 import type { CourseContent } from "./draft/applyOps";
 import { findBlock, findLesson } from "./model";
 

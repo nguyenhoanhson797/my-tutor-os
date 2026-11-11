@@ -26,7 +26,7 @@ function attribute(
 
 test('interactive native title hints must use the shared Tooltip', () => {
   const violations: string[] = []
-  for (const sourceRoot of ['app', 'components', 'context', 'features', 'hooks', 'lib', 'shared']) {
+  for (const sourceRoot of ['app', 'context', 'features', 'hooks', 'lib', 'shared']) {
     for (const file of sourceFiles(path.join(root, sourceRoot))) {
       const relative = path.relative(root, file).split(path.sep).join('/')
       const source = ts.createSourceFile(

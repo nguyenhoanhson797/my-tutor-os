@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { BlockCanvas, paletteDropOp } from "@/features/studio/canvas/BlockCanvas";
 import { block, contentOf, lesson, makeDraft, module, renderWorkspace } from "./helpers";
-import type { AuthorBlock } from "@/features/platform/contracts";
+import type { AuthorBlock } from "@/shared/contracts/platform";
 
 function fixture() {
   return contentOf([

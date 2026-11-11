@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Input, InputNumber, Select, Skeleton, Switch, Tag } from "@/shared/ui/antd";
-import type { CourseLicense } from "@/features/platform/contracts";
+import type { CourseLicense } from "@/shared/contracts/platform";
 import {
   createGrant,
   errorMessage,

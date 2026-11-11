@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { platformFetch } from "@/features/platform/api";
-import type { PlatformFetchOptions } from "@/features/platform/api";
+import { platformFetch } from "@/shared/api/platform";
+import type { PlatformFetchOptions } from "@/shared/api/platform";
 import { AgentMemoryPage } from "@/features/learner-home/memory/AgentMemoryPage";
 
 vi.mock("react-i18next", () => ({
@@ -15,9 +15,9 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
-vi.mock("@/features/platform/api", async () => {
-  const actual = await vi.importActual<typeof import("@/features/platform/api")>(
-    "@/features/platform/api",
+vi.mock("@/shared/api/platform", async () => {
+  const actual = await vi.importActual<typeof import("@/shared/api/platform")>(
+    "@/shared/api/platform",
   );
   return { ...actual, platformFetch: vi.fn() };
 });

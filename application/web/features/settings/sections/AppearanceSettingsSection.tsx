@@ -4,11 +4,11 @@ import dynamic from "next/dynamic";
 import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { CodeBlockThemeId } from "@/components/common/code-block-themes";
-import { CODE_BLOCK_THEME_OPTIONS } from "@/components/common/code-block-themes";
-import { Toggle } from "@/components/settings/Toggle";
+import type { CodeBlockThemeId } from "@/features/settings/model/code-block-themes";
+import { CODE_BLOCK_THEME_OPTIONS } from "@/features/settings/model/code-block-themes";
+import { Toggle } from "@/features/settings/components/Toggle";
 import { useUiSettings } from "@/features/settings/store";
-import { ThemePreviewCard } from "@/components/settings/ThemePreviewCard";
+import { ThemePreviewCard } from "@/features/settings/components/ThemePreviewCard";
 import { SegmentedControl } from "@/shared/ui";
 import { Select } from "@/shared/ui/antd";
 import { THEMES, themeHasDark } from "@/shared/design";
@@ -19,12 +19,12 @@ import {
   systemPrefersDark,
   type ColorMode,
   type Theme,
-} from "@/lib/theme";
+} from "@/shared/design/theme";
 import {
   SettingRow,
   SettingSection,
   SettingsPageHeader,
-} from "@/components/settings/shared";
+} from "@/features/settings/components/shared";
 
 const CODE_BLOCK_PREVIEW_SNIPPET = `def fibonacci(n):
     """Generate the first n Fibonacci numbers."""
@@ -42,7 +42,7 @@ print(summary)
 `;
 
 const RichCodeBlockPreview = dynamic(
-  () => import("@/components/common/RichCodeBlock"),
+  () => import("@/features/settings/components/RichCodeBlock"),
   { ssr: false },
 );
 

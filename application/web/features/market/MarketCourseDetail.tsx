@@ -7,22 +7,17 @@ import { Button, Rate } from "@/shared/ui/antd";
 import { BookOpen, Clock, Layers, UserRound } from "lucide-react";
 import { Badge, CoverArt } from "@/shared/ui";
 
-import { PlatformApiError, platformFetch } from "@/features/platform/api";
+import { PlatformApiError, platformFetch } from "@/shared/api/platform";
 
 import { creatorPath, signUpForCourseHref, startLearningHref } from "./links";
+import { countText, levelLabel } from "./market-model";
 import { ReportForm, ReviewForm } from "./ReviewForm";
 import type { ListingDetail, ListingView, PageResult, ReviewView } from "./types";
 import { useCatalogEnrollments } from "./useCatalogEnrollments";
 
+import { InlineAlert } from "@/shared/ui";
 type ListingStatus = "loading" | "ready" | "missing" | "error";
 type ReviewsStatus = "idle" | "loading" | "ready" | "error";
-
-function levelLabel(level: ListingView["level"]): string {
-  if (level === "beginner") return "Beginner";
-  if (level === "intermediate") return "Intermediate";
-  if (level === "advanced") return "Advanced";
-  return "";
-}
 
 /**
  * Public course detail. Anonymous visitors get listing metadata only: the API
@@ -47,9 +42,6 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
     retryEnrollments,
     enroll,
   } = useCatalogEnrollments();
-
-  const countText = (count: number, singular: string, plural: string) =>
-    t(count === 1 ? singular : plural, { count });
 
   useEffect(() => {
     let active = true;
@@ -155,7 +147,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="info">{t("Course")}</Badge>
           {listing.topic ? <span className="text-sm text-muted-foreground">{listing.topic}</span> : null}
-          {listing.level ? <span className="text-sm text-muted-foreground">{t(levelLabel(listing.level))}</span> : null}
+          {listing.level ? <span className="text-sm text-muted-foreground">{t(levelLabel(listing.level) ?? "")}</span> : null}
         </div>
         <h1 className="text-heading-1 text-foreground">{listing.title}</h1>
         {listing.description ? (
@@ -185,7 +177,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
                 aria-hidden="true"
               />
               <span>{listing.rating_avg.toFixed(1)}</span>
-              <span>{countText(listing.rating_count, "{{count}} review", "{{count}} reviews")}</span>
+              <span>{countText(t, listing.rating_count, "{{count}} review", "{{count}} reviews")}</span>
             </span>
           ) : (
             <span>{t("No ratings yet")}</span>
@@ -194,11 +186,11 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
         <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
           <div>
             <dt className="sr-only">{t("Modules")}</dt>
-            <dd>{countText(listing.module_count, "{{count}} module", "{{count}} modules")}</dd>
+            <dd>{countText(t, listing.module_count, "{{count}} module", "{{count}} modules")}</dd>
           </div>
           <div>
             <dt className="sr-only">{t("Lessons")}</dt>
-            <dd>{countText(listing.lesson_count, "{{count}} lesson", "{{count}} lessons")}</dd>
+            <dd>{countText(t, listing.lesson_count, "{{count}} lesson", "{{count}} lessons")}</dd>
           </div>
           {listing.duration_minutes ? (
             <div>
@@ -232,22 +224,22 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
           </Button>
         </div>
         {enrollmentsError ? (
-          <p role="alert" className="text-sm text-destructive">
+          <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
             {enrollmentsError}{" "}
             <Button type="link" size="small" className="!px-1" onClick={retryEnrollments}>
               {t("Retry")}
             </Button>
-          </p>
+          </InlineAlert>
         ) : null}
         {enrollError ? (
-          <p role="alert" className="text-sm text-destructive">
+          <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
             {enrollError}
-          </p>
+          </InlineAlert>
         ) : null}
         {actionError ? (
-          <p role="alert" className="text-sm text-destructive">
+          <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
             {actionError}
-          </p>
+          </InlineAlert>
         ) : null}
         </div>
         <div className="order-first overflow-hidden rounded-card border border-border bg-secondary md:order-none">
@@ -281,7 +273,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
                 <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                   <h3 className="text-sm font-strong text-foreground">{module.title}</h3>
                   <span className="text-xs text-muted-foreground">
-                    {countText(module.lessons.length, "{{count}} lesson", "{{count}} lessons")}
+                    {countText(t, module.lessons.length, "{{count}} lesson", "{{count}} lessons")}
                   </span>
                 </header>
                 <ol className="divide-y divide-border">
@@ -311,12 +303,12 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
         {!signedIn ? (
           <p className="text-sm text-muted-foreground">{t("Sign in to read reviews.")}</p>
         ) : enrollmentsError ? (
-          <p role="alert" className="text-sm text-muted-foreground">
+          <InlineAlert appearance="plain" tone="info" className="text-sm text-muted-foreground">
             {enrollmentsError}{" "}
             <Button type="link" size="small" className="!px-1" onClick={retryEnrollments}>
               {t("Retry")}
             </Button>
-          </p>
+          </InlineAlert>
         ) : !enrolled ? (
           <p className="text-sm text-muted-foreground">{t("You can review this course after you enroll.")}</p>
         ) : reviewsStatus === "loading" || reviewsStatus === "idle" ? (
@@ -324,12 +316,12 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
             {t("Loading reviews…")}
           </p>
         ) : reviewsStatus === "error" ? (
-          <p role="alert" className="text-sm text-muted-foreground">
+          <InlineAlert appearance="plain" tone="info" className="text-sm text-muted-foreground">
             {t("Reviews could not be loaded.")}{" "}
             <Button type="link" size="small" className="!px-1" onClick={() => setReviewsAttempt(value => value + 1)}>
               {t("Retry")}
             </Button>
-          </p>
+          </InlineAlert>
         ) : reviews.length ? (
           <ul className="space-y-3">
             {reviews.map(review => (
@@ -395,7 +387,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
             {listing.level ? (
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted-foreground">{t("Level")}</dt>
-                <dd className="font-label text-foreground">{t(levelLabel(listing.level))}</dd>
+                <dd className="font-label text-foreground">{t(levelLabel(listing.level) ?? "")}</dd>
               </div>
             ) : null}
           </dl>

@@ -3,12 +3,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
-import { loadSession, platformFetch } from "@/features/platform/api";
-import type { SessionView } from "@/features/platform/contracts";
+import { loadSession, platformFetch } from "@/shared/api/platform";
+import type { SessionView } from "@/shared/contracts/platform";
 import { Badge, Button, PageContainer, PageHeader } from "@/shared/ui";
 import { Input } from "@/shared/ui/antd";
 import { usePlatformSession } from "./SessionProvider";
 
+import { InlineAlert } from "@/shared/ui";
 type Workspace = { id: string; name: string; kind: string; role: string };
 export function WorkspacePage() {
   const { t } = useTranslation();
@@ -82,12 +83,11 @@ export function WorkspacePage() {
       />
 
       {error ? (
-        <p
-          role="alert"
+        <InlineAlert appearance="surface" tone="danger"
           className="mt-4 rounded-control border border-destructive/30 bg-destructive-surface px-3 py-2 text-sm text-destructive-soft-foreground"
         >
           {error}
-        </p>
+        </InlineAlert>
       ) : null}
       {notice ? (
         <p

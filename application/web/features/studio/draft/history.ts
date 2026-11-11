@@ -1,4 +1,4 @@
-import type { AuthorBlock, DraftLesson, DraftModule } from "../../platform/contracts";
+import type { AuthorBlock, DraftLesson, DraftModule } from "@/shared/contracts/platform";
 import {
   applyOps,
   type CourseContent,

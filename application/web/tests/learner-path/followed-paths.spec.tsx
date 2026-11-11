@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FollowedPaths } from "@/features/learning-path/FollowedPaths";
 import { LearningPathPage } from "@/features/learning-path/LearningPathPage";
-import { platformFetch } from "@/features/platform/api";
+import { platformFetch } from "@/shared/api/platform";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -24,8 +24,8 @@ vi.mock("@/features/platform/ui-context", () => ({
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
-vi.mock("@/features/platform/api", async importOriginal => ({
-  ...(await importOriginal<typeof import("@/features/platform/api")>()),
+vi.mock("@/shared/api/platform", async importOriginal => ({
+  ...(await importOriginal<typeof import("@/shared/api/platform")>()),
   platformFetch: vi.fn(),
   loadSession: sessionMock,
 }));

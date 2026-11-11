@@ -2,15 +2,15 @@ import "./setup";
 import { App } from "antd";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PlatformApiError } from "@/features/platform/api";
+import { PlatformApiError } from "@/shared/api/platform";
 import { CreatePathDialog } from "@/features/studio/paths/CreatePathDialog";
 import { PathEditor } from "@/features/studio/paths/PathEditor";
 
 const api = vi.hoisted(() => vi.fn());
 const nav = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 
-vi.mock("@/features/platform/api", async importOriginal => ({
-  ...(await importOriginal<typeof import("@/features/platform/api")>()),
+vi.mock("@/shared/api/platform", async importOriginal => ({
+  ...(await importOriginal<typeof import("@/shared/api/platform")>()),
   platformFetch: api,
 }));
 vi.mock("next/navigation", () => ({

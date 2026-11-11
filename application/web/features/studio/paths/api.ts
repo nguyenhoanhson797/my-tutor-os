@@ -4,8 +4,8 @@
  * releases, If-Match revisions on PATCH, and the catalog listing that
  * publishes a path (POST /catalog/listings with kind "path").
  */
-import { platformFetch } from "@/features/platform/api";
-import type { PageResult, ReleaseSummary } from "@/features/platform/contracts";
+import { platformFetch } from "@/shared/api/platform";
+import type { PageResult, ReleaseSummary } from "@/shared/contracts/platform";
 
 import type { StudioCourse, StudioLevel, StudioVisibility } from "../api";
 

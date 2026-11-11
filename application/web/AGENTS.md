@@ -5,8 +5,9 @@ contract; this file is the workflow around it.
 
 ## Hard rules
 
-1. **One import surface.** `antd` and `@ant-design/x` are import-restricted. Use
-   `@/shared/ui` (or the migration compatibility exports in `@/shared/ui/antd`).
+1. **One import surface.** `antd` and `@ant-design/x` are import-restricted. New
+   code uses `@/shared/ui` only; the compatibility exports in `@/shared/ui/antd`
+   are a closed migration surface and must not gain new importers.
    Need a missing primitive? Add it to `shared/ui`, export it from
    `shared/ui/index.ts`, register it in `shared/ui/registry.ts`, show it at
    `/design`.
@@ -19,9 +20,8 @@ contract; this file is the workflow around it.
    `contracts/**` generated output, and `.next/**` are build artifacts.
    `npm run tokens:check` / `npm run contracts:check` must stay green.
 4. **Respect the layering.** `shared/**` must not import `app/`, `features/`,
-   `components/`, `context/`, `hooks/` or `lib/` app state (dependency-cruiser
-   enforces this). Feature-to-feature imports are a smell; put shared logic in
-   `lib/` or `shared/`.
+   `context/`, `hooks/` or `lib/` app state (dependency-cruiser enforces this).
+   Feature-to-feature imports are a smell; put shared logic in `shared/`.
 5. **Shells own scrolling.** `html`/`body` are `overflow: hidden`. Every page
    lives inside the one `AppShell`; the shell's `main` is `h-dvh` /
    `overflow-y-auto`. Do not add a second page-level scroll container.

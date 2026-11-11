@@ -1,6 +1,6 @@
 // Plain-language copy for product error codes. authErrorMessage returns null for
 // codes it does not know, so the caller can fall back to the server message.
-import { PlatformApiError } from "../api";
+import { PlatformApiError } from "@/shared/api/platform";
 
 type Translate = (key: string, values?: Record<string, unknown>) => string;
 

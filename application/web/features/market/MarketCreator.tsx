@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/shared/ui/antd";
 
-import { PlatformApiError, platformFetch } from "@/features/platform/api";
+import { PlatformApiError, platformFetch } from "@/shared/api/platform";
 
 import { CourseCard } from "./CourseCard";
 import type { ListingView, PageResult } from "./types";
 import { useCatalogEnrollments } from "./useCatalogEnrollments";
 
+import { InlineAlert } from "@/shared/ui";
 interface CreatorResult extends PageResult<ListingView> {
   creator: { id: string; display_name: string };
 }
@@ -117,17 +118,17 @@ export function MarketCreator({ creatorId }: { creatorId: string }) {
         </div>
       </header>
       {enrollmentsError ? (
-        <p role="alert" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
+        <InlineAlert appearance="surface" tone="warning" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
           {enrollmentsError}{" "}
           <Button type="link" size="small" className="!px-1" onClick={retryEnrollments}>
             {t("Retry")}
           </Button>
-        </p>
+        </InlineAlert>
       ) : null}
       {enrollError ? (
-        <p role="alert" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
+        <InlineAlert appearance="surface" tone="warning" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
           {enrollError}
-        </p>
+        </InlineAlert>
       ) : null}
       {result.items.length ? (
         <section

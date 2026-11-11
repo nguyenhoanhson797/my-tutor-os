@@ -7,7 +7,7 @@ import { Button, Card, Input } from "@/shared/ui/antd";
 import { Badge, PageContainer, PageHeader } from "@/shared/ui";
 import { useTranslation } from "react-i18next";
 
-import { invalidateSession, platformFetch } from "@/features/platform/api";
+import { invalidateSession, platformFetch } from "@/shared/api/platform";
 import { usePlatformSession } from "@/features/platform/identity/SessionProvider";
 
 export function AccountPage() {

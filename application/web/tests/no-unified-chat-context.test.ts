@@ -4,9 +4,7 @@ import path from "node:path";
 import test from "node:test";
 
 const SOURCE_ROOTS = [
-  "app",
-  "components",
-  "features",
+  "app",  "features",
   "hooks",
   "lib",
   "shared",

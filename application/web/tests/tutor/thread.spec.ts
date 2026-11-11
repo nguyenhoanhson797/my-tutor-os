@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { LearnerBlock } from "@/features/platform/contracts";
+import type { LearnerBlock } from "@/shared/contracts/platform";
 import {
   buildThread,
   chipsFor,

@@ -4,7 +4,7 @@ import { useSyncedState } from "../useSyncedState";
 import { useTranslation } from "react-i18next";
 import { Button, Checkbox, Radio } from "@/shared/ui/antd";
 import { Plus, Trash2 } from "lucide-react";
-import type { AuthorBlock } from "@/features/platform/contracts";
+import type { AuthorBlock } from "@/shared/contracts/platform";
 import { TextField } from "./fields";
 import { useBlockCommit } from "./textEditors";
 

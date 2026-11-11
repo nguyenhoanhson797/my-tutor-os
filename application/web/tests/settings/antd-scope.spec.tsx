@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { SettingsAntdScope } from "@/components/settings/SettingsAntdScope";
+import { SettingsAntdScope } from "@/features/settings/components/SettingsAntdScope";
 import { Switch } from "@/shared/ui/antd";
 import { ROLES } from "@/shared/design/generated/tokens";
 
@@ -31,7 +31,7 @@ describe("SettingsAntdScope", () => {
 
   it("is mounted around the settings shell", () => {
     const shell = readFileSync(
-      path.resolve(process.cwd(), "components/settings/SettingsMain.tsx"),
+      path.resolve(process.cwd(), "features/settings/components/SettingsMain.tsx"),
       "utf8",
     );
     expect(shell).toMatch(/<SettingsAntdScope>\s*<SettingsShell>/);

@@ -6,6 +6,8 @@ import type { ListingView } from "./types";
  * labelled as the current result set rather than a catalog-wide total.
  */
 
+export { countText } from "@/shared/i18n/count";
+
 export function formatCount(value: number): string {
   return new Intl.NumberFormat("en", {
     notation: "compact",

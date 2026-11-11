@@ -1,5 +1,5 @@
-import { platformFetch } from "@/features/platform/api";
-import type { PageResult } from "@/features/platform/contracts";
+import { platformFetch } from "@/shared/api/platform";
+import type { PageResult } from "@/shared/contracts/platform";
 
 import { invalidateLearnerCache } from "../api";
 import type { LearningProfileView } from "../types";

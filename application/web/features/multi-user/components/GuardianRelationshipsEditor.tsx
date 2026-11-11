@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { KeyRound, ShieldCheck, ShieldOff, UserPlus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { buttonClass, fieldClass } from "@/shared/ui";
 import type { UserRecord } from "@/lib/admin-api";
 import {

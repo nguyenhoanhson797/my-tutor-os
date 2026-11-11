@@ -1,8 +1,8 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { PlatformApiError, platformFetch } from "@/features/platform/api";
-import type { PlatformFetchOptions } from "@/features/platform/api";
+import { PlatformApiError, platformFetch } from "@/shared/api/platform";
+import type { PlatformFetchOptions } from "@/shared/api/platform";
 import { useLearnerChat } from "@/features/learner-home/useLearnerChat";
 import type { ChatContext, ChatMessage } from "@/features/learner-home/useLearnerChat";
 
@@ -16,9 +16,9 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
-vi.mock("@/features/platform/api", async () => {
-  const actual = await vi.importActual<typeof import("@/features/platform/api")>(
-    "@/features/platform/api",
+vi.mock("@/shared/api/platform", async () => {
+  const actual = await vi.importActual<typeof import("@/shared/api/platform")>(
+    "@/shared/api/platform",
   );
   return { ...actual, platformFetch: vi.fn() };
 });

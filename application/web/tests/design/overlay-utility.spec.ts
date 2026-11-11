@@ -10,9 +10,8 @@ const requireFromWebRoot = createRequire(path.join(process.cwd(), "package.json"
 const config = requireFromWebRoot("./tailwind.config.js") as Config;
 
 const SCRIM_FILES = [
-  "components/ui/ConfirmDialog.tsx",
-  "components/common/Modal.tsx",
-  "components/settings/SettingsTourOverlay.tsx",
+  "shared/ui/Dialog.tsx",
+  "features/settings/components/SettingsTourOverlay.tsx",
   "features/studio/canvas/BlockCanvas.tsx",
 ];
 

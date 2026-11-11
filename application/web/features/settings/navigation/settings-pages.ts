@@ -28,7 +28,6 @@ export const SETTINGS_PAGE_GROUPS: { label: Lang; keys: string[] }[] = [
     label: { en: 'System', zh: '系统' },
     keys: ['network', 'status', 'about'],
   },
-  { label: { en: 'Archived', zh: '已归档' }, keys: ['archive'] },
 ]
 
 /**
@@ -61,13 +60,6 @@ export function settingsPageFamily(key: string): string[] {
 
 const extraPages: SettingsLeaf[] = [
   {
-    key: 'progress',
-    label: { en: 'Learning progress', zh: '学习进度' },
-    blurb: { en: 'Reading progress and recent learning actions', zh: '阅读进度与近期学习操作' },
-    icon: BarChart3,
-    href: '/settings/progress',
-  },
-  {
     key: 'data-migration',
     label: { en: 'Data migration', zh: '数据迁移' },
     blurb: { en: 'Discover, migrate and export learning data', zh: '查找、迁移和导出学习数据' },
@@ -80,16 +72,6 @@ const extraPages: SettingsLeaf[] = [
     blurb: { en: 'Model usage and conversation activity', zh: '模型用量与对话活跃情况' },
     icon: BarChart3,
     href: '/settings/usage',
-  },
-  {
-    key: 'archive',
-    label: { en: 'Archived chats', zh: '已归档的聊天' },
-    blurb: {
-      en: 'Search, unarchive, or permanently delete archived conversations',
-      zh: '搜索、取消归档或永久删除已归档的对话',
-    },
-    icon: Archive,
-    href: '/settings/archive',
   },
   {
     key: 'general',

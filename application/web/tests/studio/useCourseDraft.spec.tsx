@@ -1,14 +1,14 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PlatformApiError } from "@/features/platform/api";
-import type { CourseDraft } from "@/features/platform/contracts";
+import { PlatformApiError } from "@/shared/api/platform";
+import type { CourseDraft } from "@/shared/contracts/platform";
 import { applyOps, type CourseContent, type DraftOp } from "@/features/studio/draft/applyOps";
 import { DraftSaveError, useCourseDraft } from "@/features/studio/draft/useCourseDraft";
 
 const fetchMock = vi.hoisted(() => vi.fn());
 
-vi.mock("@/features/platform/api", async importOriginal => ({
-  ...(await importOriginal<typeof import("@/features/platform/api")>()),
+vi.mock("@/shared/api/platform", async importOriginal => ({
+  ...(await importOriginal<typeof import("@/shared/api/platform")>()),
   platformFetch: fetchMock,
 }));
 

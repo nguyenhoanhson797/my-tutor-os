@@ -15,14 +15,14 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { Toggle } from "@/components/settings/Toggle";
+import { Toggle } from "@/features/settings/components/Toggle";
 import {
   SettingRow,
   SettingSection,
   SettingsPageHeader,
-} from "@/components/settings/shared";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import Button from "@/components/ui/Button";
+} from "@/features/settings/components/shared";
+import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
+import Button from "@/shared/ui/Button";
 import {
   checkAppUpdate,
   fetchAppUpdateJob,

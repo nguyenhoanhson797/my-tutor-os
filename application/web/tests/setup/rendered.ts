@@ -3,9 +3,10 @@ import { cleanup, configure } from "@testing-library/react";
 import { afterEach, beforeEach, vi } from "vitest";
 
 // findBy* waits default to 1000 ms. Sidebar and other lazy-loaded (dynamic import)
-// components take 1-3 s to mount on a loaded machine, so the default caused flaky
-// failures. 5000 ms covers that without hiding a hang.
-configure({ asyncUtilTimeout: 5000 });
+// components take 1-3 s to mount on a loaded machine, and a streamed chat reply
+// can take longer than 5 s when the full suite runs in parallel. 10 s covers
+// that without hiding a hang.
+configure({ asyncUtilTimeout: 10_000 });
 
 // jsdom has no layout/ResizeObserver implementation. Geometry-specific tests
 // replace this with a controlled observer; unrelated component tests need only

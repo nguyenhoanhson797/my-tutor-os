@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Switch } from "@/shared/ui/antd";
 import { FolderOpen } from "lucide-react";
-import type { AuthorBlock } from "@/features/platform/contracts";
+import type { AuthorBlock } from "@/shared/contracts/platform";
 import { AssetLibraryDialog } from "../assets/AssetLibraryDialog";
 import { UploadAssetButton } from "../assets/UploadAssetButton";
 import { TextField } from "./fields";

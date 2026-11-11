@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Loader2 } from "lucide-react";
-import ChatResponseTimeoutSection from "@/components/settings/ChatResponseTimeoutSection";
+import ChatResponseTimeoutSection from "@/features/settings/components/ChatResponseTimeoutSection";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -11,7 +11,7 @@ import {
   SettingSection,
   SettingsPageHeader,
   inputClass,
-} from "@/components/settings/shared";
+} from "@/features/settings/components/shared";
 import { useSettings } from "@/features/settings/store/SettingsStore";
 import { apiFetch, apiUrl } from "@/lib/api";
 import { EXTENSION_ENDPOINTS } from "@/lib/settings-extensions";

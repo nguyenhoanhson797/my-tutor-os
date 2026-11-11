@@ -5,8 +5,8 @@ import { useTranslation } from "react-i18next";
 import { Alert, Button, Input, Modal, Segmented, Skeleton, Tabs } from "@/shared/ui/antd";
 import { PageContainer, PageHeader } from "@/shared/ui";
 
-import { PlatformApiError, platformFetch } from "@/features/platform/api";
-import type { SessionView } from "@/features/platform/contracts";
+import { PlatformApiError, platformFetch } from "@/shared/api/platform";
+import type { SessionView } from "@/shared/contracts/platform";
 import { usePlatformSession } from "@/features/platform/identity/SessionProvider";
 
 import type { OperatorAudit, OperatorListing, OperatorReport } from "./types";

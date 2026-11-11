@@ -7,14 +7,28 @@ const adminApi = readFileSync(
   path.resolve(process.cwd(), "lib/admin-api.ts"),
   "utf8",
 );
-const usersPage = readFileSync(
-  path.resolve(process.cwd(), "app/(admin)/admin/users/page.tsx"),
+const createUserDialog = readFileSync(
+  path.resolve(
+    process.cwd(),
+    "features/multi-user/components/admin/CreateUserDialog.tsx",
+  ),
   "utf8",
 );
-const grantEditor = readFileSync(
-  path.resolve(process.cwd(), "features/multi-user/components/GrantEditor.tsx"),
-  "utf8",
-);
+// The editor keeps its state machine and renders the shared policy controls
+// from GrantEditorParts.
+const grantEditor = [
+  readFileSync(
+    path.resolve(process.cwd(), "features/multi-user/components/GrantEditor.tsx"),
+    "utf8",
+  ),
+  readFileSync(
+    path.resolve(
+      process.cwd(),
+      "features/multi-user/components/GrantEditorParts.tsx",
+    ),
+    "utf8",
+  ),
+].join("\n");
 const en = JSON.parse(
   readFileSync(path.resolve(process.cwd(), "locales/en/app.json"), "utf8"),
 ) as Record<string, string>;
@@ -31,8 +45,11 @@ test("admin user creation sends the selected preset", () => {
     adminApi,
     /body: JSON\.stringify\(\{ username, password, preset \}\)/,
   );
-  assert.match(usersPage, /\["standard", "learner", "custom"\] as const/);
-  assert.match(usersPage, /aria-pressed=\{createPreset === preset\}/);
+  assert.match(
+    createUserDialog,
+    /\["standard", "learner", "custom"\] as const/,
+  );
+  assert.match(createUserDialog, /aria-pressed=\{preset === value\}/);
 });
 
 test("grant editing exposes the server-enforced learning policy controls", () => {

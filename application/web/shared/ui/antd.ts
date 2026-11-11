@@ -11,7 +11,6 @@
  */
 
 export {
-  Alert,
   App,
   Avatar,
   Badge,
@@ -25,9 +24,7 @@ export {
   Form,
   Input,
   InputNumber,
-  Modal,
   Popconfirm,
-  Progress,
   Radio,
   Rate,
   Segmented,
@@ -36,7 +33,6 @@ export {
   Space,
   Switch,
   Tabs,
-  Tag,
   Tooltip,
 } from "antd";
 
@@ -49,4 +45,10 @@ export type {
   ThemeConfig,
 } from "antd";
 
+export { Alert } from "./antd-alert";
+export type { AlertProps } from "./antd-alert";
 export { Button } from "./antd-button";
+export { Modal } from "./antd-modal";
+export type { ModalProps } from "./antd-modal";
+export { Tag } from "./antd-tag";
+export type { TagProps } from "./antd-tag";

@@ -18,7 +18,7 @@ import {
   Undo2,
   Video,
 } from "lucide-react";
-import type { BlockType } from "@/features/platform/contracts";
+import type { BlockType } from "@/shared/contracts/platform";
 import { BLOCK_LABELS, createBlock, createVideoBlock } from "../model";
 import { useStudio } from "../StudioContext";
 import { useRichTextFormat } from "./format-context";

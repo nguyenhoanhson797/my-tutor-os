@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 
-const roots = ["app", "components", "features", "hooks", "lib", "shared"];
+const roots = ["app", "features", "hooks", "lib", "shared"];
 
 function sourceFiles(root: string): string[] {
   const absolute = path.resolve(process.cwd(), root);
@@ -34,7 +34,7 @@ test("frontend modules never import a Next route page", () => {
 test("the retired Settings Context path cannot return", () => {
   assert.equal(
     fs.existsSync(
-      path.resolve(process.cwd(), "components/settings/SettingsContext.tsx"),
+      path.resolve(process.cwd(), "features/settings/components/SettingsContext.tsx"),
     ),
     false,
   );
@@ -43,7 +43,7 @@ test("the retired Settings Context path cannot return", () => {
     .filter((file) =>
       fs
         .readFileSync(file, "utf8")
-        .includes("components/settings/SettingsContext"),
+        .includes("features/settings/components/SettingsContext"),
     )
     .map((file) => path.relative(process.cwd(), file));
   assert.deepEqual(violations, []);

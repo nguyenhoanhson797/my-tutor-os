@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Drawer, Select } from "@/shared/ui/antd";
 import { SlidersHorizontal } from "lucide-react";
 
-import { platformFetch } from "@/features/platform/api";
+import { platformFetch } from "@/shared/api/platform";
 import { Button, EmptyState } from "@/shared/ui";
 
 import { CourseGrid } from "./CourseGrid";
@@ -29,6 +29,7 @@ import {
 import type { ListingView, PageResult, SortOption } from "./types";
 import { useCatalogEnrollments } from "./useCatalogEnrollments";
 
+import { InlineAlert } from "@/shared/ui";
 const SORT_LABELS: Record<SortOption, string> = {
   popular: "Most popular",
   newest: "Newest",
@@ -192,34 +193,31 @@ export function MarketDiscover() {
           </div>
 
           {error ? (
-            <p
-              role="alert"
+            <InlineAlert appearance="surface" tone="warning"
               className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground"
             >
               {error}{" "}
               <Button type="link" size="sm" className="!px-1" onClick={() => void load(filters)}>
                 {t("Retry")}
               </Button>
-            </p>
+            </InlineAlert>
           ) : null}
           {enrollmentsError ? (
-            <p
-              role="alert"
+            <InlineAlert appearance="surface" tone="warning"
               className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground"
             >
               {enrollmentsError}{" "}
               <Button type="link" size="sm" className="!px-1" onClick={retryEnrollments}>
                 {t("Retry")}
               </Button>
-            </p>
+            </InlineAlert>
           ) : null}
           {enrollError ? (
-            <p
-              role="alert"
+            <InlineAlert appearance="surface" tone="warning"
               className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground"
             >
               {enrollError}
-            </p>
+            </InlineAlert>
           ) : null}
 
           {emptyCatalog ? (

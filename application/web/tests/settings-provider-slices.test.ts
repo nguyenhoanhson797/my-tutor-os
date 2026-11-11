@@ -34,7 +34,7 @@ test("appearance consumes only the UI preference slice", () => {
 });
 
 test("settings mounts one feature section on demand, never route modules", () => {
-  const page = read("components/settings/SettingsPageContent.tsx");
+  const page = read("features/settings/components/SettingsPageContent.tsx");
   assert.match(page, /dynamic\(/);
   assert.match(page, /<Component key=\{key\}/);
   assert.doesNotMatch(page, /CategoryScroll/);

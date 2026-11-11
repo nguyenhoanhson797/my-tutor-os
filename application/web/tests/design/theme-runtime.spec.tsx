@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { resolveMode } from "@/lib/theme";
+import { resolveMode } from "@/shared/design/theme";
 import { ANTD_THEMES } from "@/shared/design/generated/antd-themes";
 import { ThemeProvider, useTheme } from "@/shared/design";
 import {

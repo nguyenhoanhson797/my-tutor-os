@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { useLesson } from "./useLessonSession";
 
+import { InlineAlert } from "@/shared/ui";
 /**
  * The learner's private note for one block. Shown in the dock's Notes tab, and
  * in the lesson aside when the dock is not on screen.
@@ -58,9 +59,9 @@ export function NotesPanel() {
         </p>
       ) : null}
       {noteFailed ? (
-        <p role="alert" className="mt-2 text-sm text-destructive">
+        <InlineAlert appearance="plain" tone="danger" className="mt-2 text-sm text-destructive">
           {t("Your private note could not be loaded.")}
-        </p>
+        </InlineAlert>
       ) : null}
       {note ? (
         <div className="mt-3 space-y-2">

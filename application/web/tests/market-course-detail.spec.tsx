@@ -3,14 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { initI18n } from "@/i18n/init";
 import { MarketCourseDetail } from "@/features/market/MarketCourseDetail";
-import { PlatformApiError } from "@/features/platform/api";
+import { PlatformApiError } from "@/shared/api/platform";
 import type { ListingDetail, ListingView } from "@/features/market/types";
 
 initI18n("en");
 
 const api = vi.hoisted(() => ({ fetch: vi.fn(), session: vi.fn() }));
-vi.mock("@/features/platform/api", async importOriginal => {
-  const actual = await importOriginal<typeof import("@/features/platform/api")>();
+vi.mock("@/shared/api/platform", async importOriginal => {
+  const actual = await importOriginal<typeof import("@/shared/api/platform")>();
   return { ...actual, platformFetch: api.fetch, loadSession: api.session };
 });
 

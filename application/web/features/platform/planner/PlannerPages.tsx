@@ -3,14 +3,15 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
-import { loadSession, platformFetch } from "../api";
-import type { PageResult } from "../contracts";
+import { loadSession, platformFetch } from "@/shared/api/platform";
+import type { PageResult } from "@/shared/contracts/platform";
 import type { Goal, Memory, Plan, Profile } from "./types";
 import { parseAvailability, serializeAvailability, type AvailabilityRow } from "./availability";
 import { Button, Card, EmptyState, Field, IconButton, PageContainer, PageHeader, buttonClass, fieldClass } from "@/shared/ui";
 import { Input, InputNumber } from "@/shared/ui/antd";
 import { Plus, Trash2 } from "lucide-react";
 
+import { InlineAlert } from "@/shared/ui";
 function PlanningNav() {
   const { t } = useTranslation();
   const pathname = usePathname();
@@ -42,7 +43,7 @@ function Frame({ title, description, children, error }: { title: string; descrip
   return (
     <PageContainer className="space-y-6">
       <PageHeader title={title} description={description} actions={<PlanningNav />} />
-      {error && <p role="alert" className="rounded-card bg-destructive-surface p-card text-destructive-soft-foreground">{error}</p>}
+      {error && <InlineAlert appearance="surface" tone="danger" className="rounded-card bg-destructive-surface p-card text-destructive-soft-foreground">{error}</InlineAlert>}
       {children}
     </PageContainer>
   );

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PlatformApiError, platformFetch } from "../../platform/api";
-import type { CourseDraft } from "../../platform/contracts";
+import { PlatformApiError, platformFetch } from "@/shared/api/platform";
+import type { CourseDraft } from "@/shared/contracts/platform";
 import {
   applyOps,
   OpError,

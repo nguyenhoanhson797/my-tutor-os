@@ -1,8 +1,8 @@
 'use client'
 
 import { useMemo } from 'react'
-import { projectLearnerBlocks } from '../contracts'
-import type { AssessmentFeedback, AssessmentResponse, AssetView, LearnerBlock } from '../contracts'
+import { projectLearnerBlocks } from '@/shared/contracts/platform'
+import type { AssessmentFeedback, AssessmentResponse, AssetView, LearnerBlock } from '@/shared/contracts/platform'
 import { BlockView, type BlockViewMode, type FlashcardConfidence } from '@/shared/blocks/BlockView'
 import styles from '@/shared/blocks/blocks.module.css'
 

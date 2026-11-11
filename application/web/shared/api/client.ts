@@ -1,6 +1,6 @@
 import { ApiError, type AppError, type AppErrorScope } from "./errors";
 import { browserReturnPath, loginHref } from "../auth/return-url";
-import { scopedUrl } from "@/lib/workspace-scope";
+import { scopedUrl } from "@/shared/state/workspace-scope";
 
 export interface RequestOptions extends RequestInit {
   scope?: AppErrorScope;

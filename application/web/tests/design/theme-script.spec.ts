@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import ThemeScript from "@/components/ThemeScript";
+import ThemeScript from "@/shared/app/ThemeScript";
 import {
   getSystemTheme,
   isProductMode,
@@ -7,7 +7,7 @@ import {
   resolveMode,
   THEME_IDS,
   type ColorMode,
-} from "@/lib/theme";
+} from "@/shared/design/theme";
 
 const FLAG = "NEXT_PUBLIC_PRODUCT_ONLY";
 const THEME_KEY = "mytutoros-theme";

@@ -16,7 +16,7 @@ import {
   Video,
   Workflow,
 } from "lucide-react";
-import type { BlockType } from "@/features/platform/contracts";
+import type { BlockType } from "@/shared/contracts/platform";
 import type { PaletteGroup } from "../model";
 
 /** Short captions used by the Block Library tiles and the inspector header. */

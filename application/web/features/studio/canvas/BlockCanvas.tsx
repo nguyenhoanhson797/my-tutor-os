@@ -13,7 +13,7 @@ import { useTranslation } from "react-i18next";
 import { Button, Input, Modal } from "@/shared/ui/antd";
 import { EmptyState } from "@/shared/ui";
 import { BookOpen, ListTree, Plus, Settings2, X } from "lucide-react";
-import type { BlockType } from "@/features/platform/contracts";
+import type { BlockType } from "@/shared/contracts/platform";
 import type { DraftOp } from "../draft/applyOps";
 import {
   createBlock,

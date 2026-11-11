@@ -1,4 +1,4 @@
-import type { AuthorBlock, BlockType } from "@/features/platform/contracts";
+import type { AuthorBlock, BlockType } from "@/shared/contracts/platform";
 import type { CourseContent, DraftLessonContent, DraftModuleContent } from "./draft/applyOps";
 
 export const BLOCK_TYPES: BlockType[] = [

@@ -1,4 +1,4 @@
-import type { AccessibleCourse } from "@/features/platform/explore/access";
+import type { AccessibleCourse } from "@/shared/contracts/access";
 
 import { enrollmentForCourse } from "./api";
 import type {

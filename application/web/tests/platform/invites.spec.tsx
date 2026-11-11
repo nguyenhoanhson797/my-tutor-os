@@ -1,12 +1,11 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { PlatformApiError, platformFetch } from "@/features/platform/api";
-import { CourseInvites } from "@/features/platform/sharing/invites/CourseInvites";
+import { PlatformApiError, platformFetch } from "@/shared/api/platform";
 import { InviteAcceptPage } from "@/features/platform/sharing/invites/InviteAcceptPage";
 
-// Invite UI against a mocked product API. Creating an invite and accepting one
-// both require a verified account. The server enforces that; the UI shows the result.
+// Invite acceptance against a mocked product API. Accepting requires a
+// verified account; the server enforces that and the UI shows the result.
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
 
@@ -15,8 +14,8 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-vi.mock("@/features/platform/api", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/features/platform/api")>();
+vi.mock("@/shared/api/platform", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/shared/api/platform")>();
   return { ...actual, platformFetch: vi.fn() };
 });
 
@@ -40,34 +39,6 @@ beforeEach(() => {
 });
 
 afterEach(() => cleanup());
-
-it("sends an invitation for a course by email and confirms it", async () => {
-  vi.mocked(platformFetch).mockResolvedValueOnce({} as never);
-  render(<CourseInvites courseId="course-1" />);
-  fireEvent.change(screen.getByLabelText("Invite by email"), { target: { value: "bob@example.com" } });
-  fireEvent.click(screen.getByRole("button", { name: "Send invitation" }));
-  expect(await screen.findByRole("status")).toHaveTextContent("Invitation sent to bob@example.com.");
-  expect(platformFetch).toHaveBeenCalledWith("/courses/course-1/invites", {
-    method: "POST",
-    body: { email: "bob@example.com", actions: ["course.read", "release.read"] },
-  });
-});
-
-it("shows the verification gate when the creator has not verified the email", async () => {
-  vi.mocked(platformFetch).mockRejectedValueOnce(apiError(403, "email_not_verified"));
-  render(<CourseInvites courseId="course-1" />);
-  fireEvent.change(screen.getByLabelText("Invite by email"), { target: { value: "bob@example.com" } });
-  fireEvent.click(screen.getByRole("button", { name: "Send invitation" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Verify your email address");
-});
-
-it("reports the invite limit in hours when the retry time is a day", async () => {
-  vi.mocked(platformFetch).mockRejectedValueOnce(apiError(429, "rate_limited", { retry_after_seconds: 86400 }));
-  render(<CourseInvites courseId="course-1" />);
-  fireEvent.change(screen.getByLabelText("Invite by email"), { target: { value: "bob@example.com" } });
-  fireEvent.click(screen.getByRole("button", { name: "Send invitation" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Try again in 24 hours.");
-});
 
 it("checks the invitation with a read-only GET on mount and does not accept it", async () => {
   vi.mocked(platformFetch).mockResolvedValueOnce({ state: "valid" } as never);

@@ -97,8 +97,8 @@ describe("working ring, turn flash and checked boxes reach 3:1 on canvas and sur
 
   it("checked checkboxes take the brand-text accent in both places that set one", () => {
     expect(read("features/platform/sharing/sharing.module.css")).toContain("accent-color: var(--color-brand-text);");
-    expect(read("components/settings/ProviderServices.tsx")).toContain("accent-brand-text");
-    expect(read("components/settings/ProviderServices.tsx")).not.toContain("accent-primary");
+    expect(read("features/settings/components/ProviderServices.tsx")).toContain("accent-brand-text");
+    expect(read("features/settings/components/ProviderServices.tsx")).not.toContain("accent-primary");
   });
 
   it("the selected canvas block draws its boundary in brand-text at the indicator alpha", () => {
@@ -109,7 +109,7 @@ describe("working ring, turn flash and checked boxes reach 3:1 on canvas and sur
   });
 
   it("the active workspace row draws its boundary and ring in brand-text, not the primary fill", () => {
-    const shell = read("components/settings/WorkspaceShell.tsx");
+    const shell = read("features/settings/components/WorkspaceShell.tsx");
     const activeBranch = /active\s*\n?\s*\?\s*"([^"]+)"/.exec(shell)?.[1] ?? "";
     expect(activeBranch).toContain(`border-[color-mix(in_srgb,var(--color-brand-text)_${INDICATOR_ALPHA}%,transparent)]`);
     expect(activeBranch).toContain(`ring-[color-mix(in_srgb,var(--color-brand-text)_${INDICATOR_ALPHA}%,transparent)]`);

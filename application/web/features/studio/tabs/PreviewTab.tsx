@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Alert, Button, Select, Skeleton, Tag } from "@/shared/ui/antd";
 import { EmptyState } from "@/shared/ui";
 import { BlockView } from "@/shared/blocks/BlockView";
-import { projectLearnerBlocks, type AssetView, type LearnerBlock } from "@/features/platform/contracts";
+import { projectLearnerBlocks, type AssetView, type LearnerBlock } from "@/shared/contracts/platform";
 import { errorMessage, listMyAssets, previewDraft, type StudioPreview } from "../api";
 import { useStudio } from "../StudioContext";
 

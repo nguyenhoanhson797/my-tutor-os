@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AgentHomePage } from "@/features/learner-home/AgentHomePage";
 import { OnboardingFlow } from "@/features/learner-home/onboarding/OnboardingFlow";
-import { platformFetch } from "@/features/platform/api";
-import type { PlatformFetchOptions } from "@/features/platform/api";
+import { platformFetch } from "@/shared/api/platform";
+import type { PlatformFetchOptions } from "@/shared/api/platform";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -40,9 +40,9 @@ vi.mock("@/features/platform/identity/SessionProvider", () => ({
   }),
 }));
 
-vi.mock("@/features/platform/api", async () => {
-  const actual = await vi.importActual<typeof import("@/features/platform/api")>(
-    "@/features/platform/api",
+vi.mock("@/shared/api/platform", async () => {
+  const actual = await vi.importActual<typeof import("@/shared/api/platform")>(
+    "@/shared/api/platform",
   );
   return { ...actual, platformFetch: vi.fn() };
 });

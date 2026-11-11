@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import type { NotificationView } from "@/features/learner-home/types";
 import { NotificationList } from "./NotificationList";
 
+import { InlineAlert } from "@/shared/ui";
 interface NotificationDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -39,9 +40,9 @@ export function NotificationDrawer({
       destroyOnHidden
     >
       {error ? (
-        <p role="alert" className="mb-3 text-sm text-destructive">
+        <InlineAlert appearance="plain" tone="danger" className="mb-3 text-sm text-destructive">
           {error}
-        </p>
+        </InlineAlert>
       ) : null}
       {loading ? (
         <p role="status" className="mb-3 text-sm text-muted-foreground">

@@ -5,7 +5,7 @@ import { Award, BookOpen, Brain, Flame, Info, TrendingUp } from "lucide-react";
 import { Skeleton } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
 
-import type { AccessibleCourse } from "@/features/platform/explore/access";
+import type { AccessibleCourse } from "@/shared/contracts/access";
 import { Badge, Card, CardHeader, IconChip, PageContainer, PageHeader, ProgressBar, StatTile, type ProgressTone } from "@/shared/ui";
 
 import {
@@ -22,6 +22,7 @@ import type {
   StreakView,
 } from "@/features/learner-home/types";
 
+import { InlineAlert } from "@/shared/ui";
 /** One letter for the weekday of a `YYYY-MM-DD` day, in the learner's language. */
 function weekdayInitial(date: string, locale: string): string {
   const parsed = new Date(`${date}T00:00:00`);
@@ -132,9 +133,9 @@ export function ProgressPage() {
             </div>
           ) : null}
           {streak.status === "error" ? (
-            <p role="alert" className="text-sm text-destructive">
+            <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
               {t("Your streak could not be loaded.")}
-            </p>
+            </InlineAlert>
           ) : null}
           {streak.status === "ready" ? (
             <div className="mt-3">
@@ -190,9 +191,9 @@ export function ProgressPage() {
             </div>
           ) : null}
           {topics.status === "error" ? (
-            <p role="alert" className="mt-3 text-sm text-destructive">
+            <InlineAlert appearance="plain" tone="danger" className="mt-3 text-sm text-destructive">
               {t("Your topic map could not be loaded.")}
-            </p>
+            </InlineAlert>
           ) : null}
           {topics.status === "ready" && topics.data.length === 0 ? (
             <p className="mt-3 text-sm text-muted-foreground">
@@ -272,9 +273,9 @@ export function ProgressPage() {
             </p>
           ) : null}
           {enrollments.status === "error" ? (
-            <p role="alert" className="text-sm text-destructive">
+            <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
               {t("Your courses could not be loaded.")}
-            </p>
+            </InlineAlert>
           ) : null}
           {enrollments.status === "ready" && completed.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("No completed courses yet.")}</p>

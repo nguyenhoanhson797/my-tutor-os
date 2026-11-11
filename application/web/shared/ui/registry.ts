@@ -38,7 +38,7 @@ export const COMPONENT_REGISTRY: Record<string, ComponentContract> = {
     category: "atom",
     version: 4,
     description: "antd-backed action with the product variant layer; shadow and hover lift come from the theme's control role, radius from antd's size tokens.",
-    variants: ["primary", "ink", "secondary", "soft", "success", "start", "danger", "ghost"],
+    variants: ["primary", "ink", "secondary", "soft", "success", "start", "danger", "link", "ghost"],
     sizes: ["sm", "md", "lg"],
     tokens: [
       "brand",

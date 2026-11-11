@@ -4,8 +4,8 @@ import type {
   AssetView,
   LearnerBlock,
   PageResult,
-} from "@/features/platform/contracts";
-import type { AccessibleCourse } from "@/features/platform/explore/access";
+} from "@/shared/contracts/platform";
+import type { AccessibleCourse } from "@/shared/contracts/access";
 
 /** GET /me/streak (Task 5.1). Dates are already bucketed in the learner's time zone. */
 export interface StreakWeekDay {

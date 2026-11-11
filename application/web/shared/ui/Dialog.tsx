@@ -17,7 +17,7 @@ const FOCUSABLE =
 
 export interface DialogProps {
   open: boolean;
-  title: string;
+  title: ReactNode;
   children: ReactNode;
   onClose: () => void;
   description?: string;
@@ -120,7 +120,7 @@ export function Dialog({
 
   return (
     <div
-      className="fixed inset-0 z-dialog flex items-center justify-center bg-[var(--overlay)] p-4 backdrop-blur-soft"
+      className="fixed inset-0 z-dialog flex items-center justify-center bg-overlay p-4 backdrop-blur-soft"
       onMouseDown={handleBackdrop}
     >
       <div

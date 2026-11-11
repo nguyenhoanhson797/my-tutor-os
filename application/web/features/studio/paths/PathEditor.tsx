@@ -16,7 +16,7 @@ import {
 } from "@/shared/ui/antd";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 
-import { PlatformApiError } from "@/features/platform/api";
+import { PlatformApiError } from "@/shared/api/platform";
 import { PageContainer } from "@/shared/ui";
 
 import {
@@ -47,7 +47,7 @@ import { levelLabel, visibilityLabel } from "./CreatePathDialog";
 import { CoursePickerDialog } from "./CoursePickerDialog";
 import { PathItemList } from "./PathItemList";
 import { PublishCard } from "./PublishCard";
-import type { ReleaseSummary } from "@/features/platform/contracts";
+import type { ReleaseSummary } from "@/shared/contracts/platform";
 
 const LEVELS: StudioLevel[] = ["beginner", "intermediate", "advanced"];
 const VISIBILITIES: StudioVisibility[] = ["private", "unlisted", "public"];

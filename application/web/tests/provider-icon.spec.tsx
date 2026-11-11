@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import ProviderIcon from "@/components/common/ProviderIcon";
+import ProviderIcon from "@/features/settings/components/ProviderIcon";
 
 // jsdom does not evaluate CSS, so the swap rules are checked as text in the stylesheet.
 const globalsCss = readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8");

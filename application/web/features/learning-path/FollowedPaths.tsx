@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Button, Card, Progress, Skeleton } from "@/shared/ui/antd";
-import { Badge } from "@/shared/ui";
+import { Button, Card, Skeleton } from "@/shared/ui/antd";
+import { Badge, ProgressBar } from "@/shared/ui";
 import { useTranslation } from "react-i18next";
 
 import { pathPath } from "@/features/market/links";
 import type { ListingView, PageResult, PathProgress, PathSummary } from "@/features/market/types";
-import { PlatformApiError, loadSession, platformFetch } from "@/features/platform/api";
+import { PlatformApiError, loadSession, platformFetch } from "@/shared/api/platform";
 import { signInHref } from "@/features/platform/shell/routes";
 import { EditLink } from "@/features/studio/EditLink";
 import { pathEditHref } from "@/features/studio/links";
@@ -16,6 +16,7 @@ import { livePathListing } from "@/features/studio/paths/api";
 import { visibilityLabel } from "@/features/studio/paths/CreatePathDialog";
 import { useAuthoredPaths } from "@/features/studio/paths/useAuthoredPaths";
 
+import { InlineAlert } from "@/shared/ui";
 interface FollowedPathEntry {
   path: PathSummary;
   progress: PathProgress;
@@ -177,18 +178,18 @@ export function FollowedPaths({ authoring = false }: { authoring?: boolean }) {
       ) : null}
 
       {sessionStatus === "signed-in" && status === "error" ? (
-        <p role="alert" className="text-sm text-destructive">
+        <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
           {error}{" "}
           <Button type="link" size="small" className="!px-1" onClick={() => setAttempt(value => value + 1)}>
             {t("Retry")}
           </Button>
-        </p>
+        </InlineAlert>
       ) : null}
 
       {sessionStatus === "signed-in" && status === "ready" && authored.status === "error" ? (
-        <p role="alert" className="mb-3 text-sm text-destructive">
+        <InlineAlert appearance="plain" tone="danger" className="mb-3 text-sm text-destructive">
           {t("Your paths could not be loaded.")}
-        </p>
+        </InlineAlert>
       ) : null}
 
       {sessionStatus === "signed-in" && status === "ready" && !hasRows && authored.status !== "loading" ? (
@@ -237,7 +238,7 @@ export function FollowedPaths({ authoring = false }: { authoring?: boolean }) {
                   </div>
                   {entry.progress.courses_total > 0 ? (
                     <>
-                      <Progress percent={percent} showInfo={false} size="small" />
+                      <ProgressBar value={percent} size="sm" />
                       <p className="text-xs text-muted-foreground">
                         {t("{{percent}}% complete", { percent })}
                       </p>

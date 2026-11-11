@@ -1,4 +1,4 @@
-import { activeWorkspaceId } from "./workspace-scope";
+import { activeWorkspaceId } from "@/shared/state/workspace-scope";
 
 type CacheEntry<T> = {
   data?: T;

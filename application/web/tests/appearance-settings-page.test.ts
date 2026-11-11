@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 
-import { CODE_BLOCK_THEME_OPTIONS } from "../components/common/code-block-themes";
+import { CODE_BLOCK_THEME_OPTIONS } from "@/features/settings/model/code-block-themes";
 
 const appearancePagePath = path.join(
   process.cwd(),
@@ -15,8 +15,9 @@ const appearancePagePath = path.join(
 
 const overviewPagePath = path.join(
   process.cwd(),
-  "components",
+  "features",
   "settings",
+  "components",
   "SettingsOverview.tsx",
 );
 
@@ -156,7 +157,7 @@ test("appearance copy: the old only-theme paragraph and the old section descript
 
 test("appearance source contract: the preview card uses design-scale text sizes, not arbitrary ones", () => {
   const source = fs.readFileSync(
-    path.join(process.cwd(), "components", "settings", "ThemePreviewCard.tsx"),
+    path.join(process.cwd(), "features", "settings", "components", "ThemePreviewCard.tsx"),
     "utf8",
   );
 

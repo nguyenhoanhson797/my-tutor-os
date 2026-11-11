@@ -1,4 +1,4 @@
-import SettingsPageContent from "@/components/settings/SettingsPageContent";
+import SettingsPageContent from "@/features/settings/components/SettingsPageContent";
 
 export default async function SettingsSectionPage({
   params,

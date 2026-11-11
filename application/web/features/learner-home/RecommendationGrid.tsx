@@ -5,7 +5,7 @@ import { ArrowRight, Sparkles, Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Badge, buttonClass, Card, CoverArt } from "@/shared/ui";
-import type { AccessibleCourse } from "@/features/platform/explore/access";
+import type { AccessibleCourse } from "@/shared/contracts/access";
 
 import { buildRecommendationCards } from "./dashboard-model";
 import type { EnrollmentSummaryView, LessonIndex, PanelState, RecommendationView } from "./types";

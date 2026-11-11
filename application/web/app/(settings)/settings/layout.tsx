@@ -1,4 +1,4 @@
-import SettingsMain from "@/components/settings/SettingsMain";
+import SettingsMain from "@/features/settings/components/SettingsMain";
 import {
   ModelCatalogProvider,
   SettingsDraftProvider,
@@ -6,7 +6,7 @@ import {
   UiSettingsProvider,
 } from "@/features/settings/store";
 import { SettingsAccessProvider } from "@/features/settings/navigation/SettingsAccessProvider";
-import { SettingsTourOverlay } from "@/components/settings/SettingsTourOverlay";
+import { SettingsTourOverlay } from "@/features/settings/components/SettingsTourOverlay";
 
 export default function SettingsLayout({
   children,

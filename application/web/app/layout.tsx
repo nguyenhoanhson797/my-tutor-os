@@ -8,10 +8,10 @@ import {
   Nunito_Sans,
 } from "next/font/google";
 import "./globals.css";
-import ThemeScript from "@/components/ThemeScript";
-import ToastViewport from "@/components/common/ToastViewport";
-import MotionProvider from "@/components/common/MotionProvider";
-import SettingsReturnTracker from "@/components/settings/SettingsReturnTracker";
+import ThemeScript from "@/shared/app/ThemeScript";
+import ToastViewport from "@/shared/app/ToastViewport";
+import MotionProvider from "@/shared/app/MotionProvider";
+import SettingsReturnTracker from "@/features/settings/components/SettingsReturnTracker";
 import { AppShellProvider } from "@/context/AppShellContext";
 import { ThemeProvider } from "@/shared/design";
 import { I18nClientBridge } from "@/i18n/I18nClientBridge";

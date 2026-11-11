@@ -35,8 +35,7 @@ test("TypeScript includes canonical source roots and no named build output", () 
 
   for (const root of [
     "app",
-    "components",
-    "context",
+      "context",
     "features",
     "hooks",
     "i18n",
@@ -80,7 +79,7 @@ test("package exposes deterministic frontend checks", () => {
   assert.equal(scripts["tokens:check"], "node ./scripts/build-tokens.mjs --check");
   assert.equal(
     scripts["check:fast"],
-    "npm run tokens:check && npm run contracts:check && npm run architecture:check && npm run typecheck && npm run test:node && npm run test:unit && npm run lint && npm run i18n:check",
+    "npm run tokens:check && npm run contracts:check && npm run architecture:check && npm run boundaries:check && npm run size:check && npm run typecheck && npm run test:node && npm run test:unit && npm run lint && npm run i18n:check",
   );
   assert.equal(
     scripts.check,

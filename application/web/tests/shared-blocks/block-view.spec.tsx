@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { BlockView } from '@/shared/blocks/BlockView'
-import type { LearnerBlock } from '@/features/platform/contracts'
+import type { LearnerBlock } from '@/shared/contracts/platform'
 
 const mermaid = vi.hoisted(() => ({
   initialize: vi.fn(),

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { LessonThreadView } from "@/features/learner-home/types";
-import { platformFetch } from "@/features/platform/api";
+import { platformFetch } from "@/shared/api/platform";
 
 import type { StoredTurn } from "./thread";
 

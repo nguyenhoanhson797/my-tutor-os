@@ -2,8 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { AuthPage } from "@/features/platform/identity/AuthPage";
-import { platformFetch } from "@/features/platform/api";
-import type { SessionView } from "@/features/platform/contracts";
+import { platformFetch } from "@/shared/api/platform";
+import type { SessionView } from "@/shared/contracts/platform";
 
 // Sign-in and sign-up must carry a requested product page through the whole flow,
 // including the check-email step where sign-in is only a link.
@@ -17,8 +17,8 @@ const spies = vi.hoisted(() => ({ accept: vi.fn() }));
 vi.mock("@/features/platform/identity/SessionProvider", () => ({
   usePlatformSession: () => ({ session: null, accept: spies.accept }),
 }));
-vi.mock("@/features/platform/api", async importOriginal => {
-  const actual = await importOriginal<typeof import("@/features/platform/api")>();
+vi.mock("@/shared/api/platform", async importOriginal => {
+  const actual = await importOriginal<typeof import("@/shared/api/platform")>();
   return {
     ...actual,
     platformFetch: vi.fn(),

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { platformFetch } from "@/features/platform/api";
+import { platformFetch } from "@/shared/api/platform";
 import { BrandLogo } from "@/shared/ui";
 import { errorMessage } from "./auth-errors";
 import styles from "./identity.module.css";

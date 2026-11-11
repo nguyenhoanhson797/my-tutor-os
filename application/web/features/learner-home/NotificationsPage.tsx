@@ -5,12 +5,13 @@ import { Button, Skeleton } from "@/shared/ui/antd";
 import { PageContainer, PageHeader } from "@/shared/ui";
 import { useTranslation } from "react-i18next";
 
-import { platformFetch } from "@/features/platform/api";
+import { platformFetch } from "@/shared/api/platform";
 
 import { fetchNotifications, fetchUnreadCount, settle } from "./api";
 import { NotificationList } from "./notifications/NotificationList";
 import type { NotificationView, PanelState } from "./types";
 
+import { InlineAlert } from "@/shared/ui";
 export function NotificationsPage() {
   const { t } = useTranslation();
   const [state, setState] = useState<PanelState<NotificationView[]>>({ status: "loading" });
@@ -96,9 +97,9 @@ export function NotificationsPage() {
         </p>
       ) : null}
       {actionError ? (
-        <p role="alert" className="mt-3 text-sm text-destructive">
+        <InlineAlert appearance="plain" tone="danger" className="mt-3 text-sm text-destructive">
           {actionError}
-        </p>
+        </InlineAlert>
       ) : null}
 
       <div className="mt-5">
@@ -108,9 +109,9 @@ export function NotificationsPage() {
           </div>
         ) : null}
         {state.status === "error" ? (
-          <p role="alert" className="rounded-control bg-destructive-surface p-3 text-sm text-destructive-soft-foreground">
+          <InlineAlert appearance="surface" tone="danger" className="rounded-control bg-destructive-surface p-3 text-sm text-destructive-soft-foreground">
             {t("Your notifications could not be loaded.")}
-          </p>
+          </InlineAlert>
         ) : null}
         {state.status === "ready" && items.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("No notifications yet.")}</p>

@@ -1,4 +1,5 @@
 import type { HTMLAttributes, ReactNode } from "react";
+import { Badge } from "./Badge";
 import { cn } from "./styles";
 
 export type StatusTone = "neutral" | "info" | "success" | "warning" | "danger";
@@ -8,14 +9,10 @@ export interface StatusChipProps extends HTMLAttributes<HTMLSpanElement> {
   icon?: ReactNode;
 }
 
-const tones: Record<StatusTone, string> = {
-  neutral: "bg-muted text-muted-foreground",
-  info: "bg-info-surface text-info-foreground",
-  success: "bg-success-surface text-success-foreground",
-  warning: "bg-warning-surface text-warning-foreground",
-  danger: "bg-[color:var(--color-danger-soft)] text-[color:var(--color-danger)]",
-};
-
+/**
+ * Compact status label. It shares Badge's tone table so status colours have a
+ * single source; the chip keeps its denser min-height and label type.
+ */
 export function StatusChip({
   tone = "neutral",
   icon,
@@ -24,16 +21,16 @@ export function StatusChip({
   ...props
 }: StatusChipProps) {
   return (
-    <span
+    <Badge
+      tone={tone}
+      icon={icon}
       className={cn(
-        "inline-flex min-h-6 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-label leading-none",
-        tones[tone],
+        "min-h-6 py-1 text-xs font-label leading-none",
         className,
       )}
       {...props}
     >
-      {icon}
       {children}
-    </span>
+    </Badge>
   );
 }

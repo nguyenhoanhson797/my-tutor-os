@@ -1,7 +1,7 @@
 "use client";
 
 import Tooltip from "@/shared/ui/Tooltip";
-import { Toggle } from "@/components/settings/Toggle";
+import { Toggle } from "@/features/settings/components/Toggle";
 import { useStagedSettings } from "@/features/settings/store/useStagedSettings";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Loader2, Lock, Search, Wrench, X } from "lucide-react";
@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
 import { useSettings } from "@/features/settings/store/SettingsStore";
-import { SettingsPageHeader } from "@/components/settings/shared";
+import { SettingsPageHeader } from "@/features/settings/components/shared";
 import { apiFetch, apiUrl } from "@/lib/api";
 import {
   toolAvailabilityCopy,

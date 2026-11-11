@@ -1,6 +1,6 @@
 "use client";
 
-import type { AuthorBlock } from "@/features/platform/contracts";
+import type { AuthorBlock } from "@/shared/contracts/platform";
 import { RichTextEditor } from "./RichTextEditor";
 import { FlashcardsEditor } from "./FlashcardsEditor";
 import { ImageEditor, FileEmbedEditor, VideoEditor } from "./mediaEditors";

@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { platformFetch } from "@/features/platform/api";
+import { platformFetch } from "@/shared/api/platform";
 import { invalidateLearnerCache } from "@/features/learner-home/api";
 import { HomeCards } from "@/features/learner-home/HomeCards";
 import { useHomeDashboard } from "@/features/learner-home/useHomeDashboard";
@@ -16,9 +16,9 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
-vi.mock("@/features/platform/api", async () => {
-  const actual = await vi.importActual<typeof import("@/features/platform/api")>(
-    "@/features/platform/api",
+vi.mock("@/shared/api/platform", async () => {
+  const actual = await vi.importActual<typeof import("@/shared/api/platform")>(
+    "@/shared/api/platform",
   );
   return { ...actual, platformFetch: vi.fn() };
 });

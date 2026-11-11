@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { PlatformApiError, platformFetch } from "../../api";
+import { PlatformApiError, platformFetch } from "@/shared/api/platform";
 import { errorMessage } from "../../identity/auth-errors";
 import { usePlatformSession } from "../../identity/SessionProvider";
 import { isEmailVerified, VERIFICATION_REASON } from "../../identity/verification";

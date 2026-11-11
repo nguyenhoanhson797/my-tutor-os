@@ -3,7 +3,7 @@
 import { useSyncedState } from "../useSyncedState";
 import { useTranslation } from "react-i18next";
 import { Select, Switch } from "@/shared/ui/antd";
-import type { AuthorBlock } from "@/features/platform/contracts";
+import type { AuthorBlock } from "@/shared/contracts/platform";
 import { isQuiz } from "../model";
 import { useStudio } from "../StudioContext";
 

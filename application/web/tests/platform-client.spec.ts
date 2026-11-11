@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { invalidateSession, platformFetch, setSession } from "@/features/platform/api";
-import { projectLearnerBlocks } from "@/features/platform/contracts";
+import { invalidateSession, platformFetch, setSession } from "@/shared/api/platform";
+import { projectLearnerBlocks } from "@/shared/contracts/platform";
 
 afterEach(() => { invalidateSession(); vi.unstubAllGlobals(); });
 describe("product client security", () => {

@@ -7,7 +7,7 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import { shortcutKeys, type Shortcut } from "@/lib/shortcuts";
+import { shortcutKeys, type Shortcut } from "@/shared/ui/shortcuts";
 import {
   placeTooltip,
   type TooltipPosition,

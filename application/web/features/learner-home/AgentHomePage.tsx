@@ -35,6 +35,7 @@ import type { HomeConversationView } from "./types";
 import { useHomeDashboard } from "./useHomeDashboard";
 import { type ChatMessage, useLearnerChat } from "./useLearnerChat";
 
+import { InlineAlert } from "@/shared/ui";
 /** The thread on screen. `initial` holds the stored turns and is stable for the thread. */
 interface ActiveThread {
   id: string;
@@ -276,9 +277,9 @@ export function AgentHomePage() {
             />
           </section>
           {error ? (
-            <p role="alert" className="shrink-0 text-sm text-destructive">
+            <InlineAlert appearance="plain" tone="danger" className="shrink-0 text-sm text-destructive">
               {error}
-            </p>
+            </InlineAlert>
           ) : null}
           <QuickActions continueHref={continueHref} />
           <div className="shrink-0">{composer}</div>
