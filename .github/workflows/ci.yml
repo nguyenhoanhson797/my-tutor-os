@@ -1,0 +1,144 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend platform tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    services:
+      postgres:
+        image: postgres:16.6
+        env:
+          POSTGRES_USER: tutor
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: mytutoros_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tutor -d mytutoros_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            application/requirements.txt
+            application/requirements/*.txt
+
+      - name: Install product dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install \
+            -r application/requirements/full.txt \
+            -r application/requirements/platform.txt \
+            -r application/requirements/platform-dev.txt \
+            pytest pytest-asyncio
+          pip install -e application --no-deps
+
+      - name: Lint product code
+        run: ruff check application/mytutoros application/mytutoros_cli application/tests/platform
+
+      - name: Create runtime state files
+        run: |
+          mkdir -p "$RUNNER_TEMP/tutor"
+          touch "$RUNNER_TEMP/tutor/deletion-ledger.jsonl" "$RUNNER_TEMP/tutor/staged.jsonl"
+
+      - name: Run platform tests
+        env:
+          PLATFORM_TEST_DATABASE_URL: postgresql+psycopg://tutor:test@127.0.0.1:5432/mytutoros_test
+          PLATFORM_REDIS_URL: redis://127.0.0.1:6379/0
+          PLATFORM_PUBLIC_BASE_URL: http://localhost:3000
+          PLATFORM_FRONTEND_ORIGINS: http://localhost:3000
+          PLATFORM_INSECURE_LOOPBACK_COOKIES: "true"
+          PLATFORM_SIGNUP_CHALLENGE: "off"
+          PLATFORM_MAINTENANCE: "false"
+          PLATFORM_SIGNING_KEY: ci-signing-key-0123456789abcdef0123456789abcdef
+          PLATFORM_DELETION_LEDGER_PATH: ${{ runner.temp }}/tutor/deletion-ledger.jsonl
+          PLATFORM_STAGED_OBJECTS_PATH: ${{ runner.temp }}/tutor/staged.jsonl
+          PYTHONPATH: application
+        run: pytest -q application/tests/platform
+
+  rail:
+    name: Context Rail gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install Context Rail
+        run: pip install context-rail==3.3.1
+
+      - name: Gate the store
+        run: rail gate
+
+  web:
+    name: Web checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: application/web/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: application/web
+        run: npm ci --legacy-peer-deps
+
+      - name: Run the full web gate
+        working-directory: application/web
+        run: npm run check
+
+  images:
+    name: Build release images
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build API and worker image
+        run: docker build -f deploy/Dockerfile.api application
+
+      - name: Build web image
+        run: docker build -f deploy/Dockerfile.web application

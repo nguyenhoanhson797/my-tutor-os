@@ -1,0 +1,278 @@
+# My Tutor OS managed stack.
+#
+# Use this file when PostgreSQL, Redis and object storage are managed services
+# outside the Compose project. The same application image runs; only the
+# integration endpoints change. Compare with compose.prod.yaml, which also runs
+# PostgreSQL, Redis and a MinIO build on the same host.
+#
+# Only Caddy publishes host ports. ClamAV stays local because it is stateless
+# and keeps uploaded objects inside the private network. Every other service
+# is reached through PLATFORM_* URLs.
+#
+# Usage:
+#   docker compose -f deploy/compose.managed.yaml --env-file deploy/.env build api web
+#   docker compose -f deploy/compose.managed.yaml --env-file deploy/.env run --rm --no-deps \
+#     --entrypoint alembic api -c alembic.ini upgrade head
+#   docker compose -f deploy/compose.managed.yaml --env-file deploy/.env up -d --wait
+#
+# The deletion ledger, staged-object registry and agent workspace are local
+# volumes in this file. They are correct for one app host or several containers
+# on one host. Multi-host scale needs a shared adapter for those three
+# authorities; see docs/19_INTEGRATION_ADAPTERS.md.
+
+name: my-tutor-os-managed
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-restart: &restart
+  restart: unless-stopped
+
+x-security: &security
+  security_opt:
+    - no-new-privileges:true
+
+x-app-environment: &app-environment
+  PLATFORM_PROFILE: ${PLATFORM_PROFILE:-free}
+  PLATFORM_ENVIRONMENT: production
+  PLATFORM_DATABASE_URL: ${PLATFORM_DATABASE_URL:?Set PLATFORM_DATABASE_URL in deploy/.env}
+  PLATFORM_FRONTEND_ORIGINS: https://${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/.env}
+  PLATFORM_INSECURE_LOOPBACK_COOKIES: "false"
+  PLATFORM_MAINTENANCE: "false"
+  PLATFORM_REDIS_URL: ${PLATFORM_REDIS_URL:?Set PLATFORM_REDIS_URL in deploy/.env}
+  PLATFORM_S3_ENDPOINT_URL: ${PLATFORM_S3_ENDPOINT_URL:?Set PLATFORM_S3_ENDPOINT_URL in deploy/.env}
+  PLATFORM_S3_BUCKET: ${PLATFORM_S3_BUCKET:?Set PLATFORM_S3_BUCKET in deploy/.env}
+  PLATFORM_S3_ACCESS_KEY: ${PLATFORM_S3_ACCESS_KEY-}
+  PLATFORM_S3_SECRET_KEY: ${PLATFORM_S3_SECRET_KEY-}
+  PLATFORM_S3_REGION: ${PLATFORM_S3_REGION:-us-east-1}
+  PLATFORM_SMTP_HOST: ${PLATFORM_SMTP_HOST:?Set PLATFORM_SMTP_HOST in deploy/.env}
+  PLATFORM_SMTP_PORT: ${PLATFORM_SMTP_PORT:-587}
+  PLATFORM_SMTP_USERNAME: ${PLATFORM_SMTP_USERNAME-}
+  PLATFORM_SMTP_PASSWORD: ${PLATFORM_SMTP_PASSWORD-}
+  PLATFORM_SMTP_FROM: ${PLATFORM_SMTP_FROM:?Set PLATFORM_SMTP_FROM in deploy/.env}
+  PLATFORM_CLAMAV_HOST: clamav
+  PLATFORM_CLAMAV_PORT: "3310"
+  PLATFORM_DELETION_LEDGER_PATH: /var/lib/tutor/ledger/deletion-ledger.jsonl
+  PLATFORM_STAGED_OBJECTS_PATH: /var/lib/tutor/staged/staged-objects.jsonl
+  PLATFORM_AGENT_STATE_ROOT: /var/lib/tutor/home/agent
+  PLATFORM_AGENT_ENABLED: ${PLATFORM_AGENT_ENABLED:-true}
+  PLATFORM_AGENT_ENGINE: ${PLATFORM_AGENT_ENGINE:-tool_loop}
+  PLATFORM_AGENT_LANGGRAPH_TASKS: ${PLATFORM_AGENT_LANGGRAPH_TASKS:-home_chat}
+  # LangSmith tracing is opt-in and off: prompts contain learner data.
+  LANGCHAIN_TRACING_V2: "false"
+  LANGSMITH_TRACING: "false"
+  MYTUTOROS_HOME: /var/lib/tutor/home
+  PLATFORM_SIGNING_KEY: ${PLATFORM_SIGNING_KEY:?Set PLATFORM_SIGNING_KEY in deploy/.env}
+  PLATFORM_PUBLIC_BASE_URL: https://${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/.env}
+  # Fixed Caddy address on the edge network. The API trusts X-Forwarded-For only from this peer.
+  PLATFORM_TRUSTED_PROXY: 172.28.10.2
+  PLATFORM_SIGNUP_CHALLENGE: ${PLATFORM_SIGNUP_CHALLENGE:-turnstile}
+  PLATFORM_TURNSTILE_SECRET_KEY: ${PLATFORM_TURNSTILE_SECRET_KEY-}
+  PLATFORM_GOOGLE_CLIENT_ID: ${PLATFORM_GOOGLE_CLIENT_ID:?Set PLATFORM_GOOGLE_CLIENT_ID in deploy/.env}
+  PLATFORM_GOOGLE_CLIENT_SECRET: ${PLATFORM_GOOGLE_CLIENT_SECRET:?Set PLATFORM_GOOGLE_CLIENT_SECRET in deploy/.env}
+  PLATFORM_LLM_BASE_URL: ${PLATFORM_LLM_BASE_URL-}
+  PLATFORM_LLM_MODEL: ${PLATFORM_LLM_MODEL-}
+  PLATFORM_LLM_API_KEY: ${PLATFORM_LLM_API_KEY-}
+  PLATFORM_LLM_PRICE_IN_PER_MTOK: ${PLATFORM_LLM_PRICE_IN_PER_MTOK-}
+  PLATFORM_LLM_PRICE_OUT_PER_MTOK: ${PLATFORM_LLM_PRICE_OUT_PER_MTOK-}
+  PLATFORM_AGENT_DAILY_USD: ${PLATFORM_AGENT_DAILY_USD:-1.00}
+  PLATFORM_AGENT_DAILY_TOKENS: ${PLATFORM_AGENT_DAILY_TOKENS:-400000}
+
+services:
+  # One-shot: create the external authorities before the API starts. The app
+  # deliberately refuses to invent a missing deletion ledger.
+  authorities:
+    image: my-tutor-os-prod/app:${APP_TAG:?Set APP_TAG in deploy/.env}
+    pull_policy: never
+    user: "10001:10001"
+    entrypoint: python
+    command:
+      - -c
+      - |
+        import os
+        from pathlib import Path
+        for name, key in (
+            ("deletion ledger", "PLATFORM_DELETION_LEDGER_PATH"),
+            ("staged-object registry", "PLATFORM_STAGED_OBJECTS_PATH"),
+        ):
+            path = Path(os.environ[key])
+            if path.exists():
+                print(name + ": present")
+                continue
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("x", encoding="utf-8") as stream:
+                stream.flush()
+                os.fsync(stream.fileno())
+            print(name + ": created")
+    environment: *app-environment
+    volumes:
+      - deletion_ledger:/var/lib/tutor/ledger
+      - staged_objects:/var/lib/tutor/staged
+    networks:
+      - scan
+    restart: "no"
+
+  caddy:
+    <<: [*restart, *security]
+    image: caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+    logging: *logging
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/.env}
+      CADDY_TLS_DIRECTIVE: ${CADDY_TLS:+tls internal}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      edge:
+        ipv4_address: 172.28.10.2
+    depends_on:
+      web:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/caddy-health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  web:
+    <<: [*restart, *security]
+    build:
+      context: ../application
+      dockerfile: ../deploy/Dockerfile.web
+      args:
+        NEXT_PUBLIC_API_BASE: https://${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/.env}
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY-}
+        MYTUTOROS_PRODUCT_ONLY: "true"
+    image: my-tutor-os-prod/web:${APP_TAG:?Set APP_TAG in deploy/.env}
+    logging: *logging
+    environment:
+      NODE_ENV: production
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+      MYTUTOROS_API_BASE_URL: http://api:8000
+      MYTUTOROS_AUTH_ENABLED: "false"
+      MYTUTOROS_PRODUCT_ONLY: "true"
+    networks:
+      - edge
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('http').get('http://127.0.0.1:3000/', r => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  api:
+    <<: [*restart, *security]
+    build:
+      context: ../application
+      dockerfile: ../deploy/Dockerfile.api
+    image: my-tutor-os-prod/app:${APP_TAG:?Set APP_TAG in deploy/.env}
+    logging: *logging
+    command:
+      - uvicorn
+      - mytutoros.app.platform_agent:create_app
+      - --factory
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --workers
+      - "1"
+    environment: *app-environment
+    volumes:
+      - deeptutor_state:/var/lib/tutor/home
+      - deletion_ledger:/var/lib/tutor/ledger
+      - staged_objects:/var/lib/tutor/staged
+    networks:
+      - edge
+      - scan
+    depends_on:
+      authorities:
+        condition: service_completed_successfully
+      clamav:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=5)"
+      interval: 15s
+      timeout: 8s
+      retries: 10
+      start_period: 60s
+
+  worker:
+    <<: [*restart, *security]
+    image: my-tutor-os-prod/app:${APP_TAG:?Set APP_TAG in deploy/.env}
+    pull_policy: never
+    logging: *logging
+    command:
+      - python
+      - -m
+      - mytutoros.app.platform_agent
+    environment: *app-environment
+    volumes:
+      - deeptutor_state:/var/lib/tutor/home
+      - deletion_ledger:/var/lib/tutor/ledger
+      - staged_objects:/var/lib/tutor/staged
+    networks:
+      - scan
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD-SHELL, "grep -q mytutoros.app.platform_agent /proc/1/cmdline"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  clamav:
+    <<: [*restart, *security]
+    image: clamav/clamav:1.4.3@sha256:75fb5fd95fcbe1d7e6d240c369c1572b686ee2c95949d1042b5148de8eddebb4
+    logging: *logging
+    environment:
+      CLAMAV_NO_MILTERD: "true"
+      FRESHCLAM_CHECKS: 1
+    volumes:
+      - clamav_signatures:/var/lib/clamav
+    mem_limit: 4g
+    networks:
+      - scan
+    healthcheck:
+      test: [CMD-SHELL, 'printf "PING\n" | nc -w 5 127.0.0.1 3310 | grep -q PONG']
+      interval: 30s
+      timeout: 10s
+      retries: 20
+      start_period: 180s
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: 172.28.10.0/24
+          ip_range: 172.28.10.128/25
+  scan: {}
+
+volumes:
+  caddy_data:
+  caddy_config:
+  clamav_signatures:
+  deeptutor_state:
+  deletion_ledger:
+  staged_objects:

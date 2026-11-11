@@ -110,6 +110,7 @@ services:
       - "1"
     environment: &app-environment
       PLATFORM_ENVIRONMENT: production
+      PLATFORM_PROFILE: ${PLATFORM_PROFILE:-local}
       PLATFORM_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:?Set POSTGRES_USER}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB}
       PLATFORM_FRONTEND_ORIGINS: https://${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/.env}
       PLATFORM_INSECURE_LOOPBACK_COOKIES: "false"
@@ -119,7 +120,7 @@ services:
       PLATFORM_S3_ACCESS_KEY: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}
       PLATFORM_S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
       PLATFORM_S3_BUCKET: ${PLATFORM_S3_BUCKET:-tutor-private}
-      PLATFORM_S3_REGION: us-east-1
+      PLATFORM_S3_REGION: ${PLATFORM_S3_REGION:-us-east-1}
       PLATFORM_SMTP_HOST: ${PLATFORM_SMTP_HOST-}
       PLATFORM_SMTP_PORT: ${PLATFORM_SMTP_PORT:-587}
       PLATFORM_SMTP_USERNAME: ${PLATFORM_SMTP_USERNAME-}
@@ -135,6 +136,13 @@ services:
       # Keep this line literal. deploy/scripts/common.sh treats the agent as off only when this exact line
       # reads "false". A passthrough or any other form counts as on, so the enabled-path checks apply.
       PLATFORM_AGENT_ENABLED: "false"
+      # Agent orchestration engine. "tool_loop" is the default; "langgraph"
+      # routes only the task types in PLATFORM_AGENT_LANGGRAPH_TASKS.
+      PLATFORM_AGENT_ENGINE: ${PLATFORM_AGENT_ENGINE:-tool_loop}
+      PLATFORM_AGENT_LANGGRAPH_TASKS: ${PLATFORM_AGENT_LANGGRAPH_TASKS:-home_chat}
+      # LangSmith tracing is opt-in and off: prompts contain learner data.
+      LANGCHAIN_TRACING_V2: "false"
+      LANGSMITH_TRACING: "false"
       MYTUTOROS_HOME: /var/lib/tutor/home
       PLATFORM_SIGNING_KEY: ${PLATFORM_SIGNING_KEY:?Set PLATFORM_SIGNING_KEY in deploy/.env}
       PLATFORM_PUBLIC_BASE_URL: https://${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/.env}

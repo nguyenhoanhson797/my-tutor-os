@@ -129,10 +129,13 @@ fi
 BODY_FILE="$(mktemp)"
 trap 'rm -f "$BODY_FILE"' EXIT
 health_code="$(curl -sS "${CURL_TLS_FLAG[@]}" --output "$BODY_FILE" -w '%{http_code}' --max-time 20 "https://$PUBLIC_HOST/api/v1/health")"
+integrations_code="$(curl -sS "${CURL_TLS_FLAG[@]}" --output "$BODY_FILE" -w '%{http_code}' --max-time 20 "https://$PUBLIC_HOST/api/v1/health/integrations")"
 web_code="$(curl -sS "${CURL_TLS_FLAG[@]}" --output "$BODY_FILE" -w '%{http_code}' --max-time 20 "https://$PUBLIC_HOST/")"
 log "GET /api/v1/health -> $health_code"
+log "GET /api/v1/health/integrations -> $integrations_code"
 log "GET / -> $web_code"
 [ "$health_code" = "200" ] || fail "health check failed"
+[ "$integrations_code" = "200" ] || fail "integration readiness check failed"
 case "$web_code" in
 2?? | 3??) ;;
 *) fail "web root check failed" ;;
