@@ -1,0 +1,39 @@
+{
+  "id": "01M75QNTZDJ20C4E0E4Q3MKNZT",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "check.verdict",
+  "at": "2026-11-11T16:39:53Z",
+  "actor": "cto",
+  "about": [
+    "integration-profile-tests",
+    "formalize-integration-adapters-and-deployment-profiles"
+  ],
+  "data": {
+    "schema": 1,
+    "check": "integration-profile-tests",
+    "check_etag": "708b90fcf7e3124c",
+    "passed": true,
+    "mode": "cmd",
+    "input_blobs": {
+      "application/mytutoros/platform/app.py": "ca7fc7f998ae520feedb5f50b0959f62ed59e1ab",
+      "application/mytutoros/platform/config.py": "82772db85ac320722feb8d8376a953c815ab5a65",
+      "application/mytutoros/platform/integrations/health.py": "a919524a835acfd208c6adcefb908b867ab34aef",
+      "application/mytutoros/platform/integrations/profiles.py": "27d04aa5c1f3fe7761296ef8c06ccc860af703f1",
+      "application/tests/platform/test_integration_profiles.py": "24ab120845776fab81ab4e20304290bddf0adb96"
+    },
+    "input_globs": [
+      "application/mytutoros/platform/integrations/profiles.py",
+      "application/mytutoros/platform/integrations/health.py",
+      "application/mytutoros/platform/config.py",
+      "application/mytutoros/platform/app.py",
+      "application/tests/platform/test_integration_profiles.py"
+    ],
+    "runner_digest": "sha256:40daf7a989a0a7b361f183736a8d9a6a8ce6ee77069a78f951158b2c193884b8",
+    "exit": 0,
+    "evidence": [],
+    "reason": null,
+    "candidate_commit": "1f0820b8135c281dcdc2c95d09e5b9117e9c0681"
+  },
+  "digest": "11e8086bb20c0ea4ecd3ab7349ef9ee673bb558d69beec0d109e14eed9d8ecaa"
+}
