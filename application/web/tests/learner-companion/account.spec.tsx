@@ -60,10 +60,11 @@ describe("account", () => {
     const exportButton = screen.getByRole("button", { name: "Export my data" });
     expect(exportButton).toBeDisabled();
 
-    fireEvent.change(screen.getByLabelText("Current password"), {
+    // Two "Current password" fields now exist: the export row comes first.
+    fireEvent.change(screen.getAllByLabelText("Current password")[0], {
       target: { value: "secret" },
     });
-    fireEvent.change(screen.getByLabelText("Type EXPORT or DELETE"), {
+    fireEvent.change(screen.getByLabelText("Type EXPORT"), {
       target: { value: "EXPORT" },
     });
     await waitFor(() => expect(exportButton).toBeEnabled());
@@ -85,10 +86,11 @@ describe("account", () => {
     const deleteButton = screen.getByRole("button", { name: "Delete my account" });
     expect(deleteButton).toBeDisabled();
 
-    fireEvent.change(screen.getByLabelText("Current password"), {
+    // The danger zone's password field comes after the export row's.
+    fireEvent.change(screen.getAllByLabelText("Current password")[1], {
       target: { value: "secret" },
     });
-    fireEvent.change(screen.getByLabelText("Type EXPORT or DELETE"), {
+    fireEvent.change(screen.getByLabelText("Type DELETE"), {
       target: { value: "DELETE" },
     });
     await waitFor(() => expect(deleteButton).toBeEnabled());
@@ -111,8 +113,8 @@ describe("account", () => {
 
     expect(screen.getByText("Alex")).toBeInTheDocument();
     expect(screen.getByText("alex@example.com")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "wrong" } });
-    fireEvent.change(screen.getByLabelText("Type EXPORT or DELETE"), {
+    fireEvent.change(screen.getAllByLabelText("Current password")[0], { target: { value: "wrong" } });
+    fireEvent.change(screen.getByLabelText("Type EXPORT"), {
       target: { value: "EXPORT" },
     });
     fireEvent.click(await screen.findByRole("button", { name: "Export my data" }));

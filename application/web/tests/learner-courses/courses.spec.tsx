@@ -15,6 +15,13 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
+const ui = vi.hoisted(() => ({ context: null as unknown }));
+vi.mock("@/features/platform/ui-context", () => ({
+  useUiContext: () => ({ context: ui.context, loading: false, error: null, refresh: vi.fn() }),
+}));
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
 vi.mock("@/features/platform/api", async () => {
   const actual = await vi.importActual<typeof import("@/features/platform/api")>(
     "@/features/platform/api",
@@ -149,7 +156,20 @@ function respond(path: string): unknown {
   return { items: [], next_cursor: null };
 }
 
+const authorContext = { modes: [{ key: "learn" }, { key: "create" }] };
+const authoredCourses = [
+  { id: "c1", title: "Fullstack Engineering", description: "", modules: [] },
+  { id: "c7", title: "My Draft Course", description: "Notes for later", modules: [{ id: "m1" }] },
+];
+
+function respondAsAuthor(path: string): unknown {
+  if (path.split("?")[0] === "/courses") return { items: authoredCourses, next_cursor: null };
+  return respond(path);
+}
+
 beforeEach(() => {
+  ui.context = null;
+  window.history.replaceState(null, "", "/");
   vi.mocked(platformFetch).mockImplementation(async (path: string) => respond(path) as never);
 });
 
@@ -164,7 +184,9 @@ describe("my courses", () => {
 
     expect(await screen.findByText("Fullstack Engineering")).toBeInTheDocument();
     expect(screen.getByText("Data Science Basics")).toBeInTheDocument();
-    expect(screen.getAllByText("Enrolled").length).toBeGreaterThan(0);
+    expect(screen.getByRole("tab", { name: "All" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create course" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Edit / })).toBeNull();
     expect(screen.getByText("Shared with me")).toBeInTheDocument();
     expect(screen.getAllByText("Completed").length).toBeGreaterThan(0);
     expect(screen.getByText("Bookmarks")).toBeInTheDocument();
@@ -221,6 +243,84 @@ describe("my courses", () => {
     expect(await screen.findByText("Your courses could not be loaded.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "Shared with me" }));
     expect(await screen.findByText("Database Design")).toBeInTheDocument();
+  });
+});
+
+describe("my courses as an author", () => {
+  beforeEach(() => {
+    ui.context = authorContext;
+    vi.mocked(platformFetch).mockImplementation(async (path: string) => respondAsAuthor(path) as never);
+  });
+
+  it("lists enrolled and created courses together, with Create and one Edit per editable course", async () => {
+    render(<MyCoursesPage />);
+
+    expect(await screen.findByText("My Draft Course")).toBeInTheDocument();
+    expect(screen.getByText("Fullstack Engineering")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create course" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Edit Fullstack Engineering" })).toHaveAttribute(
+      "href",
+      "/create/courses/c1/builder",
+    );
+    expect(screen.getByRole("link", { name: "Edit My Draft Course" })).toHaveAttribute(
+      "href",
+      "/create/courses/c7/builder",
+    );
+    expect(screen.queryByRole("link", { name: "Edit Data Science Basics" })).toBeNull();
+  });
+
+  it("marks a created course Draft or Published and shows its listing state", async () => {
+    vi.mocked(platformFetch).mockImplementation(async (path: string) => {
+      const base = path.split("?")[0];
+      if (base === "/courses") {
+        return {
+          items: [
+            { id: "c7", title: "My Draft Course", description: "", modules: [] },
+            { id: "c8", title: "My Live Course", description: "", modules: [] },
+          ],
+          next_cursor: null,
+        } as never;
+      }
+      if (base === "/courses/c8/releases") {
+        return {
+          items: [
+            { id: "r8", course_id: "c8", release_number: 1, content_hash: "h", published_at: "2026-11-01T00:00:00Z" },
+          ],
+          next_cursor: null,
+        } as never;
+      }
+      if (base === "/catalog/my-listings") {
+        return {
+          items: [
+            { id: "l8", title: "My Live Course", release_id: "r8", state: "approved", category: "technology", language: "en", price: "free" },
+          ],
+          next_cursor: null,
+        } as never;
+      }
+      return respond(path) as never;
+    });
+    render(<MyCoursesPage />);
+
+    expect(await screen.findByText("My Live Course")).toBeInTheDocument();
+    expect(screen.getByText("Published")).toBeInTheDocument();
+    expect(screen.getByText("Draft")).toBeInTheDocument();
+    expect(screen.getByText("Listing: Live in the marketplace")).toBeInTheDocument();
+  });
+  it("opens the create dialog once for ?new=1 and drops the flag", async () => {
+    window.history.replaceState(null, "", "/learn/courses?new=1");
+    render(<MyCoursesPage />);
+
+    expect(await screen.findByText("Create a course")).toBeInTheDocument();
+    expect(window.location.search).toBe("");
+  });
+
+  it("ignores ?new=1 for a user who cannot author", async () => {
+    ui.context = null;
+    window.history.replaceState(null, "", "/learn/courses?new=1");
+    render(<MyCoursesPage />);
+
+    await screen.findByText("Fullstack Engineering");
+    expect(screen.queryByText("Create a course")).toBeNull();
   });
 });
 

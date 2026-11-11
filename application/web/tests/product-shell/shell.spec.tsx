@@ -196,10 +196,12 @@ describe("ProductAppShell", () => {
       expect(screen.getByRole("link", { name: "Operate" })).toHaveAttribute("href", "/operator");
     });
 
-    it("shows the Teaching group to a compiled creator", async () => {
+    it("gives a compiled creator no Teaching group: authoring is an edit mode, not a menu", async () => {
       renderShell();
-      expect(await screen.findByText("Teaching")).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "Studio" })).toHaveAttribute("href", "/create");
+      expect(await screen.findByRole("link", { name: "My Courses" })).toBeInTheDocument();
+      expect(screen.queryByText("Teaching")).toBeNull();
+      expect(screen.queryByRole("link", { name: "Studio" })).toBeNull();
+      expect(screen.queryByRole("link", { name: "Path Builder" })).toBeNull();
     });
   });
 });

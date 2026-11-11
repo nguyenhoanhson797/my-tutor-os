@@ -124,7 +124,8 @@ describe("progress", () => {
   it("shows the streak, topic mastery and completions", async () => {
     render(<ProgressPage />);
 
-    expect(await screen.findByText("5 days")).toBeInTheDocument();
+    // The stat tile and the streak card both read "5 days" now.
+    expect((await screen.findAllByText("5 days")).length).toBeGreaterThan(0);
     expect(screen.getByText("Longest streak: 12 days")).toBeInTheDocument();
     expect(screen.getByText("React")).toBeInTheDocument();
     expect(screen.getAllByText("Strong").length).toBeGreaterThan(0);

@@ -2,14 +2,16 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslation } from "react-i18next";
 import { loadSession, platformFetch } from "@/features/platform/api";
 import type { SessionView } from "@/features/platform/contracts";
-import { Badge, Button } from "@/shared/ui";
+import { Badge, Button, PageContainer, PageHeader } from "@/shared/ui";
 import { Input } from "@/shared/ui/antd";
 import { usePlatformSession } from "./SessionProvider";
 
 type Workspace = { id: string; name: string; kind: string; role: string };
 export function WorkspacePage() {
+  const { t } = useTranslation();
   const router = useRouter();
   const { session, accept } = usePlatformSession();
   const [rows, setRows] = useState<Workspace[]>([]);
@@ -72,18 +74,12 @@ export function WorkspacePage() {
     finally { setBusy(false); }
   }
   return (
-    <section className="mx-auto w-full max-w-6xl">
-      <header>
-        <p className="text-xs font-strong uppercase tracking-wide text-brand-text">
-          YOUR WORKSPACES
-        </p>
-        <h1 className="mt-2 text-heading-1 text-foreground">
-          A home for every learning journey.
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          Choose where to learn and create. Workspace access is checked by the server on every request.
-        </p>
-      </header>
+    <PageContainer>
+      <PageHeader
+        eyebrow={t("YOUR WORKSPACES")}
+        title={t("A home for every learning journey.")}
+        description={t("Choose where to learn and create. Workspace access is checked by the server on every request.")}
+      />
 
       {error ? (
         <p
@@ -107,8 +103,7 @@ export function WorkspacePage() {
           {!emailVerified ? (
             <section className="rounded-card border border-warning/40 bg-warning-surface p-card">
               <p className="text-sm leading-6 text-warning-foreground">
-                Your email is not verified. Email delivery depends on the configured
-                provider, and local messages go to the mail sink.
+                {t("Your email is not verified. Email delivery depends on the configured provider, and local messages go to the mail sink.")}
               </p>
               <Button
                 size="sm"
@@ -116,11 +111,11 @@ export function WorkspacePage() {
                 disabled={busy}
                 onClick={() => void verification()}
               >
-                Request verification email
+                {t("Request verification email")}
               </Button>
               <details className="mt-3">
                 <summary className="cursor-pointer text-sm font-label text-warning-foreground">
-                  I have a verification token
+                  {t("I have a verification token")}
                 </summary>
                 <form
                   className="mt-2 flex flex-wrap items-end gap-2"
@@ -128,12 +123,12 @@ export function WorkspacePage() {
                 >
                   <label className="min-w-64 flex-1 text-sm">
                     <span className="mb-1 block font-label text-warning-foreground">
-                      Verification token
+                      {t("Verification token")}
                     </span>
                     <Input name="token" required autoComplete="off" disabled={busy} />
                   </label>
                   <Button type="submit" disabled={busy}>
-                    Verify email
+                    {t("Verify email")}
                   </Button>
                 </form>
               </details>
@@ -142,7 +137,7 @@ export function WorkspacePage() {
 
           {loading ? (
             <p role="status" className="text-sm text-muted-foreground">
-              Loading workspaces…
+              {t("Loading workspaces…")}
             </p>
           ) : error && !rows.length ? (
             <Button
@@ -151,12 +146,11 @@ export function WorkspacePage() {
                 setRetry(value => value + 1);
               }}
             >
-              Retry workspaces
+              {t("Retry workspaces")}
             </Button>
           ) : !rows.length ? (
             <p className="rounded-card border border-border bg-card p-card text-sm text-muted-foreground shadow-card">
-              No workspace memberships are available. Contact your administrator or
-              create an organization below.
+              {t("No workspace memberships are available. Contact your administrator or create an organization below.")}
             </p>
           ) : (
             <div className="space-y-3">
@@ -170,14 +164,14 @@ export function WorkspacePage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <p className="text-xs font-strong uppercase tracking-wide text-muted-foreground">
-                          {row.kind === "personal" ? "PERSONAL" : "ORGANIZATION"}
+                          {row.kind === "personal" ? t("Personal") : t("Organization")}
                         </p>
-                        {active ? <Badge tone="success">Active</Badge> : null}
+                        {active ? <Badge tone="success">{t("Active")}</Badge> : null}
                       </div>
                       <h2 className="mt-1 truncate text-lg font-heading text-foreground">
                         {row.name}
                       </h2>
-                      <p className="mt-0.5 text-sm text-muted-foreground">Your role: {row.role}</p>
+                      <p className="mt-0.5 text-sm text-muted-foreground">{t("Your role: {{role}}", { role: row.role })}</p>
                     </div>
                     <Button
                       className="w-full sm:w-52"
@@ -185,7 +179,7 @@ export function WorkspacePage() {
                       disabled={busy}
                       onClick={() => void switchWorkspace(row.id)}
                     >
-                      {active ? "Continue in workspace" : "Select workspace"}
+                      {active ? t("Continue in workspace") : t("Select workspace")}
                     </Button>
                   </article>
                 );
@@ -195,21 +189,21 @@ export function WorkspacePage() {
         </div>
 
         <section className="h-fit rounded-card border border-border bg-card p-panel shadow-card">
-          <h2 className="text-base font-heading text-foreground">Create an organization</h2>
+          <h2 className="text-base font-heading text-foreground">{t("Create an organization")}</h2>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">
-            Keep a team’s courses separate from your personal workspace.
+            {t("Keep a team’s courses separate from your personal workspace.")}
           </p>
           <form onSubmit={event => void create(event)} className="mt-4 space-y-3">
             <label className="block text-sm">
-              <span className="mb-1 block font-label text-foreground">Organization name</span>
+              <span className="mb-1 block font-label text-foreground">{t("Organization name")}</span>
               <Input name="name" required maxLength={160} disabled={busy} />
             </label>
             <Button block type="submit" disabled={busy}>
-              Create organization
+              {t("Create organization")}
             </Button>
           </form>
         </section>
       </div>
-    </section>
+    </PageContainer>
   );
 }

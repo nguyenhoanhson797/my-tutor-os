@@ -1,8 +1,9 @@
 "use client";
 
 import { fieldClass } from "@/shared/ui";
+import { Select } from "@/shared/ui/antd";
 import { useStagedSettings } from "@/features/settings/store/useStagedSettings";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   KeyRound,
   Library,
@@ -64,6 +65,7 @@ export default function GuardianSettingsPage() {
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const ageBandId = useId();
 
   useEffect(() => {
     let cancelled = false;
@@ -176,7 +178,7 @@ export default function GuardianSettingsPage() {
   };
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-8">
+    <div className="mx-auto max-w-3xl px-6 py-8">
       <h1 className="text-xl font-strong">{t("Guardian management")}</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         {t("Review authorized learners and their approved learning materials.")}
@@ -328,32 +330,32 @@ export default function GuardianSettingsPage() {
 
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="text-xs">
+                <label htmlFor={ageBandId} className="text-xs">
                   <span className="mb-1 block text-muted-foreground">
                     {t("Age band")}
                   </span>
-                  <select
+                  <Select
+                    id={ageBandId}
                     value={restrictions.age_band}
                     disabled={busy !== null}
-                    onChange={(event) =>
+                    onChange={(value) =>
                       setRestrictions((current) =>
                         current
                           ? {
                               ...current,
-                              age_band: event.target
-                                .value as GuardianRestrictions["age_band"],
+                              age_band: String(
+                                value,
+                              ) as GuardianRestrictions["age_band"],
                             }
                           : current,
                       )
                     }
-                    className={fieldClass("md", "bg-canvas px-2")}
-                  >
-                    {(["6-8", "9-12", "13-15"] as const).map((band) => (
-                      <option key={band} value={band}>
-                        {band}
-                      </option>
-                    ))}
-                  </select>
+                    className="w-full"
+                    options={(["6-8", "9-12", "13-15"] as const).map((band) => ({
+                      value: band,
+                      label: band,
+                    }))}
+                  />
                 </label>
                 <label className="flex items-center gap-2 self-end rounded-control border border-border px-3 py-2 text-xs">
                   <input
@@ -463,6 +465,6 @@ export default function GuardianSettingsPage() {
             )
           : t("This immediately removes your access to this learner account.")}
       </ConfirmDialog>
-    </main>
+    </div>
   );
 }

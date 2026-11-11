@@ -1,8 +1,10 @@
 "use client";
 
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Skeleton, Select, Tag } from "@/shared/ui/antd";
+import { Alert, Button, Skeleton, Select, Tag } from "@/shared/ui/antd";
 import { UploadCloud } from "lucide-react";
+import { LANGUAGE_NATIVE_NAMES, PRODUCT_LANGUAGES, isAppLanguage } from "@/i18n/languages";
 import { useAssetUpload } from "../assets/useAssetUpload";
 import { useStudio } from "../StudioContext";
 import { useCourseMetadata } from "../useCourseMetadata";
@@ -21,25 +23,29 @@ export function CoverUpload({
     onApproved: found => onApproved(found.id),
     pollDelayMs,
   });
+  const inputRef = useRef<HTMLInputElement>(null);
 
   return (
     <div className="space-y-2">
       <span className="block text-sm font-label text-foreground">{t("Cover image")}</span>
-      <label className="inline-flex cursor-pointer items-center gap-2 rounded-control border border-border px-3 py-2 text-sm hover:border-primary">
-        <UploadCloud className="h-4 w-4" aria-hidden="true" />
+      <Button
+        icon={<UploadCloud className="h-4 w-4" aria-hidden="true" />}
+        onClick={() => inputRef.current?.click()}
+      >
         {t("Upload cover")}
-        <input
-          type="file"
-          accept="image/png,image/jpeg"
-          className="sr-only"
-          aria-label={t("Upload cover")}
-          onChange={event => {
-            const file = event.target.files?.[0];
-            if (file) void upload(file);
-            event.target.value = "";
-          }}
-        />
-      </label>
+      </Button>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/png,image/jpeg"
+        hidden
+        aria-label={t("Upload cover")}
+        onChange={event => {
+          const file = event.target.files?.[0];
+          if (file) void upload(file);
+          event.target.value = "";
+        }}
+      />
       {state === "uploading" || state === "scanning" ? <Tag color="gold">{t("Scanning")}</Tag> : null}
       {state === "approved" && asset?.url ? (
         <div>
@@ -65,6 +71,13 @@ export function CourseTab() {
   const content = draft.content;
 
   if (!content) return <Skeleton active paragraph={{ rows: 6 }} />;
+
+  const language = content.language ?? "en";
+  // A stored value outside the product locales stays selectable instead of being silently replaced.
+  const languageOptions = [
+    ...PRODUCT_LANGUAGES.map(code => ({ value: code, label: LANGUAGE_NATIVE_NAMES[code] })),
+    ...(isAppLanguage(language) ? [] : [{ value: language, label: language }]),
+  ];
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 rounded-card border border-border bg-card p-panel">
@@ -96,12 +109,16 @@ export function CourseTab() {
           maxLength={60}
           onChange={topic => void save({ topic })}
         />
-        <TextField
-          label={t("Language")}
-          value={content.language ?? "en"}
-          maxLength={20}
-          onChange={language => void save({ language })}
-        />
+        <label className="block text-sm">
+          <span className="mb-1 block font-label text-foreground">{t("Language")}</span>
+          <Select
+            aria-label={t("Language")}
+            className="w-full"
+            value={language}
+            onChange={next => void save({ language: next })}
+            options={languageOptions}
+          />
+        </label>
       </div>
       <label className="block text-sm">
         <span className="mb-1 block font-label text-foreground">{t("Course level")}</span>

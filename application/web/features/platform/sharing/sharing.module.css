@@ -2,30 +2,16 @@
    see shared/design/source. Buttons: brand primary / outlined secondary, like
    the rest of the product. */
 
-.page { max-width: 1080px; margin: 0 auto; display: grid; gap: 24px; }
-.header { display: flex; gap: 16px; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; }
-.eyebrow { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; color: var(--color-text-muted); }
-.page h1 { font-size: 32px; font-weight: 800; letter-spacing: -0.02em; color: var(--color-text); margin: 8px 0; }
-.page h2 { font-size: 20px; font-weight: 600; color: var(--color-text); margin: 0 0 16px; }
 .muted { color: var(--color-text-muted); font-size: 14px; line-height: 1.6; }
-.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .card { padding: 24px; border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); box-shadow: var(--shadow-card); }
 .form { display: grid; gap: 16px; }
 .form label { display: grid; gap: 8px; font-size: 14px; font-weight: 600; color: var(--color-text); }
 .form input, .form select { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); color: var(--color-text); background: var(--color-surface); }
 .form input:hover, .form select:hover { border-color: var(--color-focus-ring); }
-.page button, .link { min-height: 44px; padding: 10px 16px; border-radius: var(--radius-control); font-weight: 600; background: var(--color-brand); color: var(--color-brand-foreground); display: inline-flex; align-items: center; justify-content: center; text-decoration: none; border: 1px solid transparent; cursor: pointer; }
-.page button:hover, .link:hover { background: var(--color-brand-hover); border-color: var(--color-brand-hover); }
-.page button:disabled { opacity: .55; cursor: wait; }
-.page button:focus-visible, .page input:focus-visible, .page select:focus-visible, .page a:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .check { display: flex !important; align-items: center; gap: 12px !important; font-weight: 400 !important; }
 .check input { width: 20px; min-height: 20px; accent-color: var(--color-brand-text); }
 .error { padding: 16px; border: 1px solid color-mix(in srgb, var(--color-danger) 28%, transparent); border-radius: var(--radius-control); color: var(--color-danger-soft-foreground); background: var(--color-danger-soft); }
 .notice { padding: 16px; border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface-subtle); color: var(--color-text); overflow-wrap: anywhere; }
-.list { display: grid; gap: 12px; padding: 0; list-style: none; }
-.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-top: 1px solid var(--color-border-subtle); padding-top: 16px; }
-.row > div { min-width: 0; overflow-wrap: anywhere; }
-.row code { font-size: 12px; }
 .secondary { background: var(--color-surface) !important; color: var(--color-text) !important; border: 1px solid var(--color-border-strong) !important; }
 .secondary:hover { background: var(--color-surface-subtle) !important; border-color: var(--color-border-strong) !important; }
-@media (max-width: 760px) { .grid { grid-template-columns: 1fr; } .card { padding: 16px; } .page h1 { font-size: 28px; } .row { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 760px) { .card { padding: 16px; } }

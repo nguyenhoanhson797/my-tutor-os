@@ -205,12 +205,12 @@ export function AgentHomePage() {
 
   if (thread === null || awaitingOnboarding) {
     return (
-      <main className="mx-auto w-full max-w-[var(--layout-content-narrow)]">
+      <div className="mx-auto w-full max-w-[var(--layout-content-narrow)]">
         <div role="status" aria-label={t("Loading…")} className="flex flex-col gap-4">
           <Skeleton className="h-control-lg w-2/3 rounded-control" />
           <Skeleton className="h-12 w-full rounded-card" />
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -233,7 +233,7 @@ export function AgentHomePage() {
   const showStarter = !hasThread && canOnboard && !showFlow;
 
   return (
-    <main
+    <div
       className={`mx-auto flex w-full max-w-[var(--layout-content-narrow)] flex-col gap-5${fillsViewport ? ` ${FILL_PAGE}` : ""}`}
     >
       {history.length > 0 || hasThread ? (
@@ -334,6 +334,6 @@ export function AgentHomePage() {
         onOpen={openConversation}
         onClose={() => setHistoryOpen(false)}
       />
-    </main>
+    </div>
   );
 }

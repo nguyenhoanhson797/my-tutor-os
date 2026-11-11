@@ -61,15 +61,11 @@ export function FilterSidebar({ filters, topics, onChange, onReset, className = 
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-base font-heading text-foreground">{t("Filters")}</h2>
-        <Button
-          type="text"
-          size="sm"
-          disabled={!hasActiveFilters(filters)}
-          onClick={onReset}
-          className="h-7 px-1 text-xs"
-        >
-          {t("Clear filters")}
-        </Button>
+        {hasActiveFilters(filters) ? (
+          <Button type="text" size="sm" onClick={onReset} className="h-7 px-1 text-xs">
+            {t("Clear filters")}
+          </Button>
+        ) : null}
       </div>
 
       <fieldset className="min-w-0 space-y-2 border-0 p-0">

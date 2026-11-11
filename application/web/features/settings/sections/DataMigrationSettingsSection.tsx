@@ -1,11 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Download, FolderInput, RefreshCw } from 'lucide-react'
 import { apiFetch, apiUrl } from '@/lib/api'
 import { useChatWorkspaces } from '@/hooks/useChatWorkspaces'
 import { activeWorkspaceId } from '@/lib/workspace-scope'
+import { SettingsPageHeader } from '@/components/settings/shared'
+import { Select } from '@/shared/ui/antd'
 
 type Feature = {
   feature: string
@@ -55,6 +57,24 @@ const labels: Record<string, [string, string]> = {
   historical_archive: ['Historical archives', '历史归档'],
 }
 
+/**
+ * Shows each path relative to the root the paths share, so the page never prints
+ * the host's drive and home folders. The caller keeps the full path in a tooltip.
+ * Every path keeps at least its last segment, so a lone path still reads.
+ */
+function relativePathView(paths: string[]): (path: string) => string {
+  const segments = (path: string) => path.split(/[\\/]+/).filter(Boolean)
+  const lists = paths.filter(Boolean).map(segments)
+  if (!lists.length) return path => path
+  const limit = Math.min(...lists.map(list => list.length)) - 1
+  let shared = 0
+  while (shared < limit && lists.every(list => list[shared] === lists[0][shared])) shared++
+  return path => {
+    const separator = path.includes('\\') ? '\\' : '/'
+    return segments(path).slice(shared).join(separator)
+  }
+}
+
 async function request<T>(path: string, body?: object): Promise<T> {
   const response = await apiFetch(
     apiUrl(`${endpoint}${path}`),
@@ -72,10 +92,12 @@ async function request<T>(path: string, body?: object): Promise<T> {
 }
 
 export default function DataMigrationSettingsSection() {
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation()
   const zh = i18n.language.startsWith('zh')
   const text = (en: string, cn: string) => (zh ? cn : en)
   const { workspaces } = useChatWorkspaces()
+  const sourceId = useId()
+  const targetId = useId()
   const [source, setSource] = useState(activeWorkspaceId)
   const [target, setTarget] = useState('')
   const [discovery, setDiscovery] = useState<Discovery | null>(null)
@@ -178,21 +200,24 @@ export default function DataMigrationSettingsSection() {
       setBusy(false)
     }
   }
-  const options = (
-    <>
-      <option value="">{text('Default workspace', '默认工作区')}</option>
-      {workspaces
-        .filter(row => !row.archived)
-        .map(row => (
-          <option key={row.workspace_id} value={row.workspace_id}>
-            {row.display_name}
-          </option>
-        ))}
-    </>
+  const shownPath = useMemo(
+    () =>
+      relativePathView([
+        ...(discovery?.features.map(row => row.path) ?? []),
+        ...(discovery?.historical.map(row => row.path) ?? []),
+        ...operations.flatMap(row => (row.recovery_path ? [row.recovery_path] : [])),
+      ]),
+    [discovery, operations]
   )
+  const workspaceOptions = [
+    { value: '', label: text('Default workspace', '默认工作区') },
+    ...workspaces
+      .filter(row => !row.archived)
+      .map(row => ({ value: row.workspace_id, label: row.display_name })),
+  ]
   return (
     <section className="space-y-5">
-      <h2 className="text-lg font-strong">{text('Data migration', '数据迁移')}</h2>
+      <SettingsPageHeader title={t('Data migration')} />
       <p className="text-sm leading-relaxed text-muted-foreground">
         {text(
           'Discover stored learning data, move it with its related conversations, or download an archive. Verified recovery copies are retained after migration.',
@@ -215,25 +240,25 @@ export default function DataMigrationSettingsSection() {
       ) : null}
       <fieldset disabled={busy} className="space-y-4 disabled:opacity-60">
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="space-y-2 text-sm">
-            <span>{text('Source workspace', '来源工作区')}</span>
-            <select
+          <label htmlFor={sourceId} className="space-y-2 text-sm">
+            <span>{t('Source workspace')}</span>
+            <Select
+              id={sourceId}
               value={source}
-              onChange={event => setSource(event.target.value)}
-              className="w-full rounded-control border border-border bg-canvas p-2"
-            >
-              {options}
-            </select>
+              onChange={value => setSource(String(value))}
+              className="w-full"
+              options={workspaceOptions}
+            />
           </label>
-          <label className="space-y-2 text-sm">
-            <span>{text('Destination workspace', '目标工作区')}</span>
-            <select
+          <label htmlFor={targetId} className="space-y-2 text-sm">
+            <span>{t('Destination workspace')}</span>
+            <Select
+              id={targetId}
               value={target}
-              onChange={event => setTarget(event.target.value)}
-              className="w-full rounded-control border border-border bg-canvas p-2"
-            >
-              {options}
-            </select>
+              onChange={value => setTarget(String(value))}
+              className="w-full"
+              options={workspaceOptions}
+            />
           </label>
         </div>
         <div className="divide-y divide-border rounded-card border border-border">
@@ -266,8 +291,11 @@ export default function DataMigrationSettingsSection() {
                     {row.files} {text('files', '个文件')} · {(row.bytes / 1024 / 1024).toFixed(1)}{' '}
                     MB
                   </span>
-                  <span className="mt-1 block break-all text-size-micro text-muted-foreground">
-                    {row.error || row.path}
+                  <span
+                    className="mt-1 block break-all text-size-micro text-muted-foreground"
+                    title={row.error ? undefined : row.path}
+                  >
+                    {row.error || shownPath(row.path)}
                   </span>
                 </span>
               </label>
@@ -286,8 +314,8 @@ export default function DataMigrationSettingsSection() {
               )}
             </p>
             {discovery.historical.map(row => (
-              <p key={row.path} className="break-all text-xs">
-                {row.path}
+              <p key={row.path} className="break-all text-xs" title={row.path}>
+                {shownPath(row.path)}
               </p>
             ))}
             <label className="mt-3 flex items-center gap-2">
@@ -325,7 +353,7 @@ export default function DataMigrationSettingsSection() {
               {text('files', '个文件')} · {(preview.bytes / 1024 / 1024).toFixed(1)} MB
             </p>
             <p className="text-sm">
-              {text('Included features', '包含功能')}: {preview.features.map(label).join('、')}
+              {t('Included features')}: {preview.features.map(label).join('、')}
             </p>
             {preview.dependencies.length ? (
               <p className="text-xs text-muted-foreground">
@@ -367,7 +395,7 @@ export default function DataMigrationSettingsSection() {
       ) : null}
       {operations.length ? (
         <div className="space-y-3">
-          <h3 className="text-sm font-label">{text('Recent operations', '最近操作')}</h3>
+          <h3 className="text-sm font-label">{t('Recent operations')}</h3>
           {operations.slice(0, 10).map(row => (
             <div
               key={row.id}
@@ -396,8 +424,8 @@ export default function DataMigrationSettingsSection() {
                 </button>
               ) : null}
               {row.recovery_path ? (
-                <p className="break-all text-muted-foreground">
-                  {text('Recovery copy', '恢复副本')}: {row.recovery_path}
+                <p className="break-all text-muted-foreground" title={row.recovery_path}>
+                  {t('Recovery copy')}: {shownPath(row.recovery_path)}
                 </p>
               ) : null}
             </div>

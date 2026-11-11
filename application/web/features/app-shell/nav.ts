@@ -1,12 +1,16 @@
-import type { UiContextMode, UiContextView } from "@/shared/contracts/ui-context";
+import {
+  canAuthor,
+  type UiContextMode,
+  type UiContextView,
+} from "@/shared/contracts/ui-context";
 
 /**
  * The shell navigation, compiled from `ui/context` — never from role names.
  *
  * Three top-level destinations: Learn, Marketplace and Account.
- *  - Learn holds the compiled Learn sections, and the compiled Create sections
- *    as a "Teaching" group (authoring is an edit mode of what you teach, not a
- *    place of its own).
+ *  - Learn holds the compiled Learn sections. Authoring is an edit mode of the
+ *    courses and paths you own, not a place of its own: the compiled Create
+ *    mode only switches the Create and Edit buttons on (`canAuthor`).
  *  - Marketplace is the compiled Discover mode.
  *  - Account is the user's menu: notifications, settings, workspaces, language,
  *    the operator entry and sign-out.
@@ -35,8 +39,8 @@ export interface ShellNav {
   activeTab: NavTabKey;
   /** Learn's destinations: the compiled Learn sections, Today first. */
   learn: NavLink[];
-  /** Authored courses and paths: the compiled Create sections. */
-  teaching: NavLink[];
+  /** True when the server compiled the Create mode: Create and Edit buttons may show. */
+  canAuthor: boolean;
   /** Operator entry for the account menu; present only when compiled. */
   operate: NavLink | null;
   workspaces: NavWorkspace[];
@@ -46,7 +50,36 @@ export interface ShellNav {
 
 /** Route prefixes per top-level destination — navigation state, not capability derivation. */
 const MARKETPLACE_ROUTES = ["/discover", "/courses", "/creators", "/paths", "/search"];
-const ACCOUNT_ROUTES = ["/settings", "/account", "/notifications", "/workspaces", "/operator", "/platform-admin"];
+const ACCOUNT_ROUTES = [
+  "/settings",
+  "/account",
+  "/notifications",
+  "/workspaces",
+  "/course-packages",
+  "/operator",
+  "/platform-admin",
+];
+
+/**
+ * Pages that belong to a compiled section without being one themselves: the
+ * planner, goals and plans are today's agenda, so Today marks them, and the
+ * path and course editors are the edit mode of My Paths and My Courses.
+ * Longer prefixes come first: the first match wins.
+ */
+const SECTION_ALIASES: Record<string, string> = {
+  "/learn/planner": "/learn/today",
+  "/goals": "/learn/today",
+  "/plans": "/learn/today",
+  "/create/paths": "/learn/paths",
+  "/create": "/learn/courses",
+};
+
+function resolveAlias(pathname: string | null): string | null {
+  if (!pathname) return pathname;
+  const path = routePath(pathname);
+  const alias = Object.keys(SECTION_ALIASES).find(prefix => underRoute(path, [prefix]));
+  return alias ? SECTION_ALIASES[alias] : pathname;
+}
 
 function routePath(pathname: string): string {
   return pathname.split("?")[0].split("#")[0];
@@ -86,7 +119,7 @@ export function navFromContext(context: UiContextView, pathname: string | null):
     tabs,
     activeTab: activeTabFor(pathname),
     learn,
-    teaching: links(mode("create")),
+    canAuthor: canAuthor(context),
     operate,
     workspaces: context.memberships.map(member => ({
       tenantId: member.tenant_id,
@@ -107,7 +140,7 @@ export function anonymousNav(): ShellNav {
     tabs: [{ key: "marketplace", href: "/discover" }],
     activeTab: "marketplace",
     learn: [],
-    teaching: [],
+    canAuthor: false,
     operate: null,
     workspaces: [],
     anonymous: true,
@@ -123,13 +156,14 @@ export function isNavActive(pathname: string | null, href: string): boolean {
 }
 
 /**
- * The one link that marks the current page: the longest matching href, so that
- * `/create/paths` marks Paths and not Studio (`/create`).
+ * The one link that marks the current page: the longest matching href, after the
+ * edit-mode aliases, so that `/create/paths/<id>` marks My Paths.
  */
 export function activeLinkKey(pathname: string | null, candidates: NavLink[]): string | null {
+  const effective = resolveAlias(pathname);
   let best: NavLink | null = null;
   for (const link of candidates) {
-    if (!isNavActive(pathname, link.href)) continue;
+    if (!isNavActive(effective, link.href)) continue;
     if (!best || routePath(link.href).length > routePath(best.href).length) best = link;
   }
   return best?.key ?? null;

@@ -2,61 +2,82 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { activeLinkKey, type NavLink, type ShellNav } from "./nav";
+import { activeLinkKey, type ShellNav } from "./nav";
+import { sectionIcon } from "./navIcons";
 
+// One element serves every width. Mobile (under md): items share the row, the icon sits above
+// the label. Tablet (md): a tab row, icon beside the label. Large (lg): a left column.
 const ITEM_BASE =
-  "inline-flex h-control-sm shrink-0 items-center rounded-nav px-3 text-sm transition-colors focus-visible:outline focus-visible:outline-2";
+  "flex min-w-16 flex-1 flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-nav px-1 text-xs transition-colors focus-visible:outline focus-visible:outline-2 " +
+  "md:h-control-sm md:min-w-0 md:flex-none md:flex-row md:gap-2 md:px-3 md:text-sm " +
+  "lg:h-control lg:w-full lg:justify-start lg:gap-3";
 const ITEM_ACTIVE = `${ITEM_BASE} bg-brand-soft font-strong text-brand-soft-foreground`;
 const ITEM_IDLE = `${ITEM_BASE} font-label text-muted-foreground hover:bg-muted hover:text-foreground`;
 
-/** Whether the shell shows the second row: only Learn has one, and only with places to go. */
+/** Whether the shell shows Learn's section menu: only Learn has one, and only with places to go. */
 export function hasSubNav(nav: ShellNav): boolean {
-  return nav.activeTab === "learn" && nav.learn.length + nav.teaching.length > 1;
-}
-
-function LinkRow({ links, activeKey }: { links: NavLink[]; activeKey: string | null }) {
-  return (
-    <>
-      {links.map(link => (
-        <Link
-          key={link.key}
-          href={link.href}
-          aria-current={link.key === activeKey ? "page" : undefined}
-          className={link.key === activeKey ? ITEM_ACTIVE : ITEM_IDLE}
-        >
-          {link.label}
-        </Link>
-      ))}
-    </>
-  );
+  return nav.activeTab === "learn" && nav.learn.length > 1;
 }
 
 /**
- * Learn's second row: what you are learning, then the Teaching group (the
- * courses and paths you author, opened in edit mode). Scrolls sideways on a
- * narrow screen instead of wrapping.
+ * Learn's sections, one `<nav>` for every width: a left column from 1024px, a tab
+ * row on tablet, and an icon-above-label row on mobile. The row scrolls sideways
+ * instead of wrapping. Authoring has no entry here: it is an edit mode inside
+ * My Courses and My Paths.
  */
 export function SubNav({ nav }: { nav: ShellNav }) {
   const { t } = useTranslation();
   const pathname = usePathname();
-  const activeKey = activeLinkKey(pathname, [...nav.learn, ...nav.teaching]);
+  const activeKey = activeLinkKey(pathname, nav.learn);
+  const navRef = useRef<HTMLElement>(null);
+  const [hasMore, setHasMore] = useState(false);
+
+  // A scrollable row gives no hint on touch screens, so fade the end while
+  // items are still out of view. The left column never scrolls sideways.
+  useEffect(() => {
+    const el = navRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const update = () => setHasMore(el.scrollWidth - el.clientWidth - el.scrollLeft > 1);
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    el.addEventListener("scroll", update, { passive: true });
+    return () => {
+      observer.disconnect();
+      el.removeEventListener("scroll", update);
+    };
+  }, []);
+
   return (
-    <nav
-      aria-label={t("Section navigation")}
-      className="flex h-[var(--layout-subnav-height)] shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-card px-3 sm:px-page"
-    >
-      <LinkRow links={nav.learn} activeKey={activeKey} />
-      {nav.teaching.length > 0 ? (
-        <>
-          <span aria-hidden className="mx-2 h-5 w-px shrink-0 bg-border" />
-          <span className="shrink-0 px-1 text-xs font-strong uppercase tracking-wide text-muted-foreground">
-            {t("Teaching")}
-          </span>
-          <LinkRow links={nav.teaching} activeKey={activeKey} />
-        </>
+    <div className="relative shrink-0 lg:flex lg:w-sidebar-width lg:min-h-0">
+      <nav
+        ref={navRef}
+        aria-label={t("Section navigation")}
+        className="flex h-subnav-height-mobile w-full items-stretch gap-1 overflow-x-auto border-b border-border bg-card px-3 py-1 md:h-subnav-height md:items-center md:px-page md:py-0 lg:h-auto lg:flex-col lg:items-stretch lg:overflow-y-auto lg:overflow-x-hidden lg:border-b-0 lg:border-r lg:px-3 lg:py-4"
+      >
+        {nav.learn.map(link => {
+          const Icon = sectionIcon(link.key);
+          return (
+            <Link
+              key={link.key}
+              href={link.href}
+              aria-current={link.key === activeKey ? "page" : undefined}
+              className={link.key === activeKey ? ITEM_ACTIVE : ITEM_IDLE}
+            >
+              <Icon size={18} className="shrink-0" aria-hidden />
+              <span>{t(link.label)}</span>
+            </Link>
+          );
+        })}
+      </nav>
+      {hasMore ? (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-card to-transparent lg:hidden"
+        />
       ) : null}
-    </nav>
+    </div>
   );
 }

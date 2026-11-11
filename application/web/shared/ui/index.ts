@@ -33,9 +33,10 @@ export type {
   SurfaceProps,
   TextProps,
 } from "./layout";
-export { CardGrid, PageHeader, Rail, SectionHeader, SettingsRow, SettingsSection } from "./patterns";
+export { CardGrid, PageContainer, PageHeader, Rail, SectionHeader, SettingsRow, SettingsSection } from "./patterns";
 export type {
   CardGridProps,
+  PageContainerProps,
   PageHeaderProps,
   SectionHeaderProps,
   SettingsRowProps,

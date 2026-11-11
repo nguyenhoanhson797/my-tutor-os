@@ -122,6 +122,15 @@ export const COMPONENT_REGISTRY: Record<string, ComponentContract> = {
     a11y: "role=img with a course-cover label.",
     status: "stable",
   },
+  PageContainer: {
+    id: "PageContainer",
+    category: "pattern",
+    version: 1,
+    description: "Product page frame: the content-narrow width inside the shell's padding, with a reading-width form variant that keeps the same left edge.",
+    variants: ["full", "form"],
+    tokens: ["layout.content-narrow", "dimension.reading"],
+    status: "stable",
+  },
   PageHeader: {
     id: "PageHeader",
     category: "pattern",

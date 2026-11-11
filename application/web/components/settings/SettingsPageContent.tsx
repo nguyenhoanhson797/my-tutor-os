@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
+import { EmptyState } from "@/shared/ui";
 import { useSettings } from "@/features/settings/store/SettingsStore";
 import { useSettingsAccess } from "@/features/settings/navigation/SettingsAccessProvider";
 import {
@@ -34,11 +35,6 @@ const Appearance = dynamic(
 );
 const Network = dynamic(
   () => import("@/features/settings/sections/NetworkSettingsSection"),
-  {
-    loading,
-  },
-);
-const Workspace = dynamic(
   {
     loading,
   },
@@ -230,17 +226,45 @@ export default function SettingsPageContent({ section }: { section: string }) {
   }, [key, section, router]);
   if (!access.resolved) return loading();
   if (settingsLoading) return loading();
-  if (!page)
-    return (
-      <div className="space-y-4">
-        <h1 className="text-xl font-strong">
-          {t("This settings page is unavailable.")}
-        </h1>
-        <Link href="/settings/general" className="text-sm underline">
-          {t("Back to settings")}
-        </Link>
-      </div>
+  if (!page) {
+    // Learner-only and guardian-only pages are hidden by account type, so say who
+    // the page is for and where to go instead of a bare "unavailable".
+    const general = (
+      <Link
+        href="/settings/general"
+        className="text-size-compact underline underline-offset-4"
+      >
+        {t("Go to General")}
+      </Link>
     );
+    if (key === "learner-profile")
+      return (
+        <EmptyState
+          title={t("This page is for learner accounts.")}
+          action={general}
+        />
+      );
+    if (key === "guardian")
+      return (
+        <EmptyState
+          title={t("This page is for guardian accounts.")}
+          action={general}
+        />
+      );
+    return (
+      <EmptyState
+        title={t("This settings page is unavailable.")}
+        action={
+          <Link
+            href="/settings/general"
+            className="text-size-compact underline underline-offset-4"
+          >
+            {t("Back to settings")}
+          </Link>
+        }
+      />
+    );
+  }
   const Component = PAGES[key];
   const kind = AGENTS[key as keyof typeof AGENTS];
   return (

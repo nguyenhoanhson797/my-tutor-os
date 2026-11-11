@@ -345,7 +345,8 @@ describe("Discover home", () => {
   it("does not offer Reset filters when nothing is filtered", async () => {
     serve({ items: [], next_cursor: null });
     render(<MarketDiscover />);
-    expect(await screen.findByText("No courses match these filters.")).toBeInTheDocument();
+    // An empty catalog with nothing filtered gets its own page-level empty state.
+    expect(await screen.findByText("No courses are available yet.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reset filters" })).toBeNull();
   });
 

@@ -127,6 +127,19 @@ describe("BlockCanvas", () => {
     ]);
   });
 
+  it("offers Add module when the course has no modules", () => {
+    const { draft } = renderWorkspace(<BlockCanvas />, { content: contentOf([]), lessonId: null });
+    expect(screen.getByText("Start your outline")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add module" }));
+    expect(draft.dispatch).toHaveBeenLastCalledWith([
+      expect.objectContaining({
+        op: "add_module",
+        index: 0,
+        module: expect.objectContaining({ title: "Module 1" }),
+      }),
+    ]);
+  });
+
   it("keeps both rails and exposes drawer buttons under 1280px", () => {
     const content = fixture();
     renderWorkspace(

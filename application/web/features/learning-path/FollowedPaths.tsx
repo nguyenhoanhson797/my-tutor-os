@@ -3,12 +3,18 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Button, Card, Progress, Skeleton } from "@/shared/ui/antd";
+import { Badge } from "@/shared/ui";
 import { useTranslation } from "react-i18next";
 
 import { pathPath } from "@/features/market/links";
 import type { ListingView, PageResult, PathProgress, PathSummary } from "@/features/market/types";
 import { PlatformApiError, loadSession, platformFetch } from "@/features/platform/api";
 import { signInHref } from "@/features/platform/shell/routes";
+import { EditLink } from "@/features/studio/EditLink";
+import { pathEditHref } from "@/features/studio/links";
+import { livePathListing } from "@/features/studio/paths/api";
+import { visibilityLabel } from "@/features/studio/paths/CreatePathDialog";
+import { useAuthoredPaths } from "@/features/studio/paths/useAuthoredPaths";
 
 interface FollowedPathEntry {
   path: PathSummary;
@@ -27,9 +33,12 @@ const PAGE_SIZE = 25;
  * `GET /catalog/listings?kind=path` (signed-in callers get `path_id`); a path
  * without a listing row stays unlinked instead of pointing at a guessed URL.
  * A path with no courses shows no percentage at all — there is nothing measured.
+ * For an author the same list also carries the paths they created, each with an
+ * Edit link: editing is a mode of the path, not a separate place.
  */
-export function FollowedPaths() {
+export function FollowedPaths({ authoring = false }: { authoring?: boolean }) {
   const { t } = useTranslation();
+  const authored = useAuthoredPaths(authoring);
   const [sessionStatus, setSessionStatus] = useState<SessionStatus>("loading");
   const [status, setStatus] = useState<PanelStatus>("loading");
   const [entries, setEntries] = useState<FollowedPathEntry[]>([]);
@@ -124,10 +133,17 @@ export function FollowedPaths() {
     [t],
   );
 
-  const hasEntries = entries.length > 0;
+  const editableIds = new Set(authored.paths.map(path => path.id));
+  const followedIds = new Set(entries.map(entry => entry.path.id));
+  const createdOnly = authored.paths.filter(path => !followedIds.has(path.id));
+  const hasRows = entries.length > 0 || createdOnly.length > 0;
   // Nothing is announced until the session and the first answer are known, so a
   // settled panel (header, rows) is only ever rendered with real data behind it.
-  const initialLoading = sessionStatus === "loading" || (sessionStatus === "signed-in" && status === "loading");
+  const initialLoading =
+    sessionStatus === "loading" ||
+    (sessionStatus === "signed-in" &&
+      (status === "loading" ||
+        (status === "ready" && !hasRows && authored.status === "loading")));
 
   return (
     <Card
@@ -138,7 +154,7 @@ export function FollowedPaths() {
       {!initialLoading ? (
         <div className="mb-4 flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-base font-strong text-foreground">
-            {t("Paths you follow")}
+            {authoring ? t("Your paths") : t("Paths you follow")}
           </h2>
         </div>
       ) : null}
@@ -169,7 +185,13 @@ export function FollowedPaths() {
         </p>
       ) : null}
 
-      {sessionStatus === "signed-in" && status === "ready" && !hasEntries ? (
+      {sessionStatus === "signed-in" && status === "ready" && authored.status === "error" ? (
+        <p role="alert" className="mb-3 text-sm text-destructive">
+          {t("Your paths could not be loaded.")}
+        </p>
+      ) : null}
+
+      {sessionStatus === "signed-in" && status === "ready" && !hasRows && authored.status !== "loading" ? (
         <div className="flex flex-wrap items-center gap-3 rounded-control border border-dashed border-border px-4 py-3 text-sm">
           <span className="text-muted-foreground">
             {t("You are not following any learning paths yet.")}
@@ -183,7 +205,7 @@ export function FollowedPaths() {
         </div>
       ) : null}
 
-      {sessionStatus === "signed-in" && status === "ready" && hasEntries ? (
+      {sessionStatus === "signed-in" && status === "ready" && hasRows ? (
         <>
           <ul className="space-y-4">
             {entries.map(entry => {
@@ -201,12 +223,17 @@ export function FollowedPaths() {
                         entry.path.title
                       )}
                     </h3>
-                    <span className="text-xs text-muted-foreground">
-                      {t("{{done}} of {{total}} courses", {
-                        done: entry.progress.courses_done,
-                        total: entry.progress.courses_total,
-                      })}
-                    </span>
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs text-muted-foreground">
+                        {t("{{done}} of {{total}} courses", {
+                          done: entry.progress.courses_done,
+                          total: entry.progress.courses_total,
+                        })}
+                      </span>
+                      {editableIds.has(entry.path.id) ? (
+                        <EditLink href={pathEditHref(entry.path.id)} title={entry.path.title} />
+                      ) : null}
+                    </div>
                   </div>
                   {entry.progress.courses_total > 0 ? (
                     <>
@@ -218,6 +245,31 @@ export function FollowedPaths() {
                   ) : null}
                   {entry.path.description ? (
                     <p className="text-xs text-muted-foreground">{entry.path.description}</p>
+                  ) : null}
+                </li>
+              );
+            })}
+            {createdOnly.map(path => {
+              const listed = livePathListing(authored.listings, path.id) !== null;
+              return (
+                <li key={"created-" + path.id} className="space-y-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h3 className="text-sm font-strong text-foreground">{path.title}</h3>
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs text-muted-foreground">
+                        {path.item_count === 1
+                          ? t("1 course")
+                          : t("{{count}} courses", { count: path.item_count })}
+                      </span>
+                      <EditLink href={pathEditHref(path.id)} title={path.title} />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge tone="neutral">{visibilityLabel(path.visibility, t)}</Badge>
+                    {listed ? <Badge tone="info">{t("Listed")}</Badge> : null}
+                  </div>
+                  {path.description ? (
+                    <p className="text-xs text-muted-foreground">{path.description}</p>
                   ) : null}
                 </li>
               );

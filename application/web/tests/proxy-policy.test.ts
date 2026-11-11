@@ -291,6 +291,14 @@ test("path listing pages are served anonymously and in product-only mode", () =>
   }
 });
 
+// Named failure: these upstream pages render outside the product shell (the admin user list
+// shows a false "No users yet"), so a product deployment must keep returning 404 for them.
+test("the upstream admin users page and the handoff page are not served in product-only mode", () => {
+  for (const page of ["/admin", "/admin/users", "/handoff"]) {
+    assert.equal(isProductOnlyAllowed(page), false, `product-only: ${page}`);
+  }
+});
+
 test("upstream pages hidden by spec C2 return 404 in product-only mode", () => {
   const upstream = [
     "/partners", "/co-writer", "/knowledge-bases", "/memory", "/space",

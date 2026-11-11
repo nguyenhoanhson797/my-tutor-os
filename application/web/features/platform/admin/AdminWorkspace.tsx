@@ -1,12 +1,17 @@
 'use client'
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { loadSession, platformFetch } from '../api'
 import type { CourseRelease, PageResult } from '../contracts'
 import { LessonBlocks } from '../blocks/LessonBlocks'
 import type { Audit, Listing, Report } from '../catalog/types'
-import styles from '../catalog/catalog.module.css'
+import { Button, Card, CardGrid, Field, InlineAlert, PageContainer, PageHeader } from '@/shared/ui'
+import { Input, Select } from '@/shared/ui/antd'
+
+const LISTING_STATES = ['pending', 'appealed', 'approved', 'suspended', 'rejected'].map(value => ({ value, label: value }))
 
 export function AdminWorkspace() {
+  const { t } = useTranslation()
   const [access, setAccess] = useState(false)
   const [listings, setListings] = useState<Listing[]>([])
   const [reports, setReports] = useState<Report[]>([])
@@ -34,18 +39,81 @@ export function AdminWorkspace() {
     void loadSession().then(() => platformFetch<{ operator: boolean }>('/platform-admin/access')).then(result => { if (active) { setAccess(result.operator); setStatus('') } }).catch(error => { if (active) setStatus(error instanceof Error ? error.message : 'Operator access unavailable.') })
     return () => { active = false }
   }, [])
-  return <main className={styles.workspace}><header className={styles.header}><p className={styles.eyebrow}>Operator controls</p><h1>Platform administration</h1><p>Review immutable releases, resolve reports, and inspect moderation history.</p><p className={styles.meta}>Requires explicit platform operator bootstrap, not an organization admin role. Commerce is unavailable.</p></header>
-    {status && <p className={styles.notice} role="status">{status}</p>}
-    {access && <><form className={styles.toolbar} onSubmit={event => { event.preventDefault(); void act(() => refresh()) }}><label>Listing state<select value={state} onChange={event => setState(event.target.value)}>{['pending','appealed','approved','suspended','rejected'].map(value => <option key={value}>{value}</option>)}</select></label><button disabled={busy}>Load moderation queue</button></form>
-      <label>Decision explanation<textarea maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} placeholder="Required for every moderation action" /></label>
-      <section className={styles.grid} aria-label="Listing queue">{listings.map(item => <article key={item.id} className={styles.card}><p className={styles.meta}>{item.state} · {item.category} · {item.language}</p><h2>{item.title}</h2><p>{item.description}</p><p className={styles.meta}>Release: {item.release_id}</p><div className={styles.actions}><button disabled={busy} onClick={() => void act(async () => { const result = await platformFetch<{ release: CourseRelease }>(`/platform-admin/listings/${item.id}/preview`); setPreview(result.release) })}>Review release content</button>{(['pending','appealed'].includes(item.state) ? ['approve','reject'] : item.state === 'approved' ? ['suspend'] : []).map(decision => <button key={decision} disabled={busy || !reason.trim()} onClick={() => void act(async () => { await platformFetch(`/platform-admin/listings/${item.id}/decision`, { method: 'POST', body: { decision, reason } }); await refresh(); setStatus('Decision recorded.') })}>{decision}</button>)}</div></article>)}</section>
-      {preview && <section className={styles.section}><h2>{preview.title}: moderation preview</h2><p>Protected answers and instructor blocks are excluded. Private assets require their separate source permissions.</p><button onClick={() => setPreview(null)}>Close content review</button>{preview.modules.map(module => <section key={module.id}><h3>{module.title}</h3>{module.lessons.map(lesson => <details key={lesson.id}><summary>{lesson.title}</summary><LessonBlocks blocks={lesson.blocks} mode="preview" /></details>)}</section>)}</section>}
-      {cursor && <button disabled={busy} onClick={() => void act(() => refresh(cursor))}>Load more listings</button>}
-      <section className={styles.section}><h2>Open reports</h2><p className={styles.meta}>Up to 25 open reports. Takedown disables public listing access immediately, without deleting the release.</p>{reports.map(report => <article key={report.id} className={styles.card}><h3>{report.reason}</h3><p>{report.description}</p><p className={styles.meta}>Listing: {report.listing_id}</p><div className={styles.actions}>{['dismiss','takedown'].map(decision => <button disabled={busy || !reason.trim()} key={decision} onClick={() => void act(async () => { await platformFetch(`/platform-admin/reports/${report.id}/decision`, { method: 'POST', body: { decision, reason } }); await refresh(); setStatus('Report resolved.') })}>{decision}</button>)}</div></article>)}</section>
-      <section className={styles.section}><h2>Moderation audit</h2><p className={styles.meta}>Up to 25 durable audit events. No private learning notes or memory.</p>{audit.map(event => <article key={event.id} className={styles.card}><p>{event.action}: {event.previous_state} → {event.new_state}</p><p>{event.reason}</p><p className={styles.meta}>{new Date(event.created_at).toLocaleString()} · Listing {event.listing_id}</p></article>)}</section>
-    </>}
-    <OrganizationReport />
-  </main>
+  return (
+    <PageContainer className="space-y-6">
+      <PageHeader
+        eyebrow={t('Operator controls')}
+        title={t('Platform administration')}
+        description={<>
+          <span className="block">Review immutable releases, resolve reports, and inspect moderation history.</span>
+          <span className="mt-1 block text-sm text-muted-foreground">Requires explicit platform operator bootstrap, not an organization admin role. Commerce is unavailable.</span>
+        </>}
+      />
+      {status && <InlineAlert tone="info">{status}</InlineAlert>}
+      {access && <>
+        <form className="flex flex-wrap items-end gap-3" onSubmit={event => { event.preventDefault(); void act(() => refresh()) }}>
+          <Field label="Listing state" className="min-w-64">
+            <Select value={state} onChange={(value: string) => setState(value)} options={LISTING_STATES} className="w-full" />
+          </Field>
+          <Button htmlType="submit" disabled={busy}>Load moderation queue</Button>
+        </form>
+        <Field label="Decision explanation" className="w-full">
+          <Input.TextArea maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} placeholder={t('Required for every moderation action')} />
+        </Field>
+        <section aria-label={t('Listing queue')}>
+          <CardGrid columns={3}>
+            {listings.map(item => (
+              <Card key={item.id} className="space-y-2 p-panel">
+                <p className="text-sm text-muted-foreground">{item.state} · {item.category} · {item.language}</p>
+                <h2 className="text-lg font-heading text-foreground">{item.title}</h2>
+                <p className="break-words text-sm leading-6">{item.description}</p>
+                <p className="text-sm text-muted-foreground">Release: {item.release_id}</p>
+                <div className="flex flex-wrap gap-2 pt-2">
+                  <Button variant="secondary" size="sm" disabled={busy} onClick={() => void act(async () => { const result = await platformFetch<{ release: CourseRelease }>(`/platform-admin/listings/${item.id}/preview`); setPreview(result.release) })}>Review release content</Button>
+                  {(['pending','appealed'].includes(item.state) ? ['approve','reject'] : item.state === 'approved' ? ['suspend'] : []).map(decision => (
+                    <Button key={decision} variant="secondary" size="sm" disabled={busy || !reason.trim()} onClick={() => void act(async () => { await platformFetch(`/platform-admin/listings/${item.id}/decision`, { method: 'POST', body: { decision, reason } }); await refresh(); setStatus('Decision recorded.') })}>{decision}</Button>
+                  ))}
+                </div>
+              </Card>
+            ))}
+          </CardGrid>
+        </section>
+        {preview && <section className="space-y-4 border-t border-border pt-6">
+          <h2 className="text-xl font-heading text-foreground">{preview.title}: moderation preview</h2>
+          <p>Protected answers and instructor blocks are excluded. Private assets require their separate source permissions.</p>
+          <Button variant="secondary" onClick={() => setPreview(null)}>Close content review</Button>
+          {preview.modules.map(module => <section key={module.id}><h3>{module.title}</h3>{module.lessons.map(lesson => <details key={lesson.id}><summary>{lesson.title}</summary><LessonBlocks blocks={lesson.blocks} mode="preview" /></details>)}</section>)}
+        </section>}
+        {cursor && <Button variant="secondary" disabled={busy} onClick={() => void act(() => refresh(cursor))}>Load more listings</Button>}
+        <section className="space-y-4 border-t border-border pt-6">
+          <h2 className="text-xl font-heading text-foreground">Open reports</h2>
+          <p className="text-sm text-muted-foreground">Up to 25 open reports. Takedown disables public listing access immediately, without deleting the release.</p>
+          {reports.map(report => (
+            <Card key={report.id} className="space-y-2 p-panel">
+              <h3 className="font-heading text-foreground">{report.reason}</h3>
+              <p className="break-words">{report.description}</p>
+              <p className="text-sm text-muted-foreground">Listing: {report.listing_id}</p>
+              <div className="flex flex-wrap gap-2 pt-2">
+                {['dismiss','takedown'].map(decision => <Button key={decision} variant="secondary" size="sm" disabled={busy || !reason.trim()} onClick={() => void act(async () => { await platformFetch(`/platform-admin/reports/${report.id}/decision`, { method: 'POST', body: { decision, reason } }); await refresh(); setStatus('Report resolved.') })}>{decision}</Button>)}
+              </div>
+            </Card>
+          ))}
+        </section>
+        <section className="space-y-4 border-t border-border pt-6">
+          <h2 className="text-xl font-heading text-foreground">Moderation audit</h2>
+          <p className="text-sm text-muted-foreground">Up to 25 durable audit events. No private learning notes or memory.</p>
+          {audit.map(event => (
+            <Card key={event.id} className="space-y-1 p-panel">
+              <p>{event.action}: {event.previous_state} → {event.new_state}</p>
+              <p>{event.reason}</p>
+              <p className="text-sm text-muted-foreground">{new Date(event.created_at).toLocaleString()} · Listing {event.listing_id}</p>
+            </Card>
+          ))}
+        </section>
+      </>}
+      <OrganizationReport />
+    </PageContainer>
+  )
 }
 
 function OrganizationReport() {
@@ -58,5 +126,17 @@ function OrganizationReport() {
       setReport(await platformFetch(`/organizations/${session.tenant.id}/reporting`)); setStatus('')
     } catch (error) { setStatus(error instanceof Error ? error.message : 'Report unavailable.') }
   }
-  return <section className={styles.section}><h2>Organization overview</h2><p>Active organization owners and admins can view aggregate enrollment totals for their current workspace. Personal learning records, notes, reflections, and memory are excluded.</p><button onClick={() => void load()}>Load organization aggregates</button>{status && <p role="status">{status}</p>}{report && <dl><dt>Enrollments</dt><dd>{report.enrollments}</dd><dt>Completed</dt><dd>{report.completed_enrollments}</dd><dt>Average progress</dt><dd>{report.average_progress_percent}%</dd></dl>}</section>
+  return (
+    <section className="space-y-4 border-t border-border pt-6">
+      <h2 className="text-xl font-heading text-foreground">Organization overview</h2>
+      <p>Active organization owners and admins can view aggregate enrollment totals for their current workspace. Personal learning records, notes, reflections, and memory are excluded.</p>
+      <Button variant="secondary" onClick={() => void load()}>Load organization aggregates</Button>
+      {status && <InlineAlert tone="info">{status}</InlineAlert>}
+      {report && <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
+        <dt className="text-muted-foreground">Enrollments</dt><dd>{report.enrollments}</dd>
+        <dt className="text-muted-foreground">Completed</dt><dd>{report.completed_enrollments}</dd>
+        <dt className="text-muted-foreground">Average progress</dt><dd>{report.average_progress_percent}%</dd>
+      </dl>}
+    </section>
+  )
 }

@@ -5,7 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { loadSession, platformFetch } from "@/features/platform/api";
-import { BrandLogo } from "@/shared/ui";
+import { BrandLogo, Button, Field } from "@/shared/ui";
+import { Input } from "@/shared/ui/antd";
 import type { SessionView } from "@/features/platform/contracts";
 import { usePlatformSession } from "./SessionProvider";
 import { TurnstileWidget } from "./TurnstileWidget";
@@ -155,36 +156,28 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
                 "You can sign in now and verify your email later. Publishing, inviting learners, uploading files and accepting invitations need a verified email.",
               )}
             </p>
-            <Link
-              className={styles.primary}
+            <Button
+              type="primary"
+              block
               href={nextParam ? `/signin?next=${encodeURIComponent(safeReturnPath(nextParam))}` : "/signin"}
             >
               {t("Sign in")}
-            </Link>
+            </Button>
           </div>
         ) : (
           <form className={styles.form} onSubmit={event => void submit(event)} aria-busy={busy}>
             {signup && !recovery ? (
-              <label className={styles.field}>
-                {t("Display name")}
-                <input
-                  name="display_name"
-                  autoComplete="name"
-                  required
-                  maxLength={120}
-                  disabled={busy}
-                />
-              </label>
+              <Field label={t("Display name")}>
+                <Input name="display_name" autoComplete="name" required maxLength={120} disabled={busy} />
+              </Field>
             ) : null}
             {reset ? (
-              <label className={styles.field}>
-                {t("Recovery token")}
-                <input name="token" autoComplete="off" required disabled={busy} />
-              </label>
+              <Field label={t("Recovery token")}>
+                <Input name="token" autoComplete="off" required disabled={busy} />
+              </Field>
             ) : (
-              <label className={styles.field}>
-                {t("Email")}
-                <input
+              <Field label={t("Email")}>
+                <Input
                   name="email"
                   type="email"
                   autoComplete="email"
@@ -192,29 +185,22 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
                   maxLength={320}
                   disabled={busy}
                 />
-              </label>
+              </Field>
             )}
             {!recovery || reset ? (
-              <label className={styles.field}>
-                {t("Password")}
-                <input
+              <Field
+                label={t("Password")}
+                hint={signup && !recovery ? t("Use at least 12 characters.") : undefined}
+              >
+                <Input.Password
                   name="password"
-                  type="password"
                   autoComplete={signup || reset ? "new-password" : "current-password"}
                   required
                   minLength={signup || reset ? 12 : undefined}
                   maxLength={1024}
                   disabled={busy}
-                  aria-describedby={signup ? "password-guidance" : undefined}
                 />
-              </label>
-            ) : null}
-            {signup && !recovery ? (
-              <p id="password-guidance" className={styles.subtitle}>
-                {t(
-                  "Use at least 12 characters. Your account will not become a platform administrator.",
-                )}
-              </p>
+              </Field>
             ) : null}
             {signup && !recovery && turnstileKey ? (
               <TurnstileWidget siteKey={turnstileKey} />
@@ -229,7 +215,7 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
                 {notice}
               </p>
             ) : null}
-            <button className={styles.primary} disabled={busy || !!session?.user} type="submit">
+            <Button type="primary" block htmlType="submit" disabled={busy || !!session?.user}>
               {busy
                 ? t("Please wait…")
                 : reset
@@ -239,7 +225,7 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
                     : signup
                       ? t("Create account")
                       : t("Sign in")}
-            </button>
+            </Button>
           </form>
         )}
         {!recovery && !checkEmail ? (
@@ -249,12 +235,14 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
         ) : null}
         {!checkEmail ? (
           <div className={styles.links}>
-            <Link href={signup ? "/signin" : "/signup"}>
+            <Button type="link" variant="ghost" size="sm" href={signup ? "/signin" : "/signup"}>
               {signup ? t("Already have an account? Sign in") : t("Create an account")}
-            </Link>
+            </Button>
             {!signup ? (
-              <button
-                type="button"
+              <Button
+                type="link"
+                variant="ghost"
+                size="sm"
                 disabled={busy}
                 onClick={() => {
                   setRecovery(!recovery);
@@ -264,11 +252,13 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
                 }}
               >
                 {recovery ? t("Back to sign in") : t("Forgot password?")}
-              </button>
+              </Button>
             ) : null}
             {recovery && !reset ? (
-              <button
-                type="button"
+              <Button
+                type="link"
+                variant="ghost"
+                size="sm"
                 disabled={busy}
                 onClick={() => {
                   setReset(true);
@@ -277,7 +267,7 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
                 }}
               >
                 {t("I have a recovery token")}
-              </button>
+              </Button>
             ) : null}
           </div>
         ) : null}

@@ -16,6 +16,13 @@ vi.mock("react-i18next", () => ({
 }));
 
 const sessionMock = vi.hoisted(() => vi.fn());
+const ui = vi.hoisted(() => ({ context: null as unknown }));
+
+vi.mock("@/features/platform/ui-context", () => ({
+  useUiContext: () => ({ context: ui.context, loading: false, error: null, refresh: vi.fn() }),
+}));
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 vi.mock("@/features/platform/api", async importOriginal => ({
   ...(await importOriginal<typeof import("@/features/platform/api")>()),
@@ -100,10 +107,26 @@ const pathListings = {
   next_cursor: null,
 };
 
+const authoredPage = {
+  items: [
+    { ...followedPage.items[1].path },
+    {
+      ...followedPage.items[1].path,
+      id: "p9",
+      title: "My Created Path",
+      description: "Ordered for my team.",
+      visibility: "unlisted",
+      item_count: 2,
+    },
+  ],
+  next_cursor: null,
+};
+
 function serve(options: {
   session?: typeof anonymous | typeof signed;
   following?: unknown;
   followingError?: Error;
+  authored?: unknown;
 } = {}) {
   sessionMock.mockResolvedValue(options.session ?? signed);
   vi.mocked(platformFetch).mockImplementation(async (path: string) => {
@@ -115,6 +138,8 @@ function serve(options: {
     if (url.pathname === "/catalog/listings" && url.searchParams.get("kind") === "path") {
       return pathListings;
     }
+    if (url.pathname === "/paths") return options.authored ?? { items: [], next_cursor: null };
+    if (url.pathname === "/catalog/my-listings") return { items: [], next_cursor: null };
     if (url.pathname === "/goals") return { items: [], next_cursor: null };
     if (url.pathname === "/mastery/topics") return [];
     throw new Error(`Unexpected request: ${path}`);
@@ -124,6 +149,7 @@ function serve(options: {
 beforeEach(() => {
   vi.mocked(platformFetch).mockReset();
   sessionMock.mockReset();
+  ui.context = null;
 });
 
 afterEach(() => {
@@ -245,5 +271,56 @@ describe("FollowedPaths", () => {
     render(<LearningPathPage />);
     expect(await screen.findByText("Paths you follow")).toBeInTheDocument();
     expect(screen.getByText("Data Basics")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create path" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Edit / })).toBeNull();
+  });
+});
+
+describe("My Paths as an author", () => {
+  beforeEach(() => {
+    ui.context = { modes: [{ key: "learn" }, { key: "create" }] };
+  });
+
+  it("lists followed and created paths together, with Create path and an Edit link per editable path", async () => {
+    serve({ authored: authoredPage });
+    render(<LearningPathPage />);
+
+    expect(await screen.findByText("My Created Path")).toBeInTheDocument();
+    expect(screen.getByText("Your paths")).toBeInTheDocument();
+    expect(screen.getByText("Data Basics")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create path" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Edit My Created Path" })).toHaveAttribute(
+      "href",
+      "/create/paths/p9",
+    );
+    // A followed path the author also created is one row with an Edit link.
+    expect(screen.getByRole("link", { name: "Edit Private Notes Path" })).toHaveAttribute(
+      "href",
+      "/create/paths/p2",
+    );
+    expect(screen.getAllByText("Private Notes Path")).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: "Edit Data Basics" })).toBeNull();
+    expect(screen.getByText("2 courses")).toBeInTheDocument();
+  });
+
+  it("opens the create dialog from Create path", async () => {
+    serve({ authored: authoredPage });
+    render(<LearningPathPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Create path" }));
+    expect(await screen.findByText("Create a path")).toBeInTheDocument();
+  });
+
+  it("keeps the followed paths visible when the created paths cannot be read", async () => {
+    serve();
+    const base = vi.mocked(platformFetch).getMockImplementation();
+    vi.mocked(platformFetch).mockImplementation(async (path: string) => {
+      if (new URL(path, "http://localhost").pathname === "/paths") throw new Error("offline");
+      return base!(path);
+    });
+    render(<LearningPathPage />);
+
+    expect(await screen.findByText("Data Basics")).toBeInTheDocument();
+    expect(await screen.findByText("Your paths could not be loaded.")).toBeInTheDocument();
   });
 });

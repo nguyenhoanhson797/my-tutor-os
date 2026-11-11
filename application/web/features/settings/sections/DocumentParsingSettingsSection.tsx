@@ -11,12 +11,12 @@ import {
   SettingSection,
   SettingsPageHeader,
   inputClass,
-  nativeSelectClass,
-  selectOptionClass,
 } from "@/components/settings/shared";
 import { MinerUEngineSettings } from "@/components/settings/MinerUEngineSettings";
 import { Toggle } from "@/components/settings/Toggle";
 import { apiFetch, apiUrl } from "@/lib/api";
+import { fieldClass } from "@/shared/ui";
+import { Select } from "@/shared/ui/antd";
 import { ImageDescriptionModelSetting } from "./ImageDescriptionModelSetting";
 
 type EngineMeta = {
@@ -597,6 +597,7 @@ function DoclingPanel({
             control={
               <Toggle
                 checked={doTables}
+                label={t("Recognize tables")}
                 disabled={busy}
                 onChange={(v) => onSave({ do_table_structure: v })}
               />
@@ -608,6 +609,7 @@ function DoclingPanel({
             control={
               <Toggle
                 checked={doOcr}
+                label={t("OCR scanned pages")}
                 disabled={busy}
                 onChange={(v) => onSave({ do_ocr: v })}
               />
@@ -647,6 +649,7 @@ function DoclingPanel({
             control={
               <Toggle
                 checked={allowDownload}
+                label={t("Allow automatic model download")}
                 disabled={busy}
                 onChange={(v) => onSave({ allow_local_model_download: v })}
               />
@@ -657,6 +660,7 @@ function DoclingPanel({
             control={
               <Toggle
                 checked={doTables}
+                label={t("Recognize tables")}
                 disabled={busy}
                 onChange={(v) => onSave({ do_table_structure: v })}
               />
@@ -668,6 +672,7 @@ function DoclingPanel({
             control={
               <Toggle
                 checked={doOcr}
+                label={t("OCR scanned pages")}
                 disabled={busy}
                 onChange={(v) => onSave({ do_ocr: v })}
               />
@@ -851,6 +856,7 @@ function MarkItDownPanel({
         control={
           <Toggle
             checked={llmImages}
+            label={t("Describe images with the vision model")}
             disabled={busy}
             onChange={(v) => onSave({ enable_llm_image_description: v })}
           />
@@ -906,6 +912,7 @@ function PyMuPDF4LLMPanel({
         control={
           <Toggle
             checked={writeImages}
+            label={t("Extract images")}
             disabled={busy}
             onChange={(v) => onSave({ write_images: v })}
           />
@@ -916,18 +923,16 @@ function PyMuPDF4LLMPanel({
           <SettingRow
             title={t("Image format")}
             control={
-              <select
-                className={`${nativeSelectClass} w-28`}
+              <Select
+                className="w-28"
                 value={imageFormat}
                 disabled={busy}
-                onChange={(e) => onSave({ image_format: e.target.value })}
-              >
-                {PYMUPDF4LLM_IMAGE_FORMATS.map((f) => (
-                  <option key={f} className={selectOptionClass} value={f}>
-                    {f}
-                  </option>
-                ))}
-              </select>
+                options={PYMUPDF4LLM_IMAGE_FORMATS.map((f) => ({
+                  value: f,
+                  label: f,
+                }))}
+                onChange={(v) => onSave({ image_format: String(v) })}
+              />
             }
           />
           <SettingRow
@@ -945,7 +950,7 @@ function PyMuPDF4LLMPanel({
                   const v = Number(e.target.value);
                   if (Number.isFinite(v)) onSave({ image_dpi: v });
                 }}
-                className="w-24 rounded-control border border-border bg-transparent px-2 py-1 text-size-xs text-foreground"
+                className={fieldClass("md", "w-24")}
               />
             }
           />
@@ -996,18 +1001,16 @@ function LiteParsePanel({
         title={t("Image mode")}
         description={t("How images are represented in the output.")}
         control={
-          <select
-            className={nativeSelectClass + " w-32"}
+          <Select
+            className="w-32"
             value={imageMode}
             disabled={busy}
-            onChange={(e) => onSave({ image_mode: e.target.value })}
-          >
-            {["placeholder", "off", "embed"].map((m) => (
-              <option key={m} className={selectOptionClass} value={m}>
-                {m}
-              </option>
-            ))}
-          </select>
+            options={["placeholder", "off", "embed"].map((m) => ({
+              value: m,
+              label: m,
+            }))}
+            onChange={(v) => onSave({ image_mode: String(v) })}
+          />
         }
       />
       <SettingRow
@@ -1016,6 +1019,7 @@ function LiteParsePanel({
         control={
           <Toggle
             checked={extractLinks}
+            label={t("Extract links")}
             disabled={busy}
             onChange={(v) => onSave({ extract_links: v })}
           />
@@ -1027,6 +1031,7 @@ function LiteParsePanel({
         control={
           <Toggle
             checked={extractImages}
+            label={t("Extract images")}
             disabled={busy}
             onChange={(v) => onSave({ extract_images: v })}
           />

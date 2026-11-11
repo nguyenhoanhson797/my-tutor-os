@@ -11,10 +11,17 @@ import {
 } from "@dnd-kit/core";
 import { useTranslation } from "react-i18next";
 import { Button, Input, Modal } from "@/shared/ui/antd";
+import { EmptyState } from "@/shared/ui";
 import { BookOpen, ListTree, Plus, Settings2, X } from "lucide-react";
 import type { BlockType } from "@/features/platform/contracts";
 import type { DraftOp } from "../draft/applyOps";
-import { createBlock, createLesson, createVideoBlock, type OutlineLesson } from "../model";
+import {
+  createBlock,
+  createLesson,
+  createModule,
+  createVideoBlock,
+  type OutlineLesson,
+} from "../model";
 import { useStudio } from "../StudioContext";
 import { draftBlocked } from "../draftStatus";
 import { moveBlockOp } from "../dragIndex";
@@ -86,6 +93,34 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
   const lesson = selectedLesson;
 
   if (!lesson || !lessonId) {
+    if (draft.content && draft.content.modules.length === 0) {
+      return (
+        <div className="flex h-full items-center justify-center rounded-card border border-dashed border-border">
+          <EmptyState
+            title={t("Start your outline")}
+            description={t("Add a module, then add lessons to it.")}
+            action={
+              <Button
+                type="primary"
+                disabled={blocked}
+                icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+                onClick={() =>
+                  draft.dispatch([
+                    {
+                      op: "add_module",
+                      module: createModule(t("Module {{number}}", { number: 1 }), 0),
+                      index: 0,
+                    },
+                  ])
+                }
+              >
+                {t("Add module")}
+              </Button>
+            }
+          />
+        </div>
+      );
+    }
     const emptyModule = draft.content?.modules.find(module => module.lessons.length === 0);
     if (emptyModule) {
       return (

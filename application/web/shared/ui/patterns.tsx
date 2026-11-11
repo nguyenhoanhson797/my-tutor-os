@@ -37,7 +37,7 @@ export function PageHeader({
               {eyebrow}
             </Text>
           ) : null}
-          <Heading level={1} size="2xl" className="truncate">
+          <Heading level={1} size="2xl" className="break-words">
             {title}
           </Heading>
           {description ? (
@@ -49,6 +49,27 @@ export function PageHeader({
       </div>
       {actions ? <Inline gap={2} className="shrink-0">{actions}</Inline> : null}
     </header>
+  );
+}
+
+export interface PageContainerProps extends ComponentPropsWithoutRef<"div"> {
+  /**
+   * `form` keeps the shared page edge but caps the content at reading width,
+   * for single-column form pages.
+   */
+  width?: "full" | "form";
+}
+
+/**
+ * The frame every product page sits in. It owns only the width: the app shell
+ * already pads the scroll area, so adding padding here would move the page's
+ * left edge away from its neighbours.
+ */
+export function PageContainer({ width = "full", className, children, ...props }: PageContainerProps) {
+  return (
+    <div className={cn("mx-auto w-full max-w-content-narrow", className)} {...props}>
+      {width === "form" ? <div className="max-w-reading">{children}</div> : children}
+    </div>
   );
 }
 

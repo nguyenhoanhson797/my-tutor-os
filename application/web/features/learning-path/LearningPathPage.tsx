@@ -2,11 +2,15 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Compass, Target } from "lucide-react";
-import { Card, Skeleton, Tag } from "@/shared/ui/antd";
+import { Compass, Plus, Target } from "lucide-react";
+import { Button, Card, Skeleton, Tag } from "@/shared/ui/antd";
+import { PageContainer, PageHeader } from "@/shared/ui";
 import { useTranslation } from "react-i18next";
 
 import { ProgressRing } from "@/components/space/learning/ProgressRing";
+import { canAuthor } from "@/shared/contracts/ui-context";
+import { useUiContext } from "@/features/platform/ui-context";
+import { CreatePathDialog } from "@/features/studio/paths/CreatePathDialog";
 
 import { fetchGoals, fetchMasteryTopics, settle } from "@/features/learner-home/api";
 import type { GoalView, MasteryTopicView, PanelState } from "@/features/learner-home/types";
@@ -31,6 +35,9 @@ export function LearningPathPage() {
   const { t } = useTranslation();
   const [goals, setGoals] = useState<PanelState<GoalView[]>>({ status: "loading" });
   const [topics, setTopics] = useState<PanelState<MasteryTopicView[]>>({ status: "loading" });
+  const { context } = useUiContext();
+  const authoring = canAuthor(context);
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -46,16 +53,26 @@ export function LearningPathPage() {
   }, []);
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-6">
-      <header>
-        <h1 className="text-2xl font-strong text-foreground">{t("Learning Path")}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t("Your goals and the topics your graded work shows.")}
-        </p>
-      </header>
+    <PageContainer>
+      <PageHeader
+        className="pb-0"
+        title={t("My Paths")}
+        description={t("Your goals and the topics your graded work shows.")}
+        actions={
+          authoring ? (
+            <Button
+              type="primary"
+              icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => setCreating(true)}
+            >
+              {t("Create path")}
+            </Button>
+          ) : undefined
+        }
+      />
 
       <div className="mt-5">
-        <FollowedPaths />
+        <FollowedPaths authoring={authoring} />
       </div>
 
       <div className="mt-5 grid gap-5 md:grid-cols-2">
@@ -195,6 +212,7 @@ export function LearningPathPage() {
           ) : null}
         </Card>
       </div>
-    </main>
+      {authoring ? <CreatePathDialog open={creating} onCancel={() => setCreating(false)} /> : null}
+    </PageContainer>
   );
 }

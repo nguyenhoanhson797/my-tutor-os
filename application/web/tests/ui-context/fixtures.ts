@@ -19,11 +19,11 @@ export interface ContextOverrides {
 }
 
 function sectionsFor(kind: "learn" | "create" | "discover" | "operate", orgManage: boolean) {
-  // Mirrors LEARN_SECTIONS in catalog.py: Today, My Courses, Paths, Progress.
+  // Mirrors LEARN_SECTIONS in catalog.py: Today, My Courses, My Paths, Progress.
   const learn = [
     { key: "today", label: "Today", href: "/learn/today", population: "today" },
     { key: "courses", label: "My Courses", href: "/learn/courses", population: "my_enrollments" },
-    { key: "paths", label: "Paths", href: "/learn/paths", population: "my_enrollments" },
+    { key: "paths", label: "My Paths", href: "/learn/paths", population: "my_enrollments" },
     { key: "progress", label: "Progress", href: "/learn/progress", population: "my_enrollments" },
   ];
   if (orgManage) {
@@ -33,7 +33,7 @@ function sectionsFor(kind: "learn" | "create" | "discover" | "operate", orgManag
   if (kind === "create") {
     return [
       { key: "studio", label: "Studio", href: "/create", population: "my_drafts" },
-      { key: "paths", label: "Paths", href: "/create/paths", population: "my_authored_paths" },
+      { key: "paths", label: "Path Builder", href: "/create/paths", population: "my_authored_paths" },
     ];
   }
   if (kind === "discover") {

@@ -1,6 +1,7 @@
 "use client";
 
 import Tooltip from "@/shared/ui/Tooltip";
+import { Toggle } from "@/components/settings/Toggle";
 import { useStagedSettings } from "@/features/settings/store/useStagedSettings";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Loader2, Lock, Search, Wrench, X } from "lucide-react";
@@ -74,6 +75,16 @@ const CAPABILITY_LABELS: Record<string, { zh: string; en: string }> = {
   solve: { zh: "深度解题", en: "Deep Solve" },
   mastery: { zh: "精通路径", en: "Mastery Path" },
 };
+
+/**
+ * Name shown for a built-in tool. The manifest carries only the tool id, so the
+ * name is the id read as words ("web_search" becomes "Web search"); the id itself
+ * stays on the row as secondary mono text.
+ */
+function toolDisplayName(id: string): string {
+  const words = id.replace(/_/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
 
 export default function ToolsSettingsPage() {
   const { t } = useTranslation();
@@ -359,12 +370,15 @@ export default function ToolsSettingsPage() {
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-2">
                                 <span
-                                  className={`font-mono text-size-compact font-label ${
+                                  className={`text-size-compact font-label ${
                                     isComingSoon
                                       ? "text-foreground/60"
                                       : "text-foreground"
                                   }`}
                                 >
+                                  {toolDisplayName(tool.name)}
+                                </span>
+                                <span className="font-mono text-size-micro text-muted-foreground/70">
                                   {tool.name}
                                 </span>
                                 {tool.aliases.length > 0 && (
@@ -546,25 +560,12 @@ function ToolToggle({
   label: string;
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
+    <Toggle
+      checked={checked}
       disabled={disabled}
-      onClick={onChange}
-      className={`relative inline-flex h-switch-track-height w-switch-track shrink-0 items-center rounded-full border transition-colors ${
-        checked
-          ? "border-primary bg-primary/70"
-          : "border-border bg-muted/50"
-      } ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
-    >
-      <span
-        className={`inline-block size-switch-knob transform rounded-full bg-surface shadow-card transition-transform ${
-          checked ? "translate-x-switch-on" : "translate-x-switch-off"
-        }`}
-      />
-    </button>
+      label={label}
+      onChange={() => onChange()}
+    />
   );
 }
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { nativeSelectClass, selectOptionClass } from '@/components/settings/shared'
+import { Select } from '@/shared/ui/antd'
 import { listLLMOptions, type LLMOption } from '@/lib/llm-options'
 
 type Selection = { profile_id: string; model_id: string }
@@ -44,30 +44,24 @@ export function ImageDescriptionModelSetting({
       <label htmlFor="image-description-model" className="mb-2 block text-size-compact font-label">
         {t('Image description model')}
       </label>
-      <select
+      <Select
         id="image-description-model"
-        className={nativeSelectClass}
+        className="w-full"
         disabled={disabled}
         value={selected}
-        onChange={event => {
-          const model = models.find(item => key(item) === event.target.value)
+        onChange={value => {
+          const model = models.find(item => key(item) === String(value))
           onChange(model ? { profile_id: model.profile_id, model_id: model.model_id } : null)
         }}
-      >
-        <option value="" className={selectOptionClass}>
-          {t('Use main LLM (fallback)')}
-        </option>
-        {missing && (
-          <option value={selected} disabled>
-            {t('Selected model unavailable')}
-          </option>
-        )}
-        {models.map(model => (
-          <option key={key(model)} value={key(model)} className={selectOptionClass}>
-            {model.profile_name} / {model.model_name}
-          </option>
-        ))}
-      </select>
+        options={[
+          { value: '', label: t('Use main LLM (fallback)') },
+          ...(missing ? [{ value: selected, label: t('Selected model unavailable'), disabled: true }] : []),
+          ...models.map(model => ({
+            value: key(model),
+            label: `${model.profile_name} / ${model.model_name}`,
+          })),
+        ]}
+      />
       <p className="mt-2 text-xs text-muted-foreground">
         {t(
           'Select a vision model for image descriptions in documents.'

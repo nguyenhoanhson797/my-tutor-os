@@ -65,7 +65,7 @@ describe("absence — what the plan refuses to ship", () => {
     // the agent capability alone does not add one.
     for (const agentAvailable of [false, true]) {
       const nav = navFromContext(uiContext({ agentAvailable }), "/learn/today");
-      const hrefs = [...nav.tabs, ...nav.learn, ...nav.teaching].map(link => link.href);
+      const hrefs = [...nav.tabs, ...nav.learn].map(link => link.href);
       expect(hrefs).not.toContain("/companion");
     }
     expect(uiContext().capabilities.agent.available).toBe(false);
@@ -73,17 +73,14 @@ describe("absence — what the plan refuses to ship", () => {
 
   it("renders exactly the compiled nav rows, nothing invented client-side", () => {
     const nav = navFromContext(uiContext(), "/learn/today");
-    // Tabs, Learn sections and the Teaching group only; the nav never adds a
-    // destination of its own.
+    // Tabs and Learn sections only; the nav never adds a destination of its own,
+    // and the compiled Create sections are not menu rows (authoring is an edit mode).
     expect(nav.tabs).toHaveLength(2);
     expect(nav.learn).toHaveLength(4);
-    expect(nav.teaching).toHaveLength(2);
-    for (const row of [...nav.tabs, ...nav.learn, ...nav.teaching]) {
+    for (const row of [...nav.tabs, ...nav.learn]) {
       expect([
         "/learn/today",
         "/discover",
-        "/create",
-        "/create/paths",
         "/learn/courses",
         "/learn/paths",
         "/learn/progress",

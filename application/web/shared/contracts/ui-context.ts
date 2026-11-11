@@ -51,6 +51,14 @@ export interface UiContextCapabilities {
   commerce_available: boolean;
 }
 
+/**
+ * Whether the server compiled authoring for this actor: the `create` mode is
+ * present, or it is absent. Never derived from a role name.
+ */
+export function canAuthor(context: UiContextView | null): boolean {
+  return context?.modes.some(mode => mode.key === "create") ?? false;
+}
+
 export interface UiContextView {
   schema_version: number;
   as_of: string;

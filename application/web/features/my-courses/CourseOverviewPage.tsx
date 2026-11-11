@@ -6,9 +6,10 @@ import { ArrowLeft, CheckCircle2, Circle, Pencil } from "lucide-react";
 import { Card, Progress, Skeleton, Tag } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
 
-import { buttonClass } from "@/shared/ui";
+import { PageContainer, buttonClass } from "@/shared/ui";
 import { platformFetch } from "@/features/platform/api";
 import { listCourses } from "@/features/studio/api";
+import { courseEditHref } from "@/features/studio/links";
 
 import { fetchRelease, settle } from "@/features/learner-home/api";
 import type {
@@ -47,7 +48,7 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
       void settle(listCourses()).then(owned => {
         if (!active || !owned.ok) return;
         if (owned.value.items.some(course => course.id === result.value.course_id)) {
-          setEditHref(`/create/courses/${encodeURIComponent(result.value.course_id)}/builder`);
+          setEditHref(courseEditHref(result.value.course_id));
         }
       });
       const content = await settle(fetchRelease(result.value.release_id));
@@ -61,17 +62,17 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
 
   if (enrollment.status === "loading" || release.status === "loading") {
     return (
-      <main className="mx-auto w-full max-w-5xl px-4 py-6 lg:px-6">
+      <PageContainer>
         <div role="status" aria-label={t("Loading…")}>
           <Skeleton active paragraph={{ rows: 8 }} />
         </div>
-      </main>
+      </PageContainer>
     );
   }
 
   if (enrollment.status === "error" || release.status === "error") {
     return (
-      <main className="mx-auto w-full max-w-5xl px-4 py-6 lg:px-6">
+      <PageContainer>
         <Link
           href="/learn/courses"
           className="inline-flex items-center gap-1.5 text-sm text-brand-text hover:underline"
@@ -82,7 +83,7 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
         <p role="alert" className="mt-4 rounded-control bg-destructive-surface p-3 text-sm text-destructive-soft-foreground">
           {t("Course could not be loaded.")}
         </p>
-      </main>
+      </PageContainer>
     );
   }
 
@@ -94,7 +95,7 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
   const percent = Math.round(enrollmentData.progress_percent);
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-6 lg:px-6">
+    <PageContainer>
       <Link
         href="/learn/courses"
         className="inline-flex items-center gap-1.5 text-sm text-brand-text hover:underline"
@@ -222,6 +223,6 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
           ))}
         </div>
       </section>
-    </main>
+    </PageContainer>
   );
 }

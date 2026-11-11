@@ -7,7 +7,7 @@ import { Drawer, Select } from "@/shared/ui/antd";
 import { SlidersHorizontal } from "lucide-react";
 
 import { platformFetch } from "@/features/platform/api";
-import { Button } from "@/shared/ui";
+import { Button, EmptyState } from "@/shared/ui";
 
 import { CourseGrid } from "./CourseGrid";
 import { FeaturedCarousel } from "./FeaturedCarousel";
@@ -128,6 +128,9 @@ export function MarketDiscover() {
 
   const capped = !loading && visibleItems.length >= COURSE_PAGE_SIZE;
   const activeFilters = hasActiveFilters(filters);
+  // An empty catalog with nothing filtered: one page-level empty state replaces the
+  // filter panel, the sort and the grid, so no control leads nowhere.
+  const emptyCatalog = !loading && !error && items.length === 0 && !activeFilters;
 
   return (
     <div className="mx-auto w-full max-w-content-max space-y-7">
@@ -139,14 +142,20 @@ export function MarketDiscover() {
         onEnroll={listing => void enroll(listing)}
       />
 
-      <div className="grid gap-6 lg:grid-cols-market market:grid-cols-market-wide">
-        <FilterSidebar
-          filters={filters}
-          topics={topics}
-          onChange={applyFilters}
-          onReset={resetFilters}
-          className="hidden lg:block"
-        />
+      <div
+        className={
+          emptyCatalog ? "space-y-6" : "grid gap-6 lg:grid-cols-market market:grid-cols-market-wide"
+        }
+      >
+        {emptyCatalog ? null : (
+          <FilterSidebar
+            filters={filters}
+            topics={topics}
+            onChange={applyFilters}
+            onReset={resetFilters}
+            className="hidden lg:block"
+          />
+        )}
 
         <section aria-labelledby="market-explore-heading" className="min-w-0 space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
@@ -161,23 +170,25 @@ export function MarketDiscover() {
                 {t("Discover high-quality courses from creators across MyTutorOS.")}
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="secondary"
-                className="lg:hidden"
-                icon={<SlidersHorizontal size={16} aria-hidden="true" />}
-                onClick={() => setFiltersOpen(true)}
-              >
-                {t("Filters")}
-              </Button>
-              <Select
-                aria-label={t("Sort courses")}
-                value={filters.sort ?? "popular"}
-                onChange={value => applyFilters({ sort: value as SortOption })}
-                options={SORT_OPTIONS.map(value => ({ value, label: t(SORT_LABELS[value]) }))}
-                className="min-w-course"
-              />
-            </div>
+            {emptyCatalog ? null : (
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  className="lg:hidden"
+                  icon={<SlidersHorizontal size={16} aria-hidden="true" />}
+                  onClick={() => setFiltersOpen(true)}
+                >
+                  {t("Filters")}
+                </Button>
+                <Select
+                  aria-label={t("Sort courses")}
+                  value={filters.sort ?? "popular"}
+                  onChange={value => applyFilters({ sort: value as SortOption })}
+                  options={SORT_OPTIONS.map(value => ({ value, label: t(SORT_LABELS[value]) }))}
+                  className="min-w-course"
+                />
+              </div>
+            )}
           </div>
 
           {error ? (
@@ -185,7 +196,10 @@ export function MarketDiscover() {
               role="alert"
               className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground"
             >
-              {error}
+              {error}{" "}
+              <Button type="link" size="sm" className="!px-1" onClick={() => void load(filters)}>
+                {t("Retry")}
+              </Button>
             </p>
           ) : null}
           {enrollmentsError ? (
@@ -208,15 +222,22 @@ export function MarketDiscover() {
             </p>
           ) : null}
 
-          <CourseGrid
-            items={visibleItems}
-            signedIn={signedIn}
-            enrolledByRelease={enrolledByRelease}
-            enrollingId={enrollingId}
-            onEnroll={listing => void enroll(listing)}
-            onReset={activeFilters ? resetFilters : undefined}
-            loading={loading && items.length === 0}
-          />
+          {emptyCatalog ? (
+            <EmptyState
+              title={t("No courses are available yet.")}
+              description={t("Courses appear here once a creator publishes one.")}
+            />
+          ) : error && items.length === 0 ? null : (
+            <CourseGrid
+              items={visibleItems}
+              signedIn={signedIn}
+              enrolledByRelease={enrolledByRelease}
+              enrollingId={enrollingId}
+              onEnroll={listing => void enroll(listing)}
+              onReset={activeFilters ? resetFilters : undefined}
+              loading={loading && items.length === 0}
+            />
+          )}
 
           {capped ? (
             <p className="text-sm text-muted-foreground">

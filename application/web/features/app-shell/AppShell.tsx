@@ -22,17 +22,24 @@ export interface AppShellProps {
   fullBleed?: boolean;
   /**
    * The page draws its own course header (the course studio) directly under
-   * the top bar, so the shell leaves out the section row.
+   * the top bar, so the shell leaves out Learn's section menu.
    */
   ownHeader?: boolean;
   children: React.ReactNode;
 }
 
+// Pages that fill the viewport (the agent home) subtract the chrome above `main`. Learn's
+// section menu is a row under the top bar below 1024px and a left column from there, so it
+// only counts towards the chrome height below `lg`.
+const CHROME_WITH_SECTION_ROW =
+  "[--layout-chrome-height:calc(var(--layout-topbar-height)+var(--layout-subnav-height-mobile))] md:[--layout-chrome-height:calc(var(--layout-topbar-height)+var(--layout-subnav-height))] lg:[--layout-chrome-height:var(--layout-topbar-height)]";
+const CHROME_TOP_BAR_ONLY = "[--layout-chrome-height:var(--layout-topbar-height)]";
+
 /**
- * The one product shell: a top bar with Learn, Marketplace and Account, an
- * optional section row for Learn, and one scrolling main region. Pages own
- * their content grid, including an optional right rail, so the shell stays
- * layout-neutral.
+ * The one product shell: a top bar with Learn, Marketplace and Account, Learn's
+ * section menu (a left column on large screens, a row below), and one scrolling
+ * main region. Pages own their content grid, including an optional right rail,
+ * so the shell stays layout-neutral.
  */
 export function AppShell({
   userName,
@@ -51,13 +58,9 @@ export function AppShell({
 
   return (
     <div
-      className="flex h-dvh flex-col overflow-hidden bg-canvas bg-page-pattern bg-pattern"
-      // Pages that fill the viewport (the agent home) subtract the chrome above `main`.
-      style={{
-        ["--layout-chrome-height" as string]: subNav
-          ? "calc(var(--layout-topbar-height) + var(--layout-subnav-height))"
-          : "var(--layout-topbar-height)",
-      }}
+      className={`flex h-dvh flex-col overflow-hidden bg-canvas bg-page-pattern bg-pattern ${
+        subNav ? CHROME_WITH_SECTION_ROW : CHROME_TOP_BAR_ONLY
+      }`}
     >
       <a
         href="#platform-main"
@@ -74,14 +77,16 @@ export function AppShell({
         language={language}
         onLanguageChange={onLanguageChange}
       />
-      {subNav ? <SubNav nav={nav} /> : null}
-      <main id="platform-main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto">
-        {fullBleed ? (
-          <div className="flex h-full min-h-0 flex-col overflow-hidden">{children}</div>
-        ) : (
-          <div className="mx-auto w-full max-w-[var(--layout-content-max)] p-4 md:p-page">{children}</div>
-        )}
-      </main>
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        {subNav ? <SubNav nav={nav} /> : null}
+        <main id="platform-main" tabIndex={-1} className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+          {fullBleed ? (
+            <div className="flex h-full min-h-0 flex-col overflow-hidden">{children}</div>
+          ) : (
+            <div className="mx-auto w-full max-w-[var(--layout-content-max)] p-4 md:p-page">{children}</div>
+          )}
+        </main>
+      </div>
     </div>
   );
 }

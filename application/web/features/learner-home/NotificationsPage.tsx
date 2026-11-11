@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { Button, Skeleton } from "@/shared/ui/antd";
+import { PageContainer, PageHeader } from "@/shared/ui";
 import { useTranslation } from "react-i18next";
 
 import { platformFetch } from "@/features/platform/api";
 
 import { fetchNotifications, fetchUnreadCount, settle } from "./api";
-import { NotificationBell } from "./notifications/NotificationBell";
 import { NotificationList } from "./notifications/NotificationList";
 import type { NotificationView, PanelState } from "./types";
 
@@ -68,33 +68,27 @@ export function NotificationsPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 py-6 lg:px-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-strong text-foreground">{t("Notifications")}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {unreadFailed ? (
-              <span>{t("Unread count unavailable.")}</span>
-            ) : unread === null ? (
-              <span role="status">{t("Checking unread count…")}</span>
-            ) : (
-              <span>{t("Unread {{count}}", { count: unread })}</span>
-            )}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <NotificationBell
-            count={unread ?? items.filter(item => !item.read).length}
-            items={items}
-          />
-          <Button
-            disabled={busy || !items.some(item => !item.read)}
-            onClick={() => void markAll()}
-          >
-            {t("Mark all as read")}
-          </Button>
-        </div>
-      </header>
+    <PageContainer width="form">
+      <PageHeader
+        className="pb-0"
+        title={t("Notifications")}
+        description={
+          unreadFailed ? (
+            <span>{t("Unread count unavailable.")}</span>
+          ) : unread === null ? (
+            <span role="status">{t("Checking unread count…")}</span>
+          ) : (
+            <span>{t("Unread {{count}}", { count: unread })}</span>
+          )
+        }
+        actions={
+          items.some(item => !item.read) ? (
+            <Button disabled={busy} onClick={() => void markAll()}>
+              {t("Mark all as read")}
+            </Button>
+          ) : undefined
+        }
+      />
 
       {notice ? (
         <p role="status" className="mt-3 text-sm text-success">
@@ -123,6 +117,6 @@ export function NotificationsPage() {
         ) : null}
         {state.status === "ready" && items.length > 0 ? <NotificationList items={items} /> : null}
       </div>
-    </main>
+    </PageContainer>
   );
 }

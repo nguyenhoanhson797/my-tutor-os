@@ -28,7 +28,7 @@ export function HomeCards({ dashboard }: { dashboard: HomeDashboard }) {
 
   if (firstRun) {
     return (
-      <section className="mt-6 max-w-2xl rounded-card border border-border bg-card p-card-lg shadow-card">
+      <section className="mt-section max-w-2xl rounded-card border border-border bg-card p-card-lg shadow-card">
         <h2 className="text-lg font-strong text-foreground">{t("Start learning")}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           {t(
@@ -56,7 +56,7 @@ export function HomeCards({ dashboard }: { dashboard: HomeDashboard }) {
   return (
     // grid-cols-1 is minmax(0,1fr): an implicit auto track would grow to the widest card's
     // min-content (its nowrap rows) and push the whole page wider than a phone screen.
-    <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+    <div className="mt-section grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
       <TodayPlanList state={plan} lessonIndex={lessonIndex} suggestedRows={suggestedRows} />
       <ContinueLearningCard state={enrollments} courses={courses} />
       <StreakCard state={streak} />

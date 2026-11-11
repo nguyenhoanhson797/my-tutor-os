@@ -5,7 +5,7 @@ import { Sprout } from "lucide-react";
 
 import { Button, Card, IconChip } from "@/shared/ui";
 
-/** Create-your-own CTA from mockup 03. It points at the studio; the studio enforces its own gates. */
+/** Create-your-own CTA from mockup 03. It opens the create dialog in My Courses, which only offers it to creators. */
 export function CreateCTA() {
   const { t } = useTranslation();
   return (
@@ -23,7 +23,7 @@ export function CreateCTA() {
         <p className="mt-1 text-xs leading-5 text-muted-foreground">
           {t("Join our creator community and reach learners around the world.")}
         </p>
-        <Button variant="secondary" block href="/create" className="mt-3">
+        <Button variant="secondary" block href="/learn/courses?new=1" className="mt-3">
           {t("Start creating")}
         </Button>
       </section>

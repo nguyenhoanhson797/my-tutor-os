@@ -217,12 +217,8 @@ export default function AboutSettingsPage() {
         )}
       />
 
-      <section className="relative mb-10 overflow-hidden border-y border-border/60 py-7">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -right-12 -top-16 h-40 w-40 rounded-full border-decor border-foreground/[0.025]"
-        />
-        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+      <section className="mb-10 border-y border-border/60 py-7">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="mb-2 flex items-center gap-2 text-size-micro font-label uppercase tracking-[0.16em] text-muted-foreground">
               <span className="h-1.5 w-1.5 rounded-full bg-success" />
@@ -323,6 +319,7 @@ export default function AboutSettingsPage() {
               <Toggle
                 checked={checks.enabled}
                 disabled={loading || savingChecks || activeJob}
+                label={t("Check for updates")}
                 onChange={(enabled) => void changeChecks(enabled)}
               />
             ) : (

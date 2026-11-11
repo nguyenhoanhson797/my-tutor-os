@@ -17,6 +17,7 @@ import {
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 
 import { PlatformApiError } from "@/features/platform/api";
+import { PageContainer } from "@/shared/ui";
 
 import {
   errorMessage,
@@ -266,7 +267,7 @@ export function PathEditor({ pathId }: PathEditorProps) {
     setDeleteError("");
     try {
       await deletePath(detail.id);
-      router.push("/create/paths");
+      router.push("/learn/paths");
     } catch (caught) {
       if (caught instanceof PlatformApiError && caught.status === 409) {
         setDeleteError(
@@ -282,15 +283,15 @@ export function PathEditor({ pathId }: PathEditorProps) {
 
   if (loading) {
     return (
-      <section className="mx-auto w-full max-w-4xl space-y-4 px-4 py-6 sm:px-6">
+      <PageContainer className="space-y-4">
         <Skeleton active paragraph={{ rows: 6 }} />
-      </section>
+      </PageContainer>
     );
   }
 
   if (loadError && !detail) {
     return (
-      <section className="mx-auto w-full max-w-4xl space-y-4 px-4 py-6 sm:px-6">
+      <PageContainer className="space-y-4">
         <Alert
           type="error"
           showIcon
@@ -301,7 +302,7 @@ export function PathEditor({ pathId }: PathEditorProps) {
             </Button>
           }
         />
-      </section>
+      </PageContainer>
     );
   }
 
@@ -310,14 +311,14 @@ export function PathEditor({ pathId }: PathEditorProps) {
   const hiddenUnavailable = detail.items.filter(item => item.hidden).length;
 
   return (
-    <section className="mx-auto w-full max-w-4xl space-y-6 px-4 py-6 sm:px-6">
+    <PageContainer className="space-y-6">
       <header className="space-y-2">
         <Link
-          href="/create/paths"
+          href="/learn/paths"
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-brand-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          {t("Back to paths")}
+          {t("Back to My Paths")}
         </Link>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-strong text-foreground sm:text-3xl">
@@ -551,6 +552,6 @@ export function PathEditor({ pathId }: PathEditorProps) {
         onClose={() => setPickerOpen(false)}
         onAdd={addRelease}
       />
-    </section>
+    </PageContainer>
   );
 }

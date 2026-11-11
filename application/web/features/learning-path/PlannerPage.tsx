@@ -18,7 +18,7 @@ import {
 } from "@dnd-kit/core";
 import { useTranslation } from "react-i18next";
 
-import { buttonClass } from "@/shared/ui";
+import { PageContainer, PageHeader, buttonClass } from "@/shared/ui";
 import { platformFetch } from "@/features/platform/api";
 import type { AccessibleCourse } from "@/features/platform/explore/access";
 
@@ -416,23 +416,22 @@ export function PlannerPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-6">
-      <header className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-strong text-foreground">{t("Planner")}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("Calendar and agenda for your accepted plans.")}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href="/learn/paths" className={quiet}>
-            {t("Learning path")}
-          </Link>
-          <Button type="primary" icon={<Plus size={16} aria-hidden="true" />} onClick={openGoal}>
-            {t("New goal")}
-          </Button>
-        </div>
-      </header>
+    <PageContainer>
+      <PageHeader
+        className="pb-0"
+        title={t("Planner")}
+        description={t("Calendar and agenda for your accepted plans.")}
+        actions={
+          <>
+            <Link href="/learn/paths" className={quiet}>
+              {t("Learning path")}
+            </Link>
+            <Button type="primary" icon={<Plus size={16} aria-hidden="true" />} onClick={openGoal}>
+              {t("New goal")}
+            </Button>
+          </>
+        }
+      />
 
       {notice ? (
         <p role="status" className="mt-3 text-sm text-success">
@@ -547,15 +546,6 @@ export function PlannerPage() {
                 }}
               >
                 {t("Propose schedule")}
-              </Button>
-            ) : (
-              <Button type="primary" icon={<Plus size={16} aria-hidden="true" />} onClick={openGoal}>
-                {t("New goal")}
-              </Button>
-            )}
-            {goals.status === "ready" && goals.data.length > 0 ? (
-              <Button icon={<Plus size={16} aria-hidden="true" />} onClick={openGoal}>
-                {t("New goal")}
               </Button>
             ) : (
               <Link href="/discover" className={quiet}>
@@ -733,6 +723,6 @@ export function PlannerPage() {
           </form>
         )}
       </Modal>
-    </main>
+    </PageContainer>
   );
 }

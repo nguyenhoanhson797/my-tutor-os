@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight, MessageCircle, Sparkles } from "lucide-react";
 import { Button, Progress, Skeleton } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
 
-import { buttonClass } from "@/shared/ui";
+import { PageContainer, buttonClass } from "@/shared/ui";
 import { BlockView } from "@/shared/blocks/BlockView";
 
 import { LessonPractice } from "./LessonPractice";
@@ -103,17 +103,17 @@ export function LessonLayout({ onSwitchMode }: { onSwitchMode?: () => void }) {
 
   if (session.status === "loading") {
     return (
-      <main className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-6">
+      <PageContainer>
         <div role="status" aria-label={t("Loading…")}>
           <Skeleton active paragraph={{ rows: 10 }} />
         </div>
-      </main>
+      </PageContainer>
     );
   }
 
   if (session.status === "error" || !data) {
     return (
-      <main className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-6">
+      <PageContainer>
         <Link
           href={`/learn/courses/${encodeURIComponent(enrollmentId)}`}
           className="inline-flex items-center gap-1.5 text-sm text-brand-text hover:underline"
@@ -124,12 +124,12 @@ export function LessonLayout({ onSwitchMode }: { onSwitchMode?: () => void }) {
         <p role="alert" className="mt-4 rounded-control bg-destructive-surface p-3 text-sm text-destructive-soft-foreground">
           {t("Lesson could not be loaded.")}
         </p>
-      </main>
+      </PageContainer>
     );
   }
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-6">
+    <PageContainer>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href={`/learn/courses/${encodeURIComponent(enrollmentId)}`}
@@ -279,6 +279,6 @@ export function LessonLayout({ onSwitchMode }: { onSwitchMode?: () => void }) {
       </footer>
 
       <AiTutorDrawer open={tutorOpen} onClose={() => setTutorOpen(false)} />
-    </main>
+    </PageContainer>
   );
 }

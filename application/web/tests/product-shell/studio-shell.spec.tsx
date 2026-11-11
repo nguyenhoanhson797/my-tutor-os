@@ -88,7 +88,7 @@ describe("StudioShell", () => {
     render(shell());
     await openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: "Create course" }));
-    expect(state.push).toHaveBeenCalledWith("/create?new=1");
+    expect(state.push).toHaveBeenCalledWith("/learn/courses?new=1");
   });
 
   it("follows undo and redo availability", () => {
@@ -103,9 +103,11 @@ describe("StudioShell", () => {
     expect(onRedo).not.toHaveBeenCalled();
   });
 
-  it("shows Not saved yet until a save timestamp exists", () => {
+  it("shows no save time until a save timestamp exists", () => {
     render(shell());
-    expect(screen.getByText("Not saved yet")).toBeInTheDocument();
+    expect(screen.getByText("Draft")).toBeInTheDocument();
+    expect(screen.queryByText(/Last saved/)).toBeNull();
+    expect(screen.queryByText("Not saved yet")).toBeNull();
   });
 
   it("shows real minutes since the last save", () => {

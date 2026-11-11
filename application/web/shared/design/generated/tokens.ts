@@ -3427,6 +3427,8 @@ export const SHARED_TOKENS = {
   "layout": {
     "topbarHeight": "64px",
     "subnavHeight": "44px",
+    "subnavHeightMobile": "56px",
+    "sidebarWidth": "240px",
     "railWidth": "320px",
     "gutter": "24px",
     "contentMax": "1440px",
@@ -3570,6 +3572,8 @@ export const SHARED_TOKENS = {
 export const LAYOUT = {
   "topbarHeight": "64px",
   "subnavHeight": "44px",
+  "subnavHeightMobile": "56px",
+  "sidebarWidth": "240px",
   "railWidth": "320px",
   "gutter": "24px",
   "contentMax": "1440px",

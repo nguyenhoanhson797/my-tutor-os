@@ -157,7 +157,8 @@ export const motion = {
 
 /**
  * Layout contract measured from assets/mockups (1536x1024):
- *  - product shell: 64 topbar + 44 section row (Learn only) + 320 rail
+ *  - product shell: 64 topbar + Learn's section menu (240 left column from 1024px;
+ *    below that a 44 row, 56 on mobile where the icon sits above the label) + 320 rail
  *  - discover: 220 filters + 4-up grid + 300 rail
  *  - builder: 260 outline + 760 canvas + 320 inspector
  * Landmark tests assert these values.
@@ -165,6 +166,8 @@ export const motion = {
 export const layout = {
   topbarHeight: "64px",
   subnavHeight: "44px",
+  subnavHeightMobile: "56px",
+  sidebarWidth: "240px",
   railWidth: "320px",
   gutter: "24px",
   contentMax: "1440px",

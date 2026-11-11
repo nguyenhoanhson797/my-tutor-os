@@ -6,12 +6,14 @@ import { useTranslation } from "react-i18next";
 
 import { apiFetch, apiUrl } from "@/lib/api";
 import { EXTENSION_ENDPOINTS } from "@/lib/settings-extensions";
+import { Toggle } from "@/components/settings/Toggle";
 import {
   SettingRow,
   SettingSection,
   SettingsPageHeader,
 } from "@/components/settings/shared";
 import { useSettings } from "@/features/settings/store/SettingsStore";
+import { fieldClass } from "@/shared/ui";
 
 // ── Shape mirrors mytutoros/services/config/capabilities_settings.py ──────
 
@@ -362,7 +364,7 @@ export default function CapabilitiesSettingsPage() {
           isFloat
         />
         <NumberRow
-          label={t("Max tokens")}
+          label={t("Maximum response length (tokens)")}
           value={settings.solve.max_tokens}
           onChange={(n) => patchSimple("solve", { max_tokens: n })}
           min={256}
@@ -405,7 +407,7 @@ export default function CapabilitiesSettingsPage() {
           isFloat
         />
         <NumberRow
-          label={t("Max tokens")}
+          label={t("Maximum response length (tokens)")}
           value={settings.question.max_tokens}
           onChange={(n) => patchQuestion({ max_tokens: n })}
           min={256}
@@ -452,7 +454,7 @@ export default function CapabilitiesSettingsPage() {
           isFloat
         />
         <NumberRow
-          label={t("Max tokens")}
+          label={t("Maximum response length (tokens)")}
           value={settings.research.max_tokens}
           onChange={(n) => patchResearch({ max_tokens: n })}
           min={256}
@@ -498,7 +500,7 @@ export default function CapabilitiesSettingsPage() {
           isFloat
         />
         <NumberRow
-          label={t("Max tokens")}
+          label={t("Maximum response length (tokens)")}
           value={settings.math_animator.max_tokens}
           onChange={(n) => patchSimple("math_animator", { max_tokens: n })}
           min={256}
@@ -521,7 +523,7 @@ export default function CapabilitiesSettingsPage() {
           isFloat
         />
         <NumberRow
-          label={t("Max tokens")}
+          label={t("Maximum response length (tokens)")}
           help={t(
             "A reasoning model can spend most of this on internal reasoning; raise it if a canvas comes back empty.",
           )}
@@ -547,7 +549,7 @@ export default function CapabilitiesSettingsPage() {
           isFloat
         />
         <NumberRow
-          label={t("Max tokens")}
+          label={t("Maximum response length (tokens)")}
           value={settings.co_writer.max_tokens}
           onChange={(n) => patchSimple("co_writer", { max_tokens: n })}
           min={256}
@@ -599,7 +601,7 @@ function NumberRow({
             const n = isFloat ? parseFloat(raw) : parseInt(raw, 10);
             if (!Number.isNaN(n)) onChange(n);
           }}
-          className="w-28 rounded-control border border-border bg-canvas px-2 py-1 text-right text-size-xs outline-none focus:border-ring"
+          className={fieldClass("md", "w-28 text-right")}
         />
       }
     />
@@ -618,25 +620,7 @@ function ToggleRow({ label, help, value, onChange }: ToggleRowProps) {
     <SettingRow
       title={label}
       description={help}
-      control={
-        <button
-          type="button"
-          role="switch"
-          aria-checked={value}
-          onClick={() => onChange(!value)}
-          className={
-            "relative inline-flex h-switch-sm-track-height w-switch-sm-track items-center rounded-full transition " +
-            (value ? "bg-primary" : "bg-muted")
-          }
-        >
-          <span
-            className={
-              "inline-block size-switch-sm-knob transform rounded-full bg-surface shadow-card transition " +
-              (value ? "translate-x-switch-sm-on" : "translate-x-switch-sm-off")
-            }
-          />
-        </button>
-      }
+      control={<Toggle checked={value} onChange={onChange} label={label} />}
     />
   );
 }

@@ -14,13 +14,35 @@ import { invalidateUiContext, useUiContext } from "@/features/platform/ui-contex
 import { isInvitePath, isStudioCourseRoute, signInHref } from "@/features/platform/shell/routes";
 import { anonymousNav, isPublicDiscoverPath, navFromContext } from "@/features/app-shell/nav";
 import { AppShell } from "@/features/app-shell/AppShell";
+import { Button } from "@/shared/ui";
 
 // Sign-in, sign-up and email verification render without the shell's chrome.
 const BARE_PATHS = ["/signin", "/signup", "/verify-email"];
 
 /** Course-scoped studio routes own their panes; list pages keep the content column. */
 function isStudioCoursePath(pathname: string | null): boolean {
-  return !!pathname && /^\/create\/[^/]+/.test(pathname);
+  return !!pathname && /^\/create\/courses\/[^/]+/.test(pathname);
+}
+
+/** Gate states render no shell chrome, so they carry their own centred card. */
+function GateNotice({ title, children }: { title?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-dvh items-center justify-center bg-canvas p-6">
+      <section className="w-full max-w-md space-y-4 rounded-card border border-border bg-card p-panel text-center shadow-card">
+        {title ? <h1 className="text-xl font-heading text-foreground">{title}</h1> : null}
+        {children}
+      </section>
+    </div>
+  );
+}
+
+function CheckingSession() {
+  const { t } = useTranslation();
+  return (
+    <div role="status" className="flex min-h-dvh items-center justify-center text-sm text-muted-foreground">
+      {t("Checking your session…")}
+    </div>
+  );
 }
 
 function ProductGate({ children }: { children: React.ReactNode }) {
@@ -75,17 +97,18 @@ function ProductGate({ children }: { children: React.ReactNode }) {
 
   let body: React.ReactNode;
   if (loading) {
-    body = <div role="status">{t("Checking your session…")}</div>;
+    body = <CheckingSession />;
   } else if (error) {
     // "Unable to connect" is for network and 5xx failures. Other errors show their own message.
     body = (
-      <section>
-        {errorStatus === null || errorStatus >= 500 ? <h1>{t("Unable to connect")}</h1> : null}
-        <p role="alert">{error}</p>
-        <button type="button" onClick={() => void refresh().catch(() => undefined)}>
-          {t("Retry connection")}
-        </button>
-      </section>
+      <GateNotice
+        title={errorStatus === null || errorStatus >= 500 ? t("Unable to connect") : undefined}
+      >
+        <p role="alert" className="text-sm text-muted-foreground">
+          {error}
+        </p>
+        <Button onClick={() => void refresh().catch(() => undefined)}>{t("Retry connection")}</Button>
+      </GateNotice>
     );
   } else if (publicMarket) {
     body = (
@@ -103,30 +126,35 @@ function ProductGate({ children }: { children: React.ReactNode }) {
     body = null;
   } else if (signedIn && !publicPage && pathname !== "/workspaces" && !session?.tenant) {
     body = (
-      <section>
-        <h1>{t("Choose your workspace")}</h1>
-        <p>{t("Your courses and learning records stay scoped to your active workspace.")}</p>
-        <Link href="/workspaces">{t("Open workspaces")}</Link>
-      </section>
+      <GateNotice title={t("Choose your workspace")}>
+        <p className="text-sm text-muted-foreground">
+          {t("Your courses and learning records stay scoped to your active workspace.")}
+        </p>
+        <Link
+          href="/workspaces"
+          className="inline-block font-label text-brand-text underline underline-offset-4 hover:no-underline"
+        >
+          {t("Open workspaces")}
+        </Link>
+      </GateNotice>
     );
   } else if (signedIn && contextError) {
     // Fail closed: a shell whose context cannot be read renders an error with
     // retry — never a cached nav that may grant access.
     body = (
-      <section>
-        <h1>{t("The workspace could not be loaded")}</h1>
-        <p role="alert">
+      <GateNotice title={t("The workspace could not be loaded")}>
+        <p role="alert" className="text-sm text-muted-foreground">
           {contextError.kind === "signed-out"
             ? t("Your session has ended. Sign in again to continue.")
             : t("The UI context service is unavailable.")}
         </p>
-        <button type="button" onClick={() => void refreshContext().catch(() => undefined)}>
+        <Button onClick={() => void refreshContext().catch(() => undefined)}>
           {t("Retry connection")}
-        </button>
-      </section>
+        </Button>
+      </GateNotice>
     );
   } else if (signedIn && !uiContext) {
-    body = <div role="status">{t("Checking your session…")}</div>;
+    body = <CheckingSession />;
   } else if (signedIn && uiContext) {
     body = (
       <AppShell
@@ -150,7 +178,11 @@ function ProductGate({ children }: { children: React.ReactNode }) {
 
   const content = (
     <>
-      {actionError ? <p role="alert">{actionError}</p> : null}
+      {actionError ? (
+        <p role="alert" className="bg-destructive-surface px-4 py-2 text-center text-sm text-destructive-soft-foreground">
+          {actionError}
+        </p>
+      ) : null}
       <div key={`${session?.user?.id ?? "anonymous"}:${session?.tenant?.id ?? "none"}`}>{body}</div>
     </>
   );

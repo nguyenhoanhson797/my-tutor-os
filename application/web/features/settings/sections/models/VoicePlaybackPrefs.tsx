@@ -2,6 +2,7 @@
 
 import { useTranslation } from "react-i18next";
 
+import { Toggle } from "@/components/settings/Toggle";
 import { useVoiceAutoplayPreference } from "@/hooks/useVoiceAutoplay";
 import { useVoiceMathSpeakPreference } from "@/hooks/useVoiceMathSpeak";
 
@@ -28,23 +29,12 @@ function PlaybackToggle({
           {description}
         </p>
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={value}
+      <Toggle
+        checked={value}
         disabled={loading}
-        onClick={() => onChange(!value)}
-        className={`relative mt-0.5 inline-flex h-switch-sm-track-height w-switch-sm-track shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
-          value ? "bg-foreground" : "bg-border"
-        }`}
-        aria-label={label}
-      >
-        <span
-          className={`inline-block size-switch-sm-knob transform rounded-full bg-canvas shadow-card transition-transform ${
-            value ? "translate-x-switch-sm-on" : "translate-x-switch-sm-off"
-          }`}
-        />
-      </button>
+        label={label}
+        onChange={onChange}
+      />
     </div>
   );
 }

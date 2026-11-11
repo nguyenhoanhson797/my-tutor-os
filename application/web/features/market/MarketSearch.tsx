@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
-import { Button, Empty, Input } from "@/shared/ui/antd";
+import { Button, Input } from "@/shared/ui/antd";
+import { EmptyState, PageContainer, PageHeader } from "@/shared/ui";
 import { platformFetch } from "@/features/platform/api";
 
 import { CourseCard } from "./CourseCard";
@@ -67,10 +68,9 @@ export function MarketSearch() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6">
+    <PageContainer className="space-y-6">
       <header className="space-y-3">
-        <h1 className="text-heading-1 text-foreground">{t("Search results")}</h1>
-        <p className="text-sm text-muted-foreground">{heading}</p>
+        <PageHeader className="pb-0" title={t("Search results")} description={heading} />
         <Input.Search
           aria-label={t("Search courses")}
           placeholder={t("Search courses")}
@@ -104,11 +104,14 @@ export function MarketSearch() {
 
       {loading && !items.length ? <p role="status">{t("Loading courses…")}</p> : null}
       {!loading && !items.length ? (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("No courses match your search.")}>
-          <Link href="/discover" className="text-brand-text hover:underline">
-            {t("Back to Discover")}
-          </Link>
-        </Empty>
+        <EmptyState
+          title={t("No courses match your search.")}
+          action={
+            <Link href="/discover" className="text-sm font-strong text-brand-text underline underline-offset-4 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              {t("Back to Discover")}
+            </Link>
+          }
+        />
       ) : null}
       {items.length ? (
         <section
@@ -132,6 +135,6 @@ export function MarketSearch() {
           )}
         </section>
       ) : null}
-    </div>
+    </PageContainer>
   );
 }

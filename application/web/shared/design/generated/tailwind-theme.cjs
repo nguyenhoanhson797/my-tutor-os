@@ -281,6 +281,8 @@ module.exports = {
   "height": {
     "topbar-height": "var(--layout-topbar-height)",
     "subnav-height": "var(--layout-subnav-height)",
+    "subnav-height-mobile": "var(--layout-subnav-height-mobile)",
+    "sidebar-width": "var(--layout-sidebar-width)",
     "rail-width": "var(--layout-rail-width)",
     "gutter": "var(--layout-gutter)",
     "content-max": "var(--layout-content-max)",
@@ -382,6 +384,8 @@ module.exports = {
   "minHeight": {
     "topbar-height": "var(--layout-topbar-height)",
     "subnav-height": "var(--layout-subnav-height)",
+    "subnav-height-mobile": "var(--layout-subnav-height-mobile)",
+    "sidebar-width": "var(--layout-sidebar-width)",
     "rail-width": "var(--layout-rail-width)",
     "gutter": "var(--layout-gutter)",
     "content-max": "var(--layout-content-max)",
@@ -483,6 +487,8 @@ module.exports = {
   "maxHeight": {
     "topbar-height": "var(--layout-topbar-height)",
     "subnav-height": "var(--layout-subnav-height)",
+    "subnav-height-mobile": "var(--layout-subnav-height-mobile)",
+    "sidebar-width": "var(--layout-sidebar-width)",
     "rail-width": "var(--layout-rail-width)",
     "gutter": "var(--layout-gutter)",
     "content-max": "var(--layout-content-max)",
@@ -580,6 +586,8 @@ module.exports = {
   "width": {
     "topbar-height": "var(--layout-topbar-height)",
     "subnav-height": "var(--layout-subnav-height)",
+    "subnav-height-mobile": "var(--layout-subnav-height-mobile)",
+    "sidebar-width": "var(--layout-sidebar-width)",
     "rail-width": "var(--layout-rail-width)",
     "gutter": "var(--layout-gutter)",
     "content-max": "var(--layout-content-max)",
@@ -681,6 +689,8 @@ module.exports = {
   "minWidth": {
     "topbar-height": "var(--layout-topbar-height)",
     "subnav-height": "var(--layout-subnav-height)",
+    "subnav-height-mobile": "var(--layout-subnav-height-mobile)",
+    "sidebar-width": "var(--layout-sidebar-width)",
     "rail-width": "var(--layout-rail-width)",
     "gutter": "var(--layout-gutter)",
     "content-max": "var(--layout-content-max)",
@@ -782,6 +792,8 @@ module.exports = {
   "maxWidth": {
     "topbar-height": "var(--layout-topbar-height)",
     "subnav-height": "var(--layout-subnav-height)",
+    "subnav-height-mobile": "var(--layout-subnav-height-mobile)",
+    "sidebar-width": "var(--layout-sidebar-width)",
     "rail-width": "var(--layout-rail-width)",
     "gutter": "var(--layout-gutter)",
     "content-max": "var(--layout-content-max)",
@@ -879,6 +891,8 @@ module.exports = {
   "size": {
     "topbar-height": "var(--layout-topbar-height)",
     "subnav-height": "var(--layout-subnav-height)",
+    "subnav-height-mobile": "var(--layout-subnav-height-mobile)",
+    "sidebar-width": "var(--layout-sidebar-width)",
     "rail-width": "var(--layout-rail-width)",
     "gutter": "var(--layout-gutter)",
     "content-max": "var(--layout-content-max)",

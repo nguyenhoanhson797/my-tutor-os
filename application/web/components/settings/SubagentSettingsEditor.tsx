@@ -2,7 +2,14 @@
 
 import { useSettings } from "@/features/settings/store/SettingsStore";
 import { useStagedSettings } from "@/features/settings/store/useStagedSettings";
-import { createElement, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  createElement,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+} from "react";
 import { CheckCircle2, Loader2, RefreshCw, XCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -10,7 +17,6 @@ import {
   SettingRow,
   SettingSection,
   SettingsPageHeader,
-  selectClass,
   inputClass,
 } from "@/components/settings/shared";
 import { Toggle } from "@/components/settings/Toggle";
@@ -22,8 +28,53 @@ import {
   type SubagentBackendConfig,
   type SubagentBackendOptions,
 } from "@/lib/subagents-api";
+import { Select, type SelectProps } from "@/shared/ui/antd";
+import { Button, InlineAlert } from "@/shared/ui";
 
 type Lang = { zh: string; en: string };
+
+/** The probe and settings reads must answer within this window or the page offers Retry. */
+const LOAD_TIMEOUT_MS = 12_000;
+
+/** Machine codes the backend reports in `detail` when a backend is not usable. */
+const DETECTION_LABELS: Record<string, Lang> = {
+  not_configured: { zh: "未配置", en: "Not configured" },
+  key_missing: { zh: "缺少 API 密钥", en: "API key missing" },
+  invalid_key_env: { zh: "密钥环境变量无效", en: "Invalid key variable" },
+  unreachable: { zh: "无法连接", en: "Unreachable" },
+  incompatible: { zh: "版本不兼容", en: "Incompatible" },
+};
+
+/**
+ * Human label for a detection result. Known codes map to their label, an unknown
+ * machine code reads "Unavailable", and free-text detail (a CLI's own message)
+ * passes through unchanged.
+ */
+function detectionLabel(code: string, zh: boolean): string {
+  const known = DETECTION_LABELS[code];
+  if (known) return zh ? known.zh : known.en;
+  if (/^[a-z][a-z0-9_]*$/.test(code)) return zh ? "不可用" : "Unavailable";
+  return code;
+}
+
+/**
+ * Kit Select with a name for assistive tech: a visually hidden label is tied to
+ * the combobox by id, so the control keeps the name the native select had.
+ */
+function NamedSelect({
+  name,
+  ...props
+}: SelectProps & { name: string }) {
+  const id = useId();
+  return (
+    <>
+      <label htmlFor={id} className="sr-only">
+        {name}
+      </label>
+      <Select id={id} {...props} />
+    </>
+  );
+}
 
 /** Empty model/effort means "let the selected runtime decide". */
 const CUSTOM = "__custom__";
@@ -319,6 +370,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
   const [config, setConfig] = useStagedSettings(`subagent:${kind}`, liveConfig, setLiveConfig);
   const [customModel, setCustomModel] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const { applying: busy, draftRevision } = useSettings();
   const [error, setError] = useState<string | null>(null);
@@ -331,32 +383,51 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
   }, [kind]);
 
   // State is written only from the promise callbacks, so the load can run
-  // from the effect below.
-  const load = useCallback(
-    () =>
+  // from the effect below. A stalled probe must not hold the page on "Loading":
+  // after LOAD_TIMEOUT_MS the race settles and the page offers Retry.
+  const load = useCallback(() => {
+    const timeout = new AbortController();
+    const timer = setTimeout(() => timeout.abort(), LOAD_TIMEOUT_MS);
+    const expired = new Promise<never>((_, reject) => {
+      timeout.signal.addEventListener(
+        "abort",
+        () => reject(new Error("Agent settings timed out")),
+        { once: true },
+      );
+    });
+    return Promise.race([
       Promise.all([
         fetchOptions(),
         // An editor must show what is stored, never a cached copy.
         getSubagentSettings({ force: true }),
-      ])
-        .then(([opts, settings]) => {
-          setError(null);
-          setOptions(opts);
-          const stored = settings.backends?.[kind] ?? {};
-          setLiveConfig({ ...defaultsForKind(kind), ...stored });
-        })
-        .catch((err: unknown) => {
-          setError(err instanceof Error ? err.message : String(err));
-        })
-        .finally(() => {
-          setLoading(false);
-        }),
-    [fetchOptions, kind],
-  );
+      ]),
+      expired,
+    ])
+      .then(([opts, settings]) => {
+        setLoadFailed(false);
+        setError(null);
+        setOptions(opts);
+        const stored = settings.backends?.[kind] ?? {};
+        setLiveConfig({ ...defaultsForKind(kind), ...stored });
+      })
+      .catch(() => {
+        setLoadFailed(true);
+      })
+      .finally(() => {
+        clearTimeout(timer);
+        setLoading(false);
+      });
+  }, [fetchOptions, kind]);
 
   useEffect(() => {
     void load();
   }, [load, draftRevision]);
+
+  const retry = () => {
+    setLoading(true);
+    setLoadFailed(false);
+    void load();
+  };
 
   const sync = useCallback(async () => {
     setSyncing(true);
@@ -445,6 +516,23 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
         </div>
       )}
 
+      {!loading && loadFailed && (
+        <InlineAlert
+          tone="danger"
+          className="mb-5"
+          action={
+            <Button size="sm" variant="secondary" onClick={retry}>
+              {tr({ zh: "重试", en: "Retry" })}
+            </Button>
+          }
+        >
+          {tr({
+            zh: "未能加载智能体设置。",
+            en: "The agent settings did not load.",
+          })}
+        </InlineAlert>
+      )}
+
       {!loading && error && (
         <div className="mb-5 rounded-card border border-destructive/30 bg-destructive-surface px-4 py-3 text-size-compact text-destructive-soft-foreground">
           {error}
@@ -483,11 +571,12 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
               description={
                 options.available
                   ? options.version
-                  : options.detail ||
-                    tr({
-                      zh: "未在 PATH 上找到该 CLI。",
-                      en: "CLI not found on PATH.",
-                    })
+                  : options.detail
+                    ? detectionLabel(options.detail, zh)
+                    : tr({
+                        zh: "未在 PATH 上找到该 CLI。",
+                        en: "CLI not found on PATH.",
+                      })
               }
               control={
                 <span
@@ -570,7 +659,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                 title={tr({ zh: "网关 URL", en: "Gateway URL" })}
                 control={
                   <input
-                    className={`${inputClass} w-field-narrow`}
+                    className={`${inputClass} w-field`}
                     disabled={busy}
                     value={config.base_url ?? ""}
                     placeholder={tr({
@@ -586,7 +675,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                 title={tr({ zh: "密钥环境变量", en: "API key environment variable" })}
                 control={
                   <input
-                    className={`${inputClass} w-field-narrow`}
+                    className={`${inputClass} w-field`}
                     disabled={busy}
                     value={config.api_key_env ?? "MYTUTOROS_HERMES_REMOTE_API_KEY"}
                     onChange={(e) => setConfig((p) => ({ ...p, api_key_env: e.target.value }))}
@@ -602,7 +691,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                 })}
                 control={
                   <input
-                    className={`${inputClass} w-field-narrow`}
+                    className={`${inputClass} w-field`}
                     disabled={busy}
                     value={config.profile ?? ""}
                     onChange={(e) => setConfig((p) => ({ ...p, profile: e.target.value }))}
@@ -614,7 +703,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                 title={tr({ zh: "空闲超时（秒）", en: "Idle timeout (seconds)" })}
                 control={
                   <input
-                    className={`${inputClass} w-field-narrow`}
+                    className={`${inputClass} w-field`}
                     disabled={busy}
                     type="number"
                     min={1}
@@ -644,14 +733,23 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
           >
             <SettingRow
               title={tr({ zh: "启用", en: "Enabled" })}
-              description={tr({
-                zh: "关闭后，MyTutorOS 不会在对话中调用该智能体。",
-                en: "When off, MyTutorOS won't consult this agent in chat.",
-              })}
+              description={
+                options.available === false
+                  ? tr(
+                      isRemote
+                        ? { zh: "连接网关后即可启用该智能体。", en: "Reach the gateway to enable this agent." }
+                        : { zh: "安装 CLI 后即可启用该智能体。", en: "Install the CLI to enable this agent." },
+                    )
+                  : tr({
+                      zh: "关闭后，MyTutorOS 不会在对话中调用该智能体。",
+                      en: "When off, MyTutorOS won't consult this agent in chat.",
+                    })
+              }
               control={
                 <Toggle
                   checked={config.enabled !== false}
-                  disabled={busy}
+                  disabled={busy || options.available === false}
+                  label={tr({ zh: "启用", en: "Enabled" })}
                   onChange={(v) => void save({ enabled: v })}
                 />
               }
@@ -659,30 +757,34 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
             <SettingRow
               title={tr({ zh: "模型", en: "Model" })}
               control={
-                <div className="flex w-field-narrow flex-col items-end gap-2">
-                  <select
-                    aria-label={tr({ zh: "模型", en: "Model" })}
-                    className={selectClass}
+                <div className="flex w-field flex-col items-end gap-2">
+                  <NamedSelect
+                    name={tr({ zh: "模型", en: "Model" })}
+                    className="w-full"
                     disabled={busy}
                     value={showCustomModel ? CUSTOM : (config.model ?? "")}
-                    onChange={(e) => onModelSelect(e.target.value)}
-                  >
-                    <option value="">
-                      {isRemote
-                        ? tr({ zh: "网关默认", en: "Gateway default" })
-                        : tr({ zh: "CLI 默认", en: "CLI default" })}
-                    </option>
-                    {options.models.map((m) => (
-                      <option key={m.slug} value={m.slug}>
-                        {m.display_name}
-                      </option>
-                    ))}
-                    {options.allow_custom_model && (
-                      <option value={CUSTOM}>
-                        {tr({ zh: "自定义…", en: "Custom…" })}
-                      </option>
-                    )}
-                  </select>
+                    onChange={(v) => onModelSelect(String(v))}
+                    options={[
+                      {
+                        value: "",
+                        label: isRemote
+                          ? tr({ zh: "网关默认", en: "Gateway default" })
+                          : tr({ zh: "CLI 默认", en: "CLI default" }),
+                      },
+                      ...options.models.map((m) => ({
+                        value: m.slug,
+                        label: m.display_name,
+                      })),
+                      ...(options.allow_custom_model
+                        ? [
+                            {
+                              value: CUSTOM,
+                              label: tr({ zh: "自定义…", en: "Custom…" }),
+                            },
+                          ]
+                        : []),
+                    ]}
+                  />
                   {showCustomModel && (
                     <input
                       aria-label={tr({ zh: "自定义模型", en: "Custom model" })}
@@ -714,7 +816,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                         zh: "推理强度",
                         en: "Reasoning effort",
                       })}
-                      className={`${inputClass} w-field-narrow`}
+                      className={`${inputClass} w-field`}
                       disabled={busy}
                       placeholder={tr({
                         zh: "留空使用 CLI 默认值",
@@ -729,23 +831,25 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                       }
                     />
                   ) : (
-                    <select
-                      className={`${selectClass} w-field-narrow`}
+                    <NamedSelect
+                      name={tr({ zh: "推理强度", en: "Reasoning effort" })}
+                      className="w-field"
                       disabled={busy || effortChoices.length === 0}
                       value={config.effort ?? ""}
-                      onChange={(e) => void save({ effort: e.target.value })}
-                    >
-                      <option value="">
-                        {isRemote
-                          ? tr({ zh: "网关默认", en: "Gateway default" })
-                          : tr({ zh: "CLI 默认", en: "CLI default" })}
-                      </option>
-                      {effortChoices.map((eff) => (
-                        <option key={eff} value={eff}>
-                          {eff}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(v) => void save({ effort: String(v) })}
+                      options={[
+                        {
+                          value: "",
+                          label: isRemote
+                            ? tr({ zh: "网关默认", en: "Gateway default" })
+                            : tr({ zh: "CLI 默认", en: "CLI default" }),
+                        },
+                        ...effortChoices.map((eff) => ({
+                          value: eff,
+                          label: eff,
+                        })),
+                      ]}
+                    />
                   )
                 }
               />
@@ -803,24 +907,22 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                       })
                 }
                 control={
-                  <select
-                    aria-label={tr({ zh: "权限模式", en: "Permission mode" })}
-                    className={`${selectClass} w-field-narrow`}
+                  <NamedSelect
+                    name={tr({ zh: "权限模式", en: "Permission mode" })}
+                    className="w-field"
                     disabled={busy}
                     value={
                       config.permission_mode ??
                       defaultsForKind(kind).permission_mode
                     }
-                    onChange={(e) =>
-                      void save({ permission_mode: e.target.value })
+                    onChange={(v) =>
+                      void save({ permission_mode: String(v) })
                     }
-                  >
-                    {permissionModes.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {tr(o.label)}
-                      </option>
-                    ))}
-                  </select>
+                    options={permissionModes.map((o) => ({
+                      value: o.value,
+                      label: tr(o.label),
+                    }))}
+                  />
                 }
               />
             )}
@@ -836,6 +938,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                   <Toggle
                     checked={config.auto_approve !== false}
                     disabled={busy}
+                    label={tr({ zh: "自动批准", en: "Auto-approve" })}
                     onChange={(v) => void save({ auto_approve: v })}
                   />
                 }
@@ -853,6 +956,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                   <Toggle
                     checked={config.thinking !== false}
                     disabled={busy}
+                    label={tr({ zh: "思考过程", en: "Thinking" })}
                     onChange={(v) => void save({ thinking: v })}
                   />
                 }
@@ -864,18 +968,17 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                 <SettingRow
                   title={tr({ zh: "沙箱", en: "Sandbox" })}
                   control={
-                    <select
-                      className={`${selectClass} w-field-narrow`}
+                    <NamedSelect
+                      name={tr({ zh: "沙箱", en: "Sandbox" })}
+                      className="w-field"
                       disabled={busy}
                       value={config.sandbox ?? DEFAULTS.sandbox}
-                      onChange={(e) => void save({ sandbox: e.target.value })}
-                    >
-                      {SANDBOXES.map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {tr(o.label)}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(v) => void save({ sandbox: String(v) })}
+                      options={SANDBOXES.map((o) => ({
+                        value: o.value,
+                        label: tr(o.label),
+                      }))}
+                    />
                   }
                 />
                 <SettingRow
@@ -885,18 +988,17 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                     en: "Anything but never may stall an unattended run.",
                   })}
                   control={
-                    <select
-                      className={`${selectClass} w-field-narrow`}
+                    <NamedSelect
+                      name={tr({ zh: "审批策略", en: "Approval policy" })}
+                      className="w-field"
                       disabled={busy}
                       value={config.approval ?? DEFAULTS.approval}
-                      onChange={(e) => void save({ approval: e.target.value })}
-                    >
-                      {APPROVALS.map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {tr(o.label)}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(v) => void save({ approval: String(v) })}
+                      options={APPROVALS.map((o) => ({
+                        value: o.value,
+                        label: tr(o.label),
+                      }))}
+                    />
                   }
                 />
                 <SettingRow
@@ -909,6 +1011,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                     <Toggle
                       checked={Boolean(config.network_access)}
                       disabled={busy}
+                      label={tr({ zh: "命令联网", en: "Command network access" })}
                       onChange={(v) => void save({ network_access: v })}
                     />
                   }
@@ -923,6 +1026,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                     <Toggle
                       checked={Boolean(config.ephemeral)}
                       disabled={busy}
+                      label={tr({ zh: "临时会话", en: "Ephemeral session" })}
                       onChange={(v) => void save({ ephemeral: v })}
                     />
                   }
@@ -941,6 +1045,7 @@ export function SubagentSettingsEditor({ kind }: { kind: string }) {
                   <Toggle
                     checked={Boolean(config.forward_images)}
                     disabled={busy}
+                    label={tr({ zh: "转发图片", en: "Forward images" })}
                     onChange={(v) => void save({ forward_images: v })}
                   />
                 }

@@ -419,6 +419,7 @@ export function MinerUEngineSettings() {
             control={
               <Toggle
                 checked={draft.allow_local_model_download}
+                label={t("Allow automatic model download")}
                 onChange={(v) => patch({ allow_local_model_download: v })}
               />
             }
@@ -655,6 +656,7 @@ export function MinerUEngineSettings() {
           control={
             <Toggle
               checked={draft.enable_formula}
+              label={t("Extract formulas")}
               onChange={(v) => patch({ enable_formula: v })}
             />
           }
@@ -664,6 +666,7 @@ export function MinerUEngineSettings() {
           control={
             <Toggle
               checked={draft.enable_table}
+              label={t("Extract tables")}
               onChange={(v) => patch({ enable_table: v })}
             />
           }
@@ -676,6 +679,7 @@ export function MinerUEngineSettings() {
           control={
             <Toggle
               checked={draft.is_ocr}
+              label={t("Force OCR")}
               onChange={(v) => patch({ is_ocr: v })}
             />
           }

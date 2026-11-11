@@ -1,7 +1,9 @@
 "use client";
 
-import { Empty, Button } from "@/shared/ui/antd";
+import { Button } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
+
+import { EmptyState } from "@/shared/ui";
 
 import { CourseCard } from "./CourseCard";
 import { PathCard } from "./PathCard";
@@ -32,15 +34,10 @@ export function CourseGrid({ items, signedIn, enrolledByRelease, enrollingId, on
       return <p role="status">{t("Loading courses…")}</p>;
     }
     return (
-      <Empty
-        description={t("No courses match these filters.")}
-        image={Empty.PRESENTED_IMAGE_SIMPLE}
-        className="!my-12"
-      >
-        {onReset ? (
-          <Button onClick={onReset}>{t("Reset filters")}</Button>
-        ) : null}
-      </Empty>
+      <EmptyState
+        title={t("No courses match these filters.")}
+        action={onReset ? <Button onClick={onReset}>{t("Reset filters")}</Button> : undefined}
+      />
     );
   }
   return (

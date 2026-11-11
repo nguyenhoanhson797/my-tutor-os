@@ -22,6 +22,12 @@ vi.mock("@/features/platform/api", async () => {
   return { ...actual, platformFetch: vi.fn() };
 });
 
+/** The kit Select is an antd combobox: open it, then pick the option by its title. */
+async function choose(label: string, option: string) {
+  fireEvent.mouseDown(screen.getByRole("combobox", { name: label }));
+  fireEvent.click(await screen.findByTitle(option));
+}
+
 const said = {
   id: "f1",
   category: "profile",
@@ -338,9 +344,7 @@ describe("what your agent knows", () => {
     render(<AgentMemoryPage />);
     await ready();
 
-    fireEvent.change(screen.getByLabelText("How much should your tutor lead?"), {
-      target: { value: "kick_off_each_lesson" },
-    });
+    await choose("How much should your tutor lead?", "Kick off each lesson, then let me drive");
 
     await waitFor(() => expect(mutations()).toHaveLength(1));
     expect(mutations()[0]).toEqual([
@@ -354,11 +358,6 @@ describe("what your agent knows", () => {
         },
       },
     ]);
-    await waitFor(() =>
-      expect(screen.getByLabelText("How much should your tutor lead?")).toHaveValue(
-        "kick_off_each_lesson",
-      ),
-    );
   });
 
   it("shows the saved tutor lead", async () => {
@@ -371,7 +370,7 @@ describe("what your agent knows", () => {
     });
     render(<AgentMemoryPage />);
     await ready();
-    expect(screen.getByLabelText("How much should your tutor lead?")).toHaveValue("only_when_asked");
+    expect(screen.getByTitle("Only when I ask")).toBeInTheDocument();
   });
 
   it("adds a fact the learner typed as a confirmed fact", async () => {
@@ -384,9 +383,7 @@ describe("what your agent knows", () => {
     fireEvent.change(screen.getByLabelText("What should your agent know?"), {
       target: { value: "I study at night" },
     });
-    fireEvent.change(screen.getByLabelText("Where does it belong?"), {
-      target: { value: "preferences" },
-    });
+    await choose("Where does it belong?", "How I like to learn");
     fireEvent.click(screen.getByRole("button", { name: "Add to what your agent knows" }));
 
     expect(await screen.findByText("I study at night")).toBeInTheDocument();

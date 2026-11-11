@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Brain, Download, ShieldAlert, UserRound } from "lucide-react";
-import { Button, Card, Input, Tag } from "@/shared/ui/antd";
+import { Button, Card, Input } from "@/shared/ui/antd";
+import { Badge, PageContainer, PageHeader } from "@/shared/ui";
 import { useTranslation } from "react-i18next";
 
 import { invalidateSession, platformFetch } from "@/features/platform/api";
@@ -12,17 +13,19 @@ import { usePlatformSession } from "@/features/platform/identity/SessionProvider
 export function AccountPage() {
   const { t } = useTranslation();
   const { session } = usePlatformSession();
-  const [password, setPassword] = useState("");
-  const [confirmation, setConfirmation] = useState("");
+  const [exportPassword, setExportPassword] = useState("");
+  const [exportConfirmation, setExportConfirmation] = useState("");
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [messageKind, setMessageKind] = useState<"status" | "alert">("status");
 
   const user = session?.user;
-  const canExport = !!password && confirmation === "EXPORT" && !busy;
-  const canDelete = !!password && confirmation === "DELETE" && !busy;
+  const canExport = !!exportPassword && exportConfirmation === "EXPORT" && !busy;
+  const canDelete = !!deletePassword && deleteConfirmation === "DELETE" && !busy;
 
-  async function perform(operation: "export" | "delete") {
+  async function perform(operation: "export" | "delete", password: string, confirmation: string) {
     setBusy(true);
     setMessage("");
     try {
@@ -30,8 +33,13 @@ export function AccountPage() {
         method: "POST",
         body: { password, confirmation },
       });
-      setPassword("");
-      setConfirmation("");
+      if (operation === "export") {
+        setExportPassword("");
+        setExportConfirmation("");
+      } else {
+        setDeletePassword("");
+        setDeleteConfirmation("");
+      }
       setMessageKind("status");
       if (operation === "export") {
         const url = URL.createObjectURL(
@@ -60,13 +68,13 @@ export function AccountPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-6 lg:px-6">
-      <h1 className="text-2xl font-strong text-foreground">{t("Account and data")}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        {t(
+    <PageContainer width="form">
+      <PageHeader
+        title={t("Account and data")}
+        description={t(
           "Export your personal learning records, or disable your account and request deletion. Organization-owned instruction remains. Published instruction may require a privacy review. Isolated backups expire after 30 days.",
         )}
-      </p>
+      />
 
       <Card
         variant="outlined"
@@ -87,13 +95,9 @@ export function AccountPage() {
             <dd className="flex flex-wrap items-center gap-2 text-foreground">
               {user?.email || t("Not set")}
               {user?.email_verified ? (
-                <Tag color="success" className="m-0">
-                  {t("Verified")}
-                </Tag>
+                <Badge tone="success">{t("Verified")}</Badge>
               ) : (
-                <Tag color="warning" className="m-0">
-                  {t("Unverified")}
-                </Tag>
+                <Badge tone="warning">{t("Unverified")}</Badge>
               )}
             </dd>
           </div>
@@ -122,6 +126,54 @@ export function AccountPage() {
 
       <Card
         variant="outlined"
+        className="mt-4 border-border bg-card shadow-card"
+        styles={{ body: { padding: 20 } }}
+      >
+        <h2 className="flex items-center gap-2 text-base font-strong text-foreground">
+          <Download size={18} aria-hidden="true" className="text-brand-text" />
+          {t("Export your data")}
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {t(
+            "Download a copy of your personal learning records. Confirm with your current password and type EXPORT.",
+          )}
+        </p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div>
+            <label htmlFor="account-export-password" className="block text-xs font-label text-foreground">
+              {t("Current password")}
+            </label>
+            <Input.Password
+              id="account-export-password"
+              autoComplete="current-password"
+              value={exportPassword}
+              onChange={event => setExportPassword(event.target.value)}
+            />
+          </div>
+          <div>
+            <label htmlFor="account-export-confirmation" className="block text-xs font-label text-foreground">
+              {t("Type EXPORT")}
+            </label>
+            <Input
+              id="account-export-confirmation"
+              value={exportConfirmation}
+              onChange={event => setExportConfirmation(event.target.value)}
+            />
+          </div>
+        </div>
+        <div className="mt-4">
+          <Button
+            icon={<Download size={16} />}
+            disabled={!canExport}
+            onClick={() => void perform("export", exportPassword, exportConfirmation)}
+          >
+            {t("Export my data")}
+          </Button>
+        </div>
+      </Card>
+
+      <Card
+        variant="outlined"
         className="mt-4 border-destructive/30 bg-card"
         styles={{ body: { padding: 20 } }}
       >
@@ -134,52 +186,46 @@ export function AccountPage() {
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor="account-password" className="block text-xs font-label text-foreground">
+            <label htmlFor="account-delete-password" className="block text-xs font-label text-foreground">
               {t("Current password")}
             </label>
             <Input.Password
-              id="account-password"
+              id="account-delete-password"
               autoComplete="current-password"
-              value={password}
-              onChange={event => setPassword(event.target.value)}
+              value={deletePassword}
+              onChange={event => setDeletePassword(event.target.value)}
             />
           </div>
           <div>
-            <label htmlFor="account-confirmation" className="block text-xs font-label text-foreground">
-              {t("Type EXPORT or DELETE")}
+            <label htmlFor="account-delete-confirmation" className="block text-xs font-label text-foreground">
+              {t("Type DELETE")}
             </label>
             <Input
-              id="account-confirmation"
-              value={confirmation}
-              onChange={event => setConfirmation(event.target.value)}
+              id="account-delete-confirmation"
+              value={deleteConfirmation}
+              onChange={event => setDeleteConfirmation(event.target.value)}
             />
           </div>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button
-            icon={<Download size={16} />}
-            disabled={!canExport}
-            onClick={() => void perform("export")}
-          >
-            {t("Export my data")}
-          </Button>
-          <Button danger disabled={!canDelete} onClick={() => void perform("delete")}>
+          <Button danger disabled={!canDelete} onClick={() => void perform("delete", deletePassword, deleteConfirmation)}>
             {t("Delete my account")}
           </Button>
         </div>
-        {message ? (
-          <p
-            role={messageKind}
-            className={`mt-3 text-sm ${
-              messageKind === "alert"
-                ? "text-destructive"
-                : "text-success"
-            }`}
-          >
-            {message}
-          </p>
-        ) : null}
       </Card>
-    </main>
+
+      {message ? (
+        <p
+          role={messageKind}
+          className={`mt-4 text-sm ${
+            messageKind === "alert"
+              ? "text-destructive"
+              : "text-success"
+          }`}
+        >
+          {message}
+        </p>
+      ) : null}
+    </PageContainer>
   );
 }

@@ -11,9 +11,11 @@ import { SettingsToolbar } from './SettingsToolbar'
 import { SettingsLoadStatusBanner } from './SettingsLoadStatusBanner'
 import { SETTINGS_RETURN_KEY } from './SettingsReturnTracker'
 import Modal from '@/components/common/Modal'
+import { BrandLogo } from '@/shared/ui'
 import { useSettings } from '@/features/settings/store/SettingsStore'
+import { SettingsAntdScope } from './SettingsAntdScope'
 
-export default function SettingsMain({ children }: { children: React.ReactNode }) {
+function SettingsShell({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation()
   const pathname = usePathname()
   const router = useRouter()
@@ -59,7 +61,10 @@ export default function SettingsMain({ children }: { children: React.ReactNode }
   return (
     <div className="fixed inset-0 flex h-dvh overflow-hidden bg-canvas" data-settings-shell>
       <aside className="hidden w-settings-nav-expanded shrink-0 flex-col border-r border-border/60 bg-[color-mix(in_srgb,var(--muted)_25%,var(--background))] md:flex">
-        <div className="px-2.5 pb-1.5 pt-4">{returnButton}</div>
+        <div className="flex items-center justify-between gap-2 px-2.5 pb-1.5 pt-4">
+          {returnButton}
+          <BrandLogo variant="symbol" height={20} />
+        </div>
         <SettingsNav />
       </aside>
       <main
@@ -154,5 +159,13 @@ export default function SettingsMain({ children }: { children: React.ReactNode }
         </div>
       </Modal>
     </div>
+  )
+}
+
+export default function SettingsMain({ children }: { children: React.ReactNode }) {
+  return (
+    <SettingsAntdScope>
+      <SettingsShell>{children}</SettingsShell>
+    </SettingsAntdScope>
   )
 }

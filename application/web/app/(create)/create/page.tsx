@@ -1,6 +1,12 @@
-import { StudioList } from "@/features/studio/StudioList";
+import { redirect } from "next/navigation";
 
-// "Create with AI" stays behind the agent availability probe (T4.4).
-export default function StudioPage() {
-  return <StudioList agentAvailable={false} />;
+// Studio is not a place of its own: a creator's courses are listed and edited in
+// My Courses. The old address and its ?new=1 entry keep working.
+export default async function StudioPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ new?: string }>;
+}) {
+  const query = await searchParams;
+  redirect(query.new === "1" ? "/learn/courses?new=1" : "/learn/courses");
 }

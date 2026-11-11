@@ -5,13 +5,8 @@ import { ArrowRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { APP_LANGUAGES, isAppLanguage, type AppLanguage } from "@/i18n/init";
 import AgentSetupHelp from "@/components/settings/AgentSetupHelp";
-import {
-  SettingRow,
-  SettingSection,
-  SettingsPageHeader,
-  selectClass,
-  selectOptionClass,
-} from "./shared";
+import { SettingRow, SettingSection, SettingsPageHeader } from "./shared";
+import { Select } from "@/shared/ui/antd";
 import { RESPONSE_LANGUAGE_OPTIONS, useUiSettings } from "@/features/settings/store";
 import { useSettings } from "@/features/settings/store/SettingsStore";
 
@@ -26,21 +21,19 @@ function LanguageSelect({
 }) {
   const { t } = useTranslation();
   return (
-    <select
+    <Select
       aria-label={label}
-      className={`${selectClass} min-w-select`}
+      className="min-w-select"
       value={value}
-      onChange={(event) => {
-        const next = event.currentTarget.value;
-        if (isAppLanguage(next)) onChange(next);
+      onChange={(next) => {
+        const code = String(next);
+        if (isAppLanguage(code)) onChange(code);
       }}
-    >
-      {APP_LANGUAGES.map(({ code, labelKey }) => (
-        <option key={code} value={code} className={selectOptionClass}>
-          {t(labelKey)}
-        </option>
-      ))}
-    </select>
+      options={APP_LANGUAGES.map(({ code, labelKey }) => ({
+        value: code,
+        label: t(labelKey),
+      }))}
+    />
   );
 }
 
@@ -53,9 +46,7 @@ export default function SettingsOverview() {
     <div>
       <SettingsPageHeader
         title={t("General")}
-        description={t(
-          "Make MyTutorOS feel at home. Apply your preferences using the bar below.",
-        )}
+        description={t("Changes apply when you press Apply.")}
       />
       <SettingSection title={t("Language")}>
         <SettingRow
@@ -77,22 +68,20 @@ export default function SettingsOverview() {
             "Sets the default language for chat and capability responses.",
           )}
           control={
-            <select
+            <Select
               aria-label={t("Model output language")}
               value={responseLanguage}
-              onChange={(event) =>
+              onChange={(next) =>
                 void updateResponseLanguage(
-                  event.target.value as typeof responseLanguage,
+                  String(next) as typeof responseLanguage,
                 )
               }
-              className={`${selectClass} min-w-select pr-8`}
-            >
-              {RESPONSE_LANGUAGE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              className="min-w-select"
+              options={RESPONSE_LANGUAGE_OPTIONS.map((option) => ({
+                value: option.value,
+                label: option.label,
+              }))}
+            />
           }
         />
       </SettingSection>

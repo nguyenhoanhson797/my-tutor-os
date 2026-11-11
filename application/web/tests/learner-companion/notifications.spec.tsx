@@ -112,9 +112,10 @@ describe("notifications", () => {
     expect(await screen.findByText("Your notifications could not be loaded.")).toBeInTheDocument();
   });
 
-  it("shows the unread badge in the bell", async () => {
+  it("shows the unread count once on the page, with no second bell", async () => {
     render(<NotificationsPage />);
-    expect(await screen.findByRole("button", { name: "Notifications, 1 unread" })).toBeInTheDocument();
+    expect(await screen.findByText("Unread 1")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Notifications, 1 unread" })).not.toBeInTheDocument();
   });
 
   it("does not report zero unread when the unread count request fails", async () => {

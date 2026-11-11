@@ -3,11 +3,13 @@
 import Tooltip from "@/shared/ui/Tooltip";
 import { navigateTask } from "@/lib/workspace-scope";
 import { sessionWorkspaceId } from "@/lib/session-api";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, RefreshCw, Search, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { SettingsPageHeader } from "@/components/settings/shared";
+import { fieldClass } from "@/shared/ui";
+import { Select } from "@/shared/ui/antd";
 import ArchivedConversations from "@/components/space/ArchivedConversations";
 import { useAppShell } from "@/context/AppShellContext";
 import {
@@ -54,6 +56,7 @@ export default function ArchivedChatsSettingsSection() {
   const [busy, setBusy] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<ArchiveKind | "all">("all");
+  const kindFilterId = useId();
 
   const load = useCallback(async () => {
     const next = await fetchArchiveSnapshot();
@@ -182,7 +185,9 @@ export default function ArchivedChatsSettingsSection() {
         </button>
       </div>
       <div className="mb-6 flex flex-wrap gap-2">
-        <label className="flex min-w-0 flex-1 items-center gap-2 rounded-card border border-border px-3 py-2">
+        <label
+          className={fieldClass("md", "flex min-w-0 flex-1 items-center gap-2")}
+        >
           <Search
             size={16}
             className="shrink-0 text-muted-foreground"
@@ -195,19 +200,21 @@ export default function ArchivedChatsSettingsSection() {
             className="min-w-0 w-full bg-transparent text-size-compact outline-none"
           />
         </label>
-        <select
+        <label htmlFor={kindFilterId} className="sr-only">
+          {t("Filter by conversation type")}
+        </label>
+        <Select
+          id={kindFilterId}
           value={kind}
-          onChange={(event) =>
-            setKind(event.target.value as ArchiveKind | "all")
-          }
-          aria-label={t("Filter by conversation type")}
-          className="rounded-card border border-border bg-canvas px-3 py-2 text-size-compact"
-        >
-          <option value="all">{t("All conversation types")}</option>
-          <option value="chat">{t("Conversations")}</option>
-          <option value="mastery">{t("Mastery Path")}</option>
-          <option value="reading">{t("Immersive Reading")}</option>
-        </select>
+          onChange={(value) => setKind(String(value) as ArchiveKind | "all")}
+          className="w-field-narrow"
+          options={[
+            { value: "all", label: t("All conversation types") },
+            { value: "chat", label: t("Conversations") },
+            { value: "mastery", label: t("Mastery Path") },
+            { value: "reading", label: t("Immersive Reading") },
+          ]}
+        />
         <Tooltip label={t("Refresh")} side="top">
           <button
             type="button"

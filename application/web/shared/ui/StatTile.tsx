@@ -46,7 +46,7 @@ export function StatTile({ icon, iconTone = "info", value, label, delta, deltaDi
             </span>
           ) : null}
         </div>
-        <div className="truncate text-sm text-muted-foreground">{label}</div>
+        <div className="line-clamp-2 break-words text-sm text-muted-foreground">{label}</div>
       </div>
     </div>
   );

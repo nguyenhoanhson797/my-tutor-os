@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SubNav } from "@/features/app-shell/SubNav";
 import { TopNav } from "@/features/app-shell/TopNav";
 import { anonymousNav, navFromContext, type ShellNav } from "@/features/app-shell/nav";
+import { sectionIcon } from "@/features/app-shell/navIcons";
 import { uiContext } from "@/tests/ui-context/fixtures";
 
 const state = vi.hoisted(() => ({ pathname: "/learn/courses", push: vi.fn() }));
@@ -165,35 +166,47 @@ describe("Account menu", () => {
   });
 });
 
-describe("SubNav — Learn's section row", () => {
-  it("lists Learn's sections, then the Teaching group, marking the current page", () => {
+describe("SubNav — Learn's section menu", () => {
+  it("lists only Learn's sections, an icon on each, marking the current page", () => {
     state.pathname = "/learn/courses/e1/lessons/l1";
     const nav = navFromContext(uiContext(), state.pathname);
     render(<SubNav nav={nav} />);
-    const row = screen.getByRole("navigation", { name: "Section navigation" });
-    expect(within(row).getAllByRole("link").map(link => link.textContent)).toEqual([
-      "Today",
-      "My Courses",
-      "Paths",
-      "Progress",
-      "Studio",
-      "Paths",
-    ]);
-    expect(within(row).getByText("Teaching")).toBeInTheDocument();
-    expect(within(row).getByRole("link", { name: "My Courses" })).toHaveAttribute("aria-current", "page");
+    const menu = screen.getByRole("navigation", { name: "Section navigation" });
+    const links = within(menu).getAllByRole("link");
+    expect(links.map(link => link.textContent)).toEqual(["Today", "My Courses", "My Paths", "Progress"]);
+    for (const link of links) {
+      expect(link.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    }
+    expect(within(menu).queryByText("Teaching")).toBeNull();
+    expect(within(menu).getByRole("link", { name: "My Courses" })).toHaveAttribute("aria-current", "page");
   });
 
-  it("marks authored Paths, not Studio, on /create/paths", () => {
-    state.pathname = "/create/paths";
+  it("marks My Paths on the path editor, which is its edit mode", () => {
+    state.pathname = "/create/paths/p1";
     render(<SubNav nav={navFromContext(uiContext(), state.pathname)} />);
-    const row = screen.getByRole("navigation", { name: "Section navigation" });
-    const current = within(row).getAllByRole("link").filter(link => link.getAttribute("aria-current") === "page");
-    expect(current.map(link => link.getAttribute("href"))).toEqual(["/create/paths"]);
+    const menu = screen.getByRole("navigation", { name: "Section navigation" });
+    const current = within(menu).getAllByRole("link").filter(link => link.getAttribute("aria-current") === "page");
+    expect(current.map(link => link.getAttribute("href"))).toEqual(["/learn/paths"]);
   });
 
-  it("leaves out the Teaching group when the server compiled no Create mode", () => {
+  // The failure this pins: a second, width-specific nav (every link twice in the DOM) instead of one
+  // element that is a left column from lg, a tab row on md and an icon-above-label row below.
+  it("is one navigation for every width", () => {
     state.pathname = "/learn/today";
-    render(<SubNav nav={navFromContext(uiContext({ create: false }), state.pathname)} />);
-    expect(screen.queryByText("Teaching")).toBeNull();
+    render(<SubNav nav={navFromContext(uiContext(), state.pathname)} />);
+    expect(screen.getAllByRole("navigation")).toHaveLength(1);
+    expect(screen.getAllByRole("link")).toHaveLength(4);
+    const menu = screen.getByRole("navigation", { name: "Section navigation" });
+    expect(menu).toHaveClass("h-subnav-height-mobile", "md:h-subnav-height", "lg:flex-col", "lg:border-r");
+    expect(menu.parentElement).toHaveClass("lg:w-sidebar-width");
+    const link = within(menu).getByRole("link", { name: "Today" });
+    expect(link).toHaveClass("flex-col", "md:flex-row", "lg:justify-start");
+    // The label is always rendered, never hidden at a width.
+    expect(within(link).getByText("Today")).not.toHaveClass("hidden", "sr-only");
+  });
+
+  it("gives an unknown compiled section the generic icon, not a missing one", () => {
+    expect(sectionIcon("learn:today")).not.toBe(sectionIcon("learn:never-heard-of"));
+    expect(sectionIcon("learn:never-heard-of")).toBe(sectionIcon("learn:also-unknown"));
   });
 });

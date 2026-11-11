@@ -75,24 +75,22 @@ describe("MyTutorOS product shell — one shell, three destinations", () => {
       ["Marketplace", "/discover"],
     ]);
     expect(screen.getByRole("button", { name: "Account" })).toBeInTheDocument();
-    // Learn's sections, then the Teaching group the server compiled for a creator.
+    // Learn's sections only: authoring is an edit mode inside My Courses and My Paths, not a menu.
     expect(sectionRows()).toEqual([
       ["Today", "/learn/today"],
       ["My Courses", "/learn/courses"],
-      ["Paths", "/learn/paths"],
+      ["My Paths", "/learn/paths"],
       ["Progress", "/learn/progress"],
-      ["Studio", "/create"],
-      ["Paths", "/create/paths"],
     ]);
-    expect(screen.getByText("Teaching")).toBeInTheDocument();
+    expect(screen.queryByText("Teaching")).toBeNull();
   });
 
-  it("renders no Teaching group for a learner the server compiled without create", async () => {
+  it("renders the same sections for a learner the server compiled without create", async () => {
     currentContext = uiContext({ create: false, publish: false, role: "learner" });
     currentSession = session(false);
     await renderShell();
     expect(screen.queryByText("Teaching")).toBeNull();
-    expect(sectionRows().map(([label]) => label)).toEqual(["Today", "My Courses", "Paths", "Progress"]);
+    expect(sectionRows().map(([label]) => label)).toEqual(["Today", "My Courses", "My Paths", "Progress"]);
   });
 
   it("keeps the operator entry in the Account menu, only for an operator", async () => {

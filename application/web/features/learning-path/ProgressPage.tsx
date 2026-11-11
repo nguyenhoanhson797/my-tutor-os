@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Award, BookOpen, Brain, Flame, TrendingUp } from "lucide-react";
+import { Award, BookOpen, Brain, Flame, Info, TrendingUp } from "lucide-react";
 import { Skeleton } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
 
 import type { AccessibleCourse } from "@/features/platform/explore/access";
-import { Badge, Card, CardHeader, IconChip, ProgressBar, StatTile, type ProgressTone } from "@/shared/ui";
+import { Badge, Card, CardHeader, IconChip, PageContainer, PageHeader, ProgressBar, StatTile, type ProgressTone } from "@/shared/ui";
 
 import {
   fetchAccessibleCourses,
@@ -22,6 +22,13 @@ import type {
   StreakView,
 } from "@/features/learner-home/types";
 
+/** One letter for the weekday of a `YYYY-MM-DD` day, in the learner's language. */
+function weekdayInitial(date: string, locale: string): string {
+  const parsed = new Date(`${date}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return new Intl.DateTimeFormat(locale, { weekday: "narrow" }).format(parsed);
+}
+
 function topicTone(level: MasteryTopicView["level"]): ProgressTone {
   if (level === "strong") return "success";
   if (level === "developing") return "warning";
@@ -29,7 +36,7 @@ function topicTone(level: MasteryTopicView["level"]): ProgressTone {
 }
 
 export function ProgressPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [streak, setStreak] = useState<PanelState<StreakView>>({ status: "loading" });
   const [topics, setTopics] = useState<PanelState<MasteryTopicView[]>>({ status: "loading" });
   const [enrollments, setEnrollments] = useState<PanelState<EnrollmentSummaryView[]>>({
@@ -70,21 +77,20 @@ export function ProgressPage() {
     courses.find(course => course.id === courseId)?.title ?? t("Course");
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-6">
-      <header>
-        <h1 className="text-2xl font-heading tracking-tight text-foreground">{t("Progress")}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t("Streak history, topic mastery and completions from your own records.")}
-        </p>
-      </header>
+    <PageContainer>
+      <PageHeader
+        className="pb-0"
+        title={t("Progress")}
+        description={t("Streak history, topic mastery and completions from your own records.")}
+      />
 
-      <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-5 grid grid-cols-2 gap-4 xl:grid-cols-4">
         <StatTile
           icon={<Flame size={18} />}
           iconTone="warning"
           value={
             streak.status === "ready"
-              ? t("{{count}} d", { count: streak.data.current_days })
+              ? t("{{count}} days", { count: streak.data.current_days })
               : "—"
           }
           label={t("Current streak")}
@@ -149,6 +155,7 @@ export function ProgressPage() {
                 {streak.data.week.map(day => (
                   <li key={day.date} className="flex flex-col items-center gap-1.5">
                     <span
+                      role="img"
                       aria-label={
                         day.active
                           ? t("Active on {{date}}", { date: day.date })
@@ -158,6 +165,9 @@ export function ProgressPage() {
                         day.active ? "border-success bg-success" : "border-input bg-card"
                       }`}
                     />
+                    <span aria-hidden="true" className="text-xs text-muted-foreground">
+                      {weekdayInitial(day.date, i18n.language)}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -286,9 +296,9 @@ export function ProgressPage() {
       </Card>
 
       <p className="mt-4 flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Flame size={14} aria-hidden="true" />
+        <Info size={14} aria-hidden="true" />
         {t("Topic levels come from graded attempts only.")}
       </p>
-    </main>
+    </PageContainer>
   );
 }

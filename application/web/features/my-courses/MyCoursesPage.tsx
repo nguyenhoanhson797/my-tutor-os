@@ -2,13 +2,16 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { BookOpen, Bookmark, Clock, GraduationCap, Users } from "lucide-react";
-import { Card, Empty, Progress, Skeleton, Tabs, Tag } from "@/shared/ui/antd";
+import { BookOpen, Bookmark, Clock, GraduationCap, Plus, Users } from "lucide-react";
+import { Button, Card, Empty, Progress, Skeleton, Tabs, Tag } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
 
-import { buttonClass } from "@/shared/ui";
-import { platformFetch } from "@/features/platform/api";
+import { PageContainer, PageHeader, buttonClass } from "@/shared/ui";
+import { canAuthor } from "@/shared/contracts/ui-context";
+import { useUiContext } from "@/features/platform/ui-context";
 import type { AccessibleCourse } from "@/features/platform/explore/access";
+import { CreateCourseDialog } from "@/features/studio/CreateCourseDialog";
+import { useAuthoredCourses } from "@/features/studio/useAuthoredCourses";
 
 import {
   fetchAccessibleCourses,
@@ -22,6 +25,11 @@ import type {
   LearningProfileView,
   PanelState,
 } from "@/features/learner-home/types";
+
+import { EditLink } from "@/features/studio/EditLink";
+
+import { CreatedCourseCard } from "./CreatedCourseCard";
+import { mergeCourseRows, type CourseRow } from "./mergeCourses";
 
 const resumeClass = buttonClass({ variant: "ink", size: "sm" });
 const outlineButton = buttonClass({ variant: "secondary", size: "sm" }, "text-brand-text");
@@ -45,11 +53,13 @@ function ErrorLine({ message }: { message: string }) {
 
 function EnrollmentCard({
   enrollment,
+  editHref,
   courses,
   zone,
   locale,
 }: {
   enrollment: EnrollmentSummaryView;
+  editHref: string | null;
   courses: AccessibleCourse[];
   zone?: string;
   locale: string;
@@ -82,9 +92,12 @@ function EnrollmentCard({
             </p>
           ) : null}
         </div>
-        <Link href={resumeHref} className={resumeClass}>
-          {enrollment.status === "completed" ? t("Review course") : t("Resume")}
-        </Link>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {editHref ? <EditLink href={editHref} title={title} /> : null}
+          <Link href={resumeHref} className={resumeClass}>
+            {enrollment.status === "completed" ? t("Review course") : t("Resume")}
+          </Link>
+        </div>
       </div>
       <div className="mt-3">
         <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
@@ -140,6 +153,20 @@ export function MyCoursesPage() {
   const [courses, setCourses] = useState<AccessibleCourse[]>([]);
   const [coursesFailed, setCoursesFailed] = useState(false);
   const [profile, setProfile] = useState<LearningProfileView | null>(null);
+  const { context } = useUiContext();
+  const authoring = canAuthor(context);
+  const authored = useAuthoredCourses(authoring);
+  const [creating, setCreating] = useState(false);
+
+  // The sidebar and the old Studio address land here with ?new=1. Open the dialog
+  // once and drop the flag, so a reload does not reopen it.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (new URLSearchParams(window.location.search).get("new") !== "1") return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the URL is the external system this state mirrors
+    setCreating(true);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -161,33 +188,56 @@ export function MyCoursesPage() {
 
   const zone = useMemo(() => timeZoneOf(profile), [profile]);
   const enrolled = enrollments.status === "ready" ? enrollments.data : [];
-  const completed = enrolled.filter(item => item.status === "completed");
+  const rows = mergeCourseRows(enrolled, authored.items);
+  const completedRows = rows.filter(
+    row => row.kind === "enrollment" && row.enrollment.status === "completed",
+  );
   const shared = courses.filter(course => !course.enrolled && course.grant_source === "shared");
 
-  const list = (items: EnrollmentSummaryView[]) => (
+  const list = (items: CourseRow[]) => (
     <ul className="space-y-3">
-      {items.map(item => (
-        <li key={item.id}>
-          <EnrollmentCard enrollment={item} courses={courses} zone={zone} locale={i18n.language} />
-        </li>
-      ))}
+      {items.map(row =>
+        row.kind === "enrollment" ? (
+          <li key={row.enrollment.id}>
+            <EnrollmentCard
+              enrollment={row.enrollment}
+              editHref={row.editHref}
+              courses={courses}
+              zone={zone}
+              locale={i18n.language}
+            />
+          </li>
+        ) : (
+          <li key={"created-" + row.authored.course.id}>
+            <CreatedCourseCard item={row.authored} editHref={row.editHref} />
+          </li>
+        ),
+      )}
     </ul>
   );
 
-  const enrolledPane = (
+  const allLoading =
+    enrollments.status === "loading" ||
+    (enrollments.status === "ready" && rows.length === 0 && authored.status === "loading");
+  const allPane = (
     <div className="pt-2">
-      {enrollments.status === "loading" ? <Loading /> : null}
+      {allLoading ? <Loading /> : null}
       {enrollments.status === "error" ? (
         <ErrorLine message={t("Your courses could not be loaded.")} />
       ) : null}
-      {enrollments.status === "ready" && enrolled.length === 0 ? (
+      {enrollments.status === "ready" && authored.status === "error" ? (
+        <div className="mb-3">
+          <ErrorLine message={t("Your created courses could not be loaded.")} />
+        </div>
+      ) : null}
+      {enrollments.status === "ready" && !allLoading && rows.length === 0 ? (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("No enrolled courses yet.")}>
           <Link href="/discover" className={outlineButton}>
             {t("Discover courses")}
           </Link>
         </Empty>
       ) : null}
-      {enrollments.status === "ready" && enrolled.length > 0 ? list(enrolled) : null}
+      {enrollments.status === "ready" && rows.length > 0 ? list(rows) : null}
     </div>
   );
 
@@ -197,10 +247,10 @@ export function MyCoursesPage() {
       {enrollments.status === "error" ? (
         <ErrorLine message={t("Your courses could not be loaded.")} />
       ) : null}
-      {enrollments.status === "ready" && completed.length === 0 ? (
+      {enrollments.status === "ready" && completedRows.length === 0 ? (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("No completed courses yet.")} />
       ) : null}
-      {enrollments.status === "ready" && completed.length > 0 ? list(completed) : null}
+      {enrollments.status === "ready" && completedRows.length > 0 ? list(completedRows) : null}
     </div>
   );
 
@@ -267,27 +317,37 @@ export function MyCoursesPage() {
   );
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-6">
-      <header>
-        <h1 className="text-2xl font-strong text-foreground">{t("My Courses")}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t("Continue where you left off, or review a completed course.")}
-        </p>
-      </header>
+    <PageContainer>
+      <PageHeader
+        className="pb-0"
+        title={t("My Courses")}
+        description={t("Continue where you left off, or review a completed course.")}
+        actions={
+          authoring ? (
+            <Button
+              type="primary"
+              icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => setCreating(true)}
+            >
+              {t("Create course")}
+            </Button>
+          ) : undefined
+        }
+      />
       <Tabs
         className="mt-5"
-        defaultActiveKey="enrolled"
+        defaultActiveKey="all"
         destroyOnHidden
         items={[
           {
-            key: "enrolled",
+            key: "all",
             label: (
               <span className="inline-flex items-center gap-1.5">
                 <BookOpen size={15} aria-hidden="true" />
-                {t("Enrolled")}
+                {t("All")}
               </span>
             ),
-            children: enrolledPane,
+            children: allPane,
           },
           {
             key: "shared",
@@ -321,6 +381,13 @@ export function MyCoursesPage() {
           },
         ]}
       />
-    </main>
+      {authoring ? (
+        <CreateCourseDialog
+          open={creating}
+          agentAvailable={false}
+          onCancel={() => setCreating(false)}
+        />
+      ) : null}
+    </PageContainer>
   );
 }

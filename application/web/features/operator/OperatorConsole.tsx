@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Input, Modal, Segmented, Skeleton, Tabs } from "@/shared/ui/antd";
+import { PageContainer, PageHeader } from "@/shared/ui";
 
 import { PlatformApiError, platformFetch } from "@/features/platform/api";
 import type { SessionView } from "@/features/platform/contracts";
@@ -296,14 +297,13 @@ export function OperatorConsole() {
   );
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
-      <header className="space-y-1">
-        <p className="text-sm text-muted-foreground">{t("Operator")}</p>
-        <h1 className="text-2xl font-strong text-foreground">{t("Moderation")}</h1>
-        <p className="text-sm text-muted-foreground">
-          {t("Review reports, take down or restore listings, and decide appeals.")}
-        </p>
-      </header>
+    <PageContainer className="space-y-4">
+      <PageHeader
+        className="pb-0"
+        eyebrow={t("Operator")}
+        title={t("Moderation")}
+        description={t("Review reports, take down or restore listings, and decide appeals.")}
+      />
 
       {error ? <Alert type="error" showIcon title={t("Action failed")} description={error} /> : null}
       {status ? <Alert type="success" showIcon title={status} /> : null}
@@ -343,6 +343,6 @@ export function OperatorConsole() {
           className="!mt-2"
         />
       </Modal>
-    </div>
+    </PageContainer>
   );
 }

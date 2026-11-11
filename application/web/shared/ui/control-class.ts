@@ -13,7 +13,7 @@ export type ButtonClassVariant = "primary" | "ink" | "secondary" | "success" | "
 export type ButtonClassSize = "sm" | "md" | "lg";
 
 const BUTTON_BASE =
-  "mt-btn inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control font-label disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
+  "mt-btn inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control font-label disabled:cursor-not-allowed disabled:border-border disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none disabled:hover:border-border disabled:hover:brightness-100 aria-disabled:cursor-not-allowed aria-disabled:border-border aria-disabled:bg-muted aria-disabled:text-muted-foreground aria-disabled:shadow-none aria-disabled:hover:border-border aria-disabled:hover:brightness-100";
 
 const BUTTON_SIZE: Record<ButtonClassSize, string> = {
   sm: "h-control-sm px-3 text-size-sm",

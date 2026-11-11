@@ -7,6 +7,8 @@ import { CheckCircle2, Loader2, Server, Youtube } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { SettingsPageHeader } from "@/components/settings/shared";
+import { fieldClass } from "@/shared/ui";
+import { Select } from "@/shared/ui/antd";
 import {
   getVideoLearningSettings,
   testInvidious,
@@ -60,7 +62,7 @@ export default function VideoLearningSettingsPage() {
   return (
     <div className="space-y-6">
       <SettingsPageHeader
-        title={t("Video Learning")}
+        title={t("Video learning")}
         description={t(
           "Choose native YouTube or a self-hosted Invidious instance. Provider changes do not rebuild learning materials or reset progress.",
         )}
@@ -112,6 +114,8 @@ export default function VideoLearningSettingsPage() {
             ))}
           </div>
 
+          {/* Invidious fields only apply when Invidious is the chosen provider. */}
+          {settings.default_provider === "invidious" && (
           <div className="space-y-4 rounded-card border border-border p-panel">
             <h3 className="font-label">{t("Invidious connection")}</h3>
             <label className="block text-sm">
@@ -128,7 +132,7 @@ export default function VideoLearningSettingsPage() {
                   }))
                 }
                 placeholder={t("Invidious API URL")}
-                className="w-full rounded-control border border-border bg-transparent px-3 py-2 font-mono"
+                className={fieldClass("md", "w-full font-mono")}
               />
             </label>
             <label className="block text-sm">
@@ -147,7 +151,7 @@ export default function VideoLearningSettingsPage() {
                   }))
                 }
                 placeholder={t("Defaults to the API origin")}
-                className="w-full rounded-control border border-border bg-transparent px-3 py-2 font-mono"
+                className={fieldClass("md", "w-full font-mono")}
               />
             </label>
             <button
@@ -158,8 +162,9 @@ export default function VideoLearningSettingsPage() {
               {t("Test connection")}
             </button>
           </div>
+          )}
 
-          <label className="flex items-center justify-between gap-4 rounded-card border border-border p-card text-sm">
+          <div className="flex items-center justify-between gap-4 rounded-card border border-border p-card text-sm">
             <span>
               <strong>{t("YouTube transcript adapter")}</strong>
               <br />
@@ -169,26 +174,29 @@ export default function VideoLearningSettingsPage() {
                 )}
               </span>
             </span>
-            <select
+            <Select
+              aria-label={t("YouTube transcript adapter")}
               value={settings.youtube.transcript_provider}
-              onChange={(event) =>
+              onChange={(next) =>
                 setSettings((current) => ({
                   ...current,
                   youtube: {
-                    transcript_provider: event.target.value as
+                    transcript_provider: String(next) as
                       | "youtube_transcript_api"
                       | "none",
                   },
                 }))
               }
-              className="rounded-control border border-border bg-transparent px-3 py-2"
-            >
-              <option value="youtube_transcript_api">
-                {t("youtube-transcript-api")}
-              </option>
-              <option value="none">{t("Disabled")}</option>
-            </select>
-          </label>
+              className="min-w-select"
+              options={[
+                {
+                  value: "youtube_transcript_api",
+                  label: t("youtube-transcript-api"),
+                },
+                { value: "none", label: t("Disabled") },
+              ]}
+            />
+          </div>
 
           <div className="flex items-center gap-3">
             {message && (

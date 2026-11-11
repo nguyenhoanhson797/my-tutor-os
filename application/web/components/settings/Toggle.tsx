@@ -1,30 +1,28 @@
 "use client";
 
+import { Switch } from "@/shared/ui/antd";
+
+/**
+ * Settings on/off control. A thin wrapper over the kit Switch so every settings
+ * toggle draws the same way. `label` becomes the switch's accessible name.
+ */
 export function Toggle({
   checked,
   onChange,
   disabled,
+  label,
 }: {
   checked: boolean;
   onChange: (next: boolean) => void;
   disabled?: boolean;
+  label?: string;
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
+    <Switch
+      checked={checked}
       disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={`relative h-switch-sm-track-height w-switch-sm-track shrink-0 rounded-full transition-colors disabled:opacity-40 ${
-        checked ? "bg-foreground" : "bg-border"
-      }`}
-    >
-      <span
-        className={`absolute left-0.5 top-0.5 size-switch-sm-knob rounded-full bg-canvas shadow-card transition-transform ${
-          checked ? "translate-x-switch-sm-on" : "translate-x-0"
-        }`}
-      />
-    </button>
+      aria-label={label}
+      onChange={(next) => onChange(next)}
+    />
   );
 }

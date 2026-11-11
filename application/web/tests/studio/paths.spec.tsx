@@ -3,7 +3,7 @@ import { App } from "antd";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PlatformApiError } from "@/features/platform/api";
-import { PathList } from "@/features/studio/paths/PathList";
+import { CreatePathDialog } from "@/features/studio/paths/CreatePathDialog";
 import { PathEditor } from "@/features/studio/paths/PathEditor";
 
 const api = vi.hoisted(() => vi.fn());
@@ -150,32 +150,17 @@ beforeEach(() => {
   nav.replace.mockReset();
 });
 
-describe("PathList", () => {
-  it("renders the author's paths with counts and links to the editor", async () => {
-    api.mockResolvedValue({ items: [summary], next_cursor: null });
-    render(
-      <App>
-        <PathList />
-      </App>,
-    );
-    const link = await screen.findByRole("link", { name: /Data Basics/ });
-    expect(link).toHaveAttribute("href", "/create/paths/p1");
-    expect(screen.getByText("2 courses")).toBeInTheDocument();
-    expect(screen.getByText("Private")).toBeInTheDocument();
-  });
-
+describe("CreatePathDialog", () => {
   it("creates a path and opens its editor", async () => {
     api.mockImplementation(async (path: string, init?: { method?: string }) => {
       if (path === "/paths" && init?.method === "POST") return { ...summary, id: "pnew", item_count: 0 };
-      if (path === "/paths") return { items: [summary], next_cursor: null };
       throw new Error(`Unexpected request: ${path}`);
     });
     render(
       <App>
-        <PathList />
+        <CreatePathDialog open onCancel={vi.fn()} />
       </App>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Create path" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText("Path title"), {
       target: { value: "Exam Prep" },
@@ -192,62 +177,7 @@ describe("PathList", () => {
     );
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith("/create/paths/pnew"));
   });
-
-  it("shows an honest empty state when the author has no paths", async () => {
-    api.mockResolvedValue({ items: [], next_cursor: null });
-    render(
-      <App>
-        <PathList />
-      </App>,
-    );
-    expect(await screen.findByText("No paths yet. Create a path to order your courses.")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Data Basics/ })).toBeNull();
-  });
-
-  it("deletes an unlisted path and refreshes the list", async () => {
-    api.mockImplementation(async (path: string, init?: { method?: string }) => {
-      if (path === "/paths/p1" && init?.method === "DELETE") return { deleted: true };
-      if (path === "/paths") return { items: [summary], next_cursor: null };
-      throw new Error(`Unexpected request: ${path}`);
-    });
-    render(
-      <App>
-        <PathList />
-      </App>,
-    );
-    fireEvent.click(await screen.findByRole("button", { name: "Delete path Data Basics" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
-    await waitFor(() =>
-      expect(api).toHaveBeenCalledWith("/paths/p1", expect.objectContaining({ method: "DELETE" })),
-    );
-  });
-
-  it("reports a listed path honestly instead of deleting it", async () => {
-    api.mockImplementation(async (path: string, init?: { method?: string }) => {
-      if (path === "/paths/p1" && init?.method === "DELETE") {
-        throw new PlatformApiError(409, {
-          code: "conflict",
-          message: "This path has a catalog listing; take the listing down before deleting",
-          details: {},
-          request_id: "r",
-        });
-      }
-      if (path === "/paths") return { items: [summary], next_cursor: null };
-      throw new Error(`Unexpected request: ${path}`);
-    });
-    render(
-      <App>
-        <PathList />
-      </App>,
-    );
-    fireEvent.click(await screen.findByRole("button", { name: "Delete path Data Basics" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
-    expect(
-      await screen.findByText("A path with a marketplace listing cannot be deleted. Take down the listing first."),
-    ).toBeInTheDocument();
-  });
 });
-
 describe("PathEditor", () => {
   it("renders the saved items in order with their notes", async () => {
     editorRoute();
@@ -264,6 +194,7 @@ describe("PathEditor", () => {
     ).toBeTruthy();
     expect(screen.getByText("Start here")).toBeInTheDocument();
     expect(screen.getByText("4 lessons")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to My Paths" })).toHaveAttribute("href", "/learn/paths");
   });
 
   it("reorders items with the keyboard and saves the new order with If-Match", async () => {
@@ -464,6 +395,44 @@ describe("PathEditor", () => {
     expect(screen.getByText("A path holds at most 30 courses.")).toBeInTheDocument();
   });
 
+  it("deletes an unlisted path from the editor and returns to My Paths", async () => {
+    editorRoute();
+    const route = api.getMockImplementation() as (path: string, init?: { method?: string }) => Promise<unknown>;
+    api.mockImplementation(async (path: string, init?: { method?: string }) => {
+      if (path === "/paths/p1" && init?.method === "DELETE") return { deleted: true };
+      return route(path, init);
+    });
+    renderEditor();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete path" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith("/paths/p1", expect.objectContaining({ method: "DELETE" })),
+    );
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith("/learn/paths"));
+  });
+
+  it("reports a listed path honestly instead of deleting it", async () => {
+    editorRoute();
+    const route = api.getMockImplementation() as (path: string, init?: { method?: string }) => Promise<unknown>;
+    api.mockImplementation(async (path: string, init?: { method?: string }) => {
+      if (path === "/paths/p1" && init?.method === "DELETE") {
+        throw new PlatformApiError(409, {
+          code: "conflict",
+          message: "This path has a catalog listing; take the listing down before deleting",
+          details: {},
+          request_id: "r",
+        });
+      }
+      return route(path, init);
+    });
+    renderEditor();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete path" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    expect(
+      await screen.findByText("A path with a marketplace listing cannot be deleted. Take down the listing first."),
+    ).toBeInTheDocument();
+    expect(nav.push).not.toHaveBeenCalled();
+  });
   it("renders a read-only notice for a path the caller does not manage", async () => {
     api.mockImplementation(async (path: string) => {
       const base = new URL(path, "http://localhost").pathname;

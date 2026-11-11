@@ -1,20 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { platformFetch } from "../api";
 import { usePlatformSession } from "../identity/SessionProvider";
 import { isEmailVerified, VERIFICATION_REASON } from "../identity/verification";
+import { Button, Card, Field, InlineAlert, PageContainer, PageHeader, buttonClass } from "@/shared/ui";
+import { Input } from "@/shared/ui/antd";
 import { GrantManager } from "./GrantManager";
-import styles from "./sharing.module.css";
+import { IdSelect, useReleaseOptions } from "./IdSelect";
 
 interface Job { id: string; state: string; error_code?: string | null; result_ref?: { kind: string; id: string } | null }
 interface PackageReport { id: string; operation: string; course_id?: string; private?: boolean; asset_count: number; license: { identifier: string; attribution: string | string[]; allow_edit: boolean; allow_remix: boolean; allow_export: boolean } }
 
 export function PackageWorkspace() {
+  const { t } = useTranslation();
   const { session } = usePlatformSession();
   const locked = !isEmailVerified(session);
   const [releaseId, setReleaseId] = useState("");
+  const releases = useReleaseOptions();
   const [uploadId, setUploadId] = useState("");
   const [job, setJob] = useState<Job | null>(null);
   const [report, setReport] = useState<PackageReport | null>(null);
@@ -24,6 +29,7 @@ export function PackageWorkspace() {
   const [error, setError] = useState("");
   const [retryKey, setRetryKey] = useState<{ operation: string; key: string } | null>(null);
   const [token, setToken] = useState("");
+  const fileInput = useRef<HTMLInputElement>(null);
   async function action(work: () => Promise<void>) {
     setBusy(true); setError(""); setMessage("");
     try { await work(); } catch (cause) { setError(cause instanceof Error ? cause.message : "Request failed."); } finally { setBusy(false); }
@@ -75,18 +81,94 @@ export function PackageWorkspace() {
       }
     });
   }
-  return <div className={styles.page}>
-    <header className={styles.header}><div><p className={styles.eyebrow}>Sharing & portability</p><h1>Keep your courses connected.</h1><p className={styles.muted}>Grant access without sharing private learning records. Move licensed content into a private draft.</p></div><Link className={styles.link} href="/organizations">Organization workspace</Link></header>
-    {error && <p className={styles.error} role="alert">{error}</p>}
-    {message && <p className={styles.notice} role="status">{message}</p>}
-    <div className={styles.grid}>
-      <section className={styles.card}><h2>Export a release</h2><p className={styles.muted}>Export a published release you own or have permission to export. Notes, progress, memory and credentials are never included.</p><form className={styles.form} onSubmit={event => { event.preventDefault(); void start("export"); }}><label>Release ID<input required value={releaseId} onChange={event => setReleaseId(event.target.value)} placeholder="Published release UUID" /></label><button disabled={busy}>Queue export</button></form></section>
-      <section className={styles.card}><h2>Import a course package</h2><p className={styles.muted}>Assets pass through quarantine and scanning. Imports never publish automatically. Source licenses may prevent editing or remixing.</p><div className={styles.form}><label>Upload .coursepkg<input type="file" accept=".coursepkg" disabled={busy || locked} onChange={event => void upload(event.target.files?.[0])} /></label>{locked && <p className={styles.muted}>{VERIFICATION_REASON.upload}</p>}<form className={styles.form} onSubmit={event => { event.preventDefault(); void start("import"); }}><label>Upload ID<input required value={uploadId} onChange={event => { setUploadId(event.target.value); setScanJob(null); }} /></label><button type="button" className={styles.secondary} disabled={busy || !uploadId.trim()} onClick={() => void requestScan()}>Request safety scan</button>{scanJob && <div aria-live="polite"><p>Safety scan: <strong>{scanJob.state}</strong>{scanJob.error_code ? ` (${scanJob.error_code})` : ""}</p><button type="button" className={styles.secondary} disabled={busy} onClick={() => void refreshScan()}>Refresh scan status</button></div>}<button disabled={busy}>Queue private import</button></form></div></section>
-    </div>
-    {job && <section className={styles.card} aria-live="polite"><h2>Package job</h2><p>Status: <strong>{job.state}</strong>{job.error_code ? ` (${job.error_code})` : ""}</p><p className={styles.muted}>Jobs run durably in the background. Refresh to retrieve the final report.</p><div className={styles.row}><code>{job.id}</code><button className={styles.secondary} disabled={busy} onClick={() => void refreshJob()}>Refresh status</button>{["queued", "running"].includes(job.state) && <button className={styles.secondary} disabled={busy} onClick={() => void action(async () => setJob(await platformFetch<Job>(`/jobs/${encodeURIComponent(job.id)}/cancel`, { method: "POST" })))}>Cancel job</button>}</div>
-      {report && <div className={styles.notice}><h3>{report.operation === "import" ? "Private draft ready" : "Export ready"}</h3><p>{report.asset_count} preserved assets · {report.license.identifier}</p><p>{Array.isArray(report.license.attribution) ? report.license.attribution.join(" · ") : report.license.attribution}</p><p>Editing: {report.license.allow_edit ? "permitted" : "restricted"}; remixing: {report.license.allow_remix ? "permitted" : "restricted"}.</p>{report.course_id && <Link className={styles.link} href={`/create/courses/${encodeURIComponent(report.course_id)}/course`}>Open imported draft</Link>}{report.operation === "export" && <a className={styles.link} href={`/api/v1/packages/results/${encodeURIComponent(report.id)}/download`}>Download .coursepkg</a>}</div>}
-    </section>}
-    <section className={styles.card}><h2>Accept an unlisted invitation</h2><form className={styles.form} onSubmit={event => { event.preventDefault(); void action(async () => { await platformFetch("/sharing/redeem", { method: "POST", body: { token } }); setToken(""); setMessage("Invitation accepted. The source owner can revoke this access at any time."); }); }}><label>Invitation token<input required value={token} onChange={event => setToken(event.target.value)} autoComplete="off" /></label><button disabled={busy}>Accept access</button></form></section>
-    <GrantManager />
-  </div>;
+  return (
+    <PageContainer className="space-y-6">
+      <PageHeader
+        eyebrow={t("Sharing & portability")}
+        title={t("Keep your courses connected.")}
+        description={t("Grant access without sharing private learning records. Move licensed content into a private draft.")}
+        actions={<Link href="/organizations" className={buttonClass({ variant: "secondary", size: "md" })}>Organization workspace</Link>}
+      />
+      {error && <InlineAlert tone="danger">{error}</InlineAlert>}
+      {message && <InlineAlert tone="info">{message}</InlineAlert>}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card className="space-y-4 p-card-lg">
+          <h2 className="text-xl font-heading text-foreground">Export a release</h2>
+          <p className="text-sm leading-6 text-muted-foreground">Export a published release you own or have permission to export. Notes, progress, memory and credentials are never included.</p>
+          <form className="flex flex-col items-start gap-4" onSubmit={event => { event.preventDefault(); void start("export"); }}>
+            <IdSelect kind="release" label="Release ID" className="w-full" value={releaseId} onChange={setReleaseId} picker={releases} />
+            <Button htmlType="submit" disabled={busy || releases.status !== "ready" || !releaseId}>Queue export</Button>
+          </form>
+        </Card>
+        <Card className="space-y-4 p-card-lg">
+          <h2 className="text-xl font-heading text-foreground">Import a course package</h2>
+          <p className="text-sm leading-6 text-muted-foreground">Assets pass through quarantine and scanning. Imports never publish automatically. Source licenses may prevent editing or remixing.</p>
+          <div className="flex flex-col items-start gap-4">
+            <input
+              ref={fileInput}
+              type="file"
+              accept=".coursepkg"
+              hidden
+              aria-label={t("Upload .coursepkg")}
+              disabled={busy || locked}
+              onChange={event => void upload(event.target.files?.[0])}
+            />
+            <Button variant="secondary" disabled={busy || locked} onClick={() => fileInput.current?.click()}>
+              {t("Choose .coursepkg file")}
+            </Button>
+            {locked && <p className="text-sm text-muted-foreground">{VERIFICATION_REASON.upload}</p>}
+            <form className="flex w-full flex-col items-start gap-4" onSubmit={event => { event.preventDefault(); void start("import"); }}>
+              <Field label="Upload ID" className="w-full">
+                <Input required value={uploadId} onChange={event => { setUploadId(event.target.value); setScanJob(null); }} />
+              </Field>
+              <Button variant="secondary" disabled={busy || !uploadId.trim()} onClick={() => void requestScan()}>Request safety scan</Button>
+              {scanJob && (
+                <div aria-live="polite" className="flex flex-col items-start gap-3">
+                  <p>Safety scan: <strong>{scanJob.state}</strong>{scanJob.error_code ? ` (${scanJob.error_code})` : ""}</p>
+                  <Button variant="secondary" disabled={busy} onClick={() => void refreshScan()}>Refresh scan status</Button>
+                </div>
+              )}
+              <Button htmlType="submit" disabled={busy}>Queue private import</Button>
+            </form>
+          </div>
+        </Card>
+      </div>
+      {job && (
+        <Card className="space-y-3 p-card-lg" aria-live="polite">
+          <h2 className="text-xl font-heading text-foreground">Package job</h2>
+          <p>Status: <strong>{job.state}</strong>{job.error_code ? ` (${job.error_code})` : ""}</p>
+          <p className="text-sm text-muted-foreground">Jobs run durably in the background. Refresh to retrieve the final report.</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <code className="break-all text-sm">{job.id}</code>
+            <Button variant="secondary" disabled={busy} onClick={() => void refreshJob()}>Refresh status</Button>
+            {["queued", "running"].includes(job.state) && (
+              <Button variant="secondary" disabled={busy} onClick={() => void action(async () => setJob(await platformFetch<Job>(`/jobs/${encodeURIComponent(job.id)}/cancel`, { method: "POST" })))}>Cancel job</Button>
+            )}
+          </div>
+          {report && (
+            <InlineAlert tone="success">
+              <div className="space-y-2">
+                <h3 className="font-heading">{report.operation === "import" ? "Private draft ready" : "Export ready"}</h3>
+                <p>{report.asset_count} preserved assets · {report.license.identifier}</p>
+                <p>{Array.isArray(report.license.attribution) ? report.license.attribution.join(" · ") : report.license.attribution}</p>
+                <p>Editing: {report.license.allow_edit ? "permitted" : "restricted"}; remixing: {report.license.allow_remix ? "permitted" : "restricted"}.</p>
+                {report.course_id && <Link className={buttonClass({ variant: "secondary", size: "sm" })} href={`/create/courses/${encodeURIComponent(report.course_id)}/course`}>Open imported draft</Link>}
+                {report.operation === "export" && <a className={buttonClass({ variant: "secondary", size: "sm" })} href={`/api/v1/packages/results/${encodeURIComponent(report.id)}/download`}>Download .coursepkg</a>}
+              </div>
+            </InlineAlert>
+          )}
+        </Card>
+      )}
+      <Card className="space-y-4 p-card-lg">
+        <h2 className="text-xl font-heading text-foreground">Accept an unlisted invitation</h2>
+        <form className="flex flex-col items-start gap-4" onSubmit={event => { event.preventDefault(); void action(async () => { await platformFetch("/sharing/redeem", { method: "POST", body: { token } }); setToken(""); setMessage("Invitation accepted. The source owner can revoke this access at any time."); }); }}>
+          <Field label="Invitation token" className="w-full">
+            <Input required value={token} onChange={event => setToken(event.target.value)} autoComplete="off" />
+          </Field>
+          <Button htmlType="submit" disabled={busy}>Accept access</Button>
+        </form>
+      </Card>
+      <GrantManager />
+    </PageContainer>
+  );
 }

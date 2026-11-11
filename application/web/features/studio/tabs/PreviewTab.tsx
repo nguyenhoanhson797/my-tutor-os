@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Empty, Select, Skeleton, Tag } from "@/shared/ui/antd";
+import { Alert, Button, Select, Skeleton, Tag } from "@/shared/ui/antd";
+import { EmptyState } from "@/shared/ui";
 import { BlockView } from "@/shared/blocks/BlockView";
 import { projectLearnerBlocks, type AssetView, type LearnerBlock } from "@/features/platform/contracts";
 import { errorMessage, listMyAssets, previewDraft, type StudioPreview } from "../api";
@@ -59,9 +60,13 @@ export function PreviewTab() {
   const lesson = lessons.find(item => item.id === lessonId) ?? lessons[0] ?? null;
   const blocks = lesson ? (projectLearnerBlocks(lesson.blocks) as LearnerBlock[]) : [];
 
+  const builderLink = (
+    <Button href={`/create/courses/${encodeURIComponent(courseId)}/builder`}>{t("Open builder")}</Button>
+  );
+
   if (loading) return <Skeleton active paragraph={{ rows: 8 }} />;
   if (error) return <Alert type="error" showIcon message={error} />;
-  if (!preview) return <Empty description={t("Nothing to preview yet.")} />;
+  if (!preview) return <EmptyState compact title={t("Nothing to preview yet.")} action={builderLink} />;
 
   return (
     <article className="mx-auto max-w-3xl space-y-4 rounded-card border border-border bg-card p-panel">
@@ -78,6 +83,8 @@ export function PreviewTab() {
           aria-label={t("Lesson")}
           className="w-full sm:w-80"
           value={lesson?.id}
+          placeholder={t("Choose a lesson")}
+          disabled={lessons.length === 0}
           onChange={setLessonId}
           options={lessons.map(item => ({ value: item.id, label: item.title }))}
         />
@@ -98,7 +105,7 @@ export function PreviewTab() {
           )}
         </div>
       ) : (
-        <Empty description={t("Add a lesson to preview it.")} />
+        <EmptyState compact title={t("Add a lesson to preview it.")} action={builderLink} />
       )}
     </article>
   );

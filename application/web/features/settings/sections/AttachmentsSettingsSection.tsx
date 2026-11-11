@@ -15,11 +15,17 @@ import {
   SettingRow,
   SettingSection,
   SettingsPageHeader,
-  inputClass,
 } from "@/components/settings/shared";
 import { useSettings } from "@/features/settings/store/SettingsStore";
 import { apiFetch, apiUrl } from "@/lib/api";
 import { EXTENSION_ENDPOINTS } from "@/lib/settings-extensions";
+import { InputNumber } from "@/shared/ui/antd";
+
+/** Thousands separators for the size and character limits (display only). */
+const withSeparators = (value: number | string | undefined) =>
+  `${value ?? ""}`.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+const withoutSeparators = (value: string | undefined) =>
+  (value ?? "").replace(/,/g, "");
 
 type AttachmentSettings = {
   max_file_mb: number;
@@ -194,14 +200,16 @@ export default function AttachmentSettingsPage() {
               title={t("Max file size (MB)")}
               description={t("Largest single file the composer accepts.")}
               control={
-                <input
-                  className={`${inputClass} w-28`}
-                  type="number"
+                <InputNumber
+                  aria-label={t("Max file size (MB)")}
+                  className="w-28"
                   min={bounds?.max_file_mb[0] ?? 1}
                   max={bounds?.max_file_mb[1] ?? 1024}
+                  formatter={withSeparators}
+                  parser={withoutSeparators}
                   value={draft.max_file_mb}
-                  onChange={(event) =>
-                    setField("max_file_mb")(Number(event.target.value))
+                  onChange={(value) =>
+                    setField("max_file_mb")(Number(value ?? 0))
                   }
                 />
               }
@@ -212,14 +220,16 @@ export default function AttachmentSettingsPage() {
                 "Combined size of all attachments on a single message. Never below the per-file cap.",
               )}
               control={
-                <input
-                  className={`${inputClass} w-28`}
-                  type="number"
+                <InputNumber
+                  aria-label={t("Max total per message (MB)")}
+                  className="w-28"
                   min={bounds?.max_total_mb[0] ?? 1}
                   max={bounds?.max_total_mb[1] ?? 2048}
+                  formatter={withSeparators}
+                  parser={withoutSeparators}
                   value={draft.max_total_mb}
-                  onChange={(event) =>
-                    setField("max_total_mb")(Number(event.target.value))
+                  onChange={(value) =>
+                    setField("max_total_mb")(Number(value ?? 0))
                   }
                 />
               }
@@ -238,15 +248,17 @@ export default function AttachmentSettingsPage() {
                 "Text extracted beyond this from one file is truncated with a notice.",
               )}
               control={
-                <input
-                  className={`${inputClass} w-36`}
-                  type="number"
+                <InputNumber
+                  aria-label={t("Max characters per document")}
+                  className="w-36"
                   min={bounds?.chars[0] ?? 10000}
                   max={bounds?.chars[1] ?? 5000000}
                   step={10000}
+                  formatter={withSeparators}
+                  parser={withoutSeparators}
                   value={draft.max_chars_per_doc}
-                  onChange={(event) =>
-                    setField("max_chars_per_doc")(Number(event.target.value))
+                  onChange={(value) =>
+                    setField("max_chars_per_doc")(Number(value ?? 0))
                   }
                 />
               }
@@ -257,15 +269,17 @@ export default function AttachmentSettingsPage() {
                 "Total extracted text across all documents on one message.",
               )}
               control={
-                <input
-                  className={`${inputClass} w-36`}
-                  type="number"
+                <InputNumber
+                  aria-label={t("Max characters per message")}
+                  className="w-36"
                   min={bounds?.chars[0] ?? 10000}
                   max={bounds?.chars[1] ?? 5000000}
                   step={10000}
+                  formatter={withSeparators}
+                  parser={withoutSeparators}
                   value={draft.max_chars_total}
-                  onChange={(event) =>
-                    setField("max_chars_total")(Number(event.target.value))
+                  onChange={(value) =>
+                    setField("max_chars_total")(Number(value ?? 0))
                   }
                 />
               }

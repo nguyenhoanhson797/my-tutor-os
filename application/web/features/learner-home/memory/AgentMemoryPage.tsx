@@ -11,14 +11,14 @@ import {
   EmptyState,
   Field,
   InlineAlert,
+  PageContainer,
   PageHeader,
   SettingsRow,
   SettingsSection,
   Stack,
   Text,
-  fieldClass,
 } from "@/shared/ui";
-import { Input, Switch } from "@/shared/ui/antd";
+import { Input, Select, Switch } from "@/shared/ui/antd";
 
 import { courseTitle, fetchAccessibleCourses, fetchEnrollmentSummaries, settle } from "../api";
 import {
@@ -52,9 +52,6 @@ type Load =
   | { status: "loading" }
   | { status: "error" }
   | { status: "ready" };
-
-const CONTROL_CLASS =
-  fieldClass("md", "bg-card");
 
 function errorText(cause: unknown, fallback: string): string {
   return cause instanceof Error && cause.message ? cause.message : fallback;
@@ -254,13 +251,9 @@ export function AgentMemoryPage() {
   }
 
   function list(items: ReactNode[]): ReactNode {
-    return items.length ? (
-      <ul className="grid gap-2">{items}</ul>
-    ) : (
-      <Text size="sm" tone="muted">
-        {t("Nothing here yet.")}
-      </Text>
-    );
+    if (items.length) return <ul className="grid gap-2">{items}</ul>;
+    // With nothing saved at all, the page-level empty state says it once, not per section.
+    return total === 0 ? null : <EmptyState compact title={t("Nothing here yet.")} />;
   }
 
   const header = (
@@ -274,19 +267,19 @@ export function AgentMemoryPage() {
 
   if (load.status === "loading") {
     return (
-      <main className="mx-auto w-full max-w-3xl px-4 py-6 lg:px-6">
+      <PageContainer width="form">
         {header}
         <div role="status" aria-label={t("Loading…")} className="grid gap-3">
           <div aria-hidden="true" className="h-24 animate-pulse rounded-card bg-muted" />
           <div aria-hidden="true" className="h-24 animate-pulse rounded-card bg-muted" />
         </div>
-      </main>
+      </PageContainer>
     );
   }
 
   if (load.status === "error") {
     return (
-      <main className="mx-auto w-full max-w-3xl px-4 py-6 lg:px-6">
+      <PageContainer width="form">
         {header}
         <InlineAlert
           tone="danger"
@@ -305,12 +298,12 @@ export function AgentMemoryPage() {
         >
           {t("We couldn't load what your agent knows.")}
         </InlineAlert>
-      </main>
+      </PageContainer>
     );
   }
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-6 lg:px-6">
+    <PageContainer width="form">
       {header}
       <Stack gap={5}>
         {error ? <InlineAlert tone="danger">{error}</InlineAlert> : null}
@@ -371,19 +364,14 @@ export function AgentMemoryPage() {
         >
           <Stack gap={4}>
             <Field label={t("How much should your tutor lead?")}>
-              <select
-                className={CONTROL_CLASS}
-                value={lead ?? ""}
+              <Select
+                className="w-full"
+                value={lead ?? undefined}
+                placeholder={t("Not set yet")}
                 disabled={busy === "lead"}
-                onChange={event => void chooseLead(event.target.value)}
-              >
-                {lead === null ? <option value="">{t("Not set yet")}</option> : null}
-                {TUTOR_LEADS.map(level => (
-                  <option key={level} value={level}>
-                    {leadLabels[level]}
-                  </option>
-                ))}
-              </select>
+                options={TUTOR_LEADS.map(level => ({ value: level, label: leadLabels[level] }))}
+                onChange={value => void chooseLead(String(value))}
+              />
             </Field>
             {list(groups.learning.map(factItem))}
           </Stack>
@@ -414,15 +402,16 @@ export function AgentMemoryPage() {
                   />
                 </Field>
                 <Field label={t("Where does it belong?")}>
-                  <select
-                    className={CONTROL_CLASS}
+                  <Select
+                    className="w-full"
                     value={addCategory}
-                    onChange={event => setAddCategory(event.target.value as AddableCategory)}
-                  >
-                    <option value="profile">{t("About me")}</option>
-                    <option value="scope">{t("What I am working toward")}</option>
-                    <option value="preferences">{t("How I like to learn")}</option>
-                  </select>
+                    options={[
+                      { value: "profile", label: t("About me") },
+                      { value: "scope", label: t("What I am working toward") },
+                      { value: "preferences", label: t("How I like to learn") },
+                    ]}
+                    onChange={value => setAddCategory(String(value) as AddableCategory)}
+                  />
                 </Field>
                 <div>
                   <Button
@@ -497,6 +486,6 @@ export function AgentMemoryPage() {
           </Text>
         ) : null}
       </Dialog>
-    </main>
+    </PageContainer>
   );
 }

@@ -10,6 +10,7 @@ import { Toggle } from "@/components/settings/Toggle";
 import { useUiSettings } from "@/features/settings/store";
 import { ThemePreviewCard } from "@/components/settings/ThemePreviewCard";
 import { SegmentedControl } from "@/shared/ui";
+import { Select } from "@/shared/ui/antd";
 import { THEMES, themeHasDark } from "@/shared/design";
 import {
   appearanceThemeIds,
@@ -23,8 +24,6 @@ import {
   SettingRow,
   SettingSection,
   SettingsPageHeader,
-  selectClass,
-  selectOptionClass,
 } from "@/components/settings/shared";
 
 const CODE_BLOCK_PREVIEW_SNIPPET = `def fibonacci(n):
@@ -169,25 +168,17 @@ export default function AppearanceSettingsPage() {
             "Select the Prism theme used for highlighted code blocks.",
           )}
           control={
-            <select
+            <Select
               value={codeBlockTheme}
-              onChange={(event) =>
-                void updateCodeBlockTheme(
-                  event.target.value as CodeBlockThemeId,
-                )
+              onChange={(value) =>
+                void updateCodeBlockTheme(String(value) as CodeBlockThemeId)
               }
-              className={`${selectClass} min-w-select-wide pr-8`}
-            >
-              {CODE_BLOCK_THEME_OPTIONS.map((option) => (
-                <option
-                  key={option.id}
-                  value={option.id}
-                  className={selectOptionClass}
-                >
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              className="min-w-select-wide"
+              options={CODE_BLOCK_THEME_OPTIONS.map((option) => ({
+                value: option.id,
+                label: option.label,
+              }))}
+            />
           }
         />
 
@@ -199,6 +190,7 @@ export default function AppearanceSettingsPage() {
           control={
             <Toggle
               checked={codeBlockShowLineNumbers}
+              label={t("Show line numbers")}
               onChange={handleShowLineNumbersChange}
             />
           }
@@ -212,6 +204,7 @@ export default function AppearanceSettingsPage() {
           control={
             <Toggle
               checked={codeBlockWrapLongLines}
+              label={t("Wrap long lines")}
               onChange={handleWrapLongLinesChange}
             />
           }

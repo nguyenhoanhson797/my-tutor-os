@@ -42,7 +42,8 @@ import {
   registryDanger,
   registryPrimary,
 } from "./RegistryControls";
-import { inputClass, selectClass, subPanelClass } from "./shared";
+import { inputClass, subPanelClass } from "./shared";
+import { Select, type SelectProps } from "@/shared/ui/antd";
 import {
   WorkspaceDetailEmpty,
   WorkspaceRail,
@@ -211,19 +212,40 @@ export function ModelsWorkspace({
   const addLabel = t(
     page === "search" ? "Add search configuration" : "Add model",
   );
-  return (
-    <div className="space-y-5">
-      {!sources.length && (
-        <div className="rounded-card border border-border p-panel text-sm">
-          <p>{t("Add a provider before adding models.")}</p>
+  // Without a provider there is nothing to list or configure, so the page is
+  // the callout alone: no empty rail and no "Nothing selected" pane beside it.
+  if (!sources.length)
+    return (
+      <div className="rounded-card border border-border p-panel text-size-compact">
+        <p>
+          {t(
+            page === "search"
+              ? "Add a search provider before adding search configurations."
+              : "Add a provider before adding models.",
+          )}
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           <Link
             href="/settings/connections"
-            className="mt-3 inline-block underline underline-offset-4"
+            className="text-size-compact underline underline-offset-4"
           >
             {t("Go to providers")}
           </Link>
+          <Tooltip label={t("Add a provider first")} side="top">
+            <button
+              type="button"
+              disabled
+              className={`${registryButton} py-2`}
+            >
+              <Plus size={14} />
+              {addLabel}
+            </button>
+          </Tooltip>
         </div>
-      )}
+      </div>
+    );
+  return (
+    <div className="space-y-5">
       <WorkspaceSplit
         rail={
           <WorkspaceRail
@@ -248,19 +270,19 @@ export function ModelsWorkspace({
             }}
             filter={
               page === "voice" || page === "multimodal" ? (
-                <select
+                <Select
                   aria-label={t("Filter model type")}
-                  className={`${selectClass} py-1.5 text-size-compact`}
+                  className="w-full"
                   value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
-                >
-                  <option value="all">{t("All model types")}</option>
-                  {PAGE_SERVICES[page].map((s) => (
-                    <option key={s} value={s}>
-                      {t(SERVICE_TITLES[s])}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(next) => setFilter(String(next))}
+                  options={[
+                    { value: "all", label: t("All model types") },
+                    ...PAGE_SERVICES[page].map((s) => ({
+                      value: s,
+                      label: t(SERVICE_TITLES[s]),
+                    })),
+                  ]}
+                />
               ) : undefined
             }
             empty={
@@ -384,36 +406,32 @@ export function ModelsWorkspace({
   );
 }
 
-/** Group known adapters before explicitly requested custom connections. */
-function ProviderOptions({
-  sources,
-  declared,
-}: {
-  sources: ProviderSource[];
-  declared: (source: ProviderSource) => boolean;
-}) {
-  const { t, i18n } = useTranslation();
-  const uiLanguage = i18n?.resolvedLanguage ?? i18n?.language ?? "en";
-  const option = (p: ProviderSource) => (
-    <option key={p.id} value={p.id}>
-      {formatConfiguredProviderName(p.provider, p.name, uiLanguage)}
-    </option>
-  );
+/**
+ * Provider choices for the kit Select. Known adapters come first, then explicitly
+ * requested custom connections; antd draws each `{ label, options }` entry as a group.
+ */
+function providerOptions(
+  sources: ProviderSource[],
+  declared: (source: ProviderSource) => boolean,
+  uiLanguage: string,
+  t: (key: string) => string,
+): NonNullable<SelectProps["options"]> {
+  const option = (p: ProviderSource) => ({
+    value: p.id,
+    label: formatConfiguredProviderName(p.provider, p.name, uiLanguage),
+  });
   const unverified = sources.filter((source) => !declared(source));
-  if (!unverified.length) return <>{sources.map(option)}</>;
+  if (!unverified.length) return sources.map(option);
   const known = sources.filter(declared);
-  return (
-    <>
-      {known.length > 0 && (
-        <optgroup label={t("Supported for this model type")}>
-          {known.map(option)}
-        </optgroup>
-      )}
-      <optgroup label={t("Not on record — verify with the model test")}>
-        {unverified.map(option)}
-      </optgroup>
-    </>
-  );
+  return [
+    ...(known.length > 0
+      ? [{ label: t("Supported for this model type"), options: known.map(option) }]
+      : []),
+    {
+      label: t("Not on record — verify with the model test"),
+      options: unverified.map(option),
+    },
+  ];
 }
 
 /**
@@ -442,7 +460,8 @@ function AddModelPanel({
   onCreate: () => void;
   onCancel: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const uiLanguage = i18n?.resolvedLanguage ?? i18n?.language ?? "en";
   const [custom, setCustom] = useState(false);
   const visible = sources.filter(source => declared(source) || (service !== "search" && custom && source.source.service_overrides?.[service === "task" ? "llm" : service]?.enabled !== false));
   const title = t(
@@ -463,30 +482,30 @@ function AddModelPanel({
         {(page === "voice" || page === "multimodal") && (
           <label className="space-y-1.5 text-size-compact font-label">
             <span className="block">{t("Model type")}</span>
-            <select
-              className={selectClass}
+            <Select
+              aria-label={t("Model type")}
+              className="w-full"
               value={service}
-              onChange={(e) => onService(e.target.value as ServiceName)}
-            >
-              {PAGE_SERVICES[page].map((s) => (
-                <option key={s} value={s}>
-                  {t(SERVICE_TITLES[s])}
-                </option>
-              ))}
-            </select>
+              onChange={(next) => onService(String(next) as ServiceName)}
+              options={PAGE_SERVICES[page].map((s) => ({
+                value: s,
+                label: t(SERVICE_TITLES[s]),
+              }))}
+            />
           </label>
         )}
         <label className="space-y-1.5 text-size-compact font-label">
           <span className="block">{t("Configured provider")}</span>
-          <select
+          <Select
             aria-label={t("Configured provider")}
-            className={selectClass}
+            className="w-full"
             value={provider}
-            onChange={(e) => onProvider(e.target.value)}
-          >
-            <option value="">{t("Choose a provider")}</option>
-            <ProviderOptions sources={visible} declared={declared} />
-          </select>
+            onChange={(next) => onProvider(String(next))}
+            options={[
+              { value: "", label: t("Choose a provider") },
+              ...providerOptions(visible, declared, uiLanguage, t),
+            ]}
+          />
         </label>
       </div>
       {service !== "search" && sources.some(source => !declared(source)) && <label className="mt-3 flex items-center gap-2 text-size-compact">
@@ -669,21 +688,22 @@ function ModelEditor({
           <div className="space-y-2">
             <label className="block space-y-1.5 text-size-compact font-label">
               <span className="block">{t("Configured provider")}</span>
-              <select
+              <Select
                 aria-label={t("Configured provider")}
-                className={selectClass}
+                className="w-full"
                 disabled={managed}
                 value={provider?.id || ""}
-                onChange={(e) => chooseProvider(e.target.value)}
-              >
-                <option value="" disabled>
-                  {t("Choose a provider")}
-                </option>
-                {provider && !sources.some((p) => p.id === provider.id) && (
-                  <option value={provider.id}>{formatConfiguredProviderName(provider.provider, provider.name, uiLanguage)}</option>
-                )}
-                <ProviderOptions sources={visible} declared={declared} />
-              </select>
+                onChange={(next) => chooseProvider(String(next))}
+                options={[
+                  { value: "", label: t("Choose a provider"), disabled: true },
+                  // A saved provider that is no longer offered stays selectable, so the
+                  // current choice is never shown as blank.
+                  ...(provider && !sources.some((p) => p.id === provider.id)
+                    ? [{ value: provider.id, label: formatConfiguredProviderName(provider.provider, provider.name, uiLanguage) }]
+                    : []),
+                  ...providerOptions(visible, declared, uiLanguage, t),
+                ]}
+              />
             </label>
             {service !== "search" && sources.some(source => !declared(source) && source.id !== provider?.id) && <label className="flex items-center gap-2 text-size-compact">
               <input type="checkbox" checked={custom} disabled={managed} onChange={e => setCustom(e.target.checked)} />
@@ -903,32 +923,29 @@ function ModelParameters({
               <p className="flex min-h-5 items-center text-size-compact font-label">
                 {t("Reasoning effort")}
               </p>
-              <select
+              <Select
                 aria-label={t("Reasoning effort")}
-                className={selectClass}
+                className="w-full"
                 value={model.reasoning_effort || ""}
-                onChange={(e) => update("reasoning_effort", e.target.value)}
-              >
-                <option value="">{t("Default")}</option>
-                {[
-                  ...new Set([
-                    ...(model.codex_supported_reasoning_levels || [
-                      "none",
-                      "minimal",
-                      "low",
-                      "medium",
-                      "high",
-                      "xhigh",
-                      "max",
+                onChange={(next) => update("reasoning_effort", String(next))}
+                options={[
+                  { value: "", label: t("Default") },
+                  ...[
+                    ...new Set([
+                      ...(model.codex_supported_reasoning_levels || [
+                        "none",
+                        "minimal",
+                        "low",
+                        "medium",
+                        "high",
+                        "xhigh",
+                        "max",
+                      ]),
+                      ...(model.reasoning_effort ? [model.reasoning_effort] : []),
                     ]),
-                    ...(model.reasoning_effort ? [model.reasoning_effort] : []),
-                  ]),
-                ].map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                  </option>
-                ))}
-              </select>
+                  ].map((v) => ({ value: v, label: v })),
+                ]}
+              />
             </div>
           </div>
           <details className={`p-3.5 ${subPanelClass}`}>
@@ -949,25 +966,26 @@ function ModelParameters({
                         }[key],
                       )}
                     </span>
-                    <select
-                      className={selectClass}
+                    <Select
+                      className="w-full"
                       disabled={managed}
                       value={
                         model.capabilities?.[key] === undefined
                           ? "auto"
                           : String(model.capabilities[key])
                       }
-                      onChange={(e) => {
+                      onChange={(next) => {
                         const capabilities = { ...model.capabilities };
-                        if (e.target.value === "auto") delete capabilities[key];
-                        else capabilities[key] = e.target.value === "true";
+                        if (next === "auto") delete capabilities[key];
+                        else capabilities[key] = next === "true";
                         update("capabilities", capabilities);
                       }}
-                    >
-                      <option value="auto">{t("Auto")}</option>
-                      <option value="true">{t("Supported")}</option>
-                      <option value="false">{t("Not supported")}</option>
-                    </select>
+                      options={[
+                        { value: "auto", label: t("Auto") },
+                        { value: "true", label: t("Supported") },
+                        { value: "false", label: t("Not supported") },
+                      ]}
+                    />
                   </label>
                 ),
               )}
@@ -991,24 +1009,26 @@ function ModelParameters({
       {service === "embedding" && (
         <label className="block space-y-1.5 text-size-compact font-label">
           <span className="block">{t("Send dimensions in embedding requests")}</span>
-          <select
-            className={selectClass}
+          <Select
+            aria-label={t("Send dimensions in embedding requests")}
+            className="w-full"
             value={
               typeof model.send_dimensions === "boolean"
                 ? String(model.send_dimensions)
                 : "auto"
             }
-            onChange={(e) =>
+            onChange={(next) =>
               update(
                 "send_dimensions",
-                e.target.value === "auto" ? null : e.target.value === "true",
+                next === "auto" ? null : next === "true",
               )
             }
-          >
-            <option value="auto">{t("Auto")}</option>
-            <option value="true">{t("Enabled")}</option>
-            <option value="false">{t("Disabled")}</option>
-          </select>
+            options={[
+              { value: "auto", label: t("Auto") },
+              { value: "true", label: t("Enabled") },
+              { value: "false", label: t("Disabled") },
+            ]}
+          />
         </label>
       )}
       {managed && (

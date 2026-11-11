@@ -9,7 +9,6 @@ import { iconButtonClass } from "@/shared/ui";
 import {
   ArrowLeft,
   BookOpen,
-  Eye,
   MoreHorizontal,
   Redo2,
   Undo2,
@@ -94,9 +93,7 @@ export function StudioShell({
       ? null
       : Math.max(0, nowMinute - Math.floor(new Date(savedAt).getTime() / MINUTE));
   const draftState =
-    savedMinutes === null
-      ? t("Not saved yet")
-      : t("Last saved {{minutes}} minutes ago", { minutes: savedMinutes });
+    savedMinutes === null ? null : t("Last saved {{minutes}} minutes ago", { minutes: savedMinutes });
   const publishBlockedReason =
     emailVerified !== true ? t("Verify your email to publish.") : validationError;
   const trail = [moduleTitle, lessonTitle].filter((title): title is string => !!title);
@@ -130,10 +127,10 @@ export function StudioShell({
     <div className="flex h-full min-h-0 flex-col">
       <header className="shrink-0 border-b border-border bg-card">
         <div className="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-0 px-4 sm:px-6">
-          <Tooltip title={t("Back to studio")}>
+          <Tooltip title={t("Back to My Courses")}>
             <Link
-              href="/create"
-              aria-label={t("Back to studio")}
+              href="/learn/courses"
+              aria-label={t("Back to My Courses")}
               className={iconButtonClass()}
             >
               <ArrowLeft size={18} aria-hidden />
@@ -173,8 +170,12 @@ export function StudioShell({
             </nav>
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
               <span>{t("Draft")}</span>
-              <span aria-hidden>·</span>
-              <span>{draftState}</span>
+              {draftState ? (
+                <>
+                  <span aria-hidden>·</span>
+                  <span>{draftState}</span>
+                </>
+              ) : null}
             </span>
           </div>
 
@@ -225,14 +226,6 @@ export function StudioShell({
               </Tooltip>
             </span>
             <span className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden />
-            <Button
-              className="hidden sm:inline-flex"
-              href={`${base}/preview`}
-              aria-current={activeTab === "preview" ? "page" : undefined}
-              icon={<Eye size={16} aria-hidden />}
-            >
-              {t("Preview")}
-            </Button>
             {onSave ? (
               <Button
                 className="mt-btn-outline-primary hidden md:inline-flex"
@@ -260,13 +253,13 @@ export function StudioShell({
                 items: courseMenu,
                 onClick: ({ key }) => {
                   if (key === "save") void save();
-                  else if (key === "new-course") router.push("/create?new=1");
+                  else if (key === "new-course") router.push("/learn/courses?new=1");
                   else router.push(`${base}/${key}`);
                 },
               }}
               trigger={["click"]}
             >
-              <Button aria-label={t("More actions")} icon={<MoreHorizontal size={16} />} />
+              <Button type="text" aria-label={t("More actions")} icon={<MoreHorizontal size={16} />} />
             </Dropdown>
           </div>
         </div>

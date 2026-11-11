@@ -6,12 +6,14 @@ import { useTranslation } from "react-i18next";
 
 import { apiFetch, apiUrl } from "@/lib/api";
 import { EXTENSION_ENDPOINTS } from "@/lib/settings-extensions";
+import { Toggle } from "@/components/settings/Toggle";
 import {
   SettingRow,
   SettingSection,
   SettingsPageHeader,
 } from "@/components/settings/shared";
 import { useSettings } from "@/features/settings/store/SettingsStore";
+import { fieldClass } from "@/shared/ui";
 
 interface MemorySettingsDTO {
   update: { l2_budget: number; l3_budget: number };
@@ -137,7 +139,7 @@ export default function MemorySettingsPage() {
         )}
       >
         <NumberRow
-          label={t("L2 budget (per surface)")}
+          label={t("Short-term memory size")}
           help={t("Maximum chunks the chunker emits for an L2 update.")}
           value={settings.update.l2_budget}
           onChange={(n) => patch("update", { l2_budget: n })}
@@ -145,7 +147,7 @@ export default function MemorySettingsPage() {
           max={200}
         />
         <NumberRow
-          label={t("L3 budget (per slot)")}
+          label={t("Long-term memory size per topic")}
           help={t("Maximum chunks for an L3 update across the 7 L2 docs.")}
           value={settings.update.l3_budget}
           onChange={(n) => patch("update", { l3_budget: n })}
@@ -161,14 +163,14 @@ export default function MemorySettingsPage() {
         )}
       >
         <NumberRow
-          label={t("L2 budget (per surface)")}
+          label={t("Short-term memory size")}
           value={settings.audit.l2_budget}
           onChange={(n) => patch("audit", { l2_budget: n })}
           min={1}
           max={200}
         />
         <NumberRow
-          label={t("L3 budget (per slot)")}
+          label={t("Long-term memory size per topic")}
           value={settings.audit.l3_budget}
           onChange={(n) => patch("audit", { l3_budget: n })}
           min={1}
@@ -330,7 +332,7 @@ function NumberRow({
             const n = isFloat ? parseFloat(raw) : parseInt(raw, 10);
             if (!Number.isNaN(n)) onChange(n);
           }}
-          className="w-24 rounded-control border border-border bg-canvas px-2 py-1 text-right text-size-xs outline-none focus:border-ring"
+          className={fieldClass("md", "w-24 text-right")}
         />
       }
     />
@@ -349,25 +351,7 @@ function ToggleRow({ label, help, value, onChange }: ToggleRowProps) {
     <SettingRow
       title={label}
       description={help}
-      control={
-        <button
-          type="button"
-          role="switch"
-          aria-checked={value}
-          onClick={() => onChange(!value)}
-          className={
-            "relative inline-flex h-switch-sm-track-height w-switch-sm-track items-center rounded-full transition " +
-            (value ? "bg-primary" : "bg-muted")
-          }
-        >
-          <span
-            className={
-              "inline-block size-switch-sm-knob transform rounded-full bg-surface shadow-card transition " +
-              (value ? "translate-x-switch-sm-on" : "translate-x-switch-sm-off")
-            }
-          />
-        </button>
-      }
+      control={<Toggle checked={value} onChange={onChange} label={label} />}
     />
   );
 }
