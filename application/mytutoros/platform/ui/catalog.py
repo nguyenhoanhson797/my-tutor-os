@@ -54,7 +54,7 @@ LEARN_SECTIONS = (
     },
     {
         "key": "paths",
-        "label": "Paths",
+        "label": "My Paths",
         "href": "/learn/paths",
         "population": "my_enrollments",
     },
@@ -77,7 +77,12 @@ ORGANIZATION_SECTION = {
 
 CREATE_SECTIONS = (
     {"key": "studio", "label": "Studio", "href": "/create", "population": "my_drafts"},
-    {"key": "paths", "label": "Paths", "href": "/create/paths", "population": "my_authored_paths"},
+    {
+        "key": "paths",
+        "label": "Path Builder",
+        "href": "/create/paths",
+        "population": "my_authored_paths",
+    },
 )
 
 DISCOVER_SECTIONS = (

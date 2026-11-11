@@ -109,6 +109,27 @@ def accept_invite(session, actor, token):
     return {"course_id": str(invite.course_id), "status": "accepted"}
 
 
+def invite_state(invite, now):
+    """The public state of an invite: valid, expired, accepted or invalid.
+
+    A revoked invite reads as invalid, the same as an unknown token, so a revocation
+    is never disclosed to someone who holds the link.
+    """
+    if invite is None or invite.revoked_at is not None:
+        return "invalid"
+    if invite.accepted_at is not None:
+        return "accepted"
+    if invite.expires_at <= now:
+        return "expired"
+    return "valid"
+
+
+def lookup_invite_state(session, token):
+    """Read-only pre-check for the accept page. It takes no row lock and writes nothing."""
+    invite = session.scalar(select(CourseInvite).where(CourseInvite.token_digest == digest(token)))
+    return invite_state(invite, utcnow())
+
+
 def invite_view(invite):
     return {
         "id": str(invite.id),

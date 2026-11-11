@@ -114,6 +114,15 @@ def _expire_invite(pg_factory, invite_id):
         )
 
 
+def _revoke_invite(pg_factory, invite_id):
+    with session_scope(pg_factory) as session:
+        session.execute(
+            update(CourseInvite)
+            .where(CourseInvite.id == uuid.UUID(invite_id))
+            .values(revoked_at=utcnow())
+        )
+
+
 def _course(client, headers):
     body = {
         "title": "Algebra",
@@ -236,6 +245,45 @@ def test_expired_invite_is_unavailable(app_factory, pg_factory):
         expired = invitee.post(f"/api/v1/invites/{secret}/accept", headers=invitee_headers)
         assert expired.status_code == 410
         assert expired.json()["code"] == "invite_unavailable"
+
+
+def test_precheck_reports_each_invite_state_to_a_signed_out_visitor(app_factory, pg_factory):
+    mail, sender = RecordingMail(), InviteSender()
+    app = app_factory(mail)
+    emails = {name: _email() for name in ("valid", "expired", "revoked", "accepted")}
+    with TestClient(app) as creator, TestClient(app) as invitee, TestClient(app) as visitor:
+        creator_headers = _verified_account(creator, mail, _email())
+        invitee_headers = _verified_account(invitee, mail, emails["accepted"])
+        course_id, _ = _course(creator, creator_headers)
+        invite_ids = {
+            name: _invite(creator, creator_headers, course_id, email).json()["id"]
+            for name, email in emails.items()
+        }
+        with session_scope(pg_factory) as session:
+            process_pending_invite_emails(session, SETTINGS, sender)
+        tokens = {name: sender.link_token_for(email) for name, email in emails.items()}
+
+        def precheck(token):
+            response = visitor.get(f"/api/v1/invites/{token}")
+            assert response.status_code == 200, response.text
+            assert response.headers["Cache-Control"] == "no-store"
+            return response.json()
+
+        # Only the state comes back: no email, course or invite id.
+        assert precheck(tokens["valid"]) == {"state": "valid"}
+        assert (
+            invitee.post(
+                f"/api/v1/invites/{tokens['accepted']}/accept", headers=invitee_headers
+            ).status_code
+            == 200
+        )
+        assert precheck(tokens["accepted"]) == {"state": "accepted"}
+        _expire_invite(pg_factory, invite_ids["expired"])
+        assert precheck(tokens["expired"]) == {"state": "expired"}
+        # A revoked invite and an unknown token both read as invalid, so revocation is not disclosed.
+        _revoke_invite(pg_factory, invite_ids["revoked"])
+        assert precheck(tokens["revoked"]) == {"state": "invalid"}
+        assert precheck("x" * 43) == {"state": "invalid"}
 
 
 def test_unverified_creator_cannot_invite(app_factory):
