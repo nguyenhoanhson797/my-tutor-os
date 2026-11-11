@@ -21,7 +21,7 @@ Each item is a placeholder in `deploy/.env` until the owner supplies the real va
 | # | Item | Where it goes | Notes |
 | --- | --- | --- | --- |
 | 1 | Domain name | `PUBLIC_HOST=tutor.example.com` | Point the DNS A record at the server before the first deploy. Let's Encrypt needs port 80 and 443 reachable. |
-| 2 | SMTP provider account | `PLATFORM_SMTP_HOST`, `PLATFORM_SMTP_PORT`, `PLATFORM_SMTP_USERNAME`, `PLATFORM_SMTP_PASSWORD`, `PLATFORM_SMTP_FROM` | The current backend mail adapter does not yet support authentication or STARTTLS. Keep `PLATFORM_SMTP_HOST` empty until the backend confirms the adapter. |
+| 2 | SMTP provider account | `PLATFORM_SMTP_HOST`, `PLATFORM_SMTP_PORT`, `PLATFORM_SMTP_USERNAME`, `PLATFORM_SMTP_PASSWORD`, `PLATFORM_SMTP_FROM` | The adapter supports authentication and STARTTLS on port 587. It does not support implicit TLS on port 465. |
 | 3 | Google OAuth client | `PLATFORM_GOOGLE_CLIENT_ID`, `PLATFORM_GOOGLE_CLIENT_SECRET` | Register the redirect URI in section 5.4. |
 | 4 | Cloudflare Turnstile keys | `PLATFORM_TURNSTILE_SECRET_KEY` (secret), `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (public) | Required before sign-up opens. See section 5.3. |
 | 5 | Server provider and size | Not in the file | At least 8 GB RAM and 80 GB disk. ClamAV needs about 4 GB. |
@@ -161,6 +161,7 @@ Edit `deploy/.env` (mode 600) and set:
 
 - `PUBLIC_HOST` to the domain from item 1, with no scheme.
 - `CADDY_TLS` to an empty value. Empty means automatic Let's Encrypt certificates. The value `internal` is for the local rehearsal only.
+- `PLATFORM_PROFILE` to `free` for the first real host. Use `scale` only when PostgreSQL, Redis and object storage are external managed services. The full rules are in `docs/19_INTEGRATION_ADAPTERS.md`.
 - `APP_TAG` is required. Compose refuses to start without it. Deploy sets it from the tag argument, and deploy.sh rejects `local` in production.
 - The SMTP, Google, Turnstile, and backup values from section 2.
 
@@ -206,9 +207,9 @@ What the script does, in order:
 7. Stops the API, worker, and web containers.
 8. Runs `alembic upgrade head` in a one-off API container, before any new API container starts.
 9. Starts all services and waits for health.
-10. Checks `GET /api/v1/health` returns 200 and `GET /` returns a 2xx or 3xx.
+10. Checks `GET /api/v1/health` returns 200, `GET /api/v1/health/integrations` returns 200, and `GET /` returns a 2xx or 3xx.
 
-Expected smoke output: `GET /api/v1/health -> 200` and `GET / -> 307`. The root redirects to `/learn` in product-only mode (`web/next.config.js`). The script exits 0 only when both checks pass.
+Expected smoke output: `GET /api/v1/health -> 200`, `GET /api/v1/health/integrations -> 200`, and `GET / -> 307`. The root redirects to `/learn` in product-only mode (`web/next.config.js`). The script exits 0 only when all checks pass.
 
 If any step fails after preflight, the script prints the rollback command and exits non-zero. Preflight refusals stop before any change and print only their own reason.
 
@@ -380,7 +381,7 @@ These gaps block go-live or limit operations. They are tracked, not hidden.
 
 - Web image: built from the current web source with `DEEPTUTOR_PRODUCT_ONLY=true`. The type check passes (63 of 63 pages). Verified routes: `/` goes to `/learn` (307, then 200), `/login` goes to `/signin`, and `/register` goes to `/signup`. Non-product pages return 404. Re-verify after every web change.
 - Product-only switch: `DEEPTUTOR_PRODUCT_ONLY` must stay `true` on the production web container (`compose.prod.yaml` sets it). If it is unset, `/settings` renders, and its saves (for example `PUT /api/settings/ui`) fail with 404 at Caddy, because Caddy refuses every `/api/*` path except `/api/v1/*`. Do not remove the variable. Verified in the T7.4 audit: no product page calls an upstream `/api/*` path.
-- Rate limiter without Redis: the API starts even when `PLATFORM_REDIS_URL` is unset. The identity, catalog, and sharing routes then return 503 (`service_unavailable`). `POST /api/v1/agent/tasks` returned 500 before a 503 guard was added (`rate_limit_store_missing`, in `application/deeptutor/platform/agent/router.py`). The guard is in the source tree. It is not yet confirmed in a deployed app image, so check the image tag the next time the app is built. Production compose always sets `PLATFORM_REDIS_URL`, so the missing-variable case appears only if the variable is removed. A startup check that refuses to boot without the variable is post-MVP hardening (T7.4 backlog). If a 500 appears on agent task creation, treat it as a Redis configuration fault.
+- Rate limiter without Redis: the local profile starts even when `PLATFORM_REDIS_URL` is unset; the free and scale profiles refuse startup because Redis carries the shared rate limits. The identity, catalog, and sharing routes return 503 (`service_unavailable`) while Redis is missing. `POST /api/v1/agent/tasks` returned 500 before a 503 guard was added (`rate_limit_store_missing`, in `application/mytutoros/platform/agent/router.py`). The guard is in the source tree. It is not yet confirmed in a deployed app image, so check the image tag the next time the app is built. Production compose always sets `PLATFORM_REDIS_URL`.
 - AI provider variables (agent turns, not yet enabled): `PLATFORM_LLM_BASE_URL`, `PLATFORM_LLM_MODEL`, and `PLATFORM_LLM_API_KEY` are read by `application/deeptutor/platform/agent/provider.py`. The optional cost-cap pair `PLATFORM_LLM_PRICE_IN_PER_MTOK` and `PLATFORM_LLM_PRICE_OUT_PER_MTOK` is read by `application/deeptutor/platform/config.py`. Source: the server's `deploy/.env`, set from the placeholders in `deploy/.env.example`. The key is never committed. `compose.prod.yaml` passes all five to the `api` and `worker` services through the shared `app-environment` block, and not to `web`. The API and worker read these at startup even while the agent is off. A placeholder value fails closed there, so the agent stays unconfigured and startup continues. While the agent is off, `deploy/scripts/deploy.sh` skips the placeholder check for the three provider keys. It still refuses placeholders in the two price keys and in every other key. Compose sets `PLATFORM_AGENT_ENABLED: "false"`, so agent turns refuse before they use these values.
 
 Deviation from the plan: the plan lists `PLATFORM_AGENT_ENABLED` as an env template entry. It is not in the template. It is hard-coded in `compose.prod.yaml`, so an operator cannot switch the agent on from `deploy/.env` alone. While it is `"true"`, `deploy.sh` refuses placeholder and empty values for the five provider keys, and refuses a missing key. Enablement gates, all required before `PLATFORM_AGENT_ENABLED` is set to `true`:

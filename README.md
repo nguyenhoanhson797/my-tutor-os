@@ -7,6 +7,9 @@
 
 ## Start here
 
+For the release path from the current implementation to a real-user beta and
+public launch, read [`docs/18_ROADMAP_TO_REAL_USERS.md`](docs/18_ROADMAP_TO_REAL_USERS.md).
+
 1. Read [`PROJECT_CHARTER.md`](PROJECT_CHARTER.md) for the product thesis, scope, non-goals, and success measures.
 2. Read [`docs/00_MASTER_PLAN.md`](docs/00_MASTER_PLAN.md) for the executive implementation plan.
 3. Review [`docs/12_MYTUTOROS_FORK_ASSESSMENT.md`](docs/12_MYTUTOROS_FORK_ASSESSMENT.md) before changing upstream code.
@@ -34,8 +37,8 @@
 
 ## Important scope note
 
-This is a planning package, not an implementation repository and not legal advice. It does not contain MyTutorOS source code. It contains product specifications, proposed schemas, design references, and links to upstream material. Before distributing a commercial fork, pin the exact upstream commit you actually fork, preserve the upstream license and notices, and audit all dependencies, bundled assets, model-provider terms, and trademarks.
+This repository contains the product blueprint, the implementation under `application/`, the deployment stack under `deploy/`, and the Context Rail project store under `context-rail/`. The blueprint is not legal advice. Before distributing a commercial fork, pin the exact upstream commit you actually fork, preserve the upstream license and notices, and audit all dependencies, bundled assets, model-provider terms, and trademarks.
 
 ## Suggested first engineering action
 
-Create a fork from the official repository, pin an exact release/tag and commit, run the upstream test suite, then perform the module-by-module audit described in `docs/12_MYTUTOROS_FORK_ASSESSMENT.md`. Do not begin by rewriting the agent runtime or replacing the entire application architecture.
+Follow the release roadmap in [`docs/18_ROADMAP_TO_REAL_USERS.md`](docs/18_ROADMAP_TO_REAL_USERS.md). The fork and baseline already live in `application/`; do not rewrite the agent runtime or replace the application architecture before the beta gates are closed.
