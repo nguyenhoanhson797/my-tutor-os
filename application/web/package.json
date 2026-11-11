@@ -59,7 +59,7 @@
     "tailwind-merge": "^3.4.0"
   },
   "overrides": {
-    "katex": "$katex",
+    "katex": "0.18.2",
     "dompurify": "3.4.17",
     "sharp": "0.35.5",
     "epubjs": {
