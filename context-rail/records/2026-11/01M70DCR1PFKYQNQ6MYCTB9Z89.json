@@ -1,0 +1,17 @@
+{
+  "id": "01M70DCR1PFKYQNQ6MYCTB9Z89",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-09T15:03:57Z",
+  "actor": "human",
+  "about": [
+    "run-the-first-beta-cohort"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "provision-the-production-host-and-tls",
+    "removed": false
+  },
+  "digest": "157e88ec3d7e3740a89512275781b0c95a2dc19c2153bb65dbbea61379a3311a"
+}

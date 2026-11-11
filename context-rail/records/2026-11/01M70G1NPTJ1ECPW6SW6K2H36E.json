@@ -1,0 +1,15 @@
+{
+  "id": "01M70G1NPTJ1ECPW6SW6K2H36E",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T15:50:20Z",
+  "actor": "human",
+  "about": [
+    "evidence-reporting"
+  ],
+  "data": {
+    "path": "workspace/skills/evidence-reporting.md"
+  },
+  "digest": "022da6b48798c23fc1733fcf64fde3e5fa9e7731f8b0c37f82ad5f3730c1f47a"
+}

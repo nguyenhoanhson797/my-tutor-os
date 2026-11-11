@@ -1,0 +1,17 @@
+{
+  "id": "01M70DCZPT9842JWK90AFGNREP",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-09T15:04:05Z",
+  "actor": "human",
+  "about": [
+    "run-the-first-beta-cohort"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "automate-the-learner-course-journey",
+    "removed": false
+  },
+  "digest": "9fd9072ea612f3239928bbf8ead6ad725685e0a33435168eeb12cf0824ecd09a"
+}

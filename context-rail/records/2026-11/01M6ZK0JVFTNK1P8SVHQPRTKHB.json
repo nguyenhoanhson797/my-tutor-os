@@ -1,0 +1,17 @@
+{
+  "id": "01M6ZK0JVFTNK1P8SVHQPRTKHB",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-09T07:22:55Z",
+  "actor": "human",
+  "about": [
+    "automate-the-creator-publish-journey"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "clean-the-baseline-and-create-the-beta-tag",
+    "removed": false
+  },
+  "digest": "5ac33c1fc12c139d9a7336ff68f81064cd1975262eac7c9ce7b054bbc96154be"
+}

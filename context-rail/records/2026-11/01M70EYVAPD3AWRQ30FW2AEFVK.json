@@ -1,0 +1,28 @@
+{
+  "id": "01M70EYVAPD3AWRQ30FW2AEFVK",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "skill.changed",
+  "at": "2026-11-09T15:31:18Z",
+  "actor": "human",
+  "about": [
+    "lean-testing"
+  ],
+  "data": {
+    "schema": 1,
+    "target_class": "skill",
+    "target": "workspace/skills/lean-testing.md",
+    "before": 1,
+    "after": 2,
+    "before_etag": "07873c6147dc117e",
+    "after_etag": "158da6127b04c8da",
+    "before_text": "---\nprimitive: note\npreset: skill\ntitle: Lean testing skill\ntags:\n- testing\n- lean\ncreated: '2026-11-09T15:26:19Z'\nupdated: '2026-11-09T15:26:19Z'\nabout:\n- '[[ship-the-lumalearn-course-native-learning-mvp]]'\ndescription: Use the smallest sufficient check; zero new tests is valid; admit permanent\n  tests only for a named recurring failure.\nversion: 1\nschema: 1\nname: lean-testing-skill\n---\n# Lean testing\n\nUse the smallest sufficient evidence for the concrete risk. **Zero new tests is valid and often preferable.** Test volume is not proof of progress.\n\n## Select evidence before generating tests\n\n- Identify the changed behavior and a meaningful failure.\n- Reuse existing checks unchanged when they are sufficient.\n- For behavioral uncertainty, run the real product entry point and inspect the outcome, including relevant persistence. A temporary command, browser interaction or diagnostic probe is evidence; it does not have to become a permanent suite.\n- A live pass does not replace targeted protection for money, authorization, concurrency, protocol or other critical faults.\n\n## Admit a permanent test only when justified\n\nAdd a test only when an existing check inadequately exposes a meaningful failure and repeated automated detection justifies its execution and maintenance cost. State the failure and the reason in one sentence in the task or change description.\n\n- Prefer existing cases, fixtures and commands.\n- Do not mirror the implementation, copy expected-value tables, add broad snapshots or create speculative test families.\n- Keep exact contract values: serialization, security allowlists, financial outputs.\n- No test-count, coverage or test-to-product line-ratio targets, and no deletion quotas.\n\n## Conflict rule\n\nThis convention supersedes blanket \"write a failing test for every change.\" Test-first applies only after a permanent test is admitted. Required project checks still run; never weaken a safeguard or alter correct product behavior to make a check pass.\n",
+    "after_text": "---\nprimitive: note\npreset: skill\ntitle: Lean testing skill\ntags:\n- testing\n- lean\ncreated: '2026-11-09T15:26:19Z'\nupdated: '2026-11-09T15:31:18Z'\nabout:\n- '[[ship-the-lumalearn-course-native-learning-mvp]]'\ndescription: Use the smallest sufficient check; zero new tests is valid; admit permanent\n  tests only for a named recurring failure.\nversion: 2\nschema: 1\nname: lean-testing\n---\n# Lean testing\n\nUse the smallest sufficient evidence for the concrete risk. **Zero new tests is valid and often preferable.** Test volume is not proof of progress.\n\n## Select evidence before generating tests\n\n- Identify the changed behavior and a meaningful failure.\n- Reuse existing checks unchanged when they are sufficient.\n- For behavioral uncertainty, run the real product entry point and inspect the outcome, including relevant persistence. A temporary command, browser interaction or diagnostic probe is evidence; it does not have to become a permanent suite.\n- A live pass does not replace targeted protection for money, authorization, concurrency, protocol or other critical faults.\n\n## Admit a permanent test only when justified\n\nAdd a test only when an existing check inadequately exposes a meaningful failure and repeated automated detection justifies its execution and maintenance cost. State the failure and the reason in one sentence in the task or change description.\n\n- Prefer existing cases, fixtures and commands.\n- Do not mirror the implementation, copy expected-value tables, add broad snapshots or create speculative test families.\n- Keep exact contract values: serialization, security allowlists, financial outputs.\n- No test-count, coverage or test-to-product line-ratio targets, and no deletion quotas.\n\n## Conflict rule\n\nThis convention supersedes blanket \"write a failing test for every change.\" Test-first applies only after a permanent test is admitted. Required project checks still run; never weaken a safeguard or alter correct product behavior to make a check pass.\n",
+    "before_digest": "07873c6147dc117e4085a834cce777f3386872566c85f7649b6c1e31f4fa6116",
+    "after_digest": "158da6127b04c8da35ed54af526aa7d6a2b83a71f91b3731fdde6b550a5f4653",
+    "reason": null,
+    "reports": [],
+    "restored_from_version": null
+  },
+  "digest": "f71bb04d10a27349b40c3f37280a73b45126d66f4a8ee37bc0830d10613cd294"
+}

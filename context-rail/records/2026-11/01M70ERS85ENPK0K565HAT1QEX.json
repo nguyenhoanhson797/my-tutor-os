@@ -1,0 +1,15 @@
+{
+  "id": "01M70ERS85ENPK0K565HAT1QEX",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T15:28:00Z",
+  "actor": "human",
+  "about": [
+    "lean-testing-2"
+  ],
+  "data": {
+    "path": "workspace/skills/lean-testing-2.md"
+  },
+  "digest": "cfe287fd57fe6c5e20b89d70a54b593274ff9eb5ca8b0e119c4ee36bd5d7eb71"
+}

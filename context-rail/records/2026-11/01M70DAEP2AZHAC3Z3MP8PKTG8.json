@@ -1,0 +1,15 @@
+{
+  "id": "01M70DAEP2AZHAC3Z3MP8PKTG8",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.updated",
+  "at": "2026-11-09T15:02:42Z",
+  "actor": "human",
+  "about": [
+    "add-the-root-ci-pipeline"
+  ],
+  "data": {
+    "path": "items/task/add-the-root-ci-pipeline.md"
+  },
+  "digest": "8862d3dc9f02c9497a5027d207b0ae8c999ab3fe9fee790d8d022e83996e11a9"
+}

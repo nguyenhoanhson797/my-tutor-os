@@ -1,0 +1,17 @@
+{
+  "id": "01M6ZK0R30V07QRXBP2Y01AVJQ",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-09T07:23:01Z",
+  "actor": "human",
+  "about": [
+    "run-the-release-smoke-and-e2e-twice"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "prove-the-0012-migration-upgrade-path",
+    "removed": false
+  },
+  "digest": "e90b45edab41cd46f0174d347b38ca3af48f089908fa4e3461ed29a9bc3199b0"
+}

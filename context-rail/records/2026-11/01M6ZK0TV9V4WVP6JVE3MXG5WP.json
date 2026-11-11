@@ -1,0 +1,17 @@
+{
+  "id": "01M6ZK0TV9V4WVP6JVE3MXG5WP",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-09T07:23:03Z",
+  "actor": "human",
+  "about": [
+    "add-the-accessibility-gate"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "run-the-first-beta-cohort",
+    "removed": false
+  },
+  "digest": "fdebef47ff48613726ddbfe9dda533829edcd7b0874ca3a2b06e513d35338126"
+}

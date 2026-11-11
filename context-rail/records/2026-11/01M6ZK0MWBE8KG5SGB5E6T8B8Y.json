@@ -1,0 +1,17 @@
+{
+  "id": "01M6ZK0MWBE8KG5SGB5E6T8B8Y",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-09T07:22:57Z",
+  "actor": "human",
+  "about": [
+    "add-legal-pages-and-signup-consent"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "clean-the-baseline-and-create-the-beta-tag",
+    "removed": false
+  },
+  "digest": "e50230911f4d57b051f1bb7b6b251319f48c81b1aebe155f7cf282b7a151d026"
+}

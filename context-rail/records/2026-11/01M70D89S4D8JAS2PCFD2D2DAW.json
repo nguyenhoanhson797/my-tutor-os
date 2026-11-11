@@ -1,0 +1,15 @@
+{
+  "id": "01M70D89S4D8JAS2PCFD2D2DAW",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T15:01:31Z",
+  "actor": "human",
+  "about": [
+    "add-the-deep-agents-planning-engine"
+  ],
+  "data": {
+    "path": "items/task/add-the-deep-agents-planning-engine.md"
+  },
+  "digest": "d71eaa7654920fc3cea0819a6b139830c6eef48ac00541347bd1242f13ffa5b5"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "01M70DDYGYTXAJ23G0D8JE030Y",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-09T15:04:36Z",
+  "actor": "human",
+  "about": [
+    "replace-application-search-with-an-indexed-adapter"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "run-the-first-beta-cohort",
+    "removed": false
+  },
+  "digest": "bb1fb2f0a21f5c3a22477a8bb90b780884cc2b379b153e82967603d2b9dc48c8"
+}

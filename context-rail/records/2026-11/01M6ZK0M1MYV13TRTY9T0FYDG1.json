@@ -1,0 +1,17 @@
+{
+  "id": "01M6ZK0M1MYV13TRTY9T0FYDG1",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-09T07:22:56Z",
+  "actor": "human",
+  "about": [
+    "hide-or-gate-ai-authoring-for-beta"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "clean-the-baseline-and-create-the-beta-tag",
+    "removed": false
+  },
+  "digest": "0a8d6a7c854697a8d6a2e9070571d6477fe778c153a78a78e5abee6597bd633c"
+}

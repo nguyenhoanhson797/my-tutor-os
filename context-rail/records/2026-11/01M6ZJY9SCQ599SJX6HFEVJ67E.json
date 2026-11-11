@@ -1,0 +1,15 @@
+{
+  "id": "01M6ZJY9SCQ599SJX6HFEVJ67E",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T07:21:40Z",
+  "actor": "human",
+  "about": [
+    "resolve-the-minio-agpl-decision"
+  ],
+  "data": {
+    "path": "items/task/resolve-the-minio-agpl-decision.md"
+  },
+  "digest": "1da1623eef7aa1a597bc3c5a5cd8975197776521a28c600890358f87bf374fd1"
+}

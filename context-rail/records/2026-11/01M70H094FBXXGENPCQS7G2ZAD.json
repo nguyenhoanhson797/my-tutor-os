@@ -1,0 +1,21 @@
+{
+  "id": "01M70H094FBXXGENPCQS7G2ZAD",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "check.declared",
+  "at": "2026-11-09T16:07:03Z",
+  "actor": "human",
+  "about": [
+    "langgraph-adapter-tests",
+    "add-the-langgraph-agent-engine"
+  ],
+  "data": {
+    "schema": 1,
+    "check": "langgraph-adapter-tests",
+    "item": "add-the-langgraph-agent-engine",
+    "path": "checks/langgraph-adapter-tests.md",
+    "mode": "cmd",
+    "acceptance": true
+  },
+  "digest": "78f6ec6034babe51945f735226979f296a0692aa5f6bfa430a8f0f934cd4a8d4"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "01M6ZK0TEK5ZVJPHHDCSEH2WTQ",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-09T07:23:03Z",
+  "actor": "human",
+  "about": [
+    "add-remaining-rate-limits-and-load-evidence"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "run-the-first-beta-cohort",
+    "removed": false
+  },
+  "digest": "536a1297f3e0d6e420c5a05ea5acb0c02c04fefeb5ec867da57adb8902d0d24b"
+}

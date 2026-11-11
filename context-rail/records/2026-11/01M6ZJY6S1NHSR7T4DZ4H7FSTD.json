@@ -1,0 +1,15 @@
+{
+  "id": "01M6ZJY6S1NHSR7T4DZ4H7FSTD",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T07:21:37Z",
+  "actor": "human",
+  "about": [
+    "assign-an-operator-and-test-moderation"
+  ],
+  "data": {
+    "path": "items/task/assign-an-operator-and-test-moderation.md"
+  },
+  "digest": "6bc4991acad99260c345963af1949f9a392581dba2713919bf6ff136fa4c7266"
+}

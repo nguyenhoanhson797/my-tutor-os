@@ -1,0 +1,15 @@
+{
+  "id": "01M70G1J2W24P3WWDMENG6V1Q2",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T15:50:16Z",
+  "actor": "human",
+  "about": [
+    "agent-engine-steering"
+  ],
+  "data": {
+    "path": "workspace/skills/agent-engine-steering.md"
+  },
+  "digest": "ec18048f8197dcc737d48705e34763890dbb5939fd3797ea2a551acf80511ecf"
+}

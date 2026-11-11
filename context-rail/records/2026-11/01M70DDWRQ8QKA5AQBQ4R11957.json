@@ -1,0 +1,17 @@
+{
+  "id": "01M70DDWRQ8QKA5AQBQ4R11957",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-09T15:04:34Z",
+  "actor": "human",
+  "about": [
+    "move-identity-email-and-uploads-off-the-request-path"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "run-the-first-beta-cohort",
+    "removed": false
+  },
+  "digest": "c0a58345c6b9b94023ef4ad1f12c40cae3524e924c782872803069e5b2225086"
+}

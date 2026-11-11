@@ -1,0 +1,17 @@
+{
+  "id": "01M70DDG5CJCDSSEK8MW9VZ3RR",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-09T15:04:21Z",
+  "actor": "human",
+  "about": [
+    "run-the-first-beta-cohort"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "prove-off-server-backup-and-restore",
+    "removed": false
+  },
+  "digest": "9b542efbc5a299c6a275ff549375fc25d5aedabcf7ed69a75e15001d7acaa30a"
+}

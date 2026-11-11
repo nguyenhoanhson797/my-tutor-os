@@ -1,0 +1,15 @@
+{
+  "id": "01M70G1RXDYF83WEQJ6FGQ1TTB",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T15:50:23Z",
+  "actor": "human",
+  "about": [
+    "risk-based-review"
+  ],
+  "data": {
+    "path": "workspace/skills/risk-based-review.md"
+  },
+  "digest": "1ec6ae104bd4c7ca75f0df234908cf3cbcc1de0a18ef218a9e7dac81fe8ccbe3"
+}

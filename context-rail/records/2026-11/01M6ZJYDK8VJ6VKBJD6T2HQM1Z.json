@@ -1,0 +1,15 @@
+{
+  "id": "01M6ZJYDK8VJ6VKBJD6T2HQM1Z",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T07:21:44Z",
+  "actor": "human",
+  "about": [
+    "m2-first-real-users"
+  ],
+  "data": {
+    "path": "items/milestone/m2-first-real-users.md"
+  },
+  "digest": "3718c54b26a0d3385cb83eecf06a81024bc48283d858df69e066bda446ec483d"
+}

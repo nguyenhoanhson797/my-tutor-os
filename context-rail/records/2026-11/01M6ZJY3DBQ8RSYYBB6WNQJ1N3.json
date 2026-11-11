@@ -1,0 +1,15 @@
+{
+  "id": "01M6ZJY3DBQ8RSYYBB6WNQJ1N3",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T07:21:34Z",
+  "actor": "human",
+  "about": [
+    "reconcile-status-docs-and-the-runbook"
+  ],
+  "data": {
+    "path": "items/task/reconcile-status-docs-and-the-runbook.md"
+  },
+  "digest": "37cd1cb6ce295c4e54cf63060ded914bdcad57a399378bfbe5c9cda6a31238b7"
+}

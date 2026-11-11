@@ -1,0 +1,15 @@
+{
+  "id": "01M70ENC1AYTWFGBK6SJTFEVJ6",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T15:26:08Z",
+  "actor": "human",
+  "about": [
+    "lean-testing"
+  ],
+  "data": {
+    "path": "notes/convention/lean-testing.md"
+  },
+  "digest": "88fa9d42f0eb70c91cbaf32dfce924e54c30bbd2b28b6e0c145a86f2d13de4c0"
+}

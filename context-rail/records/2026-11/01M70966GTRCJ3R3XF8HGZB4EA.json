@@ -1,0 +1,18 @@
+{
+  "id": "01M70966GTRCJ3R3XF8HGZB4EA",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "status.changed",
+  "at": "2026-11-09T13:50:28Z",
+  "actor": "human",
+  "about": [
+    "formalize-integration-adapters-and-deployment-profiles"
+  ],
+  "data": {
+    "from": "todo",
+    "to": "doing",
+    "resolution": null,
+    "workflow": "default"
+  },
+  "digest": "53e4327d7b2398e645f0b0a73364f886088ef6f8970ef8f61d160ecdf5f3ea63"
+}

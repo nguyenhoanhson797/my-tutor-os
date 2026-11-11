@@ -1,0 +1,18 @@
+{
+  "id": "01M707MBA7PEM5CK35RZ35XMGY",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "status.changed",
+  "at": "2026-11-09T13:23:14Z",
+  "actor": "human",
+  "about": [
+    "hide-or-gate-ai-authoring-for-beta"
+  ],
+  "data": {
+    "from": "todo",
+    "to": "dropped",
+    "resolution": "Superseded by P1.4: enable the real agent",
+    "workflow": "default"
+  },
+  "digest": "56eaa3d7e0fb3ec48a8f8b3269986d5170c61068c2c98c6aa7308ef53111b219"
+}

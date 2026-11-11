@@ -1,0 +1,15 @@
+{
+  "id": "01M6ZJYAJ21A8MGWH5T64N8DMV",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T07:21:41Z",
+  "actor": "human",
+  "about": [
+    "add-the-observability-stack"
+  ],
+  "data": {
+    "path": "items/task/add-the-observability-stack.md"
+  },
+  "digest": "0398f1ac1fc2c7802b6c40cda5067334232d23aa5fb0a2049550d80d477708cd"
+}

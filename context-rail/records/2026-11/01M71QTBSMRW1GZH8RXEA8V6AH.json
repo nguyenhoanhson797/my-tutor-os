@@ -1,0 +1,15 @@
+{
+  "id": "01M71QTBSMRW1GZH8RXEA8V6AH",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-10T03:25:23Z",
+  "actor": "cto",
+  "about": [
+    "manager-1"
+  ],
+  "data": {
+    "path": "workspace/profiles/manager-1/profile.md"
+  },
+  "digest": "eed590d51f6e4adc0ad8f438981f68b31c5053cd9e91de23a98da8064622a01d"
+}

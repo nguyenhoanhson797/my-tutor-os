@@ -1,0 +1,6 @@
+# CONTEXT-RAIL-START
+*.md merge=rail-doc
+*.json merge=rail-record
+rail.yaml merge=rail-config
+packs/**/pack.yaml merge=rail-config
+# CONTEXT-RAIL-END
