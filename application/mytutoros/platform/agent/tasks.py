@@ -608,19 +608,39 @@ class AgentTaskHandler(PhasedJobHandler):
             "inputs": loaded.inputs,
             "prompt": loaded.prompt,
         }
-        outcome = asyncio.run(
-            run_platform_agent(
-                task,
-                tools,
-                budget_for(loaded.task_type),
-                session_factory=self._agent_session,
-                client=getattr(self.gateway, "tool_client", None),
-                context=loaded.context,
-                pulse=pulse,
-                emit=emit,
-                usage=usage,
+        budget = budget_for(loaded.task_type)
+        from .langgraph_runner import run_langgraph_agent, uses_langgraph
+
+        langgraph = uses_langgraph(loaded.task_type, self.gateway)
+        if langgraph:
+            outcome = asyncio.run(
+                run_langgraph_agent(
+                    task,
+                    tools,
+                    budget,
+                    completion=self.gateway.completion,
+                    session_factory=self._agent_session,
+                    context=loaded.context,
+                    pulse=pulse,
+                    emit=emit,
+                    usage=usage,
+                    model=getattr(self.gateway, "model", None),
+                )
             )
-        )
+        else:
+            outcome = asyncio.run(
+                run_platform_agent(
+                    task,
+                    tools,
+                    budget,
+                    session_factory=self._agent_session,
+                    client=getattr(self.gateway, "tool_client", None),
+                    context=loaded.context,
+                    pulse=pulse,
+                    emit=emit,
+                    usage=usage,
+                )
+            )
         if outcome.status != "ok":
             code = outcome.code or "provider_unavailable"
             payload = {"code": code}
@@ -681,7 +701,7 @@ class AgentTaskHandler(PhasedJobHandler):
             output,
             usage_out,
             {
-                "adapter_version": "tool-loop-v1",
+                "adapter_version": "langgraph-v1" if langgraph else "tool-loop-v1",
                 "task_type": loaded.task_type,
                 "tool_calls": tool_calls,
             },

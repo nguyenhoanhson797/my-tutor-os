@@ -9,7 +9,7 @@ class S3Storage:
             endpoint_url=settings.s3_endpoint_url,
             aws_access_key_id=settings.s3_access_key,
             aws_secret_access_key=settings.s3_secret_key,
-            region_name="us-east-1",
+            region_name=settings.s3_region,
         )
 
     def put(self, key, data, mime_type):

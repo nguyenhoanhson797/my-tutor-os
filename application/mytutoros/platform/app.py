@@ -11,6 +11,16 @@ from starlette.datastructures import Headers
 from mytutoros.platform.config import ConfigError, PlatformSettings
 from mytutoros.platform.database import make_engine, make_session_factory
 from mytutoros.platform.errors import PlatformError
+from mytutoros.platform.integrations import evaluate_profile
+from mytutoros.platform.integrations.health import integration_health as collect_integration_health
+from mytutoros.platform.integrations.profiles import (
+    PROVIDED_AGENT,
+    PROVIDED_CACHE,
+    PROVIDED_DATABASE,
+    PROVIDED_EMAIL,
+    PROVIDED_SCANNER,
+    PROVIDED_STORAGE,
+)
 from mytutoros.platform.registry import PlatformRegistry
 
 # Application-level request-body cap for JSON endpoints. The largest legitimate payload is a
@@ -103,8 +113,25 @@ def create_app(
         raise ConfigError("Sign-up challenge must be off or turnstile")
     if settings.signup_challenge == "turnstile" and not settings.turnstile_secret_key:
         raise ConfigError("Turnstile secret key is required when sign-up challenge is enabled")
+    if settings.agent_engine not in {"tool_loop", "langgraph"}:
+        raise ConfigError("PLATFORM_AGENT_ENGINE must be tool_loop or langgraph")
+    provided = set()
+    if session_factory is not None:
+        provided.add(PROVIDED_DATABASE)
+    if rate_limiter is not None:
+        provided.add(PROVIDED_CACHE)
+    if storage is not None:
+        provided.add(PROVIDED_STORAGE)
+    if email_adapter is not None:
+        provided.add(PROVIDED_EMAIL)
+    if scanner is not None:
+        provided.add(PROVIDED_SCANNER)
+    if agent_gateway is not None:
+        provided.add(PROVIDED_AGENT)
     app = FastAPI(title="My Tutor OS", version="1.0.0")
     app.state.settings = settings
+    app.state.integration_report = evaluate_profile(settings, provided=provided)
+    app.state.integration_report.require_ready()
     app.state.registry = registry or PlatformRegistry()
     if rate_limiter is None and settings.redis_url:
         import redis
@@ -285,5 +312,14 @@ def create_app(
     @app.get("/api/v1/health")
     def health():
         return {"status": "ok"}
+
+    @app.get("/api/v1/health/integrations")
+    def integrations_health():
+        payload, status_code = collect_integration_health(app)
+        return JSONResponse(
+            status_code=status_code,
+            content=payload,
+            headers={"Cache-Control": "no-store"},
+        )
 
     return app

@@ -12,8 +12,23 @@ def _optional_float(name):
     return float(value) if value else None
 
 
+def _csv(name, default=""):
+    return tuple(
+        item.strip() for item in os.environ.get(name, default).split(",") if item.strip()
+    )
+
+
 @dataclass
 class PlatformSettings:
+    # Deployment profile: local, free or scale. It selects which integrations
+    # must be configured before the app may serve traffic; it never changes
+    # domain behavior.
+    profile: str = field(
+        default_factory=lambda: os.environ.get("PLATFORM_PROFILE", "local").strip().lower()
+    )
+    environment: str = field(
+        default_factory=lambda: os.environ.get("PLATFORM_ENVIRONMENT", "development").strip().lower()
+    )
     database_url: str = field(default_factory=lambda: os.environ.get("PLATFORM_DATABASE_URL", ""))
     frontend_origins: tuple[str, ...] = field(
         default_factory=lambda: tuple(
@@ -36,6 +51,9 @@ class PlatformSettings:
     )
     s3_secret_key: str | None = field(
         default_factory=lambda: os.environ.get("PLATFORM_S3_SECRET_KEY")
+    )
+    s3_region: str = field(
+        default_factory=lambda: os.environ.get("PLATFORM_S3_REGION", "us-east-1")
     )
     max_asset_bytes: int = 25 * 1024 * 1024
     smtp_host: str | None = field(default_factory=lambda: os.environ.get("PLATFORM_SMTP_HOST"))
@@ -63,6 +81,19 @@ class PlatformSettings:
         default_factory=lambda: os.environ.get("PLATFORM_AGENT_STATE_ROOT")
     )
     redis_url: str | None = field(default_factory=lambda: os.environ.get("PLATFORM_REDIS_URL"))
+    agent_enabled: bool = field(
+        default_factory=lambda: os.environ.get("PLATFORM_AGENT_ENABLED", "").lower() == "true"
+    )
+    # "tool_loop" is the existing engine. "langgraph" routes only the task types
+    # named by PLATFORM_AGENT_LANGGRAPH_TASKS through the LangGraph adapter.
+    agent_engine: str = field(
+        default_factory=lambda: os.environ.get("PLATFORM_AGENT_ENGINE", "tool_loop")
+        .strip()
+        .lower()
+    )
+    agent_langgraph_tasks: tuple[str, ...] = field(
+        default_factory=lambda: _csv("PLATFORM_AGENT_LANGGRAPH_TASKS", "home_chat")
+    )
     signing_key: str | None = field(default_factory=lambda: os.environ.get("PLATFORM_SIGNING_KEY"))
     public_base_url: str = field(
         default_factory=lambda: os.environ.get("PLATFORM_PUBLIC_BASE_URL", "http://localhost:3000")

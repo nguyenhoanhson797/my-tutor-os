@@ -5,3 +5,6 @@ alembic==1.18.4
 psycopg[binary]==3.3.3
 redis==6.4.0
 authlib==1.9.1
+# LangGraph owns the optional agent loop behind PLATFORM_AGENT_ENGINE=langgraph.
+# The model call still goes through the platform provider adapter.
+langgraph==1.2.20
