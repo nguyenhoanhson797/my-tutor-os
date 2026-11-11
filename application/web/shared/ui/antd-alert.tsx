@@ -42,6 +42,7 @@ export function Alert({
   const stringHeading = typeof heading === "string" ? heading : undefined;
   return (
     <InlineAlert
+      role="alert"
       tone={toneFor(type)}
       title={stringHeading}
       {...props}

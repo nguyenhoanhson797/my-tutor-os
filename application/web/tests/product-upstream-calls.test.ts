@@ -166,10 +166,10 @@ test("product entry points do not import upstream modules or call upstream paths
 });
 
 test("product-only mode serves product pages and hides upstream pages", () => {
-  for (const page of ["/", "/signin", "/signup", "/learn", "/learn/courses", "/learn/courses/abc", "/organizations/1", "/verify-email", "/invites/tok", "/goals", "/platform-admin", "/settings"]) {
+  for (const page of ["/", "/signin", "/signup", "/learn", "/learn/courses", "/learn/courses/abc", "/organizations/1", "/verify-email", "/invites/tok", "/goals", "/platform-admin"]) {
     assert.equal(isProductPagePath(page), true, page);
   }
-  for (const page of ["/companion", "/chat", "/chat/s1", "/learning/books", "/knowledge-bases", "/login", "/register", "/handoff", "/partners/groups", "/space/mcp"]) {
+  for (const page of ["/companion", "/chat", "/chat/s1", "/learning/books", "/knowledge-bases", "/settings", "/login", "/register", "/handoff", "/partners/groups", "/space/mcp"]) {
     assert.equal(isProductPagePath(page), false, page);
   }
 });

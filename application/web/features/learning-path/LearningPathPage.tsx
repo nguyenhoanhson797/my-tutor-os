@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Compass, Plus, Target } from "lucide-react";
 import { Button, Card, Skeleton, Tag } from "@/shared/ui/antd";
-import { PageContainer, PageHeader } from "@/shared/ui";
+import { PageContainer, PageHeader, InlineAlert } from "@/shared/ui";
 import { useTranslation } from "react-i18next";
 
 import { ProgressRing } from "@/features/learning-path/ProgressRing";
@@ -17,7 +17,6 @@ import type { GoalView, MasteryTopicView, PanelState } from "@/features/learner-
 
 import { FollowedPaths } from "@/features/learning-path/FollowedPaths";
 
-import { InlineAlert } from "@/shared/ui";
 function stateTag(goal: GoalView, t: (key: string) => string) {
   if (goal.status === "completed") return <Tag color="success">{t("Completed")}</Tag>;
   if (goal.status === "overdue") return <Tag color="warning">{t("Overdue")}</Tag>;
@@ -97,7 +96,7 @@ export function LearningPathPage() {
             </div>
           ) : null}
           {goals.status === "error" ? (
-            <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
+            <InlineAlert appearance="plain" tone="danger">
               {t("Your goals could not be loaded.")}
             </InlineAlert>
           ) : null}
@@ -160,7 +159,7 @@ export function LearningPathPage() {
             </div>
           ) : null}
           {topics.status === "error" ? (
-            <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
+            <InlineAlert appearance="plain" tone="danger">
               {t("Your topic map could not be loaded.")}
             </InlineAlert>
           ) : null}

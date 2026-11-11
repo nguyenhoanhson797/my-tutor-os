@@ -5,7 +5,6 @@ import type {
   JsonRecord,
   Path,
   WorkingBlock,
-  WorkingCourse,
   WorkingLesson,
   WorkingModule,
 } from "./applyOpsTypes";

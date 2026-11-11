@@ -2,11 +2,8 @@
 import { fieldClass } from "@/shared/ui";
 import { useEffect, useMemo, useState } from "react";
 import {
-  AlertCircle,
-  CheckCircle2,
   GraduationCap,
-  Loader2,
-  Save,
+  Loader2
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import McpToolGroups from "@/features/multi-user/components/McpToolGroups";

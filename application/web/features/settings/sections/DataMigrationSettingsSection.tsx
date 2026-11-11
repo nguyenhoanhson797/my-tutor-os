@@ -390,7 +390,7 @@ export default function DataMigrationSettingsSection() {
         </p>
       ) : null}
       {error ? (
-        <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
+        <InlineAlert appearance="plain" tone="danger">
           {error}
         </InlineAlert>
       ) : null}

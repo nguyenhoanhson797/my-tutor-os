@@ -59,7 +59,7 @@ export function NotesPanel() {
         </p>
       ) : null}
       {noteFailed ? (
-        <InlineAlert appearance="plain" tone="danger" className="mt-2 text-sm text-destructive">
+        <InlineAlert appearance="plain" tone="danger" className="mt-2">
           {t("Your private note could not be loaded.")}
         </InlineAlert>
       ) : null}

@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { ModalProps as AntdModalProps } from "antd";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
@@ -60,6 +61,7 @@ export function Modal({
   className,
   children,
 }: ModalProps) {
+  const { t } = useTranslation();
   const isOpen = open ?? visible ?? false;
   const busy = Boolean(confirmLoading);
   const defaultFooter =
@@ -70,14 +72,14 @@ export function Modal({
           disabled={cancelButtonProps?.disabled}
           onClick={onCancel}
         >
-          {cancelText ?? "Cancel"}
+          {cancelText ?? t("Cancel")}
         </Button>
         <Button
           disabled={okButtonProps?.disabled}
           loading={okButtonProps?.loading}
           onClick={onOk}
         >
-          {okText ?? "OK"}
+          {okText ?? t("OK")}
         </Button>
       </>
     ) : undefined;

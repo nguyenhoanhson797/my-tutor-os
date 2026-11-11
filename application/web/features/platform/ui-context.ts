@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { UiContextView } from "@/shared/contracts/ui-context";
 
 import { PlatformApiError, platformFetchConditional } from "@/shared/api/platform";

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Button, Card, Skeleton } from "@/shared/ui/antd";
-import { Badge, ProgressBar } from "@/shared/ui";
+import { Badge, ProgressBar, InlineAlert } from "@/shared/ui";
 import { useTranslation } from "react-i18next";
 
 import { pathPath } from "@/features/market/links";
@@ -16,7 +16,6 @@ import { livePathListing } from "@/features/studio/paths/api";
 import { visibilityLabel } from "@/features/studio/paths/CreatePathDialog";
 import { useAuthoredPaths } from "@/features/studio/paths/useAuthoredPaths";
 
-import { InlineAlert } from "@/shared/ui";
 interface FollowedPathEntry {
   path: PathSummary;
   progress: PathProgress;
@@ -178,7 +177,7 @@ export function FollowedPaths({ authoring = false }: { authoring?: boolean }) {
       ) : null}
 
       {sessionStatus === "signed-in" && status === "error" ? (
-        <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
+        <InlineAlert appearance="plain" tone="danger">
           {error}{" "}
           <Button type="link" size="small" className="!px-1" onClick={() => setAttempt(value => value + 1)}>
             {t("Retry")}
@@ -187,7 +186,7 @@ export function FollowedPaths({ authoring = false }: { authoring?: boolean }) {
       ) : null}
 
       {sessionStatus === "signed-in" && status === "ready" && authored.status === "error" ? (
-        <InlineAlert appearance="plain" tone="danger" className="mb-3 text-sm text-destructive">
+        <InlineAlert appearance="plain" tone="danger" className="mb-3">
           {t("Your paths could not be loaded.")}
         </InlineAlert>
       ) : null}

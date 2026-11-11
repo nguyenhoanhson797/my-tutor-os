@@ -1,17 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Download, Loader2, XCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { apiFetch, apiUrl } from "@/lib/api";
 import {
   SettingRow,
-  SettingSection,
-  inputClass,
+  SettingSection
 } from "@/features/settings/components/shared";
-import { Toggle } from "@/features/settings/components/Toggle";
-import { fieldClass } from "@/shared/ui";
 
 import type { Readiness } from "./documentParsingTypes";
 

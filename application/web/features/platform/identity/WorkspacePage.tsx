@@ -5,11 +5,10 @@ import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { loadSession, platformFetch } from "@/shared/api/platform";
 import type { SessionView } from "@/shared/contracts/platform";
-import { Badge, Button, PageContainer, PageHeader } from "@/shared/ui";
+import { Badge, Button, PageContainer, PageHeader, InlineAlert } from "@/shared/ui";
 import { Input } from "@/shared/ui/antd";
 import { usePlatformSession } from "./SessionProvider";
 
-import { InlineAlert } from "@/shared/ui";
 type Workspace = { id: string; name: string; kind: string; role: string };
 export function WorkspacePage() {
   const { t } = useTranslation();

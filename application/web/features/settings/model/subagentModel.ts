@@ -5,20 +5,6 @@ export type Lang = { zh: string; en: string };
 /** The probe and settings reads must answer within this window or the page offers Retry. */
 export const LOAD_TIMEOUT_MS = 12_000;
 
-/** Machine codes the backend reports in `detail` when a backend is not usable. */
-export const DETECTION_LABELS: Record<string, Lang> = {
-  not_configured: { zh: "未配置", en: "Not configured" },
-  key_missing: { zh: "缺少 API 密钥", en: "API key missing" },
-  invalid_key_env: { zh: "密钥环境变量无效", en: "Invalid key variable" },
-  unreachable: { zh: "无法连接", en: "Unreachable" },
-  incompatible: { zh: "版本不兼容", en: "Incompatible" },
-};
-
-/**
- * Human label for a detection result. Known codes map to their label, an unknown
- * machine code reads "Unavailable", and free-text detail (a CLI's own message)
- * passes through unchanged.
-
 /** Empty model/effort means "let the selected runtime decide". */
 export const CUSTOM = "__custom__";
 

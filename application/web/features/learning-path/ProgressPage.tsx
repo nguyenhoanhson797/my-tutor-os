@@ -6,7 +6,18 @@ import { Skeleton } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
 
 import type { AccessibleCourse } from "@/shared/contracts/access";
-import { Badge, Card, CardHeader, IconChip, PageContainer, PageHeader, ProgressBar, StatTile, type ProgressTone } from "@/shared/ui";
+import {
+  Badge,
+  Card,
+  CardHeader,
+  IconChip,
+  PageContainer,
+  PageHeader,
+  ProgressBar,
+  StatTile,
+  type ProgressTone,
+  InlineAlert,
+} from "@/shared/ui";
 
 import {
   fetchAccessibleCourses,
@@ -22,7 +33,6 @@ import type {
   StreakView,
 } from "@/features/learner-home/types";
 
-import { InlineAlert } from "@/shared/ui";
 /** One letter for the weekday of a `YYYY-MM-DD` day, in the learner's language. */
 function weekdayInitial(date: string, locale: string): string {
   const parsed = new Date(`${date}T00:00:00`);
@@ -133,7 +143,7 @@ export function ProgressPage() {
             </div>
           ) : null}
           {streak.status === "error" ? (
-            <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
+            <InlineAlert appearance="plain" tone="danger">
               {t("Your streak could not be loaded.")}
             </InlineAlert>
           ) : null}
@@ -191,7 +201,7 @@ export function ProgressPage() {
             </div>
           ) : null}
           {topics.status === "error" ? (
-            <InlineAlert appearance="plain" tone="danger" className="mt-3 text-sm text-destructive">
+            <InlineAlert appearance="plain" tone="danger" className="mt-3">
               {t("Your topic map could not be loaded.")}
             </InlineAlert>
           ) : null}
@@ -273,7 +283,7 @@ export function ProgressPage() {
             </p>
           ) : null}
           {enrollments.status === "error" ? (
-            <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
+            <InlineAlert appearance="plain" tone="danger">
               {t("Your courses could not be loaded.")}
             </InlineAlert>
           ) : null}

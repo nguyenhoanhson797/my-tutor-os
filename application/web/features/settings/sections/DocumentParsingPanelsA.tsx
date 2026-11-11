@@ -9,17 +9,13 @@ import {
   SettingSection,
   inputClass,
 } from "@/features/settings/components/shared";
-import { fieldClass } from "@/shared/ui";
 import { Toggle } from "@/features/settings/components/Toggle";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 
 import {
-  JobButton,
-  JobLog,
   ModelDownloadRow,
   NotInstalledSection,
-  ReadinessNotice,
-  useBackgroundJob,
+  ReadinessNotice
 } from "./DocumentParsingParts";
 import type { Readiness } from "./documentParsingTypes";
 

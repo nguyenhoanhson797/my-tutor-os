@@ -91,7 +91,7 @@ const MODEL_PAGES: Record<
     workspace: "task",
     title: "Task models",
     description:
-      "The model behind the calls MyTutorOS makes on its own - titles, suggestions, lookups. Set one for all of them, or give a task its own.",
+      "The model behind the calls MyTutorOS makes on its own — titles, suggestions, lookups. Set one for all of them, or give a task its own.",
   },
   embedding: {
     workspace: "models",

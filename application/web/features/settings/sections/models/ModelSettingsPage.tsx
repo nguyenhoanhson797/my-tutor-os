@@ -2,7 +2,8 @@
 
 import { useTranslation } from "react-i18next";
 
-import { ModelsWorkspace, type ModelPage } from "@/features/settings/components/ModelsWorkspace";
+import { ModelsWorkspace } from "@/features/settings/components/ModelsWorkspace";
+import type { ModelPage } from "@/features/settings/model/modelWorkspaceTypes";
 import { ProvidersWorkspace } from "@/features/settings/components/ProvidersWorkspace";
 import { SettingsPageHeader } from "@/features/settings/components/shared";
 import { TaskModelsWorkspace } from "@/features/settings/components/TaskModelsWorkspace";

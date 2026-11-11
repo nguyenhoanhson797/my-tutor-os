@@ -8,7 +8,6 @@ import {
   BrainCircuit,
   Clapperboard,
   Database,
-  FileScan,
   Image as ImageIcon,
   Info,
   KeyRound,
@@ -460,7 +459,7 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     label: { zh: "学习进度", en: "Learning progress" },
     blurb: { zh: "查看自己的阅读与学习记录。", en: "Review your reading and learning activity." },
     icon: ChartNoAxesCombined,
-    href: "/settings/progress",
+    href: "/learn/progress",
   },
   {
     key: "learner-profile",

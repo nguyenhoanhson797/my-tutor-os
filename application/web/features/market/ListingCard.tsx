@@ -16,7 +16,8 @@ import {
 import { CoverArt } from "@/shared/ui";
 
 import { creatorPath } from "./links";
-import { countText, formatCount, formatDuration, levelLabel } from "./market-model";
+import { countText } from "@/shared/i18n/count";
+import { formatCount, formatDuration, levelLabel } from "./market-model";
 import type { ListingView } from "./types";
 
 export interface ListingCardProps {

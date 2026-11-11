@@ -1,13 +1,12 @@
 "use client";
 
-import { PageHeader } from "@/shared/ui";
+import { PageHeader, cn, fieldClass } from "@/shared/ui";
 import type {
   CatalogProfile,
   ServiceName,
 } from "@/features/settings/store/SettingsStore";
 import type { AppLanguage } from "@/i18n/init";
 import { getLocale } from "@/lib/datetime";
-import { cn, fieldClass } from "@/shared/ui";
 
 // Tailwind 3 silently drops `<color>-[var(--token)]/NN`: our tokens are hex
 // literals, so it cannot split them into channels and emits no rule at all.

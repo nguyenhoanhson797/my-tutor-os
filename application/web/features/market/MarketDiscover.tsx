@@ -7,7 +7,7 @@ import { Drawer, Select } from "@/shared/ui/antd";
 import { SlidersHorizontal } from "lucide-react";
 
 import { platformFetch } from "@/shared/api/platform";
-import { Button, EmptyState } from "@/shared/ui";
+import { Button, EmptyState, InlineAlert } from "@/shared/ui";
 
 import { CourseGrid } from "./CourseGrid";
 import { FeaturedCarousel } from "./FeaturedCarousel";
@@ -29,7 +29,6 @@ import {
 import type { ListingView, PageResult, SortOption } from "./types";
 import { useCatalogEnrollments } from "./useCatalogEnrollments";
 
-import { InlineAlert } from "@/shared/ui";
 const SORT_LABELS: Record<SortOption, string> = {
   popular: "Most popular",
   newest: "Newest",
@@ -193,7 +192,7 @@ export function MarketDiscover() {
           </div>
 
           {error ? (
-            <InlineAlert appearance="surface" tone="warning"
+            <InlineAlert appearance="surface" tone="warning" role="alert"
               className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground"
             >
               {error}{" "}
@@ -203,7 +202,7 @@ export function MarketDiscover() {
             </InlineAlert>
           ) : null}
           {enrollmentsError ? (
-            <InlineAlert appearance="surface" tone="warning"
+            <InlineAlert appearance="surface" tone="warning" role="alert"
               className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground"
             >
               {enrollmentsError}{" "}
@@ -213,7 +212,7 @@ export function MarketDiscover() {
             </InlineAlert>
           ) : null}
           {enrollError ? (
-            <InlineAlert appearance="surface" tone="warning"
+            <InlineAlert appearance="surface" tone="warning" role="alert"
               className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground"
             >
               {enrollError}

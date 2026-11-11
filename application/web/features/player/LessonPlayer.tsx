@@ -6,16 +6,14 @@ import { ArrowLeft, ArrowRight, MessageCircle, Sparkles } from "lucide-react";
 import { Button, Skeleton } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
 
-import { PageContainer, ProgressBar, buttonClass } from "@/shared/ui";
+import { PageContainer, ProgressBar, buttonClass, InlineAlert } from "@/shared/ui";
 import { BlockView } from "@/shared/blocks/BlockView";
 
 import { LessonPractice } from "./LessonPractice";
 import { AiTutorDrawer } from "./AiTutorDrawer";
 import { NotesPanel } from "./NotesPanel";
-import { TutorDock } from "./TutorDock";
 import { LessonSessionProvider, useLesson } from "./useLessonSession";
 
-import { InlineAlert } from "@/shared/ui";
 const primary = buttonClass({ variant: "primary" });
 const secondary = buttonClass({ variant: "secondary" });
 
@@ -192,7 +190,7 @@ export function LessonLayout({ onSwitchMode }: { onSwitchMode?: () => void }) {
               </p>
             ) : null}
             {actionError ? (
-              <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
+              <InlineAlert appearance="plain" tone="danger">
                 {actionError}
               </InlineAlert>
             ) : null}

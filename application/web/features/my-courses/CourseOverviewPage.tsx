@@ -6,7 +6,7 @@ import { ArrowLeft, CheckCircle2, Circle, Pencil } from "lucide-react";
 import { Card, Skeleton, Tag } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
 
-import { PageContainer, ProgressBar, buttonClass } from "@/shared/ui";
+import { PageContainer, ProgressBar, buttonClass, InlineAlert } from "@/shared/ui";
 import { platformFetch } from "@/shared/api/platform";
 import { listCourses } from "@/features/studio/api";
 import { courseEditHref } from "@/features/studio/links";
@@ -18,7 +18,6 @@ import type {
   PanelState,
 } from "@/features/learner-home/types";
 
-import { InlineAlert } from "@/shared/ui";
 const resumeClass = buttonClass({ variant: "ink" });
 const editClass = buttonClass({ variant: "secondary" }, "gap-1.5");
 

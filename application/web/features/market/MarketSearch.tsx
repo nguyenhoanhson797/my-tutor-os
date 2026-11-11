@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { Button, Input } from "@/shared/ui/antd";
-import { EmptyState, PageContainer, PageHeader } from "@/shared/ui";
+import { EmptyState, PageContainer, PageHeader, InlineAlert } from "@/shared/ui";
 import { platformFetch } from "@/shared/api/platform";
 
 import { CourseCard } from "./CourseCard";
@@ -14,7 +14,6 @@ import { QUERY_PARAM, type ListingKind } from "./filters";
 import type { ListingView, PageResult } from "./types";
 import { useCatalogEnrollments } from "./useCatalogEnrollments";
 
-import { InlineAlert } from "@/shared/ui";
 /** P6 Search results. The catalog's q filter is public, so no session is required. */
 export function MarketSearch() {
   const { t } = useTranslation();
@@ -85,12 +84,12 @@ export function MarketSearch() {
       </header>
 
       {error ? (
-        <InlineAlert appearance="surface" tone="warning" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
+        <InlineAlert appearance="surface" tone="warning" role="alert" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
           {error}
         </InlineAlert>
       ) : null}
       {enrollmentsError ? (
-        <InlineAlert appearance="surface" tone="warning" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
+        <InlineAlert appearance="surface" tone="warning" role="alert" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
           {enrollmentsError}{" "}
           <Button type="link" size="small" className="!px-1" onClick={retryEnrollments}>
             {t("Retry")}
@@ -98,7 +97,7 @@ export function MarketSearch() {
         </InlineAlert>
       ) : null}
       {enrollError ? (
-        <InlineAlert appearance="surface" tone="warning" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
+        <InlineAlert appearance="surface" tone="warning" role="alert" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
           {enrollError}
         </InlineAlert>
       ) : null}

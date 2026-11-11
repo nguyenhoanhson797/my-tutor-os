@@ -11,7 +11,7 @@ import { Select, type SelectProps } from "@/shared/ui/antd";
 
 import { registryButton, registryPrimary } from "./RegistryControls";
 import { subPanelClass } from "./shared";
-import { PAGE_SERVICES, type ModelPage } from "./modelWorkspaceTypes";
+import { PAGE_SERVICES, type ModelPage } from "../model/modelWorkspaceTypes";
 
 /**
  * Provider choices for the kit Select. Known adapters come first, then explicitly

@@ -134,7 +134,7 @@ export function TutorDock({ embedded = false }: { embedded?: boolean }) {
           </div>
 
           {chat.error ? (
-            <InlineAlert appearance="plain" tone="danger" className="px-3 pb-1 text-sm text-destructive">
+            <InlineAlert appearance="plain" tone="danger" className="px-3 pb-1">
               {chat.error}
             </InlineAlert>
           ) : null}

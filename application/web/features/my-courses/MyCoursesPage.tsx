@@ -6,7 +6,7 @@ import { BookOpen, Bookmark, Clock, GraduationCap, Plus, Users } from "lucide-re
 import { Button, Card, Empty, Skeleton, Tabs, Tag } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
 
-import { PageContainer, PageHeader, ProgressBar, buttonClass } from "@/shared/ui";
+import { PageContainer, PageHeader, ProgressBar, buttonClass, InlineAlert } from "@/shared/ui";
 import { canAuthor } from "@/shared/contracts/ui-context";
 import { useUiContext } from "@/features/platform/ui-context";
 import type { AccessibleCourse } from "@/shared/contracts/access";
@@ -31,7 +31,6 @@ import { EditLink } from "@/features/studio/EditLink";
 import { CreatedCourseCard } from "./CreatedCourseCard";
 import { mergeCourseRows, type CourseRow } from "./mergeCourses";
 
-import { InlineAlert } from "@/shared/ui";
 const resumeClass = buttonClass({ variant: "ink", size: "sm" });
 const outlineButton = buttonClass({ variant: "secondary", size: "sm" }, "text-brand-text");
 

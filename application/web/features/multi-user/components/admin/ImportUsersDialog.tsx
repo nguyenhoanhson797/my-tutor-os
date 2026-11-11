@@ -78,6 +78,7 @@ export function ImportUsersDialog({
             }}
             disabled={submitting}
             autoFocus
+            data-autofocus
             className="mt-1 w-full rounded-control border border-border bg-transparent px-3 py-2 text-sm text-foreground outline-none focus:border-ring"
           />
         </label>

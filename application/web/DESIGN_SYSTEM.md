@@ -64,7 +64,7 @@ Four built-in themes, in picker order (`THEME_PICKER_ORDER` in
 | `mytutor-contrast` | High contrast | Maximum contrast for low-vision learners. |
 
 The legacy ids `light`, `dark`, `glass` and `snow` are not themes. The frontend
-(`normalizeTheme` in `lib/theme.ts`) resolves them to `pop`; the backend still
+(`normalizeTheme` in `shared/design/theme.ts`) resolves them to `pop`; the backend still
 accepts them so old settings rows load.
 
 ### Theme JSON

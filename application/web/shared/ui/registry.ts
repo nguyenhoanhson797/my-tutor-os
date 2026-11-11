@@ -55,6 +55,17 @@ export const COMPONENT_REGISTRY: Record<string, ComponentContract> = {
     a11y: "Native button/anchor semantics from antd; focus ring from the token layer.",
     status: "stable",
   },
+  ConfirmDialog: {
+    id: "ConfirmDialog",
+    category: "molecule",
+    version: 1,
+    description: "Confirm/cancel prompt on the shared Dialog; the danger tone marks destructive actions.",
+    variants: ["default", "danger"],
+    slots: ["title", "body", "actions"],
+    tokens: ["surface", "border.panel", "radius.card", "shadow.popover"],
+    a11y: "Dialog focus trap, Escape and backdrop close; Cancel takes initial focus so Enter never confirms.",
+    status: "stable",
+  },
   Card: {
     id: "Card",
     category: "molecule",

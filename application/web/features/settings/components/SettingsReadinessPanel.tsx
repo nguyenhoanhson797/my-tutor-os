@@ -274,7 +274,7 @@ export default function SettingsReadinessPanel({
 
       <div className="border-t border-border/60">
         {error && (
-          <InlineAlert appearance="plain" tone="warning" className="py-3 text-size-xs text-warning">
+          <InlineAlert appearance="plain" tone="warning" className="py-3 text-size-xs">
             {t("readiness.error")}
           </InlineAlert>
         )}

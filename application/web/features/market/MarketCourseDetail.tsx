@@ -5,17 +5,17 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Rate } from "@/shared/ui/antd";
 import { BookOpen, Clock, Layers, UserRound } from "lucide-react";
-import { Badge, CoverArt } from "@/shared/ui";
+import { Badge, CoverArt, InlineAlert } from "@/shared/ui";
 
 import { PlatformApiError, platformFetch } from "@/shared/api/platform";
 
 import { creatorPath, signUpForCourseHref, startLearningHref } from "./links";
-import { countText, levelLabel } from "./market-model";
+import { countText } from "@/shared/i18n/count";
+import { levelLabel } from "./market-model";
 import { ReportForm, ReviewForm } from "./ReviewForm";
-import type { ListingDetail, ListingView, PageResult, ReviewView } from "./types";
+import type { ListingDetail, PageResult, ReviewView } from "./types";
 import { useCatalogEnrollments } from "./useCatalogEnrollments";
 
-import { InlineAlert } from "@/shared/ui";
 type ListingStatus = "loading" | "ready" | "missing" | "error";
 type ReviewsStatus = "idle" | "loading" | "ready" | "error";
 
@@ -224,7 +224,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
           </Button>
         </div>
         {enrollmentsError ? (
-          <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
+          <InlineAlert appearance="plain" tone="danger">
             {enrollmentsError}{" "}
             <Button type="link" size="small" className="!px-1" onClick={retryEnrollments}>
               {t("Retry")}
@@ -232,12 +232,12 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
           </InlineAlert>
         ) : null}
         {enrollError ? (
-          <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
+          <InlineAlert appearance="plain" tone="danger">
             {enrollError}
           </InlineAlert>
         ) : null}
         {actionError ? (
-          <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
+          <InlineAlert appearance="plain" tone="danger">
             {actionError}
           </InlineAlert>
         ) : null}
@@ -303,7 +303,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
         {!signedIn ? (
           <p className="text-sm text-muted-foreground">{t("Sign in to read reviews.")}</p>
         ) : enrollmentsError ? (
-          <InlineAlert appearance="plain" tone="info" className="text-sm text-muted-foreground">
+          <InlineAlert appearance="plain" tone="info">
             {enrollmentsError}{" "}
             <Button type="link" size="small" className="!px-1" onClick={retryEnrollments}>
               {t("Retry")}
@@ -316,7 +316,7 @@ export function MarketCourseDetail({ listingId }: { listingId: string }) {
             {t("Loading reviews…")}
           </p>
         ) : reviewsStatus === "error" ? (
-          <InlineAlert appearance="plain" tone="info" className="text-sm text-muted-foreground">
+          <InlineAlert appearance="plain" tone="info">
             {t("Reviews could not be loaded.")}{" "}
             <Button type="link" size="small" className="!px-1" onClick={() => setReviewsAttempt(value => value + 1)}>
               {t("Retry")}

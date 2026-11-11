@@ -39,7 +39,6 @@ const PRODUCT_PAGE_ROOTS = new Set([
   "progress",
   "notifications",
   "account",
-  "settings",
   "workspaces",
   "studio",
   "operator",

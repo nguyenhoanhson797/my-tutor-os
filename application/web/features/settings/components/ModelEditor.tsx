@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useId, useState } from "react";
-import { Check, Plus, Trash2 } from "lucide-react";
+import { Check, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { formatConfiguredProviderName } from "@/lib/provider-branding";
@@ -14,19 +14,15 @@ import {
   type ServiceName,
 } from "@/features/settings/store/SettingsStore";
 import {
-  flattenModels,
   modelProvider,
   providerAdapter,
-  providerIdentity,
   providerProbeInput,
-  providerRegistry,
-  providerServiceSupport,
   SERVICE_TITLES,
   type ProviderSource,
+  stageRegistryAction,
+  type RegistryEdit,
 } from "@/lib/provider-registry";
-import { stageRegistryAction, type RegistryEdit } from "@/lib/provider-registry";
 import { voiceModelOptions } from "@/lib/voice-settings";
-import { randomUuid } from "@/lib/random-uuid";
 
 import EmbeddingModelUsage from "./EmbeddingModelUsage";
 import { ModelTestPanel } from "./ModelTestPanel";
@@ -36,8 +32,7 @@ import {
   RegistryModelIdField,
   RegistryProbe,
   registryButton,
-  registryDanger,
-  registryPrimary,
+  registryDanger
 } from "./RegistryControls";
 import { ServicePreviewPanel } from "./ServicePreviewPanel";
 import { inputClass, subPanelClass } from "./shared";
@@ -45,7 +40,7 @@ import { VoiceDiscoveryField } from "./VoiceDiscoveryField";
 import { VoiceModelFields } from "./VoiceModelFields";
 import { VoicePreviewPanel } from "./VoicePreviewPanel";
 import { providerOptions } from "./AddModelPanel";
-import type { ModelRow } from "./modelWorkspaceTypes";
+import type { ModelRow } from "../model/modelWorkspaceTypes";
 import { Select } from "@/shared/ui/antd";
 
 

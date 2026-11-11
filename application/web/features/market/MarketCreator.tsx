@@ -118,7 +118,7 @@ export function MarketCreator({ creatorId }: { creatorId: string }) {
         </div>
       </header>
       {enrollmentsError ? (
-        <InlineAlert appearance="surface" tone="warning" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
+        <InlineAlert appearance="surface" tone="warning" role="alert" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
           {enrollmentsError}{" "}
           <Button type="link" size="small" className="!px-1" onClick={retryEnrollments}>
             {t("Retry")}
@@ -126,7 +126,7 @@ export function MarketCreator({ creatorId }: { creatorId: string }) {
         </InlineAlert>
       ) : null}
       {enrollError ? (
-        <InlineAlert appearance="surface" tone="warning" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
+        <InlineAlert appearance="surface" tone="warning" role="alert" className="rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
           {enrollError}
         </InlineAlert>
       ) : null}

@@ -7,16 +7,15 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
 import { useAppShell } from "@/context/AppShellContext";
-import { invalidateSession, platformFetch, setSession } from "@/shared/api/platform";
+import { platformFetch, setSession } from "@/shared/api/platform";
 import type { SessionView } from "@/shared/contracts/platform";
 import { SessionProvider, usePlatformSession } from "@/features/platform/identity/SessionProvider";
 import { invalidateUiContext, useUiContext } from "@/features/platform/ui-context";
 import { isInvitePath, isStudioCourseRoute, signInHref } from "@/features/platform/shell/routes";
 import { anonymousNav, isPublicDiscoverPath, navFromContext } from "@/features/app-shell/nav";
 import { AppShell } from "@/features/app-shell/AppShell";
-import { Button } from "@/shared/ui";
+import { Button, InlineAlert } from "@/shared/ui";
 
-import { InlineAlert } from "@/shared/ui";
 // Sign-in, sign-up and email verification render without the shell's chrome.
 const BARE_PATHS = ["/signin", "/signup", "/verify-email"];
 
@@ -105,7 +104,7 @@ function ProductGate({ children }: { children: React.ReactNode }) {
       <GateNotice
         title={errorStatus === null || errorStatus >= 500 ? t("Unable to connect") : undefined}
       >
-        <InlineAlert appearance="plain" tone="info" className="text-sm text-muted-foreground">
+        <InlineAlert appearance="plain" tone="info">
           {error}
         </InlineAlert>
         <Button onClick={() => void refresh().catch(() => undefined)}>{t("Retry connection")}</Button>
@@ -144,7 +143,7 @@ function ProductGate({ children }: { children: React.ReactNode }) {
     // retry — never a cached nav that may grant access.
     body = (
       <GateNotice title={t("The workspace could not be loaded")}>
-        <InlineAlert appearance="plain" tone="info" className="text-sm text-muted-foreground">
+        <InlineAlert appearance="plain" tone="info">
           {contextError.kind === "signed-out"
             ? t("Your session has ended. Sign in again to continue.")
             : t("The UI context service is unavailable.")}

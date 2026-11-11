@@ -1,4 +1,3 @@
-import { decodeHTML } from "entities";
 
 import type { AuthorBlock, CourseDraft, DraftLesson, DraftModule } from "@/shared/contracts/platform";
 

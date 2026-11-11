@@ -40,7 +40,7 @@ export function NotificationDrawer({
       destroyOnHidden
     >
       {error ? (
-        <InlineAlert appearance="plain" tone="danger" className="mb-3 text-sm text-destructive">
+        <InlineAlert appearance="plain" tone="danger" className="mb-3">
           {error}
         </InlineAlert>
       ) : null}

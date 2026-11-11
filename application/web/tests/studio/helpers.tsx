@@ -8,8 +8,7 @@ import type {
   DraftLessonContent,
   DraftModuleContent,
 } from "@/features/studio/draft/applyOps";
-import { StudioProvider } from "@/features/studio/StudioContext";
-import { firstLessonId } from "@/features/studio/StudioContext";
+import { StudioProvider, firstLessonId } from "@/features/studio/StudioContext";
 
 export function block(
   id: string,

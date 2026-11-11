@@ -5,15 +5,15 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Popconfirm, Rate } from "@/shared/ui/antd";
 import { ArrowRight, BookOpen, Clock, Layers, UserRound } from "lucide-react";
-import { Badge, CoverArt } from "@/shared/ui";
+import { Badge, CoverArt, InlineAlert } from "@/shared/ui";
 
 import { PlatformApiError, loadSession, platformFetch } from "@/shared/api/platform";
 
 import { creatorPath, signUpForPathHref } from "./links";
-import { countText, levelLabel as catalogLevelLabel } from "./market-model";
+import { countText } from "@/shared/i18n/count";
+import { levelLabel as catalogLevelLabel } from "./market-model";
 import type { PathDetail as PathDetailData, PathListingDetail, PathProgress, PageResult, PathSummary } from "./types";
 
-import { InlineAlert } from "@/shared/ui";
 type DetailStatus = "loading" | "ready" | "missing" | "error" | "not-a-path";
 type FollowStatus = "unknown" | "loading" | "followed" | "not-followed" | "error";
 
@@ -283,12 +283,12 @@ export function PathDetail({ listingId }: { listingId: string }) {
           </Button>
         </div>
         {followStatus === "error" ? (
-          <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
+          <InlineAlert appearance="plain" tone="danger">
             {t("Could not tell whether you follow this path.")}
           </InlineAlert>
         ) : null}
         {actionError ? (
-          <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
+          <InlineAlert appearance="plain" tone="danger">
             {actionError}
           </InlineAlert>
         ) : null}

@@ -1,10 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { stageRegistryAction, type RegistryEdit } from "@/lib/provider-registry";
+import {
+  stageRegistryAction,
+  type RegistryEdit,
+  flattenModels,
+  modelProvider,
+} from "@/lib/provider-registry";
 import { useTranslation } from "react-i18next";
 import { useSettings } from "@/features/settings/store/SettingsStore";
-import { flattenModels, modelProvider } from "@/lib/provider-registry";
 import { SettingRow, SettingSection, selectClass } from "./shared";
 
 /**

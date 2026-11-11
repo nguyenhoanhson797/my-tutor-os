@@ -2,7 +2,6 @@
 
 import type {
   CatalogLevel,
-  CatalogListingCreator,
   CatalogListingView,
 } from "@/shared/contracts/catalog";
 
@@ -10,7 +9,6 @@ export type Level = CatalogLevel;
 export type DurationBucket = "lt60" | "60to180" | "180to360" | "gt360";
 export type SortOption = "popular" | "newest" | "rating";
 
-export type ListingCreator = CatalogListingCreator;
 export type ListingView = CatalogListingView;
 
 export interface ReviewView {

@@ -1,6 +1,6 @@
 'use client'
 
-import { PageContainer } from '@/shared/ui'
+import { PageContainer, Dialog, BrandLogo, InlineAlert } from '@/shared/ui';
 import { useEffect, useRef, useState } from 'react'
 import { browserStorage } from '@/shared/storage'
 import { usePathname, useRouter } from 'next/navigation'
@@ -10,11 +10,8 @@ import SettingsNav from './SettingsNav'
 import { SettingsToolbar } from './SettingsToolbar'
 import { SettingsLoadStatusBanner } from './SettingsLoadStatusBanner'
 import { SETTINGS_RETURN_KEY } from './SettingsReturnTracker'
-import { Dialog } from '@/shared/ui'
-import { BrandLogo } from '@/shared/ui'
 import { useSettings } from '@/features/settings/store/SettingsStore'
 import { SettingsAntdScope } from './SettingsAntdScope'
-import { InlineAlert } from '@/shared/ui'
 
 function SettingsShell({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation()
@@ -120,7 +117,7 @@ function SettingsShell({ children }: { children: React.ReactNode }) {
       >
         <div className="space-y-5 p-5">
           {leaveFailed && (
-            <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
+            <InlineAlert appearance="plain" tone="danger">
               {toast}
             </InlineAlert>
           )}

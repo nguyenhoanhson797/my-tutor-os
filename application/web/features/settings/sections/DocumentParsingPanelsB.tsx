@@ -9,14 +9,9 @@ import {
 import { Toggle } from "@/features/settings/components/Toggle";
 import { fieldClass } from "@/shared/ui";
 import { Select } from "@/shared/ui/antd";
-import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 
 import {
-  JobButton,
-  JobLog,
-  ModelDownloadRow,
-  NotInstalledSection,
-  useBackgroundJob,
+  NotInstalledSection
 } from "./DocumentParsingParts";
 
 export function MarkItDownPanel({
@@ -264,13 +259,6 @@ export function LiteParsePanel({
 }
 
 type JobKind = "install" | "models";
-
-type JobStatus = {
-  state: "running" | "done" | "failed" | "cancelled" | string;
-  kind: JobKind;
-  lines: string[];
-  message: string;
-};
 
 // Shared driver for the page's one-click background jobs (pip install / model
 // download). Mirrors the MinerU model-download UI: POST to start → poll a shared

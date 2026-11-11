@@ -39,6 +39,8 @@ module.exports = {
       },
       to: {
         path: "^(app|context)/",
+        // app-shell-storage is the plain localStorage helper behind the shell
+        // context; the settings store reads and writes the same keys.
         pathNot: "^context/app-shell-storage\\.ts$",
       },
     },

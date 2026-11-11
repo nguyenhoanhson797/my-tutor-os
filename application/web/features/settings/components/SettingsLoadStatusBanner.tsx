@@ -39,6 +39,7 @@ export function SettingsLoadStatusBanner() {
   return (
     <InlineAlert
       tone="warning"
+      role="alert"
       className="mt-3"
       title={t("Settings are not available on this deployment yet.")}
       action={

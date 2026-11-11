@@ -8,7 +8,7 @@ import { Button, InlineAlert } from "@/shared/ui";
 import { Loader2 } from "lucide-react";
 
 import { syncBackendOptions } from "@/lib/subagents-api";
-import type { Lang } from "./subagentModel";
+import type { Lang } from "../model/subagentModel";
 
 /** Machine codes the backend reports in `detail` when a backend is not usable. */
 const DETECTION_LABELS: Record<string, Lang> = {

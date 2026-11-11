@@ -4,9 +4,8 @@ import type { ReactNode } from "react";
 import { Skeleton } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
 
-import { Card, type IconChipTone } from "@/shared/ui";
+import { Card, type IconChipTone, InlineAlert } from "@/shared/ui";
 
-import { InlineAlert } from "@/shared/ui";
 /** Section glyphs are coloured line icons in the mockup, not tinted chips. */
 const ICON_TONE: Record<IconChipTone, string> = {
   neutral: "text-muted-foreground",
@@ -63,7 +62,7 @@ export function PanelLoading() {
 
 export function PanelError({ message }: { message: string }) {
   return (
-    <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
+    <InlineAlert appearance="plain" tone="danger">
       {message}
     </InlineAlert>
   );

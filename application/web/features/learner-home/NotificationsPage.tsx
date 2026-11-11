@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button, Skeleton } from "@/shared/ui/antd";
-import { PageContainer, PageHeader } from "@/shared/ui";
+import { PageContainer, PageHeader, InlineAlert } from "@/shared/ui";
 import { useTranslation } from "react-i18next";
 
 import { platformFetch } from "@/shared/api/platform";
@@ -11,7 +11,6 @@ import { fetchNotifications, fetchUnreadCount, settle } from "./api";
 import { NotificationList } from "./notifications/NotificationList";
 import type { NotificationView, PanelState } from "./types";
 
-import { InlineAlert } from "@/shared/ui";
 export function NotificationsPage() {
   const { t } = useTranslation();
   const [state, setState] = useState<PanelState<NotificationView[]>>({ status: "loading" });
@@ -97,7 +96,7 @@ export function NotificationsPage() {
         </p>
       ) : null}
       {actionError ? (
-        <InlineAlert appearance="plain" tone="danger" className="mt-3 text-sm text-destructive">
+        <InlineAlert appearance="plain" tone="danger" className="mt-3">
           {actionError}
         </InlineAlert>
       ) : null}

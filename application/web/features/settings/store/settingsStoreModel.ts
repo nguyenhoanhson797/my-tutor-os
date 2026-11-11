@@ -1,78 +1,28 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
-import { useRouter } from "next/navigation";
-import { useTranslation } from "react-i18next";
 
-import type { CodeBlockThemeId } from "@/features/settings/model/code-block-themes";
 import {
   normalizeCodeBlockTheme,
   writeStoredCodeBlockShowLineNumbers,
   writeStoredCodeBlockTheme,
   writeStoredCodeBlockWrapLongLines,
-  writeStoredLanguage,
-  writeStoredResponseLanguage,
   type ResponseLanguage,
 } from "@/context/app-shell-storage";
 import { apiFetch, apiUrl } from "@/lib/api";
-import { asJsonOrThrow } from "@/shared/api/client";
-import { invalidateLLMOptionsCache } from "@/lib/llm-options";
-import { setModelReasoningEffort } from "@/lib/reasoning-effort";
-import { applyExtensionPayload } from "@/lib/settings-extensions";
 import {
-  getStoredColorMode,
-  getStoredTheme,
-  isProductMode,
-  normalizeColorMode,
-  normalizeTheme,
-  readStoredColorMode,
-  setColorMode as applyColorModePreference,
-  setTheme as applyThemePreference,
   type ColorMode,
-  type Theme,
+  type Theme
 } from "@/shared/design/theme";
-import { DEFAULT_THEME_ID } from "@/shared/design/generated/tokens";
-import {
-  detachProfileConnection,
-  modelTestKey,
-  reconcileProviderSave,
-  modelTestFingerprint,
-  type ModelTestState,
-} from "@/lib/model-settings";
-import {
-  reconcileRegistrySave,
-  type RegistryEdit,
-} from "@/lib/provider-registry";
 import { browserStorage } from "@/shared/storage";
 import type { AppLanguage } from "@/i18n/init";
 
 import {
-  CONNECTABLE_SERVICES,
-  type ProviderRef,
-  type Discovery,
   type ServiceName,
-  type ModelCapabilities,
-  type ModelCapabilityKey,
-  type ApiFormat,
   type CatalogModel,
-  type LlmContextWindowDetection,
   type CatalogProfile,
-  type CatalogService,
-  type CatalogConnection,
-  type ConnectionTargetService,
   type ConnectionTarget,
   type Catalog,
   type ProviderOption,
-  type CatalogTaskOverride,
   type TaskKindInfo,
 } from "@/lib/model-catalog-types";
 

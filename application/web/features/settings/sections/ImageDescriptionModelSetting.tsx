@@ -69,7 +69,7 @@ export function ImageDescriptionModelSetting({
         )}
       </p>
       {failed && (
-        <InlineAlert appearance="plain" tone="danger" className="mt-2 text-xs text-destructive">
+        <InlineAlert appearance="plain" tone="danger" className="mt-2 text-xs">
           {t('Failed to load image description models.')}
         </InlineAlert>
       )}

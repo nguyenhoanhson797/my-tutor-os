@@ -13,9 +13,8 @@ import {
   SettingsPageHeader,
 } from "@/features/settings/components/shared";
 import { useSettings } from "@/features/settings/store/SettingsStore";
-import { fieldClass } from "@/shared/ui";
+import { fieldClass, InlineAlert } from "@/shared/ui";
 
-import { InlineAlert } from "@/shared/ui";
 interface MemorySettingsDTO {
   update: { l2_budget: number; l3_budget: number };
   audit: { l2_budget: number; l3_budget: number };
@@ -112,7 +111,7 @@ export default function MemorySettingsPage() {
 
   if (error)
     return (
-      <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
+      <InlineAlert appearance="plain" tone="danger">
         {t("Failed to load settings.")} {error}
       </InlineAlert>
     );

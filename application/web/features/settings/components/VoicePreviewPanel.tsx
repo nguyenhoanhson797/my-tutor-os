@@ -153,7 +153,7 @@ function PreviewRequest({
         </button>
       )}
       {error && (
-        <InlineAlert appearance="plain" tone="danger" className="text-xs text-destructive">
+        <InlineAlert appearance="plain" tone="danger" className="text-xs">
           {t(error)}
         </InlineAlert>
       )}

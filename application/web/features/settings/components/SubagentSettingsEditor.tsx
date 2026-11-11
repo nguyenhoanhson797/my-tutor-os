@@ -1,23 +1,11 @@
 "use client";
 import { useSettings } from "@/features/settings/store/SettingsStore";
 import { useStagedSettings } from "@/features/settings/store/useStagedSettings";
-import {
-  createElement,
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useState,
-} from "react";
-import { CheckCircle2, Loader2, RefreshCw, XCircle } from "lucide-react";
+import { createElement, useCallback, useEffect, useMemo, useState } from "react";
+import { CheckCircle2, RefreshCw, XCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import {
-  SettingRow,
-  SettingSection,
-  SettingsPageHeader,
-  inputClass,
-} from "@/features/settings/components/shared";
+import { SettingRow, SettingSection, inputClass } from "@/features/settings/components/shared";
 import { Toggle } from "@/features/settings/components/Toggle";
 import { agentGlyph } from "@/features/settings/components/agent-icons";
 import {
@@ -26,10 +14,15 @@ import {
   type SubagentBackendConfig,
   type SubagentBackendOptions,
 } from "@/lib/subagents-api";
-import { Select, type SelectProps } from "@/shared/ui/antd";
-import { Button, InlineAlert } from "@/shared/ui";
 
-import { SubagentIntro } from "./SubagentParts";
+import {
+  SubagentIntro,
+  detectionLabel,
+  formatTs,
+  NamedSelect,
+  useSubagentRetry,
+  useSubagentSync,
+} from "./SubagentParts";
 import {
   CUSTOM,
   DEFAULTS,
@@ -44,8 +37,7 @@ import {
   APPROVALS,
   defaultsForKind,
   type Lang,
-} from "./subagentModel";
-import { detectionLabel, formatTs, NamedSelect, useSubagentRetry, useSubagentSync } from "./SubagentParts";
+} from "../model/subagentModel";
 export function SubagentSettingsEditor({ kind }: { kind: string }) {
   const { i18n } = useTranslation();
   const zh = i18n.language?.toLowerCase().startsWith("zh");

@@ -31,7 +31,7 @@ const files = ROOTS.flatMap((root) => walk(path.join(ROOT, root)));
 const oversized = [];
 for (const file of files) {
   if (file.includes(`${path.sep}generated${path.sep}`)) continue;
-  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).length;
+  const lines = fs.readFileSync(file, 'utf8').replace(/\r?\n$/, '').split(/\r?\n/).length;
   if (lines <= LIMIT) continue;
   const key = relative(file);
   oversized.push({ key, lines, allowed: baseline[key] });

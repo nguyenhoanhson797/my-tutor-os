@@ -63,6 +63,7 @@ const BUTTON_VARIANTS = [
   "success",
   "start",
   "danger",
+  "link",
   "ghost",
 ] as const;
 

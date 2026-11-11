@@ -2,7 +2,6 @@
 
 import {
   createContext,
-  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -21,94 +20,31 @@ import { useUiPreferences } from "./useUiPreferences";
 import { useDetectedContextWindow } from "./useDetectedContextWindow";
 import { useTranslation } from "react-i18next";
 
-import type { CodeBlockThemeId } from "@/features/settings/model/code-block-themes";
-import {
-  normalizeCodeBlockTheme,
-  writeStoredCodeBlockShowLineNumbers,
-  writeStoredCodeBlockTheme,
-  writeStoredCodeBlockWrapLongLines,
-  writeStoredLanguage,
-  writeStoredResponseLanguage,
-  type ResponseLanguage,
-} from "@/context/app-shell-storage";
 import { useAppShell } from "@/context/AppShellContext";
-import { apiFetch, apiUrl } from "@/lib/api";
-import { asJsonOrThrow } from "@/shared/api/client";
-import { invalidateLLMOptionsCache } from "@/lib/llm-options";
-import { setModelReasoningEffort } from "@/lib/reasoning-effort";
-import { applyExtensionPayload } from "@/lib/settings-extensions";
-import {
-  getStoredColorMode,
-  getStoredTheme,
-  isProductMode,
-  normalizeColorMode,
-  normalizeTheme,
-  readStoredColorMode,
-  setColorMode as applyColorModePreference,
-  setTheme as applyThemePreference,
-  type ColorMode,
-  type Theme,
-} from "@/shared/design/theme";
 import { DEFAULT_THEME_ID } from "@/shared/design/generated/tokens";
-import {
-  detachProfileConnection,
-  modelTestKey,
-  reconcileProviderSave,
-  modelTestFingerprint,
-  type ModelTestState,
-} from "@/lib/model-settings";
-import {
-  reconcileRegistrySave,
-  type RegistryEdit,
-} from "@/lib/provider-registry";
 import { browserStorage } from "@/shared/storage";
-import type { AppLanguage } from "@/i18n/init";
 
 import {
-  CONNECTABLE_SERVICES,
-  type ProviderRef,
-  type Discovery,
   type ServiceName,
-  type ModelCapabilities,
-  type ModelCapabilityKey,
-  type ApiFormat,
-  type CatalogModel,
-  type LlmContextWindowDetection,
-  type CatalogProfile,
-  type CatalogService,
-  type CatalogConnection,
-  type ConnectionTargetService,
   type ConnectionTarget,
   type Catalog,
   type ProviderOption,
-  type CatalogTaskOverride,
   type TaskKindInfo,
 } from "@/lib/model-catalog-types";
 
 import {
-  cloneCatalog,
   defaultCatalog,
-  getActiveModel,
-  getActiveProfile,
-  nextModelName,
-  prefillsDefaultModel,
-  readStoredDiagnosticsResults,
-  syncLoadedCodeBlockSettingsToAppShell,
-  TOUR_STEPS,
   DIAGNOSTICS_RESULTS_KEY,
-  type DiagnosticsResult,
   type DraftState,
-  type EmbeddingCapabilities,
-  type SettingsPayload,
   type StoredDraft,
   type SystemStatus,
   type UiSettings,
 } from "./settingsStoreModel";
+import type { SettingsContextValue } from "./settingsContext";
 
 export * from "./settingsStoreModel";
 
 export type { SettingsExtension, SettingsContextValue } from "./settingsContext";
-import type { SettingsContextValue, SettingsExtension } from "./settingsContext";
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
 export function useSettings(): SettingsContextValue {
@@ -241,10 +177,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     t,
   });
 
-  // Single load step. Kept separate from the mount effect so a "Retry" action
-  // can re-run it without remounting the provider.
-
-
   // Load settings + status once on mount. Subsequent navigations between
   // settings sub-pages share this state via the layout-level provider.
   // Code-block switch hydration lives in AppShellContext (the single source),
@@ -286,7 +218,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const {
     liveUi,
     applyUi,
-    stageUi,
     updateTheme,
     updateColorMode,
     updateLanguage,
@@ -333,7 +264,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   );
 
   const {
-    draftEnvelope,
     saveDraft,
     applyService,
     saveRegistry,
@@ -366,8 +296,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     t,
   });
 
-  // ── Save / Apply ────────────────────────────────────────────────────────
-  /** The envelope the draft endpoint stores: catalog plus every pending page. */
   // ── Diagnostics ─────────────────────────────────────────────────────────
   // Reset capability snapshot when switching embedding profile/model so a
   // stale "Detected: Xd" hint doesn't bleed across profiles.

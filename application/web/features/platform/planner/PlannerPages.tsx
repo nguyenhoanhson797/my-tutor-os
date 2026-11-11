@@ -5,13 +5,23 @@ import { usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { loadSession, platformFetch } from "@/shared/api/platform";
 import type { PageResult } from "@/shared/contracts/platform";
-import type { Goal, Memory, Plan, Profile } from "./types";
+import type { Goal, Plan, Profile } from "./types";
 import { parseAvailability, serializeAvailability, type AvailabilityRow } from "./availability";
-import { Button, Card, EmptyState, Field, IconButton, PageContainer, PageHeader, buttonClass, fieldClass } from "@/shared/ui";
+import {
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  IconButton,
+  PageContainer,
+  PageHeader,
+  buttonClass,
+  fieldClass,
+  InlineAlert,
+} from "@/shared/ui";
 import { Input, InputNumber } from "@/shared/ui/antd";
 import { Plus, Trash2 } from "lucide-react";
 
-import { InlineAlert } from "@/shared/ui";
 function PlanningNav() {
   const { t } = useTranslation();
   const pathname = usePathname();

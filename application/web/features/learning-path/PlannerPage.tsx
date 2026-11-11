@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import dayjs, { type Dayjs } from "dayjs";
+import dayjs,{ type Dayjs } from "dayjs";
 import { CalendarDays, Plus, Target } from "lucide-react";
 import { Button, Calendar, Card, Input, Modal, Select, Skeleton, Tag } from "@/shared/ui/antd";
 import {
@@ -16,7 +16,7 @@ import {
 } from "@dnd-kit/core";
 import { useTranslation } from "react-i18next";
 
-import { PageContainer, PageHeader, buttonClass } from "@/shared/ui";
+import { PageContainer, PageHeader, buttonClass, InlineAlert } from "@/shared/ui";
 import { platformFetch } from "@/shared/api/platform";
 import type { AccessibleCourse } from "@/shared/contracts/access";
 
@@ -38,12 +38,9 @@ import type {
   EnrollmentSummaryView,
   GoalView,
   LearningPlanView,
-  PanelState,
-  PlanScheduleItem,
+  PanelState
 } from "@/features/learner-home/types";
 
-import { InlineAlert } from "@/shared/ui";
-const primary = buttonClass({ variant: "start", size: "sm" });
 const quiet = buttonClass({ variant: "secondary", size: "sm" });
 
 function dayKey(date: Dayjs): string {
@@ -333,7 +330,7 @@ export function PlannerPage() {
         </p>
       ) : null}
       {actionError ? (
-        <InlineAlert appearance="plain" tone="danger" className="mt-3 text-sm text-destructive">
+        <InlineAlert appearance="plain" tone="danger" className="mt-3">
           {actionError}
         </InlineAlert>
       ) : null}
@@ -604,7 +601,7 @@ export function PlannerPage() {
               </label>
             </div>
             {goalError ? (
-              <InlineAlert appearance="plain" tone="danger" className="text-sm text-destructive">
+              <InlineAlert appearance="plain" tone="danger">
                 {goalError}
               </InlineAlert>
             ) : null}

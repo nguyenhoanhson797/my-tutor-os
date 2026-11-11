@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
 import { usePlatformSession } from "@/features/platform/identity/SessionProvider";
-import { Button, Skeleton } from "@/shared/ui";
+import { Button, Skeleton, InlineAlert } from "@/shared/ui";
 import { Bubble } from "@/shared/ui/x";
 
 import {
@@ -35,7 +35,6 @@ import type { HomeConversationView } from "./types";
 import { useHomeDashboard } from "./useHomeDashboard";
 import { type ChatMessage, useLearnerChat } from "./useLearnerChat";
 
-import { InlineAlert } from "@/shared/ui";
 /** The thread on screen. `initial` holds the stored turns and is stable for the thread. */
 interface ActiveThread {
   id: string;
@@ -277,7 +276,7 @@ export function AgentHomePage() {
             />
           </section>
           {error ? (
-            <InlineAlert appearance="plain" tone="danger" className="shrink-0 text-sm text-destructive">
+            <InlineAlert appearance="plain" tone="danger" className="shrink-0">
               {error}
             </InlineAlert>
           ) : null}

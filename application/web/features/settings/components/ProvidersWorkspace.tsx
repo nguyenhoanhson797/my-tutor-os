@@ -2,20 +2,9 @@
 
 import { scrollToSettingsElement } from "@/features/settings/navigation/settings-scroll";
 import Tooltip from "@/shared/ui/Tooltip";
-import { stageRegistryAction, type RegistryEdit } from "@/lib/provider-registry";
-import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { ArrowRight, Cable, Plus, Trash2 } from "lucide-react";
-import { useTranslation } from "react-i18next";
-import { formatConfiguredProviderName, formatProviderLabel } from "@/lib/provider-branding";
-import ProviderIcon from "@/features/settings/components/ProviderIcon";
-import { randomUuid } from "@/lib/random-uuid";
 import {
-  useSettings,
-  type CatalogConnection,
-  type ServiceName,
-} from "@/features/settings/store/SettingsStore";
-import {
+  stageRegistryAction,
+  type RegistryEdit,
   providerRegistry,
   providerUsage,
   providerProbeInput,
@@ -25,13 +14,23 @@ import {
   PROVIDER_SERVICES,
   providerServiceSupport,
 } from "@/lib/provider-registry";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { ArrowRight, Cable, Plus, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { formatConfiguredProviderName, formatProviderLabel } from "@/lib/provider-branding";
+import ProviderIcon from "@/features/settings/components/ProviderIcon";
+import { randomUuid } from "@/lib/random-uuid";
+import {
+  useSettings,
+  type CatalogConnection
+} from "@/features/settings/store/SettingsStore";
 import {
   EditableRegistryName,
   RegistryField,
   RegistryProbe,
   registryButton,
-  registryDanger,
-  registryPrimary,
+  registryDanger
 } from "./RegistryControls";
 import { ProviderServices } from "./ProviderServices";
 import { AddProviderPanel, ProviderProtocol, type CustomProviderInput } from "./AddProviderPanel";

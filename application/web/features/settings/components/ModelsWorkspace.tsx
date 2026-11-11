@@ -2,16 +2,14 @@
 
 import { scrollToSettingsElement } from "@/features/settings/navigation/settings-scroll";
 import Tooltip from "@/shared/ui/Tooltip";
-import { stageRegistryAction, type RegistryEdit } from "@/lib/provider-registry";
-import { useId, useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Check, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Check, Plus, SlidersHorizontal } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { formatConfiguredProviderName } from "@/lib/provider-branding";
 import ProviderIcon from "@/features/settings/components/ProviderIcon";
 import {
   useSettings,
-  type CatalogModel,
   type CatalogProfile,
   type ServiceName,
 } from "@/features/settings/store/SettingsStore";
@@ -19,31 +17,16 @@ import {
   flattenModels,
   modelProvider,
   providerAdapter,
-  providerIdentity,
-  providerProbeInput,
   providerRegistry,
   providerServiceSupport,
   SERVICE_TITLES,
   type ProviderSource,
 } from "@/lib/provider-registry";
 import { voiceModelOptions } from "@/lib/voice-settings";
-import { VoiceDiscoveryField } from "./VoiceDiscoveryField";
-import { VoiceModelFields } from "./VoiceModelFields";
-import { VoicePreviewPanel } from "./VoicePreviewPanel";
-import { ServicePreviewPanel } from "./ServicePreviewPanel";
-import { ModelTestPanel } from "./ModelTestPanel";
-import EmbeddingModelUsage from "./EmbeddingModelUsage";
 import {
-  EditableRegistryName,
-  RegistryField,
-  RegistryModelIdField,
-  RegistryProbe,
-  registryButton,
-  registryDanger,
-  registryPrimary,
+  registryButton
 } from "./RegistryControls";
-import { inputClass, subPanelClass } from "./shared";
-import { Select, type SelectProps } from "@/shared/ui/antd";
+import { Select } from "@/shared/ui/antd";
 import {
   WorkspaceDetailEmpty,
   WorkspaceRail,
@@ -52,6 +35,10 @@ import {
 } from "./WorkspaceShell";
 
 import { randomUuid } from "@/lib/random-uuid";
+import { PAGE_SERVICES, type ModelPage } from "../model/modelWorkspaceTypes";
+import { AddModelPanel } from "./AddModelPanel";
+import { ModelEditor } from "./ModelEditor";
+
 // Client-only gate: the server snapshot is false, so hydration renders the same
 // markup the server sent, and the client-side logic runs after mount.
 const subscribeToNothing = () => () => {};
@@ -397,10 +384,3 @@ export function ModelsWorkspace({
     </div>
   );
 }
-
-import { AddModelPanel } from "./AddModelPanel";
-import { ModelEditor } from "./ModelEditor";
-import { PAGE_SERVICES, type ModelPage } from "./modelWorkspaceTypes";
-export type { ModelPage } from "./modelWorkspaceTypes";
-
-

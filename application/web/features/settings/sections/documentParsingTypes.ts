@@ -19,13 +19,6 @@ export type DocumentParsingPayload = {
   docling?: { api_token_set: boolean };
 };
 
-const PIP_HINT: Record<string, string> = {
-  docling: "pip install mytutoros[parse-docling]",
-  markitdown: "pip install mytutoros[parse-markitdown]",
-  pymupdf4llm: "pip install mytutoros[parse-pymupdf4llm]",
-  liteparse: "pip install mytutoros[parse-liteparse]",
-};
-
 // Engine names and descriptions are returned by the backend so unknown or
 // future engines can still render. Known descriptions use locale keys to keep
 // the settings page translated without changing the API metadata contract.

@@ -91,7 +91,6 @@ export interface ListingView extends CatalogListingView {
   /** Studio listings always resolve a numeric rating from the server. */
   rating_avg: number;
 }
-export type { CatalogListingView } from "@/shared/contracts/catalog";
 
 export interface StudioPreview extends StudioCourse {}
 

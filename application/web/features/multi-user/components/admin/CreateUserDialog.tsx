@@ -79,6 +79,7 @@ export function CreateUserDialog({
             disabled={submitting}
             autoComplete="off"
             autoFocus
+            data-autofocus
             className="mt-1 w-full rounded-control border border-border bg-transparent px-3 py-2 text-sm text-foreground outline-none focus:border-ring"
           />
         </label>
