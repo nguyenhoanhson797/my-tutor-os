@@ -24,6 +24,11 @@ function isStudioCoursePath(pathname: string | null): boolean {
   return !!pathname && /^\/create\/courses\/[^/]+/.test(pathname);
 }
 
+/** Settings owns its nav rail and scroller inside the shell, like the studio. */
+function isSettingsPath(pathname: string | null): boolean {
+  return pathname === "/settings" || !!pathname?.startsWith("/settings/");
+}
+
 /** Gate states render no shell chrome, so they carry their own centred card. */
 function GateNotice({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
@@ -165,7 +170,7 @@ function ProductGate({ children }: { children: React.ReactNode }) {
         onSwitchWorkspace={tenantId => void switchWorkspace(tenantId)}
         language={language}
         onLanguageChange={setLanguage}
-        fullBleed={isStudioCoursePath(pathname)}
+        fullBleed={isStudioCoursePath(pathname) || isSettingsPath(pathname)}
         ownHeader={isStudioCourseRoute(pathname)}
       >
         {children}

@@ -127,7 +127,7 @@ describe("the lesson thread", () => {
     expect(backend.tasks()).toHaveLength(0);
 
     // The lesson page reads the same store, so the answer is already there.
-    fireEvent.click(screen.getAllByRole("button", { name: "Lesson view" })[0]);
+    fireEvent.click(screen.getByRole("radio", { name: "Read" }));
     expect(await screen.findByRole("radio", { name: "45 and 45" })).toBeChecked();
   });
 
@@ -376,9 +376,9 @@ describe("the lesson thread", () => {
     await click("Start");
     await screen.findByText("Two angles add to 90 degrees.");
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Lesson view" })[0]);
+    fireEvent.click(screen.getByRole("radio", { name: "Read" }));
 
-    expect(await screen.findByRole("button", { name: "Tutor view" })).toBeInTheDocument();
+    expect(await screen.findByRole("radio", { name: "Guided" })).toBeInTheDocument();
     expect(window.location.search).toContain("mode=lesson");
     expect(window.location.hash).toBe("#block-r1");
   });

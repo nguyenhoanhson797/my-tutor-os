@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { platformFetch } from "@/shared/api/platform";
@@ -61,7 +61,7 @@ describe("tutor transcript shell", () => {
       backend.calls.filter(call => /^\/(enrollments\/e1|releases\/rel1)/.test(call.path)).length;
     const before = lessonCalls();
 
-    fireEvent.click(screen.getByRole("button", { name: "Tutor view" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Guided" }));
 
     expect(await screen.findByText("Today: Angles")).toBeInTheDocument();
     expect(window.location.search).toContain("mode=tutor");
@@ -82,5 +82,24 @@ describe("tutor transcript shell", () => {
 
     expect(await screen.findByText("Lesson could not be loaded.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Start" })).not.toBeInTheDocument();
+  });
+
+  it("docks the outline and notes beside the thread, and offers them as a mobile sheet", async () => {
+    mount({ lead: "only_when_asked" }, "tutor");
+
+    const rail = await screen.findByRole("complementary", { name: "Lesson context" });
+    // The outline names this lesson's blocks by their real type and links the next lesson.
+    expect(within(rail).getByText("Single choice question")).toBeInTheDocument();
+    expect(within(rail).getByRole("link", { name: "Triangles" })).toHaveAttribute(
+      "href",
+      "/learn/courses/e1/lessons/l2",
+    );
+    fireEvent.click(within(rail).getByRole("radio", { name: "Notes" }));
+    expect(within(rail).getByLabelText("Lesson block")).toBeInTheDocument();
+
+    // Below lg the same context opens as a sheet from the header trigger.
+    fireEvent.click(screen.getByRole("button", { name: /Lesson context ·/ }));
+    const sheet = await screen.findByRole("dialog", { name: "Lesson context" });
+    expect(within(sheet).getByText("Single choice question")).toBeInTheDocument();
   });
 });

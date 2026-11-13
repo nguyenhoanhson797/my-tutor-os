@@ -21,6 +21,7 @@ import { BLOCK_LABELS, BLOCK_TYPES, duplicateBlock } from "../model";
 import { useStudio } from "../StudioContext";
 import { draftBlocked } from "../draftStatus";
 import { BLOCK_TILE_ICONS } from "../builder/blockVisuals";
+import { RichTextBlockEditor } from "../editors/BlockEditor";
 
 const TONES = [
   { key: "default", label: "Default" },
@@ -78,10 +79,10 @@ function BlockDragHandle({
 }
 
 /**
- * One block on the builder canvas. The mockup turns editing into a two-step
- * gesture: the card renders the learner view, and a dark floating bar carries
- * move / add / style / duplicate / delete. Content editing lives in the
- * inspector, so the canvas stays a faithful preview.
+ * One block on the builder canvas. The card renders the learner view; a dark
+ * floating bar carries move / add / style / duplicate / delete. The selected
+ * rich_text block edits inline — one editing surface per block — while every
+ * other block keeps the cheap read-only view, so a 150-block lesson stays fast.
  */
 export function CanvasBlock({
   block,
@@ -308,7 +309,17 @@ export function CanvasBlock({
       ) : null}
 
       <div className={`${styles.blocks} ${styles.canvas} px-1 py-1`} data-canvas-block="">
-        <BlockView block={block as LearnerBlock} mode="canvas" />
+        {selected && block.type === "rich_text" && !blocked ? (
+          // Typing here must not re-run selection or start a drag: the editor owns its events.
+          <div
+            onClick={event => event.stopPropagation()}
+            onFocus={event => event.stopPropagation()}
+          >
+            <RichTextBlockEditor block={block} />
+          </div>
+        ) : (
+          <BlockView block={block as LearnerBlock} mode="canvas" />
+        )}
       </div>
     </li>
   );

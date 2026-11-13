@@ -386,7 +386,7 @@ describe("useLessonSettings", () => {
     mockFetch(() => ({ view: "sideways", lead: 3 }));
     const { result } = renderHook(() => useLessonSettings());
     await waitFor(() => expect(result.current.status).toBe("ready"));
-    expect(result.current.view).toBe("lesson");
+    expect(result.current.view).toBe("tutor");
     expect(result.current.lead).toBe("kick_off_each_lesson");
   });
 
@@ -404,7 +404,7 @@ describe("useLessonSettings", () => {
     });
     const { result } = renderHook(() => useLessonSettings());
     await waitFor(() => expect(result.current.status).toBe("error"));
-    expect(result.current.view).toBe("lesson");
+    expect(result.current.view).toBe("tutor");
   });
 
   it("saves with PUT, showing the change at once", async () => {

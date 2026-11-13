@@ -202,7 +202,7 @@ describe("one editing surface per block", () => {
     expect(screen.getByRole("region", { name: "Block settings" })).toBeInTheDocument();
   });
 
-  it("keeps a single rich text surface for a rich text block", () => {
+  it("keeps a single rich text surface for a rich text block, on the canvas", () => {
     const content = contentOf([
       module("m1", "Module 1", 0, [lesson("l1", "Lesson 1", 0, [block("r1", "rich_text", { markdown: "Body" })])]),
     ]);
@@ -210,7 +210,15 @@ describe("one editing surface per block", () => {
       <BlockCanvas rightRail={<InspectorPanel />} />,
       { content, lessonId: "l1", blockId: "r1" },
     );
-    expect(screen.getAllByLabelText("Rich text editor")).toHaveLength(1);
+    const surfaces = screen.getAllByLabelText("Rich text editor");
+    expect(surfaces).toHaveLength(1);
+    // The one surface is the selected canvas block; the inspector only points there.
+    expect(surfaces[0].closest("[data-canvas-block]")).not.toBeNull();
+    expect(
+      within(screen.getByRole("region", { name: "Block settings" })).queryByLabelText(
+        "Rich text editor",
+      ),
+    ).toBeNull();
   });
 });
 

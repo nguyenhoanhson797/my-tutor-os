@@ -66,6 +66,17 @@ export const COMPONENT_REGISTRY: Record<string, ComponentContract> = {
     a11y: "Dialog focus trap, Escape and backdrop close; Cancel takes initial focus so Enter never confirms.",
     status: "stable",
   },
+  OverlayPanel: {
+    id: "OverlayPanel",
+    category: "molecule",
+    version: 1,
+    description: "Non-centred overlay surface: bottom context sheet on touch, right companion panel on desktop; body scrolls inside the panel so the shell keeps the page scroll.",
+    variants: ["bottom", "right"],
+    slots: ["title", "body", "footer"],
+    tokens: ["overlay", "surface.raised", "border.panel", "radius.panel", "shadow.popover"],
+    a11y: "Dialog focus trap and restore, Escape and backdrop close, labelled by its title.",
+    status: "stable",
+  },
   Card: {
     id: "Card",
     category: "molecule",

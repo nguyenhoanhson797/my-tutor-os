@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { ArrowDown, BookOpen, Map as MapIcon, MessageCircle, Send, Sparkles } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowDown, Send, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { AttemptView } from "@/features/learner-home/types";
 import type { SendOptions } from "@/features/learner-home/useLearnerChat";
 import { useLesson, type LessonSession } from "@/features/player/useLessonSession";
+import { SegmentedControl } from "@/shared/ui";
 import { lessonStep } from "./intents";
 import { LeadSwitch } from "./LeadSwitch";
 import { LessonThread } from "./LessonThread";
@@ -39,37 +39,54 @@ interface Ask {
  * The agent-first face of a lesson: a chat thread whose messages are the lesson's own blocks,
  * revealed one step at a time. Practice answers go through the same session store as the lesson
  * page, so answering here answers there too.
+ *
+ * It mounts in the agentic lesson stage: the context rail owns the course map, and a
+ * Read│Guided switch in the header moves between the reading view and this thread.
  */
 export function TutorTranscript({
   onSwitchMode,
   settings,
+  contextTrigger,
 }: {
   onSwitchMode: (mode: Mode, blockId?: string) => void;
   settings: LessonSettingsModel;
+  /** The mobile context-sheet trigger, shown in the header below lg. */
+  contextTrigger?: ReactNode;
 }) {
   const { t } = useTranslation();
   const session = useLesson();
 
   if (session.status !== "ready") {
     return (
-      <div className={`${styles.theme} -m-4 grid h-tutor-viewport place-items-center md:-m-6`}>
+      <div
+        className={`${styles.theme} grid h-agent-home-viewport place-items-center md:h-[calc(100dvh-var(--layout-chrome-height)-var(--pad-page)*2)]`}
+      >
         <p role="status" className="text-sm text-muted-foreground">
           {session.status === "loading" ? t("Loading…") : t("Lesson could not be loaded.")}
         </p>
       </div>
     );
   }
-  return <TutorThread session={session} settings={settings} onSwitchMode={onSwitchMode} />;
+  return (
+    <TutorThread
+      session={session}
+      settings={settings}
+      onSwitchMode={onSwitchMode}
+      contextTrigger={contextTrigger}
+    />
+  );
 }
 
 function TutorThread({
   session,
   settings,
   onSwitchMode,
+  contextTrigger,
 }: {
   session: LessonSession;
   settings: LessonSettingsModel;
   onSwitchMode: (mode: Mode, blockId?: string) => void;
+  contextTrigger?: ReactNode;
 }) {
   const { t } = useTranslation();
   const { enrollmentId, lessonId, data, release, blocks, flatLessons, chat, agentAvailable } = session;
@@ -250,34 +267,9 @@ function TutorThread({
   }
 
   return (
-    <div className={`${styles.theme} ${styles.shell} -m-4 h-tutor-viewport md:-m-6`}>
-      <nav aria-label={t("Tutor views")} className={styles.rail}>
-        <button
-          type="button"
-          className={styles.railButton}
-          aria-current="true"
-          aria-label={t("Tutor")}
-          onClick={() => scroller.current?.scrollTo?.({ top: 0, behavior: "smooth" })}
-        >
-          <MessageCircle size={18} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className={styles.railButton}
-          aria-label={t("Lesson view")}
-          onClick={() => onSwitchMode("lesson", lastBlock?.id)}
-        >
-          <BookOpen size={18} aria-hidden="true" />
-        </button>
-        <Link
-          href={`/learn/courses/${encodeURIComponent(enrollmentId)}`}
-          className={styles.railButton}
-          aria-label={t("Course map")}
-        >
-          <MapIcon size={18} aria-hidden="true" />
-        </Link>
-      </nav>
-
+    <div
+      className={`${styles.theme} ${styles.shell} h-agent-home-viewport md:h-[calc(100dvh-var(--layout-chrome-height)-var(--pad-page)*2)]`}
+    >
       <div className={styles.column}>
         <div className={styles.headerBar}>
           <header className={styles.header}>
@@ -297,14 +289,18 @@ function TutorThread({
                 onChange={level => void settings.save({ lead: level })}
                 disabled={settings.status === "loading"}
               />
-              <button
-                type="button"
-                className={styles.chip}
-                onClick={() => onSwitchMode("lesson", lastBlock?.id)}
-              >
-                <BookOpen size={14} aria-hidden="true" />
-                {t("Lesson view")}
-              </button>
+              {contextTrigger}
+              <SegmentedControl<Mode>
+                label={t("Lesson view")}
+                value="tutor"
+                onChange={next => {
+                  if (next === "lesson") onSwitchMode("lesson", lastBlock?.id);
+                }}
+                options={[
+                  { value: "lesson", label: t("Read") },
+                  { value: "tutor", label: t("Guided") },
+                ]}
+              />
             </div>
           </header>
         </div>

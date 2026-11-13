@@ -30,7 +30,14 @@ function topicIcon(topic: string) {
   return <Brain size={17} />;
 }
 
-export function KnowledgeSnapshot({ state }: { state: PanelState<MasteryTopicView[]> }) {
+export function KnowledgeSnapshot({
+  state,
+  quiet = false,
+}: {
+  state: PanelState<MasteryTopicView[]>;
+  /** The agentic home coalesces panel errors into one page banner. */
+  quiet?: boolean;
+}) {
   const { t } = useTranslation();
   return (
     <HomePanel
@@ -48,7 +55,7 @@ export function KnowledgeSnapshot({ state }: { state: PanelState<MasteryTopicVie
       }
     >
       {state.status === "loading" ? <PanelLoading /> : null}
-      {state.status === "error" ? (
+      {state.status === "error" && !quiet ? (
         <PanelError message={t("Your knowledge snapshot could not be loaded.")} />
       ) : null}
       {state.status === "ready" && state.data.length === 0 ? (

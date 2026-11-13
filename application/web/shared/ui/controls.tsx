@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { Search } from "lucide-react";
 import { Input, Rate, Segmented, ConfigProvider, type InputProps } from "./antd";
 
@@ -95,8 +96,12 @@ export function SegmentedControl<T extends string>({
   block?: boolean;
 }) {
   const { themeId, resolvedMode } = useTheme();
+  // Each control is its own radio group. antd's fallback name is shared in test
+  // environments, where two SegmentedControls on one page would uncheck each other.
+  const name = useId();
   const control = (
     <Segmented<T>
+      name={name}
       aria-label={label}
       value={value}
       onChange={onChange}
@@ -105,8 +110,8 @@ export function SegmentedControl<T extends string>({
       className={cn("rounded-control", className)}
     />
   );
-  // Settings, admin and auth routes sit outside AntdProvider, so antd would paint its
-  // light defaults on a dark surface. In dark modes this control takes the active
+  // Surfaces mounted outside AntdProvider would otherwise paint antd's light
+  // defaults on a dark surface. In dark modes this control takes the active
   // theme's dark antd tokens. Light output is unchanged.
   if (resolvedMode !== "dark") return control;
   return <ConfigProvider theme={antdThemeFor(themeId, "dark")}>{control}</ConfigProvider>;

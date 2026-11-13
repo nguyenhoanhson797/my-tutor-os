@@ -238,14 +238,15 @@ describe("Discover home", () => {
     );
   });
 
-  it("lays out four columns at 1440, two at 900 and one at 390", async () => {
+  it("lays out three columns with the rail at 1400, four at 3xl, two at 900 and one at 390", async () => {
     serve({ items: [course], next_cursor: null });
     render(<MarketDiscover />);
     await cardFor("Linear Algebra");
     const grid = screen.getByRole("region", { name: "Courses" });
     expect(grid.className).toContain("grid-cols-1");
     expect(grid.className).toContain("sm:grid-cols-2");
-    expect(grid.className).toContain("market:grid-cols-4");
+    expect(grid.className).toContain("market:grid-cols-3");
+    expect(grid.className).toContain("3xl:grid-cols-4");
     expect(grid.className).not.toContain("2xl:grid-cols-3");
   });
 

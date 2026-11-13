@@ -9,7 +9,7 @@ tags:
 - launch-blocker
 - infrastructure
 created: '2026-11-09T13:50:21Z'
-updated: '2026-11-11T12:52:15Z'
+updated: '2026-11-11T17:23:05Z'
 part_of:
 - '[[ship-the-mytutoros-course-native-learning-mvp]]'
 ---

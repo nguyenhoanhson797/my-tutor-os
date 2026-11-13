@@ -9,29 +9,27 @@ const NEXT_OUTPUT_DIR = path.join(WEB_ROOT, ".next");
 const BUILD_MANIFEST_PATH = path.join(NEXT_OUTPUT_DIR, "build-manifest.json");
 const NEXT_BIN = path.join(WEB_ROOT, "node_modules", "next", "dist", "bin", "next");
 
-// Preview redesign baseline (2026-10-26, raw production JS): chat 1072KB,
-// notebook home 450KB, reading 1342KB, mastery 1063KB. These measurements
-// are identical on preview before the Edge TTS change; retain ~2–4% headroom.
+// Product route budgets (2026-11-12). The old table measured upstream surfaces
+// (/chat, /co-writer, /knowledge-bases, /learning/*) that next.config.js now
+// redirects to the product IA, so every target 307'd. Retargeted to the product
+// equivalents; baselines measured on the agentic-port production build, ~3%
+// headroom: today 151KB, lesson 236KB, settings 96KB, discover 42KB,
+// builder 1144KB, courses 31KB, progress 12KB, planner 60KB.
 const ROUTE_TARGETS = [
-  { route: "/chat", requestPath: "/chat", budgetKb: 1_100 },
-  { route: "/chat/[sessionId]", requestPath: "/chat/perf-budget", budgetKb: 1_100 },
-  { route: "/settings", requestPath: "/settings", budgetKb: 840 },
-  { route: "/knowledge-bases", requestPath: "/knowledge-bases", budgetKb: 550 },
-  { route: "/co-writer", requestPath: "/co-writer", budgetKb: 470 },
-  { route: "/co-writer/[docId]", requestPath: "/co-writer/perf-budget", budgetKb: 515 },
-  {
-    route: "/learning/reading/[workspaceId]/sessions/[sessionId]",
-    requestPath: "/learning/reading/perf-budget/sessions/perf-session",
-    budgetKb: 1_370,
-  },
-  {
-    route: "/learning/mastery/[pathId]/sessions/[sessionId]",
-    requestPath: "/learning/mastery/perf-budget/sessions/perf-session",
-    budgetKb: 1_090,
-  },
+  { route: "/learn/today", requestPath: "/learn/today", budgetKb: 160 },
+  { route: "/learn/courses/[enrollmentId]/lessons/[lessonId]", requestPath: "/learn/courses/perf-budget/lessons/perf-lesson", budgetKb: 245 },
+  { route: "/settings", requestPath: "/settings", budgetKb: 100 },
+  { route: "/discover", requestPath: "/discover", budgetKb: 45 },
+  { route: "/create/courses/[courseId]/[tab]", requestPath: "/create/courses/perf-budget/builder", budgetKb: 1_180 },
+  { route: "/learn/courses", requestPath: "/learn/courses", budgetKb: 35 },
+  { route: "/learn/progress", requestPath: "/learn/progress", budgetKb: 15 },
+  { route: "/learn/planner", requestPath: "/learn/planner", budgetKb: 65 },
 ];
 
-const ROOT_SHELL_BUDGET_KB = 390;
+// The shared product shell (root layout providers, antd bridge, i18n catalogs,
+// theme engine, top bar) measured 1286KB on the same build. The old 390KB
+// budget described the upstream root shell, which shared far less.
+const ROOT_SHELL_BUDGET_KB = 1_325;
 const SERVER_TIMEOUT_MS = 20_000;
 
 function assertBuildPresent() {
@@ -121,12 +119,14 @@ async function assertRootRedirect(baseUrl) {
   const response = await fetch(`${baseUrl}/`, { redirect: "manual" });
   const location = response.headers.get("location");
   const destination = location ? new URL(location, baseUrl) : null;
+  // The product root is the learner home (next.config.js redirects; app/page.tsx
+  // renders the same). The old upstream destination was /chat.
   if (
     ![307, 308].includes(response.status) ||
     destination?.origin !== baseUrl ||
-    destination.pathname !== "/chat"
+    destination.pathname !== "/learn/today"
   ) {
-    throw new Error(`/ must redirect to /chat, got HTTP ${response.status} to ${location || "(none)"}`);
+    throw new Error(`/ must redirect to /learn/today, got HTTP ${response.status} to ${location || "(none)"}`);
   }
 }
 
@@ -184,7 +184,7 @@ async function main() {
     }
     // Auth uses the root layout but neither utility nor workspace layout, so
     // it prevents feature shells from being misclassified as the root shell.
-    const authChunks = await loadRouteChunks(server.baseUrl, "/login");
+    const authChunks = await loadRouteChunks(server.baseUrl, "/signin");
     const appShellChunks = difference(
       intersection([...rows.map((row) => row.chunks), authChunks]),
       frameworkChunks,

@@ -252,21 +252,25 @@ describe("my courses as an author", () => {
     vi.mocked(platformFetch).mockImplementation(async (path: string) => respondAsAuthor(path) as never);
   });
 
-  it("lists enrolled and created courses together, with Create and one Edit per editable course", async () => {
+  it("keeps enrolled courses in All and authored-only courses in Created, with one Edit per editable course", async () => {
     render(<MyCoursesPage />);
 
-    expect(await screen.findByText("My Draft Course")).toBeInTheDocument();
-    expect(screen.getByText("Fullstack Engineering")).toBeInTheDocument();
+    expect(await screen.findByText("Fullstack Engineering")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create course" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Edit Fullstack Engineering" })).toHaveAttribute(
       "href",
       "/create/courses/c1/builder",
     );
+    // Authored-only courses dock in their own tab, out of the learning list.
+    expect(screen.queryByText("My Draft Course")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Edit Data Science Basics" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Created" }));
+    expect(await screen.findByText("My Draft Course")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Edit My Draft Course" })).toHaveAttribute(
       "href",
       "/create/courses/c7/builder",
     );
-    expect(screen.queryByRole("link", { name: "Edit Data Science Basics" })).toBeNull();
   });
 
   it("marks a created course Draft or Published and shows its listing state", async () => {
@@ -301,6 +305,7 @@ describe("my courses as an author", () => {
     });
     render(<MyCoursesPage />);
 
+    fireEvent.click(await screen.findByRole("tab", { name: "Created" }));
     expect(await screen.findByText("My Live Course")).toBeInTheDocument();
     expect(screen.getByText("Published")).toBeInTheDocument();
     expect(screen.getByText("Draft")).toBeInTheDocument();

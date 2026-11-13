@@ -484,7 +484,7 @@ describe("lesson player", () => {
     );
     render(<LessonPlayer enrollmentId="e1" lessonId="l1" />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Open AI Companion" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ask Tutor" }));
     const drawer = await screen.findByRole("dialog");
     const input = within(drawer).getByRole("textbox");
     fireEvent.change(input, { target: { value: "What is a hook?" } });

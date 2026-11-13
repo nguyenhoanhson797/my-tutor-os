@@ -30,10 +30,11 @@ const TAB_ACTIVE = `${TAB_BASE} bg-primary font-strong text-primary-foreground s
 const TAB_IDLE = `${TAB_BASE} font-label text-muted-foreground hover:bg-muted hover:text-foreground`;
 
 /**
- * The product top bar: brand, the Learn and Marketplace destinations, global
- * search and the Account menu. It is the same in every theme; the theme only
- * changes its shape, borders and colours. Below 640px the labels collapse to
- * icons.
+ * The product top bar: brand, global search and the Account menu. Signed-in
+ * destinations live in the icon rail, so the bar keeps only the anonymous
+ * visitor's Marketplace pill and sign-in actions. It is the same in every
+ * theme; the theme only changes its shape, borders and colours. Below 640px
+ * the labels collapse to icons.
  */
 export function TopNav({
   nav,
@@ -62,24 +63,26 @@ export function TopNav({
         </span>
       </Link>
 
-      <nav aria-label={t("Product navigation")} className="flex min-w-0 items-center gap-1">
-        {nav.tabs.map(tab => {
-          const Icon = TAB_ICONS[tab.key];
-          const active = nav.activeTab === tab.key;
-          return (
-            <Link
-              key={tab.key}
-              href={tab.href}
-              aria-label={labels[tab.key]}
-              aria-current={active ? "page" : undefined}
-              className={active ? TAB_ACTIVE : TAB_IDLE}
-            >
-              <Icon size={16} aria-hidden />
-              <span className="hidden sm:inline">{labels[tab.key]}</span>
-            </Link>
-          );
-        })}
-      </nav>
+      {nav.anonymous ? (
+        <nav aria-label={t("Product navigation")} className="flex min-w-0 items-center gap-1">
+          {nav.tabs.map(tab => {
+            const Icon = TAB_ICONS[tab.key];
+            const active = nav.activeTab === tab.key;
+            return (
+              <Link
+                key={tab.key}
+                href={tab.href}
+                aria-label={labels[tab.key]}
+                aria-current={active ? "page" : undefined}
+                className={active ? TAB_ACTIVE : TAB_IDLE}
+              >
+                <Icon size={16} aria-hidden />
+                <span className="hidden sm:inline">{labels[tab.key]}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      ) : null}
 
       <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
         <TopNavSearch />

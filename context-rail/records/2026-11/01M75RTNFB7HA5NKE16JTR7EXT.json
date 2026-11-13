@@ -1,0 +1,28 @@
+{
+  "id": "01M75RTNFB7HA5NKE16JTR7EXT",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "dispatch.escalated",
+  "at": "2026-11-11T16:59:59Z",
+  "actor": "cto",
+  "about": [
+    "formalize-integration-adapters-and-deployment-profiles"
+  ],
+  "data": {
+    "schema": 1,
+    "dispatch_id": "01M75RQJ51XAJC4SEVDWW5QJ9W",
+    "item": "formalize-integration-adapters-and-deployment-profiles",
+    "run": "01M75RTN6FADQC4BNREBWZ0P7Z",
+    "report": "01M75RTN2J5GZZXY6ZSD74354P",
+    "reason": "attempt 1: droid exited 1\nattempt 2: droid exited 1",
+    "attempts": 2,
+    "worktree": "D:\\temp\\context-rail-worktrees\\77d93bc6c713\\01M75RQJ51XAJC4SEVDWW5QJ9W",
+    "branch": "rail/formalize-integration-adapters-and-deployment-profiles/01M75RQJ51XAJC4SEVDWW5QJ9W",
+    "candidate_commit": null,
+    "verdicts": [],
+    "evidence": [
+      "01M75RTN2J5GZZXY6ZSD74354P"
+    ]
+  },
+  "digest": "c144391b404f39f27b46f7e374c72d0ce49eb427596974fee1a65090be639d85"
+}

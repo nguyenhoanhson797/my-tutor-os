@@ -58,7 +58,8 @@ export function BlockEditor({ block }: { block: AuthorBlock }) {
   }
 }
 
-function RichTextBlockEditor({
+/** The rich_text surface, mounted inline on the canvas for the selected block. */
+export function RichTextBlockEditor({
   block,
 }: {
   block: Extract<AuthorBlock, { type: "rich_text" }>;

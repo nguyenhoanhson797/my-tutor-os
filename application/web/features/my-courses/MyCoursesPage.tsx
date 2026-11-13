@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { BookOpen, Bookmark, Clock, GraduationCap, Plus, Users } from "lucide-react";
+import { BookOpen, Bookmark, Clock, GraduationCap, PenTool, Plus, Users } from "lucide-react";
 import { Button, Card, Empty, Skeleton, Tabs, Tag } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
 
@@ -187,6 +187,9 @@ export function MyCoursesPage() {
   const zone = useMemo(() => timeZoneOf(profile), [profile]);
   const enrolled = enrollments.status === "ready" ? enrollments.data : [];
   const rows = mergeCourseRows(enrolled, authored.items);
+  // All keeps the learning side; courses only authored live in Created.
+  const allRows = rows.filter(row => row.kind === "enrollment");
+  const createdRows = rows.filter(row => row.kind === "created");
   const completedRows = rows.filter(
     row => row.kind === "enrollment" && row.enrollment.status === "completed",
   );
@@ -214,28 +217,34 @@ export function MyCoursesPage() {
     </ul>
   );
 
-  const allLoading =
-    enrollments.status === "loading" ||
-    (enrollments.status === "ready" && rows.length === 0 && authored.status === "loading");
+  const allLoading = enrollments.status === "loading";
   const allPane = (
     <div className="pt-2">
       {allLoading ? <Loading /> : null}
       {enrollments.status === "error" ? (
         <ErrorLine message={t("Your courses could not be loaded.")} />
       ) : null}
-      {enrollments.status === "ready" && authored.status === "error" ? (
-        <div className="mb-3">
-          <ErrorLine message={t("Your created courses could not be loaded.")} />
-        </div>
-      ) : null}
-      {enrollments.status === "ready" && !allLoading && rows.length === 0 ? (
+      {enrollments.status === "ready" && !allLoading && allRows.length === 0 ? (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("No enrolled courses yet.")}>
           <Link href="/discover" className={outlineButton}>
             {t("Discover courses")}
           </Link>
         </Empty>
       ) : null}
-      {enrollments.status === "ready" && rows.length > 0 ? list(rows) : null}
+      {enrollments.status === "ready" && allRows.length > 0 ? list(allRows) : null}
+    </div>
+  );
+
+  const createdPane = (
+    <div className="pt-2">
+      {authored.status === "loading" ? <Loading /> : null}
+      {authored.status === "error" ? (
+        <ErrorLine message={t("Your created courses could not be loaded.")} />
+      ) : null}
+      {authored.status === "ready" && createdRows.length === 0 ? (
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("No created courses yet.")} />
+      ) : null}
+      {createdRows.length > 0 ? list(createdRows) : null}
     </div>
   );
 
@@ -347,6 +356,20 @@ export function MyCoursesPage() {
             ),
             children: allPane,
           },
+          ...(authoring
+            ? [
+                {
+                  key: "created",
+                  label: (
+                    <span className="inline-flex items-center gap-1.5">
+                      <PenTool size={15} aria-hidden="true" />
+                      {t("Created")}
+                    </span>
+                  ),
+                  children: createdPane,
+                },
+              ]
+            : []),
           {
             key: "shared",
             label: (

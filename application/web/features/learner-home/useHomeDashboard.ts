@@ -98,9 +98,22 @@ export function useHomeDashboard(): HomeDashboard {
     void settle(fetchLearningProfile()).then(result => {
       if (active) setProfile(result.ok ? result.value : null);
     });
-    void settle(fetchAgentStatus()).then(result => {
-      if (active) setAgentAvailable(result.ok ? result.value.available : false);
-    });
+    // A cold provider probe answers "pending" for a moment, and the composer face is
+    // decided by this one read. Re-check instead of latching the offline face for the
+    // rest of the session; a real refusal still lands on `available: false`.
+    let agentTimer: ReturnType<typeof setTimeout> | null = null;
+    const loadAgent = (attempt = 0) => {
+      void settle(fetchAgentStatus(attempt > 0)).then(result => {
+        if (!active) return;
+        const pending = result.ok && !result.value.available && result.value.reason === "probe_pending";
+        if (pending && attempt < 5) {
+          agentTimer = setTimeout(() => loadAgent(attempt + 1), 1500);
+          return;
+        }
+        setAgentAvailable(result.ok ? result.value.available : false);
+      });
+    };
+    loadAgent();
     void settle(fetchCatalogRatings()).then(result => {
       if (!active || !result.ok) return;
       const next: Record<string, { avg: number | null; count: number }> = {};
@@ -132,6 +145,7 @@ export function useHomeDashboard(): HomeDashboard {
     });
     return () => {
       active = false;
+      if (agentTimer) clearTimeout(agentTimer);
     };
   }, [planVersion]);
 

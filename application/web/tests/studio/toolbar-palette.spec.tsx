@@ -98,4 +98,25 @@ describe("BlockToolbar", () => {
     expect(screen.queryByRole("button", { name: "Insert image" })).toBeNull();
     expect(screen.getByRole("button", { name: "Bold" })).toBeInTheDocument();
   });
+
+  // The failure this pins: clicking a format button blurs the BlockNote editor,
+  // which unregisters the target, so the click formats nothing.
+  it("keeps focus in the editor when a format button is pressed", () => {
+    const content = fixture();
+    const onBold = vi.fn();
+    renderWorkspace(
+      <RichTextFormatProvider>
+        <FakeEditor onBold={onBold} />
+        <BlockToolbar />
+      </RichTextFormatProvider>,
+      { content, lessonId: "l1", blockId: "b1" },
+    );
+    fireEvent.focus(screen.getByRole("button", { name: "Focused editor" }));
+    const bold = screen.getByRole("button", { name: "Bold" });
+    const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    bold.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
+    fireEvent.click(bold);
+    expect(onBold).toHaveBeenCalledTimes(1);
+  });
 });

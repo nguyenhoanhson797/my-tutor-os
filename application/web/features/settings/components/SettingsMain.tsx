@@ -11,7 +11,6 @@ import { SettingsToolbar } from './SettingsToolbar'
 import { SettingsLoadStatusBanner } from './SettingsLoadStatusBanner'
 import { SETTINGS_RETURN_KEY } from './SettingsReturnTracker'
 import { useSettings } from '@/features/settings/store/SettingsStore'
-import { SettingsAntdScope } from './SettingsAntdScope'
 
 function SettingsShell({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation()
@@ -57,7 +56,7 @@ function SettingsShell({ children }: { children: React.ReactNode }) {
   )
 
   return (
-    <div className="fixed inset-0 flex h-dvh overflow-hidden bg-canvas" data-settings-shell>
+    <div className="flex min-h-0 flex-1 overflow-hidden bg-canvas" data-settings-shell>
       <aside className="hidden w-settings-nav-expanded shrink-0 flex-col border-r border-border/60 bg-[color-mix(in_srgb,var(--muted)_25%,var(--background))] md:flex">
         <div className="flex items-center justify-between gap-2 px-2.5 pb-1.5 pt-4">
           {returnButton}
@@ -162,9 +161,7 @@ function SettingsShell({ children }: { children: React.ReactNode }) {
 }
 
 export default function SettingsMain({ children }: { children: React.ReactNode }) {
-  return (
-    <SettingsAntdScope>
-      <SettingsShell>{children}</SettingsShell>
-    </SettingsAntdScope>
-  )
+  // The product shell's AntdProvider (app/(settings)/layout.tsx) themes the
+  // antd-backed kit controls, so no local scope is needed here.
+  return <SettingsShell>{children}</SettingsShell>
 }

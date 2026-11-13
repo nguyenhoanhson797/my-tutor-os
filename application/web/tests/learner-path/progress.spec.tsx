@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { platformFetch } from "@/shared/api/platform";
@@ -163,7 +163,21 @@ describe("progress", () => {
       return respond(path) as never;
     });
     render(<ProgressPage />);
-    expect(await screen.findByText("Your streak could not be loaded.")).toBeInTheDocument();
+    // One coalesced banner instead of a per-card error line; the other panels stay.
+    expect(
+      await screen.findByText("Some of your progress data could not be loaded."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Your streak could not be loaded.")).not.toBeInTheDocument();
     expect(screen.getByText("React")).toBeInTheDocument();
+    // The streak KPI is honest about the missing panel.
+    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+
+    // Retry reloads every panel; the streak recovers when the endpoint does.
+    vi.mocked(platformFetch).mockImplementation(async (path: string) => respond(path) as never);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect((await screen.findAllByText("5 days")).length).toBeGreaterThan(0);
+    expect(
+      screen.queryByText("Some of your progress data could not be loaded."),
+    ).not.toBeInTheDocument();
   });
 });

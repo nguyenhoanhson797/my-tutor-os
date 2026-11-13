@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import type { AccessibleCourse } from "@/shared/contracts/access";
 import {
   Badge,
+  Button,
   Card,
   CardHeader,
   IconChip,
@@ -16,7 +17,6 @@ import {
   ProgressBar,
   StatTile,
   type ProgressTone,
-  InlineAlert,
 } from "@/shared/ui";
 
 import {
@@ -54,6 +54,8 @@ export function ProgressPage() {
     status: "loading",
   });
   const [courses, setCourses] = useState<AccessibleCourse[]>([]);
+  // One bump reloads every panel, so a single Retry recovers the whole page.
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -74,7 +76,17 @@ export function ProgressPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [version]);
+
+  function retry() {
+    setStreak({ status: "loading" });
+    setTopics({ status: "loading" });
+    setEnrollments({ status: "loading" });
+    setVersion(value => value + 1);
+  }
+
+  const failed =
+    streak.status === "error" || topics.status === "error" || enrollments.status === "error";
 
   const completed = useMemo(
     () => (enrollments.status === "ready" ? enrollments.data.filter(row => row.status === "completed") : []),
@@ -95,6 +107,15 @@ export function ProgressPage() {
         description={t("Streak history, topic mastery and completions from your own records.")}
       />
 
+      {failed ? (
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
+          <span>{t("Some of your progress data could not be loaded.")}</span>
+          <Button variant="secondary" size="sm" onClick={retry}>
+            {t("Retry")}
+          </Button>
+        </div>
+      ) : null}
+
       <div className="mt-5 grid grid-cols-2 gap-4 xl:grid-cols-4">
         <StatTile
           icon={<Flame size={18} />}
@@ -109,20 +130,24 @@ export function ProgressPage() {
         <StatTile
           icon={<TrendingUp size={18} />}
           iconTone="success"
-          value={`${completionPercent}%`}
+          value={enrollments.status === "ready" ? `${completionPercent}%` : "—"}
           label={t("Courses completed")}
-          delta={totalCourses ? `${completedCourses}/${totalCourses}` : undefined}
+          delta={
+            enrollments.status === "ready" && totalCourses
+              ? `${completedCourses}/${totalCourses}`
+              : undefined
+          }
         />
         <StatTile
           icon={<Award size={18} />}
           iconTone="info"
-          value={completedCourses}
+          value={enrollments.status === "ready" ? completedCourses : "—"}
           label={t("Certificates earned")}
         />
         <StatTile
           icon={<Brain size={18} />}
           iconTone="violet"
-          value={strongTopics}
+          value={topics.status === "ready" ? strongTopics : "—"}
           label={t("Strong topics")}
         />
       </div>
@@ -141,11 +166,6 @@ export function ProgressPage() {
             <div role="status" aria-label={t("Loading…")}>
               <Skeleton active paragraph={{ rows: 2 }} />
             </div>
-          ) : null}
-          {streak.status === "error" ? (
-            <InlineAlert appearance="plain" tone="danger">
-              {t("Your streak could not be loaded.")}
-            </InlineAlert>
           ) : null}
           {streak.status === "ready" ? (
             <div className="mt-3">
@@ -199,11 +219,6 @@ export function ProgressPage() {
             <div role="status" aria-label={t("Loading…")} className="mt-3">
               <Skeleton active paragraph={{ rows: 3 }} />
             </div>
-          ) : null}
-          {topics.status === "error" ? (
-            <InlineAlert appearance="plain" tone="danger" className="mt-3">
-              {t("Your topic map could not be loaded.")}
-            </InlineAlert>
           ) : null}
           {topics.status === "ready" && topics.data.length === 0 ? (
             <p className="mt-3 text-sm text-muted-foreground">
@@ -281,11 +296,6 @@ export function ProgressPage() {
             <p role="status" className="text-sm text-muted-foreground">
               {t("Loading…")}
             </p>
-          ) : null}
-          {enrollments.status === "error" ? (
-            <InlineAlert appearance="plain" tone="danger">
-              {t("Your courses could not be loaded.")}
-            </InlineAlert>
           ) : null}
           {enrollments.status === "ready" && completed.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("No completed courses yet.")}</p>

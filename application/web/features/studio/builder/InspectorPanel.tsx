@@ -2,12 +2,11 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Select, Tooltip } from "@/shared/ui/antd";
-import { Sparkles, Settings2 } from "lucide-react";
+import { Select } from "@/shared/ui/antd";
+import { Settings2 } from "lucide-react";
 import { IconChip } from "@/shared/ui";
 import { useStudio } from "../StudioContext";
 import { BlockEditor } from "../editors/BlockEditor";
-import { BlockToolbar } from "../toolbar/BlockToolbar";
 import { BlockSettings } from "../properties/BlockSettings";
 import { LessonSettings } from "../properties/LessonSettings";
 import { BLOCK_SUMMARIES, BLOCK_TILE_ICONS, BLOCK_TILE_LABELS } from "./blockVisuals";
@@ -43,40 +42,10 @@ function TabButton({
 }
 
 /**
- * The AI tip card closing the inspector. The in-builder assistant does not
- * exist yet, so its button is disabled and says why.
- */
-function AiTipCard() {
-  const { t } = useTranslation();
-  return (
-    <div className="mt-5 rounded-card border border-brand-soft-border bg-brand-soft p-3">
-      <div className="flex items-center gap-2">
-        <IconChip tone="violet" size="sm" filled>
-          <Sparkles size={13} />
-        </IconChip>
-        <h3 className="text-sm font-strong text-foreground">{t("AI Assist")}</h3>
-      </div>
-      <p className="mt-2 text-micro leading-5 text-muted-foreground">
-        {t("Generate content, improve explanations, create quizzes and more.")}
-      </p>
-      <Tooltip title={t("Not available yet")}>
-        <span className="mt-2 block">
-          <Button block size="small" disabled icon={<Sparkles size={13} aria-hidden="true" />}>
-            {t("Open AI Assistant")}
-          </Button>
-        </span>
-      </Tooltip>
-      <p className="mt-2 text-micro leading-5 text-muted-foreground">
-        {t("The in-builder assistant is not available yet. You can still ask the AI Companion from a lesson.")}
-      </p>
-    </div>
-  );
-}
-
-/**
  * The right-hand inspector. A selected block gets Block Settings (its editor),
  * Style and Advanced tabs; with nothing selected it shows the lesson settings.
- * The AI tip card closes both views.
+ * Rich text is the exception: its one editing surface is the canvas itself, so
+ * the inspector only points there instead of opening a second editor.
  */
 export function InspectorPanel() {
   const { t } = useTranslation();
@@ -107,10 +76,9 @@ export function InspectorPanel() {
   const blockContent =
     block && section === "settings" ? (
       block.type === "rich_text" ? (
-        <div className="space-y-2">
-          <BlockToolbar formatOnly />
-          <BlockEditor block={block} />
-        </div>
+        <p className="rounded-control border border-dashed border-border px-3 py-2.5 text-sm text-muted-foreground">
+          {t("Rich text is edited on the canvas. Select the block and type.")}
+        </p>
       ) : (
         <BlockEditor block={block} />
       )
@@ -199,8 +167,6 @@ export function InspectorPanel() {
             {t("Select a lesson or block to edit its settings.")}
           </p>
         )}
-
-        <AiTipCard />
       </div>
     </section>
   );

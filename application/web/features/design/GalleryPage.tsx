@@ -16,6 +16,7 @@ import {
   EmptyState,
   Field,
   IconChip,
+  OverlayPanel,
   ProgressBar,
   SearchField,
   SegmentedControl,
@@ -134,6 +135,7 @@ export function DesignGalleryPage() {
   const [errors, setErrors] = useState<string[]>([]);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [previewMode, setPreviewMode] = useState<ResolvedMode>("light");
+  const [overlay, setOverlay] = useState<"bottom" | "right" | null>(null);
 
   const contracts = Object.values(COMPONENT_REGISTRY);
 
@@ -360,6 +362,42 @@ export function DesignGalleryPage() {
             ]}
           />
         </Card>
+      </section>
+
+      <section aria-labelledby="design-overlays" className="space-y-3">
+        <h2 id="design-overlays" className="text-lg font-heading text-foreground">
+          Overlay panels
+        </h2>
+        <Card className="flex flex-wrap items-center gap-3 p-4">
+          <Button variant="secondary" onClick={() => setOverlay("bottom")}>
+            Bottom sheet
+          </Button>
+          <Button variant="secondary" onClick={() => setOverlay("right")}>
+            Right panel
+          </Button>
+          <p className="text-sm text-muted-foreground">
+            The context sheet (touch) and companion rail (desktop) share one focus-trapped
+            surface; the body scrolls inside the panel.
+          </p>
+        </Card>
+        <OverlayPanel
+          open={overlay !== null}
+          placement={overlay ?? "bottom"}
+          title={overlay === "right" ? "Companion rail" : "Context sheet"}
+          onClose={() => setOverlay(null)}
+        >
+          <div className="space-y-3 text-sm text-muted-foreground">
+            <p>
+              Panel body. Long content scrolls here while the shell behind keeps its own
+              scroll position.
+            </p>
+            {Array.from({ length: 12 }, (_, index) => (
+              <Card key={index} className="p-3 text-foreground">
+                Row {index + 1}
+              </Card>
+            ))}
+          </div>
+        </OverlayPanel>
       </section>
 
       <section aria-labelledby="design-data" className="space-y-3">

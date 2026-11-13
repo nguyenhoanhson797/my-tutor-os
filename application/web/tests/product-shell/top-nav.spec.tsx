@@ -41,32 +41,27 @@ function renderTopNav(nav: ShellNav, props: Partial<React.ComponentProps<typeof 
   return render(<TopNav nav={nav} userName="Ada Learner" onSignOut={() => undefined} {...props} />);
 }
 
-describe("TopNav — Learn, Marketplace, Account", () => {
-  it("renders the two destinations as links and Account as a menu button", () => {
+describe("TopNav — brand, search, Account", () => {
+  it("keeps the signed-in bar to brand, search and Account: destinations live in the rail", () => {
     renderTopNav(navFromContext(uiContext(), "/learn/courses"));
-    const nav = screen.getByRole("navigation", { name: "Product navigation" });
-    expect(within(nav).getAllByRole("link").map(link => [link.textContent, link.getAttribute("href")])).toEqual([
-      ["Learn", "/learn/today"],
-      ["Marketplace", "/discover"],
-    ]);
+    expect(screen.queryByRole("navigation", { name: "Product navigation" })).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "Experience" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Account" })).toBeInTheDocument();
   });
 
-  it("marks the current destination, as a filled pill with the theme's edge", () => {
-    renderTopNav(navFromContext(uiContext(), "/learn/courses"));
-    const learn = screen.getByRole("link", { name: "Learn" });
-    expect(learn).toHaveAttribute("aria-current", "page");
-    expect(learn).toHaveClass("bg-primary", "text-primary-foreground", "ring-2", "ring-inset", "ring-control-filled");
+  it("marks the visitor's Marketplace destination as a filled pill with the theme's edge", () => {
+    renderTopNav(anonymousNav(), { userName: "" });
     const market = screen.getByRole("link", { name: "Marketplace" });
-    expect(market).not.toHaveAttribute("aria-current");
-    expect(market).not.toHaveClass("bg-primary");
+    expect(market).toHaveAttribute("aria-current", "page");
+    expect(market).toHaveClass("bg-primary", "text-primary-foreground", "ring-2", "ring-inset", "ring-control-filled");
   });
 
   it("takes its pill shape, height and padding from theme tokens, not fixed values", () => {
-    renderTopNav(navFromContext(uiContext(), "/learn/courses"));
-    const learn = screen.getByRole("link", { name: "Learn" });
-    expect(learn).toHaveClass("rounded-nav", "h-control");
-    expect(learn.className).not.toMatch(/\bh-\d|\brounded-(full|lg|xl|md)\b/);
+    renderTopNav(anonymousNav(), { userName: "" });
+    const market = screen.getByRole("link", { name: "Marketplace" });
+    expect(market).toHaveClass("rounded-nav", "h-control");
+    expect(market.className).not.toMatch(/\bh-\d|\brounded-(full|lg|xl|md)\b/);
   });
 
   it("brands the bar with the MyTutorOS logo, named by the link", () => {
@@ -75,11 +70,10 @@ describe("TopNav — Learn, Marketplace, Account", () => {
     expect(container.querySelector('img[src="/brand/color-full.svg"]')).not.toBeNull();
   });
 
-  it("highlights Account on an account route, not a tab", () => {
+  it("highlights Account on an account route", () => {
     renderTopNav(navFromContext(uiContext(), "/settings/profile"));
     expect(screen.getByRole("button", { name: "Account" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Learn" })).not.toHaveAttribute("aria-current");
-    expect(screen.getByRole("link", { name: "Marketplace" })).not.toHaveAttribute("aria-current");
+    expect(screen.queryByRole("navigation", { name: "Product navigation" })).toBeNull();
   });
 
   it("shows sign-in actions and only the Marketplace to a visitor", () => {
@@ -113,6 +107,30 @@ describe("TopNav search — an icon that expands", () => {
     fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Escape" });
     expect(screen.queryByRole("searchbox")).toBeNull();
     expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
+  });
+
+  it("keeps a persistent field with the shortcut hint on large screens", () => {
+    const original = window.matchMedia;
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: vi.fn((query: string) => ({
+        matches: query === "(min-width: 1024px)",
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(() => false),
+      })),
+    });
+    try {
+      renderTopNav(navFromContext(uiContext(), "/learn/courses"));
+      expect(screen.getByRole("searchbox", { name: "Search courses, lessons, or topics" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Search" })).toBeNull();
+    } finally {
+      Object.defineProperty(window, "matchMedia", { configurable: true, value: original });
+    }
   });
 });
 

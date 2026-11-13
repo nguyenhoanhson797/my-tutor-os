@@ -72,6 +72,10 @@ interface TaskView {
 }
 
 const POLL_INTERVAL = 750;
+// The task row is committed when the request's session closes, which happens after the
+// 202 has been sent, so the first poll can arrive before the row is readable. Retrying a
+// 404 for a bounded window hides that gap instead of failing a turn the agent is running.
+const TASK_VISIBILITY_RETRIES = 8;
 
 export function useLearnerChat(context: ChatContext = {}) {
   const { t } = useTranslation();
@@ -171,7 +175,7 @@ export function useLearnerChat(context: ChatContext = {}) {
     return false;
   }
 
-  async function poll(taskId: string, seq: number, turnGeneration: number) {
+  async function poll(taskId: string, seq: number, turnGeneration: number, misses = 0) {
     try {
       const result = await platformFetch<EventsResponse>(
         `/agent/tasks/${encodeURIComponent(taskId)}/events?after_seq=${seq}`,
@@ -194,6 +198,17 @@ export function useLearnerChat(context: ChatContext = {}) {
       if (isCurrent(turnGeneration)) contextRef.current.onSettled?.({ ok: answered });
     } catch (caught) {
       if (!isCurrent(turnGeneration)) return;
+      if (
+        caught instanceof PlatformApiError &&
+        caught.status === 404 &&
+        misses < TASK_VISIBILITY_RETRIES
+      ) {
+        timer.current = setTimeout(
+          () => void poll(taskId, seq, turnGeneration, misses + 1),
+          POLL_INTERVAL,
+        );
+        return;
+      }
       fail(caught);
     }
   }

@@ -1,14 +1,66 @@
 "use client";
 
 import { useState } from "react";
+import { PanelRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { LessonContextRail } from "@/features/player/LessonContextRail";
 import { LessonLayout } from "@/features/player/LessonPlayer";
-import { LessonSessionProvider } from "@/features/player/useLessonSession";
+import { LessonSessionProvider, useLesson } from "@/features/player/useLessonSession";
+import { OverlayPanel } from "@/shared/ui";
 import { TutorTranscript } from "./TutorTranscript";
-import { useLessonSettings } from "./useLessonSettings";
+import styles from "./tutor.module.css";
+import { useLessonSettings, type LessonSettingsModel } from "./useLessonSettings";
 
 export type LessonMode = "lesson" | "tutor";
+
+/**
+ * The agentic lesson stage (mockup S3): the transcript keeps the chat column,
+ * and the lesson's context docks to a rail at lg+ — a bottom sheet below that.
+ * One session store underneath, so the Read face, the rail and the transcript
+ * always agree on answers and progress.
+ */
+function AgenticLessonStage({
+  onSwitchMode,
+  settings,
+}: {
+  onSwitchMode: (mode: LessonMode, blockId?: string) => void;
+  settings: LessonSettingsModel;
+}) {
+  const { t } = useTranslation();
+  const { done, total } = useLesson();
+  const [sheetOpen, setSheetOpen] = useState(false);
+
+  return (
+    <div className="mx-auto w-full max-w-[var(--layout-content-narrow)] lg:grid lg:grid-cols-with-rail lg:gap-6">
+      <TutorTranscript
+        onSwitchMode={onSwitchMode}
+        settings={settings}
+        contextTrigger={
+          <button
+            type="button"
+            onClick={() => setSheetOpen(true)}
+            className={`${styles.chip} lg:hidden`}
+          >
+            <PanelRight size={14} aria-hidden="true" />
+            {t("Lesson context")} · {done}/{total}
+          </button>
+        }
+      />
+      <aside aria-label={t("Lesson context")} className="hidden min-h-0 lg:block">
+        <LessonContextRail className="h-full" />
+      </aside>
+      <OverlayPanel
+        open={sheetOpen}
+        placement="bottom"
+        title={t("Lesson context")}
+        onClose={() => setSheetOpen(false)}
+      >
+        <LessonContextRail />
+      </OverlayPanel>
+    </div>
+  );
+}
 
 /**
  * Both faces of a lesson over one session store. The mode lives in component
@@ -17,9 +69,9 @@ export type LessonMode = "lesson" | "tutor";
  * refresh or a shared link opens the same face.
  *
  * Which face opens first: an explicit `?mode=` for that visit, else the learner's
- * saved choice, else the lesson page. Switching in the page saves the choice; a
- * `?mode=` link never does. While the saved choice loads nothing is drawn, so
- * neither face flashes before the other.
+ * saved choice, else Guided. Switching in the page saves the choice; a `?mode=`
+ * link never does. While the saved choice loads nothing is drawn, so neither
+ * face flashes before the other.
  */
 export function LessonExperience({
   enrollmentId,
@@ -53,7 +105,7 @@ export function LessonExperience({
           </p>
         </div>
       ) : mode === "tutor" ? (
-        <TutorTranscript onSwitchMode={switchMode} settings={settings} />
+        <AgenticLessonStage onSwitchMode={switchMode} settings={settings} />
       ) : (
         <LessonLayout onSwitchMode={() => switchMode("tutor")} />
       )}

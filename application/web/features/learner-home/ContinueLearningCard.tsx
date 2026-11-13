@@ -23,9 +23,12 @@ const secondary = buttonClass({ variant: "secondary" }, "flex-1");
 export function ContinueLearningCard({
   state,
   courses,
+  quiet = false,
 }: {
   state: PanelState<EnrollmentSummaryView[]>;
   courses: AccessibleCourse[] | null;
+  /** The agentic home coalesces panel errors into one page banner. */
+  quiet?: boolean;
 }) {
   const { t } = useTranslation();
   const model = state.status === "ready" ? buildContinueModel(state.data, courses) : null;
@@ -33,7 +36,7 @@ export function ContinueLearningCard({
   return (
     <HomePanel title={t("Continue learning")} className="flex h-full flex-col">
       {state.status === "loading" ? <PanelLoading /> : null}
-      {state.status === "error" ? (
+      {state.status === "error" && !quiet ? (
         <PanelError message={t("Your course progress could not be loaded.")} />
       ) : null}
       {state.status === "ready" && !model ? (

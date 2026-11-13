@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { AppShell } from "@/features/app-shell/AppShell";
-import { navFromContext } from "@/features/app-shell/nav";
+import { activeTabFor, navFromContext } from "@/features/app-shell/nav";
 import { isStudioCourseRoute } from "@/features/platform/shell/routes";
 import { uiContext } from "@/tests/ui-context/fixtures";
 
@@ -52,23 +52,22 @@ describe("isStudioCourseRoute", () => {
 });
 
 describe("AppShell header ownership", () => {
-  it("shows the top bar and Learn's section row by default", () => {
+  it("shows the top bar and Learn's section chrome by default", () => {
     render(shell());
     expect(screen.getByRole("banner")).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "Section navigation" })).toBeInTheDocument();
+    // The icon rail and the touch section row share the section label.
+    expect(screen.getAllByRole("navigation", { name: "Section navigation" }).length).toBeGreaterThan(0);
   });
 
-  it("keeps the top bar but drops the section row when the studio draws its own course header", () => {
+  it("keeps the top bar but drops the section chrome when the studio draws its own course header", () => {
     render(shell(true));
     expect(screen.getByRole("banner")).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "Product navigation" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Account" })).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Section navigation" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Product navigation" })).toBeNull();
   });
 
   it("marks Learn on a studio route, because authoring is part of Learn", () => {
-    render(shell(true));
-    const nav = screen.getByRole("navigation", { name: "Product navigation" });
-    expect(nav.querySelector('a[aria-current="page"]')).toHaveTextContent("Learn");
+    expect(activeTabFor("/create/courses/c1/builder")).toBe("learn");
   });
 });

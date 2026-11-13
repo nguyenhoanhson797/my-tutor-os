@@ -37,7 +37,9 @@ const shell = {
   setCodeBlockShowLineNumbers: vi.fn(),
   setCodeBlockWrapLongLines: vi.fn(),
 };
-vi.mock("@/context/AppShellContext", () => ({ useAppShell: () => shell }));
+vi.mock("@/context/AppShellContext", () => ({
+  useAppShell: () => shell,
+}));
 vi.mock("@/lib/llm-options", () => ({ invalidateLLMOptionsCache: vi.fn() }));
 
 let settings: SettingsContextValue;

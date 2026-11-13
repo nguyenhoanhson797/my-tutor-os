@@ -217,6 +217,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -248,7 +249,7 @@ describe("agent home", () => {
     expect(screen.queryByRole("button", { name: "History" })).not.toBeInTheDocument();
   });
 
-  it("resumes today's thread with its turns and hides the cards", async () => {
+  it("resumes today's thread with its turns and docks the cards to the context rail", async () => {
     serve({
       "/agent/home/conversations": { items: [todayItem] },
       "/agent/conversations/c-today": storedToday,
@@ -259,7 +260,12 @@ describe("agent home", () => {
 
     expect(await screen.findByText("Sure, what is a component?")).toBeInTheDocument();
     expect(screen.getByText("Quiz me on React")).toBeInTheDocument();
-    expect(screen.queryByText("Your learning today")).not.toBeInTheDocument();
+    // R1 morph-don't-erase: the plan leaves the thread column but stays on screen in the rail.
+    const rail = screen.getByRole("complementary", { name: "Today context" });
+    expect(within(rail).getByText("Your learning today")).toBeInTheDocument();
+    expect(
+      within(screen.getByLabelText("Conversation")).queryByText("Your learning today"),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New chat" })).toBeInTheDocument();
 
     typeAndSend("Next question");
@@ -304,7 +310,9 @@ describe("agent home", () => {
 
     expect(await screen.findByText("A closure keeps its scope.")).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "History" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Your learning today")).not.toBeInTheDocument();
+    expect(
+      within(screen.getByLabelText("Conversation")).queryByText("Your learning today"),
+    ).not.toBeInTheDocument();
   });
 
   it("starts a fresh thread when the history item it opens is gone", async () => {
@@ -441,7 +449,15 @@ describe("agent home", () => {
       task_type: "home_chat",
       inputs: { message: "What should I study today?", conversation_id: expect.any(String) },
     });
-    expect(screen.queryByText("Your learning today")).not.toBeInTheDocument();
+    // The briefing docked to the rail; the thread column keeps only the conversation.
+    expect(
+      within(screen.getByLabelText("Conversation")).queryByText("Your learning today"),
+    ).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole("complementary", { name: "Today context" })).getByText(
+        "Your learning today",
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Quick actions" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Progress" })).toHaveAttribute("href", "/learn/progress");
     expect(await screen.findByRole("link", { name: "Continue" })).toHaveAttribute(
@@ -793,5 +809,76 @@ describe("agent home", () => {
     });
     expect(await screen.findByText("Here is your plan.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "History" })).toBeEnabled();
+  });
+
+  // R1 morph-don't-erase: the failure this pins is the first turn deleting the
+  // briefing, or the return path deleting the thread.
+  it("morphs the briefing into the pill on the first turn and returns without deleting the thread", async () => {
+    serve({
+      "POST /agent/tasks": { id: "t1" },
+      "/agent/tasks/t1/events": replyWith("Here is a plan."),
+    });
+    render(<AgentHomePage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "What should I study today?" }));
+    expect(await screen.findByText("Here is a plan.")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Good morning, Alex" })).not.toBeInTheDocument();
+    const pill = screen.getByRole("button", { expanded: false });
+    fireEvent.click(pill);
+    expect(screen.getByRole("button", { expanded: true })).toBe(pill);
+
+    fireEvent.click(screen.getByRole("button", { name: "Open full briefing" }));
+    expect(await screen.findByRole("heading", { name: "Good morning, Alex" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Back to conversation" }));
+    expect(await screen.findByText("Here is a plan.")).toBeInTheDocument();
+  });
+
+  it("expands the pill into today's snapshot without leaving the conversation", async () => {
+    serve({
+      "/agent/home/conversations": { items: [todayItem] },
+      "/agent/conversations/c-today": storedToday,
+    });
+    render(<AgentHomePage />);
+
+    const pill = await screen.findByRole("button", { expanded: false });
+    fireEvent.click(pill);
+    expect(screen.getByRole("button", { expanded: true })).toBe(pill);
+    expect(screen.getByText("Today snapshot")).toBeInTheDocument();
+    expect(screen.getByText("Sure, what is a component?")).toBeInTheDocument();
+  });
+
+  it("opens today's context as a sheet with working Plan and Progress tabs", async () => {
+    serve({
+      "/agent/home/conversations": { items: [todayItem] },
+      "/agent/conversations/c-today": storedToday,
+    });
+    render(<AgentHomePage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Today context" }));
+    const sheet = await screen.findByRole("dialog", { name: "Today context" });
+    expect(within(sheet).getByText("Your learning today")).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Progress" }));
+    expect(within(sheet).getByText("Learning streak")).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Today context" })).not.toBeInTheDocument());
+  });
+
+  it("coalesces failed panels into one banner whose Retry reloads the dashboard", async () => {
+    serve({
+      "/me/streak": () => {
+        throw new Error("offline");
+      },
+    });
+    render(<AgentHomePage />);
+
+    expect(await screen.findByText("Some of today's data could not be loaded.")).toBeInTheDocument();
+    // One banner, not an error line inside each card.
+    expect(screen.queryByText("Your streak could not be loaded.")).not.toBeInTheDocument();
+    expect(screen.getByText("Your learning today")).toBeInTheDocument();
+    const before = calledPaths().filter(path => path.split("?")[0] === "/me/streak").length;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() =>
+      expect(calledPaths().filter(path => path.split("?")[0] === "/me/streak").length).toBeGreaterThan(before),
+    );
   });
 });

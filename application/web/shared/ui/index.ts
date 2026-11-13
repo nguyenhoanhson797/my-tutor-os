@@ -26,6 +26,8 @@ export { IconButton } from "./IconButton";
 export type { IconButtonProps } from "./IconButton";
 export { InlineAlert } from "./InlineAlert";
 export type { InlineAlertProps } from "./InlineAlert";
+export { OverlayPanel } from "./OverlayPanel";
+export type { OverlayPanelProps } from "./OverlayPanel";
 export { Divider, Grid, Heading, Inline, Stack, Surface, Text, VisuallyHidden } from "./layout";
 export type {
   GridProps,

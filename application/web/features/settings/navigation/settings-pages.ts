@@ -10,23 +10,24 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import type { SettingsAccess } from './settings-access'
 
-export const SETTINGS_PAGE_GROUPS: { label: Lang; keys: string[] }[] = [
-  { label: { en: 'Personal', zh: '个人' }, keys: ['general', 'data-migration', 'appearance', 'usage'] },
+/**
+ * Two audiences: everyday preferences first, the AI runtime second. The engine
+ * group is collapsible (collapsed by default) so a learner sees a short list;
+ * every page stays reachable, and search always addresses leaves directly.
+ */
+export const SETTINGS_PAGE_GROUPS: { label: Lang; keys: string[]; collapsible?: boolean }[] = [
   {
-    label: { en: 'Models & services', zh: '模型与服务' },
-    keys: ['connections', 'llm', 'task-models', 'embedding', 'search', 'voice', 'multimodal'],
+    label: { en: 'Preferences', zh: '偏好' },
+    keys: ['general', 'appearance', 'usage', 'starters', 'learner-profile', 'progress', 'guardian', 'memory', 'about'],
   },
   {
-    label: { en: 'Learning & conversation', zh: '学习与对话' },
-    keys: ['starters', 'attachments', 'video-learning', 'learner-profile', 'progress', 'guardian', 'memory'],
-  },
-  {
-    label: { en: 'Features & integrations', zh: '功能与集成' },
-    keys: ['tools', 'capabilities', 'agent-claude-code', 'knowledge'],
-  },
-  {
-    label: { en: 'System', zh: '系统' },
-    keys: ['network', 'status', 'about'],
+    label: { en: 'AI Runtime & Models', zh: 'AI 运行与模型' },
+    keys: [
+      'connections', 'llm', 'task-models', 'embedding', 'search', 'voice', 'multimodal',
+      'tools', 'capabilities', 'agent-claude-code', 'knowledge',
+      'data-migration', 'network', 'status', 'attachments', 'video-learning',
+    ],
+    collapsible: true,
   },
 ]
 
@@ -77,8 +78,8 @@ const extraPages: SettingsLeaf[] = [
     key: 'general',
     label: { en: 'General', zh: '常规' },
     blurb: {
-      en: 'Interface language, layout, response language, and setup help',
-      zh: '界面语言、布局、回复语言与配置帮助',
+      en: 'Interface language, response language, and setup help',
+      zh: '界面语言、回复语言与配置帮助',
     },
     icon: Settings2,
     href: '/settings/general',

@@ -17,11 +17,14 @@ export function TodayPlanList({
   state,
   lessonIndex,
   suggestedRows = [],
+  quiet = false,
 }: {
   state: PanelState<PlanTodayItem[]>;
   lessonIndex: LessonIndex;
   /** Real next lessons, shown only when the learner has nothing scheduled. */
   suggestedRows?: TodayRowModel[];
+  /** The agentic home coalesces panel errors into one page banner. */
+  quiet?: boolean;
 }) {
   const { t } = useTranslation();
   const planned = state.status === "ready" ? buildTodayRows(state.data, lessonIndex) : [];
@@ -43,7 +46,9 @@ export function TodayPlanList({
       }
     >
       {state.status === "loading" ? <PanelLoading /> : null}
-      {state.status === "error" ? <PanelError message={t("Your plan could not be loaded.")} /> : null}
+      {state.status === "error" && !quiet ? (
+        <PanelError message={t("Your plan could not be loaded.")} />
+      ) : null}
       {state.status === "ready" && rows.length === 0 ? (
         <PanelEmpty message={t("Nothing planned for today.")} />
       ) : null}

@@ -57,24 +57,35 @@ async function renderShell() {
   await screen.findByText("Home");
 }
 
-function tabRows() {
-  const nav = screen.getByRole("navigation", { name: "Product navigation" });
-  return within(nav).getAllByRole("link").map(link => [link.textContent, link.getAttribute("href")]);
+function sectionNavs() {
+  return screen.getAllByRole("navigation", { name: "Section navigation" });
 }
 
+/** The icon rail comes first in the shell; its links are labelled icons. */
+function railHrefs() {
+  return within(sectionNavs()[0]).getAllByRole("link").map(link => link.getAttribute("href"));
+}
+
+/** The touch row keeps the visible section labels. */
 function sectionRows() {
-  const nav = screen.getByRole("navigation", { name: "Section navigation" });
-  return within(nav).getAllByRole("link").map(link => [link.textContent, link.getAttribute("href")]);
+  const navs = sectionNavs();
+  return within(navs[navs.length - 1]).getAllByRole("link").map(link => [link.textContent, link.getAttribute("href")]);
 }
 
 describe("MyTutorOS product shell — one shell, three destinations", () => {
   it("renders Learn, Marketplace and its sections for a verified creator at /learn/today", async () => {
     await renderShell();
-    expect(tabRows()).toEqual([
-      ["Learn", "/learn/today"],
-      ["Marketplace", "/discover"],
-    ]);
+    expect(screen.queryByRole("navigation", { name: "Product navigation" })).toBeNull();
     expect(screen.getByRole("button", { name: "Account" })).toBeInTheDocument();
+    // The rail carries the Learn sections plus Marketplace and the create entry.
+    expect(railHrefs()).toEqual([
+      "/learn/today",
+      "/learn/courses",
+      "/learn/paths",
+      "/learn/progress",
+      "/discover",
+      "/learn/courses?new=1",
+    ]);
     // Learn's sections only: authoring is an edit mode inside My Courses and My Paths, not a menu.
     expect(sectionRows()).toEqual([
       ["Today", "/learn/today"],
@@ -91,6 +102,7 @@ describe("MyTutorOS product shell — one shell, three destinations", () => {
     await renderShell();
     expect(screen.queryByText("Teaching")).toBeNull();
     expect(sectionRows().map(([label]) => label)).toEqual(["Today", "My Courses", "My Paths", "Progress"]);
+    expect(railHrefs()).not.toContain("/learn/courses?new=1");
   });
 
   it("keeps the operator entry in the Account menu, only for an operator", async () => {
@@ -99,7 +111,8 @@ describe("MyTutorOS product shell — one shell, three destinations", () => {
     await renderShell();
     const account = screen.getByRole("button", { name: "Account" });
     expect(account).toHaveAttribute("aria-current", "page");
-    expect(tabRows().map(([label]) => label)).toEqual(["Learn", "Marketplace"]);
+    expect(railHrefs()).toContain("/learn/today");
+    expect(railHrefs()).toContain("/discover");
     fireEvent.click(account);
     expect(await screen.findByRole("link", { name: "Operate" })).toHaveAttribute("href", "/operator");
   });
@@ -107,7 +120,10 @@ describe("MyTutorOS product shell — one shell, three destinations", () => {
   it("renders no Companion row, even when the agent is available", async () => {
     currentContext = uiContext({ agentAvailable: true });
     await renderShell();
-    expect([...tabRows(), ...sectionRows()].map(([, href]) => href)).not.toContain("/companion");
+    const hrefs = sectionNavs().flatMap(nav =>
+      within(nav).getAllByRole("link").map(link => link.getAttribute("href")),
+    );
+    expect(hrefs).not.toContain("/companion");
   });
   it("fails closed when the context cannot be read: error with retry, no nav", async () => {
     contextStatus = 503;

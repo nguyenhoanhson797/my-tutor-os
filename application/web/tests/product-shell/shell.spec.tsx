@@ -89,7 +89,7 @@ describe("ProductAppShell", () => {
   it("renders the page inside the shell for a signed-in learner", async () => {
     renderShell();
     expect(await screen.findByText("Page content")).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "Product navigation" })).toBeInTheDocument();
+    expect(screen.getAllByRole("navigation", { name: "Section navigation" }).length).toBeGreaterThan(0);
   });
 
   it("opens the notification list from the Account menu and links to all notifications", async () => {
@@ -198,7 +198,8 @@ describe("ProductAppShell", () => {
 
     it("gives a compiled creator no Teaching group: authoring is an edit mode, not a menu", async () => {
       renderShell();
-      expect(await screen.findByRole("link", { name: "My Courses" })).toBeInTheDocument();
+      // The icon rail and the touch section row both carry the compiled sections.
+      expect((await screen.findAllByRole("link", { name: "My Courses" })).length).toBeGreaterThan(0);
       expect(screen.queryByText("Teaching")).toBeNull();
       expect(screen.queryByRole("link", { name: "Studio" })).toBeNull();
       expect(screen.queryByRole("link", { name: "Path Builder" })).toBeNull();

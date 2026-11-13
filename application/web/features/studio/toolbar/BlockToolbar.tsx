@@ -153,6 +153,7 @@ export function BlockToolbar({ formatOnly = false }: { formatOnly?: boolean }) {
           aria-label={t("Bold")}
           disabled={!target}
           icon={<Bold className="h-4 w-4" aria-hidden="true" />}
+          onMouseDown={event => event.preventDefault()}
           onClick={() => target?.bold()}
         />
       </Tooltip>
@@ -162,6 +163,7 @@ export function BlockToolbar({ formatOnly = false }: { formatOnly?: boolean }) {
           aria-label={t("Italic")}
           disabled={!target}
           icon={<Italic className="h-4 w-4" aria-hidden="true" />}
+          onMouseDown={event => event.preventDefault()}
           onClick={() => target?.italic()}
         />
       </Tooltip>
@@ -171,6 +173,7 @@ export function BlockToolbar({ formatOnly = false }: { formatOnly?: boolean }) {
           aria-label={t("Underline")}
           disabled={!target}
           icon={<Underline className="h-4 w-4" aria-hidden="true" />}
+          onMouseDown={event => event.preventDefault()}
           onClick={() => target?.underline()}
         />
       </Tooltip>
@@ -180,6 +183,7 @@ export function BlockToolbar({ formatOnly = false }: { formatOnly?: boolean }) {
           aria-label={t("Strikethrough")}
           disabled={!target}
           icon={<Strikethrough className="h-4 w-4" aria-hidden="true" />}
+          onMouseDown={event => event.preventDefault()}
           onClick={() => target?.strike()}
         />
       </Tooltip>
@@ -189,6 +193,7 @@ export function BlockToolbar({ formatOnly = false }: { formatOnly?: boolean }) {
           aria-label={t("Inline code")}
           disabled={!target}
           icon={<Code2 className="h-4 w-4" aria-hidden="true" />}
+          onMouseDown={event => event.preventDefault()}
           onClick={() => target?.code()}
         />
       </Tooltip>
@@ -198,6 +203,7 @@ export function BlockToolbar({ formatOnly = false }: { formatOnly?: boolean }) {
           aria-label={t("Bullet list")}
           disabled={!target}
           icon={<List className="h-4 w-4" aria-hidden="true" />}
+          onMouseDown={event => event.preventDefault()}
           onClick={() => target?.bulletList()}
         />
       </Tooltip>
@@ -207,6 +213,7 @@ export function BlockToolbar({ formatOnly = false }: { formatOnly?: boolean }) {
           aria-label={t("Numbered list")}
           disabled={!target}
           icon={<ListOrdered className="h-4 w-4" aria-hidden="true" />}
+          onMouseDown={event => event.preventDefault()}
           onClick={() => target?.numberedList()}
         />
       </Tooltip>
@@ -216,6 +223,7 @@ export function BlockToolbar({ formatOnly = false }: { formatOnly?: boolean }) {
           aria-label={t("Link")}
           disabled={!target}
           icon={<Link2 className="h-4 w-4" aria-hidden="true" />}
+          onMouseDown={event => event.preventDefault()}
           onClick={() => {
             setLinkUrl("");
             setLinkOpen(true);

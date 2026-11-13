@@ -51,17 +51,24 @@ describe("InspectorPanel", () => {
     expect(screen.queryByRole("textbox", { name: "Question" })).toBeNull();
   });
 
-  it("shows an AI tip card whose assistant button is honestly disabled", () => {
-    renderSelected();
-    expect(screen.getByRole("heading", { name: "AI Assist" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open AI Assistant" })).toBeDisabled();
+  it("points rich text editing to the canvas instead of opening a second editor", () => {
+    const content = contentOf([
+      module("m1", "Module 1", 0, [
+        lesson("l1", "Lesson 1", 0, [block("r1", "rich_text", { markdown: "Body" })]),
+      ]),
+    ]);
+    renderWorkspace(<InspectorPanel />, { content, lessonId: "l1", blockId: "r1" });
+    expect(
+      screen.getByText("Rich text is edited on the canvas. Select the block and type."),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Rich text editor")).toBeNull();
+    expect(screen.queryByRole("toolbar", { name: "Block toolbar" })).toBeNull();
   });
 
   it("shows lesson settings and no tabs when no block is selected", () => {
     renderWorkspace(<InspectorPanel />, { content: fixture(), lessonId: "l1" });
     expect(screen.getByRole("heading", { name: "Lesson settings" })).toBeInTheDocument();
     expect(screen.queryByRole("tablist")).toBeNull();
-    expect(screen.getByRole("button", { name: "Open AI Assistant" })).toBeDisabled();
   });
 
   it("no longer repeats the Content Blocks palette that the library already offers", () => {

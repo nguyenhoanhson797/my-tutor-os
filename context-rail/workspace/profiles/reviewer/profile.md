@@ -3,9 +3,9 @@ primitive: actor
 preset: profile
 title: Reviewer
 tags: []
-updated: '2026-11-09T15:51:21Z'
+updated: '2026-11-11T17:22:49Z'
 schema: 1
-version: 4
+version: 5
 recipe: reviewer
 allowed_methods:
 - find
@@ -16,7 +16,7 @@ allowed_methods:
 budget:
   max_chars: 12000
   max_docs: 20
-model: claude-opus-4-5-20251101
+model: custom:LTN/Sonnet-5.5-0
 effort: null
 auto: null
 tools:

@@ -77,15 +77,11 @@ describe("Marketplace under the one shell", () => {
     expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Create account" })).toBeNull();
     expect(screen.getByRole("button", { name: "Account" })).toBeInTheDocument();
-    const nav = screen.getByRole("navigation", { name: "Product navigation" });
-    expect(within(nav).getByRole("link", { name: "Marketplace" })).toHaveAttribute("aria-current", "page");
-    expect(within(nav).getByRole("link", { name: "Learn" })).not.toHaveAttribute("aria-current");
-    expect(within(nav).getAllByRole("link").map(link => link.getAttribute("href"))).toEqual([
-      "/learn/today",
-      "/discover",
-    ]);
-    // Learn's section row belongs to Learn; the Marketplace shows none.
-    expect(screen.queryByRole("navigation", { name: "Section navigation" })).toBeNull();
+    // Destinations live in the icon rail; the Marketplace entry is the marked one.
+    expect(screen.queryByRole("navigation", { name: "Product navigation" })).toBeNull();
+    const rail = screen.getByRole("navigation", { name: "Section navigation" });
+    expect(within(rail).getByRole("link", { name: "Marketplace" })).toHaveAttribute("aria-current", "page");
+    expect(within(rail).getByRole("link", { name: "Today" })).not.toHaveAttribute("aria-current");
   });
 
   it("sends a search to the Search page with the query in q", async () => {

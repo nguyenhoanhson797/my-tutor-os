@@ -412,6 +412,10 @@ class SDKGateway:
             cached = self._probe_cache
             if cached and now - cached[0] < PROBE_TTL_SECONDS:
                 return None if cached[1] else "probe_failed"
+            # A refresh is about to start. Holding the last good answer during it keeps
+            # a healthy agent from reporting "unavailable" on every TTL expiry; only a
+            # start with no previous success is genuinely still pending.
+            last_known_good = bool(cached and cached[1])
             if not self._probe_running:
                 # Circuit breaker: a blocked call still holds a probe thread or an
                 # executor worker. Start nothing new and fail closed until it exits.
@@ -444,7 +448,7 @@ class SDKGateway:
                 cached = self._probe_cache
                 if cached and self._clock() - cached[0] < PROBE_TTL_SECONDS:
                     return None if cached[1] else "probe_failed"
-        return "probe_pending"
+        return None if last_known_good else "probe_pending"
 
     def _finish_probe(self, generation, ok):
         with self._probe_lock:

@@ -5,8 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
 import { usePlatformSession } from "@/features/platform/identity/SessionProvider";
-import { Button, Skeleton, InlineAlert } from "@/shared/ui";
-import { Bubble } from "@/shared/ui/x";
+import { Button, Skeleton } from "@/shared/ui";
 
 import {
   fetchConversation,
@@ -14,13 +13,12 @@ import {
   fetchLearningProfile,
   settle,
 } from "./api";
-import { bubbleRoles } from "./bubbleRoles";
 import { buildContinueModel } from "./dashboard-model";
 import { Greeting } from "./Greeting";
-import { HomeCards } from "./HomeCards";
 import { HomeComposer, type HomeSenderRef } from "./HomeComposer";
 import { HomeHistory } from "./HomeHistory";
-import { homeChipClass, QuickActions } from "./QuickActions";
+import { HomeBriefing } from "./home/HomeBriefing";
+import { HomeStage } from "./home/HomeStage";
 import {
   newConversationId,
   pickTodayConversation,
@@ -42,18 +40,9 @@ interface ActiveThread {
 }
 
 /**
- * With a thread open, the page fills the viewport below the shell chrome (the top bar and,
- * on Learn, the section row; the AppShell sets --layout-chrome-height) and only the thread
- * flexes. The 2rem / 2 * --pad-page is the AppShell content padding (p-4 / md:p-page, top and bottom).
- */
-const FILL_PAGE =
-  "h-agent-home-viewport md:h-[calc(100dvh-var(--layout-chrome-height)-var(--pad-page)*2)] min-h-0";
-
-/**
- * The learner's home: an agent conversation, with today's thread resumed when
- * there is one. Before the first turn the home shows the greeting, the
- * composer and the cards; once a turn exists it shows the thread and the
- * quick actions.
+ * The learner's home: the cold open is the agent's briefing timeline inside
+ * the chat stage, the first turn morphs it into a thread with a context pill
+ * and a docked Today rail, and today's thread resumes when there is one.
  */
 export function AgentHomePage() {
   const { t } = useTranslation();
@@ -71,6 +60,9 @@ export function AgentHomePage() {
   // replaced, so the learner can neither send nor start another thread meanwhile.
   const [switching, setSwitching] = useState(false);
   const [draft, setDraft] = useState(() => search.get("prompt") ?? "");
+  // The briefing stays open until the first turn; "Open full briefing" returns
+  // to it without deleting the thread, and sending morphs back to the chat.
+  const [briefingOpen, setBriefingOpen] = useState(true);
   // Each thread load takes a number; only the latest one may apply its result.
   const threadLoads = useRef(0);
   const composerRef = useRef<HomeSenderRef | null>(null);
@@ -155,6 +147,15 @@ export function AgentHomePage() {
     wasBusy.current = busy;
   }, [busy, refreshHistory]);
 
+  // The first turn morphs the briefing into the chat face. Opening the briefing
+  // again later does not re-trigger this: only the false → true edge morphs.
+  const hasThread = messages.length > 0;
+  const hadThread = useRef(false);
+  useEffect(() => {
+    if (hasThread && !hadThread.current) setBriefingOpen(false);
+    hadThread.current = hasThread;
+  }, [hasThread]);
+
   function openConversation(id: string) {
     setHistoryOpen(false);
     if (thread?.id === id) return;
@@ -166,23 +167,24 @@ export function AgentHomePage() {
     threadLoads.current += 1;
     setSwitching(false);
     focusNewThread.current = true;
+    setBriefingOpen(true);
     setThread({ id: newConversationId() });
   }
 
   function sendFromComposer(message: string) {
     if (busy || switching || !message.trim()) return;
     setDraft("");
+    setBriefingOpen(false);
     void chat.send(message);
   }
 
   function sendPrompt(prompt: string) {
     if (busy || switching) return;
+    setBriefingOpen(false);
     void chat.send(prompt);
   }
 
   const name = session?.user?.display_name;
-  const currentDays =
-    dashboard.streak.status === "ready" ? dashboard.streak.data.current_days : undefined;
   const enrollments =
     dashboard.enrollments.status === "ready" ? dashboard.enrollments.data : null;
   const continueModel = enrollments ? buildContinueModel(enrollments, dashboard.courses) : null;
@@ -227,113 +229,137 @@ export function AgentHomePage() {
     />
   );
 
-  const hasThread = messages.length > 0;
   const fillsViewport = hasThread && dashboard.agentAvailable !== false;
   const showFlow = !hasThread && canOnboard && (flowOpen || autoStart);
   const showStarter = !hasThread && canOnboard && !showFlow;
+  const starter = showStarter ? <StarterCard onStart={() => setFlowOpen(true)} /> : null;
+
+  // One coalesced banner for the whole dashboard: any failed panel offers one
+  // retry that reloads everything, instead of an error line inside each card.
+  const dashboardFailed = [
+    dashboard.streak,
+    dashboard.plan,
+    dashboard.enrollments,
+    dashboard.mastery,
+    dashboard.goals,
+    dashboard.recommendations,
+  ].some(panel => panel.status === "error");
+  const banner = dashboardFailed ? (
+    <div className="mx-auto w-full max-w-[var(--layout-content-narrow)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-border bg-warning-surface p-3 text-sm text-warning-foreground">
+        <span>{t("Some of today's data could not be loaded.")}</span>
+        <Button variant="secondary" size="sm" onClick={dashboard.refresh}>
+          {t("Retry")}
+        </Button>
+      </div>
+    </div>
+  ) : null;
+
+  const header =
+    history.length > 0 || hasThread ? (
+      <div className="flex shrink-0 justify-end gap-2">
+        {history.length > 0 ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            // Opening a thread replaces the one on screen, which would drop an in-flight reply.
+            disabled={busy || switching}
+            onClick={() => setHistoryOpen(true)}
+          >
+            {t("History")}
+          </Button>
+        ) : null}
+        {hasThread ? (
+          // A new chat would replace a stored thread that is still loading, so it waits.
+          <Button variant="secondary" size="sm" disabled={switching} onClick={startNewChat}>
+            {t("New chat")}
+          </Button>
+        ) : null}
+      </div>
+    ) : null;
+
+  const historyDialog = (
+    <HomeHistory
+      open={historyOpen}
+      items={history}
+      activeId={thread.id}
+      onOpen={openConversation}
+      onClose={() => setHistoryOpen(false)}
+    />
+  );
+
+  if (showFlow) {
+    return (
+      <div className="mx-auto flex w-full max-w-[var(--layout-content-narrow)] flex-col gap-5">
+        <div ref={greetingRef} tabIndex={-1}>
+          <Greeting
+            name={name}
+            currentDays={dashboard.streak.status === "ready" ? dashboard.streak.data.current_days : undefined}
+            zone={dashboard.zone}
+          />
+        </div>
+        <OnboardingFlow
+          personalization={onboarding.personalization}
+          autoFocus={flowOpen}
+          onFinish={async input => {
+            await onboarding.finish(input);
+            setFlowOpen(false);
+          }}
+          onSkip={async () => {
+            await onboarding.skip();
+            setFlowOpen(false);
+          }}
+        />
+        {historyDialog}
+      </div>
+    );
+  }
+
+  if (!hasThread || briefingOpen) {
+    return (
+      <div className="flex flex-col gap-5">
+        {banner}
+        <HomeBriefing
+          dashboard={dashboard}
+          name={name}
+          continueModel={continueModel}
+          prompts={prompts}
+          switching={switching}
+          onSendPrompt={sendPrompt}
+          composer={composer}
+          greetingRef={greetingRef}
+          starter={starter}
+          header={header}
+          backToChat={
+            hasThread ? (
+              <div className="flex justify-center">
+                <Button variant="secondary" size="sm" onClick={() => setBriefingOpen(false)}>
+                  {t("Back to conversation")}
+                </Button>
+              </div>
+            ) : null
+          }
+        />
+        {historyDialog}
+      </div>
+    );
+  }
 
   return (
-    <div
-      className={`mx-auto flex w-full max-w-[var(--layout-content-narrow)] flex-col gap-5${fillsViewport ? ` ${FILL_PAGE}` : ""}`}
-    >
-      {history.length > 0 || hasThread ? (
-        <div className="flex shrink-0 justify-end gap-2">
-          {history.length > 0 ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              // Opening a thread replaces the one on screen, which would drop an in-flight reply.
-              disabled={busy || switching}
-              onClick={() => setHistoryOpen(true)}
-            >
-              {t("History")}
-            </Button>
-          ) : null}
-          {hasThread ? (
-            // A new chat would replace a stored thread that is still loading, so it waits.
-            <Button variant="secondary" size="sm" disabled={switching} onClick={startNewChat}>
-              {t("New chat")}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-
-      {hasThread ? (
-        <>
-          <section
-            aria-label={t("Conversation")}
-            // min-h-48 is the floor: below it the page overflows and the shell's main scrolls.
-            className={fillsViewport ? "min-h-48 flex-1" : undefined}
-          >
-            <Bubble.List
-              className="h-full"
-              role={bubbleRoles}
-              items={messages.map(message => ({
-                key: message.key,
-                role: message.role,
-                content: message.content,
-              }))}
-            />
-          </section>
-          {error ? (
-            <InlineAlert appearance="plain" tone="danger" className="shrink-0">
-              {error}
-            </InlineAlert>
-          ) : null}
-          <QuickActions continueHref={continueHref} />
-          <div className="shrink-0">{composer}</div>
-        </>
-      ) : showFlow ? (
-        <>
-          <div ref={greetingRef} tabIndex={-1}>
-            <Greeting name={name} currentDays={currentDays} zone={dashboard.zone} />
-          </div>
-          <OnboardingFlow
-            personalization={onboarding.personalization}
-            autoFocus={flowOpen}
-            onFinish={async input => {
-              await onboarding.finish(input);
-              setFlowOpen(false);
-            }}
-            onSkip={async () => {
-              await onboarding.skip();
-              setFlowOpen(false);
-            }}
-          />
-        </>
-      ) : (
-        <>
-          <div ref={greetingRef} tabIndex={-1}>
-            <Greeting name={name} currentDays={currentDays} zone={dashboard.zone} />
-          </div>
-          {composer}
-          {dashboard.agentAvailable === true ? (
-            <div className="flex flex-wrap gap-2">
-              {prompts.map(prompt => (
-                <button
-                  key={prompt}
-                  type="button"
-                  disabled={switching}
-                  onClick={() => sendPrompt(prompt)}
-                  className={homeChipClass}
-                >
-                  {prompt}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          {showStarter ? <StarterCard onStart={() => setFlowOpen(true)} /> : null}
-          <HomeCards dashboard={dashboard} />
-        </>
-      )}
-
-      <HomeHistory
-        open={historyOpen}
-        items={history}
-        activeId={thread.id}
-        onOpen={openConversation}
-        onClose={() => setHistoryOpen(false)}
+    <div className="flex flex-col gap-5">
+      {banner}
+      <HomeStage
+        dashboard={dashboard}
+        continueModel={continueModel}
+        messages={messages}
+        error={error}
+        continueHref={continueHref}
+        composer={composer}
+        header={header}
+        onOpenBriefing={() => setBriefingOpen(true)}
+        fillsViewport={fillsViewport}
       />
+      {historyDialog}
     </div>
   );
 }

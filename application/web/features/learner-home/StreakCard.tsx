@@ -7,7 +7,14 @@ import { weekdayLabel } from "./time";
 import type { PanelState, StreakView } from "./types";
 import { HomePanel, PanelError, PanelLoading } from "./panel";
 
-export function StreakCard({ state }: { state: PanelState<StreakView> }) {
+export function StreakCard({
+  state,
+  quiet = false,
+}: {
+  state: PanelState<StreakView>;
+  /** The agentic home coalesces panel errors into one page banner. */
+  quiet?: boolean;
+}) {
   const { t, i18n } = useTranslation();
   return (
     <HomePanel
@@ -17,7 +24,7 @@ export function StreakCard({ state }: { state: PanelState<StreakView> }) {
       className="self-start"
     >
       {state.status === "loading" ? <PanelLoading /> : null}
-      {state.status === "error" ? (
+      {state.status === "error" && !quiet ? (
         <PanelError message={t("Your streak could not be loaded.")} />
       ) : null}
       {state.status === "ready" ? (

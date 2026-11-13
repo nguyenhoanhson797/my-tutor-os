@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, MessageCircle, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, MessageCircle } from "lucide-react";
 import { Button, Skeleton } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
 
-import { PageContainer, ProgressBar, buttonClass, InlineAlert } from "@/shared/ui";
+import { PageContainer, ProgressBar, buttonClass, InlineAlert, SegmentedControl } from "@/shared/ui";
 import { BlockView } from "@/shared/blocks/BlockView";
 
 import { LessonPractice } from "./LessonPractice";
@@ -139,16 +139,24 @@ export function LessonLayout({ onSwitchMode }: { onSwitchMode?: () => void }) {
         </Link>
         <div className="flex items-center gap-2">
           {onSwitchMode ? (
-            <Button icon={<Sparkles size={16} />} onClick={onSwitchMode} aria-label={t("Tutor view")}>
-              {t("Tutor view")}
-            </Button>
+            <SegmentedControl<"lesson" | "tutor">
+              label={t("Lesson view")}
+              value="lesson"
+              onChange={next => {
+                if (next === "tutor") onSwitchMode();
+              }}
+              options={[
+                { value: "lesson", label: t("Read") },
+                { value: "tutor", label: t("Guided") },
+              ]}
+            />
           ) : null}
           <Button
             icon={<MessageCircle size={16} />}
             onClick={() => setTutorOpen(true)}
-            aria-label={t("Open AI Companion")}
+            aria-label={t("Ask Tutor")}
           >
-            {t("AI Companion")}
+            {t("Ask Tutor")}
           </Button>
         </div>
       </div>

@@ -40,6 +40,8 @@ const PRODUCT_PAGE_ROOTS = new Set([
   "notifications",
   "account",
   "workspaces",
+  // Settings renders inside the product shell (app/(settings)/layout.tsx).
+  "settings",
   "studio",
   "operator",
   "signin",

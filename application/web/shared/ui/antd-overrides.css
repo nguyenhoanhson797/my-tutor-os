@@ -257,3 +257,17 @@
 .ant-badge-count {
   color: var(--color-danger-foreground);
 }
+
+/* ---- Home composer: one panel box (mockup S1). The Sender inside keeps no chrome
+   of its own, so the wrapper is the single rounded panel; focus paints the brand
+   edge and the soft halo on the wrapper, not on a box-in-box. ---- */
+.dt-composer .ant-sender {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: var(--shadow-none);
+}
+.dt-composer:focus-within {
+  border-color: var(--color-brand);
+  box-shadow: var(--shadow-focus);
+}

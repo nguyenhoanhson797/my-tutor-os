@@ -1,0 +1,18 @@
+{
+  "id": "01M75T4Y8R48BS86C6Z7KHQ49Y",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "status.changed",
+  "at": "2026-11-11T17:23:05Z",
+  "actor": "cto",
+  "about": [
+    "add-the-langgraph-agent-engine"
+  ],
+  "data": {
+    "from": "blocked",
+    "to": "doing",
+    "resolution": null,
+    "workflow": "default"
+  },
+  "digest": "7bbf88c36c386bc7796c21c754032efedb7947f619205eb27ade2a9977d385de"
+}

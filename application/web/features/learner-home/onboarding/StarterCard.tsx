@@ -12,8 +12,8 @@ import { Button, Card } from "@/shared/ui";
 export function StarterCard({ onStart }: { onStart: () => void }) {
   const { t } = useTranslation();
   return (
-    <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex min-w-0 items-start gap-3">
+    <Card className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 items-start gap-2">
         <Sparkles
           aria-hidden="true"
           size={20}

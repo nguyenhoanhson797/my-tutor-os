@@ -28,14 +28,14 @@ export function HomeCards({ dashboard }: { dashboard: HomeDashboard }) {
 
   if (firstRun) {
     return (
-      <section className="mt-section max-w-2xl rounded-card border border-border bg-card p-card-lg shadow-card">
+      <section className="mt-4 max-w-2xl rounded-card border border-border bg-card p-4 shadow-card">
         <h2 className="text-lg font-strong text-foreground">{t("Start learning")}</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="mt-1 text-sm text-muted-foreground">
           {t(
             "Pick a course that matches your goal, or set a goal and let the planner build the schedule.",
           )}
         </p>
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap gap-2">
           <Link
             href="/discover"
             className={buttonClass({ variant: "primary" })}

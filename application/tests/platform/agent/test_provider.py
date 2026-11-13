@@ -179,7 +179,12 @@ def test_status_available_with_valid_env(monkeypatch):
     assert client.get("/api/v1/agent/status").json()["available"] is True
     assert spawner.pending == [], "probe result is cached for 60 seconds"
     clock.now += 2
-    assert client.get("/api/v1/agent/status").json()["reason"] == "probe_pending"
+    # An expired cache starts a refresh but keeps serving the last good answer.
+    # Reporting "pending" here made a healthy agent flip to unavailable for a few
+    # seconds on every TTL expiry, which the composer rendered as the offline face.
+    body = client.get("/api/v1/agent/status").json()
+    assert body["available"] is True
+    assert body["reason"] is None
     spawner.run_all()
     assert client.get("/api/v1/agent/status").json()["available"] is True
     assert len(seen) == 2, "probe is repeated after the cache expires"

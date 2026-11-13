@@ -11,11 +11,11 @@ import type { ListingView } from "./types";
 
 /**
  * Below `sm` a card takes the full width, so 390 px is one column and 900 px
- * is two. The rail only appears at 1400 px, where four columns still leave each
- * card wider than 190 px.
+ * is two. With the filters and the rail open at 1400 px, three columns keep
+ * each card readable; the fourth only arrives at 3xl, where there is room.
  */
 export const COURSE_GRID_COLUMNS =
-  "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 market:grid-cols-4";
+  "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 market:grid-cols-3 3xl:grid-cols-4";
 
 export interface CourseGridProps {
   items: ListingView[];

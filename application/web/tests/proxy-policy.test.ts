@@ -240,8 +240,13 @@ test("static suffixes do not exempt dynamic upstream routes", () => {
   for (const route of dynamicRoutes) {
     assert.equal(isAuthExempt(route), false, `auth gate: ${route}`);
   }
-  for (const route of ["/settings/z.css", "/settings/z.json", "/chat/z.js", "/knowledge-bases/z.png"]) {
+  // Settings is a product root now, so its dynamic routes pass the product
+  // gate (Next 404s unknown ones) but still require auth, like /learn/x.svg.
+  for (const route of ["/chat/z.js", "/knowledge-bases/z.png"]) {
     assert.equal(isProductOnlyAllowed(route), false, `product-only: ${route}`);
+  }
+  for (const route of ["/settings/z.css", "/settings/z.json"]) {
+    assert.equal(isProductOnlyAllowed(route), true, `product-only: ${route}`);
   }
 });
 
@@ -263,7 +268,7 @@ test("each product root from the plan is allowed in product-only mode", () => {
   const roots = [
     "learn", "discover", "courses", "learning-path", "planner", "progress",
     "notifications", "account", "workspaces", "studio", "operator", "signin", "signup",
-    "verify-email", "recover", "invites",
+    "verify-email", "recover", "invites", "settings",
   ];
   for (const root of roots) {
     assert.equal(isProductOnlyAllowed(`/${root}`), true, `product-only: /${root}`);

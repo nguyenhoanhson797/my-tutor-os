@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import type { AppLanguage } from "@/i18n/languages";
 
+import { IconRail } from "./IconRail";
 import type { ShellNav } from "./nav";
 import { hasSubNav, SubNav } from "./SubNav";
 import { TopNav } from "./TopNav";
@@ -36,10 +37,10 @@ const CHROME_WITH_SECTION_ROW =
 const CHROME_TOP_BAR_ONLY = "[--layout-chrome-height:var(--layout-topbar-height)]";
 
 /**
- * The one product shell: a top bar with Learn, Marketplace and Account, Learn's
- * section menu (a left column on large screens, a row below), and one scrolling
- * main region. Pages own their content grid, including an optional right rail,
- * so the shell stays layout-neutral.
+ * The one product shell: a top bar with search and Account, Learn's icon rail
+ * (a section row below `lg`), and one scrolling main region. Pages own their
+ * content grid, including an optional right rail, so the shell stays
+ * layout-neutral.
  */
 export function AppShell({
   userName,
@@ -55,11 +56,14 @@ export function AppShell({
 }: AppShellProps) {
   const { t } = useTranslation();
   const subNav = !ownHeader && hasSubNav(nav);
+  // The icon rail is vertical, so it adds no chrome height; below lg the
+  // section row still renders and counts towards the chrome.
+  const iconRail = nav.learn.length > 0 && !ownHeader;
 
   return (
     <div
       className={`flex h-dvh flex-col overflow-hidden bg-canvas bg-page-pattern bg-pattern ${
-        subNav ? CHROME_WITH_SECTION_ROW : CHROME_TOP_BAR_ONLY
+        subNav || iconRail ? CHROME_WITH_SECTION_ROW : CHROME_TOP_BAR_ONLY
       }`}
     >
       <a
@@ -78,7 +82,14 @@ export function AppShell({
         onLanguageChange={onLanguageChange}
       />
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        {subNav ? <SubNav nav={nav} /> : null}
+        {iconRail ? (
+          <>
+            <IconRail nav={nav} />
+            <div className="lg:hidden">{subNav ? <SubNav nav={nav} /> : null}</div>
+          </>
+        ) : subNav ? (
+          <SubNav nav={nav} />
+        ) : null}
         <main id="platform-main" tabIndex={-1} className="min-h-0 min-w-0 flex-1 overflow-y-auto">
           {fullBleed ? (
             <div className="flex h-full min-h-0 flex-col overflow-hidden">{children}</div>

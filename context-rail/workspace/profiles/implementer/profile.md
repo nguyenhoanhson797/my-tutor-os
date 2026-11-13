@@ -3,9 +3,9 @@ primitive: actor
 preset: profile
 title: Implementer
 tags: []
-updated: '2026-11-09T15:51:21Z'
+updated: '2026-11-11T17:28:23Z'
 schema: 1
-version: 4
+version: 6
 recipe: implementer
 allowed_methods:
 - do
@@ -17,7 +17,7 @@ allowed_methods:
 budget:
   max_chars: 12000
   max_docs: 20
-model: gpt-5.3-codex
+model: custom:LTN/Haiku-5.5-0
 effort: null
 auto: medium
 tools:
@@ -33,10 +33,10 @@ skills:
 - workspace/skills/change-discipline.md
 - workspace/skills/evidence-reporting.md
 budgets:
-  attempts: 2
+  attempts: 4
+  credits: null
   seconds: 3600
   tokens: null
-  credits: null
 ---
 # Implementer
 

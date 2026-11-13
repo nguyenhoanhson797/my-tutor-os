@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { platformFetch } from "@/shared/api/platform";
 import { LessonExperience, type LessonMode } from "@/features/tutor/LessonExperience";
+import { AppShellProvider } from "@/context/AppShellContext";
 
 import { createBackend, type BackendOptions, type Init } from "./fixtures";
 
@@ -25,6 +26,7 @@ vi.mock("@/shared/api/platform", async () => {
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
   window.history.replaceState(null, "", "/");
 });
 
@@ -38,19 +40,34 @@ function mount(
     const next = () => backend.respond(path, init);
     return (wrap ? wrap(path, init, next) : next()) as never;
   });
-  render(<LessonExperience enrollmentId="e1" lessonId="l1" initialMode={initialMode} />);
+  render(
+    <AppShellProvider>
+      <LessonExperience enrollmentId="e1" lessonId="l1" initialMode={initialMode} />
+    </AppShellProvider>,
+  );
   return backend;
 }
 
+/** A server that stores no view choice at all, so the Guided default applies. */
+const noSavedView = async (path: string, _init: Init | undefined, next: () => Promise<unknown>) =>
+  path === "/lesson-settings" ? {} : next();
+
 const tutorIsOpen = () => screen.queryByRole("log");
-const lessonIsOpen = () => screen.queryByRole("button", { name: "Tutor view" });
+const lessonIsOpen = () => screen.queryByRole("button", { name: "Mark lesson read" });
 
 describe("which view opens", () => {
-  it("opens the lesson page when the learner has not chosen", async () => {
+  it("opens the lesson page when the saved choice is the lesson", async () => {
     mount({ view: "lesson" });
 
-    expect(await screen.findByRole("button", { name: "Tutor view" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Mark lesson read" })).toBeInTheDocument();
     expect(tutorIsOpen()).not.toBeInTheDocument();
+  });
+
+  it("opens the guided face when nothing is saved", async () => {
+    mount({}, undefined, noSavedView);
+
+    expect(await screen.findByRole("log")).toBeInTheDocument();
+    expect(lessonIsOpen()).not.toBeInTheDocument();
   });
 
   it("opens the tutor when the saved choice is the tutor", async () => {
@@ -63,7 +80,7 @@ describe("which view opens", () => {
   it("lets ?mode=lesson beat a saved tutor choice without saving anything", async () => {
     const backend = mount({ view: "tutor" }, "lesson");
 
-    expect(await screen.findByRole("button", { name: "Tutor view" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Mark lesson read" })).toBeInTheDocument();
     expect(tutorIsOpen()).not.toBeInTheDocument();
     await waitFor(() => expect(backend.callsTo("/lesson-settings", "GET")).toHaveLength(1));
     expect(backend.callsTo("/lesson-settings", "PUT")).toHaveLength(0);
@@ -79,7 +96,7 @@ describe("which view opens", () => {
   it("saves the choice when the learner switches in the page, and keeps the URL in step", async () => {
     const backend = mount({ view: "lesson" });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Tutor view" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Guided" }));
 
     expect(await screen.findByRole("log")).toBeInTheDocument();
     await waitFor(() =>
@@ -89,8 +106,8 @@ describe("which view opens", () => {
     );
     expect(window.location.search).toContain("mode=tutor");
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Lesson view" })[0]);
-    expect(await screen.findByRole("button", { name: "Tutor view" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Read" }));
+    expect(await screen.findByRole("button", { name: "Mark lesson read" })).toBeInTheDocument();
     await waitFor(() => expect(backend.state.view).toBe("lesson"));
     expect(window.location.search).toContain("mode=lesson");
   });
@@ -113,10 +130,10 @@ describe("which view opens", () => {
     expect(await screen.findByRole("log")).toBeInTheDocument();
   });
 
-  it("opens the lesson page when the saved choice cannot be read", async () => {
+  it("opens the Guided default when the saved choice cannot be read", async () => {
     mount({ settingsFail: true });
 
-    expect(await screen.findByRole("button", { name: "Tutor view" })).toBeInTheDocument();
-    expect(tutorIsOpen()).not.toBeInTheDocument();
+    expect(await screen.findByRole("log")).toBeInTheDocument();
+    expect(lessonIsOpen()).not.toBeInTheDocument();
   });
 });
