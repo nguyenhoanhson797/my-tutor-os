@@ -74,7 +74,7 @@ active during rotation. Lifetime at most 300 s from `iat`; `jti` required; `iat`
 | Direction | `iss` | `sub` | `aud` | `scope` | Accepted on |
 |---|---|---|---|---|---|
 | BE to Agent | `mytutoros-api` | `svc:api` | `mytutoros-agent` | `agent:internal` | Agent `/agent/internal/*` (assumption, see section 8) |
-| Agent to BE | `mytutoros-agent` | `svc:agent` | `mytutoros-api` | contains `api:internal` | `/api/v1/internal/*` and `POST /api/v1/auth/delegations` only |
+| Agent to BE | `mytutoros-agent` | `svc:agent` | `mytutoros-api` | contains `api:internal` | `/api/v1/internal/*`, `POST /api/v1/auth/delegations`, and BE `/mcp` (`initialize` + `tools/list` pin/readiness check only; refused on `tools/call`) |
 
 BE checks Agent-to-BE tokens against `agent_public_keys` (kid to PEM; each key must be RSA of at least
 2048 bits or BE refuses to start). Header `alg` must be RS256 and the `kid` known before any signature

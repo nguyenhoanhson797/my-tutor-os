@@ -111,7 +111,7 @@ Existing 01 codes reused verbatim: `unauthenticated` (401), `forbidden` (403), `
 | Method and path | Auth | Request / Params | Success | Errors |
 |---|---|---|---|---|
 | `GET /agent/health` | public | none | 200 `{"status":"ok"}` | 503 maintenance |
-| `GET /agent/ready` | public | none | 200 `{"status":"ready","checks":{"postgres":"ok","redis":"ok","qdrant":"ok","be_mcp":"ok"}}` | 503 with per-check `ok \| failed` |
+| `GET /agent/ready` | public | none | 200 `{"status":"ready","checks":{"postgres":"ok","redis":"ok","be_mcp":"ok"}}` (`"qdrant"` added in Tier 1 KB; `"not_configured"` when `QDRANT_URL` is unset in non-KB tiers) | 503 with per-check `ok \| failed` |
 | `GET /agent/capabilities` | user | none | 200 (schema below) | 401, 503 |
 | `POST /agent/threads` | user | `Idempotency-Key`; `{kind, mode?, scope}` (`extra=forbid`) | 201 `Thread` (or 200 on idempotent replay / existing `lesson` thread) | 401, 403, 404, 409 `idempotency_conflict`, 422 |
 | `GET /agent/threads` | user | `?kind&limit=20&cursor` | 200 `{"items":[Thread],"next_cursor":...}` | 401, 422 |
@@ -182,7 +182,7 @@ Response (`Thread`):
   "id": "8e44b1a0-3c52-4d0e-9a41-5b8e2f7c91d4",
   "kind": "builder",
   "mode": "chat",
-  "title": "New builder chat",
+  "title": "Builder chat",
   "scope": {"course_id": "2c91a6d0-7a14-4d0e-9b2a-111111111111"},
   "status": "idle",
   "pending_question": null,
@@ -458,7 +458,7 @@ Notes (flows that do **not** require a BE internal route):
 
 ## 9. MCP tool list v1 and tool pinning
 
-BE serves FastMCP Streamable HTTP at `/mcp` on the internal network only (spec 8.6). Every MCP request carries `Authorization: Bearer <user_jwt | delegated_jwt>`.
+BE serves FastMCP Streamable HTTP at `/mcp` on the internal network only (spec 8.6). Every MCP `tools/call` request carries `Authorization: Bearer <user_jwt | delegated_jwt>`. For startup tool-pin verification (`initialize` + `tools/list` only, section 9.2) and `/agent/ready` reachability probes, BE `/mcp` also accepts `Authorization: Bearer <Agent service token>` (`sub: "svc:agent"`, `scope: "api:internal"`, 01 section 1.3); a service token on `tools/call` is refused with 403 `forbidden`.
 **Rule (01 section 1.2):** For delegated tokens, MCP tools gate on the delegation's `scope` claim AND BE's `agent_abilities.tool_scope`, and NEVER treat `Actor.permissions` as a job grant. Every call resolves `(sub, wid)` from the verified token, re-runs BE domain authorization, and writes an append-only row to `audit_events`.
 **Error convention (Session 03, spec 3):** Domain/validation refusals return tool error messages as text (`isError=True` / `ToolMessage(status="error")`) so the model can recover, except auth/token failures (`401`) and rate limits (`429`) at the transport layer.
 
@@ -740,9 +740,9 @@ Public, no token (01 section 4.1 pattern; `MAINTENANCE=true` returns 503 `servic
 Checks (each with **2 s** timeout — assumption):
 - `postgres`: `SELECT 1` on Agent Postgres pool.
 - `redis`: `PING` on Redis.
-- `qdrant`: `GET /healthz` or collection info on Qdrant.
 - `be_mcp`: TCP/HTTP reachability check or cached MCP handshake status (`tool_pin` check passed at startup — assumption).
-Returns `200 {"status": "ready", "checks": {"postgres": "ok", "redis": "ok", "qdrant": "ok", "be_mcp": "ok"}}` or `503` with `"ok" | "failed"` per check (no exception detail).
+- `qdrant`: omitted in Phase P4-P5 before Tier 1 KB (or `"not_configured"` when `QDRANT_URL` is unset in non-KB tiers); `GET /healthz` or collection info on Qdrant once Tier 1 KB is enabled.
+Returns `200 {"status": "ready", "checks": {"postgres": "ok", "redis": "ok", "be_mcp": "ok"}}` (plus `"qdrant": "ok"` in Tier 1+) or `503` with `"ok" | "failed"` per check (no exception detail).
 
 ---
 
