@@ -155,7 +155,7 @@ Content type `application/problem+json`. Every response carries `X-Request-ID`; 
 | `forbidden` | 403 | `require()` permission check; delegated tool outside scope |
 | `not_found` | 404 | unknown route; switch to a workspace without an active membership; delegation for a missing or disabled ability |
 | `method_not_allowed` | 405 | Starlette 405 handler (not in the brief table; status set by handler) |
-| `conflict` | 409 | `IntegrityError` handler |
+| `conflict` | 409 | `IntegrityError` handler; two Google sign-ins racing to create the same email account (the loser gets 409 and retries) |
 | `idempotency_conflict` | 409 | reserved for later plans (`Idempotency-Key`); not emitted in Plan 1 |
 | `revision_conflict` | 412 | reserved for later plans (`If-Match`); not emitted in Plan 1 |
 | `validation_error` | 422 | request validation; password policy; invalid, expired, consumed or wrong-purpose identity token |
@@ -169,6 +169,7 @@ Content type `application/problem+json`. Every response carries `X-Request-ID`; 
 | `google_email_unverified` | 403 | Google ID token with `email_verified` false |
 | `account_link_required` | 409 | Google email matches an unverified password account; or the user is already linked to a different Google subject |
 | `invalid_state` | 400 | Google `state` cookie missing, longer than 1024 characters, bad MAC or older than 600 s; Google `error` parameter or missing `code` |
+| `http_error` | as raised | any other Starlette HTTP status that has no row above (for example 400 from a malformed request line); the status is kept and the body is still Problem Details |
 | any other code | 400 | default; add a row when a new code is introduced |
 
 ---
@@ -390,8 +391,11 @@ Assumptions in this document (not pinned by the plan or spec):
 
 Other open points:
 
-- Redis key prefix for `signin-lock:<digest>`, `mt:revoked:<jti>` and `mt:gcode:<sha256>` is
-  written as in the plan; only window counters are stated to use `mt:rl:`.
+- Redis key inventory as built (every key has a TTL): window counters and the sign-in lock live under `mt:rl:`
+  (`mt:rl:login-ip:<ip>` 900 s, `mt:rl:signup-ip:<ip>` 3600 s, `mt:rl:verify:<user_id>` 3600 s,
+  `mt:rl:recovery:<sha256>` 3600 s, `mt:rl:delegate:<user_id>` 3600 s, `mt:rl:google-ip:<ip>` 900 s,
+  `mt:rl:signin-fail:<digest>` 900 s (the failure counter), `mt:rl:signin-lock:<digest>` for `lock_delay(n)` seconds);
+  `mt:revoked:<jti>` lives until the token's `exp`; `mt:gcode:<sha256>` lives 60 s and is read with GETDEL.
 - Introspection accepts delegated tokens (R7); the Agent-side audience rule for them is section 7, item 1.
 
 ## 9. Recorded residual risks (accepted for Plan 1)
@@ -413,4 +417,8 @@ Not defects to fix in Plan 1; listed so the owner and the red-teamer see them.
 - Production startup refuses to run when Redis is unreachable, or when Redis reports a `maxmemory-policy` other than
   `noeviction`. A managed Redis that refuses `CONFIG` gets one warning, so the policy must be checked by hand then.
 - The API's credentials for the ledger bucket allow `PutObject`, `GetObject` and `ListBucket` only (section 6).
+- Production settings refuse to load with: a wildcard or non-`https://` entry in `frontend_origins`; a
+  `public_base_url` that is not `https://`; an `s3_endpoint_url` that is not `https://` (unless
+  `s3_allow_insecure_http=true`, for a MinIO on a private network); blank S3 keys; weak or missing signing keys;
+  signup challenge off.
 - uvicorn runs with `--no-access-log` in production so query strings never reach a log (R32).
