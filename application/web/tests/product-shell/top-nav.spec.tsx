@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SubNav } from "@/features/app-shell/SubNav";
+import { hasSubNav, SubNav } from "@/features/app-shell/SubNav";
 import { TopNav } from "@/features/app-shell/TopNav";
 import { anonymousNav, navFromContext, type ShellNav } from "@/features/app-shell/nav";
 import { sectionIcon } from "@/features/app-shell/navIcons";
@@ -90,7 +90,7 @@ describe("TopNav search — an icon that expands", () => {
     renderTopNav(navFromContext(uiContext(), "/learn/courses"));
     expect(screen.queryByRole("searchbox")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
-    const input = screen.getByRole("searchbox", { name: "Search courses, lessons, or topics" });
+    const input = screen.getByRole("searchbox", { name: "Search the marketplace" });
     const form = input.closest("form")!;
     fireEvent.change(input, { target: { value: "  linear algebra " } });
     fireEvent.submit(form);
@@ -109,8 +109,10 @@ describe("TopNav search — an icon that expands", () => {
     expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
   });
 
-  it("keeps a persistent field with the shortcut hint on large screens", () => {
+  function withLargeScreen(platform: string, run: () => void) {
     const original = window.matchMedia;
+    const originalPlatform = Object.getOwnPropertyDescriptor(window.navigator, "platform");
+    Object.defineProperty(window.navigator, "platform", { configurable: true, value: platform });
     Object.defineProperty(window, "matchMedia", {
       configurable: true,
       value: vi.fn((query: string) => ({
@@ -125,12 +127,35 @@ describe("TopNav search — an icon that expands", () => {
       })),
     });
     try {
-      renderTopNav(navFromContext(uiContext(), "/learn/courses"));
-      expect(screen.getByRole("searchbox", { name: "Search courses, lessons, or topics" })).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Search" })).toBeNull();
+      run();
     } finally {
       Object.defineProperty(window, "matchMedia", { configurable: true, value: original });
+      if (originalPlatform) Object.defineProperty(window.navigator, "platform", originalPlatform);
+      else Reflect.deleteProperty(window.navigator, "platform");
     }
+  }
+
+  it("keeps a persistent field with the shortcut hint on large screens", () => {
+    withLargeScreen("Win32", () => {
+      renderTopNav(navFromContext(uiContext(), "/learn/courses"));
+      expect(screen.getByRole("searchbox", { name: "Search the marketplace" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Search" })).toBeNull();
+    });
+  });
+
+  // The failure this pins: a Windows or Linux learner told to press a Mac-only key.
+  it("shows Ctrl K off Apple platforms and ⌘K on them", () => {
+    withLargeScreen("Win32", () => {
+      renderTopNav(navFromContext(uiContext(), "/learn/courses"));
+      expect(screen.getByText("Ctrl K")).toBeInTheDocument();
+      expect(screen.queryByText("⌘K")).toBeNull();
+    });
+    cleanup();
+    withLargeScreen("MacIntel", () => {
+      renderTopNav(navFromContext(uiContext(), "/learn/courses"));
+      expect(screen.getByText("⌘K")).toBeInTheDocument();
+      expect(screen.queryByText("Ctrl K")).toBeNull();
+    });
   });
 });
 
@@ -185,13 +210,19 @@ describe("Account menu", () => {
 });
 
 describe("SubNav — Learn's section menu", () => {
-  it("lists only Learn's sections, an icon on each, marking the current page", () => {
+  it("lists Learn's sections then Marketplace, an icon on each, marking the current page", () => {
     state.pathname = "/learn/courses/e1/lessons/l1";
     const nav = navFromContext(uiContext(), state.pathname);
     render(<SubNav nav={nav} />);
     const menu = screen.getByRole("navigation", { name: "Section navigation" });
     const links = within(menu).getAllByRole("link");
-    expect(links.map(link => link.textContent)).toEqual(["Today", "My Courses", "My Paths", "Progress"]);
+    expect(links.map(link => link.textContent)).toEqual([
+      "Today",
+      "My Courses",
+      "My Paths",
+      "Progress",
+      "Marketplace",
+    ]);
     for (const link of links) {
       expect(link.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     }
@@ -213,7 +244,7 @@ describe("SubNav — Learn's section menu", () => {
     state.pathname = "/learn/today";
     render(<SubNav nav={navFromContext(uiContext(), state.pathname)} />);
     expect(screen.getAllByRole("navigation")).toHaveLength(1);
-    expect(screen.getAllByRole("link")).toHaveLength(4);
+    expect(screen.getAllByRole("link")).toHaveLength(5);
     const menu = screen.getByRole("navigation", { name: "Section navigation" });
     expect(menu).toHaveClass("h-subnav-height-mobile", "md:h-subnav-height", "lg:flex-col", "lg:border-r");
     expect(menu.parentElement).toHaveClass("lg:w-sidebar-width");
@@ -221,6 +252,38 @@ describe("SubNav — Learn's section menu", () => {
     expect(link).toHaveClass("flex-col", "md:flex-row", "lg:justify-start");
     // The label is always rendered, never hidden at a width.
     expect(within(link).getByText("Today")).not.toHaveClass("hidden", "sr-only");
+  });
+
+  // The failure this pins: below lg a signed-in learner off the Learn tab had no navigation at
+  // all, and Marketplace was reachable only from the lg-only icon rail.
+  it.each(["/discover", "/account", "/workspaces", "/learn/today"])(
+    "is offered to a signed-in actor on %s",
+    pathname => {
+      expect(hasSubNav(navFromContext(uiContext(), pathname))).toBe(true);
+    },
+  );
+
+  it("is never offered to a signed-out visitor", () => {
+    expect(hasSubNav(anonymousNav())).toBe(false);
+  });
+
+  it("marks Marketplace on /discover and keeps Learn reachable", () => {
+    state.pathname = "/discover";
+    render(<SubNav nav={navFromContext(uiContext(), state.pathname)} />);
+    const menu = screen.getByRole("navigation", { name: "Section navigation" });
+    const marketplace = within(menu).getByRole("link", { name: "Marketplace" });
+    expect(marketplace).toHaveAttribute("href", "/discover");
+    expect(marketplace).toHaveAttribute("aria-current", "page");
+    expect(within(menu).getByRole("link", { name: "Today" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("marks nothing current on an Account page but still lists both destinations", () => {
+    state.pathname = "/account";
+    render(<SubNav nav={navFromContext(uiContext(), state.pathname)} />);
+    const menu = screen.getByRole("navigation", { name: "Section navigation" });
+    expect(within(menu).getByRole("link", { name: "Today" })).toBeInTheDocument();
+    expect(within(menu).getByRole("link", { name: "Marketplace" })).toBeInTheDocument();
+    expect(within(menu).getAllByRole("link").filter(link => link.hasAttribute("aria-current"))).toHaveLength(0);
   });
 
   it("gives an unknown compiled section the generic icon, not a missing one", () => {

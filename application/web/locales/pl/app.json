@@ -14,7 +14,7 @@
   "Product sidebar": "Pasek boczny produktu",
   "Build your future": "Buduj swoją przyszłość",
   "Create a course with AI help and publish it when it is ready.": "Utwórz kurs z pomocą AI i opublikuj go, gdy będzie gotowy.",
-  "Search courses, lessons, or topics": "Szukaj kursów, lekcji lub tematów",
+  "Search the marketplace": "Przeszukaj rynek",
   "Search is unavailable right now.": "Wyszukiwanie jest obecnie niedostępne.",
   "Discover": "Odkrywaj",
   "My Courses": "Moje kursy",
@@ -7252,7 +7252,7 @@
   "Path cover": "Okładka ścieżki",
   "Previous featured course": "Poprzedni polecany kurs",
   "Reading, practice and planning still work. The tutor will be back when the agent is running.": "Czytanie, ćwiczenia i planowanie nadal działają. Tutor wróci, gdy agent będzie uruchomiony.",
-  "Search courses, lessons, or topics...": "Szukaj kursów, lekcji lub tematów...",
+  "Search the marketplace...": "Przeszukaj rynek...",
   "Settings are not available on this deployment yet.": "Ustawienia nie są jeszcze dostępne w tym wdrożeniu.",
   "Structured courses. Personal AI. Real progress.": "Uporządkowane kursy. Osobista AI. Prawdziwy postęp.",
   "The AI Companion is unavailable right now.": "Towarzysz AI jest teraz niedostępny.",
@@ -7462,5 +7462,14 @@
   "Some of your progress data could not be loaded.": "Niektórych danych o postępach nie udało się wczytać.",
   "Rich text is edited on the canvas. Select the block and type.": "Tekst sformatowany edytujesz na kanwie. Zaznacz blok i pisz.",
   "Here's your briefing — everything lives in this box until you start chatting.": "Oto Twój briefing — wszystko pozostaje w tym polu, dopóki nie zaczniesz rozmowy.",
-  "Enter to send": "Enter, aby wysłać"
+  "Enter to send": "Enter, aby wysłać",
+  "Slash commands": "Polecenia ukośnika",
+  "Type / for actions": "Wpisz /, aby zobaczyć akcje",
+  "Expand navigation": "Rozwiń nawigację",
+  "Collapse navigation": "Zwiń nawigację",
+  "Writing the reply...": "Piszę odpowiedź...",
+  "Reading your outline...": "Czytam Twój plan...",
+  "Reading the lesson...": "Czytam lekcję...",
+  "Saving a memory...": "Zapisuję wspomnienie...",
+  "Using a tool...": "Używam narzędzia..."
 }

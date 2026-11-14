@@ -26,10 +26,23 @@ function useLargeScreen() {
 }
 
 /**
- * Global search. On large screens the field is always visible with its ⌘K
- * hint; below that an icon expands it in place (or opens the search page on
- * narrow phones). ⌘K / Ctrl+K and `/` focus it from anywhere outside a text
- * field. Escape or an empty blur collapses the expanded state only.
+ * The shortcut the visitor's keyboard actually has. Decided after mount so the
+ * server and first client render agree; Ctrl K until an Apple platform is seen.
+ */
+function useShortcutHint() {
+  const [hint, setHint] = useState("Ctrl K");
+  useEffect(() => {
+    if (/Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)) setHint("⌘K");
+  }, []);
+  return hint;
+}
+
+/**
+ * Global search over the public marketplace catalog. On large screens the field
+ * is always visible with its shortcut hint; below that an icon expands it in
+ * place (or opens the search page on narrow phones). ⌘K / Ctrl+K and `/` focus
+ * it from anywhere outside a text field. Escape or an empty blur collapses the
+ * expanded state only.
  */
 export function TopNavSearch() {
   const { t } = useTranslation();
@@ -39,6 +52,7 @@ export function TopNavSearch() {
   const input = useRef<HTMLInputElement>(null);
   const desktopInput = useRef<HTMLInputElement>(null);
   const large = useLargeScreen();
+  const shortcutHint = useShortcutHint();
 
   useEffect(() => {
     if (open) input.current?.focus();
@@ -96,8 +110,8 @@ export function TopNavSearch() {
       <input
         ref={ref}
         type="search"
-        aria-label={t("Search courses, lessons, or topics")}
-        placeholder={t("Search courses, lessons, or topics...")}
+        aria-label={t("Search the marketplace")}
+        placeholder={t("Search the marketplace...")}
         value={query}
         onChange={event => setQuery(event.target.value)}
         onKeyDown={event => {
@@ -110,7 +124,7 @@ export function TopNavSearch() {
       />
       {persistent ? (
         <kbd aria-hidden className="hidden shrink-0 rounded-chip border border-border bg-card px-1.5 text-micro text-muted-foreground xl:inline">
-          ⌘K
+          {shortcutHint}
         </kbd>
       ) : (
         <button

@@ -14,7 +14,7 @@
   "Product sidebar": "Produkt-Seitenleiste",
   "Build your future": "Gestalte deine Zukunft",
   "Create a course with AI help and publish it when it is ready.": "Erstelle mit KI-Unterstützung einen Kurs und veröffentliche ihn, wenn er fertig ist.",
-  "Search courses, lessons, or topics": "Kurse, Lektionen oder Themen suchen",
+  "Search the marketplace": "Marktplatz durchsuchen",
   "Search is unavailable right now.": "Die Suche ist derzeit nicht verfügbar.",
   "Discover": "Entdecken",
   "My Courses": "Meine Kurse",
@@ -7252,7 +7252,7 @@
   "Path cover": "Pfadcover",
   "Previous featured course": "Vorheriger empfohlener Kurs",
   "Reading, practice and planning still work. The tutor will be back when the agent is running.": "Lesen, Üben und Planen funktionieren weiterhin. Der Tutor kehrt zurück, sobald der Agent läuft.",
-  "Search courses, lessons, or topics...": "Kurse, Lektionen oder Themen suchen...",
+  "Search the marketplace...": "Marktplatz durchsuchen...",
   "Settings are not available on this deployment yet.": "Einstellungen sind in dieser Bereitstellung noch nicht verfügbar.",
   "Structured courses. Personal AI. Real progress.": "Strukturierte Kurse. Persönliche KI. Echter Fortschritt.",
   "The AI Companion is unavailable right now.": "Der KI-Begleiter ist gerade nicht verfügbar.",
@@ -7454,5 +7454,14 @@
   "Some of your progress data could not be loaded.": "Einige deiner Fortschrittsdaten konnten nicht geladen werden.",
   "Rich text is edited on the canvas. Select the block and type.": "Rich-Text wird auf dem Canvas bearbeitet. Wähle den Block aus und tippe.",
   "Here's your briefing — everything lives in this box until you start chatting.": "Hier ist dein Briefing – alles bleibt in diesem Feld, bis du zu chatten beginnst.",
-  "Enter to send": "Enter zum Senden"
+  "Enter to send": "Enter zum Senden",
+  "Slash commands": "Slash-Befehle",
+  "Type / for actions": "/ eingeben für Aktionen",
+  "Expand navigation": "Navigation ausklappen",
+  "Collapse navigation": "Navigation einklappen",
+  "Writing the reply...": "Antwort wird geschrieben...",
+  "Reading your outline...": "Dein Lernplan wird gelesen...",
+  "Reading the lesson...": "Lektion wird gelesen...",
+  "Saving a memory...": "Erinnerung wird gespeichert...",
+  "Using a tool...": "Ein Werkzeug wird verwendet..."
 }

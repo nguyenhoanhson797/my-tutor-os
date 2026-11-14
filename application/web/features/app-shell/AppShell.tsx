@@ -22,6 +22,12 @@ export interface AppShellProps {
   /** Course-scoped studio panes own their body; the shell scrolls only. */
   fullBleed?: boolean;
   /**
+   * The page owns its padding and may dock a rail to the window edge (the agent
+   * home). The shell keeps the scroller but drops the centred content box, so a
+   * right rail can reach the right edge instead of stopping inside a margin.
+   */
+  edgeToEdge?: boolean;
+  /**
    * The page draws its own course header (the course studio) directly under
    * the top bar, so the shell leaves out Learn's section menu.
    */
@@ -51,6 +57,7 @@ export function AppShell({
   language,
   onLanguageChange,
   fullBleed = false,
+  edgeToEdge = false,
   ownHeader = false,
   children,
 }: AppShellProps) {
@@ -93,6 +100,8 @@ export function AppShell({
         <main id="platform-main" tabIndex={-1} className="min-h-0 min-w-0 flex-1 overflow-y-auto">
           {fullBleed ? (
             <div className="flex h-full min-h-0 flex-col overflow-hidden">{children}</div>
+          ) : edgeToEdge ? (
+            <div className="flex h-full min-h-0 flex-col">{children}</div>
           ) : (
             <div className="mx-auto w-full max-w-[var(--layout-content-max)] p-4 md:p-page">{children}</div>
           )}

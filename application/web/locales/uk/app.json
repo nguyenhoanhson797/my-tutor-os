@@ -14,7 +14,7 @@
   "Product sidebar": "Бічна панель продукту",
   "Build your future": "Створюйте своє майбутнє",
   "Create a course with AI help and publish it when it is ready.": "Створіть курс за допомогою ШІ та опублікуйте його, коли він буде готовий.",
-  "Search courses, lessons, or topics": "Пошук курсів, уроків або тем",
+  "Search the marketplace": "Пошук у маркетплейсі",
   "Search is unavailable right now.": "Пошук зараз недоступний.",
   "Discover": "Огляд",
   "My Courses": "Мої курси",
@@ -7252,7 +7252,7 @@
   "Path cover": "Обкладинка шляху",
   "Previous featured course": "Попередній рекомендований курс",
   "Reading, practice and planning still work. The tutor will be back when the agent is running.": "Читання, практика й планування досі працюють. Репетитор повернеться, коли агент працюватиме.",
-  "Search courses, lessons, or topics...": "Пошук курсів, уроків або тем...",
+  "Search the marketplace...": "Пошук у маркетплейсі...",
   "Settings are not available on this deployment yet.": "Налаштування ще недоступні в цьому розгортанні.",
   "Structured courses. Personal AI. Real progress.": "Структуровані курси. Персональний AI. Реальний прогрес.",
   "The AI Companion is unavailable right now.": "Помічник AI зараз недоступний.",
@@ -7462,5 +7462,14 @@
   "Some of your progress data could not be loaded.": "Деякі дані про прогрес не вдалося завантажити.",
   "Rich text is edited on the canvas. Select the block and type.": "Форматований текст редагується на полотні. Виберіть блок і друкуйте.",
   "Here's your briefing — everything lives in this box until you start chatting.": "Ось ваш брифінг — усе залишається в цьому полі, доки ви не почнете спілкування.",
-  "Enter to send": "Enter — надіслати"
+  "Enter to send": "Enter — надіслати",
+  "Slash commands": "Слеш-команди",
+  "Type / for actions": "Введіть / для дій",
+  "Expand navigation": "Розгорнути навігацію",
+  "Collapse navigation": "Згорнути навігацію",
+  "Writing the reply...": "Пишу відповідь...",
+  "Reading your outline...": "Читаю ваш план...",
+  "Reading the lesson...": "Читаю урок...",
+  "Saving a memory...": "Зберігаю спогад...",
+  "Using a tool...": "Використовую інструмент..."
 }

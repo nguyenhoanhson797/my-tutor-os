@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { Badge, Calendar, Card, Checkbox, Drawer, Dropdown, Input, InputNumber, Modal, Radio, Select, Switch, Tabs } from "antd";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Button } from "@/shared/ui/Button";
+import { Sender } from "@/shared/ui/x";
 import { allSelectors, staticSelector } from "./antd-css";
 
 // Every selector in shared/ui/antd-overrides.css must match markup that antd renders.
@@ -32,6 +33,10 @@ function Fixture() {
       <Input prefix="@" placeholder="affix" />
       <InputNumber defaultValue={1} />
       <InputNumber prefix="$" defaultValue={2} />
+      {/* The home composer: the wrapper is the panel, the Sender has no chrome. */}
+      <div className="dt-composer home-composer">
+        <Sender placeholder="Ask your learning agent…" />
+      </div>
       <Select defaultValue="a" options={[{ value: "a", label: "A" }]} />
       <Tabs items={[{ key: "1", label: "One", children: "Tab body" }]} />
       <Checkbox checked>Read</Checkbox>

@@ -86,6 +86,62 @@ describe("useLearnerChat", () => {
     ]);
   });
 
+  // The failure this pins: a task that ends with an error event finished
+  // silently, so a rejected answer looked like a turn that simply produced none.
+  it("surfaces a task error event instead of finishing silently", async () => {
+    fetchMock.mockImplementation((async (path: string, options?: PlatformFetchOptions) => {
+      if (options?.method === "POST") return { id: "t1" };
+      if (path.includes("/events")) {
+        return {
+          events: [{ seq: 1, type: "error", payload: { code: "validation_error" } }],
+          next_seq: 1,
+          done: true,
+        };
+      }
+      throw new Error(`unexpected request ${path}`);
+    }) as unknown as typeof platformFetch);
+    const { result } = renderHook(() =>
+      useLearnerChat({ taskType: "home_chat", conversationId: "c1" }),
+    );
+
+    await act(async () => {
+      await result.current.send("hi");
+    });
+
+    expect(result.current.error).toBe("The tutor could not answer. Please retry.");
+    expect(result.current.busy).toBe(false);
+    expect(result.current.messages.map(message => message.content)).toEqual(["hi"]);
+  });
+
+  // The failure this pins: a replayed event cursor appended the same answer
+  // twice, so the bubble showed the reply duplicated.
+  it("does not append a repeated event sequence twice", async () => {
+    let polls = 0;
+    fetchMock.mockImplementation((async (path: string, options?: PlatformFetchOptions) => {
+      if (options?.method === "POST") return { id: "t1" };
+      if (path.includes("/events")) {
+        polls += 1;
+        return {
+          events: [{ seq: 1, type: "content", payload: { text: "hello" } }],
+          next_seq: 1,
+          done: polls >= 2,
+        };
+      }
+      throw new Error(`unexpected request ${path}`);
+    }) as unknown as typeof platformFetch);
+    const { result } = renderHook(() =>
+      useLearnerChat({ taskType: "home_chat", conversationId: "c1" }),
+    );
+
+    await act(async () => {
+      await result.current.send("hi");
+    });
+    // The second poll replays seq 1; it must not append "hello" again.
+    await waitFor(() => expect(result.current.busy).toBe(false));
+
+    expect(result.current.messages.map(message => message.content)).toEqual(["hi", "hello"]);
+  });
+
   it("keeps the lesson tutor body unchanged when no thread is set", async () => {
     answerWith("sure");
     const { result } = renderHook(() => useLearnerChat({ lessonId: "l1" }));

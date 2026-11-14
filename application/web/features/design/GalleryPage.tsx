@@ -166,7 +166,7 @@ export function DesignGalleryPage() {
   ];
 
   return (
-    <main className="mx-auto w-full max-w-6xl space-y-8">
+    <div className="mx-auto w-full max-w-6xl space-y-8">
       <header>
         <p className="text-xs font-strong uppercase tracking-wide text-brand-text">
           Internal · design system
@@ -475,6 +475,6 @@ export function DesignGalleryPage() {
           Runtime third-party loading is out of scope; plugins register manifests at build time.
         </p>
       </section>
-    </main>
+    </div>
   );
 }

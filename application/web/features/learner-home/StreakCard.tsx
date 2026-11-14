@@ -10,10 +10,16 @@ import { HomePanel, PanelError, PanelLoading } from "./panel";
 export function StreakCard({
   state,
   quiet = false,
+  stacked = false,
 }: {
   state: PanelState<StreakView>;
   /** The agentic home coalesces panel errors into one page banner. */
   quiet?: boolean;
+  /**
+   * Stack the week under the summary. The context rail is a narrow flex column
+   * where the viewport-based `sm:` row would overflow and be clipped.
+   */
+  stacked?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   return (
@@ -21,14 +27,18 @@ export function StreakCard({
       title={t("Learning streak")}
       icon={<Flame size={17} />}
       iconTone="success"
-      className="self-start"
+      className={stacked ? undefined : "self-start"}
     >
       {state.status === "loading" ? <PanelLoading /> : null}
       {state.status === "error" && !quiet ? (
         <PanelError message={t("Your streak could not be loaded.")} />
       ) : null}
       {state.status === "ready" ? (
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div
+          className={`flex flex-col gap-4${
+            stacked ? "" : " sm:flex-row sm:items-center sm:justify-between"
+          }`}
+        >
           <div className="shrink-0">
             <p className="text-3xl font-heading tracking-tight text-foreground">
               {t(state.data.current_days === 1 ? "{{count}} day" : "{{count}} days", {

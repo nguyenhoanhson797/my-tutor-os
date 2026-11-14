@@ -14,7 +14,7 @@
   "Product sidebar": "产品侧边栏",
   "Build your future": "打造你的未来",
   "Create a course with AI help and publish it when it is ready.": "借助 AI 创建课程，准备就绪后即可发布。",
-  "Search courses, lessons, or topics": "搜索课程、课时或主题",
+  "Search the marketplace": "搜索市场",
   "Search is unavailable right now.": "搜索目前不可用。",
   "Discover": "发现",
   "My Courses": "我的课程",
@@ -7252,7 +7252,7 @@
   "Path cover": "路径封面",
   "Previous featured course": "上一门精选课程",
   "Reading, practice and planning still work. The tutor will be back when the agent is running.": "阅读、练习和规划仍可正常使用。智能体运行后导师就会回来。",
-  "Search courses, lessons, or topics...": "搜索课程、课程内容或主题...",
+  "Search the marketplace...": "搜索市场...",
   "Settings are not available on this deployment yet.": "此部署尚未提供设置功能。",
   "Structured courses. Personal AI. Real progress.": "结构化课程。个人 AI。真实进步。",
   "The AI Companion is unavailable right now.": "AI 伙伴目前不可用。",
@@ -7454,5 +7454,14 @@
   "Some of your progress data could not be loaded.": "部分进度数据无法加载。",
   "Rich text is edited on the canvas. Select the block and type.": "富文本在画布上编辑。选中该块即可输入。",
   "Here's your briefing — everything lives in this box until you start chatting.": "这是你的简报——在你开始聊天之前，一切都保留在这个框里。",
-  "Enter to send": "按 Enter 发送"
+  "Enter to send": "按 Enter 发送",
+  "Slash commands": "斜杠命令",
+  "Type / for actions": "输入 / 查看操作",
+  "Expand navigation": "展开导航",
+  "Collapse navigation": "收起导航",
+  "Writing the reply...": "正在撰写回复...",
+  "Reading your outline...": "正在阅读你的大纲...",
+  "Reading the lesson...": "正在阅读课程...",
+  "Saving a memory...": "正在保存记忆...",
+  "Using a tool...": "正在使用工具..."
 }

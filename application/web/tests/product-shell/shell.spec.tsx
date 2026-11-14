@@ -144,7 +144,7 @@ describe("ProductAppShell", () => {
   it("navigates to search with the encoded query and ignores an empty query", async () => {
     renderShell();
     fireEvent.click(await screen.findByRole("button", { name: "Search" }));
-    const input = await screen.findByRole("searchbox", { name: "Search courses, lessons, or topics" });
+    const input = await screen.findByRole("searchbox", { name: "Search the marketplace" });
     const form = input.closest("form")!;
     fireEvent.change(input, { target: { value: "  linear algebra  " } });
     fireEvent.submit(form);

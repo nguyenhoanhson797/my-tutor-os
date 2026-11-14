@@ -14,7 +14,7 @@
   "Product sidebar": "Product sidebar",
   "Build your future": "Build your future",
   "Create a course with AI help and publish it when it is ready.": "Create a course with AI help and publish it when it is ready.",
-  "Search courses, lessons, or topics": "Search courses, lessons, or topics",
+  "Search the marketplace": "Search the marketplace",
   "Search is unavailable right now.": "Search is unavailable right now.",
   "Discover": "Discover",
   "My Courses": "My Courses",
@@ -7252,7 +7252,7 @@
   "Path cover": "Path cover",
   "Previous featured course": "Previous featured course",
   "Reading, practice and planning still work. The tutor will be back when the agent is running.": "Reading, practice and planning still work. The tutor will be back when the agent is running.",
-  "Search courses, lessons, or topics...": "Search courses, lessons, or topics...",
+  "Search the marketplace...": "Search the marketplace...",
   "Settings are not available on this deployment yet.": "Settings are not available on this deployment yet.",
   "Structured courses. Personal AI. Real progress.": "Structured courses. Personal AI. Real progress.",
   "The AI Companion is unavailable right now.": "The AI Companion is unavailable right now.",
@@ -7454,5 +7454,14 @@
   "Some of your progress data could not be loaded.": "Some of your progress data could not be loaded.",
   "Rich text is edited on the canvas. Select the block and type.": "Rich text is edited on the canvas. Select the block and type.",
   "Here's your briefing — everything lives in this box until you start chatting.": "Here's your briefing — everything lives in this box until you start chatting.",
-  "Enter to send": "Enter to send"
+  "Enter to send": "Enter to send",
+  "Slash commands": "Slash commands",
+  "Type / for actions": "Type / for actions",
+  "Expand navigation": "Expand navigation",
+  "Collapse navigation": "Collapse navigation",
+  "Writing the reply...": "Writing the reply...",
+  "Reading your outline...": "Reading your outline...",
+  "Reading the lesson...": "Reading the lesson...",
+  "Saving a memory...": "Saving a memory...",
+  "Using a tool...": "Using a tool..."
 }

@@ -23,6 +23,15 @@ export interface ChatMessage {
   content: string;
 }
 
+/**
+ * What the agent is doing in the current turn, for the composer's status line.
+ * `null` means idle: the last turn finished or none has started.
+ */
+export type ChatActivity =
+  | { kind: "thinking" }
+  | { kind: "tool"; name: string }
+  | { kind: "writing" };
+
 /** Context sent with each turn. Answer keys never leave the server. */
 export interface ChatContext {
   enrollmentId?: string | null;
@@ -56,7 +65,7 @@ export interface SendOptions {
 interface AgentEvent {
   seq: number;
   type: string;
-  payload: { text?: string };
+  payload: { text?: string; name?: string; success?: boolean };
 }
 
 interface EventsResponse {
@@ -71,7 +80,9 @@ interface TaskView {
   error_code: string | null;
 }
 
-const POLL_INTERVAL = 750;
+// Fast enough that streamed answer chunks land as a flow, not in 3/4-second
+// jumps. The events endpoint is a cheap cursor read.
+const POLL_INTERVAL = 300;
 // The task row is committed when the request's session closes, which happens after the
 // 202 has been sent, so the first poll can arrive before the row is readable. Retrying a
 // 404 for a bounded window hides that gap instead of failing a turn the agent is running.
@@ -82,6 +93,7 @@ export function useLearnerChat(context: ChatContext = {}) {
   const { conversationId, initialMessages } = context;
   const [messages, setMessages] = useState<ChatMessage[]>(() => initialMessages ?? []);
   const [busy, setBusy] = useState(false);
+  const [activity, setActivity] = useState<ChatActivity | null>(null);
   const [error, setError] = useState("");
   // The thread the messages belong to. A change is applied during render, so
   // the stored turns replace the old ones without a frame of the previous thread.
@@ -91,9 +103,16 @@ export function useLearnerChat(context: ChatContext = {}) {
     setMessages(initialMessages ?? []);
     setError("");
     setBusy(false);
+    setActivity(null);
   }
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The task's error event may arrive in an earlier poll than `done`; keep it
+  // for the turn so the failure is not lost between polls.
+  const turnError = useRef(false);
+  // Highest event seq applied per task. A cursor replay or a retried read must
+  // never append the same answer chunk twice.
+  const seenSeq = useRef<Record<string, number>>({});
   const active = useRef(true);
   // Bumped whenever the thread is replaced, so a turn still in flight from the
   // previous thread cannot write its answer into the new one.
@@ -108,6 +127,7 @@ export function useLearnerChat(context: ChatContext = {}) {
 
   useEffect(() => {
     generation.current += 1;
+    turnError.current = false;
     if (timer.current) {
       clearTimeout(timer.current);
       timer.current = null;
@@ -153,6 +173,7 @@ export function useLearnerChat(context: ChatContext = {}) {
         : t("The tutor could not answer. Please retry."),
     );
     setBusy(false);
+    setActivity(null);
     contextRef.current.onSettled?.({ ok: false });
   }
 
@@ -181,10 +202,22 @@ export function useLearnerChat(context: ChatContext = {}) {
         `/agent/tasks/${encodeURIComponent(taskId)}/events?after_seq=${seq}`,
       );
       if (!isCurrent(turnGeneration)) return;
-      const text = result.events
-        .filter(event => event.type === "content" && event.payload.text)
-        .map(event => event.payload.text)
-        .join("");
+      let text = "";
+      let nextActivity: ChatActivity | null = null;
+      for (const event of result.events) {
+        if (event.seq <= (seenSeq.current[taskId] ?? 0)) continue;
+        seenSeq.current[taskId] = event.seq;
+        if (event.type === "error") turnError.current = true;
+        if (event.type === "content" && event.payload.text) {
+          text += event.payload.text;
+          nextActivity = { kind: "writing" };
+        } else if (event.type === "tool_call") {
+          // Keep the tool on screen until text arrives: a result often lands in the
+          // same poll as its call, and flipping back to "Thinking" would hide it.
+          nextActivity = { kind: "tool", name: event.payload.name ?? "" };
+        }
+      }
+      if (nextActivity) setActivity(nextActivity);
       if (text) appendAnswer(taskId, text);
       if (!result.done) {
         timer.current = setTimeout(
@@ -193,7 +226,14 @@ export function useLearnerChat(context: ChatContext = {}) {
         );
         return;
       }
+      if (turnError.current) {
+        // A failed task can finish with no answer; surface it instead of leaving
+        // the turn looking complete.
+        fail();
+        return;
+      }
       setBusy(false);
+      setActivity(null);
       const answered = text ? true : await readStoredAnswer(taskId, turnGeneration);
       if (isCurrent(turnGeneration)) contextRef.current.onSettled?.({ ok: answered });
     } catch (caught) {
@@ -225,7 +265,9 @@ export function useLearnerChat(context: ChatContext = {}) {
     const blockId = "blockId" in options ? options.blockId : contextRef.current.blockId;
     const turnGeneration = generation.current;
     setError("");
+    turnError.current = false;
     setBusy(true);
+    setActivity({ kind: "thinking" });
     setMessages(previous => [
       ...previous,
       { key: `user-${newId()}`, role: "user", content: message },
@@ -252,11 +294,13 @@ export function useLearnerChat(context: ChatContext = {}) {
 
   function reset() {
     generation.current += 1;
+    turnError.current = false;
     stopPolling();
     setMessages([]);
     setError("");
     setBusy(false);
+    setActivity(null);
   }
 
-  return { messages, busy, error, send, reset };
+  return { messages, busy, activity, error, send, reset };
 }

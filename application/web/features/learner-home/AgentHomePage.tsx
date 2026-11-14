@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
@@ -78,7 +78,7 @@ export function AgentHomePage() {
     conversationId: thread?.id,
     initialMessages: thread?.initial,
   });
-  const { busy, messages, error } = chat;
+  const { busy, activity, messages, error } = chat;
 
   const refreshHistory = useCallback(async () => {
     const result = await settle(fetchHomeConversations());
@@ -207,10 +207,12 @@ export function AgentHomePage() {
 
   if (thread === null || awaitingOnboarding) {
     return (
-      <div className="mx-auto w-full max-w-[var(--layout-content-narrow)]">
-        <div role="status" aria-label={t("Loading…")} className="flex flex-col gap-4">
-          <Skeleton className="h-control-lg w-2/3 rounded-control" />
-          <Skeleton className="h-12 w-full rounded-card" />
+      <div className="h-full min-h-0 overflow-y-auto p-4 md:p-page">
+        <div className="mx-auto w-full max-w-[var(--layout-content-narrow)]">
+          <div role="status" aria-label={t("Loading…")} className="flex flex-col gap-4">
+            <Skeleton className="h-control-lg w-2/3 rounded-control" />
+            <Skeleton className="h-12 w-full rounded-card" />
+          </div>
         </div>
       </div>
     );
@@ -220,16 +222,16 @@ export function AgentHomePage() {
     <HomeComposer
       available={dashboard.agentAvailable}
       busy={busy}
+      activity={activity}
       disabled={switching}
       draft={draft}
       onDraftChange={setDraft}
       onSend={sendFromComposer}
       enrollments={enrollments}
+      continueHref={continueHref}
       senderRef={composerRef}
     />
   );
-
-  const fillsViewport = hasThread && dashboard.agentAvailable !== false;
   const showFlow = !hasThread && canOnboard && (flowOpen || autoStart);
   const showStarter = !hasThread && canOnboard && !showFlow;
   const starter = showStarter ? <StarterCard onStart={() => setFlowOpen(true)} /> : null;
@@ -290,76 +292,77 @@ export function AgentHomePage() {
 
   if (showFlow) {
     return (
-      <div className="mx-auto flex w-full max-w-[var(--layout-content-narrow)] flex-col gap-5">
-        <div ref={greetingRef} tabIndex={-1}>
-          <Greeting
-            name={name}
-            currentDays={dashboard.streak.status === "ready" ? dashboard.streak.data.current_days : undefined}
-            zone={dashboard.zone}
+      <div className="h-full min-h-0 overflow-y-auto p-4 md:p-page">
+        <div className="mx-auto flex w-full max-w-[var(--layout-content-narrow)] flex-col gap-5">
+          <div ref={greetingRef} tabIndex={-1}>
+            <Greeting
+              name={name}
+              currentDays={dashboard.streak.status === "ready" ? dashboard.streak.data.current_days : undefined}
+              zone={dashboard.zone}
+            />
+          </div>
+          <OnboardingFlow
+            personalization={onboarding.personalization}
+            autoFocus={flowOpen}
+            onFinish={async input => {
+              await onboarding.finish(input);
+              setFlowOpen(false);
+            }}
+            onSkip={async () => {
+              await onboarding.skip();
+              setFlowOpen(false);
+            }}
           />
+          {historyDialog}
         </div>
-        <OnboardingFlow
-          personalization={onboarding.personalization}
-          autoFocus={flowOpen}
-          onFinish={async input => {
-            await onboarding.finish(input);
-            setFlowOpen(false);
-          }}
-          onSkip={async () => {
-            await onboarding.skip();
-            setFlowOpen(false);
-          }}
-        />
-        {historyDialog}
       </div>
     );
   }
 
-  if (!hasThread || briefingOpen) {
-    return (
-      <div className="flex flex-col gap-5">
-        {banner}
-        <HomeBriefing
-          dashboard={dashboard}
-          name={name}
-          continueModel={continueModel}
-          prompts={prompts}
-          switching={switching}
-          onSendPrompt={sendPrompt}
-          composer={composer}
-          greetingRef={greetingRef}
-          starter={starter}
-          header={header}
-          backToChat={
-            hasThread ? (
-              <div className="flex justify-center">
-                <Button variant="secondary" size="sm" onClick={() => setBriefingOpen(false)}>
-                  {t("Back to conversation")}
-                </Button>
-              </div>
-            ) : null
-          }
-        />
-        {historyDialog}
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-5">
-      {banner}
-      <HomeStage
-        dashboard={dashboard}
-        continueModel={continueModel}
-        messages={messages}
-        error={error}
-        continueHref={continueHref}
-        composer={composer}
-        header={header}
-        onOpenBriefing={() => setBriefingOpen(true)}
-        fillsViewport={fillsViewport}
-      />
+  // The home is edge-to-edge: the stage fills the room below the chrome and the
+  // page owns its padding, so the Today rail can dock to the window's right edge.
+  const page = (body: ReactNode) => (
+    <div className="flex h-full min-h-0 flex-col">
+      {banner ? <div className="shrink-0 px-4 pt-4 md:px-page md:pt-5">{banner}</div> : null}
+      <div className="min-h-0 flex-1">{body}</div>
       {historyDialog}
     </div>
+  );
+
+  if (!hasThread || briefingOpen) {
+    return page(
+      <HomeBriefing
+        dashboard={dashboard}
+        name={name}
+        continueModel={continueModel}
+        prompts={prompts}
+        switching={switching}
+        onSendPrompt={sendPrompt}
+        composer={composer}
+        greetingRef={greetingRef}
+        starter={starter}
+        header={header}
+        backToChat={
+          hasThread ? (
+            <div className="flex justify-center">
+              <Button variant="secondary" size="sm" onClick={() => setBriefingOpen(false)}>
+                {t("Back to conversation")}
+              </Button>
+            </div>
+          ) : null
+        }
+      />,
+    );
+  }
+
+  return page(
+    <HomeStage
+      dashboard={dashboard}
+      messages={messages}
+      error={error}
+      composer={composer}
+      header={header}
+      onOpenBriefing={() => setBriefingOpen(true)}
+    />,
   );
 }

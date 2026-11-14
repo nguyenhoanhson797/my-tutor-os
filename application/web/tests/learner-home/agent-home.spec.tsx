@@ -16,9 +16,12 @@ vi.mock("react-i18next", () => ({
 }));
 
 const search = new URLSearchParams();
+const { router } = vi.hoisted(() => ({
+  router: { push: vi.fn(), replace: vi.fn() },
+}));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => search,
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => router,
   usePathname: () => "/learn/today",
 }));
 
@@ -208,6 +211,8 @@ const yesterdayItem = {
 
 beforeEach(() => {
   search.delete("prompt");
+  router.push.mockReset();
+  router.replace.mockReset();
   vi.mocked(platformFetch).mockReset();
   serve();
   // The clock is 2026-04-30 05:30 in Asia/Tokyo, so "today" is April 30 there.
@@ -378,34 +383,58 @@ describe("agent home", () => {
     expect(agent.closest(".ant-bubble-content")).toHaveClass("whitespace-pre-wrap");
   });
 
-  it("keeps quick actions on one scrollable row and lets chip labels grow past one line", async () => {
+  // The failure this pins: the action row and the Today pill riding above the
+  // thread and eating its height. They are slash commands and rail chrome now.
+  it("offers the destinations as slash commands in the composer, not as a row above the chat", async () => {
     serve({
       "/agent/home/conversations": { items: [todayItem] },
       "/agent/conversations/c-today": storedToday,
     });
     render(<AgentHomePage />);
 
-    const nav = await screen.findByRole("navigation", { name: "Quick actions" });
-    expect(nav).toHaveClass("flex-nowrap", "overflow-x-auto");
-    const progress = within(nav).getByRole("link", { name: "Progress" });
-    expect(progress).toHaveClass("min-h-control-sm", "shrink-0");
-    expect(progress).not.toHaveClass("h-control-sm");
+    await screen.findByText("Sure, what is a component?");
+    expect(screen.queryByRole("navigation", { name: "Quick actions" })).toBeNull();
+    expect(screen.getByText(/Type \/ for actions/)).toBeInTheDocument();
+
+    const input = screen.getByRole("textbox", { name: "Ask your learning agent…" });
+    fireEvent.change(input, { target: { value: "/" } });
+    const list = screen.getByRole("listbox", { name: "Slash commands" });
+    expect(within(list).getByRole("option", { name: /Today's plan/ })).toBeInTheDocument();
+    expect(within(list).getByRole("option", { name: /Discover/ })).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: "/prog" } });
+    const filtered = screen.getByRole("listbox", { name: "Slash commands" });
+    expect(within(filtered).getByRole("option", { name: /Progress/ })).toBeInTheDocument();
+    expect(within(filtered).queryByRole("option", { name: /Learning paths/ })).toBeNull();
+
+    // Enter picks the highlighted command; it must never post "/prog" as a message.
+    fireEvent.keyDown(input, { key: "Enter", code: "Enter", keyCode: 13 });
+    expect(router.push).toHaveBeenCalledWith("/learn/progress");
+    expect(turnsPosted()).toEqual([]);
+    expect(screen.queryByRole("listbox", { name: "Slash commands" })).toBeNull();
   });
 
-  it("keeps New chat in the header beside History, not on the quick-action row", async () => {
+  it("docks History, New chat and the Briefing escape in the context rail", async () => {
     serve({
       "/agent/home/conversations": { items: [todayItem] },
       "/agent/conversations/c-today": storedToday,
     });
     render(<AgentHomePage />);
 
-    const newChat = await screen.findByRole("button", { name: "New chat" });
-    const nav = screen.getByRole("navigation", { name: "Quick actions" });
-    expect(within(nav).queryByRole("button", { name: "New chat" })).not.toBeInTheDocument();
-    expect(newChat.parentElement).toBe(screen.getByRole("button", { name: "History" }).parentElement);
+    const rail = await screen.findByRole("complementary", { name: "Today context" });
+    const newChat = within(rail).getByRole("button", { name: "New chat" });
+    expect(within(rail).getByRole("button", { name: "History" })).toBeInTheDocument();
+    expect(within(rail).getByRole("button", { name: "Briefing" })).toBeInTheDocument();
+    expect(newChat.parentElement).toBe(
+      within(rail).getByRole("button", { name: "History" }).parentElement,
+    );
+    // Nothing in the chat column costs the thread its height.
+    expect(
+      within(screen.getByLabelText("Conversation")).queryByRole("button", { name: "New chat" }),
+    ).toBeNull();
   });
 
-  it("fills the viewport with an open thread: the thread flexes, the rest keeps its size", async () => {
+  it("fills the viewport with an open thread, with the context rail flush beside it", async () => {
     serve({
       "/agent/home/conversations": { items: [todayItem] },
       "/agent/conversations/c-today": storedToday,
@@ -413,17 +442,19 @@ describe("agent home", () => {
     render(<AgentHomePage />);
 
     const thread = await screen.findByLabelText("Conversation");
-    const page = thread.parentElement;
-    expect(page).toHaveClass(
-      "flex-col",
-      "min-h-0",
-      "h-agent-home-viewport",
-      "md:h-[calc(100dvh-var(--layout-chrome-height)-var(--pad-page)*2)]",
-    );
-    expect(thread).toHaveClass("flex-1", "min-h-48");
-    expect(screen.getByRole("navigation", { name: "Quick actions" })).toHaveClass("shrink-0");
-    const composerBox = screen.getByRole("textbox", { name: "Ask your learning agent…" }).closest(".shrink-0");
-    expect(composerBox?.parentElement).toBe(page);
+    expect(thread).toHaveClass("min-h-0", "flex-1", "px-4", "md:px-page");
+    // The list fills the section and owns the thread's scroll.
+    expect(thread.firstElementChild).toHaveClass("mx-auto", "h-full", "max-w-reading");
+    const column = thread.parentElement;
+    expect(column).toHaveClass("flex", "min-w-0", "flex-1", "flex-col");
+    // The composer is a pinned footer of the same column: the thread is the only scroller.
+    const composerBox = screen
+      .getByRole("textbox", { name: "Ask your learning agent…" })
+      .closest(".shrink-0");
+    expect(composerBox?.parentElement).toBe(column);
+    const rail = screen.getByRole("complementary", { name: "Today context" });
+    expect(rail).toHaveClass("border-l", "bg-card", "lg:w-rail-width");
+    expect(rail.parentElement).toHaveClass("flex", "h-full", "min-h-0", "w-full");
   });
 
   it("lets starter prompt chips grow with a long label instead of a fixed height", async () => {
@@ -434,7 +465,54 @@ describe("agent home", () => {
     expect(prompt).not.toHaveClass("h-control-sm");
   });
 
-  it("posts a home chat turn from a starter prompt and then shows the quick actions", async () => {
+  // The failure this pins: a chat bar that never says what the agent is doing.
+  // The line names the current step and returns to Ready between turns.
+  it("shows the agent's current activity above the composer", async () => {
+    let polls = 0;
+    serve({
+      "POST /agent/tasks": { id: "t1" },
+      "/agent/tasks/t1/events": () => {
+        polls += 1;
+        if (polls === 1) {
+          return {
+            events: [{ seq: 1, type: "tool_call", payload: { name: "outline.read" } }],
+            next_seq: 1,
+            done: false,
+          };
+        }
+        if (polls === 2) {
+          return {
+            events: [
+              { seq: 2, type: "tool_result", payload: { name: "outline.read", success: true } },
+            ],
+            next_seq: 2,
+            done: false,
+          };
+        }
+        return {
+          events: [{ seq: 3, type: "content", payload: { text: "Here is your outline." } }],
+          next_seq: 3,
+          done: true,
+        };
+      },
+    });
+    render(<AgentHomePage />);
+
+    await screen.findByRole("textbox", { name: "Ask your learning agent…" });
+    expect(screen.getByText("Ready")).toBeInTheDocument();
+
+    typeAndSend("What is next?");
+    expect(await screen.findByText("Thinking...")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Reading your outline...", {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText("Here is your outline.", {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Ready", {}, { timeout: 5000 })).toBeInTheDocument();
+  });
+
+  it("posts a home chat turn from a starter prompt and docks the day to the rail", async () => {
     serve({
       "POST /agent/tasks": { id: "t1" },
       "/agent/tasks/t1/events": replyWith("Let's start with components."),
@@ -458,9 +536,9 @@ describe("agent home", () => {
         "Your learning today",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "Quick actions" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Progress" })).toHaveAttribute("href", "/learn/progress");
-    expect(await screen.findByRole("link", { name: "Continue" })).toHaveAttribute(
+    expect(screen.queryByRole("navigation", { name: "Quick actions" })).toBeNull();
+    expect(screen.getByText(/Type \/ for actions/)).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Continue lesson" })).toHaveAttribute(
       "href",
       "/learn/courses/e1/lessons/l1",
     );
@@ -813,7 +891,7 @@ describe("agent home", () => {
 
   // R1 morph-don't-erase: the failure this pins is the first turn deleting the
   // briefing, or the return path deleting the thread.
-  it("morphs the briefing into the pill on the first turn and returns without deleting the thread", async () => {
+  it("morphs the briefing into the thread and returns from the rail without deleting it", async () => {
     serve({
       "POST /agent/tasks": { id: "t1" },
       "/agent/tasks/t1/events": replyWith("Here is a plan."),
@@ -823,28 +901,13 @@ describe("agent home", () => {
     fireEvent.click(await screen.findByRole("button", { name: "What should I study today?" }));
     expect(await screen.findByText("Here is a plan.")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Good morning, Alex" })).not.toBeInTheDocument();
-    const pill = screen.getByRole("button", { expanded: false });
-    fireEvent.click(pill);
-    expect(screen.getByRole("button", { expanded: true })).toBe(pill);
+    // No pill above the thread: the briefing's return path is the rail's action.
+    expect(screen.queryByRole("button", { expanded: false })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Open full briefing" }));
+    fireEvent.click(screen.getByRole("button", { name: "Briefing" }));
     expect(await screen.findByRole("heading", { name: "Good morning, Alex" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Back to conversation" }));
     expect(await screen.findByText("Here is a plan.")).toBeInTheDocument();
-  });
-
-  it("expands the pill into today's snapshot without leaving the conversation", async () => {
-    serve({
-      "/agent/home/conversations": { items: [todayItem] },
-      "/agent/conversations/c-today": storedToday,
-    });
-    render(<AgentHomePage />);
-
-    const pill = await screen.findByRole("button", { expanded: false });
-    fireEvent.click(pill);
-    expect(screen.getByRole("button", { expanded: true })).toBe(pill);
-    expect(screen.getByText("Today snapshot")).toBeInTheDocument();
-    expect(screen.getByText("Sure, what is a component?")).toBeInTheDocument();
   });
 
   it("opens today's context as a sheet with working Plan and Progress tabs", async () => {

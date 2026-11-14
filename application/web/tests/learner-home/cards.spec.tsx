@@ -101,6 +101,20 @@ describe("streak card copy", () => {
     expect(screen.getByText("Longest streak: 1 day")).toBeInTheDocument();
     expect(screen.getByText("Keep it up! You're on a roll.")).toBeInTheDocument();
   });
+
+  // The failure this pins: the viewport-based sm: row (and self-start width) ran
+  // inside the 320px context rail, so the week list was clipped at the edge.
+  it("stacks the week under the summary when the card sits in a narrow rail", () => {
+    const state: StreakView = { current_days: 2, longest_days: 4, week };
+    render(<StreakCard stacked state={{ status: "ready", data: state }} />);
+
+    expect(screen.getByText("Learning streak").closest(".rounded-card")).not.toHaveClass(
+      "self-start",
+    );
+    const weekList = screen.getByRole("list", { name: "This week" });
+    expect(weekList.parentElement).toHaveClass("flex-col");
+    expect(weekList.parentElement).not.toHaveClass("sm:flex-row");
+  });
 });
 
 describe("greeting copy", () => {

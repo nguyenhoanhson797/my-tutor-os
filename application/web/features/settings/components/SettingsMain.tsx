@@ -64,7 +64,7 @@ function SettingsShell({ children }: { children: React.ReactNode }) {
         </div>
         <SettingsNav />
       </aside>
-      <main
+      <div
         className="flex min-w-0 flex-1 flex-col overflow-hidden"
       >
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-border/50 px-3 md:hidden">
@@ -95,7 +95,7 @@ function SettingsShell({ children }: { children: React.ReactNode }) {
           </PageContainer>
         </div>
         <SettingsToolbar />
-      </main>
+      </div>
       <Dialog
         open={mobileOpen}
         onClose={() => setMobileOpen(false)}

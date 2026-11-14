@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { Store } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { activeLinkKey, type ShellNav } from "./nav";
+import { activeLinkKey, activeTabFor, type ShellNav } from "./nav";
 import { sectionIcon } from "./navIcons";
 
 // One element serves every width. Mobile (under md): items share the row, the icon sits above
@@ -17,21 +18,32 @@ const ITEM_BASE =
 const ITEM_ACTIVE = `${ITEM_BASE} bg-brand-soft font-strong text-brand-soft-foreground`;
 const ITEM_IDLE = `${ITEM_BASE} font-label text-muted-foreground hover:bg-muted hover:text-foreground`;
 
-/** Whether the shell shows Learn's section menu: only Learn has one, and only with places to go. */
+/**
+ * Whether the shell shows the section menu: any signed-in actor with more than one
+ * destination (Learn's sections plus Marketplace), on every tab. Below `lg` this
+ * row is the only navigation, so it must not depend on which tab is active.
+ */
 export function hasSubNav(nav: ShellNav): boolean {
-  return nav.activeTab === "learn" && nav.learn.length > 1;
+  if (nav.anonymous) return false;
+  return nav.learn.length + (marketplaceTab(nav) ? 1 : 0) > 1;
+}
+
+function marketplaceTab(nav: ShellNav) {
+  return nav.tabs.find(tab => tab.key === "marketplace");
 }
 
 /**
- * Learn's sections, one `<nav>` for every width: a left column from 1024px, a tab
- * row on tablet, and an icon-above-label row on mobile. The row scrolls sideways
- * instead of wrapping. Authoring has no entry here: it is an edit mode inside
- * My Courses and My Paths.
+ * Learn's sections followed by Marketplace, one `<nav>` for every width: a left
+ * column from 1024px, a tab row on tablet, and an icon-above-label row on mobile.
+ * The row scrolls sideways instead of wrapping. Authoring has no entry here: it is
+ * an edit mode inside My Courses and My Paths.
  */
 export function SubNav({ nav }: { nav: ShellNav }) {
   const { t } = useTranslation();
   const pathname = usePathname();
   const activeKey = activeLinkKey(pathname, nav.learn);
+  const marketplace = marketplaceTab(nav);
+  const marketplaceActive = activeTabFor(pathname) === "marketplace";
   const navRef = useRef<HTMLElement>(null);
   const [hasMore, setHasMore] = useState(false);
 
@@ -71,6 +83,16 @@ export function SubNav({ nav }: { nav: ShellNav }) {
             </Link>
           );
         })}
+        {marketplace ? (
+          <Link
+            href={marketplace.href}
+            aria-current={marketplaceActive ? "page" : undefined}
+            className={marketplaceActive ? ITEM_ACTIVE : ITEM_IDLE}
+          >
+            <Store size={18} className="shrink-0" aria-hidden />
+            <span>{t("Marketplace")}</span>
+          </Link>
+        ) : null}
       </nav>
       {hasMore ? (
         <div

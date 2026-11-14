@@ -24,17 +24,26 @@ export function ContinueLearningCard({
   state,
   courses,
   quiet = false,
+  stretch = true,
 }: {
   state: PanelState<EnrollmentSummaryView[]>;
   courses: AccessibleCourse[] | null;
   /** The agentic home coalesces panel errors into one page banner. */
   quiet?: boolean;
+  /**
+   * Fill the grid cell (the first-run card row). In the context rail the card
+   * must take its content height instead, or an empty state becomes a tall card.
+   */
+  stretch?: boolean;
 }) {
   const { t } = useTranslation();
   const model = state.status === "ready" ? buildContinueModel(state.data, courses) : null;
 
   return (
-    <HomePanel title={t("Continue learning")} className="flex h-full flex-col">
+    <HomePanel
+      title={t("Continue learning")}
+      className={`flex flex-col${stretch ? " h-full" : ""}`}
+    >
       {state.status === "loading" ? <PanelLoading /> : null}
       {state.status === "error" && !quiet ? (
         <PanelError message={t("Your course progress could not be loaded.")} />

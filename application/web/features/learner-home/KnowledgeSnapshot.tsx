@@ -33,10 +33,13 @@ function topicIcon(topic: string) {
 export function KnowledgeSnapshot({
   state,
   quiet = false,
+  stretch = true,
 }: {
   state: PanelState<MasteryTopicView[]>;
   /** The agentic home coalesces panel errors into one page banner. */
   quiet?: boolean;
+  /** Fill the grid cell. The context rail takes content height instead. */
+  stretch?: boolean;
 }) {
   const { t } = useTranslation();
   return (
@@ -44,7 +47,7 @@ export function KnowledgeSnapshot({
       title={t("Knowledge snapshot")}
       icon={<Brain size={17} />}
       iconTone="neutral"
-      className="h-full"
+      className={stretch ? "h-full" : undefined}
       extra={
         <Link
           href="/learn/progress"

@@ -70,6 +70,13 @@ describe("Marketplace under the one shell", () => {
     expect(screen.queryByRole("navigation", { name: "Section navigation" })).toBeNull();
   });
 
+  // The failure this pins: a signed-out visitor got a <main> nested in a <main> and two #platform-main.
+  it("renders exactly one main landmark and one #platform-main for a visitor", async () => {
+    await renderDiscover();
+    expect(document.querySelectorAll("main")).toHaveLength(1);
+    expect(document.querySelectorAll('[id="platform-main"]')).toHaveLength(1);
+  });
+
   it("replaces sign-in actions with the account menu once signed in", async () => {
     currentSession = signedIn;
     currentContext = uiContext();
@@ -77,17 +84,20 @@ describe("Marketplace under the one shell", () => {
     expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Create account" })).toBeNull();
     expect(screen.getByRole("button", { name: "Account" })).toBeInTheDocument();
-    // Destinations live in the icon rail; the Marketplace entry is the marked one.
+    // Destinations live in the icon rail from lg and in the section row below it; each marks Marketplace.
     expect(screen.queryByRole("navigation", { name: "Product navigation" })).toBeNull();
-    const rail = screen.getByRole("navigation", { name: "Section navigation" });
-    expect(within(rail).getByRole("link", { name: "Marketplace" })).toHaveAttribute("aria-current", "page");
-    expect(within(rail).getByRole("link", { name: "Today" })).not.toHaveAttribute("aria-current");
+    const menus = screen.getAllByRole("navigation", { name: "Section navigation" });
+    expect(menus).toHaveLength(2);
+    for (const menu of menus) {
+      expect(within(menu).getByRole("link", { name: "Marketplace" })).toHaveAttribute("aria-current", "page");
+      expect(within(menu).getByRole("link", { name: "Today" })).not.toHaveAttribute("aria-current");
+    }
   });
 
   it("sends a search to the Search page with the query in q", async () => {
     await renderDiscover();
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
-    const input = screen.getByRole("searchbox", { name: "Search courses, lessons, or topics" });
+    const input = screen.getByRole("searchbox", { name: "Search the marketplace" });
     fireEvent.change(input, { target: { value: "algebra" } });
     fireEvent.submit(input.closest("form")!);
     expect(state.push).toHaveBeenCalledWith("/search?q=algebra");

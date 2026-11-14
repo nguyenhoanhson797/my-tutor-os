@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Button, cn, Inline, Stack, Text } from "@/shared/ui";
 import { Input, Radio } from "@/shared/ui/antd";
 
-import { homeChipClass } from "../QuickActions";
+import { homeChipClass } from "../chip";
 import { TUTOR_LEADS, type TutorLead } from "../memory/types";
 import { weekdayName, type StepAnswer } from "./facts";
 import {

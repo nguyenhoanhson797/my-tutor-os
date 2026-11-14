@@ -193,6 +193,33 @@ export function writeStoredLanguage(language: AppLanguage): void {
   }
 }
 
+export const RAIL_EXPANDED_STORAGE_KEY = "mytutoros.rail-expanded";
+export const RAIL_EXPANDED_EVENT = "mytutoros:rail-expanded";
+
+/** Whether the section rail shows labels. Icon-only unless the learner expanded it. */
+export function readStoredRailExpanded(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return browserStorage.readRaw("local", RAIL_EXPANDED_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function writeStoredRailExpanded(expanded: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    browserStorage.writeRaw("local", RAIL_EXPANDED_STORAGE_KEY, String(expanded));
+    window.dispatchEvent(
+      new CustomEvent(RAIL_EXPANDED_EVENT, {
+        detail: { expanded },
+      }),
+    );
+  } catch {
+    // localStorage may be unavailable
+  }
+}
+
 /** Whether this browser has ever recorded a model-output-language choice.
  *
  * The mirror of {@link hasStoredLanguage}, and needed for the same reason but

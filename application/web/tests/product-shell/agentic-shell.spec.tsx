@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "@/features/app-shell/AppShell";
 import { TopNav } from "@/features/app-shell/TopNav";
@@ -27,7 +27,10 @@ vi.mock("@/features/learner-home/notifications/TopBarNotifications", () => ({
   }),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
 
 // The failure this pins: a second experience creeping back in — a switch in
 // the top bar, destination pills beside the rail, or a shell that unmounts the
@@ -64,6 +67,46 @@ describe("the one agentic shell", () => {
       </AppShell>,
     );
     expect(screen.getByText("page body")).toBeInTheDocument();
+  });
+
+  // The failure this pins: a rail that can only ever show icons. The labels are
+  // available on demand, and the learner's choice survives the next visit.
+  it("expands the section rail to icon + text and remembers the choice", () => {
+    render(
+      <AppShell nav={nav} userName="Ada" onSignOut={() => undefined}>
+        <p>page body</p>
+      </AppShell>,
+    );
+    const rail = screen.getAllByRole("navigation", { name: "Section navigation" })[0]!;
+    const courses = within(rail).getByRole("link", { name: "My Courses" });
+    expect(courses).not.toHaveTextContent("My Courses");
+
+    fireEvent.click(within(rail).getByRole("button", { name: "Expand navigation" }));
+    const toggle = within(rail).getByRole("button", { name: "Collapse navigation" });
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(courses).toHaveTextContent("My Courses");
+    expect(window.localStorage.getItem("mytutoros.rail-expanded")).toBe("true");
+
+    fireEvent.click(toggle);
+    expect(courses).not.toHaveTextContent("My Courses");
+    expect(window.localStorage.getItem("mytutoros.rail-expanded")).toBe("false");
+  });
+
+  it("starts expanded when the last visit expanded the rail", () => {
+    window.localStorage.setItem("mytutoros.rail-expanded", "true");
+    render(
+      <AppShell nav={nav} userName="Ada" onSignOut={() => undefined}>
+        <p>page body</p>
+      </AppShell>,
+    );
+    const rail = screen.getAllByRole("navigation", { name: "Section navigation" })[0]!;
+    expect(within(rail).getByRole("link", { name: "My Courses" })).toHaveTextContent(
+      "My Courses",
+    );
+    expect(within(rail).getByRole("button", { name: "Collapse navigation" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
   });
 
   it("drops the section chrome when the page draws its own header", () => {

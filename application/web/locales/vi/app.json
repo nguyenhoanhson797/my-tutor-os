@@ -14,7 +14,7 @@
   "Product sidebar": "Thanh bên sản phẩm",
   "Build your future": "Xây dựng tương lai của bạn",
   "Create a course with AI help and publish it when it is ready.": "Tạo khóa học với sự trợ giúp của AI và xuất bản khi đã sẵn sàng.",
-  "Search courses, lessons, or topics": "Tìm khóa học, bài học hoặc chủ đề",
+  "Search the marketplace": "Tìm trong chợ khóa học",
   "Search is unavailable right now.": "Tìm kiếm hiện không khả dụng.",
   "Discover": "Khám phá",
   "My Courses": "Khóa học của tôi",
@@ -7252,7 +7252,7 @@
   "Path cover": "Ảnh bìa lộ trình",
   "Previous featured course": "Khóa học nổi bật trước đó",
   "Reading, practice and planning still work. The tutor will be back when the agent is running.": "Đọc, luyện tập và lập kế hoạch vẫn hoạt động. Gia sư sẽ trở lại khi tác nhân đang chạy.",
-  "Search courses, lessons, or topics...": "Tìm kiếm khóa học, bài học hoặc chủ đề...",
+  "Search the marketplace...": "Tìm trong chợ khóa học...",
   "Settings are not available on this deployment yet.": "Cài đặt chưa khả dụng trên bản triển khai này.",
   "Structured courses. Personal AI. Real progress.": "Khóa học có cấu trúc. AI cá nhân. Tiến bộ thực sự.",
   "The AI Companion is unavailable right now.": "Trợ lý AI hiện không khả dụng.",
@@ -7454,5 +7454,14 @@
   "Some of your progress data could not be loaded.": "Một số dữ liệu tiến độ không tải được.",
   "Rich text is edited on the canvas. Select the block and type.": "Văn bản giàu định dạng được chỉnh sửa trên khung vẽ. Chọn khối và gõ.",
   "Here's your briefing — everything lives in this box until you start chatting.": "Đây là bản tóm tắt của bạn — mọi thứ nằm trong ô này cho đến khi bạn bắt đầu trò chuyện.",
-  "Enter to send": "Enter để gửi"
+  "Enter to send": "Enter để gửi",
+  "Slash commands": "Lệnh gạch chéo",
+  "Type / for actions": "Nhập / để xem thao tác",
+  "Expand navigation": "Mở rộng điều hướng",
+  "Collapse navigation": "Thu gọn điều hướng",
+  "Writing the reply...": "Đang viết câu trả lời...",
+  "Reading your outline...": "Đang đọc lộ trình của bạn...",
+  "Reading the lesson...": "Đang đọc bài học...",
+  "Saving a memory...": "Đang lưu ghi nhớ...",
+  "Using a tool...": "Đang dùng công cụ..."
 }

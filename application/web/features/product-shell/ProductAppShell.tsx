@@ -29,6 +29,11 @@ function isSettingsPath(pathname: string | null): boolean {
   return pathname === "/settings" || !!pathname?.startsWith("/settings/");
 }
 
+/** The agent home docks Today's context to the window's right edge. */
+function isAgentHomePath(pathname: string | null): boolean {
+  return pathname === "/learn/today";
+}
+
 /** Gate states render no shell chrome, so they carry their own centred card. */
 function GateNotice({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
@@ -171,6 +176,7 @@ function ProductGate({ children }: { children: React.ReactNode }) {
         language={language}
         onLanguageChange={setLanguage}
         fullBleed={isStudioCoursePath(pathname) || isSettingsPath(pathname)}
+        edgeToEdge={isAgentHomePath(pathname)}
         ownHeader={isStudioCourseRoute(pathname)}
       >
         {children}
@@ -192,6 +198,7 @@ function ProductGate({ children }: { children: React.ReactNode }) {
     </>
   );
 
+  // A public market route already renders inside AppShell, which owns the one <main>.
   if (!signedIn || bare) {
     return (
       <main id="platform-main" tabIndex={-1} className="h-dvh overflow-y-auto">

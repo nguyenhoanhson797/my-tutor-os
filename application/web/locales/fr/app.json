@@ -14,7 +14,7 @@
   "Product sidebar": "Barre latérale du produit",
   "Build your future": "Construisez votre avenir",
   "Create a course with AI help and publish it when it is ready.": "Créez un cours avec l'aide de l'IA et publiez-le lorsqu'il est prêt.",
-  "Search courses, lessons, or topics": "Rechercher des cours, des leçons ou des sujets",
+  "Search the marketplace": "Rechercher dans la place de marché",
   "Search is unavailable right now.": "La recherche est indisponible pour le moment.",
   "Discover": "Découvrir",
   "My Courses": "Mes cours",
@@ -7252,7 +7252,7 @@
   "Path cover": "Couverture du parcours",
   "Previous featured course": "Cours à la une précédent",
   "Reading, practice and planning still work. The tutor will be back when the agent is running.": "La lecture, la pratique et la planification fonctionnent toujours. Le tuteur reviendra lorsque l'agent sera en ligne.",
-  "Search courses, lessons, or topics...": "Rechercher des cours, des leçons ou des thèmes...",
+  "Search the marketplace...": "Rechercher dans la place de marché...",
   "Settings are not available on this deployment yet.": "Les paramètres ne sont pas encore disponibles sur ce déploiement.",
   "Structured courses. Personal AI. Real progress.": "Des cours structurés. Une IA personnelle. De vrais progrès.",
   "The AI Companion is unavailable right now.": "Le compagnon IA est indisponible pour le moment.",
@@ -7458,5 +7458,14 @@
   "Some of your progress data could not be loaded.": "Certaines données de progression n'ont pas pu être chargées.",
   "Rich text is edited on the canvas. Select the block and type.": "Le texte enrichi se modifie sur le canevas. Sélectionnez le bloc et tapez.",
   "Here's your briefing — everything lives in this box until you start chatting.": "Voici votre briefing — tout reste dans ce cadre jusqu'à ce que vous commenciez à discuter.",
-  "Enter to send": "Entrée pour envoyer"
+  "Enter to send": "Entrée pour envoyer",
+  "Slash commands": "Commandes slash",
+  "Type / for actions": "Tapez / pour les actions",
+  "Expand navigation": "Développer la navigation",
+  "Collapse navigation": "Réduire la navigation",
+  "Writing the reply...": "Rédaction de la réponse...",
+  "Reading your outline...": "Lecture de votre plan...",
+  "Reading the lesson...": "Lecture de la leçon...",
+  "Saving a memory...": "Enregistrement d'un souvenir...",
+  "Using a tool...": "Utilisation d'un outil..."
 }
