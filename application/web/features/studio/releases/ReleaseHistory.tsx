@@ -47,8 +47,7 @@ export function ReleaseHistory() {
 
   return (
     <section className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-strong text-foreground">{t("Release history")}</h3>
+      <div className="flex justify-end">
         <Button size="small" disabled={releases.length < 2} onClick={() => void compare()}>
           {t("Compare latest releases")}
         </Button>

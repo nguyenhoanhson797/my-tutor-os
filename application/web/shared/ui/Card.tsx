@@ -31,16 +31,19 @@ export type CardHeaderProps = HTMLAttributes<HTMLDivElement> & {
   /** Optional tinted icon chip rendered before the title. */
   icon?: ReactNode;
   title: ReactNode;
+  /** Heading level of the title. Defaults to 3, a card under a page section; use 2 for a card directly under the page title. */
+  level?: 2 | 3;
   /** Right-aligned action; a plain link or button ("View full plan →"). */
   action?: ReactNode;
 };
 
-export function CardHeader({ icon, title, action, className, ...props }: CardHeaderProps) {
+export function CardHeader({ icon, title, level = 3, action, className, ...props }: CardHeaderProps) {
+  const Heading = level === 2 ? "h2" : "h3";
   return (
     <div className={cn("flex items-center justify-between gap-3", className)} {...props}>
       <div className="flex min-w-0 items-center gap-2.5">
         {icon}
-        <h3 className="truncate text-base font-heading text-foreground">{title}</h3>
+        <Heading className="truncate text-base font-heading text-foreground">{title}</Heading>
       </div>
       {action}
     </div>

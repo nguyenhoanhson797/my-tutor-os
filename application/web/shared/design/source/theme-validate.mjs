@@ -21,6 +21,7 @@ import {
   MAX_SHADOW_LAYERS,
   MIN_GRADIENT_STOPS,
   OPTIONAL_RADIUS_ROLES,
+  OPTIONAL_SHADOW_ROLES,
   PATTERN_KINDS,
   RADIUS_ROLES,
   ROLE_NAMES,
@@ -682,16 +683,21 @@ function resolveLayers(input, path, errors) {
 
 function resolveShadow(input, base, errors) {
   const shadow = {};
+  const allowed = [...SHADOW_ROLES, ...OPTIONAL_SHADOW_ROLES];
   for (const role of SHADOW_ROLES) shadow[role] = base[role].map(copyLayer);
-  if (input === undefined) return shadow;
-  if (!isObject(input)) {
+  for (const role of OPTIONAL_SHADOW_ROLES) {
+    if (base[role] !== undefined) shadow[role] = base[role].map(copyLayer);
+  }
+  if (input !== undefined && !isObject(input)) {
     errors.push("shape.shadow: must be an object");
-    return shadow;
+  } else if (input !== undefined) {
+    checkKeys(input, "shape.shadow", allowed, errors);
+    for (const role of allowed) {
+      if (hasOwn(input, role)) shadow[role] = resolveLayers(input[role], `shape.shadow.${role}`, errors);
+    }
   }
-  checkKeys(input, "shape.shadow", SHADOW_ROLES, errors);
-  for (const role of SHADOW_ROLES) {
-    if (hasOwn(input, role)) shadow[role] = resolveLayers(input[role], `shape.shadow.${role}`, errors);
-  }
+  // Neither the theme nor its base names a field shadow: fields draw with the control shadow.
+  shadow.field ??= shadow.control.map(copyLayer);
   return shadow;
 }
 

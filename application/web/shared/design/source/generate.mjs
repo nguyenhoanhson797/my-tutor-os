@@ -222,6 +222,7 @@ export type ThemeShape = {
     readonly raised: readonly ShadowLayer[];
     readonly popover: readonly ShadowLayer[];
     readonly filled: readonly ShadowLayer[];
+    readonly field: readonly ShadowLayer[];
   };
   readonly controlLift: number;
   readonly pagePattern:
@@ -537,6 +538,7 @@ export function buildTailwindTheme() {
       raised: "var(--shadow-raised)",
       popover: "var(--shadow-popover)",
       filled: "var(--shadow-filled)",
+      field: "var(--shadow-field)",
       focus: "var(--shadow-focus)",
     },
     fontFamily: {

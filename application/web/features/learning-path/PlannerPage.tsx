@@ -588,7 +588,7 @@ export function PlannerPage() {
                 />
               </label>
               <label className="block text-sm font-label text-foreground">
-                {t("Priority")}
+                {t("Priority (1 highest)")}
                 <Select
                   className="mt-1 w-full"
                   value={goalForm.priority}

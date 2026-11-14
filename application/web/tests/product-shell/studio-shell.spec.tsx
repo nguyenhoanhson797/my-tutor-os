@@ -57,6 +57,41 @@ describe("StudioShell", () => {
     expect(screen.queryByRole("button", { name: "Account" })).toBeNull();
   });
 
+  // The failure this pins: Course, Settings and Preview pages with no page heading, so a screen reader has nothing to jump to.
+  it.each([
+    ["course", "Course"],
+    ["settings", "Settings"],
+    ["preview", "Preview"],
+  ] as const)("names the %s page with a single h1", (activeTab, name) => {
+    render(
+      <App>
+        <StudioShell courseId="c1" courseTitle="Linear algebra" activeTab={activeTab} emailVerified>
+          <p>Page body</p>
+        </StudioShell>
+      </App>,
+    );
+    expect(screen.getAllByRole("heading", { level: 1 }).map(heading => heading.textContent)).toEqual([name]);
+  });
+
+  it("leaves a builder with a lesson selected the one h1 its lesson heading supplies", () => {
+    render(shell({ lessonTitle: "Vectors" }));
+    expect(screen.getAllByRole("heading", { level: 1 }).map(heading => heading.textContent)).toEqual([
+      "Builder body",
+    ]);
+  });
+
+  // The failure this pins: an empty builder (no lesson, so no lesson heading) with no page heading at all.
+  it("names the builder when no lesson is selected", () => {
+    render(
+      <App>
+        <StudioShell courseId="c1" courseTitle="Linear algebra" activeTab="builder" emailVerified>
+          <p>Start your outline</p>
+        </StudioShell>
+      </App>,
+    );
+    expect(screen.getAllByRole("heading", { level: 1 }).map(heading => heading.textContent)).toEqual(["Builder"]);
+  });
+
   it("navigates to Course settings from the overflow menu", async () => {
     render(shell());
     await openMenu();

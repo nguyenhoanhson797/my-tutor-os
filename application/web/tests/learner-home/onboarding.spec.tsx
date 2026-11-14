@@ -165,15 +165,18 @@ async function flow() {
   return screen.findByRole("region", { name: "Getting to know you" });
 }
 
+/** With personalization on, the answer button is the explicit consent: the click stores the fact. */
+const SAVE = "Save and continue";
+
 function answerText(question: string, value: string) {
   fireEvent.change(screen.getByLabelText(question), { target: { value } });
-  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  fireEvent.click(screen.getByRole("button", { name: SAVE }));
 }
 
-async function answerPace(minutes: string, days: string[]) {
+async function answerPace(minutes: string, days: string[], submit = SAVE) {
   fireEvent.click(await screen.findByRole("button", { name: minutes }));
   for (const day of days) fireEvent.click(screen.getByRole("button", { name: day }));
-  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  fireEvent.click(screen.getByRole("button", { name: submit }));
 }
 
 async function skipQuestion() {
@@ -267,7 +270,7 @@ describe("onboarding on the home", () => {
     render(<AgentHomePage />);
     await flow();
 
-    fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip setup" }));
 
     expect(await screen.findByRole("button", { name: "Tell me about yourself" })).toBeInTheDocument();
     expect(saved()).toEqual([{ state: "skipped" }]);
@@ -281,10 +284,10 @@ describe("onboarding on the home", () => {
     await flow();
 
     answerText(BACKGROUND, "I write TypeScript every day");
+    await cardFor("I write TypeScript every day");
     await skipQuestion(); // goal
     await answerPace("30 min", ["Monday", "Wednesday", "Friday"]);
     const paceCard = await cardFor("I study 30 minutes a day on Mon, Wed and Fri.");
-    fireEvent.click(paceCard.getByRole("button", { name: "Confirm" }));
     await paceCard.findByText("Confirmed");
     await skipQuestion(); // style
     fireEvent.click(await screen.findByRole("radio", { name: "Kick off each lesson, then let me drive" }));
@@ -300,24 +303,28 @@ describe("onboarding on the home", () => {
         tutor_lead: "kick_off_each_lesson",
       },
     ]);
+    expect(posted("/memory").map(([, options]) => (options?.body as { text: string }).text)).toEqual([
+      "I write TypeScript every day",
+      "I study 30 minutes a day on Mon, Wed and Fri.",
+    ]);
     expect(screen.queryByRole("button", { name: "Tell me about yourself" })).not.toBeInTheDocument();
   });
 
-  it("leaves the pace out when its card was not confirmed", async () => {
+  it("leaves the pace out when the pace question was skipped", async () => {
     serve();
     render(<AgentHomePage />);
     await flow();
 
     await skipQuestion(); // background
     await skipQuestion(); // goal
-    await answerPace("45 min", ["Tuesday"]);
-    await cardFor("I study 45 minutes a day on Tue.");
+    await skipQuestion(); // pace
     await skipQuestion(); // style
     await skipQuestion(); // lead
     fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
 
     await screen.findByRole("textbox", { name: "Ask your learning agent…" });
     expect(saved()).toEqual([{ state: "done" }]);
+    expect(posted("/memory")).toHaveLength(0);
   });
 
   it("keeps the flow and says so when finishing fails", async () => {
@@ -365,7 +372,7 @@ describe("the flow's cards", () => {
     );
   }
 
-  it("posts one confirmed fact when the check is clicked, even twice", async () => {
+  it("saves one fact when Save and continue is clicked, even twice", async () => {
     let release!: () => void;
     const held = new Promise<void>(resolve => {
       release = resolve;
@@ -378,13 +385,13 @@ describe("the flow's cards", () => {
     });
     renderFlow();
 
-    answerText(BACKGROUND, "I write TypeScript every day");
-    const card = await cardFor("I write TypeScript every day");
-    const confirm = card.getByRole("button", { name: "Confirm" });
-    fireEvent.click(confirm);
-    fireEvent.click(confirm);
+    fireEvent.change(screen.getByLabelText(BACKGROUND), { target: { value: "I write TypeScript every day" } });
+    const save = screen.getByRole("button", { name: SAVE });
+    fireEvent.click(save);
+    fireEvent.click(save);
     release();
 
+    const card = await cardFor("I write TypeScript every day");
     await card.findByText("Confirmed");
     expect(posted("/memory")).toHaveLength(1);
     expect(posted("/memory")[0][1]).toMatchObject({
@@ -394,53 +401,8 @@ describe("the flow's cards", () => {
     expect(card.queryByRole("button", { name: "Confirm" })).not.toBeInTheDocument();
   });
 
-  it("stores the edited text when a card is edited before it is confirmed", async () => {
-    serve();
-    renderFlow();
-
-    answerText(BACKGROUND, "I write TypeScript every day");
-    const card = await cardFor("I write TypeScript every day");
-    fireEvent.click(card.getByRole("button", { name: "Edit" }));
-    fireEvent.change(card.getByLabelText("Edit this fact"), {
-      target: { value: "I write Rust every day" },
-    });
-    fireEvent.click(card.getByRole("button", { name: "Save" }));
-
-    const edited = await cardFor("I write Rust every day");
-    expect(posted("/memory")).toHaveLength(0);
-    fireEvent.click(edited.getByRole("button", { name: "Confirm" }));
-
-    await edited.findByText("Confirmed");
-    expect(posted("/memory")[0][1]).toMatchObject({
-      body: { category: "profile", text: "I write Rust every day", user_confirmed: true },
-    });
-  });
-
-  it("corrects the stored fact when a confirmed card is edited", async () => {
-    serve();
-    renderFlow();
-
-    answerText(BACKGROUND, "I write TypeScript every day");
-    const card = await cardFor("I write TypeScript every day");
-    fireEvent.click(card.getByRole("button", { name: "Confirm" }));
-    await card.findByText("Confirmed");
-    fireEvent.click(card.getByRole("button", { name: "Edit" }));
-    fireEvent.change(card.getByLabelText("Edit this fact"), {
-      target: { value: "I write Go every day" },
-    });
-    fireEvent.click(card.getByRole("button", { name: "Save" }));
-
-    await cardFor("I write Go every day");
-    const patch = vi
-      .mocked(platformFetch)
-      .mock.calls.find(([path, options]) => path === "/memory/f1" && options?.method === "PATCH");
-    expect(patch?.[1]).toMatchObject({
-      revision: 1,
-      body: { category: "profile", text: "I write Go every day", user_confirmed: true },
-    });
-  });
-
-  it("never posts a fact the learner did not confirm", async () => {
+  // The failure this pins: answers silently discarded when the learner moved on without a second click.
+  it("stores every answer that becomes a fact, then Finish sends the pace and the lead level", async () => {
     const onFinish = vi.fn(async () => undefined);
     serve();
     renderFlow({ onFinish });
@@ -449,14 +411,85 @@ describe("the flow's cards", () => {
     await cardFor("I write TypeScript every day");
     answerText(GOAL, "Learn Rust");
     await cardFor("Learn Rust");
-    for (let step = 0; step < 3; step += 1) await skipQuestion();
+    await answerPace("30 min", ["Monday", "Wednesday"]);
+    await cardFor("I study 30 minutes a day on Mon and Wed.");
+    fireEvent.click(await screen.findByRole("button", { name: "Reading" }));
+    fireEvent.click(screen.getByRole("button", { name: SAVE }));
+    await cardFor("I learn best with reading.");
+    fireEvent.click(await screen.findByRole("radio", { name: "Only when I ask" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
 
-    await waitFor(() => expect(onFinish).toHaveBeenCalledWith({}));
-    expect(posted("/memory")).toHaveLength(0);
+    await waitFor(() =>
+      expect(onFinish).toHaveBeenCalledWith({
+        pace: { minutes: 30, weekdays: [0, 2] },
+        tutor_lead: "only_when_asked",
+      }),
+    );
+    expect(
+      posted("/memory").map(([, options]) => {
+        const body = options?.body as { category: string; text: string };
+        return [body.category, body.text];
+      }),
+    ).toEqual([
+      ["profile", "I write TypeScript every day"],
+      ["scope", "Learn Rust"],
+      ["preferences", "I study 30 minutes a day on Mon and Wed."],
+      ["preferences", "I learn best with reading."],
+    ]);
   });
 
-  it("keeps the card and shows an alert when the fact cannot be saved, and the retry works", async () => {
+  it("corrects the stored fact when a saved card is edited, without creating a second one", async () => {
+    serve();
+    renderFlow();
+
+    answerText(BACKGROUND, "I write TypeScript every day");
+    const card = await cardFor("I write TypeScript every day");
+    await card.findByText("Confirmed");
+    fireEvent.click(card.getByRole("button", { name: "Edit" }));
+    fireEvent.change(card.getByLabelText("Edit this fact"), {
+      target: { value: "I write Go every day" },
+    });
+    fireEvent.click(card.getByRole("button", { name: "Save" }));
+
+    await cardFor("I write Go every day");
+    const patches = vi
+      .mocked(platformFetch)
+      .mock.calls.filter(([path, options]) => path === "/memory/f1" && options?.method === "PATCH");
+    expect(patches).toHaveLength(1);
+    expect(patches[0][1]).toMatchObject({
+      revision: 1,
+      body: { category: "profile", text: "I write Go every day", user_confirmed: true },
+    });
+    expect(posted("/memory")).toHaveLength(1);
+  });
+
+  // The failure this pins: leaving setup while an answer is still being stored, so a fact lands after the learner skipped.
+  it("holds the Skip setup button while an answer is being saved", async () => {
+    let release!: () => void;
+    const held = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    const onSkip = vi.fn(async () => undefined);
+    serve({
+      "POST /memory": async (_path: string, options?: PlatformFetchOptions) => {
+        await held;
+        return { id: "f1", source: "user", revision: 1, ...(options?.body as object) };
+      },
+    });
+    renderFlow({ onSkip });
+
+    answerText(BACKGROUND, "I write TypeScript every day");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Skip setup" })).toBeDisabled());
+    fireEvent.click(screen.getByRole("button", { name: "Skip setup" }));
+    expect(onSkip).not.toHaveBeenCalled();
+
+    release();
+    await cardFor("I write TypeScript every day");
+    expect(screen.getByRole("button", { name: "Skip setup" })).toBeEnabled();
+  });
+
+  it("keeps the question and shows an alert when the answer cannot be saved, and the retry works", async () => {
     let failing = true;
     serve({
       "POST /memory": (_path: string, options?: PlatformFetchOptions) => {
@@ -467,22 +500,24 @@ describe("the flow's cards", () => {
     renderFlow();
 
     answerText(BACKGROUND, "I write TypeScript every day");
-    const card = await cardFor("I write TypeScript every day");
-    fireEvent.click(card.getByRole("button", { name: "Confirm" }));
 
-    expect(await card.findByRole("alert")).toHaveTextContent("Could not save that.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not save that.");
+    expect(screen.getByLabelText(BACKGROUND)).toHaveValue("I write TypeScript every day");
+    expect(screen.queryByRole("group", { name: /^Got it:/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(GOAL)).not.toBeInTheDocument();
     // jsdom never finishes the spinner's exit animation, so the name can keep a "loading" prefix.
-    expect(card.getByRole("button", { name: /Confirm/ })).toBeEnabled();
-    expect(card.queryByText("Confirmed")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Save and continue/ })).toBeEnabled();
 
     // antd clears the button's spinner one tick after the alert appears; a click before is ignored.
     await act(async () => {
       await new Promise(resolve => setTimeout(resolve, 0));
     });
     failing = false;
-    fireEvent.click(card.getByRole("button", { name: /Confirm/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Save and continue/ }));
+    const card = await cardFor("I write TypeScript every day");
     await card.findByText("Confirmed");
     expect(posted("/memory")).toHaveLength(2);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("asks only about pace and the lead level when personalization is off, and posts no fact", async () => {
@@ -494,10 +529,12 @@ describe("the flow's cards", () => {
     expect(screen.queryByLabelText(BACKGROUND)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(GOAL)).not.toBeInTheDocument();
 
-    await answerPace("60 min", ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]);
+    await answerPace("60 min", ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], "Continue");
+    // Nothing is stored in this mode, so the card only acknowledges: no "Confirmed" claim and no Edit
+    // that would change a sentence nothing reads.
     const card = await cardFor("I study 60 minutes every day.");
-    fireEvent.click(card.getByRole("button", { name: "Confirm" }));
-    await card.findByText("Confirmed");
+    expect(card.queryByText("Confirmed")).not.toBeInTheDocument();
+    expect(card.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
 
     expect(screen.queryByLabelText(STYLE)).not.toBeInTheDocument();
     expect(await screen.findByRole("radiogroup", { name: LEAD })).toBeInTheDocument();
@@ -530,7 +567,6 @@ describe("the flow's cards", () => {
 
     answerText(BACKGROUND, "I write TypeScript every day");
     const card = await cardFor("I write TypeScript every day");
-    fireEvent.click(card.getByRole("button", { name: "Confirm" }));
     await card.findByText("Confirmed");
 
     expect(paths().filter(path => path.startsWith("/agent"))).toEqual([]);
@@ -545,7 +581,7 @@ describe("the flow's cards", () => {
     await skipQuestion(); // pace
     fireEvent.click(await screen.findByRole("button", { name: "Reading" }));
     fireEvent.click(screen.getByRole("button", { name: "Examples" }));
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: SAVE }));
 
     expect(await screen.findByText("Reading and Examples")).toBeInTheDocument();
     await cardFor("I learn best with reading and examples.");

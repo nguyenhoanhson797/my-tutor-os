@@ -124,6 +124,15 @@ export const COMPONENT_REGISTRY: Record<string, ComponentContract> = {
     tokens: ["surface", "surface.muted", "radius.md"],
     status: "stable",
   },
+  Select: {
+    id: "Select",
+    category: "atom",
+    version: 1,
+    description: "antd Select behind a kit contract: one accessible name, a typed value, dark tokens outside AntdProvider; rests on the field shadow role.",
+    tokens: ["surface", "border", "radius.md", "shadow.field"],
+    a11y: "combobox named by its label.",
+    status: "stable",
+  },
   BrandLogo: {
     id: "BrandLogo",
     category: "atom",

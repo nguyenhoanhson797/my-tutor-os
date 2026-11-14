@@ -296,6 +296,113 @@ describe("SettingsTab", () => {
     );
     expect(reload).toHaveBeenCalled();
   });
+
+  // The failure this pins: a raw "License identifier" text box where a licence is a pick from a short list.
+  it("picks a common licence from a list and saves the same identifier string", async () => {
+    renderWorkspace(<SettingsTab />, { content: fixture() });
+    expect(screen.queryByRole("textbox", { name: "Other license" })).toBeNull();
+    fireEvent.mouseDown(await screen.findByRole("combobox", { name: "License" }));
+    fireEvent.click(await screen.findByTitle("CC BY 4.0"));
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        "/courses/course",
+        expect.objectContaining({
+          method: "PATCH",
+          body: {
+            license: {
+              id: "CC-BY-4.0",
+              attribution: [],
+              allow_edit: true,
+              allow_remix: false,
+              allow_export: false,
+            },
+          },
+        }),
+      ),
+    );
+  });
+
+  it("keeps a licence outside the list under Other, shows it, and saves an edit to it", async () => {
+    const content = {
+      ...fixture(),
+      license: { id: "MIT", attribution: [], allow_edit: true, allow_remix: true, allow_export: false },
+    };
+    renderWorkspace(<SettingsTab />, { content });
+    const other = await screen.findByRole("textbox", { name: "Other license" });
+    expect(other).toHaveValue("MIT");
+    fireEvent.change(other, { target: { value: "Apache-2.0" } });
+    fireEvent.blur(other);
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        "/courses/course",
+        expect.objectContaining({
+          body: {
+            license: {
+              id: "Apache-2.0",
+              attribution: [],
+              allow_edit: true,
+              allow_remix: true,
+              allow_export: false,
+            },
+          },
+        }),
+      ),
+    );
+  });
+
+  it("reveals the text field for Other without saving until the identifier changes", async () => {
+    renderWorkspace(<SettingsTab />, { content: fixture() });
+    fireEvent.mouseDown(await screen.findByRole("combobox", { name: "License" }));
+    fireEvent.click(await screen.findByTitle("Other"));
+    expect(await screen.findByRole("textbox", { name: "Other license" })).toHaveValue("all-rights-reserved");
+    expect(api).not.toHaveBeenCalledWith("/courses/course", expect.objectContaining({ method: "PATCH" }));
+  });
+
+  // The failure this pins: a license write built from the last render, so it reverts a newer change made before the reload.
+  it("merges a license switch into the stored license, not the one from the last render", async () => {
+    const stored = { id: "CC0-1.0", attribution: [], allow_edit: true, allow_remix: false, allow_export: false };
+    api.mockImplementation((path: string, options?: { method?: string; body?: unknown }) =>
+      path === "/courses/course" && (options?.method ?? "GET") === "GET"
+        ? Promise.resolve({ ...course, license: stored })
+        : route(path, options),
+    );
+    renderWorkspace(<SettingsTab />, { content: fixture() });
+    fireEvent.click(await screen.findByRole("switch", { name: "Allow remixing" }));
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        "/courses/course",
+        expect.objectContaining({
+          method: "PATCH",
+          body: { license: { ...stored, allow_remix: true } },
+        }),
+      ),
+    );
+  });
+
+  // The failure this pins: the picker keeping a license that was never saved, so an author publishes under the wrong one.
+  it("shows the saved license again when saving the picked one fails", async () => {
+    api.mockImplementation((path: string, options?: { method?: string; body?: unknown }) =>
+      path === "/courses/course" && options?.method === "PATCH"
+        ? Promise.reject(new Error("The course changed. Reload and try again."))
+        : route(path, options),
+    );
+    renderWorkspace(<SettingsTab />, { content: fixture() });
+    const combobox = await screen.findByRole("combobox", { name: "License" });
+    fireEvent.mouseDown(combobox);
+    fireEvent.click(await screen.findByTitle("CC BY 4.0"));
+    expect(await screen.findByText("The course changed. Reload and try again.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(combobox.closest(".ant-select")).toHaveTextContent("All rights reserved"),
+    );
+  });
+
+  it("has one Release history heading and a sentence for the empty sharing list", async () => {
+    renderWorkspace(<SettingsTab />, { content: fixture() });
+    expect(await screen.findByText("Release 2")).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { name: "Release history" })).toHaveLength(1);
+    expect(screen.getByText("Not shared with anyone yet.")).toBeInTheDocument();
+    expect(screen.queryByText("No grants yet.")).toBeNull();
+  });
 });
 
 describe("Publish guard", () => {

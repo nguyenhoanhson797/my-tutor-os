@@ -14,16 +14,33 @@ export function AccountPage() {
   const { t } = useTranslation();
   const { session } = usePlatformSession();
   const [exportPassword, setExportPassword] = useState("");
-  const [exportConfirmation, setExportConfirmation] = useState("");
   const [deletePassword, setDeletePassword] = useState("");
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [messageKind, setMessageKind] = useState<"status" | "alert">("status");
+  const [verifying, setVerifying] = useState(false);
+  const [verification, setVerification] = useState<{ kind: "status" | "alert"; text: string } | null>(null);
 
   const user = session?.user;
-  const canExport = !!exportPassword && exportConfirmation === "EXPORT" && !busy;
+  const canExport = !!exportPassword && !busy;
   const canDelete = !!deletePassword && deleteConfirmation === "DELETE" && !busy;
+
+  async function requestVerification() {
+    setVerifying(true);
+    setVerification(null);
+    try {
+      await platformFetch("/auth/verification/request", { method: "POST", body: {} });
+      setVerification({ kind: "status", text: t("Verification request accepted. Check your email.") });
+    } catch (cause) {
+      setVerification({
+        kind: "alert",
+        text: cause instanceof Error && cause.message ? cause.message : t("This request could not be completed."),
+      });
+    } finally {
+      setVerifying(false);
+    }
+  }
 
   async function perform(operation: "export" | "delete", password: string, confirmation: string) {
     setBusy(true);
@@ -35,7 +52,6 @@ export function AccountPage() {
       });
       if (operation === "export") {
         setExportPassword("");
-        setExportConfirmation("");
       } else {
         setDeletePassword("");
         setDeleteConfirmation("");
@@ -97,9 +113,22 @@ export function AccountPage() {
               {user?.email_verified ? (
                 <Badge tone="success">{t("Verified")}</Badge>
               ) : (
-                <Badge tone="warning">{t("Unverified")}</Badge>
+                <>
+                  <Badge tone="warning">{t("Unverified")}</Badge>
+                  <Button size="small" disabled={verifying} onClick={() => void requestVerification()}>
+                    {t("Request verification email")}
+                  </Button>
+                </>
               )}
             </dd>
+            {verification ? (
+              <p
+                role={verification.kind}
+                className={`mt-1 text-xs ${verification.kind === "alert" ? "text-destructive" : "text-success"}`}
+              >
+                {verification.text}
+              </p>
+            ) : null}
           </div>
         </dl>
       </Card>
@@ -134,38 +163,24 @@ export function AccountPage() {
           {t("Export your data")}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          {t(
-            "Download a copy of your personal learning records. Confirm with your current password and type EXPORT.",
-          )}
+          {t("Download a copy of your personal learning records. Confirm with your current password.")}
         </p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor="account-export-password" className="block text-xs font-label text-foreground">
-              {t("Current password")}
-            </label>
-            <Input.Password
-              id="account-export-password"
-              autoComplete="current-password"
-              value={exportPassword}
-              onChange={event => setExportPassword(event.target.value)}
-            />
-          </div>
-          <div>
-            <label htmlFor="account-export-confirmation" className="block text-xs font-label text-foreground">
-              {t("Type EXPORT")}
-            </label>
-            <Input
-              id="account-export-confirmation"
-              value={exportConfirmation}
-              onChange={event => setExportConfirmation(event.target.value)}
-            />
-          </div>
+        <div className="mt-4 max-w-sm">
+          <label htmlFor="account-export-password" className="block text-xs font-label text-foreground">
+            {t("Current password")}
+          </label>
+          <Input.Password
+            id="account-export-password"
+            autoComplete="current-password"
+            value={exportPassword}
+            onChange={event => setExportPassword(event.target.value)}
+          />
         </div>
         <div className="mt-4">
           <Button
             icon={<Download size={16} />}
             disabled={!canExport}
-            onClick={() => void perform("export", exportPassword, exportConfirmation)}
+            onClick={() => void perform("export", exportPassword, "EXPORT")}
           >
             {t("Export my data")}
           </Button>

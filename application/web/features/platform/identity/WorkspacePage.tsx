@@ -20,11 +20,12 @@ export function WorkspacePage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
+  const loadFailed = t("Could not load workspaces.");
   useEffect(() => {
     let active = true;
-    void platformFetch<{ items: Workspace[]; next_cursor: string | null }>("/workspaces").then(value => { if (active) { setRows(value.items); setError(null); } }).catch(cause => { if (active) setError(cause instanceof Error ? cause.message : "Could not load workspaces."); }).finally(() => { if (active) setLoading(false); });
+    void platformFetch<{ items: Workspace[]; next_cursor: string | null }>("/workspaces").then(value => { if (active) { setRows(value.items); setError(null); } }).catch(cause => { if (active) setError(cause instanceof Error ? cause.message : loadFailed); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [retry]);
+  }, [retry, loadFailed]);
   async function switchWorkspace(id: string) {
     setBusy(true);
     setError(null);
@@ -33,7 +34,7 @@ export function WorkspacePage() {
       accept(value);
       router.push("/learn/today");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Workspace selection failed.");
+      setError(cause instanceof Error ? cause.message : t("Workspace selection failed."));
       await loadSession(true).then(accept).catch(() => undefined);
     } finally { setBusy(false); }
   }
@@ -46,10 +47,10 @@ export function WorkspacePage() {
     try {
       await platformFetch<Workspace>("/workspaces", { method: "POST", body: { name, kind: "organization" } });
       form.reset();
-      setNotice("Organization created. Select it below to make it your active workspace.");
+      setNotice(t("Organization created. Select it below to make it your active workspace."));
       setLoading(true);
       setRetry(value => value + 1);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Organization creation failed."); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t("Organization creation failed.")); }
     finally { setBusy(false); }
   }
   const emailVerified = !!(session?.user && "email_verified" in session.user && session.user.email_verified === true);
@@ -57,8 +58,8 @@ export function WorkspacePage() {
     setBusy(true);
     try {
       await platformFetch("/auth/verification/request", { method: "POST", body: {} });
-      setNotice("Verification request accepted. Check your configured mail service. Local development uses a mail sink and does not deliver to a real inbox.");
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Verification request failed."); }
+      setNotice(t("Verification request accepted. Check your email."));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t("Verification request failed.")); }
     finally { setBusy(false); }
   }
   async function confirmVerification(event: FormEvent<HTMLFormElement>) {
@@ -69,8 +70,8 @@ export function WorkspacePage() {
     try {
       await platformFetch("/auth/verification/confirm", { method: "POST", body: { token } });
       await loadSession(true).then(accept);
-      setNotice("Your email is verified.");
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Email verification failed."); }
+      setNotice(t("Your email is verified."));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t("Email verification failed.")); }
     finally { setBusy(false); }
   }
   return (
@@ -78,7 +79,7 @@ export function WorkspacePage() {
       <PageHeader
         eyebrow={t("YOUR WORKSPACES")}
         title={t("A home for every learning journey.")}
-        description={t("Choose where to learn and create. Workspace access is checked by the server on every request.")}
+        description={t("Choose where to learn and create.")}
       />
 
       {error ? (
@@ -102,7 +103,7 @@ export function WorkspacePage() {
           {!emailVerified ? (
             <section className="rounded-card border border-warning/40 bg-warning-surface p-card">
               <p className="text-sm leading-6 text-warning-foreground">
-                {t("Your email is not verified. Email delivery depends on the configured provider, and local messages go to the mail sink.")}
+                {t("Your email is not verified. Publishing, inviting learners, uploading files and accepting invitations need a verified email.")}
               </p>
               <Button
                 size="sm"

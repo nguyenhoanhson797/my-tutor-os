@@ -58,6 +58,7 @@ export function LessonLayout({ onSwitchMode }: { onSwitchMode?: () => void }) {
     flatLessons,
     currentIndex,
     moduleTitle,
+    release,
     busy,
     notice,
     actionError,
@@ -162,6 +163,26 @@ export function LessonLayout({ onSwitchMode }: { onSwitchMode?: () => void }) {
       </div>
 
       <article className="mx-auto max-w-reading">
+        {/* The learner's bearings stay on screen: a jump to #block-<id> lands mid-lesson. The blocks'
+            scroll-mt-24 clears this bar. */}
+        <div className="sticky top-0 z-10 border-b border-border bg-surface py-2">
+          <p className="truncate text-sm font-label text-foreground">
+            {[release.status === "ready" ? release.data.title : "", moduleTitle, data.lesson.title]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          <div className="mt-1 flex items-center gap-3">
+            <span className="shrink-0 text-xs text-muted-foreground">
+              {t("{{done}} of {{total}} blocks completed", { done, total })}
+            </span>
+            <ProgressBar
+              className="flex-1"
+              value={total ? Math.round((done / total) * 100) : 0}
+              label={t("Lesson progress")}
+            />
+          </div>
+        </div>
+
         <header className="mt-3">
           <div className="rounded-panel bg-gradient-hero p-card-lg text-hero-foreground">
             {moduleTitle ? (
@@ -175,18 +196,6 @@ export function LessonLayout({ onSwitchMode }: { onSwitchMode?: () => void }) {
                 {t("{{count}} attempts per assessment", { count: data.assessment_policy.max_attempts })}
               </p>
             ) : null}
-          </div>
-
-          {/* Progress is a quiet line, not a card: reading first, tracking second. */}
-          <div className="mt-4 flex items-center gap-3">
-            <span className="text-xs text-muted-foreground">
-              {t("{{done}} of {{total}} blocks completed", { done, total })}
-            </span>
-            <ProgressBar
-              className="flex-1"
-              value={total ? Math.round((done / total) * 100) : 0}
-              label={t("Lesson progress")}
-            />
           </div>
         </header>
 
@@ -205,7 +214,7 @@ export function LessonLayout({ onSwitchMode }: { onSwitchMode?: () => void }) {
           </div>
         )}
 
-        <div className="mt-6 space-y-6">
+        <div className="mt-6 space-y-6 rounded-card border border-border bg-card p-panel">
           {blocks.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("This lesson has no content yet.")}</p>
           ) : null}

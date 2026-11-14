@@ -90,7 +90,12 @@ export function LessonThread({
           case "block":
             if (item.block.type.startsWith("quiz.")) {
               return (
-                <section key={item.key} className={styles.blockCard} aria-label={t("Practice")}>
+                <section
+                  key={item.key}
+                  id={`block-${item.block.id}`}
+                  className={styles.blockCard}
+                  aria-label={t("Practice")}
+                >
                   <LessonPractice blockId={item.block.id} surface="inline" onSubmitted={onSubmitted} />
                 </section>
               );

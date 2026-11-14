@@ -23,6 +23,7 @@ import { useSyncedState } from "../useSyncedState";
 import { useCourseMetadata } from "../useCourseMetadata";
 import { useStudio } from "../StudioContext";
 import { TextField } from "../editors/fields";
+import { LicensePicker } from "./LicensePicker";
 import { PublishAction } from "./PublishAction";
 
 function Section({
@@ -59,6 +60,10 @@ export function SettingsTab() {
       allow_remix: false,
       allow_export: false,
     };
+
+  // Merged into the stored license, so a change made before the last save finished is not undone.
+  const saveLicense = (change: Partial<CourseLicense>) =>
+    save(fresh => ({ license: { ...(fresh.license ?? license), ...change } }));
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -128,17 +133,13 @@ export function SettingsTab() {
       </Section>
 
       <Section title={t("License")}>
-        <TextField
-          label={t("License identifier")}
-          value={license.id}
-          onChange={id => void save({ license: { ...license, id } })}
-        />
+        <LicensePicker value={license.id} onChange={id => saveLicense({ id })} />
         <div className="space-y-2">
           <label className="flex items-center gap-2 text-sm">
             <Switch
               aria-label={t("Allow editing")}
               checked={license.allow_edit}
-              onChange={allow_edit => void save({ license: { ...license, allow_edit } })}
+              onChange={allow_edit => void saveLicense({ allow_edit })}
             />
             {t("Allow editing")}
           </label>
@@ -146,7 +147,7 @@ export function SettingsTab() {
             <Switch
               aria-label={t("Allow remixing")}
               checked={license.allow_remix}
-              onChange={allow_remix => void save({ license: { ...license, allow_remix } })}
+              onChange={allow_remix => void saveLicense({ allow_remix })}
             />
             {t("Allow remixing")}
           </label>
@@ -154,7 +155,7 @@ export function SettingsTab() {
             <Switch
               aria-label={t("Allow export")}
               checked={license.allow_export}
-              onChange={allow_export => void save({ license: { ...license, allow_export } })}
+              onChange={allow_export => void saveLicense({ allow_export })}
             />
             {t("Allow export")}
           </label>
@@ -247,7 +248,7 @@ function SharingSection() {
           </li>
         ))}
         {grants.length === 0 ? (
-          <li className="text-sm text-muted-foreground">{t("No grants yet.")}</li>
+          <li className="text-sm text-muted-foreground">{t("Not shared with anyone yet.")}</li>
         ) : null}
       </ul>
       <div className="flex flex-wrap items-end gap-2">

@@ -2,7 +2,8 @@
  * Chrome of the kit's own buttons and fields (`.mt-btn`, `.mt-field`), for controls that are not
  * antd components: links styled as buttons, native inputs, selects and textareas. It reads the same
  * theme roles antd-overrides.css gives antd controls (edge width and colour, resting and hover
- * shadow, lift), so a hand-built control and an antd one look alike in every theme.
+ * shadow, lift), so a hand-built control and an antd one look alike in every theme. A button rests
+ * on the control shadow and a field on the field shadow (flat in Pop), and a disabled control rests flat.
  *
  * Fill, size and text come from the recipes in control-class.ts. The resting edge sits at zero
  * specificity so a variant's own edge colour (a utility) and a focus ring both win over it.
@@ -12,9 +13,19 @@
   border-width: var(--border-width-control);
   border-style: solid;
   border-color: var(--color-border-control);
-  box-shadow: var(--shadow-control);
   transition: background-color var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast),
     box-shadow var(--motion-fast), transform var(--motion-fast);
+}
+
+:where(.mt-btn) {
+  box-shadow: var(--shadow-control);
+}
+:where(.mt-field) {
+  box-shadow: var(--shadow-field);
+}
+/* After the resting rules and at zero specificity like them, so a focus ring (a utility) still wins. */
+:where(.mt-btn:disabled, .mt-btn[aria-disabled="true"], .mt-field:disabled, .mt-field[aria-disabled="true"]) {
+  box-shadow: none;
 }
 
 /* Hover lifts a control onto its hover shadow and a press drops it onto the active shadow. */

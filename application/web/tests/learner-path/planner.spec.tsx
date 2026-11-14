@@ -186,6 +186,23 @@ describe("planner", () => {
     expect(call?.[1]).toMatchObject({ method: "POST", revision: 2 });
   });
 
+  // The failure this pins: a bare "Priority" select of 1-5 never says whether 1 is first or last.
+  it("says what the priority numbers mean where a goal is created", async () => {
+    vi.mocked(platformFetch).mockImplementation(async (path: string) => {
+      if (path.split("?")[0] === "/enrollments") {
+        return { items: [{ id: "e1", course_id: "c1" }], next_cursor: null } as never;
+      }
+      return respond(path) as never;
+    });
+    render(<PlannerPage />);
+    await screen.findByText("React Components");
+
+    fireEvent.click(screen.getAllByRole("button", { name: "New goal" })[0]);
+
+    expect(await screen.findByText("Priority (1 highest)")).toBeInTheDocument();
+    expect(screen.queryByText("Priority")).not.toBeInTheDocument();
+  });
+
   it("shows loading, empty and error states", async () => {
     vi.mocked(platformFetch).mockImplementation(() => new Promise(() => undefined) as never);
     const { unmount } = render(<PlannerPage />);

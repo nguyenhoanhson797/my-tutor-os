@@ -234,7 +234,7 @@
     },
     "shadowRole": {
       "type": "string",
-      "enum": ["control", "controlHover", "controlActive", "card", "raised", "popover", "filled"]
+      "enum": ["control", "controlHover", "controlActive", "card", "raised", "popover", "filled", "field"]
     },
     "shadowLayer": {
       "type": "object",
@@ -266,7 +266,8 @@
         "card": { "$ref": "#/$defs/shadowList" },
         "raised": { "$ref": "#/$defs/shadowList" },
         "popover": { "$ref": "#/$defs/shadowList" },
-        "filled": { "$ref": "#/$defs/shadowList" }
+        "filled": { "$ref": "#/$defs/shadowList" },
+        "field": { "$ref": "#/$defs/shadowList" }
       }
     },
     "patternKind": { "type": "string", "enum": ["none", "grid", "dots"] },

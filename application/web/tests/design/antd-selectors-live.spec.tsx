@@ -33,11 +33,16 @@ function Fixture() {
       <Input prefix="@" placeholder="affix" />
       <InputNumber defaultValue={1} />
       <InputNumber prefix="$" defaultValue={2} />
+      {/* Disabled fields: the stylesheet rests them flat. */}
+      <Input disabled placeholder="off" />
+      <Input disabled prefix="@" placeholder="off affix" />
+      <InputNumber disabled defaultValue={3} />
       {/* The home composer: the wrapper is the panel, the Sender has no chrome. */}
       <div className="dt-composer home-composer">
         <Sender placeholder="Ask your learning agent…" />
       </div>
       <Select defaultValue="a" options={[{ value: "a", label: "A" }]} />
+      <Select disabled defaultValue="a" options={[{ value: "a", label: "A" }]} />
       <Tabs items={[{ key: "1", label: "One", children: "Tab body" }]} />
       <Checkbox checked>Read</Checkbox>
       <Radio checked>Pick</Radio>

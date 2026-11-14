@@ -2,7 +2,13 @@
 
 import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { errorMessage, getCourse, patchCourse, type CourseMetadataPatch } from "./api";
+import {
+  errorMessage,
+  getCourse,
+  patchCourse,
+  type CourseMetadataPatch,
+  type StudioCourse,
+} from "./api";
 import { useStudio } from "./StudioContext";
 import { draftBlocked } from "./draftStatus";
 
@@ -19,7 +25,7 @@ export function useCourseMetadata() {
   const tail = useRef<Promise<void>>(Promise.resolve());
 
   const save = useCallback(
-    (patch: CourseMetadataPatch): Promise<void> => {
+    (change: CourseMetadataPatch | ((fresh: StudioCourse) => CourseMetadataPatch)): Promise<void> => {
       const run = (async () => {
         await tail.current.catch(() => undefined);
         setSaving(true);
@@ -30,7 +36,8 @@ export function useCourseMetadata() {
           }
           await draft.flush();
           const fresh = await getCourse(courseId);
-          await patchCourse(courseId, fresh.revision, patch);
+          // A builder merges into the course just read, so a queued save cannot undo a newer one.
+          await patchCourse(courseId, fresh.revision, typeof change === "function" ? change(fresh) : change);
           reload();
         } catch (caught) {
           setError(errorMessage(caught, t("The course details could not be saved.")));

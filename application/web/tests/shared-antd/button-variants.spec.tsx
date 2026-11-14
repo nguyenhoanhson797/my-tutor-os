@@ -11,6 +11,12 @@ describe("kit Button variant classes", () => {
     expect(button).toHaveClass("mt-btn-secondary", "shadow-control", "focus-visible:ring-2");
   });
 
+  // The failure this pins: a disabled kit button keeping its lift because the utility beat antd's disabled style.
+  it("a kit button drops its resting shadow while disabled", () => {
+    render(<Button variant="secondary">Save</Button>);
+    expect(screen.getByRole("button", { name: "Save" })).toHaveClass("disabled:shadow-none");
+  });
+
   it("a ghost button has no resting shadow and keeps its own radius", () => {
     render(<Button variant="ghost">Dismiss</Button>);
     const button = screen.getByRole("button", { name: "Dismiss" });

@@ -8,7 +8,8 @@ import { Button, Inline, Stack, Text } from "@/shared/ui";
 import { Bubble } from "@/shared/ui/x";
 
 import { bubbleRoles } from "../bubbleRoles";
-import type { PaceInput, TutorLead } from "../memory/types";
+import { createFact } from "../memory/api";
+import type { MemoryFactView, PaceInput, TutorLead } from "../memory/types";
 import { answerText, factFor, type FactDraft, type StepAnswer } from "./facts";
 import { FactCard } from "./FactCard";
 import { questionFor, stepsFor, type StepId } from "./steps";
@@ -21,6 +22,8 @@ interface Entry {
   /** Null when the learner skipped the question. */
   answer: StepAnswer | null;
   fact: FactDraft | null;
+  /** The fact stored with the answer; null when skipped or when personalization is off. */
+  stored: MemoryFactView | null;
 }
 
 export interface OnboardingFlowProps {
@@ -34,8 +37,9 @@ export interface OnboardingFlowProps {
 
 /**
  * The first-visit conversation: one question at a time, each answer a learner bubble, then a
- * "Got it" card to confirm. It makes no model call and reads no agent status, so it behaves the
- * same offline. Only confirmed facts are stored; Finish saves the pace and lead level.
+ * "Got it" card. With personalization on, pressing "Save and continue" is the consent: the fact is
+ * stored then, and a failed save keeps the question open. It makes no model call and reads no agent
+ * status, so it behaves the same offline. Finish saves the pace and lead level.
  */
 export function OnboardingFlow({
   personalization,
@@ -46,8 +50,8 @@ export function OnboardingFlow({
   const { t, i18n } = useTranslation();
   const steps = stepsFor(personalization);
   const [entries, setEntries] = useState<Entry[]>([]);
-  const [confirmedPace, setConfirmedPace] = useState<PaceInput | null>(null);
   const [closing, setClosing] = useState<"" | "finish" | "skip">("");
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const rootRef = useRef<HTMLElement | null>(null);
 
@@ -58,14 +62,30 @@ export function OnboardingFlow({
   const current = steps[entries.length] ?? null;
   const lead = entries.find(entry => entry.answer?.step === "lead")?.answer;
   const leadLevel = lead?.step === "lead" ? lead.level : undefined;
+  const paced = entries.find(entry => entry.answer?.step === "pace")?.answer;
+  const pace: PaceInput | undefined =
+    paced?.step === "pace" ? { minutes: paced.minutes, weekdays: paced.weekdays } : undefined;
 
-  function record(answer: StepAnswer | null) {
+  /** Stores the fact first: if that fails the error reaches the question and nothing is recorded. */
+  async function record(answer: StepAnswer) {
     if (!current) return;
     setError("");
-    setEntries(list => [
-      ...list,
-      { step: current.id, answer, fact: factFor(current.id, answer, t, i18n.language) },
-    ]);
+    const fact = factFor(current.id, answer, t, i18n.language);
+    // Leaving setup mid-save would let the fact land after the learner skipped out.
+    setSaving(true);
+    try {
+      const stored =
+        fact && personalization ? await createFact({ category: fact.category, text: fact.text }) : null;
+      setEntries(list => [...list, { step: current.id, answer, fact, stored }]);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function skip() {
+    if (!current) return;
+    setError("");
+    setEntries(list => [...list, { step: current.id, answer: null, fact: null, stored: null }]);
   }
 
   async function run(kind: "finish" | "skip", action: () => Promise<void>) {
@@ -89,7 +109,7 @@ export function OnboardingFlow({
       key: "intro",
       role: "ai",
       content: t(
-        "Hi! I'm your learning agent. A few quick questions help me tailor your lessons. I only save what you confirm.",
+        "Hi! I'm your learning agent. A few quick questions help me tailor your lessons. I only save what you tell me to save.",
       ),
     },
   ];
@@ -110,23 +130,11 @@ export function OnboardingFlow({
       content: entry.answer ? answerText(entry.answer, t, i18n.language) : t("Skipped"),
     });
     if (entry.fact) {
-      const { fact } = entry;
-      const answer = entry.answer;
       items.push({
         key: `fact-${entry.step}`,
         role: "ai",
         variant: "borderless",
-        content: (
-          <FactCard
-            draft={fact}
-            storeFact={personalization}
-            onConfirmed={() => {
-              if (answer?.step === "pace") {
-                setConfirmedPace({ minutes: answer.minutes, weekdays: answer.weekdays });
-              }
-            }}
-          />
-        ),
+        content: <FactCard draft={entry.fact} stored={entry.stored} />,
       });
     }
   }
@@ -161,8 +169,9 @@ export function OnboardingFlow({
           key={current.id}
           step={current}
           question={questionFor(current.id, t)}
+          saves={personalization && current.id !== "lead"}
           onSubmit={record}
-          onSkip={() => record(null)}
+          onSkip={skip}
         />
       ) : (
         <Inline gap={2} wrap>
@@ -172,7 +181,7 @@ export function OnboardingFlow({
             onClick={() =>
               void run("finish", () =>
                 onFinish({
-                  ...(confirmedPace ? { pace: confirmedPace } : {}),
+                  ...(pace ? { pace } : {}),
                   ...(leadLevel ? { tutor_lead: leadLevel } : {}),
                 }),
               )
@@ -194,10 +203,10 @@ export function OnboardingFlow({
           variant="ghost"
           size="sm"
           loading={closing === "skip"}
-          disabled={closing !== ""}
+          disabled={closing !== "" || saving}
           onClick={() => void run("skip", onSkip)}
         >
-          {t("Skip for now")}
+          {t("Skip setup")}
         </Button>
       </Stack>
     </section>

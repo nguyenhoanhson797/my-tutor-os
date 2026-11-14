@@ -60,6 +60,7 @@ export function mytutorBuiltin(): ResolvedTheme {
         control: [],
         controlHover: [],
         controlActive: [],
+        field: [],
         card: [
           { x: 0, y: 1, blur: 2, spread: 0, color: "rgba(15, 23, 42, 0.06)" },
           { x: 0, y: 8, blur: 20, spread: -12, color: "rgba(15, 23, 42, 0.18)" },

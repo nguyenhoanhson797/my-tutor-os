@@ -20,10 +20,11 @@ import {
   ProgressBar,
   SearchField,
   SegmentedControl,
+  Select,
   StatTile,
   StatusChip,
 } from "@/shared/ui";
-import { ConfigProvider, Input, Select } from "@/shared/ui/antd";
+import { ConfigProvider, Input } from "@/shared/ui/antd";
 import { antdThemeFor } from "@/shared/antd/theme";
 import { COMPONENT_REGISTRY } from "@/shared/ui/registry";
 import { themeLabel } from "@/features/design/theme-label";
@@ -131,6 +132,7 @@ export function DesignGalleryPage() {
   const { theme } = useTheme();
   const [query, setQuery] = useState("");
   const [segment, setSegment] = useState("overview");
+  const [level, setLevel] = useState("beginner");
   const [draft, setDraft] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const [previewId, setPreviewId] = useState<string | null>(null);
@@ -340,7 +342,9 @@ export function DesignGalleryPage() {
           </Field>
           <Field label="Select">
             <Select
-              defaultValue="beginner"
+              label="Level"
+              value={level}
+              onChange={setLevel}
               options={[
                 { value: "beginner", label: "Beginner" },
                 { value: "intermediate", label: "Intermediate" },

@@ -93,6 +93,7 @@ describe("generated shadows are valid box-shadow layers (task 12e)", () => {
     "--shadow-raised",
     "--shadow-popover",
     "--shadow-filled",
+    "--shadow-field",
   ];
 
   it("no shadow variable a built-in theme compiles to is the bare keyword none", () => {
@@ -101,6 +102,19 @@ describe("generated shadows are valid box-shadow layers (task 12e)", () => {
       for (const key of SHADOW_KEYS) {
         expect(vars[key], `${theme.id} ${key}`).not.toBe("none");
         expect(shadowLayers(vars[key]).every(layer => layer !== "none"), `${theme.id} ${key}`).toBe(true);
+      }
+    }
+  });
+
+  // The failure this pins: every field in every theme wearing its button's hard shadow at rest.
+  it("only Pop rests its fields flatter than its buttons; every other built-in uses its control shadow", () => {
+    for (const theme of themes) {
+      const vars = compileShapeVars(theme as never);
+      if (theme.id === "pop") {
+        expect(vars["--shadow-field"]).toBe("0 0 #0000");
+        expect(vars["--shadow-control"]).not.toBe("0 0 #0000");
+      } else {
+        expect(vars["--shadow-field"], `${theme.id} field shadow`).toBe(vars["--shadow-control"]);
       }
     }
   });

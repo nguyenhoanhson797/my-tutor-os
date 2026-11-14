@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { Badge, Button, Inline, Stack, Text } from "@/shared/ui";
 import { Input } from "@/shared/ui/antd";
 
-import { correctFact, createFact } from "../memory/api";
+import { correctFact } from "../memory/api";
 import type { MemoryFactView } from "../memory/types";
 import type { FactDraft } from "./facts";
 
@@ -15,26 +15,25 @@ const MAX_FACT = 2000;
 
 export interface FactCardProps {
   draft: FactDraft;
-  /** False when personalization is off: confirming records the answer but stores no fact. */
-  storeFact: boolean;
-  onConfirmed: () => void;
+  /** The fact stored when the learner answered; null when personalization is off and nothing is stored. */
+  stored: MemoryFactView | null;
 }
 
 /**
- * "Got it: <fact>" with a check and Edit. Nothing is stored until the learner confirms, and a
- * confirmed fact is posted once. Editing before the check changes the text that is stored;
- * editing after it corrects the stored fact.
+ * "Got it: <fact>" for an answer that is already saved, with Edit. Saving happened when the
+ * learner pressed "Save and continue", so there is nothing left to confirm here. Editing
+ * corrects the stored fact in place; it never posts a second one. With nothing stored
+ * (personalization off) the card only acknowledges the answer: no badge, no Edit.
  */
-export function FactCard({ draft, storeFact, onConfirmed }: FactCardProps) {
+export function FactCard({ draft, stored: initialStored }: FactCardProps) {
   const { t } = useTranslation();
   const [text, setText] = useState(draft.text);
   const [editing, setEditing] = useState(false);
   const [editText, setEditText] = useState(draft.text);
-  const [confirmed, setConfirmed] = useState(false);
-  const [stored, setStored] = useState<MemoryFactView | null>(null);
+  const [stored, setStored] = useState<MemoryFactView | null>(initialStored);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  // State updates lag a fast second click; the ref closes that gap so a fact is posted once.
+  // State updates lag a fast second click; the ref closes that gap so a correction is sent once.
   const inFlight = useRef(false);
   const fieldId = useId();
 
@@ -44,43 +43,22 @@ export function FactCard({ draft, storeFact, onConfirmed }: FactCardProps) {
       : t("This request could not be completed.");
   }
 
-  async function confirm() {
-    if (inFlight.current || confirmed) return;
+  async function saveEdit() {
+    const next = editText.trim();
+    if (!stored || !next || inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     setError("");
     try {
-      if (storeFact) setStored(await createFact({ category: draft.category, text }));
+      setStored(await correctFact(stored, next));
     } catch (cause) {
       setError(failure(cause));
       inFlight.current = false;
       setBusy(false);
       return;
     }
-    setConfirmed(true);
-    setBusy(false);
     inFlight.current = false;
-    onConfirmed();
-  }
-
-  async function saveEdit() {
-    const next = editText.trim();
-    if (!next || inFlight.current) return;
-    if (stored) {
-      inFlight.current = true;
-      setBusy(true);
-      setError("");
-      try {
-        setStored(await correctFact(stored, next));
-      } catch (cause) {
-        setError(failure(cause));
-        inFlight.current = false;
-        setBusy(false);
-        return;
-      }
-      inFlight.current = false;
-      setBusy(false);
-    }
+    setBusy(false);
     setText(next);
     setEditing(false);
   }
@@ -127,35 +105,26 @@ export function FactCard({ draft, storeFact, onConfirmed }: FactCardProps) {
           <Text className="whitespace-pre-wrap break-words">
             {t("Got it: {{fact}}", { fact: text })}
           </Text>
-          <Inline gap={2} wrap>
-            {confirmed ? (
+          {stored ? (
+            <Inline gap={2} wrap>
               <Badge tone="success" icon={<Check size={12} aria-hidden="true" />}>
                 {t("Confirmed")}
               </Badge>
-            ) : (
               <Button
                 size="sm"
-                loading={busy}
-                icon={<Check size={16} aria-hidden="true" />}
-                onClick={() => void confirm()}
+                variant="secondary"
+                disabled={busy}
+                icon={<Pencil size={16} aria-hidden="true" />}
+                onClick={() => {
+                  setEditText(text);
+                  setError("");
+                  setEditing(true);
+                }}
               >
-                {t("Confirm")}
+                {t("Edit")}
               </Button>
-            )}
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={busy}
-              icon={<Pencil size={16} aria-hidden="true" />}
-              onClick={() => {
-                setEditText(text);
-                setError("");
-                setEditing(true);
-              }}
-            >
-              {t("Edit")}
-            </Button>
-          </Inline>
+            </Inline>
+          ) : null}
         </>
       )}
       {error ? (

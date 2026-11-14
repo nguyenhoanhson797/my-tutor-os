@@ -1031,6 +1031,7 @@ module.exports = {
     "raised": "var(--shadow-raised)",
     "popover": "var(--shadow-popover)",
     "filled": "var(--shadow-filled)",
+    "field": "var(--shadow-field)",
     "focus": "var(--shadow-focus)"
   },
   "fontFamily": {

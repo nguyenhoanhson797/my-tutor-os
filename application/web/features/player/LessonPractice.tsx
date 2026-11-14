@@ -12,7 +12,8 @@ import { useLesson } from "./useLessonSession";
  * One quiz card, shared by the lesson document and the tutor transcript.
  * The transcript renders the same component in `surface="inline"` with its
  * own stepping UI; the lesson uses the default document surface. Answer and
- * submit always go through the one session store.
+ * submit always go through the one session store. The caller's wrapper owns
+ * the `block-<id>` anchor, so the card never repeats it.
  */
 export function LessonPractice({
   blockId,
@@ -48,7 +49,7 @@ export function LessonPractice({
   const exhausted = !!attempt && attempt.attempt_number >= maxAttempts;
 
   return (
-    <div id={`block-${blockId}`}>
+    <div>
       <BlockView
         block={block}
         mode="learner"
@@ -89,7 +90,6 @@ export function LessonPractice({
             });
             onAnswered?.();
           }}
-          style={{ backgroundColor: "var(--color-brand)", borderColor: "var(--color-brand)" }}
         >
           {exhausted
             ? t("Attempt limit reached")

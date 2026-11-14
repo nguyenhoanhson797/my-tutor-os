@@ -86,12 +86,14 @@ describe("MyTutorOS product shell — one shell, three destinations", () => {
       "/discover",
       "/learn/courses?new=1",
     ]);
-    // Learn's sections only: authoring is an edit mode inside My Courses and My Paths, not a menu.
+    // The touch row mirrors the rail: Learn's sections then Marketplace. Authoring is an edit mode
+    // inside My Courses and My Paths, not a menu.
     expect(sectionRows()).toEqual([
       ["Today", "/learn/today"],
       ["My Courses", "/learn/courses"],
       ["My Paths", "/learn/paths"],
       ["Progress", "/learn/progress"],
+      ["Marketplace", "/discover"],
     ]);
     expect(screen.queryByText("Teaching")).toBeNull();
   });
@@ -101,7 +103,13 @@ describe("MyTutorOS product shell — one shell, three destinations", () => {
     currentSession = session(false);
     await renderShell();
     expect(screen.queryByText("Teaching")).toBeNull();
-    expect(sectionRows().map(([label]) => label)).toEqual(["Today", "My Courses", "My Paths", "Progress"]);
+    expect(sectionRows().map(([label]) => label)).toEqual([
+      "Today",
+      "My Courses",
+      "My Paths",
+      "Progress",
+      "Marketplace",
+    ]);
     expect(railHrefs()).not.toContain("/learn/courses?new=1");
   });
 

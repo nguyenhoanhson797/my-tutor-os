@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { loadSession, platformFetch } from "@/shared/api/platform";
 import { BrandLogo, Button, Field } from "@/shared/ui";
@@ -11,6 +11,7 @@ import type { SessionView } from "@/shared/contracts/platform";
 import { usePlatformSession } from "./SessionProvider";
 import { TurnstileWidget } from "./TurnstileWidget";
 import { authErrorMessage, errorMessage } from "./auth-errors";
+import { rememberSignupEmail, takeSignupEmail } from "./signup-handoff";
 import { safeReturnPath } from "../shell/routes";
 import styles from "./identity.module.css";
 
@@ -36,6 +37,21 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
   // After sign-up the user is not signed in. The screen says to check email, and sign-in is one click away.
   const [checkEmail, setCheckEmail] = useState(false);
   const signup = mode === "signup";
+  const [email, setEmail] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Applied after mount so the server and first client render agree.
+  useEffect(() => {
+    if (signup) return;
+    const apply = () => {
+      const remembered = takeSignupEmail();
+      if (!remembered) return;
+      setEmail(remembered);
+      const password = formRef.current?.elements.namedItem("password");
+      if (password instanceof HTMLInputElement) password.focus();
+    };
+    apply();
+  }, [signup]);
   // Google sends a failed sign-in back here as ?error=<code>.
   const shownError =
     error ?? authErrorMessage(urlError, undefined, {}, (key, values) => t(key, values));
@@ -67,9 +83,7 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
           body: { email: data.get("email") },
         });
         setNotice(
-          t(
-            "Recovery request accepted. If the account is eligible, check the configured mail service. In local development, messages appear in the mail sink, not a real inbox.",
-          ),
+          t("Recovery request accepted. If the account is eligible, check your email."),
         );
       } else {
         // Turnstile writes its response into the form as a hidden field.
@@ -86,6 +100,7 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
             },
           });
           setCheckEmail(true);
+          rememberSignupEmail(String(data.get("email") ?? ""));
         } else {
           const value = await platformFetch<SessionView>("/auth/login", {
             method: "POST",
@@ -165,7 +180,12 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
             </Button>
           </div>
         ) : (
-          <form className={styles.form} onSubmit={event => void submit(event)} aria-busy={busy}>
+          <form
+            ref={formRef}
+            className={styles.form}
+            onSubmit={event => void submit(event)}
+            aria-busy={busy}
+          >
             {signup && !recovery ? (
               <Field label={t("Display name")}>
                 <Input name="display_name" autoComplete="name" required maxLength={120} disabled={busy} />
@@ -184,6 +204,8 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
                   required
                   maxLength={320}
                   disabled={busy}
+                  value={email}
+                  onChange={event => setEmail(event.target.value)}
                 />
               </Field>
             )}

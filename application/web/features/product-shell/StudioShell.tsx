@@ -97,6 +97,7 @@ export function StudioShell({
   const publishBlockedReason =
     emailVerified !== true ? t("Verify your email to publish.") : validationError;
   const trail = [moduleTitle, lessonTitle].filter((title): title is string => !!title);
+  const activeLabel = STUDIO_TABS.find(tab => tab.key === activeTab)?.label;
 
   async function save() {
     try {
@@ -272,6 +273,9 @@ export function StudioShell({
             : "min-h-0 flex-1 overflow-y-auto p-4 md:p-6"
         }
       >
+        {(activeTab !== "builder" || lessonTitle === null) && activeLabel ? (
+          <h1 className="sr-only">{t(activeLabel)}</h1>
+        ) : null}
         {children}
       </div>
     </div>

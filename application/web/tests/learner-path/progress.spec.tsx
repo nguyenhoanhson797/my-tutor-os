@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { platformFetch } from "@/shared/api/platform";
@@ -136,6 +136,29 @@ describe("progress", () => {
     expect(screen.getByLabelText("Active on 2026-04-29")).toBeInTheDocument();
   });
 
+  // The failure this pins: a "Certificates earned" tile for a feature the product does not have.
+  it("counts lessons completed from the learner's own records and claims no certificates", async () => {
+    render(<ProgressPage />);
+    await screen.findByText("Data Science Basics");
+
+    expect(screen.queryByText(/certificate/i)).not.toBeInTheDocument();
+    const tile = within(screen.getByText("Lessons completed").parentElement as HTMLElement);
+    expect(tile.getByText("2")).toBeInTheDocument();
+  });
+
+  it("keeps the heading order: one h1, the cards at h2, nothing skipped", async () => {
+    render(<ProgressPage />);
+    await screen.findByText("Data Science Basics");
+
+    expect(screen.getAllByRole("heading", { level: 1 }).map(heading => heading.textContent)).toEqual(["Progress"]);
+    expect(screen.getAllByRole("heading", { level: 2 }).map(heading => heading.textContent)).toEqual([
+      "Learning streak",
+      "Topic mastery",
+      "Completed courses",
+    ]);
+    expect(screen.queryAllByRole("heading", { level: 3 })).toHaveLength(0);
+  });
+
   it("shows loading, empty and error states", async () => {
     vi.mocked(platformFetch).mockImplementation(() => new Promise(() => undefined) as never);
     const { unmount } = render(<ProgressPage />);
@@ -156,6 +179,7 @@ describe("progress", () => {
       await screen.findByText("No topic mastery yet. Complete a graded assessment to see topics here."),
     ).toBeInTheDocument();
     expect(screen.getByText("No completed courses yet.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Browse courses" })).toHaveAttribute("href", "/discover");
     empty.unmount();
 
     vi.mocked(platformFetch).mockImplementation(async (path: string) => {

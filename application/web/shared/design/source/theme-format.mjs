@@ -116,6 +116,12 @@ export const SHADOW_ROLES = Object.freeze([
   // Pop, and each other theme's own card shadow, so their current brand controls do not move.
   "filled",
 ]);
+/**
+ * Shadow roles a theme may leave out. Absent, `field` (the resting shadow of inputs, selects and
+ * textareas) is the theme's control shadow, so a theme that wants fields flatter than its buttons
+ * (Pop) names it and every other theme renders as before.
+ */
+export const OPTIONAL_SHADOW_ROLES = Object.freeze(["field"]);
 export const PATTERN_KINDS = Object.freeze(["none", "grid", "dots"]);
 
 /**
@@ -209,7 +215,7 @@ export const MAX_GRADIENT_STOPS = 4;
  *   shape: {
  *     radius: Record<"chip" | "control" | "card" | "panel" | "nav", number>,
  *     border: { control: { width: number, role: string, filledRole?: string }, panel: { width: number, role: string } },
- *     shadow: Record<"control" | "controlHover" | "controlActive" | "card" | "raised" | "popover" | "filled", ShadowLayer[]>,
+ *     shadow: Record<"control" | "controlHover" | "controlActive" | "card" | "raised" | "popover" | "filled" | "field", ShadowLayer[]>,
  *     controlLift: number,
  *     pagePattern: PagePattern
  *   }

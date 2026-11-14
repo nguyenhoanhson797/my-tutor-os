@@ -19,6 +19,7 @@ import {
   BORDER_ROLES,
   FONT_FAMILIES,
   OPTIONAL_RADIUS_ROLES,
+  OPTIONAL_SHADOW_ROLES,
   PATTERN_KINDS,
   RADIUS_ROLES,
   ROLE_NAMES,
@@ -224,7 +225,7 @@ describe("built-in theme JSON", () => {
     expect(schema.$defs.fontFamily.enum).toEqual(Object.keys(FONT_FAMILIES));
     expect(schema.$defs.radiusRole.enum).toEqual([...RADIUS_ROLES, ...OPTIONAL_RADIUS_ROLES]);
     expect(schema.$defs.borderRole.enum).toEqual(BORDER_ROLES);
-    expect(schema.$defs.shadowRole.enum).toEqual(SHADOW_ROLES);
+    expect(schema.$defs.shadowRole.enum).toEqual([...SHADOW_ROLES, ...OPTIONAL_SHADOW_ROLES]);
     expect(schema.$defs.patternKind.enum).toEqual(PATTERN_KINDS);
   });
 
@@ -522,6 +523,8 @@ describe("Pop and Friendly", () => {
     expect(shape.border.control).toEqual({ width: 2, role: "ink", filledRole: "ink" });
     expect(shape.border.panel).toEqual({ width: 1, role: "borderSubtle" });
     expect(shape.shadow.control).toEqual([{ x: 3, y: 3, blur: 0, spread: 0, role: "ink" }]);
+    // Fields rest flat and only lift on hover and focus; buttons keep the signature shadow.
+    expect(shape.shadow.field).toEqual([]);
     expect(shape.shadow.card).toEqual([]);
     expect(shape.controlLift).toBe(1);
     // Opacity 0.21: the delta E (CIE76) of the line to the page canvas closest to the mockup's 8.05

@@ -122,7 +122,7 @@ const THEME_UTILITIES = {
     "usage-table",
   ],
   radius: ["micro", "chip", "nav", "control", "card", "panel"],
-  shadow: ["control", "control-hover", "control-active", "card", "raised", "popover", "filled", "focus"],
+  shadow: ["control", "control-hover", "control-active", "field", "card", "raised", "popover", "filled", "focus"],
 } as const;
 
 /*
@@ -160,10 +160,10 @@ export const THEME_TYPE_UTILITIES = THEME_UTILITIES;
  */
 
 /**
- * Resting shadow of a control. Its radius comes from antd's size tokens, so a
- * button keeps antd's small, middle and large steps (ghost sets its own radius).
+ * Resting shadow of a control, dropped while it is disabled. Its radius comes from antd's size
+ * tokens, so a button keeps antd's small, middle and large steps (ghost sets its own radius).
  */
-export const controlShape = "shadow-control";
+export const controlShape = "shadow-control disabled:shadow-none aria-disabled:shadow-none";
 
 /** Corner radius and hairline border of a surface panel (cards, dialogs). */
 export const panelChrome = "rounded-card border-panel";

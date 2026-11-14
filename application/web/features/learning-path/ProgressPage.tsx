@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Award, BookOpen, Brain, Flame, Info, TrendingUp } from "lucide-react";
+import Link from "next/link";
+import { BookOpen, Brain, Flame, Info, ListChecks, TrendingUp } from "lucide-react";
 import { Skeleton } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
 
@@ -16,6 +17,7 @@ import {
   PageHeader,
   ProgressBar,
   StatTile,
+  buttonClass,
   type ProgressTone,
 } from "@/shared/ui";
 
@@ -94,6 +96,10 @@ export function ProgressPage() {
   );
   const totalCourses = enrollments.status === "ready" ? enrollments.data.length : 0;
   const completedCourses = completed.length;
+  const lessonsCompleted =
+    enrollments.status === "ready"
+      ? enrollments.data.reduce((sum, row) => sum + (row.completed_lesson_ids?.length ?? 0), 0)
+      : 0;
   const completionPercent = totalCourses ? Math.round((completedCourses / totalCourses) * 100) : 0;
   const strongTopics = topics.status === "ready" ? topics.data.filter(topic => topic.level === "strong").length : 0;
   const completionTitle = (courseId: string) =>
@@ -139,10 +145,10 @@ export function ProgressPage() {
           }
         />
         <StatTile
-          icon={<Award size={18} />}
+          icon={<ListChecks size={18} />}
           iconTone="info"
-          value={enrollments.status === "ready" ? completedCourses : "—"}
-          label={t("Certificates earned")}
+          value={enrollments.status === "ready" ? lessonsCompleted : "—"}
+          label={t("Lessons completed")}
         />
         <StatTile
           icon={<Brain size={18} />}
@@ -160,6 +166,7 @@ export function ProgressPage() {
                 <Flame size={16} />
               </IconChip>
             }
+            level={2}
             title={t("Learning streak")}
           />
           {streak.status === "loading" ? (
@@ -213,6 +220,7 @@ export function ProgressPage() {
                 <Brain size={16} />
               </IconChip>
             }
+            level={2}
             title={t("Topic mastery")}
           />
           {topics.status === "loading" ? (
@@ -279,6 +287,7 @@ export function ProgressPage() {
               <BookOpen size={16} />
             </IconChip>
           }
+          level={2}
           title={t("Completed courses")}
           action={
             enrollments.status === "ready" ? (
@@ -298,7 +307,12 @@ export function ProgressPage() {
             </p>
           ) : null}
           {enrollments.status === "ready" && completed.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("No completed courses yet.")}</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-sm text-muted-foreground">{t("No completed courses yet.")}</p>
+              <Link href="/discover" className={buttonClass({ variant: "secondary", size: "sm" })}>
+                {t("Browse courses")}
+              </Link>
+            </div>
           ) : null}
           {completed.length > 0 ? (
             <ul className="space-y-2">

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { platformFetch } from "@/shared/api/platform";
 import { BrandLogo } from "@/shared/ui";
 import { errorMessage } from "./auth-errors";
@@ -12,6 +13,7 @@ type Outcome = { state: "done" } | { state: "failed"; message: string };
 
 // Confirms the one-time verification token from the emailed link.
 export function VerifyEmailPage() {
+  const { t } = useTranslation();
   const token = useSearchParams().get("token") ?? "";
   const router = useRouter();
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -28,7 +30,7 @@ export function VerifyEmailPage() {
       })
       .catch((cause: unknown) => {
         if (!active) return;
-        setOutcome({ state: "failed", message: errorMessage(cause, "The verification could not be completed. Please retry.") });
+        setOutcome({ state: "failed", message: errorMessage(cause, t("The verification could not be completed. Please retry."), t) });
       });
     return () => {
       active = false;
@@ -43,10 +45,10 @@ export function VerifyEmailPage() {
       <div className={styles.brandRow}>
         <BrandLogo variant="full" height={44} />
       </div>
-      <h1 id="verify-title" className={styles.title}>Verify your email</h1>
-      {!token && !outcome && <p className={styles.error} role="alert">This verification link is incomplete. Open the link from your email again.</p>}
-      {token && !outcome && <p className={styles.subtitle} aria-busy="true">Checking your link…</p>}
-      {outcome?.state === "done" && <p className={styles.notice} role="status">Your email is verified. You can now create courses, accept invites, and upload files. <Link href="/learn/today">Continue learning</Link></p>}
+      <h1 id="verify-title" className={styles.title}>{t("Verify your email")}</h1>
+      {!token && !outcome && <p className={styles.error} role="alert">{t("This verification link is incomplete. Open the link from your email again.")}</p>}
+      {token && !outcome && <p className={styles.subtitle} aria-busy="true">{t("Checking your link…")}</p>}
+      {outcome?.state === "done" && <p className={styles.notice} role="status">{t("Your email is verified. You can now create courses, accept invites, and upload files.")} <Link href="/learn/today">{t("Continue learning")}</Link></p>}
       {outcome?.state === "failed" && <p className={styles.error} role="alert">{outcome.message}</p>}
     </section>
   </div>;

@@ -51,6 +51,7 @@ const SHADOW_VARS = Object.freeze({
   raised: "--shadow-raised",
   popover: "--shadow-popover",
   filled: "--shadow-filled",
+  field: "--shadow-field",
 });
 
 function hasOwn(object, key) {

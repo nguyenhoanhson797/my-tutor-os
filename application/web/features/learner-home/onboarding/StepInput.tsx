@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button, cn, Inline, Stack, Text } from "@/shared/ui";
@@ -52,21 +52,30 @@ function toggle<T>(items: T[], item: T): T[] {
 }
 
 /**
- * The controls for one question, with Continue and "Skip this question". Remount it per step
- * (key by step id) so each question starts empty.
+ * The controls for one question, with the answer button and "Skip this question". The answer
+ * button waits for `onSubmit`: while it is pending the form is disabled, and a rejection shows
+ * its message and keeps the question open. Remount it per step (key by step id) so each question
+ * starts empty.
  */
 export function StepInput({
   step,
   question,
+  saves,
   onSubmit,
   onSkip,
 }: {
   step: Step;
   question: string;
-  onSubmit: (answer: StepAnswer) => void;
+  /** True when answering stores a fact: the button then says so, and the click is the consent. */
+  saves: boolean;
+  onSubmit: (answer: StepAnswer) => Promise<void>;
   onSkip: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  // State updates lag a fast second click; the ref closes that gap so an answer is saved once.
+  const inFlight = useRef(false);
   const [text, setText] = useState("");
   const [minutes, setMinutes] = useState<number | null>(null);
   const [days, setDays] = useState<number[]>([]);
@@ -84,97 +93,124 @@ export function StepInput({
     answer = { step: "lead", level };
   }
 
+  async function submit() {
+    if (!answer || inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      await onSubmit(answer);
+    } catch (cause) {
+      setError(
+        cause instanceof Error && cause.message
+          ? cause.message
+          : t("This request could not be completed."),
+      );
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }
+
   return (
     <form
       aria-label={t("Your answer")}
-      className="grid gap-3 rounded-card border border-border bg-card p-card"
+      aria-busy={busy}
+      className="rounded-card border border-border bg-card p-card"
       onSubmit={event => {
         event.preventDefault();
-        if (answer) onSubmit(answer);
+        void submit();
       }}
     >
-      {step.kind === "text" ? (
-        <Input.TextArea
-          aria-label={question}
-          value={text}
-          maxLength={MAX_ANSWER}
-          showCount
-          autoSize={{ minRows: 2, maxRows: 6 }}
-          // The attribute stops typing and pasting in a browser; the slice covers any other writer.
-          onChange={event => setText(event.target.value.slice(0, MAX_ANSWER))}
-        />
-      ) : null}
+      <fieldset disabled={busy} className="grid min-w-0 gap-3">
+        {step.kind === "text" ? (
+          <Input.TextArea
+            aria-label={question}
+            value={text}
+            maxLength={MAX_ANSWER}
+            showCount
+            autoSize={{ minRows: 2, maxRows: 6 }}
+            // The attribute stops typing and pasting in a browser; the slice covers any other writer.
+            onChange={event => setText(event.target.value.slice(0, MAX_ANSWER))}
+          />
+        ) : null}
 
-      {step.kind === "pace" ? (
-        <Stack gap={3}>
-          <div role="group" aria-label={t("Minutes a day")}>
+        {step.kind === "pace" ? (
+          <Stack gap={3}>
+            <div role="group" aria-label={t("Minutes a day")}>
+              <Inline gap={2} wrap>
+                {PACE_MINUTES.map(option => (
+                  <Chip
+                    key={option}
+                    pressed={minutes === option}
+                    onClick={() => setMinutes(option)}
+                  >
+                    {t("{{minutes}} min", { minutes: option })}
+                  </Chip>
+                ))}
+              </Inline>
+            </div>
+            <div role="group" aria-label={t("Days of the week")}>
+              <Inline gap={2} wrap>
+                {[0, 1, 2, 3, 4, 5, 6].map(day => (
+                  <Chip
+                    key={day}
+                    pressed={days.includes(day)}
+                    label={weekdayName(day, i18n.language, "long")}
+                    onClick={() => setDays(current => toggle(current, day))}
+                  >
+                    {weekdayName(day, i18n.language)}
+                  </Chip>
+                ))}
+              </Inline>
+            </div>
+          </Stack>
+        ) : null}
+
+        {step.kind === "choices" ? (
+          <div role="group" aria-label={question}>
             <Inline gap={2} wrap>
-              {PACE_MINUTES.map(option => (
+              {STYLE_CHOICES.map(choice => (
                 <Chip
-                  key={option}
-                  pressed={minutes === option}
-                  onClick={() => setMinutes(option)}
+                  key={choice}
+                  pressed={choices.includes(choice)}
+                  onClick={() => setChoices(current => toggle(current, choice))}
                 >
-                  {t("{{minutes}} min", { minutes: option })}
+                  {styleChipLabel(choice, t)}
                 </Chip>
               ))}
             </Inline>
           </div>
-          <div role="group" aria-label={t("Days of the week")}>
-            <Inline gap={2} wrap>
-              {[0, 1, 2, 3, 4, 5, 6].map(day => (
-                <Chip
-                  key={day}
-                  pressed={days.includes(day)}
-                  label={weekdayName(day, i18n.language, "long")}
-                  onClick={() => setDays(current => toggle(current, day))}
-                >
-                  {weekdayName(day, i18n.language)}
-                </Chip>
-              ))}
-            </Inline>
+        ) : null}
+
+        {step.kind === "level" ? (
+          <div role="radiogroup" aria-label={question}>
+            <Radio.Group value={level} onChange={event => setLevel(event.target.value as TutorLead)}>
+              <Stack gap={2}>
+                {TUTOR_LEADS.map(option => (
+                  <Radio key={option} value={option}>
+                    <Text as="span">{leadLabel(option, t)}</Text>
+                  </Radio>
+                ))}
+              </Stack>
+            </Radio.Group>
           </div>
-        </Stack>
-      ) : null}
+        ) : null}
 
-      {step.kind === "choices" ? (
-        <div role="group" aria-label={question}>
-          <Inline gap={2} wrap>
-            {STYLE_CHOICES.map(choice => (
-              <Chip
-                key={choice}
-                pressed={choices.includes(choice)}
-                onClick={() => setChoices(current => toggle(current, choice))}
-              >
-                {styleChipLabel(choice, t)}
-              </Chip>
-            ))}
-          </Inline>
-        </div>
-      ) : null}
+        <Inline gap={2} wrap>
+          <Button type="submit" loading={busy} disabled={!answer || busy}>
+            {saves ? t("Save and continue") : t("Continue")}
+          </Button>
+          <Button variant="secondary" disabled={busy} onClick={onSkip}>
+            {t("Skip this question")}
+          </Button>
+        </Inline>
 
-      {step.kind === "level" ? (
-        <div role="radiogroup" aria-label={question}>
-          <Radio.Group value={level} onChange={event => setLevel(event.target.value as TutorLead)}>
-            <Stack gap={2}>
-              {TUTOR_LEADS.map(option => (
-                <Radio key={option} value={option}>
-                  <Text as="span">{leadLabel(option, t)}</Text>
-                </Radio>
-              ))}
-            </Stack>
-          </Radio.Group>
-        </div>
-      ) : null}
-
-      <Inline gap={2} wrap>
-        <Button type="submit" disabled={!answer}>
-          {t("Continue")}
-        </Button>
-        <Button variant="secondary" onClick={onSkip}>
-          {t("Skip this question")}
-        </Button>
-      </Inline>
+        {error ? (
+          <Text role="alert" size="sm" tone="danger">
+            {error}
+          </Text>
+        ) : null}
+      </fieldset>
     </form>
   );
 }

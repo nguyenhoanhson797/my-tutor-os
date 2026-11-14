@@ -112,6 +112,16 @@ describe("the lesson thread", () => {
     expect(backend.progressWrites()).toHaveLength(1);
   });
 
+  // The practice card owns no anchor of its own; the thread's section carries the one id.
+  it("keeps exactly one anchor on a practice card so a block link still lands", async () => {
+    await open({ lead: "only_when_asked" });
+    await reachFirstQuestion();
+
+    const anchors = document.querySelectorAll('[id="block-q1"]');
+    expect(anchors).toHaveLength(1);
+    expect(anchors[0]).toContainElement(screen.getByText("Which pair is complementary?"));
+  });
+
   it("answers a question in the thread through the same attempt path as the lesson", async () => {
     const backend = await open({ lead: "only_when_asked" });
     await reachFirstQuestion();

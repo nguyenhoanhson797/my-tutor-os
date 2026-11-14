@@ -44,6 +44,44 @@ describe("antd overrides draw theme shape and brand roles", () => {
     expect(declarationsFor(".ant-dropdown-menu")).toMatch(/box-shadow:\s*var\(--shadow-popover\)/);
   });
 
+  // The failure this pins: Pop fields wearing their buttons' hard shadow at rest, and disabled controls keeping their lift.
+  it("rests fields on the field shadow and every disabled control flat, beating the resting rule", () => {
+    const resting = [
+      ".ant-input:not(.ant-input-affix-wrapper .ant-input):not(.ant-input-borderless)",
+      ".ant-input-affix-wrapper",
+      ".ant-input-number",
+      ".ant-select",
+    ];
+    for (const selector of resting) {
+      expect(valueOf(declarationsFor(selector), "box-shadow"), selector).toBe("var(--shadow-field)");
+    }
+    const disabled = [
+      ".ant-input:not(.ant-input-affix-wrapper .ant-input):not(.ant-input-borderless).ant-input-disabled",
+      ".ant-input-affix-wrapper.ant-input-affix-wrapper-disabled",
+      ".ant-input-number.ant-input-number-disabled",
+      ".ant-select.ant-select-disabled",
+    ];
+    disabled.forEach((selector, index) => {
+      expect(valueOf(declarationsFor(selector), "box-shadow"), selector).toBe("none");
+      expect(compareSpecificity(specificity(selector), specificity(resting[index])), selector).toBeGreaterThan(0);
+    });
+    // The button rule is zero-specificity like its resting rule and comes after it, so it wins by order.
+    expect(valueOf(declarationsFor(":where(.ant-btn:disabled)"), "box-shadow")).toBe("none");
+    expect(SOURCE.indexOf(":where(.ant-btn:disabled)")).toBeGreaterThan(
+      SOURCE.indexOf(":where(.ant-btn:not(.ant-btn-text):not(.ant-btn-link))"),
+    );
+  });
+
+  // The failure this pins: a disabled Pop button wearing the same full-ink edge as an enabled one, so the two read alike.
+  it("mutes the edge of a disabled button, leaving text and link buttons borderless", () => {
+    const selector = ":where(.ant-btn:not(.ant-btn-text):not(.ant-btn-link):disabled)";
+    expect(valueOf(declarationsFor(selector), "border-color")).toBe("var(--color-border)");
+    // Zero specificity like the resting edge, so it wins by coming after it.
+    expect(SOURCE.indexOf(selector)).toBeGreaterThan(
+      SOURCE.indexOf(":where(.ant-btn:not(.ant-btn-text):not(.ant-btn-link))"),
+    );
+  });
+
   it("leaves antd button radius to antd's size tokens", () => {
     expect(declarationsFor(".ant-btn")).not.toMatch(/border-radius/);
     expect(declarationsFor(":where(.ant-btn:not(.ant-btn-text):not(.ant-btn-link))")).not.toMatch(

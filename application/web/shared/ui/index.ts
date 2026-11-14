@@ -48,6 +48,8 @@ export type {
 } from "./patterns";
 export { ProgressBar } from "./ProgressBar";
 export type { ProgressBarProps, ProgressTone } from "./ProgressBar";
+export { Select } from "./Select";
+export type { SelectOption } from "./Select";
 export { Skeleton } from "./Skeleton";
 export { StatTile } from "./StatTile";
 export type { StatTileProps } from "./StatTile";

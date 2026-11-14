@@ -284,6 +284,57 @@ describe("lesson player", () => {
     expect(screen.getByText("0 of 4 blocks completed")).toBeInTheDocument();
   });
 
+  // The failure this pins: two elements sharing one id break #block-<id> navigation and assistive tech.
+  it("gives every block exactly one anchor id, quizzes included", async () => {
+    render(<LessonPlayer enrollmentId="e1" lessonId="l1" />);
+    await screen.findByText("Welcome to React.");
+
+    for (const block of blocks) {
+      expect(document.querySelectorAll(`[id="block-${block.id}"]`)).toHaveLength(1);
+    }
+  });
+
+  it("keeps the course, module and lesson title and the progress in a sticky bar", async () => {
+    render(<LessonPlayer enrollmentId="e1" lessonId="l1" />);
+
+    const crumb = await screen.findByText("Fullstack Engineering · Frontend Engineering · React Components");
+    const bar = crumb.closest(".sticky");
+    expect(bar).not.toBeNull();
+    expect(bar).toHaveClass("top-0");
+    expect(within(bar as HTMLElement).getByText("0 of 4 blocks completed")).toBeInTheDocument();
+    expect(within(bar as HTMLElement).getByLabelText("Lesson progress")).toBeInTheDocument();
+  });
+
+  it("puts the lesson blocks on a card sheet so the page pattern never runs behind the text", async () => {
+    render(<LessonPlayer enrollmentId="e1" lessonId="l1" />);
+
+    const sheet = (await screen.findByText("Welcome to React.")).closest(".bg-card");
+    expect(sheet).not.toBeNull();
+    expect(sheet).toContainElement(screen.getByText("Front 1"));
+  });
+
+  // The failure this pins: an inline brand fill beat the themed disabled look on the exhausted button.
+  it("leaves the exhausted practice button to the theme instead of painting it brand", async () => {
+    vi.mocked(platformFetch).mockImplementation(
+      async (path: string, options?: { method?: string }) => {
+        const base = path.split("?")[0];
+        if (base === "/enrollments/e1/attempts" && options?.method !== "POST") {
+          return {
+            items: [{ ...attempt, attempt_number: 2, passed: false }],
+            next_cursor: null,
+          } as never;
+        }
+        return baseRespond(path) as never;
+      },
+    );
+    render(<LessonPlayer enrollmentId="e1" lessonId="l1" />);
+
+    const button = await screen.findByRole("button", { name: "Attempt limit reached" });
+    expect(button).toBeDisabled();
+    expect(button.getAttribute("style") ?? "").not.toContain("--color-brand");
+    expect(button.style.backgroundColor).toBe("");
+  });
+
   it("restores prior attempts and after-completion feedback after reload", async () => {
     vi.mocked(platformFetch).mockImplementation(
       async (path: string, options?: { method?: string }) => {

@@ -58,7 +58,7 @@
   border-style: solid;
   border-color: var(--color-border-control);
   border-radius: var(--radius-control);
-  box-shadow: var(--shadow-control);
+  box-shadow: var(--shadow-field);
   transition: background-color var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast),
     box-shadow var(--motion-fast), transform var(--motion-fast);
 }
@@ -89,6 +89,26 @@
 .ant-select.ant-select-focused {
   border-color: var(--color-focus-ring);
   box-shadow: var(--shadow-focus-select);
+}
+
+/*
+ * A disabled control has no lift to promise, so it rests flat in every theme. antd's own disabled
+ * style sits in the antd layer and loses to the unlayered resting rules above, so it is restated.
+ * Buttons stay at zero specificity like their resting rule; the fields' resting rule is not
+ * zero-specificity, so these carry one class more. Hover and press already exclude disabled.
+ */
+:where(.ant-btn:disabled) {
+  box-shadow: none;
+}
+/* Pop's resting edge is full ink, which would make a disabled button look as live as an enabled one. */
+:where(.ant-btn:not(.ant-btn-text):not(.ant-btn-link):disabled) {
+  border-color: var(--color-border);
+}
+.ant-input:not(.ant-input-affix-wrapper .ant-input):not(.ant-input-borderless).ant-input-disabled,
+.ant-input-affix-wrapper.ant-input-affix-wrapper-disabled,
+.ant-input-number.ant-input-number-disabled,
+.ant-select.ant-select-disabled {
+  box-shadow: none;
 }
 
 .ant-card {

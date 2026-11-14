@@ -166,7 +166,7 @@ export function GoalsPage() {
               <Field label={t("Target")}>
                 <input type="date" name="target" required defaultValue={goal.target_date} className={fieldClass("md")} />
               </Field>
-              <Field label={t("Priority")}>
+              <Field label={t("Priority (1 highest)")}>
                 <Input type="number" name="priority" min={1} max={5} defaultValue={goal.priority} />
               </Field>
               <Button htmlType="submit" disabled={busy}>{t("Save changes")}</Button>

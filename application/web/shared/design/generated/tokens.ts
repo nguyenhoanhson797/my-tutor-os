@@ -126,6 +126,7 @@ export type ThemeShape = {
     readonly raised: readonly ShadowLayer[];
     readonly popover: readonly ShadowLayer[];
     readonly filled: readonly ShadowLayer[];
+    readonly field: readonly ShadowLayer[];
   };
   readonly controlLift: number;
   readonly pagePattern:
@@ -317,7 +318,8 @@ export const THEMES = {
             "spread": 0,
             "role": "ink"
           }
-        ]
+        ],
+        "field": []
       },
       "controlLift": 1,
       "pagePattern": {
@@ -427,6 +429,7 @@ export const THEMES = {
         "--shadow-raised": "4px 4px 0 var(--color-ink)",
         "--shadow-popover": "6px 6px 0 var(--color-ink)",
         "--shadow-filled": "3px 3px 0 var(--color-ink)",
+        "--shadow-field": "0 0 #0000",
         "--control-lift": "1px",
         "--page-pattern": "linear-gradient(color-mix(in srgb, var(--color-teal-soft) 21%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--color-teal-soft) 21%, transparent) 1px, transparent 1px)",
         "--page-pattern-size": "100px",
@@ -532,6 +535,7 @@ export const THEMES = {
       "--shadow-raised": "4px 4px 0 var(--color-ink)",
       "--shadow-popover": "6px 6px 0 var(--color-ink)",
       "--shadow-filled": "3px 3px 0 var(--color-ink)",
+      "--shadow-field": "0 0 #0000",
       "--control-lift": "1px",
       "--page-pattern": "linear-gradient(color-mix(in srgb, var(--color-teal-soft) 21%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--color-teal-soft) 21%, transparent) 1px, transparent 1px)",
       "--page-pattern-size": "100px",
@@ -825,7 +829,8 @@ export const THEMES = {
             "spread": -12,
             "color": "rgba(15, 23, 42, 0.18)"
           }
-        ]
+        ],
+        "field": []
       },
       "controlLift": 0,
       "pagePattern": {
@@ -932,6 +937,7 @@ export const THEMES = {
         "--shadow-raised": "0 4px 6px -2px rgba(15, 23, 42, 0.05), 0 12px 24px -6px rgba(15, 23, 42, 0.10)",
         "--shadow-popover": "0 8px 16px -8px rgba(15, 23, 42, 0.12), 0 24px 48px -12px rgba(15, 23, 42, 0.18)",
         "--shadow-filled": "0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.18)",
+        "--shadow-field": "0 0 #0000",
         "--control-lift": "0",
         "--page-pattern": "none",
         "--page-pattern-size": "0",
@@ -1037,6 +1043,7 @@ export const THEMES = {
       "--shadow-raised": "0 4px 6px -2px rgba(15, 23, 42, 0.05), 0 12px 24px -6px rgba(15, 23, 42, 0.10)",
       "--shadow-popover": "0 8px 16px -8px rgba(15, 23, 42, 0.12), 0 24px 48px -12px rgba(15, 23, 42, 0.18)",
       "--shadow-filled": "0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.18)",
+      "--shadow-field": "0 0 #0000",
       "--control-lift": "0",
       "--page-pattern": "none",
       "--page-pattern-size": "0",
@@ -1315,7 +1322,17 @@ export const THEMES = {
             "role": "ink"
           }
         ],
-        "filled": []
+        "filled": [],
+        "field": [
+          {
+            "x": 0,
+            "y": 1,
+            "blur": 2,
+            "spread": 0,
+            "role": "ink",
+            "opacity": 0.1
+          }
+        ]
       },
       "controlLift": 0,
       "pagePattern": {
@@ -1422,6 +1439,7 @@ export const THEMES = {
         "--shadow-raised": "0 4px 12px color-mix(in srgb, var(--color-ink) 8%, transparent)",
         "--shadow-popover": "0 8px 24px color-mix(in srgb, var(--color-ink) 14%, transparent)",
         "--shadow-filled": "0 0 #0000",
+        "--shadow-field": "0 1px 2px color-mix(in srgb, var(--color-ink) 10%, transparent)",
         "--control-lift": "0",
         "--page-pattern": "none",
         "--page-pattern-size": "0",
@@ -1527,6 +1545,7 @@ export const THEMES = {
       "--shadow-raised": "0 4px 12px color-mix(in srgb, var(--color-ink) 8%, transparent)",
       "--shadow-popover": "0 8px 24px color-mix(in srgb, var(--color-ink) 14%, transparent)",
       "--shadow-filled": "0 0 #0000",
+      "--shadow-field": "0 1px 2px color-mix(in srgb, var(--color-ink) 10%, transparent)",
       "--control-lift": "0",
       "--page-pattern": "none",
       "--page-pattern-size": "0",
@@ -1820,7 +1839,8 @@ export const THEMES = {
             "spread": -12,
             "color": "rgba(15, 23, 42, 0.18)"
           }
-        ]
+        ],
+        "field": []
       },
       "controlLift": 0,
       "pagePattern": {
@@ -1927,6 +1947,7 @@ export const THEMES = {
         "--shadow-raised": "0 4px 6px -2px rgba(15, 23, 42, 0.05), 0 12px 24px -6px rgba(15, 23, 42, 0.10)",
         "--shadow-popover": "0 8px 16px -8px rgba(15, 23, 42, 0.12), 0 24px 48px -12px rgba(15, 23, 42, 0.18)",
         "--shadow-filled": "0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.18)",
+        "--shadow-field": "0 0 #0000",
         "--control-lift": "0",
         "--page-pattern": "none",
         "--page-pattern-size": "0",
@@ -2032,6 +2053,7 @@ export const THEMES = {
       "--shadow-raised": "0 4px 6px -2px rgba(15, 23, 42, 0.05), 0 12px 24px -6px rgba(15, 23, 42, 0.10)",
       "--shadow-popover": "0 8px 16px -8px rgba(15, 23, 42, 0.12), 0 24px 48px -12px rgba(15, 23, 42, 0.18)",
       "--shadow-filled": "0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.18)",
+      "--shadow-field": "0 0 #0000",
       "--control-lift": "0",
       "--page-pattern": "none",
       "--page-pattern-size": "0",
@@ -2406,6 +2428,7 @@ export const BUILTIN_THEME_SOURCES = {
             "role": "ink"
           }
         ],
+        "field": [],
         "card": [],
         "raised": [
           {

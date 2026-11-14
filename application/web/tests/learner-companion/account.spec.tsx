@@ -14,10 +14,12 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
+const profile = vi.hoisted(() => ({ verified: true }));
+
 vi.mock("@/features/platform/identity/SessionProvider", () => ({
   usePlatformSession: () => ({
     session: {
-      user: { id: "u1", email: "alex@example.com", display_name: "Alex", email_verified: true },
+      user: { id: "u1", email: "alex@example.com", display_name: "Alex", email_verified: profile.verified },
       tenant: { id: "t1", name: "Workspace", kind: "personal" },
       memberships: [],
       csrf_token: "csrf",
@@ -38,6 +40,7 @@ vi.mock("@/shared/api/platform", async () => {
 });
 
 beforeEach(() => {
+  profile.verified = true;
   Object.defineProperty(URL, "createObjectURL", {
     configurable: true,
     value: vi.fn(() => "blob:export"),
@@ -53,19 +56,18 @@ afterEach(() => {
 });
 
 describe("account", () => {
-  it("exports data only with the password and confirmation phrase", async () => {
+  // The failure this pins: asking the learner to type the word EXPORT the server wants, which the page can send itself.
+  it("exports data with only the password, sending the confirmation phrase itself", async () => {
     vi.mocked(platformFetch).mockResolvedValue({ user: { email: "alex@example.com" } } as never);
     render(<AccountPage />);
 
     const exportButton = screen.getByRole("button", { name: "Export my data" });
     expect(exportButton).toBeDisabled();
+    expect(screen.queryByLabelText("Type EXPORT")).toBeNull();
 
     // Two "Current password" fields now exist: the export row comes first.
     fireEvent.change(screen.getAllByLabelText("Current password")[0], {
       target: { value: "secret" },
-    });
-    fireEvent.change(screen.getByLabelText("Type EXPORT"), {
-      target: { value: "EXPORT" },
     });
     await waitFor(() => expect(exportButton).toBeEnabled());
     fireEvent.click(exportButton);
@@ -114,11 +116,44 @@ describe("account", () => {
     expect(screen.getByText("Alex")).toBeInTheDocument();
     expect(screen.getByText("alex@example.com")).toBeInTheDocument();
     fireEvent.change(screen.getAllByLabelText("Current password")[0], { target: { value: "wrong" } });
-    fireEvent.change(screen.getByLabelText("Type EXPORT"), {
-      target: { value: "EXPORT" },
-    });
     fireEvent.click(await screen.findByRole("button", { name: "Export my data" }));
 
     expect(await screen.findByText("Password did not match.")).toBeInTheDocument();
+  });
+
+  // The failure this pins: an "Unverified" badge with nothing the learner can do about it.
+  it("lets an unverified learner request a verification email, once per click", async () => {
+    profile.verified = false;
+    let finish: () => void = () => undefined;
+    vi.mocked(platformFetch).mockImplementation(
+      () => new Promise(resolve => { finish = () => resolve({} as never); }),
+    );
+    render(<AccountPage />);
+
+    const request = screen.getByRole("button", { name: "Request verification email" });
+    fireEvent.click(request);
+    await waitFor(() => expect(request).toBeDisabled());
+    fireEvent.click(request);
+    expect(platformFetch).toHaveBeenCalledTimes(1);
+    expect(platformFetch).toHaveBeenCalledWith("/auth/verification/request", { method: "POST", body: {} });
+
+    finish();
+    expect(await screen.findByRole("status")).toHaveTextContent("Verification request accepted. Check your email.");
+    await waitFor(() => expect(request).toBeEnabled());
+  });
+
+  it("says so when the verification request fails", async () => {
+    profile.verified = false;
+    vi.mocked(platformFetch).mockRejectedValue(new Error("Too many requests."));
+    render(<AccountPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Request verification email" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many requests.");
+  });
+
+  it("offers no verification request once the email is verified", () => {
+    render(<AccountPage />);
+    expect(screen.getByText("Verified")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Request verification email" })).toBeNull();
   });
 });

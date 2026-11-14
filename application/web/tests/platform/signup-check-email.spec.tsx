@@ -46,6 +46,7 @@ function fillSignIn() {
 }
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   vi.mocked(platformFetch).mockReset();
   spies.accept.mockReset();
 });
@@ -99,4 +100,57 @@ it("accepts the session returned by sign-in", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
   await waitFor(() => expect(spies.accept).toHaveBeenCalledWith(signedIn));
   expect(platformFetch).toHaveBeenCalledWith("/auth/login", expect.objectContaining({ method: "POST" }));
+});
+
+// The failure this pins: a future change that signs the user in right after sign-up would turn the
+// sign-up form into an account-existence oracle (success for a new address, 401 for an existing one).
+// The server answers a new and an existing address with the same check_email body, so one mock covers both.
+it("makes exactly one request, POST /auth/signup, whether or not the address is registered", async () => {
+  vi.mocked(platformFetch).mockResolvedValue({ status: "check_email", csrf_token: "csrf" } as never);
+  render(<AuthPage mode="signup" />);
+  fillSignUp();
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  await screen.findByRole("heading", { name: "Check your email" });
+  expect(vi.mocked(platformFetch).mock.calls.map(([path]) => path)).toEqual(["/auth/signup"]);
+});
+
+it("opens the sign-in form with the signup email filled, the password empty and focused", async () => {
+  vi.mocked(platformFetch).mockResolvedValueOnce({ status: "check_email", csrf_token: "csrf" } as never);
+  const signup = render(<AuthPage mode="signup" />);
+  fillSignUp();
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  await screen.findByRole("heading", { name: "Check your email" });
+  signup.unmount();
+
+  render(<AuthPage mode="signin" />);
+  expect(screen.getByLabelText("Email")).toHaveValue("ada@example.com");
+  expect(screen.getByLabelText("Password")).toHaveValue("");
+  expect(screen.getByLabelText("Password")).toHaveFocus();
+});
+
+it("hands the email over once, and never the password", async () => {
+  vi.mocked(platformFetch).mockResolvedValueOnce({ status: "check_email", csrf_token: "csrf" } as never);
+  const signup = render(<AuthPage mode="signup" />);
+  fillSignUp();
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  await screen.findByRole("heading", { name: "Check your email" });
+  signup.unmount();
+  expect(JSON.stringify({ ...window.sessionStorage })).not.toContain("correct horse battery");
+
+  const first = render(<AuthPage mode="signin" />);
+  expect(screen.getByLabelText("Email")).toHaveValue("ada@example.com");
+  first.unmount();
+  render(<AuthPage mode="signin" />);
+  expect(screen.getByLabelText("Email")).toHaveValue("");
+});
+
+it("does not remember an email when sign-up fails", async () => {
+  vi.mocked(platformFetch).mockRejectedValueOnce(new Error("nope"));
+  const signup = render(<AuthPage mode="signup" />);
+  fillSignUp();
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  await screen.findByRole("alert");
+  signup.unmount();
+  render(<AuthPage mode="signin" />);
+  expect(screen.getByLabelText("Email")).toHaveValue("");
 });

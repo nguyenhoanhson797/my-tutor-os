@@ -573,3 +573,46 @@ describe("dark sets on root themes", () => {
     }
   });
 });
+
+describe("the field shadow", () => {
+  const resolvedPop = () => {
+    const result = validateTheme(builtinSource("pop"), { builtins: {} });
+    if (!result.ok) throw new Error(`pop must validate: ${result.errors.join("; ")}`);
+    return result.theme;
+  };
+
+  it("a root theme that names none draws fields with its own control shadow", () => {
+    const result = validateTheme(builtinSource("friendly"), { builtins: {} });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.theme.shape.shadow.control.length).toBeGreaterThan(0);
+    expect(result.theme.shape.shadow.field).toEqual(result.theme.shape.shadow.control);
+  });
+
+  it("a root theme can name a flat field shadow under a lifted control shadow", () => {
+    const pop = resolvedPop();
+    expect(pop.shape.shadow.control.length).toBeGreaterThan(0);
+    expect(pop.shape.shadow.field).toEqual([]);
+  });
+
+  it("a theme that extends Pop inherits the flat field shadow and may override it", () => {
+    const inherited = validateTheme(minimal({ extends: "pop" }), { builtins: { pop: resolvedPop() } });
+    expect(inherited.ok).toBe(true);
+    if (inherited.ok) expect(inherited.theme.shape.shadow.field).toEqual([]);
+
+    const layer = { x: 0, y: 1, blur: 2, spread: 0, color: "#000000" };
+    const overridden = validateTheme(
+      minimal({ extends: "pop", shape: { shadow: { field: [layer] } } }),
+      { builtins: { pop: resolvedPop() } },
+    );
+    expect(overridden.ok).toBe(true);
+    if (overridden.ok) expect(overridden.theme.shape.shadow.field).toEqual([layer]);
+  });
+
+  it("rejects a malformed field shadow with its path", () => {
+    expectRejected(
+      minimal({ shape: { shadow: { field: [{ x: 0, y: 1, blur: 2, role: "text", color: "#000000" }] } } }),
+      "shape.shadow.field",
+    );
+  });
+});

@@ -262,7 +262,7 @@ export function AgentHomePage() {
       <div className="flex shrink-0 justify-end gap-2">
         {history.length > 0 ? (
           <Button
-            variant="secondary"
+            variant="ghost"
             size="sm"
             // Opening a thread replaces the one on screen, which would drop an in-flight reply.
             disabled={busy || switching}
@@ -273,7 +273,7 @@ export function AgentHomePage() {
         ) : null}
         {hasThread ? (
           // A new chat would replace a stored thread that is still loading, so it waits.
-          <Button variant="secondary" size="sm" disabled={switching} onClick={startNewChat}>
+          <Button variant="ghost" size="sm" disabled={switching} onClick={startNewChat}>
             {t("New chat")}
           </Button>
         ) : null}
