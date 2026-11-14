@@ -182,10 +182,19 @@ Public means no token. "Limit" references section 5.
 | Method and path | Auth | Purpose | Success | Errors |
 |---|---|---|---|---|
 | `GET /api/v1/health` | public | liveness | 200 `{"status":"ok"}` | 503 maintenance |
-| `GET /api/v1/ready` | public | readiness: `database`, `redis`, `storage`, `ledger` | 200 `{"status":"ready","checks":{...}}` | 503 with checks `ok` or `failed` (no exception text) |
+| `GET /api/v1/ready` | public | readiness: `database`, `redis`, `storage`, `ledger` | 200 `{"status":"ready","checks":{...}}` | 503 Problem Details (`service_unavailable`) with `checks`; each value is `ok`, `failed` or `not_configured` (no exception text) |
 | `GET /api/v1/.well-known/jwks.json` | public | verification keys (section 2) | 200 | |
 
-`/docs`, `/redoc` and `/openapi.json` are off when `ENVIRONMENT=production`.
+Readiness rules (R43, R44): the four checks run at the same time, each with a 2 s deadline (a check that misses it
+reports `failed`), so a full outage answers in about 3 s. The last result is reused for 2 s and only one probe runs at
+a time, so an anonymous caller cannot multiply work on the database, Redis or object storage. `not_configured`
+appears only in development and test when the S3 settings are absent; production refuses to start without them, and
+`not_configured` does not fail readiness.
+
+`/docs`, `/redoc` and `/openapi.json` are off when `ENVIRONMENT=production`. CORS applies in every environment:
+origins are exactly `frontend_origins`, no credentials, and the allowed request headers are `Authorization`,
+`Content-Type`, `Idempotency-Key`, `If-Match` and `X-Request-ID`. A browser never sends `X-Service-Authorization`, so
+CORS does not allow it.
 
 ### 4.2 Auth
 
@@ -229,8 +238,12 @@ Unverified accounts may sign in; `email_not_verified` (403) is raised only by `V
 | `POST /api/v1/internal/introspect` | Agent service token (`Authorization: Bearer`) | `{token <=8192}` (`extra=forbid`; longer gives 422) | 200 `{"active":true,"sub","wid","exp"}` or exactly `{"active":false}` | 401 bad service token; 503 on a database or Redis outage (never `active:false`) |
 | `POST /api/v1/internal/delegations/{jti}/finish` | Agent service token | `{status: "finished" \| "failed" \| "cancelled"}` | 204; idempotent: the first terminal status wins, later calls change nothing; an unknown `jti` also gives 204 | 401; 422 |
 
-The public edge proxy refuses `/api/v1/internal/*`; the Agent reaches these routes on the private network only
-(deploy blocker, checked in Plan 1 Task 15 and in the hub Caddy file).
+The public edge proxy refuses `/api/v1/internal/*` (hub Caddy imports the snippet `deploy/edge/refuse-internal.caddy`
+from the API repo, which matches both `/api/v1/internal` and `/api/v1/internal/*`); the Agent reaches these routes on
+the private network only. As a second layer, BE itself answers 404 `not_found` (the same body as an unknown route,
+before the service-token check) to any request on these routes that carries a header a proxy adds
+(`X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `Forwarded`, `X-Real-IP`), unless the setting
+`internal_allow_forwarded` is true (default false). The Agent calls BE directly, without those headers.
 
 Introspection rules (R7, R8, R38, R39):
 
@@ -397,3 +410,7 @@ Not defects to fix in Plan 1; listed so the owner and the red-teamer see them.
 - The Google state cookie is signed, not encrypted; a sibling subdomain could toss cookies (cookie tossing).
 - Revocation durability needs Redis `noeviction` in production (release checklist).
 - Production database role must not hold TRUNCATE, DELETE or UPDATE on `audit_events` (release checklist).
+- Production startup refuses to run when Redis is unreachable, or when Redis reports a `maxmemory-policy` other than
+  `noeviction`. A managed Redis that refuses `CONFIG` gets one warning, so the policy must be checked by hand then.
+- The API's credentials for the ledger bucket allow `PutObject`, `GetObject` and `ListBucket` only (section 6).
+- uvicorn runs with `--no-access-log` in production so query strings never reach a log (R32).
