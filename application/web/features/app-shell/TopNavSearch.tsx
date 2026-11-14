@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { Search, X } from "lucide-react";
@@ -25,16 +25,20 @@ function useLargeScreen() {
   return large;
 }
 
+const subscribeNothing = () => () => undefined;
+const isApplePlatform = () => /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+
 /**
- * The shortcut the visitor's keyboard actually has. Decided after mount so the
- * server and first client render agree; Ctrl K until an Apple platform is seen.
+ * The shortcut the visitor's keyboard actually has. The server snapshot is the
+ * non-Apple hint, so the first client render matches the server and the real
+ * platform applies after hydration.
  */
 function useShortcutHint() {
-  const [hint, setHint] = useState("Ctrl K");
-  useEffect(() => {
-    if (/Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)) setHint("⌘K");
-  }, []);
-  return hint;
+  return useSyncExternalStore(
+    subscribeNothing,
+    () => (isApplePlatform() ? "⌘K" : "Ctrl K"),
+    () => "Ctrl K",
+  );
 }
 
 /**

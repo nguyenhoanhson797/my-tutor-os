@@ -199,7 +199,7 @@ function ProductGate({ children }: { children: React.ReactNode }) {
   );
 
   // A public market route already renders inside AppShell, which owns the one <main>.
-  if (!signedIn || bare) {
+  if (bare || (!signedIn && !publicMarket)) {
     return (
       <main id="platform-main" tabIndex={-1} className="h-dvh overflow-y-auto">
         {content}
