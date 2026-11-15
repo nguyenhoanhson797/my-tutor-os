@@ -4,7 +4,7 @@ preset: note
 title: CTO continuation 2026-11-15 Rail maintenance and split
 tags: []
 created: '2026-11-15T01:06:19Z'
-updated: '2026-11-15T05:39:28Z'
+updated: '2026-11-15T06:00:26Z'
 about:
 - '[[ship-the-mytutoros-course-native-learning-mvp]]'
 ---
@@ -74,15 +74,18 @@ Repository: `C:\Users\LENOVO\Desktop\mytutoros-api`, branch `feat/be-courses-lea
 - Task 4 transactional outbox candidate `94c7d7adaaf8c33f0ff37432fee7b8d871929499` passed separated implementation review: Spec COMPLIANT, Task quality NEEDS EVIDENCE, only mandatory-check provenance. No product-code defect was found. A real two-connection SKIP LOCKED probe confirmed distinct publication/committed attempts; its initial scratch cleanup warnings and clean rerun remain preserved.
 - The controller reran unchanged lint, formatting and the strict-warning non-live suite at exact tree `ba2002d386af05325c1db831d43802eb4c02b28d`. Before/after candidate, clean status and input identities match. All exited 0; `373 passed in 167.82s`. Retained effective and isolated Ruff settings explicitly include S112/BLE001, resolving the configuration concern without overrides. Original pre-commit transcripts remain unauthenticated; fresh receipts supply the missing proof.
 - The bounded controller evidence re-review cleared the sole P2. Task 4 is accepted in the SDD sequence, not as Rail or different-model approval. Evidence: `task-4-review-8ea244c3-controller.md`.
-- BE Task 5 draft operations has been dispatched to fresh worker `14e18bd9-f2cd-43c5-9093-1bda5e61f0fd` from exact clean base `94c7d7adaaf8c33f0ff37432fee7b8d871929499`. It owns schemas, pure parity fixtures and the HTTP atomicity/asset/permission/limiter/quoted-revision boundary. No Task 5 candidate or checks are claimed yet.
+- BE Task 5 worker `14e18bd9-f2cd-43c5-9093-1bda5e61f0fd` returned DONE at `50a50de30a7f0723f35fdd9c4573fb8e7af3ab0b`, tree `bb2452cade49111a515504f9fec3196e0837d7f5`, from base `94c7d7adaaf8c33f0ff37432fee7b8d871929499`. Its complete report records lint/format and strict-warning non-live checks as passing, with earlier failures and fixes visible. These are reported results, not acceptance.
+- The controller bound the clean candidate before and after a guarded real two-connection draft mutation probe. One write committed revision 2 and preserved its content; an overlapping stale revision 1 returned `412 revision_conflict` with the durable current revision. The initial scratch-only AttributeError and corrected clean run are both retained; no product source changed.
+- Both fixture directories contain the exact same 17 names, and every original/copy SHA-256 pair matches. The full candidate diff is packaged as `review-5-50a50de.txt`; candidate-bound supplemental evidence is in `task-5-controller-pre-review-evidence.md`.
+- Fresh separated reviewer `c2b75ed5-19ae-4b6a-b2a8-d2276b7f2ddd` is reviewing spec and task quality read-only. Fresh mandatory lint/format/non-live checks run under the controller's sole validation turn; their retained result is pending. Task 5 and dependent Task 6 are not accepted or dispatched.
 
 Evidence: `C:\Users\LENOVO\Desktop\mytutoros-api\.superpowers\sdd\2026-11-14-be-courses-learning\progress.md`, task reports and review packages.
 
 ## Next and release limits
 
-BE Task 5 worker `14e18bd9-f2cd-43c5-9093-1bda5e61f0fd` owns the sole implementation/database-validation turn. Agent Task 5 has a read-only scoped review; no second writer or Agent Task 6 is active. Keep suites serialized, clear blocking review findings before dependent Agent work, and continue the approved plans without task-by-task permission prompts.
+The controller's unchanged BE Task 5 check job (PID 22564) owns the sole database-validation turn. Agent Task 5 has a read-only scoped re-review and BE Task 5 has its initial read-only review. No implementation writer, Agent Task 6 or BE Task 6 is active. On completion, retain the candidate/input receipt, evaluate both review verdicts and resume the original Agent implementer for remaining quota findings. Keep suites serialized and continue the approved plans without task-by-task permission prompts.
 
-Earlier reported implementation and review identities matched `LTN/gemini-4-hydrogen`; Agent Task 5 and the two latest reviewers report actual runtime models unknown. Both review verdicts are now recorded, but the configured Sonnet preference is not runtime identity proof. A separate session or configuration is not proof of the charter's required different-model reviewer. That governance requirement remains unsatisfied, and no Rail review or completion has been fabricated.
+Earlier reported implementation and review identities matched `LTN/gemini-4-hydrogen`; more recent implementation/review runtime models remain unknown. Earlier separated verdicts are recorded; the Agent Task 5 fix re-review and BE Task 5 review are pending. The configured Sonnet preference is not runtime identity proof. A separate session or configuration is not proof of the charter's required different-model reviewer. That governance requirement remains unsatisfied, and no Rail review or completion has been fabricated.
 
 Factory's supported project-local custom droids and task-model routing were inspected. The GenerateDroid scaffold failed with HTTP 402 / `no_active_subscription`. A read-only view of safe configuration fields confirmed existing BYOK Sonnet and Opus models. No credentials were emitted or written.
 
@@ -92,4 +95,4 @@ Never reuse monolith Checks or unrelated hub commits as proof of an external-rep
 
 Owner-only prerequisites include GitHub repository creation/push/PR authorization, rotation of the exposed provider key, the second domain, data-terms review, a named red-teamer and production setup. No publish, push, merge, tag, deployment, secret rotation or external-platform write was performed.
 
-Prior tracking checkpoint `f09461b` records RA14/15/16, the initial risk and outbox acceptance. The last compiled gate exited 0 with zero errors and one cached graph warning. Only owned note/risk updates and their gateway audit records are eligible for this checkpoint. The earlier decision-write relation refusal was resolved through corrected `about` links; no record was manually repaired or edited.
+Prior tracking checkpoints `f09461b` and `51797f9` record RA14/15/16, the initial risk, outbox acceptance and actual-commit cleanup failures. Fresh compiled overview/status/gate confirm approved unchanged protected hashes, two active Items, zero gate errors and one cached graph warning. An anonymous `rail next` read refused with `VALIDATION_FAILED` because it needs an item; naming the existing CTO role produced the expected queue. No authority was bypassed. Only owned note/risk updates and their gateway audit records are eligible for this checkpoint.

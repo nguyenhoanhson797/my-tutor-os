@@ -6,7 +6,7 @@ status: todo
 tags:
 - risk
 created: '2026-11-15T04:59:11Z'
-updated: '2026-11-15T05:39:27Z'
+updated: '2026-11-15T06:00:24Z'
 part_of:
 - '[[ship-the-mytutoros-course-native-learning-mvp]]'
 about:
@@ -35,4 +35,4 @@ The new protocol adds read-only transactions before persistence. A supplemental 
 
 Cause/evidence: `app/services/quotas.py:837-841` supplies a sync bind to a fresh async session; recovery/fallback logs ArgumentError/InvalidRequestError. Generic error compensation does not resolve the durable commit outcome. Evidence is in the Agent plan's `task-5-controller-round1-evidence.md` and mutation-commit receipt.
 
-Original Important 3 remains open and the generic error is new fix breakage. Scoped re-review is running; dependent Agent Task 6 remains blocked. BE's independent draft-ops worker owns the sole implementation/database turn. This risk remains high/open pending owned durable reconciliation and clean scoped evidence.
+Original Important 3 remains open and the generic error is new fix breakage. Scoped re-review is running; dependent Agent Task 6 remains blocked. BE draft-ops candidate `50a50de30a7f0723f35fdd9c4573fb8e7af3ab0b` is in separate read-only review. The controller's unchanged BE check job owns the sole database-validation turn, with no implementation writer active. This risk remains high/open pending owned durable reconciliation and clean scoped evidence.
