@@ -4,7 +4,7 @@ preset: note
 title: CTO continuation 2026-11-15 Rail maintenance and split
 tags: []
 created: '2026-11-15T01:06:19Z'
-updated: '2026-11-15T04:11:08Z'
+updated: '2026-11-15T04:21:51Z'
 about:
 - '[[ship-the-mytutoros-course-native-learning-mvp]]'
 ---
@@ -52,6 +52,7 @@ Repository: `C:\Users\LENOVO\Desktop\mytutoros-agent`, branch `feat/agent-founda
 - Authentication/client candidate `f2d6f15d19266ccd4a4cefe611fd5b0cd4ae76e3` received approval from separated reviewer `1ca8db1f-e21d-4571-8e62-11b815c0be37`, but the controller has not accepted it. Focused probes at that exact candidate reproduced four Important failures: failed JWKS attempts bypass the required cooldown, service tokens inside the allowed iat skew are refused, non-finite cost caps escape validation, and a propagated 401 loses its Bearer challenge.
 - Fix round 1/5 candidate `4029032705e5fea20fb9b3982141acac4a0d5c59` passed scoped SDD re-review by `078b6da3-f17d-49f9-9cd3-9e34a70efef4`: all four findings addressed, no new Critical/Important breakage. The unchanged originally failing probe passed independently from a fresh process at this exact candidate. Task 4 is accepted in the SDD sequence, with lifecycle, cancelled-refresh state and live-interoperability observations retained for final review. Quota/fencing/stream work is ready next.
 - Its implementer report records the final strict-warning non-live suite, lint/format and clean-env OpenAPI checks as passing, and preserves the earlier failures and resolutions. Real BE JWKS/introspect/delegation/finish integration was not run against a live BE process. Limits/usage client calls were checked against contract-based MockTransport fixtures; those BE routes belong to later work.
+- Task 5 quota/lock/stream candidate `4e9125ddbd8ab4003ccc65783ebb928e0bd5ce22` is in separated spec/quality review with `1bd6edf0-837d-49e7-b752-a5042a2fed7e`, launched through the pinned custom task reviewer. The controller read the complete report and confirmed exact HEAD, clean tracked tree and six owned paths. Final strict-warning non-live checks are reported passing; the concurrent-rebuild failure/fix, initial lint issues and first full-suite timeout remain visible. No Task 5 acceptance is claimed. The report identifies live BE mocks and ephemeral global Redis counters after a flush as concerns for review.
 
 Evidence: `C:\Users\LENOVO\Desktop\mytutoros-agent\.superpowers\sdd\2026-11-14-agent-foundation\progress.md`, task reports and review packages.
 
@@ -64,18 +65,19 @@ Repository: `C:\Users\LENOVO\Desktop\mytutoros-api`, branch `feat/be-courses-lea
 - The review's future-behavior unknowns map to producing Tasks 2–12. In particular, the brief explicitly prescribes attempt digest input `["attempt", idempotency_key]`, raw progress/upgrade prefixes, and advisory lock before enrollment row lock. These requirements still need implementation evidence.
 - Task 2 models/migration candidate `9d23b5540ef37dbf0b71e30fad859361d8c9f645` passed separated SDD review by `990ae321-f38e-4369-bcd7-f2b32452f89b`, with no task-scoped findings. Exact HEAD and clean status were checked before packaging. The report records guarded migration rehearsal, unchanged metadata parity, real 256-character persistence, ORM/SQL immutability, final strict-warning tests, lint/format and OpenAPI. The authorized `.gitignore` line is included; no different-model governance approval is claimed.
 - Task 3 content-registry/projection candidate `c5abba26b154e648bcf583b82d20f912b8ed6262` passed separated SDD review by `692a8796-c854-4cf4-a819-6b703fda9796`, with no findings. The controller confirmed candidate/path equality and clean status, then ran fresh scoped lint, format and unchanged registry tests: exit 0, `44 passed in 0.18s` with warnings treated as errors. Task-level acceptance does not satisfy the different-model requirement.
+- Task 4 transactional outbox is being implemented by `fd31204f-b320-4170-bb22-d15c92f2f4f0` from the independently reconfirmed clean base `c5abba26b154e648bcf583b82d20f912b8ed6262`. Scope is the service/test pair, with no independent transaction commit or outbox consumer. No accepted candidate exists yet.
 
 Evidence: `C:\Users\LENOVO\Desktop\mytutoros-api\.superpowers\sdd\2026-11-14-be-courses-learning\progress.md`, task reports and review packages.
 
 ## Next and release limits
 
-Agent Task 5 implementer `4338bdd8-4ea4-4445-9526-16f440150e73` owns implementation and database validation from base `4029032705e5fea20fb9b3982141acac4a0d5c59`. Its scope is Redis locking/fencing, stream slots and reservation-then-settle quotas. BE Task 4 transactional outbox is ready after this turn. Keep suites serialized, clear blocking review findings before dependent tasks, and continue the approved plans without task-by-task permission prompts.
+BE Task 4 implementer `fd31204f-b320-4170-bb22-d15c92f2f4f0` owns the sole implementation/database-validation turn. Agent Task 5 is in read-only review. Keep suites serialized, clear blocking review findings before dependent tasks, and continue the approved plans without task-by-task permission prompts.
 
-Known reported implementation and review identities have matched `LTN/gemini-4-hydrogen`; other reviewer and controller identities are unknown. A separate session is not proof of the charter's required different-model reviewer. That governance requirement remains unsatisfied, and no Rail review or completion has been fabricated.
+Earlier reported implementation and review identities matched `LTN/gemini-4-hydrogen`; Agent Task 5 reports its runtime model unknown. Its new review has a configured Sonnet preference, but actual identity and verdict are still pending. A separate session or configuration is not proof of the charter's required different-model reviewer. That governance requirement remains unsatisfied, and no Rail review or completion has been fabricated.
 
 Factory's supported project-local custom droids and task-model routing were inspected. The GenerateDroid scaffold failed with HTTP 402 / `no_active_subscription`. A read-only view of safe configuration fields confirmed existing BYOK Sonnet and Opus models. No credentials were emitted or written.
 
-Project-local definitions now pin `split-task-reviewer` to `custom:claude-sonnet-5-5` and `split-final-reviewer` to `custom:claude-opus-5-5`, with only Read/LS/Grep/Glob and no MCP servers. Both model references passed the installed CLI's non-interactive `--list-tools` lookup with exit 0. This checks local lookup, not provider execution or current-chat registration. Runtime availability and actual model identity remain to be verified before their reviews can satisfy governance. No account setting, global routing, credential or subscription was changed.
+Project-local definitions pin `split-task-reviewer` to `custom:claude-sonnet-5-5` and `split-final-reviewer` to `custom:claude-opus-5-5`, with only Read/LS/Grep/Glob and no MCP servers. Both model references passed the installed CLI's non-interactive `--list-tools` lookup with exit 0, and Task accepted the custom task-reviewer invocation. This proves local lookup and callable registration, not which provider/model executed. Actual runtime identity remains to be verified before the review can satisfy governance. The definitions remain local/ignored under the unchanged `.factory/` rule. No account setting, global routing, credential or subscription was changed.
 
 Never reuse monolith Checks or unrelated hub commits as proof of an external-repo candidate. Final branch checks, different-model review, live interoperability, release prerequisites and human release approval still remain.
 
