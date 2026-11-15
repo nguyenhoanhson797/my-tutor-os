@@ -6,7 +6,7 @@ status: todo
 tags:
 - risk
 created: '2026-11-15T04:59:11Z'
-updated: '2026-11-15T04:59:11Z'
+updated: '2026-11-15T05:39:27Z'
 part_of:
 - '[[ship-the-mytutoros-course-native-learning-mvp]]'
 about:
@@ -26,3 +26,13 @@ Impact: accepted work can exceed user or operator budgets; settled consumption c
 Mitigation: do not accept this candidate or start dependent Agent work. Reproduce the reported sequences with guarded test Redis/Postgres, repair the shared protocol through the original implementer, retain candidate-bound checks, and require scoped separated re-review. Keep BE's independent work serialized at the database-validation boundary.
 
 Unblock evidence: authoritative scoped persistence, durable global accounting, cancellation-safe ownership-aware cleanup, bounded real failure-sequence checks and clean re-review. Model separation and live BE integration remain separate release obligations.
+
+## Latest evidence, round 1
+
+Candidate `e666620beb9ba71dc379bcdf292c64351f6fcb4a` implements durable anonymous buckets and reports passing checks. The controller confirmed its clean commit/tree and ran the unchanged diagnostic successfully. It is not accepted.
+
+The new protocol adds read-only transactions before persistence. A supplemental diagnostic therefore gates commit hooks on actual usage INSERT/UPDATE. It reproduces cancellation after successful usage commit leaving a reserved row/cache/global charge, and an ordinary post-commit error leaving durable charge but deleting cache usage. No provider was invoked. All numeric expectations are unchanged, and hook receipts prove the intended state was reached.
+
+Cause/evidence: `app/services/quotas.py:837-841` supplies a sync bind to a fresh async session; recovery/fallback logs ArgumentError/InvalidRequestError. Generic error compensation does not resolve the durable commit outcome. Evidence is in the Agent plan's `task-5-controller-round1-evidence.md` and mutation-commit receipt.
+
+Original Important 3 remains open and the generic error is new fix breakage. Scoped re-review is running; dependent Agent Task 6 remains blocked. BE's independent draft-ops worker owns the sole implementation/database turn. This risk remains high/open pending owned durable reconciliation and clean scoped evidence.

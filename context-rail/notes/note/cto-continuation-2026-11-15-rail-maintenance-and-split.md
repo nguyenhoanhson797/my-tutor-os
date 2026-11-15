@@ -4,7 +4,7 @@ preset: note
 title: CTO continuation 2026-11-15 Rail maintenance and split
 tags: []
 created: '2026-11-15T01:06:19Z'
-updated: '2026-11-15T05:16:17Z'
+updated: '2026-11-15T05:39:28Z'
 about:
 - '[[ship-the-mytutoros-course-native-learning-mvp]]'
 ---
@@ -56,7 +56,9 @@ Repository: `C:\Users\LENOVO\Desktop\mytutoros-agent`, branch `feat/agent-founda
 - At that exact clean candidate/tree `32120e09de0c2d6ffbc9c3daa955992dcda62429`, the controller's bounded real Redis/Postgres probes reproduced every Important scenario and the fallback failure, including uncertain post-commit cancellation. Python `3.12.14`, schema `0001_agent_foundation`; both baseline processes exited 1. The second run generalized commit barriers without changing expected outcomes. Only guarded disposable test state and synthetic identities were used; no product-provider call.
 - High risk `quota-truth-and-global-breaker-risk`, owner CTO, is recorded in `01M7ES5PPF5JAYTB97HW7GZA8W`. No Task 5 acceptance or dependent Task 6 implementation is allowed before corrected evidence and scoped re-review.
 - Controller rulings RA14/15/16 clarify seeded TTL versus data retention, reservation-created UTC hour/day attribution, and durable anonymous global spend aggregates. The latter must survive personal-usage purge without retaining user identifiers. These choices are gateway-recorded decisions and reflected in Contract 02 section 7.3. They authorize only the small model/new-migration, related fallback and guarded-fixture scope extension, not larger budgets, dependencies or permissions.
-- Original implementer `4338bdd8-4ea4-4445-9526-16f440150e73` has been resumed for fix round 1/5 and owns the only implementation/database-validation turn. Covering tests, the unchanged failure-sequence diagnostic, rollover/purge evidence and candidate-bound receipts are required. Task 5 remains incomplete; summary micro-USD precision is deferred to Task 7/final review.
+- Original implementer `4338bdd8-4ea4-4445-9526-16f440150e73` returned DONE_WITH_CONCERNS at `e666620beb9ba71dc379bcdf292c64351f6fcb4a`, tree `fdc12523400a36bc2846531b077bbcc524f28e52`. The controller read its complete fix report and confirmed clean identity/scope. Reported covering and non-live checks pass; future interop/operations/capacity concerns remain. The minimal new-model export is accepted as necessary scope wiring, acknowledging it was not explicitly assigned.
+- Fresh unchanged controller probes pass at this fix, but new read-only transactions allow their commit hooks to fire before the usage write. A mutation-gated supplement preserves every assertion and verifies physical usage commits. It exits 1: post-write cancellation leaves reserved usage/cache/global charge, and a generic post-commit error leaves durable charge while deleting its cache entry. Logs expose sync-bind ArgumentError and failed-session InvalidRequestError. No provider invocation or probe error occurred.
+- Scoped re-review of `4e9125d..e666620` is running with resumed reviewer `1bd6edf0-837d-49e7-b752-a5042a2fed7e`, using both receipts. Task 5 remains incomplete, original Important 3 and new generic uncertainty breakage are not waved through, and Task 6 remains blocked. Summary precision remains deferred to Task 7/final review. Risk body has the latest evidence.
 
 Evidence: `C:\Users\LENOVO\Desktop\mytutoros-agent\.superpowers\sdd\2026-11-14-agent-foundation\progress.md`, task reports and review packages.
 
@@ -71,13 +73,14 @@ Repository: `C:\Users\LENOVO\Desktop\mytutoros-api`, branch `feat/be-courses-lea
 - Task 3 content-registry/projection candidate `c5abba26b154e648bcf583b82d20f912b8ed6262` passed separated SDD review by `692a8796-c854-4cf4-a819-6b703fda9796`, with no findings. The controller confirmed candidate/path equality and clean status, then ran fresh scoped lint, format and unchanged registry tests: exit 0, `44 passed in 0.18s` with warnings treated as errors. Task-level acceptance does not satisfy the different-model requirement.
 - Task 4 transactional outbox candidate `94c7d7adaaf8c33f0ff37432fee7b8d871929499` passed separated implementation review: Spec COMPLIANT, Task quality NEEDS EVIDENCE, only mandatory-check provenance. No product-code defect was found. A real two-connection SKIP LOCKED probe confirmed distinct publication/committed attempts; its initial scratch cleanup warnings and clean rerun remain preserved.
 - The controller reran unchanged lint, formatting and the strict-warning non-live suite at exact tree `ba2002d386af05325c1db831d43802eb4c02b28d`. Before/after candidate, clean status and input identities match. All exited 0; `373 passed in 167.82s`. Retained effective and isolated Ruff settings explicitly include S112/BLE001, resolving the configuration concern without overrides. Original pre-commit transcripts remain unauthenticated; fresh receipts supply the missing proof.
-- The bounded controller evidence re-review cleared the sole P2. Task 4 is accepted in the SDD sequence, not as Rail or different-model approval. Evidence: `task-4-review-8ea244c3-controller.md`. BE Task 5 draft operations is ready after the sole Agent fix worker releases validation.
+- The bounded controller evidence re-review cleared the sole P2. Task 4 is accepted in the SDD sequence, not as Rail or different-model approval. Evidence: `task-4-review-8ea244c3-controller.md`.
+- BE Task 5 draft operations has been dispatched to fresh worker `14e18bd9-f2cd-43c5-9093-1bda5e61f0fd` from exact clean base `94c7d7adaaf8c33f0ff37432fee7b8d871929499`. It owns schemas, pure parity fixtures and the HTTP atomicity/asset/permission/limiter/quoted-revision boundary. No Task 5 candidate or checks are claimed yet.
 
 Evidence: `C:\Users\LENOVO\Desktop\mytutoros-api\.superpowers\sdd\2026-11-14-be-courses-learning\progress.md`, task reports and review packages.
 
 ## Next and release limits
 
-Agent Task 5 fix worker `4338bdd8-4ea4-4445-9526-16f440150e73` owns the sole implementation/database-validation turn. BE Task 4's gate is cleared; no BE worker is active. Keep suites serialized, clear blocking review findings before dependent Agent work, and continue the approved plans without task-by-task permission prompts.
+BE Task 5 worker `14e18bd9-f2cd-43c5-9093-1bda5e61f0fd` owns the sole implementation/database-validation turn. Agent Task 5 has a read-only scoped review; no second writer or Agent Task 6 is active. Keep suites serialized, clear blocking review findings before dependent Agent work, and continue the approved plans without task-by-task permission prompts.
 
 Earlier reported implementation and review identities matched `LTN/gemini-4-hydrogen`; Agent Task 5 and the two latest reviewers report actual runtime models unknown. Both review verdicts are now recorded, but the configured Sonnet preference is not runtime identity proof. A separate session or configuration is not proof of the charter's required different-model reviewer. That governance requirement remains unsatisfied, and no Rail review or completion has been fabricated.
 
@@ -89,4 +92,4 @@ Never reuse monolith Checks or unrelated hub commits as proof of an external-rep
 
 Owner-only prerequisites include GitHub repository creation/push/PR authorization, rotation of the exposed provider key, the second domain, data-terms review, a named red-teamer and production setup. No publish, push, merge, tag, deployment, secret rotation or external-platform write was performed.
 
-The prior tracking checkpoint is hub `dd3710e`. The latest compiled gate still exits 0 with zero errors and one cached graph warning. Only owned note, risk, decision records and the quota contract clarification are eligible for this checkpoint commit. An initial decision-write relation was refused because records cannot be children via `part_of`; the corrected gateway writes use `about`. No record was manually repaired or edited.
+Prior tracking checkpoint `f09461b` records RA14/15/16, the initial risk and outbox acceptance. The last compiled gate exited 0 with zero errors and one cached graph warning. Only owned note/risk updates and their gateway audit records are eligible for this checkpoint. The earlier decision-write relation refusal was resolved through corrected `about` links; no record was manually repaired or edited.
