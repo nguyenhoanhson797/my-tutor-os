@@ -4,32 +4,75 @@ preset: note
 title: CTO continuation 2026-11-15 Rail maintenance and split
 tags: []
 created: '2026-11-15T01:06:19Z'
-updated: '2026-11-15T01:06:19Z'
+updated: '2026-11-15T04:07:14Z'
 about:
 - '[[ship-the-mytutoros-course-native-learning-mvp]]'
 ---
 # CTO continuation: Rail maintenance and three-repo implementation
 
-## Verified state
+## Approved maintenance
 
-The owner authorized the runtime-neutral store upgrade. The upgrade completed through `rail --actor human ops upgrade --confirm "UPGRADE store"`; record `01M7EBBDCYX5B0HZMRS23D58JQ` preserves its changes. Customized profiles were preserved except for removed runtime keys.
+The owner authorized the runtime-neutral upgrade. It completed through `rail --actor human ops upgrade --confirm "UPGRADE store"`; record `01M7EBBDCYX5B0HZMRS23D58JQ` preserves the changes. Customized profiles were preserved except for removed runtime keys.
 
-The owner then explicitly selected confirmer `LENOVO`, `APPROVE charter`, and `APPROVE pack:basic` in chat. Those exact human decisions were recorded with the fresh snapshot digest `e894319c4b01cd8e73d5e846a3bcb20e04e647ac6dfee29d34b94b1fa00632e4`. Pack approval: `01M7EBG1VW448MHGMZP1ZKQTQ2`. Charter approval: `01M7EBG6H7QXSHSBM1TV5CXA5F`.
+The owner explicitly selected confirmer `LENOVO`, `APPROVE charter`, and `APPROVE pack:basic` in chat. Those human decisions were recorded against snapshot digest `e894319c4b01cd8e73d5e846a3bcb20e04e647ac6dfee29d34b94b1fa00632e4`. Pack approval: `01M7EBG1VW448MHGMZP1ZKQTQ2`. Charter approval: `01M7EBG6H7QXSHSBM1TV5CXA5F`.
 
-The CTO profile's reference to the retired CTO review-checklist copy was removed through an etag-checked gateway update, record `01M7EBHGQ52S6DKKW36Q4JQPJ9`. No permission, budget, acceptance Check, charter, selected pack, or release gate was widened or weakened.
+The retired CTO review-checklist reference was removed through an etag-checked gateway update, record `01M7EBHGQ52S6DKKW36Q4JQPJ9`. No permission, budget, acceptance Check, charter, selected pack, or release gate was widened or weakened.
 
-`rail gate`: exit 0, zero errors, three warnings. `rail --actor cto next`: exit 0. `rail read status`: exit 0, charter approved, protected hashes unchanged. The remaining doctor warnings are a cached 30-second code-graph timeout and two untriaged legacy dispatch reports. Legacy dispatch reports record two failed Droid attempts each, not successful candidates.
+## Governance checkpoint on 2026-11-15
 
-## Unresolved adapter export
+`rail --actor cto gate` exited 0 after legacy report triage: zero errors and one warning, the cached 30-second code-graph extraction timeout. `rail --actor cto read status` exited 0: charter approved, protected hashes unchanged, two active Items and two blocked legacy Items.
 
-`rail --actor cto ops adapters render` refused with `CONFLICT`: the upgrade seeded `workspace/profiles/implementer/skills/lean-testing.md`, while the customized policy remains at `workspace/skills/lean-testing.md`. Both have name and slug `lean-testing`, but their text differs. The project policy explicitly has no mandatory test-first policy; the seeded guidance requires it. The project's policy remains authoritative.
+I read both legacy reports through the compiled surface. Each records two failed Droid dispatches, no candidate and no verification evidence. I acknowledged them through `rail loop triage --report <id> --acknowledge`, with explicit idempotency keys:
 
-The public update and rename handlers require a unique slug; neither exposes a scoped mutation selector. The renderer refuses differing copies. Therefore the duplicate cannot safely be repaired through the current public gateway commands. No store file, SQLite index, adapter, or installed Context Rail source was edited by hand. Adapter rendering remains blocked pending a supported repair or explicit authorization for an upstream fix. This limitation does not block the verified runtime reads or the independent BE/Agent implementation.
+- Engine report `01M75RRTVRMJG31S3RNSQC8AC6`: acknowledgement `01M7EKH1SDZ8RY874GVH8RCBFZ`.
+- Adapter/deployment report `01M75RTN2J5GZZXY6ZSD74354P`: acknowledgement `01M7EKH32GMQEH39AJ2JGQJZSA`.
 
-## Implementation tracking
+Both records have action `acknowledged`, no generated fix Items, proposals or engine issues. This clears the untriaged-report warnings; it does not turn the failed dispatches into successes. The original reports are immutable and unchanged.
 
-The owner-approved three-repo design and contracts supersede work on the archived monolith runtime. Preserve the two legacy closeout Items and their evidence; pause them as blocked rather than falsely marking them done. Unblock requires an archived-monolith candidate and separated review, or an explicit archival disposition.
+The owner-approved split design supersedes continued feature work on the archived monolith runtime. Keep its two closeout Items blocked rather than marking them done. Unblock still requires an archived-monolith candidate and separated review, or an explicit archival disposition.
 
-BE Plan 1 candidate is `351bc61` on `feat/be-foundation`, not pushed or merged. Agent Tasks 1 and 2 have separated SDD approvals at `27eff43` and `81bc602`; they are not a Phase P4 exit or a Rail completion. Resume Agent Task 3 on `feat/agent-foundation`. Resolve BE Plan 2's recorded migration-safety, feedback, assets, interface, route-set, commit-scope, and lean-testing inconsistencies before execution.
+## Adapter export remains blocked
 
-Track new BE and Agent work under distinct Items and external-repo SDD ledgers. Never use the monolith Checks or unrelated hub commits as proof for external-repo candidates. Keep at most two active implementation Items. No publish, push, merge, tag, deployment, secret rotation, or external platform write is authorized by this maintenance record.
+The earlier `rail --actor cto ops adapters render` refused with `CONFLICT`. The seeded `workspace/profiles/implementer/skills/lean-testing.md` and customized `workspace/skills/lean-testing.md` share a name and slug but differ in policy. The project policy explicitly has no mandatory test-first gate and remains authoritative.
+
+The public update and rename handlers require unique slugs and expose no scoped selector for these copies. No manual store, SQLite, adapter or installed-source repair has been performed. Rendering awaits a supported repair or explicit authorization for an upstream fix. Verified runtime reads and independent BE/Agent implementation can continue.
+
+## Split implementation checkpoint
+
+The only active Rail Items are `agent-foundation-in-mytutoros-agent` and `be-courses-and-learning-in-mytutoros-api`. They remain doing. Task-level SDD results below are not Rail completions, milestone exits or release acceptance.
+
+### Agent
+
+Repository: `C:\Users\LENOVO\Desktop\mytutoros-agent`, branch `feat/agent-foundation`.
+
+- Scaffold and shared middleware/configuration task reviews were accepted at `27eff43` and `81bc602`.
+- Async persistence and LangGraph lifecycle landed at `e1bef3f`; UTC-month correction `dc4629f` addressed the review's Important datetime finding. A read-only controller re-review and the existing partition/LangGraph integration case cleared this scoped fix. Deferred minor observations remain in the SDD ledger.
+- Authentication/client candidate `f2d6f15d19266ccd4a4cefe611fd5b0cd4ae76e3` received approval from separated reviewer `1ca8db1f-e21d-4571-8e62-11b815c0be37`, but the controller has not accepted it. Focused probes at that exact candidate reproduced four Important failures: failed JWKS attempts bypass the required cooldown, service tokens inside the allowed iat skew are refused, non-finite cost caps escape validation, and a propagated 401 loses its Bearer challenge.
+- Fix round 1/5 candidate `4029032705e5fea20fb9b3982141acac4a0d5c59` passed scoped SDD re-review by `078b6da3-f17d-49f9-9cd3-9e34a70efef4`: all four findings addressed, no new Critical/Important breakage. The unchanged originally failing probe passed independently from a fresh process at this exact candidate. Task 4 is accepted in the SDD sequence, with lifecycle, cancelled-refresh state and live-interoperability observations retained for final review. Quota/fencing/stream work is ready next.
+- Its implementer report records the final strict-warning non-live suite, lint/format and clean-env OpenAPI checks as passing, and preserves the earlier failures and resolutions. Real BE JWKS/introspect/delegation/finish integration was not run against a live BE process. Limits/usage client calls were checked against contract-based MockTransport fixtures; those BE routes belong to later work.
+
+Evidence: `C:\Users\LENOVO\Desktop\mytutoros-agent\.superpowers\sdd\2026-11-14-agent-foundation\progress.md`, task reports and review packages.
+
+### BE
+
+Repository: `C:\Users\LENOVO\Desktop\mytutoros-api`, branch `feat/be-courses-learning`, foundation base `351bc61421c1c0426c9951b31ebf100d440f0871`.
+
+- Corrected Slice-1 plan, Contract 01 amendments and RA11 async-extra ruling are tracked in hub `bf81266`; the decision document is tracked, not waiting on another staging attempt.
+- Contract 03 candidate `246baec4c6f12c93d7aac74a8a40b1fc41d73b55` passed its separated SDD task review for the exact operation set, views, privacy, headers, outbox and deferrals. Three minor documentation observations remain for final reconciliation.
+- The review's future-behavior unknowns map to producing Tasks 2–12. In particular, the brief explicitly prescribes attempt digest input `["attempt", idempotency_key]`, raw progress/upgrade prefixes, and advisory lock before enrollment row lock. These requirements still need implementation evidence.
+- Task 2 models/migration candidate `9d23b5540ef37dbf0b71e30fad859361d8c9f645` passed separated SDD review by `990ae321-f38e-4369-bcd7-f2b32452f89b`, with no task-scoped findings. Exact HEAD and clean status were checked before packaging. The report records guarded migration rehearsal, unchanged metadata parity, real 256-character persistence, ORM/SQL immutability, final strict-warning tests, lint/format and OpenAPI. The authorized `.gitignore` line is included; no different-model governance approval is claimed.
+- Task 3 content-registry/projection candidate `c5abba26b154e648bcf583b82d20f912b8ed6262` passed separated SDD review by `692a8796-c854-4cf4-a819-6b703fda9796`, with no findings. The controller confirmed candidate/path equality and clean status, then ran fresh scoped lint, format and unchanged registry tests: exit 0, `44 passed in 0.18s` with warnings treated as errors. Task-level acceptance does not satisfy the different-model requirement.
+
+Evidence: `C:\Users\LENOVO\Desktop\mytutoros-api\.superpowers\sdd\2026-11-14-be-courses-learning\progress.md`, task reports and review packages.
+
+## Next and release limits
+
+Agent Task 5 implementer `4338bdd8-4ea4-4445-9526-16f440150e73` owns implementation and database validation from base `4029032705e5fea20fb9b3982141acac4a0d5c59`. Its scope is Redis locking/fencing, stream slots and reservation-then-settle quotas. BE Task 4 transactional outbox is ready after this turn. Keep suites serialized, clear blocking review findings before dependent tasks, and continue the approved plans without task-by-task permission prompts.
+
+Known reported implementation and review identities have matched `LTN/gemini-4-hydrogen`; other reviewer and controller identities are unknown. A separate session is not proof of the charter's required different-model reviewer. That governance requirement remains unsatisfied, and no Rail review or completion has been fabricated.
+
+Factory's supported project-local custom droids and task-model routing were inspected. The GenerateDroid scaffold failed with HTTP 402 / `no_active_subscription`. Existing BYOK model availability is being checked read-only. No account setting, credential or subscription was changed, and no independent-model review is claimed.
+
+Never reuse monolith Checks or unrelated hub commits as proof of an external-repo candidate. Final branch checks, different-model review, live interoperability, release prerequisites and human release approval still remain.
+
+Owner-only prerequisites include GitHub repository creation/push/PR authorization, rotation of the exposed provider key, the second domain, data-terms review, a named red-teamer and production setup. No publish, push, merge, tag, deployment, secret rotation or external-platform write was performed.

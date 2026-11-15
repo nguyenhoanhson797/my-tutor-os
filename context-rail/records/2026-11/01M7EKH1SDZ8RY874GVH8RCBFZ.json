@@ -1,0 +1,22 @@
+{
+  "id": "01M7EKH1SDZ8RY874GVH8RCBFZ",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "report.triaged",
+  "at": "2026-11-15T03:20:31Z",
+  "actor": "cto",
+  "about": [
+    "01M75RRTVRMJG31S3RNSQC8AC6"
+  ],
+  "data": {
+    "schema": 1,
+    "reports": [
+      "01M75RRTVRMJG31S3RNSQC8AC6"
+    ],
+    "cluster": "38bf08e60a65d826b001bc586499aa937b40b28e71d1087a39a0cbcbdf39eed2",
+    "weight": 1,
+    "action": "acknowledged",
+    "outputs": []
+  },
+  "digest": "bb31afe355b3d1a9386a49508ad80944e2a0749e5cedd1c3c20f03febfee36c5"
+}
