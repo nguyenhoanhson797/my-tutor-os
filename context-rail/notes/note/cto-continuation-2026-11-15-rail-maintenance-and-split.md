@@ -4,7 +4,7 @@ preset: note
 title: CTO continuation 2026-11-15 Rail maintenance and split
 tags: []
 created: '2026-11-15T01:06:19Z'
-updated: '2026-11-15T04:07:14Z'
+updated: '2026-11-15T04:11:08Z'
 about:
 - '[[ship-the-mytutoros-course-native-learning-mvp]]'
 ---
@@ -21,6 +21,8 @@ The retired CTO review-checklist reference was removed through an etag-checked g
 ## Governance checkpoint on 2026-11-15
 
 `rail --actor cto gate` exited 0 after legacy report triage: zero errors and one warning, the cached 30-second code-graph extraction timeout. `rail --actor cto read status` exited 0: charter approved, protected hashes unchanged, two active Items and two blocked legacy Items.
+
+The supported retry `rail --actor cto ops codegraph setup` was refused with `PERMISSION_DENIED`: the CTO profile does not allow `codegraph setup`. The cached graph is still unavailable. I did not retry as an unnamed or human actor or widen the profile. The warning needs an authorized operator; it does not block the independent implementation tasks.
 
 I read both legacy reports through the compiled surface. Each records two failed Droid dispatches, no candidate and no verification evidence. I acknowledged them through `rail loop triage --report <id> --acknowledge`, with explicit idempotency keys:
 
@@ -71,8 +73,12 @@ Agent Task 5 implementer `4338bdd8-4ea4-4445-9526-16f440150e73` owns implementat
 
 Known reported implementation and review identities have matched `LTN/gemini-4-hydrogen`; other reviewer and controller identities are unknown. A separate session is not proof of the charter's required different-model reviewer. That governance requirement remains unsatisfied, and no Rail review or completion has been fabricated.
 
-Factory's supported project-local custom droids and task-model routing were inspected. The GenerateDroid scaffold failed with HTTP 402 / `no_active_subscription`. Existing BYOK model availability is being checked read-only. No account setting, credential or subscription was changed, and no independent-model review is claimed.
+Factory's supported project-local custom droids and task-model routing were inspected. The GenerateDroid scaffold failed with HTTP 402 / `no_active_subscription`. A read-only view of safe configuration fields confirmed existing BYOK Sonnet and Opus models. No credentials were emitted or written.
+
+Project-local definitions now pin `split-task-reviewer` to `custom:claude-sonnet-5-5` and `split-final-reviewer` to `custom:claude-opus-5-5`, with only Read/LS/Grep/Glob and no MCP servers. Both model references passed the installed CLI's non-interactive `--list-tools` lookup with exit 0. This checks local lookup, not provider execution or current-chat registration. Runtime availability and actual model identity remain to be verified before their reviews can satisfy governance. No account setting, global routing, credential or subscription was changed.
 
 Never reuse monolith Checks or unrelated hub commits as proof of an external-repo candidate. Final branch checks, different-model review, live interoperability, release prerequisites and human release approval still remain.
 
 Owner-only prerequisites include GitHub repository creation/push/PR authorization, rotation of the exposed provider key, the second domain, data-terms review, a named red-teamer and production setup. No publish, push, merge, tag, deployment, secret rotation or external-platform write was performed.
+
+The prior tracking checkpoint was committed locally as `2405c86672b75708e3332c28bede0beb16153584`, staging only the CTO note and five generated Rail records.
