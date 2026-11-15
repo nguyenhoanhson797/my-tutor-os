@@ -6,7 +6,7 @@ status: todo
 tags:
 - risk
 created: '2026-11-15T04:59:11Z'
-updated: '2026-11-15T06:00:24Z'
+updated: '2026-11-15T06:17:19Z'
 part_of:
 - '[[ship-the-mytutoros-course-native-learning-mvp]]'
 about:
@@ -35,4 +35,12 @@ The new protocol adds read-only transactions before persistence. A supplemental 
 
 Cause/evidence: `app/services/quotas.py:837-841` supplies a sync bind to a fresh async session; recovery/fallback logs ArgumentError/InvalidRequestError. Generic error compensation does not resolve the durable commit outcome. Evidence is in the Agent plan's `task-5-controller-round1-evidence.md` and mutation-commit receipt.
 
-Original Important 3 remains open and the generic error is new fix breakage. Scoped re-review is running; dependent Agent Task 6 remains blocked. BE draft-ops candidate `50a50de30a7f0723f35fdd9c4573fb8e7af3ab0b` is in separate read-only review. The controller's unchanged BE check job owns the sole database-validation turn, with no implementation writer active. This risk remains high/open pending owned durable reconciliation and clean scoped evidence.
+Scoped re-review returned NOT COMPLIANT / CHANGES REQUIRED. Original Important 1/3/8 remain open, with ordinary post-commit compensation and stale cross-user global publication as new Important fix breakage. Seven original findings and the related research fallback are addressed, not the whole task. Dependent Agent Task 6 remains blocked.
+
+## Controller verification and fix round 2
+
+At the unchanged clean `e666620` candidate, fresh guarded probes reproduce every new counterexample without probe errors: same-user Redis flush and actual 10-second mutex expiry each permit two admissions against a one-run cap; lost research membership permits four against three; whole usage-cohort loss with a live seed permits two against one. A stale 150000-micro-USD publication overwrites canonical 50000 and falsely denies a 200000 request against a 300000 ceiling. Mutation and publication receipts prove the intended boundaries were reached.
+
+Evidence: Agent `task-5-controller-round2-evidence.md` and `task-5-controller-round2-counterexamples-e666620.log`. Actual-commit cancellation/error failures remain in the prior mutation-aware receipt. Original diagnostics and numeric expectations are unchanged; no real provider was invoked.
+
+Original implementer `4338bdd8-4ea4-4445-9526-16f440150e73` now owns the sole implementation/database-validation turn for fix round 2/5. Replacement candidate and scoped re-review are pending. BE's independent draft-ops review also requires fixes, but its writer waits for validation. This risk remains high/open until all five Important findings clear candidate-bound evidence and scoped review.

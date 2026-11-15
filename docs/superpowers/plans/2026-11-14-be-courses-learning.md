@@ -391,7 +391,7 @@ git -C C:\Users\LENOVO\Desktop\mytutoros-api commit -m "feat: add transactional 
 Copy all 17 files from `C:\Users\LENOVO\Desktop\my-tutor-os\application\tests\fixtures\draft_ops\` into `C:\Users\LENOVO\Desktop\mytutoros-api\tests\fixtures\draft_ops\`.
 Port `T\courses\test_ops.py` (unit fixture tests + integration HTTP tests):
 - `test_op_fixture_produces_expected_content`: parametrized over all 15 non-`errors.json` fixtures (`apply_ops(case["input"], case["ops"]) == case["expected"]`).
-- `test_error_fixture_reports_index_and_reason`: parametrized over all 14 cases in `errors.json` (`(raised.index, raised.code) == (case["error"]["index"], case["error"]["reason"])`).
+- `test_error_fixture_reports_index_and_reason`: parametrized over all 19 canonical cases in `errors.json` (`(raised.index, raised.code) == (case["error"]["index"], case["error"]["reason"])`).
 - `test_ops_are_atomic_and_leave_the_input_unchanged`: failing op at index 2 leaves input dict unchanged.
 - `test_ops_apply_returns_new_revision_and_content`: `POST /api/v1/courses/{id}/ops` -> `200`, `ETag: '"2"'`, `body["revision"] == 2`, DB updated.
 - `test_ops_stale_revision_412`: `If-Match: '"7"'` -> `412`, `code == "revision_conflict"`, `details == {"revision": 1}`.
@@ -827,7 +827,7 @@ git -C C:\Users\LENOVO\Desktop\mytutoros-api commit -m "test: extend auth sweep,
 | Schema & immutability triggers | Task 2, Task 12 | `uv run pytest tests/test_migrations.py tests/test_migrations_0002.py -v` (`compare_metadata` diff `== []`, SQL `UPDATE` rejected) |
 | Block safety & projection unit | Task 3 | `uv run pytest tests/test_block_registry.py -v` (16 types, XSS/Mermaid/URL guards, non-mutation) |
 | Outbox atomicity & privacy guard | Task 4 | `uv run pytest tests/test_outbox.py -v` |
-| Draft ops fixture parity & rate limit | Task 5 | `uv run pytest tests/test_ops.py -v` (15 op fixtures + 14 error cases + 120/min + 503) |
+| Draft ops fixture parity & rate limit | Task 5 | `uv run pytest tests/test_ops.py -v` (15 op fixtures + 19 canonical error cases + 120/min + 503) |
 | Course CRUD, license, preview, validation | Task 6 | `uv run pytest tests/test_courses.py tests/test_metadata.py tests/test_preview.py -v` |
 | Publish, reader projection, no grading HTTP route | Task 7 | `uv run pytest tests/test_releases.py tests/test_reader_projection.py -v` |
 | Enrollments, idempotency, privacy, grading, progress, notes, upgrade | Tasks 8-11 | `uv run pytest tests/test_enrollments.py tests/test_privacy.py tests/test_progress.py tests/test_grading.py tests/test_attempts.py tests/test_notes.py tests/test_upgrade.py -v` |
