@@ -397,8 +397,16 @@ States: `queued` -> `running` -> terminal (`succeeded` | `failed` | `cancelled` 
 
 ### 7.3 Reservation-then-settle protocol and Postgres truth
 
-**Postgres truth table (`agent_usage_events`, monthly range-partitioned on `created_at`):**
+**Postgres truth table (`agent_usage_events`, regular indexed table in the foundation):**
 - `id` (UUID PK), `user_id` (UUID, indexed `(user_id, created_at)`), `workspace_id` (UUID), `run_or_job_id` (UUID, unique), `ability` (str), `status` (`reserved | settled | released`), `reserved_tokens` (int), `reserved_usd` (numeric(10,6)), `actual_tokens` (int), `actual_usd` (numeric(10,6)), `model` (str), `created_at` (timestamptz), `settled_at` (timestamptz nullable).
+- Foundation ruling RA4 preserves global `UNIQUE(run_or_job_id)`; PostgreSQL cannot enforce that uniqueness on a table partitioned only by `created_at`. Monthly usage partitioning requires a later explicit idempotency design, not a weaker uniqueness constraint.
+
+**Durable global accounting (controller rulings RA15/RA16):**
+- Anonymous Agent-owned UTC hour/day spend buckets retain integer micro-USD aggregate charges. Usage reservation/finalization and those aggregates change in one database transaction with cross-replica serialization; Redis global counters are recoverable cache, not the only truth.
+- Charge estimates to the persisted reservation's UTC `created_at` hour/day, then reconcile actual consumption or unused release exactly once against those same buckets. This is admission-budget attribution, not invoice-time reporting.
+- Redis flush, partial cache loss, seed expiry and duplicate/cancelled operations must never erase a durable charge or admit unmetered work. Rebuild safely or fail closed until recovery finishes.
+- No user/workspace/run/job IDs or learner content belong in global aggregate buckets. Deleting personal usage under the account purge protocol does not refund already consumed global spend.
+- Finalization requires an existing reservation owned by the supplied user; workspace/ability come from or are validated against that record. Unknown/mismatched records fail before any usage, cache or BE-report mutation. Terminal replay cannot release previously consumed usage.
 
 **Redis reservation (sliding/rolling 24 h ZSETs + reservation hash, rebuilt from Postgres on cache miss/flush):**
 - Per user (`sub`):
@@ -407,6 +415,7 @@ States: `queued` -> `running` -> terminal (`succeeded` | `failed` | `cancelled` 
   - `agent:quota:usd:<sub>` (ZSET of `{id: ts_epoch}` + hash of `{id: micro_usd}`)
   - `agent:quota:ability:<ability>:<sub>` (ZSET of `{id: ts_epoch}`)
   - `agent:quota:seeded:<sub>` (flag with TTL 300 s; if missing, rebuild ZSETs atomically from `agent_usage_events WHERE user_id = :sub AND created_at >= now() - interval '24 hours' AND status IN ('reserved','settled')`).
+  - The 300-second TTL is the freshness flag's TTL. Data keys retain 90,000 seconds (24 hours plus one-hour headroom); incomplete data is detected and rebuilt safely, not interpreted as zero usage (RA14).
 
 **Atomic Redis Lua script (`reserve_quota`):**
 - **Inputs:** `user_key`, `now_epoch`, `window_s=86400`, `entry_id`, `est_tokens`, `est_micro_usd`, `ability`, `lim_runs`, `lim_tokens`, `lim_micro_usd`, `lim_ability_runs`, `global_hour_cap`, `global_day_cap`.
@@ -418,7 +427,7 @@ States: `queued` -> `running` -> terminal (`succeeded` | `failed` | `cancelled` 
   5. If `runs + 1 > lim_runs` OR `sum_tokens + est_tokens > lim_tokens` OR `sum_usd + est_micro_usd > lim_micro_usd` OR `(lim_ability_runs != null and ability_runs + 1 > lim_ability_runs)` -> compute `retry_after = max(1, ceil(oldest_entry_ts + 86400 - now_epoch))` and return `ERR_QUOTA` + `which_limit` + `retry_after`.
   6. Otherwise insert `entry_id` at `now_epoch` with `est_tokens`, `est_micro_usd`, increment global counters, and return `OK`.
 - **Outputs:** `status` (`OK | REBUILD_NEEDED | ERR_QUOTA | ERR_GLOBAL_BREAKER`), `which_limit` (str|null), `retry_after_seconds` (int).
-- **Settle (`settle_quota`):** after run/job ends (success, failure, or cancel), insert/update `agent_usage_events` to `settled` with `actual_tokens` and `actual_usd` (even on failed runs that consumed tokens, matching `tasks.py:669`), and call Lua `settle_quota(entry_id, actual_tokens, actual_micro_usd)` to replace the reserved estimate in Redis (if never invoked/crashed before model call, `status = 'released'`, removing the entry).
+- **Settle (`settle_quota`):** after run/job ends (success, failure, or cancel), update its existing owned reservation to `settled` with `actual_tokens` and `actual_usd` (even on failed runs that consumed tokens, matching `tasks.py:669`), and call Lua `settle_quota(entry_id, actual_tokens, actual_micro_usd)` to replace the reserved estimate in Redis. If never invoked/crashed before model call, `status = 'released'`, removing the entry. Durable usage/global reconciliation and terminal replay rules above apply to both outcomes.
 
 ### 7.4 Exact 429 response on quota exceeded
 
