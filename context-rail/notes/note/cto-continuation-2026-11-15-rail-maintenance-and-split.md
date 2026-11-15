@@ -4,7 +4,7 @@ preset: note
 title: CTO continuation 2026-11-15 Rail maintenance and split
 tags: []
 created: '2026-11-15T01:06:19Z'
-updated: '2026-11-15T17:11:06Z'
+updated: '2026-11-15T17:20:46Z'
 about:
 - '[[ship-the-mytutoros-course-native-learning-mvp]]'
 ---
@@ -103,13 +103,13 @@ Repository: `C:\Users\LENOVO\Desktop\mytutoros-api`, branch `feat/be-courses-lea
 - BE Task 8 worker `5b8f18d0-cd8b-4cb5-bd98-aca0799eb85d` returned DONE at `68fc799e36d3d605720b39381f385c463b63b551` (tree `a734237ce3990fc9931fc3e609e3b0ea3ccca9ca`). Controller captured unchanged check receipt `task-8-checks-68fc799-receipt.json` (`460 passed in 236.64s`), and separated task review `97bb4a9d-12c3-4c1a-85f2-39c988f194b1` (`task-8-review-97bb4a9d.md`) returned Spec `COMPLIANT` / Task quality `APPROVED` (0 Critical, 0 Important, 2 Minor informational/optional notes). BE Task 8 is accepted in the SDD sequence (`63c3042..68fc799`); not claimed as Rail or separate-model approval.
 - BE Task 9 worker `ce8319b5-e52e-4fc9-a473-d276a06436ce` returned DONE at `28d8416f30a2de441b68047cc2278e229b0956c1` (tree `2ce61f34ec0e84337d61ab55a29646c2e684eec4`). Controller captured unchanged check receipt `task-9-checks-28d8416-receipt.json` (`466 passed in 312.10s`), and separated task review `8ea43196-697e-4408-a84d-1ea2e7145d27` (`task-9-review-8ea43196.md`) returned Spec `COMPLIANT` / Task quality `APPROVED` (0 Critical, 0 Important, 1 optional Minor for Task 11 `upgrade`). BE Task 9 is accepted in the SDD sequence (`68fc799..28d8416`); not claimed as Rail or separate-model approval.
 - BE Task 10 worker `44468ddc-9c1d-4cf7-a7d1-4056d42e0d25` returned DONE at `35cb12377ae1d0a5e44c4d88c84cd47780cb4dae` (tree `799f24d63ff90dbb90991f40483582bd669046a1`). Controller captured unchanged check receipt `task-10-checks-35cb123-receipt.json` (`490 passed in 644.78s`), and separated task review `6b427187-d875-40c3-8261-c2b212cace89` (`task-10-review-6b427187.md`) returned Spec `COMPLIANT` / Task quality `APPROVED` (0 Critical, 0 Important, 1 Minor informational note). BE Task 10 is accepted in the SDD sequence (`28d8416..35cb123`); not claimed as Rail or separate-model approval.
-- BE Task 11 worker `9629713f-5c2d-4dfc-b665-ab84fd6e0878` returned DONE at `9f9d5e824b27061496d98636ffb14ce3d0f2fcc9` (tree `13af1a0edb51fb849f386bd19280ad8b72de2a45`), modifying only `app/schemas/learning.py`, `app/services/learning.py`, `app/routers/learning.py`, `tests/test_notes.py`, and `tests/test_upgrade.py`. Controller captured unchanged check receipt `task-11-checks-9f9d5e8-receipt.json` (ruff check/format `0`, OpenAPI `0`, `pytest -W error -m "not live"` `0` — `498 passed in 254.93s`), packaged `review-11-9f9d5e8.txt`, and dispatched read-only separated task review (`ef102cbc-f211-4784-9b14-d6ece0330be1`).
+- BE Task 11 worker `9629713f-5c2d-4dfc-b665-ab84fd6e0878` returned DONE at `9f9d5e824b27061496d98636ffb14ce3d0f2fcc9` (tree `13af1a0edb51fb849f386bd19280ad8b72de2a45`), modifying only `app/schemas/learning.py`, `app/services/learning.py`, `app/routers/learning.py`, `tests/test_notes.py`, and `tests/test_upgrade.py`. Controller captured unchanged check receipt `task-11-checks-9f9d5e8-receipt.json` (`498 passed in 254.93s`), and separated task review `ef102cbc-f211-4784-9b14-d6ece0330be1` (`task-11-review-ef102cbc.md`) returned Spec `COMPLIANT` / Task quality `APPROVED` (0 Critical, 0 Important, 1 Minor informational test note). BE Task 11 is accepted in the SDD sequence (`35cb123..9f9d5e8`); BE Task 12 (final Slice-1 task) is queued behind Agent Task 8's active database-validation turn.
 
 Evidence: `C:\Users\LENOVO\Desktop\mytutoros-api\.superpowers\sdd\2026-11-14-be-courses-learning\progress.md`, task reports and review packages.
 
 ## Next and release limits
 
-Agent Task 8 worker `48555094-732d-45b2-b920-f0407fe6b5f0` owns the sole implementation/database-validation turn from `7987635`. BE Task 11 candidate `9f9d5e8` (`498 passed`) is in read-only separated task review (`ef102cbc-f211-4784-9b14-d6ece0330be1`). Keep suites serialized and continue without task-by-task permission prompts.
+Agent Task 8 worker `48555094-732d-45b2-b920-f0407fe6b5f0` owns the sole implementation/database-validation turn from `7987635`. Once Agent Task 8 finishes its post-commit check receipt, dispatch BE Task 12 from `9f9d5e8` in parallel with Agent Task 8's read-only separated task review. Keep suites serialized and continue without task-by-task permission prompts.
 
 Earlier reported implementation and review identities matched `LTN/gemini-4-hydrogen`; more recent implementation/review runtime models remain unknown. Both latest task reviews are recorded as rejected. BE reviewer metadata labels its session `LTN/gpt-6.1-sol`, without a provider execution receipt. The configured Sonnet preference is not runtime identity proof. The charter's required different-model review remains unproven; no Rail review or completion has been fabricated.
 
