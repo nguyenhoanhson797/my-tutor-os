@@ -6,7 +6,7 @@ status: todo
 tags:
 - risk
 created: '2026-11-15T04:59:11Z'
-updated: '2026-11-15T06:17:19Z'
+updated: '2026-11-15T06:37:44Z'
 part_of:
 - '[[ship-the-mytutoros-course-native-learning-mvp]]'
 about:
@@ -43,4 +43,12 @@ At the unchanged clean `e666620` candidate, fresh guarded probes reproduce every
 
 Evidence: Agent `task-5-controller-round2-evidence.md` and `task-5-controller-round2-counterexamples-e666620.log`. Actual-commit cancellation/error failures remain in the prior mutation-aware receipt. Original diagnostics and numeric expectations are unchanged; no real provider was invoked.
 
-Original implementer `4338bdd8-4ea4-4445-9526-16f440150e73` now owns the sole implementation/database-validation turn for fix round 2/5. Replacement candidate and scoped re-review are pending. BE's independent draft-ops review also requires fixes, but its writer waits for validation. This risk remains high/open until all five Important findings clear candidate-bound evidence and scoped review.
+## Round 2 candidate and remaining ordering failure
+
+Worker candidate `85ad15f23af4a37319e4f2c330ef0f66357ce0f4`, tree `fbaed66ea22d433ded56dbb999ddfb965c128384`, changes only quota service and its owned test. The controller read the fix report, bound clean scope, and freshly ran the mutation-aware and round-2 counterexample diagnostics: both exit 0 with the original expectations, including actual commit cleanup and same-user/cache-cohort recovery.
+
+The new snapshot version uses transaction IDs. A real-service diagnostic proves allocation order is not bucket snapshot order: already-assigned XID 2226 adjusts after 2227, but Redis rejects its newer canonical 50000 total as a lower version and retains 150000. Warmed admission of 200000 against a 300000 cap wrongly returns 503. The probe observes `txid_current_if_assigned()` without allocating an ID; there is no probe error or cleanup warning.
+
+Evidence: `task-5-controller-round2-candidate-85ad15f.md` and `task-5-controller-transaction-version-85ad15f.log`. The original delayed-publication case passes, but the new ordering case fails. Candidate acceptance and Task 6 remain blocked. Resumed separated reviewer `1bd6edf0-837d-49e7-b752-a5042a2fed7e` is evaluating round 2 read-only.
+
+BE Task 5 fix-round-1 worker `14e18bd9-f2cd-43c5-9093-1bda5e61f0fd` owns the sole implementation/database-validation turn. No Agent round 3 or controller DB work overlaps. This risk stays high/open until replacement-candidate money evidence and scoped review clear the remaining failure.

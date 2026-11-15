@@ -4,7 +4,7 @@ preset: note
 title: CTO continuation 2026-11-15 Rail maintenance and split
 tags: []
 created: '2026-11-15T01:06:19Z'
-updated: '2026-11-15T06:17:21Z'
+updated: '2026-11-15T06:37:46Z'
 about:
 - '[[ship-the-mytutoros-course-native-learning-mvp]]'
 ---
@@ -60,7 +60,10 @@ Repository: `C:\Users\LENOVO\Desktop\mytutoros-agent`, branch `feat/agent-founda
 - Fresh unchanged controller probes pass at this fix, but new read-only transactions allow their commit hooks to fire before the usage write. A mutation-gated supplement preserves every assertion and verifies physical usage commits. It exits 1: post-write cancellation leaves reserved usage/cache/global charge, and a generic post-commit error leaves durable charge while deleting its cache entry. Logs expose sync-bind ArgumentError and failed-session InvalidRequestError. No provider invocation or probe error occurred.
 - Scoped re-review of `4e9125d..e666620` returned NOT COMPLIANT / CHANGES REQUIRED from resumed reviewer `1bd6edf0-837d-49e7-b752-a5042a2fed7e`. Seven original Important findings plus research fallback are addressed; original 1/3/8 and new ordinary post-commit/global-publication breakage remain open. Summary precision and an ineffective stream-test clock comparison remain deferred.
 - The controller independently reproduced all new source-derived counterexamples at unchanged clean `e666620`: same-user flush and actual 10-second lease expiry each admit two against one; lost research membership admits four against three; whole data-cohort loss admits two against one. Out-of-order publication leaves cached 150000 over canonical 50000 micro-USD and falsely rejects a 200000 request against a 300000 cap. No probe errors or missing physical-commit/publication hooks; receipt and exact expectations are in `task-5-controller-round2-evidence.md`.
-- Fix round 2/5 is dispatched to resumed original implementer `4338bdd8-4ea4-4445-9526-16f440150e73`, heavy complexity, from `e666620`. It owns all five verified Important fixes and the sole implementation/database-validation turn. Covering checks, all three unchanged controller diagnostics and scoped separated re-review precede acceptance. No replacement candidate or Task 6 dispatch is claimed.
+- Fix round 2/5 returned DONE_WITH_CONCERNS at `85ad15f23af4a37319e4f2c330ef0f66357ce0f4`, tree `fbaed66ea22d433ded56dbb999ddfb965c128384`, changing only quota service and its owned test. The full appended report was read and clean scope was bound. Reported lint/format, 22 covering tests, 172 non-live tests and all existing diagnostics pass; live/operations/capacity concerns and deferred Minors remain.
+- Fresh controller mutation-aware and round-2 diagnostics both exit 0 at the exact unchanged candidate, confirming actual-commit cancellation/error cleanup, same-user flush/lease-loss limits, ability/full-cohort completeness and the original delayed-publication case.
+- A new real-service version-ordering check exits 1: XID 2226 already assigned by FOR UPDATE adjusts after 2227 but its newer canonical 50000 snapshot is discarded, leaving cache 150000 and falsely denying 200000 against cap 300000. It observes rather than allocates transaction IDs. The candidate remains unaccepted; detailed input/output is in `task-5-controller-round2-candidate-85ad15f.md`.
+- Scoped round-2 re-review is running with resumed `1bd6edf0-837d-49e7-b752-a5042a2fed7e`, using the full `e666620..85ad15f` package, known passing receipts and the new failure. No round 3 or Task 6 is dispatched.
 
 Evidence: `C:\Users\LENOVO\Desktop\mytutoros-agent\.superpowers\sdd\2026-11-14-agent-foundation\progress.md`, task reports and review packages.
 
@@ -81,13 +84,14 @@ Repository: `C:\Users\LENOVO\Desktop\mytutoros-api`, branch `feat/be-courses-lea
 - Both fixture directories contain the exact same 17 names, and every original/copy SHA-256 pair matches. The full candidate diff is packaged as `review-5-50a50de.txt`; candidate-bound supplemental evidence is in `task-5-controller-pre-review-evidence.md`.
 - Fresh mandatory checks completed on this unchanged candidate/input set: retained child exits 0, clean lint/format and `424 passed in 288.66s` with strict warnings. The outer managed background wrapper's exit status was unavailable; it is not relabeled an Execute exit 0. The full completed receipt and all logs were read, in `task-5-controller-check-evidence-50a50de.md`.
 - Reviewer `c2b75ed5-19ae-4b6a-b2a8-d2276b7f2ddd` returned NOT COMPLIANT / NEEDS FIXES. Controller HTTP probes confirm both Important defects: list/object operation discriminators after a valid op return 500 rather than indexed `op_invalid`; allowed-origin responses omit ETag from exposed headers. Revision/content remain unchanged on rejection. Browser-fetch proof is still pending, with a bounded synthetic loopback driver prepared.
-- A 4301-digit valid quoted revision also returns 500; this Minor is retained for Task 12/final review. Canonical error cases independently count 19, not the stale 14-case description. The plan/brief prose is corrected; canonical fixtures and checks remain unchanged. BE fix round 1 waits for the Agent worker's validation turn to finish. Task 5 and dependent Task 6 remain unaccepted/blocked.
+- A 4301-digit valid quoted revision also returns 500; this Minor is retained for Task 12/final review. Canonical error cases independently count 19, not the stale 14-case description. The plan/brief prose is corrected; canonical fixtures and checks remain unchanged.
+- BE fix round 1/5 is dispatched to resumed original worker `14e18bd9-f2cd-43c5-9093-1bda5e61f0fd` from exact clean `50a50de`, after Agent verification released validation. It owns the two Important corrections, real-browser evidence and covering/mandatory checks. No replacement candidate or pass is claimed. Task 5 and dependent Task 6 remain unaccepted/blocked.
 
 Evidence: `C:\Users\LENOVO\Desktop\mytutoros-api\.superpowers\sdd\2026-11-14-be-courses-learning\progress.md`, task reports and review packages.
 
 ## Next and release limits
 
-Agent Task 5 fix-round-2 worker `4338bdd8-4ea4-4445-9526-16f440150e73` owns the sole implementation/database-validation turn. Both rejected task reviews and all completed controller probes are retained. BE fix round 1 waits; neither dependent Task 6 is active. Require replacement-candidate evidence and scoped reviews before acceptance, keep suites serialized, and continue the approved plans without task-by-task permission prompts.
+BE Task 5 fix-round-1 worker `14e18bd9-f2cd-43c5-9093-1bda5e61f0fd` owns the sole implementation/database-validation turn. Agent candidate `85ad15f` has a read-only scoped re-review; its verified version-ordering failure keeps acceptance and Task 6 blocked. Neither dependent Task 6 is active. Require replacement-candidate evidence and scoped reviews, keep suites serialized, and continue the approved plans without task-by-task permission prompts.
 
 Earlier reported implementation and review identities matched `LTN/gemini-4-hydrogen`; more recent implementation/review runtime models remain unknown. Both latest task reviews are recorded as rejected. BE reviewer metadata labels its session `LTN/gpt-6.1-sol`, without a provider execution receipt. The configured Sonnet preference is not runtime identity proof. The charter's required different-model review remains unproven; no Rail review or completion has been fabricated.
 
@@ -99,4 +103,4 @@ Never reuse monolith Checks or unrelated hub commits as proof of an external-rep
 
 Owner-only prerequisites include GitHub repository creation/push/PR authorization, rotation of the exposed provider key, the second domain, data-terms review, a named red-teamer and production setup. No publish, push, merge, tag, deployment, secret rotation or external-platform write was performed.
 
-Prior tracking checkpoints `f09461b`, `51797f9` and `fc0d725` record quota rulings, outbox acceptance, actual-commit failures and draft-ops review dispatch. The compiled gate remains zero errors/one cached graph warning, with approved protected hashes and two active Items. The current checkpoint includes only owned note/risk updates, their gateway records and the evidence-based plan typo correction. No protected check or fixture was changed.
+Prior checkpoint `6348599` records both rejected reviews, their reproduced counterexamples and the canonical-count correction. The latest compiled gate has zero errors/one cached graph warning, with unchanged approval and two active Items. This checkpoint includes only owned note/risk updates and their gateway records. No protected check, fixture, release state or Git identity was changed.
