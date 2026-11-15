@@ -6,7 +6,7 @@ status: todo
 tags:
 - risk
 created: '2026-11-15T04:59:11Z'
-updated: '2026-11-15T07:22:14Z'
+updated: '2026-11-15T07:43:48Z'
 part_of:
 - '[[ship-the-mytutoros-course-native-learning-mvp]]'
 about:
@@ -53,6 +53,8 @@ Evidence: `task-5-controller-round2-candidate-85ad15f.md` and `task-5-controller
 
 Scoped round-2 re-review returned NOT COMPLIANT / CHANGES REQUIRED (`task-5-review-round2-85ad15f.md`): four of five Round-1 Important findings are addressed, while three Important findings remain open for Round 3/5: (A) snapshot ordering vs preassigned XID (`txid_current`), (B) cross-user conflict compensation releasing another user's live reservation, and (C) `get_quota_summary` rebuild raising `InvalidRequestError` on an already-autobegun session.
 
-## Round 3 reproduction and active fix
+## Round 3 candidate verification and scoped re-review
 
-At exact clean `85ad15f`, `task-5-controller-round3-probes.py` reproduced all three open Important findings (`task-5-controller-round3-probes-85ad15f-clean.log`, exit `1`, zero probe errors). Resumed original implementer `4338bdd8-4ea4-4445-9526-16f440150e73` now owns the sole implementation/database-validation turn for Round 3/5. Candidate acceptance and Agent Task 6 remain blocked; BE Task 6 waits behind this DB turn. This risk stays high/open.
+Worker candidate `1b63d9926d73e8ca1f2f6368e834bee82990fa6c` (tree `2e2662638153cc2efe09fe93c2f10fadfc2ead77`) modifies only `app/services/quotas.py` and `tests/test_quotas.py`. Controller independently ran all four failure/race diagnostics (`task-5-controller-failure-sequences.py`, `task-5-controller-mutation-commit-probes.py`, `task-5-controller-round2-counterexamples.py`, `task-5-controller-round3-probes.py`), lint/format, and the full non-live suite (`task-5-checks-1b63d99-receipt.json`, `173 passed in 136.58s`): all exited `0` with unchanged candidate/input blobs.
+
+Resumed separated reviewer `1bd6edf0-837d-49e7-b752-a5042a2fed7e` is evaluating Round 3 read-only (`review-5-round3-1b63d99.txt`). BE Task 6 worker `82da382a-a277-4f20-a0b6-51bf5dc7f89e` now owns the sole DB validation turn on `mytutoros-api`. This risk remains open until Round-3 separated review confirms compliance.

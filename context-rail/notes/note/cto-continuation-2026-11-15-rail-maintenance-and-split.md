@@ -4,7 +4,7 @@ preset: note
 title: CTO continuation 2026-11-15 Rail maintenance and split
 tags: []
 created: '2026-11-15T01:06:19Z'
-updated: '2026-11-15T07:22:15Z'
+updated: '2026-11-15T07:43:48Z'
 about:
 - '[[ship-the-mytutoros-course-native-learning-mvp]]'
 ---
@@ -64,7 +64,8 @@ Repository: `C:\Users\LENOVO\Desktop\mytutoros-agent`, branch `feat/agent-founda
 - Fresh controller mutation-aware and round-2 diagnostics both exit 0 at the exact unchanged candidate, confirming actual-commit cancellation/error cleanup, same-user flush/lease-loss limits, ability/full-cohort completeness and the original delayed-publication case.
 - A new real-service version-ordering check exits 1: XID 2226 already assigned by FOR UPDATE adjusts after 2227 but its newer canonical 50000 snapshot is discarded, leaving cache 150000 and falsely denying 200000 against cap 300000. It observes rather than allocates transaction IDs. The candidate remains unaccepted; detailed input/output is in `task-5-controller-round2-candidate-85ad15f.md`.
 - Scoped round-2 re-review returned NOT COMPLIANT / CHANGES REQUIRED from resumed `1bd6edf0-837d-49e7-b752-a5042a2fed7e` (`task-5-review-round2-85ad15f.md`). Four of five Round-1 Important findings are addressed; three Important findings remain open for Round 3/5: (A) snapshot ordering vs preassigned XID, (B) cross-user conflict compensation releasing another user's reservation, and (C) `get_quota_summary` rebuild failing on an already-autobegun session.
-- Controller ran `task-5-controller-round3-probes.py` on unchanged `85ad15f` (`task-5-controller-round3-probes-85ad15f-clean.log`, exit `1`, zero probe errors), reproducing A, B, and C. Fix round 3/5 is dispatched to resumed original implementer `4338bdd8-4ea4-4445-9526-16f440150e73` as sole DB validation owner; Agent Task 6 remains blocked.
+- Controller ran `task-5-controller-round3-probes.py` on unchanged `85ad15f` (`task-5-controller-round3-probes-85ad15f-clean.log`, exit `1`, zero probe errors), reproducing A, B, and C.
+- Fix round 3/5 returned DONE_WITH_CONCERNS at `1b63d9926d73e8ca1f2f6368e834bee82990fa6c` (tree `2e2662638153cc2efe09fe93c2f10fadfc2ead77`), modifying only `app/services/quotas.py` and `tests/test_quotas.py`. Controller independently ran all four failure/race diagnostics (`task-5-controller-failure-sequences.py`, `task-5-controller-mutation-commit-probes.py`, `task-5-controller-round2-counterexamples.py`, `task-5-controller-round3-probes.py`), lint/format, and full non-live suite receipt `task-5-checks-1b63d99-receipt.json` (`173 passed in 136.58s`): all exited `0` on unchanged `1b63d99`. Scoped Round-3 re-review is running read-only with `1bd6edf0-837d-49e7-b752-a5042a2fed7e`; Agent Task 6 stays gated on that verdict.
 
 Evidence: `C:\Users\LENOVO\Desktop\mytutoros-agent\.superpowers\sdd\2026-11-14-agent-foundation\progress.md`, task reports and review packages.
 
@@ -88,12 +89,13 @@ Repository: `C:\Users\LENOVO\Desktop\mytutoros-api`, branch `feat/be-courses-lea
 - A 4301-digit valid quoted revision also returns 500; this Minor is retained for Task 12/final review. Canonical error cases independently count 19, not the stale 14-case description. The plan/brief prose is corrected; canonical fixtures and checks remain unchanged.
 - BE fix round 1/5 worker `14e18bd9-f2cd-43c5-9093-1bda5e61f0fd` returned DONE_WITH_CONCERNS at `20ac7c14ecc1018602e7e8b25659f9ef23250539` (tree `90a198f87d5ff3a01cda156698252e0f954e4332`), modifying only `app/factory.py`, `app/services/ops.py`, and `tests/test_ops.py`. Controller verified both Important fixes at exact `20ac7c1`: list/object op discriminators at batch index 1 return `422 op_invalid` (`details={"index": 1, "reason": "invalid_payload"}`) atomically, and a real isolated headless Chrome (`agent-browser 0.37.1`, `--proxy-bypass 127.0.0.1,localhost`) cross-origin `fetch()` roundtrip reads `ETag: '"2"'` and reuses it as `If-Match` to persist revision `3`.
 - Scoped re-review of `50a50de..20ac7c1` returned COMPLIANT from `c2b75ed5-19ae-4b6a-b2a8-d2276b7f2ddd` (`task-5-review-round1-20ac7c1.md`): both Important findings verified, zero new breakage. Fresh full-suite receipt `task-5-checks-20ac7c1-receipt.json` completed on unchanged `20ac7c1` with ruff check `0`, ruff format `0`, and `pytest -W error -m "not live"` `0` (`427 passed in 200.24s`), clearing the sole `NEEDS EVIDENCE` item. BE Task 5 is accepted in the SDD sequence (`94c7d7a..20ac7c1`), with the 4,301-digit quoted revision Minor retained for Task 12 / final review; not claimed as Rail or separate-model approval.
+- BE Task 6 (course CRUD, metadata, preview, validation) is dispatched to fresh worker `82da382a-a277-4f20-a0b6-51bf5dc7f89e` from base `20ac7c14ecc1018602e7e8b25659f9ef23250539` as sole implementation/database-validation owner.
 
 Evidence: `C:\Users\LENOVO\Desktop\mytutoros-api\.superpowers\sdd\2026-11-14-be-courses-learning\progress.md`, task reports and review packages.
 
 ## Next and release limits
 
-Agent Task 5 fix-round-3 worker `4338bdd8-4ea4-4445-9526-16f440150e73` owns the sole implementation/database-validation turn from `85ad15f`. BE Task 5 is accepted (`94c7d7a..20ac7c1`); BE Task 6 (course CRUD) is ready to dispatch as soon as Agent round 3 releases DB validation. Keep suites serialized and continue without task-by-task permission prompts.
+BE Task 6 worker `82da382a-a277-4f20-a0b6-51bf5dc7f89e` owns the sole implementation/database-validation turn from `20ac7c1`. Agent Task 5 candidate `1b63d99` passed all four controller quota probes and full non-live suite (`173 passed`), with read-only Round-3 re-review running on `1bd6edf0-837d-49e7-b752-a5042a2fed7e`. Keep suites serialized and continue without task-by-task permission prompts.
 
 Earlier reported implementation and review identities matched `LTN/gemini-4-hydrogen`; more recent implementation/review runtime models remain unknown. Both latest task reviews are recorded as rejected. BE reviewer metadata labels its session `LTN/gpt-6.1-sol`, without a provider execution receipt. The configured Sonnet preference is not runtime identity proof. The charter's required different-model review remains unproven; no Rail review or completion has been fabricated.
 
