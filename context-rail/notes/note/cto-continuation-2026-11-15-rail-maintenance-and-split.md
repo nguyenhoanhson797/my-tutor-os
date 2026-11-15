@@ -4,7 +4,7 @@ preset: note
 title: CTO continuation 2026-11-15 Rail maintenance and split
 tags: []
 created: '2026-11-15T01:06:19Z'
-updated: '2026-11-15T09:09:02Z'
+updated: '2026-11-15T09:14:07Z'
 about:
 - '[[ship-the-mytutoros-course-native-learning-mvp]]'
 ---
@@ -68,7 +68,8 @@ Repository: `C:\Users\LENOVO\Desktop\mytutoros-agent`, branch `feat/agent-founda
 - Fix round 3/5 returned DONE_WITH_CONCERNS at `1b63d9926d73e8ca1f2f6368e834bee82990fa6c` (tree `2e2662638153cc2efe09fe93c2f10fadfc2ead77`), modifying only `app/services/quotas.py` and `tests/test_quotas.py`. Controller independently ran all four failure/race diagnostics, lint/format, and full non-live suite receipt `task-5-checks-1b63d99-receipt.json` (`173 passed in 136.58s`): all exited `0` on unchanged `1b63d99`.
 - Scoped Round-3 re-review (`1bd6edf0-837d-49e7-b752-a5042a2fed7e`, `task-5-review-round3-1b63d99.md`) returned NOT COMPLIANT / CHANGES REQUIRED: Findings B (cross-user durable compensation) and C (`get_quota_summary` autobegun session rebuild) are addressed, while two Important findings remain open: (A1) Redis Lua `tostring(nver)` 14-digit rounding corrupts `~1.79e15` snapshot revisions in both upward/downward directions, and (D) `_remove_provisional_redis_entry` erases an active same-user cross-workspace replacement reservation's Redis cache after a Redis flush.
 - Controller reproduced both A1 and D cleanly on unchanged `1b63d99` (`task-5-controller-round4-probes-1b63d99-clean.log`, exit `1`, zero probe errors) and escalated Round 4/5 to a fresh `heavy` implementer `03364e16-755b-41e9-93c6-ef6f0a095d3b`.
-- Fresh `heavy` worker `03364e16-755b-41e9-93c6-ef6f0a095d3b` returned DONE at `ff5d6bf323ff82d20d26017a9f41dd16efab2a73` (tree `9f6b149ed8f9033650ca5e96c240515511692ad7`), modifying only `app/services/quotas.py` and `tests/test_quotas.py`. Controller independently verified all five failure/race probes, lint/format, and full non-live suite receipt `task-5-checks-ff5d6bf-receipt.json` (`174 passed in 72.42s`, `candidate_and_inputs_unchanged: true`). Resuming `1bd6edf0-837d-49e7-b752-a5042a2fed7e` hit `model_provider_unavailable`; fresh read-only `split-task-reviewer` `e8b85d2d-cb85-4096-a011-d046a45e78ee` is evaluating `1b63d99..ff5d6bf`. Agent Task 6 remains gated on that verdict.
+- Fresh `heavy` worker `03364e16-755b-41e9-93c6-ef6f0a095d3b` returned DONE at `ff5d6bf323ff82d20d26017a9f41dd16efab2a73` (tree `9f6b149ed8f9033650ca5e96c240515511692ad7`), modifying only `app/services/quotas.py` and `tests/test_quotas.py`. Controller independently verified all five failure/race probes, lint/format, and full non-live suite receipt `task-5-checks-ff5d6bf-receipt.json` (`174 passed in 72.42s`, `candidate_and_inputs_unchanged: true`).
+- Scoped Round-4 re-review `e8b85d2d-cb85-4096-a011-d046a45e78ee` (`task-5-review-round4-ff5d6bf.md`, launched fresh after `1bd6edf0` hit `model_provider_unavailable`) returned Spec `COMPLIANT` / Task quality `APPROVED`: both open Round-3 Important findings (`A1` lossless large snapshot revisions across Lua/Redis, `D` canonical PostgreSQL ownership/status revalidation & DB-failure cohort invalidation in `_remove_provisional_redis_entry`) are `ADDRESSED`, with zero fix-induced breakage. Agent Task 5 is accepted in the SDD sequence (`4029032..ff5d6bf`), unblocking Agent Task 6 (MCP client, tool-pinning lockfiles, and `/agent/ready`) once BE Task 7 releases the DB validation turn; live BE interop, multi-replica contention, and separate-model governance remain explicit downstream obligations.
 
 Evidence: `C:\Users\LENOVO\Desktop\mytutoros-agent\.superpowers\sdd\2026-11-14-agent-foundation\progress.md`, task reports and review packages.
 

@@ -6,7 +6,7 @@ status: todo
 tags:
 - risk
 created: '2026-11-15T04:59:11Z'
-updated: '2026-11-15T09:09:01Z'
+updated: '2026-11-15T09:14:06Z'
 part_of:
 - '[[ship-the-mytutoros-course-native-learning-mvp]]'
 about:
@@ -64,8 +64,10 @@ Scoped Round-3 re-review (`1bd6edf0-837d-49e7-b752-a5042a2fed7e`, `task-5-review
 
 Controller reproduced both A1 and D cleanly on unchanged `1b63d99` (`task-5-controller-round4-probes-1b63d99-clean.log`, exit `1`, zero probe errors). Per SDD Round-4 escalation rules, fresh `heavy` implementer `03364e16-755b-41e9-93c6-ef6f0a095d3b` produced candidate `ff5d6bf323ff82d20d26017a9f41dd16efab2a73` (tree `9f6b149ed8f9033650ca5e96c240515511692ad7`), modifying only `app/services/quotas.py` and `tests/test_quotas.py`.
 
-## Round 4 candidate verification and scoped re-review
+## Round 4 candidate verification and clean scoped re-review (Task 5 accepted in SDD sequence)
 
 Controller independently verified all five quota/race diagnostics (`task-5-controller-failure-sequences-ff5d6bf.log`, `task-5-controller-mutation-commit-probes-ff5d6bf.log`, `task-5-controller-round2-counterexamples-ff5d6bf.log`, `task-5-controller-round3-probes-ff5d6bf.log`, `task-5-controller-round4-probes-ff5d6bf.log`), lint/format, and the full non-live suite (`task-5-checks-ff5d6bf-receipt.json`, `174 passed in 72.42s`, `candidate_and_inputs_unchanged: true`): all exited `0`.
 
-Resuming prior reviewer `1bd6edf0-837d-49e7-b752-a5042a2fed7e` failed with `model_provider_unavailable`; fresh read-only `split-task-reviewer` `e8b85d2d-cb85-4096-a011-d046a45e78ee` is evaluating `review-5-round4-ff5d6bf.txt` while BE Task 7 worker `75fa03cc-b956-4bce-afb4-7e28e03fffdc` owns the sole DB validation turn on `mytutoros-api`. This risk remains open until Round-4 separated re-review passes.
+Scoped Round-4 separated re-review (`e8b85d2d-cb85-4096-a011-d046a45e78ee`, `task-5-review-round4-ff5d6bf.md`) returned Spec `COMPLIANT` / Task quality `APPROVED`: both open Round-3 Important findings (`A1` lossless large decimal snapshot revisions across all Lua/Redis paths + legacy exponential watermark recovery, and `D` canonical PostgreSQL ownership/status revalidation & DB-failure cohort invalidation in `_remove_provisional_redis_entry`) are `ADDRESSED`, with zero fix-induced breakage.
+
+Agent Task 5 is accepted in the SDD sequence (`4029032..ff5d6bf`), unblocking local Agent Task 6 implementation once BE Task 7 worker `75fa03cc-b956-4bce-afb4-7e28e03fffdc` releases the DB validation turn. This risk record remains tracked in `todo` (review before real provider use / release) for the remaining separate-model governance review, live BE limits/usage interoperability, and multi-replica contention verification.
