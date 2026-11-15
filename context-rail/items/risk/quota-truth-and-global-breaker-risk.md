@@ -6,7 +6,7 @@ status: todo
 tags:
 - risk
 created: '2026-11-15T04:59:11Z'
-updated: '2026-11-15T07:43:48Z'
+updated: '2026-11-15T08:25:27Z'
 part_of:
 - '[[ship-the-mytutoros-course-native-learning-mvp]]'
 about:
@@ -53,8 +53,13 @@ Evidence: `task-5-controller-round2-candidate-85ad15f.md` and `task-5-controller
 
 Scoped round-2 re-review returned NOT COMPLIANT / CHANGES REQUIRED (`task-5-review-round2-85ad15f.md`): four of five Round-1 Important findings are addressed, while three Important findings remain open for Round 3/5: (A) snapshot ordering vs preassigned XID (`txid_current`), (B) cross-user conflict compensation releasing another user's live reservation, and (C) `get_quota_summary` rebuild raising `InvalidRequestError` on an already-autobegun session.
 
-## Round 3 candidate verification and scoped re-review
+## Round 3 candidate, re-review findings, and Round 4 escalation
 
-Worker candidate `1b63d9926d73e8ca1f2f6368e834bee82990fa6c` (tree `2e2662638153cc2efe09fe93c2f10fadfc2ead77`) modifies only `app/services/quotas.py` and `tests/test_quotas.py`. Controller independently ran all four failure/race diagnostics (`task-5-controller-failure-sequences.py`, `task-5-controller-mutation-commit-probes.py`, `task-5-controller-round2-counterexamples.py`, `task-5-controller-round3-probes.py`), lint/format, and the full non-live suite (`task-5-checks-1b63d99-receipt.json`, `173 passed in 136.58s`): all exited `0` with unchanged candidate/input blobs.
+Worker candidate `1b63d9926d73e8ca1f2f6368e834bee82990fa6c` (tree `2e2662638153cc2efe09fe93c2f10fadfc2ead77`) modifies only `app/services/quotas.py` and `tests/test_quotas.py`. Controller independently ran all four prior failure/race diagnostics, lint/format, and the full non-live suite (`task-5-checks-1b63d99-receipt.json`, `173 passed in 136.58s`) with exit `0`.
 
-Resumed separated reviewer `1bd6edf0-837d-49e7-b752-a5042a2fed7e` is evaluating Round 3 read-only (`review-5-round3-1b63d99.txt`). BE Task 6 worker `82da382a-a277-4f20-a0b6-51bf5dc7f89e` now owns the sole DB validation turn on `mytutoros-api`. This risk remains open until Round-3 separated review confirms compliance.
+Scoped Round-3 re-review (`1bd6edf0-837d-49e7-b752-a5042a2fed7e`, `task-5-review-round3-1b63d99.md`) returned NOT COMPLIANT / CHANGES REQUIRED:
+- Addressed: B (cross-user durable compensation) and C (`get_quota_summary` rebuild on autobegun session).
+- Open Important A1: Redis Lua `tostring(nver)` rounds `~1.79e15` snapshot revisions to 14 significant digits (`%.14g`), causing consecutive newer revisions to be rejected (`...070` -> `1.7947281466441e+15` = `...100`) and older stale revisions to overwrite newer totals (`...049` -> `1.794728146644e+15` = `...000`).
+- Open Important D: `_remove_provisional_redis_entry` unconditionally applies `status="released"`, erasing an active same-user cross-workspace replacement reservation's Redis cache (`cached_runs=0`, `summary_daily_runs_used=0` while durable row stays `reserved`) after a Redis flush.
+
+Controller reproduced both A1 and D cleanly on unchanged `1b63d99` (`task-5-controller-round4-probes-1b63d99-clean.log`, exit `1`, zero probe errors). Per SDD Round-4 escalation rules, fresh `heavy` implementer `03364e16-755b-41e9-93c6-ef6f0a095d3b` now owns the sole implementation/database-validation turn, while BE Task 6 (`d348bed`) undergoes read-only separated task review (`ac7fb983-a4db-4436-9a97-c91863a4b552`). This risk remains open until Round-4 evidence and scoped re-review pass.
