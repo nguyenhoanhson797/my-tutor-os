@@ -1,0 +1,18 @@
+{
+  "id": "01M7EBWXTEZXN0Z6NF46N754AS",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "status.changed",
+  "at": "2026-11-15T01:07:12Z",
+  "actor": "cto",
+  "about": [
+    "agent-foundation-in-mytutoros-agent"
+  ],
+  "data": {
+    "from": "todo",
+    "to": "doing",
+    "resolution": null,
+    "workflow": "default"
+  },
+  "digest": "bf390c376411d59eab848c8455052531e73b0021b341a7ec73c3374f6711f300"
+}

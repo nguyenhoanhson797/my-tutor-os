@@ -2,16 +2,19 @@
 primitive: item
 preset: task
 title: Formalize integration adapters and deployment profiles
-status: doing
+status: blocked
 tags:
 - task
 - phase-2
 - launch-blocker
 - infrastructure
 created: '2026-11-09T13:50:21Z'
-updated: '2026-11-11T17:23:05Z'
+updated: '2026-11-15T01:06:17Z'
 part_of:
 - '[[ship-the-mytutoros-course-native-learning-mvp]]'
+resolution: Paused for the owner-approved three-repo rebuild; historical implementation
+  evidence retained. Unblock needs archived-monolith candidate review or an explicit
+  archival disposition.
 ---
 Implementation complete; closeout pending the release candidate commit.
 

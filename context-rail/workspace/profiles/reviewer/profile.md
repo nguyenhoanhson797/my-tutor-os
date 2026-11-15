@@ -16,14 +16,6 @@ allowed_methods:
 budget:
   max_chars: 12000
   max_docs: 20
-model: custom:LTN/Sonnet-5.5-0
-effort: null
-auto: null
-tools:
-- read-cli
-- ls-cli
-- grep_tool_cli
-- glob-search-cli
 skills:
 - workspace/skills/lean-testing.md
 - workspace/profiles/reviewer/skills/review-checklist.md

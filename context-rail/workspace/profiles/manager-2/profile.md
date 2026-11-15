@@ -10,31 +10,10 @@ updated: '2026-11-10T03:32:21Z'
 version: 3
 recipe: cto
 schema: 1
-allowed_methods:
-- find
-- show
-- add
-- update
-- move
-- link
-- status
-- check
-- verify
-- dispatch
-- review
-- report
-- ledger
+allowed_methods: [find, show, add, update, move, link, status, check, verify, review, report, ledger]
 budget:
   max_chars: 12000
   max_docs: 20
-model: claude-sonnet-4-5-20250929
-auto: medium
-tools:
-- read-cli
-- ls-cli
-- grep_tool_cli
-- glob-search-cli
-- execute-cli
 skills:
 - workspace/skills/lean-testing.md
 - workspace/skills/project-tracking.md
@@ -45,7 +24,6 @@ budgets:
   seconds: 7200
   tokens: null
   credits: null
-runner: droid
 ---
 # Feature Manager 2
 

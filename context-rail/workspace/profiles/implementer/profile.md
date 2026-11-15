@@ -17,17 +17,6 @@ allowed_methods:
 budget:
   max_chars: 12000
   max_docs: 20
-model: custom:LTN/Haiku-5.5-0
-effort: null
-auto: medium
-tools:
-- read-cli
-- ls-cli
-- grep_tool_cli
-- glob-search-cli
-- create-cli
-- edit-cli
-- execute-cli
 skills:
 - workspace/skills/lean-testing.md
 - workspace/skills/change-discipline.md

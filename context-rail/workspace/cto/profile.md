@@ -3,9 +3,9 @@ primitive: actor
 preset: cto
 title: CTO
 tags: []
-updated: '2026-11-09T15:51:22Z'
+updated: '2026-11-15T01:00:58Z'
 schema: 1
-version: 7
+version: 8
 recipe: cto
 allowed_methods:
 - do
@@ -27,9 +27,7 @@ allowed_methods:
 - doctor
 - check
 - verify
-- dispatch
 - review
-- merge
 - triage
 - digest
 - adapters sync
@@ -47,17 +45,6 @@ allowed_methods:
 budget:
   max_chars: 12000
   max_docs: 20
-model: claude-sonnet-4-5-20250929
-effort: null
-auto: high
-tools:
-- read-cli
-- ls-cli
-- grep_tool_cli
-- glob-search-cli
-- create-cli
-- edit-cli
-- execute-cli
 skills:
 - workspace/skills/lean-testing.md
 - workspace/skills/project-tracking.md
@@ -66,7 +53,6 @@ skills:
 - workspace/skills/release-and-change-management.md
 - workspace/skills/stakeholder-status.md
 - workspace/skills/agent-engine-steering.md
-- workspace/cto/skills/review-checklist.md
 budgets:
   attempts: 1
   seconds: 7200

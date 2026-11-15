@@ -9,32 +9,11 @@ created: '2026-11-10T03:25:23Z'
 updated: '2026-11-10T03:32:20Z'
 version: 12
 recipe: cto
-auto: medium
-allowed_methods:
-- find
-- show
-- add
-- update
-- move
-- link
-- status
-- check
-- verify
-- dispatch
-- review
-- report
-- ledger
-model: claude-sonnet-4-5-20250929
+allowed_methods: [find, show, add, update, move, link, status, check, verify, review, report, ledger]
 budget:
   max_chars: 12000
   max_docs: 20
 schema: 1
-tools:
-- read-cli
-- ls-cli
-- grep_tool_cli
-- glob-search-cli
-- execute-cli
 skills:
 - workspace/skills/lean-testing.md
 - workspace/skills/project-tracking.md

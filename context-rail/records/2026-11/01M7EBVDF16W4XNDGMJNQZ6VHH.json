@@ -1,0 +1,15 @@
+{
+  "id": "01M7EBVDF16W4XNDGMJNQZ6VHH",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-15T01:06:22Z",
+  "actor": "cto",
+  "about": [
+    "agent-foundation-in-mytutoros-agent"
+  ],
+  "data": {
+    "path": "items/task/agent-foundation-in-mytutoros-agent.md"
+  },
+  "digest": "75e13d24b7bad972b96a5b5736e021355c360b0c9f01259149f9e3350a410ce8"
+}
