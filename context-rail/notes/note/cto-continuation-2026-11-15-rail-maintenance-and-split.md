@@ -4,7 +4,7 @@ preset: note
 title: CTO continuation 2026-11-15 Rail maintenance and split
 tags: []
 created: '2026-11-15T01:06:19Z'
-updated: '2026-11-15T06:37:46Z'
+updated: '2026-11-15T07:18:13Z'
 about:
 - '[[ship-the-mytutoros-course-native-learning-mvp]]'
 ---
@@ -63,7 +63,7 @@ Repository: `C:\Users\LENOVO\Desktop\mytutoros-agent`, branch `feat/agent-founda
 - Fix round 2/5 returned DONE_WITH_CONCERNS at `85ad15f23af4a37319e4f2c330ef0f66357ce0f4`, tree `fbaed66ea22d433ded56dbb999ddfb965c128384`, changing only quota service and its owned test. The full appended report was read and clean scope was bound. Reported lint/format, 22 covering tests, 172 non-live tests and all existing diagnostics pass; live/operations/capacity concerns and deferred Minors remain.
 - Fresh controller mutation-aware and round-2 diagnostics both exit 0 at the exact unchanged candidate, confirming actual-commit cancellation/error cleanup, same-user flush/lease-loss limits, ability/full-cohort completeness and the original delayed-publication case.
 - A new real-service version-ordering check exits 1: XID 2226 already assigned by FOR UPDATE adjusts after 2227 but its newer canonical 50000 snapshot is discarded, leaving cache 150000 and falsely denying 200000 against cap 300000. It observes rather than allocates transaction IDs. The candidate remains unaccepted; detailed input/output is in `task-5-controller-round2-candidate-85ad15f.md`.
-- Scoped round-2 re-review is running with resumed `1bd6edf0-837d-49e7-b752-a5042a2fed7e`, using the full `e666620..85ad15f` package, known passing receipts and the new failure. No round 3 or Task 6 is dispatched.
+- Scoped round-2 re-review returned NOT COMPLIANT / CHANGES REQUIRED from resumed `1bd6edf0-837d-49e7-b752-a5042a2fed7e` (`task-5-review-round2-85ad15f.md`). Four of five Round-1 Important findings are addressed; three Important findings remain open for Round 3/5: (A) snapshot ordering vs preassigned XID, (B) cross-user conflict compensation releasing another user's reservation, and (C) `get_quota_summary` rebuild failing on an already-autobegun session. `task-5-controller-round3-probes.py` is prepared and syntax-checked, queued behind BE's check job.
 
 Evidence: `C:\Users\LENOVO\Desktop\mytutoros-agent\.superpowers\sdd\2026-11-14-agent-foundation\progress.md`, task reports and review packages.
 
@@ -85,13 +85,14 @@ Repository: `C:\Users\LENOVO\Desktop\mytutoros-api`, branch `feat/be-courses-lea
 - Fresh mandatory checks completed on this unchanged candidate/input set: retained child exits 0, clean lint/format and `424 passed in 288.66s` with strict warnings. The outer managed background wrapper's exit status was unavailable; it is not relabeled an Execute exit 0. The full completed receipt and all logs were read, in `task-5-controller-check-evidence-50a50de.md`.
 - Reviewer `c2b75ed5-19ae-4b6a-b2a8-d2276b7f2ddd` returned NOT COMPLIANT / NEEDS FIXES. Controller HTTP probes confirm both Important defects: list/object operation discriminators after a valid op return 500 rather than indexed `op_invalid`; allowed-origin responses omit ETag from exposed headers. Revision/content remain unchanged on rejection. Browser-fetch proof is still pending, with a bounded synthetic loopback driver prepared.
 - A 4301-digit valid quoted revision also returns 500; this Minor is retained for Task 12/final review. Canonical error cases independently count 19, not the stale 14-case description. The plan/brief prose is corrected; canonical fixtures and checks remain unchanged.
-- BE fix round 1/5 is dispatched to resumed original worker `14e18bd9-f2cd-43c5-9093-1bda5e61f0fd` from exact clean `50a50de`, after Agent verification released validation. It owns the two Important corrections, real-browser evidence and covering/mandatory checks. No replacement candidate or pass is claimed. Task 5 and dependent Task 6 remain unaccepted/blocked.
+- BE fix round 1/5 worker `14e18bd9-f2cd-43c5-9093-1bda5e61f0fd` returned DONE_WITH_CONCERNS at `20ac7c14ecc1018602e7e8b25659f9ef23250539` (tree `90a198f87d5ff3a01cda156698252e0f954e4332`), modifying only `app/factory.py`, `app/services/ops.py`, and `tests/test_ops.py`. Controller verified both Important fixes at exact `20ac7c1`: list/object op discriminators at batch index 1 return `422 op_invalid` (`details={"index": 1, "reason": "invalid_payload"}`) atomically, and a real isolated headless Chrome (`agent-browser 0.37.1`, `--proxy-bypass 127.0.0.1,localhost`) cross-origin `fetch()` roundtrip reads `ETag: '"2"'` and reuses it as `If-Match` to persist revision `3`.
+- Scoped re-review of `50a50de..20ac7c1` is running read-only with `c2b75ed5-19ae-4b6a-b2a8-d2276b7f2ddd`, while the controller's full non-live suite receipt (`task-5-checks-20ac7c1-receipt.json`, PID 23052) owns the sole database-validation turn. Task 5 and Task 6 remain unaccepted/blocked until both finish cleanly.
 
 Evidence: `C:\Users\LENOVO\Desktop\mytutoros-api\.superpowers\sdd\2026-11-14-be-courses-learning\progress.md`, task reports and review packages.
 
 ## Next and release limits
 
-BE Task 5 fix-round-1 worker `14e18bd9-f2cd-43c5-9093-1bda5e61f0fd` owns the sole implementation/database-validation turn. Agent candidate `85ad15f` has a read-only scoped re-review; its verified version-ordering failure keeps acceptance and Task 6 blocked. Neither dependent Task 6 is active. Require replacement-candidate evidence and scoped reviews, keep suites serialized, and continue the approved plans without task-by-task permission prompts.
+The controller's BE Task 5 full-suite check job (PID 23052) owns the sole database-validation turn on `20ac7c1`, while BE's scoped round-1 reviewer runs read-only. Once PID 23052 completes, run `task-5-controller-round3-probes.py` on Agent `85ad15f` and dispatch Agent Task 5 fix round 3/5; if BE Task 5 clears both receipt and scoped re-review, accept BE Task 5 and advance to BE Task 6 once DB validation is free. Keep suites serialized and continue without task-by-task permission prompts.
 
 Earlier reported implementation and review identities matched `LTN/gemini-4-hydrogen`; more recent implementation/review runtime models remain unknown. Both latest task reviews are recorded as rejected. BE reviewer metadata labels its session `LTN/gpt-6.1-sol`, without a provider execution receipt. The configured Sonnet preference is not runtime identity proof. The charter's required different-model review remains unproven; no Rail review or completion has been fabricated.
 

@@ -6,7 +6,7 @@ status: todo
 tags:
 - risk
 created: '2026-11-15T04:59:11Z'
-updated: '2026-11-15T06:37:44Z'
+updated: '2026-11-15T07:18:13Z'
 part_of:
 - '[[ship-the-mytutoros-course-native-learning-mvp]]'
 about:
@@ -49,6 +49,8 @@ Worker candidate `85ad15f23af4a37319e4f2c330ef0f66357ce0f4`, tree `fbaed66ea22d4
 
 The new snapshot version uses transaction IDs. A real-service diagnostic proves allocation order is not bucket snapshot order: already-assigned XID 2226 adjusts after 2227, but Redis rejects its newer canonical 50000 total as a lower version and retains 150000. Warmed admission of 200000 against a 300000 cap wrongly returns 503. The probe observes `txid_current_if_assigned()` without allocating an ID; there is no probe error or cleanup warning.
 
-Evidence: `task-5-controller-round2-candidate-85ad15f.md` and `task-5-controller-transaction-version-85ad15f.log`. The original delayed-publication case passes, but the new ordering case fails. Candidate acceptance and Task 6 remain blocked. Resumed separated reviewer `1bd6edf0-837d-49e7-b752-a5042a2fed7e` is evaluating round 2 read-only.
+Evidence: `task-5-controller-round2-candidate-85ad15f.md` and `task-5-controller-transaction-version-85ad15f.log`.
 
-BE Task 5 fix-round-1 worker `14e18bd9-f2cd-43c5-9093-1bda5e61f0fd` owns the sole implementation/database-validation turn. No Agent round 3 or controller DB work overlaps. This risk stays high/open until replacement-candidate money evidence and scoped review clear the remaining failure.
+Scoped round-2 re-review returned NOT COMPLIANT / CHANGES REQUIRED (`task-5-review-round2-85ad15f.md`): four of five Round-1 Important findings are addressed, while three Important findings remain open for Round 3/5: (A) snapshot ordering vs preassigned XID (`txid_current`), (B) cross-user conflict compensation releasing another user's live reservation, and (C) `get_quota_summary` rebuild raising `InvalidRequestError` on an already-autobegun session.
+
+The controller's BE Task 5 check job (PID 23052) owns the sole database-validation turn on `20ac7c1`; `task-5-controller-round3-probes.py` and Agent fix round 3 wait behind it. Candidate acceptance and Task 6 remain blocked; this risk stays high/open.
