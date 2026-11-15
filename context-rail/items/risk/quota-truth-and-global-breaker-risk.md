@@ -6,7 +6,7 @@ status: todo
 tags:
 - risk
 created: '2026-11-15T04:59:11Z'
-updated: '2026-11-15T07:18:13Z'
+updated: '2026-11-15T07:22:14Z'
 part_of:
 - '[[ship-the-mytutoros-course-native-learning-mvp]]'
 about:
@@ -53,4 +53,6 @@ Evidence: `task-5-controller-round2-candidate-85ad15f.md` and `task-5-controller
 
 Scoped round-2 re-review returned NOT COMPLIANT / CHANGES REQUIRED (`task-5-review-round2-85ad15f.md`): four of five Round-1 Important findings are addressed, while three Important findings remain open for Round 3/5: (A) snapshot ordering vs preassigned XID (`txid_current`), (B) cross-user conflict compensation releasing another user's live reservation, and (C) `get_quota_summary` rebuild raising `InvalidRequestError` on an already-autobegun session.
 
-The controller's BE Task 5 check job (PID 23052) owns the sole database-validation turn on `20ac7c1`; `task-5-controller-round3-probes.py` and Agent fix round 3 wait behind it. Candidate acceptance and Task 6 remain blocked; this risk stays high/open.
+## Round 3 reproduction and active fix
+
+At exact clean `85ad15f`, `task-5-controller-round3-probes.py` reproduced all three open Important findings (`task-5-controller-round3-probes-85ad15f-clean.log`, exit `1`, zero probe errors). Resumed original implementer `4338bdd8-4ea4-4445-9526-16f440150e73` now owns the sole implementation/database-validation turn for Round 3/5. Candidate acceptance and Agent Task 6 remain blocked; BE Task 6 waits behind this DB turn. This risk stays high/open.
