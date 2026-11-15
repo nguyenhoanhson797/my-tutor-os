@@ -17,6 +17,10 @@ Fixed design rules (plan Decision 5, spec 8.1, Global Constraints):
 Out of scope here (written with the plan that builds them): Agent API and SSE events,
 MCP tool list, capability manifest, limits model beyond Plan 1, attack catalog.
 
+The next BE slice's course, release, enrollment and outbox contract is
+[Contract 03](03-be-courses-learning.md). The Slice-1 permission and error-code amendments
+below describe Plan 2 behavior; they are not claims about the completed Plan 1 candidate.
+
 ---
 
 ## 1. Token claims
@@ -108,6 +112,21 @@ revoked token stops working at once on BE.
 | Database outage while resolving the actor | 503 `service_unavailable` (never a silent refusal) |
 | `require()` permission check fails | 403 `forbidden` |
 
+### 1.5 Slice-1 permission amendment (Plan 2)
+
+`course.create` is a distinct permission granted to `creator`, `admin` and `owner`,
+not `viewer` or `learner`. `POST /api/v1/courses` checks that permission. Existing
+course edit/publish permissions remain unchanged.
+
+`POST /api/v1/enrollments` requires `learning.write` as well as the pinned release's
+`release.read` gate, so `viewer` cannot enroll. Reading accessible courses and
+authorized same-workspace releases remains available through the corresponding read
+permissions. Domain views use `workspace_id`, never the legacy `tenant_id`.
+
+Enrollment ownership always requires both the current workspace and the learner id;
+workspace `owner` / `admin` cannot read or mutate another learner's private enrollment,
+progress, attempts or notes. Contract 03 names the exact route permission matrix.
+
 ---
 
 ## 2. JWKS
@@ -156,9 +175,10 @@ Content type `application/problem+json`. Every response carries `X-Request-ID`; 
 | `not_found` | 404 | unknown route; switch to a workspace without an active membership; delegation for a missing or disabled ability |
 | `method_not_allowed` | 405 | Starlette 405 handler (not in the brief table; status set by handler) |
 | `conflict` | 409 | `IntegrityError` handler; two Google sign-ins racing to create the same email account (the loser gets 409 and retries) |
-| `idempotency_conflict` | 409 | reserved for later plans (`Idempotency-Key`); not emitted in Plan 1 |
-| `revision_conflict` | 412 | reserved for later plans (`If-Match`); not emitted in Plan 1 |
-| `validation_error` | 422 | request validation; password policy; invalid, expired, consumed or wrong-purpose identity token |
+| `idempotency_conflict` | 409 | Plan 2 learning-command or outbox key reused with a different payload digest; reserved, not emitted in Plan 1 |
+| `revision_conflict` | 412 | Plan 2 `If-Match` differs from the draft revision (`details.revision`); reserved, not emitted in Plan 1 |
+| `op_invalid` | 422 | Plan 2 draft operation failure (`details.index` and `details.reason`), with no partial persistence |
+| `validation_error` | 422 | request validation; password policy; invalid, expired, consumed or wrong-purpose identity token; Plan 2 unavailable non-null asset reference on create, patch or ops |
 | `payload_too_large` | 413 | body over 2 MiB |
 | `rate_limited` | 429 | any fixed-window limit (section 5) and the sign-in lock |
 | `internal_error` | 500 | unhandled exception (status set by handler) |

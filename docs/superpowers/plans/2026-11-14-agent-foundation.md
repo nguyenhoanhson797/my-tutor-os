@@ -37,7 +37,7 @@
 ## Global Constraints
 
 - Python `==3.12.*`; uv; exact pins; committed `uv.lock`; `.python-version` (`3.12`); `[tool.uv] package = false`; `[tool.fastapi] entrypoint = "app.main:app"`.
-- Direct pins: `fastapi[standard]==0.162.0`, `uvicorn==0.54.0`, `pydantic-settings==2.16.2`, `pyjwt[crypto]==2.15.1`, `httpx==0.28.1`, `langchain==1.4.2`, `langchain-openai==1.6.6`, `langgraph==1.2.12`, `langgraph-checkpoint-postgres==3.2.1`, `fastmcp==4.0.10`, `psycopg[binary,pool]==3.3.3`, `SQLAlchemy==2.1.6`, `alembic==1.18.4`, `redis==6.4.0`, `pyyaml==6.0.3`; dev: `pytest==9.1.1`, `ruff==0.16.0`.
+- Direct pins: `fastapi[standard]==0.162.0`, `uvicorn==0.54.0`, `pydantic-settings==2.16.2`, `pyjwt[crypto]==2.15.1`, `httpx==0.28.1`, `langchain==1.4.2`, `langchain-openai==1.6.6`, `langgraph==1.2.12`, `langgraph-checkpoint-postgres==3.2.1`, `fastmcp==4.0.10`, `psycopg[binary,pool]==3.3.3`, `SQLAlchemy[asyncio]==2.1.6`, `alembic==1.18.4`, `redis==6.4.0`, `pyyaml==6.0.3`; dev: `pytest==9.1.1`, `ruff==0.16.0`. Ruling RA11 adds only the required async extra and its locked `greenlet` dependency; SQLAlchemy's version is unchanged.
 - Ruff: `line-length = 120`, `extend-select = ["E402"]`; CI enforces `uv run ruff check .` and `uv run ruff format --check .`.
 - Pytest: `addopts = "--strict-markers"`, `pythonpath = ["."]`, markers `security`, `integration`, `live`. Run with `uv run pytest -W error -m "not live"` in CI.
 - Logging: `logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(name)s | %(message)s")`; `httpx`, `httpcore`, `mcp` set to `WARNING`; production runs `uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log`; access log records `<request_id> <method> <route_template> -> <status> <ms> ms` (never raw URL/query string). **Never log** JWTs, service tokens, delegated tokens, provider API keys, user messages, model outputs, tool arguments, tool result bodies, or PII.
@@ -289,6 +289,7 @@ git commit -m "feat: add settings validators, Problem Details errors, middleware
 **Files:**
 - Create: `app/core/db.py`, `app/models/__init__.py`, `app/models/agent.py`, `alembic.ini`, `migrations/env.py`, `migrations/versions/0001_agent_foundation.py`
 - Modify: `app/factory.py`, `tests/conftest.py`
+- Modify: `pyproject.toml`, `uv.lock` to add the required `SQLAlchemy[asyncio]` extra at the existing version (RA11), without unrelated dependency upgrades.
 - Test: `tests/test_migrations.py` (`@pytest.mark.integration`)
 
 **Interfaces:**
