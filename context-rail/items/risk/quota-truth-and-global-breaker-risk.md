@@ -6,7 +6,7 @@ status: todo
 tags:
 - risk
 created: '2026-11-15T04:59:11Z'
-updated: '2026-11-15T08:25:27Z'
+updated: '2026-11-15T09:09:01Z'
 part_of:
 - '[[ship-the-mytutoros-course-native-learning-mvp]]'
 about:
@@ -62,4 +62,10 @@ Scoped Round-3 re-review (`1bd6edf0-837d-49e7-b752-a5042a2fed7e`, `task-5-review
 - Open Important A1: Redis Lua `tostring(nver)` rounds `~1.79e15` snapshot revisions to 14 significant digits (`%.14g`), causing consecutive newer revisions to be rejected (`...070` -> `1.7947281466441e+15` = `...100`) and older stale revisions to overwrite newer totals (`...049` -> `1.794728146644e+15` = `...000`).
 - Open Important D: `_remove_provisional_redis_entry` unconditionally applies `status="released"`, erasing an active same-user cross-workspace replacement reservation's Redis cache (`cached_runs=0`, `summary_daily_runs_used=0` while durable row stays `reserved`) after a Redis flush.
 
-Controller reproduced both A1 and D cleanly on unchanged `1b63d99` (`task-5-controller-round4-probes-1b63d99-clean.log`, exit `1`, zero probe errors). Per SDD Round-4 escalation rules, fresh `heavy` implementer `03364e16-755b-41e9-93c6-ef6f0a095d3b` now owns the sole implementation/database-validation turn, while BE Task 6 (`d348bed`) undergoes read-only separated task review (`ac7fb983-a4db-4436-9a97-c91863a4b552`). This risk remains open until Round-4 evidence and scoped re-review pass.
+Controller reproduced both A1 and D cleanly on unchanged `1b63d99` (`task-5-controller-round4-probes-1b63d99-clean.log`, exit `1`, zero probe errors). Per SDD Round-4 escalation rules, fresh `heavy` implementer `03364e16-755b-41e9-93c6-ef6f0a095d3b` produced candidate `ff5d6bf323ff82d20d26017a9f41dd16efab2a73` (tree `9f6b149ed8f9033650ca5e96c240515511692ad7`), modifying only `app/services/quotas.py` and `tests/test_quotas.py`.
+
+## Round 4 candidate verification and scoped re-review
+
+Controller independently verified all five quota/race diagnostics (`task-5-controller-failure-sequences-ff5d6bf.log`, `task-5-controller-mutation-commit-probes-ff5d6bf.log`, `task-5-controller-round2-counterexamples-ff5d6bf.log`, `task-5-controller-round3-probes-ff5d6bf.log`, `task-5-controller-round4-probes-ff5d6bf.log`), lint/format, and the full non-live suite (`task-5-checks-ff5d6bf-receipt.json`, `174 passed in 72.42s`, `candidate_and_inputs_unchanged: true`): all exited `0`.
+
+Resuming prior reviewer `1bd6edf0-837d-49e7-b752-a5042a2fed7e` failed with `model_provider_unavailable`; fresh read-only `split-task-reviewer` `e8b85d2d-cb85-4096-a011-d046a45e78ee` is evaluating `review-5-round4-ff5d6bf.txt` while BE Task 7 worker `75fa03cc-b956-4bce-afb4-7e28e03fffdc` owns the sole DB validation turn on `mytutoros-api`. This risk remains open until Round-4 separated re-review passes.
