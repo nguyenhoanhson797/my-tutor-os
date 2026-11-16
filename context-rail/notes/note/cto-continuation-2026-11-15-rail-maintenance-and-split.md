@@ -4,7 +4,7 @@ preset: note
 title: CTO continuation 2026-11-15 Rail maintenance and split
 tags: []
 created: '2026-11-15T01:06:19Z'
-updated: '2026-11-15T18:11:43Z'
+updated: '2026-11-16T00:21:03Z'
 about:
 - '[[ship-the-mytutoros-course-native-learning-mvp]]'
 ---
@@ -75,7 +75,8 @@ Repository: `C:\Users\LENOVO\Desktop\mytutoros-agent`, branch `feat/agent-founda
 - Agent Task 7 worker `ec363b69-0ebe-4d85-aebd-b10402183f02` returned DONE at `6bae80b8b9ec1c6dc4534caf483499aae705b38c` (tree `3d9d3e8ec02276695b90fd2039eaa6f4c8ba3193`), with unchanged check receipt `task-7-checks-6bae80b-receipt.json` (`194 passed in 89.49s`). Separated task review `4b3ab8d7-22ff-42e2-ad1d-41982c8526e3` (`task-7-review-4b3ab8d7.md`) returned Spec `NON-COMPLIANT` / Task quality `CHANGES REQUIRED`: 0 Critical, 1 Important (`_default_security_case_ids` importing `tests.security.cases` which is excluded from slim production Docker images, plus enforcing `evals/` prefix on `eval_set`), and 2 Minor notes, while confirming the `app/services/quotas.py` touch is clean.
 - Fix Round 1/5 on resumed `ec363b69-0ebe-4d85-aebd-b10402183f02` returned DONE at `798763500773713a9604179fec920ec6fd18312f` (tree `89a7d2d96f9a9491724c250bf821c3f1de37b449`), creating `app/capabilities/security_catalog.py` (re-exported by `tests/security/cases.py`) and enforcing `evals/` prefix validation in `app/capabilities/registry.py`. Controller captured unchanged check receipt `task-7-checks-7987635-receipt.json` (`195 passed in 96.28s`), and scoped re-review `4b3ab8d7-22ff-42e2-ad1d-41982c8526e3` (`task-7-round1-review-4b3ab8d7.md`) returned Spec `COMPLIANT` / Task quality `APPROVED` (Important #1 Mechanism A & B `ADDRESSED`, 0 new findings). Agent Task 7 is accepted in the SDD sequence (`1b14c3a..7987635`), carrying forward Task 14's `Dockerfile` `COPY --chown=app:app evals/ ./evals/` requirement.
 - Agent Task 8 worker `48555094-732d-45b2-b920-f0407fe6b5f0` returned DONE at `df42d189357344bc8b92d27e0f329fd5c0fb5c41` (`203 passed`). Separated task review `13c6f845-9890-4285-aa5e-4306b41a5cd9` (`task-8-review-13c6f845.md`) returned Spec `NON-COMPLIANT` / Task quality `CHANGES REQUIRED` (0 Critical, 2 Important, 1 Minor).
-- Fix Round 1/5 on resumed `48555094-732d-45b2-b920-f0407fe6b5f0` returned DONE at `704188af2aa01f4c63a0271f1d19938e246b1a49` (tree `dea9b5009fb009dbe29798337a1c7bbcb8c859bf`), decoupling outbound BE MCP `get_run_context` from the SQLAlchemy idempotency lock/transaction and preserving active `running` job delegations on `DELETE /agent/threads/{id}`. Controller captured unchanged check receipt `task-8-checks-704188a-receipt.json` (ruff check/format `0`, OpenAPI `0`, `pytest -W error -m "not live"` `0` — `204 passed in 113.27s`), packaged `review-8-round1-704188a.txt`, and dispatched read-only scoped Round-1 re-review to resumed `13c6f845-9890-4285-aa5e-4306b41a5cd9`.
+- Fix Round 1/5 on resumed `48555094-732d-45b2-b920-f0407fe6b5f0` returned DONE at `704188af2aa01f4c63a0271f1d19938e246b1a49` (tree `dea9b5009fb009dbe29798337a1c7bbcb8c859bf`), decoupling outbound BE MCP `get_run_context` from the SQLAlchemy idempotency lock/transaction and preserving active `running` job delegations on `DELETE /agent/threads/{id}`. Controller captured unchanged check receipt `task-8-checks-704188a-receipt.json` (`204 passed in 113.27s`), and scoped Round-1 re-review `13c6f845-9890-4285-aa5e-4306b41a5cd9` (`task-8-round1-review-13c6f845.md`) returned Spec `COMPLIANT` / Task quality `APPROVED` (Important #1, Important #2, Minor #1 all `ADDRESSED`, 0 new findings). Agent Task 8 is accepted in the SDD sequence (`7987635..704188a`).
+- Agent Task 9 (context builder, `<untrusted_ctx_{hex}>` fence, MCP/local tool wrappers with `--write-lock` CLI, `home` LangGraph agent, output guard, and `ScriptedChatModel`) is dispatched from base `704188af2aa01f4c63a0271f1d19938e246b1a49` as sole implementation/database-validation owner.
 
 Evidence: `C:\Users\LENOVO\Desktop\mytutoros-agent\.superpowers\sdd\2026-11-14-agent-foundation\progress.md`, task reports and review packages.
 
@@ -112,7 +113,7 @@ Evidence: `C:\Users\LENOVO\Desktop\mytutoros-api\.superpowers\sdd\2026-11-14-be-
 
 ## Next and release limits
 
-BE Slice 1 (`feat/be-courses-learning`, `01637a0`, `499 passed`) is SDD-complete and whole-branch-reviewed. Agent Task 8 Fix Round 1/5 candidate `704188a` (`204 passed`) is in read-only scoped re-review (`13c6f845-9890-4285-aa5e-4306b41a5cd9`); once cleared, proceed through Agent Tasks 9–14 on `mytutoros-agent` without task-by-task permission prompts.
+BE Slice 1 (`feat/be-courses-learning`, `01637a0`, `499 passed`) is SDD-complete and whole-branch-reviewed. Agent Task 9 worker owns the sole implementation/database-validation turn from `704188a`; proceed sequentially through Agent Tasks 9–14 and whole-branch review without task-by-task permission prompts.
 
 Earlier reported implementation and review identities matched `LTN/gemini-4-hydrogen`; more recent implementation/review runtime models remain unknown. Both latest task reviews are recorded as rejected. BE reviewer metadata labels its session `LTN/gpt-6.1-sol`, without a provider execution receipt. The configured Sonnet preference is not runtime identity proof. The charter's required different-model review remains unproven; no Rail review or completion has been fabricated.
 
