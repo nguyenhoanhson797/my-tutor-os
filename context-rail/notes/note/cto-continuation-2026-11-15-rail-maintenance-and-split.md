@@ -4,7 +4,7 @@ preset: note
 title: CTO continuation 2026-11-15 Rail maintenance and split
 tags: []
 created: '2026-11-15T01:06:19Z'
-updated: '2026-11-16T00:21:03Z'
+updated: '2026-11-16T02:43:53Z'
 about:
 - '[[ship-the-mytutoros-course-native-learning-mvp]]'
 ---
@@ -76,7 +76,7 @@ Repository: `C:\Users\LENOVO\Desktop\mytutoros-agent`, branch `feat/agent-founda
 - Fix Round 1/5 on resumed `ec363b69-0ebe-4d85-aebd-b10402183f02` returned DONE at `798763500773713a9604179fec920ec6fd18312f` (tree `89a7d2d96f9a9491724c250bf821c3f1de37b449`), creating `app/capabilities/security_catalog.py` (re-exported by `tests/security/cases.py`) and enforcing `evals/` prefix validation in `app/capabilities/registry.py`. Controller captured unchanged check receipt `task-7-checks-7987635-receipt.json` (`195 passed in 96.28s`), and scoped re-review `4b3ab8d7-22ff-42e2-ad1d-41982c8526e3` (`task-7-round1-review-4b3ab8d7.md`) returned Spec `COMPLIANT` / Task quality `APPROVED` (Important #1 Mechanism A & B `ADDRESSED`, 0 new findings). Agent Task 7 is accepted in the SDD sequence (`1b14c3a..7987635`), carrying forward Task 14's `Dockerfile` `COPY --chown=app:app evals/ ./evals/` requirement.
 - Agent Task 8 worker `48555094-732d-45b2-b920-f0407fe6b5f0` returned DONE at `df42d189357344bc8b92d27e0f329fd5c0fb5c41` (`203 passed`). Separated task review `13c6f845-9890-4285-aa5e-4306b41a5cd9` (`task-8-review-13c6f845.md`) returned Spec `NON-COMPLIANT` / Task quality `CHANGES REQUIRED` (0 Critical, 2 Important, 1 Minor).
 - Fix Round 1/5 on resumed `48555094-732d-45b2-b920-f0407fe6b5f0` returned DONE at `704188af2aa01f4c63a0271f1d19938e246b1a49` (tree `dea9b5009fb009dbe29798337a1c7bbcb8c859bf`), decoupling outbound BE MCP `get_run_context` from the SQLAlchemy idempotency lock/transaction and preserving active `running` job delegations on `DELETE /agent/threads/{id}`. Controller captured unchanged check receipt `task-8-checks-704188a-receipt.json` (`204 passed in 113.27s`), and scoped Round-1 re-review `13c6f845-9890-4285-aa5e-4306b41a5cd9` (`task-8-round1-review-13c6f845.md`) returned Spec `COMPLIANT` / Task quality `APPROVED` (Important #1, Important #2, Minor #1 all `ADDRESSED`, 0 new findings). Agent Task 8 is accepted in the SDD sequence (`7987635..704188a`).
-- Agent Task 9 (context builder, `<untrusted_ctx_{hex}>` fence, MCP/local tool wrappers with `--write-lock` CLI, `home` LangGraph agent, output guard, and `ScriptedChatModel`) is dispatched from base `704188af2aa01f4c63a0271f1d19938e246b1a49` as sole implementation/database-validation owner.
+- Agent Task 9 worker `5fc5c04a-1624-4cd0-a682-770576b78d3a` returned DONE at `fab24f1deb30d49ef8774e2b0e7f7ad583af05cd` (tree `ac56ef8ece7b92e58989aabf678df55c31e09143`), adding `app/agent/context.py`, `tools.py`, `model.py`, `guards.py`, `graphs.py`, `prompts/home.md`, the `ask_user` local-tool pin, `--write-lock` CLI, and `ScriptedChatModel`. One test-only scope deviation (`tests/test_mcp_pinning.py` updated for the now non-empty local lock) is recorded for reviewer judgment. Controller captured unchanged check receipt `task-9-checks-fab24f1-receipt.json` (ruff check/format `0`, OpenAPI `0`, `pytest -W error -m "not live"` `0` — `221 passed in 306.41s`), packaged `review-9-fab24f1.txt`, and dispatched read-only separated task review (`70fb4e14-36a5-4669-b832-4c9e2ab3e2e1`).
 
 Evidence: `C:\Users\LENOVO\Desktop\mytutoros-agent\.superpowers\sdd\2026-11-14-agent-foundation\progress.md`, task reports and review packages.
 
@@ -113,7 +113,7 @@ Evidence: `C:\Users\LENOVO\Desktop\mytutoros-api\.superpowers\sdd\2026-11-14-be-
 
 ## Next and release limits
 
-BE Slice 1 (`feat/be-courses-learning`, `01637a0`, `499 passed`) is SDD-complete and whole-branch-reviewed. Agent Task 9 worker owns the sole implementation/database-validation turn from `704188a`; proceed sequentially through Agent Tasks 9–14 and whole-branch review without task-by-task permission prompts.
+BE Slice 1 (`feat/be-courses-learning`, `01637a0`, `499 passed`) is SDD-complete and whole-branch-reviewed. Agent Task 9 candidate `fab24f1` (`221 passed`) is in read-only separated task review (`70fb4e14-36a5-4669-b832-4c9e2ab3e2e1`); once cleared, dispatch Agent Task 10 (interactive SSE runs) from `fab24f1` and continue through Task 14 and whole-branch review without task-by-task permission prompts.
 
 Earlier reported implementation and review identities matched `LTN/gemini-4-hydrogen`; more recent implementation/review runtime models remain unknown. Both latest task reviews are recorded as rejected. BE reviewer metadata labels its session `LTN/gpt-6.1-sol`, without a provider execution receipt. The configured Sonnet preference is not runtime identity proof. The charter's required different-model review remains unproven; no Rail review or completion has been fabricated.
 
