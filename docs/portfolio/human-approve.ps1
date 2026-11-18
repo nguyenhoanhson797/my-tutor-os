@@ -33,6 +33,12 @@ if ($approved) {
   Run-Rail @('approve', 'charter', '--confirm', 'APPROVE charter', '--confirmer', 'LENOVO')
 }
 
+Write-Host 'Upgrading the store to the installed Context Rail...'
+Run-Rail @('ops', 'upgrade', '--confirm', 'UPGRADE store', '--key', 'portfolio-upgrade-4.1.0')
+
+Write-Host 'Refreshing the managed agent files...'
+Run-Rail @('ops', 'adapters', 'render')
+
 Write-Host '3/4 Granting the first portfolio-lead seat...'
 $seatList = & rail seat list 2>$null | Out-String | ConvertFrom-Json
 if ($seatList.value.seats | Where-Object { $_.seat -eq 'portfolio-lead' }) {

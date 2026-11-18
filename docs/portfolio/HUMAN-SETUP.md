@@ -20,9 +20,12 @@ rail seat grant portfolio-lead --role portfolio-lead --anchor project --key port
 rail seat open portfolio-lead --print-env --ttl-hours 24
 ```
 
-The script `human-approve.ps1` does the same steps. It skips the approvals when they are
-already recorded and captures the seat token with `open_seat.py`, which runs the command in
-a pseudo-terminal and writes the token outside the repository, so the pipe is not needed.
+The script `human-approve.ps1` does the same steps. It also runs
+`rail ops upgrade --confirm "UPGRADE store"` and `rail ops adapters render` first; both need
+the interactive terminal, and the upgrade is recommended rather than a schema migration.
+It skips the approvals when they are already recorded and captures the seat token with
+`open_seat.py`, which runs the command in a pseudo-terminal and writes the token outside the
+repository, so the pipe is not needed.
 
 What each step does:
 
