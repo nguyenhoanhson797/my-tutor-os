@@ -48,14 +48,19 @@ The recorded decision proposal is `docs/superpowers/decisions/2026-11-14-three-r
   migration, ruff, format and OpenAPI export pass on the merge commit. The child item is
   `doing` until the owner records the separated-review verdict that solo mode requires.
 - Agent: P4 candidate `d5b54a2` was rejected by a separated review for a recreated
-  deterministic-thread fencing path and an erasure retry gap. Both are fixed in `196b09d`
-  with regression tests; the strict non-live suite now passes (`325 passed, 2 deselected`)
-  and ruff/format are clean. A fresh separated review is pending.
+  deterministic-thread fencing path and an erasure retry gap. Both were fixed in `196b09d`,
+  but the fresh review found that a recreated thread inherited the deletion fence-key TTL.
+  `dd7bd07` and `165adbf` persist the counter on recreation and defer the cleanup TTL on
+  both thread delete and user erase; the separated review approves `165adbf`. The non-live
+  suite passes (`326 passed, 2 deselected`) and ruff/format are clean. Remaining P4
+  acceptance: the live BE-to-Agent E2E, the Docker health check, the human merge and the
+  child charter approval.
 - FE: `application/web` history is extracted into `feat/fe-extraction` at `c7eb063`
-  (920 files); the DeepTutor/admin/runtime strip is `4b50dca` (137 files, 18.5k deletions).
-  `npm run check:fast` (252 node tests, 1599 vitest tests) and `npm run build` pass on that
-  commit, and the draft-ops fixtures now live in the child repository. The item is blocked
-  only on the owner-only `monolith-final` tag.
+  (920 files); the DeepTutor/admin/runtime strip is `4b50dca` (137 files, 18.5k deletions)
+  and the review residuals are fixed in `dfc96ee`. `npm run check:fast` (252 node tests,
+  132 vitest files / 1677 tests) and `npm run build` pass on the fix commit, and the
+  draft-ops fixtures now live in the child repository. The separated re-review approves
+  `dfc96ee`; the item is blocked only on the owner-only `monolith-final` tag.
 - Contracts: the BE OpenAPI document from the merge commit is published at
   `docs/portfolio/contracts/be-openapi.json` (SHA-256 in the folder README).
 - Child stores: the three nested solo charters point `project.scope` at the `-scope`
@@ -79,6 +84,11 @@ Solo mode also exposes one engine gap: the `cto` profile cannot record a `review
 `reviewer` profile is not a lead, so a separated review can only be recorded by
 `--actor human`. A report is filed on the BE item; the owner records the verdict after
 reading the reviewer's note.
+
+All three child stores currently report `charter approval: missing` after their scope
+documents were edited. The owner has to reapprove each child charter before the item-done
+gate can be used; until then the owners can still produce code and recorded results, but a
+final item transition stays a human action.
 
 ## Tooling state
 
