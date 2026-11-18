@@ -1,0 +1,8 @@
+{
+  "acceptance": false,
+  "mode": "store",
+  "category": "done",
+  "item": "be-foundation-and-slice-1",
+  "store": "../mytutoros-api/context-rail",
+  "schema": 1
+}

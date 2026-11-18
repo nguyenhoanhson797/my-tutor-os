@@ -1,0 +1,21 @@
+{
+  "id": "01M7QKCRYAP1G5H5SRY2033VG2",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "check.declared",
+  "at": "2026-11-18T15:11:21Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "store-agent-live-be-mcp",
+    "agent-live-be-mcp"
+  ],
+  "data": {
+    "schema": 1,
+    "check": "store-agent-live-be-mcp",
+    "item": "agent-live-be-mcp",
+    "path": "checks/store-agent-live-be-mcp.md",
+    "mode": "store",
+    "acceptance": false
+  },
+  "digest": "3f3a5f877449dfb177c6bb898270dc12070eb5a2e945a5d7bb91f0f8d12eaa4f"
+}

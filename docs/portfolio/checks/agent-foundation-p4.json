@@ -1,0 +1,8 @@
+{
+  "store": "../mytutoros-agent/context-rail",
+  "mode": "store",
+  "schema": 1,
+  "acceptance": false,
+  "category": "done",
+  "item": "agent-foundation-p4"
+}
