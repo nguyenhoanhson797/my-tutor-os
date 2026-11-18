@@ -57,6 +57,9 @@ staging/
 /.ui-audit-plan/
 /.zcode/
 
+# Local runtime data: holds user settings, logs and personas.
+/data/
+
 # Child repositories: the master > BE | FE | Agent layout.
 /mytutoros-api/
 /mytutoros-agent/
