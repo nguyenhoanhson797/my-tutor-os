@@ -12,7 +12,7 @@ public launch, read [`docs/18_ROADMAP_TO_REAL_USERS.md`](docs/18_ROADMAP_TO_REAL
 
 1. Read [`PROJECT_CHARTER.md`](PROJECT_CHARTER.md) for the product thesis, scope, non-goals, and success measures.
 2. Read [`docs/00_MASTER_PLAN.md`](docs/00_MASTER_PLAN.md) for the executive implementation plan.
-3. Review [`docs/12_MYTUTOROS_FORK_ASSESSMENT.md`](docs/12_MYTUTOROS_FORK_ASSESSMENT.md) before changing upstream code.
+3. Review [`docs/12_DEEPTUTOR_FORK_ASSESSMENT.md`](docs/12_DEEPTUTOR_FORK_ASSESSMENT.md) before changing upstream code.
 4. Review [`docs/03_COURSE_AND_LESSON_MODEL.md`](docs/03_COURSE_AND_LESSON_MODEL.md) and [`docs/04_LESSON_BLOCK_SYSTEM.md`](docs/04_LESSON_BLOCK_SYSTEM.md) before building authoring or rendering.
 5. Review [`docs/05_PERSONAL_LEARNING_AGENT.md`](docs/05_PERSONAL_LEARNING_AGENT.md) and [`docs/06_MARKETPLACE_AND_SHARING.md`](docs/06_MARKETPLACE_AND_SHARING.md) before implementing personalization or publishing.
 6. Use the mockups in [`assets/mockups/`](assets/mockups/) as visual direction, not production-ready specs.
@@ -24,6 +24,13 @@ public launch, read [`docs/18_ROADMAP_TO_REAL_USERS.md`](docs/18_ROADMAP_TO_REAL
 |---|---|
 | `PROJECT_CHARTER.md` | Product vision, users, outcomes, product principles |
 | `docs/` | Detailed PRD, UX, architecture, schemas, agent, SaaS, security, roadmap, tests, risks, and backlog |
+| `mytutoros-api/` | BE child repository; own git history and Context Rail store |
+| `mytutoros-agent/` | Agent child repository; own git history and Context Rail store |
+| `mytutoros-web/` | FE child repository; own git history and Context Rail store |
+| `application/` | The monolith, kept deployable until the `monolith-final` cutover |
+| `context-rail/` | Master portfolio store |
+| `context-rail-basic/` | Archived basic store, kept read-only |
+| `deploy/` | Compose stack, deployment scripts and rehearsal evidence |
 | `assets/mockups/` | Generated dashboard, lesson editor, and marketplace reference images |
 | `diagrams/` | Mermaid source diagrams for system, data ownership, and event flow |
 | `schemas/` | Starter JSON Schemas and PostgreSQL conceptual DDL |
@@ -37,7 +44,14 @@ public launch, read [`docs/18_ROADMAP_TO_REAL_USERS.md`](docs/18_ROADMAP_TO_REAL
 
 ## Important scope note
 
-This repository contains the product blueprint, the implementation under `application/`, the deployment stack under `deploy/`, and the Context Rail project store under `context-rail/`. The blueprint is not legal advice. Before distributing a commercial fork, pin the exact upstream commit you actually fork, preserve the upstream license and notices, and audit all dependencies, bundled assets, model-provider terms, and trademarks.
+This repository is the master hub. The product blueprint lives here with the deployment
+stack under `deploy/` and the master portfolio store under `context-rail/`. The BE, Agent
+and FE implementations are separate git repositories nested as `mytutoros-api/`,
+`mytutoros-agent/` and `mytutoros-web/`; the original monolith under `application/` stays
+deployable until the `monolith-final` cutover. The blueprint is not legal advice. Before
+distributing a commercial fork, pin the exact upstream commit you actually fork, preserve
+the upstream license and notices, and audit all dependencies, bundled assets,
+model-provider terms, and trademarks.
 
 ## Suggested first engineering action
 
