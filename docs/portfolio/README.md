@@ -52,8 +52,10 @@ The recorded decision proposal is `docs/superpowers/decisions/2026-11-14-three-r
   with regression tests; the strict non-live suite now passes (`325 passed, 2 deselected`)
   and ruff/format are clean. A fresh separated review is pending.
 - FE: `application/web` history is extracted into `feat/fe-extraction` at `c7eb063`
-  (920 files). The DeepTutor strip and the build checks are the next step. The
-  `monolith-final` tag is an owner-only step.
+  (920 files); the DeepTutor/admin/runtime strip is `4b50dca` (137 files, 18.5k deletions).
+  `npm run check:fast` (252 node tests, 1599 vitest tests) and `npm run build` pass on that
+  commit, and the draft-ops fixtures now live in the child repository. The item is blocked
+  only on the owner-only `monolith-final` tag.
 - Contracts: the BE OpenAPI document from the merge commit is published at
   `docs/portfolio/contracts/be-openapi.json` (SHA-256 in the folder README).
 - Child stores: the three nested solo charters point `project.scope` at the `-scope`

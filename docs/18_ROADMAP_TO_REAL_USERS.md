@@ -288,10 +288,10 @@ Rail note `cto-review-2026-11-09-release-sequence-and-scale-gates`; see §13.
 
 ## 12. Sources
 
-- `application/mytutoros/platform/` — product API and domain modules.
-- `application/platform_migrations/` — schema history through `0023`.
-- `application/tests/platform/` — backend suites.
-- `application/web/` — product web app and tests.
+- `mytutoros-api/` - BE product API, domain modules and backend suites.
+- `mytutoros-agent/` - Agent runtime and its test suite.
+- `mytutoros-web/` - extracted product web app and tests.
+- `application/` - the monolith kept deployable until the `monolith-final` cutover.
 - `deploy/` - Compose stack, scripts, rehearsal evidence.
 - `docs/19_INTEGRATION_ADAPTERS.md` - profiles, adapter matrix, free/scale path.
 - `docs/20_AGENT_ENGINES.md` - tool loop and LangGraph adapter.

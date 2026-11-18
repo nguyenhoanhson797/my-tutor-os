@@ -15,7 +15,7 @@ Paths relative to application/. Only listed owner writes a shared file. Coordina
 | Operations | deeptutor/platform/operations/; tests/platform/operations/; account/admin UI by coordinator assignment | pytest tests/platform/operations |
 | Runtime | scripts/platform/, deploy/platform/, new product requirements/lock; isolated Node22 and services | dependency check, Compose config, backend/frontend startup |
 | Coordinator | deeptutor/platform/{__init__.py,router.py}; web/app/(platform)/layout.tsx; web/proxy.ts/next.config files; root integration/e2e; NEVER raw upstream API registration into product app | integrated model-disabled journeys, migration smoke |
-| Planning | Blueprint design/plan, HANDOFF.md and docs/implementation/PROGRESS.md | factual evidence matching |
+| Planning | Blueprint design/plan and docs/implementation/PROGRESS.md | factual evidence matching |
 
 ## Bounded subsystem briefs
 
