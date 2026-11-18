@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "pack": "basic",
+  "goal": {
+    "title": "Ship the MyTutorOS BE API",
+    "body": "One product backend owns identity, tenancy, courses, learning records and the internal routes the Agent calls."
+  },
+  "vision": {
+    "title": "One product backend at parity",
+    "body": "Every product table, rule and permission lives in the BE API; the Agent and the browser reach it only through declared contracts."
+  },
+  "scope": [
+    {
+      "title": "BE foundation and Slice 1",
+      "body": "Land the foundation plus courses and learning slice on main, with the published OpenAPI document as the FE contract.",
+      "priority": "must"
+    },
+    {
+      "title": "BE parity for the P3 domains",
+      "body": "Bring sharing, planner, memory, catalog, search, assets, portability, moderation, admin and jobs to parity.",
+      "priority": "must"
+    },
+    {
+      "title": "BE Agent integration surface",
+      "body": "Expose the internal routes and MCP tools the Agent needs for tokens, delegations, limits and export/delete.",
+      "priority": "must"
+    }
+  ],
+  "wont": [
+    {
+      "title": "Agent runtime in the BE",
+      "reason": "The Agent is a separate deployable with its own database and lifecycle."
+    },
+    {
+      "title": "Serve the browser app",
+      "reason": "The FE is its own deployable and consumes the BE contracts."
+    }
+  ],
+  "charter": {
+    "schema": 1,
+    "project": {
+      "goal": "ship-the-mytutoros-be-api",
+      "vision": "one-product-backend-at-parity",
+      "scope": [
+        "be-foundation-and-slice-1",
+        "be-parity-for-the-p3-domains",
+        "be-agent-integration-surface"
+      ],
+      "wont": [
+        "wont"
+      ]
+    },
+    "default_branch": "main",
+    "remote": "origin",
+    "allow_push": false
+  }
+}

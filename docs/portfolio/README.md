@@ -51,14 +51,25 @@ Agent surface and Agent P5 in `planned`.
 - FE: placeholder repository `bd9bf05` and store exist; extraction has not started.
 - Contracts: BE/Agent/FE contracts are drafted; the Agent SSE reconciliation proposal is
   pending owner approval.
-- Child stores: the BE, Agent and FE stores are scaffolded and empty. Their first child
-  items and the per-slice `store` Checks are the next write.
+- Child stores: BE, Agent and FE each have a solo charter and their three or four child
+  items. The master store declares ten `store` Checks, one per slice. The first task in
+  each child store is `doing`.
 
-## Known local Context Rail issue
+## Child charters
 
-`rail gate` currently fails in the local 4.0.0 working tree with
-`'types.SimpleNamespace' object has no attribute 'policy'`: `doctor/checks.py` builds a
-read-only context without `policy`, while `store/approval.py` reads it in
-`_eligible_records()`. A read-only diagnostic with that context patched reports 0 errors
-and 0 warnings for this store, so the failure is in the engine, not in the portfolio
-records. `rail read status`, `rail next` and `rail overview` work.
+The master stays a full, human-approved portfolio. The three child stores are `mode: solo`
+through `rail init --solo --draft-file`, so the owner is the approval and the child picture
+can move without a second ceremony. Checks, review and the item-done gate still apply.
+
+The draft pictures live in `docs/portfolio/child-charters/`. One naming rule matters: a
+scope entry and a delivery item with the same title would take the same slug, and every
+item command then refuses the slug as ambiguous. The child items already existed when the
+picture was written, so the scope notes carry a `-scope` suffix (`project/…-scope.md`) and
+the charter's `protected_files` names those paths. The item slugs stay as the master
+`store` Checks expect them. Write the picture before the items in a fresh store and the
+engine suffixes the later document instead.
+
+## Tooling state
+
+Context Rail 4.1.1 is installed; `rail ops upgrade --dry-run` reports nothing pending and
+`rail gate` passes with no errors or warnings. `data/` is untracked local runtime state.
