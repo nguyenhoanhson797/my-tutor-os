@@ -40,20 +40,19 @@ The recorded decision proposal is `docs/superpowers/decisions/2026-11-14-three-r
 
 ## Current state
 
-The master store now holds the three components, ten slices, four contract notes, the quota
-risk, the SSE owner question, the transition decision and the cutover release. `rail next`
-returns five slices: the BE and Agent foundations in `integrating`, plus BE parity, the BE
-Agent surface and Agent P5 in `planned`.
-
-- BE: Slice 1 candidate `01637a0` (499 tests, two reviews approved) is built; not merged.
-- Agent: P4 candidate `d5b54a2` (323 tests, BE E2E, Docker smoke) is built; separate-model
-  review pending; not merged.
-- FE: placeholder repository `bd9bf05` and store exist; extraction has not started.
-- Contracts: BE/Agent/FE contracts are drafted; the Agent SSE reconciliation proposal is
-  pending owner approval.
-- Child stores: BE, Agent and FE each have a solo charter and their three or four child
-  items. The master store declares ten `store` Checks, one per slice. The first task in
-  each child store is `doing`.
+- BE: Slice 1 candidate `01637a0` is merged into `main` at `8261bc3`; 499 tests, the guarded
+  migration, ruff, format and OpenAPI export pass on the merge commit. The child item is
+  `doing` until the owner records the separated-review verdict that solo mode requires.
+- Agent: P4 candidate `d5b54a2` was rejected by a separated review for a recreated
+  deterministic-thread fencing path and an erasure retry gap. Both are fixed in `196b09d`
+  with regression tests; the full-suite re-run is pending before the next review.
+- FE: `application/web` history is extracted into `feat/fe-extraction` at `c7eb063`
+  (920 files). The DeepTutor strip and the build checks are the next step. The
+  `monolith-final` tag is an owner-only step.
+- Contracts: the BE OpenAPI document from the merge commit is published at
+  `docs/portfolio/contracts/be-openapi.json` (SHA-256 in the folder README).
+- Child stores: the three solo charters now point `project.scope` at the `-scope`
+  documents, so a delivery item no longer inherits the scope-done gate.
 
 ## Child charters
 
@@ -65,9 +64,14 @@ The draft pictures live in `docs/portfolio/child-charters/`. One naming rule mat
 scope entry and a delivery item with the same title would take the same slug, and every
 item command then refuses the slug as ambiguous. The child items already existed when the
 picture was written, so the scope notes carry a `-scope` suffix (`project/…-scope.md`) and
-the charter's `protected_files` names those paths. The item slugs stay as the master
-`store` Checks expect them. Write the picture before the items in a fresh store and the
-engine suffixes the later document instead.
+the charter's `project.scope` and `protected_files` name those paths. The item slugs stay
+as the master `store` Checks expect them. Write the picture before the items in a fresh
+store and the engine suffixes the later document instead.
+
+Solo mode also exposes one engine gap: the `cto` profile cannot record a `review`, and the
+`reviewer` profile is not a lead, so a separated review can only be recorded by
+`--actor human`. A report is filed on the BE item; the owner records the verdict after
+reading the reviewer's note.
 
 ## Tooling state
 
