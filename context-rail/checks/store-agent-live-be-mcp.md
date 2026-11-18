@@ -4,7 +4,7 @@ preset: check
 schema: 1
 mode: store
 acceptance: false
-store: ../mytutoros-agent/context-rail
+store: mytutoros-agent/context-rail
 item: agent-live-be-mcp
 category: done
 verifies:

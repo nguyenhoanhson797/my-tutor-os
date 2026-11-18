@@ -1,5 +1,5 @@
 {
-  "store": "../mytutoros-agent/context-rail",
+  "store": "mytutoros-agent/context-rail",
   "mode": "store",
   "schema": 1,
   "acceptance": false,

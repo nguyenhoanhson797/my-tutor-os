@@ -56,3 +56,8 @@ staging/
 /.ui-audit-redesign/
 /.ui-audit-plan/
 /.zcode/
+
+# Child repositories: the master > BE | FE | Agent layout.
+/mytutoros-api/
+/mytutoros-agent/
+/mytutoros-web/

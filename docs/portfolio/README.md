@@ -5,13 +5,17 @@ The master project is the hub repository. Its `context-rail/` store uses the bui
 
 | Component | Repository | Child store | Master slug |
 |---|---|---|---|
-| BE — `mytutoros-api` | `C:\Users\LENOVO\Desktop\mytutoros-api` | `../mytutoros-api/context-rail` | `be-api-2` |
-| Agent — `mytutoros-agent` | `C:\Users\LENOVO\Desktop\mytutoros-agent` | `../mytutoros-agent/context-rail` | `agent-runtime-2` |
-| FE — `mytutoros-web` | `C:\Users\LENOVO\Desktop\mytutoros-web` | `../mytutoros-web/context-rail` | `fe-web-2` |
+| BE — `mytutoros-api` | `C:\Users\LENOVO\Desktop\my-tutor-os\mytutoros-api` | `mytutoros-api/context-rail` | `be-api-2` |
+| Agent — `mytutoros-agent` | `C:\Users\LENOVO\Desktop\my-tutor-os\mytutoros-agent` | `mytutoros-agent/context-rail` | `agent-runtime-2` |
+| FE — `mytutoros-web` | `C:\Users\LENOVO\Desktop\my-tutor-os\mytutoros-web` | `mytutoros-web/context-rail` | `fe-web-2` |
 
 The `-2` suffix is automatic: the picture already uses `be-api`, `agent-runtime` and
 `fe-web` as scope slugs, so the component documents take the next free slug. The titles
 are unchanged.
+
+The three child repositories are nested under the hub (`master > BE | FE | Agent`). They
+remain separate git repositories with their own child stores; the hub ignores their
+working trees and coordinates them through the `store` Checks above.
 
 The old `basic` store was preserved at `context-rail-basic/` because it contains four
 `milestone` documents the portfolio pack does not declare. Read it explicitly:
@@ -45,13 +49,14 @@ The recorded decision proposal is `docs/superpowers/decisions/2026-11-14-three-r
   `doing` until the owner records the separated-review verdict that solo mode requires.
 - Agent: P4 candidate `d5b54a2` was rejected by a separated review for a recreated
   deterministic-thread fencing path and an erasure retry gap. Both are fixed in `196b09d`
-  with regression tests; the full-suite re-run is pending before the next review.
+  with regression tests; the strict non-live suite now passes (`325 passed, 2 deselected`)
+  and ruff/format are clean. A fresh separated review is pending.
 - FE: `application/web` history is extracted into `feat/fe-extraction` at `c7eb063`
   (920 files). The DeepTutor strip and the build checks are the next step. The
   `monolith-final` tag is an owner-only step.
 - Contracts: the BE OpenAPI document from the merge commit is published at
   `docs/portfolio/contracts/be-openapi.json` (SHA-256 in the folder README).
-- Child stores: the three solo charters now point `project.scope` at the `-scope`
+- Child stores: the three nested solo charters point `project.scope` at the `-scope`
   documents, so a delivery item no longer inherits the scope-done gate.
 
 ## Child charters

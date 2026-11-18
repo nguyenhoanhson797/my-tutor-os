@@ -2,9 +2,10 @@
 
 ## Store
 
-- Child store: `../mytutoros-web/context-rail`
-- Repository: `C:\Users\LENOVO\Desktop\mytutoros-web` (placeholder, commit `bd9bf05`)
-- Source to extract: `my-tutor-os/application/web`
+- Child store: `mytutoros-web/context-rail`
+- Repository: `C:\Users\LENOVO\Desktop\my-tutor-os\mytutoros-web`
+- Branch in flight: `feat/fe-extraction` (`c7eb063`, scope correction `2ad4dec`)
+- Source: `my-tutor-os/application/web` (history preserved with `git subtree split`)
 
 ## Contracts and Boundaries
 
@@ -19,7 +20,8 @@
 
 ## Current State
 
-- The extraction has not started. The source still lives in `application/web` with the
-  DeepTutor screens and the old cookie/CSRF proxy contract.
-- The placeholder repository exists so the portfolio can register the component and its
-  store before P6 begins.
+- The web history is extracted into the nested child repository (920 tracked files).
+- The DeepTutor strip, monolith build decoupling and the first `check:fast`/`build` run are
+  the next step.
+- The cookie/CSRF contract remains until `fe-contract-client` replaces it; that item owns
+  the bearer/`sessionStorage`, Problem Details and SSE client work.

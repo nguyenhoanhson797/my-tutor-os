@@ -7,14 +7,14 @@ tags:
 - component
 created: '2026-11-17T05:15:01Z'
 updated: '2026-11-17T05:15:01Z'
-store: ../mytutoros-agent/context-rail
+store: mytutoros-agent/context-rail
 ---
 # Agent runtime
 
 ## Store
 
-- Child store: `../mytutoros-agent/context-rail`
-- Repository: `C:\Users\LENOVO\Desktop\mytutoros-agent`
+- Child store: `mytutoros-agent/context-rail`
+- Repository: `C:\Users\LENOVO\Desktop\my-tutor-os\mytutoros-agent`
 - Branch in flight: `feat/agent-foundation`
 
 ## Contracts and Boundaries
@@ -31,7 +31,10 @@ store: ../mytutoros-agent/context-rail
 
 ## Current State
 
-- P4 foundation is built and locally verified (`d5b54a2`): 323 tests, live BE-to-Agent
-  HTTP E2E, Docker production smoke, fenced checkpointer, GDPR export/delete.
-- A separate-model final review of `d5b54a2` is still pending; the branch is not merged.
+- P4 foundation is built (`d5b54a2`). The first separated review rejected it for a
+  recreated-thread fencing path and an erasure retry gap; both are fixed in `196b09d`
+  with regression tests.
+- The strict non-live suite passes on `feat/agent-foundation` (`325 passed, 2 deselected`)
+  and ruff/format are clean. The fix commit still needs a fresh separated review and a
+  local merge; the branch is not pushed.
 - P5 parity and security, live BE `/mcp` (not the fake), and the live LLM smoke remain.
