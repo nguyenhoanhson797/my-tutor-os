@@ -1,0 +1,20 @@
+{
+  "id": "01M7KYWXMCF1F1D91TXEQH6078",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "status.changed",
+  "at": "2026-11-17T05:15:27Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "fe-three-service-e2e"
+  ],
+  "data": {
+    "from": "intake",
+    "to": "planned",
+    "from_category": "not_started",
+    "to_category": "not_started",
+    "resolution": null,
+    "workflow": "slice"
+  },
+  "digest": "93dcf030fec3a47bcff593b11b17f5e421000d716373cebcf8a80db071185640"
+}

@@ -1,0 +1,31 @@
+{
+  "id": "01M7KYWNXY11FF7Q0ABV3CSFVA",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "action.executed",
+  "at": "2026-11-17T05:15:19Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "agent-live-be-mcp"
+  ],
+  "data": {
+    "schema": 1,
+    "action": "plan-slice",
+    "version": 1,
+    "tool": "move",
+    "args": {
+      "slug": "agent-live-be-mcp",
+      "status": "planned",
+      "expect": "014b6d58268ec6fa",
+      "key": "action-bf8a5f634246b8499eb0812139"
+    },
+    "result": {
+      "slug": "agent-live-be-mcp",
+      "path": "items/slice/agent-live-be-mcp.md",
+      "etag": "8230bedc6ab4d1dd",
+      "record": "01M7KYWNWB14PZGCBTF5GDRZQ6",
+      "status": "planned"
+    }
+  },
+  "digest": "b15ef4d6be4ee95b0841230636a4bd4517ba46aa37c601403de6c64945cc8311"
+}

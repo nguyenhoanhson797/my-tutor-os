@@ -1,0 +1,28 @@
+{
+  "id": "01M7JQ0B08X2FCMWZ38GK5E752",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "skill.changed",
+  "at": "2026-11-16T17:38:16Z",
+  "actor": "human",
+  "about": [
+    "rail-coordinate"
+  ],
+  "data": {
+    "schema": 1,
+    "target_class": "skill",
+    "target": "workspace/cto/skills/rail-coordinate.md",
+    "before": 1,
+    "after": 2,
+    "before_etag": "5696fac1fcc99430",
+    "after_etag": "25d4ad399d10ed59",
+    "before_text": "---\nschema: 1\nversion: 1\nname: rail-coordinate\ndescription: Run the CTO loop on the rail - read the queue, plan Items, hand off work, judge candidates, and leave human-only decisions to people.\nprimitive: note\npreset: skill\ntitle: Coordinate the rail\ntags: []\n---\n### Coordinate the rail\n\nRead the state before you act. Each step below uses a rail command, not a launcher.\n\n1. Read the project with `rail overview`, then the executable queue with `rail next`.\n2. If the focus is ambiguous, choose a container on purpose: `rail next --into <container>`, or `rail next --all` for every one. Neither escape skips a gate or a claim.\n3. Plan work as Items. Each Item states its acceptance and the Checks that prove it.\n4. Hand an Item to a worker with `rail loop brief <item> --role implementer`. The worker records its commit with `rail loop candidate <item> --commit <sha>`. The rail does not run agents.\n5. Judge the candidate by its passing Checks, then by a separate reviewer: `rail loop brief <item> --role reviewer` and `rail loop review`. The reviewer is never the implementer.\n6. Move the Item with `rail change move <slug> <status> --expect <etag>`, or run a declared pack action with `rail do <action>`.\n7. Read `rail read digest` for waits, stuck Items and reversible decisions.\n\nPeople decide these, and you ask for them: approve charters and packs, pass gates, change budgets, and edit acceptance Checks.\n",
+    "after_text": "---\nprimitive: note\npreset: skill\ntitle: Coordinate the rail\ntags: []\nschema: 1\nversion: 2\nname: rail-coordinate\ndescription: Run the CTO loop on the rail - read the queue, plan Items, hand off work,\n  read Markdown result records, judge candidates, and leave human-only decisions to\n  people.\nupdated: '2026-11-16T17:38:16Z'\n---\n### Coordinate the rail\n\nRead the state before you act. Each step below uses a rail command, not a launcher.\n\n1. Read the project with `rail overview`, then the executable queue with `rail next`.\n2. If the focus is ambiguous, choose a container on purpose: `rail next --into <container>`, or `rail next --all` for every one. Neither escape skips a gate or a claim.\n3. Plan one registered Item per assignment (individual shell reads are not separate assignments; the rail never claims to detect unregistered agent work). State each Item's acceptance and declared Checks.\n4. Hand an Item to a worker with `rail loop brief <item> --role implementer`. The rail does not run agents. For research, discovery, design or other commitless work, the worker records `rail loop result <item> --body-file <md>` in the compiled shape without fabricating a commit. For code work, the worker commits, records `rail loop candidate <item> --commit <sha>`, and then records `rail loop result <item> --body-file <md> --commit <sha>`.\n5. Read the exact producer Markdown result record (not a chat-only summary), run declared Checks with `rail check run <item>`, then hand off to a separate reviewer: `rail loop brief <item> --role reviewer` and `rail loop review <item> --verdict approve|reject --notes-file <md>`. The reviewer is never the implementer.\n6. Move the Item with `rail change move <slug> <status> --expect <etag>`, or run a declared pack action with `rail do <action>`.\n7. File `rail loop report <item> --report-file <json>` only as the diagnostic channel for rail or environment issues, and read `rail read digest` for waits, stuck Items and reversible decisions.\n\nPeople decide these, and you ask for them: approve charters, packs and result adoptions (`rail --actor human ops upgrade` + `approve`), pass gates, change budgets, and edit acceptance Checks.\n",
+    "before_digest": "5696fac1fcc9943042b5421580f4f0b7805f4f176d3c8e3fa52be22f70c01f7c",
+    "after_digest": "25d4ad399d10ed5900dab0ee5d3e5578ecfbe7fec3f641a94a12d04214ca8bef",
+    "reason": "upgrade shipped guidance",
+    "reports": [],
+    "restored_from_version": null
+  },
+  "digest": "327640ee3e41c9377ce82613d4fe3675dfabc46aeb8b482a253250e6d1ee67e7"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "01M7KYW3EYJ75ZX7SMEY1BW23H",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "status.changed",
+  "at": "2026-11-17T05:15:00Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "be-api-2"
+  ],
+  "data": {
+    "from": "proposed",
+    "to": "running",
+    "from_category": "not_started",
+    "to_category": "active",
+    "resolution": null,
+    "workflow": "component"
+  },
+  "digest": "8d16cd2859756d08491a42990fdeda6ae570ac62f1dbd5af66004adbd8213c01"
+}

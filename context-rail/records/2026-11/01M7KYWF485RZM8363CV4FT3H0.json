@@ -1,0 +1,15 @@
+{
+  "id": "01M7KYWF485RZM8363CV4FT3H0",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-17T05:15:12Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "be-parity-for-the-p3-domains"
+  ],
+  "data": {
+    "path": "items/slice/be-parity-for-the-p3-domains.md"
+  },
+  "digest": "0e19e76941d87fbd2ed3f8413feef3ba4832c0a7354f413d93d756a1a172c325"
+}

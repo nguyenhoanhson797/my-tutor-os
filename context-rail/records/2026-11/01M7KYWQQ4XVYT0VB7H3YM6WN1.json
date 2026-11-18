@@ -1,0 +1,31 @@
+{
+  "id": "01M7KYWQQ4XVYT0VB7H3YM6WN1",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "action.executed",
+  "at": "2026-11-17T05:15:21Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "fe-extraction-and-strip"
+  ],
+  "data": {
+    "schema": 1,
+    "action": "plan-slice",
+    "version": 1,
+    "tool": "move",
+    "args": {
+      "slug": "fe-extraction-and-strip",
+      "status": "planned",
+      "expect": "60b0366f4a10003b",
+      "key": "action-310f8867ae22b6e62a76ef845d"
+    },
+    "result": {
+      "slug": "fe-extraction-and-strip",
+      "path": "items/slice/fe-extraction-and-strip.md",
+      "etag": "c9d8db66834fda66",
+      "record": "01M7KYWQNDF4DMS4Q3PDV09JGP",
+      "status": "planned"
+    }
+  },
+  "digest": "bcc3d8d27989ab91c53a05aa3a9270c47b2dfe43b8c15d186bc290d81af4f1cd"
+}

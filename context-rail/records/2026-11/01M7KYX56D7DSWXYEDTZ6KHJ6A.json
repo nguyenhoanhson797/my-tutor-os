@@ -1,0 +1,17 @@
+{
+  "id": "01M7KYX56D7DSWXYEDTZ6KHJ6A",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-17T05:15:34Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "fe-agent-ui"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "fe-contract-client",
+    "removed": false
+  },
+  "digest": "ea7aed2aa000a8a439a8f0fd45269333a4f9913481ac9b520c5993d7c5dbb486"
+}

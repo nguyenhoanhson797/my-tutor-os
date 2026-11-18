@@ -1,0 +1,15 @@
+{
+  "id": "01M7KYX0Q7ZXN6JFPWQ7TJWGTY",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-17T05:15:30Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "contract-mcp-tool-list"
+  ],
+  "data": {
+    "path": "notes/contract/contract-mcp-tool-list.md"
+  },
+  "digest": "7370d60b16f406527fb5969ed8882091e5285b64bb96d6dd5ce5dad900a93200"
+}

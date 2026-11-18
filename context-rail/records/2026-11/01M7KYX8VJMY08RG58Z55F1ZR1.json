@@ -1,0 +1,15 @@
+{
+  "id": "01M7KYX8VJMY08RG58Z55F1ZR1",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-17T05:15:38Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "project-1-three-repo-cutover"
+  ],
+  "data": {
+    "path": "items/release/project-1-three-repo-cutover.md"
+  },
+  "digest": "51bb2acd0c3a2b6472dd728856c1d7f2c94cd96ca159794a66b5040d98cd1bd5"
+}

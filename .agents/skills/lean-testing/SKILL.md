@@ -1,31 +1,25 @@
 ---
 name: lean-testing
-description: Use the smallest sufficient check; zero new tests is valid; admit permanent
-  tests only for a named recurring failure.
+description: Pick the smallest check that proves a change, and add a permanent test
+  only when it guards a named failure.
 ---
 <!-- CONTEXT-RAIL-START -->
-<!-- digest: sha256:60955f30831d1b80fde394181c5f8eb5dcad93931b13ad4f74da48bcdefc6c4e -->
-# Lean testing
+<!-- digest: sha256:e2194eaa2b668aebca4de2cee1e2dd6dd86829b0ae36a2167fcbe220cf0569d0 -->
+### Lean testing
 
-Use the smallest sufficient evidence for the concrete risk. **Zero new tests is valid and often preferable.** Test volume is not proof of progress.
+Choose the smallest check that proves the change. The goal is evidence, not a larger test suite. A change can be complete with zero new tests.
 
-## Select evidence before generating tests
+Before you write anything, look for what already proves the behavior:
 
-- Identify the changed behavior and a meaningful failure.
-- Reuse existing checks unchanged when they are sufficient.
-- For behavioral uncertainty, run the real product entry point and inspect the outcome, including relevant persistence. A temporary command, browser interaction or diagnostic probe is evidence; it does not have to become a permanent suite.
-- A live pass does not replace targeted protection for money, authorization, concurrency, protocol or other critical faults.
+- Run the declared Checks for the Item with `rail check run <item>`. A declared Check is the proof the Item asks for.
+- Read the existing tests near the code you changed. If one already fails on the broken behavior and passes on the fixed one, reuse it.
+- Use the shared fixtures and helpers the project already has. Do not write a local variant.
 
-## Admit a permanent test only when justified
+Add a permanent test only when both hold: it guards a named failure (say which behavior breaks without it), and it asserts a property the outside world requires, such as a refusal code, a file format or a budget. A test that only restates the implementation does not qualify.
 
-Add a test only when an existing check inadequately exposes a meaningful failure and repeated automated detection justifies its execution and maintenance cost. State the failure and the reason in one sentence in the task or change description.
+When a new test is warranted, write it first, run it alone and watch it fail for the right reason: the feature is absent, not a typo or a bad import. Then write the smallest code that makes it pass.
 
-- Prefer existing cases, fixtures and commands.
-- Do not mirror the implementation, copy expected-value tables, add broad snapshots or create speculative test families.
-- Keep exact contract values: serialization, security allowlists, financial outputs.
-- No test-count, coverage or test-to-product line-ratio targets, and no deletion quotas.
+Every new refusal (an error the engine returns) gets a negative test. Never add a test only to raise a count.
 
-## No test-first policy
-
-There is no separate test-first policy in this project. Lean testing is the only test policy. If a permanent test is admitted, protect the named failure; observing it fail first is a useful technique, never a requirement. Required project checks still run; never weaken a safeguard or alter correct product behavior to make a check pass.
+In the report, name the check that proved the change, and the test you added if any. If no check proves the change, say so instead of claiming success.
 <!-- CONTEXT-RAIL-END -->

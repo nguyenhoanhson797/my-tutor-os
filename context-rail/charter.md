@@ -3,38 +3,29 @@ primitive: policy
 preset: charter
 title: Charter
 tags: []
-created: '2026-11-09T06:29:03Z'
-updated: '2026-11-11T12:53:09Z'
+created: '2026-11-16T18:04:33Z'
+updated: '2026-11-16T18:04:33Z'
 schema: 1
 project:
-  goal: ship-the-mytutoros-course-native-learning-mvp
-  vision: structured-courses-first-personal-agent-second
+  goal: ship-the-mytutoros-three-repo-portfolio
+  vision: three-deployables-one-learning-product
   scope:
-  - fork-baseline-and-audit
-  - course-and-release-domain
-  - lesson-authoring-and-rendering
-  - learning-records-and-assessment
-  - tenant-safe-cloud-foundation
-  - private-sharing-and-portability
-  - personal-learning-loop
-  - hosted-operations
-  - creator-and-marketplace-ecosystem
+  - be-api
+  - agent-runtime
+  - fe-web
+  - contracts-and-cutover
   wont:
   - wont
 protected_files:
 - rail.yaml
 - charter.md
-- project/ship-the-mytutoros-course-native-learning-mvp.md
-- project/structured-courses-first-personal-agent-second.md
+- project/ship-the-mytutoros-three-repo-portfolio.md
+- project/three-deployables-one-learning-product.md
 - project/wont.md
-- project/fork-baseline-and-audit.md
-- project/course-and-release-domain.md
-- project/lesson-authoring-and-rendering.md
-- project/learning-records-and-assessment.md
-- project/tenant-safe-cloud-foundation.md
-- project/private-sharing-and-portability.md
-- project/personal-learning-loop.md
-- project/hosted-operations.md
+- project/be-api.md
+- project/agent-runtime.md
+- project/fe-web.md
+- project/contracts-and-cutover.md
 gates:
   item_done:
     require_checks: true

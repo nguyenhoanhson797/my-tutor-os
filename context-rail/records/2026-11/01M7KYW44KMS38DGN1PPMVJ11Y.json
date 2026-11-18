@@ -1,0 +1,15 @@
+{
+  "id": "01M7KYW44KMS38DGN1PPMVJ11Y",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-17T05:15:01Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "agent-runtime-2"
+  ],
+  "data": {
+    "path": "items/component/agent-runtime-2.md"
+  },
+  "digest": "51175c9cfad167a9951f97c993c78dcd3d80e8ca48111e50f85e2cbe6b17a2d9"
+}

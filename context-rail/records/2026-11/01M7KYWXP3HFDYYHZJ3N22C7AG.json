@@ -1,0 +1,31 @@
+{
+  "id": "01M7KYWXP3HFDYYHZJ3N22C7AG",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "action.executed",
+  "at": "2026-11-17T05:15:27Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "fe-three-service-e2e"
+  ],
+  "data": {
+    "schema": 1,
+    "action": "plan-slice",
+    "version": 1,
+    "tool": "move",
+    "args": {
+      "slug": "fe-three-service-e2e",
+      "status": "planned",
+      "expect": "b7c4d98aff064619",
+      "key": "action-ff90d52626dc666ed5b96814a1"
+    },
+    "result": {
+      "slug": "fe-three-service-e2e",
+      "path": "items/slice/fe-three-service-e2e.md",
+      "etag": "08b796ec6b00a8c3",
+      "record": "01M7KYWXMCF1F1D91TXEQH6078",
+      "status": "planned"
+    }
+  },
+  "digest": "c2fc13bcef80b32ff91f630bd8d8bb7629e07125277a924b5903e13d2edf710f"
+}

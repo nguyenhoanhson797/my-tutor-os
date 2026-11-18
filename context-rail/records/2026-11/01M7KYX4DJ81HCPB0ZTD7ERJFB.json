@@ -1,0 +1,17 @@
+{
+  "id": "01M7KYX4DJ81HCPB0ZTD7ERJFB",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-17T05:15:34Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "fe-contract-client"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "fe-extraction-and-strip",
+    "removed": false
+  },
+  "digest": "ff2108658f12c43d45a154e33a2581e69819673a8d670d7e852bb3c71554a295"
+}

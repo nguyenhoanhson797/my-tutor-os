@@ -1,0 +1,15 @@
+{
+  "id": "01M7KYWGZVC8B850B7P02YDPB9",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-17T05:15:14Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "be-agent-integration-surface"
+  ],
+  "data": {
+    "path": "items/slice/be-agent-integration-surface.md"
+  },
+  "digest": "8339f8987d62f5324d34524721a125f4a07c9080ef0d7588489c941648105c4b"
+}

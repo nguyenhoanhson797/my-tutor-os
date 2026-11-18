@@ -1,0 +1,31 @@
+{
+  "id": "01M7KYWJ4R17CFTPZRP7NNZQW4",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "action.executed",
+  "at": "2026-11-17T05:15:15Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "be-agent-integration-surface"
+  ],
+  "data": {
+    "schema": 1,
+    "action": "plan-slice",
+    "version": 1,
+    "tool": "move",
+    "args": {
+      "slug": "be-agent-integration-surface",
+      "status": "planned",
+      "expect": "9bd79875dc9bd805",
+      "key": "action-062f371afc526e6ee9c10a67a5"
+    },
+    "result": {
+      "slug": "be-agent-integration-surface",
+      "path": "items/slice/be-agent-integration-surface.md",
+      "etag": "1b38140af3f0ec49",
+      "record": "01M7KYWJ32941F1WCFGT5D4M8E",
+      "status": "planned"
+    }
+  },
+  "digest": "48502ec5c67d377ffe639e1ed3be60a42ba164e6b61799539a76e6a2d4f36b97"
+}

@@ -1,0 +1,31 @@
+{
+  "id": "01M7KYW7KZMEFAX4XTBS2VNB16",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "action.executed",
+  "at": "2026-11-17T05:15:04Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "be-foundation-and-slice-1"
+  ],
+  "data": {
+    "schema": 1,
+    "action": "plan-slice",
+    "version": 1,
+    "tool": "move",
+    "args": {
+      "slug": "be-foundation-and-slice-1",
+      "status": "planned",
+      "expect": "3e3aad00837fdb91",
+      "key": "action-74059861b6cdec6e7e6700283c"
+    },
+    "result": {
+      "slug": "be-foundation-and-slice-1",
+      "path": "items/slice/be-foundation-and-slice-1.md",
+      "etag": "0dfb81d4ae489794",
+      "record": "01M7KYW7JQY3ETEV8Y81A9T10A",
+      "status": "planned"
+    }
+  },
+  "digest": "b2e616e95510a757bc1ecaba9f3018efaf9d714e754370f67f52f86185fa3c3a"
+}

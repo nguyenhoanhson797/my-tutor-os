@@ -1,0 +1,21 @@
+{
+  "id": "01M7KG05979YYFY44485TBYP8F",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "results.adopted",
+  "at": "2026-11-17T00:55:04Z",
+  "actor": "human",
+  "about": [],
+  "data": {
+    "schema": 1,
+    "pack": "portfolio",
+    "workflows": [
+      "component",
+      "default",
+      "release",
+      "slice"
+    ],
+    "historical_done": []
+  },
+  "digest": "5f5eef229067d7ade0ef3f92af7cfeba67535784d93072b3da1c8ffd6d484bb3"
+}

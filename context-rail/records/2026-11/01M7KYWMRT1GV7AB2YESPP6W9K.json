@@ -1,0 +1,15 @@
+{
+  "id": "01M7KYWMRT1GV7AB2YESPP6W9K",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-17T05:15:18Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "agent-live-be-mcp"
+  ],
+  "data": {
+    "path": "items/slice/agent-live-be-mcp.md"
+  },
+  "digest": "d80cad289e35f83758c2506c9cd4ef83c0ec7a88f33ec05d887c4311738bbb8a"
+}

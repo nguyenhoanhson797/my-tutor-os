@@ -1,0 +1,15 @@
+{
+  "id": "01M7KYX1GB66AT1S671MT7MHS5",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-17T05:15:31Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "quota-truth-and-global-breaker-risk"
+  ],
+  "data": {
+    "path": "items/risk/quota-truth-and-global-breaker-risk.md"
+  },
+  "digest": "71ffa2baee9d1f1366b1a5f21fbf85781f1ade85bb3a1de5b3bc49a1185f9d20"
+}

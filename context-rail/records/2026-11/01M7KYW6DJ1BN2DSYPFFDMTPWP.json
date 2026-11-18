@@ -1,0 +1,31 @@
+{
+  "id": "01M7KYW6DJ1BN2DSYPFFDMTPWP",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "action.executed",
+  "at": "2026-11-17T05:15:03Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "fe-web-2"
+  ],
+  "data": {
+    "schema": 1,
+    "action": "start-component",
+    "version": 1,
+    "tool": "move",
+    "args": {
+      "slug": "fe-web-2",
+      "status": "running",
+      "expect": "0a930e0311ba23ee",
+      "key": "action-f0bfa6c9b007d4fa36064b7735"
+    },
+    "result": {
+      "slug": "fe-web-2",
+      "path": "items/component/fe-web-2.md",
+      "etag": "f2e0ec79b8e7c6fe",
+      "record": "01M7KYW6BVNY55621KVBMRD09V",
+      "status": "running"
+    }
+  },
+  "digest": "f2914206aafc10a9ba89ec1f27876a8021770152c365ec0506b7e1610134b13c"
+}
