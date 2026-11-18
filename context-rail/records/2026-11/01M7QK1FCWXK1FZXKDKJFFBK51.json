@@ -1,0 +1,47 @@
+{
+  "id": "01M7QK1FCWXK1FZXKDKJFFBK51",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "adapters.synced",
+  "at": "2026-11-18T15:05:11Z",
+  "actor": "human",
+  "about": [],
+  "data": {
+    "schema": 1,
+    "paths": [
+      ".agents/skills/portfolio-lead/SKILL.md",
+      ".agents/skills/rail-coordinate/SKILL.md",
+      ".agents/skills/rail-recover/SKILL.md",
+      ".agents/skills/rail-triage/SKILL.md",
+      ".agents/skills/lean-testing/SKILL.md",
+      ".agents/skills/review-checklist/SKILL.md",
+      ".agents/skills/portfolio-report/SKILL.md",
+      "AGENTS.md"
+    ],
+    "payload_digests": {
+      ".agents/skills/portfolio-lead/SKILL.md": "220388d8e424ea12281558a13a8566a79fab30fe3e3a01854ae9b41b3fbf0472",
+      ".agents/skills/rail-coordinate/SKILL.md": "6284a06b137b3b62deb6301ca81276761509dcb75125ca68f9b142b4344381a2",
+      ".agents/skills/rail-recover/SKILL.md": "540c0006f1c4c0d6ac0a097585e0c23b0c505cc9ea446c62ffac2d77a6714213",
+      ".agents/skills/rail-triage/SKILL.md": "b32cb6c4ae0b5350daffe0d133783e9fc18ac885d762127f458d94e375031834",
+      ".agents/skills/lean-testing/SKILL.md": "e2194eaa2b668aebca4de2cee1e2dd6dd86829b0ae36a2167fcbe220cf0569d0",
+      ".agents/skills/review-checklist/SKILL.md": "ac40a208f775c6d6ed71bd0c47dd75577ef93a208e0a72fd01568537bfb69c4b",
+      ".agents/skills/portfolio-report/SKILL.md": "aa2c35453e062210605adbecbf4d9e0c03e200c1c7062e8069012f329f35a4d1",
+      "AGENTS.md": "7d9854394a8f33e90edb8f694677b1a778a410b1d6d6aed4533d99d107bcdee8"
+    },
+    "source_etags": {
+      "workspace/cto/profile.md": "c3d8fbc44116b9b0",
+      "workspace/cto/skills/portfolio-lead.md": "997e387cf9c972fe",
+      "workspace/cto/skills/rail-coordinate.md": "fab17285fb2ce664",
+      "workspace/cto/skills/rail-recover.md": "efdca56701c8f4c9",
+      "workspace/cto/skills/rail-triage.md": "8ed903a9d5b5ff4a",
+      "workspace/profiles/implementer/profile.md": "538170e934a5dfdf",
+      "workspace/profiles/implementer/skills/lean-testing.md": "84f2a46e7600f287",
+      "workspace/profiles/reviewer/profile.md": "53c6bea03737573a",
+      "workspace/profiles/reviewer/skills/review-checklist.md": "2a41278745cfda5a",
+      "workspace/skills/portfolio-report.md": "810e873fa9942f66"
+    },
+    "harnesses": [],
+    "binding": "6aa82034f83f8367ba22f3d618305c5d04bd30c239fc17d0a4edd7ed1e6ca062"
+  },
+  "digest": "481620ff4fa8d9177dd121315404f5971a6e21f333420e0664755fbb12e9ea50"
+}

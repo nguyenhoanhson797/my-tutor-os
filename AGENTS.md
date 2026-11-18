@@ -1,12 +1,12 @@
 <!-- CONTEXT-RAIL-START -->
-<!-- digest: sha256:4982be3b9b73e2ddb5ea7143b981592c995c4b18dad661b294fdfffd62f957c5 -->
+<!-- digest: sha256:7d9854394a8f33e90edb8f694677b1a778a410b1d6d6aed4533d99d107bcdee8 -->
 # Context Rail
 Store (`context-rail/`) is the truth; SQLite is a cache; Records in `records/` are immutable; JSON envelope exits 0/1/2.
 ## Read before you act
 Never parse `pack.yaml`, `rail.yaml` or the charter. Ask: `rail types`, `rail next` (`--all`/`--into`/`--focus-only`), `rail read show <slug>`, `rail why <slug>`, `rail explain <name>`, `rail model`, `rail overview`, `rail read status`, `rail gate`.
 ## Write, Human-only & Refusals
 - Read first and pass `--expect <etag>`, `--key <idempotency-key>`, `--rel part_of=<slug>`, `--set <field>=<value>` (no path/parent/title); change status only via `rail change move` or `rail do <action>`; run `rail ops reindex` after hand edits.
-- Human-only (`--actor human` or `RAIL_ACTOR=human` + printed phrase): `ops migrate`, `ops upgrade`, `ops pack use`. `approve` records its signer; the charter's `approval.agents` says whether an agent may sign. Never claim a human signature you did not receive, and never lower a gate.
+- Human-only: `ops migrate`, `ops pack use`, `ops delegate`, and every `--force` render. Operational actions (`ops upgrade`, `ops adapters render`, `ops rollback`) are available to the live project lead while the charter approval is current; a `delegation` block may narrow or pin these to one named lead. A name-based store takes `--actor human` (or `RAIL_ACTOR=human`) plus the printed phrase; a role-mode store needs the human on a terminal or through the UI. `approve` records its signer; the charter's `approval.agents` says whether an agent may sign. Never widen a delegation, never claim a human signature you did not receive, and never lower a gate.
 - Refusals: read `error.code`/`error.details` — `CONFLICT` re-read; `AMBIGUOUS_FOCUS` pass `--into`; `NO_FOCUS` pass `--rel part_of=` or start container; `stale` re-run `rail check run`; `approval_mismatch` reapprove `pack:<name>` then the charter (a named lead may sign when the charter allows it).
 ## Start here
 - CTO owns design within charter and requires one registered item + Markdown result record per assignment (incl. discovery).
