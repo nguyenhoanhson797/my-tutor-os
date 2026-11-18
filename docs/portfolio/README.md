@@ -80,5 +80,7 @@ reading the reviewer's note.
 
 ## Tooling state
 
-Context Rail 4.1.1 is installed; `rail ops upgrade --dry-run` reports nothing pending and
-`rail gate` passes with no errors or warnings. `data/` is untracked local runtime state.
+Context Rail 4.1.1 is installed; `rail ops upgrade` reports no changes and
+`rail ops adapters render` writes nothing. `rail gate` passes with no errors or warnings.
+The child repositories are nested under the hub and ignored by the hub's git index;
+`data/` remains untracked local runtime state.
