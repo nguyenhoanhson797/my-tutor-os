@@ -19,6 +19,8 @@ tracks the cost and the corrective action. Review both at every milestone.
 | Rail docs | The work brief advertises `--duration` and `--usage` on `loop result`, but only `loop candidate` accepts them. | A failed result command and a manual round trip. | Record effort on `loop candidate`; fix the work-brief text or add the flags to `loop result` in the next tool revision. |
 | BE manager | A parallel BE check hit a `uv`/pytest venv-lock collision in the shared checkout; the check failed and was rerun. | One failed check record and a rerun. | NCR-011: one item, one worktree and environment; serialize checks that share a venv. |
 | Agent check | The first `agent-live-be-mcp-tests` verdict failed while a live E2E ran in the same fixture; a clean rerun passed `326 passed` in 449 s. | One failed verdict and a 7.5-minute rerun. | NCR-011/NCR-012: serialize the non-live suite and the live E2E; clear the auth limiter before repeated live runs. |
+| Rail check | `SESSIONNAME=Console` redacted the `OperatorConsole.tsx` path in a worktree verdict, so a passing strip check recorded no proof. | One lost check run and a repeat. | NCR-013: unset `SESSIONNAME` and run `rail --no-daemon`; fix the redaction. |
+| Agent check binding | The passing check ran at rail commit `96fbae3`, not the code candidate `f5a5b91`; a candidate and result had to be recorded at the check commit. | Extra rail records. | NCR-002 class: run the check in a worktree at the code candidate, or bind the candidate to the check commit. |
 
 ## Rules
 

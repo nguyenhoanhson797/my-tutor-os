@@ -22,6 +22,7 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
 | NCR-010 | S3 | Result effort | Workaround | `--set duration_s` is refused as engine-owned; the result body leading block is the only documented path, but the CLI help does not say so | related to NCR-005 |
 | NCR-011 | S2 | Parallel work | Workaround | Two managers share one checkout/venv; a `uv`/pytest run collided on the venv lock and one check failed, then had to rerun | not filed; process proposal |
 | NCR-012 | S3 | Live E2E fixture | Workaround | A repeated local live E2E hit the BE signup rate limit (`429`, `retry_after_seconds: 1936`); the Agent check also failed once while a live E2E ran in the same environment, then passed on a clean rerun | not filed; fixture note |
+| NCR-013 | S2 | Check output redaction | Workaround | On Windows, `SESSIONNAME=Console` matches the secret-name regex (`SESSION`), so `rail check run` redacts "Console" in paths: `features/operator/OperatorConsole.tsx` becomes `features/operator/Operator[redacted].tsx` and the verdict validator rejects it as a glob | report `01M7S0NNTMXHH0F2YPS0EZT165` |
 
 ## NCR-001 - ignored caches counted as untracked check inputs
 
@@ -154,3 +155,22 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
   Redis DB 14 (`docker exec mytutoros-api-redis-1 redis-cli -n 14 DEL ...`) before a
   repeat; serialize live E2E and check runs.
 - Proposed: add a documented E2E reset script and a test-only limiter toggle.
+
+## NCR-013 - `SESSIONNAME=Console` redacts paths in check verdicts
+
+- Area: `rail check run`, `runner/run.py` secret redaction, Windows.
+- Observed: `SESSIONNAME` is a standard Windows variable with the value `Console`. The
+  secret-name regex matches `SESSION`, so the runner replaces every `Console` substring
+  in the captured output. A worktree check turned
+  `features/operator/OperatorConsole.tsx` into `features/operator/Operator[redacted].tsx`;
+  the verdict validator then rejected the path as a glob and recorded no verdict even
+  though the check commands passed.
+- Expected: only values of variables that actually hold secrets are redacted, and the
+  structured `input_blobs` paths used for freshness are never rewritten.
+- Impact: a correct `fe-strip-check-fast`/`fe-strip-build` run produced no proof and had
+  to be repeated; the item could not close on the candidate.
+- Workaround: `Remove-Item Env:SESSIONNAME` and run `rail --no-daemon check run ...` in
+  the same shell.
+- Proposed: exclude `SESSIONNAME` (and the interactive `SESSION` name) from the
+  secret-name regex, or allow-list known-safe system variables; apply redaction to
+  human-readable stdout/stderr only, not to `input_blobs` keys.
