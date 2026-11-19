@@ -45,22 +45,24 @@ The recorded decision proposal is `docs/superpowers/decisions/2026-11-14-three-r
 ## Current state
 
 - BE: Slice 1 candidate `01637a0` is merged into `main` at `8261bc3`; 499 tests, the guarded
-  migration, ruff, format and OpenAPI export pass on the merge commit. The child item is
-  `doing` until the owner records the separated-review verdict that solo mode requires.
+  migration, ruff, format and OpenAPI export pass on the merge commit. The owner recorded
+  the separated-review verdict on 2026-11-19 and the child item is `done`. The next BE
+  workstream is `be-agent-integration-surface`.
 - Agent: P4 candidate `d5b54a2` was rejected by a separated review for a recreated
   deterministic-thread fencing path and an erasure retry gap. Both were fixed in `196b09d`,
   but the fresh review found that a recreated thread inherited the deletion fence-key TTL.
   `dd7bd07` and `165adbf` persist the counter on recreation and defer the cleanup TTL on
   both thread delete and user erase; the separated review approves `165adbf`. The non-live
-  suite passes (`326 passed, 2 deselected`) and ruff/format are clean. Remaining P4
-  acceptance: the live BE-to-Agent E2E, the Docker health check, the human merge and the
-  child charter approval.
+  suite passes (`326 passed, 2 deselected`) and ruff/format are clean. P4 is `doing`; the
+  remaining acceptance is the live BE-to-Agent E2E, the Docker health check and the local
+  merge.
 - FE: `monolith/application/web` history is extracted into `feat/fe-extraction` at `c7eb063`
   (920 files); the DeepTutor/admin/runtime strip is `4b50dca` (137 files, 18.5k deletions)
   and the review residuals are fixed in `dfc96ee`. `npm run check:fast` (252 node tests,
   132 vitest files / 1677 tests) and `npm run build` pass on the fix commit, and the
   draft-ops fixtures now live in the child repository. The separated re-review approves
-  `dfc96ee`; the item is blocked only on the owner-only `monolith-final` tag.
+  `dfc96ee`; the owner created `monolith-final` at `3976754` on 2026-11-19, so extraction
+  is `doing` and the next FE workstream is `fe-contract-client`.
 - Contracts: the BE OpenAPI document from the merge commit is published at
   `docs/portfolio/contracts/be-openapi.json` (SHA-256 in the folder README).
 - Child stores: the three nested solo charters point `project.scope` at the `-scope`
@@ -81,18 +83,19 @@ as the master `store` Checks expect them. Write the picture before the items in 
 store and the engine suffixes the later document instead.
 
 Solo mode also exposes one engine gap: the `cto` profile cannot record a `review`, and the
-`reviewer` profile is not a lead, so a separated review can only be recorded by
-`--actor human`. A report is filed on the BE item; the owner records the verdict after
-reading the reviewer's note.
+`reviewer` profile is not a lead, so a separated review is recorded by `--actor human`
+after the owner reads the reviewer's note. The BE Slice 1 verdict was recorded this way on
+2026-11-19; the same path applies to the Agent and FE reviews.
 
-All three child stores currently report `charter approval: missing` after their scope
-documents were edited. The owner has to reapprove each child charter before the item-done
-gate can be used; until then the owners can still produce code and recorded results, but a
-final item transition stays a human action.
+All three child charters are approved as of 2026-11-19. The store still enforces the
+item-done gate, so each slice needs its completed result, current check and separated
+review before it closes.
+
+The current cutover program is in
+[`program/2026-11-19-local-cutover.md`](program/2026-11-19-local-cutover.md).
 
 ## Tooling state
 
-Context Rail 4.1.1 is installed; `rail ops upgrade` reports no changes and
-`rail ops adapters render` writes nothing. `rail gate` passes with no errors or warnings.
-The child repositories are nested under the hub and ignored by the hub's git index;
-`data/` remains untracked local runtime state.
+Context Rail 4.2.0 is installed; the hub CI pins the same version. `rail gate` passes with
+no errors or warnings. The child repositories are nested under the hub and ignored by the
+hub's git index; `monolith/data/` remains untracked local runtime state.
