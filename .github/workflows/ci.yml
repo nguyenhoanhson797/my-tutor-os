@@ -52,21 +52,21 @@ jobs:
           python-version: "3.13"
           cache: pip
           cache-dependency-path: |
-            application/requirements.txt
-            application/requirements/*.txt
+            monolith/application/requirements.txt
+            monolith/application/requirements/*.txt
 
       - name: Install product dependencies
         run: |
           python -m pip install --upgrade pip
           pip install \
-            -r application/requirements/full.txt \
-            -r application/requirements/platform.txt \
-            -r application/requirements/platform-dev.txt \
+            -r monolith/application/requirements/full.txt \
+            -r monolith/application/requirements/platform.txt \
+            -r monolith/application/requirements/platform-dev.txt \
             pytest pytest-asyncio
-          pip install -e application --no-deps
+          pip install -e monolith/application --no-deps
 
       - name: Lint product code
-        run: ruff check application/mytutoros application/mytutoros_cli application/tests/platform
+        run: ruff check monolith/application/mytutoros monolith/application/mytutoros_cli monolith/application/tests/platform
 
       - name: Create runtime state files
         run: |
@@ -85,8 +85,8 @@ jobs:
           PLATFORM_SIGNING_KEY: ci-signing-key-0123456789abcdef0123456789abcdef
           PLATFORM_DELETION_LEDGER_PATH: ${{ runner.temp }}/tutor/deletion-ledger.jsonl
           PLATFORM_STAGED_OBJECTS_PATH: ${{ runner.temp }}/tutor/staged.jsonl
-          PYTHONPATH: application
-        run: pytest -q application/tests/platform
+          PYTHONPATH: monolith/application
+        run: pytest -q monolith/application/tests/platform
 
   rail:
     name: Context Rail gate
@@ -101,7 +101,7 @@ jobs:
           python-version: "3.13"
 
       - name: Install Context Rail
-        run: pip install context-rail==3.3.1
+        run: pip install context-rail==4.2.0
 
       - name: Gate the store
         run: rail gate
@@ -118,14 +118,14 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: application/web/package-lock.json
+          cache-dependency-path: monolith/application/web/package-lock.json
 
       - name: Install frontend dependencies
-        working-directory: application/web
+        working-directory: monolith/application/web
         run: npm ci --legacy-peer-deps
 
       - name: Run the full web gate
-        working-directory: application/web
+        working-directory: monolith/application/web
         run: npm run check
 
   images:
@@ -138,7 +138,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Build API and worker image
-        run: docker build -f deploy/Dockerfile.api application
+        run: docker build -f monolith/deploy/Dockerfile.api monolith/application
 
       - name: Build web image
-        run: docker build -f deploy/Dockerfile.web application
+        run: docker build -f monolith/deploy/Dockerfile.web monolith/application

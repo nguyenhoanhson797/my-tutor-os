@@ -259,7 +259,7 @@ Unverified accounts may sign in; `email_not_verified` (403) is raised only by `V
 | `POST /api/v1/internal/introspect` | Agent service token (`Authorization: Bearer`) | `{token <=8192}` (`extra=forbid`; longer gives 422) | 200 `{"active":true,"sub","wid","exp"}` or exactly `{"active":false}` | 401 bad service token; 503 on a database or Redis outage (never `active:false`) |
 | `POST /api/v1/internal/delegations/{jti}/finish` | Agent service token | `{status: "finished" \| "failed" \| "cancelled"}` | 204; idempotent: the first terminal status wins, later calls change nothing; an unknown `jti` also gives 204 | 401; 422 |
 
-The public edge proxy refuses `/api/v1/internal/*` (hub Caddy imports the snippet `deploy/edge/refuse-internal.caddy`
+The public edge proxy refuses `/api/v1/internal/*` (hub Caddy imports the snippet `monolith/deploy/edge/refuse-internal.caddy`
 from the API repo, which matches both `/api/v1/internal` and `/api/v1/internal/*`); the Agent reaches these routes on
 the private network only. As a second layer, BE itself answers 404 `not_found` (the same body as an unknown route,
 before the service-token check) to any request on these routes that carries a header a proxy adds

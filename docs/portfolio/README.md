@@ -17,12 +17,12 @@ The three child repositories are nested under the hub (`master > BE | FE | Agent
 remain separate git repositories with their own child stores; the hub ignores their
 working trees and coordinates them through the `store` Checks above.
 
-The old `basic` store was preserved at `context-rail-basic/` because it contains four
+The old `basic` store was preserved at `archive/context-rail-basic/` because it contains four
 `milestone` documents the portfolio pack does not declare. Read it explicitly:
 
 ```powershell
-rail --store context-rail-basic overview
-rail --store context-rail-basic read status
+rail --store archive/context-rail-basic overview
+rail --store archive/context-rail-basic read status
 ```
 
 The master picture is in `project/`; the shared interfaces are `contract` notes; the
@@ -55,7 +55,7 @@ The recorded decision proposal is `docs/superpowers/decisions/2026-11-14-three-r
   suite passes (`326 passed, 2 deselected`) and ruff/format are clean. Remaining P4
   acceptance: the live BE-to-Agent E2E, the Docker health check, the human merge and the
   child charter approval.
-- FE: `application/web` history is extracted into `feat/fe-extraction` at `c7eb063`
+- FE: `monolith/application/web` history is extracted into `feat/fe-extraction` at `c7eb063`
   (920 files); the DeepTutor/admin/runtime strip is `4b50dca` (137 files, 18.5k deletions)
   and the review residuals are fixed in `dfc96ee`. `npm run check:fast` (252 node tests,
   132 vitest files / 1677 tests) and `npm run build` pass on the fix commit, and the
