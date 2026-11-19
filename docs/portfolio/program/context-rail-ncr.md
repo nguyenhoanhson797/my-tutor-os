@@ -21,6 +21,7 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
 | NCR-009 | S3 | CLI UX | Workaround | `check declare` requires `--expect absent` even though the help says `--expect` is optional on create | not filed |
 | NCR-010 | S3 | Result effort | Workaround | `--set duration_s` is refused as engine-owned; the result body leading block is the only documented path, but the CLI help does not say so | related to NCR-005 |
 | NCR-011 | S2 | Parallel work | Workaround | Two managers share one checkout/venv; a `uv`/pytest run collided on the venv lock and one check failed, then had to rerun | not filed; process proposal |
+| NCR-012 | S3 | Live E2E fixture | Workaround | A repeated local live E2E hit the BE signup rate limit (`429`, `retry_after_seconds: 1936`); the Agent check also failed once while a live E2E ran in the same environment, then passed on a clean rerun | not filed; fixture note |
 
 ## NCR-001 - ignored caches counted as untracked check inputs
 
@@ -138,3 +139,18 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
 - Workaround: one item, one worktree; serialize checks that share an environment.
 - Proposed: make the component-manager brief create the worktree before the first edit,
   and add a `--worktree` check example.
+
+## NCR-012 - local live E2E hits the signup rate limit
+
+- Area: BE auth limiter, local three-service E2E fixture.
+- Observed: a second live run inside the limiter window failed with `429 rate_limited`
+  and `retry_after_seconds: 1936`; the Agent non-live check failed once while a live
+  E2E used the same environment, then passed `326 passed` on a clean rerun.
+- Expected: the local fixture can be reset between runs, or the E2E documents the reset
+  step; checks and live runs do not share a mutable environment.
+- Impact: one failed check verdict, one failed live run and a 32-minute wait if the
+  limiter is not reset.
+- Workaround: delete `mt:rl:signup-ip:127.0.0.1` and `mt:rl:login-ip:127.0.0.1` from
+  Redis DB 14 (`docker exec mytutoros-api-redis-1 redis-cli -n 14 DEL ...`) before a
+  repeat; serialize live E2E and check runs.
+- Proposed: add a documented E2E reset script and a test-only limiter toggle.
