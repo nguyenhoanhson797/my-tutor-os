@@ -29,6 +29,7 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
 | NCR-017 | S3 | Budgets | Workaround | The profile attempt allowance (1) is compared with an item's attempt count, so a second partial slice warns `attempts 2 exceed the budget of 1` even when the item budget is 4; the owner split the remaining work into bounded items on 2026-11-19 | not filed; profile/item budget mismatch |
 | NCR-018 | S3 | Check freshness | Workaround | A just-run passing verdict reports `freshness: stale` until its own record is committed; after committing the record the same verdict reads fresh | not filed; freshness UX proposal |
 | NCR-019 | S3 | Workflow | Workaround | The default workflow refuses `todo -> blocked` (`allowed: doing, dropped`), so a deferred item needs a false `doing` move and two status records | not filed; workflow/CLI proposal |
+| NCR-020 | S3 | Check naming | Workaround | A check cannot use its item's slug: declaring `fe-three-service-e2e` fails `CONFLICT: the slug matches 2 documents`, so the check must be renamed with a `-check` suffix | not filed; naming/CLI proposal |
 
 ## NCR-001 - ignored caches counted as untracked check inputs
 
@@ -304,4 +305,21 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
 - Evidence: refusals on `agent-builder-parity-and-proposals` and `fe-agent-proposals`;
   status records `01M7T9V1P5DW93VS5B5CHKW7JC`, `01M7T9VAM5M8P3STAP5S40CERA`,
   `01M7T9V2WEQ8SZTARX0NY7BGZZ`, `01M7T9VB53KG4F1ZZ5AWNEZJHF`.
+
+## NCR-020 - a check cannot use its item's slug
+
+- Area: `check declare`, slug uniqueness across primitives.
+- Observed: declaring a check named `fe-three-service-e2e` for the item of the same slug
+  failed with `CONFLICT: the slug matches 2 documents`. The check was renamed
+  `fe-three-service-e2e-check`, which required a new declaration, a new verdict record and
+  a result note.
+- Expected: a check and an item can share a slug in different primitives, or the CLI/help
+  states the required suffix and derives it from `--for <item>`.
+- Impact: one refused declaration and a rename on the first natural check name for an item;
+  every item's obvious check name fails the same way.
+- Workaround: suffix the check with `-check` and keep `verifies: ['[[<item>]]']`.
+- Proposed: namespace slugs by primitive, or add `rail check declare --for <item>` that
+  derives a unique slug and the `verifies` link.
+- Evidence: refusal on `fe-three-service-e2e`; check `fe-three-service-e2e-check`;
+  verdict `01M7TKGFCATNZR95PSSMAS7D9N`.
 
