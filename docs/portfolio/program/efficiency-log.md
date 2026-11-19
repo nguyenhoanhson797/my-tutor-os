@@ -1,7 +1,8 @@
 # Efficiency log - local cutover
 
-Track friction in the Rail workflow, the pack, and the agent loop. Review this at every
-milestone and adjust the process rather than absorbing repeated waste.
+Track friction in the Rail workflow, the pack, and the agent loop. Rail engine/pack/CLI
+defects are registered with ids in [`context-rail-ncr.md`](context-rail-ncr.md); this log
+tracks the cost and the corrective action. Review both at every milestone.
 
 ## 2026-11-19
 

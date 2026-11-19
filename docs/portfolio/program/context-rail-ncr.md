@@ -1,0 +1,127 @@
+# Context Rail NCR log
+
+Non-conformance reports for the Rail engine, pack, workflow and CLI found during the local
+cutover. Add a new `NCR-###` entry whenever a Rail behavior causes a wrong gate, repeated
+work, a blocked write or a misleading result. File a `rail loop report` for every S1/S2
+finding and link its id here.
+
+Severity: **S1** blocks progress, **S2** causes repeated work or a wrong gate, **S3**
+usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
+
+| ID | Severity | Area | Status | Summary | Rail report |
+|---|---|---|---|---|---|
+| NCR-001 | S2 | Check freshness | Workaround | Ignored `__pycache__` files count as untracked inputs | `01M7RRTKSNF28SAHSCXKKP29BS` |
+| NCR-002 | S2 | Gate | Open | A done item's check is evaluated against HEAD and goes stale after later work | `01M7RRZM94E1VABB7KEDWJYC9Y` |
+| NCR-003 | S1 | Solo review | Workaround | `cto` may not review, `reviewer` is not the lead; only `--actor human` can record a verdict | `01M7QR1PGE2G0HP0HKGZFF6NSH` |
+| NCR-004 | S2 | Pack seeding | Workaround | Seeded child tasks have no Check, but `item_done` refuses an empty required set | not filed; pack proposal |
+| NCR-005 | S3 | CLI docs | Workaround | Work brief advertises `--duration`/`--usage` on `loop result`; only `loop candidate` accepts them | not filed |
+| NCR-006 | S1 | Seat session | Open | A tokenless agent cannot open `portfolio-lead`; `rail seat open` itself requires a session | not filed |
+| NCR-007 | S2 | Check binding | Workaround | A check is bound to a commit, not the code tree; a store-only commit invalidates the verdict | related to NCR-002 |
+| NCR-008 | S2 | Check run | Workaround | `check run --worktree` uses the fresh worktree environment; an env failure is recorded as the latest verdict and can hide a good verdict | not filed |
+| NCR-009 | S3 | CLI UX | Workaround | `check declare` requires `--expect absent` even though the help says `--expect` is optional on create | not filed |
+| NCR-010 | S3 | Result effort | Workaround | `--set duration_s` is refused as engine-owned; the result body leading block is the only documented path, but the CLI help does not say so | related to NCR-005 |
+
+## NCR-001 - ignored caches counted as untracked check inputs
+
+- Area: `check run`, untracked-input scan.
+- Observed: a `cmd` check with `app/**`, `tests/**`, `migrations/**` inputs passed but
+  reported `freshness: untracked` because pytest left ignored `__pycache__` files in those
+  globs. The scan walks the worktree and does not consult `.gitignore`.
+- Expected: ignored build caches do not affect freshness, or a check can declare excludes.
+- Impact: three non-live suite runs for the same proof.
+- Workaround: the check command deletes `__pycache__` and `.pytest_cache` after pytest.
+- Proposed: honour `.gitignore` in the untracked scan, or add `exclude` to the check spec.
+- Evidence: Agent check `agent-p4-tests`; `git status --ignored` shows `app/**/__pycache__`.
+
+## NCR-002 - done item check follows HEAD
+
+- Area: `rail gate`, item-done proof.
+- Observed: `be-foundation-and-slice-1` was closed with a fresh check. The next BE item
+  changed `app/` and `tests/` in the same checkout, and `rail gate` reported
+  `gate_bypassed`: the closed item's check was stale against the new tree.
+- Expected: a closed item is judged at its closing commit; later work is proved by that
+  item's own checks, or the close check is explicitly rerun at milestone integration.
+- Impact: a red gate on a legitimate close and a forced rerun that binds old proof to
+  unrelated code.
+- Workaround: rerun the closed check only at milestone integration, or keep its inputs
+  narrow to the item's code area.
+- Proposed: evaluate the closing check at the closing commit; document the milestone
+  integration check as the superseding proof.
+- Evidence: `rail gate` in `mytutoros-api`; report `01M7RRZM94E1VABB7KEDWJYC9Y`.
+
+## NCR-003 - solo review cannot be recorded by a reviewer
+
+- Area: solo-mode permissions.
+- Observed: `rail --actor cto loop review` refuses because the `cto` profile excludes
+  `review`; `rail --actor reviewer loop review` refuses because solo mode lets only the
+  lead execute; the item-done gate then refuses without a review.
+- Expected: a separated reviewer identity can record a review in a solo store, or the
+  engine accepts a human-recorded verdict that names the reviewer.
+- Impact: every item close needs a human-only step; the owner delegated review recording
+  for this program.
+- Workaround: the owner records `--actor human loop review` after reading the reviewer note.
+- Proposed: a reviewer seat or an explicit review delegation for solo stores.
+- Evidence: BE report `01M7QR1PGE2G0HP0HKGZFF6NSH`; `loop review` refusals in BE and Agent.
+
+## NCR-004 - seeded task has no check
+
+- Area: child pack/charter seeding.
+- Observed: Agent P4, FE extraction and FE contract client started with no Check. The
+  `item_done` gate refuses "no checks were selected; an empty required set never passes".
+- Expected: every seeded task carries a runnable default check, or the gate says the task
+  is not closeable until a check is declared.
+- Impact: a blocked close and a manual check declaration for each item.
+- Workaround: the component CTO declares a non-acceptance `cmd` check and runs it.
+- Proposed: add a default repo test command to the task preset when the child charter is
+  created; require the charter author to replace it with the item's real proof.
+
+## NCR-005 / NCR-010 - result effort flags and body block
+
+- Area: `loop result`, CLI help and work brief.
+- Observed: the brief advertises `--duration`/`--usage` on `loop result`; the CLI rejects
+  both. `--set duration_s=...` is refused as engine-owned. The gate warning says to put
+  `duration_s` and `usage` in the result body's leading block, but the CLI help does not.
+- Expected: one documented way to record effort on a result.
+- Workaround: record effort on `loop candidate` (`--duration`, `--usage`) and add a leading
+  effort block to the result body for new results.
+- Proposed: add the flags to `loop result`, or remove them from the brief and validate the
+  body block explicitly.
+
+## NCR-006 - tokenless agent cannot open the master seat
+
+- Area: seat sessions, role-mode store.
+- Observed: `rail seat open portfolio-lead --print-env` refuses with `SESSION_REQUIRED`
+  ("a tokenless caller may only read; open a seat session to write"), and `--actor human`
+  is refused in role mode. `rail seat show portfolio-lead` is outside anonymous reach.
+- Expected: the owner can open a session from a terminal/UI and hand the environment to the
+  agent without a circular dependency.
+- Impact: the master board cannot be updated from the agent shell; child stores carry the
+  truth until the owner supplies a token.
+- Workaround: the owner runs `rail seat open portfolio-lead --print-env` and writes the
+  one-time token to a local file for the agent.
+- Proposed: document the human handoff in the portfolio skill, or add a one-time
+  `rail seat token --seat portfolio-lead` command that the owner can issue.
+
+## NCR-007 / NCR-008 - commit binding and worktree check
+
+- Area: check verdict binding, `check run --worktree`.
+- Observed: the passing verdict was bound to `1af73ae` while the result named the merge
+  `2761180`; the gate refused. A clean worktree at `2761180` failed for missing local
+  environment, and that failure became the latest verdict, hiding the good one.
+- Expected: the check binds to the code tree or to the exact final candidate; an environment
+  probe failure is separate from the gate verdict.
+- Workaround: run the check last on the exact final candidate; do not record environment
+  failures as check verdicts.
+- Proposed: add `check run --commit <sha>` using the current environment, or bind verdicts
+  to a tree hash; add a separate `environment` check mode.
+- Evidence: Agent P4 records `01M7RS703ATB1V0SG2H42NJGMD` (fresh at 1af73ae),
+  `01M7RT8DV8GW26R6YN52Q18R6Z` (worktree failure at 2761180).
+
+## NCR-009 - create requires `--expect absent`
+
+- Area: `check declare` CLI.
+- Observed: the help says `--expect` is optional on create; the command fails with
+  "the following arguments are required: --expect" until `--expect absent` is supplied.
+- Expected: the help and the parser agree.
+- Workaround: pass `--expect absent` on create.
+- Proposed: make `--expect` optional on create or correct the help.

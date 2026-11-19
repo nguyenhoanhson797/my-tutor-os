@@ -60,13 +60,16 @@ BE P3 parity ──────────────────────�
 Agent P5 ───────────────────────────────────────────────> release gate
 ```
 
-## Efficiency
+## Efficiency and Rail quality
 
 Friction and wasted runs are tracked in [`efficiency-log.md`](efficiency-log.md); the
 current process changes and the pack proposals are in
-[`process-adjustments.md`](process-adjustments.md). Each result carries wall time and the
-available token/request counters; a repeated proof caused by tooling is fixed in the command
-or the engine rather than repeated silently.
+[`process-adjustments.md`](process-adjustments.md). Rail engine, pack, workflow and CLI
+non-conformances are tracked in [`context-rail-ncr.md`](context-rail-ncr.md) with an NCR id,
+severity, evidence and workaround. Every S1/S2 NCR also gets a `rail loop report`.
+
+Each result carries wall time and the available token/request counters; a repeated proof
+caused by tooling is fixed in the command or the engine rather than repeated silently.
 
 ## Operating rules
 
