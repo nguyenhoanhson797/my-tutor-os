@@ -26,8 +26,9 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
 | NCR-014 | S2 | Check inputs | Workaround | A tracked path containing `[`/`]` (a Next.js dynamic route segment) is rejected as a glob in `verdict.input_blobs`, so any check with `app/**` can never record a verdict | report `01M7SEWER0485REVFCVYPQ4Y8X` |
 | NCR-015 | S2 | Check output | Open | A failed `cmd` verdict keeps no output, so the failing step cannot be reviewed or reproduced; one FE run failed and then passed on the identical tree | report `01M7SEWFGWGNN0DGNS7J9C066J` |
 | NCR-016 | S3 | Doctor / effort | Workaround | The `effort_unreported` fix text accepts `usage: {tokens: unknown}`, but the doctor only accepts a numeric usage value, so a truthful "unknown" result still warns | not filed; docs/doctor mismatch |
-| NCR-017 | S3 | Budgets | Open | The profile attempt allowance (1) is compared with an item's attempt count, so a second partial slice warns `attempts 2 exceed the budget of 1` even when the item budget is 4 | not filed; profile/item budget mismatch |
+| NCR-017 | S3 | Budgets | Workaround | The profile attempt allowance (1) is compared with an item's attempt count, so a second partial slice warns `attempts 2 exceed the budget of 1` even when the item budget is 4; the owner split the remaining work into bounded items on 2026-11-19 | not filed; profile/item budget mismatch |
 | NCR-018 | S3 | Check freshness | Workaround | A just-run passing verdict reports `freshness: stale` until its own record is committed; after committing the record the same verdict reads fresh | not filed; freshness UX proposal |
+| NCR-019 | S3 | Workflow | Workaround | The default workflow refuses `todo -> blocked` (`allowed: doing, dropped`), so a deferred item needs a false `doing` move and two status records | not filed; workflow/CLI proposal |
 
 ## NCR-001 - ignored caches counted as untracked check inputs
 
@@ -252,7 +253,9 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
 - Impact: a misleading warning on the second and later slices of a long item; it invites an
   agent to stop early or to ask a human to raise a budget that is not actually exhausted.
 - Workaround: read the warning, check `budgets.item.attempts` in the charter, continue while
-  that budget has room, and note the discrepancy in the result.
+  that budget has room, and note the discrepancy in the result. On 2026-11-19 the owner split
+  the remaining BE, Agent and FE scope into bounded follow-on items, each with its own
+  attempt budget; the exhausted parent items stay as umbrellas.
 - Proposed: compare item attempts with `budgets.item.attempts`; or rename the profile field
   to `attempts_per_cycle` and report both counters. State in the warning which budget it
   evaluated.
@@ -281,4 +284,24 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
 - Evidence: commit `dfefbce`; verdict `01M7SZT6C0K9QAMEP74VNQKD76`; the later
   `chore: record the FE check at the 59-path contract pin` commit; earlier
   `01M7SV3BNWAQCFM79BJK0XBTS7`.
+
+## NCR-019 - a deferred item cannot move from todo to blocked
+
+- Area: default workflow transitions, `rail change move`.
+- Observed: after the owner deferred the Agent builder item and the FE proposals item, the
+  direct move `todo -> blocked` was refused:
+  `transition 'todo' -> 'blocked' is not allowed in workflow 'default'; allowed: doing, dropped`.
+  Each item had to be moved to `doing` first and then to `blocked`, recording a false start
+  and two status records per item.
+- Expected: a `todo` item can be deferred to `blocked` (or the workflow offers a `defer`
+  action) without claiming work started.
+- Impact: four extra status records and a misleading `doing` event in the history of two
+  deferred items; the rail overview briefly showed them as active.
+- Workaround: move `todo -> doing -> blocked` with the returned etag; record the owner's
+  deferral reason in the resolution.
+- Proposed: allow `todo -> blocked`, or add a `rail change defer <item> --reason ...`
+  transition that stays out of the active queue.
+- Evidence: refusals on `agent-builder-parity-and-proposals` and `fe-agent-proposals`;
+  status records `01M7T9V1P5DW93VS5B5CHKW7JC`, `01M7T9VAM5M8P3STAP5S40CERA`,
+  `01M7T9V2WEQ8SZTARX0NY7BGZZ`, `01M7T9VB53KG4F1ZZ5AWNEZJHF`.
 
