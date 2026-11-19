@@ -62,9 +62,11 @@ Agent P5 ───────────────────────�
 
 ## Efficiency
 
-Friction and wasted runs are tracked in [`efficiency-log.md`](efficiency-log.md). Each
-result carries wall time and the available token/request counters; a repeated proof caused
-by tooling is fixed in the command or the engine rather than repeated silently.
+Friction and wasted runs are tracked in [`efficiency-log.md`](efficiency-log.md); the
+current process changes and the pack proposals are in
+[`process-adjustments.md`](process-adjustments.md). Each result carries wall time and the
+available token/request counters; a repeated proof caused by tooling is fixed in the command
+or the engine rather than repeated silently.
 
 ## Operating rules
 
