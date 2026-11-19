@@ -52,10 +52,11 @@ The recorded decision proposal is `docs/superpowers/decisions/2026-11-14-three-r
   deterministic-thread fencing path and an erasure retry gap. Both were fixed in `196b09d`,
   but the fresh review found that a recreated thread inherited the deletion fence-key TTL.
   `dd7bd07` and `165adbf` persist the counter on recreation and defer the cleanup TTL on
-  both thread delete and user erase; the separated review approves `165adbf`. The non-live
-  suite passes (`326 passed, 2 deselected`) and ruff/format are clean. P4 is `doing`; the
-  remaining acceptance is the live BE-to-Agent E2E, the Docker health check and the local
-  merge.
+  both thread delete and user erase; the separated review approves `165adbf`. P4 is `done`
+  on 2026-11-19: the live BE-to-Agent E2E passed (`1 passed in 2.61s`), the production image
+  reached healthy with `/agent/health` ok, the check is fresh at `1af73ae`, and the merge
+  is `2761180`. `/agent/ready` stays 503 on `be_mcp` until the BE `/mcp` slice lands, which
+  is the next Agent workstream.
 - FE: `monolith/application/web` history is extracted into `feat/fe-extraction` at `c7eb063`
   (920 files); the DeepTutor/admin/runtime strip is `4b50dca` (137 files, 18.5k deletions)
   and the review residuals are fixed in `dfc96ee`. `npm run check:fast` (252 node tests,
