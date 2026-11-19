@@ -23,6 +23,8 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
 | NCR-011 | S2 | Parallel work | Workaround | Two managers share one checkout/venv; a `uv`/pytest run collided on the venv lock and one check failed, then had to rerun | not filed; process proposal |
 | NCR-012 | S3 | Live E2E fixture | Workaround | A repeated local live E2E hit the BE signup rate limit (`429`, `retry_after_seconds: 1936`); the Agent check also failed once while a live E2E ran in the same environment, then passed on a clean rerun | not filed; fixture note |
 | NCR-013 | S2 | Check output redaction | Workaround | On Windows, `SESSIONNAME=Console` matches the secret-name regex (`SESSION`), so `rail check run` redacts "Console" in paths: `features/operator/OperatorConsole.tsx` becomes `features/operator/Operator[redacted].tsx` and the verdict validator rejects it as a glob | report `01M7S0NNTMXHH0F2YPS0EZT165` |
+| NCR-014 | S2 | Check inputs | Workaround | A tracked path containing `[`/`]` (a Next.js dynamic route segment) is rejected as a glob in `verdict.input_blobs`, so any check with `app/**` can never record a verdict | report `01M7SEWER0485REVFCVYPQ4Y8X` |
+| NCR-015 | S2 | Check output | Open | A failed `cmd` verdict keeps no output, so the failing step cannot be reviewed or reproduced; one FE run failed and then passed on the identical tree | report `01M7SEWFGWGNN0DGNS7J9C066J` |
 
 ## NCR-001 - ignored caches counted as untracked check inputs
 
@@ -174,3 +176,45 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
 - Proposed: exclude `SESSIONNAME` (and the interactive `SESSION` name) from the
   secret-name regex, or allow-list known-safe system variables; apply redaction to
   human-readable stdout/stderr only, not to `input_blobs` keys.
+
+## NCR-014 - a bracketed tracked path is rejected as a glob
+
+- Area: `check run`, verdict validation (`verdict.input_blobs` plain-path rule).
+- Observed: `fe-contract-check-fast` declared `app/**`. Ten tracked files under `app/` have
+  bracketed Next.js dynamic segments (`[courseId]`, `[tab]`, `[listingId]`, `[lessonId]`,
+  `[enrollmentId]`, `[token]`, `[id]`, `[pathId]`, `[section]`). The runner matched them and
+  the validator refused the whole payload:
+  `verdict.input_blobs must be a plain path, not a glob:
+  'app/(create)/create/courses/[courseId]/[tab]/page.tsx'`. The check had never recorded a
+  verdict since it was declared.
+- Expected: a path taken from the git index is a plain path even when it contains `[` or
+  `]`, which are legal in git and in Next.js routes. The plain-path rule should apply to
+  declared globs, or the validator should accept a key that is an exact index entry.
+- Impact: two full `npm run check:fast` runs produced no proof; the contract item could not
+  close until the declaration changed.
+- Workaround: declare the explicit page list the strip checks already use instead of
+  `app/**`; the ten route wrappers stay outside the check inputs and are covered by the
+  production build and the three-service E2E.
+- Proposed: accept an exact index entry regardless of glob characters, or add an `exclude`
+  list to the check spec so `app/**` can skip the dynamic route wrappers.
+- Evidence: `context-rail/checks/fe-contract-check-fast.md`; `git ls-files` bracketed paths;
+  report `01M7SEWER0485REVFCVYPQ4Y8X`.
+
+## NCR-015 - a failed verdict keeps no output
+
+- Area: `check run`, verdict record.
+- Observed: `fe-strip-check-fast` recorded `passed=false, exit=1, reason "the command exited
+  1"` at commit `83321e8`. The verdict keeps no stdout/stderr, so the failing step could not
+  be identified. The identical command then passed twice at the same tree, once through the
+  rail (`01M7SES0NYY43890XVM1C3KTNS`) and once directly, and a manual `build` + `typecheck`
+  + `check:fast` also passed.
+- Expected: a failed required check is reviewable. Keep a bounded output tail (or a log
+  path) on the verdict, and say in the reason when a failure carries no evidence.
+- Impact: one unexplained red verdict on a required check and one 10-minute rerun; the gate
+  now shows the passing verdict, but the failure cannot be explained away with evidence.
+- Workaround: rerun the check and disclose both record ids in the producer result.
+- Proposed: store the last N KiB of stdout/stderr on `cmd` verdicts, and mark a verdict
+  `unevidenced` when a non-zero exit has no captured output.
+- Evidence: failed record `01M7SD1KVC2CCM1VD90ES9K2Z8`; passing records
+  `01M7SES0NYY43890XVM1C3KTNS`, `01M7SDJCR3J9Z8285E5ZEPFKY2`; report
+  `01M7SEWFGWGNN0DGNS7J9C066J`.

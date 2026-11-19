@@ -50,6 +50,23 @@ Exit: every delivery slice is `verified` in its child store and the master slice
 Exit: release gate approved by the owner; the monolith is archived and the release tag is
 recorded.
 
+## Progress
+
+- 2026-11-19: BE `be-agent-integration-surface` is `done` at `48be85b`; the live BE-to-Agent
+  E2E passed on the final code. Agent `agent-live-be-mcp` is `done` with `326 passed` and a
+  real `/mcp` run.
+- 2026-11-19: FE `fe-extraction-and-strip` and `fe-contract-client` are proven at candidate
+  `83321e8` in `mytutoros-web`: `fe-strip-build`, `fe-strip-check-fast` and
+  `fe-contract-check-fast` all pass, with results `01M7SEWZK54WEDAQ27YRXT0RMH` and
+  `01M7SEX08SF6B613736MJKR1W9`. Both items await the separated review signature; the review
+  notes are prepared and the rail refuses an agent-signed verdict in solo mode (NCR-003).
+- 2026-11-19: Next.js moved 16.4.1 -> 16.4.6 (`daacc48`) because the installed version is
+  covered by a published advisory and stopped every production build. `experimental.agentUpgrade`
+  is `security`, so an affected version fails the build instead of shipping.
+- Open at M1 exit: the three local services have not yet been started together after the FE
+  upgrade, and the FE production server health check is still to run. That run is the entry
+  condition for the M3 three-service E2E.
+
 ## Critical path
 
 ```text
