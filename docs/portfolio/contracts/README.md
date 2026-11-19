@@ -4,11 +4,12 @@ Generated documents that downstream components consume. Do not hand-edit.
 
 ## BE OpenAPI (`be-openapi.json`)
 
-- Source: local three-service cutover candidate `0ecad58` (paths/catalog/search
-  `d6f5da7` plus sharing/organizations `0ecad58`); not merged or pushed yet.
+- Source: local three-service cutover candidate `9f3767a` (paths/catalog/search
+  `d6f5da7`, sharing/organizations `0ecad58`, UI context `769ae90`); not merged or
+  pushed yet.
 - Export: `uv run python -m app.openapi > openapi.json`.
-- Size: 315,869 bytes; SHA-256
-  `4607aa4d150b04394073d3a43f6fb2e0303309d28cf62ed1bdba4ccab6a59256`.
+- Size: 327,079 bytes; SHA-256
+  `6a56bc6d25474be5f067e8f76e3cf433db2abf2624547b025d8c5603a6922532`.
 - Consumers: the FE contract client (`contracts:check` fails on drift) and the Agent internal
   routes declared in `contract-be-rest.md`.
 
