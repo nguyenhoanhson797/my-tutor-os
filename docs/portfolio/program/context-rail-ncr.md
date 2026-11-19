@@ -26,6 +26,8 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
 | NCR-014 | S2 | Check inputs | Workaround | A tracked path containing `[`/`]` (a Next.js dynamic route segment) is rejected as a glob in `verdict.input_blobs`, so any check with `app/**` can never record a verdict | report `01M7SEWER0485REVFCVYPQ4Y8X` |
 | NCR-015 | S2 | Check output | Open | A failed `cmd` verdict keeps no output, so the failing step cannot be reviewed or reproduced; one FE run failed and then passed on the identical tree | report `01M7SEWFGWGNN0DGNS7J9C066J` |
 | NCR-016 | S3 | Doctor / effort | Workaround | The `effort_unreported` fix text accepts `usage: {tokens: unknown}`, but the doctor only accepts a numeric usage value, so a truthful "unknown" result still warns | not filed; docs/doctor mismatch |
+| NCR-017 | S3 | Budgets | Open | The profile attempt allowance (1) is compared with an item's attempt count, so a second partial slice warns `attempts 2 exceed the budget of 1` even when the item budget is 4 | not filed; profile/item budget mismatch |
+| NCR-018 | S3 | Check freshness | Workaround | A just-run passing verdict reports `freshness: stale` until its own record is committed; after committing the record the same verdict reads fresh | not filed; freshness UX proposal |
 
 ## NCR-001 - ignored caches counted as untracked check inputs
 
@@ -235,4 +237,48 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
   change the fix text to require a numeric `requests` counter.
 - Evidence: doctor `src/context_rail/doctor/checks.py` (`_effort_issues`); results
   `01M7SEX08SF6B613736MJKR1W9` and `01M7SEWZK54WEDAQ27YRXT0RMH`.
+
+## NCR-017 - profile attempt budget warns against item attempts
+
+- Area: `loop candidate` / `loop result` budget warning.
+- Observed: the Agent item charter sets `budgets.item.attempts: 4`, while the CTO profile
+  sets `budgets: {attempts: 1}`. Recording the second partial slice of the item
+  (`01M7T1H7ZGX5EN9JGER2D0RPR5`, attempt 2) printed
+  `attempts 2 exceed the budget of 1`. The candidate and check were accepted, the item
+  stayed `doing`, and no budget was changed.
+- Expected: item attempts are compared with the item budget, or the profile allowance is
+  labelled per work cycle and shown separately. A multi-slice item should not warn at
+  attempt 2 of 4.
+- Impact: a misleading warning on the second and later slices of a long item; it invites an
+  agent to stop early or to ask a human to raise a budget that is not actually exhausted.
+- Workaround: read the warning, check `budgets.item.attempts` in the charter, continue while
+  that budget has room, and note the discrepancy in the result.
+- Proposed: compare item attempts with `budgets.item.attempts`; or rename the profile field
+  to `attempts_per_cycle` and report both counters. State in the warning which budget it
+  evaluated.
+- Evidence: `mytutoros-agent/context-rail/charter.md` (`attempts: 4`);
+  `context-rail/workspace/cto/profile.md` (`budgets: {attempts: 1}`);
+  `mytutoros-agent/context-rail/records/results/default/agent-parity-and-security-p5/01M7T1H7ZGX5EN9JGER2D0RPR5.md`
+  (attempt 2, warning quote).
+
+## NCR-018 - a passing verdict reads stale until its record is committed
+
+- Area: `check run` freshness, immediate output.
+- Observed: after committing the 59-path FE pin `dfefbce`,
+  `rail check run fe-agent-check-fast` returned `passed: true, freshness: stale`
+  (verdict `01M7SZT6C0K9QAMEP74VNQKD76`). The verdict record was untracked at that moment.
+  After committing the record, `rail read status` showed the same verdict as fresh without
+  rerunning the check. The same pattern appeared earlier with
+  `01M7SV3BNWAQCFM79BJK0XBTS7`.
+- Expected: the command says the verdict is not yet committed (or treats the just-written
+  verdict as current), rather than `stale`, which reads as "the code changed".
+- Impact: a misleading result that can trigger a repeat run or a refused gate read. This run
+  cost a status re-read and a commit; earlier the same read was reported stale.
+- Workaround: commit the verdict record, then read `rail read status`; do not rerun the
+  check.
+- Proposed: distinguish `uncommitted` from `stale`, or compute freshness including the
+  verdict record just written; document "commit the record, then read".
+- Evidence: commit `dfefbce`; verdict `01M7SZT6C0K9QAMEP74VNQKD76`; the later
+  `chore: record the FE check at the 59-path contract pin` commit; earlier
+  `01M7SV3BNWAQCFM79BJK0XBTS7`.
 
