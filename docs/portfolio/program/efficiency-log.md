@@ -12,6 +12,8 @@ milestone and adjust the process rather than absorbing repeated waste.
 | Agent P4 / FE | Solo mode cannot record a separated review: `cto` excludes `review`, `reviewer` is not the lead. | A human-only recording step for every item. | Owner delegated review recording for this program. Propose a reviewer seat or a review delegation for solo stores in the next pack revision. |
 | Agent P4 | The result was recorded without `duration_s` or usage counters. | Usage is `unknown`; no cost trend. | Result bodies must carry `duration_s` and `usage: {tokens, requests}` (or `tokens: unknown`). Add this to the component-manager brief. |
 | Program setup | The master `portfolio-lead` seat cannot be opened by a tokenless agent; the human must open the session. | The master board cannot be updated from the agent shell. | Ask the owner for the one-time `RAIL_SESSION` token file, or keep master updates manual. |
+| BE Slice 1 / gate | A `done` item's check is evaluated against the current worktree. The next BE item changed `app/` and `tests/`, so `rail gate` reported `gate_bypassed` on the closed Slice 1 item. | A blocked gate and a forced rerun that rebinds old proof to unrelated code. | Report filed (`01M7RRZM94E1VABB7KEDWJYC9Y`). Propose evaluating a closed item's check at its closing commit; until then, rerun the check only when the item is reopened or the gate must be clean. |
+| BE / FE managers | Managers work in the main checkout, so a running check can see another item's uncommitted files and fail for the wrong reason. | Wasted check runs and misleading failures. | Give every item its own worktree. The CTO check should use `--worktree` against the item's branch, never against a shared dirty tree. |
 
 ## Rules
 
