@@ -60,6 +60,12 @@ BE P3 parity ──────────────────────�
 Agent P5 ───────────────────────────────────────────────> release gate
 ```
 
+## Efficiency
+
+Friction and wasted runs are tracked in [`efficiency-log.md`](efficiency-log.md). Each
+result carries wall time and the available token/request counters; a repeated proof caused
+by tooling is fixed in the command or the engine rather than repeated silently.
+
 ## Operating rules
 
 - One registered item per assignment. The component CTO reads `rail loop brief`, works on

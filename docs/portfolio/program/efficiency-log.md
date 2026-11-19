@@ -1,0 +1,24 @@
+# Efficiency log - local cutover
+
+Track friction in the Rail workflow, the pack, and the agent loop. Review this at every
+milestone and adjust the process rather than absorbing repeated waste.
+
+## 2026-11-19
+
+| Workstream | Observation | Cost | Action |
+|---|---|---|---|
+| Agent P4 | The check's `app/**`, `tests/**`, `migrations/**` inputs match ignored `__pycache__` files. The Rail's untracked-input scan does not honour `.gitignore`, so a passing pytest run reported `freshness: untracked` and forced repeated suite runs. | Three non-live suite runs, roughly 15 minutes and repeated tokens for the same proof. | Check command now removes `__pycache__` and `.pytest_cache` after pytest; engine report filed. Consider running checks in a clean worktree until the engine honours `.gitignore`. |
+| Agent P4 | The seeded child item had no Check, but the `item_done` gate refuses an empty required set. | One blocked transition and a manual Check declaration. | Add a default owner/unit Check to the child charter template so every seeded item starts with a runnable proof. |
+| Agent P4 / FE | Solo mode cannot record a separated review: `cto` excludes `review`, `reviewer` is not the lead. | A human-only recording step for every item. | Owner delegated review recording for this program. Propose a reviewer seat or a review delegation for solo stores in the next pack revision. |
+| Agent P4 | The result was recorded without `duration_s` or usage counters. | Usage is `unknown`; no cost trend. | Result bodies must carry `duration_s` and `usage: {tokens, requests}` (or `tokens: unknown`). Add this to the component-manager brief. |
+| Program setup | The master `portfolio-lead` seat cannot be opened by a tokenless agent; the human must open the session. | The master board cannot be updated from the agent shell. | Ask the owner for the one-time `RAIL_SESSION` token file, or keep master updates manual. |
+
+## Rules
+
+- Every result records wall time and the best available token/request counts.
+- A repeated check run caused by tooling, not by a code change, is logged here and fixed in
+  the check command or the engine, not repeated silently.
+- At each milestone close: read `rail ops measure`, compare attempts and duration, and
+  remove any workflow step whose proof is already covered by a cheaper check.
+- A pack or workflow change is proposed to the owner with the cost evidence; the CTO does
+  not widen gates or rewrite the charter.
