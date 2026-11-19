@@ -47,7 +47,10 @@ The recorded decision proposal is `docs/superpowers/decisions/2026-11-14-three-r
 - BE: Slice 1 candidate `01637a0` is merged into `main` at `8261bc3`; 499 tests, the guarded
   migration, ruff, format and OpenAPI export pass on the merge commit. The owner recorded
   the separated-review verdict on 2026-11-19 and the child item is `done`. The next BE
-  workstream is `be-agent-integration-surface`.
+  workstream, `be-agent-integration-surface`, is `doing`: candidate `75fa1f9` has a passing
+  full suite and a code-slice review approval, with two Important fixes in progress (the
+  knowledge-base stub returned a false empty success, and the edge-refusal claim is not
+  wired in the current monolith Caddyfile) and the live Agent E2E outstanding.
 - Agent: P4 candidate `d5b54a2` was rejected by a separated review for a recreated
   deterministic-thread fencing path and an erasure retry gap. Both were fixed in `196b09d`,
   but the fresh review found that a recreated thread inherited the deletion fence-key TTL.
