@@ -25,6 +25,7 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
 | NCR-013 | S2 | Check output redaction | Workaround | On Windows, `SESSIONNAME=Console` matches the secret-name regex (`SESSION`), so `rail check run` redacts "Console" in paths: `features/operator/OperatorConsole.tsx` becomes `features/operator/Operator[redacted].tsx` and the verdict validator rejects it as a glob | report `01M7S0NNTMXHH0F2YPS0EZT165` |
 | NCR-014 | S2 | Check inputs | Workaround | A tracked path containing `[`/`]` (a Next.js dynamic route segment) is rejected as a glob in `verdict.input_blobs`, so any check with `app/**` can never record a verdict | report `01M7SEWER0485REVFCVYPQ4Y8X` |
 | NCR-015 | S2 | Check output | Open | A failed `cmd` verdict keeps no output, so the failing step cannot be reviewed or reproduced; one FE run failed and then passed on the identical tree | report `01M7SEWFGWGNN0DGNS7J9C066J` |
+| NCR-016 | S3 | Doctor / effort | Workaround | The `effort_unreported` fix text accepts `usage: {tokens: unknown}`, but the doctor only accepts a numeric usage value, so a truthful "unknown" result still warns | not filed; docs/doctor mismatch |
 
 ## NCR-001 - ignored caches counted as untracked check inputs
 
@@ -218,3 +219,20 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
 - Evidence: failed record `01M7SD1KVC2CCM1VD90ES9K2Z8`; passing records
   `01M7SES0NYY43890XVM1C3KTNS`, `01M7SDJCR3J9Z8285E5ZEPFKY2`; report
   `01M7SEWFGWGNN0DGNS7J9C066J`.
+
+## NCR-016 - the effort rule accepts `unknown` in text, not in the doctor
+
+- Area: `rail gate` doctor, `_effort_issues`.
+- Observed: two results declare `duration_s: 5100`/`13125` and `usage: {tokens: unknown}`,
+  which is exactly what the `effort_unreported` fix text allows when the harness reports no
+  token count. The doctor still warns, because it requires at least one numeric usage value.
+- Expected: a result that states its duration and marks the token count `unknown` is not
+  flagged, or the fix text says a numeric counter is required.
+- Impact: a warning on a truthful result and a temptation to invent a token number or
+  re-record the result for a cosmetic gap.
+- Workaround: leave `tokens: unknown` and accept the warning; the item gate still passes.
+- Proposed: treat `usage: {tokens: unknown}` as reported when `duration_s` is present, or
+  change the fix text to require a numeric `requests` counter.
+- Evidence: doctor `src/context_rail/doctor/checks.py` (`_effort_issues`); results
+  `01M7SEX08SF6B613736MJKR1W9` and `01M7SEWZK54WEDAQ27YRXT0RMH`.
+
