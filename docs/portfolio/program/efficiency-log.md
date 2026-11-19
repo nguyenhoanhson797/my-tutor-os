@@ -17,6 +17,7 @@ tracks the cost and the corrective action. Review both at every milestone.
 | BE / FE managers | Managers work in the main checkout, so a running check can see another item's uncommitted files and fail for the wrong reason. | Wasted check runs and misleading failures. | Give every item its own worktree. The CTO check should use `--worktree` against the item's branch, never against a shared dirty tree. |
 | Agent P4 close | The passing verdict was bound to the store commit `1af73ae`, while the result candidate was the merge `2761180`. A store-only commit after the check made the gate refuse the result. A clean-worktree rerun at `2761180` then failed for missing local environment and replaced the fresh verdict with a failure. | Two extra full-suite runs and a misleading red gate. | Run the check last, on the exact final candidate, after all store-only commits. Do not record an environment-failed worktree run as a check verdict; keep environment probes outside the gate. |
 | Rail docs | The work brief advertises `--duration` and `--usage` on `loop result`, but only `loop candidate` accepts them. | A failed result command and a manual round trip. | Record effort on `loop candidate`; fix the work-brief text or add the flags to `loop result` in the next tool revision. |
+| BE manager | A parallel BE check hit a `uv`/pytest venv-lock collision in the shared checkout; the check failed and was rerun. | One failed check record and a rerun. | NCR-011: one item, one worktree and environment; serialize checks that share a venv. |
 
 ## Rules
 

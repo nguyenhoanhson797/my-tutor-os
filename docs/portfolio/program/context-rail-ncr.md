@@ -20,6 +20,7 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
 | NCR-008 | S2 | Check run | Workaround | `check run --worktree` uses the fresh worktree environment; an env failure is recorded as the latest verdict and can hide a good verdict | not filed |
 | NCR-009 | S3 | CLI UX | Workaround | `check declare` requires `--expect absent` even though the help says `--expect` is optional on create | not filed |
 | NCR-010 | S3 | Result effort | Workaround | `--set duration_s` is refused as engine-owned; the result body leading block is the only documented path, but the CLI help does not say so | related to NCR-005 |
+| NCR-011 | S2 | Parallel work | Workaround | Two managers share one checkout/venv; a `uv`/pytest run collided on the venv lock and one check failed, then had to rerun | not filed; process proposal |
 
 ## NCR-001 - ignored caches counted as untracked check inputs
 
@@ -125,3 +126,15 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
 - Expected: the help and the parser agree.
 - Workaround: pass `--expect absent` on create.
 - Proposed: make `--expect` optional on create or correct the help.
+
+## NCR-011 - parallel managers share one checkout and venv
+
+- Area: component worktrees, check execution.
+- Observed: two BE workstreams used the same checkout and `.venv`; a `uv`/pytest run hit a
+  venv lock collision and one check failed before the rerun passed.
+- Expected: each item has its own worktree and environment, so checks do not contend or
+  see another item's uncommitted files.
+- Impact: a failed check record and a rerun; the candidate tree was not at fault.
+- Workaround: one item, one worktree; serialize checks that share an environment.
+- Proposed: make the component-manager brief create the worktree before the first edit,
+  and add a `--worktree` check example.
