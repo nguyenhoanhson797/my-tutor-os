@@ -4,11 +4,11 @@ Generated documents that downstream components consume. Do not hand-edit.
 
 ## BE OpenAPI (`be-openapi.json`)
 
-- Source: `mytutoros-api` `main` merge `8261bc3d88b30a82eac5a339df07ca314b81d9f3` (candidate
-  `01637a038d4084e9b6e308231e8355da6bb204ce`).
+- Source: local three-service cutover candidate `0ecad58` (paths/catalog/search
+  `d6f5da7` plus sharing/organizations `0ecad58`); not merged or pushed yet.
 - Export: `uv run python -m app.openapi > openapi.json`.
-- Size: 129,788 bytes; SHA-256
-  `e7c35a38bd45ac4a5c1c2dcba171bffc1f8960dd062a1406e84e250d8ed21458`.
+- Size: 315,869 bytes; SHA-256
+  `4607aa4d150b04394073d3a43f6fb2e0303309d28cf62ed1bdba4ccab6a59256`.
 - Consumers: the FE contract client (`contracts:check` fails on drift) and the Agent internal
   routes declared in `contract-be-rest.md`.
 
