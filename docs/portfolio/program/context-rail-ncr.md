@@ -39,9 +39,14 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
   globs. The scan walks the worktree and does not consult `.gitignore`.
 - Expected: ignored build caches do not affect freshness, or a check can declare excludes.
 - Impact: three non-live suite runs for the same proof.
-- Workaround: the check command deletes `__pycache__` and `.pytest_cache` after pytest.
+- Workaround: the check command deletes `__pycache__` and `.pytest_cache` after pytest, or
+  delete the caches after committing the verdict; freshness is recomputed live, so the
+  verdict flips to `fresh` without rerunning the suite.
 - Proposed: honour `.gitignore` in the untracked scan, or add `exclude` to the check spec.
 - Evidence: Agent check `agent-p4-tests`; `git status --ignored` shows `app/**/__pycache__`.
+  On 2026-11-19 the BE `be-ui-context-tests` verdict was `untracked` until the caches were
+  deleted after the record commit; eight other BE checks flipped from `untracked` to
+  `fresh` the same way with no rerun.
 
 ## NCR-002 - done item check follows HEAD
 
