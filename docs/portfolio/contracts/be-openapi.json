@@ -6004,6 +6004,60 @@
           }
         }
       }
+    },
+    "/api/v1/ui/context": {
+      "get": {
+        "tags": [
+          "ui"
+        ],
+        "summary": "Ui Context",
+        "operationId": "ui_context_api_v1_ui_context_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "if-none-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-None-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiContextView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -11676,6 +11730,398 @@
           "expires_in"
         ],
         "title": "TokenResponse"
+      },
+      "UiAgentCapability": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "states": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "States"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "available",
+          "reason",
+          "states"
+        ],
+        "title": "UiAgentCapability"
+      },
+      "UiCatalogCapability": {
+        "properties": {
+          "preview": {
+            "type": "boolean",
+            "title": "Preview"
+          },
+          "review": {
+            "type": "string",
+            "title": "Review"
+          },
+          "report": {
+            "type": "boolean",
+            "title": "Report"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "preview",
+          "review",
+          "report"
+        ],
+        "title": "UiCatalogCapability"
+      },
+      "UiContextActor": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "email_verified": {
+            "type": "boolean",
+            "title": "Email Verified"
+          },
+          "is_operator": {
+            "type": "boolean",
+            "title": "Is Operator"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "user_id",
+          "display_name",
+          "email_verified",
+          "is_operator"
+        ],
+        "title": "UiContextActor"
+      },
+      "UiContextCapabilities": {
+        "properties": {
+          "learn": {
+            "type": "boolean",
+            "title": "Learn"
+          },
+          "create": {
+            "type": "boolean",
+            "title": "Create"
+          },
+          "publish": {
+            "type": "boolean",
+            "title": "Publish"
+          },
+          "discover": {
+            "type": "boolean",
+            "title": "Discover"
+          },
+          "operate": {
+            "type": "boolean",
+            "title": "Operate"
+          },
+          "agent": {
+            "$ref": "#/components/schemas/UiAgentCapability"
+          },
+          "organization": {
+            "$ref": "#/components/schemas/UiOrganizationCapability"
+          },
+          "catalog": {
+            "$ref": "#/components/schemas/UiCatalogCapability"
+          },
+          "commerce_available": {
+            "type": "boolean",
+            "title": "Commerce Available"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "learn",
+          "create",
+          "publish",
+          "discover",
+          "operate",
+          "agent",
+          "organization",
+          "catalog",
+          "commerce_available"
+        ],
+        "title": "UiContextCapabilities"
+      },
+      "UiContextLabel": {
+        "properties": {
+          "one": {
+            "type": "string",
+            "title": "One"
+          },
+          "other": {
+            "type": "string",
+            "title": "Other"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "one",
+          "other"
+        ],
+        "title": "UiContextLabel"
+      },
+      "UiContextMembership": {
+        "properties": {
+          "tenant_id": {
+            "type": "string",
+            "title": "Tenant Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tenant_id",
+          "name",
+          "kind",
+          "role"
+        ],
+        "title": "UiContextMembership"
+      },
+      "UiContextMode": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/UiContextSection"
+            },
+            "type": "array",
+            "title": "Sections"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "sections"
+        ],
+        "title": "UiContextMode"
+      },
+      "UiContextSection": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "href": {
+            "type": "string",
+            "title": "Href"
+          },
+          "population": {
+            "type": "string",
+            "title": "Population"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "href",
+          "population"
+        ],
+        "title": "UiContextSection"
+      },
+      "UiContextTenant": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "role"
+        ],
+        "title": "UiContextTenant"
+      },
+      "UiContextUnsupported": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "reason"
+        ],
+        "title": "UiContextUnsupported"
+      },
+      "UiContextView": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "title": "Schema Version"
+          },
+          "as_of": {
+            "type": "string",
+            "title": "As Of"
+          },
+          "etag": {
+            "type": "string",
+            "title": "Etag"
+          },
+          "ttl_seconds": {
+            "type": "integer",
+            "title": "Ttl Seconds"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/UiContextActor"
+          },
+          "tenant": {
+            "$ref": "#/components/schemas/UiContextTenant"
+          },
+          "memberships": {
+            "items": {
+              "$ref": "#/components/schemas/UiContextMembership"
+            },
+            "type": "array",
+            "title": "Memberships"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/UiContextCapabilities"
+          },
+          "modes": {
+            "items": {
+              "$ref": "#/components/schemas/UiContextMode"
+            },
+            "type": "array",
+            "title": "Modes"
+          },
+          "labels": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/UiContextLabel"
+            },
+            "type": "object",
+            "title": "Labels"
+          },
+          "unsupported": {
+            "items": {
+              "$ref": "#/components/schemas/UiContextUnsupported"
+            },
+            "type": "array",
+            "title": "Unsupported"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "schema_version",
+          "as_of",
+          "etag",
+          "ttl_seconds",
+          "actor",
+          "tenant",
+          "memberships",
+          "capabilities",
+          "modes",
+          "labels",
+          "unsupported"
+        ],
+        "title": "UiContextView"
+      },
+      "UiOrganizationCapability": {
+        "properties": {
+          "library": {
+            "type": "boolean",
+            "title": "Library"
+          },
+          "assignments": {
+            "type": "boolean",
+            "title": "Assignments"
+          },
+          "report": {
+            "type": "boolean",
+            "title": "Report"
+          },
+          "manage": {
+            "type": "boolean",
+            "title": "Manage"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "library",
+          "assignments",
+          "report",
+          "manage"
+        ],
+        "title": "UiOrganizationCapability"
       },
       "UnscheduledItem": {
         "properties": {
