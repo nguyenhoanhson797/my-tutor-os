@@ -1,12 +1,12 @@
 {
   "harness": "scripts/three-service-e2e.mjs",
-  "startedAt": "2026-11-20T07:57:12.613Z",
-  "finishedAt": "2026-11-20T08:01:23.286Z",
+  "startedAt": "2026-11-20T14:21:04.159Z",
+  "finishedAt": "2026-11-20T14:25:08.278Z",
   "reuse": false,
   "smoke": false,
   "feMode": "start",
   "tagSet": {
-    "web": "188599d468256c4fa8224f74072f29cff9570bb7",
+    "web": "c107aa741e3b78b36bf732d754d55f3f02ad60c7",
     "api": "c568e34dd59108bc9f708d64adea165278d37641",
     "agent": "4cd67e6dd03affa08a4702b62297eb92373c67fd"
   },
@@ -45,10 +45,10 @@
     {
       "label": "run1",
       "exitCode": 0,
-      "durationMs": 113186,
+      "durationMs": 110577,
       "stats": {
-        "startTime": "2026-11-20T07:57:40.219Z",
-        "duration": 111341.84899999999,
+        "startTime": "2026-11-20T14:21:34.859Z",
+        "duration": 109308.558,
         "expected": 5,
         "skipped": 0,
         "unexpected": 0,
@@ -60,10 +60,10 @@
     {
       "label": "run2",
       "exitCode": 0,
-      "durationMs": 110554,
+      "durationMs": 103127,
       "stats": {
-        "startTime": "2026-11-20T07:59:34.115Z",
-        "duration": 108833.951,
+        "startTime": "2026-11-20T14:23:26.598Z",
+        "duration": 101407.18000000001,
         "expected": 5,
         "skipped": 0,
         "unexpected": 0,
