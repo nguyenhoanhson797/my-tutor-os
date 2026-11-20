@@ -30,6 +30,7 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
 | NCR-018 | S3 | Check freshness | Workaround | A just-run passing verdict reports `freshness: stale` until its own record is committed; after committing the record the same verdict reads fresh | not filed; freshness UX proposal |
 | NCR-019 | S3 | Workflow | Workaround | The default workflow refuses `todo -> blocked` (`allowed: doing, dropped`), so a deferred item needs a false `doing` move and two status records | not filed; workflow/CLI proposal |
 | NCR-020 | S3 | Check naming | Workaround | A check cannot use its item's slug: declaring `fe-three-service-e2e` fails `CONFLICT: the slug matches 2 documents`, so the check must be renamed with a `-check` suffix | not filed; naming/CLI proposal |
+| NCR-021 | S3 | Check inputs | Workaround | `next-env.d.ts` is generated and flips between `.next/types` and `.next/dev/types`; declaring it as an input makes a passing `check:fast` report `stale` after a legitimate build/typecheck | not filed; exclude/generated-input proposal |
 
 ## NCR-001 - ignored caches counted as untracked check inputs
 
@@ -327,4 +328,23 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
   derives a unique slug and the `verifies` link.
 - Evidence: refusal on `fe-three-service-e2e`; check `fe-three-service-e2e-check`;
   verdict `01M7TKGFCATNZR95PSSMAS7D9N`.
+
+## NCR-021 - generated files are unstable check inputs
+
+- Area: `check run`, declared inputs and freshness.
+- Observed: `next-env.d.ts` is rewritten by Next on every build/typecheck and alternates
+  between `import "./.next/types/..."` and `import "./.next/dev/types/..."`. Declared as an
+  input, it made a passing `fe-agent-home-check-fast` verdict read `stale` with the reason
+  "the declared inputs changed while the check ran: next-env.d.ts", even though the command
+  exited 0. Pinning the file to LF did not stop the content flip.
+- Expected: a check can exclude generated files, or freshness uses content that generated
+  commands do not rewrite (the imported `.next` target is not product source).
+- Impact: one false failed check and a near rerun loop; the five FE checks all declared the
+  generated file.
+- Workaround: remove `next-env.d.ts` from the five FE check inputs and keep the generated
+  file out of the proof; record it in `.gitattributes` as LF.
+- Proposed: support `exclude` in the check spec, or exclude generated/ignored paths from the
+  freshness scan by default.
+- Evidence: `fe-agent-home-check-fast` verdict `01M7V00WEG3QG704D879F423KF`; check
+  declarations `fe-agent-*-check-fast`, `fe-contract-check-fast`, `fe-strip-*`.
 
