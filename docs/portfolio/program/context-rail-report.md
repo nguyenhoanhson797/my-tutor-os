@@ -13,7 +13,8 @@ three-repository cutover. This is the merged view: every NCR in
 Nothing here was changed in the engine. This document is evidence, not a fix.
 
 Update 2026-11-20: the E2E retrospective added NCR-021 and two filed reports. Section 9
-records those actions; the counts in sections 1-8 are the 07:10 snapshot.
+records those actions and the corrective rules adopted; the counts in sections 1-8 include
+them.
 
 ---
 
@@ -21,21 +22,21 @@ records those actions; the counts in sections 1-8 are the 07:10 snapshot.
 
 | Measure | Value |
 |---|---|
-| NCRs logged | **21** (20 in the summary table; NCR-021 has a section but no table row) |
+| NCRs logged | **21**, all in the summary table |
 | Filed as `rail loop report` records | **6 of 21** (29%) |
-| Report records that exist | 8 (2 are item reports, not NCRs) |
+| Report records that exist | 10 - 6 NCR-linked, 2 item reports, 2 E2E reports |
 | Closed NCRs | **0** |
 | S1 (blocks progress) | 2 - NCR-003, NCR-006 (NCR-006 still **Open**) |
-| S2 (repeated work / wrong gate) | 9 classified + NCR-021 unclassified but S2 by the log's own definition |
-| S3 (usability / docs) | 9 |
-| Checks declared / verdicts executed | 43 / **114** = **2.65 runs per check** |
-| Rail records written in the window | 345 |
-| Commits in the window (4 repos) | 176, of which **134 are bookkeeping** (76%) |
+| S2 (repeated work / wrong gate) | 9 |
+| S3 (usability / docs) | 10 |
+| Checks declared / verdicts executed | 44 / **115** = **2.61 runs per check** |
+| Rail records written in the window | 349 |
+| Commits in the window (4 repos) | 180, of which **137 are bookkeeping** (76%) |
 | Explicitly timed rerun waste | **at least 1 h 12 m**, plus two untimed lost runs |
 
 **One line:** the engine is not broken, but its proof semantics force re-buying the same
 evidence, and the ceremony around that proof is now the dominant cost of the program.
-**62% of all verdicts executed (71 of 114) were re-runs** of a check that had already
+**62% of all verdicts executed (71 of 115) were re-runs** of a check that had already
 passed somewhere else.
 
 ---
@@ -44,10 +45,10 @@ passed somewhere else.
 
 Measured:
 
-- `check.verdict` records: **114**; `check.declared`: 43. Ratio 2.65.
-- Records by kind across the four stores: verdict 114, status.changed 53, check.declared 43,
-  doc.created 43, candidate.recorded 39, action.executed 17, report.filed 8.
-- Commit prefixes since 2026-11-19 00:00: `chore` 94 + `chore(web)` 14 + `docs` 26 = **134
+- `check.verdict` records: **115**; `check.declared`: 44. Ratio 2.61.
+- Records by kind across the four stores: verdict 115, status.changed 53, check.declared 44,
+  doc.created 43, candidate.recorded 39, action.executed 17, report.filed 10.
+- Commit prefixes since 2026-11-19 00:00: `chore` 96 + `chore(web)` 14 + `docs` 27 = **137
   bookkeeping**; `feat` 19 + `fix` 15 + `test` 6 = **40 product change**; plus 1 merge and
   1 refactor.
 - Timed incidents in the efficiency log: 15 min (NCR-001), 7.5 min (NCR-012), 20 min
@@ -65,7 +66,7 @@ Estimated, not measured:
 | Bucket | Share of the slow hours | Evidence |
 |---|---|---|
 | Check / test design | 40% | 8 BE suites and 4 Agent suites pinned separately; one tree shift fans out to a full rerun set |
-| Context Rail | 35% | 2.65 runs per check; 17 of 20 NCRs are engine/pack defects |
+| Context Rail | 35% | 2.61 runs per check; 19 of 21 NCRs are engine/pack/CLI defects |
 | Agent decisions | 25% | reran whole suites at a moving tree; treated `next-env.d.ts` as a check input; committed in 4-hour blocks |
 
 ---
@@ -77,7 +78,7 @@ Estimated, not measured:
 | Status | Count | IDs |
 |---|---|---|
 | Open | 3 | NCR-002, NCR-006, NCR-015 |
-| Workaround | 17 | all others |
+| Workaround | 18 | all others |
 | Proposed | 0 | proposals are written inside each entry, never as a status |
 | Closed | 0 | |
 
@@ -87,8 +88,7 @@ Estimated, not measured:
 |---|---|---|
 | S1 | 2 | NCR-003, NCR-006 |
 | S2 | 9 | NCR-001, 002, 004, 007, 008, 011, 013, 014, 015 |
-| S3 | 9 | NCR-005, 009, 010, 012, 016, 017, 018, 019, 020 |
-| unclassified | 1 | NCR-021 (no table row, so no severity) |
+| S3 | 10 | NCR-005, 009, 010, 012, 016, 017, 018, 019, 020, 021 |
 
 ### Filing coverage
 
@@ -110,8 +110,8 @@ coverage:
 | NCR-006 | **S1** | **not filed** |
 
 So: 6 of the 11 classified S1/S2 findings were filed, and the only still-Open S1 was not.
-The markdown table is therefore not a complete record - for 14 of its 20 rows it is the
-*only* record, and NCR-021 is not even a row.
+The markdown table is therefore not a complete record - for 15 of its 21 rows it is the
+*only* record.
 
 ---
 
@@ -152,7 +152,7 @@ Cost: three non-live suite runs for one proof, ~15 min.
 Workaround in force: check commands delete `__pycache__` and `.pytest_cache` after pytest.
 Report: `01M7RRTKSNF28SAHSCXKKP29BS`.
 
-**NCR-021 (unclassified) - generated files are unstable check inputs**
+**NCR-021 (S3) - generated files are unstable check inputs**
 `next-env.d.ts` is rewritten by Next on every build and typecheck, alternating between
 `import "./.next/types/..."` and `import "./.next/dev/types/..."`. Declared as an input, it
 made a passing `fe-agent-home-check-fast` verdict read `stale` with the reason "the declared
@@ -163,7 +163,7 @@ Evidence: verdict `01M7V00WEG3QG704D879F423KF`.
 Proposal: support `exclude` in the check spec, or keep generated paths out of the freshness
 scan by default.
 
-**Combined effect:** 2.65 verdicts per declared check. Every one of the above produces a
+**Combined effect:** 2.61 verdicts per declared check. Every one of the above produces a
 verdict that is correct but unreadable, and the rail cannot distinguish "the code changed"
 from "the record is uncommitted" from "a cache appeared" from "a generator rewrote a file
 during the run".
@@ -288,9 +288,11 @@ test-only limiter toggle.
 
 ---
 
-## 5. The eight filed reports
+## 5. The filed reports
 
-All eight are JSON records in the stores; there is no rendered page for them.
+Eight existed at the 07:10 snapshot; two more were filed on 2026-11-20 with the E2E
+retrospective (section 9.2), making ten. All ten are JSON records in the stores; there is no
+rendered page for them.
 
 | # | id | store | target | item | impact |
 |---|---|---|---|---|---|
@@ -328,9 +330,10 @@ Get-Content mytutoros-api\context-rail\records\2026-11\01M7RRZM94E1VABB7KEDWJYC9
 
 Not engine defects, but they reduce the log's value as evidence:
 
-1. **21 NCRs, 19 headings, 20 table rows.** NCR-005/010 and NCR-007/008 share one section
-   each, and **NCR-021 exists as a section but has no row in the summary table**, so any
-   reader who trusts the table misses the generated-file defect entirely.
+1. **21 NCRs, 19 headings.** NCR-005/010 and NCR-007/008 share one section each, so
+   `grep '^## NCR-'` returns 19 lines for 21 ids and a reader looking for NCR-008 lands on a
+   combined entry. (NCR-021 was also missing from the summary table until 2026-11-20 08:04;
+   that gap is now closed.)
 2. **Status vocabulary is unused.** Nothing is `Proposed` or `Closed`; the proposals live in
    prose inside each entry. There is no way to ask "which of these are fixed".
 3. **Filing rule not followed.** 15 of 21 have no report record, including the only Open S1.
@@ -345,7 +348,7 @@ Not engine defects, but they reduce the log's value as evidence:
 
 | Rank | Change | Removes | Evidence |
 |---|---|---|---|
-| 1 | Evaluate a closed item's check at its closing commit; add `uncommitted` as a distinct freshness state | NCR-002, 007, 018 - the rerun fan-out and the unpassable gate | 2.65 runs/check |
+| 1 | Evaluate a closed item's check at its closing commit; add `uncommitted` as a distinct freshness state | NCR-002, 007, 018 - the rerun fan-out and the unpassable gate | 2.61 runs/check |
 | 2 | Honour `.gitignore` and exclude generated paths in the freshness scan (or add `exclude` to the check spec) | NCR-001, NCR-021 - 3 runs per Python suite and a false `stale` on every FE build | 15 min per incident |
 | 3 | Accept exact index entries containing `[`/`]`, and never redact `input_blobs` | NCR-013, 014 - two 10-minute runs with no proof | 40 min across two items |
 | 4 | Keep a bounded output tail on failed `cmd` verdicts | NCR-015 - an unreviewable red gate | 10 min + an unexplained gate entry |
@@ -450,7 +453,7 @@ made; the Rail items above remain proposals for the owner.
 
 ```powershell
 rail --version
-git log --pretty='%s' --since='2026-11-19 00:00'            # 176 commits, 134 bookkeeping
+git log --pretty='%s' --since='2026-11-19 00:00'            # 180 commits, 137 bookkeeping
 # records by kind, across the four stores
 Get-ChildItem */context-rail/records/2026-11 -File |
   ForEach-Object { (Get-Content $_ -Raw | ConvertFrom-Json).kind } |
