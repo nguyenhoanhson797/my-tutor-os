@@ -1,0 +1,63 @@
+# Self-host profile
+
+One compose file for the three repositories: API, Agent (API and worker), web, and their
+Postgres, Redis and MinIO dependencies.
+
+The profile is deliberately small and offline-friendly:
+
+- `ENVIRONMENT=development`, so Turnstile and SMTP are not required. The production
+  validators still refuse that combination; see `docs/blueprint/22`.
+- Google sign-in and Turnstile are unset; the capability manifest reports them off and the
+  web app hides both.
+- BYOK storage is on (`BYOK_ENCRYPTION_KEY` generated), so the account screen shows the
+  model-key card and runs can use a workspace key.
+- Only ports 3010 (web), 8011 (API) and 8002 (Agent) bind, all on `127.0.0.1`.
+
+## Run
+
+```bash
+python deploy/selfhost/generate-secrets.py
+docker compose -f deploy/selfhost/compose.yaml build api agent web
+docker compose -f deploy/selfhost/compose.yaml up -d
+```
+
+The first command creates `deploy/selfhost/.env` and two RSA keys under
+`deploy/selfhost/secrets/`. It never overwrites existing files. Nothing secret is printed.
+
+## Verify
+
+```bash
+curl -s http://127.0.0.1:8011/api/v1/capabilities
+```
+
+Expect `google_signin: false`, `signup_challenge: "off"`, `email_delivery: "memory"`,
+`byok_storage: true`, `package_export/import: true`, `marketplace: false`.
+
+Open <http://127.0.0.1:3010/signin>: there is no Google button and no Turnstile widget.
+After sign-in, `/account` shows **Workspace model key** and `/course-packages` shows both
+package cards.
+
+Create the first account through `POST /api/v1/auth/signup` (the challenge is off), then
+mark it verified in the database for a manual walkthrough:
+
+```bash
+docker compose -f deploy/selfhost/compose.yaml exec postgres \
+  psql -U mytutoros -d mytutoros_api \
+  -c "update users set email_verified=true where email='you@example.test'"
+```
+
+## Stop
+
+```bash
+docker compose -f deploy/selfhost/compose.yaml down
+```
+
+Add `-v` only when you also want to delete the databases and objects.
+
+## Limits
+
+- This is not a production profile: it runs the development configuration on purpose.
+  Allowing challenge-less, mail-less startup in production is an owner decision.
+- The browser calls the Agent at `http://localhost:8002` directly. A TLS deployment needs
+  a reverse proxy (Caddy) in front of web, API and Agent.
+- MinIO is built from the API repository's pinned source. The first build downloads it.

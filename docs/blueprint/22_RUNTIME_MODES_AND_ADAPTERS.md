@@ -64,8 +64,8 @@ seam and one runtime that does not exist at all.
 | BYOK UI | web `490f7b4` | the account screen shows the model-key card only when `byok_storage` is true; writes through PUT, removes through DELETE, needs a verified address, and never renders the key back |
 | Package client | web `e5b6966` | the portability screen calls the real export/import endpoints instead of five endpoints that never existed |
 
-Still missing, and honestly not started: the local runtime and device data home, a packaged
-self-host deployment, and the marketplace connector.
+Still missing, and honestly not started: the local runtime and device data home, the
+production self-host policy, and the marketplace connector.
 
 ### Self-host profile verified in development (2026-11-21)
 
@@ -91,6 +91,28 @@ Two limits found by doing it, not by reading the code:
 2. **No packaged deployment.** The three repositories have no compose file; only the API's
    dependency compose exists and the web has no Dockerfile. The run proves the configured
    behavior, not a one-command install.
+
+### Packaged self-host deployment (2026-11-21)
+
+`deploy/selfhost/compose.yaml` now packages the three repositories: Postgres, Redis and
+MinIO; the API; the Agent API and its job worker; and the web standalone image
+(`mytutoros-web/Dockerfile`). Secrets are generated once by
+`deploy/selfhost/generate-secrets.py` into a git-ignored `.env` and two PEM files; the
+compose file requires them and fails closed without them.
+
+`docker compose ... build api agent web` and `up -d` both succeed. The containers serve the
+same profile as the source run: `google_signin: false`, `signup_challenge: "off"`,
+`email_delivery: "memory"`, `byok_storage: true`, package cards on, marketplace off. The
+browser checks were repeated headlessly against the containerized web (port 3010 on the
+host because 3000 was occupied): no Google link, no Turnstile widget or script, sign-in
+works, the BYOK card saves and removes a key without rendering it back, and both package
+cards render. Evidence and screenshots are in
+`docs/portfolio/evidence/2026-11-21-selfhost-container-verification.json`.
+
+The worker needed one packaging fix found by running it: it inherits the Agent image's
+`/agent/health` check but runs no HTTP server, so the compose service disables that check
+with `test: ["NONE"]`. The stack still runs `ENVIRONMENT=development`; the production
+decision above is unchanged.
 
 ## 3. What leaks today
 
