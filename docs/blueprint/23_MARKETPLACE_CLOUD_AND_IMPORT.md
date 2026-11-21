@@ -87,9 +87,10 @@ payment credential and never talks to the payment provider.
 
 Built in `mytutoros-api` at `52f468c`:
 
-- `GET /api/v1/courses/{course_id}/releases/{release_id}/package` returns a zip with
-  canonical `manifest.json` and `content.json`; the licence must set `allow_export`, and the
-  caller must be able to read the release.
+- `GET /api/v1/releases/{release_id}/package` returns a zip with canonical
+  `manifest.json` and `content.json`; the licence must set `allow_export`, and the caller
+  must be able to read the release. The route is release-scoped because a release id is
+  unique and already authorizes the read - the client no longer needs the course id.
 - **Protected grading keys are restored before export.** The release row stores the reader
   snapshot with `answer`/`explanation` stripped into `release_answers`; the package merges
   them back, so an imported copy can grade its own quizzes when re-published. Without this,
@@ -109,8 +110,17 @@ Not built yet, and named so nobody assumes otherwise:
 - **No assets.** Blocks that reference assets are validated by the existing import path, but
   the package does not carry the binaries. That needs the object-store port from doc 22;
   until then an asset-bearing course is not safely portable.
-- **No UI.** The API is the surface; the import button and the file picker come with the
-  client work.
+- **The UI is wired to the real endpoints now** - see the correction below - but there is no
+  marketplace connector, so a UI "import" still means a file the user already has.
+
+Correction: the web client already had a package screen, but it was wired to endpoints that
+never existed (`/releases/{id}/exports`, `/packages/imports`, `/jobs/{id}`, `/assets`,
+`/packages/results/{id}`), including a quarantine and safety-scan flow the API does not
+implement. That screen now uses the real two endpoints: the release picker downloads through
+`platformDownload` (bearer-aware, saves the server's filename) and the file picker posts the
+zip to `POST /imports`, showing the created draft with a link. The phantom job, scan and
+upload-id controls are gone rather than stubbed, which is the project rule for unsupported
+actions. Ten new copy keys were added to all seven locales.
 
 ## 4. The four flows
 
