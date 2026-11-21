@@ -1,0 +1,98 @@
+{
+  "kind": "marketplace-selfhost-installer-verification",
+  "date": "2026-11-21",
+  "scope": "Cloud-only marketplace offers and manually recorded signed entitlements, the explicit production self-host opt-out from Turnstile/SMTP, and the desktop installer staging Python, Node and the Next.js build into a clean-install runtime",
+  "repositories": {
+    "mytutoros-api": "22c166c (marketplace) on top of 48e8398 (self-host opt-out)",
+    "mytutoros-agent": "working tree: pyproject declares langgraph-checkpoint-sqlite and aiosqlite",
+    "hub": "4b77a82 plus the prepare-runtime PEP 668 fix and this evidence"
+  },
+  "tests": {
+    "api_marketplace": {
+      "command": "mytutoros-api/.venv/Scripts/python.exe -m pytest tests/test_marketplace.py -q",
+      "result": "8 passed (operator-only offer, exportable license, draft/publish, manual grant, duplicate conflict, buyer library, signed offline import, missing key refusal, tamper refusal, revocation, capability switch)"
+    },
+    "api_production_policy": {
+      "command": "mytutoros-api/.venv/Scripts/python.exe -m pytest tests/test_production.py -q -k 'unmanaged or opt_in or env_example'",
+      "result": "44 passed; production still refuses a missing SMTP/Turnstile unless SELFHOST_UNMANAGED=true, and the opt-out starts"
+    },
+    "api_non_live": {
+      "command": "mytutoros-api/.venv/Scripts/python.exe -m pytest -q -m 'not live'",
+      "result": "650 passed in 334.98s after migration 0012"
+    },
+    "desktop_node": {
+      "command": "desktop/npm test",
+      "result": "29 passed (home, device home, vault, settings, update, bundled runtime resolution, declared Agent dependencies)"
+    },
+    "agent_device": {
+      "command": "mytutoros-agent/.venv/Scripts/python.exe -m pytest tests/test_device_runtime.py -q",
+      "result": "6 passed"
+    }
+  },
+  "marketplace": {
+    "boundary": "The marketplace router is registered only when MARKETPLACE_ENABLED=true; the setting is refused with DATA_HOME=device and requires an RSA signing key.",
+    "tables": "migration 0012 adds marketplace_offers and marketplace_entitlements",
+    "flow": [
+      "an operator creates a draft offer for an exportable immutable release",
+      "the operator publishes it and records a manual purchase by buyer account email",
+      "the buyer lists the entitlement and downloads the release package plus entitlement.json",
+      "entitlement.json is canonical JSON signed with RSA-PSS/SHA-256",
+      "a local instance imports the package only when MARKETPLACE_PUBLIC_KEY verifies the signature and the content digest, and the import is a draft"
+    ],
+    "refusals": [
+      "non-operator offer/grant/revoke: 403",
+      "non-exportable license: 403",
+      "draft offer purchase: 409",
+      "duplicate active entitlement: 409",
+      "entitled package without the pinned key: 403",
+      "tampered entitlement: 422",
+      "revoked entitlement download: 403"
+    ]
+  },
+  "selfhost_policy": {
+    "default": "production refuses SMTP_HOST-less or non-Turnstile sign-up",
+    "opt_out": "SELFHOST_UNMANAGED=true permits both and logs a startup warning",
+    "s3": "S3 remains required in production; the opt-out does not weaken storage"
+  },
+  "installer": {
+    "prepare": "desktop/npm run prepare-runtime",
+    "staged_layout": [
+      "runtime/python: relocatable CPython 3.12.14 plus the union of mytutoros-api and mytutoros-agent declared dependencies",
+      "runtime/web: mytutoros-web standalone server.js, .next and public",
+      "runtime/node: optional; Electron's embedded Node is the fallback"
+    ],
+    "size_mb": 373.0,
+    "pep668_fix": "pip install into the app-owned runtime passes --break-system-packages; a uv-managed CPython otherwise refuses with externally-managed-environment",
+    "dependency_fix": "the Agent now declares langgraph-checkpoint-sqlite==3.1.3 and aiosqlite==0.22.1; the clean-install run failed with ModuleNotFoundError without them",
+    "web_launch": "ELECTRON_RUN_AS_NODE=1 with server.js, so no host Node is required",
+    "resolution_order": "bundled runtime, then repo .venv / host tools; MYTUTOROS_API_PYTHON, MYTUTOROS_AGENT_PYTHON, MYTUTOROS_NODE and MYTUTOROS_WEB_COMMAND override"
+  },
+  "clean_install_runtime": {
+    "layout": "D:/temp/opencode/mytutoros-packaged with junctions to mytutoros-api, mytutoros-agent and the staged runtime; no repo .venv on the spawned Python path",
+    "command": "node D:/temp/opencode/verify-clean-install.js",
+    "result": "exit 0",
+    "responses": {
+      "resolution": "bundled python and Electron-as-Node web",
+      "api_health": 200,
+      "agent_health": 200,
+      "web_signin": 200,
+      "capabilities": {
+        "data_home": "device",
+        "compute_home": "device",
+        "model_sources": [
+          "builtin",
+          "byok",
+          "local"
+        ]
+      }
+    },
+    "note": "The shutdown log shows each child exiting with code 1 because the shell kills the process tree; the health responses above were taken while the stack was up."
+  },
+  "known_limits": [
+    "No NSIS installer artifact was produced or signed in this environment; the staged runtime and packaged layout were verified directly.",
+    "The installer still needs a portable Python archive at build time (python-build-standalone or MYTUTOROS_PYTHON_HOME); it does not download by default.",
+    "Payment-provider checkout, receipts, refunds and payouts are not built; the first slice records purchases an operator already took.",
+    "Packages do not carry binary assets yet.",
+    "The build is unsigned and updates are check-only."
+  ]
+}

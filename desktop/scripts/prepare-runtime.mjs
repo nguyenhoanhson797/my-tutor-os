@@ -136,7 +136,18 @@ async function stagePython() {
   if (!interpreter) fail(`no Python interpreter found in ${target}`);
   const requirements = path.join(runtimeRoot, "requirements.txt");
   writeFileSync(requirements, dependencyList(), "utf8");
-  run(interpreter, ["-m", "pip", "install", "--no-warn-script-location", "--disable-pip-version-check", "-r", requirements]);
+  run(interpreter, [
+    "-m",
+    "pip",
+    "install",
+    "--no-warn-script-location",
+    "--disable-pip-version-check",
+    // The staged interpreter belongs to this app, not the host; a portable build may
+    // still carry an EXTERNALLY-MANAGED marker (PEP 668), which is not our operator.
+    "--break-system-packages",
+    "-r",
+    requirements,
+  ]);
   rmSync(requirements, { force: true });
   log(`python ready at ${interpreter}`);
 }

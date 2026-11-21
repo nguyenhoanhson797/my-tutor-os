@@ -94,3 +94,14 @@ test("webCommand reports a missing build clearly", () => {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("the Agent declares every package its device runtime imports", () => {
+  // The installer installs exactly what the pyprojects declare. A clean-install run
+  // failed with `ModuleNotFoundError: langgraph.checkpoint.sqlite` because the SQLite
+  // saver was present in the checkout venv but undeclared; keep it declared.
+  const pyproject = path.join(__dirname, "..", "..", "mytutoros-agent", "pyproject.toml");
+  const text = fs.readFileSync(pyproject, "utf8");
+  for (const name of ["langgraph-checkpoint-sqlite", "aiosqlite"]) {
+    assert.ok(text.includes(`"${name}`), `${name} must be declared in mytutoros-agent/pyproject.toml`);
+  }
+});
