@@ -61,21 +61,21 @@ seam and one runtime that does not exist at all.
 | BYOK storage | api `e141e61` | `workspace_model_credentials`: one row per workspace, key only as AES-256-GCM ciphertext bound to the workspace id, four-character hint in responses. `GET/PUT/DELETE /api/v1/model-credential`. `byok_custody="device"` refuses to store anything and the manifest says so |
 | BYOK run path | api `555db37`, agent `2cce194` | `POST /api/v1/internal/model-credential` needs the Agent service token plus the subject's active token; `build_run_chat_model` uses the workspace key and model on both the interactive route and the job worker, and fails closed if BE cannot answer |
 | Capability client | web `c5e0a93` | sign-in hides Google and Turnstile when the server disabled them; the portability screen hides export/import cards the deployment does not have; an unknown manifest keeps today's controls |
+| BYOK UI | web `490f7b4` | the account screen shows the model-key card only when `byok_storage` is true; writes through PUT, removes through DELETE, needs a verified address, and never renders the key back |
 | Package client | web `e5b6966` | the portability screen calls the real export/import endpoints instead of five endpoints that never existed |
 
-Still missing, and honestly not started: the client form that would write a workspace key,
-the local runtime and device data home, a verified self-host profile, and the marketplace
-connector.
+Still missing, and honestly not started: the local runtime and device data home, a verified
+self-host profile, and the marketplace connector.
 
 ## 3. What leaks today
 
 | Leak | Where | Why it blocks a mode |
 |---|---|---|
-| One global model credential | `agent/app/core/model.py` reads `settings.llm_api_key`; `model_override` changes the model name only | **Closed for runs at `2cce194`**: `build_run_chat_model` asks BE for the workspace key and builds with it; no client form writes a key yet |
+| One global model credential | `agent/app/core/model.py` reads `settings.llm_api_key`; `model_override` changes the model name only | **Closed for runs at `2cce194` and for configuration at web `490f7b4`**: the workspace key is written from the account screen and used by both run paths |
 | Storage port covers only the deletion ledger | `build_ledger` + `boto3` client; course assets have no port | Local-first writes assets to a folder; self-host may use MinIO, cloud R2/S3 |
 | Sessions and config live in Postgres | bearer tokens, user settings | A device-only mode has no Postgres; a folder-backed config is a different adapter |
 | Jobs are Postgres jobs | `FOR UPDATE SKIP LOCKED` | A local runtime with no Postgres needs an in-process queue with the same contract |
-| The UI cannot see what a deployment supports | env-driven, no manifest | A self-hosted instance without Turnstile or Google must hide those controls, not fail them |
+| The UI cannot see what a deployment supports | env-driven, no manifest | **Closed at web `c5e0a93`**: the client reads `GET /capabilities` and hides absent flows |
 | Tenancy is assumed everywhere | workspace ids in tokens and queries | A single-user local mode has one workspace; keep the column, default it |
 
 None of these is a rewrite. Each is a missing adapter or a value that must travel with the
