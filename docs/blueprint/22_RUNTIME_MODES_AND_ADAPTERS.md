@@ -59,18 +59,19 @@ seam and one runtime that does not exist at all.
 | Object-store port | api `79ccd64` | `ObjectStore` with S3 and local-folder adapters running one contract test; the folder adapter refuses a key that escapes its root; no production caller yet (assets are next) |
 | Model credential | agent `317c09b` | `ModelCredential` (builtin/byok/local), `resolve_credential`, `build_chat_model(credential=...)`; BYOK and local replace the platform key; the key is excluded from `repr`; a missing BYOK key is refused with a secret-free message |
 | BYOK storage | api `e141e61` | `workspace_model_credentials`: one row per workspace, key only as AES-256-GCM ciphertext bound to the workspace id, four-character hint in responses. `GET/PUT/DELETE /api/v1/model-credential`. `byok_custody="device"` refuses to store anything and the manifest says so |
+| BYOK run path | api `555db37`, agent `2cce194` | `POST /api/v1/internal/model-credential` needs the Agent service token plus the subject's active token; `build_run_chat_model` uses the workspace key and model on both the interactive route and the job worker, and fails closed if BE cannot answer |
 | Capability client | web `c5e0a93` | sign-in hides Google and Turnstile when the server disabled them; the portability screen hides export/import cards the deployment does not have; an unknown manifest keeps today's controls |
 | Package client | web `e5b6966` | the portability screen calls the real export/import endpoints instead of five endpoints that never existed |
 
-Still missing, and honestly not started: the Agent reading the stored key (the API can seal
-and open it; no run path asks), the client form that would write one, the local runtime, and
-the marketplace connector.
+Still missing, and honestly not started: the client form that would write a workspace key,
+the local runtime and device data home, a verified self-host profile, and the marketplace
+connector.
 
 ## 3. What leaks today
 
 | Leak | Where | Why it blocks a mode |
 |---|---|---|
-| One global model credential | `agent/app/core/model.py` reads `settings.llm_api_key`; `model_override` changes the model name only | **Seam open at `317c09b`, storage at api `e141e61`**: `build_chat_model(credential=...)` accepts a byok or local credential, and a workspace key can be sealed and opened. No run path asks for it yet, and there is no client form |
+| One global model credential | `agent/app/core/model.py` reads `settings.llm_api_key`; `model_override` changes the model name only | **Closed for runs at `2cce194`**: `build_run_chat_model` asks BE for the workspace key and builds with it; no client form writes a key yet |
 | Storage port covers only the deletion ledger | `build_ledger` + `boto3` client; course assets have no port | Local-first writes assets to a folder; self-host may use MinIO, cloud R2/S3 |
 | Sessions and config live in Postgres | bearer tokens, user settings | A device-only mode has no Postgres; a folder-backed config is a different adapter |
 | Jobs are Postgres jobs | `FOR UPDATE SKIP LOCKED` | A local runtime with no Postgres needs an in-process queue with the same contract |
