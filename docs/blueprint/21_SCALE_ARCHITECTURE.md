@@ -34,7 +34,7 @@ Read against `mytutoros-api`, `mytutoros-agent`, `mytutoros-web` today.
 | # | Invariant | Today | Verdict |
 |---|---|---|---|
 | 1 | No request path depends on one host's disk | API deletion ledger is object storage (`s3`/`ledger_bucket`, `app/services/identity.Ledger`); agent is DB + Redis with no state root in `app/core/config.py`; web is build output | **holds** |
-| 2 | Growth-bearing reads use an index, never an app-side scan | `app/services/search.py`: casefold `ILIKE` over `list_accessible_courses(limit=100)`, then a `get_reader_release` call per course. Contract shape is right; the body is a scan | **fails** |
+| 2 | Growth-bearing reads use an index, never an app-side scan | `app/services/search.py`: casefold `ILIKE` over `list_accessible_courses(limit=100)`, then `get_reader_release` per course. **Measured** (2026-11-21, scratch Postgres, one workspace, 3-lesson releases): one search at 0 enrolled courses = 3 statements / 7 ms; 10 = 16 / 27 ms; 50 = 56 / 78 ms; 100 = 106 / 138 ms. About one statement and 1.3 ms per accessible course, before any network | **fails** |
 | 3 | Long work leaves the request path | Agent jobs claim with `FOR UPDATE SKIP LOCKED` + lease/heartbeat (`app/jobs.py:830`, `worker_lease_seconds`, `worker_heartbeat_seconds`) | **holds** |
 | 4 | External calls have timeouts and fail closed | Agent: BE introspection, MCP, provider calls all carry timeouts (`be_http.py`, `be_mcp.py`) | **holds** |
 | 5 | Mail does not block a request | `app/services/mail.py` sends synchronously in the request path, `SMTP_TIMEOUT_S = 10`; no API worker entry exists | **fails at 10x** |
@@ -50,8 +50,15 @@ Corrections to the older plan, so nobody designs against a gap that is gone:
   API. Do not budget work for it.
 - **The agent has no local workspace root.** It uses DB + Redis; the gateway is already
   workspace-free. Sticky routing is not required.
-- **Search is worse than "bounded scan"** in the new stack: it is a per-request scan plus
-  N+1 release reads. This is the first thing that will hurt at 1k, not at 1M.
+- **Search is a per-request fan-out**, not a scan over the whole catalog: the page is
+  bounded at 100 accessible courses, but each course costs about one statement and 1.3 ms
+  (measured, see the row above). A single search is ~106 statements at that bound, so the
+  cost is per concurrent request, not per catalog size. It hurts at 1k users, long before
+  1M - and the fix is the same either way.
+
+Reproduce the number with `docs/operations/load/search_bench.py` against a scratch database
+(`alembic upgrade head`, then `BENCH_DATABASE_URL=...`). It counts statements with a
+`before_cursor_execute` listener and prints the table above.
 
 To verify before P1, not assumed here: where auth sessions are stored, where the outbox
 poller is started, and whether any upload path streams through the API.
@@ -148,7 +155,7 @@ Budgets to accept, and to fail a phase over:
 | path | budget |
 |---|---|
 | catalog / lesson / progress reads | p95 < 300 ms at 30 rps per instance |
-| search | p95 < 500 ms at 100k courses, zero full scans in the plan |
+| search | p95 < 500 ms at 100k courses, zero full scans in the plan, **and at most 4 SQL statements per search regardless of catalog or enrollment size** (today: 106) |
 | sign-up / verification request | p95 < 400 ms, mail send never in the path |
 | agent turn | queue wait < 30 s; user-visible first token streamed; caps enforced |
 | database | connections < 80% of pool at peak; no query over 200 ms unindexed |
@@ -193,8 +200,9 @@ not preferences:
 
 One item, in this order, because it converts judgment into evidence:
 
-1. `scale-baseline-p0` - k6 baseline + search FTS + mail out of the request path +
-   OTel, with the section 5 budgets as thresholds. If this lands, the beta is measurable
-   and the 10x path is a capacity exercise.
+1. `scale-baseline-p0` - the search baseline is already measured (106 statements at 100
+   accessible courses, table in section 2). The item is: Postgres FTS projection behind the
+   existing `search()` contract, re-measured against the ≤4 statements budget; mail out of
+   the request path; OTel with the section 5 alerts.
 
 Everything else in P0/P1 is implementation detail behind those interfaces.
