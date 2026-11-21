@@ -26,6 +26,7 @@ const path = require("node:path");
 const { spawn, spawnSync } = require("node:child_process");
 
 const { waitForReady } = require("./services");
+const runtimes = require("./runtimes");
 
 const SCHEMA = 1;
 const KIND = "mytutoros-device-home";
@@ -336,29 +337,17 @@ function webEnv() {
   };
 }
 
-function pythonFor(repo) {
-  const configured = String(process.env[`MYTUTOROS_${repo.toUpperCase()}_PYTHON`] || "").trim();
-  if (configured) return configured;
-  const venv =
-    process.platform === "win32"
-      ? path.join(hubDir(), `mytutoros-${repo}`, ".venv", "Scripts", "python.exe")
-      : path.join(hubDir(), `mytutoros-${repo}`, ".venv", "bin", "python");
-  return fs.existsSync(venv) ? venv : process.platform === "win32" ? "python.exe" : "python3";
+function pythonFor(repo, options = {}) {
+  return runtimes.pythonFor(repo, { hub: options.hub || hubDir(), ...options });
 }
 
-function webCommand() {
-  const configured = String(process.env.MYTUTOROS_WEB_COMMAND || "").trim();
-  if (configured) {
-    const [command, ...args] = configured.split(/\s+/);
-    return { command, args, cwd: hubDir() };
+function webCommand(options = {}) {
+  try {
+    return runtimes.webCommand({ hub: options.hub || hubDir(), ...options });
+  } catch (error) {
+    if (error instanceof runtimes.RuntimeError) throw new DeviceError(error.message);
+    throw error;
   }
-  const standalone = path.join(hubDir(), "mytutoros-web", ".next", "standalone", "server.js");
-  if (fs.existsSync(standalone)) {
-    return { command: process.execPath, args: [standalone], cwd: path.dirname(standalone) };
-  }
-  throw new DeviceError(
-    "the web app has no production build; run `npm run build` in mytutoros-web or set MYTUTOROS_WEB_COMMAND",
-  );
 }
 
 function childEnv(base, extra) {
@@ -409,6 +398,9 @@ class DeviceRuntime {
     spawnImpl,
     killImpl,
     webCommandImpl,
+    hub,
+    runtimeRoot,
+    execPath,
     timeoutMs = 240000,
   } = {}) {
     this.home = path.resolve(home);
@@ -418,6 +410,9 @@ class DeviceRuntime {
     this.spawnImpl = spawnImpl || spawn;
     this.killImpl = killImpl || killTree;
     this.webCommandImpl = webCommandImpl || webCommand;
+    this.hub = hub || hubDir();
+    this.execPath = execPath || process.execPath;
+    this.runtimeRoot = runtimeRoot || runtimes.runtimeRoot();
     this.timeoutMs = timeoutMs;
     this.children = [];
     this.running = false;
@@ -449,10 +444,10 @@ class DeviceRuntime {
       configDir: this.runtimeDir ? path.join(this.runtimeDir, "config") : undefined,
       secretsDir: this.runtimeDir ? path.join(this.runtimeDir, "secrets") : undefined,
     });
-    const hub = hubDir();
-    const web = this.webCommandImpl();
+    const hub = this.hub;
+    const web = this.webCommandImpl({ hub, runtimeRoot: this.runtimeRoot, execPath: this.execPath });
     try {
-      this._spawn("api", pythonFor("api"), [
+      this._spawn("api", pythonFor("api", { hub, runtimeRoot: this.runtimeRoot }), [
         "-m",
         "uvicorn",
         "app.main:app",
@@ -462,7 +457,7 @@ class DeviceRuntime {
         String(API_PORT),
         "--no-access-log",
       ], { cwd: path.join(hub, "mytutoros-api"), env: childEnv(env.api) });
-      this._spawn("agent", pythonFor("agent"), [
+      this._spawn("agent", pythonFor("agent", { hub, runtimeRoot: this.runtimeRoot }), [
         "-m",
         "uvicorn",
         "app.main:app",
@@ -474,11 +469,14 @@ class DeviceRuntime {
       ], { cwd: path.join(hub, "mytutoros-agent"), env: childEnv(env.agent) });
       // A device home has no containerized worker: the same Agent package runs the job
       // poller against the same SQLite file, exactly as the compose worker does.
-      this._spawn("worker", pythonFor("agent"), ["-m", "app.workers.main"], {
+      this._spawn("worker", pythonFor("agent", { hub, runtimeRoot: this.runtimeRoot }), ["-m", "app.workers.main"], {
         cwd: path.join(hub, "mytutoros-agent"),
         env: childEnv(env.agent),
       });
-      this._spawn("web", web.command, web.args, { cwd: web.cwd, env: childEnv(webEnv()) });
+      this._spawn("web", web.command, web.args, {
+        cwd: web.cwd,
+        env: childEnv(webEnv(), web.env || {}),
+      });
 
       const ready = await waitForReady({
         urls: [API_READY, AGENT_READY, WEB_READY],

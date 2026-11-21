@@ -248,27 +248,31 @@ The update path is a manual check against a JSON document
 (`{"version":"0.2.0","url":"...","notes":"..."}`). There is no silent download, no code
 signing and no auto-install yet.
 
-`electron-builder` still packages the three repositories (without `.git`, virtualenvs,
-`node_modules` or test output), the compose file and `postgres-init` as resources. The
-device runtime resolves Python from `MYTUTOROS_API_PYTHON` / `MYTUTOROS_AGENT_PYTHON`
-(falling back to each repository's `.venv`) and the web build from
-`MYTUTOROS_WEB_COMMAND` (falling back to `mytutoros-web/.next/standalone/server.js`), so it
-runs from the source checkout today. Bundling those runtimes into the installer is still
-the open packaging decision; until then the native runtime is a source/installed-tool
-workflow, not a one-click install.
+`electron-builder` packages the three repositories (without `.git`, virtualenvs,
+`node_modules` or test output), the compose file, `postgres-init` and a staged `runtime/`
+directory as resources. `npm run prepare-runtime` builds that directory:
 
-Verified: 23 Node unit tests (home, device home, vault, settings, update), the Electron
-`--smoke-test` including the device home and vault round-trip, and a live device stack on a
-fresh home where the API reported `data_home: "device"` and `compute_home: "device"` with
-model sources `builtin, byok, local`, the Agent reported `postgres: ok`, `redis: ok`,
-`be_mcp: ok`, and the web served `/signin`. Evidence:
+- `runtime/web/` is the Next.js standalone build, run through Electron's embedded Node with
+  `ELECTRON_RUN_AS_NODE=1`;
+- `runtime/python/` is a relocatable Python 3.12 (a `python-build-standalone` archive or
+  `MYTUTOROS_PYTHON_HOME`) with the API and Agent dependencies installed;
+- `runtime/node/` is optional; without it the app uses the Node inside Electron.
+
+`desktop/src/runtimes.js` resolves the bundled paths first, then the checkout `.venv` and
+host tools, so the same code runs from a source checkout and from an installed build. An
+explicit `MYTUTOROS_*_PYTHON`, `MYTUTOROS_NODE` or `MYTUTOROS_WEB_COMMAND` still wins. This
+makes the native device runtime a one-click install; signing the installer remains open.
+
+Verified: 28 Node unit tests (home, device home, vault, settings, update, runtime
+resolution), the Electron `--smoke-test` including the device home and vault round-trip, and
+a live device stack on a fresh home where the API reported `data_home: "device"` and
+`compute_home: "device"` with model sources `builtin, byok, local`, the Agent reported
+`postgres: ok`, `redis: ok`, `be_mcp: ok`, and the web served `/signin`. Evidence:
 `docs/portfolio/evidence/2026-11-21-device-agent-desktop-verification.json`.
 
-Still open for the desktop: host Python and Node runtimes must be present (the engine,
-PostgreSQL and Redis are not bundled), the build is unsigned, updates are check-only, the
-app icon is the Electron default, and ports are fixed at 3010/8011/8002. The device
-database records its schema version and refuses a newer one, but no schema-2 forward
-migration exists yet.
+Still open for the desktop: the build is unsigned, updates are check-only, the app icon is
+the Electron default, and ports are fixed at 3010/8011/8002. The device database records
+its schema version and refuses a newer one, but no schema-2 forward migration exists yet.
 
 ### Packaged self-host deployment (2026-11-21)
 
@@ -427,8 +431,8 @@ cache, exactly like the rail's own store/index split.
 - **P3:** local edition: folder project format, SQLite state, in-process queue, desktop shell.
   Status: SQLite state, the folder object store, the in-process queue and the native device
   runtimes now cover the API and the Agent; the desktop shell starts that runtime by default.
-  The portable project folder and runtime bundling for the installer are the remaining
-  pieces.
+  The portable project folder is the remaining piece; the installer now stages Python, Node
+  and the web build (`npm run prepare-runtime`).
 
 Each phase ships one preset end to end; none of them forks the codebase.
 

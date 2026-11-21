@@ -10,8 +10,9 @@
     "start": "electron .",
     "smoke": "electron . --smoke-test",
     "test": "node --test tests/*.test.js",
+    "prepare-runtime": "node scripts/prepare-runtime.mjs",
     "pack": "electron-builder --dir",
-    "dist": "electron-builder --win nsis"
+    "dist": "npm run prepare-runtime && electron-builder --win nsis"
   },
   "devDependencies": {
     "electron": "45.4.1",

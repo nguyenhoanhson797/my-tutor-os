@@ -11,6 +11,13 @@ extraResources:
     to: deploy/selfhost/compose.yaml
   - from: ../deploy/selfhost/postgres-init
     to: deploy/selfhost/postgres-init
+  # Staged by `npm run prepare-runtime`: a relocatable Python, the web standalone build
+  # and an optional Node. The directory always exists (with a .gitkeep) so a dev `pack`
+  # does not fail; `dist` prepares the real runtimes first.
+  - from: runtime
+    to: runtime
+    filter:
+      - "**/*"
   - from: ../mytutoros-api
     to: mytutoros-api
     filter:

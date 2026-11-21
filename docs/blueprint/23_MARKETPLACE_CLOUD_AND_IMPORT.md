@@ -1,6 +1,7 @@
 # 23 - Marketplace is cloud only; local apps buy and import
 
-> **Status:** Proposed - 4 owner decisions in section 8 are open.
+> **Status:** Proposed - owner decisions in section 8 are accepted for the first slice
+> (manual, operator-recorded entitlements); payment-provider checkout is deferred.
 > **Date:** 2026-11-21
 > **Scope:** the marketplace boundary, the course-package format, and the import path into a
 > local or self-hosted instance. Companion to `22_RUNTIME_MODES_AND_ADAPTERS.md`.
@@ -29,9 +30,11 @@ Worth knowing before scoping: the word "package" does not appear anywhere in
 | Catalog listings, discovery, submit-for-review, takedown | **exists** (`app/services/catalog.py`, `catalog` router) |
 | License on a course (`allow_edit`, `allow_remix`) and an `imported` flag whose license is immutable | **exists** (`app/services/courses.py`, enforced on edit and publish) |
 | Marketplace vocabulary in the UI (listing, highlights, "live in the marketplace", takedown before delete) | **exists** (i18n across seven locales) |
-| Course package format (export/import, integrity, manifest) | **first slice built** - `app/services/packages.py`, `GET /courses/{id}/releases/{rid}/package`, `POST /imports`; digest-checked zip, licence-gated, answers restored. No signature yet, and assets are not carried |
+| Course package format (export/import, integrity, manifest) | **first slice built** - `app/services/packages.py`, `GET /courses/{id}/releases/{rid}/package`, `POST /imports`; digest-checked zip, licence-gated, answers restored. An optional signed entitlement member is verified on import; assets are not carried |
 | Package import into a local instance | **first slice built** - import creates a draft with `imported = true`, owner = caller, workspace = caller's |
-| Payments, payouts, orders, entitlements | **not built** (and payouts are explicitly out of charter scope at cutover) |
+| Offers and manual entitlements | **first slice built** - `marketplace_offers` / `marketplace_entitlements` (migration 0012), operator-only create/publish/record/revoke, buyer library and signed package download; routes exist only when `MARKETPLACE_ENABLED=true` |
+| Signed package entitlement | **first slice built** - `entitlement.json` signed with RSA-PSS/SHA-256 by the cloud key; local import verifies it against the pinned `MARKETPLACE_PUBLIC_KEY` |
+| Payments, payouts, orders | **not built** (and payouts are explicitly out of charter scope at cutover); the first slice records a purchase the operator already completed out of band |
 
 So the requirement is not a UI change. It is a contract (package + entitlement) and two
 bounded contexts (commerce in the cloud, import in the client).
@@ -46,7 +49,7 @@ course-package/
                      # license, attribution, min_app_version, created_at
   content/           # the release snapshot: modules, lessons, blocks
   assets/            # binary assets, each with sha256 in the manifest
-  ENTITLEMENT.sig    # detached signature over manifest + content digest (Ed25519)
+  entitlement.json   # canonical JSON + RSA-PSS/SHA-256 signature over the document
 ```
 
 Rules:
@@ -105,13 +108,36 @@ Built in `mytutoros-api` at `52f468c`:
 
 Not built yet, and named so nobody assumes otherwise:
 
-- **No signature.** The digest proves transport integrity, not origin. Marketplace packages
-  need a detached signature and a pinned key; that lands with the connector (section 5).
 - **No assets.** Blocks that reference assets are validated by the existing import path, but
   the package does not carry the binaries. That needs the object-store port from doc 22;
   until then an asset-bearing course is not safely portable.
+- **No payment provider.** The first slice records a purchase the operator already took
+  (invoice, bank transfer, manual arrangement). Checkout, receipts, refunds and payouts are
+  still cloud-only work for a later slice.
 - **The UI is wired to the real endpoints now** - see the correction below - but there is no
   marketplace connector, so a UI "import" still means a file the user already has.
+
+### 3.5 Manual entitlement slice (2026-11-21)
+
+The commerce boundary is now real without a payment provider:
+
+- `app/models/marketplace.py` and migration `0012` add `marketplace_offers` (one offer per
+  immutable release, `draft|published|delisted`) and `marketplace_entitlements` (one row per
+  buyer/offer, `active|revoked`, `source = manual`).
+- `app/services/marketplace.py` creates a draft offer only for a release whose license
+  permits export, publishes it, records a manual purchase by the buyer's account email,
+  revokes it, lists the buyer's library and builds the release package with an
+  `entitlement.json` member.
+- The entitlement is a canonical JSON document (`schema_version`, `issuer`, `offer_id`,
+  `release_id`, `entitlement_id`, `buyer_user_id`, `buyer_email`, `content_sha256`,
+  `issued_at`) signed with RSA-PSS/SHA-256 using `MARKETPLACE_SIGNING_KEY`. A local import
+  verifies it against the pinned `MARKETPLACE_PUBLIC_KEY` before creating a draft.
+- Every route is registered only when `MARKETPLACE_ENABLED=true`; the setting is refused on
+  a device home, so a laptop cannot accidentally host commerce. The capability manifest
+  reports the same switch.
+- Service tests cover: non-operator refusal, non-exportable refusal, draft/publish, manual
+  grant, duplicate conflict, buyer library, offline import with the pinned key, clear refusal
+  without the key, tamper rejection, revocation, and the capability switch.
 
 Correction: the web client already had a package screen, but it was wired to endpoints that
 never existed (`/releases/{id}/exports`, `/packages/imports`, `/jobs/{id}`, `/assets`,
