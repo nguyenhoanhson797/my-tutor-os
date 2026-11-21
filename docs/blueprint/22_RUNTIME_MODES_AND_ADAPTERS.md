@@ -109,10 +109,12 @@ and no `api_key`; `build_run_chat_model` builds with the endpoint and substitute
 `local-model` sentinel the client library requires. Turning the feature off ignores rows
 saved earlier instead of deleting them.
 
-Still missing for this mode: a desktop runtime that ships the endpoint with the app, a
-reachability check at save time (a typo is discovered by the first run, not the form), and
-zero-cost settlement (a local run still reports its platform-priced USD cost against the
-daily budget). Enabling it is a trust decision: a workspace admin can point the Agent at a
+Still missing for this mode: a desktop runtime that ships the endpoint with the app and a
+reachability check at save time (a typo is discovered by the first run, not the form).
+Zero-cost settlement landed: `build_run_chat_model_with_credential` keeps the credential
+with the model, and `compute_cost_usd(..., local=True)` settles a local run at
+`0.000000 USD` instead of charging the platform price for tokens the platform never paid
+for. Enabling the mode is a trust decision: a workspace admin can point the Agent at a
 private HTTP address, so a cloud deployment should leave the switch off unless that is
 acceptable.
 
@@ -220,9 +222,10 @@ coordination contract, quota reserve/settle/summary on SQLite, and the settings 
 The desktop's live device stack (below) then reported `postgres: ok`, `redis: ok` and
 `be_mcp: ok` from the Agent while both services ran against the device home.
 
-Still missing on this path: the device schema has no versioned migration beyond
-`CREATE TABLE IF NOT EXISTS`, and a device run still reports platform-priced USD cost for
-a local model.
+The device schema now records a version in SQLite's `PRAGMA user_version` and refuses to
+start against a newer one; an unversioned legacy database is upgraded in place because
+every statement is idempotent. Future forward migrations are not written yet: a schema-2
+step still has to be added next to the version marker.
 
 ### Desktop shell and installer (2026-11-21)
 
@@ -263,8 +266,9 @@ model sources `builtin, byok, local`, the Agent reported `postgres: ok`, `redis:
 
 Still open for the desktop: host Python and Node runtimes must be present (the engine,
 PostgreSQL and Redis are not bundled), the build is unsigned, updates are check-only, the
-app icon is the Electron default, ports are fixed at 3010/8011/8002, and the device schema
-has no upgrade path.
+app icon is the Electron default, and ports are fixed at 3010/8011/8002. The device
+database records its schema version and refuses a newer one, but no schema-2 forward
+migration exists yet.
 
 ### Packaged self-host deployment (2026-11-21)
 

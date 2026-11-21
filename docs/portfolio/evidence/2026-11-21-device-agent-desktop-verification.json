@@ -46,29 +46,46 @@
       "web": 3010
     },
     "docker_required": false,
-    "services_started": ["API uvicorn", "Agent uvicorn", "Agent worker", "Next.js standalone server"],
+    "services_started": [
+      "API uvicorn",
+      "Agent uvicorn",
+      "Agent worker",
+      "Next.js standalone server"
+    ],
     "responses": {
       "api_health": {
         "status": 200,
-        "body": {"status": "ok"}
+        "body": {
+          "status": "ok"
+        }
       },
       "api_capabilities": {
         "status": 200,
         "modes": {
           "data_home": "device",
           "compute_home": "device",
-          "model_sources": ["builtin", "byok", "local"]
+          "model_sources": [
+            "builtin",
+            "byok",
+            "local"
+          ]
         }
       },
       "agent_health": {
         "status": 200,
-        "body": {"status": "ok"}
+        "body": {
+          "status": "ok"
+        }
       },
       "agent_ready": {
         "status": 200,
         "body": {
           "status": "ready",
-          "checks": {"postgres": "ok", "redis": "ok", "be_mcp": "ok"}
+          "checks": {
+            "postgres": "ok",
+            "redis": "ok",
+            "be_mcp": "ok"
+          }
         }
       },
       "web_signin": {
@@ -81,7 +98,8 @@
     "api": [
       "app/services/capabilities.py reports compute_home=device when DATA_HOME=device",
       "app/core/db.py enables WAL for the device SQLite file",
-      "tests/test_device_runtime.py asserts compute_home=device"
+      "tests/test_device_runtime.py asserts compute_home=device",
+      "app/core/db.py records PRAGMA user_version=1 and refuses a newer device schema"
     ],
     "agent": [
       "app/core/config.py adds DATA_HOME/DEVICE_ROOT and the device/server refusals",
@@ -93,7 +111,9 @@
       "app/services/privacy.py, streaming.py and threads.py use the LangGraph base checkpointer type",
       "app/dependencies.py returns BaseCheckpointSaver",
       ".env.example documents DATA_HOME and DEVICE_ROOT",
-      "tests/test_device_runtime.py covers startup, restart, coordination, quota and refusals"
+      "tests/test_device_runtime.py covers startup, restart, coordination, quota and refusals",
+      "app/agent/model.py returns RunModel with the credential and settles local runs at zero USD",
+      "app/core/db.py records PRAGMA user_version=1 and refuses a newer device schema"
     ],
     "desktop": [
       "src/device.js adds the device home and the API/Agent/worker/web lifecycle",
@@ -105,11 +125,11 @@
     ]
   },
   "open_gaps": [
-    "The device schema has no versioned migration beyond CREATE TABLE IF NOT EXISTS.",
+    "No schema-2 forward migration exists yet; version 1 is created and newer versions are refused.",
     "The installer does not bundle Python or Node; the native runtime runs from a source checkout with MYTUTOROS_*_PYTHON / MYTUTOROS_WEB_COMMAND overrides.",
     "The build is unsigned and updates are check-only.",
     "Ports are fixed at 3010/8011/8002.",
-    "A local-model run still reports platform-priced USD cost.",
+    "A local-model run now settles at zero cost; save-time reachability is still unchecked.",
     "Marketplace checkout and entitlements remain cloud-only and unimplemented."
   ]
 }
