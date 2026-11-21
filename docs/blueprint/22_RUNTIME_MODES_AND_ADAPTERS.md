@@ -51,11 +51,24 @@ The codebase is already closer to ports-and-adapters than it looks:
 So the seams that exist are the right ones. What is missing is the *other side* of each
 seam and one runtime that does not exist at all.
 
+### P0 landed (2026-11-21)
+
+| piece | commit | what exists now |
+|---|---|---|
+| Capability manifest | api `0a3064f` | public `GET /api/v1/capabilities`: modes and features derived from settings (signup challenge, Google, mail, object storage, packages, marketplace). A test injects a Turnstile secret and asserts it never appears |
+| Object-store port | api `79ccd64` | `ObjectStore` with S3 and local-folder adapters running one contract test; the folder adapter refuses a key that escapes its root; no production caller yet (assets are next) |
+| Model credential | agent `317c09b` | `ModelCredential` (builtin/byok/local), `resolve_credential`, `build_chat_model(credential=...)`; BYOK and local replace the platform key; the key is excluded from `repr`; a missing BYOK key is refused with a secret-free message |
+| Package client | web `e5b6966` | the portability screen calls the real export/import endpoints instead of five endpoints that never existed |
+
+Still missing, and honestly not started: per-workspace BYOK storage and encryption (the
+seam takes a key; nothing stores one), the client reading the manifest to hide flows, the
+local runtime, and the marketplace connector.
+
 ## 3. What leaks today
 
 | Leak | Where | Why it blocks a mode |
 |---|---|---|
-| One global model credential | `agent/app/core/model.py` reads `settings.llm_api_key`; `model_override` changes the model name only | BYOK needs a credential per request/workspace, and a local model needs no key at all |
+| One global model credential | `agent/app/core/model.py` reads `settings.llm_api_key`; `model_override` changes the model name only | **Seam open at `317c09b`**: `build_chat_model(credential=...)` accepts a byok or local credential. Storage, encryption and the UI that would supply one are still missing |
 | Storage port covers only the deletion ledger | `build_ledger` + `boto3` client; course assets have no port | Local-first writes assets to a folder; self-host may use MinIO, cloud R2/S3 |
 | Sessions and config live in Postgres | bearer tokens, user settings | A device-only mode has no Postgres; a folder-backed config is a different adapter |
 | Jobs are Postgres jobs | `FOR UPDATE SKIP LOCKED` | A local runtime with no Postgres needs an in-process queue with the same contract |
