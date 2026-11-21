@@ -379,6 +379,8 @@ if (process.argv.includes("--smoke-test")) {
 
     app.whenReady().then(() => {
       settings = settingsModule.loadSettings(app.getPath("userData"));
+      // A crash must not leave decrypted secrets behind.
+      vault.clearRuntime(path.join(settings.home, "runtime"));
       registerIpc();
       Menu.setApplicationMenu(buildMenu());
       createLauncher();

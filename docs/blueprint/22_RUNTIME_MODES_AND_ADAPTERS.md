@@ -162,7 +162,9 @@ signing and no auto-install yet.
 `electron-builder` packages the three repositories (without `.git`, virtualenvs,
 `node_modules` or test output), the compose file and `postgres-init` as resources. The
 first start can build the images on the target machine from that bundled source. The
-installer is NSIS, per-user, ~130 MB.
+installer is NSIS, per-user, ~130 MB. The shell passes the home's `config/.env` to compose
+with `--env-file`; it does not depend on `deploy/selfhost/.env`, which a fresh machine does
+not have.
 
 Verified: 16 Node unit tests (home, vault, settings, update), Electron `--smoke-test`, a
 headless end-to-end run that created a passphrase home, checked a mock update, started the

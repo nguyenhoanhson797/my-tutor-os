@@ -10,6 +10,7 @@
   },
   "end_to_end": {
     "script": "Playwright _electron against desktop/src/main.js with MYTUTOROS_USER_DATA and MYTUTOROS_HOME isolated",
+    "repo_env": "deploy/selfhost/.env was renamed away for this run, proving the shell passes the home env file with compose --env-file",
     "checks": [
       "PASS launcher window opens",
       "PASS home is created locked",
@@ -28,7 +29,10 @@
       "manifest_present": true,
       "config/env_plaintext": false,
       "config/env_vault_bytes": 2413,
-      "signing_key_vaults": ["api_jwt_private_key.pem.vault", "agent_jwt_private_key.pem.vault"],
+      "signing_key_vaults": [
+        "api_jwt_private_key.pem.vault",
+        "agent_jwt_private_key.pem.vault"
+      ],
       "postgres_pg_version": 17,
       "runtime_dir_after_stop": false
     }
@@ -39,24 +43,36 @@
       "exit": 0,
       "app": "desktop/dist/win-unpacked/MyTutorOS.exe",
       "size_mb": 386.3,
-      "resources": ["deploy/selfhost/compose.yaml", "deploy/selfhost/postgres-init", "mytutoros-api", "mytutoros-agent", "mytutoros-web", "app.asar"],
+      "resources": [
+        "deploy/selfhost/compose.yaml",
+        "deploy/selfhost/postgres-init",
+        "mytutoros-api",
+        "mytutoros-agent",
+        "mytutoros-web",
+        "app.asar"
+      ],
       "smoke": "MyTutorOS.exe --smoke-test -> exit 0, {\"smoke\":\"passed\"}"
     },
     "installer": {
       "command": "cd desktop && npm run dist",
       "exit": 0,
       "file": "desktop/dist/MyTutorOS-Setup-0.1.0.exe",
-      "bytes": 130291392,
-      "sha256": "5B6CED10C8659302C11C8255F685A57216A6E96F0768E0C1BF83F9446EDB47A5",
+      "bytes": 130291512,
+      "sha256": "2B424A069B9EA72D8120CE81FED627E1344E9DEE860731763DCE4A45419CD6B4",
       "silent_install": "MyTutorOS-Setup-0.1.0.exe /S /D=D:\\temp\\opencode\\MyTutorOS-installed -> exit 0",
       "installed_smoke": "installed MyTutorOS.exe --smoke-test -> exit 0, {\"smoke\":\"passed\"}",
       "uninstall": "Uninstall MyTutorOS.exe /S -> exit 0, install directory removed"
-    }
+    },
+    "bundled_compose": "docker compose -f resources/deploy/selfhost/compose.yaml --env-file <home>/config/.env config --quiet -> exit 0"
   },
   "vault": {
     "cipher": "AES-256-GCM",
     "kdf": "scrypt (N=16384, r=8, p=1, 16-byte salt per file)",
-    "protected": ["config/.env", "secrets/api_jwt_private_key.pem", "secrets/agent_jwt_private_key.pem"],
+    "protected": [
+      "config/.env",
+      "secrets/api_jwt_private_key.pem",
+      "secrets/agent_jwt_private_key.pem"
+    ],
     "runtime": "<home>/runtime, deleted on stop, failed start and quit",
     "tests": [
       "locking removes every plaintext secret and unlocking restores it",
@@ -67,7 +83,12 @@
   },
   "update": {
     "contract": "{ \"version\": \"0.2.0\", \"url\": \"https://...\", \"notes\": \"...\" }",
-    "checks": ["no URL means no network call", "newer reports available", "same/older reports none", "broken or unreachable is reported, never treated as an update"],
+    "checks": [
+      "no URL means no network call",
+      "newer reports available",
+      "same/older reports none",
+      "broken or unreachable is reported, never treated as an update"
+    ],
     "auto_download": false
   },
   "screenshots": [
@@ -78,6 +99,7 @@
     "The launcher window owns the preload IPC bridge; the web app window has no preload.",
     "The desktop creates the home in Node with the same schema and secret names as deploy/local/home.py; a passphrase home is recognized by the CLI as locked.",
     "The installer carries the three repositories as resources so the first start can build the images; the Docker engine itself is not bundled.",
+    "The shell passes <home>/config/.env to compose with --env-file, so it works with deploy/selfhost/.env absent; the end-to-end run repeated that case.",
     "No secrets were printed during the run; the passphrase was held only in the renderer input and the main process call."
   ],
   "limitations": [

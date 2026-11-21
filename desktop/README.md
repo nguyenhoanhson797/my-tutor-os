@@ -32,6 +32,9 @@ first start builds the images from the checkout and can take several minutes; la
 reuse them. Once ready the app opens in a second window. **Runtime → Show launcher** returns
 to the controls.
 
+The shell passes the home's `config/.env` to compose with `--env-file`; it never reads
+`deploy/selfhost/.env`, so a fresh machine or installed app needs no repository secrets.
+
 Useful environment variables:
 
 | variable | effect |

@@ -65,14 +65,16 @@ function imagesPresent(tags = IMAGES) {
   return !result.error && result.status === 0;
 }
 
-function composeArgs(composeFile, args) {
-  return ["compose", "-f", composeFile, "--project-name", PROJECT_NAME, ...args];
+function composeArgs(composeFile, envFile, args) {
+  return ["compose", "-f", composeFile, "--project-name", PROJECT_NAME, "--env-file", envFile, ...args];
 }
 
 function runCompose(composeFile, home, args, { configDir, secretsDir, onLine, timeoutMs = 900000 } = {}) {
   return new Promise((resolve, reject) => {
-    const env = { ...process.env, ...composeEnv(home, composeFile, { configDir, secretsDir }) };
-    const child = spawn("docker", composeArgs(composeFile, args), {
+    const envPaths = { configDir, secretsDir };
+    const env = { ...process.env, ...composeEnv(home, composeFile, envPaths) };
+    const envFile = env.MYTUTOROS_ENV_FILE;
+    const child = spawn("docker", composeArgs(composeFile, envFile, args), {
       env,
       windowsHide: true,
       cwd: path.dirname(composeFile),
