@@ -7,6 +7,8 @@ The profile is deliberately small and offline-friendly:
 
 - `ENVIRONMENT=development`, so Turnstile and SMTP are not required. The production
   validators still refuse that combination; see `docs/blueprint/22`.
+- `DEPLOYMENT_ROLE=selfhost`, so the API serves no marketplace routes and refuses catalog
+  listing writes; it can still import a purchased signed package as a client.
 - Google sign-in and Turnstile are unset; the capability manifest reports them off and the
   web app hides both.
 - BYOK storage is on (`BYOK_ENCRYPTION_KEY` generated), so the account screen shows the

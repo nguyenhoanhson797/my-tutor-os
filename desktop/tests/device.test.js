@@ -37,6 +37,7 @@ test("device init creates the SQLite layout, env files and signing keys", () => 
     const apiEnv = fs.readFileSync(path.join(root, "config", ".env"), "utf8");
     const agentEnv = fs.readFileSync(path.join(root, "agent", "config", ".env"), "utf8");
     assert.match(apiEnv, /^DATA_HOME=device$/m);
+    assert.match(apiEnv, /^DEPLOYMENT_ROLE=selfhost$/m);
     assert.match(apiEnv, /^DATABASE_URL=sqlite:\/\/\//m);
     assert.match(apiEnv, /^REDIS_URL=memory:\/\/$/m);
     assert.match(agentEnv, /^DATA_HOME=device$/m);

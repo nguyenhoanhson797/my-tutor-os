@@ -65,6 +65,7 @@ services:
     env_file: ${MYTUTOROS_ENV_FILE:-.env}
     environment:
       ENVIRONMENT: development
+      DEPLOYMENT_ROLE: selfhost
       DATABASE_URL: postgresql+psycopg://mytutoros:${POSTGRES_PASSWORD}@postgres:5432/mytutoros_api
       REDIS_URL: redis://redis:6379/0
       JWT_KEY_ID: api-1

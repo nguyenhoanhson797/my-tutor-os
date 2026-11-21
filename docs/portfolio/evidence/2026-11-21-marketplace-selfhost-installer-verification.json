@@ -18,7 +18,7 @@
     },
     "api_non_live": {
       "command": "mytutoros-api/.venv/Scripts/python.exe -m pytest -q -m 'not live'",
-      "result": "650 passed in 334.98s after migration 0012"
+      "result": "654 passed in 489.98s after the deployment-role boundary"
     },
     "desktop_node": {
       "command": "desktop/npm test",
@@ -50,6 +50,21 @@
     ],
     "local_key_pin": "the desktop injects MARKETPLACE_PUBLIC_KEY from <home>/secrets/marketplace_public_key.pem or MYTUTOROS_MARKETPLACE_PUBLIC_KEY; it is never written to the dotenv file"
   },
+  "deployment_role": {
+    "setting": "DEPLOYMENT_ROLE=cloud|selfhost; the default is selfhost",
+    "refusals": [
+      "MARKETPLACE_ENABLED=true outside DEPLOYMENT_ROLE=cloud: startup validation error",
+      "DEPLOYMENT_ROLE=cloud with DATA_HOME=device: startup validation error",
+      "POST/DELETE /api/v1/catalog/listings outside the cloud role: 403"
+    ],
+    "routes": "the marketplace router is registered only for cloud + MARKETPLACE_ENABLED; the self-host OpenAPI has no /api/v1/marketplace path",
+    "tests": [
+      "self-host refuses to enable marketplace commerce",
+      "self-host app exposes no marketplace routes",
+      "self-host catalog listing write is 403",
+      "cloud catalog listing writes still pass the existing suite"
+    ]
+  },
   "selfhost_policy": {
     "default": "production refuses SMTP_HOST-less or non-Turnstile sign-up",
     "opt_out": "SELFHOST_UNMANAGED=true permits both and logs a startup warning",
@@ -70,7 +85,7 @@
     "artifact": {
       "path": "desktop/dist/MyTutorOS-Setup-0.1.0.exe",
       "size_mb": 242.7,
-      "sha256": "4943EC42C73FC743843FFE691D3E4C13B494AADBE30BF938C68C345A343A8C0F",
+      "sha256": "C35192D86A387404B232CFA3D9BCDF66D27E216B03B051AF056ED0DEBBA77A18",
       "signing": "skipped; no certificate configured"
     },
     "resolution_order": "bundled runtime, then repo .venv / host tools; MYTUTOROS_API_PYTHON, MYTUTOROS_AGENT_PYTHON, MYTUTOROS_NODE and MYTUTOROS_WEB_COMMAND override",
@@ -106,6 +121,8 @@
       "api_health": 200,
       "agent_health": 200,
       "web_signin": 200,
+      "marketplace_route": 404,
+      "marketplace_capability": false,
       "capabilities": {
         "data_home": "device",
         "compute_home": "device",

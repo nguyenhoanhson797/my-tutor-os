@@ -132,9 +132,10 @@ The commerce boundary is now real without a payment provider:
   `release_id`, `entitlement_id`, `buyer_user_id`, `buyer_email`, `content_sha256`,
   `issued_at`) signed with RSA-PSS/SHA-256 using `MARKETPLACE_SIGNING_KEY`. A local import
   verifies it against the pinned `MARKETPLACE_PUBLIC_KEY` before creating a draft.
-- Every route is registered only when `MARKETPLACE_ENABLED=true`; the setting is refused on
-  a device home, so a laptop cannot accidentally host commerce. The capability manifest
-  reports the same switch.
+- Every route is registered only when `DEPLOYMENT_ROLE=cloud` and `MARKETPLACE_ENABLED=true`.
+  The setting is refused outside the cloud role (and on a device home), and catalog listing
+  writes require the cloud role, so a laptop or self-host instance cannot accidentally host
+  commerce. The capability manifest reports the same switch.
 - The desktop device home pins the cloud key by placing the PEM at
   `<home>/secrets/marketplace_public_key.pem` (or setting
   `MYTUTOROS_MARKETPLACE_PUBLIC_KEY`); the shell injects it as `MARKETPLACE_PUBLIC_KEY`

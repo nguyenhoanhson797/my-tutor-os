@@ -144,6 +144,7 @@ function envText(entries) {
 function apiEnvText(home) {
   return envText([
     ["ENVIRONMENT", "development"],
+    ["DEPLOYMENT_ROLE", "selfhost"],
     ["DATA_HOME", "device"],
     ["DEVICE_ROOT", toPosix(home)],
     ["DATABASE_URL", `sqlite:///${toPosix(databasePath(home))}`],

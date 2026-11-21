@@ -92,8 +92,9 @@ permissions. The launcher says which state the home is in.
 
 ## Marketplace imports
 
-The device runtime is a marketplace client, never a commerce host. To import a purchased,
-signed package offline, put the cloud public key at
+The device runtime is a marketplace client, never a commerce host. The home sets
+`DEPLOYMENT_ROLE=selfhost`, so the API exposes no marketplace routes and refuses catalog
+listing writes. To import a purchased, signed package offline, put the cloud public key at
 `<home>/secrets/marketplace_public_key.pem` (or set
 `MYTUTOROS_MARKETPLACE_PUBLIC_KEY` to the PEM or a file path). The shell injects it as
 `MARKETPLACE_PUBLIC_KEY` at start; it is never written to the dotenv file. The package

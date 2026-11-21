@@ -30,9 +30,10 @@ The design rule: **presets are configuration; the axes are code.** If a feature 
 know the preset, it is asking the wrong question - it should ask the port.
 
 One more boundary that is deliberately *not* an axis: the **marketplace is cloud only**
-(`23_MARKETPLACE_CLOUD_AND_IMPORT.md`). Local and self-hosted instances connect to it as
-clients to buy and import a course; they never host listings or take payments, and they do
-not need the marketplace to run.
+(`23_MARKETPLACE_CLOUD_AND_IMPORT.md`). The explicit `DEPLOYMENT_ROLE=cloud` is the only
+role that may host commerce or accept listing writes; the default `selfhost` (including a
+device home) is a client that can buy and import a course but never host listings or take
+payments, and it does not need the marketplace to run.
 
 ## 2. What already exists (verified, not aspirational)
 
