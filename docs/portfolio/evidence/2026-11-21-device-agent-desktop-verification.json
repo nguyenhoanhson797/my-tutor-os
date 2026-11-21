@@ -10,7 +10,7 @@
   "tests": {
     "agent_non_live": {
       "command": "mytutoros-agent/.venv/Scripts/python.exe -m pytest tests -q -m 'not live'",
-      "result": "399 passed, 3 deselected in 239.97s"
+      "result": "401 passed, 3 deselected in 277.89s"
     },
     "agent_device": {
       "command": "mytutoros-agent/.venv/Scripts/python.exe -m pytest tests/test_device_runtime.py -q",
@@ -18,7 +18,7 @@
     },
     "api_device_and_capabilities": {
       "command": "mytutoros-api/.venv/Scripts/python.exe -m pytest tests/test_device_runtime.py tests/test_capabilities.py -q",
-      "result": "8 passed"
+      "result": "8 passed (device learning flow, offline package import as a draft, schema version, capabilities)"
     },
     "desktop_node": {
       "command": "desktop/node --test tests/*.test.js",
@@ -27,6 +27,10 @@
     "desktop_smoke": {
       "command": "desktop/npm run smoke",
       "result": "passed; checks include device init, device lock, device env and the server-home compose contract"
+    },
+    "api_packages": {
+      "command": "mytutoros-api/.venv/Scripts/python.exe -m pytest tests/test_device_runtime.py tests/test_packages.py -q",
+      "result": "11 passed (device export/import round trip; the imported course is a draft with no release)"
     }
   },
   "device_agent": {
@@ -92,7 +96,8 @@
         "status": 200,
         "body": "Next.js sign-in document"
       }
-    }
+    },
+    "readiness_note": "The first /agent/ready after a cold start can exceed the 2 s readiness deadline while the MCP handshake warms; a retry about 2 s later returned 200 in 164-272 ms on five consecutive calls. The shell therefore waits on /agent/health, like the compose profile."
   },
   "changes": {
     "api": [
