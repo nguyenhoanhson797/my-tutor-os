@@ -29,9 +29,9 @@ Worth knowing before scoping: the word "package" does not appear anywhere in
 | Catalog listings, discovery, submit-for-review, takedown | **exists** (`app/services/catalog.py`, `catalog` router) |
 | License on a course (`allow_edit`, `allow_remix`) and an `imported` flag whose license is immutable | **exists** (`app/services/courses.py`, enforced on edit and publish) |
 | Marketplace vocabulary in the UI (listing, highlights, "live in the marketplace", takedown before delete) | **exists** (i18n across seven locales) |
+| Course package format (export/import, integrity, manifest) | **first slice built** - `app/services/packages.py`, `GET /courses/{id}/releases/{rid}/package`, `POST /imports`; digest-checked zip, licence-gated, answers restored. No signature yet, and assets are not carried |
+| Package import into a local instance | **first slice built** - import creates a draft with `imported = true`, owner = caller, workspace = caller's |
 | Payments, payouts, orders, entitlements | **not built** (and payouts are explicitly out of charter scope at cutover) |
-| Course package format (export/import, integrity, manifest) | **not built** - no endpoint, no format, no service |
-| Package import into a local instance | **not built**; the data model anticipates it via `imported` + license |
 
 So the requirement is not a UI change. It is a contract (package + entitlement) and two
 bounded contexts (commerce in the cloud, import in the client).
@@ -82,6 +82,35 @@ provable to a device that is offline. It is not a license server call; it is a d
 
 Order, payment intent, receipt and refund live in the cloud. The local app never sees a
 payment credential and never talks to the payment provider.
+
+## 3.4 What the first slice does, and does not
+
+Built in `mytutoros-api` at `52f468c`:
+
+- `GET /api/v1/courses/{course_id}/releases/{release_id}/package` returns a zip with
+  canonical `manifest.json` and `content.json`; the licence must set `allow_export`, and the
+  caller must be able to read the release.
+- **Protected grading keys are restored before export.** The release row stores the reader
+  snapshot with `answer`/`explanation` stripped into `release_answers`; the package merges
+  them back, so an imported copy can grade its own quizzes when re-published. Without this,
+  a paid package would import with ungradeable quizzes.
+- `POST /api/v1/imports` takes the zip (max 32 MiB), checks the schema version, the minimum
+  app version, the SHA-256 of `content.json` and the licence, then creates a **draft** with
+  `imported = true` in the caller's workspace. Publishing stays a local decision.
+- Four tests plus an HTTP round trip: the zip downloads with `application/zip` and a
+  filename, then uploads back through `POST /imports` and becomes a draft. Tamper
+  rejection, export denied without `allow_export`, and import denied by a package that
+  refuses it are covered at the service level.
+
+Not built yet, and named so nobody assumes otherwise:
+
+- **No signature.** The digest proves transport integrity, not origin. Marketplace packages
+  need a detached signature and a pinned key; that lands with the connector (section 5).
+- **No assets.** Blocks that reference assets are validated by the existing import path, but
+  the package does not carry the binaries. That needs the object-store port from doc 22;
+  until then an asset-bearing course is not safely portable.
+- **No UI.** The API is the surface; the import button and the file picker come with the
+  client work.
 
 ## 4. The four flows
 
