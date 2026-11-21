@@ -60,6 +60,7 @@ seam and one runtime that does not exist at all.
 | Model credential | agent `317c09b` | `ModelCredential` (builtin/byok/local), `resolve_credential`, `build_chat_model(credential=...)`; BYOK and local replace the platform key; the key is excluded from `repr`; a missing BYOK key is refused with a secret-free message |
 | BYOK storage | api `e141e61` | `workspace_model_credentials`: one row per workspace, key only as AES-256-GCM ciphertext bound to the workspace id, four-character hint in responses. `GET/PUT/DELETE /api/v1/model-credential`. `byok_custody="device"` refuses to store anything and the manifest says so |
 | BYOK run path | api `555db37`, agent `2cce194` | `POST /api/v1/internal/model-credential` needs the Agent service token plus the subject's active token; `build_run_chat_model` uses the workspace key and model on both the interactive route and the job worker, and fails closed if BE cannot answer |
+| Local model mode | api `773236f`, agent `4d141af`, web `71a76f0` | `LOCAL_MODELS_ENABLED=true` adds `local` to `modes.model_sources` and enables `GET/PUT/DELETE /api/v1/local-model`; one endpoint+model per workspace, no key column. The internal credential answer carries `mode: "local"` with no `api_key`; the Agent builds the run with that endpoint and the `local-model` sentinel. A saved endpoint wins over a stored BYOK key; disabling the feature ignores saved rows |
 | Capability client | web `c5e0a93` | sign-in hides Google and Turnstile when the server disabled them; the portability screen hides export/import cards the deployment does not have; an unknown manifest keeps today's controls |
 | BYOK UI | web `490f7b4` | the account screen shows the model-key card only when `byok_storage` is true; writes through PUT, removes through DELETE, needs a verified address, and never renders the key back |
 | Package client | web `e5b6966` | the portability screen calls the real export/import endpoints instead of five endpoints that never existed |
@@ -91,6 +92,28 @@ Two limits found by doing it, not by reading the code:
 2. **No packaged deployment.** The three repositories have no compose file; only the API's
    dependency compose exists and the web has no Dockerfile. The run proves the configured
    behavior, not a one-command install.
+
+### Local model mode (2026-11-21)
+
+A workspace can point runs at an OpenAI-compatible endpoint on its own network (Ollama,
+llama.cpp, vLLM). The mode is configuration, not a key: `workspace_local_models` stores one
+endpoint and model name per workspace, and `GET/PUT/DELETE /api/v1/local-model` reads and
+writes it. The routes answer 503 unless `LOCAL_MODELS_ENABLED=true`, and only then does the
+manifest add `local` to `modes.model_sources`, so the account screen shows the card only
+where the write can work.
+
+Resolution order for a run is local endpoint, then BYOK key, then the built-in model. The
+Agent's internal credential answer now carries `mode: "local"` with `base_url` and `model`
+and no `api_key`; `build_run_chat_model` builds with the endpoint and substitutes the
+`local-model` sentinel the client library requires. Turning the feature off ignores rows
+saved earlier instead of deleting them.
+
+Still missing for this mode: a desktop runtime that ships the endpoint with the app, a
+reachability check at save time (a typo is discovered by the first run, not the form), and
+zero-cost settlement (a local run still reports its platform-priced USD cost against the
+daily budget). Enabling it is a trust decision: a workspace admin can point the Agent at a
+private HTTP address, so a cloud deployment should leave the switch off unless that is
+acceptable.
 
 ### Packaged self-host deployment (2026-11-21)
 

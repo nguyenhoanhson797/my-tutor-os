@@ -69,6 +69,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       JWT_KEY_ID: api-1
       SIGNUP_CHALLENGE: "off"
+      LOCAL_MODELS_ENABLED: "true"
       FRONTEND_ORIGINS: '["http://localhost:3010","http://127.0.0.1:3010"]'
       PUBLIC_BASE_URL: http://localhost:3010
       S3_ENDPOINT_URL: http://minio:9000

@@ -11,6 +11,8 @@ The profile is deliberately small and offline-friendly:
   web app hides both.
 - BYOK storage is on (`BYOK_ENCRYPTION_KEY` generated), so the account screen shows the
   model-key card and runs can use a workspace key.
+- Local models are advertised (`LOCAL_MODELS_ENABLED=true`), so the account screen also shows
+  the local-endpoint card; a saved endpoint wins over a BYOK key and needs no secret.
 - Only ports 3010 (web), 8011 (API) and 8002 (Agent) bind, all on `127.0.0.1`.
 
 ## Run
@@ -31,11 +33,16 @@ curl -s http://127.0.0.1:8011/api/v1/capabilities
 ```
 
 Expect `google_signin: false`, `signup_challenge: "off"`, `email_delivery: "memory"`,
-`byok_storage: true`, `package_export/import: true`, `marketplace: false`.
+`byok_storage: true`, `package_export/import: true`, `marketplace: false`, and
+`modes.model_sources` including `local`.
 
 Open <http://127.0.0.1:3010/signin>: there is no Google button and no Turnstile widget.
-After sign-in, `/account` shows **Workspace model key** and `/course-packages` shows both
-package cards.
+After sign-in, `/account` shows **Workspace model key** and **Local model endpoint**, and
+`/course-packages` shows both package cards.
+
+The local endpoint is called by the Agent container, not by the browser. Use a URL reachable
+from that container; `http://localhost:11434` means the container itself, while
+`http://host.docker.internal:11434` reaches the host on Docker Desktop.
 
 Create the first account through `POST /api/v1/auth/signup` (the challenge is off), then
 mark it verified in the database for a manual walkthrough:
