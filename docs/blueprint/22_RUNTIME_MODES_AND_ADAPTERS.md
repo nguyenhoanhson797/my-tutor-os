@@ -1,0 +1,184 @@
+# 22 - Runtime modes: builtin model, BYOK, local-first, self-host, cloud
+
+> **Status:** Proposed - 3 owner decisions in section 7 are open.
+> **Date:** 2026-11-21
+> **Scope:** one codebase that can be run four ways without forking. Read against
+> `mytutoros-api`, `mytutoros-agent`, `mytutoros-web` on 2026-11-21.
+
+## 1. The requirement, decomposed
+
+"Builtin model, BYOK, local-first, self-host, cloud" is not one setting. It is three
+orthogonal axes plus one hard fork:
+
+| Axis | Values | What actually changes |
+|---|---|---|
+| **Data home** | server (Postgres + object storage) / device (folder + local DB) | persistence, migrations, backup, conflict story |
+| **Model source** | platform key (builtin) / user key (BYOK) / local model server | credential custody, metering, egress, quota |
+| **Compute home** | our cloud / user's server (self-host) / this device | deployment, TLS, secrets, upgrades, observability |
+| **Identity** (implied) | hosted accounts / none (single user on device) | auth, tenancy, session storage |
+
+A user does not pick axes; they pick a **preset** over them:
+
+| Preset | Data | Model | Compute |
+|---|---|---|---|
+| Local studio | device | local model or BYOK | device |
+| Self-host + BYOK | your server | your key | your server |
+| Self-host + builtin | your server | our key, your quota | your server |
+| Cloud | our server | our key or your key | our cloud |
+
+The design rule: **presets are configuration; the axes are code.** If a feature needs to
+know the preset, it is asking the wrong question - it should ask the port.
+
+## 2. What already exists (verified, not aspirational)
+
+The codebase is already closer to ports-and-adapters than it looks:
+
+- `app/services/identity.py` declares `class Ledger(Protocol)`; `app/services/ledger.py`
+  provides the S3 implementation and a factory (`build_ledger`). Storage is a port.
+- `app/services/mail.py` declares `class Mailer(Protocol)` with an SMTP adapter and an
+  in-memory one for development.
+- `app/services/challenge.py` is a strategy already: `off` and `turnstile`.
+- The agent builds its model in exactly one place, `app/core/model.py`, through
+  `init_chat_model`, and already accepts a `model_override` per request.
+- The web reads `NEXT_PUBLIC_API_BASE` / `NEXT_PUBLIC_AGENT_BASE` from configuration, and
+  keeps its bearer token in `sessionStorage` rather than a cookie.
+
+So the seams that exist are the right ones. What is missing is the *other side* of each
+seam and one runtime that does not exist at all.
+
+## 3. What leaks today
+
+| Leak | Where | Why it blocks a mode |
+|---|---|---|
+| One global model credential | `agent/app/core/model.py` reads `settings.llm_api_key`; `model_override` changes the model name only | BYOK needs a credential per request/workspace, and a local model needs no key at all |
+| Storage port covers only the deletion ledger | `build_ledger` + `boto3` client; course assets have no port | Local-first writes assets to a folder; self-host may use MinIO, cloud R2/S3 |
+| Sessions and config live in Postgres | bearer tokens, user settings | A device-only mode has no Postgres; a folder-backed config is a different adapter |
+| Jobs are Postgres jobs | `FOR UPDATE SKIP LOCKED` | A local runtime with no Postgres needs an in-process queue with the same contract |
+| The UI cannot see what a deployment supports | env-driven, no manifest | A self-hosted instance without Turnstile or Google must hide those controls, not fail them |
+| Tenancy is assumed everywhere | workspace ids in tokens and queries | A single-user local mode has one workspace; keep the column, default it |
+
+None of these is a rewrite. Each is a missing adapter or a value that must travel with the
+request instead of living in process settings.
+
+## 4. The ports to define
+
+Keep the domain services; move every integration behind an interface with a contract test
+that every adapter runs.
+
+### Model gateway (the central one)
+
+```python
+class ModelGateway(Protocol):
+    def stream(
+        self,
+        *,
+        actor: Actor,
+        messages: list[Message],
+        options: ModelOptions,      # model name, temperature, max tokens
+        credential: Credential,     # Builtin(workspace) | Byok(workspace) | Local(endpoint)
+    ) -> Iterator[Chunk]: ...
+
+    def probe(self, credential: Credential) -> ProbeResult: ...
+```
+
+- `Builtin` resolves the platform key and records usage against the workspace (the existing
+  daily-token and USD caps become the metering).
+- `Byok` resolves a per-workspace key, decrypted at use, never returned, never logged.
+- `Local` points at an OpenAI-compatible endpoint on the device (Ollama, llama.cpp) with no
+  key and no egress.
+- The agent already has the streaming and cap logic; only credential selection is new.
+
+### Storage and documents
+
+```python
+class ObjectStore(Protocol):        # S3, MinIO, local folder
+    def put(self, key: str, data: bytes, content_type: str) -> None: ...
+    def get(self, key: str) -> bytes: ...
+    def presign_put(self, key: str, expires: int) -> str: ...
+    def head(self, key: str) -> ObjectInfo | None: ...
+
+class DocumentStore(Protocol):      # server DB or a project folder
+    def read(self, path: str) -> dict: ...
+    def write(self, path: str, value: dict) -> None: ...
+    def list(self, prefix: str) -> list[str]: ...
+```
+
+Local-first needs a **portable project folder**, not a database dump:
+
+```text
+my-course/
+  project.json          # title, description, blocks (schema-versioned)
+  releases/0001.json    # immutable published releases
+  assets/               # originals + manifests
+  sessions/             # agent threads and turns
+  config.json           # model choice, BYOK reference (never the key in clear)
+  progress.sqlite       # learner state only; disposable, rebuildable
+```
+
+Copying the folder moves the project. `project.json` is the source of truth; SQLite is a
+cache, exactly like the rail's own store/index split.
+
+### The rest
+
+- `SessionStore`: hosted sessions vs a device session file.
+- `JobQueue`: Postgres `SKIP LOCKED` vs in-process; same lease/idempotency contract.
+- `Secrets`: KMS/env vs OS keychain vs a passphrase-wrapped file.
+- `Telemetry`: real exporter vs a no-op, chosen at composition.
+- `CapabilityManifest`: served by the API and rendered by the UI, so a self-hosted instance
+  without SMTP or Turnstile hides those flows instead of failing them.
+
+## 5. Purity rules (review-enforced)
+
+1. No provider SDK outside the adapter module that owns it. `boto3` appears once, in
+   `ledger.py`; `langchain` appears once, in `model.py`. Keep it that way.
+2. Feature code depends on the port, never on the adapter's settings object.
+3. Every adapter is chosen in one composition root per runtime:
+   `build_container(settings, preset)` returns the wired graph; routes never branch on mode.
+4. No `if local:` in a service. If a behaviour differs by runtime, it is a port.
+5. Contract tests: the same suite runs against every adapter (S3/MinIO/folder, SMTP/memory,
+   builtin/byok/local gateway). A new adapter is not done until the suite passes on it.
+6. The capability manifest is the only thing the UI trusts about the deployment.
+
+## 6. Four honest costs
+
+1. **Local-first is a second runtime, not a switch.** The API and agent are servers with
+   Postgres, Redis and workers. "Local" means either a desktop shell that runs them on the
+   device, or a genuinely local mode with SQLite, a folder store, an in-process queue and no
+   auth. The domain services survive; transport, migrations, sessions and jobs do not. Treat
+   it as an edition with its own acceptance, not a config flag.
+2. **BYOK is credential custody.** A server-stored key needs encryption at rest, a
+   per-workspace scope, revocation and an audit trail; a key that must never touch a server
+   forces the model call onto the device, which forces the local runtime. Decide which
+   promise you are making before writing the adapter.
+3. **Builtin is a metering product.** Platform key + quotas + spend caps + abuse controls +
+   (later) billing. The agent already enforces a daily token cap and a global USD cap; the
+   per-workspace meter is the missing piece.
+4. **Self-host vs cloud is the cheap one.** Same images, same compose, a profile switch, no
+   phone-home, and differences only in secrets, TLS, backups and observability. If this is
+   expensive, something above has leaked.
+
+## 7. Owner decisions
+
+| # | Decision | Recommendation |
+|---|---|---|
+| 1 | Local-first shape: desktop shell embedding the services, or a local-only mode with SQLite/folder and no server | Desktop shell first - it reuses the services instead of writing a second backend, and it can still speak to a self-hosted instance |
+| 2 | BYOK custody: encrypted at rest per workspace, or device-only | Encrypted at rest, with the device-only path offered by the local runtime; say which in the UI |
+| 3 | Metering unit for the builtin model | Tokens per workspace per day now (already enforced), money at P2 when price keys exist |
+
+## 8. Phasing
+
+- **P0 (with the beta):** model gateway seam (credential travels with the request), storage
+  port for assets, capability manifest, composition root. No user-visible mode yet.
+- **P1:** BYOK end to end (encrypted, revocable, never logged) + per-workspace metering.
+- **P2:** self-host profile hardened: no phone-home, manifest-driven UI, unmanaged mail and
+  challenge adapters, one-command install.
+- **P3:** local edition: folder project format, SQLite state, in-process queue, desktop shell.
+
+Each phase ships one preset end to end; none of them forks the codebase.
+
+## 9. What this does not change
+
+- The three service boundaries. Adapters are not a fourth service; a local model server is
+  the user's process, not ours.
+- The domain model, contracts and the three-service E2E.
+- The release discipline: a preset is proven with the same checks, on its own tag.
