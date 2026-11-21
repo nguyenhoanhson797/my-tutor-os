@@ -79,6 +79,13 @@ repositories (without `.git`, virtualenvs, `node_modules` or test output), the c
 `postgres-init` and the staged runtime. It is large (about 243 MB) because it carries the
 interpreters and the built web app.
 
+## First run
+
+A device home has no mail server. The API runs with `AUTO_VERIFY_SIGNUPS=true`, so a new
+local account is verified at sign-up and the web signs in and enters directly; there is no
+email link to wait for. The private self-host compose profile sets the same flag. The cloud
+never does: it always verifies a new account by email.
+
 ## The passphrase home
 
 With a passphrase, `config/.env`, `agent/config/.env` and both signing keys are AES-256-GCM

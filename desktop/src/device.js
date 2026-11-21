@@ -150,6 +150,7 @@ function apiEnvText(home) {
     ["DATABASE_URL", `sqlite:///${toPosix(databasePath(home))}`],
     ["REDIS_URL", "memory://"],
     ["SIGNUP_CHALLENGE", "off"],
+    ["AUTO_VERIFY_SIGNUPS", "true"],
     ["JWT_KEY_ID", "device-1"],
     ["PUBLIC_BASE_URL", `http://127.0.0.1:${API_PORT}`],
     ["FRONTEND_ORIGINS", JSON.stringify([WEB_URL, `http://127.0.0.1:${API_PORT}`])],

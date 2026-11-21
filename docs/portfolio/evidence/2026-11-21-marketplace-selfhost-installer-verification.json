@@ -18,11 +18,18 @@
     },
     "api_non_live": {
       "command": "mytutoros-api/.venv/Scripts/python.exe -m pytest -q -m 'not live'",
-      "result": "654 passed in 489.98s after the deployment-role boundary"
+      "result": "657 passed in 790.52s after local auto-verify"
     },
     "desktop_node": {
       "command": "desktop/npm test",
-      "result": "32 passed (home, device home, vault, settings, update, bundled runtime resolution, marketplace key injection, declared Agent dependencies)"
+      "result": "32 passed (home, device home, vault, settings, update, bundled runtime resolution, marketplace key injection, auto-verify env, declared Agent dependencies)"
+    },
+    "web_checks": {
+      "typecheck": "npm run typecheck passed",
+      "eslint": "no findings on AuthPage.tsx and auth.spec.tsx",
+      "vitest": "tests/platform/auth.spec.tsx: 14 passed",
+      "i18n": "npm run i18n:check exit 0",
+      "build": "npm run build produced the standalone bundle"
     },
     "agent_device": {
       "command": "mytutoros-agent/.venv/Scripts/python.exe -m pytest tests/test_device_runtime.py -q",
@@ -30,7 +37,7 @@
     }
   },
   "marketplace": {
-    "boundary": "The marketplace router is registered only when MARKETPLACE_ENABLED=true; the setting is refused with DATA_HOME=device and requires an RSA signing key.",
+    "boundary": "The marketplace router is registered only when DEPLOYMENT_ROLE=cloud and MARKETPLACE_ENABLED=true; the setting is refused outside the cloud role and requires an RSA signing key.",
     "tables": "migration 0012 adds marketplace_offers and marketplace_entitlements",
     "flow": [
       "an operator creates a draft offer for an exportable immutable release",
@@ -65,6 +72,14 @@
       "cloud catalog listing writes still pass the existing suite"
     ]
   },
+  "local_first_run": {
+    "setting": "AUTO_VERIFY_SIGNUPS=true for a device home and the private self-host profile; refused for the cloud role",
+    "signup": "201 {status: verified}",
+    "signin": 200,
+    "mail": "MemoryMailer sent=[]; no verification link is needed",
+    "web": "AuthPage signs the new local account in and enters directly when status=verified",
+    "selfhost": "deploy/selfhost/compose.yaml sets AUTO_VERIFY_SIGNUPS=true"
+  },
   "selfhost_policy": {
     "default": "production refuses SMTP_HOST-less or non-Turnstile sign-up",
     "opt_out": "SELFHOST_UNMANAGED=true permits both and logs a startup warning",
@@ -85,7 +100,7 @@
     "artifact": {
       "path": "desktop/dist/MyTutorOS-Setup-0.1.0.exe",
       "size_mb": 242.7,
-      "sha256": "C35192D86A387404B232CFA3D9BCDF66D27E216B03B051AF056ED0DEBBA77A18",
+      "sha256": "7BBEC35DD0B6669494DE8F848E96AC25AA16F6CA5DCC550CEDAEC181FFECC340",
       "signing": "skipped; no certificate configured"
     },
     "resolution_order": "bundled runtime, then repo .venv / host tools; MYTUTOROS_API_PYTHON, MYTUTOROS_AGENT_PYTHON, MYTUTOROS_NODE and MYTUTOROS_WEB_COMMAND override",
@@ -123,6 +138,7 @@
       "web_signin": 200,
       "marketplace_route": 404,
       "marketplace_capability": false,
+      "local_first_run": "signup=verified, signin=200",
       "capabilities": {
         "data_home": "device",
         "compute_home": "device",

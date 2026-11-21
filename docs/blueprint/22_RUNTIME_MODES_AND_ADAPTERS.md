@@ -264,12 +264,15 @@ host tools, so the same code runs from a source checkout and from an installed b
 explicit `MYTUTOROS_*_PYTHON`, `MYTUTOROS_NODE` or `MYTUTOROS_WEB_COMMAND` still wins. This
 makes the native device runtime a one-click install; signing the installer remains open.
 
-Verified: 28 Node unit tests (home, device home, vault, settings, update, runtime
-resolution), the Electron `--smoke-test` including the device home and vault round-trip, and
-a live device stack on a fresh home where the API reported `data_home: "device"` and
-`compute_home: "device"` with model sources `builtin, byok, local`, the Agent reported
-`postgres: ok`, `redis: ok`, `be_mcp: ok`, and the web served `/signin`. Evidence:
-`docs/portfolio/evidence/2026-11-21-device-agent-desktop-verification.json`.
+Verified: 32 Node unit tests (home, device home, vault, settings, update, runtime
+resolution, marketplace key injection), the Electron `--smoke-test` including the device home
+and vault round-trip, and a live device stack on a fresh home where the API reported
+`data_home: "device"` and `compute_home: "device"` with model sources `builtin, byok, local`,
+the Agent reported `postgres: ok`, `redis: ok`, `be_mcp: ok`, and the web served `/signin`.
+A fresh packaged device home also completes first run without a mailbox: the API sets
+`AUTO_VERIFY_SIGNUPS=true`, the sign-up returns `verified`, and the web signs the new local
+user in directly. Evidence:
+`docs/portfolio/evidence/2026-11-21-marketplace-selfhost-installer-verification.json`.
 
 Still open for the desktop: the build is unsigned, updates are check-only, the app icon is
 the Electron default, and ports are fixed at 3010/8011/8002. The device database records
