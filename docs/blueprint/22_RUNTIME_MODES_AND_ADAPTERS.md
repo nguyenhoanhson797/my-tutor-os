@@ -65,8 +65,10 @@ seam and one runtime that does not exist at all.
 | BYOK UI | web `490f7b4` | the account screen shows the model-key card only when `byok_storage` is true; writes through PUT, removes through DELETE, needs a verified address, and never renders the key back |
 | Package client | web `e5b6966` | the portability screen calls the real export/import endpoints instead of five endpoints that never existed |
 
-Still missing, and honestly not started: the local runtime and device data home, the
-production self-host policy, and the marketplace connector.
+Still missing: the desktop shell and the device adapter that replaces Postgres/Redis with
+SQLite, a folder store and an in-process queue; the production self-host policy; and the
+marketplace connector. The first local slice now exists: one data home that runs the
+unchanged services (below).
 
 ### Self-host profile verified in development (2026-11-21)
 
@@ -114,6 +116,31 @@ zero-cost settlement (a local run still reports its platform-priced USD cost aga
 daily budget). Enabling it is a trust decision: a workspace admin can point the Agent at a
 private HTTP address, so a cloud deployment should leave the switch off unless that is
 acceptable.
+
+### Local data home (2026-11-21)
+
+`deploy/local/home.py` defines a device data home and runs the unchanged services against
+it. One folder holds `home.json` (schema 1), `config/.env`, the two signing keys,
+`data/postgres`, `data/redis`, `data/minio`, and reserved `logs`, `backups` and `exports`
+directories. `init` creates it once and never overwrites a password or key; `status`
+validates the schema and layout; `up`/`down`/`ps`/`logs` drive compose.
+
+This reuses `deploy/selfhost/compose.yaml`: each mutable path is now a `MYTUTOROS_*`
+variable whose default is the previous self-host path, so the self-host profile is
+unchanged and the local launcher only points those variables into the home. The generator
+gained `--env-file` and `--secrets-dir` for the same reason.
+
+Verified on a fresh home: init and status clean, all seven services healthy, the API,
+Agent and web answering, 72 MB of Postgres state under `data/postgres`, and the same user
+sub after a full `down`/`up`. A headless browser signed in through the home-backed stack and
+rendered both model cards. Evidence:
+`docs/portfolio/evidence/2026-11-21-local-data-home-verification.json`.
+
+This is the first slice of the recommended desktop-shell path, not the end of it. Still
+missing: a packaged shell/installer, the device adapter that makes `modes.data_home` report
+`device` (SQLite, folder store, in-process queue), fixed-port collisions between a local and
+a self-host instance, and an encryption/passphrase story for a home that holds both secrets
+and learner data.
 
 ### Packaged self-host deployment (2026-11-21)
 

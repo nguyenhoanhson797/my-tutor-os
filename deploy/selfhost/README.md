@@ -26,6 +26,12 @@ docker compose -f deploy/selfhost/compose.yaml up -d
 The first command creates `deploy/selfhost/.env` and two RSA keys under
 `deploy/selfhost/secrets/`. It never overwrites existing files. Nothing secret is printed.
 
+Every mutable path can be redirected with a `MYTUTOROS_*` variable (`MYTUTOROS_ENV_FILE`,
+`MYTUTOROS_POSTGRES_DATA`, `MYTUTOROS_REDIS_DATA`, `MYTUTOROS_MINIO_DATA`,
+`MYTUTOROS_API_KEY_FILE`, `MYTUTOROS_AGENT_KEY_FILE`). The defaults are the paths above, so
+nothing changes unless you set them; `deploy/local/home.py` uses them to run the same
+compose stack from a single device home.
+
 ## Verify
 
 ```bash

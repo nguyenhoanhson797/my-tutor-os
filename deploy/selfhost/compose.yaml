@@ -19,8 +19,8 @@ services:
       POSTGRES_USER: mytutoros
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run generate-secrets.py first}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+      - ${MYTUTOROS_POSTGRES_DATA:-postgres_data}:/var/lib/postgresql/data
+      - ${MYTUTOROS_POSTGRES_INIT:-./postgres-init}:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U mytutoros -d mytutoros_api"]
       interval: 5s
@@ -33,7 +33,7 @@ services:
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
     volumes:
-      - redis_data:/data
+      - ${MYTUTOROS_REDIS_DATA:-redis_data}:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -50,7 +50,7 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?run generate-secrets.py first}
     command: ["server", "/data", "--console-address", ":9001"]
     volumes:
-      - minio_data:/data
+      - ${MYTUTOROS_MINIO_DATA:-minio_data}:/data
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:9000/minio/health/live"]
       interval: 5s
@@ -62,7 +62,7 @@ services:
     build: ../../mytutoros-api
     image: mytutoros-selfhost/api:local
     restart: unless-stopped
-    env_file: .env
+    env_file: ${MYTUTOROS_ENV_FILE:-.env}
     environment:
       ENVIRONMENT: development
       DATABASE_URL: postgresql+psycopg://mytutoros:${POSTGRES_PASSWORD}@postgres:5432/mytutoros_api
@@ -114,7 +114,7 @@ services:
     build: ../../mytutoros-agent
     image: mytutoros-selfhost/agent:local
     restart: unless-stopped
-    env_file: .env
+    env_file: ${MYTUTOROS_ENV_FILE:-.env}
     environment:
       ENVIRONMENT: development
       DATABASE_URL: postgresql+psycopg://mytutoros:${POSTGRES_PASSWORD}@postgres:5432/mytutoros_agent
@@ -161,7 +161,7 @@ services:
   agent-worker:
     image: mytutoros-selfhost/agent:local
     restart: unless-stopped
-    env_file: .env
+    env_file: ${MYTUTOROS_ENV_FILE:-.env}
     environment:
       ENVIRONMENT: development
       DATABASE_URL: postgresql+psycopg://mytutoros:${POSTGRES_PASSWORD}@postgres:5432/mytutoros_agent
@@ -209,9 +209,9 @@ services:
 
 secrets:
   api_jwt_private_key:
-    file: ./secrets/api_jwt_private_key.pem
+    file: ${MYTUTOROS_API_KEY_FILE:-./secrets/api_jwt_private_key.pem}
   agent_jwt_private_key:
-    file: ./secrets/agent_jwt_private_key.pem
+    file: ${MYTUTOROS_AGENT_KEY_FILE:-./secrets/agent_jwt_private_key.pem}
 
 volumes:
   postgres_data:

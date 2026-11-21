@@ -61,6 +61,10 @@ staging/
 /.droid/
 /data/
 
+# Local device data homes, when someone points --home inside the tree
+/deploy/local/.home/
+/deploy/local/home/
+
 # Child repositories: the master > BE | FE | Agent layout
 /mytutoros-api/
 /mytutoros-agent/

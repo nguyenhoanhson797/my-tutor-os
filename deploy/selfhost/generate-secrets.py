@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create the self-host local secrets and .env once.
+"""Create the deployment secrets and .env once.
 
 Generates two RSA keys (API user tokens, Agent service tokens), a BYOK sealing
 secret, an Agent job secret, and the public-key JSON each service needs. Existing
@@ -7,11 +7,14 @@ files are never overwritten, so an operator can rotate deliberately.
 
 Nothing generated is printed. The only output is file names and the count.
 
-Usage: python deploy/selfhost/generate-secrets.py
+Usage:
+  python deploy/selfhost/generate-secrets.py
+  python deploy/selfhost/generate-secrets.py --env-file <home>/config/.env --secrets-dir <home>/secrets
 """
 
 from __future__ import annotations
 
+import argparse
 import base64
 import json
 import os
@@ -21,8 +24,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-SECRETS = ROOT / "secrets"
-ENV_FILE = ROOT / ".env"
+DEFAULT_SECRETS = ROOT / "secrets"
+DEFAULT_ENV_FILE = ROOT / ".env"
 
 
 def run(*args: str) -> bytes:
@@ -42,15 +45,37 @@ def public_pem(private: Path) -> str:
     return run("openssl", "pkey", "-in", str(private), "-pubout").decode("ascii")
 
 
-def main() -> int:
-    SECRETS.mkdir(parents=True, exist_ok=True)
-    api_key = SECRETS / "api_jwt_private_key.pem"
-    agent_key = SECRETS / "agent_jwt_private_key.pem"
+def _parse_args(argv: list[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Create the deployment secrets and environment file once.")
+    parser.add_argument(
+        "--env-file",
+        type=Path,
+        default=DEFAULT_ENV_FILE,
+        help="where to write the environment file (default: deploy/selfhost/.env)",
+    )
+    parser.add_argument(
+        "--secrets-dir",
+        type=Path,
+        default=DEFAULT_SECRETS,
+        help="where to keep the private keys (default: deploy/selfhost/secrets)",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parse_args(argv)
+    secrets_dir = args.secrets_dir.resolve()
+    env_file = args.env_file.resolve()
+    secrets_dir.mkdir(parents=True, exist_ok=True)
+    env_file.parent.mkdir(parents=True, exist_ok=True)
+
+    api_key = secrets_dir / "api_jwt_private_key.pem"
+    agent_key = secrets_dir / "agent_jwt_private_key.pem"
     ensure_private_key(api_key)
     ensure_private_key(agent_key)
 
-    if ENV_FILE.exists():
-        print(f"kept existing {ENV_FILE.name}; keys present: {api_key.name}, {agent_key.name}")
+    if env_file.exists():
+        print(f"kept existing {env_file}; keys present: {api_key.name}, {agent_key.name}")
         return 0
 
     agent_public = {"agent-1": public_pem(agent_key)}
@@ -66,14 +91,14 @@ def main() -> int:
         # BE -> Agent service tokens are not used by this profile; an empty map trusts none.
         "BE_SERVICE_PUBLIC_KEYS": "{}",
     }
-    ENV_FILE.write_text("".join(f"{key}={value}\n" for key, value in values.items()), encoding="utf-8")
+    env_file.write_text("".join(f"{key}={value}\n" for key, value in values.items()), encoding="utf-8")
     try:
-        ENV_FILE.chmod(0o600)
+        env_file.chmod(0o600)
         api_key.chmod(0o600)
         agent_key.chmod(0o600)
     except OSError:
         pass
-    print(f"created {ENV_FILE.name} and 2 key files under {SECRETS.name}/")
+    print(f"created {env_file} and 2 key files under {secrets_dir}")
     return 0
 
 
