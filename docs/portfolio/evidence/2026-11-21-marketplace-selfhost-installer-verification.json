@@ -70,6 +70,7 @@
     "artifact": {
       "path": "desktop/dist/MyTutorOS-Setup-0.1.0.exe",
       "size_mb": 242.7,
+      "sha256": "4943EC42C73FC743843FFE691D3E4C13B494AADBE30BF938C68C345A343A8C0F",
       "signing": "skipped; no certificate configured"
     },
     "resolution_order": "bundled runtime, then repo .venv / host tools; MYTUTOROS_API_PYTHON, MYTUTOROS_AGENT_PYTHON, MYTUTOROS_NODE and MYTUTOROS_WEB_COMMAND override",
