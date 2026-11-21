@@ -51,6 +51,7 @@ Useful environment variables:
 | `MYTUTOROS_NODE` | override the Node executable used for the web server |
 | `MYTUTOROS_WEB_COMMAND` | override the web server command |
 | `MYTUTOROS_RUNTIME_DIR` | where `prepare-runtime` stages the bundled runtimes |
+| `MYTUTOROS_MARKETPLACE_PUBLIC_KEY` | pinned cloud public key (PEM or a file path) for signed package import |
 
 ## Build the installer
 
@@ -88,6 +89,15 @@ the desktop app.
 
 Without a passphrase the home works but the secrets are plaintext files with user-only
 permissions. The launcher says which state the home is in.
+
+## Marketplace imports
+
+The device runtime is a marketplace client, never a commerce host. To import a purchased,
+signed package offline, put the cloud public key at
+`<home>/secrets/marketplace_public_key.pem` (or set
+`MYTUTOROS_MARKETPLACE_PUBLIC_KEY` to the PEM or a file path). The shell injects it as
+`MARKETPLACE_PUBLIC_KEY` at start; it is never written to the dotenv file. The package
+screen then accepts the download and the import still creates a draft.
 
 ## Updates
 

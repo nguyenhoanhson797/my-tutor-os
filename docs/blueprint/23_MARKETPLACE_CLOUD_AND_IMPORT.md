@@ -135,6 +135,11 @@ The commerce boundary is now real without a payment provider:
 - Every route is registered only when `MARKETPLACE_ENABLED=true`; the setting is refused on
   a device home, so a laptop cannot accidentally host commerce. The capability manifest
   reports the same switch.
+- The desktop device home pins the cloud key by placing the PEM at
+  `<home>/secrets/marketplace_public_key.pem` (or setting
+  `MYTUTOROS_MARKETPLACE_PUBLIC_KEY`); the shell injects it as `MARKETPLACE_PUBLIC_KEY`
+  without writing it to the dotenv file, so a local import can verify a signed package
+  offline.
 - Service tests cover: non-operator refusal, non-exportable refusal, draft/publish, manual
   grant, duplicate conflict, buyer library, offline import with the pinned key, clear refusal
   without the key, tamper rejection, revocation, and the capability switch.

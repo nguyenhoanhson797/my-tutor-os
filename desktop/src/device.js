@@ -298,6 +298,15 @@ function publicPem(privatePem) {
     .export({ type: "spki", format: "pem" });
 }
 
+function marketplacePublicKey(secrets) {
+  const configured = String(process.env.MYTUTOROS_MARKETPLACE_PUBLIC_KEY || "").trim();
+  if (configured) {
+    return fs.existsSync(configured) ? fs.readFileSync(configured, "utf8") : configured;
+  }
+  const file = path.join(secrets, "marketplace_public_key.pem");
+  return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
+}
+
 function processEnv(home, { configDir, secretsDir } = {}) {
   const root = path.resolve(home);
   const runtime = configDir ? path.dirname(configDir) : root;
@@ -311,11 +320,13 @@ function processEnv(home, { configDir, secretsDir } = {}) {
     if (!fs.existsSync(file)) throw new DeviceError(`${file} is missing; create or unlock the home first`);
   }
   const agentPrivate = fs.readFileSync(agentKeyFile, "utf8");
+  const marketplaceKey = marketplacePublicKey(secrets);
 
   const api = {
     ...apiEnv,
     JWT_PRIVATE_KEY: fs.readFileSync(apiKeyFile, "utf8"),
     AGENT_PUBLIC_KEYS: JSON.stringify({ [agentEnv.AGENT_JWT_KEY_ID || "agent-1"]: publicPem(agentPrivate) }),
+    ...(marketplaceKey ? { MARKETPLACE_PUBLIC_KEY: marketplaceKey } : {}),
   };
   const agent = {
     ...agentEnv,

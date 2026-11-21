@@ -80,6 +80,27 @@ test("processEnv supplies the API and Agent keys without writing them to dotenv"
   }
 });
 
+test("processEnv injects a pinned marketplace key without writing it to dotenv", () => {
+  const root = tempHome();
+  const previous = process.env.MYTUTOROS_MARKETPLACE_PUBLIC_KEY;
+  try {
+    device.initHome(root);
+    const pem = "-----BEGIN PUBLIC KEY-----\nTEST-MARKETPLACE-KEY\n-----END PUBLIC KEY-----\n";
+    fs.writeFileSync(path.join(root, "secrets", "marketplace_public_key.pem"), pem, "utf8");
+    const { api } = device.processEnv(root);
+    assert.equal(api.MARKETPLACE_PUBLIC_KEY, pem);
+    const dotenv = fs.readFileSync(path.join(root, "config", ".env"), "utf8");
+    assert.equal(dotenv.includes("MARKETPLACE_PUBLIC_KEY"), false);
+
+    process.env.MYTUTOROS_MARKETPLACE_PUBLIC_KEY = "-----BEGIN PUBLIC KEY-----\nFROM-ENV\n-----END PUBLIC KEY-----\n";
+    assert.match(device.processEnv(root).api.MARKETPLACE_PUBLIC_KEY, /FROM-ENV/);
+  } finally {
+    if (previous === undefined) delete process.env.MYTUTOROS_MARKETPLACE_PUBLIC_KEY;
+    else process.env.MYTUTOROS_MARKETPLACE_PUBLIC_KEY = previous;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("problems names a missing agent env file", () => {
   const root = tempHome();
   try {

@@ -22,7 +22,7 @@
     },
     "desktop_node": {
       "command": "desktop/npm test",
-      "result": "29 passed (home, device home, vault, settings, update, bundled runtime resolution, declared Agent dependencies)"
+      "result": "32 passed (home, device home, vault, settings, update, bundled runtime resolution, marketplace key injection, declared Agent dependencies)"
     },
     "agent_device": {
       "command": "mytutoros-agent/.venv/Scripts/python.exe -m pytest tests/test_device_runtime.py -q",
@@ -47,7 +47,8 @@
       "entitled package without the pinned key: 403",
       "tampered entitlement: 422",
       "revoked entitlement download: 403"
-    ]
+    ],
+    "local_key_pin": "the desktop injects MARKETPLACE_PUBLIC_KEY from <home>/secrets/marketplace_public_key.pem or MYTUTOROS_MARKETPLACE_PUBLIC_KEY; it is never written to the dotenv file"
   },
   "selfhost_policy": {
     "default": "production refuses SMTP_HOST-less or non-Turnstile sign-up",

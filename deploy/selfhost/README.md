@@ -32,6 +32,21 @@ Every mutable path can be redirected with a `MYTUTOROS_*` variable (`MYTUTOROS_E
 nothing changes unless you set them; `deploy/local/home.py` uses them to run the same
 compose stack from a single device home.
 
+## Marketplace import (client only)
+
+The self-host profile is a marketplace **client**, not a commerce host. To import a
+purchased, signed package, put the cloud public key in the API environment
+(`MARKETPLACE_PUBLIC_KEY` in `deploy/selfhost/.env`) and upload the download through
+`POST /api/v1/imports` or the `/course-packages` screen. Leave `MARKETPLACE_ENABLED` unset
+(the default) so no offer or entitlement routes are served here; the import verifies the
+signature against the pinned key and creates a draft.
+
+## Production opt-out
+
+`ENVIRONMENT=production` refuses to start without `SMTP_HOST` and a Turnstile challenge
+unless the operator sets `SELFHOST_UNMANAGED=true`. The opt-out is explicit, logs a warning,
+and leaves the S3 requirements in place. The default stays the safe one.
+
 ## Verify
 
 ```bash
