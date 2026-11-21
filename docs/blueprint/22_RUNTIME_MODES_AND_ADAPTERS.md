@@ -29,6 +29,11 @@ A user does not pick axes; they pick a **preset** over them:
 The design rule: **presets are configuration; the axes are code.** If a feature needs to
 know the preset, it is asking the wrong question - it should ask the port.
 
+One more boundary that is deliberately *not* an axis: the **marketplace is cloud only**
+(`23_MARKETPLACE_CLOUD_AND_IMPORT.md`). Local and self-hosted instances connect to it as
+clients to buy and import a course; they never host listings or take payments, and they do
+not need the marketplace to run.
+
 ## 2. What already exists (verified, not aspirational)
 
 The codebase is already closer to ports-and-adapters than it looks:
@@ -123,6 +128,8 @@ cache, exactly like the rail's own store/index split.
 - `SessionStore`: hosted sessions vs a device session file.
 - `JobQueue`: Postgres `SKIP LOCKED` vs in-process; same lease/idempotency contract.
 - `Secrets`: KMS/env vs OS keychain vs a passphrase-wrapped file.
+- `MarketplaceClient` and `EntitlementVerifier`: cloud connector and offline signature check;
+  a local runtime wires the connector to a no-op unless the user buys something (doc 23).
 - `Telemetry`: real exporter vs a no-op, chosen at composition.
 - `CapabilityManifest`: served by the API and rendered by the UI, so a self-hosted instance
   without SMTP or Turnstile hides those flows instead of failing them.

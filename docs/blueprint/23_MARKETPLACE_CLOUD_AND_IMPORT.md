@@ -1,0 +1,178 @@
+# 23 - Marketplace is cloud only; local apps buy and import
+
+> **Status:** Proposed - 4 owner decisions in section 8 are open.
+> **Date:** 2026-11-21
+> **Scope:** the marketplace boundary, the course-package format, and the import path into a
+> local or self-hosted instance. Companion to `22_RUNTIME_MODES_AND_ADAPTERS.md`.
+
+## 1. The rule
+
+The marketplace is a **cloud-only bounded context**. Local and self-hosted instances are
+**clients** of it: they can authenticate, buy, download a package and import it. They never
+host listings, never take payments, and never depend on the marketplace to run.
+
+Consequences, stated plainly:
+
+- A local app without a network still works. It just cannot buy or download.
+- An imported course is a **local copy**, not a streamed entitlement. It works offline
+  within its license terms.
+- The cloud learns *what was bought*, never *what was learned*. Progress stays local.
+- No marketplace code path exists in the local runtime beyond a client port and a verifier.
+
+## 2. What exists today, and what does not
+
+Worth knowing before scoping: the word "package" does not appear anywhere in
+`mytutoros-api/app`, and no router serves one.
+
+| Piece | State |
+|---|---|
+| Catalog listings, discovery, submit-for-review, takedown | **exists** (`app/services/catalog.py`, `catalog` router) |
+| License on a course (`allow_edit`, `allow_remix`) and an `imported` flag whose license is immutable | **exists** (`app/services/courses.py`, enforced on edit and publish) |
+| Marketplace vocabulary in the UI (listing, highlights, "live in the marketplace", takedown before delete) | **exists** (i18n across seven locales) |
+| Payments, payouts, orders, entitlements | **not built** (and payouts are explicitly out of charter scope at cutover) |
+| Course package format (export/import, integrity, manifest) | **not built** - no endpoint, no format, no service |
+| Package import into a local instance | **not built**; the data model anticipates it via `imported` + license |
+
+So the requirement is not a UI change. It is a contract (package + entitlement) and two
+bounded contexts (commerce in the cloud, import in the client).
+
+## 3. The three artifacts
+
+### 3.1 Course package (a file, versioned)
+
+```text
+course-package/
+  manifest.json      # schema_version, package_id, course_id, release_id, title,
+                     # license, attribution, min_app_version, created_at
+  content/           # the release snapshot: modules, lessons, blocks
+  assets/            # binary assets, each with sha256 in the manifest
+  ENTITLEMENT.sig    # detached signature over manifest + content digest (Ed25519)
+```
+
+Rules:
+
+- The manifest is the authority; the digest covers manifest + content + assets.
+- The package is signed by the marketplace key. The client pins the public key, so import
+  verifies **offline**.
+- Assets keep their hashes; the client re-hashes after extraction.
+- `schema_version` and `min_app_version` are checked before import; an old app refuses with
+  an upgrade message rather than half-importing.
+- The license block is the same shape the API already enforces, so an imported course keeps
+  its edit/remix restrictions after import.
+
+### 3.2 Entitlement (a signed, offline-verifiable token)
+
+```json
+{
+  "entitlement_id": "...",
+  "buyer_account": "...",
+  "course_id": "...",
+  "package_id": "...",
+  "license": {"allow_edit": false, "allow_remix": false, "attribution": "..."},
+  "issued_at": "...",
+  "expires_at": null,
+  "grace_days": 0
+}
+```
+
+Signed by the marketplace, verified against the same pinned key. It is what makes "bought"
+provable to a device that is offline. It is not a license server call; it is a document.
+
+### 3.3 Order (a cloud record only)
+
+Order, payment intent, receipt and refund live in the cloud. The local app never sees a
+payment credential and never talks to the payment provider.
+
+## 4. The four flows
+
+1. **Publish (creator, cloud).** Existing catalog submit/approve/takedown, plus a package
+   build step that produces the signed artifact from an immutable release. The package is
+   built once per release and hosted by the cloud.
+2. **Buy (any client, online).** The client opens a hosted checkout with the marketplace
+   account; the purchase completes in the browser or an in-app webview. The client never
+   handles card data. On completion the cloud issues the entitlement.
+3. **Import (local or self-hosted, online then offline).** The client downloads the package
+   for its entitlement, verifies signature and hashes, scans assets locally, and writes a
+   course with `imported = true` and the license preserved. From that point the course is
+   local and works offline.
+4. **Revalidate (optional, policy).** If the entitlement is time-limited or the owner wants
+   refund enforcement, the client may re-check online within a grace window. Default:
+   perpetual entitlement, no call home, no revocation of copies already imported.
+
+Explicit non-goal: syncing an imported course back to the cloud. Import is a copy; edits
+stay local unless the user publishes their own derivative, which the license may allow or
+forbid (already modelled).
+
+## 5. Ports to add (extends doc 22)
+
+```python
+class MarketplaceClient(Protocol):
+    def checkout(self, account: AccountRef, package_id: str) -> CheckoutHandle: ...
+    def download(self, entitlement: Entitlement, dest: Path) -> None: ...
+    def list_entitlements(self, account: AccountRef) -> list[Entitlement]: ...
+
+class EntitlementVerifier(Protocol):
+    def verify(self, token: bytes, package: PackageManifest) -> Entitlement: ...
+
+class PackageImporter(Protocol):
+    def import_package(self, workspace: UUID, package: Path) -> ImportReport: ...
+
+class PaymentProvider(Protocol):      # cloud only, never in a local runtime
+    def create_checkout(...): ...
+    def handle_webhook(...): ...
+```
+
+The local runtime gets `MarketplaceClient` + `EntitlementVerifier` + `PackageImporter` and a
+no-op `PaymentProvider`. The cloud runtime gets all four. The composition root decides, not
+the feature code - same rule as doc 22.
+
+## 6. Identity for local apps
+
+A local instance has its own users. Buying needs a **marketplace account**, which is a cloud
+account. Link them explicitly:
+
+- device-code or OAuth flow from the local app to the marketplace, once;
+- the local user record stores the marketplace account id, never a password;
+- purchases are attributed to that account, so an operator cannot silently buy under
+  someone else's identity;
+- a local instance may be single-user (one marketplace account) or multi-user (each user
+  links their own) - the port takes an `AccountRef`, so both work.
+
+## 7. Trust, safety and the honest limits
+
+- **Verify before import.** Signature, hashes, schema version, license. An unsigned or
+  tampered package is refused with a named reason.
+- **Scan locally too.** The cloud scans on upload; the client re-scans or at least re-hashes
+  on import, because it is now the device's content. Quarantine a failing asset instead of
+  importing it.
+- **Revocation is not deletion.** An offline copy cannot be recalled. Say it in the terms:
+  a refund stops future downloads; a periodic online check with a grace window is the only
+  way to do better, and it is a product decision, not a technical one.
+- **Privacy.** The local app sends the account token and package id; it does not send
+  progress, notes or local courses. The marketplace sees orders, not learning.
+- **The cloud is not in the loop for teaching.** Lessons, quizzes and agent turns work with
+  the network off.
+
+## 8. Owner decisions
+
+| # | Decision | Recommendation |
+|---|---|---|
+| 1 | Entitlement lifetime: perpetual with no revalidation, or time-limited with grace | Perpetual; refunds stop future downloads. Simplest promise, least phone-home |
+| 2 | What the local app may do with an imported course | Keep the license as authored (edit/remix forbidden unless granted) and block re-publishing a derivative; that is already the API rule |
+| 3 | Are marketplace accounts the same accounts as the hosted app | Yes - one cloud identity, linked by device code; avoids a second password store |
+| 4 | Package signing key custody | Marketplace service signs; public key pinned in the client and rotated with an overlap window |
+
+## 9. Phasing
+
+- **P1 (before any public marketplace):** package format + export from an immutable release +
+  import into a local instance, unsigned in staging, signed before beta. This is the part
+  that must exist for "local users can import".
+- **P2:** entitlements + checkout + download; refunds defined; the client connector.
+- **P3:** marketplace as a cloud module with its own limits, moderation and payouts - the
+  charter keeps payouts out until after cutover.
+
+## 10. What this does not change
+
+- The three service boundaries and the runtime presets in doc 22.
+- The catalog as it exists today: free, public listings keep working with no account.
+- The rule that a local app never needs the cloud to teach.
