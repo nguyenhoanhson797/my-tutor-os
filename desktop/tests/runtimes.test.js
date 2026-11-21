@@ -66,6 +66,26 @@ test("the staged web build runs through Electron-as-Node", () => {
   }
 });
 
+test("the packaged app executable is used as Node when Electron mode is explicit", () => {
+  const root = tempRoot();
+  try {
+    const web = path.join(root, "web", "server.js");
+    touch(web);
+    const appExe = path.join(root, "MyTutorOS.exe");
+    delete process.env.MYTUTOROS_NODE;
+    const command = runtimes.webCommand({
+      runtimeRoot: root,
+      hub: root,
+      execPath: appExe,
+      electronNode: true,
+    });
+    assert.equal(command.command, appExe);
+    assert.equal(command.env.ELECTRON_RUN_AS_NODE, "1");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("a bundled Node is used without the Electron flag", () => {
   const root = tempRoot();
   try {

@@ -61,7 +61,7 @@ function pythonFor(repo, options = {}) {
   return fs.existsSync(venv) ? venv : process.platform === "win32" ? "python.exe" : "python3";
 }
 
-function nodeFor({ execPath = process.execPath, ...options } = {}) {
+function nodeFor({ execPath = process.execPath, electronNode = false, ...options } = {}) {
   const configured = String(process.env.MYTUTOROS_NODE || "").trim();
   if (configured) return { command: configured, electronNode: false };
   const root = options.runtimeRoot || runtimeRoot(options);
@@ -70,6 +70,11 @@ function nodeFor({ execPath = process.execPath, ...options } = {}) {
     process.platform === "win32" ? path.join(root, "node", "node.exe") : path.join(root, "node", "node"),
   ]);
   if (bundled) return { command: bundled, electronNode: false };
+  // Inside Electron the executable is the app itself (for example MyTutorOS.exe), not
+  // electron.exe. The caller passes electronNode from process.versions.electron.
+  if (electronNode && execPath) {
+    return { command: execPath, electronNode: true };
+  }
   // Electron itself embeds Node; ELECTRON_RUN_AS_NODE makes it behave as `node`.
   if (execPath && /electron(\.exe)?$/i.test(path.basename(execPath))) {
     return { command: execPath, electronNode: true };

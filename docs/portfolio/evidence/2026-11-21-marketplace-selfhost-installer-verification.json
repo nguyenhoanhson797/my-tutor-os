@@ -65,6 +65,12 @@
     "pep668_fix": "pip install into the app-owned runtime passes --break-system-packages; a uv-managed CPython otherwise refuses with externally-managed-environment",
     "dependency_fix": "the Agent now declares langgraph-checkpoint-sqlite==3.1.3 and aiosqlite==0.22.1; the clean-install run failed with ModuleNotFoundError without them",
     "web_launch": "ELECTRON_RUN_AS_NODE=1 with server.js, so no host Node is required",
+    "electron_mode_fix": "the packaged executable is MyTutorOS.exe, not electron.exe; the shell now passes electronNode from process.versions.electron instead of guessing from the file name",
+    "artifact": {
+      "path": "desktop/dist/MyTutorOS-Setup-0.1.0.exe",
+      "size_mb": 242.7,
+      "signing": "skipped; no certificate configured"
+    },
     "resolution_order": "bundled runtime, then repo .venv / host tools; MYTUTOROS_API_PYTHON, MYTUTOROS_AGENT_PYTHON, MYTUTOROS_NODE and MYTUTOROS_WEB_COMMAND override"
   },
   "clean_install_runtime": {
@@ -88,8 +94,29 @@
     },
     "note": "The shutdown log shows each child exiting with code 1 because the shell kills the process tree; the health responses above were taken while the stack was up."
   },
+  "packaged_app_runtime": {
+    "layout": "desktop/dist/win-unpacked after `npx electron-builder --dir`; resources hold mytutoros-api, mytutoros-agent, mytutoros-web, runtime and app.asar",
+    "command": "node D:/temp/opencode/verify-packaged-app.js",
+    "result": "exit 0",
+    "responses": {
+      "resolution": "packaged resolution ok using MyTutorOS.exe as Electron-as-Node",
+      "api_health": 200,
+      "agent_health": 200,
+      "web_signin": 200,
+      "capabilities": {
+        "data_home": "device",
+        "compute_home": "device",
+        "model_sources": [
+          "builtin",
+          "byok",
+          "local"
+        ]
+      }
+    },
+    "size_mb": 402.7
+  },
   "known_limits": [
-    "No NSIS installer artifact was produced or signed in this environment; the staged runtime and packaged layout were verified directly.",
+    "The NSIS installer is built but unsigned; it was not installed and launched on a separate clean Windows machine, so the packaged directory and its resources were verified directly.",
     "The installer still needs a portable Python archive at build time (python-build-standalone or MYTUTOROS_PYTHON_HOME); it does not download by default.",
     "Payment-provider checkout, receipts, refunds and payouts are not built; the first slice records purchases an operator already took.",
     "Packages do not carry binary assets yet.",

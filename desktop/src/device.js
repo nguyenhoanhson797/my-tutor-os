@@ -401,6 +401,7 @@ class DeviceRuntime {
     hub,
     runtimeRoot,
     execPath,
+    electronNode = Boolean(process.versions.electron),
     timeoutMs = 240000,
   } = {}) {
     this.home = path.resolve(home);
@@ -412,6 +413,7 @@ class DeviceRuntime {
     this.webCommandImpl = webCommandImpl || webCommand;
     this.hub = hub || hubDir();
     this.execPath = execPath || process.execPath;
+    this.electronNode = electronNode;
     this.runtimeRoot = runtimeRoot || runtimes.runtimeRoot();
     this.timeoutMs = timeoutMs;
     this.children = [];
@@ -445,7 +447,12 @@ class DeviceRuntime {
       secretsDir: this.runtimeDir ? path.join(this.runtimeDir, "secrets") : undefined,
     });
     const hub = this.hub;
-    const web = this.webCommandImpl({ hub, runtimeRoot: this.runtimeRoot, execPath: this.execPath });
+    const web = this.webCommandImpl({
+      hub,
+      runtimeRoot: this.runtimeRoot,
+      execPath: this.execPath,
+      electronNode: this.electronNode,
+    });
     try {
       this._spawn("api", pythonFor("api", { hub, runtimeRoot: this.runtimeRoot }), [
         "-m",
