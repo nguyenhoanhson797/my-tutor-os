@@ -30,7 +30,8 @@ function hubRoot({ resourcesPath = process.resourcesPath, here = __dirname } = {
 }
 
 function runtimeRoot({ resourcesPath = process.resourcesPath, here = __dirname } = {}) {
-  const configured = String(process.env.MYTUTOROS_RUNTIME || "").trim();
+  // MYTUTOROS_RUNTIME is the device/compose selector; the staged directory has its own name.
+  const configured = String(process.env.MYTUTOROS_RUNTIME_DIR || "").trim();
   if (configured) return path.resolve(configured);
   const packaged = resourcesRoot({ resourcesPath });
   if (packaged) return path.join(packaged, "runtime");

@@ -115,6 +115,28 @@ test("webCommand reports a missing build clearly", () => {
   }
 });
 
+test("runtimeRoot ignores the device/compose selector and honors the staged directory", () => {
+  const previous = process.env.MYTUTOROS_RUNTIME;
+  const previousDir = process.env.MYTUTOROS_RUNTIME_DIR;
+  try {
+    process.env.MYTUTOROS_RUNTIME = "compose";
+    delete process.env.MYTUTOROS_RUNTIME_DIR;
+    const root = runtimes.runtimeRoot({ resourcesPath: null, here: path.join(__dirname, "..", "src") });
+    assert.equal(root, path.join(__dirname, "..", "runtime"));
+
+    process.env.MYTUTOROS_RUNTIME_DIR = path.join(__dirname, "..", "staged-runtime");
+    assert.equal(
+      runtimes.runtimeRoot({ resourcesPath: null }),
+      path.join(__dirname, "..", "staged-runtime"),
+    );
+  } finally {
+    if (previous === undefined) delete process.env.MYTUTOROS_RUNTIME;
+    else process.env.MYTUTOROS_RUNTIME = previous;
+    if (previousDir === undefined) delete process.env.MYTUTOROS_RUNTIME_DIR;
+    else process.env.MYTUTOROS_RUNTIME_DIR = previousDir;
+  }
+});
+
 test("the Agent declares every package its device runtime imports", () => {
   // The installer installs exactly what the pyprojects declare. A clean-install run
   // failed with `ModuleNotFoundError: langgraph.checkpoint.sqlite` because the SQLite

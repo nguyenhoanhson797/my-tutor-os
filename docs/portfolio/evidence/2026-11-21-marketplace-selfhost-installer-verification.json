@@ -71,7 +71,8 @@
       "size_mb": 242.7,
       "signing": "skipped; no certificate configured"
     },
-    "resolution_order": "bundled runtime, then repo .venv / host tools; MYTUTOROS_API_PYTHON, MYTUTOROS_AGENT_PYTHON, MYTUTOROS_NODE and MYTUTOROS_WEB_COMMAND override"
+    "resolution_order": "bundled runtime, then repo .venv / host tools; MYTUTOROS_API_PYTHON, MYTUTOROS_AGENT_PYTHON, MYTUTOROS_NODE and MYTUTOROS_WEB_COMMAND override",
+    "runtime_dir_env": "MYTUTOROS_RUNTIME_DIR selects the staged directory; MYTUTOROS_RUNTIME stays the device/compose selector"
   },
   "clean_install_runtime": {
     "layout": "D:/temp/opencode/mytutoros-packaged with junctions to mytutoros-api, mytutoros-agent and the staged runtime; no repo .venv on the spawned Python path",

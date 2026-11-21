@@ -28,7 +28,7 @@ import { fileURLToPath } from "node:url";
 
 const desktopRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const hubRoot = path.resolve(desktopRoot, "..");
-const runtimeRoot = path.resolve(process.env.MYTUTOROS_RUNTIME || path.join(desktopRoot, "runtime"));
+const runtimeRoot = path.resolve(process.env.MYTUTOROS_RUNTIME_DIR || path.join(desktopRoot, "runtime"));
 const platform = process.platform;
 const isWindows = platform === "win32";
 const clean = process.argv.includes("--clean");
