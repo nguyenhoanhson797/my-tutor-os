@@ -64,8 +64,33 @@ seam and one runtime that does not exist at all.
 | BYOK UI | web `490f7b4` | the account screen shows the model-key card only when `byok_storage` is true; writes through PUT, removes through DELETE, needs a verified address, and never renders the key back |
 | Package client | web `e5b6966` | the portability screen calls the real export/import endpoints instead of five endpoints that never existed |
 
-Still missing, and honestly not started: the local runtime and device data home, a verified
-self-host profile, and the marketplace connector.
+Still missing, and honestly not started: the local runtime and device data home, a packaged
+self-host deployment, and the marketplace connector.
+
+### Self-host profile verified in development (2026-11-21)
+
+The configured preset was run for real: API `app.main:app` against the compose Postgres,
+Redis and MinIO, with `SIGNUP_CHALLENGE=off`, `GOOGLE_*` and `SMTP_HOST` unset and
+`BYOK_ENCRYPTION_KEY` set; the web app ran against it. `GET /api/v1/capabilities` returned
+`google_signin: false`, `signup_challenge: "off"`, `email_delivery: "memory"`,
+`byok_storage: true`, `package_export/import: true`, `marketplace: false`.
+
+Headless Chromium then asserted the client behavior: no Google link and no Turnstile
+widget or script on sign-in/sign-up; sign-in succeeds; the account screen shows the BYOK
+card, saves a key, shows only its hint, never renders the value, and removes it; the
+portability screen shows both package cards. Screenshots and the exact capability body are
+in `docs/portfolio/evidence/2026-11-21-selfhost-browser-verification.json`.
+
+Two limits found by doing it, not by reading the code:
+
+1. **Production refuses this profile.** `check_signup_and_mail` requires
+   `SIGNUP_CHALLENGE=turnstile` and `SMTP_HOST` in `ENVIRONMENT=production`, so a
+   self-host operator without Turnstile or mail cannot start. The verified run is therefore
+   a development profile. Allowing that combination in production is an owner decision
+   about abuse prevention, not a bug to paper over with a default.
+2. **No packaged deployment.** The three repositories have no compose file; only the API's
+   dependency compose exists and the web has no Dockerfile. The run proves the configured
+   behavior, not a one-command install.
 
 ## 3. What leaks today
 

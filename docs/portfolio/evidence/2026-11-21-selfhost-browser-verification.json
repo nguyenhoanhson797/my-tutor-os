@@ -1,0 +1,70 @@
+{
+  "kind": "selfhost-browser-verification",
+  "date": "2026-11-21",
+  "profile": {
+    "environment": "development",
+    "signup_challenge": "off",
+    "google_signin": false,
+    "email_delivery": "memory",
+    "byok_custody": "server",
+    "byok_storage": true,
+    "package_export": true,
+    "package_import": true,
+    "marketplace": false
+  },
+  "services": {
+    "dependencies": "mytutoros-api/compose.yaml (Postgres 5433, Redis 6379, MinIO 9000), already running",
+    "api": "uvicorn app.main:app on 127.0.0.1:8011 with DATABASE_URL to compose Postgres, BYOK_ENCRYPTION_KEY set, GOOGLE_* and SMTP_HOST unset",
+    "web": "next dev --webpack on 127.0.0.1:3000 with MYTUTOROS_API_BASE_URL=http://127.0.0.1:8011",
+    "note": "No three-repo compose file exists yet. The API and web were started from source against the compose dependencies; this verifies the configured profile, not a packaged deployment."
+  },
+  "capabilities_response": {
+    "version": "0.1.0",
+    "environment": "development",
+    "modes": {
+      "data_home": "server",
+      "compute_home": "server",
+      "model_sources": ["builtin", "byok"]
+    },
+    "features": {
+      "signup_challenge": "off",
+      "google_signin": false,
+      "email_delivery": "memory",
+      "object_storage": true,
+      "package_export": true,
+      "package_import": true,
+      "agent": true,
+      "marketplace": false,
+      "byok_custody": "server",
+      "byok_storage": true
+    }
+  },
+  "browser_checks": [
+    "PASS sign-in hides Google when google_signin=false",
+    "PASS sign-in has no Turnstile widget",
+    "PASS sign-up hides Google",
+    "PASS sign-up has no Turnstile widget",
+    "PASS Turnstile script never loads",
+    "PASS sign-in succeeds and leaves /signin (now /learn/today)",
+    "PASS account shows the BYOK card (byok_storage=true)",
+    "PASS no key is stored before the write",
+    "PASS saving the key shows the four-character hint",
+    "PASS the API key field is cleared after save",
+    "PASS the saved key value is never rendered back",
+    "PASS the key can be removed again",
+    "PASS portability shows both package cards when package_export/import are enabled",
+    "SELFHOST BROWSER VERIFICATION PASSED"
+  ],
+  "screenshots": [
+    "docs/portfolio/evidence/selfhost-2026-11-21/selfhost-signin.png",
+    "docs/portfolio/evidence/selfhost-2026-11-21/selfhost-signup.png",
+    "docs/portfolio/evidence/selfhost-2026-11-21/selfhost-account-key.png",
+    "docs/portfolio/evidence/selfhost-2026-11-21/selfhost-account-removed.png",
+    "docs/portfolio/evidence/selfhost-2026-11-21/selfhost-packages.png"
+  ],
+  "limitations": [
+    "The profile ran with ENVIRONMENT=development. In production the API refuses SIGNUP_CHALLENGE=off and a missing SMTP_HOST, so the same challenge-less, mail-less self-host configuration cannot start in production today.",
+    "No package build or three-repo compose was exercised; services ran from source.",
+    "No Agent run or real provider call was made in this verification; the run-path unit test covers BYOK selection."
+  ]
+}
