@@ -65,10 +65,9 @@ seam and one runtime that does not exist at all.
 | BYOK UI | web `490f7b4` | the account screen shows the model-key card only when `byok_storage` is true; writes through PUT, removes through DELETE, needs a verified address, and never renders the key back |
 | Package client | web `e5b6966` | the portability screen calls the real export/import endpoints instead of five endpoints that never existed |
 
-Still missing: the device adapter that replaces Postgres/Redis with SQLite, a folder store
-and an in-process queue; the production self-host policy; and the marketplace connector.
-The local slices now exist: one data home that runs the unchanged services, and a desktop
-shell and installer around it (below).
+Still missing: the production self-host policy and the marketplace connector. The local
+slices now exist: one data home that runs the unchanged services, the API's device runtime
+(SQLite, folder store, in-process queue) and a desktop shell and installer around the home.
 
 ### Self-host profile verified in development (2026-11-21)
 
@@ -137,10 +136,60 @@ rendered both model cards. Evidence:
 `docs/portfolio/evidence/2026-11-21-local-data-home-verification.json`.
 
 This is the first slice of the recommended desktop-shell path, not the end of it. Still
-missing: a packaged shell/installer, the device adapter that makes `modes.data_home` report
-`device` (SQLite, folder store, in-process queue), fixed-port collisions between a local and
-a self-host instance, and an encryption/passphrase story for a home that holds both secrets
-and learner data.
+missing at that point: a packaged shell/installer, the device adapter that makes
+`modes.data_home` report `device` (landed below for the API), fixed-port collisions between
+a local and a self-host instance, and an encryption/passphrase story for a home that holds
+both secrets and learner data.
+
+### Device runtime for the API (2026-11-21)
+
+`DATA_HOME=device` now selects a real device composition, not a label:
+
+- **Database.** `app/core/db.py` builds a SQLite engine (foreign keys on, busy timeout, one
+  connection across the request threads) and creates the schema from the model metadata,
+  because the Alembic revisions are PostgreSQL DDL. The translation is explicit: JSONB and
+  arrays compile to JSON, `'{}'::jsonb` defaults lose the cast, and the four partial unique
+  indexes on `agent_limit_overrides` are emitted as SQLite partial indexes rather than
+  stricter full indexes. The two audit triggers from migration 0001 (no UPDATE, no DELETE)
+  are recreated for SQLite. `gen_random_uuid`, `now`, `btrim` and the advisory-lock pair are
+  registered as SQLite functions; SQLite serializes writers, so the no-op lock is honest.
+  An `audit_events.id` variant (`Integer` on SQLite) keeps `Identity()` auto-assigning.
+  A `UTCDateTime` dialect subclass stores naive UTC and returns aware UTC, so the services
+  that compare a stored timestamp with `datetime.now(UTC)` keep working unchanged.
+- **Key/value store.** `app/core/device.py` implements the Redis calls the API makes
+  (`ping`, `pipeline`, `set` with `nx`/`ex`, `get`, `getdel`, `delete`, `exists`, `incr`,
+  `expire` with `nx`/`gt`, `ttl`) in one process, under a lock, with monotonic deadlines.
+  Rate-limit windows, the sign-in lock, revoked JTIs and Google exchange codes therefore
+  need no Redis; losing them on restart is the intended lifetime.
+- **Jobs.** `app/services/device_jobs.py` runs an in-process queue with one daemon worker and
+  a 2 s outbox tick. The cloud worker container remains the server path.
+- **Storage.** `build_object_store` returns `FolderObjectStore(<home>/objects)` when the home
+  is a device and S3 is unset.
+- **Composition and truth.** `create_app` chooses the engine, KV client, object store and
+  job runner from `DATA_HOME`; `GET /capabilities` reports `data_home: "device"` and
+  `object_storage: true`; `GET /ready` reports database and redis ok without either service.
+- **Settings refusals.** `device` is refused in production, requires `DEVICE_ROOT` and a
+  `sqlite://` URL; `server` refuses a SQLite URL and requires a real `REDIS_URL`.
+- **Dialect branches.** The lesson search walks release snapshots on SQLite instead of the
+  PostgreSQL JSONB/LATERAL statement, the outbox uses the SQLite upsert, and grant
+  evaluation uses `json_each` instead of the `@>` operator.
+
+`deploy/local/device.py` creates and serves such a home (`init`, `status`, `serve`). It
+generates the signing key and a BYOK sealing secret once, writes `DATA_HOME=device` into
+`config/.env`, and starts uvicorn against the SQLite file with no Docker, Postgres or Redis.
+
+Verified: the API tests include five device tests (schema/restart, the key/value contract,
+the folder store, settings refusals, and a full sign-up → publish → enroll → progress →
+search → outbox flow), and the live launcher on a fresh home answered capabilities and
+readiness with `database: ok`, `redis: ok`, then served the same flow over HTTP while the
+outbox tick published both rows. Evidence:
+`docs/portfolio/evidence/2026-11-21-device-runtime-verification.json`.
+
+Still missing on this path: the Agent still requires PostgreSQL (LangGraph checkpointer) and
+Redis (durable jobs/quotas), the desktop shell still starts the compose stack rather than this
+native runtime, and the device schema has no migration/versioning story beyond
+`CREATE TABLE` on an empty database. A device home is therefore an API-first local slice, not
+yet the whole product offline.
 
 ### Desktop shell and installer (2026-11-21)
 
@@ -175,8 +224,9 @@ uninstall. Evidence: `docs/portfolio/evidence/2026-11-21-desktop-shell-verificat
 
 Still open for the desktop: Docker must already be installed and running (the engine is not
 bundled), the build is unsigned, updates are check-only, the app icon is the Electron
-default, ports are fixed at 3010/8011/8002, and `modes.data_home` still reports `server`
-until the SQLite/folder device adapter lands.
+default, and ports are fixed at 3010/8011/8002. The API can now run without Docker
+(`DATA_HOME=device`, above), but the shell is not wired to that runtime yet and still starts
+the compose stack; until it does, the packaged app continues to report `data_home: "server"`.
 
 ### Packaged self-host deployment (2026-11-21)
 
@@ -282,6 +332,10 @@ cache, exactly like the rail's own store/index split.
 - `Telemetry`: real exporter vs a no-op, chosen at composition.
 - `CapabilityManifest`: served by the API and rendered by the UI, so a self-hosted instance
   without SMTP or Turnstile hides those flows instead of failing them.
+- Landed (2026-11-21): the folder `ObjectStore`, SQLite as the device document/learner store,
+  and the in-process `JobQueue`. The remaining branches (lesson search, outbox upsert, grant
+  containment) sit inside the storage adapter as SQL-dialect branches, not `if local:` in a
+  route. The portable per-project folder shown above is still a design.
 
 ## 5. Purity rules (review-enforced)
 
@@ -329,6 +383,9 @@ cache, exactly like the rail's own store/index split.
 - **P2:** self-host profile hardened: no phone-home, manifest-driven UI, unmanaged mail and
   challenge adapters, one-command install.
 - **P3:** local edition: folder project format, SQLite state, in-process queue, desktop shell.
+  Status: SQLite state, the folder object store and the in-process queue are landed for the
+  API; the desktop shell exists but still runs the compose stack; the Agent and the portable
+  project folder are the remaining pieces.
 
 Each phase ships one preset end to end; none of them forks the codebase.
 
