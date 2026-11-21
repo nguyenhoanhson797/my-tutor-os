@@ -185,48 +185,86 @@ readiness with `database: ok`, `redis: ok`, then served the same flow over HTTP 
 outbox tick published both rows. Evidence:
 `docs/portfolio/evidence/2026-11-21-device-runtime-verification.json`.
 
-Still missing on this path: the Agent still requires PostgreSQL (LangGraph checkpointer) and
-Redis (durable jobs/quotas), the desktop shell still starts the compose stack rather than this
-native runtime, and the device schema has no migration/versioning story beyond
-`CREATE TABLE` on an empty database. A device home is therefore an API-first local slice, not
-yet the whole product offline.
+### Device runtime for the Agent (2026-11-21)
+
+The Agent has the same `DATA_HOME=device` composition, so a device home now runs the
+whole product without PostgreSQL or Redis:
+
+- **Database.** `app/core/db.py` builds a SQLite engine with WAL enabled, foreign keys on
+  and a busy timeout, and creates the Agent tables from the model metadata. The DDL is
+  emitted with `IF NOT EXISTS` because the API and the job worker open the same file at
+  the same moment; without it one process lost the startup race on
+  `agent_global_spend_buckets`. `gen_random_uuid`, `now`, `btrim`, `hashtextextended` and
+  the advisory-lock pair are SQLite functions; the job-event table is not partitioned.
+- **LangGraph state.** `create_app` and the worker use `AsyncSqliteSaver` and
+  `AsyncSqliteStore` against the device file instead of `AsyncPostgresSaver/Store`. The
+  checkpointer dependency and the service annotations are the LangGraph base types, so
+  fencing, thread projection, export and erasure keep working unchanged.
+- **Coordination.** `app/core/device.py` is the Redis surface the Agent uses, in one
+  process: strings with TTL, counters, hashes, sorted sets, scan, pub/sub, plus the same
+  fence, run-lock, stream-slot and job-wake operations the Lua scripts implement. Losing
+  it on restart is intended; the durable record stays in SQLite.
+- **Quotas.** `reserve_quota` takes a SQL-only device path: the rolling 24 h totals come
+  from `agent_usage_events`, the durable hour/day spend buckets are adjusted in the same
+  transaction, and one process lock serializes reservations. `settle_quota` and the
+  capability summary run without Redis counters. The server path is unchanged.
+- **Jobs.** The worker's device branch uses the same SQLite saver/store and coordination
+  store, so `python -m app.workers.main` polls the same database the API writes.
+- **Settings.** `device` is refused in production, requires `DEVICE_ROOT` and a `sqlite://`
+  URL; `server` refuses a SQLite URL and a memory Redis URL. `.env.example` documents both
+  selectors.
+
+Verified: the Agent non-live suite is `399 passed` (3 live deselected), including five
+device tests (startup without Postgres/Redis, a thread record surviving a restart, the
+coordination contract, quota reserve/settle/summary on SQLite, and the settings refusals).
+The desktop's live device stack (below) then reported `postgres: ok`, `redis: ok` and
+`be_mcp: ok` from the Agent while both services ran against the device home.
+
+Still missing on this path: the device schema has no versioned migration beyond
+`CREATE TABLE IF NOT EXISTS`, and a device run still reports platform-priced USD cost for
+a local model.
 
 ### Desktop shell and installer (2026-11-21)
 
 `desktop/` is an Electron shell around the same data home. It creates the home in Node (so
 an installed app needs no host Python), protects it with an optional passphrase, starts the
-same compose stack, waits for API/Agent/web, and opens the app in a second window. The
-launcher window has the only IPC bridge; the web window has no preload.
+runtime, waits for API/Agent/web, and opens the app in a second window. The launcher
+window has the only IPC bridge; the web window has no preload.
 
-The passphrase vault encrypts `config/.env` and both signing keys with AES-256-GCM and a
-scrypt-derived key. Starting decrypts them into `<home>/runtime`, which is deleted on stop,
-on a failed start and on quit; the passphrase is never written to disk. `deploy/local/home.py`
-now recognizes a passphrase-locked home, reports it in `status`, and refuses to start it
-instead of calling it broken.
+The shell now defaults to the **native device runtime**: `desktop/src/device.js` creates
+`home.json` (kind `mytutoros-device-home`, schema 1), the API and Agent `.env` files, both
+signing keys and the SQLite databases, then starts four local processes - the API, the
+Agent, the Agent job worker and the built web server - and waits for
+`/api/v1/health`, `/agent/health` and `/signin`. Docker, PostgreSQL, Redis and MinIO are
+not used. The previous compose path remains available with `runtime: "compose"` (or
+`MYTUTOROS_RUNTIME=compose`). The passphrase vault encrypts `config/.env`,
+`agent/config/.env` and both signing keys, and deletes the decrypted runtime on stop, on a
+failed start and on quit; the passphrase is never written to disk.
 
 The update path is a manual check against a JSON document
 (`{"version":"0.2.0","url":"...","notes":"..."}`). There is no silent download, no code
 signing and no auto-install yet.
 
-`electron-builder` packages the three repositories (without `.git`, virtualenvs,
+`electron-builder` still packages the three repositories (without `.git`, virtualenvs,
 `node_modules` or test output), the compose file and `postgres-init` as resources. The
-first start can build the images on the target machine from that bundled source. The
-installer is NSIS, per-user, ~130 MB. The shell passes the home's `config/.env` to compose
-with `--env-file`; it does not depend on `deploy/selfhost/.env`, which a fresh machine does
-not have.
+device runtime resolves Python from `MYTUTOROS_API_PYTHON` / `MYTUTOROS_AGENT_PYTHON`
+(falling back to each repository's `.venv`) and the web build from
+`MYTUTOROS_WEB_COMMAND` (falling back to `mytutoros-web/.next/standalone/server.js`), so it
+runs from the source checkout today. Bundling those runtimes into the installer is still
+the open packaging decision; until then the native runtime is a source/installed-tool
+workflow, not a one-click install.
 
-Verified: 16 Node unit tests (home, vault, settings, update), Electron `--smoke-test`, a
-headless end-to-end run that created a passphrase home, checked a mock update, started the
-stack, loaded the web window, confirmed Postgres state in the home, stopped, and confirmed
-the runtime plaintext was gone; the unpacked `MyTutorOS.exe` smoke test; and a silent NSIS
-install whose installed executable passed the same smoke test, followed by a clean
-uninstall. Evidence: `docs/portfolio/evidence/2026-11-21-desktop-shell-verification.json`.
+Verified: 23 Node unit tests (home, device home, vault, settings, update), the Electron
+`--smoke-test` including the device home and vault round-trip, and a live device stack on a
+fresh home where the API reported `data_home: "device"` and `compute_home: "device"` with
+model sources `builtin, byok, local`, the Agent reported `postgres: ok`, `redis: ok`,
+`be_mcp: ok`, and the web served `/signin`. Evidence:
+`docs/portfolio/evidence/2026-11-21-device-agent-desktop-verification.json`.
 
-Still open for the desktop: Docker must already be installed and running (the engine is not
-bundled), the build is unsigned, updates are check-only, the app icon is the Electron
-default, and ports are fixed at 3010/8011/8002. The API can now run without Docker
-(`DATA_HOME=device`, above), but the shell is not wired to that runtime yet and still starts
-the compose stack; until it does, the packaged app continues to report `data_home: "server"`.
+Still open for the desktop: host Python and Node runtimes must be present (the engine,
+PostgreSQL and Redis are not bundled), the build is unsigned, updates are check-only, the
+app icon is the Electron default, ports are fixed at 3010/8011/8002, and the device schema
+has no upgrade path.
 
 ### Packaged self-host deployment (2026-11-21)
 
@@ -383,9 +421,10 @@ cache, exactly like the rail's own store/index split.
 - **P2:** self-host profile hardened: no phone-home, manifest-driven UI, unmanaged mail and
   challenge adapters, one-command install.
 - **P3:** local edition: folder project format, SQLite state, in-process queue, desktop shell.
-  Status: SQLite state, the folder object store and the in-process queue are landed for the
-  API; the desktop shell exists but still runs the compose stack; the Agent and the portable
-  project folder are the remaining pieces.
+  Status: SQLite state, the folder object store, the in-process queue and the native device
+  runtimes now cover the API and the Agent; the desktop shell starts that runtime by default.
+  The portable project folder and runtime bundling for the installer are the remaining
+  pieces.
 
 Each phase ships one preset end to end; none of them forks the codebase.
 

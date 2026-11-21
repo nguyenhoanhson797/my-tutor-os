@@ -12,6 +12,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const homeModule = require("./home");
+const deviceModule = require("./device");
 const services = require("./services");
 const settingsModule = require("./settings");
 const updateModule = require("./update");
@@ -24,6 +25,7 @@ if (process.env.MYTUTOROS_USER_DATA) {
 let settings = null;
 let launcherWindow = null;
 let appWindow = null;
+let deviceRuntime = null;
 let runtime = { running: false, starting: false, runtimeDir: null, logs: [] };
 let quitting = false;
 
@@ -53,30 +55,43 @@ function appendLog(line) {
   }
 }
 
+function runtimeMode() {
+  return settings && settings.runtime === "compose" ? "compose" : "device";
+}
+
 function homeState() {
   const home = settings.home;
+  const backend = runtimeMode();
   const exists = fs.existsSync(home);
   let manifest = null;
   let locked = false;
   let problems = [];
   if (exists) {
     try {
-      manifest = homeModule.readManifest(home);
+      manifest = backend === "device" ? deviceModule.readManifest(home) : homeModule.readManifest(home);
       locked = manifest.secrets === "passphrase";
-      problems = homeModule.problems(home);
+      problems = backend === "device" ? deviceModule.problems(home) : homeModule.problems(home);
     } catch (error) {
       problems = [error.message];
     }
   }
   let compose = null;
   let composeError = "";
-  try {
-    compose = composeFile();
-  } catch (error) {
-    composeError = error.message;
+  if (backend === "compose") {
+    try {
+      compose = composeFile();
+    } catch (error) {
+      composeError = error.message;
+    }
   }
+  const docker =
+    backend === "device"
+      ? { available: true, detail: "Device runtime (SQLite, no Docker)" }
+      : services.dockerStatus();
+  const images = backend === "device" ? true : services.imagesPresent();
   return {
     version: app.getVersion(),
+    backend,
     home,
     initialized: Boolean(manifest),
     locked,
@@ -84,8 +99,8 @@ function homeState() {
     problems,
     compose,
     composeError,
-    docker: services.dockerStatus(),
-    images: services.imagesPresent(),
+    docker,
+    images,
     running: runtime.running,
     starting: runtime.starting,
     logs: runtime.logs.slice(-80),
@@ -111,7 +126,8 @@ async function startRuntime({ passphrase, build = true } = {}) {
   runtime.starting = true;
   send("runtime:state", homeState());
   try {
-    const locked = homeModule.isLocked(settings.home);
+    const backend = runtimeMode();
+    const locked = vault.isLocked(settings.home);
     let runtimeDir = null;
     if (locked) {
       runtimeDir = vault.unlockHome(settings.home, passphrase);
@@ -119,19 +135,34 @@ async function startRuntime({ passphrase, build = true } = {}) {
       appendLog("home unlocked for this run");
     }
     const { configDir, secretsDir } = configPaths(runtimeDir);
-    appendLog("starting the local services");
-    const result = await services.up(settings.home, {
-      composeFile: composeFile(),
-      configDir,
-      secretsDir,
-      build,
-      onLine: appendLog,
-    });
+    let result;
+    if (backend === "device") {
+      appendLog("starting the device runtime (no Docker)");
+      deviceRuntime = deviceModule.createRuntime({
+        home: settings.home,
+        runtimeDir,
+        onLine: appendLog,
+      });
+      result = await deviceRuntime.up();
+    } else {
+      appendLog("starting the local services");
+      result = await services.up(settings.home, {
+        composeFile: composeFile(),
+        configDir,
+        secretsDir,
+        build,
+        onLine: appendLog,
+      });
+    }
     runtime.running = true;
     appendLog(`web ready at ${result.webUrl}`);
     await openApp(result.webUrl);
     return homeState();
   } catch (error) {
+    if (deviceRuntime) {
+      await deviceRuntime.down();
+      deviceRuntime = null;
+    }
     vault.clearRuntime(runtime.runtimeDir);
     runtime.runtimeDir = null;
     runtime.running = false;
@@ -147,15 +178,22 @@ async function stopRuntime() {
   if (appWindow && !appWindow.isDestroyed()) appWindow.close();
   showLauncher();
   if (!runtime.running && !runtime.starting) return homeState();
+  const backend = runtimeMode();
   try {
-    const { configDir, secretsDir } = configPaths(runtime.runtimeDir);
-    appendLog("stopping the local services");
-    await services.down(settings.home, {
-      composeFile: composeFile(),
-      configDir,
-      secretsDir,
-      onLine: appendLog,
-    });
+    if (backend === "device") {
+      appendLog("stopping the device runtime");
+      if (deviceRuntime) await deviceRuntime.down();
+      deviceRuntime = null;
+    } else {
+      const { configDir, secretsDir } = configPaths(runtime.runtimeDir);
+      appendLog("stopping the local services");
+      await services.down(settings.home, {
+        composeFile: composeFile(),
+        configDir,
+        secretsDir,
+        onLine: appendLog,
+      });
+    }
   } catch (error) {
     appendLog(`stop failed: ${error.message}`);
   } finally {
@@ -286,7 +324,11 @@ function registerIpc() {
   });
   ipcMain.handle("desktop:init", (_event, { passphrase } = {}) => {
     try {
-      homeModule.initHome(settings.home);
+      if (runtimeMode() === "device") {
+        deviceModule.initHome(settings.home);
+      } else {
+        homeModule.initHome(settings.home);
+      }
       if (passphrase) vault.lockHome(settings.home, passphrase);
       appendLog(`home created at ${settings.home}`);
       return { ok: true, state: homeState() };
@@ -307,8 +349,8 @@ function registerIpc() {
     return homeState();
   });
   ipcMain.handle("desktop:show-app", async () => {
-    if (!runtime.running) return { ok: false, error: "The services are not running." };
-    await openApp(services.WEB_URL);
+    if (!runtime.running) return { ok: false, error: "The runtime is not running." };
+    await openApp(runtimeMode() === "device" ? deviceModule.WEB_URL : services.WEB_URL);
     return { ok: true };
   });
   ipcMain.handle("desktop:open-home", async () => {
@@ -332,12 +374,13 @@ function registerIpc() {
 async function smokeTest() {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "mytutoros-desktop-smoke-"));
   const home = path.join(temp, "home");
+  const deviceHome = path.join(temp, "device-home");
   const checks = [];
   try {
     const manifest = homeModule.initHome(home);
     checks.push(["init", manifest.schema === 1 && homeModule.problems(home).length === 0]);
     vault.lockHome(home, "smoke-test-passphrase");
-    checks.push(["lock", homeModule.isLocked(home) && !fs.existsSync(path.join(home, "config", ".env"))]);
+    checks.push(["lock", vault.isLocked(home) && !fs.existsSync(path.join(home, "config", ".env"))]);
     let wrongRejected = false;
     try {
       vault.unlockHome(home, "wrong-passphrase");
@@ -349,6 +392,36 @@ async function smokeTest() {
     checks.push(["unlock", fs.existsSync(path.join(runtimeDir, "config", ".env"))]);
     vault.clearRuntime(runtimeDir);
     checks.push(["runtime cleared", !fs.existsSync(runtimeDir)]);
+
+    const deviceManifest = deviceModule.initHome(deviceHome);
+    checks.push([
+      "device init",
+      deviceManifest.schema === 1 &&
+        deviceManifest.kind === "mytutoros-device-home" &&
+        deviceModule.problems(deviceHome).length === 0,
+    ]);
+    vault.lockHome(deviceHome, "smoke-test-passphrase");
+    checks.push([
+      "device lock",
+      vault.isLocked(deviceHome) &&
+        !fs.existsSync(path.join(deviceHome, "config", ".env")) &&
+        !fs.existsSync(path.join(deviceHome, "agent", "config", ".env")) &&
+        fs.existsSync(path.join(deviceHome, "agent", "config", ".env.vault")),
+    ]);
+    const deviceRuntime = vault.unlockHome(deviceHome, "smoke-test-passphrase");
+    const env = deviceModule.processEnv(deviceHome, {
+      configDir: path.join(deviceRuntime, "config"),
+      secretsDir: path.join(deviceRuntime, "secrets"),
+    });
+    checks.push([
+      "device env",
+      env.api.DATA_HOME === "device" &&
+        env.api.AGENT_PUBLIC_KEYS.includes("BEGIN PUBLIC KEY") &&
+        env.agent.DATA_HOME === "device" &&
+        env.agent.AGENT_JWT_PRIVATE_KEY.includes("BEGIN PRIVATE KEY"),
+    ]);
+    vault.clearRuntime(deviceRuntime);
+
     checks.push(["version compare", updateModule.compareVersions("0.2.0", "0.1.0") === 1]);
     checks.push(["compose env", Object.keys(homeModule.composeEnv(home, composeFile())).length === 7]);
     const failed = checks.filter(([, ok]) => !ok).map(([name]) => name);

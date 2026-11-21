@@ -37,14 +37,20 @@ function showError(id, message) {
 
 function render(next) {
   state = next;
+  const deviceBackend = next.backend === "device";
   $("version").textContent = `v${next.version}`;
   $("home-path").textContent = next.home || "—";
-  $("docker-state").textContent = next.docker.available
-    ? `Ready (${next.docker.detail || "engine"})`
-    : next.docker.detail;
+  $("docker-state").textContent = deviceBackend
+    ? next.docker.detail
+    : next.docker.available
+      ? `Ready (${next.docker.detail || "engine"})`
+      : next.docker.detail;
   $("docker-state").style.color = next.docker.available ? "var(--success)" : "var(--danger)";
-  $("images-state").textContent = next.images ? "Installed" : "Not built yet";
+  $("images-state").textContent = deviceBackend ? "Built" : next.images ? "Installed" : "Not built yet";
   $("images-state").style.color = next.images ? "var(--success)" : "var(--warning)";
+  $("runtime-note").textContent = deviceBackend
+    ? "Runs the API and Agent against SQLite in this folder. No Docker, PostgreSQL or Redis is needed."
+    : "The first start builds the three images and can take several minutes. Later starts reuse them.";
   $("compose-state").textContent = next.compose ? "" : next.composeError || "";
   $("update-url").value = next.updateUrl || "";
 

@@ -12,7 +12,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const { HomeError, readManifest, updateManifest } = require("./home");
+const { HomeError } = require("./home");
 
 const FORMAT = "mytutoros-vault";
 const VERSION = 1;
@@ -20,13 +20,28 @@ const AAD = Buffer.from("mytutoros-vault:v1");
 const MIN_PASSPHRASE = 8;
 const SCRYPT = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 
-const FILES = [
+const SERVER_FILES = [
   ["config", ".env"],
   ["secrets", "api_jwt_private_key.pem"],
   ["secrets", "agent_jwt_private_key.pem"],
 ];
+const DEVICE_KIND = "mytutoros-device-home";
+const DEVICE_FILES = [...SERVER_FILES, ["agent", "config/.env"]];
 
 class VaultError extends Error {}
+
+function manifestOf(home) {
+  const file = path.join(path.resolve(home), "home.json");
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+function filesFor(home) {
+  return manifestOf(home)?.kind === DEVICE_KIND ? DEVICE_FILES : SERVER_FILES;
+}
 
 function vaultPath(file) {
   return `${file}.vault`;
@@ -81,20 +96,17 @@ function assertPassphrase(passphrase) {
 }
 
 function isLocked(home) {
-  try {
-    return readManifest(home).secrets === "passphrase";
-  } catch {
-    return false;
-  }
+  return manifestOf(home)?.secrets === "passphrase";
 }
 
 function lockHome(home, passphrase) {
   const root = path.resolve(home);
   assertPassphrase(passphrase);
-  const manifest = readManifest(root);
+  const manifest = manifestOf(root);
+  if (!manifest) throw new HomeError(`${root} is not a data home (missing home.json)`);
   if (manifest.secrets === "passphrase") return manifest;
 
-  const plaintext = FILES.map(([dir, name]) => path.join(root, dir, name));
+  const plaintext = filesFor(root).map(([dir, name]) => path.join(root, dir, name));
   for (const file of plaintext) {
     if (!fs.existsSync(file)) throw new HomeError(`${path.relative(root, file)} is missing; cannot lock`);
   }
@@ -113,20 +125,26 @@ function lockHome(home, passphrase) {
     for (const file of written) fs.rmSync(file, { force: true });
     throw error;
   }
-  return updateManifest(root, { secrets: "passphrase" });
+  const next = { ...manifest, secrets: "passphrase" };
+  fs.writeFileSync(path.join(root, "home.json"), `${JSON.stringify(next, null, 2)}\n`, {
+    encoding: "utf8",
+    mode: 0o600,
+  });
+  return next;
 }
 
 function unlockHome(home, passphrase, runtimeDir) {
   const root = path.resolve(home);
   const runtime = path.resolve(runtimeDir || path.join(root, "runtime"));
-  const manifest = readManifest(root);
+  const manifest = manifestOf(root);
+  if (!manifest) throw new HomeError(`${root} is not a data home (missing home.json)`);
   if (manifest.secrets !== "passphrase") {
     return null;
   }
   assertPassphrase(passphrase);
 
   // Decrypt all files first: a wrong passphrase must not leave a half-unlocked runtime.
-  const opened = FILES.map(([dir, name]) => {
+  const opened = filesFor(root).map(([dir, name]) => {
     const file = path.join(root, dir, name);
     const envelopeFile = vaultPath(file);
     if (!fs.existsSync(envelopeFile)) throw new HomeError(`${path.relative(root, envelopeFile)} is missing`);
@@ -154,12 +172,14 @@ function clearRuntime(runtimeDir) {
 }
 
 module.exports = {
-  FILES,
+  DEVICE_FILES,
+  FILES: SERVER_FILES,
   MIN_PASSPHRASE,
   VaultError,
   clearRuntime,
   decryptBuffer,
   encryptBuffer,
+  filesFor,
   isLocked,
   lockHome,
   unlockHome,
