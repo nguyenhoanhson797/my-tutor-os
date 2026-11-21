@@ -31,6 +31,10 @@
     "api_packages": {
       "command": "mytutoros-api/.venv/Scripts/python.exe -m pytest tests/test_device_runtime.py tests/test_packages.py -q",
       "result": "11 passed (device export/import round trip; the imported course is a draft with no release)"
+    },
+    "api_non_live": {
+      "command": "mytutoros-api/.venv/Scripts/python.exe -m pytest -m 'not live' -q",
+      "result": "635 passed in 465.66s"
     }
   },
   "device_agent": {
