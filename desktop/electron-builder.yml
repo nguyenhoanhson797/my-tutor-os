@@ -1,0 +1,73 @@
+appId: os.mytutoros.desktop
+productName: MyTutorOS
+copyright: MyTutorOS
+directories:
+  output: dist
+files:
+  - src/**/*
+  - package.json
+extraResources:
+  - from: ../deploy/selfhost/compose.yaml
+    to: deploy/selfhost/compose.yaml
+  - from: ../deploy/selfhost/postgres-init
+    to: deploy/selfhost/postgres-init
+  - from: ../mytutoros-api
+    to: mytutoros-api
+    filter:
+      - "**/*"
+      - "!**/.git/**"
+      - "!**/.venv/**"
+      - "!**/__pycache__/**"
+      - "!**/.pytest_cache/**"
+      - "!**/.ruff_cache/**"
+      - "!**/.mypy_cache/**"
+      - "!**/.env"
+      - "!**/.env.*"
+      - "!**/*.pem"
+      - "!**/tests/**"
+  - from: ../mytutoros-agent
+    to: mytutoros-agent
+    filter:
+      - "**/*"
+      - "!**/.git/**"
+      - "!**/.venv/**"
+      - "!**/__pycache__/**"
+      - "!**/.pytest_cache/**"
+      - "!**/.ruff_cache/**"
+      - "!**/.mypy_cache/**"
+      - "!**/.env"
+      - "!**/.env.*"
+      - "!**/*.pem"
+      - "!**/tests/**"
+  - from: ../mytutoros-web
+    to: mytutoros-web
+    filter:
+      - "**/*"
+      - "!**/.git/**"
+      - "!**/node_modules/**"
+      - "!**/.next/**"
+      - "!**/.next-*/**"
+      - "!**/coverage/**"
+      - "!**/playwright-report/**"
+      - "!**/test-results/**"
+      - "!**/.e2e/**"
+      - "!**/.ui-audit*/**"
+      - "!**/.env"
+      - "!**/.env.*"
+      - "!**/*.pem"
+win:
+  executableName: MyTutorOS
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: MyTutorOS-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: MyTutorOS
+npmRebuild: false
+asar: true

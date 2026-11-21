@@ -135,20 +135,34 @@ def init_home(home: Path) -> dict:
     return manifest
 
 
+def is_locked(home: Path) -> bool:
+    try:
+        return read_manifest(home).get("secrets") == "passphrase"
+    except HomeError:
+        return False
+
+
 def problems(home: Path) -> list[str]:
     home = home.resolve()
     found: list[str] = []
     if not home.is_dir():
         return [f"{home} does not exist"]
     try:
-        read_manifest(home)
+        manifest = read_manifest(home)
     except HomeError as exc:
-        found.append(str(exc))
-    if not (home / "config" / ".env").is_file():
-        found.append("config/.env is missing")
-    for name in ("api_jwt_private_key.pem", "agent_jwt_private_key.pem"):
-        if not (home / "secrets" / name).is_file():
-            found.append(f"secrets/{name} is missing")
+        return [str(exc)]
+    if manifest.get("secrets") == "passphrase":
+        if not (home / "config" / ".env.vault").is_file():
+            found.append("config/.env.vault is missing")
+        for name in ("api_jwt_private_key.pem", "agent_jwt_private_key.pem"):
+            if not (home / "secrets" / f"{name}.vault").is_file():
+                found.append(f"secrets/{name}.vault is missing")
+    else:
+        if not (home / "config" / ".env").is_file():
+            found.append("config/.env is missing")
+        for name in ("api_jwt_private_key.pem", "agent_jwt_private_key.pem"):
+            if not (home / "secrets" / name).is_file():
+                found.append(f"secrets/{name} is missing")
     for relative in LAYOUT:
         if not (home / relative).is_dir():
             found.append(f"{relative}/ is missing")
@@ -218,6 +232,7 @@ def _summary(home: Path) -> dict:
         "home": str(home),
         "manifest": read_manifest(home),
         "problems": problems(home),
+        "locked": is_locked(home),
         "data_bytes": sizes,
         "config": str(home / "config" / ".env"),
         "secrets": str(home / "secrets"),
@@ -254,6 +269,9 @@ def main(argv: list[str] | None = None) -> int:
         for problem in missing:
             print(problem, file=sys.stderr)
         print("run `init` first or point --home at the right folder", file=sys.stderr)
+        return 1
+    if is_locked(home):
+        print("this home is passphrase-locked by the desktop app; open it there to start or stop services", file=sys.stderr)
         return 1
 
     if args.command == "up":

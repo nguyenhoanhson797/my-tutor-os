@@ -99,3 +99,17 @@ def test_compose_paths_all_point_into_the_home(tmp_path: Path) -> None:
         assert env[name].startswith(home.as_posix()), name
     assert env["MYTUTOROS_POSTGRES_INIT"].endswith("deploy/selfhost/postgres-init")
     assert "POSTGRES_PASSWORD" not in env
+
+
+def test_a_passphrase_locked_home_is_recognized_not_called_broken(tmp_path: Path) -> None:
+    home = (tmp_path / "home").resolve()
+    home_module.init_home(home)
+    manifest = json.loads((home / "home.json").read_text(encoding="utf-8"))
+    manifest["secrets"] = "passphrase"
+    (home / "home.json").write_text(json.dumps(manifest), encoding="utf-8")
+    for relative in ("config/.env", "secrets/api_jwt_private_key.pem", "secrets/agent_jwt_private_key.pem"):
+        file = home / relative
+        file.rename(file.with_name(f"{file.name}.vault"))
+
+    assert home_module.is_locked(home) is True
+    assert home_module.problems(home) == []

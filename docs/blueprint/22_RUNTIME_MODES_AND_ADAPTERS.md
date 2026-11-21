@@ -65,10 +65,10 @@ seam and one runtime that does not exist at all.
 | BYOK UI | web `490f7b4` | the account screen shows the model-key card only when `byok_storage` is true; writes through PUT, removes through DELETE, needs a verified address, and never renders the key back |
 | Package client | web `e5b6966` | the portability screen calls the real export/import endpoints instead of five endpoints that never existed |
 
-Still missing: the desktop shell and the device adapter that replaces Postgres/Redis with
-SQLite, a folder store and an in-process queue; the production self-host policy; and the
-marketplace connector. The first local slice now exists: one data home that runs the
-unchanged services (below).
+Still missing: the device adapter that replaces Postgres/Redis with SQLite, a folder store
+and an in-process queue; the production self-host policy; and the marketplace connector.
+The local slices now exist: one data home that runs the unchanged services, and a desktop
+shell and installer around it (below).
 
 ### Self-host profile verified in development (2026-11-21)
 
@@ -141,6 +141,40 @@ missing: a packaged shell/installer, the device adapter that makes `modes.data_h
 `device` (SQLite, folder store, in-process queue), fixed-port collisions between a local and
 a self-host instance, and an encryption/passphrase story for a home that holds both secrets
 and learner data.
+
+### Desktop shell and installer (2026-11-21)
+
+`desktop/` is an Electron shell around the same data home. It creates the home in Node (so
+an installed app needs no host Python), protects it with an optional passphrase, starts the
+same compose stack, waits for API/Agent/web, and opens the app in a second window. The
+launcher window has the only IPC bridge; the web window has no preload.
+
+The passphrase vault encrypts `config/.env` and both signing keys with AES-256-GCM and a
+scrypt-derived key. Starting decrypts them into `<home>/runtime`, which is deleted on stop,
+on a failed start and on quit; the passphrase is never written to disk. `deploy/local/home.py`
+now recognizes a passphrase-locked home, reports it in `status`, and refuses to start it
+instead of calling it broken.
+
+The update path is a manual check against a JSON document
+(`{"version":"0.2.0","url":"...","notes":"..."}`). There is no silent download, no code
+signing and no auto-install yet.
+
+`electron-builder` packages the three repositories (without `.git`, virtualenvs,
+`node_modules` or test output), the compose file and `postgres-init` as resources. The
+first start can build the images on the target machine from that bundled source. The
+installer is NSIS, per-user, ~130 MB.
+
+Verified: 16 Node unit tests (home, vault, settings, update), Electron `--smoke-test`, a
+headless end-to-end run that created a passphrase home, checked a mock update, started the
+stack, loaded the web window, confirmed Postgres state in the home, stopped, and confirmed
+the runtime plaintext was gone; the unpacked `MyTutorOS.exe` smoke test; and a silent NSIS
+install whose installed executable passed the same smoke test, followed by a clean
+uninstall. Evidence: `docs/portfolio/evidence/2026-11-21-desktop-shell-verification.json`.
+
+Still open for the desktop: Docker must already be installed and running (the engine is not
+bundled), the build is unsigned, updates are check-only, the app icon is the Electron
+default, ports are fixed at 3010/8011/8002, and `modes.data_home` still reports `server`
+until the SQLite/folder device adapter lands.
 
 ### Packaged self-host deployment (2026-11-21)
 
