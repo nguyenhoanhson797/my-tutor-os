@@ -160,6 +160,43 @@ test("the runtime starts the three processes and waits for health", async () => 
   }
 });
 
+test("the worker starts only after the agent is healthy", async () => {
+  const root = tempHome();
+  try {
+    device.initHome(root);
+    const events = [];
+    let agentHealthy = false;
+    const runtime = device.createRuntime({
+      home: root,
+      timeoutMs: 4000,
+      onLine: () => {},
+      webCommandImpl: () => ({ command: "node", args: ["web.js"], cwd: root }),
+      spawnImpl: (command, args) => {
+        const label = args.includes("app.workers.main") ? "worker" : args.includes("uvicorn") ? "uvicorn" : "other";
+        events.push(`spawn:${label}`);
+        return fakeChild(3000 + events.length);
+      },
+      killImpl: () => Promise.resolve(),
+      fetchImpl: async url => {
+        events.push(`fetch:${url}`);
+        if (url.endsWith("/agent/health")) {
+          agentHealthy = true;
+          return { ok: true };
+        }
+        return { ok: agentHealthy };
+      },
+    });
+    await runtime.up();
+    const workerAt = events.indexOf("spawn:worker");
+    const agentHealthAt = events.findIndex(event => event.endsWith("/agent/health"));
+    assert.ok(agentHealthAt >= 0, "the agent health endpoint is polled");
+    assert.ok(workerAt > agentHealthAt, "the worker starts after the agent answers");
+    await runtime.down();
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("a missing web build fails clearly before anything is started", async () => {
   const root = tempHome();
   try {

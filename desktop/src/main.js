@@ -1,9 +1,10 @@
 /**
  * MyTutorOS desktop shell.
  *
- * One window: create or unlock a device home, start the local services, then show the web
- * app. The launcher stays reachable from the Runtime menu. Docker is managed by the shell;
- * the user never runs compose. Quitting stops the stack and removes the decrypted runtime.
+ * A normal desktop app: clicking the icon creates or opens the device home, shows the brand
+ * splash while the local services start, then loads the web app. The setup window is used only
+ * for a passphrase-protected home that needs unlocking. Docker is managed by the shell; the
+ * user never runs compose. Quitting stops the stack and removes the decrypted runtime.
  */
 
 const { app, BrowserWindow, dialog, ipcMain, Menu, shell } = require("electron");
@@ -33,6 +34,11 @@ function launcherFile() {
   return path.join(__dirname, "renderer", "index.html");
 }
 
+function iconPath() {
+  // Packaged under app.asar/src/assets by the `files: src/**/*` rule.
+  return path.join(__dirname, "assets", "icon.png");
+}
+
 function composeFile() {
   return services.resolveComposeFile({ resourcesPath: process.resourcesPath, here: __dirname });
 }
@@ -51,7 +57,7 @@ function appendLog(line) {
     const logsDir = path.join(settings.home, "logs");
     if (fs.existsSync(logsDir)) fs.appendFileSync(path.join(logsDir, "desktop.log"), `${text}\n`, "utf8");
   } catch {
-    // Logging must never stop the launcher.
+    // Logging must never stop the shell.
   }
 }
 
@@ -175,8 +181,6 @@ async function startRuntime({ passphrase, build = true } = {}) {
 }
 
 async function stopRuntime() {
-  if (appWindow && !appWindow.isDestroyed()) appWindow.close();
-  showLauncher();
   if (!runtime.running && !runtime.starting) return homeState();
   const backend = runtimeMode();
   try {
@@ -216,30 +220,132 @@ function showLauncher() {
   launcherWindow.focus();
 }
 
-async function openApp(url) {
-  if (appWindow && !appWindow.isDestroyed()) {
-    await appWindow.loadURL(url);
-    appWindow.show();
-    return;
-  }
-  appWindow = new BrowserWindow({
+function ensureAppWindow() {
+  if (appWindow && !appWindow.isDestroyed()) return appWindow;
+  const window = new BrowserWindow({
     width: 1280,
     height: 900,
     minWidth: 960,
     minHeight: 640,
     show: false,
+    autoHideMenuBar: true,
     backgroundColor: "#0b1220",
     title: "MyTutorOS",
+    icon: iconPath(),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
     },
   });
-  appWindow.once("ready-to-show", () => appWindow.show());
-  appWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  await appWindow.loadURL(url);
+  window.once("ready-to-show", () => {
+    if (!window.isDestroyed()) window.show();
+  });
+  window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  window.on("closed", () => {
+    if (appWindow === window) appWindow = null;
+  });
+  appWindow = window;
+  return window;
+}
+
+function showWindow(window) {
+  if (!window || window.isDestroyed()) return;
+  if (window.isMinimized()) window.restore();
+  // `ready-to-show` normally fires first; showing after the load also covers machines where
+  // the first paint is delayed, so the icon click never leaves an invisible window running.
+  window.show();
+  window.focus();
+}
+
+async function showSplash() {
+  const window = ensureAppWindow();
+  await window.loadFile(path.join(__dirname, "renderer", "splash.html"));
+  showWindow(window);
+}
+
+async function openApp(url) {
+  if (quitting) return;
+  const window = ensureAppWindow();
+  await window.loadURL(url);
+  showWindow(window);
   if (launcherWindow && !launcherWindow.isDestroyed()) launcherWindow.minimize();
+}
+
+async function showFatal(detail) {
+  if (appWindow && !appWindow.isDestroyed()) appWindow.destroy();
+  const result = await dialog.showMessageBox({
+    type: "error",
+    title: "MyTutorOS",
+    message: "MyTutorOS could not start",
+    detail,
+    buttons: ["Open data folder", "Open logs", "Quit"],
+    defaultId: 0,
+    cancelId: 2,
+    noLink: true,
+  });
+  if (result.response === 0) await shell.openPath(settings.home);
+  if (result.response === 1) await shell.openPath(path.join(settings.home, "logs"));
+  app.quit();
+}
+
+async function bootstrap() {
+  settings = settingsModule.loadSettings(app.getPath("userData"));
+  // A crash must not leave decrypted secrets behind.
+  vault.clearRuntime(path.join(settings.home, "runtime"));
+  registerIpc();
+  Menu.setApplicationMenu(buildMenu());
+
+  const backend = runtimeMode();
+  let state = homeState();
+  // A normal desktop app: first launch creates the home with no setup screen.
+  if (!state.locked && !state.initialized) {
+    try {
+      if (backend === "device") deviceModule.initHome(settings.home);
+      else homeModule.initHome(settings.home);
+      state = homeState();
+    } catch (error) {
+      await showFatal(`Could not create the data folder at ${settings.home}.\n\n${error.message}`);
+      return;
+    }
+  }
+  if (state.locked) {
+    // Passphrase-protected homes are the only case that needs an unlock screen.
+    createLauncher();
+    return;
+  }
+  if (!state.initialized || state.problems.length > 0) {
+    await showFatal(
+      `The data folder at ${settings.home} is not usable.\n\n${
+        state.problems.join("\n") || "no home manifest"
+      }`,
+    );
+    return;
+  }
+  if (backend === "compose" && !state.images) {
+    await showFatal(
+      "The compose runtime is selected but its images are not built. Run `docker compose build` or switch to the device runtime.",
+    );
+    return;
+  }
+  try {
+    // Show the brand splash at once; starting the local services takes a few seconds.
+    await showSplash();
+  } catch (error) {
+    appendLog(`splash failed: ${error.message}`);
+  }
+  try {
+    // Clicking the desktop icon goes straight to the app, not the launcher.
+    await startRuntime({ build: false });
+  } catch (error) {
+    await showFatal(
+      `MyTutorOS could not start.\n\n${error.message}\n\nLogs: ${path.join(
+        settings.home,
+        "logs",
+        "desktop.log",
+      )}`,
+    );
+  }
 }
 
 function buildMenu() {
@@ -247,14 +353,13 @@ function buildMenu() {
     {
       label: "Runtime",
       submenu: [
-        { label: "Show launcher", click: showLauncher },
         {
           label: "Open data folder",
           click: () => shell.openPath(settings.home),
         },
         {
-          label: "Stop services",
-          click: () => void stopRuntime(),
+          label: "Open logs",
+          click: () => shell.openPath(path.join(settings.home, "logs")),
         },
       ],
     },
@@ -297,6 +402,7 @@ function createLauncher() {
     show: false,
     backgroundColor: "#0b1220",
     title: "MyTutorOS",
+    icon: iconPath(),
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -443,20 +549,16 @@ if (process.argv.includes("--smoke-test")) {
     app.quit();
   } else {
     app.on("second-instance", () => {
-      if (launcherWindow) {
-        if (launcherWindow.isMinimized()) launcherWindow.restore();
-        launcherWindow.show();
-        launcherWindow.focus();
-      }
+      const target = appWindow && !appWindow.isDestroyed() ? appWindow : launcherWindow;
+      if (!target || target.isDestroyed()) return;
+      if (target.isMinimized()) target.restore();
+      target.show();
+      target.focus();
     });
 
     app.whenReady().then(() => {
-      settings = settingsModule.loadSettings(app.getPath("userData"));
-      // A crash must not leave decrypted secrets behind.
-      vault.clearRuntime(path.join(settings.home, "runtime"));
-      registerIpc();
-      Menu.setApplicationMenu(buildMenu());
-      createLauncher();
+      if (process.platform === "win32") app.setAppUserModelId("os.mytutoros.desktop");
+      void bootstrap();
     });
 
     app.on("window-all-closed", () => {
@@ -464,16 +566,16 @@ if (process.argv.includes("--smoke-test")) {
     });
 
     app.on("activate", () => {
-      if (BrowserWindow.getAllWindows().length === 0) createLauncher();
+      if (BrowserWindow.getAllWindows().length === 0 && runtime.running) {
+        void openApp(runtimeMode() === "device" ? deviceModule.WEB_URL : services.WEB_URL);
+      }
     });
 
     app.on("before-quit", event => {
       if (quitting || (!runtime.running && !runtime.starting)) return;
       event.preventDefault();
-      void stopRuntime().finally(() => {
-        quitting = true;
-        app.quit();
-      });
+      quitting = true;
+      void stopRuntime().finally(() => app.quit());
     });
   }
 }

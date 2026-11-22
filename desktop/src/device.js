@@ -487,6 +487,19 @@ class DeviceRuntime {
         String(AGENT_PORT),
         "--no-access-log",
       ], { cwd: path.join(hub, "mytutoros-agent"), env: childEnv(env.agent) });
+      // The Agent API and the worker both migrate the LangGraph SQLite store on start.
+      // SQLite has no cross-process lock there, so a parallel start loses the race with
+      // `UNIQUE constraint failed: store_migrations.v` and the app never becomes ready.
+      // The compose profile already orders the worker after a healthy agent; do the same.
+      const agentReady = await waitForReady({
+        urls: [AGENT_READY],
+        timeoutMs: this.timeoutMs,
+        fetchImpl: this.fetchImpl,
+      });
+      if (!agentReady) {
+        await this.down();
+        throw new DeviceError("the agent did not become ready; see the log below.");
+      }
       // A device home has no containerized worker: the same Agent package runs the job
       // poller against the same SQLite file, exactly as the compose worker does.
       this._spawn("worker", pythonFor("agent", { hub, runtimeRoot: this.runtimeRoot }), ["-m", "app.workers.main"], {

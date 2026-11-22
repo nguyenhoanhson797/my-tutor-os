@@ -63,6 +63,7 @@ extraResources:
       - "!**/.env.*"
       - "!**/*.pem"
 win:
+  icon: assets/icon.ico
   executableName: MyTutorOS
   target:
     - target: nsis
@@ -70,6 +71,9 @@ win:
         - x64
   artifactName: MyTutorOS-Setup-${version}.${ext}
 nsis:
+  installerIcon: assets/icon.ico
+  uninstallerIcon: assets/icon.ico
+  installerHeaderIcon: assets/icon.ico
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true

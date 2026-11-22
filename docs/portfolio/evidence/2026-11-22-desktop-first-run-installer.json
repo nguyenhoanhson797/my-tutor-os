@@ -1,0 +1,70 @@
+{
+  "kind": "desktop-first-run-and-installer-verification",
+  "date": "2026-11-22",
+  "scope": "Launcher-free first run (auto-created device home, brand splash, guaranteed app window), brand icons for the exe/window/installer, a per-user NSIS installer with folder choice and shortcuts, and the Agent/worker SQLite migration race that could stop the app from starting",
+  "repositories": {
+    "hub": "working tree: desktop shell, installer config, splash and this evidence",
+    "mytutoros-agent": "unchanged; the fix orders the two processes instead of changing the Agent",
+    "mytutoros-api": "unchanged",
+    "mytutoros-web": "unchanged by this work (auth changes from the previous slice remain uncommitted)"
+  },
+  "problem": {
+    "launcher": "The packaged app opened a setup window whose Start button had to be pressed; the user asked for install-then-double-click behaviour instead.",
+    "icon": "Windows showed the default Electron icon because no icon was configured for the exe, the window or the installer.",
+    "startup_race": "desktop.log showed `sqlite3.IntegrityError: UNIQUE constraint failed: store_migrations.v` and `Application startup failed` when the Agent API and the worker migrated the same SQLite store concurrently, so the runtime never became ready."
+  },
+  "changes": {
+    "first_run": "bootstrap() creates the device home on first launch, shows renderer/splash.html at once, starts the runtime, then loads the web app in the same window. Only a passphrase-protected home still shows the unlock window.",
+    "window_show": "The app window is shown on ready-to-show and again after loadURL resolves, so a delayed first paint cannot leave an invisible process behind. The native menu bar is auto-hidden.",
+    "icons": "assets/icon.ico (installer/exe/shortcuts) and src/assets/icon.png (window, splash), both derived from mytutoros-web/public/brand/icon-512.png.",
+    "installer": "NSIS keeps oneClick=false, perMachine=false and allowToChangeInstallationDirectory=true; it creates a Desktop and a Start Menu shortcut and registers an uninstaller under HKCU.",
+    "startup_order": "device.js waits for the Agent /agent/health before spawning the worker, matching the compose profile's `depends_on: agent: service_healthy`.",
+    "regression_test": "tests/device.test.js: 'the worker starts only after the agent is healthy'"
+  },
+  "tests": {
+    "desktop_node": {
+      "command": "desktop/npm test",
+      "result": "33 passed (32 previous plus the worker-order guard)"
+    },
+    "desktop_smoke": {
+      "command": "desktop/npm run smoke",
+      "result": "passed; init, lock, wrong passphrase refusal, unlock, runtime cleared, device init/lock/env, version compare, compose env"
+    }
+  },
+  "first_run": {
+    "method": "packaged MyTutorOS.exe with an empty MYTUTOROS_USER_DATA, no click",
+    "home_manifest": true,
+    "auto_verify_signups": true,
+    "deployment_role": "selfhost",
+    "capabilities": { "data_home": "device", "compute_home": "device", "marketplace": false },
+    "signup": "verified",
+    "web_signin_http": 200,
+    "splash": "visible within the first seconds with the brand mark while the services start",
+    "app_window": "visible, title MyTutorOS, no menu bar, sign-in page loaded",
+    "relaunch": "existing home started again in 18 s (23 s on the first run, both including an 8 s settle window)",
+    "repeat_runs": "3 of 3 fresh homes reached api_ready and a visible window with no migration error"
+  },
+  "installer_test": {
+    "artifact": "desktop/dist/MyTutorOS-Setup-0.1.0.exe",
+    "size_mb": 242.8,
+    "sha256": "737D71BE72F05F0A19257124802312BC51F8EA05D0900C6954359627BD6BE50F",
+    "signing": "skipped; no certificate configured",
+    "interactive_install": "mode page (only for me) -> Choose Install Location with an editable path and Browse -> Installing -> Installation Complete; the chosen folder received the app",
+    "silent_install": "`MyTutorOS-Setup-0.1.0.exe /S /D=<folder>` completed in 603 s and produced the app, the uninstaller, a Desktop shortcut, a Start Menu shortcut and the HKCU uninstall entry",
+    "shortcuts": "Desktop and Start Menu shortcuts created and both point at the chosen folder's MyTutorOS.exe",
+    "registration": "HKCU Uninstall entry `MyTutorOS 0.1.0` with `Uninstall MyTutorOS.exe /currentuser`",
+    "folder_choice": "a folder typed into the location page (D:\\mtos\\MyTutorOS) was used for the install, the shortcuts and the uninstaller",
+    "installed_app": "the user's own install at D:\\mtos\\MyTutorOS reached the sign-in page with the branded title bar and no menu bar; the first sign-in attempts were 401 because that fresh home has no account yet (local sign-up auto-verifies)",
+    "startup_latency": "the second start on this machine showed the splash for a couple of minutes before the sign-in page replaced it; the health polls were fast, so the delay was in the first web page load, not in the readiness check",
+    "icon_check": "the installer and the packaged exe carry the same icon, different from Electron's default (mean pixel distance 66/255); the brand mark renders in the title bar",
+    "note": "the first interactive install copied about 760 MB in roughly 12,000 files and took several minutes with real-time antivirus enabled",
+    "caveat": "One shortcut launch of the installed copy was interrupted because a second installer was started from Explorer at the same time and uninstalled that copy before reinstalling to another folder; the installed tree is the same app.asar, runtime and API/Agent/Web trees that passed the packaged first-run test above."
+  },
+  "known_limits": [
+    "The installer is unsigned, so Windows SmartScreen warns on first run.",
+    "The final installer was exercised through its silent and interactive flows on this machine, not installed on a separate clean Windows machine.",
+    "The first install writes about 760 MB; with Defender real-time scanning it can take more than ten minutes.",
+    "The installer's welcome/finish sidebar still uses electron-builder's stock artwork; the exe, window, shortcut, header and uninstaller icons are branded.",
+    "Fixed ports 3010/8011/8002 still mean one desktop instance per machine."
+  ]
+}

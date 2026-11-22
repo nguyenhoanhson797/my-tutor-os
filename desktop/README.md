@@ -16,7 +16,7 @@ desktop/
   src/services.js    # docker compose up/down, readiness polling (compose option)
   src/update.js      # update manifest check
   src/settings.js    # per-user settings
-  src/renderer/      # setup, runtime and update screen
+  src/renderer/      # splash/unlock screen and its assets
   scripts/           # prepare-runtime: stage Python, Node and the web build
   runtime/           # staged build artifacts (git-ignored)
   tests/             # node:test units
@@ -32,10 +32,12 @@ npm run smoke       # Electron starts, exercises home/vault/update, exits
 npm start
 ```
 
-`npm start` opens the launcher. Create a home (passphrase optional), press **Start**. The
-default runtime is the native device runtime: four local processes against one SQLite file,
-with the built web app. Choosing the compose runtime instead builds the self-host images
-from the checkout and can take several minutes; later starts reuse them.
+`npm start` opens the app. On the first run it creates the device home automatically, shows
+the brand splash while the services start, then loads the web app — no setup screen. A
+passphrase-protected home is the only case that shows the unlock screen. The default runtime
+is the native device runtime: four local processes against one SQLite file, with the built web
+app. Choosing the compose runtime instead builds the self-host images from the checkout and
+can take several minutes; later starts reuse them.
 
 Useful environment variables:
 
@@ -79,6 +81,12 @@ repositories (without `.git`, virtualenvs, `node_modules` or test output), the c
 `postgres-init` and the staged runtime. It is large (about 243 MB) because it carries the
 interpreters and the built web app.
 
+The NSIS installer is per-user and lets the user choose the folder, then creates a Desktop and
+a Start Menu shortcut. The executable, the window, the installer and the shortcuts all use
+`assets/icon.ico` (installer) and `src/assets/icon.png` (window and splash), both derived from
+`mytutoros-web/public/brand/icon-512.png`. Installing writes about 760 MB in roughly 12,000
+files; with real-time antivirus enabled the copy can take several minutes.
+
 ## First run
 
 A device home has no mail server. The API runs with `AUTO_VERIFY_SIGNUPS=true`, so a new
@@ -95,7 +103,7 @@ the CLI (`deploy/local`) is recognized as locked; the CLI refuses to start it an
 the desktop app.
 
 Without a passphrase the home works but the secrets are plaintext files with user-only
-permissions. The launcher says which state the home is in.
+permissions. The desktop window says which state the home is in.
 
 ## Marketplace imports
 
