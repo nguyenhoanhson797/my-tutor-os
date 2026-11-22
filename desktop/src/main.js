@@ -7,7 +7,7 @@
  * user never runs compose. Quitting stops the stack and removes the decrypted runtime.
  */
 
-const { app, BrowserWindow, dialog, ipcMain, Menu, shell } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, Menu, shell, safeStorage } = require("electron");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -16,6 +16,7 @@ const homeModule = require("./home");
 const deviceModule = require("./device");
 const services = require("./services");
 const settingsModule = require("./settings");
+const signinModule = require("./signin");
 const updateModule = require("./update");
 const vault = require("./vault");
 
@@ -26,6 +27,8 @@ if (process.env.MYTUTOROS_USER_DATA) {
 let settings = null;
 let launcherWindow = null;
 let appWindow = null;
+let signinWindow = null;
+let signinSettings = null;
 let deviceRuntime = null;
 let runtime = { running: false, starting: false, runtimeDir: null, logs: [] };
 let quitting = false;
@@ -37,6 +40,22 @@ function launcherFile() {
 function iconPath() {
   // Packaged under app.asar/src/assets by the `files: src/**/*` rule.
   return path.join(__dirname, "assets", "icon.png");
+}
+
+/** DPAPI-backed secret storage for the SMTP password and the Google client secret. */
+function secretBox() {
+  const available = () => {
+    try {
+      return safeStorage.isEncryptionAvailable();
+    } catch {
+      return false;
+    }
+  };
+  return {
+    available,
+    encrypt: value => safeStorage.encryptString(value).toString("base64"),
+    decrypt: value => safeStorage.decryptString(Buffer.from(value, "base64")),
+  };
 }
 
 function composeFile() {
@@ -148,6 +167,7 @@ async function startRuntime({ passphrase, build = true } = {}) {
         home: settings.home,
         runtimeDir,
         onLine: appendLog,
+        signin: signinSettings,
       });
       result = await deviceRuntime.up();
     } else {
@@ -291,6 +311,7 @@ async function showFatal(detail) {
 
 async function bootstrap() {
   settings = settingsModule.loadSettings(app.getPath("userData"));
+  signinSettings = signinModule.load(app.getPath("userData"), secretBox());
   // A crash must not leave decrypted secrets behind.
   vault.clearRuntime(path.join(settings.home, "runtime"));
   registerIpc();
@@ -337,6 +358,9 @@ async function bootstrap() {
   try {
     // Clicking the desktop icon goes straight to the app, not the launcher.
     await startRuntime({ build: false });
+    void maybePromptSignin();
+    // Support and testing can ask for the settings window directly.
+    if (process.argv.includes("--signin-settings")) createSigninWindow();
   } catch (error) {
     await showFatal(
       `MyTutorOS could not start.\n\n${error.message}\n\nLogs: ${path.join(
@@ -353,6 +377,12 @@ function buildMenu() {
     {
       label: "Runtime",
       submenu: [
+        {
+          label: "Sign-in settings…",
+          accelerator: "CmdOrCtrl+,",
+          click: () => createSigninWindow(),
+        },
+        { type: "separator" },
         {
           label: "Open data folder",
           click: () => shell.openPath(settings.home),
@@ -415,6 +445,93 @@ function createLauncher() {
   void launcherWindow.loadFile(launcherFile());
 }
 
+function signinView() {
+  return {
+    ...signinModule.view(signinSettings, { safeStorage: secretBox().available() }),
+    redirectUri: `${deviceModule.WEB_URL}/api/v1/auth/google/callback`,
+  };
+}
+
+function createSigninWindow() {
+  if (signinWindow && !signinWindow.isDestroyed()) {
+    signinWindow.show();
+    signinWindow.focus();
+    return signinWindow;
+  }
+  signinWindow = new BrowserWindow({
+    width: 760,
+    height: 880,
+    minWidth: 680,
+    minHeight: 600,
+    show: false,
+    autoHideMenuBar: true,
+    backgroundColor: "#0b1220",
+    title: "MyTutorOS sign-in settings",
+    icon: iconPath(),
+    parent: appWindow && !appWindow.isDestroyed() ? appWindow : undefined,
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  signinWindow.once("ready-to-show", () => signinWindow.show());
+  signinWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  signinWindow.on("closed", () => {
+    signinWindow = null;
+  });
+  void signinWindow.loadFile(path.join(__dirname, "renderer", "signin.html"));
+  return signinWindow;
+}
+
+/**
+ * Persist the settings and, when the app is already running, restart the local services so the
+ * new SMTP and Google values reach the API. The splash covers the restart.
+ */
+async function applySignin(values) {
+  signinSettings = signinModule.save(app.getPath("userData"), values, secretBox());
+  if (runtime.running || runtime.starting) {
+    appendLog("restarting the local services for new sign-in settings");
+    try {
+      await showSplash();
+      await stopRuntime();
+      await startRuntime({ build: false });
+    } catch (error) {
+      appendLog(`sign-in settings restart failed: ${error.message}`);
+      throw error;
+    }
+  }
+  return signinView();
+}
+
+/** A one-time, dismissible prompt so the feature is discoverable without a visible menu bar. */
+async function maybePromptSignin() {
+  if (!signinSettings || signinModule.configured(signinSettings) || signinSettings.promptDismissed) return;
+  if (runtimeMode() !== "device") return;
+  if (!appWindow || appWindow.isDestroyed()) return;
+  const result = await dialog.showMessageBox(appWindow, {
+    type: "info",
+    title: "MyTutorOS",
+    message: "Use real accounts?",
+    detail:
+      "You can send verification email and let people continue with Google. Add an SMTP account and a Google OAuth client in the sign-in settings; until then new local accounts are verified at sign-up.",
+    buttons: ["Open sign-in settings", "Later"],
+    defaultId: 0,
+    cancelId: 1,
+    noLink: true,
+  });
+  if (result.response === 0) {
+    createSigninWindow();
+    return;
+  }
+  signinSettings = signinModule.save(
+    app.getPath("userData"),
+    { ...signinSettings, promptDismissed: true },
+    secretBox(),
+  );
+}
+
 function registerIpc() {
   ipcMain.handle("desktop:state", () => homeState());
   ipcMain.handle("desktop:choose-home", async () => {
@@ -474,6 +591,18 @@ function registerIpc() {
   ipcMain.handle("desktop:set-update-url", (_event, { url } = {}) => {
     settings = settingsModule.saveSettings(app.getPath("userData"), { ...settings, updateUrl: url || "" });
     return homeState();
+  });
+  ipcMain.handle("signin:get", () => signinView());
+  ipcMain.handle("signin:save", async (_event, values = {}) => {
+    try {
+      return { ok: true, view: await applySignin(values) };
+    } catch (error) {
+      return { ok: false, error: error.message, view: signinView() };
+    }
+  });
+  ipcMain.handle("signin:close", () => {
+    if (signinWindow && !signinWindow.isDestroyed()) signinWindow.close();
+    return true;
   });
 }
 

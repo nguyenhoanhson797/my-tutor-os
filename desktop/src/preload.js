@@ -19,6 +19,11 @@ contextBridge.exposeInMainWorld("desktop", {
   openHome: () => ipcRenderer.invoke("desktop:open-home"),
   updateCheck: () => ipcRenderer.invoke("desktop:update-check"),
   setUpdateUrl: url => ipcRenderer.invoke("desktop:set-update-url", { url }),
+  signin: {
+    get: () => ipcRenderer.invoke("signin:get"),
+    save: values => ipcRenderer.invoke("signin:save", values),
+    close: () => ipcRenderer.invoke("signin:close"),
+  },
   onLog: callback => subscribe("runtime:log", callback),
   onState: callback => subscribe("runtime:state", callback),
   onUpdate: callback => subscribe("update:result", callback),

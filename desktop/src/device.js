@@ -27,6 +27,7 @@ const { spawn, spawnSync } = require("node:child_process");
 
 const { waitForReady } = require("./services");
 const runtimes = require("./runtimes");
+const signinModule = require("./signin");
 
 const SCHEMA = 1;
 const KIND = "mytutoros-device-home";
@@ -152,10 +153,11 @@ function apiEnvText(home) {
     ["SIGNUP_CHALLENGE", "off"],
     ["AUTO_VERIFY_SIGNUPS", "true"],
     ["JWT_KEY_ID", "device-1"],
-    ["PUBLIC_BASE_URL", `http://127.0.0.1:${API_PORT}`],
+    ["PUBLIC_BASE_URL", WEB_URL],
     ["FRONTEND_ORIGINS", JSON.stringify([WEB_URL, `http://127.0.0.1:${API_PORT}`])],
     ["BYOK_CUSTODY", "server"],
     ["BYOK_ENCRYPTION_KEY", crypto.randomBytes(32).toString("hex")],
+    ["SIGNING_KEY", crypto.randomBytes(32).toString("base64url")],
     ["ACCESS_TOKEN_MINUTES", "30"],
     ["LOCAL_MODELS_ENABLED", "true"],
     ["AGENT_DAILY_RUNS", "20"],
@@ -309,7 +311,20 @@ function marketplacePublicKey(secrets) {
   return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
 }
 
-function processEnv(home, { configDir, secretsDir } = {}) {
+/**
+ * The origin the browser uses for the web app. Google's callback returns to
+ * PUBLIC_BASE_URL, and the web app is where the user finishes; an existing home
+ * written before this rule still names the API port, so that value is replaced.
+ * A real public origin (a tunnel or reverse proxy) is kept as it is.
+ */
+function publicOrigin(configured) {
+  const value = String(configured || "").trim().replace(/\/+$/, "");
+  const ownApi = `http://127.0.0.1:${API_PORT}`;
+  if (!value || value === ownApi || value === `http://localhost:${API_PORT}`) return WEB_URL;
+  return value;
+}
+
+function processEnv(home, { configDir, secretsDir, signin } = {}) {
   const root = path.resolve(home);
   const runtime = configDir ? path.dirname(configDir) : root;
   const secrets = secretsDir || path.join(root, "secrets");
@@ -324,9 +339,15 @@ function processEnv(home, { configDir, secretsDir } = {}) {
   const agentPrivate = fs.readFileSync(agentKeyFile, "utf8");
   const marketplaceKey = marketplacePublicKey(secrets);
 
+  const apiPrivate = fs.readFileSync(apiKeyFile, "utf8");
   const api = {
     ...apiEnv,
-    JWT_PRIVATE_KEY: fs.readFileSync(apiKeyFile, "utf8"),
+    ...signinModule.envFor(signin),
+    PUBLIC_BASE_URL: publicOrigin(apiEnv.PUBLIC_BASE_URL),
+    // Google seals its state in a cookie with this key. Homes created before sign-in
+    // settings existed have none, so derive a stable one from the home's own key.
+    SIGNING_KEY: apiEnv.SIGNING_KEY || crypto.createHash("sha256").update(apiPrivate).digest("base64url"),
+    JWT_PRIVATE_KEY: apiPrivate,
     AGENT_PUBLIC_KEYS: JSON.stringify({ [agentEnv.AGENT_JWT_KEY_ID || "agent-1"]: publicPem(agentPrivate) }),
     ...(marketplaceKey ? { MARKETPLACE_PUBLIC_KEY: marketplaceKey } : {}),
   };
@@ -382,6 +403,15 @@ function childEnv(base, extra) {
     "AGENT_JOB_SECRET_KEY",
     "MCP_ENFORCE_PIN",
     "MCP_STARTUP_CHECK",
+    "AUTO_VERIFY_SIGNUPS",
+    "SMTP_HOST",
+    "SMTP_PORT",
+    "SMTP_USERNAME",
+    "SMTP_PASSWORD",
+    "SMTP_FROM",
+    "GOOGLE_CLIENT_ID",
+    "GOOGLE_CLIENT_SECRET",
+    "SIGNING_KEY",
   ]) {
     if (base[name] !== undefined) env[name] = base[name];
   }
@@ -416,6 +446,7 @@ class DeviceRuntime {
     execPath,
     electronNode = Boolean(process.versions.electron),
     timeoutMs = 240000,
+    signin = null,
   } = {}) {
     this.home = path.resolve(home);
     this.runtimeDir = runtimeDir || null;
@@ -431,6 +462,7 @@ class DeviceRuntime {
     this.timeoutMs = timeoutMs;
     this.children = [];
     this.running = false;
+    this.signin = signin || null;
   }
 
   _spawn(label, command, args, { cwd, env }) {
@@ -458,6 +490,7 @@ class DeviceRuntime {
     const env = processEnv(this.home, {
       configDir: this.runtimeDir ? path.join(this.runtimeDir, "config") : undefined,
       secretsDir: this.runtimeDir ? path.join(this.runtimeDir, "secrets") : undefined,
+      signin: this.signin,
     });
     const hub = this.hub;
     const web = this.webCommandImpl({

@@ -197,6 +197,40 @@ test("the worker starts only after the agent is healthy", async () => {
   }
 });
 
+test("sign-in settings reach the API environment", () => {
+  const root = tempHome();
+  try {
+    device.initHome(root);
+    const env = device.processEnv(root, {
+      signin: {
+        verifyEmail: true,
+        smtp: { host: "smtp.gmail.com", port: 587, username: "me@gmail.com", from: "", password: "app-pass" },
+        google: { clientId: "id.apps.googleusercontent.com", clientSecret: "secret" },
+      },
+    });
+    // Google's callback returns to the web origin, not the API port the older homes recorded.
+    assert.equal(env.api.PUBLIC_BASE_URL, device.WEB_URL);
+    assert.equal(env.api.AUTO_VERIFY_SIGNUPS, "false");
+    assert.equal(env.api.SMTP_HOST, "smtp.gmail.com");
+    assert.equal(env.api.SMTP_PASSWORD, "app-pass");
+    assert.equal(env.api.SMTP_FROM, "me@gmail.com");
+    assert.equal(env.api.GOOGLE_CLIENT_ID, "id.apps.googleusercontent.com");
+    assert.equal(env.api.GOOGLE_CLIENT_SECRET, "secret");
+    // Google state sealing needs a key; older homes derive one from their JWT key.
+    assert.ok(env.api.SIGNING_KEY && env.api.SIGNING_KEY.length >= 32);
+
+    // A real public origin (tunnel or proxy) is left alone.
+    const apiEnvFile = path.join(root, "config", ".env");
+    fs.writeFileSync(
+      apiEnvFile,
+      fs.readFileSync(apiEnvFile, "utf8").replace(/^PUBLIC_BASE_URL=.*$/m, "PUBLIC_BASE_URL=https://tutor.example.test"),
+    );
+    assert.equal(device.processEnv(root).api.PUBLIC_BASE_URL, "https://tutor.example.test");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("a missing web build fails clearly before anything is started", async () => {
   const root = tempHome();
   try {

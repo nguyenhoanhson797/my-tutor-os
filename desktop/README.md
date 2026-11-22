@@ -94,6 +94,30 @@ local account is verified at sign-up and the web signs in and enters directly; t
 email link to wait for. The private self-host compose profile sets the same flag. The cloud
 never does: it always verifies a new account by email.
 
+## Real accounts: email verification and Google
+
+**Runtime → Sign-in settings…** (or `Ctrl+,`, or `MyTutorOS.exe --signin-settings`) adds the
+two things a device home leaves out by default:
+
+- **Email verification.** With an SMTP account configured, sign-up answers `check_email` and
+  mails a single-use token with a link to `/verify-email`. Gmail works with
+  `smtp.gmail.com`, port `587` (STARTTLS), the full address as the username, a 16-character
+  app password (Google requires 2-Step Verification first) and the same address in *From*.
+  Without SMTP the home keeps verifying accounts at sign-up and sends nothing.
+- **Google sign-in.** With an OAuth client ID and secret, the sign-in page shows *Continue
+  with Google*; a first sign-in creates the account. In Google Cloud Console create a **Web
+  application** client and add the redirect URI for this device exactly:
+  `http://127.0.0.1:3010/api/v1/auth/google/callback`.
+
+Saving restarts the local services; the splash covers the gap. Values are injected as
+environment variables when the API starts, so a passphrase home keeps its encrypted dotenv
+untouched. The SMTP password and client secret are encrypted with Windows DPAPI inside
+`%APPDATA%/mytutoros-desktop/signin.json`; the rest of the file is ordinary configuration.
+
+The web origin is also `PUBLIC_BASE_URL` for the device, so Google's callback returns to
+`127.0.0.1:3010` and the app finishes the sign-in there. Older homes that recorded the API
+port are corrected at start; a real public origin (a tunnel or reverse proxy) is kept.
+
 ## The passphrase home
 
 With a passphrase, `config/.env`, `agent/config/.env` and both signing keys are AES-256-GCM
