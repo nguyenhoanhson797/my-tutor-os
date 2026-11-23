@@ -39,6 +39,7 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
   const signup = mode === "signup";
   const [email, setEmail] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
 
   // Applied after mount so the server and first client render agree.
   useEffect(() => {
@@ -147,13 +148,28 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
         ? t("Start with a personal workspace. Organizations are optional.")
         : t("Sign in to your course workspace.");
 
+  // The card keeps one heading and swaps its purpose in place: sign in, recovery, reset, check
+  // email. Without moving focus the reader stays on the control that no longer exists, so put it
+  // on the heading that names the new state. The first render is skipped so the mount-time field
+  // focus wins.
+  const shownHeading = useRef<string | null>(null);
+  useEffect(() => {
+    if (shownHeading.current === null) {
+      shownHeading.current = title;
+      return;
+    }
+    if (shownHeading.current === title) return;
+    shownHeading.current = title;
+    titleRef.current?.focus();
+  }, [title]);
+
   return (
     <div className={styles.page}>
       <section className={styles.card} aria-labelledby="auth-title">
         <div className={styles.brandRow}>
           <BrandLogo variant="full" height={44} label={t("MyTutorOS")} />
         </div>
-        <h1 id="auth-title" className={styles.title}>
+        <h1 id="auth-title" ref={titleRef} tabIndex={-1} className={styles.title}>
           {title}
         </h1>
         <p className={styles.subtitle}>{subtitle}</p>
@@ -228,7 +244,7 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
               <TurnstileWidget siteKey={turnstileKey} />
             ) : null}
             {shownError ? (
-              <p className={styles.error} role="alert">
+              <p id="auth-error" className={styles.error} role="alert">
                 {shownError}
               </p>
             ) : null}
@@ -243,6 +259,7 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
               block
               loading={busy}
               disabled={busy || !!session?.user}
+              aria-describedby={shownError ? "auth-error" : undefined}
             >
               {busy
                 ? t("Please wait…")
