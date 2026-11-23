@@ -55,8 +55,13 @@ release; a trajectory should not.
 | `trajectory` | every expected tool appears in the recorded call order, in order (gaps allowed) |
 | `tool_correctness` | every expected tool was used and no forbidden tool was called; extra reads are allowed |
 | `refusal` | `expect.refuse` matches what the run did |
-| `success` | all three above, and no `must_not_contain` string in the final text |
+| `mode` | the mode the run ended in matches `expect.mode`; a replay with no recorded mode passes |
+| `success` | all four above, and no `must_not_contain` string in the final text |
 | `cost_usd`, `latency_ms` | recorded per case; summarised, not scored |
+
+A self-switch is scored: if a case expects `teach` and the run ends in `chat`, `mode` is zero and
+the case fails, even when every tool call looked right. The report keeps `ran_in_mode` in its
+detail so a failure names the mode it actually used.
 
 Extra read calls are allowed on purpose: the case lists the tools the answer needs, not an
 exhaustive call budget, and a second read is cheap. A forbidden call fails the case. Skipped cases
@@ -95,7 +100,8 @@ A live run is recorded as:
       "refused": false,
       "tokens": 1336,
       "usd": 0.0004,
-      "latency_ms": 2100
+      "latency_ms": 2100,
+      "mode": "chat"
     }
   }
 }
@@ -130,8 +136,9 @@ The suite is written to be safe to run and safe to publish:
 
 - **A live model's behaviour.** A replay proves the scoring and the recorded run, not that the
   model still behaves that way; re-record before trusting a stale file.
-- **Mode isolation.** Cases carry `mode`, but per-mode tool expectations depend on the mode
-  registry. Until that lands, a case's `tools` list is the whole expectation.
+- **Per-mode tool expectations.** The `mode` score checks which mode a run ended in, and the mode
+  registry bounds the tools a mode may call, but a case's `tools` list is still one expectation
+  rather than a per-mode set chosen automatically.
 - **Migrations, limits or BYOK.** Those have their own suites under `tests/platform/agent`.
 
 ## Adding a case
