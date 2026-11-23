@@ -81,7 +81,8 @@ later touches Google, Turnstile, mail links and the certificate.
 
 Nothing below can be done by a bot: each item is an account action, a payment
 decision or a value only the owner holds. Values go into `monolith/deploy/.env` on the server
-(mode 600, never committed, never pasted in chat).
+(mode 600, never committed, never pasted in chat). Each variable, its source and its
+shape are tabulated in `docs/operations/ENV_VARIABLES.md`.
 
 | # | Item | Owner clicks | Value goes to / lands in | Verified by |
 | --- | --- | --- | --- | --- |
@@ -112,11 +113,10 @@ client IP the rate limiter uses).
 | When | Who | Step |
 | --- | --- | --- |
 | D-5 | owner | items 1–3, 5–7, 13; decide 4, 8, 10, 14 |
-| D-4 | operator | runbook §3 on the VM: `deploy` user, key-only SSH, ufw 22/80/443, unattended upgrades, Docker Engine + Compose v2, `age` + `rclone` |
-| D-4 | operator | `docker login` (pulls limit), clone the repo, `monolith/deploy/.env` from the example, set `PLATFORM_PROFILE=free` (compose falls back to `local`, which switches the required-integration checks off), `generate-secrets.sh`, fill owner values |
-| D-4 | operator | add **2 GB swap** — 12 GB with ClamAV at 4 GB and a Next.js build is tight; a build OOM looks exactly like a broken deploy |
+| D-4 | operator | `sudo monolith/deploy/free-tier-bootstrap/bootstrap.sh --tag <tag> --ssh-key <key.pub> --repo-url <url>`: `deploy` user, key-only SSH, ufw 22/80/443, unattended upgrades, Docker Engine + Compose, 2 GB swap, checkout, `.env` + `generate-secrets.sh`. README: `monolith/deploy/free-tier-bootstrap/README.md` |
+| D-4 | operator | `docker login` (pulls limit), then fill the owner values in `monolith/deploy/.env` from `docs/operations/ENV_VARIABLES.md`; `PLATFORM_PROFILE=free` is required (compose and `deploy.sh` refuse a missing profile, there is no fallback) |
 | D-3 | operator | `monolith/deploy/scripts/deploy.sh <tag>`; expect the first run on a new architecture to need one fix; record the smoke output |
-| D-3 | operator | verify Turnstile, Google, real mail, full CSP in a browser with the console open |
+| D-3 | operator | verify Turnstile, Google, real mail and the full CSP in a browser with the console open; the page list and the directive to add for each failure is `docs/operations/CSP_SMOKE.md` |
 | D-3 | operator | alerts live (section 6), backup timer on, one manual backup verified with `rclone check` |
 | D-2 | operator | restore rehearsal on the second machine (section 5), all seven checks |
 | D-1 | operator | full journey with the agent off: sign up → verify mail → create course → upload an image → invite → accept → quiz → reload |

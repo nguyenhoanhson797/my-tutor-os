@@ -43,15 +43,21 @@ needed. Local development stays on MinIO (`monolith/runtime/compose.yaml`).
 
 Run these steps as an administrator with sudo on a fresh server.
 
+`monolith/deploy/free-tier-bootstrap/bootstrap.sh` performs 3.1-3.7 and 5.1 in one
+idempotent pass (plus 2 GB swap, `deploy.sh` and `smoke-check.sh`). Its README is
+`monolith/deploy/free-tier-bootstrap/README.md`. The sections below stay
+authoritative when a step fails or the host already exists, and they are what the
+script runs.
+
 ### 3.1 Create the operator account
 
 ```bash
 sudo adduser deploy
 sudo usermod -aG sudo deploy
-sudo install -d -m 700 -o deploy -g deploy /home/monolith/deploy/.ssh
+sudo install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
 ```
 
-Copy each holder's public key into `/home/monolith/deploy/.ssh/authorized_keys`, then set the file to mode 600 and owner `deploy`.
+Copy each holder's public key into `/home/deploy/.ssh/authorized_keys`, then set the file to mode 600 and owner `deploy`.
 
 ### 3.2 SSH: key only, no root login
 
@@ -85,7 +91,7 @@ sudo ufw enable
 sudo ufw status verbose
 ```
 
-Docker publishes container ports through its own firewall rules, so ports that a container publishes can bypass `ufw`. The production compose file publishes only 80 and 443 on Caddy. Do not add host ports to any other service.
+Docker publishes container ports through its own firewall rules, so ports that a container publishes can bypass `ufw`. The production compose file publishes only 80 and 443 on Caddy. Do not add host ports to any other service. At the provider firewall, restrict 22 to the operators' addresses: ufw cannot compensate for a cloud rule that lets the world in.
 
 ### 3.4 Unattended security updates
 
@@ -166,7 +172,9 @@ The script prints counts and key names, never values. It also lists the owner it
 
 ### 5.2 Fill the owner values
 
-Edit `monolith/deploy/.env` (mode 600) and set:
+Every value, its source and its shape are tabulated in
+`docs/operations/ENV_VARIABLES.md`. In short, edit `monolith/deploy/.env`
+(mode 600) and set:
 
 - `PUBLIC_HOST` to the domain from item 1, with no scheme.
 - `CADDY_TLS` to an empty value. Empty means automatic Let's Encrypt certificates. The value `internal` is for the local rehearsal only.
@@ -240,6 +248,10 @@ It checks product pages (200), the three redirects (307), `/api/v1` (200), that 
 - no `Server` header
 
 The script exits 0 only when every check passes. Do not treat a partial pass as a release.
+
+The header check proves the string, not that the app fits it. The browser pass
+(pages to open, console messages to read, and the directive to add for each
+failure) is `docs/operations/CSP_SMOKE.md`.
 
 Downtime during a deploy: the API and web are stopped while migrations run, which is a few minutes.
 
