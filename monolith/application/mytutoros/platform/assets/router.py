@@ -7,6 +7,7 @@ from mytutoros.platform.assets.service import (
     asset_view,
     get_asset,
     list_assets,
+    remaining_bytes,
     request_asset_scan,
     resolve_asset,
     scan_worker,
@@ -15,6 +16,7 @@ from mytutoros.platform.assets.service import (
 from mytutoros.platform.dependencies import get_session, require_actor
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.verification import require_verified_actor
+from mytutoros.platform.ratelimit import enforce
 
 router = APIRouter()
 
@@ -26,7 +28,22 @@ async def upload(
     storage = request.app.state.storage
     if storage is None:
         raise PlatformError("service_unavailable")
-    limit = request.app.state.settings.max_asset_bytes
+    settings = request.app.state.settings
+    limiter = request.app.state.rate_limiter
+    if limiter is None:
+        raise PlatformError("service_unavailable", "Rate limit store unavailable")
+    enforce(limiter, f"upload:{actor.user_id}", settings.uploads_per_minute, 60)
+    limit = settings.max_asset_bytes
+    quota = settings.max_user_asset_bytes
+    # Refuse a full or clearly oversized upload before buffering the body. The exact size
+    # is checked again in upload_asset once the stream has been read.
+    remaining = remaining_bytes(session, actor, quota)
+    if remaining is not None:
+        if remaining <= 0:
+            raise PlatformError("validation_error", "Storage quota exceeded")
+        declared = request.headers.get("content-length", "")
+        if declared.isdigit() and int(declared) > remaining:
+            raise PlatformError("validation_error", "Storage quota exceeded")
     data = bytearray()
     async for chunk in request.stream():
         data.extend(chunk)
@@ -40,6 +57,7 @@ async def upload(
         bytes(data),
         storage,
         limit,
+        quota,
     )
     return {"id": str(asset.id), "status": asset.status}
 

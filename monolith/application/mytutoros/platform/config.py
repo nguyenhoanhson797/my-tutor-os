@@ -56,6 +56,16 @@ class PlatformSettings:
         default_factory=lambda: os.environ.get("PLATFORM_S3_REGION", "us-east-1")
     )
     max_asset_bytes: int = 25 * 1024 * 1024
+    # Per-user (personal tenant) or per-workspace (organization tenant) storage ceiling.
+    # 200 MiB holds the course material one author needs without letting a single verified
+    # account fill the volume. 0 disables the quota (not recommended in production).
+    max_user_asset_bytes: int = field(
+        default_factory=lambda: int(os.environ.get("PLATFORM_MAX_USER_ASSET_BYTES", "209715200"))
+    )
+    # Uploads a single account may start per minute. Caddy also caps each body at 32 MB.
+    uploads_per_minute: int = field(
+        default_factory=lambda: int(os.environ.get("PLATFORM_UPLOADS_PER_MINUTE", "20"))
+    )
     smtp_host: str | None = field(default_factory=lambda: os.environ.get("PLATFORM_SMTP_HOST"))
     smtp_port: int = field(
         default_factory=lambda: int(os.environ.get("PLATFORM_SMTP_PORT", "1025"))
