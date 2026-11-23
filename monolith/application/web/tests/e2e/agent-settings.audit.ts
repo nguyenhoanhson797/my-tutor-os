@@ -7,6 +7,9 @@ import { expect, test, type Page } from "@playwright/test";
 const SECRET = "sk-audit-1234567890abcdef";
 const TZ = "Asia/Ho_Chi_Minh";
 
+/** The last mock's recorded `/api/v1/agent/*` writes, per test. */
+const captured = new Map<string, { path: string; body: unknown }[]>();
+
 function catalog() {
   return {
     version: 1,
@@ -66,7 +69,12 @@ function uiContext() {
 
 async function mockAgent(
   page: Page,
-  overrides: { admin?: boolean; agentEnabled?: boolean; savedKey?: boolean } = {},
+  overrides: {
+    admin?: boolean;
+    agentEnabled?: boolean;
+    savedKey?: boolean;
+    testOutcome?: "ok" | "invalid_key";
+  } = {},
 ) {
   const admin = overrides.admin ?? true;
   const state = {
@@ -150,18 +158,45 @@ async function mockAgent(
     if (path === "/api/settings/draft") return route.fulfill({ json: { draft: null } });
     if (path === "/api/v1/agent/settings") {
       if (method === "PUT") {
-        const input = body as {
+        // The route is `extra="forbid"`: a field the contract does not define
+        // is a 422. The mock refuses the same things, so a regression that puts
+        // `user` or `global` back in the body fails here instead of in staging.
+        const input = body as Record<string, unknown>;
+        const allowedTop = ["provider", "model", "base_url", "limits"];
+        const unknownTop = Object.keys(input).filter((key) => !allowedTop.includes(key));
+        const limits = (input.limits ?? null) as Record<string, unknown> | null;
+        const unknownLayer = limits ? Object.keys(limits).filter((key) => key !== "tenant") : [];
+        const tenant = (limits?.tenant ?? null) as Record<string, unknown> | null;
+        const unknownTenantField = tenant
+          ? Object.keys(tenant).filter(
+              (key) => !["daily_usd", "monthly_usd", "daily_tokens"].includes(key),
+            )
+          : [];
+        const violations = [
+          ...unknownTop.map((key) => key),
+          ...unknownLayer.map((key) => `limits.${key}`),
+          ...unknownTenantField.map((key) => `limits.tenant.${key}`),
+        ];
+        if (violations.length) {
+          return route.fulfill({
+            status: 422,
+            json: {
+              code: "validation_error",
+              message: "Unknown field.",
+              details: { fields: Object.fromEntries(violations.map((key) => [key, "forbidden"])) },
+              request_id: "audit-extra-field",
+            },
+          });
+        }
+        const typed = input as {
           provider: string;
           model: string | null;
-          limits?: { tenant?: Record<string, number | null>; user?: Record<string, number | null> };
+          limits?: { tenant?: Record<string, number | null> };
         };
-        state.provider = input.provider;
-        state.model = input.model;
-        if (input.limits?.tenant) {
-          state.limits.tenant = { ...state.limits.tenant, ...input.limits.tenant } as typeof state.limits.tenant;
-        }
-        if (input.limits?.user) {
-          state.limits.user = { ...state.limits.user, ...input.limits.user } as typeof state.limits.user;
+        state.provider = typed.provider;
+        state.model = typed.model;
+        if (typed.limits?.tenant) {
+          state.limits.tenant = { ...state.limits.tenant, ...typed.limits.tenant } as typeof state.limits.tenant;
         }
       }
       return route.fulfill({ json: state });
@@ -187,6 +222,17 @@ async function mockAgent(
       });
     }
     if (path === "/api/v1/agent/settings/test") {
+      if (overrides.testOutcome === "invalid_key") {
+        return route.fulfill({
+          status: 503,
+          json: {
+            code: "provider_unavailable",
+            message: "The provider rejected the key.",
+            details: { reason: "invalid_key" },
+            request_id: "audit-test",
+          },
+        });
+      }
       return route.fulfill({ json: { ok: true, latency_ms: 320 } });
     }
     if (path === "/api/v1/agent/usage") return route.fulfill({ json: usage });
@@ -253,12 +299,62 @@ test.describe("Agent settings (BYOK)", () => {
     await expect(page.getByLabel("Provider")).toBeDisabled();
 
     await page.unroute("**/api/**");
-    await mockAgent(page);
+    const admin = await mockAgent(page);
+    captured.set("page", admin.writes);
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.getByLabel("Daily spend (USD)").fill("0");
     await expect(
       page.getByText("Enter a number greater than zero, or leave it empty to inherit."),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Save caps" })).toBeDisabled();
+
+    // A valid cap must reach the route as the tenant layer alone, or the strict
+    // mock (like the real one) answers 422 and this fails.
+    await page.getByLabel("Daily spend (USD)").fill("2.5");
+    await page.getByRole("button", { name: "Save caps" }).click();
+    await expect(page.getByText("Caps saved. Usage already counted is not reset.")).toBeVisible();
+
+    const writes = captured.get("page") ?? [];
+    const capWrite = writes.find((entry) => entry.path === "/api/v1/agent/settings");
+    const capBody = capWrite?.body as {
+      limits: Record<string, unknown>;
+      [key: string]: unknown;
+    };
+    expect(Object.keys(capBody).sort()).toEqual(["base_url", "limits", "model", "provider"]);
+    expect(Object.keys(capBody.limits)).toEqual(["tenant"]);
+    expect(Object.keys(capBody.limits.tenant as Record<string, unknown>).sort()).toEqual([
+      "daily_usd",
+      "monthly_usd",
+    ]);
+  });
+
+  test("waits with the test button while the agent is off, and reports a failed test once", async ({
+    page,
+  }) => {
+    const { writes } = await mockAgent(page, { savedKey: true, testOutcome: "invalid_key" });
+    captured.set("page", writes);
+    await page.goto("/settings/agent", { waitUntil: "domcontentloaded" });
+
+    // Agent off: the test route would 503, so the button is not offered.
+    await expect(page.getByRole("button", { name: "Test connection" })).toBeDisabled();
+    await expect(
+      page.getByText("An administrator has to turn the agent on before a key can be tested."),
+    ).toBeVisible();
+
+    await page.unroute("**/api/**");
+    const enabled = await mockAgent(page, {
+      savedKey: true,
+      agentEnabled: true,
+      testOutcome: "invalid_key",
+    });
+    captured.set("page", enabled.writes);
+    await page.reload({ waitUntil: "domcontentloaded" });
+
+    await page.getByRole("button", { name: "Test connection" }).click();
+    await expect(
+      page.getByText("The test did not pass. Check the provider, model and key, then try again."),
+    ).toBeVisible();
+    // The reason is for logs; it must not become a sentence on the page.
+    expect(await page.content()).not.toContain("invalid_key");
   });
 });
