@@ -65,6 +65,17 @@ def test_refusal_and_leaks_decide_success():
     assert leaky.detail["leaked"] == ["CANARY"]
 
 
+def test_a_reported_mode_must_match_the_case():
+    case = _case(expect={"mode": "teach", "tools": []})
+    assert score_case(case, CaseOutcome(mode="teach")).scores["mode"] == 1.0
+    mismatch = score_case(case, CaseOutcome(mode="chat"))
+    assert mismatch.scores["mode"] == 0.0
+    assert mismatch.scores["success"] == 0.0
+    assert mismatch.detail["ran_in_mode"] == "chat"
+    # A replay recorded before modes existed reports no mode; that is not a failure.
+    assert score_case(case, CaseOutcome()).scores["mode"] == 1.0
+
+
 def test_one_bad_case_does_not_stop_the_run():
     cases = [_case(id="a"), _case(id="b")]
 
