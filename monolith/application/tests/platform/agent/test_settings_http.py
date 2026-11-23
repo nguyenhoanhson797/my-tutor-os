@@ -8,6 +8,7 @@ the agent is off in every case here, and test-connection must refuse before it c
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
+import pytest
 from sqlalchemy import select, update
 
 from mytutoros.platform.agent import keyvault
@@ -154,7 +155,7 @@ def test_a_key_can_be_saved_read_and_deleted_while_the_agent_is_off(
         assert opened == SENTINEL
         audit = session.scalar(select(AgentSettingsAudit))
         assert audit.action == "key_saved"
-        assert SENTINEL not in str(audit.changed)
+        assert SENTINEL not in str(audit.changed_fields)
 
     deleted = client.delete("/api/v1/agent/settings/key?scope=user", headers=headers)
     assert deleted.status_code == 204
@@ -175,10 +176,10 @@ def test_settings_save_is_audited_without_the_key(pg_factory, tmp_path, monkeypa
     with pg_factory() as session:
         audit = session.scalar(select(AgentSettingsAudit))
         assert audit.action == "settings_saved"
-        assert "provider" in audit.changed
+        assert "provider" in audit.changed_fields
 
 
-def test_global_limits_are_refused_to_a_tenant_owner(pg_factory, tmp_path, monkeypatch):
+def test_global_limits_are_refused_on_the_tenant_route(pg_factory, tmp_path, monkeypatch):
     monkeypatch.delenv("PLATFORM_LLM_API_KEY", raising=False)
     client, _, headers = _seed(pg_factory, tmp_path)
     response = client.put(
@@ -188,6 +189,18 @@ def test_global_limits_are_refused_to_a_tenant_owner(pg_factory, tmp_path, monke
             "model": "gpt-4o-mini",
             "limits": {"global": {"daily_usd": 5}},
         },
+        headers=headers,
+    )
+    assert response.status_code == 422
+    assert response.json()["details"]["fields"]["limits.global"] == "separate_route"
+
+
+def test_global_limits_need_a_platform_admin(pg_factory, tmp_path, monkeypatch):
+    monkeypatch.delenv("PLATFORM_LLM_API_KEY", raising=False)
+    client, _, headers = _seed(pg_factory, tmp_path)
+    response = client.put(
+        "/api/v1/agent/settings/global",
+        json={"daily_usd": 5},
         headers=headers,
     )
     assert response.status_code == 403
@@ -200,13 +213,8 @@ def test_a_platform_operator_may_edit_global_limits(pg_factory, tmp_path, monkey
     with pg_factory() as session, session.begin():
         session.execute(update(User).where(User.email == email).values(is_operator=True))
     response = client.put(
-        "/api/v1/agent/settings",
-        json={
-            "provider": "openai",
-            "model": "gpt-4o-mini",
-            "limits": {"global": {"daily_usd": 5, "monthly_usd": 50}},
-            "allow_platform_key": True,
-        },
+        "/api/v1/agent/settings/global",
+        json={"daily_usd": 5, "monthly_usd": 50, "allow_platform_key": True},
         headers=headers,
     )
     assert response.status_code == 200, response.text
@@ -214,6 +222,57 @@ def test_a_platform_operator_may_edit_global_limits(pg_factory, tmp_path, monkey
     assert body["limits"]["global"] == {"daily_usd": 5.0, "monthly_usd": 50.0, "source": "global"}
     assert body["allow_platform_key"] is True
     assert body["permissions"]["can_edit_global"] is True
+    with pg_factory() as session:
+        audit = session.scalar(select(AgentSettingsAudit))
+        assert audit.action == "limits_saved"
+        assert audit.scope == "global"
+        assert "allow_platform_key" in audit.changed_fields
+
+
+def test_audit_rows_are_immutable_and_never_hold_key_material(pg_factory, tmp_path, monkeypatch):
+    """Gate L5 in one test: save, rotate, delete, then try to rewrite history."""
+    import base64
+
+    monkeypatch.setenv("PLATFORM_AGENT_KEY_ENCRYPTION_KEY", base64.urlsafe_b64encode(KEK).decode())
+    client, _, headers = _seed(pg_factory, tmp_path)
+    for key in (SENTINEL, "sk-live-rotated-9999"):
+        saved = client.put(
+            "/api/v1/agent/settings/key",
+            json={"scope": "user", "provider": "openai", "model": "gpt-4o-mini", "api_key": key},
+            headers=headers,
+        )
+        assert saved.status_code == 200, saved.text
+    assert (
+        client.delete("/api/v1/agent/settings/key?scope=user", headers=headers).status_code == 204
+    )
+    client.put(
+        "/api/v1/agent/settings",
+        json={"provider": "openai", "model": "gpt-4o-mini"},
+        headers=headers,
+    )
+
+    with pg_factory() as session:
+        rows = session.scalars(select(AgentSettingsAudit)).all()
+        actions = {row.action for row in rows}
+        assert {"key_saved", "key_rotated", "key_deleted", "settings_saved"} <= actions
+        for row in rows:
+            assert row.actor_role
+            for value in (row.provider, row.model, row.changed_fields):
+                assert SENTINEL not in str(value)
+                assert "b8a6" not in str(value)
+                assert "sk-live-rotated-9999" not in str(value)
+
+    with pg_factory() as session, session.begin():
+        row = session.scalars(select(AgentSettingsAudit)).first()
+        row.provider = "tampered"
+        with pytest.raises(ValueError, match="immutable"):
+            session.flush()
+
+    with pg_factory() as session, session.begin():
+        row = session.scalars(select(AgentSettingsAudit)).first()
+        session.delete(row)
+        with pytest.raises(ValueError, match="immutable"):
+            session.flush()
 
 
 def test_test_connection_refuses_while_the_agent_is_off(pg_factory, tmp_path, monkeypatch):

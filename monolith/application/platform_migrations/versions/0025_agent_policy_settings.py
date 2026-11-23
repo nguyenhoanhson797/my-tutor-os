@@ -89,17 +89,32 @@ def upgrade():
             sa.Column("id", sa.Uuid(), primary_key=True),
             sa.Column("tenant_id", sa.Uuid(), sa.ForeignKey("platform_tenants.id"), nullable=False),
             sa.Column("actor_id", sa.Uuid(), sa.ForeignKey("platform_users.id"), nullable=False),
-            sa.Column("action", sa.String(40), nullable=False),
-            sa.Column("scope", sa.String(10), nullable=False),
-            sa.Column("provider", sa.String(40), nullable=True),
+            sa.Column("actor_role", sa.String(24), nullable=False),
+            sa.Column("action", sa.String(32), nullable=False),
+            sa.Column("scope", sa.String(16), nullable=False),
+            sa.Column("provider", sa.String(64), nullable=True),
             sa.Column("model", sa.String(200), nullable=True),
-            sa.Column("changed", postgresql.JSONB(), nullable=False),
+            sa.Column("changed_fields", postgresql.JSONB(), nullable=False),
             sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+            sa.CheckConstraint(
+                "action IN "
+                "('settings_saved','key_saved','key_rotated','key_deleted','limits_saved')",
+                name="ck_agent_settings_audit_action",
+            ),
+            sa.CheckConstraint(
+                "scope IN ('user','workspace','tenant','global')",
+                name="ck_agent_settings_audit_scope",
+            ),
         )
         op.create_index(
             "ix_agent_settings_audit_tenant_created",
             AUDIT,
             ["tenant_id", "created_at"],
+        )
+        op.create_index(
+            "ix_agent_settings_audit_actor_created",
+            AUDIT,
+            ["actor_id", "created_at"],
         )
 
 

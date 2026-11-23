@@ -37,6 +37,13 @@ class SettingsInput(BaseModel):
     allow_platform_key: bool | None = None
 
 
+class GlobalLimitsInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    daily_usd: float | None = Field(default=None, ge=0)
+    monthly_usd: float | None = Field(default=None, ge=0)
+    allow_platform_key: bool | None = None
+
+
 class KeyInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     scope: str = Field(default="user", pattern="^(user|workspace)$")
@@ -72,6 +79,28 @@ def put_settings(
 ):
     _no_store(response)
     return settings_service.save_settings(
+        session,
+        actor,
+        body.model_dump(exclude_unset=True),
+        settings=request.app.state.settings,
+    )
+
+
+@router.put("/agent/settings/global")
+def put_global_limits(
+    body: GlobalLimitsInput,
+    request: Request,
+    response: Response,
+    session=Depends(get_session),
+    actor=Depends(require_verified_actor),
+):
+    """Platform-wide ceilings and the platform-key flag; platform admin only.
+
+    Separate from ``PUT /agent/settings`` because that route is tenant-scoped, and a global edit
+    must not be reachable through a tenant admin's screen.
+    """
+    _no_store(response)
+    return settings_service.save_global_limits(
         session,
         actor,
         body.model_dump(exclude_unset=True),

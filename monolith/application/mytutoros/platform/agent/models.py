@@ -12,6 +12,7 @@ from sqlalchemy import (
     PrimaryKeyConstraint,
     String,
     UniqueConstraint,
+    event,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -203,18 +204,41 @@ class AgentPolicySettings(Base):
 class AgentSettingsAudit(Base):
     """One immutable row per settings or key write (review gate L5).
 
-    ``changed`` holds field names only. The key and its ``last4`` are never written here, so an
-    audit export cannot leak key material even partially.
+    ``changed_fields`` holds field names from a fixed vocabulary only. The key and its ``last4``
+    are never written here, so an audit export cannot leak key material even partially. The
+    listeners below make the row append-only: an update or delete raises rather than editing
+    history. There is deliberately no cascade from tenant or user deletion, so removing a
+    workspace does not erase the evidence of what was done in it.
     """
 
     __tablename__ = "platform_agent_settings_audit"
-    __table_args__ = (Index("ix_agent_settings_audit_tenant_created", "tenant_id", "created_at"),)
+    __table_args__ = (
+        Index("ix_agent_settings_audit_tenant_created", "tenant_id", "created_at"),
+        Index("ix_agent_settings_audit_actor_created", "actor_id", "created_at"),
+        CheckConstraint(
+            "action IN ('settings_saved','key_saved','key_rotated','key_deleted','limits_saved')",
+            name="ck_agent_settings_audit_action",
+        ),
+        CheckConstraint(
+            "scope IN ('user','workspace','tenant','global')",
+            name="ck_agent_settings_audit_scope",
+        ),
+    )
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     tenant_id: Mapped[UUID] = mapped_column(ForeignKey("platform_tenants.id"))
     actor_id: Mapped[UUID] = mapped_column(ForeignKey("platform_users.id"))
-    action: Mapped[str] = mapped_column(String(40))
-    scope: Mapped[str] = mapped_column(String(10))
-    provider: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    actor_role: Mapped[str] = mapped_column(String(24), default="")
+    action: Mapped[str] = mapped_column(String(32))
+    scope: Mapped[str] = mapped_column(String(16))
+    provider: Mapped[str | None] = mapped_column(String(64), nullable=True)
     model: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    changed: Mapped[list] = mapped_column(JSONB, default=list)
+    changed_fields: Mapped[list] = mapped_column(JSONB, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+def _reject_audit_write(mapper, connection, target):  # noqa: ARG001
+    raise ValueError("Agent settings audit rows are immutable")
+
+
+event.listen(AgentSettingsAudit, "before_update", _reject_audit_write)
+event.listen(AgentSettingsAudit, "before_delete", _reject_audit_write)

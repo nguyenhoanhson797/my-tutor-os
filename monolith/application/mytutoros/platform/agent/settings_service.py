@@ -33,6 +33,20 @@ WORKSPACE = "workspace"
 ADMIN_ROLES = frozenset({"owner", "admin"})
 MAX_KEY_CHARS = 4000
 AUDIT_RETENTION_DAYS = 365
+CHANGED_FIELDS = frozenset(
+    {
+        "provider",
+        "model",
+        "base_url",
+        "api_key",
+        "limits.tenant.daily_usd",
+        "limits.tenant.monthly_usd",
+        "limits.global.daily_usd",
+        "limits.global.monthly_usd",
+        "allow_platform_key",
+    }
+)
+TENANT_LIMIT_FIELDS = frozenset({"limits.tenant.daily_usd", "limits.tenant.monthly_usd"})
 
 
 @dataclass(frozen=True)
@@ -250,15 +264,20 @@ def settings_view(session, actor, *, settings=None, environ=None) -> dict:
 
 
 def _audit(session, actor, *, action, scope, provider=None, model=None, changed=()):
+    """Append one audit row. Values are never recorded; unknown field names are a code error."""
+    unknown = set(changed) - CHANGED_FIELDS
+    if unknown:
+        raise ValueError(f"audit field names outside the vocabulary: {sorted(unknown)}")
     session.add(
         AgentSettingsAudit(
             tenant_id=actor.tenant_id,
             actor_id=actor.user_id,
+            actor_role=next(iter(sorted(actor.roles)), "")[:24],
             action=action,
             scope=scope,
             provider=(provider or None),
             model=(model or None),
-            changed=sorted(set(changed)),
+            changed_fields=sorted(set(changed)),
         )
     )
 
@@ -319,10 +338,11 @@ def save_settings(
     settings=None,
     environ=None,
 ) -> dict:
-    """Save the tenant's provider/model/base URL and the editable caps.
+    """Save the tenant's provider/model/base URL and the tenant caps.
 
-    ``body`` is a mapping: ``provider``, ``model``, optional ``base_url``, optional ``limits``
-    (``{"tenant": {...}, "global": {...}}``) and optional ``allow_platform_key``.
+    ``body`` is a mapping: ``provider``, ``model``, optional ``base_url`` and optional ``limits``
+    with a ``tenant`` layer only. Global ceilings and ``allow_platform_key`` are platform-wide and
+    have their own route (``save_global_limits``), because this route is tenant-scoped.
     """
     actor = _actor(actor)
     require_settings_admin(actor)
@@ -330,14 +350,20 @@ def save_settings(
     model = _clean_model(body.get("model"))
     base_url = _clean_base_url(body.get("base_url"), environ)
     limits = body.get("limits") or {}
-    if not isinstance(limits, dict) or set(limits) - {TENANT, GLOBAL}:
+    if not isinstance(limits, dict):
+        raise PlatformError("validation_error", details={"fields": {"limits": "invalid"}})
+    if set(limits) - {TENANT}:
         raise PlatformError(
             "validation_error",
-            "Only tenant and global limits can be edited here",
-            details={"fields": {"limits": "invalid_scope"}},
+            "Global ceilings have their own route",
+            details={"fields": {"limits.global": "separate_route"}},
         )
-    if GLOBAL in limits:
-        require_global_admin(actor)
+    if "allow_platform_key" in body:
+        raise PlatformError(
+            "validation_error",
+            "The platform-key flag has its own route",
+            details={"fields": {"allow_platform_key": "separate_route"}},
+        )
 
     changed = []
     _, workspace_row = load_rows(session, tenant_id=actor.tenant_id, user_id=actor.user_id)
@@ -368,34 +394,61 @@ def save_settings(
         changed=changed,
         environ=environ,
     )
-    flag_changed = False
-    if "allow_platform_key" in body and body["allow_platform_key"] is not None:
-        require_global_admin(actor)
-        row = _policy_row(session, scope=GLOBAL, tenant_id=None, user_id=None)
-        value = bool(body["allow_platform_key"])
-        if row.allow_platform_key != value:
-            row.allow_platform_key = value
-            row.updated_by = actor.user_id
-            row.updated_at = utcnow()
-            flag_changed = True
-            changed.append("allow_platform_key")
-
     if changed:
-        action = (
-            "limits_changed"
-            if limits_changed
-            and not (set(changed) - {"limits.tenant", "limits.global", "allow_platform_key"})
-            else "settings_saved"
-        )
+        only_limits = limits_changed and not (set(changed) - TENANT_LIMIT_FIELDS)
         _audit(
             session,
             actor,
-            action=action,
+            action="limits_saved" if only_limits else "settings_saved",
             scope=WORKSPACE,
             provider=provider,
             model=model,
             changed=changed,
         )
+    session.flush()
+    return settings_view(session, actor, settings=settings, environ=environ)
+
+
+def save_global_limits(session, actor, body, *, settings=None, environ=None) -> dict:
+    """Platform-wide ceilings and the platform-key flag. Platform admin only.
+
+    ``body``: optional ``daily_usd``, ``monthly_usd``, ``allow_platform_key``. ``None`` means
+    "inherit the environment default", zero is a valid value and means "no dollar ceiling".
+    """
+    actor = _actor(actor)
+    require_global_admin(actor)
+    unknown = set(body) - {"daily_usd", "monthly_usd", "allow_platform_key"}
+    if unknown:
+        raise PlatformError(
+            "validation_error",
+            "Unknown global setting",
+            details={"fields": {name: "unknown_field" for name in sorted(unknown)}},
+        )
+    row = _policy_row(session, scope=GLOBAL, tenant_id=None, user_id=None)
+    changed = []
+    for name in ("daily_usd", "monthly_usd"):
+        if name not in body:
+            continue
+        value = body[name]
+        if value is not None:
+            value = float(value)
+            if value < 0:
+                raise PlatformError(
+                    "validation_error",
+                    details={"fields": {f"limits.global.{name}": "negative"}},
+                )
+        if _number(getattr(row, name)) != value:
+            setattr(row, name, value)
+            changed.append(f"limits.global.{name}")
+    if body.get("allow_platform_key") is not None:
+        value = bool(body["allow_platform_key"])
+        if row.allow_platform_key != value:
+            row.allow_platform_key = value
+            changed.append("allow_platform_key")
+    if changed:
+        row.updated_by = actor.user_id
+        row.updated_at = utcnow()
+        _audit(session, actor, action="limits_saved", scope=GLOBAL, changed=changed)
     session.flush()
     return settings_view(session, actor, settings=settings, environ=environ)
 
@@ -421,8 +474,14 @@ def _policy_row(session, *, scope, tenant_id, user_id):
 
 
 def _save_limits(session, actor, limits, *, changed, environ=None):
+    """Write the tenant layer only; each changed cap is recorded by its own field name."""
     changed_any = False
     for scope, payload in limits.items():
+        if scope != TENANT:
+            raise PlatformError(
+                "validation_error",
+                details={"fields": {f"limits.{scope}": "separate_route"}},
+            )
         if not isinstance(payload, dict):
             raise PlatformError(
                 "validation_error",
@@ -458,7 +517,7 @@ def _save_limits(session, actor, limits, *, changed, environ=None):
         if fields:
             row.updated_by = actor.user_id
             row.updated_at = utcnow()
-            changed.append(f"limits.{scope}")
+            changed.extend(f"limits.{scope}.{name}" for name in fields)
             changed_any = True
     return changed_any
 

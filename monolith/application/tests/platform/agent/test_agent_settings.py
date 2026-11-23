@@ -210,8 +210,8 @@ def test_saving_a_key_returns_metadata_only_and_stores_ciphertext():
     assert decode(session) == SENTINEL
     audit = session.added[1]
     assert audit.action == "key_saved"
-    assert "api_key" in audit.changed
-    assert SENTINEL not in json.dumps(audit.changed)
+    assert "api_key" in audit.changed_fields
+    assert SENTINEL not in json.dumps(audit.changed_fields)
 
 
 def test_re_saving_the_same_key_is_idempotent_and_writes_no_audit_row():
@@ -294,6 +294,47 @@ def test_saving_settings_is_refused_to_a_plain_member():
             session, member(), {"provider": "openai", "model": "gpt-4o-mini"}, environ=ENV
         )
     assert refused.value.code == "forbidden"
+    assert session.added == []
+
+
+def test_global_limits_are_refused_on_the_tenant_route():
+    session = FakeSession(scalars_rows=[])
+    body = {
+        "provider": "openai",
+        "model": "gpt-4o-mini",
+        "limits": {"global": {"daily_usd": 5}},
+    }
+    with pytest.raises(PlatformError) as refused:
+        settings_service.save_settings(session, member("admin"), body, environ=ENV)
+    assert refused.value.details["fields"]["limits.global"] == "separate_route"
+
+
+def test_the_platform_key_flag_is_refused_on_the_tenant_route():
+    session = FakeSession(scalars_rows=[])
+    body = {"provider": "openai", "model": "gpt-4o-mini", "allow_platform_key": True}
+    with pytest.raises(PlatformError) as refused:
+        settings_service.save_settings(session, member("owner"), body, environ=ENV)
+    assert refused.value.details["fields"]["allow_platform_key"] == "separate_route"
+
+
+def test_global_limits_need_a_platform_admin():
+    session = FakeSession(scalars_rows=[])
+    with pytest.raises(PlatformError) as refused:
+        settings_service.save_global_limits(session, member("owner"), {"daily_usd": 5}, environ=ENV)
+    assert refused.value.code == "forbidden"
+    assert session.added == []
+
+
+def test_the_audit_vocabulary_refuses_an_invented_field_name():
+    session = FakeSession(scalars_rows=[])
+    with pytest.raises(ValueError, match="outside the vocabulary"):
+        settings_service._audit(
+            session,
+            member("admin"),
+            action="settings_saved",
+            scope="workspace",
+            changed=["password"],
+        )
     assert session.added == []
 
 
