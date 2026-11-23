@@ -52,6 +52,7 @@ export function AgentKeyCard({
   model,
   baseUrl,
   keyStatus,
+  configured,
   keySource,
   disabled = false,
   onKeyChange,
@@ -61,15 +62,18 @@ export function AgentKeyCard({
   provider: string;
   model: string | null;
   baseUrl: string | null;
+  /** Metadata only: the contract never returns the key. */
   keyStatus: AgentKeyStatus;
+  configured: boolean;
   keySource: AgentKeySource;
   disabled?: boolean;
-  onKeyChange: (status: AgentKeyStatus) => void;
+  /** `null` means the caller's key was deleted. */
+  onKeyChange: (status: AgentKeyStatus | null) => void;
   onRefresh?: () => void;
 }) {
   const { t } = useTranslation();
-  const personalSaved = keyStatus.configured && keySource === "user";
-  const otherSource = !personalSaved && keyStatus.configured ? keySource : null;
+  const personalSaved = configured && keySource === "user";
+  const otherSource = !personalSaved && configured ? keySource : null;
   const [editing, setEditing] = useState(!personalSaved);
   const [value, setValue] = useState("");
   const [reveal, setReveal] = useState(false);
@@ -123,7 +127,7 @@ export function AgentKeyCard({
     setError(null);
     try {
       await api.removeKey("user");
-      onKeyChange({ scope: "user", configured: false, last4: null, provider, updated_at: null });
+      onKeyChange(null);
       onRefresh?.();
       setEditing(true);
       setConfirmRemove(false);
@@ -142,12 +146,7 @@ export function AgentKeyCard({
     try {
       // The contract has no "test this unsaved key" body: the server tests the
       // key that resolves for this turn, so the typed key is never sent here.
-      const result = await api.testConnection({
-        scope: "user",
-        provider,
-        model,
-        base_url: baseUrl,
-      });
+      const result = await api.testConnection();
       setTestResult({
         ok: result.ok,
         message: result.ok
@@ -308,14 +307,14 @@ export function AgentKeyCard({
           variant="secondary"
           size="sm"
           onClick={() => void test()}
-          disabled={busy || !keyStatus.configured}
+          disabled={busy || !configured}
           loading={testing}
           icon={testing ? undefined : <PlugZap aria-hidden className="h-3.5 w-3.5" />}
         >
           {t("Test connection")}
         </Button>
         <p className="text-size-micro text-muted-foreground">
-          {keyStatus.configured
+          {configured
             ? t("Uses the resolved key. Only a yes/no answer comes back.")
             : t("Save a key before testing the connection.")}
         </p>

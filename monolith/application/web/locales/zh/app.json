@@ -7571,7 +7571,6 @@
   "Paid by your key": "由你的密钥支付",
   "Paid by the platform": "由平台支付",
   "Caps are counted in UTC; today's window is labelled in {{timezone}} for reading only.": "上限按 UTC 计算；今天的窗口仅为方便阅读而标注为 {{timezone}}。",
-  "The agent is switched off right now, so nothing was saved. It will save once an administrator turns it on.": "智能体当前已关闭，因此未保存任何内容。管理员开启后即可保存。",
   "Save a key before testing the connection.": "请先保存密钥再测试连接。",
   "Uses the resolved key. Only a yes/no answer comes back.": "使用当前解析到的密钥。只返回是/否结果。",
   "The model price is unknown, so a USD cap will refuse turns until it is known.": "模型价格未知，因此在价格已知之前，美元上限会拒绝对话轮次。",

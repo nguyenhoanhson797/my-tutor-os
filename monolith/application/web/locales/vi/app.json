@@ -7571,7 +7571,6 @@
   "Paid by your key": "Thanh toán bằng khóa của bạn",
   "Paid by the platform": "Thanh toán bởi nền tảng",
   "Caps are counted in UTC; today's window is labelled in {{timezone}} for reading only.": "Giới hạn được tính theo UTC; cửa sổ hôm nay chỉ được ghi nhãn {{timezone}} để dễ đọc.",
-  "The agent is switched off right now, so nothing was saved. It will save once an administrator turns it on.": "Trợ lý hiện đang tắt nên chưa lưu gì. Nó sẽ lưu khi quản trị viên bật trợ lý.",
   "Save a key before testing the connection.": "Lưu khóa trước khi kiểm tra kết nối.",
   "Uses the resolved key. Only a yes/no answer comes back.": "Dùng khóa đang được áp dụng. Chỉ nhận về câu trả lời có/không.",
   "The model price is unknown, so a USD cap will refuse turns until it is known.": "Giá mô hình chưa rõ, nên giới hạn USD sẽ từ chối các lượt cho đến khi có giá.",

@@ -7571,7 +7571,6 @@
   "Paid by your key": "Paid by your key",
   "Paid by the platform": "Paid by the platform",
   "Caps are counted in UTC; today's window is labelled in {{timezone}} for reading only.": "Caps are counted in UTC; today's window is labelled in {{timezone}} for reading only.",
-  "The agent is switched off right now, so nothing was saved. It will save once an administrator turns it on.": "The agent is switched off right now, so nothing was saved. It will save once an administrator turns it on.",
   "Save a key before testing the connection.": "Save a key before testing the connection.",
   "Uses the resolved key. Only a yes/no answer comes back.": "Uses the resolved key. Only a yes/no answer comes back.",
   "The model price is unknown, so a USD cap will refuse turns until it is known.": "The model price is unknown, so a USD cap will refuse turns until it is known.",

@@ -35,7 +35,6 @@ interface AgentSettingsSectionProps {
 export default function AgentSettingsSection({ api: injected, admin }: AgentSettingsSectionProps) {
   const { t } = useTranslation();
   const access = useSettingsAccess();
-  const isAdmin = admin ?? !access.hideAdminOnly;
   const api = useMemo(() => injected ?? createAgentSettingsApi(), [injected]);
   const [settings, setSettings] = useState<AgentSettings | null>(null);
   const [usage, setUsage] = useState<AgentUsage | null>(null);
@@ -83,6 +82,26 @@ export default function AgentSettingsSection({ api: injected, admin }: AgentSett
     void load(controller.signal);
     return () => controller.abort();
   }, [load]);
+
+  /**
+   * Re-read the settings without the page skeleton, for use after a key delete:
+   * the next layer (workspace, then platform) may already be answering.
+   */
+  const refreshSettings = useCallback(async () => {
+    try {
+      const next = await api.load();
+      setSettings(next);
+      setProvider(next.provider ?? "");
+      setModel(next.model ?? "");
+    } catch {
+      // Keep what is on screen; the delete already succeeded and said so.
+    }
+  }, [api]);
+
+  // `permissions` is computed per caller by the server. The role from the
+  // session is only a fallback while the contract has no `permissions` field.
+  const isAdmin =
+    admin ?? settings?.permissions?.can_edit_settings ?? !access.hideAdminOnly;
 
   const selectionDirty =
     settings != null &&
@@ -139,14 +158,16 @@ export default function AgentSettingsSection({ api: injected, admin }: AgentSett
     );
   }
 
-  const providerOptions = AGENT_PROVIDERS.map((entry) => ({
+  const providerChoices = settings.providers?.length ? settings.providers : AGENT_PROVIDERS;
+  const providerOptions = providerChoices.map((entry) => ({
     value: entry.id,
     label: entry.label,
   }));
   if (provider && !providerOptions.some((option) => option.value === provider)) {
     providerOptions.push({ value: provider, label: provider });
   }
-  const suggestions = providerModels(provider);
+  const suggestions =
+    settings.providers?.find((entry) => entry.id === provider)?.models ?? providerModels(provider);
 
   return (
     <div>
@@ -286,23 +307,23 @@ export default function AgentSettingsSection({ api: injected, admin }: AgentSett
             baseUrl={settings.base_url}
             keyStatus={{
               scope: "user",
-              configured: settings.configured,
               last4: settings.key_last4,
               provider: settings.provider,
               updated_at: settings.key_updated_at,
             }}
+            configured={settings.configured}
             keySource={settings.key_source}
             disabled={!provider}
-            onRefresh={() => void load()}
+            onRefresh={() => void refreshSettings()}
             onKeyChange={(status) =>
               setSettings((current) =>
                 current
                   ? {
                       ...current,
-                      configured: status.configured,
-                      key_last4: status.last4,
-                      key_updated_at: status.updated_at,
-                      key_source: status.configured ? "user" : current.key_source,
+                      configured: status != null,
+                      key_last4: status?.last4 ?? null,
+                      key_updated_at: status?.updated_at ?? null,
+                      key_source: status ? "user" : current.key_source,
                     }
                   : current,
               )

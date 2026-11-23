@@ -85,6 +85,11 @@ async function mockAgent(
     },
     allow_platform_key: true,
     agent_enabled: overrides.agentEnabled ?? false,
+    permissions: { can_edit_settings: admin, can_write_workspace_key: admin },
+    providers: [
+      { id: "openai", label: "OpenAI", models: ["gpt-4.1-mini", "gpt-4.1"] },
+      { id: "anthropic", label: "Anthropic", models: ["claude-sonnet-4-5"] },
+    ],
   };
   const usage = {
     timezone: TZ,
@@ -178,7 +183,6 @@ async function mockAgent(
           provider: state.provider,
           last4: "9f3a",
           updated_at: "2026-11-23T10:00:00Z",
-          configured: true,
         },
       });
     }

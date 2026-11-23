@@ -14,7 +14,18 @@ import { platformFetch } from "@/shared/api/platform";
  * way.
  */
 
-export type AgentKeySource = "user" | "workspace" | "platform" | null;
+export type AgentKeySource = "user" | "workspace" | "platform" | "none" | null;
+
+export type AgentPermissions = {
+  can_edit_settings: boolean;
+  can_write_workspace_key: boolean;
+};
+
+export type AgentProviderOption = {
+  id: string;
+  label: string;
+  models: string[];
+};
 
 export type AgentLimitLayer = {
   daily_usd?: number | null;
@@ -48,14 +59,18 @@ export interface AgentSettings {
   limits: AgentLimits;
   allow_platform_key: boolean;
   agent_enabled: boolean;
+  /** Computed for the caller in the active tenant; the server still enforces it. */
+  permissions?: AgentPermissions | null;
+  /** The server's supported providers; empty means fall back to free text. */
+  providers?: AgentProviderOption[] | null;
 }
 
+/** What `PUT /agent/settings/key` returns: metadata only, never the key. */
 export interface AgentKeyStatus {
   scope: AgentKeyScope;
   provider: string | null;
   last4: string | null;
   updated_at: string | null;
-  configured: boolean;
 }
 
 export type AgentKeyScope = "user" | "workspace";
@@ -73,8 +88,6 @@ export interface TestConnectionInput {
   provider: string;
   model: string | null;
   base_url: string | null;
-  /** The key being typed. Omitted, the server tests the resolved stored key. */
-  api_key?: string;
 }
 
 /** The route answers 200 for a failed key too; only transport failures throw. */
@@ -118,7 +131,7 @@ export interface AgentSettingsApi {
   saveSettings(input: SaveSettingsInput): Promise<AgentSettings>;
   saveKey(input: SaveKeyInput): Promise<AgentKeyStatus>;
   removeKey(scope: AgentKeyScope): Promise<void>;
-  testConnection(input: TestConnectionInput): Promise<TestConnectionResult>;
+  testConnection(): Promise<TestConnectionResult>;
   loadUsage(timeZone: string, signal?: AbortSignal): Promise<AgentUsage>;
 }
 
@@ -156,10 +169,11 @@ export function createAgentSettingsApi(): AgentSettingsApi {
         method: "DELETE",
       });
     },
-    testConnection(input) {
+    testConnection() {
+      // The contract defines no body: the server tests the credential that
+      // resolves for this caller, so no key material is ever sent here.
       return platformFetch<TestConnectionResult>(AGENT_SETTINGS_ENDPOINTS.test, {
         method: "POST",
-        body: input,
       });
     },
     loadUsage(timeZone, signal) {
@@ -218,7 +232,7 @@ export function agentErrorMessage(error: unknown, secret?: string): string {
   if (kind === "rate_limited")
     return "Too many connection tests. Wait a minute and try again.";
   if (kind === "disabled")
-    return "The agent is switched off right now, so nothing was saved. It will save once an administrator turns it on.";
+    return "The agent is switched off right now, so no provider call was made. It will work once an administrator turns it on.";
   if (kind === "not_configured") return "No provider key is configured yet.";
   if (kind === "unavailable") return "The provider is not responding. Try again shortly.";
   if (kind === "invalid") {

@@ -37,6 +37,11 @@ function settings(overrides: Partial<AgentSettings> = {}): AgentSettings {
     },
     allow_platform_key: true,
     agent_enabled: false,
+    permissions: { can_edit_settings: true, can_write_workspace_key: true },
+    providers: [
+      { id: "openai", label: "OpenAI", models: ["gpt-4.1-mini", "gpt-4.1"] },
+      { id: "anthropic", label: "Anthropic", models: ["claude-sonnet-4-5"] },
+    ],
     ...overrides,
   };
 }
@@ -82,7 +87,6 @@ function fakeApi(overrides: Partial<AgentSettingsApi> = {}) {
         provider: "openai",
         last4: "9f3a",
         updated_at: "2026-11-23T10:00:00Z",
-        configured: true,
       };
     }),
     removeKey: vi.fn(async () => undefined),
@@ -183,15 +187,32 @@ describe("agent settings page", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Test connection" }));
 
     await waitFor(() => expect(savedApi.testConnection).toHaveBeenCalledTimes(1));
-    expect(savedApi.testConnection).toHaveBeenCalledWith({
-      scope: "user",
-      provider: "openai",
-      model: "gpt-4.1-mini",
-      base_url: null,
-    });
+    // No argument at all: the route tests the resolved credential, so the page
+    // never sends a provider, model or key to it.
     expect(
-      (savedApi.testConnection as unknown as { mock: { calls: unknown[][] } }).mock.calls[0][0],
-    ).not.toHaveProperty("api_key");
+      (savedApi.testConnection as unknown as { mock: { calls: unknown[][] } }).mock.calls[0],
+    ).toEqual([]);
+  });
+
+  it("reads the admin gate from the server's permissions, not the role", async () => {
+    render(
+      <AgentSettingsSection
+        api={
+          fakeApi({
+            load: vi.fn(async () =>
+              settings({
+                permissions: { can_edit_settings: false, can_write_workspace_key: false },
+              }),
+            ),
+          }).api
+        }
+      />,
+    );
+
+    await screen.findByLabelText("Provider");
+    expect(screen.queryByText("Spend limits")).toBeNull();
+    expect(screen.getByLabelText("Provider")).toBeDisabled();
+    expect(screen.getByLabelText(/Paste your OpenAI key/)).toBeInTheDocument();
   });
 
   it("keeps the caps form and the model editor away from non-admins", async () => {
