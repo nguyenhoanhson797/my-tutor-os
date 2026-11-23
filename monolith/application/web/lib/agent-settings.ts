@@ -5,7 +5,7 @@ import { platformFetch } from "@/shared/api/platform";
  * Typed client for the tutor agent's BYOK settings.
  *
  * Contract: `docs/contracts/04-agent-settings-byok.md` on tutor-ai-agent's PR
- * (routes under `/api/v1/agent/*`, CSRF and the platform error envelope are
+ * (the platform's `/agent/*` routes; CSRF and the platform error envelope are
  * handled by `platformFetch`). Everything the screen knows about the shapes
  * lives here, so a contract change is a one-file edit.
  *
