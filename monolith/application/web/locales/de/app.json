@@ -7581,5 +7581,15 @@
   "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "Dieser Kurs hat noch keine veröffentlichten Lektionen, es gibt also nichts zu beginnen. Bitten Sie die Person, die ihn geteilt hat, ihn zu veröffentlichen.",
   "Enter a model name before saving.": "Gib vor dem Speichern einen Modellnamen ein.",
   "Not set in this workspace": "In diesem Arbeitsbereich nicht festgelegt",
-  "Choose a provider and model before saving caps.": "Wähle Anbieter und Modell, bevor du Obergrenzen speicherst."
+  "Choose a provider and model before saving caps.": "Wähle Anbieter und Modell, bevor du Obergrenzen speicherst.",
+  "Choose a provider before saving caps.": "Wähle einen Anbieter, bevor du Obergrenzen speicherst.",
+  "Privacy Policy": "Datenschutzerklärung",
+  "Terms of Service": "Nutzungsbedingungen",
+  "By creating an account, you agree to our": "Mit der Erstellung eines Kontos stimmen Sie unseren",
+  "and": "und",
+  "Effective {{date}}": "Gültig ab {{date}}",
+  "Draft — pending legal review": "Entwurf (rechtliche Prüfung ausstehend)",
+  "This text is a placeholder for the owner and legal counsel. It is not legal advice and must be reviewed before the service is offered to the public.": "Dieser Text ist ein Platzhalter für den Eigentümer und die Rechtsberatung. Er ist keine Rechtsberatung und muss geprüft werden, bevor der Dienst öffentlich angeboten wird.",
+  "Open-source notices": "Open-Source-Hinweise",
+  "By continuing with Google, you agree to our": "Durch die Weiterfahrt mit Google akzeptieren Sie:"
 }

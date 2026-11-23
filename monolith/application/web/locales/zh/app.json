@@ -7581,5 +7581,15 @@
   "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "这门课程还没有发布任何课时，暂时无法开始学习。请联系分享者先发布课程。",
   "Enter a model name before saving.": "保存前请输入模型名称。",
   "Not set in this workspace": "此工作区未设置",
-  "Choose a provider and model before saving caps.": "保存上限前请先选择提供方和模型。"
+  "Choose a provider and model before saving caps.": "保存上限前请先选择提供方和模型。",
+  "Choose a provider before saving caps.": "保存上限前请先选择提供方。",
+  "Privacy Policy": "隐私政策",
+  "Terms of Service": "服务条款",
+  "By creating an account, you agree to our": "创建账户即表示您同意我们的",
+  "and": "和",
+  "Effective {{date}}": "生效日期 {{date}}",
+  "Draft — pending legal review": "草稿 — 待法律审核",
+  "This text is a placeholder for the owner and legal counsel. It is not legal advice and must be reviewed before the service is offered to the public.": "此文本为占位内容，供所有者和法律顾问审阅。它不是法律意见，在向公众提供服务前必须经过审核。",
+  "Open-source notices": "开源声明",
+  "By continuing with Google, you agree to our": "继续使用 Google 即表示您同意："
 }

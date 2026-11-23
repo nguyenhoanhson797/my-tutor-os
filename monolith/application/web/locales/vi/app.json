@@ -7581,5 +7581,15 @@
   "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "Khoá học này chưa có bài học nào được phát hành nên chưa thể bắt đầu. Hãy đề nghị người chia sẻ phát hành khoá học.",
   "Enter a model name before saving.": "Nhập tên mô hình trước khi lưu.",
   "Not set in this workspace": "Chưa đặt trong không gian làm việc này",
-  "Choose a provider and model before saving caps.": "Chọn nhà cung cấp và mô hình trước khi lưu giới hạn."
+  "Choose a provider and model before saving caps.": "Chọn nhà cung cấp và mô hình trước khi lưu giới hạn.",
+  "Choose a provider before saving caps.": "Chọn nhà cung cấp trước khi lưu giới hạn.",
+  "Privacy Policy": "Chính sách quyền riêng tư",
+  "Terms of Service": "Điều khoản dịch vụ",
+  "By creating an account, you agree to our": "Khi tạo tài khoản, bạn đồng ý với",
+  "and": "và",
+  "Effective {{date}}": "Có hiệu lực từ {{date}}",
+  "Draft — pending legal review": "Bản nháp — chờ xem xét pháp lý",
+  "This text is a placeholder for the owner and legal counsel. It is not legal advice and must be reviewed before the service is offered to the public.": "Văn bản này là bản nháp dành cho chủ sở hữu và bộ phận pháp lý. Đây không phải là tư vấn pháp lý và phải được xem xét trước khi cung cấp dịch vụ cho công chúng.",
+  "Open-source notices": "Thông báo mã nguồn mở",
+  "By continuing with Google, you agree to our": "Khi tiếp tục với Google, bạn đồng ý với:"
 }

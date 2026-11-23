@@ -7581,5 +7581,15 @@
   "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.",
   "Enter a model name before saving.": "Enter a model name before saving.",
   "Not set in this workspace": "Not set in this workspace",
-  "Choose a provider and model before saving caps.": "Choose a provider and model before saving caps."
+  "Choose a provider and model before saving caps.": "Choose a provider and model before saving caps.",
+  "Choose a provider before saving caps.": "Choose a provider before saving caps.",
+  "Privacy Policy": "Privacy Policy",
+  "Terms of Service": "Terms of Service",
+  "By creating an account, you agree to our": "By creating an account, you agree to our",
+  "and": "and",
+  "Effective {{date}}": "Effective {{date}}",
+  "Draft — pending legal review": "Draft — pending legal review",
+  "This text is a placeholder for the owner and legal counsel. It is not legal advice and must be reviewed before the service is offered to the public.": "This text is a placeholder for the owner and legal counsel. It is not legal advice and must be reviewed before the service is offered to the public.",
+  "Open-source notices": "Open-source notices",
+  "By continuing with Google, you agree to our": "By continuing with Google, you agree to our"
 }

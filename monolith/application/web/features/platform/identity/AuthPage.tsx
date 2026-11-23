@@ -13,6 +13,8 @@ import { TurnstileWidget } from "./TurnstileWidget";
 import { authErrorMessage, errorMessage } from "./auth-errors";
 import { rememberSignupEmail, takeSignupEmail } from "./signup-handoff";
 import { safeReturnPath } from "../shell/routes";
+import { LegalFooter } from "../legal/LegalPage";
+import { SignupConsent } from "../legal/SignupConsent";
 import styles from "./identity.module.css";
 
 function errorText(
@@ -271,12 +273,26 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
                       ? t("Create account")
                       : t("Sign in")}
             </Button>
+            {signup ? <SignupConsent className={styles.consent} disabled={busy} /> : null}
           </form>
         )}
         {!recovery && !checkEmail ? (
-          <Button variant="secondary" block href="/api/v1/auth/google/start">
-            {t("Continue with Google")}
-          </Button>
+          <>
+            <Button variant="secondary" block href="/api/v1/auth/google/start">
+              {t("Continue with Google")}
+            </Button>
+            <p className={styles.consent}>
+              {t("By continuing with Google, you agree to our")}{" "}
+              <Link href="/terms" target="_blank" rel="noreferrer">
+                {t("Terms of Service")}
+              </Link>{" "}
+              {t("and")}{" "}
+              <Link href="/privacy" target="_blank" rel="noreferrer">
+                {t("Privacy Policy")}
+              </Link>
+              .
+            </p>
+          </>
         ) : null}
         {!checkEmail ? (
           <div className={styles.links}>
@@ -321,6 +337,7 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
             "Your notes, reflections, and learning history stay private. Sharing a course does not share your personal learning records.",
           )}
         </p>
+        <LegalFooter className={styles.legal} />
       </section>
     </div>
   );
