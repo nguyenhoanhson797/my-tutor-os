@@ -24,8 +24,9 @@ function effectiveDate(lang: string): string {
 
 /**
  * Legal surfaces are readable before sign-in, so they carry their own page
- * chrome: the brand, the document, and the legal footer. No product shell, no
- * scroll container of their own beyond the document flow.
+ * chrome: the brand, the document, and the legal footer. No product shell; the
+ * page is its own scroll container (h-dvh) so a long policy stays reachable on
+ * a phone.
  */
 export function LegalPage({ document }: { document: LegalDocument }) {
   const { t, i18n } = useTranslation();
