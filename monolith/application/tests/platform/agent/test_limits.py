@@ -135,18 +135,6 @@ def test_a_usd_cap_refuses_a_start_when_no_price_is_configured(planner_db, monke
     assert _task_count(session) == 0
 
 
-def test_an_uncapped_deployment_may_run_on_the_flagged_fallback(planner_db, monkeypatch):
-    # No USD ceiling means the estimate cannot undercount a cap; tokens are still capped.
-    for name in PRICES:
-        monkeypatch.delenv(name, raising=False)
-    for name in ("PLATFORM_AGENT_DAILY_USD", "PLATFORM_AGENT_GLOBAL_DAILY_USD"):
-        monkeypatch.setenv(name, "0")
-    monkeypatch.setenv("PLATFORM_AGENT_GLOBAL_MONTHLY_USD", "0")
-    session, actor, enrollment, lesson = _setup_tutor(planner_db)
-    _start(session, actor, enrollment, lesson, "first")
-    assert _task_count(session) == 1
-
-
 def test_daily_token_cap_returns_429(planner_db, monkeypatch):
     for name, value in PRICES.items():
         monkeypatch.setenv(name, value)
@@ -380,8 +368,8 @@ def test_two_concurrent_starts_for_the_last_slot_only_one_passes(
     planner_db, pg_factory, monkeypatch
 ):
     monkeypatch.delenv("PLATFORM_AGENT_DAILY_TOKENS", raising=False)
-    for name in PRICES:
-        monkeypatch.delenv(name, raising=False)
+    for name, value in PRICES.items():
+        monkeypatch.setenv(name, value)
     session, actor, enrollment, lesson = _setup_tutor(planner_db)
     _start(session, actor, enrollment, lesson, "first")
     # One slot left: 390000 of the 400000 daily tokens are used. A start reserves the
