@@ -1,0 +1,279 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Bot, Lock } from "lucide-react";
+import { useTranslation } from "react-i18next";
+
+import { Button, Callout, Field, InlineAlert, Skeleton } from "@/shared/ui";
+import {
+  SettingsPageHeader,
+  SettingSection,
+  inputClass,
+  selectClass,
+} from "@/features/settings/components/shared";
+import {
+  AGENT_PROVIDERS,
+  agentErrorMessage,
+  createAgentSettingsApi,
+  providerModels,
+  type AgentSettings,
+  type AgentSettingsApi,
+} from "@/lib/agent-settings";
+import { AgentKeyCard } from "./agent/AgentKeyCard";
+import { AgentLimitsCard } from "./agent/AgentLimitsCard";
+import { AgentUsageCard } from "./agent/AgentUsageCard";
+
+interface AgentSettingsSectionProps {
+  api?: AgentSettingsApi;
+}
+
+export default function AgentSettingsSection({
+  api: injected,
+}: AgentSettingsSectionProps) {
+  const { t } = useTranslation();
+  const api = useMemo(() => injected ?? createAgentSettingsApi(), [injected]);
+  const [settings, setSettings] = useState<AgentSettings | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [provider, setProvider] = useState("");
+  const [model, setModel] = useState("");
+  const [savingSelection, setSavingSelection] = useState(false);
+  const [selectionError, setSelectionError] = useState<string | null>(null);
+  const [selectionNote, setSelectionNote] = useState<string | null>(null);
+
+  const load = useCallback(
+    async (signal?: AbortSignal) => {
+      setLoading(true);
+      setLoadError(null);
+      try {
+        const next = await api.load(signal);
+        if (signal?.aborted) return;
+        setSettings(next);
+        setProvider(next.provider ?? "");
+        setModel(next.model ?? "");
+      } catch (failure) {
+        if (signal?.aborted) return;
+        setLoadError(agentErrorMessage(failure));
+      } finally {
+        if (!signal?.aborted) setLoading(false);
+      }
+    },
+    [api],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the fetch is the external system this page mirrors
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
+
+  const selectionDirty =
+    settings != null &&
+    (provider !== (settings.provider ?? "") || model.trim() !== (settings.model ?? ""));
+
+  async function saveSelection() {
+    setSavingSelection(true);
+    setSelectionError(null);
+    setSelectionNote(null);
+    try {
+      const next = await api.saveSelection({ provider, model: model.trim() || null });
+      setSettings(next);
+      setSelectionNote(t("Provider and model saved."));
+    } catch (failure) {
+      setSelectionError(agentErrorMessage(failure));
+    } finally {
+      setSavingSelection(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div aria-busy="true" className="grid gap-4">
+        <Skeleton className="h-10 w-64" />
+        <Skeleton className="h-40 w-full" />
+        <Skeleton className="h-40 w-full" />
+      </div>
+    );
+  }
+
+  if (loadError || !settings) {
+    return (
+      <div className="grid gap-4">
+        <SettingsPageHeader title={t("AI agent")} />
+        <InlineAlert
+          tone="danger"
+          title={t("Could not load the agent settings")}
+          action={
+            <Button size="sm" variant="secondary" onClick={() => void load()}>
+              {t("Try again")}
+            </Button>
+          }
+        >
+          {loadError ?? t("The server returned no settings.")}
+        </InlineAlert>
+      </div>
+    );
+  }
+
+  const providerOptions = AGENT_PROVIDERS.map((entry) => ({
+    value: entry.id,
+    label: entry.label,
+  }));
+  if (provider && !providerOptions.some((option) => option.value === provider)) {
+    providerOptions.push({ value: provider, label: provider });
+  }
+  const suggestions = providerModels(provider);
+
+  return (
+    <div>
+      <SettingsPageHeader
+        title={t("AI agent")}
+        description={t(
+          "Choose the model the tutor uses, connect your own provider key, and watch what it spends.",
+        )}
+      />
+
+      {!settings.agent_enabled ? (
+        <Callout
+          tone="info"
+          icon={<Lock aria-hidden className="h-4 w-4" />}
+          title={t("The agent is switched off right now")}
+          className="mb-8"
+        >
+          {t(
+            "You can save a provider, model and key now. The tutor will not call it until an administrator turns the agent on.",
+          )}
+        </Callout>
+      ) : null}
+
+      <SettingSection
+        title={t("Provider and model")}
+        description={t("The model that answers the tutor's turns and tool calls.")}
+      >
+        <div className="grid gap-4 py-5 sm:grid-cols-2">
+          <Field
+            label={t("Provider")}
+            hint={t("Choose where the model is hosted.")}
+          >
+            <select
+              id="agent-provider"
+              className={selectClass}
+              value={provider}
+              onChange={(event) => {
+                setProvider(event.target.value);
+                setSelectionNote(null);
+              }}
+              disabled={savingSelection}
+            >
+              <option value="">{t("Select a provider")}</option>
+              {providerOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field
+            label={t("Model")}
+            hint={
+              suggestions.length
+                ? t("Pick a suggestion or type a model name your account can use.")
+                : t("Type the model name exactly as the provider writes it.")
+            }
+          >
+            <input
+              id="agent-model"
+              className={inputClass}
+              value={model}
+              onChange={(event) => {
+                setModel(event.target.value);
+                setSelectionNote(null);
+              }}
+              list="agent-model-suggestions"
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              placeholder={t("e.g. gpt-4.1-mini")}
+              disabled={savingSelection}
+            />
+          </Field>
+          <datalist id="agent-model-suggestions">
+            {suggestions.map((value) => (
+              <option key={value} value={value} />
+            ))}
+          </datalist>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 pb-5">
+          <Button
+            size="sm"
+            onClick={() => void saveSelection()}
+            disabled={!provider || !selectionDirty || savingSelection}
+            loading={savingSelection}
+          >
+            {t("Save provider and model")}
+          </Button>
+          {selectionNote ? (
+            <InlineAlert tone="success" appearance="plain">
+              {selectionNote}
+            </InlineAlert>
+          ) : null}
+          {selectionError ? (
+            <InlineAlert tone="danger" appearance="plain">
+              {selectionError}
+            </InlineAlert>
+          ) : null}
+        </div>
+      </SettingSection>
+
+      <SettingSection
+        title={t("Your provider key")}
+        description={t(
+          "Keys are billed by the provider you choose. The tutor only uses the one saved here.",
+        )}
+      >
+        <div className="py-5">
+          <AgentKeyCard
+            api={api}
+            provider={provider}
+            model={model.trim() || null}
+            keyStatus={settings.key}
+            onKeyChange={(key) => setSettings((current) => (current ? { ...current, key } : current))}
+          />
+          {settings.key_source === "platform" && !settings.key.configured ? (
+            <p className="mt-3 flex items-start gap-2 text-size-compact text-muted-foreground">
+              <Bot aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+              {t("A platform key is answering turns until you save your own.")}
+            </p>
+          ) : null}
+        </div>
+      </SettingSection>
+
+      <SettingSection
+        title={t("Usage today")}
+        description={t("What the tutor has spent for you since midnight.")}
+      >
+        <div className="py-5">
+          <AgentUsageCard usage={settings.usage_today} limits={settings.limits} />
+        </div>
+      </SettingSection>
+
+      {settings.can_manage_limits ? (
+        <SettingSection
+          title={t("Spend limits")}
+          description={t("Caps for everyone in this workspace. Only administrators can change them.")}
+        >
+          <div className="py-5">
+            <AgentLimitsCard
+              api={api}
+              limits={settings.limits}
+              onSaved={(limits) =>
+                setSettings((current) => (current ? { ...current, limits } : current))
+              }
+            />
+          </div>
+        </SettingSection>
+      ) : null}
+    </div>
+  );
+}

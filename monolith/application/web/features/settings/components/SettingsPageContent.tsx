@@ -179,6 +179,10 @@ const Attachments = dynamic(
   () => import("@/features/settings/sections/AttachmentsSettingsSection"),
   { loading },
 );
+const AgentSettings = dynamic(
+  () => import("@/features/settings/sections/AgentSettingsSection"),
+  { loading },
+);
 const Agent = dynamic(
   () =>
     import("./SubagentSettingsEditor").then(
@@ -204,6 +208,7 @@ const PAGES: Record<string, React.ComponentType> = {
   capabilities: Capabilities,
   starters: Starters,
   attachments: Attachments,
+  agent: AgentSettings,
 };
 const AGENTS = {
   "agent-claude-code": "claude_code",
