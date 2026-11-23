@@ -89,9 +89,10 @@ def test_quiz_generate_only_for_builder_chat_and_assist_quiz():
 def test_read_only_types_get_read_tools_only():
     for task_type in ("assist_explain", "recommend"):
         assert PLATFORM_TOOL_ALLOWLIST[task_type] == frozenset({"outline.read", "lesson.read"})
-    # The lesson chat also stages what the learner states; the tool never writes by itself.
+    # The lesson chat also stages what the learner states; the tool never writes by itself, and
+    # lesson.search is a read inside the same authorized lesson.
     assert PLATFORM_TOOL_ALLOWLIST["learner_chat"] == frozenset(
-        {"outline.read", "lesson.read", "memory.remember"}
+        {"outline.read", "lesson.read", "lesson.search", "memory.remember"}
     )
 
 

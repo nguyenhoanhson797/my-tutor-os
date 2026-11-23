@@ -142,9 +142,11 @@ _TEACH = AgentMode(
         "Tutor one learner inside one lesson. Keep replies short and plain, and end with one "
         "small next step. You are never given quiz answers or explanations, so do not state or "
         "guess them: give a hint or a different way to see it and invite another try. Remember "
-        "only what the learner says about themselves, in their own words."
+        "only what the learner says about themselves, in their own words. Use lesson.search to "
+        "find the exact passage instead of guessing at a long lesson."
     ),
-    tools=frozenset({"outline.read", "lesson.read", "memory.remember"}) | MODE_TOOL_NAMES,
+    tools=frozenset({"outline.read", "lesson.read", "lesson.search", "memory.remember"})
+    | MODE_TOOL_NAMES,
     skills=(
         SkillCard(
             name="hint-ladder",
