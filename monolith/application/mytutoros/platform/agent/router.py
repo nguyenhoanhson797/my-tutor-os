@@ -124,9 +124,7 @@ def cancel(task_id: UUID, session=Depends(get_session), actor=Depends(require_ac
     return tasks.cancel_task(session, actor, task_id)
 
 
-@proposals_router.get(
-    "/courses/{course_id}/proposals"
-)
+@proposals_router.get("/courses/{course_id}/proposals")
 def list_course_proposals(
     course_id: UUID,
     status: str = Query("pending"),
@@ -136,9 +134,7 @@ def list_course_proposals(
     return proposal_service.list_proposals(session, actor, course_id, status)
 
 
-@proposals_router.post(
-    "/proposals/{proposal_id}/accept"
-)
+@proposals_router.post("/proposals/{proposal_id}/accept")
 def accept_proposal(
     proposal_id: UUID,
     response: Response,
@@ -160,9 +156,7 @@ def accept_proposal(
     return result
 
 
-@proposals_router.post(
-    "/proposals/{proposal_id}/discard"
-)
+@proposals_router.post("/proposals/{proposal_id}/discard")
 def discard_proposal(
     proposal_id: UUID,
     session=Depends(get_session),
@@ -190,9 +184,7 @@ def lesson_thread_turns(
     return lesson_thread(session, actor, enrollment_id, lesson_id)
 
 
-@proposals_router.get(
-    "/agent/conversations/{conversation_id}"
-)
+@proposals_router.get("/agent/conversations/{conversation_id}")
 def conversation(
     conversation_id: UUID,
     session=Depends(get_session),
