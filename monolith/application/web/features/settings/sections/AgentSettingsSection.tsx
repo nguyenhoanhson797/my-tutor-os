@@ -194,7 +194,7 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
       settings.prices.out_per_mtok == null ? (
         <InlineAlert tone="warning" appearance="plain" className="mb-6">
           {t(
-            "The model price is unknown, so a USD cap will refuse turns until it is known.",
+            "The model price is unknown, so USD caps cannot be checked yet.",
           )}
         </InlineAlert>
       ) : settings.prices.source !== "table" ? (
@@ -370,7 +370,9 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
 
       <SettingSection
         title={t("Spend limits")}
-        description={t("Caps for everyone in this workspace, counted in UTC.")}
+        description={t(
+          "Spend caps for this workspace, counted in UTC. Saved now; turns are not capped yet.",
+        )}
       >
         <div className="py-5">
           <AgentLimitsCard

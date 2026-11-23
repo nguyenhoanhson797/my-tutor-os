@@ -69,7 +69,6 @@ function fakeApi(overrides: Partial<AgentSettingsApi> = {}) {
         limits: {
           ...state.settings.limits,
           ...(input.limits?.tenant ? { tenant: input.limits.tenant } : {}),
-          ...(input.limits?.user ? { user: input.limits.user } : {}),
         },
       });
       return state.settings;
@@ -254,10 +253,26 @@ describe("agent settings page", () => {
       model: "gpt-4.1-mini",
       base_url: null,
       limits: {
-        tenant: { daily_usd: 7.5, monthly_usd: null },
-        user: { daily_usd: 1, daily_tokens: 100_000 },
+        // The tenant layer only: the route forbids any other layer.
+        tenant: { daily_usd: 7.5, monthly_usd: null, daily_tokens: null },
       },
     });
+    const body = (api.saveSettings as unknown as { mock: { calls: unknown[][] } }).mock
+      .calls[0][0] as { limits: Record<string, unknown> };
+    expect(Object.keys(body.limits)).toEqual(["tenant"]);
+  });
+
+  it("shows the member caps read-only and never sends them", async () => {
+    const { api } = fakeApi();
+    renderPage(api);
+
+    await screen.findByText("Member limits");
+    expect(screen.getByText("Per-member caps are set by the platform and cannot be changed here."))
+      .toBeVisible();
+    expect(screen.queryByLabelText("Daily spend per member (USD)")).toBeNull();
+    expect(screen.queryByLabelText("Daily tokens per member")).toBeNull();
+    expect(screen.getByText("$1.00 per day")).toBeInTheDocument();
+    expect(screen.getByText("100,000 tokens per day")).toBeInTheDocument();
   });
 
   it("refuses a zero cap and says where the platform default comes from", async () => {

@@ -17,8 +17,7 @@ import {
 type Draft = {
   tenant_daily_usd: string;
   tenant_monthly_usd: string;
-  user_daily_usd: string;
-  user_daily_tokens: string;
+  tenant_daily_tokens: string;
 };
 
 function value(value: number | null | undefined): string {
@@ -29,8 +28,7 @@ function toDraft(settings: AgentSettings): Draft {
   return {
     tenant_daily_usd: value(settings.limits.tenant?.daily_usd),
     tenant_monthly_usd: value(settings.limits.tenant?.monthly_usd),
-    user_daily_usd: value(settings.limits.user?.daily_usd),
-    user_daily_tokens: value(settings.limits.user?.daily_tokens),
+    tenant_daily_tokens: value(settings.limits.tenant?.daily_tokens),
   };
 }
 
@@ -57,10 +55,12 @@ function layerSource(layer: AgentLimitLayer | null | undefined): string | null {
 }
 
 /**
- * Spend caps, split by the layer the operator actually owns: workspace caps
- * (tenant) and member caps (user). The global layer is display-only here; only
- * a platform admin can move it. Everyone else reads the values and is told who
- * can change them.
+ * Spend caps.
+ *
+ * Only the tenant layer is writable: `PUT /agent/settings` accepts `limits`
+ * with a `tenant` layer and nothing else (bodies are `extra="forbid"`), so the
+ * member layer and the global ceiling are shown as the effective values. Caps
+ * are stored now; the turn path starts enforcing them with the spend check.
  */
 export function AgentLimitsCard({
   api,
@@ -82,15 +82,13 @@ export function AgentLimitsCard({
   const parsed = {
     tenant_daily_usd: parseField(draft.tenant_daily_usd, false),
     tenant_monthly_usd: parseField(draft.tenant_monthly_usd, false),
-    user_daily_usd: parseField(draft.user_daily_usd, false),
-    user_daily_tokens: parseField(draft.user_daily_tokens, true),
+    tenant_daily_tokens: parseField(draft.tenant_daily_tokens, true),
   };
   const invalid = Object.values(parsed).some((entry) => entry === "invalid");
   const current = {
     tenant_daily_usd: settings.limits.tenant?.daily_usd ?? null,
     tenant_monthly_usd: settings.limits.tenant?.monthly_usd ?? null,
-    user_daily_usd: settings.limits.user?.daily_usd ?? null,
-    user_daily_tokens: settings.limits.user?.daily_tokens ?? null,
+    tenant_daily_tokens: settings.limits.tenant?.daily_tokens ?? null,
   };
   const dirty = (Object.keys(parsed) as (keyof Draft)[]).some((field) => {
     const next = parsed[field];
@@ -115,11 +113,7 @@ export function AgentLimitsCard({
           tenant: {
             daily_usd: parsed.tenant_daily_usd === "invalid" ? null : parsed.tenant_daily_usd,
             monthly_usd: parsed.tenant_monthly_usd === "invalid" ? null : parsed.tenant_monthly_usd,
-          },
-          user: {
-            daily_usd: parsed.user_daily_usd === "invalid" ? null : parsed.user_daily_usd,
-            daily_tokens:
-              parsed.user_daily_tokens === "invalid" ? null : parsed.user_daily_tokens,
+            daily_tokens: parsed.tenant_daily_tokens === "invalid" ? null : parsed.tenant_daily_tokens,
           },
         },
       });
@@ -140,7 +134,7 @@ export function AgentLimitsCard({
 
   const global = settings.limits.global;
   const tenantSource = layerSource(settings.limits.tenant);
-  const userSource = layerSource(settings.limits.user);
+  const memberSource = layerSource(settings.limits.user);
 
   return (
     <form
@@ -153,7 +147,7 @@ export function AgentLimitsCard({
       <p className="text-size-compact leading-relaxed text-muted-foreground">
         {canEdit
           ? t(
-              "Leave a field empty to inherit the layer above; a cap of zero is not allowed. Saving a cap never resets usage or re-opens a refused turn.",
+              "Leave a field empty to inherit the layer above; a cap of zero is not allowed. Caps are saved now; turns are not capped yet.",
             )
           : t("Only a workspace administrator can change these caps.")}
       </p>
@@ -200,57 +194,63 @@ export function AgentLimitsCard({
               readOnly={!canEdit}
             />
           </Field>
+          <Field
+            label={t("Daily tokens (workspace)")}
+            error={fieldError(parsed.tenant_daily_tokens)}
+            hint={t("Counted per member, at the workspace's own limit.")}
+          >
+            <input
+              id="agent-tenant-daily-tokens"
+              className={inputClass}
+              inputMode="numeric"
+              value={draft.tenant_daily_tokens}
+              onChange={(event) =>
+                setDraft((current) => ({ ...current, tenant_daily_tokens: event.target.value }))
+              }
+              placeholder={t("Inherit")}
+              readOnly={!canEdit}
+            />
+          </Field>
         </div>
       </fieldset>
 
-      <fieldset className="grid gap-4" disabled={!canEdit || saving}>
-        <legend className="text-size-sm font-label text-foreground">
-          {t("Member limits")}
-        </legend>
-        {userSource ? (
-          <p className="text-size-micro text-muted-foreground">{t(userSource)}</p>
+      <section className="grid gap-2">
+        <h3 className="text-size-sm font-label text-foreground">{t("Member limits")}</h3>
+        {memberSource ? (
+          <p className="text-size-micro text-muted-foreground">{t(memberSource)}</p>
         ) : null}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            label={t("Daily spend per member (USD)")}
-            error={fieldError(parsed.user_daily_usd)}
-            hint={t("Applies to each member, including you.")}
-          >
-            <input
-              id="agent-user-daily-usd"
-              className={inputClass}
-              inputMode="decimal"
-              value={draft.user_daily_usd}
-              onChange={(event) =>
-                setDraft((current) => ({ ...current, user_daily_usd: event.target.value }))
-              }
-              placeholder={t("Inherit")}
-              readOnly={!canEdit}
-            />
-          </Field>
-          <Field
-            label={t("Daily tokens per member")}
-            error={fieldError(parsed.user_daily_tokens)}
-            hint={t("A hard stop even when no USD price is known.")}
-          >
-            <input
-              id="agent-user-daily-tokens"
-              className={inputClass}
-              inputMode="numeric"
-              value={draft.user_daily_tokens}
-              onChange={(event) =>
-                setDraft((current) => ({ ...current, user_daily_tokens: event.target.value }))
-              }
-              placeholder={t("Inherit")}
-              readOnly={!canEdit}
-            />
-          </Field>
-        </div>
-      </fieldset>
+        <dl className="grid gap-2 text-size-compact sm:grid-cols-2">
+          <div>
+            <dt className="text-size-micro text-muted-foreground">
+              {t("Daily spend per member")}
+            </dt>
+            <dd className="font-label text-foreground">
+              {settings.limits.user?.daily_usd != null
+                ? t("{{usd}} per day", { usd: formatUsd(settings.limits.user.daily_usd) })
+                : t("Inherited")}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-size-micro text-muted-foreground">
+              {t("Daily tokens per member")}
+            </dt>
+            <dd className="font-label text-foreground">
+              {settings.limits.user?.daily_tokens != null
+                ? t("{{tokens}} tokens per day", {
+                    tokens: formatCount(settings.limits.user.daily_tokens),
+                  })
+                : t("Inherited")}
+            </dd>
+          </div>
+        </dl>
+        <p className="text-size-micro text-muted-foreground">
+          {t("Per-member caps are set by the platform and cannot be changed here.")}
+        </p>
+      </section>
 
       <div className={`px-4 py-3 ${subPanelClass}`}>
         <p className="text-size-micro font-label uppercase tracking-[0.14em] text-muted-foreground">
-          {t("Platform ceiling (read-only)")}
+          {t("Operator ceiling (read-only)")}
         </p>
         <p className="mt-1 text-size-compact text-foreground">
           {global?.daily_usd != null
@@ -263,16 +263,14 @@ export function AgentLimitsCard({
             ? ` · ${t("{{tokens}} tokens per day", { tokens: formatCount(global.daily_tokens) })}`
             : ""}
         </p>
+        <p className="mt-1 text-size-micro text-muted-foreground">
+          {t("Set by the operator. It cannot be changed from this workspace.")}
+        </p>
       </div>
 
       {canEdit ? (
         <div className="flex flex-wrap items-center gap-3">
-          <Button
-            type="submit"
-            size="sm"
-            disabled={saving || !dirty || invalid}
-            loading={saving}
-          >
+          <Button type="submit" size="sm" disabled={saving || !dirty || invalid} loading={saving}>
             {t("Save caps")}
           </Button>
           {dirty && !saving ? (

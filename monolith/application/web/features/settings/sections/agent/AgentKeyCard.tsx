@@ -28,16 +28,14 @@ function savedAt(value: string | null): string {
   return date.toLocaleDateString(undefined, { dateStyle: "medium" });
 }
 
-function testFailureMessage(
-  t: (key: string) => string,
-  reason: string | null | undefined,
-): string {
-  if (reason === "invalid_key") return t("The provider rejected this key.");
-  if (reason === "model_not_found") return t("The provider does not recognise this model.");
-  if (reason === "timeout") return t("The provider did not answer in time.");
-  if (reason === "unreachable") return t("The provider could not be reached.");
-  if (reason === "unknown_price") return t("The provider's price for this model is unknown.");
-  return t("The provider refused this key.");
+/**
+ * A failed test is one state. The contract's reasons (`invalid_key`,
+ * `model_not_found`, `timeout`, `request_failed`, `provider_error`,
+ * `unsafe_endpoint`) are for logs; none is shown as its own sentence, so a
+ * transport or safety failure cannot be misreported as a rejected key.
+ */
+function testFailureMessage(t: (key: string) => string): string {
+  return t("The test did not pass. Check the provider, model and key, then try again.");
 }
 
 /**
@@ -165,7 +163,7 @@ export function AgentKeyCard({
           ? t("The provider answered in {{ms}} ms. This key works.", {
               ms: result.latency_ms ?? "—",
             })
-          : testFailureMessage(t, result.reason),
+          : testFailureMessage(t),
       });
     } catch (failure) {
       setTestResult({ ok: false, message: agentErrorMessage(failure, trimmed) });

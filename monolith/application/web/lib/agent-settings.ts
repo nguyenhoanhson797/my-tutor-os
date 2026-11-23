@@ -128,7 +128,12 @@ export interface SaveSettingsInput {
   provider: string;
   model: string | null;
   base_url: string | null;
-  limits?: { tenant?: AgentLimitLayer; user?: AgentLimitLayer };
+  /**
+   * Tenant layer only: `PUT /agent/settings` refuses any other layer with 422
+   * (`details.fields = {"limits.global": "separate_route"}`). The member layer
+   * and the operator ceiling are read-only in this screen.
+   */
+  limits?: { tenant?: AgentLimitLayer };
 }
 
 export interface AgentSettingsApi {
@@ -199,6 +204,7 @@ export type AgentErrorKind =
   | "invalid"
   | "disabled"
   | "not_configured"
+  | "key_unreadable"
   | "unavailable"
   | "network"
   | "unknown";
@@ -218,6 +224,7 @@ export function agentErrorKind(error: unknown): AgentErrorKind {
     const reason = api.details?.reason;
     if (reason === "disabled") return "disabled";
     if (reason === "not_configured") return "not_configured";
+    if (reason === "key_unreadable") return "key_unreadable";
     return "unavailable";
   }
   return "unknown";
@@ -239,6 +246,8 @@ export function agentErrorMessage(error: unknown, secret?: string): string {
   if (kind === "disabled")
     return "The agent is switched off right now, so no provider call was made. It will work once an administrator turns it on.";
   if (kind === "not_configured") return "No provider key is configured yet.";
+  if (kind === "key_unreadable")
+    return "The saved key cannot be read on the server. Save it again.";
   if (kind === "unavailable") return "The provider is not responding. Try again shortly.";
   if (kind === "invalid") {
     return redactSecret(validationMessage(error) ?? "Check the highlighted fields.", secret);

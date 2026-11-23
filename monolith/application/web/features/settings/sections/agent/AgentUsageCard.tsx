@@ -47,7 +47,7 @@ export function AgentUsageCard({ usage }: { usage: AgentUsage | null }) {
       {ratio != null ? (
         <div className="grid gap-2">
           <div className="flex items-center justify-between text-size-micro text-muted-foreground">
-            <span>{t("Daily spend cap")}</span>
+            <span>{t("Daily spend target")}</span>
             <span className="tabular-nums">
               {formatUsd(usage.today.usd)} / {formatUsd(cap)}
             </span>
@@ -55,7 +55,7 @@ export function AgentUsageCard({ usage }: { usage: AgentUsage | null }) {
           <ProgressBar
             value={Math.round(ratio * 100)}
             tone={ratio >= 0.9 ? "warning" : "primary"}
-            label={t("Daily spend used")}
+            label={t("Daily spend against the target")}
           />
         </div>
       ) : null}
