@@ -130,8 +130,9 @@ export interface SaveSettingsInput {
   base_url: string | null;
   /**
    * Tenant layer only: `PUT /agent/settings` refuses any other layer with 422
-   * (`details.fields = {"limits.global": "separate_route"}`). The member layer
-   * and the operator ceiling are read-only in this screen.
+   * (`details.fields = {"limits.global": "separate_route"}`). The tenant layer
+   * also accepts `daily_tokens`; it is not sent because this screen has no
+   * workspace token control, and the member token cap is platform-set.
    */
   limits?: { tenant?: AgentLimitLayer };
 }

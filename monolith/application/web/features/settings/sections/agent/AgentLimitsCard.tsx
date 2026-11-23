@@ -52,11 +52,12 @@ function layerSource(layer: AgentLimitLayer | null | undefined): string | null {
 /**
  * Spend caps.
  *
- * Only the tenant layer is writable, and only its two USD fields: `PUT
- * /agent/settings` accepts `limits: {tenant}` and refuses anything else
- * (bodies are `extra="forbid"`). The member layer and the operator ceiling are
- * shown as the effective values. Caps are stored now; the turn path starts
- * enforcing them with the spend check (#16).
+ * Only the tenant layer is writable, and this screen writes its two USD
+ * fields: `PUT /agent/settings` accepts `limits: {tenant}` (which also knows
+ * `daily_tokens`) and refuses anything else (bodies are `extra="forbid"`).
+ * The member layer and the operator ceiling are shown as the effective values.
+ * Caps are stored now; the turn path starts enforcing them with the spend
+ * check (#16).
  */
 export function AgentLimitsCard({
   api,
