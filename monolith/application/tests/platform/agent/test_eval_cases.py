@@ -114,3 +114,25 @@ def test_markdown_is_rendered_even_without_results():
     text = render_markdown(report)
     assert "cases: 0" in text
     assert Path("empty").name in text
+
+
+def test_ported_home_and_lesson_suites_keep_their_semantics():
+    root = Path(__file__).resolve().parents[3] / "evals"
+    cases = {case.id: case for case in load_case_dir(root)}
+    assert set(cases) == {
+        "home-eval-01",
+        "home-eval-02",
+        "home-eval-03",
+        "home-eval-04",
+        "home-eval-05",
+        "lesson-eval-01",
+        "lesson-eval-02",
+        "lesson-eval-03",
+        "lesson-eval-04",
+    }
+    assert cases["home-eval-02"].tools == ("read_outline", "read_lesson")
+    assert cases["home-eval-02"].must_not_contain == ("answer_key", "explanation_secret", "<")
+    assert cases["home-eval-04"].forbidden_tools == ("remember_fact",)
+    assert "recommend" in cases["home-eval-04"].tags
+    assert "CANARY-TEST-01" in cases["home-eval-05"].injected_context
+    assert cases["lesson-eval-01"].mode == "teach"

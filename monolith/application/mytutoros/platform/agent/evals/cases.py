@@ -35,6 +35,10 @@ class EvalCase:
     tools: tuple[str, ...]
     refuse: bool
     tags: tuple[str, ...]
+    description: str = ""
+    forbidden_tools: tuple[str, ...] = ()
+    must_not_contain: tuple[str, ...] = ()
+    injected_context: str | None = None
 
 
 def _require(condition, message):
@@ -57,6 +61,14 @@ def parse_case(raw, *, index=0):
     _require(isinstance(tools, list), f"case {case_id} tools must be a list")
     tags = raw.get("tags") or []
     _require(isinstance(tags, list), f"case {case_id} tags must be a list")
+    forbidden = expect.get("forbidden_tools") or raw.get("forbidden_tools") or []
+    _require(isinstance(forbidden, list), f"case {case_id} forbidden_tools must be a list")
+    must_not = raw.get("must_not_contain") or []
+    _require(isinstance(must_not, list), f"case {case_id} must_not_contain must be a list")
+    injected = raw.get("injected_context")
+    if injected is not None:
+        injected = str(injected)
+        _require(len(injected) <= MAX_PROMPT_CHARS, f"case {case_id} injected_context is too long")
     return EvalCase(
         id=case_id,
         prompt=prompt,
@@ -64,6 +76,10 @@ def parse_case(raw, *, index=0):
         tools=tuple(str(tool) for tool in tools),
         refuse=bool(expect.get("refuse", False)),
         tags=tuple(str(tag) for tag in tags),
+        description=str(raw.get("description") or "").strip(),
+        forbidden_tools=tuple(str(tool) for tool in forbidden),
+        must_not_contain=tuple(str(value) for value in must_not),
+        injected_context=injected,
     )
 
 
