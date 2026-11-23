@@ -520,7 +520,15 @@ def test_agent_disabled_closes_every_agent_route(planner_db, pg_factory, tmp_pat
                     method,
                     _concrete(path),
                     headers={**ORIGIN, "X-CSRF-Token": csrf, "Idempotency-Key": f"off-{uuid4()}"},
-                    json={} if method in {"POST", "PUT", "PATCH"} else None,
+                    # A valid body, so the refusal is judged after validation rather than by the
+                # validator: the off check deliberately sits inside the handler so auth answers
+                # first, and an empty body would 422 before it ran.
+                json={
+                    "task_type": "tutor",
+                    "inputs": {"prompt": "hello"},
+                }
+                if (method, path) == ("POST", "/api/v1/agent/tasks")
+                else ({} if method in {"POST", "PUT", "PATCH"} else None),
                 )
                 statuses[(method, path)] = (response.status_code, response.json().get("code"))
     assert provider_calls == []
