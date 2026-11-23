@@ -5,27 +5,9 @@ import { expect, test, type Page } from "@playwright/test";
 // real key or a real spend cap.
 
 const SECRET = "sk-audit-1234567890abcdef";
+const TZ = "Asia/Ho_Chi_Minh";
 
 function catalog() {
-  const profile = {
-    id: "legacy",
-    name: "My existing provider",
-    binding: "openai",
-    base_url: "https://example.invalid/v1",
-    api_key: "***",
-    api_version: "2025-01-01",
-    extra_headers: {},
-    api_format: "openai_chat",
-    models: [
-      {
-        id: "legacy-model",
-        name: "gpt-4.1-mini",
-        model: "gpt-4.1-mini",
-        context_window: "128000",
-        temperature: "0.3",
-      },
-    ],
-  };
   return {
     version: 1,
     connections: [],
@@ -33,37 +15,53 @@ function catalog() {
       ["llm", "task", "embedding", "search", "tts", "stt", "imagegen", "videogen"].map(
         (service) => [
           service,
-          service === "llm"
-            ? {
-                active_profile_id: "legacy",
-                active_model_id: "legacy-model",
-                profiles: [profile],
-              }
-            : { active_profile_id: null, active_model_id: null, profiles: [] },
+          { active_profile_id: null, active_model_id: null, profiles: [] },
         ],
       ),
     ),
   };
 }
 
-interface AgentState {
-  agent_enabled: boolean;
-  can_manage_limits: boolean;
-  provider: string | null;
-  model: string | null;
-  key: {
-    configured: boolean;
-    last4: string | null;
-    provider: string | null;
-    updated_at: string | null;
+function session() {
+  return {
+    user: { id: "u1", email: "owner@example.com", display_name: "Owner", email_verified: true },
+    tenant: { id: "t1", name: "My workspace", kind: "personal" },
+    memberships: [{ tenant_id: "t1", name: "My workspace", role: "owner" }],
+    csrf_token: "csrf-test",
+    permissions: [],
   };
-  limits: {
-    daily_usd: number | null;
-    daily_tokens: number | null;
-    monthly_usd: number | null;
+}
+
+function uiContext() {
+  return {
+    schema_version: 1,
+    as_of: "2026-11-23T10:00:00Z",
+    etag: "audit",
+    ttl_seconds: 60,
+    actor: { user_id: "u1", display_name: "Owner", email_verified: true, is_operator: true },
+    tenant: { id: "t1", kind: "personal", name: "My workspace", role: "owner" },
+    memberships: [{ tenant_id: "t1", name: "My workspace", kind: "personal", role: "owner" }],
+    capabilities: {
+      learn: true,
+      create: true,
+      publish: true,
+      discover: true,
+      operate: true,
+      agent: { available: false, reason: "off at launch", states: [] },
+      organization: { library: false, assignments: false, report: false, manage: false },
+      catalog: { preview: true, review: "", report: false },
+      commerce_available: false,
+    },
+    modes: [
+      {
+        key: "learn",
+        label: "Learn",
+        sections: [{ key: "home", label: "Home", href: "/", population: "all" }],
+      },
+    ],
+    labels: {},
+    unsupported: [],
   };
-  usage_today: { date: string; usd: number; tokens: number; turns: number } | null;
-  key_source: "user" | "workspace" | "platform" | null;
 }
 
 async function mockAgent(
@@ -71,22 +69,29 @@ async function mockAgent(
   overrides: { admin?: boolean; agentEnabled?: boolean; savedKey?: boolean } = {},
 ) {
   const admin = overrides.admin ?? true;
-  const state: AgentState = {
-    agent_enabled: overrides.agentEnabled ?? false,
-    can_manage_limits: admin,
+  const state = {
+    configured: overrides.savedKey ?? false,
     provider: "openai",
-    model: "gpt-4.1-mini",
-    key: overrides.savedKey
-      ? {
-          configured: true,
-          last4: "9f3a",
-          provider: "openai",
-          updated_at: "2026-11-23T10:00:00Z",
-        }
-      : { configured: false, last4: null, provider: null, updated_at: null },
-    limits: { daily_usd: 5, daily_tokens: 100_000, monthly_usd: null },
-    usage_today: { date: "2026-11-23", usd: 1.25, tokens: 4200, turns: 7 },
+    model: "gpt-4.1-mini" as string | null,
+    base_url: null,
     key_source: overrides.savedKey ? "user" : "platform",
+    key_last4: overrides.savedKey ? "9f3a" : null,
+    key_updated_at: overrides.savedKey ? "2026-11-23T10:00:00Z" : null,
+    prices: null,
+    limits: {
+      global: { daily_usd: 15, monthly_usd: 200, source: "env" },
+      tenant: { daily_usd: 5, monthly_usd: null, source: "tenant" },
+      user: { daily_usd: 1, daily_tokens: 100000, source: "default" },
+    },
+    allow_platform_key: true,
+    agent_enabled: overrides.agentEnabled ?? false,
+  };
+  const usage = {
+    timezone: TZ,
+    today: { usd: 1.25, tokens: 4200, turns: 7 },
+    month: { usd: 4.5, tokens: 121000, turns: 42 },
+    caps: { user_daily_usd: 1, tenant_daily_usd: 5, global_daily_usd: 15 },
+    by_billing: { platform: 0.18, byok: 0.03 },
   };
   const writes: { path: string; body: unknown }[] = [];
 
@@ -95,58 +100,20 @@ async function mockAgent(
     const path = new URL(request.url()).pathname;
     const method = request.method();
     const body = method === "GET" ? null : request.postDataJSON();
-    if (path.startsWith("/api/agent/")) writes.push({ path, body });
+    if (path.startsWith("/api/v1/agent/")) writes.push({ path, body });
 
     if (path === "/api/auth/status") {
       return route.fulfill({
         json: {
-          enabled: false,
+          enabled: !admin,
           authenticated: true,
           is_admin: admin,
           preset: admin ? null : "standard",
         },
       });
     }
-    if (path === "/api/v1/auth/session") {
-      return route.fulfill({
-        json: {
-          user: { id: "u1", email: "owner@example.com", display_name: "Owner", email_verified: true },
-          tenant: { id: "t1", name: "My workspace", kind: "personal" },
-          memberships: [{ tenant_id: "t1", name: "My workspace", role: "owner" }],
-          csrf_token: "csrf-test",
-          permissions: [],
-        },
-      });
-    }
-    if (path === "/api/v1/ui/context") {
-      return route.fulfill({
-        json: {
-          schema_version: 1,
-          as_of: "2026-11-23T10:00:00Z",
-          etag: "audit",
-          ttl_seconds: 60,
-          actor: { user_id: "u1", display_name: "Owner", email_verified: true, is_operator: true },
-          tenant: { id: "t1", kind: "personal", name: "My workspace", role: "owner" },
-          memberships: [{ tenant_id: "t1", name: "My workspace", kind: "personal", role: "owner" }],
-          capabilities: {
-            learn: true,
-            create: true,
-            publish: true,
-            discover: true,
-            operate: true,
-            agent: { available: false, reason: "off at launch", states: [] },
-            organization: { library: false, assignments: false, report: false, manage: false },
-            catalog: { preview: true, review: "", report: false },
-            commerce_available: false,
-          },
-          modes: [
-            { key: "learn", label: "Learn", sections: [{ key: "home", label: "Home", href: "/", population: "all" }] },
-          ],
-          labels: {},
-          unsupported: [],
-        },
-      });
-    }
+    if (path === "/api/v1/auth/session") return route.fulfill({ json: session() });
+    if (path === "/api/v1/ui/context") return route.fulfill({ json: uiContext() });
     if (path === "/api/settings" || path === "/api/settings/ui") {
       return route.fulfill({
         json: {
@@ -176,77 +143,105 @@ async function mockAgent(
       });
     }
     if (path === "/api/settings/draft") return route.fulfill({ json: { draft: null } });
-    if (path === "/api/agent/settings") {
+    if (path === "/api/v1/agent/settings") {
       if (method === "PUT") {
-        state.provider = (body as { provider: string }).provider;
-        state.model = (body as { model: string | null }).model;
+        const input = body as {
+          provider: string;
+          model: string | null;
+          limits?: { tenant?: Record<string, number | null>; user?: Record<string, number | null> };
+        };
+        state.provider = input.provider;
+        state.model = input.model;
+        if (input.limits?.tenant) {
+          state.limits.tenant = { ...state.limits.tenant, ...input.limits.tenant } as typeof state.limits.tenant;
+        }
+        if (input.limits?.user) {
+          state.limits.user = { ...state.limits.user, ...input.limits.user } as typeof state.limits.user;
+        }
       }
       return route.fulfill({ json: state });
     }
-    if (path === "/api/agent/key") {
+    if (path === "/api/v1/agent/settings/key") {
       if (method === "DELETE") {
-        state.key = { configured: false, last4: null, provider: null, updated_at: null };
+        state.configured = false;
+        state.key_source = "platform";
+        state.key_last4 = null;
         return route.fulfill({ status: 204, body: "" });
       }
-      state.key = {
-        configured: true,
-        last4: "9f3a",
-        provider: state.provider,
-        updated_at: "2026-11-23T10:00:00Z",
-      };
-      return route.fulfill({ json: state.key });
+      state.configured = true;
+      state.key_source = "user";
+      state.key_last4 = "9f3a";
+      state.key_updated_at = "2026-11-23T10:00:00Z";
+      return route.fulfill({
+        json: {
+          scope: "user",
+          provider: state.provider,
+          last4: "9f3a",
+          updated_at: "2026-11-23T10:00:00Z",
+          configured: true,
+        },
+      });
     }
-    if (path === "/api/agent/test-connection") {
-      return route.fulfill({ json: { ok: true } });
+    if (path === "/api/v1/agent/settings/test") {
+      return route.fulfill({ json: { ok: true, latency_ms: 320 } });
     }
-    if (path === "/api/agent/limits") {
-      state.limits = body as AgentState["limits"];
-      return route.fulfill({ json: state.limits });
-    }
+    if (path === "/api/v1/agent/usage") return route.fulfill({ json: usage });
     if (path === "/api/system/status") {
       return route.fulfill({ json: { backend: { status: "online" } } });
     }
     if (path === "/api/settings/readiness") {
       return route.fulfill({
-        json: { schema_version: "mytutoros.settings-readiness/v2", ok: true, summary: {}, rows: [], notices: [] },
+        json: {
+          schema_version: "mytutoros.settings-readiness/v2",
+          ok: true,
+          summary: {},
+          rows: [],
+          notices: [],
+        },
       });
     }
     if (path.includes("llm/options")) return route.fulfill({ json: { options: [] } });
     return route.fulfill({ status: 404, json: {} });
   });
 
-  return { state, writes };
+  return { state, usage, writes };
 }
 
 test.describe("Agent settings (BYOK)", () => {
-  test("reads like a settings page, keeps the key write-only, and works on mobile", async ({ page }) => {
+  test("reads like a settings page, keeps the key write-only, and works on mobile", async ({
+    page,
+  }) => {
     await mockAgent(page);
     await page.goto("/settings/agent", { waitUntil: "domcontentloaded" });
 
     await expect(page.getByRole("heading", { name: "AI agent", level: 1 })).toBeVisible();
     await expect(page.getByText("The agent is switched off right now")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Spend limits", level: 2 })).toBeVisible();
+    await expect(page.getByText("Paid by your key")).toBeVisible();
     await expect(page.getByLabel("Provider")).toHaveValue("openai");
-    await page.screenshot({ path: "test-results/agent-settings-desktop.png", fullPage: true });
+    await page.screenshot({ path: "test-results/agent-settings-desktop.png" });
 
     await page.getByLabel(/Paste your OpenAI key/).fill(SECRET);
     await page.getByRole("button", { name: "Save key", exact: true }).click();
     await expect(page.getByText(/•••• •••• •••• 9f3a/)).toBeVisible();
     // The promise is the point: after saving, the secret is nowhere in the page.
     expect(await page.content()).not.toContain(SECRET);
-    await page.screenshot({ path: "test-results/agent-settings-saved.png", fullPage: true });
+    await page.screenshot({ path: "test-results/agent-settings-saved.png" });
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "AI agent", level: 1 })).toBeVisible();
-    await page.screenshot({ path: "test-results/agent-settings-mobile.png", fullPage: true });
+    await page.screenshot({ path: "test-results/agent-settings-mobile.png" });
   });
 
-  test("hides the caps form from a non-admin and refuses a zero cap", async ({ page }) => {
+  test("hides caps and the model editor from a non-admin and refuses a zero cap", async ({
+    page,
+  }) => {
     await mockAgent(page, { admin: false });
     await page.goto("/settings/agent", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "AI agent", level: 1 })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Spend limits", level: 2 })).toHaveCount(0);
+    await expect(page.getByLabel("Provider")).toBeDisabled();
 
     await page.unroute("**/api/**");
     await mockAgent(page);

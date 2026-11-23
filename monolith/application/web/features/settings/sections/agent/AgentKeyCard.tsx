@@ -8,8 +8,10 @@ import { Button, ConfirmDialog, Field, InlineAlert } from "@/shared/ui";
 import { inputClass } from "@/features/settings/components/shared";
 import {
   agentErrorMessage,
+  agentFieldErrors,
   providerKeyHint,
   providerLabel,
+  type AgentKeySource,
   type AgentKeyStatus,
   type AgentSettingsApi,
 } from "@/lib/agent-settings";
@@ -25,6 +27,18 @@ function savedAt(value: string | null): string {
   return date.toLocaleDateString(undefined, { dateStyle: "medium" });
 }
 
+function testFailureMessage(
+  t: (key: string) => string,
+  reason: string | null | undefined,
+): string {
+  if (reason === "invalid_key") return t("The provider rejected this key.");
+  if (reason === "model_not_found") return t("The provider does not recognise this model.");
+  if (reason === "timeout") return t("The provider did not answer in time.");
+  if (reason === "unreachable") return t("The provider could not be reached.");
+  if (reason === "unknown_price") return t("The provider's price for this model is unknown.");
+  return t("The provider refused this key.");
+}
+
 /**
  * Write-only BYOK key field.
  *
@@ -36,52 +50,66 @@ export function AgentKeyCard({
   api,
   provider,
   model,
+  baseUrl,
   keyStatus,
+  keySource,
   disabled = false,
   onKeyChange,
+  onRefresh,
 }: {
   api: AgentSettingsApi;
   provider: string;
   model: string | null;
+  baseUrl: string | null;
   keyStatus: AgentKeyStatus;
+  keySource: AgentKeySource;
   disabled?: boolean;
   onKeyChange: (status: AgentKeyStatus) => void;
+  onRefresh?: () => void;
 }) {
   const { t } = useTranslation();
-  const configuredHere = keyStatus.configured && keyStatus.provider === provider;
-  const [editing, setEditing] = useState(!configuredHere);
+  const personalSaved = keyStatus.configured && keySource === "user";
+  const otherSource = !personalSaved && keyStatus.configured ? keySource : null;
+  const [editing, setEditing] = useState(!personalSaved);
   const [value, setValue] = useState("");
   const [reveal, setReveal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [note, setNote] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
-  const [testResult, setTestResult] = useState<
-    { ok: boolean; message: string } | null
-  >(null);
+  const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
 
   const trimmed = value.trim();
   const tooShort = trimmed.length > 0 && trimmed.length < 8;
+  const busy = saving || removing || testing || disabled;
 
   async function save() {
     if (!trimmed || tooShort) return;
     setSaving(true);
     setError(null);
+    setFieldErrors({});
     setNote(null);
     try {
-      const status = await api.saveKey({ provider, model, api_key: trimmed });
+      const status = await api.saveKey({
+        scope: "user",
+        provider,
+        model,
+        base_url: baseUrl,
+        api_key: trimmed,
+      });
       onKeyChange(status);
+      onRefresh?.();
       setValue("");
       setReveal(false);
       setEditing(false);
-      setNote(
-        t("Key saved. It ends in {{last4}}.", { last4: status.last4 ?? "••••" }),
-      );
+      setNote(t("Key saved. It ends in {{last4}}.", { last4: status.last4 ?? "••••" }));
     } catch (failure) {
       // `agentErrorMessage` strips the typed key before it can be rendered.
       setError(agentErrorMessage(failure, trimmed));
+      setFieldErrors(agentFieldErrors(failure));
     } finally {
       setSaving(false);
     }
@@ -91,8 +119,9 @@ export function AgentKeyCard({
     setRemoving(true);
     setError(null);
     try {
-      await api.removeKey(provider);
-      onKeyChange({ configured: false, last4: null, provider, updated_at: null });
+      await api.removeKey("user");
+      onKeyChange({ scope: "user", configured: false, last4: null, provider, updated_at: null });
+      onRefresh?.();
       setEditing(true);
       setConfirmRemove(false);
       setNote(t("Key removed."));
@@ -109,25 +138,26 @@ export function AgentKeyCard({
     setError(null);
     try {
       const result = await api.testConnection({
+        scope: "user",
         provider,
         model,
+        base_url: baseUrl,
         ...(trimmed ? { api_key: trimmed } : {}),
       });
       setTestResult({
         ok: result.ok,
         message: result.ok
-          ? t("The provider answered. This key works.")
-          : result.message || result.code || t("The provider refused this key."),
+          ? t("The provider answered in {{ms}} ms. This key works.", {
+              ms: result.latency_ms ?? "—",
+            })
+          : testFailureMessage(t, result.reason),
       });
     } catch (failure) {
-      const kind = agentErrorMessage(failure, trimmed);
-      setTestResult({ ok: false, message: kind });
+      setTestResult({ ok: false, message: agentErrorMessage(failure, trimmed) });
     } finally {
       setTesting(false);
     }
   }
-
-  const busy = saving || removing || testing || disabled;
 
   return (
     <div className="grid gap-4">
@@ -137,7 +167,9 @@ export function AgentKeyCard({
           <div className="min-w-0">
             <p className="text-sm font-label text-foreground">{t("API key")}</p>
             <p className="text-size-compact text-muted-foreground">
-              {t("Stored encrypted and write-only: only the last four characters are ever shown.")}
+              {t(
+                "Stored encrypted and write-only: only the last four characters are ever shown.",
+              )}
             </p>
           </div>
         </div>
@@ -145,13 +177,21 @@ export function AgentKeyCard({
           className="rounded-full border border-border px-2.5 py-1 text-size-micro font-label text-muted-foreground"
           data-testid="key-state"
         >
-          {configuredHere
+          {personalSaved
             ? t("Saved for {{provider}}", { provider: providerLabel(provider) })
             : t("No key saved for {{provider}}", { provider: providerLabel(provider) })}
         </span>
       </div>
 
-      {configuredHere && !editing ? (
+      {otherSource ? (
+        <InlineAlert tone="info">
+          {otherSource === "workspace"
+            ? t("A workspace key is answering right now. Saving your own replaces it for your turns.")
+            : t("The platform key is answering right now. Your own key takes over for your turns.")}
+        </InlineAlert>
+      ) : null}
+
+      {personalSaved && !editing ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border/60 bg-card px-4 py-3">
           <div className="min-w-0">
             <p className="font-mono text-size-compact tracking-wider text-foreground">
@@ -198,7 +238,13 @@ export function AgentKeyCard({
           <Field
             label={t("Paste your {{provider}} key", { provider: providerLabel(provider) })}
             hint={providerKeyHint(provider)}
-            error={tooShort ? t("That key looks too short. Check you copied all of it.") : undefined}
+            error={
+              fieldErrors.api_key
+                ? t("The provider did not accept this key. Check it and try again.")
+                : tooShort
+                  ? t("That key looks too short. Check you copied all of it.")
+                  : undefined
+            }
           >
             <input
               id="agent-api-key"
@@ -214,12 +260,7 @@ export function AgentKeyCard({
             />
           </Field>
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="submit"
-              size="sm"
-              disabled={!trimmed || tooShort || saving}
-              loading={saving}
-            >
+            <Button type="submit" size="sm" disabled={!trimmed || tooShort || saving} loading={saving}>
               {t("Save key")}
             </Button>
             <Button
@@ -238,7 +279,7 @@ export function AgentKeyCard({
             >
               {reveal ? t("Hide") : t("Show")}
             </Button>
-            {configuredHere ? (
+            {personalSaved ? (
               <Button
                 type="button"
                 variant="ghost"
@@ -263,23 +304,20 @@ export function AgentKeyCard({
           variant="secondary"
           size="sm"
           onClick={() => void test()}
-          disabled={busy || (!configuredHere && !trimmed)}
+          disabled={busy || (!personalSaved && !trimmed)}
           loading={testing}
           icon={testing ? undefined : <PlugZap aria-hidden className="h-3.5 w-3.5" />}
         >
           {t("Test connection")}
         </Button>
         <p className="text-size-micro text-muted-foreground">
-          {configuredHere
+          {personalSaved
             ? t("Uses the saved key. Only a yes/no answer comes back.")
             : t("Uses the key above without saving it. Only a yes/no answer comes back.")}
         </p>
         {testResult ? (
           <div role="status" aria-live="polite" className="w-full">
-            <InlineAlert
-              appearance="plain"
-              tone={testResult.ok ? "success" : "danger"}
-            >
+            <InlineAlert appearance="plain" tone={testResult.ok ? "success" : "danger"}>
               {testResult.ok ? (
                 <CheckCircle2 aria-hidden className="mr-1 inline h-3.5 w-3.5" />
               ) : null}

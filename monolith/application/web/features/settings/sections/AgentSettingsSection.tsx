@@ -11,13 +11,16 @@ import {
   inputClass,
   selectClass,
 } from "@/features/settings/components/shared";
+import { useSettingsAccess } from "@/features/settings/navigation/SettingsAccessProvider";
 import {
   AGENT_PROVIDERS,
   agentErrorMessage,
+  clientTimeZone,
   createAgentSettingsApi,
   providerModels,
   type AgentSettings,
   type AgentSettingsApi,
+  type AgentUsage,
 } from "@/lib/agent-settings";
 import { AgentKeyCard } from "./agent/AgentKeyCard";
 import { AgentLimitsCard } from "./agent/AgentLimitsCard";
@@ -25,14 +28,18 @@ import { AgentUsageCard } from "./agent/AgentUsageCard";
 
 interface AgentSettingsSectionProps {
   api?: AgentSettingsApi;
+  /** Test seam; the real gate is the session role behind `useSettingsAccess`. */
+  admin?: boolean;
 }
 
-export default function AgentSettingsSection({
-  api: injected,
-}: AgentSettingsSectionProps) {
+export default function AgentSettingsSection({ api: injected, admin }: AgentSettingsSectionProps) {
   const { t } = useTranslation();
+  const access = useSettingsAccess();
+  const isAdmin = admin ?? !access.hideAdminOnly;
   const api = useMemo(() => injected ?? createAgentSettingsApi(), [injected]);
   const [settings, setSettings] = useState<AgentSettings | null>(null);
+  const [usage, setUsage] = useState<AgentUsage | null>(null);
+  const [usageError, setUsageError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [provider, setProvider] = useState("");
@@ -45,6 +52,7 @@ export default function AgentSettingsSection({
     async (signal?: AbortSignal) => {
       setLoading(true);
       setLoadError(null);
+      setUsageError(null);
       try {
         const next = await api.load(signal);
         if (signal?.aborted) return;
@@ -56,6 +64,14 @@ export default function AgentSettingsSection({
         setLoadError(agentErrorMessage(failure));
       } finally {
         if (!signal?.aborted) setLoading(false);
+      }
+      try {
+        const next = await api.loadUsage(clientTimeZone(), signal);
+        if (signal?.aborted) return;
+        setUsage(next);
+      } catch (failure) {
+        if (signal?.aborted) return;
+        setUsageError(agentErrorMessage(failure));
       }
     },
     [api],
@@ -70,6 +86,7 @@ export default function AgentSettingsSection({
 
   const selectionDirty =
     settings != null &&
+    isAdmin &&
     (provider !== (settings.provider ?? "") || model.trim() !== (settings.model ?? ""));
 
   async function saveSelection() {
@@ -77,8 +94,14 @@ export default function AgentSettingsSection({
     setSelectionError(null);
     setSelectionNote(null);
     try {
-      const next = await api.saveSelection({ provider, model: model.trim() || null });
+      const next = await api.saveSettings({
+        provider,
+        model: model.trim() || null,
+        base_url: settings?.base_url ?? null,
+      });
       setSettings(next);
+      setProvider(next.provider ?? "");
+      setModel(next.model ?? "");
       setSelectionNote(t("Provider and model saved."));
     } catch (failure) {
       setSelectionError(agentErrorMessage(failure));
@@ -154,7 +177,11 @@ export default function AgentSettingsSection({
         <div className="grid gap-4 py-5 sm:grid-cols-2">
           <Field
             label={t("Provider")}
-            hint={t("Choose where the model is hosted.")}
+            hint={
+              isAdmin
+                ? t("Choose where the model is hosted.")
+                : t("Only a workspace administrator can change this.")
+            }
           >
             <select
               id="agent-provider"
@@ -164,7 +191,7 @@ export default function AgentSettingsSection({
                 setProvider(event.target.value);
                 setSelectionNote(null);
               }}
-              disabled={savingSelection}
+              disabled={!isAdmin || savingSelection}
             >
               <option value="">{t("Select a provider")}</option>
               {providerOptions.map((option) => (
@@ -177,9 +204,11 @@ export default function AgentSettingsSection({
           <Field
             label={t("Model")}
             hint={
-              suggestions.length
-                ? t("Pick a suggestion or type a model name your account can use.")
-                : t("Type the model name exactly as the provider writes it.")
+              !isAdmin
+                ? t("Only a workspace administrator can change this.")
+                : suggestions.length
+                  ? t("Pick a suggestion or type a model name your account can use.")
+                  : t("Type the model name exactly as the provider writes it.")
             }
           >
             <input
@@ -195,7 +224,8 @@ export default function AgentSettingsSection({
               autoCapitalize="off"
               spellCheck={false}
               placeholder={t("e.g. gpt-4.1-mini")}
-              disabled={savingSelection}
+              readOnly={!isAdmin}
+              disabled={!isAdmin || savingSelection}
             />
           </Field>
           <datalist id="agent-model-suggestions">
@@ -204,26 +234,28 @@ export default function AgentSettingsSection({
             ))}
           </datalist>
         </div>
-        <div className="flex flex-wrap items-center gap-3 pb-5">
-          <Button
-            size="sm"
-            onClick={() => void saveSelection()}
-            disabled={!provider || !selectionDirty || savingSelection}
-            loading={savingSelection}
-          >
-            {t("Save provider and model")}
-          </Button>
-          {selectionNote ? (
-            <InlineAlert tone="success" appearance="plain">
-              {selectionNote}
-            </InlineAlert>
-          ) : null}
-          {selectionError ? (
-            <InlineAlert tone="danger" appearance="plain">
-              {selectionError}
-            </InlineAlert>
-          ) : null}
-        </div>
+        {isAdmin ? (
+          <div className="flex flex-wrap items-center gap-3 pb-5">
+            <Button
+              size="sm"
+              onClick={() => void saveSelection()}
+              disabled={!provider || !selectionDirty || savingSelection}
+              loading={savingSelection}
+            >
+              {t("Save provider and model")}
+            </Button>
+            {selectionNote ? (
+              <InlineAlert tone="success" appearance="plain">
+                {selectionNote}
+              </InlineAlert>
+            ) : null}
+            {selectionError ? (
+              <InlineAlert tone="danger" appearance="plain">
+                {selectionError}
+              </InlineAlert>
+            ) : null}
+          </div>
+        ) : null}
       </SettingSection>
 
       <SettingSection
@@ -237,13 +269,40 @@ export default function AgentSettingsSection({
             api={api}
             provider={provider}
             model={model.trim() || null}
-            keyStatus={settings.key}
-            onKeyChange={(key) => setSettings((current) => (current ? { ...current, key } : current))}
+            baseUrl={settings.base_url}
+            keyStatus={{
+              scope: "user",
+              configured: settings.configured,
+              last4: settings.key_last4,
+              provider: settings.provider,
+              updated_at: settings.key_updated_at,
+            }}
+            keySource={settings.key_source}
+            disabled={!provider}
+            onRefresh={() => void load()}
+            onKeyChange={(status) =>
+              setSettings((current) =>
+                current
+                  ? {
+                      ...current,
+                      configured: status.configured,
+                      key_last4: status.last4,
+                      key_updated_at: status.updated_at,
+                      key_source: status.configured ? "user" : current.key_source,
+                    }
+                  : current,
+              )
+            }
           />
-          {settings.key_source === "platform" && !settings.key.configured ? (
+          {settings.key_source === "workspace" ? (
+            <p className="mt-3 text-size-compact text-muted-foreground">
+              {t("A workspace key is answering turns until you save your own.")}
+            </p>
+          ) : null}
+          {settings.key_source === "platform" && settings.allow_platform_key ? (
             <p className="mt-3 flex items-start gap-2 text-size-compact text-muted-foreground">
               <Bot aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
-              {t("A platform key is answering turns until you save your own.")}
+              {t("The platform key is answering turns until you save your own.")}
             </p>
           ) : null}
         </div>
@@ -254,23 +313,25 @@ export default function AgentSettingsSection({
         description={t("What the tutor has spent for you since midnight.")}
       >
         <div className="py-5">
-          <AgentUsageCard usage={settings.usage_today} limits={settings.limits} />
+          {usageError ? (
+            <InlineAlert tone="warning" appearance="plain">
+              {usageError}
+            </InlineAlert>
+          ) : (
+            <AgentUsageCard usage={usage} />
+          )}
         </div>
       </SettingSection>
 
-      {settings.can_manage_limits ? (
+      {isAdmin ? (
         <SettingSection
           title={t("Spend limits")}
-          description={t("Caps for everyone in this workspace. Only administrators can change them.")}
+          description={t(
+            "Caps for everyone in this workspace. Only administrators can change them.",
+          )}
         >
           <div className="py-5">
-            <AgentLimitsCard
-              api={api}
-              limits={settings.limits}
-              onSaved={(limits) =>
-                setSettings((current) => (current ? { ...current, limits } : current))
-              }
-            />
+            <AgentLimitsCard api={api} settings={settings} onSaved={(next) => setSettings(next)} />
           </div>
         </SettingSection>
       ) : null}

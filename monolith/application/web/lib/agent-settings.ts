@@ -1,141 +1,173 @@
-import { isApiError } from "@/shared/api/errors";
-import { requestJson, requestVoid } from "@/shared/api/client";
+import { PlatformApiError } from "@/shared/api/platform";
+import { platformFetch } from "@/shared/api/platform";
 
 /**
  * Typed client for the tutor agent's BYOK settings.
  *
- * The backend owner (tutor-ai-agent) publishes these routes. Everything the
- * screen knows about their shapes lives in this module, so a contract change is
- * a one-file edit and no component ever builds a URL or reads a raw field.
+ * Contract: `docs/contracts/04-agent-settings-byok.md` on tutor-ai-agent's PR
+ * (routes under `/api/v1/agent/*`, CSRF and the platform error envelope are
+ * handled by `platformFetch`). Everything the screen knows about the shapes
+ * lives here, so a contract change is a one-file edit.
  *
- * Nothing here may carry the key back into the page: the read model exposes
- * `configured` and `last4` only, and every write sends the key one way.
+ * Nothing in this module may carry a key back into the page: the read model
+ * exposes `configured` and `key_last4` only, and every write sends the key one
+ * way.
  */
 
-export interface AgentKeyStatus {
+export type AgentKeySource = "user" | "workspace" | "platform" | null;
+
+export type AgentLimitLayer = {
+  daily_usd?: number | null;
+  monthly_usd?: number | null;
+  daily_tokens?: number | null;
+  /** Where the effective value came from: env, tenant, default, user. */
+  source?: string | null;
+};
+
+export type AgentLimits = {
+  global?: AgentLimitLayer | null;
+  tenant?: AgentLimitLayer | null;
+  user?: AgentLimitLayer | null;
+};
+
+export type AgentPrices = {
+  in_per_mtok: number | null;
+  out_per_mtok: number | null;
+  source: string | null;
+};
+
+export interface AgentSettings {
   configured: boolean;
-  /** Last four characters, for recognition only. */
-  last4: string | null;
   provider: string | null;
+  model: string | null;
+  base_url: string | null;
+  key_source: AgentKeySource;
+  key_last4: string | null;
+  key_updated_at: string | null;
+  prices: AgentPrices | null;
+  limits: AgentLimits;
+  allow_platform_key: boolean;
+  agent_enabled: boolean;
+}
+
+export interface AgentKeyStatus {
+  scope: AgentKeyScope;
+  provider: string | null;
+  last4: string | null;
   updated_at: string | null;
+  configured: boolean;
 }
 
-export interface AgentLimits {
-  /** Admin-editable caps. `null` means "inherit the layer above". */
-  daily_usd: number | null;
-  daily_tokens: number | null;
-  monthly_usd: number | null;
+export type AgentKeyScope = "user" | "workspace";
+
+export interface SaveKeyInput {
+  scope: AgentKeyScope;
+  provider: string;
+  model: string | null;
+  base_url: string | null;
+  api_key: string;
 }
 
-export interface AgentUsageToday {
-  date: string;
+export interface TestConnectionInput {
+  scope: AgentKeyScope;
+  provider: string;
+  model: string | null;
+  base_url: string | null;
+  /** The key being typed. Omitted, the server tests the resolved stored key. */
+  api_key?: string;
+}
+
+/** The route answers 200 for a failed key too; only transport failures throw. */
+export interface TestConnectionResult {
+  ok: boolean;
+  latency_ms?: number | null;
+  code?: string | null;
+  reason?: string | null;
+}
+
+export interface AgentUsageWindow {
   usd: number;
   tokens: number;
   turns: number;
 }
 
-export interface AgentSettings {
-  /** False while the platform runs with the agent switched off. */
-  agent_enabled: boolean;
-  /** True when the viewer may edit limits in this tenant. */
-  can_manage_limits: boolean;
-  provider: string | null;
-  model: string | null;
-  key: AgentKeyStatus;
-  limits: AgentLimits;
-  usage_today: AgentUsageToday | null;
-  /** Where the effective key comes from: the user, the workspace, or the platform. */
-  key_source: "user" | "workspace" | "platform" | null;
+export interface AgentUsageCaps {
+  user_daily_usd?: number | null;
+  tenant_daily_usd?: number | null;
+  global_daily_usd?: number | null;
+  global_monthly_usd?: number | null;
 }
 
-export interface SaveKeyInput {
+export interface AgentUsage {
+  timezone: string;
+  today: AgentUsageWindow;
+  month: AgentUsageWindow;
+  caps: AgentUsageCaps;
+  by_billing: { platform: number; byok: number };
+}
+
+export interface SaveSettingsInput {
   provider: string;
   model: string | null;
-  api_key: string;
-}
-
-export interface TestConnectionInput {
-  provider: string;
-  model: string | null;
-  /** The key being typed. Omitted, the server tests the stored key. */
-  api_key?: string;
-}
-
-export interface TestConnectionResult {
-  ok: boolean;
-  /** Non-secret code and message; never the key. */
-  code?: string | null;
-  message?: string | null;
+  base_url: string | null;
+  limits?: { tenant?: AgentLimitLayer; user?: AgentLimitLayer };
 }
 
 export interface AgentSettingsApi {
   load(signal?: AbortSignal): Promise<AgentSettings>;
-  saveSelection(input: { provider: string; model: string | null }): Promise<AgentSettings>;
+  saveSettings(input: SaveSettingsInput): Promise<AgentSettings>;
   saveKey(input: SaveKeyInput): Promise<AgentKeyStatus>;
-  removeKey(provider: string): Promise<void>;
+  removeKey(scope: AgentKeyScope): Promise<void>;
   testConnection(input: TestConnectionInput): Promise<TestConnectionResult>;
-  saveLimits(input: AgentLimits): Promise<AgentLimits>;
+  loadUsage(timeZone: string, signal?: AbortSignal): Promise<AgentUsage>;
 }
 
 export const AGENT_SETTINGS_ENDPOINTS = {
-  settings: "/api/agent/settings",
-  key: "/api/agent/key",
-  testConnection: "/api/agent/test-connection",
-  limits: "/api/agent/limits",
+  settings: "/agent/settings",
+  key: "/agent/settings/key",
+  test: "/agent/settings/test",
+  usage: "/agent/usage",
 } as const;
-
-function json(body: unknown): RequestInit {
-  return {
-    method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  };
-}
 
 export function createAgentSettingsApi(): AgentSettingsApi {
   return {
     load(signal) {
-      return requestJson<AgentSettings>(AGENT_SETTINGS_ENDPOINTS.settings, {
-        cache: "no-store",
+      return platformFetch<AgentSettings>(AGENT_SETTINGS_ENDPOINTS.settings, {
+        method: "GET",
         signal,
-        scope: "settings",
+        cache: "no-store",
       });
     },
-    saveSelection(input) {
-      return requestJson<AgentSettings>(AGENT_SETTINGS_ENDPOINTS.settings, {
-        ...json(input),
-        scope: "settings",
+    saveSettings(input) {
+      return platformFetch<AgentSettings>(AGENT_SETTINGS_ENDPOINTS.settings, {
+        method: "PUT",
+        body: input,
       });
     },
     saveKey(input) {
-      // The screen renders only `configured`, `last4`, `provider` and
-      // `updated_at`; any extra field in the response has nowhere to go.
-      return requestJson<AgentKeyStatus>(AGENT_SETTINGS_ENDPOINTS.key, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(input),
-        scope: "settings",
+      return platformFetch<AgentKeyStatus>(AGENT_SETTINGS_ENDPOINTS.key, {
+        method: "PUT",
+        body: input,
       });
     },
-    async removeKey(provider) {
-      const query = new URLSearchParams({ provider });
-      await requestVoid(`${AGENT_SETTINGS_ENDPOINTS.key}?${query}`, {
+    async removeKey(scope) {
+      const query = new URLSearchParams({ scope });
+      await platformFetch<void>(`${AGENT_SETTINGS_ENDPOINTS.key}?${query}`, {
         method: "DELETE",
-        scope: "settings",
       });
     },
     testConnection(input) {
-      return requestJson<TestConnectionResult>(AGENT_SETTINGS_ENDPOINTS.testConnection, {
+      return platformFetch<TestConnectionResult>(AGENT_SETTINGS_ENDPOINTS.test, {
         method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(input),
-        scope: "settings",
+        body: input,
       });
     },
-    saveLimits(input) {
-      return requestJson<AgentLimits>(AGENT_SETTINGS_ENDPOINTS.limits, {
-        ...json(input),
-        scope: "settings",
+    loadUsage(timeZone, signal) {
+      const query = new URLSearchParams({ tz: timeZone });
+      return platformFetch<AgentUsage>(`${AGENT_SETTINGS_ENDPOINTS.usage}?${query}`, {
+        method: "GET",
+        signal,
+        cache: "no-store",
       });
     },
   };
@@ -143,19 +175,32 @@ export function createAgentSettingsApi(): AgentSettingsApi {
 
 export type AgentErrorKind =
   | "forbidden"
+  | "not_found"
   | "rate_limited"
   | "invalid"
+  | "disabled"
+  | "not_configured"
   | "unavailable"
   | "network"
   | "unknown";
 
+function platformError(error: unknown): PlatformApiError | null {
+  return error instanceof PlatformApiError ? error : null;
+}
+
 export function agentErrorKind(error: unknown): AgentErrorKind {
-  if (!isApiError(error)) return "unknown";
-  if (error.status === 401 || error.status === 403) return "forbidden";
-  if (error.status === 429) return "rate_limited";
-  if (error.status === 400 || error.status === 409 || error.status === 422) return "invalid";
-  if (error.status === 503) return "unavailable";
-  if (error.code === "network_error" || error.code === "request_aborted") return "network";
+  const api = platformError(error);
+  if (!api) return error instanceof Error ? "unknown" : "unknown";
+  if (api.status === 401 || api.status === 403 || api.code === "forbidden") return "forbidden";
+  if (api.status === 404 || api.code === "not_found") return "not_found";
+  if (api.status === 429 || api.code === "rate_limited") return "rate_limited";
+  if (api.status === 422 || api.code === "validation_error") return "invalid";
+  if (api.code === "provider_unavailable") {
+    const reason = api.details?.reason;
+    if (reason === "disabled") return "disabled";
+    if (reason === "not_configured") return "not_configured";
+    return "unavailable";
+  }
   return "unknown";
 }
 
@@ -164,16 +209,45 @@ export function agentErrorKind(error: unknown): AgentErrorKind {
  *
  * A validation error that echoes its input is exactly how a secret leaks back
  * out of the API, so the page removes the string it just sent before anyone can
- * read it. It also never repeats a provider SDK message verbatim.
+ * read it. Provider SDK text is never repeated verbatim.
  */
 export function agentErrorMessage(error: unknown, secret?: string): string {
   const kind = agentErrorKind(error);
   if (kind === "forbidden") return "You do not have permission to change this setting.";
-  if (kind === "rate_limited") return "Too many connection tests. Wait a minute and try again.";
-  if (kind === "unavailable") return "The agent is not available right now. Try again later.";
-  if (kind === "network") return "Could not reach the server. Check your connection and try again.";
-  const message = error instanceof Error && error.message ? error.message : "Something went wrong.";
-  return redactSecret(message, secret);
+  if (kind === "not_found") return "This setting is no longer available. Reload the page.";
+  if (kind === "rate_limited")
+    return "Too many connection tests. Wait a minute and try again.";
+  if (kind === "disabled")
+    return "The agent is switched off right now. Settings are saved; turn it on to test.";
+  if (kind === "not_configured") return "No provider key is configured yet.";
+  if (kind === "unavailable") return "The provider is not responding. Try again shortly.";
+  if (kind === "invalid") {
+    return redactSecret(validationMessage(error) ?? "Check the highlighted fields.", secret);
+  }
+  if (error instanceof Error && error.message) {
+    return redactSecret(error.message, secret);
+  }
+  return "Something went wrong.";
+}
+
+/** Field-level messages from `details.fields`, without echoing values. */
+export function agentFieldErrors(error: unknown): Record<string, string> {
+  const api = platformError(error);
+  if (!api || agentErrorKind(error) !== "invalid") return {};
+  const fields = api.details?.fields;
+  if (!fields || typeof fields !== "object") return {};
+  return Object.fromEntries(
+    Object.entries(fields as Record<string, unknown>).map(([field, value]) => [
+      field,
+      typeof value === "string" ? value : "is invalid",
+    ]),
+  );
+}
+
+function validationMessage(error: unknown): string | null {
+  const api = platformError(error);
+  if (!api) return null;
+  return api.message || null;
 }
 
 /** Remove any occurrence of the secret (and its long prefixes) from display text. */
@@ -265,4 +339,18 @@ export function formatCount(value: number | null | undefined): string {
 export function usageRatio(used: number | null | undefined, limit: number | null | undefined) {
   if (used == null || limit == null || limit <= 0) return null;
   return Math.max(0, Math.min(1, used / limit));
+}
+
+/** The effective daily USD cap the bar should be drawn against. */
+export function effectiveDailyUsdCaps(caps: AgentUsageCaps | null | undefined) {
+  if (!caps) return null;
+  return caps.user_daily_usd ?? caps.tenant_daily_usd ?? caps.global_daily_usd ?? null;
+}
+
+export function clientTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
 }

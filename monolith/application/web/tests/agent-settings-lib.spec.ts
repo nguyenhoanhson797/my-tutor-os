@@ -1,15 +1,26 @@
 import { describe, expect, it } from "vitest";
 
-import { ApiError } from "@/shared/api/errors";
+import { PlatformApiError } from "@/shared/api/platform";
 import {
   agentErrorMessage,
   agentErrorKind,
+  agentFieldErrors,
+  effectiveDailyUsdCaps,
   formatCount,
   formatUsd,
   providerModels,
   redactSecret,
   usageRatio,
 } from "@/lib/agent-settings";
+
+function failure(status: number, code: string, details: Record<string, unknown> = {}) {
+  return new PlatformApiError(status, {
+    code,
+    message: `server said ${code}`,
+    details,
+    request_id: "r1",
+  });
+}
 
 describe("agent settings helpers", () => {
   it("strips a secret and its long prefixes from display text", () => {
@@ -19,21 +30,41 @@ describe("agent settings helpers", () => {
     expect(redactSecret("short key ab", "ab")).toBe("short key ab");
   });
 
-  it("classifies API failures the screen has wording for", () => {
-    const status = (code: number) =>
-      new ApiError({
-        code: `http_${code}`,
-        message: "x",
-        retryable: false,
-        scope: "settings",
-        status: code,
-      });
-    expect(agentErrorKind(status(403))).toBe("forbidden");
-    expect(agentErrorKind(status(429))).toBe("rate_limited");
-    expect(agentErrorKind(status(422))).toBe("invalid");
-    expect(agentErrorKind(status(503))).toBe("unavailable");
+  it("classifies the platform error envelope the screen has wording for", () => {
+    expect(agentErrorKind(failure(403, "forbidden"))).toBe("forbidden");
+    expect(agentErrorKind(failure(404, "not_found"))).toBe("not_found");
+    expect(agentErrorKind(failure(429, "rate_limited"))).toBe("rate_limited");
+    expect(agentErrorKind(failure(422, "validation_error"))).toBe("invalid");
+    expect(
+      agentErrorKind(failure(503, "provider_unavailable", { reason: "disabled" })),
+    ).toBe("disabled");
+    expect(
+      agentErrorKind(failure(503, "provider_unavailable", { reason: "not_configured" })),
+    ).toBe("not_configured");
+    expect(agentErrorKind(failure(503, "provider_unavailable", { reason: "timeout" }))).toBe(
+      "unavailable",
+    );
     expect(agentErrorKind(new Error("plain"))).toBe("unknown");
-    expect(agentErrorMessage(status(403))).toContain("permission");
+    expect(agentErrorMessage(failure(403, "forbidden"))).toContain("permission");
+    expect(
+      agentErrorMessage(failure(503, "provider_unavailable", { reason: "disabled" })),
+    ).toContain("switched off");
+  });
+
+  it("passes field validation through and never echoes a value", () => {
+    const error = new PlatformApiError(422, {
+      code: "validation_error",
+      message: "Check the highlighted fields.",
+      details: { fields: { api_key: "invalid", base_url: "must be https" } },
+      request_id: "r2",
+    });
+    expect(agentFieldErrors(error)).toEqual({
+      api_key: "invalid",
+      base_url: "must be https",
+    });
+    expect(agentErrorMessage(new Error("bad key sk-secret-12345678"), "sk-secret-12345678")).toBe(
+      "bad key ••••",
+    );
   });
 
   it("formats usage without inventing a value for an absent cap", () => {
@@ -44,6 +75,9 @@ describe("agent settings helpers", () => {
     expect(usageRatio(20, 10)).toBe(1);
     expect(usageRatio(2, null)).toBeNull();
     expect(usageRatio(2, 0)).toBeNull();
+    expect(effectiveDailyUsdCaps({ user_daily_usd: 1, tenant_daily_usd: 5 })).toBe(1);
+    expect(effectiveDailyUsdCaps({ tenant_daily_usd: 5, global_daily_usd: 15 })).toBe(5);
+    expect(effectiveDailyUsdCaps({ global_daily_usd: 15 })).toBe(15);
   });
 
   it("suggests models only for a known provider", () => {

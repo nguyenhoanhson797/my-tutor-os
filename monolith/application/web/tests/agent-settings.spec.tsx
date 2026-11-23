@@ -2,12 +2,12 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import AgentSettingsSection from "@/features/settings/sections/AgentSettingsSection";
-import { ApiError } from "@/shared/api/errors";
+import { PlatformApiError } from "@/shared/api/platform";
 import type {
   AgentKeyStatus,
-  AgentLimits,
   AgentSettings,
   AgentSettingsApi,
+  AgentUsage,
 } from "@/lib/agent-settings";
 
 vi.mock("react-i18next", () => ({
@@ -22,37 +22,79 @@ vi.mock("react-i18next", () => ({
 
 function settings(overrides: Partial<AgentSettings> = {}): AgentSettings {
   return {
-    agent_enabled: false,
-    can_manage_limits: false,
+    configured: false,
     provider: "openai",
     model: "gpt-4.1-mini",
-    key: { configured: false, last4: null, provider: null, updated_at: null },
-    limits: { daily_usd: 5, daily_tokens: 100_000, monthly_usd: null },
-    usage_today: { date: "2026-11-23", usd: 1.25, tokens: 4200, turns: 7 },
+    base_url: null,
     key_source: "platform",
+    key_last4: null,
+    key_updated_at: null,
+    prices: null,
+    limits: {
+      global: { daily_usd: 15, monthly_usd: 200, source: "env" },
+      tenant: { daily_usd: 5, monthly_usd: null, source: "tenant" },
+      user: { daily_usd: 1, daily_tokens: 100_000, source: "default" },
+    },
+    allow_platform_key: true,
+    agent_enabled: false,
     ...overrides,
   };
 }
 
-function fakeApi(overrides: Partial<AgentSettingsApi> = {}): AgentSettingsApi {
+function usage(overrides: Partial<AgentUsage> = {}): AgentUsage {
   return {
-    load: vi.fn(async () => settings()),
-    saveSelection: vi.fn(async () => settings()),
-    saveKey: vi.fn(async (): Promise<AgentKeyStatus> => ({
-      configured: true,
-      last4: "9f3a",
-      provider: "openai",
-      updated_at: "2026-11-23T10:00:00Z",
-    })),
-    removeKey: vi.fn(async () => undefined),
-    testConnection: vi.fn(async () => ({ ok: true })),
-    saveLimits: vi.fn(async (limits: AgentLimits) => limits),
+    timezone: "Asia/Ho_Chi_Minh",
+    today: { usd: 1.25, tokens: 4200, turns: 7 },
+    month: { usd: 4.5, tokens: 121_000, turns: 42 },
+    caps: { user_daily_usd: 1, tenant_daily_usd: 5, global_daily_usd: 15 },
+    by_billing: { platform: 0.18, byok: 0.03 },
     ...overrides,
   };
 }
 
-function renderPage(api: AgentSettingsApi) {
-  return render(<AgentSettingsSection api={api} />);
+function fakeApi(overrides: Partial<AgentSettingsApi> = {}) {
+  const state = { settings: settings() };
+  const api: AgentSettingsApi = {
+    load: vi.fn(async () => state.settings),
+    saveSettings: vi.fn(async (input) => {
+      state.settings = settings({
+        ...state.settings,
+        provider: input.provider,
+        model: input.model,
+        limits: {
+          ...state.settings.limits,
+          ...(input.limits?.tenant ? { tenant: input.limits.tenant } : {}),
+          ...(input.limits?.user ? { user: input.limits.user } : {}),
+        },
+      });
+      return state.settings;
+    }),
+    saveKey: vi.fn(async (): Promise<AgentKeyStatus> => {
+      state.settings = settings({
+        ...state.settings,
+        configured: true,
+        key_source: "user",
+        key_last4: "9f3a",
+        key_updated_at: "2026-11-23T10:00:00Z",
+      });
+      return {
+        scope: "user",
+        provider: "openai",
+        last4: "9f3a",
+        updated_at: "2026-11-23T10:00:00Z",
+        configured: true,
+      };
+    }),
+    removeKey: vi.fn(async () => undefined),
+    testConnection: vi.fn(async () => ({ ok: true, latency_ms: 320 })),
+    loadUsage: vi.fn(async () => usage()),
+    ...overrides,
+  };
+  return { api, state };
+}
+
+function renderPage(api: AgentSettingsApi, admin = true) {
+  return render(<AgentSettingsSection api={api} admin={admin} />);
 }
 
 beforeEach(() => {
@@ -61,7 +103,7 @@ beforeEach(() => {
 
 describe("agent settings page", () => {
   it("shows the saved provider, model and today's usage, and says the agent is off", async () => {
-    renderPage(fakeApi());
+    renderPage(fakeApi().api);
 
     expect(await screen.findByLabelText("Provider")).toHaveValue("openai");
     expect(screen.getByLabelText("Model")).toHaveValue("gpt-4.1-mini");
@@ -69,10 +111,11 @@ describe("agent settings page", () => {
     expect(screen.getAllByText(/1[.,]25/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/4[.,]200/).length).toBeGreaterThan(0);
     expect(screen.getAllByText("7").length).toBeGreaterThan(0);
+    expect(screen.getByText("Paid by your key")).toBeInTheDocument();
   });
 
   it("saves a key, then removes it from the DOM down to the last four characters", async () => {
-    const api = fakeApi();
+    const { api } = fakeApi();
     renderPage(api);
     const secret = "sk-test-1234567890abcdef";
 
@@ -82,8 +125,10 @@ describe("agent settings page", () => {
 
     await waitFor(() => expect(api.saveKey).toHaveBeenCalledTimes(1));
     expect(api.saveKey).toHaveBeenCalledWith({
+      scope: "user",
       provider: "openai",
       model: "gpt-4.1-mini",
+      base_url: null,
       api_key: secret,
     });
 
@@ -95,10 +140,14 @@ describe("agent settings page", () => {
 
   it("redacts the typed key when the server rejects the save", async () => {
     const secret = "sk-live-abcdef1234567890";
-    const api = fakeApi({
-      saveKey: vi.fn(async () => {
-        throw new Error(`invalid api key: ${secret}`);
-      }),
+    const { api } = fakeApi();
+    (api.saveKey as unknown as ReturnType<typeof vi.fn>).mockImplementation(async () => {
+      throw new PlatformApiError(422, {
+        code: "validation_error",
+        message: `invalid api key: ${secret}`,
+        details: { fields: { api_key: "invalid" } },
+        request_id: "r1",
+      });
     });
     renderPage(api);
 
@@ -112,35 +161,37 @@ describe("agent settings page", () => {
     expect(screen.queryByText(new RegExp(secret))).toBeNull();
   });
 
-  it("keeps the limits form away from non-admins", async () => {
-    renderPage(fakeApi());
+  it("keeps the caps form and the model editor away from non-admins", async () => {
+    renderPage(fakeApi().api, false);
     await screen.findByLabelText("Provider");
     expect(screen.queryByText("Spend limits")).toBeNull();
     expect(screen.queryByRole("button", { name: "Save caps" })).toBeNull();
+    expect(screen.getByLabelText("Provider")).toBeDisabled();
+    expect(screen.getByLabelText("Model")).toHaveAttribute("readonly");
   });
 
-  it("lets an admin change the daily cap and discards the draft", async () => {
-    const api = fakeApi({
-      load: vi.fn(async () => settings({ can_manage_limits: true })),
-    });
+  it("lets an admin change the workspace daily cap", async () => {
+    const { api } = fakeApi();
     renderPage(api);
 
     const field = await screen.findByLabelText("Daily spend (USD)");
     fireEvent.change(field, { target: { value: "7.5" } });
     fireEvent.click(screen.getByRole("button", { name: "Save caps" }));
 
-    await waitFor(() => expect(api.saveLimits).toHaveBeenCalledTimes(1));
-    expect(api.saveLimits).toHaveBeenCalledWith({
-      daily_usd: 7.5,
-      daily_tokens: 100_000,
-      monthly_usd: null,
+    await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(1));
+    expect(api.saveSettings).toHaveBeenCalledWith({
+      provider: "openai",
+      model: "gpt-4.1-mini",
+      base_url: null,
+      limits: {
+        tenant: { daily_usd: 7.5, monthly_usd: null },
+        user: { daily_usd: 1, daily_tokens: 100_000 },
+      },
     });
   });
 
   it("refuses a zero cap and says where the platform default comes from", async () => {
-    const api = fakeApi({
-      load: vi.fn(async () => settings({ can_manage_limits: true })),
-    });
+    const { api } = fakeApi();
     renderPage(api);
 
     const field = await screen.findByLabelText("Daily spend (USD)");
@@ -150,28 +201,25 @@ describe("agent settings page", () => {
     expect(
       await screen.findByText("Enter a number greater than zero, or leave it empty to inherit."),
     ).toBeInTheDocument();
-    expect(api.saveLimits).not.toHaveBeenCalled();
+    expect(api.saveSettings).not.toHaveBeenCalled();
   });
 
   it("turns a rate-limited connection test into a plain wait message", async () => {
-    const api = fakeApi({
+    const { api } = fakeApi({
       load: vi.fn(async () =>
         settings({
-          key: {
-            configured: true,
-            last4: "9f3a",
-            provider: "openai",
-            updated_at: "2026-11-23T10:00:00Z",
-          },
+          configured: true,
+          key_source: "user",
+          key_last4: "9f3a",
+          key_updated_at: "2026-11-23T10:00:00Z",
         }),
       ),
       testConnection: vi.fn(async () => {
-        throw new ApiError({
-          code: "http_429",
-          message: "rate limited",
-          retryable: true,
-          scope: "settings",
-          status: 429,
+        throw new PlatformApiError(429, {
+          code: "rate_limited",
+          message: "slow down",
+          details: { retry_after_seconds: 45 },
+          request_id: "r2",
         });
       }),
     });
@@ -185,16 +233,14 @@ describe("agent settings page", () => {
     ).toBeInTheDocument();
   });
 
-  it("asks before removing a saved key", async () => {
-    const api = fakeApi({
+  it("asks before removing a saved personal key", async () => {
+    const { api } = fakeApi({
       load: vi.fn(async () =>
         settings({
-          key: {
-            configured: true,
-            last4: "9f3a",
-            provider: "openai",
-            updated_at: "2026-11-23T10:00:00Z",
-          },
+          configured: true,
+          key_source: "user",
+          key_last4: "9f3a",
+          key_updated_at: "2026-11-23T10:00:00Z",
         }),
       ),
     });
@@ -204,21 +250,44 @@ describe("agent settings page", () => {
     const dialog = await screen.findByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Remove key" }));
 
-    await waitFor(() => expect(api.removeKey).toHaveBeenCalledWith("openai"));
+    await waitFor(() => expect(api.removeKey).toHaveBeenCalledWith("user"));
+  });
+
+  it("shows a workspace key as managed, with an override path", async () => {
+    const { api } = fakeApi({
+      load: vi.fn(async () =>
+        settings({
+          configured: true,
+          key_source: "workspace",
+          key_last4: "b3f9",
+          key_updated_at: "2026-11-23T10:00:00Z",
+        }),
+      ),
+    });
+    renderPage(api);
+
+    expect(
+      await screen.findByText(
+        "A workspace key is answering right now. Saving your own replaces it for your turns.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/Paste your OpenAI key/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove key" })).toBeNull();
   });
 
   it("offers a retry when the page cannot load", async () => {
     const load = vi
       .fn<AgentSettingsApi["load"]>()
-      .mockRejectedValueOnce(new ApiError({
-        code: "http_500",
-        message: "boom",
-        retryable: true,
-        scope: "settings",
-        status: 500,
-      }))
+      .mockRejectedValueOnce(
+        new PlatformApiError(503, {
+          code: "service_unavailable",
+          message: "boom",
+          details: {},
+          request_id: "r3",
+        }),
+      )
       .mockResolvedValueOnce(settings());
-    renderPage(fakeApi({ load }));
+    renderPage(fakeApi({ load }).api);
 
     expect(await screen.findByText("Could not load the agent settings")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));

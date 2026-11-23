@@ -7,22 +7,34 @@ import { Button, Field, InlineAlert } from "@/shared/ui";
 import { inputClass } from "@/features/settings/components/shared";
 import {
   agentErrorMessage,
-  type AgentLimits,
+  formatCount,
+  formatUsd,
+  type AgentSettings,
   type AgentSettingsApi,
 } from "@/lib/agent-settings";
 
-type Draft = { daily_usd: string; daily_tokens: string; monthly_usd: string };
+type Draft = {
+  tenant_daily_usd: string;
+  tenant_monthly_usd: string;
+  user_daily_usd: string;
+  user_daily_tokens: string;
+};
 
-function toDraft(limits: AgentLimits): Draft {
+function value(value: number | null | undefined): string {
+  return value == null ? "" : String(value);
+}
+
+function toDraft(settings: AgentSettings): Draft {
   return {
-    daily_usd: limits.daily_usd == null ? "" : String(limits.daily_usd),
-    daily_tokens: limits.daily_tokens == null ? "" : String(limits.daily_tokens),
-    monthly_usd: limits.monthly_usd == null ? "" : String(limits.monthly_usd),
+    tenant_daily_usd: value(settings.limits.tenant?.daily_usd),
+    tenant_monthly_usd: value(settings.limits.tenant?.monthly_usd),
+    user_daily_usd: value(settings.limits.user?.daily_usd),
+    user_daily_tokens: value(settings.limits.user?.daily_tokens),
   };
 }
 
-function parseField(value: string, integer: boolean): number | null | "invalid" {
-  const trimmed = value.trim();
+function parseField(raw: string, integer: boolean): number | null | "invalid" {
+  const trimmed = raw.trim();
   if (!trimmed) return null;
   const normalized = integer
     ? trimmed.replace(/[\s,_]/g, "")
@@ -34,35 +46,42 @@ function parseField(value: string, integer: boolean): number | null | "invalid" 
 }
 
 /**
- * Spend caps for this tenant. Admin-only: the page hides the card entirely for
- * everybody else, and the API rejects the write regardless.
+ * Spend caps, split by the layer the operator actually owns: workspace caps
+ * (tenant) and member caps (user). The global layer is display-only here; only
+ * a platform admin can move it.
  */
 export function AgentLimitsCard({
   api,
-  limits,
+  settings,
   onSaved,
 }: {
   api: AgentSettingsApi;
-  limits: AgentLimits;
-  onSaved: (limits: AgentLimits) => void;
+  settings: AgentSettings;
+  onSaved: (settings: AgentSettings) => void;
 }) {
   const { t } = useTranslation();
-  const [draft, setDraft] = useState<Draft>(() => toDraft(limits));
+  const [draft, setDraft] = useState<Draft>(() => toDraft(settings));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
 
   const parsed = {
-    daily_usd: parseField(draft.daily_usd, false),
-    daily_tokens: parseField(draft.daily_tokens, true),
-    monthly_usd: parseField(draft.monthly_usd, false),
+    tenant_daily_usd: parseField(draft.tenant_daily_usd, false),
+    tenant_monthly_usd: parseField(draft.tenant_monthly_usd, false),
+    user_daily_usd: parseField(draft.user_daily_usd, false),
+    user_daily_tokens: parseField(draft.user_daily_tokens, true),
   };
-  const invalid = Object.values(parsed).some((value) => value === "invalid");
-  const dirty = Object.entries(parsed).some(([field, value]) => {
-    const current = limits[field as keyof AgentLimits];
-    const next = value === "invalid" ? undefined : value;
-    return current !== next;
+  const invalid = Object.values(parsed).some((entry) => entry === "invalid");
+  const current = {
+    tenant_daily_usd: settings.limits.tenant?.daily_usd ?? null,
+    tenant_monthly_usd: settings.limits.tenant?.monthly_usd ?? null,
+    user_daily_usd: settings.limits.user?.daily_usd ?? null,
+    user_daily_tokens: settings.limits.user?.daily_tokens ?? null,
+  };
+  const dirty = (Object.keys(parsed) as (keyof Draft)[]).some((field) => {
+    const next = parsed[field];
+    return (next === "invalid" ? undefined : next) !== current[field];
   });
 
   async function save() {
@@ -70,17 +89,32 @@ export function AgentLimitsCard({
       setTouched(true);
       return;
     }
+    if (!settings.provider) {
+      setError(t("Choose a provider before saving caps."));
+      return;
+    }
     setSaving(true);
     setError(null);
     setNote(null);
     try {
-      const saved = await api.saveLimits({
-        daily_usd: parsed.daily_usd === "invalid" ? null : parsed.daily_usd,
-        daily_tokens: parsed.daily_tokens === "invalid" ? null : parsed.daily_tokens,
-        monthly_usd: parsed.monthly_usd === "invalid" ? null : parsed.monthly_usd,
+      const next = await api.saveSettings({
+        provider: settings.provider,
+        model: settings.model,
+        base_url: settings.base_url,
+        limits: {
+          tenant: {
+            daily_usd: parsed.tenant_daily_usd === "invalid" ? null : parsed.tenant_daily_usd,
+            monthly_usd: parsed.tenant_monthly_usd === "invalid" ? null : parsed.tenant_monthly_usd,
+          },
+          user: {
+            daily_usd: parsed.user_daily_usd === "invalid" ? null : parsed.user_daily_usd,
+            daily_tokens:
+              parsed.user_daily_tokens === "invalid" ? null : parsed.user_daily_tokens,
+          },
+        },
       });
-      onSaved(saved);
-      setDraft(toDraft(saved));
+      onSaved(next);
+      setDraft(toDraft(next));
       setTouched(false);
       setNote(t("Caps saved. Usage already counted is not reset."));
     } catch (failure) {
@@ -90,78 +124,124 @@ export function AgentLimitsCard({
     }
   }
 
-  const fieldError = (value: number | null | "invalid") =>
-    touched && value === "invalid"
+  const fieldError = (entry: number | null | "invalid") =>
+    touched && entry === "invalid"
       ? t("Enter a number greater than zero, or leave it empty to inherit.")
       : undefined;
 
+  const global = settings.limits.global;
+
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-6">
       <p className="text-size-compact leading-relaxed text-muted-foreground">
         {t(
-          "Caps apply to this tenant. Leave a field empty to inherit the platform value; a cap of zero is not allowed.",
+          "Leave a field empty to inherit the layer above; a cap of zero is not allowed. Saving a cap never resets usage or re-opens a refused turn.",
         )}
       </p>
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Field
-          label={t("Daily spend (USD)")}
-          error={fieldError(parsed.daily_usd)}
-          hint={t("Resets at midnight, local time.")}
-        >
-          <input
-            id="agent-limit-daily-usd"
-            className={inputClass}
-            inputMode="decimal"
-            value={draft.daily_usd}
-            onChange={(event) =>
-              setDraft((current) => ({ ...current, daily_usd: event.target.value }))
-            }
-            placeholder={t("Inherit")}
-            disabled={saving}
-          />
-        </Field>
-        <Field
-          label={t("Daily tokens")}
-          error={fieldError(parsed.daily_tokens)}
-          hint={t("A hard stop even when no USD price is known.")}
-        >
-          <input
-            id="agent-limit-daily-tokens"
-            className={inputClass}
-            inputMode="numeric"
-            value={draft.daily_tokens}
-            onChange={(event) =>
-              setDraft((current) => ({ ...current, daily_tokens: event.target.value }))
-            }
-            placeholder={t("Inherit")}
-            disabled={saving}
-          />
-        </Field>
-        <Field
-          label={t("Monthly spend (USD)")}
-          error={fieldError(parsed.monthly_usd)}
-          hint={t("Calendar month, local time.")}
-        >
-          <input
-            id="agent-limit-monthly-usd"
-            className={inputClass}
-            inputMode="decimal"
-            value={draft.monthly_usd}
-            onChange={(event) =>
-              setDraft((current) => ({ ...current, monthly_usd: event.target.value }))
-            }
-            placeholder={t("Inherit")}
-            disabled={saving}
-          />
-        </Field>
+
+      <fieldset className="grid gap-4">
+        <legend className="text-size-sm font-label text-foreground">
+          {t("Workspace limits")}
+        </legend>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label={t("Daily spend (USD)")}
+            error={fieldError(parsed.tenant_daily_usd)}
+            hint={t("Resets at midnight, UTC.")}
+          >
+            <input
+              id="agent-tenant-daily-usd"
+              className={inputClass}
+              inputMode="decimal"
+              value={draft.tenant_daily_usd}
+              onChange={(event) =>
+                setDraft((current) => ({ ...current, tenant_daily_usd: event.target.value }))
+              }
+              placeholder={t("Inherit")}
+              disabled={saving}
+            />
+          </Field>
+          <Field
+            label={t("Monthly spend (USD)")}
+            error={fieldError(parsed.tenant_monthly_usd)}
+            hint={t("Calendar month, UTC.")}
+          >
+            <input
+              id="agent-tenant-monthly-usd"
+              className={inputClass}
+              inputMode="decimal"
+              value={draft.tenant_monthly_usd}
+              onChange={(event) =>
+                setDraft((current) => ({ ...current, tenant_monthly_usd: event.target.value }))
+              }
+              placeholder={t("Inherit")}
+              disabled={saving}
+            />
+          </Field>
+        </div>
+      </fieldset>
+
+      <fieldset className="grid gap-4">
+        <legend className="text-size-sm font-label text-foreground">
+          {t("Member limits")}
+        </legend>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label={t("Daily spend per member (USD)")}
+            error={fieldError(parsed.user_daily_usd)}
+            hint={t("Applies to each member, including you.")}
+          >
+            <input
+              id="agent-user-daily-usd"
+              className={inputClass}
+              inputMode="decimal"
+              value={draft.user_daily_usd}
+              onChange={(event) =>
+                setDraft((current) => ({ ...current, user_daily_usd: event.target.value }))
+              }
+              placeholder={t("Inherit")}
+              disabled={saving}
+            />
+          </Field>
+          <Field
+            label={t("Daily tokens per member")}
+            error={fieldError(parsed.user_daily_tokens)}
+            hint={t("A hard stop even when no USD price is known.")}
+          >
+            <input
+              id="agent-user-daily-tokens"
+              className={inputClass}
+              inputMode="numeric"
+              value={draft.user_daily_tokens}
+              onChange={(event) =>
+                setDraft((current) => ({ ...current, user_daily_tokens: event.target.value }))
+              }
+              placeholder={t("Inherit")}
+              disabled={saving}
+            />
+          </Field>
+        </div>
+      </fieldset>
+
+      <div className="rounded-card border border-border/60 bg-card px-4 py-3">
+        <p className="text-size-micro font-label uppercase tracking-[0.14em] text-muted-foreground">
+          {t("Platform ceiling (read-only)")}
+        </p>
+        <p className="mt-1 text-size-compact text-foreground">
+          {global?.daily_usd != null
+            ? t("{{usd}} per day", { usd: formatUsd(global.daily_usd) })
+            : t("No daily ceiling")}
+          {global?.monthly_usd != null
+            ? ` · ${t("{{usd}} per month", { usd: formatUsd(global.monthly_usd) })}`
+            : ""}
+          {global?.daily_tokens != null
+            ? ` · ${t("{{tokens}} tokens per day", { tokens: formatCount(global.daily_tokens) })}`
+            : ""}
+        </p>
       </div>
+
       <div className="flex flex-wrap items-center gap-3">
-        <Button
-          size="sm"
-          onClick={() => void save()}
-          disabled={saving || !dirty}
-          loading={saving}
-        >
+        <Button size="sm" onClick={() => void save()} disabled={saving || !dirty} loading={saving}>
           {t("Save caps")}
         </Button>
         {dirty && !saving ? (
@@ -169,7 +249,7 @@ export function AgentLimitsCard({
             variant="ghost"
             size="sm"
             onClick={() => {
-              setDraft(toDraft(limits));
+              setDraft(toDraft(settings));
               setTouched(false);
               setError(null);
             }}

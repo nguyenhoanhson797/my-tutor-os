@@ -5,20 +5,14 @@ import { useTranslation } from "react-i18next";
 
 import { ProgressBar, StatTile } from "@/shared/ui";
 import {
+  effectiveDailyUsdCaps,
   formatCount,
   formatUsd,
   usageRatio,
-  type AgentLimits,
-  type AgentUsageToday,
+  type AgentUsage,
 } from "@/lib/agent-settings";
 
-export function AgentUsageCard({
-  usage,
-  limits,
-}: {
-  usage: AgentUsageToday | null;
-  limits: AgentLimits;
-}) {
+export function AgentUsageCard({ usage }: { usage: AgentUsage | null }) {
   const { t } = useTranslation();
   if (!usage) {
     return (
@@ -27,61 +21,65 @@ export function AgentUsageCard({
       </p>
     );
   }
-  const usdRatio = usageRatio(usage.usd, limits.daily_usd);
-  const tokenRatio = usageRatio(usage.tokens, limits.daily_tokens);
+  const cap = effectiveDailyUsdCaps(usage.caps);
+  const ratio = usageRatio(usage.today.usd, cap);
   return (
     <div className="grid gap-4">
       <div className="grid gap-3 sm:grid-cols-3">
         <StatTile
           icon={<Banknote aria-hidden className="h-4 w-4" />}
-          value={formatUsd(usage.usd)}
+          value={formatUsd(usage.today.usd)}
           label={t("Spend today")}
         />
         <StatTile
           icon={<Coins aria-hidden className="h-4 w-4" />}
           iconTone="violet"
-          value={formatCount(usage.tokens)}
+          value={formatCount(usage.today.tokens)}
           label={t("Tokens today")}
         />
         <StatTile
           icon={<MessagesSquare aria-hidden className="h-4 w-4" />}
           iconTone="teal"
-          value={formatCount(usage.turns)}
+          value={formatCount(usage.today.turns)}
           label={t("Turns today")}
         />
       </div>
-      {usdRatio != null ? (
+      {ratio != null ? (
         <div className="grid gap-1.5">
           <div className="flex items-center justify-between text-size-micro text-muted-foreground">
             <span>{t("Daily spend cap")}</span>
             <span className="tabular-nums">
-              {formatUsd(usage.usd)} / {formatUsd(limits.daily_usd)}
+              {formatUsd(usage.today.usd)} / {formatUsd(cap)}
             </span>
           </div>
           <ProgressBar
-            value={Math.round(usdRatio * 100)}
-            tone={usdRatio >= 0.9 ? "warning" : "primary"}
+            value={Math.round(ratio * 100)}
+            tone={ratio >= 0.9 ? "warning" : "primary"}
             label={t("Daily spend used")}
           />
         </div>
       ) : null}
-      {tokenRatio != null ? (
-        <div className="grid gap-1.5">
-          <div className="flex items-center justify-between text-size-micro text-muted-foreground">
-            <span>{t("Daily token cap")}</span>
-            <span className="tabular-nums">
-              {formatCount(usage.tokens)} / {formatCount(limits.daily_tokens)}
-            </span>
-          </div>
-          <ProgressBar
-            value={Math.round(tokenRatio * 100)}
-            tone={tokenRatio >= 0.9 ? "warning" : "violet"}
-            label={t("Daily tokens used")}
-          />
+      <dl className="grid gap-2 text-size-compact sm:grid-cols-3">
+        <div>
+          <dt className="text-size-micro text-muted-foreground">{t("This month")}</dt>
+          <dd className="font-label text-foreground">
+            {formatUsd(usage.month.usd)} · {formatCount(usage.month.tokens)} {t("tokens")}
+          </dd>
         </div>
-      ) : null}
+        <div>
+          <dt className="text-size-micro text-muted-foreground">{t("Paid by your key")}</dt>
+          <dd className="font-label text-foreground">{formatUsd(usage.by_billing.byok)}</dd>
+        </div>
+        <div>
+          <dt className="text-size-micro text-muted-foreground">{t("Paid by the platform")}</dt>
+          <dd className="font-label text-foreground">{formatUsd(usage.by_billing.platform)}</dd>
+        </div>
+      </dl>
       <p className="text-size-micro text-muted-foreground">
-        {t("Counted for {{date}}. Reset happens at midnight, local time.", { date: usage.date })}
+        {t(
+          "Caps are counted in UTC; today's window is labelled in {{timezone}} for reading only.",
+          { timezone: usage.timezone },
+        )}
       </p>
     </div>
   );
