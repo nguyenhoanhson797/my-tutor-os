@@ -110,6 +110,9 @@ client IP the rate limiter uses).
 
 ## 3. Ordered sequence (free-tier test)
 
+Owner-only click list, in this order, with the variable each value feeds:
+`docs/operations/FREE_TIER_GO_LIVE_CLICKS.md`.
+
 | When | Who | Step |
 | --- | --- | --- |
 | D-5 | owner | items 1–3, 5–7, 13; decide 4, 8, 10, 14 |
