@@ -7,6 +7,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    Numeric,
     PrimaryKeyConstraint,
     String,
     UniqueConstraint,
@@ -100,4 +101,55 @@ class DraftProposal(Base):
     status: Mapped[str] = mapped_column(String(20), default="pending")
     accepted_op_indexes: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AgentModelSettings(Base):
+    """One provider/model/key choice per scope: a member's own row or the tenant's row.
+
+    A member's row (``scope='user'``) wins over the tenant's (``scope='workspace'``), which wins
+    over the environment. ``key_ciphertext`` is sealed by ``keyvault`` and is never read on a
+    settings GET: only ``last4`` leaves the server. Uniqueness is enforced by partial indexes in
+    migration 0024 (one user row per user, one workspace row per tenant).
+    """
+
+    __tablename__ = "platform_agent_model_settings"
+    __table_args__ = (
+        CheckConstraint("scope IN ('user', 'workspace')", name="ck_agent_model_settings_scope"),
+        CheckConstraint(
+            "(scope = 'user' AND user_id IS NOT NULL) OR (scope = 'workspace' AND user_id IS NULL)",
+            name="ck_agent_model_settings_owner",
+        ),
+        Index("ix_agent_model_settings_tenant_user", "tenant_id", "user_id", "scope"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(ForeignKey("platform_tenants.id"))
+    user_id: Mapped[UUID | None] = mapped_column(ForeignKey("platform_users.id"), nullable=True)
+    scope: Mapped[str] = mapped_column(String(10))
+    provider: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    model: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    base_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    key_ciphertext: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    key_last4: Mapped[str | None] = mapped_column(String(4), nullable=True)
+    key_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_by: Mapped[UUID | None] = mapped_column(nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AgentModelPrice(Base):
+    """USD per million tokens for one provider/model pair, edited by a platform admin."""
+
+    __tablename__ = "platform_agent_model_prices"
+    __table_args__ = (
+        PrimaryKeyConstraint("provider", "model", name="pk_agent_model_prices"),
+        CheckConstraint(
+            "in_per_mtok >= 0 AND out_per_mtok >= 0", name="ck_agent_model_prices_non_negative"
+        ),
+    )
+    provider: Mapped[str] = mapped_column(String(40))
+    model: Mapped[str] = mapped_column(String(200))
+    in_per_mtok: Mapped[float] = mapped_column(Numeric(12, 6))
+    out_per_mtok: Mapped[float] = mapped_column(Numeric(12, 6))
+    updated_by: Mapped[UUID | None] = mapped_column(nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
