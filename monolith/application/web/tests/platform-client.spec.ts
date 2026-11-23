@@ -19,6 +19,16 @@ describe("product client security", () => {
     await expect(platformFetch("https://evil.example")).rejects.toThrow();
     expect(fetcher).not.toHaveBeenCalled();
   });
+  it("keeps encoded slashes and dots in a query, but never in the path", async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetcher);
+    const query = new URLSearchParams({ tz: "Asia/Ho_Chi_Minh" });
+    await platformFetch(`/agent/usage?${query}`);
+    expect(fetcher.mock.calls[0][0]).toBe("/api/v1/agent/usage?tz=Asia%2FHo_Chi_Minh");
+    await expect(platformFetch("/agent/usage?tz=a#b")).rejects.toThrow();
+    await expect(platformFetch("/agent/..%2fusage")).rejects.toThrow();
+    await expect(platformFetch("/agent/../usage")).rejects.toThrow();
+  });
   it("does not expose instructor blocks or nested answer keys in preview", () => {
     const result = projectLearnerBlocks([
       { id: "a", type: "quiz.true_false", schemaVersion: 1, data: { prompt: "HTTP?", answer: { value: true }, explanation: "Secret" } },
