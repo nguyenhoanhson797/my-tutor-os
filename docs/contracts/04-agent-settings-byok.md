@@ -1,0 +1,118 @@
+# Agent settings, BYOK and limits — HTTP contract (v1, proposed)
+
+Contract between the agent backend (`monolith/application`, branch base `local-trunk`) and the
+settings screen owned by `tutor-ui`. Written before implementation so the screen can be built
+against fixed shapes. Numbers marked **assumption** are for the owner to confirm.
+
+Rules that hold for every endpoint here:
+
+- Problem Details bodies as in `docs/contracts/01-be-foundation.md` §3.1 (`code`, `request_id`,
+  422 `errors`, 429 `retry_after_seconds`).
+- `Cache-Control: no-store` on every response in this document.
+- A key is **write-only**. No response, log line, trace, error detail or `repr()` may contain it.
+  The only key-derived value ever returned is `last4`.
+- Request bodies are `extra="forbid"`.
+
+## 1. Scope and permissions
+
+| Actor | May read | May write |
+|---|---|---|
+| Any verified member | own resolved settings, usage, own key metadata | own BYOK key (save, test, rotate, delete) |
+| Workspace admin | tenant settings, tenant usage, tenant key metadata, audit | tenant provider/model/limits, tenant key, platform-key allow flag |
+| Platform admin | everything | platform defaults, global ceilings, price table, `allow_platform_key` |
+
+Tenant isolation: a caller may only address the tenant of their active membership. A non-member
+gets `404 not_found`, never `403`, so tenant ids are not probeable.
+
+## 2. Resolution order (server side, per request)
+
+1. **user key** for the requested provider,
+2. **workspace key**,
+3. **platform key**, only when `allow_platform_key` is true for that workspace,
+4. otherwise `503 provider_unavailable`, `details.reason = "not_configured"`.
+
+The chosen source is reported as `key_source`: `"user" | "workspace" | "platform" | "none"`.
+Provider, model, base URL and price resolve top-down with the same precedence, then fall back to
+the environment defaults (`PLATFORM_LLM_*`).
+
+Spend rules: platform-key usage counts against the per-user, per-tenant, global daily and global
+monthly ceilings. BYOK usage is metered (`usage` rows carry `billing = "byok"`) but is exempt from
+the USD ceilings; token limits still apply to every source.
+
+## 3. Endpoints
+
+### `GET /api/v1/agent/settings`
+Returns the resolved configuration for the caller. Never a key.
+
+```json
+{
+  "provider": "openai",
+  "model": "gpt-4o-mini",
+  "base_url": null,
+  "key_source": "workspace",
+  "key_last4": "b3f9",
+  "prices": {"in_per_mtok": 0.15, "out_per_mtok": 0.60, "source": "table"},
+  "limits": {
+    "global": {"daily_usd": 15.0, "monthly_usd": 200.0, "source": "env"},
+    "tenant": {"daily_usd": 10.0, "monthly_usd": 120.0, "source": "tenant"},
+    "user":   {"daily_usd": 1.0,  "daily_tokens": 400000, "source": "default"}
+  },
+  "allow_platform_key": false,
+  "agent_enabled": false
+}
+```
+
+`prices.source` is `"table"` for a configured entry, `"fallback"` when the documented fallback is
+in use (the response must then carry a warning in `messages`). `agent_enabled` mirrors
+`PLATFORM_AGENT_ENABLED`; while it is false every write below returns `503 provider_unavailable`
+with `details.reason = "disabled"` **except** key delete, which always works.
+
+### `PUT /api/v1/agent/settings`
+Admin only. Body: `provider`, `model`, optional `base_url`, optional `limits` (`tenant`
+layer; platform layer requires platform admin). Validates `base_url` is `https://` with no
+credentials, query or fragment — the existing `_require_https` rule. Returns the new
+`GET` body. `422 validation_error` with field-level `errors` otherwise.
+
+### `PUT /api/v1/agent/settings/key`
+Save or rotate the caller's key (a workspace admin's call affects the workspace scope).
+
+```json
+{"scope": "user", "provider": "openai", "api_key": "sk-..."}
+```
+
+- `scope` is `"user"` (default) or `"workspace"` (admin only).
+- Encrypted with AES-256-GCM before insert; the data key comes from the server secret
+  (`PLATFORM_AGENT_KEY_ENCRYPTION_KEY`, base64 32 bytes), never from git.
+- The response is metadata only: `{"provider","scope","last4","updated_at"}`.
+- An empty `api_key` is `422`; the same key re-saved is idempotent (no audit row).
+
+### `DELETE /api/v1/agent/settings/key?scope=user`
+Deletes the stored key for that scope. `204`. Works even while the agent is disabled.
+Audit entry `key_deleted`.
+
+### `POST /api/v1/agent/settings/test`
+One cheap call with the resolved credential: `{"ok": true, "latency_ms": 320}` or
+`{"ok": false, "code": "provider_unavailable", "reason": "invalid_key"|"model_not_found"|"timeout"}`.
+Never echoes provider error bodies (they can contain the key). Rate limited per user.
+
+### `GET /api/v1/agent/usage`
+`{"today": {"usd": 0.21, "tokens": 18400}, "month": {...}, "caps": {...}, "by_billing": {"platform": 0.18, "byok": 0.03}}`.
+
+## 4. Storage
+
+New table `platform_agent_model_settings` (`tenant_id`, `user_id` nullable, `scope`,
+`provider`, `model`, `base_url`, `key_ciphertext`, `key_last4`, `key_updated_at`, `updated_by`,
+timestamps) and `platform_agent_model_prices` (`provider`, `model`, `in_per_mtok`,
+`out_per_mtok`, `updated_by`, timestamps). One migration, no data backfill. Unique keys:
+`(tenant_id, user_id, scope)`, `(provider, model)`.
+
+Audit rows go to the existing audit/event trail with `action` = `settings_saved`,
+`key_saved`, `key_rotated`, `key_deleted`, `limits_changed`; the payload records scope, provider,
+`last4` and changed field names — never a value.
+
+## 5. Open questions for the owner
+
+1. Are global ceilings editable from the screen, or env-only plus a read-only display?
+2. Does a workspace admin's key override a user's own key, or stay below it?
+3. Is `allow_platform_key` per workspace (as written) or a single platform-wide switch?
+4. Retention: keep an audit row forever, or 12 months?
