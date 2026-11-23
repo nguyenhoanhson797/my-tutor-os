@@ -7578,5 +7578,6 @@
   "Daily spend against the target": "Daily spend against the target",
   "Spend caps for this workspace, counted in UTC. Saved here; the caps that apply today come from the deployment configuration.": "Spend caps for this workspace, counted in UTC. Saved here; the caps that apply today come from the deployment configuration.",
   "Leave a field empty to inherit the layer above; a cap of zero is not allowed. These values are saved but not applied to turns yet; today's caps come from the deployment configuration.": "Leave a field empty to inherit the layer above; a cap of zero is not allowed. These values are saved but not applied to turns yet; today's caps come from the deployment configuration.",
-  "Per-member caps come from the deployment configuration and cannot be changed here.": "Per-member caps come from the deployment configuration and cannot be changed here."
+  "Per-member caps come from the deployment configuration and cannot be changed here.": "Per-member caps come from the deployment configuration and cannot be changed here.",
+  "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it."
 }

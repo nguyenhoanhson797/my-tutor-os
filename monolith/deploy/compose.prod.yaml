@@ -110,7 +110,9 @@ services:
       - "1"
     environment: &app-environment
       PLATFORM_ENVIRONMENT: production
-      PLATFORM_PROFILE: ${PLATFORM_PROFILE:-local}
+      # No silent default: `local` disables the TLS, email and Turnstile checks, so a stack
+      # that forgot the profile must not boot looking healthy. deploy/.env sets `free`.
+      PLATFORM_PROFILE: ${PLATFORM_PROFILE:?Set PLATFORM_PROFILE in deploy/.env (free for production)}
       PLATFORM_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:?Set POSTGRES_USER}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB}
       PLATFORM_FRONTEND_ORIGINS: https://${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/.env}
       PLATFORM_INSECURE_LOOPBACK_COOKIES: "false"
@@ -121,6 +123,10 @@ services:
       PLATFORM_S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
       PLATFORM_S3_BUCKET: ${PLATFORM_S3_BUCKET:-tutor-private}
       PLATFORM_S3_REGION: ${PLATFORM_S3_REGION:-us-east-1}
+      # Per-account upload ceiling (bytes) and uploads/minute. The API enforces both;
+      # Caddy caps each request body at 32 MB.
+      PLATFORM_MAX_USER_ASSET_BYTES: ${PLATFORM_MAX_USER_ASSET_BYTES:-209715200}
+      PLATFORM_UPLOADS_PER_MINUTE: ${PLATFORM_UPLOADS_PER_MINUTE:-20}
       PLATFORM_SMTP_HOST: ${PLATFORM_SMTP_HOST-}
       PLATFORM_SMTP_PORT: ${PLATFORM_SMTP_PORT:-587}
       PLATFORM_SMTP_USERNAME: ${PLATFORM_SMTP_USERNAME-}
@@ -161,6 +167,11 @@ services:
       # Defaults, not blanks: an empty value would fail the float() parse in the application.
       PLATFORM_AGENT_DAILY_USD: ${PLATFORM_AGENT_DAILY_USD:-1.00}
       PLATFORM_AGENT_DAILY_TOKENS: ${PLATFORM_AGENT_DAILY_TOKENS:-400000}
+      # Product-wide USD ceilings: rolling 24 hours and the current UTC calendar month.
+      PLATFORM_AGENT_GLOBAL_DAILY_USD: ${PLATFORM_AGENT_GLOBAL_DAILY_USD:-15.00}
+      PLATFORM_AGENT_GLOBAL_MONTHLY_USD: ${PLATFORM_AGENT_GLOBAL_MONTHLY_USD:-200.00}
+      # BYOK provider keys are sealed with this key-encryption key; empty means a write is refused.
+      PLATFORM_AGENT_KEY_ENCRYPTION_KEY: ${PLATFORM_AGENT_KEY_ENCRYPTION_KEY-}
     volumes:
       - deeptutor_state:/var/lib/tutor/home
       - deletion_ledger:/var/lib/tutor/ledger
@@ -278,8 +289,11 @@ services:
 
   clamav:
     <<: [*restart, *security]
-    # Official patch release and immutable manifest digest (same as runtime).
-    image: clamav/clamav:1.4.3@sha256:75fb5fd95fcbe1d7e6d240c369c1572b686ee2c95949d1042b5148de8eddebb4
+    # Official patch release, immutable manifest digest. The "-debian" line is the
+    # multi-arch build (linux/amd64, linux/arm64, linux/ppc64le); the plain 1.4.x
+    # tag is amd64-only and cannot start on an ARM host (Oracle Ampere A1).
+    # Do not switch back to 1.4.3 without checking `docker manifest inspect`.
+    image: clamav/clamav:1.4-debian@sha256:cac3829563613e6eb21962bc2e6ef999492d4c20c01f17d0b5bec2f4b7ce0320
     logging: *logging
     environment:
       CLAMAV_NO_MILTERD: "true"

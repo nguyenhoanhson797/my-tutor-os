@@ -1,0 +1,98 @@
+"""Upgrade and downgrade of the BYOK migrations against real PostgreSQL.
+
+The HTTP tests create their tables from the models, which proves the schema the code expects but
+not the migration that a deployment runs. This applies the real scripts in order, checks the
+shape they produce, applies 0025 twice (every step is guarded), and then reverses both - so
+"downgrade drops the key tables" is executed, not just described.
+"""
+
+from importlib import import_module
+
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
+import sqlalchemy as sa
+
+SETTINGS = "platform_agent_model_settings"
+PRICES = "platform_agent_model_prices"
+POLICY = "platform_agent_policy_settings"
+AUDIT = "platform_agent_settings_audit"
+
+
+def _upgrade(connection, version):
+    module = import_module(f"platform_migrations.versions.{version}")
+    with Operations.context(MigrationContext.configure(connection)):
+        module.upgrade()
+        # A second run must be harmless: every step is guarded by has_table.
+        module.upgrade()
+    return module
+
+
+def _downgrade(connection, version):
+    module = import_module(f"platform_migrations.versions.{version}")
+    with Operations.context(MigrationContext.configure(connection)):
+        module.downgrade()
+    return module
+
+
+def test_byok_migrations_create_the_tables_they_describe(pg_session):
+    connection = pg_session.connection()
+    _upgrade(connection, "0024_agent_model_settings")
+    _upgrade(connection, "0025_agent_policy_settings")
+
+    inspector = sa.inspect(connection)
+    for table in (SETTINGS, PRICES, POLICY, AUDIT):
+        assert inspector.has_table(table), table
+
+    settings_columns = {column["name"] for column in inspector.get_columns(SETTINGS)}
+    assert {
+        "tenant_id",
+        "user_id",
+        "scope",
+        "provider",
+        "model",
+        "base_url",
+        "key_ciphertext",
+        "key_last4",
+        "key_updated_at",
+    } <= settings_columns
+
+    settings_indexes = {index["name"] for index in inspector.get_indexes(SETTINGS)}
+    assert {
+        "uq_agent_model_settings_user",
+        "uq_agent_model_settings_workspace",
+    } <= settings_indexes
+
+    policy_columns = {column["name"] for column in inspector.get_columns(POLICY)}
+    assert {"scope", "daily_usd", "monthly_usd", "daily_tokens", "allow_platform_key"} <= (
+        policy_columns
+    )
+
+    audit_columns = {column["name"] for column in inspector.get_columns(AUDIT)}
+    assert {"actor_role", "action", "scope", "provider", "model", "changed_fields"} <= audit_columns
+    assert "last4" not in audit_columns
+    assert "summary" not in audit_columns
+
+    checks = {check["name"] for check in inspector.get_check_constraints(AUDIT)}
+    assert {"ck_agent_settings_audit_action", "ck_agent_settings_audit_scope"} <= checks
+
+    indexes = {index["name"] for index in inspector.get_indexes(AUDIT)}
+    assert {
+        "ix_agent_settings_audit_tenant_created",
+        "ix_agent_settings_audit_actor_created",
+    } <= indexes
+
+    # No cascade: deleting a workspace must not take its evidence with it.
+    for foreign_key in inspector.get_foreign_keys(AUDIT):
+        assert not foreign_key.get("options", {}).get("ondelete")
+
+
+def test_byok_migrations_reverse_cleanly(pg_session):
+    connection = pg_session.connection()
+    _upgrade(connection, "0024_agent_model_settings")
+    _upgrade(connection, "0025_agent_policy_settings")
+    _downgrade(connection, "0025_agent_policy_settings")
+    _downgrade(connection, "0024_agent_model_settings")
+
+    inspector = sa.inspect(connection)
+    for table in (SETTINGS, PRICES, POLICY, AUDIT):
+        assert not inspector.has_table(table), table

@@ -8,3 +8,7 @@ authlib==1.9.1
 # LangGraph owns the optional agent loop behind PLATFORM_AGENT_ENGINE=langgraph.
 # The model call still goes through the platform provider adapter.
 langgraph==1.2.20
+# AES-256-GCM for provider keys stored by the BYOK settings (agent/keyvault.py). Already present
+# in the image through PyJWT[crypto] in some profiles; pinned here so the agent never depends on
+# another profile pulling it.
+cryptography==50.0.2

@@ -7586,5 +7586,6 @@
   "Daily spend against the target": "Dzienne wydatki wobec celu",
   "Spend caps for this workspace, counted in UTC. Saved here; the caps that apply today come from the deployment configuration.": "Limity wydatków tej przestrzeni roboczej, liczone w UTC. Zapisane tutaj; obowiązujące dziś limity pochodzą z konfiguracji wdrożenia.",
   "Leave a field empty to inherit the layer above; a cap of zero is not allowed. These values are saved but not applied to turns yet; today's caps come from the deployment configuration.": "Pozostaw pole puste, aby odziedziczyć warstwę wyżej; limit zero nie jest dozwolony. Te wartości są zapisywane, ale nie są jeszcze stosowane do tur; dzisiejsze limity pochodzą z konfiguracji wdrożenia.",
-  "Per-member caps come from the deployment configuration and cannot be changed here.": "Limity na członka pochodzą z konfiguracji wdrożenia i nie można ich tu zmienić."
+  "Per-member caps come from the deployment configuration and cannot be changed here.": "Limity na członka pochodzą z konfiguracji wdrożenia i nie można ich tu zmienić.",
+  "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "Ten kurs nie ma jeszcze opublikowanych lekcji, więc nie ma czego rozpocząć. Poproś osobę, która go udostępniła, o jego opublikowanie."
 }

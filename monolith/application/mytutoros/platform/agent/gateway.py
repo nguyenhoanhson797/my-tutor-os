@@ -11,7 +11,11 @@ from pathlib import Path
 import threading
 import time
 
-from mytutoros.platform.config import PlatformSettings
+from mytutoros.platform.config import (
+    DEFAULT_LLM_PRICE_IN_PER_MTOK,
+    DEFAULT_LLM_PRICE_OUT_PER_MTOK,
+    PlatformSettings,
+)
 from mytutoros.platform.errors import PlatformError
 
 from .adapters import StorageAdapter
@@ -141,20 +145,66 @@ class _ModelCallBoundary:
             self._flush()
 
 
+def effective_prices(settings=None):
+    """``(in, out, source)`` for the platform model.
+
+    ``source`` is ``"configured"`` only when both variables are set. The documented fallback is
+    an estimate: it may be used for display, but it must never make a USD cap look enforced.
+    """
+    settings = settings or PlatformSettings()
+    if settings.llm_price_in_per_mtok is not None and settings.llm_price_out_per_mtok is not None:
+        return settings.llm_price_in_per_mtok, settings.llm_price_out_per_mtok, "configured"
+    return DEFAULT_LLM_PRICE_IN_PER_MTOK, DEFAULT_LLM_PRICE_OUT_PER_MTOK, "fallback"
+
+
+def require_price_when_capped(settings=None):
+    """Refuse a turn before it spends when a USD cap applies and no price is configured.
+
+    A fallback price can undercount a real bill, so it is not allowed to stand in for the cap.
+    The refusal is the same shape #18 uses (``provider_unavailable`` / ``unknown_price``), so the
+    settings screen shows one reason whichever branch answers.
+
+    This runs before the advisory lock and before any task row: a refused start costs nothing.
+    """
+    settings = settings or PlatformSettings()
+    usd_capped = (
+        float(settings.agent_daily_usd) > 0
+        or float(settings.agent_global_daily_usd) > 0
+        or float(settings.agent_global_monthly_usd) > 0
+    )
+    if not usd_capped:
+        return
+    if settings.llm_price_in_per_mtok is None or settings.llm_price_out_per_mtok is None:
+        raise PlatformError(
+            "provider_unavailable",
+            "This model has no price, so the USD caps cannot be enforced. "
+            "Set the model price before using a dollar ceiling.",
+            details={"reason": "unknown_price", "action": "set_model_price"},
+        )
+
+
 def platform_priced(usage):
-    """Replace the cost with the platform price, when both prices are set (USD per million tokens)."""
-    settings = PlatformSettings()
-    if (
-        usage is None
-        or settings.llm_price_in_per_mtok is None
-        or settings.llm_price_out_per_mtok is None
-    ):
+    """Price usage at the configured rate; fall back only for an uncapped estimate.
+
+    Only absent usage is returned untouched. ``price_source`` records whether the number came from
+    the configured rate or the documented fallback, so a report can flag an estimate. A capped
+    turn never reaches this point without a configured price: ``require_price_when_capped``
+    refuses it at start.
+    """
+    if usage is None:
         return usage
+    price_in, price_out, source = effective_prices()
+    if source == "fallback":
+        logger.warning(
+            "Platform LLM price variables are unset; usage is estimated at the fallback price "
+            "in=%s out=%s and no USD cap may rely on it",
+            DEFAULT_LLM_PRICE_IN_PER_MTOK,
+            DEFAULT_LLM_PRICE_OUT_PER_MTOK,
+        )
     cost = (
-        usage.get("prompt_tokens", 0) * settings.llm_price_in_per_mtok
-        + usage.get("completion_tokens", 0) * settings.llm_price_out_per_mtok
+        usage.get("prompt_tokens", 0) * price_in + usage.get("completion_tokens", 0) * price_out
     ) / 1_000_000
-    return {**usage, "total_cost_usd": cost}
+    return {**usage, "total_cost_usd": cost, "price_source": source}
 
 
 def restricted_capability(complete, policy):

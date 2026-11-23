@@ -7578,5 +7578,6 @@
   "Daily spend against the target": "Chi tiêu hằng ngày so với mục tiêu",
   "Spend caps for this workspace, counted in UTC. Saved here; the caps that apply today come from the deployment configuration.": "Giới hạn chi tiêu của không gian làm việc này, tính theo UTC. Được lưu tại đây; giới hạn đang áp dụng hôm nay đến từ cấu hình triển khai.",
   "Leave a field empty to inherit the layer above; a cap of zero is not allowed. These values are saved but not applied to turns yet; today's caps come from the deployment configuration.": "Để trống một trường để kế thừa lớp bên trên; không cho phép giới hạn bằng không. Các giá trị này được lưu nhưng chưa áp dụng cho các lượt; giới hạn hôm nay đến từ cấu hình triển khai.",
-  "Per-member caps come from the deployment configuration and cannot be changed here.": "Giới hạn mỗi thành viên đến từ cấu hình triển khai và không thể thay đổi tại đây."
+  "Per-member caps come from the deployment configuration and cannot be changed here.": "Giới hạn mỗi thành viên đến từ cấu hình triển khai và không thể thay đổi tại đây.",
+  "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "Khoá học này chưa có bài học nào được phát hành nên chưa thể bắt đầu. Hãy đề nghị người chia sẻ phát hành khoá học."
 }

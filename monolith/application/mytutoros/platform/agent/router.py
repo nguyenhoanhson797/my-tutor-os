@@ -182,6 +182,11 @@ def conversation(
 def register(
     registry, *, gateway=None, factory=None, storage=None, scanner=None, deletion_ledger=None
 ):
+    # Settings and key routes are registered with the agent domain but live in their own module:
+    # they must work while the agent is off, so they never touch the gateway.
+    from . import settings_router
+
+    settings_router.register(registry)
     gateway = gateway or SDKGateway()
     registry.register_domain(
         "agent",
