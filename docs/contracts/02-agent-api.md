@@ -771,7 +771,7 @@ Returns `200 {"status": "ready", "checks": {"postgres": "ok", "redis": "ok", "be
   - `agent_guard_trips_total{stage,rule,decision}` (counter)
   - `agent_provider_errors_total{provider,code}` (counter)
   - `agent_quota_denials_total{limit}` (counter)
-- **Langfuse / external tracing:** Wired via env toggle (`LANGFUSE_ENABLED=false` default) and **must remain `off` until the owner completes a privacy and provider-terms review** (spec 2, 7, 16; `agent-engine-steering` skill).
+- **Langfuse / external tracing:** Wired via env toggle (`LANGFUSE_ENABLED=false` default) and **must remain `off` until the owner completes a privacy and provider-terms review** (spec 2, 7, 16; `agent-engine-steering` skill). The code enforces this: with `PLATFORM_ENVIRONMENT=production` (or `prod`), tracing stays off even when `LANGFUSE_ENABLED=true`, unless `PLATFORM_TRACE_ALLOW_PRODUCTION=true` records that the review was done. A tenant can opt out by id in `PLATFORM_TRACE_OPTED_OUT_TENANTS`; an opted-out tenant builds no client at all. Every traced payload is redacted, and a failing Langfuse SDK call is counted and logged by exception type only, never raised into the turn.
 
 ---
 

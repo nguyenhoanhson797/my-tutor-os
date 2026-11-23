@@ -2,12 +2,14 @@
 
 Anything that leaves the process for an observability backend passes through here first. The
 rule is subtractive: a value is replaced by a placeholder unless it is known to be safe. That
-covers provider keys, bearer tokens, session cookies, emails and long opaque strings, plus any
-mapping key that names a secret.
+covers provider keys (any known vendor prefix, plus a long opaque run that has no prefix), bearer
+tokens, session cookies, emails, plus any mapping key that names a secret - a key in
+``SECRET_KEY_NAMES``, or any key whose name ends in ``_key`` or ``_token``.
 
 User text is the one thing that cannot be pattern-matched. It is truncated, and hashed unless an
 admin has explicitly enabled content tracing, so a trace never carries a learner's words by
-default (review: session 07 privacy, and the BYOK sentinel rule).
+default (review: session 07 privacy, and the BYOK sentinel rule). The text-bearing key names are
+listed in ``TEXT_KEY_NAMES`` so a payload field cannot quietly escape the rule.
 """
 
 import hashlib
@@ -31,13 +33,33 @@ SECRET_KEY_NAMES = frozenset(
     }
 )
 # Provider keys and bearer tokens: a known prefix followed by a long run of token characters.
+# Mistral keys carry no stable prefix, so the opaque run below covers them; a 32-character key is
+# the shortest common form, which is why the run starts at 32 rather than 40.
 _KEY_PATTERNS = (
     re.compile(r"\b(sk|pk|rk|api|key)[-_][A-Za-z0-9_-]{8,}\b"),
     re.compile(r"\bBearer\s+[A-Za-z0-9._-]{8,}", re.IGNORECASE),
     re.compile(r"\b(?:gh[pousr]_|xox[abprs]-)[A-Za-z0-9-]{8,}\b"),
+    re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b"),  # Google API key
+    re.compile(r"\bgsk_[A-Za-z0-9]{20,}\b"),  # Groq
+    re.compile(r"\bhf_[A-Za-z0-9]{20,}\b"),  # Hugging Face
 )
 _EMAIL_PATTERN = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
-_OPAQUE = re.compile(r"\b[A-Za-z0-9_-]{40,}\b")
+_OPAQUE = re.compile(r"\b[A-Za-z0-9_-]{32,}\b")
+
+# Free-text values. A key in this set is hashed/truncated as user text, never passed through.
+TEXT_KEY_NAMES = frozenset(
+    {
+        "text",
+        "content",
+        "prompt",
+        "message",
+        "answer",
+        "inputs",
+        "query",
+        "instruction",
+        "completion",
+    }
+)
 
 DEFAULT_TEXT_LIMIT = 500
 
@@ -75,7 +97,7 @@ def redact_mapping(value, *, trace_content=False, limit=DEFAULT_TEXT_LIMIT):
             name = str(key).strip().lower()
             if name in SECRET_KEY_NAMES or name.endswith("_key") or name.endswith("_token"):
                 cleaned[str(key)] = PLACEHOLDER
-            elif name in {"text", "content", "prompt", "message", "answer"}:
+            elif name in TEXT_KEY_NAMES:
                 cleaned[str(key)] = user_text(item, trace_content=trace_content, limit=limit)
             else:
                 cleaned[str(key)] = redact_mapping(item, trace_content=trace_content, limit=limit)
