@@ -1,0 +1,15 @@
+{
+  "id": "01M70D8G9H0W726JQD96D45EEY",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T15:01:38Z",
+  "actor": "human",
+  "about": [
+    "add-job-and-agent-table-retention"
+  ],
+  "data": {
+    "path": "items/task/add-job-and-agent-table-retention.md"
+  },
+  "digest": "c8f04305a804dce885cbb231150dc6f4e3a4056a71f0a3478c61c6007f917880"
+}

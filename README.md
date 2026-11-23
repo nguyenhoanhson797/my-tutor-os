@@ -1,41 +1,64 @@
-# LumaLearn — MyTutorOS-derived Product Blueprint
+# MyTutorOS
 
-> **Working title:** LumaLearn (placeholder used in the visual references; choose a final brand later)  
-> **Purpose:** Product, UX, architecture, data, security, and delivery blueprint for turning a MyTutorOS fork into a hosted, course-native AI learning platform.  
-> **Prepared:** 2026-10-30  
-> **Upstream baseline for planning:** HKUDS/DeepTutor `v1.7.0` (tagged 2026-10-28)
+Master hub for the MyTutorOS product. It coordinates three independent service
+repositories, the master Context Rail portfolio store, and the retired monolith that stays
+deployable until the `monolith-final` cutover.
+
+## Layout
+
+```text
+my-tutor-os/
+├─ mytutoros-api/        # BE repository: own git history and context-rail store
+├─ mytutoros-agent/      # Agent repository: own git history and context-rail store
+├─ mytutoros-web/        # FE repository: own git history and context-rail store
+├─ context-rail/         # master portfolio store (active)
+├─ docs/                 # blueprint, contracts, portfolio, operations, implementation
+│  ├─ blueprint/         # product, UX, architecture and roadmap documents
+│  ├─ contracts/         # BE and Agent API contracts
+│  ├─ portfolio/         # master portfolio records and published BE OpenAPI
+│  ├─ operations/        # deployment and integration runbooks
+│  ├─ implementation/    # engineering contracts, ownership and validation records
+│  ├─ superpowers/       # dated design specs, plans and status records
+│  ├─ design/            # mockups and screenshots
+│  └─ reference/         # refs, schemas, examples, diagrams and templates
+├─ monolith/             # the retired product stack, kept deployable until cutover
+│  ├─ application/       # monolith source
+│  ├─ deploy/            # monolith Compose stack, Caddy and deploy scripts
+│  ├─ runtime/           # local dev tooling and service helpers
+│  └─ data/              # local monolith data (git-ignored)
+├─ archive/              # historical stores and retired design records
+│  ├─ context-rail-basic/
+│  ├─ domain-ui-plan/
+│  └─ handoffs/
+└─ .agents/ .github/     # project skills and hub CI
+```
 
 ## Start here
 
-1. Read [`PROJECT_CHARTER.md`](PROJECT_CHARTER.md) for the product thesis, scope, non-goals, and success measures.
-2. Read [`docs/00_MASTER_PLAN.md`](docs/00_MASTER_PLAN.md) for the executive implementation plan.
-3. Review [`docs/12_MYTUTOROS_FORK_ASSESSMENT.md`](docs/12_MYTUTOROS_FORK_ASSESSMENT.md) before changing upstream code.
-4. Review [`docs/03_COURSE_AND_LESSON_MODEL.md`](docs/03_COURSE_AND_LESSON_MODEL.md) and [`docs/04_LESSON_BLOCK_SYSTEM.md`](docs/04_LESSON_BLOCK_SYSTEM.md) before building authoring or rendering.
-5. Review [`docs/05_PERSONAL_LEARNING_AGENT.md`](docs/05_PERSONAL_LEARNING_AGENT.md) and [`docs/06_MARKETPLACE_AND_SHARING.md`](docs/06_MARKETPLACE_AND_SHARING.md) before implementing personalization or publishing.
-6. Use the mockups in [`assets/mockups/`](assets/mockups/) as visual direction, not production-ready specs.
-7. The reference files and links are collected in [`refs/`](refs/).
+- Release path: [`docs/blueprint/18_ROADMAP_TO_REAL_USERS.md`](docs/blueprint/18_ROADMAP_TO_REAL_USERS.md)
+- Product thesis: [`docs/blueprint/PROJECT_CHARTER.md`](docs/blueprint/PROJECT_CHARTER.md)
+- Portfolio state: [`docs/portfolio/README.md`](docs/portfolio/README.md)
+- Master store: `rail overview`
+- Child work: run `rail overview` inside each child repository.
 
-## Package map
+## Working rules
 
-| Path | Contents |
-|---|---|
-| `PROJECT_CHARTER.md` | Product vision, users, outcomes, product principles |
-| `docs/` | Detailed PRD, UX, architecture, schemas, agent, SaaS, security, roadmap, tests, risks, and backlog |
-| `assets/mockups/` | Generated dashboard, lesson editor, and marketplace reference images |
-| `diagrams/` | Mermaid source diagrams for system, data ownership, and event flow |
-| `schemas/` | Starter JSON Schemas and PostgreSQL conceptual DDL |
-| `examples/` | Example course manifest, lesson, and learning events |
-| `refs/` | Upstream MyTutorOS references, pinned license text, legal checklist, and source register |
-| `templates/` | ADR template and feature specification template |
+- The three child repositories are separate Git repositories with their own branches,
+  tests and `context-rail/` stores. The hub ignores their working trees; inspect them from
+  inside each child.
+- Cross-repository truth lives in the child stores and the master `store` Checks, not in
+  chat.
+- The master store keeps the portfolio picture and the cutover release. The old basic store
+  is read-only at `archive/context-rail-basic/`.
+- Tagging, merging, pushing and deploying remain human-controlled.
 
-## Product thesis
+## Monolith
 
-**Structured content is the default learning surface; the personal agent is the adaptive intelligence layer.** A learner must be able to open a published lesson, read/watch/operate its blocks, complete assessments, and save progress without waiting for an LLM. The agent supports discovery, authoring, explanation, diagnosis, planning, and adaptation—but ordinary navigation and deterministic learning operations remain fast and predictable.
+`monolith/application/` is the original product implementation. It stays runnable and
+deployable until the owner creates the `monolith-final` tag and the three-service cutover
+passes. Its deploy stack is `monolith/deploy/`; local helpers and ignored state live in
+`monolith/runtime/` and `monolith/data/`.
 
-## Important scope note
-
-This is a planning package, not an implementation repository and not legal advice. It does not contain MyTutorOS source code. It contains product specifications, proposed schemas, design references, and links to upstream material. Before distributing a commercial fork, pin the exact upstream commit you actually fork, preserve the upstream license and notices, and audit all dependencies, bundled assets, model-provider terms, and trademarks.
-
-## Suggested first engineering action
-
-Create a fork from the official repository, pin an exact release/tag and commit, run the upstream test suite, then perform the module-by-module audit described in `docs/12_MYTUTOROS_FORK_ASSESSMENT.md`. Do not begin by rewriting the agent runtime or replacing the entire application architecture.
+The blueprint is not legal advice. Before distributing a commercial fork, pin the exact
+upstream commit you fork, preserve the upstream license and notices, and audit all
+dependencies, bundled assets, model-provider terms and trademarks.

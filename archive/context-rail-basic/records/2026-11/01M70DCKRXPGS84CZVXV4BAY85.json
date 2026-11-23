@@ -1,0 +1,17 @@
+{
+  "id": "01M70DCKRXPGS84CZVXV4BAY85",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-09T15:03:52Z",
+  "actor": "human",
+  "about": [
+    "run-the-release-smoke-and-e2e-twice"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "automate-the-learner-course-journey",
+    "removed": false
+  },
+  "digest": "7347ce74a39f433cb815bec8df2ff2f3e945ccbba59a6283cbe7012a2fdabb3f"
+}

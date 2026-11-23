@@ -1,0 +1,17 @@
+{
+  "id": "01M70EYT3CXV62XGG4F4JBC1ZE",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.renamed",
+  "at": "2026-11-09T15:31:17Z",
+  "actor": "human",
+  "about": [
+    "lean-testing-policy"
+  ],
+  "data": {
+    "from": "lean-testing",
+    "to": "lean-testing-policy",
+    "rewritten": 0
+  },
+  "digest": "ba94911682a56e7886a3944ff0b0d2132a43b3e0d478e960538444563c7f5787"
+}

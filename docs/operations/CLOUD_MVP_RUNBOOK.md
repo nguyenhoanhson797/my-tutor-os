@@ -10,18 +10,18 @@ Placeholders in this document (`tutor.example.com`, `<repo-url>`, `<tag>`) stand
 
 Caddy is the only service with host ports (80 and 443). It sends `/api/v1/*` to the product API and everything else to the Next.js web app. Upstream DeepTutor paths and WebSocket paths are refused at Caddy. The API and the worker are one image: the API runs uvicorn with one worker process, and the worker runs `python -m deeptutor.app.platform_agent`. PostgreSQL, Redis, MinIO, and ClamAV have no host ports. Redis, PostgreSQL, and MinIO sit on an internal-only network with no route out. The deletion ledger and the staged-object registry live on their own volumes and are not part of backups.
 
-Caddy has a fixed address, `172.28.10.2`, on the `edge` network (subnet `172.28.10.0/24`). Docker hands out dynamic addresses only from `172.28.10.128/25`, so the fixed address is never given to another container. The API sets `PLATFORM_TRUSTED_PROXY=172.28.10.2` and reads `X-Forwarded-For` only from that one address. Rate limits then count the real client. Do not change the value to a range. If Caddy's address changes, change both the Caddy `ipv4_address` and `PLATFORM_TRUSTED_PROXY` in `deploy/compose.prod.yaml`, and redeploy.
+Caddy has a fixed address, `172.28.10.2`, on the `edge` network (subnet `172.28.10.0/24`). Docker hands out dynamic addresses only from `172.28.10.128/25`, so the fixed address is never given to another container. The API sets `PLATFORM_TRUSTED_PROXY=172.28.10.2` and reads `X-Forwarded-For` only from that one address. Rate limits then count the real client. Do not change the value to a range. If Caddy's address changes, change both the Caddy `ipv4_address` and `PLATFORM_TRUSTED_PROXY` in `monolith/deploy/compose.prod.yaml`, and redeploy.
 
 The API needs Redis. The backend design says `GET /api/v1/auth/session` returns 503 when Redis is down, so a Redis outage shows as errors in the web app. Status: unverified. The 503 path has not been tested on a scratch copy of the stack yet, and the live rehearsal Redis must not be stopped for the test. Check Redis health before you debug sign-in.
 
 ## 2. Owner items (blocking go-live)
 
-Each item is a placeholder in `deploy/.env` until the owner supplies the real value. Keep real values only in `deploy/.env` on the server.
+Each item is a placeholder in `monolith/deploy/.env` until the owner supplies the real value. Keep real values only in `monolith/deploy/.env` on the server.
 
 | # | Item | Where it goes | Notes |
 | --- | --- | --- | --- |
 | 1 | Domain name | `PUBLIC_HOST=tutor.example.com` | Point the DNS A record at the server before the first deploy. Let's Encrypt needs port 80 and 443 reachable. |
-| 2 | SMTP provider account | `PLATFORM_SMTP_HOST`, `PLATFORM_SMTP_PORT`, `PLATFORM_SMTP_USERNAME`, `PLATFORM_SMTP_PASSWORD`, `PLATFORM_SMTP_FROM` | The current backend mail adapter does not yet support authentication or STARTTLS. Keep `PLATFORM_SMTP_HOST` empty until the backend confirms the adapter. |
+| 2 | SMTP provider account | `PLATFORM_SMTP_HOST`, `PLATFORM_SMTP_PORT`, `PLATFORM_SMTP_USERNAME`, `PLATFORM_SMTP_PASSWORD`, `PLATFORM_SMTP_FROM` | The adapter supports authentication and STARTTLS on port 587. It does not support implicit TLS on port 465. |
 | 3 | Google OAuth client | `PLATFORM_GOOGLE_CLIENT_ID`, `PLATFORM_GOOGLE_CLIENT_SECRET` | Register the redirect URI in section 5.4. |
 | 4 | Cloudflare Turnstile keys | `PLATFORM_TURNSTILE_SECRET_KEY` (secret), `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (public) | Required before sign-up opens. See section 5.3. |
 | 5 | Server provider and size | Not in the file | At least 8 GB RAM and 80 GB disk. ClamAV needs about 4 GB. |
@@ -39,10 +39,10 @@ Run these steps as an administrator with sudo on a fresh server.
 ```bash
 sudo adduser deploy
 sudo usermod -aG sudo deploy
-sudo install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
+sudo install -d -m 700 -o deploy -g deploy /home/monolith/deploy/.ssh
 ```
 
-Copy each holder's public key into `/home/deploy/.ssh/authorized_keys`, then set the file to mode 600 and owner `deploy`.
+Copy each holder's public key into `/home/monolith/deploy/.ssh/authorized_keys`, then set the file to mode 600 and owner `deploy`.
 
 ### 3.2 SSH: key only, no root login
 
@@ -157,10 +157,11 @@ The script prints counts and key names, never values. It also lists the owner it
 
 ### 5.2 Fill the owner values
 
-Edit `deploy/.env` (mode 600) and set:
+Edit `monolith/deploy/.env` (mode 600) and set:
 
 - `PUBLIC_HOST` to the domain from item 1, with no scheme.
 - `CADDY_TLS` to an empty value. Empty means automatic Let's Encrypt certificates. The value `internal` is for the local rehearsal only.
+- `PLATFORM_PROFILE` to `free` for the first real host. Use `scale` only when PostgreSQL, Redis and object storage are external managed services. The full rules are in `docs/blueprint/19_INTEGRATION_ADAPTERS.md`.
 - `APP_TAG` is required. Compose refuses to start without it. Deploy sets it from the tag argument, and deploy.sh rejects `local` in production.
 - The SMTP, Google, Turnstile, and backup values from section 2.
 
@@ -188,7 +189,7 @@ Register that exact URI as an Authorized redirect URI in the Google Cloud consol
 
 ## 6. First deploy
 
-From the server, with the tag checked out and `deploy/.env` complete:
+From the server, with the tag checked out and `monolith/deploy/.env` complete:
 
 ```bash
 cd /opt/my-tutor-os/deploy
@@ -206,9 +207,9 @@ What the script does, in order:
 7. Stops the API, worker, and web containers.
 8. Runs `alembic upgrade head` in a one-off API container, before any new API container starts.
 9. Starts all services and waits for health.
-10. Checks `GET /api/v1/health` returns 200 and `GET /` returns a 2xx or 3xx.
+10. Checks `GET /api/v1/health` returns 200, `GET /api/v1/health/integrations` returns 200, and `GET /` returns a 2xx or 3xx.
 
-Expected smoke output: `GET /api/v1/health -> 200` and `GET / -> 307`. The root redirects to `/learn` in product-only mode (`web/next.config.js`). The script exits 0 only when both checks pass.
+Expected smoke output: `GET /api/v1/health -> 200`, `GET /api/v1/health/integrations -> 200`, and `GET / -> 307`. The root redirects to `/learn` in product-only mode (`web/next.config.js`). The script exits 0 only when all checks pass.
 
 If any step fails after preflight, the script prints the rollback command and exits non-zero. Preflight refusals stop before any change and print only their own reason.
 
@@ -220,7 +221,7 @@ Full smoke check after a deploy or a rehearsal build. It sends GET requests only
 SMOKE_INSECURE=1 ./scripts/smoke-check.sh https://localhost
 ```
 
-It checks product pages (200), the three redirects (307), `/api/v1` (200), that upstream `/api/*`, `/ws/*`, and `/files/*` paths return 404, and that the spec C2 upstream pages return 404. Expected security headers on every checked response, from `deploy/Caddyfile`:
+It checks product pages (200), the three redirects (307), `/api/v1` (200), that upstream `/api/*`, `/ws/*`, and `/files/*` paths return 404, and that the spec C2 upstream pages return 404. Expected security headers on every checked response, from `monolith/deploy/Caddyfile`:
 
 - `Strict-Transport-Security: max-age=31536000`
 - `X-Content-Type-Options: nosniff`
@@ -268,7 +269,7 @@ Record which remedy was used in the deploy notes. Never leave the database silen
 
 ### 8.1 What is backed up
 
-`deploy/scripts/backup.sh` writes one encrypted set per run:
+`monolith/deploy/scripts/backup.sh` writes one encrypted set per run:
 
 - `postgres.dump.age`: PostgreSQL in `pg_dump` custom format.
 - `minio-data.tar.age`: the MinIO data volume.
@@ -304,7 +305,7 @@ Description=My Tutor OS encrypted backup
 Type=oneshot
 User=deploy
 WorkingDirectory=/opt/my-tutor-os/deploy
-ExecStart=/opt/my-tutor-os/deploy/scripts/backup.sh
+ExecStart=/opt/my-tutor-os/monolith/deploy/scripts/backup.sh
 ```
 
 Create `/etc/systemd/system/tutor-backup.timer`:
@@ -339,7 +340,7 @@ A restore must be rehearsed on a second machine before the MVP opens to testers.
 
 ### 9.1 Prerequisites on the rehearsal machine
 
-- Docker with Compose v2, and the same application image tag as the backup (build it from the same tag with `docker build -f deploy/Dockerfile.api application`).
+- Docker with Compose v2, and the same application image tag as the backup (build it from the same tag with `docker build -f monolith/deploy/Dockerfile.api application`).
 - The backup set copied from the off-server destination.
 - The `age` identity file (private key). Keep it in a path that is not in the repository.
 - A copy of the deletion ledger file in the volume `my-tutor-os-prod_deletion_ledger`. The rehearsal reads that volume read-only. Restoring the ledger is owner-owned and is not part of the backup.
@@ -380,13 +381,13 @@ These gaps block go-live or limit operations. They are tracked, not hidden.
 
 - Web image: built from the current web source with `DEEPTUTOR_PRODUCT_ONLY=true`. The type check passes (63 of 63 pages). Verified routes: `/` goes to `/learn` (307, then 200), `/login` goes to `/signin`, and `/register` goes to `/signup`. Non-product pages return 404. Re-verify after every web change.
 - Product-only switch: `DEEPTUTOR_PRODUCT_ONLY` must stay `true` on the production web container (`compose.prod.yaml` sets it). If it is unset, `/settings` renders, and its saves (for example `PUT /api/settings/ui`) fail with 404 at Caddy, because Caddy refuses every `/api/*` path except `/api/v1/*`. Do not remove the variable. Verified in the T7.4 audit: no product page calls an upstream `/api/*` path.
-- Rate limiter without Redis: the API starts even when `PLATFORM_REDIS_URL` is unset. The identity, catalog, and sharing routes then return 503 (`service_unavailable`). `POST /api/v1/agent/tasks` returned 500 before a 503 guard was added (`rate_limit_store_missing`, in `application/deeptutor/platform/agent/router.py`). The guard is in the source tree. It is not yet confirmed in a deployed app image, so check the image tag the next time the app is built. Production compose always sets `PLATFORM_REDIS_URL`, so the missing-variable case appears only if the variable is removed. A startup check that refuses to boot without the variable is post-MVP hardening (T7.4 backlog). If a 500 appears on agent task creation, treat it as a Redis configuration fault.
-- AI provider variables (agent turns, not yet enabled): `PLATFORM_LLM_BASE_URL`, `PLATFORM_LLM_MODEL`, and `PLATFORM_LLM_API_KEY` are read by `application/deeptutor/platform/agent/provider.py`. The optional cost-cap pair `PLATFORM_LLM_PRICE_IN_PER_MTOK` and `PLATFORM_LLM_PRICE_OUT_PER_MTOK` is read by `application/deeptutor/platform/config.py`. Source: the server's `deploy/.env`, set from the placeholders in `deploy/.env.example`. The key is never committed. `compose.prod.yaml` passes all five to the `api` and `worker` services through the shared `app-environment` block, and not to `web`. The API and worker read these at startup even while the agent is off. A placeholder value fails closed there, so the agent stays unconfigured and startup continues. While the agent is off, `deploy/scripts/deploy.sh` skips the placeholder check for the three provider keys. It still refuses placeholders in the two price keys and in every other key. Compose sets `PLATFORM_AGENT_ENABLED: "false"`, so agent turns refuse before they use these values.
+- Rate limiter without Redis: the local profile starts even when `PLATFORM_REDIS_URL` is unset; the free and scale profiles refuse startup because Redis carries the shared rate limits. The identity, catalog, and sharing routes return 503 (`service_unavailable`) while Redis is missing. `POST /api/v1/agent/tasks` returned 500 before a 503 guard was added (`rate_limit_store_missing`, in `monolith/application/mytutoros/platform/agent/router.py`). The guard is in the source tree. It is not yet confirmed in a deployed app image, so check the image tag the next time the app is built. Production compose always sets `PLATFORM_REDIS_URL`.
+- AI provider variables (agent turns, not yet enabled): `PLATFORM_LLM_BASE_URL`, `PLATFORM_LLM_MODEL`, and `PLATFORM_LLM_API_KEY` are read by `monolith/application/deeptutor/platform/agent/provider.py`. The optional cost-cap pair `PLATFORM_LLM_PRICE_IN_PER_MTOK` and `PLATFORM_LLM_PRICE_OUT_PER_MTOK` is read by `monolith/application/deeptutor/platform/config.py`. Source: the server's `monolith/deploy/.env`, set from the placeholders in `monolith/deploy/.env.example`. The key is never committed. `compose.prod.yaml` passes all five to the `api` and `worker` services through the shared `app-environment` block, and not to `web`. The API and worker read these at startup even while the agent is off. A placeholder value fails closed there, so the agent stays unconfigured and startup continues. While the agent is off, `monolith/deploy/scripts/deploy.sh` skips the placeholder check for the three provider keys. It still refuses placeholders in the two price keys and in every other key. Compose sets `PLATFORM_AGENT_ENABLED: "false"`, so agent turns refuse before they use these values.
 
-Deviation from the plan: the plan lists `PLATFORM_AGENT_ENABLED` as an env template entry. It is not in the template. It is hard-coded in `compose.prod.yaml`, so an operator cannot switch the agent on from `deploy/.env` alone. While it is `"true"`, `deploy.sh` refuses placeholder and empty values for the five provider keys, and refuses a missing key. Enablement gates, all required before `PLATFORM_AGENT_ENABLED` is set to `true`:
+Deviation from the plan: the plan lists `PLATFORM_AGENT_ENABLED` as an env template entry. It is not in the template. It is hard-coded in `compose.prod.yaml`, so an operator cannot switch the agent on from `monolith/deploy/.env` alone. While it is `"true"`, `deploy.sh` refuses placeholder and empty values for the five provider keys, and refuses a missing key. Enablement gates, all required before `PLATFORM_AGENT_ENABLED` is set to `true`:
   1. All three required values are set (`PLATFORM_LLM_BASE_URL`, `PLATFORM_LLM_MODEL`, `PLATFORM_LLM_API_KEY`). Without them the agent reports `not_configured`.
   2. The base URL is HTTPS with no credentials, query, or fragment. The code refuses any other form.
-  3. Both `PLATFORM_LLM_PRICE_IN_PER_MTOK` and `PLATFORM_LLM_PRICE_OUT_PER_MTOK` are set. The daily USD cap in `application/deeptutor/platform/agent/tasks.py` (lines 242 to 245) applies only when both are set. Without them the USD cap is skipped, and only the daily token cap (`PLATFORM_AGENT_DAILY_TOKENS`) remains.
+  3. Both `PLATFORM_LLM_PRICE_IN_PER_MTOK` and `PLATFORM_LLM_PRICE_OUT_PER_MTOK` are set. The daily USD cap in `monolith/application/deeptutor/platform/agent/tasks.py` (lines 242 to 245) applies only when both are set. Without them the USD cap is skipped, and only the daily token cap (`PLATFORM_AGENT_DAILY_TOKENS`) remains.
   Keep `PLATFORM_AGENT_ENABLED` at `false` in `compose.prod.yaml` until all three gates pass, and redeploy after the change.
 - Product nav gaps (not deploy blockers): the Operator nav link points to `/operator`, which Task 6.3 builds, so it returns 404 until then. Operator work is reached through `/platform-admin`. The learner nav links `/discover`, `/learning-path`, `/planner`, `/progress`, `/companion`, and `/studio` have no route yet and return 404 until their tasks land.
 - Mail: the backend mail adapter is a loopback-only sink with no authentication or STARTTLS. Production mail will not work until the backend adds a real SMTP adapter and the names in section 2 are confirmed.
@@ -404,7 +405,7 @@ Deviation from the plan: the plan lists `PLATFORM_AGENT_ENABLED` as an env templ
 
 Each item must be done and recorded before the public URL is shared with testers:
 
-- [ ] All owner items in section 2 are resolved, and no placeholder value remains in `deploy/.env`.
+- [ ] All owner items in section 2 are resolved, and no placeholder value remains in `monolith/deploy/.env`.
 - [ ] `PLATFORM_SIGNUP_CHALLENGE=turnstile` in the production env file.
 - [ ] The Google redirect URI in section 5.4 is registered exactly.
 - [ ] MinIO AGPL legal sign-off recorded.
@@ -444,7 +445,7 @@ When the prune fails:
 
 Git Bash paths such as `/c/Users/...` are not valid for native Docker on Windows. `common.sh` converts `ENV_FILE` and `COMPOSE_FILE` with `cygpath -m` when `cygpath` exists, so `docker compose --env-file` gets a Windows path. Linux is unaffected because `cygpath` is absent there.
 
-The file-mode check uses `stat -c '%a'`, which does not return 600 on Windows. For the Windows rehearsal only, set `DEPLOY_SKIP_MODE_CHECK=1`. Never set it on the server. On the server, `deploy/.env` must be mode 600.
+The file-mode check uses `stat -c '%a'`, which does not return 600 on Windows. For the Windows rehearsal only, set `DEPLOY_SKIP_MODE_CHECK=1`. Never set it on the server. On the server, `monolith/deploy/.env` must be mode 600.
 
 ### 12.4 Run one deploy at a time
 
@@ -454,10 +455,10 @@ The file-mode check uses `stat -c '%a'`, which does not return 600 on Windows. F
 
 This applies to the Windows rehearsal only. Production sends mail through a real SMTP provider with STARTTLS and credentials, and its env never sets the values below.
 
-Do not copy these rehearsal-only values into a production env file: `PLATFORM_SMTP_HOST=host.docker.internal`, `PLATFORM_SMTP_PORT=51025`, and `REHEARSAL_TLS_BUNDLE`. The rehearsal `deploy/.env` on the Windows machine holds them. A production `.env` must not, and `deploy/scripts/common.sh` refuses the rehearsal overlay whenever `CADDY_TLS` is not `internal`.
+Do not copy these rehearsal-only values into a production env file: `PLATFORM_SMTP_HOST=host.docker.internal`, `PLATFORM_SMTP_PORT=51025`, and `REHEARSAL_TLS_BUNDLE`. The rehearsal `monolith/deploy/.env` on the Windows machine holds them. A production `.env` must not, and `monolith/deploy/scripts/common.sh` refuses the rehearsal overlay whenever `CADDY_TLS` is not `internal`.
 
 - The api and worker reach the local Mailpit at `host.docker.internal:51025`. Mailpit offers STARTTLS with a rehearsal certificate. The certificate names `host.docker.internal` and `mailpit`.
-- `deploy/compose.rehearsal.yaml` mounts one CA bundle file, `REHEARSAL_TLS_BUNDLE`, read-only into `/certs/ca-bundle.pem` and sets `SSL_CERT_FILE` to it. The bundle is the public roots plus the rehearsal CA. It lives outside the repository. Only that file is mounted, never the CA key or the folder.
-- `deploy/scripts/common.sh` adds that overlay to every Compose call only when `REHEARSAL_TLS_BUNDLE` is set. It refuses to do so when `CADDY_TLS` is not `internal`. A `deploy.sh` run therefore keeps the rehearsal TLS trust when `.env` sets the rehearsal variables, and production runs never load it.
+- `monolith/deploy/compose.rehearsal.yaml` mounts one CA bundle file, `REHEARSAL_TLS_BUNDLE`, read-only into `/certs/ca-bundle.pem` and sets `SSL_CERT_FILE` to it. The bundle is the public roots plus the rehearsal CA. It lives outside the repository. Only that file is mounted, never the CA key or the folder.
+- `monolith/deploy/scripts/common.sh` adds that overlay to every Compose call only when `REHEARSAL_TLS_BUNDLE` is set. It refuses to do so when `CADDY_TLS` is not `internal`. A `deploy.sh` run therefore keeps the rehearsal TLS trust when `.env` sets the rehearsal variables, and production runs never load it.
 - Check the handshake before you test sign-up: from the api container, a STARTTLS connection with the default SSL context must verify. Then sign up through Caddy and look for the verification message at `127.0.0.1:58025`.
 - Sign-up is limited to 5 per hour per client address. A 429 from a test run means wait for the window to clear, not that mail is broken.

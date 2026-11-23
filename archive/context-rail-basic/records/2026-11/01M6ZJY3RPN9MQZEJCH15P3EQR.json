@@ -1,0 +1,15 @@
+{
+  "id": "01M6ZJY3RPN9MQZEJCH15P3EQR",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T07:21:34Z",
+  "actor": "human",
+  "about": [
+    "automate-the-creator-publish-journey"
+  ],
+  "data": {
+    "path": "items/task/automate-the-creator-publish-journey.md"
+  },
+  "digest": "cca04dbbe74d38a3cabafe8b231fa788bf912a158bf74138994ac5594e0efeab"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "01M707M4BQY938H0QTVK3WSV0E",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T13:23:07Z",
+  "actor": "human",
+  "about": [
+    "enable-the-real-agent-for-beta"
+  ],
+  "data": {
+    "path": "items/task/enable-the-real-agent-for-beta.md"
+  },
+  "digest": "9040cc7ad6c2e42549910ac5f672cee75b7e2ed6e5668a1e61abd9ccd06c545c"
+}

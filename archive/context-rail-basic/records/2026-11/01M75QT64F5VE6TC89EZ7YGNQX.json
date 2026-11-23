@@ -1,0 +1,31 @@
+{
+  "id": "01M75QT64F5VE6TC89EZ7YGNQX",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "check.verdict",
+  "at": "2026-11-11T16:42:15Z",
+  "actor": "cto",
+  "about": [
+    "root-ci-workflow",
+    "add-the-root-ci-pipeline"
+  ],
+  "data": {
+    "schema": 1,
+    "check": "root-ci-workflow",
+    "check_etag": "8dd511c3fb62a156",
+    "passed": true,
+    "mode": "cmd",
+    "input_blobs": {
+      ".github/workflows/ci.yml": "6ca81abd651eb274ce3d0a9560d2fe2df34ea586"
+    },
+    "input_globs": [
+      ".github/workflows/ci.yml"
+    ],
+    "runner_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "exit": 0,
+    "evidence": [],
+    "reason": null,
+    "candidate_commit": "1f0820b8135c281dcdc2c95d09e5b9117e9c0681"
+  },
+  "digest": "1f264673ef652e46044fd8d2b60ce4049a80de5eaba679518d9a3f4b1797ad72"
+}

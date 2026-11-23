@@ -1,0 +1,15 @@
+{
+  "id": "01M7KYWZ4ZPP8B560XGJSXT8RT",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-17T05:15:28Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "contract-be-rest-and-problem-details"
+  ],
+  "data": {
+    "path": "notes/contract/contract-be-rest-and-problem-details.md"
+  },
+  "digest": "720a4a83f405229cd1366bfef7c4ee85a31222abbfb2c20621dd8583b3a11df3"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "01M70DC5SJXWERFCYW6Z821P29",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-09T15:03:38Z",
+  "actor": "human",
+  "about": [
+    "complete-the-security-review-and-scanning"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "clean-the-baseline-and-create-the-beta-tag",
+    "removed": false
+  },
+  "digest": "1c4be077aa3724fefa5a96d82a46e87e118192596acf62123628a89f37dd685b"
+}

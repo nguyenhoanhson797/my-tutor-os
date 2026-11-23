@@ -1,0 +1,31 @@
+{
+  "id": "01M7KYWVHGEK403C2SJRC9PJ51",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "action.executed",
+  "at": "2026-11-17T05:15:25Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "fe-agent-ui"
+  ],
+  "data": {
+    "schema": 1,
+    "action": "plan-slice",
+    "version": 1,
+    "tool": "move",
+    "args": {
+      "slug": "fe-agent-ui",
+      "status": "planned",
+      "expect": "3bb66dfa96769bd5",
+      "key": "action-4615c7455067e30952359cf902"
+    },
+    "result": {
+      "slug": "fe-agent-ui",
+      "path": "items/slice/fe-agent-ui.md",
+      "etag": "394fafb6d6c37048",
+      "record": "01M7KYWVFTTSVF1XYMKSZM6QFV",
+      "status": "planned"
+    }
+  },
+  "digest": "72885dea126f91be644692fbbde819e8fec0ccc3ffbaeb508dad53fbb619dadb"
+}

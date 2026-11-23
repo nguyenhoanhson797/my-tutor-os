@@ -1,0 +1,20 @@
+{
+  "id": "01M7KYWQNDF4DMS4Q3PDV09JGP",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "status.changed",
+  "at": "2026-11-17T05:15:21Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "fe-extraction-and-strip"
+  ],
+  "data": {
+    "from": "intake",
+    "to": "planned",
+    "from_category": "not_started",
+    "to_category": "not_started",
+    "resolution": null,
+    "workflow": "slice"
+  },
+  "digest": "919b5e4e2d1811994a2421bb6170a65649a63834473270d3c9a5b0ef2550df15"
+}

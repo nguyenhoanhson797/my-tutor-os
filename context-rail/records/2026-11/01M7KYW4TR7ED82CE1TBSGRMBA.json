@@ -1,0 +1,20 @@
+{
+  "id": "01M7KYW4TR7ED82CE1TBSGRMBA",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "status.changed",
+  "at": "2026-11-17T05:15:01Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "agent-runtime-2"
+  ],
+  "data": {
+    "from": "proposed",
+    "to": "running",
+    "from_category": "not_started",
+    "to_category": "active",
+    "resolution": null,
+    "workflow": "component"
+  },
+  "digest": "525b53becebfaf32af447f2795e57422d510c2b7144ce01a190c8de5c9fd0b3e"
+}

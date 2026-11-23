@@ -1,0 +1,220 @@
+"use client";
+
+import "@/features/platform/shell/theme.css";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useTranslation } from "react-i18next";
+
+import { useAppShell } from "@/context/AppShellContext";
+import { platformFetch, setSession } from "@/shared/api/platform";
+import type { SessionView } from "@/shared/contracts/platform";
+import { SessionProvider, usePlatformSession } from "@/features/platform/identity/SessionProvider";
+import { invalidateUiContext, useUiContext } from "@/features/platform/ui-context";
+import { isInvitePath, isStudioCourseRoute, signInHref } from "@/features/platform/shell/routes";
+import { anonymousNav, isPublicDiscoverPath, navFromContext } from "@/features/app-shell/nav";
+import { AppShell } from "@/features/app-shell/AppShell";
+import { Button, InlineAlert } from "@/shared/ui";
+
+// Sign-in, sign-up and email verification render without the shell's chrome.
+const BARE_PATHS = ["/signin", "/signup", "/verify-email"];
+
+/** Course-scoped studio routes own their panes; list pages keep the content column. */
+function isStudioCoursePath(pathname: string | null): boolean {
+  return !!pathname && /^\/create\/courses\/[^/]+/.test(pathname);
+}
+
+/** Settings owns its nav rail and scroller inside the shell, like the studio. */
+function isSettingsPath(pathname: string | null): boolean {
+  return pathname === "/settings" || !!pathname?.startsWith("/settings/");
+}
+
+/** The agent home docks Today's context to the window's right edge. */
+function isAgentHomePath(pathname: string | null): boolean {
+  return pathname === "/learn/today";
+}
+
+/** Gate states render no shell chrome, so they carry their own centred card. */
+function GateNotice({ title, children }: { title?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-dvh items-center justify-center bg-canvas p-6">
+      <section className="w-full max-w-md space-y-4 rounded-card border border-border bg-card p-panel text-center shadow-card">
+        {title ? <h1 className="text-xl font-heading text-foreground">{title}</h1> : null}
+        {children}
+      </section>
+    </div>
+  );
+}
+
+function CheckingSession() {
+  const { t } = useTranslation();
+  return (
+    <div role="status" className="flex min-h-dvh items-center justify-center text-sm text-muted-foreground">
+      {t("Checking your session…")}
+    </div>
+  );
+}
+
+function ProductGate({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { t } = useTranslation();
+  const { session, loading, error, errorStatus, refresh } = usePlatformSession();
+  const { context: uiContext, error: contextError, refresh: refreshContext } = useUiContext();
+  const [actionError, setActionError] = useState<string | null>(null);
+  const { language, setLanguage } = useAppShell();
+
+  const bare = BARE_PATHS.includes(pathname ?? "");
+  // Invitation and verification links are opened by signed-out visitors, so they render without the sign-in gate.
+  const publicPage = bare || isInvitePath(pathname);
+  const signedIn = !!session?.user;
+  const signedOut = !loading && !error && !signedIn;
+  // The marketplace is public: a signed-out visitor browses it on the anonymous
+  // nav instead of being pushed to sign-in. No context is read, none is guessed.
+  const publicMarket = signedOut && isPublicDiscoverPath(pathname);
+
+  useEffect(() => {
+    if (signedOut && !publicPage && !publicMarket) router.replace(signInHref(pathname));
+  }, [signedOut, publicPage, publicMarket, pathname, router]);
+
+  async function signOut() {
+    setActionError(null);
+    try {
+      await platformFetch("/auth/logout", { method: "POST", body: {} });
+      await refresh();
+      invalidateUiContext();
+      router.replace("/signin");
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : t("Sign out failed. Please retry."));
+    }
+  }
+
+  async function switchWorkspace(tenantId: string) {
+    setActionError(null);
+    try {
+      const next = await platformFetch<SessionView>("/workspaces/switch", {
+        method: "POST",
+        body: { tenant_id: tenantId },
+      });
+      setSession(next);
+      // One read recompiles modes, sections and capabilities for the new tenant.
+      await refreshContext();
+      router.refresh();
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : t("Could not switch workspace."));
+    }
+  }
+
+  let body: React.ReactNode;
+  if (loading) {
+    body = <CheckingSession />;
+  } else if (error) {
+    // "Unable to connect" is for network and 5xx failures. Other errors show their own message.
+    body = (
+      <GateNotice
+        title={errorStatus === null || errorStatus >= 500 ? t("Unable to connect") : undefined}
+      >
+        <InlineAlert appearance="plain" tone="info">
+          {error}
+        </InlineAlert>
+        <Button onClick={() => void refresh().catch(() => undefined)}>{t("Retry connection")}</Button>
+      </GateNotice>
+    );
+  } else if (publicMarket) {
+    body = (
+      <AppShell
+        userName=""
+        nav={anonymousNav()}
+        language={language}
+        onLanguageChange={setLanguage}
+        onSignOut={() => undefined}
+      >
+        {children}
+      </AppShell>
+    );
+  } else if (signedOut && !publicPage) {
+    body = null;
+  } else if (signedIn && !publicPage && pathname !== "/workspaces" && !session?.tenant) {
+    body = (
+      <GateNotice title={t("Choose your workspace")}>
+        <p className="text-sm text-muted-foreground">
+          {t("Your courses and learning records stay scoped to your active workspace.")}
+        </p>
+        <Link
+          href="/workspaces"
+          className="inline-block font-label text-brand-text underline underline-offset-4 hover:no-underline"
+        >
+          {t("Open workspaces")}
+        </Link>
+      </GateNotice>
+    );
+  } else if (signedIn && contextError) {
+    // Fail closed: a shell whose context cannot be read renders an error with
+    // retry — never a cached nav that may grant access.
+    body = (
+      <GateNotice title={t("The workspace could not be loaded")}>
+        <InlineAlert appearance="plain" tone="info">
+          {contextError.kind === "signed-out"
+            ? t("Your session has ended. Sign in again to continue.")
+            : t("The UI context service is unavailable.")}
+        </InlineAlert>
+        <Button onClick={() => void refreshContext().catch(() => undefined)}>
+          {t("Retry connection")}
+        </Button>
+      </GateNotice>
+    );
+  } else if (signedIn && !uiContext) {
+    body = <CheckingSession />;
+  } else if (signedIn && uiContext) {
+    body = (
+      <AppShell
+        userName={session?.user?.display_name ?? ""}
+        nav={navFromContext(uiContext, pathname)}
+        admin={uiContext.capabilities.operate}
+        onSignOut={() => void signOut()}
+        onSwitchWorkspace={tenantId => void switchWorkspace(tenantId)}
+        language={language}
+        onLanguageChange={setLanguage}
+        fullBleed={isStudioCoursePath(pathname) || isSettingsPath(pathname)}
+        edgeToEdge={isAgentHomePath(pathname)}
+        ownHeader={isStudioCourseRoute(pathname)}
+      >
+        {children}
+      </AppShell>
+    );
+  } else {
+    // Signed-in visitors on bare/public pages render without the shell.
+    body = children;
+  }
+
+  const content = (
+    <>
+      {actionError ? (
+        <InlineAlert appearance="surface" tone="danger" className="bg-destructive-surface px-4 py-2 text-center text-sm text-destructive-soft-foreground">
+          {actionError}
+        </InlineAlert>
+      ) : null}
+      <div key={`${session?.user?.id ?? "anonymous"}:${session?.tenant?.id ?? "none"}`}>{body}</div>
+    </>
+  );
+
+  // A public market route already renders inside AppShell, which owns the one <main>.
+  if (bare || (!signedIn && !publicMarket)) {
+    return (
+      <main id="platform-main" tabIndex={-1} className="h-dvh overflow-y-auto">
+        {content}
+      </main>
+    );
+  }
+  return <div className="h-dvh">{content}</div>;
+}
+
+export function ProductAppShell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="mt-product">
+      <SessionProvider>
+        <ProductGate>{children}</ProductGate>
+      </SessionProvider>
+    </div>
+  );
+}

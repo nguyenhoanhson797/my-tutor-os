@@ -1,0 +1,19 @@
+{
+  "package_name": "MyTutorOS-Blueprint",
+  "package_version": "1.0.0",
+  "created_date": "2026-10-30",
+  "upstream_project": "https://github.com/HKUDS/DeepTutor",
+  "planning_baseline": "v1.7.0",
+  "mockups": [
+    "assets/mockups/01-learner-dashboard.png",
+    "assets/mockups/02-course-lesson-editor.png",
+    "assets/mockups/03-course-marketplace.png"
+  ],
+  "contains_upstream_source_code": false,
+  "contains_ai_generated_visual_references": true,
+  "notes": [
+    "Product brand is MyTutorOS.",
+    "Reconfirm upstream tag and commit before implementation.",
+    "This plan is not legal advice."
+  ]
+}

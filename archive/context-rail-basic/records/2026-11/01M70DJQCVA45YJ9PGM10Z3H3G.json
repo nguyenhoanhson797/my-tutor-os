@@ -1,0 +1,15 @@
+{
+  "id": "01M70DJQCVA45YJ9PGM10Z3H3G",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.updated",
+  "at": "2026-11-09T15:07:13Z",
+  "actor": "human",
+  "about": [
+    "cto-review-2026-11-09-release-sequence-and-scale-gates"
+  ],
+  "data": {
+    "path": "notes/note/cto-review-2026-11-09-release-sequence-and-scale-gates.md"
+  },
+  "digest": "67aca18b87d40f38b97a3f4c4f9f0aa2739b36fd5cbc654474d16c628f0b8cfb"
+}

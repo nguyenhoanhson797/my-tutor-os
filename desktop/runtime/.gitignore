@@ -1,0 +1,5 @@
+# `npm run prepare-runtime` stages the Python, Node and web runtimes here.
+# They are build artifacts, not source, so only the placeholder is tracked.
+*
+!.gitignore
+!.gitkeep

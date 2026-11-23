@@ -1,0 +1,17 @@
+{
+  "id": "01M70DC8E91HXQ7AJ5RKB0837N",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-09T15:03:41Z",
+  "actor": "human",
+  "about": [
+    "add-basic-uptime-and-error-alerts"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "prove-the-0012-migration-upgrade-path",
+    "removed": true
+  },
+  "digest": "c23b2e349d49e04d5dedb51f788ce0e7a3a05d7a5931a4a6785693180bc703f1"
+}

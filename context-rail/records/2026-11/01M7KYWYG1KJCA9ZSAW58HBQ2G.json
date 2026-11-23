@@ -1,0 +1,15 @@
+{
+  "id": "01M7KYWYG1KJCA9ZSAW58HBQ2G",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-17T05:15:28Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "contract-user-delegated-and-service-tokens"
+  ],
+  "data": {
+    "path": "notes/contract/contract-user-delegated-and-service-tokens.md"
+  },
+  "digest": "bb9bf79620e3b9972d6ab57f13fce5929852f64581d1c25121b16236751851d0"
+}

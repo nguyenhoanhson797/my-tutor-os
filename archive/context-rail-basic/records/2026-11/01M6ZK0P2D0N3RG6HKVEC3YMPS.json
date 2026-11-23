@@ -1,0 +1,17 @@
+{
+  "id": "01M6ZK0P2D0N3RG6HKVEC3YMPS",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-09T07:22:59Z",
+  "actor": "human",
+  "about": [
+    "assign-an-operator-and-test-moderation"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "clean-the-baseline-and-create-the-beta-tag",
+    "removed": false
+  },
+  "digest": "2845b51c0cbb2e9225f01fbd52dd59fcf8a0cbe19c6654b550fa038e6adbbef8"
+}

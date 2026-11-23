@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "pack": "basic",
+  "goal": {
+    "title": "Ship the MyTutorOS FE web",
+    "body": "One browser application serves learners and creators over the BE OpenAPI document and the Agent API plus SSE."
+  },
+  "vision": {
+    "title": "One browser app over three services",
+    "body": "The extracted FE builds, tests and deploys alone, holds no product truth, and speaks Problem Details and SSE instead of the monolith proxy."
+  },
+  "scope": [
+    {
+      "title": "FE extraction and strip",
+      "body": "Extract application/web into mytutoros-web and strip the monolith package, cookie session and CSRF proxy.",
+      "priority": "must"
+    },
+    {
+      "title": "FE contract client",
+      "body": "Generate and use the BE OpenAPI client with Problem Details and bearer tokens.",
+      "priority": "must"
+    },
+    {
+      "title": "FE Agent UI",
+      "body": "Add the Agent surfaces: threads, runs, proposals and SSE streaming.",
+      "priority": "should"
+    },
+    {
+      "title": "FE three-service E2E",
+      "body": "Prove the browser against BE and Agent together before cutover.",
+      "priority": "must"
+    }
+  ],
+  "wont": [
+    {
+      "title": "Hold product truth in the browser app",
+      "reason": "The BE owns every product table and rule."
+    },
+    {
+      "title": "Import the monolith package",
+      "reason": "The split must build and deploy without the monolith."
+    }
+  ],
+  "charter": {
+    "schema": 1,
+    "project": {
+      "goal": "ship-the-mytutoros-fe-web",
+      "vision": "one-browser-app-over-three-services",
+      "scope": [
+        "fe-extraction-and-strip",
+        "fe-contract-client",
+        "fe-agent-ui",
+        "fe-three-service-e2e"
+      ],
+      "wont": [
+        "wont"
+      ]
+    },
+    "default_branch": "main",
+    "remote": "origin",
+    "allow_push": false
+  }
+}

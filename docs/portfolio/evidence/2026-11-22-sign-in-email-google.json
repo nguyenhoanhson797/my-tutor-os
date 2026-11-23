@@ -1,0 +1,75 @@
+{
+  "kind": "desktop-sign-in-email-and-google",
+  "date": "2026-11-22",
+  "scope": "Real accounts on the desktop: SMTP email verification with a clickable link, Google sign-in end to end (start route, missing completion page, exchange), desktop sign-in settings, and the device environment that makes both work",
+  "repositories": {
+    "hub": "working tree: desktop sign-in module, settings window, env injection, this evidence",
+    "mytutoros-api": "working tree: verification mail carries a link built from PUBLIC_BASE_URL; test helpers read the token line",
+    "mytutoros-web": "working tree: /auth/google/complete page, signInWithGoogle, translations; auth changes from the earlier slice are still uncommitted",
+    "mytutoros-agent": "unchanged"
+  },
+  "gaps_found": {
+    "completion_page": "the API redirected to /auth/google/complete but the web app had no such route, so a Google sign-in could not finish",
+    "public_base_url": "the device home set PUBLIC_BASE_URL to the API port, so the callback redirect landed on the API instead of the web app",
+    "signing_key": "Google seals its state cookie with SIGNING_KEY; the device home never set one, so /auth/google/start answered 503 even with a client configured",
+    "mail_link": "the verification mail carried only a raw token although the page expects /verify-email?token=, so there was no clickable link",
+    "settings": "nothing in the desktop app could set SMTP or Google credentials"
+  },
+  "changes": {
+    "desktop_settings": "src/signin.js stores verifyEmail, SMTP (host, port, username, from, password) and Google (client id, secret); the password and secret are sealed with Electron safeStorage (DPAPI) and never returned to the window. src/renderer/signin.html is the form, reachable from Runtime -> Sign-in settings…, Ctrl+, or --signin-settings.",
+    "env_injection": "device.js merges the settings into the API environment at start: SMTP_*, GOOGLE_CLIENT_ID/SECRET, AUTO_VERIFY_SIGNUPS=false only when SMTP is set and the user asked for verification, PUBLIC_BASE_URL at the web origin, and a SIGNING_KEY (generated for new homes, derived from the home key for older ones).",
+    "restart": "saving settings restarts the local services behind the splash; no dotenv file is rewritten.",
+    "web": "features/platform/identity/GoogleCompletePage.tsx spends the one-time code with credentials included (the bind cookie), stores the token and enters the app; shared/api/platform.ts adds signInWithGoogle.",
+    "api": "token_body accepts a link; auth.py builds <PUBLIC_BASE_URL>/verify-email?token=… for sign-up and resend mails.",
+    "prompt": "a one-time dialog offers the settings when neither email verification nor Google is configured; Later is remembered."
+  },
+  "tests": {
+    "desktop_node": {
+      "command": "desktop/npm test",
+      "result": "39 passed (adds signin.test.js: sealing, keep-on-empty, plain fallback, env mapping, masked view; device env test for PUBLIC_BASE_URL and sign-in values)"
+    },
+    "desktop_smoke": { "command": "desktop/npm run smoke", "result": "passed" },
+    "api": {
+      "command": "mytutoros-api/.venv/Scripts/python.exe -m pytest tests/test_verification.py tests/test_recovery.py tests/test_device_runtime.py tests/test_signup.py -q",
+      "result": "30 passed, including the new link assertion"
+    },
+    "web": {
+      "typecheck": "npm run typecheck passed",
+      "eslint": "no findings on platform.ts, GoogleCompletePage.tsx, the new route and its spec",
+      "vitest": "tests/platform/google-complete.spec.tsx 3 passed; auth specs 20 passed together",
+      "i18n": "i18n:parity OK; the three new keys exist in all seven locales",
+      "architecture": "no dependency violations (474 modules)"
+    },
+    "email_end_to_end": {
+      "command": "node D:/temp/opencode/mail-e2e.js (local SMTP sink on 127.0.0.1:2525, API started with the desktop-composed environment)",
+      "result": {
+        "signup_status": "check_email",
+        "auto_verify_env": "false",
+        "public_base_url": "http://127.0.0.1:3010",
+        "mail_received": 1,
+        "mail_from": "tutor@example.test",
+        "link_host": "http://127.0.0.1:3010",
+        "confirm": "200 verified"
+      },
+      "note": "the message body is quoted-printable; the test decodes the soft line breaks a mail client would also decode"
+    },
+    "google_wiring": {
+      "command": "packaged app with a seeded sign-in.json, isolated ports 8111/8112/3110",
+      "capabilities": "google_signin=true",
+      "start_route": "302 to https://accounts.google.com with redirect_uri http://127.0.0.1:3110/api/v1/auth/google/callback, state, nonce and PKCE",
+      "settings_window": "renders with the email and Google sections"
+    }
+  },
+  "known_limits": [
+    "The real Google round trip was not exercised: it needs a client ID and secret from the user's Google Cloud project. The start redirect, capabilities, completion page and exchange are in place and tested separately.",
+    "The Set-Cookie passthrough of the callback through the Next dev proxy was not isolated; the proxy already forwards the 302 and Location for the same route.",
+    "Gmail needs 2-Step Verification and an app password; a normal account password is refused by Google.",
+    "The desktop sign-in settings apply to the device runtime; the compose runtime still reads its own .env file."
+  ],
+  "artifact": {
+    "path": "desktop/dist/MyTutorOS-Setup-0.1.0.exe",
+    "size_mb": 242.8,
+    "sha256": "BAD796CDFB4D287C799BE5C82005577336D440565F3657CD956124EE7206A618",
+    "contains": "app.asar src/signin.js, src/renderer/signin.html and signin.js; runtime/web .next/server/app/(product)/auth/google/complete/page.js"
+  }
+}

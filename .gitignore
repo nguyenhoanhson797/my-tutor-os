@@ -1,6 +1,7 @@
-# Root .gitignore for the my-tutor-os workspace.
-# The nested .gitignore files in deploy/ and runtime/ still apply inside those folders.
-# application/ is its own git repository. It is recorded as one embedded entry, not as files.
+# Root .gitignore for the my-tutor-os hub.
+# Layout: the three child repositories + context-rail/ are active; monolith/ is the
+# retired product stack kept deployable until the monolith-final cutover; archive/ holds
+# historical stores and design records.
 
 # Secrets: env files stay out, example files stay in
 .env
@@ -12,17 +13,18 @@
 *.p12
 *.age
 
-# Runtime state: produced by local runs, may hold credentials or learner data
-runtime/state/
-runtime/tools/
-runtime/backups/
-runtime/logs/
-runtime/baseline-upstream/
+# Monolith local runtime state (produced by local runs, may hold credentials or learner data)
+/monolith/data/
+/monolith/runtime/state/
+/monolith/runtime/tools/
+/monolith/runtime/backups/
+/monolith/runtime/logs/
+/monolith/runtime/baseline-upstream/
 
-# Deploy output: rehearsal backups, restore scratch, build logs
-deploy/rehearsal/
-deploy/logs/
-deploy/restore/
+# Monolith deploy output: rehearsal backups, restore scratch, build logs
+/monolith/deploy/rehearsal/
+/monolith/deploy/logs/
+/monolith/deploy/restore/
 
 # Dependencies and build output
 .venv/
@@ -43,16 +45,27 @@ coverage/
 *.log
 staging/
 
-# Factory local folders
-.factory/
-.droid/
+# Archived local agent, audit, and browser-capture artifacts
+/archive/factory/
+/archive/superpowers/
+/archive/ui-audit-redesign/
+/archive/zcode/
 
-# Agent workflow records: still changing; excluded from the baseline, revisit later
+# Keep freshly recreated local scratch out of the hub if a tool writes it at the root
+/.factory/
 /.superpowers/
-
-# Local agent, audit, and browser-capture artifacts
-# These can hold credentials, session state, screenshots, and scratch files.
 /.ui-audit/
-/.ui-audit-redesign/
 /.ui-audit-plan/
+/.ui-audit-redesign/
 /.zcode/
+/.droid/
+/data/
+
+# Local device data homes, when someone points --home inside the tree
+/deploy/local/.home/
+/deploy/local/home/
+
+# Child repositories: the master > BE | FE | Agent layout
+/mytutoros-api/
+/mytutoros-agent/
+/mytutoros-web/

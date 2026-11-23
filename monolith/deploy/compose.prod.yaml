@@ -1,0 +1,324 @@
+# My Tutor OS production stack (single Linux server).
+#
+# Only caddy publishes host ports (80 and 443). Every other service has no
+# host port. Secrets come from deploy/.env (git-ignored, mode 600); see
+# deploy/.env.example for every variable.
+#
+# Compose project name is fixed so volumes and containers never collide with
+# the local development stack (my-tutor-os-local).
+
+name: my-tutor-os-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-restart: &restart
+  restart: unless-stopped
+
+x-security: &security
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  caddy:
+    <<: [*restart, *security]
+    image: caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+    logging: *logging
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/.env}
+      # "tls internal" only when CADDY_TLS=internal (local rehearsal). Empty otherwise.
+      CADDY_TLS_DIRECTIVE: ${CADDY_TLS:+tls internal}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      edge:
+        # Fixed address. The API trusts X-Forwarded-For only from this peer (PLATFORM_TRUSTED_PROXY).
+        ipv4_address: 172.28.10.2
+    depends_on:
+      web:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/caddy-health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  web:
+    <<: [*restart, *security]
+    build:
+      context: ../application
+      dockerfile: ../deploy/Dockerfile.web
+      args:
+        NEXT_PUBLIC_API_BASE: https://${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/.env}
+        # Public site key for the sign-up widget. Not secret. Inlined at build time.
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY-}
+        # Build-time copy of the product-only switch (redirect table).
+        MYTUTOROS_PRODUCT_ONLY: "true"
+    image: my-tutor-os-prod/web:${APP_TAG:?Set APP_TAG (the release tag) in deploy/.env}
+    logging: *logging
+    environment:
+      NODE_ENV: production
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+      # Server-side rewrite target for the web proxy (not used for /api/v1,
+      # which Caddy routes straight to the API).
+      MYTUTOROS_API_BASE_URL: http://api:8000
+      MYTUTOROS_AUTH_ENABLED: "false"
+      # Product-only switch: non-product pages return 404, / redirects to
+      # /learn, and /login and /register redirect.
+      MYTUTOROS_PRODUCT_ONLY: "true"
+    networks:
+      - edge
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('http').get('http://127.0.0.1:3000/', r => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  api:
+    <<: [*restart, *security]
+    build:
+      context: ../application
+      dockerfile: ../deploy/Dockerfile.api
+    image: my-tutor-os-prod/app:${APP_TAG:?Set APP_TAG (the release tag) in deploy/.env}
+    logging: *logging
+    command:
+      - uvicorn
+      - mytutoros.app.platform_agent:create_app
+      - --factory
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --workers
+      - "1"
+    environment: &app-environment
+      PLATFORM_ENVIRONMENT: production
+      PLATFORM_PROFILE: ${PLATFORM_PROFILE:-local}
+      PLATFORM_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:?Set POSTGRES_USER}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB}
+      PLATFORM_FRONTEND_ORIGINS: https://${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/.env}
+      PLATFORM_INSECURE_LOOPBACK_COOKIES: "false"
+      PLATFORM_MAINTENANCE: "false"
+      PLATFORM_REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379/0
+      PLATFORM_S3_ENDPOINT_URL: http://minio:9000
+      PLATFORM_S3_ACCESS_KEY: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}
+      PLATFORM_S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
+      PLATFORM_S3_BUCKET: ${PLATFORM_S3_BUCKET:-tutor-private}
+      PLATFORM_S3_REGION: ${PLATFORM_S3_REGION:-us-east-1}
+      PLATFORM_SMTP_HOST: ${PLATFORM_SMTP_HOST-}
+      PLATFORM_SMTP_PORT: ${PLATFORM_SMTP_PORT:-587}
+      PLATFORM_SMTP_USERNAME: ${PLATFORM_SMTP_USERNAME-}
+      PLATFORM_SMTP_PASSWORD: ${PLATFORM_SMTP_PASSWORD-}
+      PLATFORM_SMTP_FROM: ${PLATFORM_SMTP_FROM-}
+      PLATFORM_CLAMAV_HOST: clamav
+      PLATFORM_CLAMAV_PORT: "3310"
+      PLATFORM_DELETION_LEDGER_PATH: /var/lib/tutor/ledger/deletion-ledger.jsonl
+      PLATFORM_STAGED_OBJECTS_PATH: /var/lib/tutor/staged/staged-objects.jsonl
+      PLATFORM_AGENT_STATE_ROOT: /var/lib/tutor/home/agent
+      # Hard-coded off on purpose; not read from deploy/.env. Enabling the agent needs a reviewed
+      # change to this line to "true" plus the enablement gates in the runbook (section 10).
+      # Keep this line literal. deploy/scripts/common.sh treats the agent as off only when this exact line
+      # reads "false". A passthrough or any other form counts as on, so the enabled-path checks apply.
+      PLATFORM_AGENT_ENABLED: "false"
+      # Agent orchestration engine. "tool_loop" is the default; "langgraph"
+      # routes only the task types in PLATFORM_AGENT_LANGGRAPH_TASKS.
+      PLATFORM_AGENT_ENGINE: ${PLATFORM_AGENT_ENGINE:-tool_loop}
+      PLATFORM_AGENT_LANGGRAPH_TASKS: ${PLATFORM_AGENT_LANGGRAPH_TASKS:-home_chat}
+      # LangSmith tracing is opt-in and off: prompts contain learner data.
+      LANGCHAIN_TRACING_V2: "false"
+      LANGSMITH_TRACING: "false"
+      MYTUTOROS_HOME: /var/lib/tutor/home
+      PLATFORM_SIGNING_KEY: ${PLATFORM_SIGNING_KEY:?Set PLATFORM_SIGNING_KEY in deploy/.env}
+      PLATFORM_PUBLIC_BASE_URL: https://${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/.env}
+      # Caddy's fixed edge address. The API reads X-Forwarded-For only from this peer.
+      PLATFORM_TRUSTED_PROXY: 172.28.10.2
+      PLATFORM_SIGNUP_CHALLENGE: ${PLATFORM_SIGNUP_CHALLENGE:-turnstile}
+      PLATFORM_TURNSTILE_SECRET_KEY: ${PLATFORM_TURNSTILE_SECRET_KEY-}
+      PLATFORM_GOOGLE_CLIENT_ID: ${PLATFORM_GOOGLE_CLIENT_ID-}
+      PLATFORM_GOOGLE_CLIENT_SECRET: ${PLATFORM_GOOGLE_CLIENT_SECRET-}
+      # Agent provider (API and worker). Empty until the agent is enabled; values come from deploy/.env on the server.
+      PLATFORM_LLM_BASE_URL: ${PLATFORM_LLM_BASE_URL-}
+      PLATFORM_LLM_MODEL: ${PLATFORM_LLM_MODEL-}
+      PLATFORM_LLM_API_KEY: ${PLATFORM_LLM_API_KEY-}
+      PLATFORM_LLM_PRICE_IN_PER_MTOK: ${PLATFORM_LLM_PRICE_IN_PER_MTOK-}
+      PLATFORM_LLM_PRICE_OUT_PER_MTOK: ${PLATFORM_LLM_PRICE_OUT_PER_MTOK-}
+      # Defaults, not blanks: an empty value would fail the float() parse in the application.
+      PLATFORM_AGENT_DAILY_USD: ${PLATFORM_AGENT_DAILY_USD:-1.00}
+      PLATFORM_AGENT_DAILY_TOKENS: ${PLATFORM_AGENT_DAILY_TOKENS:-400000}
+    volumes:
+      - deeptutor_state:/var/lib/tutor/home
+      - deletion_ledger:/var/lib/tutor/ledger
+      - staged_objects:/var/lib/tutor/staged
+    networks:
+      - edge
+      - core
+      - scan
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      clamav:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=5)"
+      interval: 15s
+      timeout: 8s
+      retries: 10
+      start_period: 60s
+
+  worker:
+    <<: [*restart, *security]
+    image: my-tutor-os-prod/app:${APP_TAG:?Set APP_TAG (the release tag) in deploy/.env}
+    pull_policy: never
+    logging: *logging
+    command:
+      - python
+      - -m
+      - mytutoros.app.platform_agent
+    environment: *app-environment
+    volumes:
+      - deeptutor_state:/var/lib/tutor/home
+      - deletion_ledger:/var/lib/tutor/ledger
+      - staged_objects:/var/lib/tutor/staged
+    networks:
+      - core
+      - scan
+    depends_on:
+      api:
+        condition: service_healthy
+    # Liveness only: the worker command runs as PID 1. It has no HTTP port.
+    healthcheck:
+      test: [CMD-SHELL, "grep -q mytutoros.app.platform_agent /proc/1/cmdline"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  postgres:
+    <<: [*restart, *security]
+    image: postgres:16.6-bookworm@sha256:557fea37a744d5f4c8faab304b0a90858b53ab119735a88c131fd19dab802f36
+    logging: *logging
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - core
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  redis:
+    <<: [*restart, *security]
+    image: redis:7.4.2-bookworm@sha256:fbdbaea47b9ae4ecc2082ecdb4e1cea81e32176ffb1dcf643d422ad07427e5d9
+    logging: *logging
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    command: [sh, -c, 'exec redis-server --appendonly yes --requirepass "$${REDIS_PASSWORD}"']
+    volumes:
+      - redis_data:/data
+    networks:
+      - core
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$${REDIS_PASSWORD}" redis-cli ping | grep -q PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  minio:
+    <<: [*restart, *security]
+    build:
+      context: ./minio
+    image: my-tutor-os-prod/minio:RELEASE.2025-04-22T22-12-26Z
+    pull_policy: never
+    logging: *logging
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
+    command: server /data --console-address :9001
+    volumes:
+      - minio_data:/data
+    networks:
+      - core
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, "http://127.0.0.1:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  clamav:
+    <<: [*restart, *security]
+    # Official patch release and immutable manifest digest (same as runtime).
+    image: clamav/clamav:1.4.3@sha256:75fb5fd95fcbe1d7e6d240c369c1572b686ee2c95949d1042b5148de8eddebb4
+    logging: *logging
+    environment:
+      CLAMAV_NO_MILTERD: "true"
+      FRESHCLAM_CHECKS: 1
+    # Signatures only. Uploaded objects are sent by clamd INSTREAM, never mounted.
+    volumes:
+      - clamav_signatures:/var/lib/clamav
+    mem_limit: 4g
+    networks:
+      - scan
+    healthcheck:
+      test: [CMD-SHELL, 'printf "PING\n" | nc -w 5 127.0.0.1 3310 | grep -q PONG']
+      interval: 30s
+      timeout: 10s
+      retries: 20
+      start_period: 180s
+
+networks:
+  # Reaches Caddy, the web app, and the API. Fixed subnet so Caddy has a fixed address.
+  # Dynamic addresses come only from the upper half, so 172.28.10.2 (Caddy) is never handed to another container.
+  edge:
+    ipam:
+      config:
+        - subnet: 172.28.10.0/24
+          ip_range: 172.28.10.128/25
+  # Internal only: no route to the internet. Postgres, Redis, and MinIO live here.
+  core:
+    internal: true
+  # ClamAV needs outbound access for signature updates, and the API and worker
+  # need it for SMTP and Google sign-in.
+  scan: {}
+
+volumes:
+  caddy_data:
+  caddy_config:
+  postgres_data:
+  redis_data:
+  minio_data:
+  clamav_signatures:
+  deeptutor_state:
+  deletion_ledger:
+  staged_objects:

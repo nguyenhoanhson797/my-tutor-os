@@ -1,0 +1,21 @@
+{
+  "id": "01M7QKCWS1XBWEWAP7DEGF1WVY",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "check.declared",
+  "at": "2026-11-18T15:11:25Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "store-fe-agent-ui",
+    "fe-agent-ui"
+  ],
+  "data": {
+    "schema": 1,
+    "check": "store-fe-agent-ui",
+    "item": "fe-agent-ui",
+    "path": "checks/store-fe-agent-ui.md",
+    "mode": "store",
+    "acceptance": false
+  },
+  "digest": "290b2c2855088a6060997b29f472c8203a2ef5ca37279018c2918abf1a37dfd0"
+}

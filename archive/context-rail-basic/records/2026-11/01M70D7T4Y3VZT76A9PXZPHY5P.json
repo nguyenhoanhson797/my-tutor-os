@@ -1,0 +1,15 @@
+{
+  "id": "01M70D7T4Y3VZT76A9PXZPHY5P",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T15:01:15Z",
+  "actor": "human",
+  "about": [
+    "uncommitted-baseline-blocks-the-release"
+  ],
+  "data": {
+    "path": "items/risk/uncommitted-baseline-blocks-the-release.md"
+  },
+  "digest": "e59fd988d1d4dfa451b05675cbfa3d99071fba6b79f7b6a0b62bc292d2ccceec"
+}

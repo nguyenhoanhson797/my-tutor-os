@@ -1,0 +1,35 @@
+{
+  "id": "01M75QP1M7NQQTFC4EEVE3NV1C",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "check.verdict",
+  "at": "2026-11-11T16:39:59Z",
+  "actor": "cto",
+  "about": [
+    "langgraph-adapter-tests",
+    "add-the-langgraph-agent-engine"
+  ],
+  "data": {
+    "schema": 1,
+    "check": "langgraph-adapter-tests",
+    "check_etag": "41989c1ff5cf5315",
+    "passed": true,
+    "mode": "cmd",
+    "input_blobs": {
+      "application/mytutoros/platform/agent/langgraph_runner.py": "fb69d74090c5007cbe43055e545c68d70a574946",
+      "application/mytutoros/platform/agent/tasks.py": "61a93378c1c7269abedbe4808b937350209079df",
+      "application/tests/platform/agent/test_langgraph_runner.py": "15896ec5bfea578b6693e8630cb633f5635ea7f8"
+    },
+    "input_globs": [
+      "application/mytutoros/platform/agent/langgraph_runner.py",
+      "application/mytutoros/platform/agent/tasks.py",
+      "application/tests/platform/agent/test_langgraph_runner.py"
+    ],
+    "runner_digest": "sha256:8839c60a8651c353d30e71a7ef2cb62533324a31bca9b297241092aa7e420793",
+    "exit": 0,
+    "evidence": [],
+    "reason": null,
+    "candidate_commit": "1f0820b8135c281dcdc2c95d09e5b9117e9c0681"
+  },
+  "digest": "aa1f9b908a2e55eb0377498516c221a06d3b7fa770a55e0f183957a773d36379"
+}

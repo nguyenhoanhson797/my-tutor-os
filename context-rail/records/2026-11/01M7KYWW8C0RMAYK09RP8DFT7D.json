@@ -1,0 +1,15 @@
+{
+  "id": "01M7KYWW8C0RMAYK09RP8DFT7D",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-17T05:15:25Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "fe-three-service-e2e"
+  ],
+  "data": {
+    "path": "items/slice/fe-three-service-e2e.md"
+  },
+  "digest": "710a4fe7c7d8a4a3ca4c41bf759a42ee86d9f1ec142746aee2d40d34032c4d06"
+}

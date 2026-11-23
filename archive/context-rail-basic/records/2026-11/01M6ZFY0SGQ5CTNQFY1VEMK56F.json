@@ -1,0 +1,34 @@
+{
+  "id": "01M6ZFY0SGQ5CTNQFY1VEMK56F",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "adapters.synced",
+  "at": "2026-11-09T06:29:05Z",
+  "actor": "human",
+  "about": [],
+  "data": {
+    "schema": 1,
+    "paths": [
+      ".agents/skills/review-checklist/SKILL.md",
+      ".agents/skills/test-first/SKILL.md",
+      "AGENTS.md"
+    ],
+    "payload_digests": {
+      ".agents/skills/review-checklist/SKILL.md": "7af88cb5b54f98d95e0f29e61eabe8ea285129e1229a6a00be83810960ba9d83",
+      ".agents/skills/test-first/SKILL.md": "77d8345afceb776ca33d86abfbec4a9fd461069ac18108d6694b6b57d6812335",
+      "AGENTS.md": "cb2051c32e3d3ca74734c794b6c0efee5673f801f036a363edcdbaae9f2184b3"
+    },
+    "source_etags": {
+      "workspace/cto/profile.md": "a5915c8d6db9e67e",
+      "workspace/cto/skills/review-checklist.md": "ddd880ffa14bf8c7",
+      "workspace/cto/skills/test-first.md": "7dd5b1c352724012",
+      "workspace/profiles/implementer/profile.md": "dbe254a6a9b2bffa",
+      "workspace/profiles/implementer/skills/test-first.md": "7dd5b1c352724012",
+      "workspace/profiles/reviewer/profile.md": "f58e89c6a04a48da",
+      "workspace/profiles/reviewer/skills/review-checklist.md": "ddd880ffa14bf8c7"
+    },
+    "harnesses": [],
+    "binding": "2b797203becf9cda728aa1428af01ff6e2fa8acf4233f7cd12bae852bfc5e893"
+  },
+  "digest": "7f4a4cfea36731648c83e4a0c41fd3050bc6a4f2cd17f6edf03d493bcc6d8fe3"
+}

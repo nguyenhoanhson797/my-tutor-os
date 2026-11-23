@@ -1,0 +1,21 @@
+{
+  "id": "01M7QKCQY3B5142FDXYD8H1MR7",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "check.declared",
+  "at": "2026-11-18T15:11:20Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "store-agent-parity-and-security-p5",
+    "agent-parity-and-security-p5"
+  ],
+  "data": {
+    "schema": 1,
+    "check": "store-agent-parity-and-security-p5",
+    "item": "agent-parity-and-security-p5",
+    "path": "checks/store-agent-parity-and-security-p5.md",
+    "mode": "store",
+    "acceptance": false
+  },
+  "digest": "54e7ebf42a2981a40f0959d79e07cf67a9f959a5ae6b99a71cb5344d67df0952"
+}

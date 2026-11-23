@@ -1,0 +1,18 @@
+{
+  "id": "01M70BJBR7GD0WMF9DK0QY3NN7",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "status.changed",
+  "at": "2026-11-09T14:32:04Z",
+  "actor": "human",
+  "about": [
+    "add-the-langgraph-agent-engine"
+  ],
+  "data": {
+    "from": "todo",
+    "to": "doing",
+    "resolution": null,
+    "workflow": "default"
+  },
+  "digest": "958136b55657e136f753a694cbe0ff4452f329f2d5a809f6a41ed293aa7f13b1"
+}

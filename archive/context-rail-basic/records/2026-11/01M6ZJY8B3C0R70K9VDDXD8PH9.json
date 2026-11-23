@@ -1,0 +1,15 @@
+{
+  "id": "01M6ZJY8B3C0R70K9VDDXD8PH9",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T07:21:39Z",
+  "actor": "human",
+  "about": [
+    "prove-off-server-backup-and-restore"
+  ],
+  "data": {
+    "path": "items/task/prove-off-server-backup-and-restore.md"
+  },
+  "digest": "b3bd48dee80e7e0b5c47e232c25941eae3c5798609388e21b0e6058f9ce35f4b"
+}

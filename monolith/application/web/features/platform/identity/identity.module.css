@@ -1,0 +1,135 @@
+/* Auth pages (sign in, register, verify email). Token-based: soft brand/teal
+   glow on the canvas, white card, brand primary action, per the mockup
+   surfaces. */
+
+.page {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 32px 16px;
+  background:
+    radial-gradient(circle at 12% 12%, color-mix(in srgb, var(--color-teal) 10%, transparent), transparent 34%),
+    radial-gradient(circle at 88% 4%, color-mix(in srgb, var(--color-brand) 10%, transparent), transparent 30%),
+    var(--color-canvas);
+}
+
+.card {
+  position: relative;
+  display: grid;
+  gap: 14px;
+  width: min(100%, 440px);
+  padding: 36px 32px 30px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: linear-gradient(90deg, var(--color-teal), var(--color-brand));
+}
+
+.brandRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.title {
+  margin: 4px 0 0;
+  font-size: 26px;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  color: var(--color-text);
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--color-text-muted);
+}
+
+.form {
+  display: grid;
+  gap: 14px;
+  margin-top: 4px;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.error {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--color-danger) 28%, transparent);
+  border-radius: var(--radius-control);
+  background: var(--color-danger-soft);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-danger-soft-foreground);
+}
+
+.notice {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--color-teal) 28%, transparent);
+  border-radius: var(--radius-control);
+  background: var(--color-teal-soft);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-teal-soft-foreground);
+}
+
+.footnote {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-text-subtle);
+}
+
+.banner {
+  display: grid;
+  gap: 8px;
+  padding: 16px 20px;
+  border: 1px solid color-mix(in srgb, var(--color-warning) 32%, transparent);
+  border-radius: var(--radius-control);
+  background: var(--color-warning-soft);
+  font-size: 14px;
+}
+
+.bannerTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-warning-soft-foreground);
+}
+
+.hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-warning-soft-foreground);
+}
+
+@media (max-width: 480px) {
+  .page {
+    padding: 20px 16px 32px;
+  }
+
+  .card {
+    padding: 28px 22px 24px;
+  }
+
+  .title {
+    font-size: 24px;
+  }
+}

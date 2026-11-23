@@ -1,0 +1,183 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import type { AccessibleCourse } from "@/shared/contracts/access";
+
+import {
+  buildLessonIndex,
+  fetchAccessibleCourses,
+  fetchAgentStatus,
+  fetchCatalogRatings,
+  fetchEnrollmentSummaries,
+  fetchGoals,
+  fetchLearningProfile,
+  fetchMasteryTopics,
+  fetchRecommendations,
+  fetchRelease,
+  fetchStreak,
+  fetchTodayPlan,
+  settle,
+} from "./api";
+import { buildSuggestedRows, type TodayRowModel } from "./dashboard-model";
+import { timeZoneOf } from "./time";
+import type {
+  EnrollmentSummaryView,
+  GoalView,
+  LearningProfileView,
+  LessonIndex,
+  MasteryTopicView,
+  PanelState,
+  PlanTodayItem,
+  RecommendationView,
+  StreakView,
+} from "./types";
+
+export interface HomeDashboard {
+  streak: PanelState<StreakView>;
+  plan: PanelState<PlanTodayItem[]>;
+  enrollments: PanelState<EnrollmentSummaryView[]>;
+  mastery: PanelState<MasteryTopicView[]>;
+  goals: PanelState<GoalView[]>;
+  recommendations: PanelState<RecommendationView[]>;
+  courses: AccessibleCourse[] | null;
+  lessonIndex: LessonIndex;
+  suggestedRows: TodayRowModel[];
+  ratings: Record<string, { avg: number | null; count: number }>;
+  agentAvailable: boolean | null;
+  zone?: string;
+  firstRun: boolean;
+  refresh: () => void;
+}
+
+function ready<T>(value: T): PanelState<T> {
+  return { status: "ready", data: value };
+}
+
+export function useHomeDashboard(): HomeDashboard {
+  const [streak, setStreak] = useState<PanelState<StreakView>>({ status: "loading" });
+  const [plan, setPlan] = useState<PanelState<PlanTodayItem[]>>({ status: "loading" });
+  const [enrollments, setEnrollments] = useState<PanelState<EnrollmentSummaryView[]>>({
+    status: "loading",
+  });
+  const [mastery, setMastery] = useState<PanelState<MasteryTopicView[]>>({ status: "loading" });
+  const [goals, setGoals] = useState<PanelState<GoalView[]>>({ status: "loading" });
+  const [recommendations, setRecommendations] = useState<PanelState<RecommendationView[]>>({
+    status: "loading",
+  });
+  const [courses, setCourses] = useState<AccessibleCourse[] | null>(null);
+  const [profile, setProfile] = useState<LearningProfileView | null>(null);
+  const [lessonIndex, setLessonIndex] = useState<LessonIndex>({});
+  const [suggestedRows, setSuggestedRows] = useState<TodayRowModel[]>([]);
+  const [ratings, setRatings] = useState<Record<string, { avg: number | null; count: number }>>({});
+  const [agentAvailable, setAgentAvailable] = useState<boolean | null>(null);
+  const [planVersion, setPlanVersion] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    void settle(fetchStreak()).then(result =>
+      active ? setStreak(result.ok ? ready(result.value) : { status: "error" }) : undefined,
+    );
+    void settle(fetchTodayPlan(planVersion > 0)).then(result =>
+      active ? setPlan(result.ok ? ready(result.value) : { status: "error" }) : undefined,
+    );
+    void settle(fetchMasteryTopics()).then(result =>
+      active ? setMastery(result.ok ? ready(result.value) : { status: "error" }) : undefined,
+    );
+    void settle(fetchGoals()).then(result =>
+      active
+        ? setGoals(result.ok ? ready(result.value.items) : { status: "error" })
+        : undefined,
+    );
+    void settle(fetchRecommendations()).then(result =>
+      active ? setRecommendations(result.ok ? ready(result.value) : { status: "error" }) : undefined,
+    );
+    void settle(fetchAccessibleCourses()).then(result => {
+      if (active) setCourses(result.ok ? result.value.items : null);
+    });
+    void settle(fetchLearningProfile()).then(result => {
+      if (active) setProfile(result.ok ? result.value : null);
+    });
+    // A cold provider probe answers "pending" for a moment, and the composer face is
+    // decided by this one read. Re-check instead of latching the offline face for the
+    // rest of the session; a real refusal still lands on `available: false`.
+    let agentTimer: ReturnType<typeof setTimeout> | null = null;
+    const loadAgent = (attempt = 0) => {
+      void settle(fetchAgentStatus(attempt > 0)).then(result => {
+        if (!active) return;
+        const pending = result.ok && !result.value.available && result.value.reason === "probe_pending";
+        if (pending && attempt < 5) {
+          agentTimer = setTimeout(() => loadAgent(attempt + 1), 1500);
+          return;
+        }
+        setAgentAvailable(result.ok ? result.value.available : false);
+      });
+    };
+    loadAgent();
+    void settle(fetchCatalogRatings()).then(result => {
+      if (!active || !result.ok) return;
+      const next: Record<string, { avg: number | null; count: number }> = {};
+      for (const item of result.value.items) {
+        if (item.release_id) {
+          next[item.release_id] = { avg: item.rating_avg, count: item.rating_count };
+        }
+      }
+      setRatings(next);
+    });
+    void settle(fetchEnrollmentSummaries()).then(async result => {
+      if (!active) return;
+      if (!result.ok) {
+        setEnrollments({ status: "error" });
+        return;
+      }
+      const items = result.value.items;
+      setEnrollments(ready(items));
+      const releases = await Promise.all(
+        [...new Set(items.map(item => item.release_id))].map(async releaseId => {
+          const release = await settle(fetchRelease(releaseId));
+          return { releaseId, release: release.ok ? release.value : null };
+        }),
+      );
+      if (active) {
+        setLessonIndex(buildLessonIndex(items, releases));
+        setSuggestedRows(buildSuggestedRows(items, releases));
+      }
+    });
+    return () => {
+      active = false;
+      if (agentTimer) clearTimeout(agentTimer);
+    };
+  }, [planVersion]);
+
+  const zone = useMemo(() => timeZoneOf(profile), [profile]);
+  const refresh = useCallback(() => setPlanVersion(value => value + 1), []);
+  // A brand-new learner got five empty panels at once. One honest start card
+  // replaces the whole grid until there is something to show.
+  const firstRun =
+    enrollments.status === "ready" &&
+    enrollments.data.length === 0 &&
+    plan.status === "ready" &&
+    plan.data.length === 0 &&
+    goals.status === "ready" &&
+    goals.data.length === 0 &&
+    streak.status === "ready" &&
+    mastery.status === "ready" &&
+    recommendations.status === "ready";
+
+  return {
+    streak,
+    plan,
+    enrollments,
+    mastery,
+    goals,
+    recommendations,
+    courses,
+    lessonIndex,
+    suggestedRows,
+    ratings,
+    agentAvailable,
+    zone,
+    firstRun,
+    refresh,
+  };
+}

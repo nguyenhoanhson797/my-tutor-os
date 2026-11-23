@@ -1,0 +1,28 @@
+{
+  "id": "01M7EBBD9YZSX4M11PSSDPZZGV",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "skill.changed",
+  "at": "2026-11-15T00:57:38Z",
+  "actor": "human",
+  "about": [
+    "review-checklist"
+  ],
+  "data": {
+    "schema": 1,
+    "target_class": "skill",
+    "target": "workspace/profiles/reviewer/skills/review-checklist.md",
+    "before": 1,
+    "after": 2,
+    "before_etag": "ddd880ffa14bf8c7",
+    "after_etag": "8e88611dfe09d552",
+    "before_text": "---\nschema: 1\nversion: 1\nname: review-checklist\ndescription: The checks a separated reviewer runs before approving a candidate commit.\nprimitive: note\npreset: skill\ntitle: Review checklist\ntags: []\n---\n# Review checklist\n\n- The candidate commit is the one the Checks ran against, and the Check definitions are\n  unchanged since they passed.\n- Every declared Check passed with recorded inputs; freshness is fresh, not unknown.\n- The diff stays inside the Item's scope and the charter's conventions.\n- The `code area` impact lines match the diff; anything outside the predicted area is\n  explained.\n- No protected store document, adapter file or acceptance Check was edited by the worker.\n- Failures and unknowns are visible in the report instead of being presented as success.\n\nApprove exactly what the evidence shows. Refuse when the evidence is missing.\n",
+    "after_text": "---\nprimitive: note\npreset: skill\ntitle: Review checklist\ntags: []\nschema: 1\nversion: 2\nname: review-checklist\ndescription: The checks a separated reviewer runs before approving a candidate commit.\nupdated: '2026-11-15T00:57:38Z'\n---\n### Review checklist\n\n- The candidate commit is the one the Checks ran against, and the Check definitions are\n  unchanged since they passed.\n- Every declared Check passed with recorded inputs; freshness is fresh, not unknown.\n- The diff stays inside the Item's scope and the charter's conventions.\n- The `code area` impact lines match the diff; anything outside the predicted area is\n  explained.\n- New tests are justified: each guards a named failure; no new test is fine when\n  existing checks prove the change; flag tests that only pin implementation.\n- No protected store document, adapter file or acceptance Check was edited by the worker.\n- Failures and unknowns are visible in the report instead of being presented as success.\n\nApprove exactly what the evidence shows. Refuse when the evidence is missing.\n",
+    "before_digest": "ddd880ffa14bf8c72535459c07fb508f218a3a0164c4e55ab59d86da5884b7bc",
+    "after_digest": "8e88611dfe09d5521ce60fb28134233019cd928771ca95d48fbea5291ecc72ed",
+    "reason": "upgrade shipped guidance",
+    "reports": [],
+    "restored_from_version": null
+  },
+  "digest": "649351b23582859848a6806067991dad1d530e54940a29d5fea47846b43f26ef"
+}

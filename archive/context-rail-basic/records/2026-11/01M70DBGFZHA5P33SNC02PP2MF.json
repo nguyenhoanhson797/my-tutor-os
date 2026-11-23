@@ -1,0 +1,17 @@
+{
+  "id": "01M70DBGFZHA5P33SNC02PP2MF",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-09T15:03:16Z",
+  "actor": "human",
+  "about": [
+    "fill-production-env-and-rotate-secrets"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "prove-the-0012-migration-upgrade-path",
+    "removed": true
+  },
+  "digest": "af993c6b963f53a6b70159675a84f9d77fcc470772758fcb634b42313a4e408a"
+}

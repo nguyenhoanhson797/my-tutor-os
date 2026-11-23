@@ -1,0 +1,15 @@
+{
+  "id": "01M6ZJY755N0FZ6Q0Q0304H9GQ",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T07:21:38Z",
+  "actor": "human",
+  "about": [
+    "prove-the-0012-migration-upgrade-path"
+  ],
+  "data": {
+    "path": "items/task/prove-the-0012-migration-upgrade-path.md"
+  },
+  "digest": "cbe93efef47e10fc715e5bd45eaa92a2458342cbfece0cbd5bf30de83b74401d"
+}

@@ -1,0 +1,130 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { PanelRight, Sparkles } from "lucide-react";
+import { useTranslation } from "react-i18next";
+
+import { Button, InlineAlert, OverlayPanel } from "@/shared/ui";
+import { Bubble } from "@/shared/ui/x";
+
+import { bubbleRoles } from "../bubbleRoles";
+import { homeChipClass } from "../chip";
+import type { HomeDashboard } from "../useHomeDashboard";
+import type { ChatMessage } from "../useLearnerChat";
+import { RevealText } from "./RevealText";
+import { TodayContextRail } from "./TodayContextRail";
+
+/**
+ * The chat face (mockup S2). The conversation keeps the room: the thread is the
+ * only scroller, the composer is pinned under it, and Today's data docks to a
+ * full-height rail flush with the window's right edge. Nothing rides above the
+ * thread — the pill, the History row and the action chips all moved out of the
+ * chat column so they cannot eat its height.
+ */
+export function HomeStage({
+  dashboard,
+  messages,
+  error,
+  composer,
+  header,
+  onOpenBriefing,
+}: {
+  dashboard: HomeDashboard;
+  messages: ChatMessage[];
+  error: string | null;
+  composer: ReactNode;
+  /** History / New chat, docked in the context rail rather than above the chat. */
+  header?: ReactNode;
+  onOpenBriefing: () => void;
+}) {
+  const { t } = useTranslation();
+  const [sheetOpen, setSheetOpen] = useState(false);
+
+  // The rail is also the home's only chrome: the briefing stays reachable
+  // after the first turn, and History / New chat live beside it.
+  const railActions = (
+    <>
+      <Button variant="ghost" size="sm" className="px-2" onClick={onOpenBriefing}>
+        <Sparkles size={14} aria-hidden className="mr-1.5" />
+        {t("Briefing")}
+      </Button>
+      {header}
+    </>
+  );
+
+  return (
+    <div className="flex h-full min-h-0 w-full">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <section aria-label={t("Conversation")} className="min-h-0 flex-1 px-4 md:px-page">
+          <div className="mx-auto h-full w-full max-w-reading py-4 md:py-5">
+            <Bubble.List
+              className="h-full"
+              role={bubbleRoles}
+              items={messages.map(message => ({
+                key: message.key,
+                role: message.role,
+                // A live turn reveals as it lands; stored turns render whole.
+                content:
+                  message.role === "ai" && message.key.endsWith(":stream") ? (
+                    <RevealText text={message.content} />
+                  ) : (
+                    message.content
+                  ),
+              }))}
+            />
+          </div>
+        </section>
+        {error ? (
+          <div className="shrink-0 px-4 md:px-page">
+            <div className="mx-auto w-full max-w-reading pb-2">
+              <InlineAlert appearance="plain" tone="danger" className="shrink-0">
+                {error}
+              </InlineAlert>
+            </div>
+          </div>
+        ) : null}
+        <div className="shrink-0 px-4 pb-3 md:px-page md:pb-5">
+          <div className="mx-auto flex w-full max-w-reading flex-col gap-2">
+            <div className="lg:hidden">
+              <button
+                type="button"
+                onClick={() => setSheetOpen(true)}
+                className={`${homeChipClass} w-full justify-center`}
+              >
+                <PanelRight size={15} aria-hidden className="mr-1.5" />
+                {t("Today context")}
+              </button>
+            </div>
+            {composer}
+          </div>
+        </div>
+      </div>
+
+      <aside
+        aria-label={t("Today context")}
+        className="hidden min-h-0 shrink-0 flex-col border-l border-border bg-card lg:flex lg:w-rail-width"
+      >
+        <TodayContextRail
+          dashboard={dashboard}
+          actions={railActions}
+          className="min-h-0 flex-1 p-4"
+        />
+      </aside>
+
+      <OverlayPanel
+        open={sheetOpen}
+        placement="bottom"
+        title={t("Today context")}
+        onClose={() => setSheetOpen(false)}
+      >
+        <TodayContextRail
+          dashboard={dashboard}
+          actions={railActions}
+          // A rail action leaves the sheet: the thread, the briefing or History
+          // is what the learner asked for, not the panel on top of it.
+          onActionActivated={() => setSheetOpen(false)}
+        />
+      </OverlayPanel>
+    </div>
+  );
+}

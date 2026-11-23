@@ -1,0 +1,25 @@
+{
+  "id": "01M75RPBMRMSBF6Q6NPQ2NVK6S",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "dispatch.started",
+  "at": "2026-11-11T16:57:38Z",
+  "actor": "cto",
+  "about": [
+    "add-the-langgraph-agent-engine"
+  ],
+  "data": {
+    "schema": 1,
+    "dispatch_id": "01M75RP9CRK0CTXQKY1APWPZWH",
+    "item": "add-the-langgraph-agent-engine",
+    "item_etag": "5c7add0021f3af5c",
+    "actor": "cto",
+    "profile": "implementer",
+    "profile_version": 4,
+    "profile_etag": "a41d9191ea942a34",
+    "base_commit": "eb4b85ddbf2044d522af435aa7905126df75f5f8",
+    "branch": "rail/add-the-langgraph-agent-engine/01M75RP9CRK0CTXQKY1APWPZWH",
+    "worktree": "D:\\temp\\context-rail-worktrees\\77d93bc6c713\\01M75RP9CRK0CTXQKY1APWPZWH"
+  },
+  "digest": "ffd97784b4280b7d90430b8a266dea9accd5ad729acd5a7903cd633359bebd13"
+}

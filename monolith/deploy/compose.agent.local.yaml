@@ -1,0 +1,25 @@
+# Local-only agent enablement overlay.
+#
+# Use after the production stack is built and migrated:
+#   docker compose -f deploy/compose.prod.yaml \
+#     -f deploy/compose.rehearsal.yaml \
+#     -f deploy/compose.agent.local.yaml \
+#     --env-file deploy/.env up -d api worker
+#
+# This file is NOT used by deploy/scripts/deploy.sh and is NOT a production
+# enablement. Production still requires the reviewed compose change and the
+# runbook section 10 gates.
+
+services:
+  api:
+    environment:
+      PLATFORM_AGENT_ENABLED: "true"
+      PLATFORM_LLM_BASE_URL: ${PLATFORM_LLM_BASE_URL:?set PLATFORM_LLM_BASE_URL in deploy/.env}
+      PLATFORM_LLM_MODEL: ${PLATFORM_LLM_MODEL:?set PLATFORM_LLM_MODEL in deploy/.env}
+      PLATFORM_LLM_API_KEY: ${PLATFORM_LLM_API_KEY:?set PLATFORM_LLM_API_KEY in deploy/.env}
+  worker:
+    environment:
+      PLATFORM_AGENT_ENABLED: "true"
+      PLATFORM_LLM_BASE_URL: ${PLATFORM_LLM_BASE_URL:?set PLATFORM_LLM_BASE_URL in deploy/.env}
+      PLATFORM_LLM_MODEL: ${PLATFORM_LLM_MODEL:?set PLATFORM_LLM_MODEL in deploy/.env}
+      PLATFORM_LLM_API_KEY: ${PLATFORM_LLM_API_KEY:?set PLATFORM_LLM_API_KEY in deploy/.env}

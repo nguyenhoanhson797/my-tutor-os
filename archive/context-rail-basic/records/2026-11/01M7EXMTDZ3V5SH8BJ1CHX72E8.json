@@ -1,0 +1,15 @@
+{
+  "id": "01M7EXMTDZ3V5SH8BJ1CHX72E8",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.updated",
+  "at": "2026-11-15T06:17:21Z",
+  "actor": "cto",
+  "about": [
+    "cto-continuation-2026-11-15-rail-maintenance-and-split"
+  ],
+  "data": {
+    "path": "notes/note/cto-continuation-2026-11-15-rail-maintenance-and-split.md"
+  },
+  "digest": "f9e2fd2c36dfd8a6a70239d71dc256053cf2d78f892be9589d52e8195a2df5f1"
+}

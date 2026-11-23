@@ -1,0 +1,15 @@
+{
+  "id": "01M7F7F573HHPY6EA6BA26SF8P",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.updated",
+  "at": "2026-11-15T09:09:01Z",
+  "actor": "cto",
+  "about": [
+    "quota-truth-and-global-breaker-risk"
+  ],
+  "data": {
+    "path": "items/risk/quota-truth-and-global-breaker-risk.md"
+  },
+  "digest": "a60a2d3ca443bdff19700d7ddb51fb8601418afcb0b19fe7a1a4c317a493c2cb"
+}

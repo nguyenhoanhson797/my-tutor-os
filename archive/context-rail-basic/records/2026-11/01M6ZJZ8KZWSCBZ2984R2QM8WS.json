@@ -1,0 +1,17 @@
+{
+  "id": "01M6ZJZ8KZWSCBZ2984R2QM8WS",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-09T07:22:12Z",
+  "actor": "human",
+  "about": [
+    "clean-the-baseline-and-create-the-beta-tag"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "add-the-root-ci-pipeline",
+    "removed": false
+  },
+  "digest": "982b772dbf47d0181eec12ba91ef8112c2bffe4f8d6079a27035fcef76cff3be"
+}

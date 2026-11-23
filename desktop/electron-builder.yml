@@ -1,0 +1,84 @@
+appId: os.mytutoros.desktop
+productName: MyTutorOS
+copyright: MyTutorOS
+directories:
+  output: dist
+files:
+  - src/**/*
+  - package.json
+extraResources:
+  - from: ../deploy/selfhost/compose.yaml
+    to: deploy/selfhost/compose.yaml
+  - from: ../deploy/selfhost/postgres-init
+    to: deploy/selfhost/postgres-init
+  # Staged by `npm run prepare-runtime`: a relocatable Python, the web standalone build
+  # and an optional Node. The directory always exists (with a .gitkeep) so a dev `pack`
+  # does not fail; `dist` prepares the real runtimes first.
+  - from: runtime
+    to: runtime
+    filter:
+      - "**/*"
+  - from: ../mytutoros-api
+    to: mytutoros-api
+    filter:
+      - "**/*"
+      - "!**/.git/**"
+      - "!**/.venv/**"
+      - "!**/__pycache__/**"
+      - "!**/.pytest_cache/**"
+      - "!**/.ruff_cache/**"
+      - "!**/.mypy_cache/**"
+      - "!**/.env"
+      - "!**/.env.*"
+      - "!**/*.pem"
+      - "!**/tests/**"
+  - from: ../mytutoros-agent
+    to: mytutoros-agent
+    filter:
+      - "**/*"
+      - "!**/.git/**"
+      - "!**/.venv/**"
+      - "!**/__pycache__/**"
+      - "!**/.pytest_cache/**"
+      - "!**/.ruff_cache/**"
+      - "!**/.mypy_cache/**"
+      - "!**/.env"
+      - "!**/.env.*"
+      - "!**/*.pem"
+      - "!**/tests/**"
+  - from: ../mytutoros-web
+    to: mytutoros-web
+    filter:
+      - "**/*"
+      - "!**/.git/**"
+      - "!**/node_modules/**"
+      - "!**/.next/**"
+      - "!**/.next-*/**"
+      - "!**/coverage/**"
+      - "!**/playwright-report/**"
+      - "!**/test-results/**"
+      - "!**/.e2e/**"
+      - "!**/.ui-audit*/**"
+      - "!**/.env"
+      - "!**/.env.*"
+      - "!**/*.pem"
+win:
+  icon: assets/icon.ico
+  executableName: MyTutorOS
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: MyTutorOS-Setup-${version}.${ext}
+nsis:
+  installerIcon: assets/icon.ico
+  uninstallerIcon: assets/icon.ico
+  installerHeaderIcon: assets/icon.ico
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: MyTutorOS
+npmRebuild: false
+asar: true

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MyTutorOS</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="mark" aria-hidden="true">MT</span>
+        <div>
+          <h1>MyTutorOS</h1>
+          <p>Local desktop runtime</p>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span id="version" class="version">v0.0.0</span>
+        <span id="pill" class="pill pill-idle">Not set up</span>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="card" aria-labelledby="home-title">
+        <div class="card-head">
+          <h2 id="home-title">Data home</h2>
+          <span id="home-badge" class="badge">Not created</span>
+        </div>
+        <p class="muted">
+          One folder holds the databases, assets, configuration and keys. Backing it up or
+          moving it moves the whole instance.
+        </p>
+        <p id="home-path" class="path">—</p>
+        <div class="row">
+          <button id="choose-home" class="button ghost" type="button">Choose folder</button>
+          <button id="open-home" class="button ghost" type="button">Open folder</button>
+        </div>
+
+        <div id="setup" class="setup" hidden>
+          <label class="field">
+            <span>Passphrase <em>(optional, recommended)</em></span>
+            <input id="setup-passphrase" type="password" autocomplete="new-password" minlength="8" />
+            <small>At least 8 characters. It encrypts the keys and environment at rest.</small>
+          </label>
+          <label class="field">
+            <span>Confirm passphrase</span>
+            <input id="setup-confirm" type="password" autocomplete="new-password" minlength="8" />
+          </label>
+          <button id="create-home" class="button primary" type="button">Create data home</button>
+        </div>
+
+        <label id="unlock" class="field" hidden>
+          <span>Passphrase</span>
+          <input id="unlock-passphrase" type="password" autocomplete="current-password" />
+          <small>Needed each time the services start. It is never stored.</small>
+        </label>
+
+        <div id="home-problems" class="notice danger" hidden></div>
+      </section>
+
+      <section class="card" aria-labelledby="runtime-title">
+        <div class="card-head">
+          <h2 id="runtime-title">Runtime</h2>
+          <span id="runtime-badge" class="badge">Stopped</span>
+        </div>
+        <ul class="checks">
+          <li><span>Backend</span><strong id="docker-state">Checking…</strong></li>
+          <li><span>Web build</span><strong id="images-state">Checking…</strong></li>
+        </ul>
+        <p id="runtime-note" class="muted small">
+          The first start builds the three images and can take several minutes. Later starts
+          reuse them.
+        </p>
+        <div class="row">
+          <button id="start" class="button primary" type="button">Start MyTutorOS</button>
+          <button id="show-app" class="button ghost" type="button" hidden>Show app</button>
+          <button id="stop" class="button danger" type="button" hidden>Stop services</button>
+        </div>
+        <div id="runtime-error" class="notice danger" hidden></div>
+        <pre id="log" class="log" aria-live="polite"></pre>
+      </section>
+
+      <section class="card span-2" aria-labelledby="update-title">
+        <div class="card-head">
+          <h2 id="update-title">Updates</h2>
+          <span id="update-badge" class="badge">Not checked</span>
+        </div>
+        <p class="muted">
+          Point this at a JSON document that names the latest version:
+          <code>{"version":"0.2.0","url":"https://…","notes":"…"}</code>
+        </p>
+        <div class="row">
+          <input id="update-url" class="text" type="url" placeholder="https://example.test/mytutoros/latest.json" />
+          <button id="save-update-url" class="button ghost" type="button">Save</button>
+          <button id="check-update" class="button primary" type="button">Check for updates</button>
+        </div>
+        <div id="update-result" class="notice" hidden></div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>Local-first: your courses, keys and learner data stay in this folder.</span>
+      <span id="compose-state" class="muted small"></span>
+    </footer>
+
+    <script src="app.js"></script>
+  </body>
+</html>

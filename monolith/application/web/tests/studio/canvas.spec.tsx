@@ -1,0 +1,199 @@
+import "./setup";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { BlockCanvas, paletteDropOp } from "@/features/studio/canvas/BlockCanvas";
+import { block, contentOf, lesson, makeDraft, module, renderWorkspace } from "./helpers";
+import type { AuthorBlock } from "@/shared/contracts/platform";
+
+function fixture() {
+  return contentOf([
+    module("m1", "Module 1", 0, [
+      lesson("l1", "Lesson 1", 0, [
+        block("b1", "heading", { text: "How HTTP works", level: 2 }),
+        block("b2", "quiz.single_choice", {
+          prompt: "What does a response return?",
+          options: [
+            { id: "o1", text: "Data or status" },
+            { id: "o2", text: "A database" },
+          ],
+          answer: { option_id: "o1" },
+          explanation: "The server returns a status and data.",
+        }),
+        block("b3", "flashcards", {
+          cards: [{ id: "c1", front: "HTTP stands for?", back: "HyperText Transfer Protocol" }],
+        }),
+      ]),
+    ]),
+  ]);
+}
+
+function manyBlocks(count: number): AuthorBlock[] {
+  return Array.from({ length: count }, (_, index) =>
+    block(`bulk-${index}`, "heading", { text: `Heading ${index + 1}`, level: 3 }),
+  );
+}
+
+describe("BlockCanvas", () => {
+  it("renders the lesson hero and the learner look", () => {
+    const content = fixture();
+    renderWorkspace(<BlockCanvas />, { content, lessonId: "l1", blockId: "b1" });
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Lesson 1" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "How HTTP works" })).toBeInTheDocument();
+    expect(screen.getByText("3 blocks")).toBeInTheDocument();
+  });
+
+  it("renders a quiz in the quiz panel and never adds a Check Answer button", () => {
+    renderWorkspace(<BlockCanvas />, { content: fixture(), lessonId: "l1" });
+    const panel = screen.getByText("What does a response return?").closest("fieldset");
+    expect(panel?.className).toMatch(/quiz/);
+    expect(screen.queryByRole("button", { name: /check answer/i })).toBeNull();
+  });
+
+  it("duplicates, moves and deletes a block from the hover bar", async () => {
+    const content = fixture();
+    const { draft } = renderWorkspace(<BlockCanvas />, {
+      content,
+      lessonId: "l1",
+      blockId: "b2",
+    });
+    const duplicate = screen.getByRole("button", { name: "Duplicate block" });
+    fireEvent.click(duplicate);
+    expect(draft.dispatch).toHaveBeenLastCalledWith([
+      expect.objectContaining({
+        op: "add_block",
+        lesson_id: "l1",
+        index: 2,
+        block: expect.objectContaining({ type: "quiz.single_choice" }),
+      }),
+    ]);
+    const add = (draft.dispatch as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0][0] as {
+      block: AuthorBlock;
+    };
+    expect(add.block.id).not.toBe("b2");
+
+    fireEvent.click(screen.getByRole("button", { name: "More block actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Move down" }));
+    expect(draft.dispatch).toHaveBeenLastCalledWith([
+      { op: "move_block", id: "b2", lesson_id: "l1", index: 2 },
+    ]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete block" }));
+    expect(draft.dispatch).toHaveBeenLastCalledWith([{ op: "remove_block", id: "b2" }]);
+  });
+
+  it("reorders a block with Space, arrow keys and Space", async () => {
+    const content = fixture();
+    const { draft } = renderWorkspace(<BlockCanvas />, {
+      content,
+      lessonId: "l1",
+      blockId: "b1",
+    });
+    const handle = screen.getAllByRole("button", { name: "Drag block" })[0];
+    handle.focus();
+    fireEvent.keyDown(handle, { key: " ", code: "Space" });
+    fireEvent.keyDown(handle, { key: "ArrowDown", code: "ArrowDown" });
+    fireEvent.keyDown(handle, { key: " ", code: "Space" });
+    await waitFor(() =>
+      expect(draft.dispatch).toHaveBeenCalledWith([
+        { op: "move_block", id: "b1", lesson_id: "l1", index: 1 },
+      ]),
+    );
+  });
+
+  it("maps a palette drop onto add_block at the drop index", () => {
+    expect(
+      paletteDropOp("rich_text", "l1", {
+        id: "drop-l1-2",
+        data: { kind: "dropzone", lessonId: "l1", index: 2 },
+      }),
+    ).toEqual([
+      expect.objectContaining({ op: "add_block", lesson_id: "l1", index: 2 }),
+    ]);
+  });
+
+  it("offers an add-lesson action for an empty module", () => {
+    const content = contentOf([module("m1", "Empty module", 0, [])]);
+    const { draft } = renderWorkspace(<BlockCanvas />, { content, lessonId: null });
+    fireEvent.click(screen.getByRole("button", { name: "Add lesson" }));
+    expect(draft.dispatch).toHaveBeenLastCalledWith([
+      expect.objectContaining({
+        op: "add_lesson",
+        module_id: "m1",
+        index: 0,
+        lesson: expect.objectContaining({ title: "New lesson" }),
+      }),
+    ]);
+  });
+
+  it("offers Add module when the course has no modules", () => {
+    const { draft } = renderWorkspace(<BlockCanvas />, { content: contentOf([]), lessonId: null });
+    expect(screen.getByText("Start your outline")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add module" }));
+    expect(draft.dispatch).toHaveBeenLastCalledWith([
+      expect.objectContaining({
+        op: "add_module",
+        index: 0,
+        module: expect.objectContaining({ title: "Module 1" }),
+      }),
+    ]);
+  });
+
+  it("keeps both rails and exposes drawer buttons under 1280px", () => {
+    const content = fixture();
+    renderWorkspace(
+      <BlockCanvas leftRail={<p>Library rail</p>} rightRail={<p>Inspector rail</p>} />,
+      { content, lessonId: "l1" },
+    );
+    const library = screen.getByText("Library rail").parentElement;
+    const inspector = screen.getByText("Inspector rail").parentElement;
+    expect(library?.className).toContain("hidden");
+    expect(library?.className).toContain("xl:flex");
+    expect(inspector?.className).toContain("xl:flex");
+    expect(screen.getByRole("button", { name: "Blocks" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Inspector" })).toBeInTheDocument();
+  });
+
+  it("renders 150 blocks without super-linear cost", () => {
+    const large = contentOf([
+      module("m1", "Module 1", 0, [lesson("l1", "Large lesson", 0, manyBlocks(150))]),
+    ]);
+    const small = contentOf([
+      module("m1", "Module 1", 0, [lesson("l1", "Small lesson", 0, manyBlocks(15))]),
+    ]);
+    // A shared test run on CI can pause anywhere, so an absolute wall-clock
+    // budget is a coin flip. Compare the same render at two sizes instead: the
+    // 10x larger lesson may not cost more than the ratio below, which still
+    // catches quadratic work but scales with the machine. Warm the path first
+    // and keep the best of three so one GC pause cannot decide the test.
+    const measure = (content: typeof large) => {
+      renderWorkspace(<BlockCanvas />, { content, lessonId: "l1", blockId: null }).unmount();
+      let best = Number.POSITIVE_INFINITY;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const started = performance.now();
+        const view = renderWorkspace(<BlockCanvas />, { content, lessonId: "l1", blockId: null });
+        best = Math.min(best, performance.now() - started);
+        view.unmount();
+      }
+      return best;
+    };
+    const smallMs = measure(small);
+    const largeMs = measure(large);
+    const final = renderWorkspace(<BlockCanvas />, { content: large, lessonId: "l1", blockId: null });
+    expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(150);
+    expect(largeMs).toBeLessThan(Math.max(1200, smallMs * 14));
+    final.unmount();
+  });
+});
+
+describe("blocked canvas", () => {
+  it("hides block actions while the draft is blocked", () => {
+    const content = fixture();
+    const draft = { ...makeDraft(content), status: "conflict" as const };
+    renderWorkspace(<BlockCanvas />, { content, draft, lessonId: "l1", blockId: "b1" });
+    expect(screen.queryByRole("button", { name: "Delete block" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Duplicate block" })).toBeNull();
+    expect(draft.dispatch).not.toHaveBeenCalled();
+  });
+});

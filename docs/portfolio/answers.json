@@ -1,0 +1,194 @@
+{
+  "schema": 1,
+  "pack": "portfolio",
+  "goal": {
+    "title": "Ship the MyTutorOS three-repo portfolio",
+    "body": "The master portfolio coordinates three child repositories: mytutoros-api (BE), mytutoros-agent (Agent) and mytutoros-web (FE). The goal is a clean three-deployable split at parity with today's product, followed by cutover and retirement of the monolith. Cross-repo truth lives in child stores and declared store Checks, not in prose."
+  },
+  "vision": {
+    "title": "Three deployables, one learning product",
+    "body": "A learner opens a published lesson and completes it without an LLM turn. The Agent adds durable context, proposals and optional assistance through its own service. Each of the three repositories builds, tests and deploys alone; the hub only coordinates."
+  },
+  "scope": [
+    {
+      "title": "BE API",
+      "body": "Build the product domain API in mytutoros-api: identity, tenancy, courses, learning, sharing, planner, catalog, assets, moderation, limits, jobs and the MCP surface the Agent calls. The BE owns product data; no other service writes it.",
+      "priority": "must"
+    },
+    {
+      "title": "Agent runtime",
+      "body": "Build mytutoros-agent on LangChain and LangGraph as a separate deployable: threads, runs, SSE, Postgres checkpointer, jobs, metering and the capability host. It reaches product data only through BE HTTP and MCP, never through the BE database.",
+      "priority": "must"
+    },
+    {
+      "title": "FE web",
+      "body": "Extract application/web into mytutoros-web, strip the DeepTutor screens the product does not serve, and move the client to bearer JWT, RFC 9457 errors and SSE. The learner and creator journeys must work against the two services alone.",
+      "priority": "must"
+    },
+    {
+      "title": "Contracts and cutover",
+      "body": "Freeze the BE, Agent and FE contracts, pass a three-service E2E and restore drill, then route traffic through the hub compose and archive the monolith. The monolith keeps running until this gate passes.",
+      "priority": "must"
+    }
+  ],
+  "wont": [
+    {
+      "title": "Public marketplace payouts at cutover",
+      "reason": "Commerce is a later product decision; Project 1 proves the three-repo learning loop."
+    },
+    {
+      "title": "A fourth service or a shared product database",
+      "reason": "The portfolio has three components. The Agent keeps its own store and never writes BE tables."
+    },
+    {
+      "title": "Lifting the DeepTutor agent runtime as-is",
+      "reason": "The current Agent imports the DeepTutor runtime and file state; it is rebuilt on the course stack."
+    },
+    {
+      "title": "Cutover before three-service E2E",
+      "reason": "The monolith remains the rollback path until the new services prove the learner and creator flows."
+    }
+  ],
+  "charter": {
+    "schema": 1,
+    "project": {
+      "goal": "ship-the-mytutoros-three-repo-portfolio",
+      "vision": "three-deployables-one-learning-product",
+      "scope": [
+        "be-api",
+        "agent-runtime",
+        "fe-web",
+        "contracts-and-cutover"
+      ],
+      "wont": [
+        "wont"
+      ]
+    },
+    "protected_files": [
+      "rail.yaml",
+      "charter.md",
+      "project/ship-the-mytutoros-three-repo-portfolio.md",
+      "project/three-deployables-one-learning-product.md",
+      "project/wont.md",
+      "project/be-api.md",
+      "project/agent-runtime.md",
+      "project/fe-web.md",
+      "project/contracts-and-cutover.md"
+    ],
+    "gates": {
+      "item_done": {
+        "require_checks": true,
+        "require_acceptance": false,
+        "require_review": true,
+        "require_human": false
+      },
+      "scope_done": {
+        "require_checks": true,
+        "require_acceptance": true,
+        "require_review": true,
+        "require_human": false
+      },
+      "merge": {
+        "require_checks": true,
+        "require_acceptance": false,
+        "require_review": true,
+        "require_human": false
+      },
+      "release": {
+        "require_checks": true,
+        "require_acceptance": true,
+        "require_review": true,
+        "require_human": true
+      }
+    },
+    "human_in_loop": [
+      "goal",
+      "must_should",
+      "wont",
+      "acceptance",
+      "taste",
+      "publish",
+      "deploy",
+      "delete_data",
+      "rewrite_history",
+      "force_push",
+      "tag",
+      "release",
+      "license",
+      "secrets",
+      "payments",
+      "budget_increase",
+      "stuck_exhausted",
+      "charter"
+    ],
+    "budgets": {
+      "item": {
+        "attempts": 4,
+        "seconds": 7200,
+        "tokens": null,
+        "credits": null
+      },
+      "project": {
+        "attempts": null,
+        "seconds": null,
+        "tokens": null,
+        "credits": null
+      }
+    },
+    "thresholds": {
+      "stuck_hours": 24,
+      "near_budget_ratio": 0.8,
+      "triage_reports": 2,
+      "triage_weight": 2
+    },
+    "change_rule": {
+      "approval_required": true,
+      "delegable": false
+    },
+    "decision_rights": {
+      "cto-alone": [
+        "breakdown",
+        "ordering",
+        "assignment",
+        "technical_design",
+        "refactor",
+        "tests",
+        "retry",
+        "close"
+      ],
+      "cto-reversible": [
+        "dependency",
+        "data_model",
+        "api",
+        "convention",
+        "drop_could",
+        "near_budget"
+      ],
+      "human-only": [
+        "goal",
+        "must_should",
+        "wont",
+        "acceptance",
+        "taste",
+        "publish",
+        "deploy",
+        "delete_data",
+        "rewrite_history",
+        "force_push",
+        "tag",
+        "release",
+        "license",
+        "secrets",
+        "payments",
+        "budget_increase",
+        "stuck_exhausted",
+        "charter"
+      ]
+    },
+    "default_branch": "main",
+    "remote": "origin",
+    "allow_push": false,
+    "reviewer_different_model": true,
+    "mode": "full"
+  }
+}

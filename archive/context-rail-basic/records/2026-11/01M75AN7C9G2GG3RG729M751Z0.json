@@ -1,0 +1,15 @@
+{
+  "id": "01M75AN7C9G2GG3RG729M751Z0",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.updated",
+  "at": "2026-11-11T12:52:21Z",
+  "actor": "human",
+  "about": [
+    "ship-the-mytutoros-course-native-learning-mvp"
+  ],
+  "data": {
+    "path": "project/ship-the-mytutoros-course-native-learning-mvp.md"
+  },
+  "digest": "91ae3c9ee6ab46bcc4da9aa5c3ea0f2c80dc90d951c936851011f2f6118af9f1"
+}

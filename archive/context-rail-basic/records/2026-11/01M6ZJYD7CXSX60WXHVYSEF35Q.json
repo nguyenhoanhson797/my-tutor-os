@@ -1,0 +1,15 @@
+{
+  "id": "01M6ZJYD7CXSX60WXHVYSEF35Q",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T07:21:44Z",
+  "actor": "human",
+  "about": [
+    "m1-private-beta-ready"
+  ],
+  "data": {
+    "path": "items/milestone/m1-private-beta-ready.md"
+  },
+  "digest": "de7158d10205b571a62dbbaa06f959734537cbe2e84bf964b824c9c5d43da9fe"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "01M7KYWA445YBT4QR9PV8J8KZ7",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "status.changed",
+  "at": "2026-11-17T05:15:07Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "be-foundation-and-slice-1"
+  ],
+  "data": {
+    "from": "delegated",
+    "to": "integrating",
+    "from_category": "active",
+    "to_category": "active",
+    "resolution": null,
+    "workflow": "slice"
+  },
+  "digest": "e482b725620afedf75153c9803ae31363c57a4901b005e7e17e60b0c3362925b"
+}

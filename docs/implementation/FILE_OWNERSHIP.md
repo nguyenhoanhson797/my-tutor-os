@@ -1,6 +1,6 @@
 # File ownership and Gate A briefs
 
-Paths relative to application/. Only listed owner writes a shared file. Coordinator registers routers/migrations and merges cross-scope changes. All briefs require focused failing behavior checks before implementation and offline fixtures; real PostgreSQL integration is separately required, never substituted with SQLite.
+Paths relative to monolith/application/. Only listed owner writes a shared file. Coordinator registers routers/migrations and merges cross-scope changes. All briefs require focused failing behavior checks before implementation and offline fixtures; real PostgreSQL integration is separately required, never substituted with SQLite.
 
 | Owner | Exact owned roots and shared exceptions | Narrow verification |
 |---|---|---|
@@ -13,9 +13,9 @@ Paths relative to application/. Only listed owner writes a shared file. Coordina
 | Sharing/catalog | deeptutor/platform/{sharing,organizations,portability,catalog,moderation,reporting}/; tests/platform equivalents; feature migrations; web/features/platform/discovery/, web/app/(platform)/explore/ | pytest tests/platform/sharing tests/platform/portability tests/platform/catalog |
 | Planner/agent | deeptutor/platform/{planner,mastery,memory,agent,events/consumers}/; matching tests/migrations; web/features/platform/planner/ and agent/ | pytest tests/platform/planner tests/platform/memory tests/platform/agent |
 | Operations | deeptutor/platform/operations/; tests/platform/operations/; account/admin UI by coordinator assignment | pytest tests/platform/operations |
-| Runtime | scripts/platform/, deploy/platform/, new product requirements/lock; isolated Node22 and services | dependency check, Compose config, backend/frontend startup |
+| Runtime | scripts/platform/, monolith/deploy/platform/, new product requirements/lock; isolated Node22 and services | dependency check, Compose config, backend/frontend startup |
 | Coordinator | deeptutor/platform/{__init__.py,router.py}; web/app/(platform)/layout.tsx; web/proxy.ts/next.config files; root integration/e2e; NEVER raw upstream API registration into product app | integrated model-disabled journeys, migration smoke |
-| Planning | Blueprint design/plan, HANDOFF.md and docs/implementation/PROGRESS.md | factual evidence matching |
+| Planning | Blueprint design/plan and docs/implementation/PROGRESS.md | factual evidence matching |
 
 ## Bounded subsystem briefs
 

@@ -1,0 +1,21 @@
+{
+  "id": "01M7QKCNJFSHHYDANAV1XXP4RA",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "check.declared",
+  "at": "2026-11-18T15:11:18Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "store-be-agent-integration-surface",
+    "be-agent-integration-surface"
+  ],
+  "data": {
+    "schema": 1,
+    "check": "store-be-agent-integration-surface",
+    "item": "be-agent-integration-surface",
+    "path": "checks/store-be-agent-integration-surface.md",
+    "mode": "store",
+    "acceptance": false
+  },
+  "digest": "3eddfd64795c4d757c7b3285ee2e784c2ce729744e2b23a3b268b298cd4d2119"
+}

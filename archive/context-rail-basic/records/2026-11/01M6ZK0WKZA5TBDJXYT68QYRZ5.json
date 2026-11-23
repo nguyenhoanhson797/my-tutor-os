@@ -1,0 +1,17 @@
+{
+  "id": "01M6ZK0WKZA5TBDJXYT68QYRZ5",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-09T07:23:05Z",
+  "actor": "human",
+  "about": [
+    "publish-the-support-and-incident-runbook"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "run-the-first-beta-cohort",
+    "removed": false
+  },
+  "digest": "096114cadcaf9d368fb792997d2a1e6951cdb8d818e58db5be8dd76fdcb3cee8"
+}

@@ -1,0 +1,31 @@
+{
+  "id": "01M7KYWEDA62FBMMF6PHMFZ8TG",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "action.executed",
+  "at": "2026-11-17T05:15:11Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "agent-foundation-p4"
+  ],
+  "data": {
+    "schema": 1,
+    "action": "integrate-slice",
+    "version": 1,
+    "tool": "move",
+    "args": {
+      "slug": "agent-foundation-p4",
+      "status": "integrating",
+      "expect": "e300eac66ac91d9e",
+      "key": "action-ccb72c46484cb228cc5dddb0cf"
+    },
+    "result": {
+      "slug": "agent-foundation-p4",
+      "path": "items/slice/agent-foundation-p4.md",
+      "etag": "5c463424a0470e59",
+      "record": "01M7KYWEBPHC7K3EY7CGGG2528",
+      "status": "integrating"
+    }
+  },
+  "digest": "be3d7493d382dca6ed801f0b2360311ecde15a329f60ebf4c9f3b47ea7e50005"
+}

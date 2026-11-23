@@ -1,0 +1,17 @@
+{
+  "id": "01M70DCWK0M1M2J2HZ4B6S9R16",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-09T15:04:01Z",
+  "actor": "human",
+  "about": [
+    "run-the-first-beta-cohort"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "prove-smtp-and-turnstile-in-staging",
+    "removed": false
+  },
+  "digest": "8f9a3f476f91388105bcc9fe9277f2d07623b93c3d584160b52c0b63ff12ff24"
+}

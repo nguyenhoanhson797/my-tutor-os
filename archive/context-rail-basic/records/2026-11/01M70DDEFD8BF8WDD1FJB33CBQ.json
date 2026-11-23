@@ -1,0 +1,17 @@
+{
+  "id": "01M70DDEFD8BF8WDD1FJB33CBQ",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-09T15:04:20Z",
+  "actor": "human",
+  "about": [
+    "run-the-first-beta-cohort"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "fix-public-creator-profiles-and-dead-legacy-routes",
+    "removed": false
+  },
+  "digest": "72e3387f238f0a6b44d008c7c4f86ede6245f36ce290df4c0a1f288fb08f821d"
+}

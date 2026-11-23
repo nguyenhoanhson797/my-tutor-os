@@ -1,0 +1,17 @@
+{
+  "id": "01M7KYX5VG3XFJFT0KZCASW3ZM",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-17T05:15:35Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "fe-three-service-e2e"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "be-parity-for-the-p3-domains",
+    "removed": false
+  },
+  "digest": "9ded686d90a2c2b50be7118930dc51726ddbc209981d33b6440c302d9bf514bc"
+}

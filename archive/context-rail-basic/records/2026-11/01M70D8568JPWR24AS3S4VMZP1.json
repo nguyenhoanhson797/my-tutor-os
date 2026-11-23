@@ -1,0 +1,15 @@
+{
+  "id": "01M70D8568JPWR24AS3S4VMZP1",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T15:01:26Z",
+  "actor": "human",
+  "about": [
+    "catalog-search-query-risk"
+  ],
+  "data": {
+    "path": "items/risk/catalog-search-query-risk.md"
+  },
+  "digest": "072e8e5551c913385fd24aa47a181e8d8d5b85537ac5bf063f80835937b87534"
+}

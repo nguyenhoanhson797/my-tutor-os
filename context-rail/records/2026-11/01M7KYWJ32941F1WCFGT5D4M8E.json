@@ -1,0 +1,20 @@
+{
+  "id": "01M7KYWJ32941F1WCFGT5D4M8E",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "status.changed",
+  "at": "2026-11-17T05:15:15Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "be-agent-integration-surface"
+  ],
+  "data": {
+    "from": "intake",
+    "to": "planned",
+    "from_category": "not_started",
+    "to_category": "not_started",
+    "resolution": null,
+    "workflow": "slice"
+  },
+  "digest": "14267837b5c7090f093132425d69f41c830063ca7ea3e04069c7bb610db0f842"
+}

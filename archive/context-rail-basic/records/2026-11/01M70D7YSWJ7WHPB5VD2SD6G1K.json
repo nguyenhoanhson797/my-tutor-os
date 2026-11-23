@@ -1,0 +1,15 @@
+{
+  "id": "01M70D7YSWJ7WHPB5VD2SD6G1K",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T15:01:20Z",
+  "actor": "human",
+  "about": [
+    "exposed-llm-key-is-not-rotated"
+  ],
+  "data": {
+    "path": "items/risk/exposed-llm-key-is-not-rotated.md"
+  },
+  "digest": "2c1cd069755549b6fd8e3d845fcb1ea423c1d8520b16af13e60f00e1b8b902f2"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "01M6ZJY61H8C3M89XNCT2PTD2F",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T07:21:37Z",
+  "actor": "human",
+  "about": [
+    "add-global-error-and-not-found-boundaries"
+  ],
+  "data": {
+    "path": "items/task/add-global-error-and-not-found-boundaries.md"
+  },
+  "digest": "5c3d85b5b6d6b23922747bc86ef2bee9979671a18742382c7ab9057bf9d9b70d"
+}

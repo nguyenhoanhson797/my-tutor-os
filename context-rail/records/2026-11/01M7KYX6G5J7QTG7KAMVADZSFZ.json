@@ -1,0 +1,17 @@
+{
+  "id": "01M7KYX6G5J7QTG7KAMVADZSFZ",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-17T05:15:36Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "fe-three-service-e2e"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "agent-parity-and-security-p5",
+    "removed": false
+  },
+  "digest": "ab7ac4efe9d45bc043e03a445190ca5cff2a2233c377c4b390005993efbd4a00"
+}

@@ -1,0 +1,32 @@
+{
+  "id": "01M7QK1ERAMPD4F8V3J9VN9FNQ",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "upgrade.completed",
+  "at": "2026-11-18T15:05:10Z",
+  "actor": "human",
+  "about": [],
+  "data": {
+    "schema": 1,
+    "changed": [],
+    "reasons": {},
+    "shipped": {
+      "adopted": [
+        "workspace/cto/skills/rail-coordinate.md"
+      ],
+      "removed": [],
+      "seeded": [
+        "packs/portfolio/templates/result.md",
+        "packs/portfolio/templates/review-result.md",
+        "packs/portfolio/templates/component-result.md",
+        "packs/portfolio/templates/component-review.md",
+        "packs/portfolio/templates/release-result.md",
+        "packs/portfolio/templates/release-review.md",
+        "packs/portfolio/templates/slice-result.md",
+        "packs/portfolio/templates/slice-review.md"
+      ],
+      "customized": []
+    }
+  },
+  "digest": "fe1e070ebc9b51b9115eeaed3bd2e6be8b9fc5d25737bf50a227e60559c02d73"
+}

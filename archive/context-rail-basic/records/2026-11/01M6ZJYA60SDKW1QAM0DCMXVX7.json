@@ -1,0 +1,15 @@
+{
+  "id": "01M6ZJYA60SDKW1QAM0DCMXVX7",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T07:21:41Z",
+  "actor": "human",
+  "about": [
+    "run-the-first-beta-cohort"
+  ],
+  "data": {
+    "path": "items/task/run-the-first-beta-cohort.md"
+  },
+  "digest": "355c28bcbeeb3195f0ddda4f841f04c0f2a488a355b43f0d197248f4defc2007"
+}

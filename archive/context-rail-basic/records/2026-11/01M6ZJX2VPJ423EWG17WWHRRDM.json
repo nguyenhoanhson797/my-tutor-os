@@ -1,0 +1,15 @@
+{
+  "id": "01M6ZJX2VPJ423EWG17WWHRRDM",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T07:21:01Z",
+  "actor": "human",
+  "about": [
+    "clean-the-baseline-and-create-the-beta-tag"
+  ],
+  "data": {
+    "path": "items/task/clean-the-baseline-and-create-the-beta-tag.md"
+  },
+  "digest": "ef6cbee3ea5d6b27f0b91182b6e76b1ee3c3977fd393050db2d2a7fc6d7eb0e5"
+}

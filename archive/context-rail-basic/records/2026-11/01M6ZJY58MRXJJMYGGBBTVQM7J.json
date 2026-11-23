@@ -1,0 +1,15 @@
+{
+  "id": "01M6ZJY58MRXJJMYGGBBTVQM7J",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T07:21:36Z",
+  "actor": "human",
+  "about": [
+    "fix-public-creator-profiles-and-dead-legacy-routes"
+  ],
+  "data": {
+    "path": "items/task/fix-public-creator-profiles-and-dead-legacy-routes.md"
+  },
+  "digest": "b8fb6e20466857ccdf743ca75262fb2bee1d0e25f4209f3b23dbf9c5fde929e7"
+}

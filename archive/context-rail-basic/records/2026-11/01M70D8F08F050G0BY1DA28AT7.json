@@ -1,0 +1,15 @@
+{
+  "id": "01M70D8F08F050G0BY1DA28AT7",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T15:01:36Z",
+  "actor": "human",
+  "about": [
+    "replace-application-search-with-an-indexed-adapter"
+  ],
+  "data": {
+    "path": "items/task/replace-application-search-with-an-indexed-adapter.md"
+  },
+  "digest": "e7a41aa890b1ae4359dbe12908c26132372758968776b9e509fd19428e8f1e34"
+}

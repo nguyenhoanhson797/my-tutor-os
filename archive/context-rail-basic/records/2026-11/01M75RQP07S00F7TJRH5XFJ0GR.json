@@ -1,0 +1,25 @@
+{
+  "id": "01M75RQP07S00F7TJRH5XFJ0GR",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "dispatch.started",
+  "at": "2026-11-11T16:58:22Z",
+  "actor": "cto",
+  "about": [
+    "formalize-integration-adapters-and-deployment-profiles"
+  ],
+  "data": {
+    "schema": 1,
+    "dispatch_id": "01M75RQJ51XAJC4SEVDWW5QJ9W",
+    "item": "formalize-integration-adapters-and-deployment-profiles",
+    "item_etag": "28e8926c9c71f963",
+    "actor": "cto",
+    "profile": "implementer",
+    "profile_version": 4,
+    "profile_etag": "a41d9191ea942a34",
+    "base_commit": "3b967a85d231f2ccf5c66a3b0bb41ea4fcb97595",
+    "branch": "rail/formalize-integration-adapters-and-deployment-profiles/01M75RQJ51XAJC4SEVDWW5QJ9W",
+    "worktree": "D:\\temp\\context-rail-worktrees\\77d93bc6c713\\01M75RQJ51XAJC4SEVDWW5QJ9W"
+  },
+  "digest": "bfc9ec882d23ae35e6536a173bfe7e0b013eb57393ae1ff140474c9112f5ba44"
+}

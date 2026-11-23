@@ -1,0 +1,114 @@
+{
+  "kind": "desktop-shell-verification",
+  "date": "2026-11-21",
+  "app": "desktop/",
+  "framework": "Electron 45.4.1 packaged with electron-builder 26.18.0",
+  "tests": {
+    "node": "cd desktop && npm test -> 16 tests, 16 pass, 0 fail",
+    "electron_smoke_dev": "npx electron . --smoke-test -> {\"smoke\":\"passed\", checks=7, failed=[]}",
+    "python_home": "mytutoros-api/.venv/Scripts/python.exe -m pytest deploy/local/test_home.py -q -> 5 passed"
+  },
+  "end_to_end": {
+    "script": "Playwright _electron against desktop/src/main.js with MYTUTOROS_USER_DATA and MYTUTOROS_HOME isolated",
+    "repo_env": "deploy/selfhost/.env was renamed away for this run, proving the shell passes the home env file with compose --env-file",
+    "checks": [
+      "PASS launcher window opens",
+      "PASS home is created locked",
+      "PASS no plaintext env is left at rest",
+      "PASS signing key is vaulted",
+      "PASS update check reports the mock version 9.9.9",
+      "PASS web app window opens at http://127.0.0.1:3010",
+      "PASS Postgres state is in the home",
+      "PASS runtime holds the decrypted env while running",
+      "PASS capabilities answer through the desktop stack",
+      "PASS runtime plaintext is removed after stop",
+      "PASS the home survives stop",
+      "DESKTOP SHELL VERIFICATION PASSED"
+    ],
+    "home_after": {
+      "manifest_present": true,
+      "config/env_plaintext": false,
+      "config/env_vault_bytes": 2413,
+      "signing_key_vaults": [
+        "api_jwt_private_key.pem.vault",
+        "agent_jwt_private_key.pem.vault"
+      ],
+      "postgres_pg_version": 17,
+      "runtime_dir_after_stop": false
+    }
+  },
+  "packaging": {
+    "unpacked": {
+      "command": "cd desktop && npm run pack",
+      "exit": 0,
+      "app": "desktop/dist/win-unpacked/MyTutorOS.exe",
+      "size_mb": 386.3,
+      "resources": [
+        "deploy/selfhost/compose.yaml",
+        "deploy/selfhost/postgres-init",
+        "mytutoros-api",
+        "mytutoros-agent",
+        "mytutoros-web",
+        "app.asar"
+      ],
+      "smoke": "MyTutorOS.exe --smoke-test -> exit 0, {\"smoke\":\"passed\"}"
+    },
+    "installer": {
+      "command": "cd desktop && npm run dist",
+      "exit": 0,
+      "file": "desktop/dist/MyTutorOS-Setup-0.1.0.exe",
+      "bytes": 130291512,
+      "sha256": "2B424A069B9EA72D8120CE81FED627E1344E9DEE860731763DCE4A45419CD6B4",
+      "silent_install": "MyTutorOS-Setup-0.1.0.exe /S /D=D:\\temp\\opencode\\MyTutorOS-installed -> exit 0",
+      "installed_smoke": "installed MyTutorOS.exe --smoke-test -> exit 0, {\"smoke\":\"passed\"}",
+      "uninstall": "Uninstall MyTutorOS.exe /S -> exit 0, install directory removed"
+    },
+    "bundled_compose": "docker compose -f resources/deploy/selfhost/compose.yaml --env-file <home>/config/.env config --quiet -> exit 0"
+  },
+  "vault": {
+    "cipher": "AES-256-GCM",
+    "kdf": "scrypt (N=16384, r=8, p=1, 16-byte salt per file)",
+    "protected": [
+      "config/.env",
+      "secrets/api_jwt_private_key.pem",
+      "secrets/agent_jwt_private_key.pem"
+    ],
+    "runtime": "<home>/runtime, deleted on stop, failed start and quit",
+    "tests": [
+      "locking removes every plaintext secret and unlocking restores it",
+      "a wrong passphrase fails without leaving a runtime directory",
+      "a short passphrase is refused before anything is encrypted",
+      "a tampered envelope is rejected"
+    ]
+  },
+  "update": {
+    "contract": "{ \"version\": \"0.2.0\", \"url\": \"https://...\", \"notes\": \"...\" }",
+    "checks": [
+      "no URL means no network call",
+      "newer reports available",
+      "same/older reports none",
+      "broken or unreachable is reported, never treated as an update"
+    ],
+    "auto_download": false
+  },
+  "screenshots": [
+    "docs/portfolio/evidence/desktop-shell-2026-11-21/desktop-launcher-ready.png",
+    "docs/portfolio/evidence/desktop-shell-2026-11-21/desktop-web-app.png"
+  ],
+  "notes": [
+    "The launcher window owns the preload IPC bridge; the web app window has no preload.",
+    "The desktop creates the home in Node with the same schema and secret names as deploy/local/home.py; a passphrase home is recognized by the CLI as locked.",
+    "The installer carries the three repositories as resources so the first start can build the images; the Docker engine itself is not bundled.",
+    "The shell passes <home>/config/.env to compose with --env-file, so it works with deploy/selfhost/.env absent; the end-to-end run repeated that case.",
+    "No secrets were printed during the run; the passphrase was held only in the renderer input and the main process call."
+  ],
+  "limitations": [
+    "Docker Desktop (or another engine) must already be installed and running.",
+    "The build is unsigned: no code-signing certificate, so Windows SmartScreen will warn.",
+    "Updates are check-only; there is no download, signature verification or install step.",
+    "The application icon is the Electron default.",
+    "Ports are fixed at 3010/8011/8002.",
+    "modes.data_home still reports server; the SQLite/folder device adapter is not implemented.",
+    "Production self-host policy and marketplace entitlements remain open."
+  ]
+}

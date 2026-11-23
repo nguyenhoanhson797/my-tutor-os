@@ -1,6 +1,6 @@
 # Product contracts, Gate A
 
-Status: Gate A GO for foundation and parallel domains, coordinator-approved 2026-10-31 with the permission/transaction clarifications below. All paths below are relative to `application/`. These describe new product code, not existing upstream interfaces.
+Status: Gate A GO for foundation and parallel domains, coordinator-approved 2026-10-31 with the permission/transaction clarifications below. All paths below are relative to `monolith/application/`. These describe new product code, not existing upstream interfaces.
 
 ## Foundation and boundaries
 

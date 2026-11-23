@@ -1,0 +1,648 @@
+"use client";
+
+import { Button, IconButton } from "@/shared/ui";
+import { Fragment, useEffect, useState, useCallback } from "react";
+import { useRouter } from "next/navigation";
+import { useTranslation } from "react-i18next";
+import { fetchAuthStatus } from "@/lib/auth";
+import { listUsers, deleteUser, setUserRole, deleteUsers, type UserRecord } from "@/lib/admin-api";
+import { GrantEditor } from "@/features/multi-user/components/GrantEditor";
+import { BookPermissionEditor } from "@/features/multi-user/components/BookPermissionEditor";
+import { LearnerProfileEditor } from "@/features/multi-user/components/LearnerProfileEditor";
+import { GuardianRelationshipsEditor } from "@/features/multi-user/components/GuardianRelationshipsEditor";
+import { UserAvatar } from "@/features/multi-user/components/UserAvatar";
+import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
+import { CreateUserDialog } from "@/features/multi-user/components/admin/CreateUserDialog";
+import { ImportUsersDialog } from "@/features/multi-user/components/admin/ImportUsersDialog";
+import { AdminUsersHeader } from "@/features/multi-user/components/admin/AdminUsersHeader";
+import { filterUsersByQuery } from "@/lib/admin-users";
+import { accountRoleLabelKey } from "@/lib/account-role";
+import {
+  Search,
+  Shield,
+  ShieldCheck,
+  ShieldOff,
+  Trash2,
+  SlidersHorizontal,
+  UserPlus,
+  Users,
+} from "lucide-react";
+import { formatDate as formatLocaleDate, type Language } from "@/lib/datetime";
+
+// Delegates to the shared locale mapping so a new UI language only has to be
+// taught to lib/datetime; the guard here is for the empty or unparseable
+// created_at that Intl would throw on.
+function formatDate(iso: string, lang: Language): string {
+  if (!iso) return "—";
+  try {
+    return formatLocaleDate(new Date(iso), lang);
+  } catch {
+    return "—";
+  }
+}
+
+export default function AdminUsersPage() {
+  const router = useRouter();
+  const { t, i18n } = useTranslation();
+  const lang: Language = i18n.language?.startsWith("zh") ? "zh" : "en";
+  const [currentUser, setCurrentUser] = useState<string | null>(null);
+  const [users, setUsers] = useState<UserRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
+  const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const [showImportDialog, setShowImportDialog] = useState(false);
+  const [query, setQuery] = useState("");
+  const [selectedUsernames, setSelectedUsernames] = useState<string[]>([]);
+  const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+  const [batchDeleteBusy, setBatchDeleteBusy] = useState(false);
+  const [confirmTarget, setConfirmTarget] = useState<{
+    kind: "delete" | "promote" | "demote";
+    user: UserRecord;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const data = await listUsers();
+      setUsers(data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("Failed to load users"));
+    } finally {
+      setLoading(false);
+    }
+  }, [t]);
+
+  useEffect(() => {
+    fetchAuthStatus().then((status) => {
+      if (!status?.authenticated) {
+        router.replace("/login");
+        return;
+      }
+      if (status.role !== "admin") {
+        router.replace("/");
+        return;
+      }
+      setCurrentUser(status.username ?? null);
+      void load();
+    });
+  }, [router, load]);
+
+  async function handleConfirmAction() {
+    if (!confirmTarget || confirmBusy) return;
+    const { kind, user } = confirmTarget;
+    setConfirmBusy(true);
+    setActionError("");
+    try {
+      if (kind === "delete") {
+        await deleteUser(user.username);
+        setUsers((prev) => prev.filter((u) => u.username !== user.username));
+      } else {
+        const newRole = kind === "promote" ? "admin" : "user";
+        await setUserRole(user.username, newRole);
+        setUsers((prev) =>
+          prev.map((u) =>
+            u.username === user.username ? { ...u, role: newRole } : u,
+          ),
+        );
+        if (newRole === "admin") {
+          setExpandedUserId((current) =>
+            current === user.id ? null : current,
+          );
+        }
+      }
+      setConfirmTarget(null);
+    } catch (e) {
+      setConfirmTarget(null);
+      setActionError(
+        e instanceof Error
+          ? e.message
+          : confirmTarget.kind === "delete"
+            ? t("Failed to delete user")
+            : t("Failed to update role"),
+      );
+    } finally {
+      setConfirmBusy(false);
+    }
+  }
+
+  function toggleSelectedUsername(username: string) {
+    setSelectedUsernames((current) =>
+      current.includes(username)
+        ? current.filter((item) => item !== username)
+        : [...current, username],
+    );
+  }
+
+  async function handleBatchDeleteConfirm() {
+    if (batchDeleteBusy || selectedUsernames.length === 0) return;
+    setBatchDeleteBusy(true);
+    setActionError("");
+    try {
+      const result = await deleteUsers(selectedUsernames);
+      const failed = new Set(
+        result.results
+          .filter((item) => !item.ok)
+          .map((item) => item.username),
+      );
+      setSelectedUsernames((current) =>
+        current.filter((username) => failed.has(username)),
+      );
+      setShowBatchDeleteConfirm(false);
+      await load();
+      if (failed.size > 0) {
+        setActionError(
+          t("{{count}} users could not be deleted: {{users}}", {
+            count: failed.size,
+            users: [...failed].join(", "),
+          }),
+        );
+      }
+    } catch (e) {
+      setShowBatchDeleteConfirm(false);
+      setActionError(
+        e instanceof Error ? e.message : t("Failed to delete users"),
+      );
+    } finally {
+      setBatchDeleteBusy(false);
+    }
+  }
+
+  // Drop an expanded row or a selection whose user is gone (or is now an
+  // admin). Pruning runs during render, so no extra effect pass is needed.
+  if (expandedUserId) {
+    const expanded = users.find((user) => user.id === expandedUserId);
+    if (!expanded || expanded.role === "admin") {
+      setExpandedUserId(null);
+    }
+  }
+  if (selectedUsernames.length > 0) {
+    const usernames = new Set(users.map((user) => user.username));
+    const retained = selectedUsernames.filter((username) => usernames.has(username));
+    if (retained.length !== selectedUsernames.length) {
+      setSelectedUsernames(retained);
+    }
+  }
+
+  const normalizedQuery = query.trim().toLowerCase();
+  const filteredUsers = filterUsersByQuery(users, query);
+  const selectableFilteredUsers = filteredUsers.filter(
+    (user) => user.username !== currentUser,
+  );
+  const selectedUsernameSet = new Set(selectedUsernames);
+  const allFilteredSelected =
+    selectableFilteredUsers.length > 0 &&
+    selectableFilteredUsers.every((user) =>
+      selectedUsernameSet.has(user.username),
+    );
+
+  return (
+    <div className="h-screen overflow-y-auto bg-canvas px-4 py-10 [scrollbar-gutter:stable]">
+      <div className="mx-auto max-w-3xl">
+        {/* Header */}
+        <AdminUsersHeader
+          loading={loading}
+          onCreate={() => setShowCreateDialog(true)}
+          onImport={() => setShowImportDialog(true)}
+          onRefresh={load}
+        />
+
+        {actionError && (
+          <div className="mb-4 rounded-control border border-destructive/30 bg-destructive-surface px-4 py-3 text-sm text-destructive-soft-foreground">
+            {actionError}
+          </div>
+        )}
+
+        {!loading && !error && users.length > 0 && (
+          <div className="mb-4 flex items-center gap-3">
+            <div className="relative flex-1">
+              <Search
+                size={14}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t("Search users…")}
+                aria-label={t("Search users")}
+                className="w-full rounded-control border border-border bg-card py-2 pl-9 pr-3 text-sm
+                           text-foreground placeholder:text-muted-foreground/70
+                           outline-none focus:border-ring transition-colors"
+              />
+            </div>
+            <span className="shrink-0 text-xs text-muted-foreground">
+              {normalizedQuery
+                ? t("{{filtered}} of {{total}}", {
+                    filtered: filteredUsers.length,
+                    total: users.length,
+                  })
+                : t(users.length === 1 ? "{{count}} user" : "{{count}} users", {
+                    count: users.length,
+                  })}
+            </span>
+          </div>
+        )}
+
+        {!loading && !error && selectedUsernames.length > 0 && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-control border border-border bg-card px-4 py-3">
+            <span className="text-sm text-muted-foreground">
+              {t("{{count}} users selected", { count: selectedUsernames.length })}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setSelectedUsernames([])}
+              >
+                {t("Clear selection")}
+              </Button>
+              <Button
+                type="button"
+                variant="danger-soft"
+                onClick={() => setShowBatchDeleteConfirm(true)}
+              >
+                <Trash2 size={14} />
+                {t("Delete selected")}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        <div className="rounded-card border border-border bg-card overflow-hidden shadow-card">
+          {loading ? (
+            <div className="divide-y divide-border" aria-hidden>
+              {[0, 1, 2].map((row) => (
+                <div
+                  key={row}
+                  className="flex animate-pulse items-center gap-3 px-5 py-4"
+                >
+                  <div className="size-avatar-md rounded-full bg-muted/60" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-3 w-36 rounded-control bg-muted/60" />
+                    <div className="h-2.5 w-24 rounded-control bg-muted/40" />
+                  </div>
+                  <div className="h-5 w-16 rounded-full bg-muted/40" />
+                </div>
+              ))}
+            </div>
+          ) : error ? (
+            <div className="flex items-center justify-center py-16 text-destructive text-sm">
+              {error}
+            </div>
+          ) : users.length === 0 ? (
+            <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+              <Users
+                size={28}
+                strokeWidth={1.5}
+                className="text-muted-foreground/50"
+              />
+              <p className="mt-3 text-sm font-label text-foreground">
+                {t("No users yet")}
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {t("Accounts you create will appear here.")}
+              </p>
+              <Button
+                type="button"
+                variant="secondary"
+                className="mt-4"
+                onClick={() => setShowCreateDialog(true)}
+              >
+                <UserPlus size={14} />
+                {t("Add user")}
+              </Button>
+            </div>
+          ) : filteredUsers.length === 0 ? (
+            <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+              <Search
+                size={28}
+                strokeWidth={1.5}
+                className="text-muted-foreground/50"
+              />
+              <p className="mt-3 text-sm font-label text-foreground">
+                {t("No users match “{{query}}”", { query: query.trim() })}
+              </p>
+              <Button
+                type="button"
+                variant="secondary"
+                className="mt-4"
+                onClick={() => setQuery("")}
+              >
+                {t("Clear search")}
+              </Button>
+            </div>
+          ) : (
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-xs text-muted-foreground uppercase tracking-wider">
+                  <th className="w-12 px-5 py-3">
+                    <input
+                      type="checkbox"
+                      checked={allFilteredSelected}
+                      disabled={selectableFilteredUsers.length === 0}
+                      onChange={() => {
+                        const displayed = new Set(
+                          selectableFilteredUsers.map((user) => user.username),
+                        );
+                        setSelectedUsernames((current) =>
+                          allFilteredSelected
+                            ? current.filter((username) => !displayed.has(username))
+                            : [
+                                ...current,
+                                ...selectableFilteredUsers
+                                  .map((user) => user.username)
+                                  .filter((username) => !current.includes(username)),
+                              ],
+                        );
+                      }}
+                      aria-label={t("Select displayed users")}
+                      className="h-4 w-4 rounded-control border-border accent-foreground"
+                    />
+                  </th>
+                  <th className="px-5 py-3 font-label">{t("Username")}</th>
+                  <th className="px-5 py-3 font-label">{t("Role")}</th>
+                  <th className="px-5 py-3 font-label">{t("Joined")}</th>
+                  <th className="px-5 py-3 font-label text-right">
+                    {t("Actions")}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {filteredUsers.map((user) => {
+                  const isSelf = user.username === currentUser;
+                  const isAdmin = user.role === "admin";
+                  const canManageAssignments = !isAdmin && Boolean(user.id);
+                  return (
+                    <Fragment key={user.username}>
+                      <tr className="group hover:bg-canvas/50 transition-colors">
+                        <td className="px-5 py-3.5">
+                          <input
+                            type="checkbox"
+                            checked={selectedUsernameSet.has(user.username)}
+                            disabled={isSelf}
+                            onChange={() => toggleSelectedUsername(user.username)}
+                            aria-label={t("Select {{username}}", {
+                              username: user.username,
+                            })}
+                            className="h-4 w-4 rounded-control border-border accent-foreground disabled:opacity-30"
+                          />
+                        </td>
+                        <td className="px-5 py-3">
+                          <div className="flex items-center gap-3">
+                            <UserAvatar
+                              username={user.username}
+                              userId={user.id}
+                              avatar={user.avatar}
+                              role={user.role}
+                              size={32}
+                            />
+                            <span className="min-w-0 truncate font-label text-foreground">
+                              {user.username}
+                              {isSelf && (
+                                <span className="ml-2 text-xs font-normal text-muted-foreground">
+                                  {t("(you)")}
+                                </span>
+                              )}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-5 py-3">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-label
+                            ${
+                              isAdmin
+                                ? "bg-warning-surface text-warning-foreground"
+                                : "bg-muted/50 text-muted-foreground"
+                            }`}
+                          >
+                            {isAdmin && (
+                              <ShieldCheck size={11} strokeWidth={2} />
+                            )}
+                            {t(accountRoleLabelKey(user.role))}
+                          </span>
+                          {!isAdmin && user.preset && (
+                            <span className="mt-1 block text-size-micro text-muted-foreground">
+                              {t("Preset: {{preset}}", {
+                                preset: t(
+                                  user.preset === "learner"
+                                    ? "Learner"
+                                    : user.preset === "custom"
+                                      ? "Custom"
+                                      : "Standard",
+                                ),
+                              })}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-5 py-3.5 text-muted-foreground">
+                          {formatDate(user.created_at, lang)}
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <div className="flex items-center justify-end gap-1.5">
+                            {canManageAssignments && (
+                              <IconButton
+                                label={t("Manage assignments")}
+                                tooltipSide="top"
+                                size="sm"
+                                icon={<SlidersHorizontal size={15} />}
+                                onClick={() =>
+                                  setExpandedUserId((current) =>
+                                    current === user.id ? null : user.id,
+                                  )
+                                }
+                              />
+                            )}
+                            <IconButton
+                              label={
+                                isSelf
+                                  ? t("Cannot change your own role")
+                                  : user.role === "admin"
+                                    ? t("Demote to user")
+                                    : t("Promote to admin")
+                              }
+                              tooltipSide="top"
+                              size="sm"
+                              icon={
+                                user.role === "admin" ? (
+                                  <ShieldOff size={15} />
+                                ) : (
+                                  <Shield size={15} />
+                                )
+                              }
+                              onClick={() =>
+                                setConfirmTarget({
+                                  kind: isAdmin ? "demote" : "promote",
+                                  user,
+                                })
+                              }
+                              disabled={isSelf}
+                            />
+                            <IconButton
+                              label={
+                                isSelf
+                                  ? t("Cannot delete your own account")
+                                  : t("Delete {{username}}", {
+                                      username: user.username,
+                                    })
+                              }
+                              tooltipSide="top"
+                              size="sm"
+                              icon={<Trash2 size={15} />}
+                              className="hover:bg-destructive-surface hover:text-destructive-soft-foreground"
+                              onClick={() =>
+                                setConfirmTarget({ kind: "delete", user })
+                              }
+                              disabled={isSelf}
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                      {canManageAssignments && expandedUserId === user.id && (
+                        <tr>
+                          <td colSpan={5} className="p-0">
+                            <GrantEditor
+                              key={user.id}
+                              userId={user.id}
+                              lockLearningPolicy={user.preset === "learner"}
+                            />
+                            <BookPermissionEditor userId={user.id} />
+                            {user.preset === "learner" && (
+                              <>
+                                <GuardianRelationshipsEditor
+                                  learnerId={user.id}
+                                  learnerUsername={user.username}
+                                  users={users}
+                                />
+                                <LearnerProfileEditor
+                                  username={user.username}
+                                />
+                              </>
+                            )}
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        <p className="mt-8 text-center text-xs text-muted-foreground">
+          {t("MyTutorOS Admin · User Management")}
+        </p>
+      </div>
+
+      <ConfirmDialog
+        open={confirmTarget !== null}
+        title={
+          confirmTarget?.kind === "delete"
+            ? t("Delete user")
+            : confirmTarget?.kind === "promote"
+              ? t("Promote to admin")
+              : t("Demote to user")
+        }
+        tone={confirmTarget?.kind === "delete" ? "danger" : "default"}
+        confirmLabel={
+          confirmTarget?.kind === "delete"
+            ? t("Delete user")
+            : confirmTarget?.kind === "promote"
+              ? t("Promote")
+              : t("Demote")
+        }
+        busyLabel={
+          confirmTarget?.kind === "delete"
+            ? t("Deleting…")
+            : confirmTarget?.kind === "promote"
+              ? t("Promoting…")
+              : t("Demoting…")
+        }
+        busy={confirmBusy}
+        onConfirm={handleConfirmAction}
+        onCancel={() => setConfirmTarget(null)}
+      >
+        {confirmTarget && (
+          <>
+            <div className="flex items-center gap-3 rounded-card border border-border bg-canvas/50 px-3 py-2.5">
+              <UserAvatar
+                username={confirmTarget.user.username}
+                userId={confirmTarget.user.id}
+                avatar={confirmTarget.user.avatar}
+                role={confirmTarget.user.role}
+                size={32}
+              />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-label text-foreground">
+                  {confirmTarget.user.username}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {t("{{role}} · joined {{date}}", {
+                    role: t(accountRoleLabelKey(confirmTarget.user.role)),
+                    date: formatDate(confirmTarget.user.created_at, lang),
+                  })}
+                </p>
+              </div>
+            </div>
+            <p className="mt-3">
+              {confirmTarget.kind === "delete"
+                ? t(
+                    "This permanently removes the account and its assignments. This cannot be undone.",
+                  )
+                : confirmTarget.kind === "promote"
+                  ? t(
+                      "Admins can manage users and assignments, and work in the shared main workspace.",
+                    )
+                  : t(
+                      "They will lose access to the admin area and switch to their own assigned workspace.",
+                    )}
+            </p>
+          </>
+        )}
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={showBatchDeleteConfirm}
+        title={t("Delete users")}
+        tone="danger"
+        confirmLabel={t("Delete users")}
+        busyLabel={t("Deleting…")}
+        busy={batchDeleteBusy}
+        onConfirm={handleBatchDeleteConfirm}
+        onCancel={() => setShowBatchDeleteConfirm(false)}
+      >
+        <p>
+          {t(
+            "This permanently removes {{count}} accounts and their assignments. This cannot be undone.",
+            { count: selectedUsernames.length },
+          )}
+        </p>
+        <ul className="mt-3 max-h-40 space-y-1 overflow-y-auto text-sm text-muted-foreground">
+          {selectedUsernames.map((username) => (
+            <li key={username} className="truncate">
+              {username}
+            </li>
+          ))}
+        </ul>
+      </ConfirmDialog>
+
+      {showCreateDialog && (
+        <CreateUserDialog
+          onClose={() => setShowCreateDialog(false)}
+          onCreated={load}
+        />
+      )}
+
+      {showImportDialog && (
+        <ImportUsersDialog
+          onClose={() => setShowImportDialog(false)}
+          onImported={load}
+        />
+      )}
+    </div>
+  );
+}

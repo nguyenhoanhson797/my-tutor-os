@@ -1,0 +1,20 @@
+{
+  "id": "01M7KYWD3JF1MSTH27YB016MBE",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "status.changed",
+  "at": "2026-11-17T05:15:10Z",
+  "actor": "portfolio-lead",
+  "about": [
+    "agent-foundation-p4"
+  ],
+  "data": {
+    "from": "planned",
+    "to": "delegated",
+    "from_category": "not_started",
+    "to_category": "active",
+    "resolution": null,
+    "workflow": "slice"
+  },
+  "digest": "b29024a653d9bc334c1f369092ac1f2c169186f907a46d57758edae9795c95f2"
+}

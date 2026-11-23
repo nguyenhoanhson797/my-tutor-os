@@ -1,0 +1,17 @@
+{
+  "id": "01M6ZK0VBNHYRGFVPPE9NJ7Y9J",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "relation.changed",
+  "at": "2026-11-09T07:23:04Z",
+  "actor": "human",
+  "about": [
+    "add-the-strict-i18n-gate"
+  ],
+  "data": {
+    "rel": "depends_on",
+    "dst": "run-the-first-beta-cohort",
+    "removed": false
+  },
+  "digest": "15b4eb957cf15bc16738adcc030124bfa7291882a908a8fd42bcd3ad15d29dd6"
+}

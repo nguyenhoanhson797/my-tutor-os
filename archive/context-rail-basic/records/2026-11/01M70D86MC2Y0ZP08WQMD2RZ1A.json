@@ -1,0 +1,15 @@
+{
+  "id": "01M70D86MC2Y0ZP08WQMD2RZ1A",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T15:01:28Z",
+  "actor": "human",
+  "about": [
+    "langgraph-tracing-privacy-risk"
+  ],
+  "data": {
+    "path": "items/risk/langgraph-tracing-privacy-risk.md"
+  },
+  "digest": "4b889bd6f9b17d9dda17c49405bb722c942c1c1a25872238e816f7a4af1d48fb"
+}

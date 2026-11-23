@@ -1,0 +1,15 @@
+{
+  "id": "01M70DAZENZH8SY9YGJT2ZK73A",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.updated",
+  "at": "2026-11-09T15:02:59Z",
+  "actor": "human",
+  "about": [
+    "fill-production-env-and-rotate-secrets"
+  ],
+  "data": {
+    "path": "items/task/fill-production-env-and-rotate-secrets.md"
+  },
+  "digest": "9bfb937ea120848208360be5ce89936df4ff8c514e91655e07554f03bb55df37"
+}

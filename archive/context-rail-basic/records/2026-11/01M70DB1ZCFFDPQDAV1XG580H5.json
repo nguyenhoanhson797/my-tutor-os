@@ -1,0 +1,15 @@
+{
+  "id": "01M70DB1ZCFFDPQDAV1XG580H5",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.updated",
+  "at": "2026-11-09T15:03:01Z",
+  "actor": "human",
+  "about": [
+    "add-remaining-rate-limits-and-load-evidence"
+  ],
+  "data": {
+    "path": "items/task/add-remaining-rate-limits-and-load-evidence.md"
+  },
+  "digest": "f48ebda07162cf30015d0d8e0b48f10f7bc1f413ed7784f4e8217942ee159dd6"
+}

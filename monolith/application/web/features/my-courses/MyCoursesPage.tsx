@@ -1,0 +1,414 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { BookOpen, Bookmark, Clock, GraduationCap, PenTool, Plus, Users } from "lucide-react";
+import { Button, Card, Empty, Skeleton, Tabs, Tag } from "@/shared/ui/antd";
+import { useTranslation } from "react-i18next";
+
+import { PageContainer, PageHeader, ProgressBar, buttonClass, InlineAlert } from "@/shared/ui";
+import { canAuthor } from "@/shared/contracts/ui-context";
+import { useUiContext } from "@/features/platform/ui-context";
+import type { AccessibleCourse } from "@/shared/contracts/access";
+import { CreateCourseDialog } from "@/features/studio/CreateCourseDialog";
+import { useAuthoredCourses } from "@/features/studio/useAuthoredCourses";
+
+import {
+  fetchAccessibleCourses,
+  fetchEnrollmentSummaries,
+  fetchLearningProfile,
+  settle,
+} from "@/features/learner-home/api";
+import { formatDateTime, timeZoneOf } from "@/features/learner-home/time";
+import type {
+  EnrollmentSummaryView,
+  LearningProfileView,
+  PanelState,
+} from "@/features/learner-home/types";
+
+import { EditLink } from "@/features/studio/EditLink";
+
+import { CreatedCourseCard } from "./CreatedCourseCard";
+import { mergeCourseRows, type CourseRow } from "./mergeCourses";
+
+const resumeClass = buttonClass({ variant: "ink", size: "sm" });
+const outlineButton = buttonClass({ variant: "secondary", size: "sm" }, "text-brand-text");
+
+function Loading() {
+  const { t } = useTranslation();
+  return (
+    <div role="status" aria-label={t("Loading…")}>
+      <Skeleton active paragraph={{ rows: 5 }} />
+    </div>
+  );
+}
+
+function ErrorLine({ message }: { message: string }) {
+  return (
+    <InlineAlert appearance="surface" tone="danger" className="rounded-control bg-destructive-surface p-3 text-sm text-destructive-soft-foreground">
+      {message}
+    </InlineAlert>
+  );
+}
+
+function EnrollmentCard({
+  enrollment,
+  editHref,
+  courses,
+  zone,
+  locale,
+}: {
+  enrollment: EnrollmentSummaryView;
+  editHref: string | null;
+  courses: AccessibleCourse[];
+  zone?: string;
+  locale: string;
+}) {
+  const { t } = useTranslation();
+  const title = courses.find(course => course.id === enrollment.course_id)?.title ?? t("Course");
+  const resumeHref = enrollment.current_lesson_id
+    ? `/learn/courses/${encodeURIComponent(enrollment.id)}/lessons/${encodeURIComponent(enrollment.current_lesson_id)}`
+    : `/learn/courses/${encodeURIComponent(enrollment.id)}`;
+  return (
+    <Card
+      variant="outlined"
+      className="border-border bg-card"
+      styles={{ body: { padding: 18 } }}
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <Tag color={enrollment.status === "completed" ? "success" : "processing"} className="m-0">
+              {enrollment.status === "completed" ? t("Completed") : t("In progress")}
+            </Tag>
+            {enrollment.module_title ? (
+              <span className="text-xs text-muted-foreground">{enrollment.module_title}</span>
+            ) : null}
+          </div>
+          <h3 className="mt-2 truncate text-base font-strong text-foreground">{title}</h3>
+          {enrollment.current_lesson_title ? (
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {enrollment.current_lesson_title}
+            </p>
+          ) : null}
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {editHref ? <EditLink href={editHref} title={title} /> : null}
+          <Link href={resumeHref} className={resumeClass}>
+            {enrollment.status === "completed" ? t("Review course") : t("Resume")}
+          </Link>
+        </div>
+      </div>
+      <div className="mt-3">
+        <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
+          <span>{t("Course progress")}</span>
+          <span>{t("{{percent}}% complete", { percent: Math.round(enrollment.percent) })}</span>
+        </div>
+        <ProgressBar
+          value={Math.round(enrollment.percent)}
+          label={t("Course progress")}
+        />
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span>
+          {t(
+            enrollment.counts.modules === 1 ? "{{count}} module" : "{{count}} modules",
+            { count: enrollment.counts.modules },
+          )}
+        </span>
+        <span>
+          {t(
+            enrollment.counts.lessons === 1 ? "{{count}} lesson" : "{{count}} lessons",
+            { count: enrollment.counts.lessons },
+          )}
+        </span>
+        <span>
+          {t(
+            enrollment.counts.assessments === 1
+              ? "{{count}} assessment"
+              : "{{count}} assessments",
+            { count: enrollment.counts.assessments },
+          )}
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <Clock size={13} aria-hidden="true" />
+          {enrollment.last_activity_at
+            ? t("Last activity {{date}}", {
+                date: formatDateTime(enrollment.last_activity_at, zone, locale),
+              })
+            : t("No activity yet")}
+        </span>
+      </div>
+    </Card>
+  );
+}
+
+export function MyCoursesPage() {
+  const { t, i18n } = useTranslation();
+  const [enrollments, setEnrollments] = useState<PanelState<EnrollmentSummaryView[]>>({
+    status: "loading",
+  });
+  const [courses, setCourses] = useState<AccessibleCourse[]>([]);
+  const [coursesFailed, setCoursesFailed] = useState(false);
+  const [profile, setProfile] = useState<LearningProfileView | null>(null);
+  const { context } = useUiContext();
+  const authoring = canAuthor(context);
+  const authored = useAuthoredCourses(authoring);
+  const [creating, setCreating] = useState(false);
+
+  // The sidebar and the old Studio address land here with ?new=1. Open the dialog
+  // once and drop the flag, so a reload does not reopen it.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (new URLSearchParams(window.location.search).get("new") !== "1") return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the URL is the external system this state mirrors
+    setCreating(true);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void settle(fetchEnrollmentSummaries()).then(result => {
+      if (active) setEnrollments(result.ok ? { status: "ready", data: result.value.items } : { status: "error" });
+    });
+    void settle(fetchAccessibleCourses()).then(result => {
+      if (!active) return;
+      if (result.ok) setCourses(result.value.items);
+      else setCoursesFailed(true);
+    });
+    void settle(fetchLearningProfile()).then(result => {
+      if (active && result.ok) setProfile(result.value);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const zone = useMemo(() => timeZoneOf(profile), [profile]);
+  const enrolled = enrollments.status === "ready" ? enrollments.data : [];
+  const rows = mergeCourseRows(enrolled, authored.items);
+  // All keeps the learning side; courses only authored live in Created.
+  const allRows = rows.filter(row => row.kind === "enrollment");
+  const createdRows = rows.filter(row => row.kind === "created");
+  const completedRows = rows.filter(
+    row => row.kind === "enrollment" && row.enrollment.status === "completed",
+  );
+  const shared = courses.filter(course => !course.enrolled && course.grant_source === "shared");
+
+  const list = (items: CourseRow[]) => (
+    <ul className="space-y-3">
+      {items.map(row =>
+        row.kind === "enrollment" ? (
+          <li key={row.enrollment.id}>
+            <EnrollmentCard
+              enrollment={row.enrollment}
+              editHref={row.editHref}
+              courses={courses}
+              zone={zone}
+              locale={i18n.language}
+            />
+          </li>
+        ) : (
+          <li key={"created-" + row.authored.course.id}>
+            <CreatedCourseCard item={row.authored} editHref={row.editHref} />
+          </li>
+        ),
+      )}
+    </ul>
+  );
+
+  const allLoading = enrollments.status === "loading";
+  const allPane = (
+    <div className="pt-2">
+      {allLoading ? <Loading /> : null}
+      {enrollments.status === "error" ? (
+        <ErrorLine message={t("Your courses could not be loaded.")} />
+      ) : null}
+      {enrollments.status === "ready" && !allLoading && allRows.length === 0 ? (
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("No enrolled courses yet.")}>
+          <Link href="/discover" className={outlineButton}>
+            {t("Discover courses")}
+          </Link>
+        </Empty>
+      ) : null}
+      {enrollments.status === "ready" && allRows.length > 0 ? list(allRows) : null}
+    </div>
+  );
+
+  const createdPane = (
+    <div className="pt-2">
+      {authored.status === "loading" ? <Loading /> : null}
+      {authored.status === "error" ? (
+        <ErrorLine message={t("Your created courses could not be loaded.")} />
+      ) : null}
+      {authored.status === "ready" && createdRows.length === 0 ? (
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("No created courses yet.")} />
+      ) : null}
+      {createdRows.length > 0 ? list(createdRows) : null}
+    </div>
+  );
+
+  const completedPane = (
+    <div className="pt-2">
+      {enrollments.status === "loading" ? <Loading /> : null}
+      {enrollments.status === "error" ? (
+        <ErrorLine message={t("Your courses could not be loaded.")} />
+      ) : null}
+      {enrollments.status === "ready" && completedRows.length === 0 ? (
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("No completed courses yet.")} />
+      ) : null}
+      {enrollments.status === "ready" && completedRows.length > 0 ? list(completedRows) : null}
+    </div>
+  );
+
+  const sharedPane = (
+    <div className="space-y-3 pt-2">
+      {coursesFailed ? <ErrorLine message={t("Your shared courses could not be loaded.")} /> : null}
+      {!coursesFailed && shared.length === 0 ? (
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("No shared courses yet.")} />
+      ) : null}
+      {shared.length > 0 ? (
+        <ul className="space-y-3">
+          {shared.map(course => (
+            <li key={course.id}>
+              <Card
+                variant="outlined"
+                className="border-border bg-card"
+                styles={{ body: { padding: 18 } }}
+              >
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <Tag color="blue" className="m-0">
+                        {t("Shared with me")}
+                      </Tag>
+                      <span className="text-xs text-muted-foreground">
+                        {t(
+                          course.module_count === 1
+                            ? "{{count}} module"
+                            : "{{count}} modules",
+                          { count: course.module_count },
+                        )}
+                      </span>
+                    </div>
+                    <h3 className="mt-2 truncate text-base font-strong text-foreground">
+                      {course.title}
+                    </h3>
+                    {course.creator_display_name ? (
+                      <p className="text-sm text-muted-foreground">
+                        {t("By {{name}}", { name: course.creator_display_name })}
+                      </p>
+                    ) : null}
+                  </div>
+                  <Link href="/discover" className={outlineButton}>
+                    {t("Open in Discover")}
+                  </Link>
+                </div>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+
+  const bookmarksPane = (
+    <div className="pt-2">
+      <Empty
+        image={Empty.PRESENTED_IMAGE_SIMPLE}
+        description={t(
+          "Bookmarks are saved per lesson. A list of bookmarks is not available yet; open a lesson to view its bookmarked blocks.",
+        )}
+      />
+    </div>
+  );
+
+  return (
+    <PageContainer>
+      <PageHeader
+        className="pb-0"
+        title={t("My Courses")}
+        description={t("Continue where you left off, or review a completed course.")}
+        actions={
+          authoring ? (
+            <Button
+              type="primary"
+              icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => setCreating(true)}
+            >
+              {t("Create course")}
+            </Button>
+          ) : undefined
+        }
+      />
+      <Tabs
+        className="mt-5"
+        defaultActiveKey="all"
+        destroyOnHidden
+        items={[
+          {
+            key: "all",
+            label: (
+              <span className="inline-flex items-center gap-1.5">
+                <BookOpen size={15} aria-hidden="true" />
+                {t("All")}
+              </span>
+            ),
+            children: allPane,
+          },
+          ...(authoring
+            ? [
+                {
+                  key: "created",
+                  label: (
+                    <span className="inline-flex items-center gap-1.5">
+                      <PenTool size={15} aria-hidden="true" />
+                      {t("Created")}
+                    </span>
+                  ),
+                  children: createdPane,
+                },
+              ]
+            : []),
+          {
+            key: "shared",
+            label: (
+              <span className="inline-flex items-center gap-1.5">
+                <Users size={15} aria-hidden="true" />
+                {t("Shared with me")}
+              </span>
+            ),
+            children: sharedPane,
+          },
+          {
+            key: "completed",
+            label: (
+              <span className="inline-flex items-center gap-1.5">
+                <GraduationCap size={15} aria-hidden="true" />
+                {t("Completed")}
+              </span>
+            ),
+            children: completedPane,
+          },
+          {
+            key: "bookmarks",
+            label: (
+              <span className="inline-flex items-center gap-1.5">
+                <Bookmark size={15} aria-hidden="true" />
+                {t("Bookmarks")}
+              </span>
+            ),
+            children: bookmarksPane,
+          },
+        ]}
+      />
+      {authoring ? (
+        <CreateCourseDialog
+          open={creating}
+          agentAvailable={false}
+          onCancel={() => setCreating(false)}
+        />
+      ) : null}
+    </PageContainer>
+  );
+}

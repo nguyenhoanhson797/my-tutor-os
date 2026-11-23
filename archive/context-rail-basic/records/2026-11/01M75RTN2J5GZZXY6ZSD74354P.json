@@ -1,0 +1,26 @@
+{
+  "id": "01M75RTN2J5GZZXY6ZSD74354P",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "report.filed",
+  "at": "2026-11-11T16:59:59Z",
+  "actor": "cto",
+  "about": [
+    "formalize-integration-adapters-and-deployment-profiles"
+  ],
+  "data": {
+    "schema": 1,
+    "target_class": "environment",
+    "target": "formalize-integration-adapters-and-deployment-profiles",
+    "item": "formalize-integration-adapters-and-deployment-profiles",
+    "run": null,
+    "nothing_to_report": false,
+    "what_happened": "the dispatch for 'formalize-integration-adapters-and-deployment-profiles' did not verify",
+    "expected": "the declared Checks pass on the candidate commit",
+    "observed": "attempt 1: droid exited 1\nattempt 2: droid exited 1",
+    "impact": "medium",
+    "evidence": [],
+    "fingerprint": null
+  },
+  "digest": "12e47aaba4e77d5fcb4d8755aebe0d6b25d30599c329834f392704cf568e3960"
+}

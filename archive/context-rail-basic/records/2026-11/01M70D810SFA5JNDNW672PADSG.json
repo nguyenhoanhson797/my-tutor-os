@@ -1,0 +1,15 @@
+{
+  "id": "01M70D810SFA5JNDNW672PADSG",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T15:01:22Z",
+  "actor": "human",
+  "about": [
+    "file-authorities-are-single-host"
+  ],
+  "data": {
+    "path": "items/risk/file-authorities-are-single-host.md"
+  },
+  "digest": "7a0c0b35dc6f331241b3bf814c8e03653b7059fde4f44eeec4b933629989716d"
+}

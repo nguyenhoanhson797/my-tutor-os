@@ -1,0 +1,15 @@
+{
+  "id": "01M70G1FCC5YWBPX6DC963SEK5",
+  "primitive": "record",
+  "preset": "event",
+  "kind": "doc.created",
+  "at": "2026-11-09T15:50:13Z",
+  "actor": "human",
+  "about": [
+    "release-and-change-management"
+  ],
+  "data": {
+    "path": "workspace/skills/release-and-change-management.md"
+  },
+  "digest": "f51fc1fe4983ba078b015090ac12f9617d62ca9fce9ad648f4650de041d1907d"
+}
