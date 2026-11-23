@@ -255,6 +255,7 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
                 {notice}
               </p>
             ) : null}
+            {signup ? <SignupConsent className={styles.consent} disabled={busy} /> : null}
             <Button
               type="submit"
               variant="primary"
@@ -273,7 +274,6 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
                       ? t("Create account")
                       : t("Sign in")}
             </Button>
-            {signup ? <SignupConsent className={styles.consent} disabled={busy} /> : null}
           </form>
         )}
         {!recovery && !checkEmail ? (
