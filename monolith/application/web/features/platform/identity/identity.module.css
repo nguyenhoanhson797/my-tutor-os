@@ -5,7 +5,12 @@
 .page {
   display: grid;
   place-items: center;
+  /* Safe centring: a card taller than the scroller keeps its top edge reachable. */
+  align-items: safe center;
+  /* The shell scroller is h-dvh; 100vh would add the browser-toolbar height as an extra scroll
+     on phones. dvh matches what the user can actually see. */
   min-height: 100vh;
+  min-height: 100dvh;
   padding: 32px 16px;
   background:
     radial-gradient(circle at 12% 12%, color-mix(in srgb, var(--color-teal) 10%, transparent), transparent 34%),

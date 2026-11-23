@@ -93,8 +93,37 @@ it("hides the sign-up form once the check-email screen is shown", async () => {
   expect(screen.queryByRole("button", { name: "Create account" })).not.toBeInTheDocument();
 });
 
-it("accepts the session returned by sign-in", async () => {
-  vi.mocked(platformFetch).mockResolvedValueOnce(signedIn);
+// The card swaps purpose in place. Focus follows the heading so a screen reader is not left on a
+// control that was removed, and the error paragraph is tied to the form it belongs to.
+it("moves focus to the heading when the check-email state replaces the form", async () => {
+  vi.mocked(platformFetch).mockResolvedValueOnce({ status: "check_email", csrf_token: "csrf" } as never);
+  render(<AuthPage mode="signup" />);
+  fillSignUp();
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  const heading = await screen.findByRole("heading", { name: "Check your email" });
+  expect(heading).toHaveFocus();
+});
+
+it("moves focus to the heading when recovery replaces the sign-in form", () => {
+  render(<AuthPage mode="signin" />);
+  fireEvent.click(screen.getByRole("button", { name: "Forgot password?" }));
+  expect(screen.getByRole("heading", { name: "Recover your account" })).toHaveFocus();
+});
+
+it("describes the submit control with the error a failed request shows", async () => {
+  vi.mocked(platformFetch).mockRejectedValueOnce(new Error("nope"));
+  render(<AuthPage mode="signin" />);
+  fillSignIn();
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveAttribute("id", "auth-error");
+  expect(screen.getByRole("button", { name: "Sign in" })).toHaveAttribute(
+    "aria-describedby",
+    "auth-error",
+  );
+});
+
+it("accepts the session returned by sign-in", async () => {  vi.mocked(platformFetch).mockResolvedValueOnce(signedIn);
   render(<AuthPage mode="signin" />);
   fillSignIn();
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
