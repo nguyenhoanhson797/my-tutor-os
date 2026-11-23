@@ -46,6 +46,10 @@ esac
 if is_production; then
 	[ "${PLATFORM_SIGNUP_CHALLENGE:-turnstile}" = "turnstile" ] \
 		|| fail "production requires PLATFORM_SIGNUP_CHALLENGE=turnstile"
+	# Only `free` is supported for a public single-VM deploy. `local` skips the HTTPS,
+	# email, Turnstile and external-service checks, so it must never face the internet.
+	[ "${PLATFORM_PROFILE:-}" = "free" ] \
+		|| fail "production requires PLATFORM_PROFILE=free (found '${PLATFORM_PROFILE:-<unset>}')"
 	[ "$TAG" != "local" ] || fail "tag 'local' is not allowed in production; deploy a release tag"
 fi
 export APP_TAG="$TAG"

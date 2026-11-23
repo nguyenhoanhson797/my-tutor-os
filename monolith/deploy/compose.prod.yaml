@@ -110,7 +110,9 @@ services:
       - "1"
     environment: &app-environment
       PLATFORM_ENVIRONMENT: production
-      PLATFORM_PROFILE: ${PLATFORM_PROFILE:-local}
+      # No silent default: `local` disables the TLS, email and Turnstile checks, so a stack
+      # that forgot the profile must not boot looking healthy. deploy/.env sets `free`.
+      PLATFORM_PROFILE: ${PLATFORM_PROFILE:?Set PLATFORM_PROFILE in deploy/.env (free for production)}
       PLATFORM_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:?Set POSTGRES_USER}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB}
       PLATFORM_FRONTEND_ORIGINS: https://${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/.env}
       PLATFORM_INSECURE_LOOPBACK_COOKIES: "false"
