@@ -1,0 +1,254 @@
+"""Agent modes: per-mode tools, the skill index, and self-switch inside one run."""
+
+from __future__ import annotations
+
+import asyncio
+from uuid import uuid4
+
+import pytest
+
+from mytutoros.platform.agent import loop as agent_loop
+from mytutoros.platform.agent import modes
+from mytutoros.platform.context import ActorContext
+from tests.platform.agent._scripted import FINAL_TURN, ScriptedClient, tool_turn
+
+ACTOR = ActorContext(user_id=uuid4(), tenant_id=uuid4(), session_id=uuid4())
+COURSE = uuid4()
+SESSION = object()
+
+BUILDER_TASK = {
+    "task_type": "builder_chat",
+    "prompt": "add a lesson",
+    "course_id": COURSE,
+    "user_id": ACTOR.user_id,
+    "tenant_id": ACTOR.tenant_id,
+}
+HOME_TASK = {
+    "task_type": "home_chat",
+    "prompt": "which lesson next",
+    "user_id": ACTOR.user_id,
+    "tenant_id": ACTOR.tenant_id,
+}
+LESSON_TASK = {
+    "task_type": "learner_chat",
+    "prompt": "explain this",
+    "course_id": COURSE,
+    "enrollment_id": uuid4(),
+    "lesson_id": uuid4(),
+    "user_id": ACTOR.user_id,
+    "tenant_id": ACTOR.tenant_id,
+}
+
+
+class RecordingTool:
+    def __init__(self, name):
+        self.name = name
+        self.calls = []
+
+    def get_definition(self):
+        from mytutoros.core.tool_protocol import ToolDefinition
+
+        return ToolDefinition(name=self.name, description="test tool", parameters=[])
+
+    async def execute(self, **kwargs):
+        from mytutoros.core.tool_protocol import ToolResult
+
+        self.calls.append(kwargs)
+        return ToolResult(content="ok")
+
+
+def _stub(monkeypatch):
+    monkeypatch.setattr("mytutoros.platform.identity.service.actor_for_user", lambda *args: ACTOR)
+    monkeypatch.setattr(agent_loop, "authorize_course", lambda *args, **kwargs: None)
+    monkeypatch.setattr(agent_loop, "authorize_learning", lambda *args, **kwargs: None)
+
+
+def _run(task, tools, client, *, emit=None, monkeypatch=None):
+    return asyncio.run(
+        agent_loop.run_platform_agent(
+            task,
+            tools,
+            agent_loop.Budget(),
+            session=SESSION,
+            client=client,
+            emit=emit,
+        )
+    )
+
+
+def _offered(client, turn=0):
+    return {schema["function"]["name"] for schema in client.requests[turn].get("tools") or []}
+
+
+def _system_prompt(client, turn=0):
+    return client.messages[turn][0]["content"]
+
+
+# --- the registry itself -----------------------------------------------------------------
+
+
+def test_each_task_type_starts_in_its_mode():
+    assert modes.mode_for_task_type("home_chat") == modes.CHAT
+    assert modes.mode_for_task_type("recommend") == modes.CHAT
+    assert modes.mode_for_task_type("builder_chat") == modes.BUILD
+    assert modes.mode_for_task_type("assist_quiz") == modes.BUILD
+    assert modes.mode_for_task_type("learner_chat") == modes.TEACH
+    assert modes.mode_for_task_type("something_new") == modes.CHAT
+
+
+def test_chat_and_teach_cannot_write_and_build_can():
+    write_tools = {
+        "propose.add_module",
+        "propose.add_lesson",
+        "propose.add_block",
+        "propose.update_block",
+        "propose.move",
+        "propose.remove",
+        "quiz.generate",
+    }
+    for mode in (modes.CHAT, modes.TEACH):
+        assert not write_tools & modes.tools_for_mode(mode)
+    assert write_tools <= modes.tools_for_mode(modes.BUILD)
+    for mode in modes.MODES:
+        assert modes.MODE_TOOL_NAMES <= modes.tools_for_mode(mode)
+
+
+def test_switches_follow_the_declared_targets():
+    assert modes.can_switch(modes.CHAT, modes.BUILD)
+    assert modes.can_switch(modes.BUILD, modes.CHAT)
+    assert modes.can_switch(modes.TEACH, modes.CHAT)
+    assert not modes.can_switch(modes.CHAT, modes.CHAT)
+    assert not modes.can_switch(modes.CHAT, "admin")
+
+
+def test_a_skill_is_readable_only_inside_its_own_mode():
+    assert modes.read_skill(modes.TEACH, "hint-ladder")
+    assert modes.read_skill(modes.TEACH, "quiz-quality") is None
+    assert modes.read_skill(modes.CHAT, "quiz-quality") is None
+    assert modes.read_skill(modes.BUILD, "quiz-quality")
+
+
+def test_the_mode_block_stays_within_its_prompt_budget():
+    for mode in modes.MODES:
+        prompt = modes.prompt_for(mode, "base")
+        assert len(prompt) - len("base") <= modes.MODE_PROMPT_LIMIT_CHARS
+        # The index is one line per card and nothing else.
+        index = modes.skill_index(mode).splitlines()
+        assert len(index) == len(modes.skill_cards(mode))
+        assert all(len(line) < 90 for line in index)
+
+
+def test_the_mode_gate_bounds_the_task_allowlist():
+    # A builder task in chat mode may not call the write tools it would have in build mode.
+    assert agent_loop.authorize_tool_call("builder_chat", "propose.add_block", modes.BUILD)
+    assert not agent_loop.authorize_tool_call("builder_chat", "propose.add_block", modes.CHAT)
+    # Mode tools do not exist for callers that run without a mode.
+    assert agent_loop.authorize_tool_call("builder_chat", "mode.switch") is False
+    assert agent_loop.authorize_tool_call("builder_chat", "mode.switch", modes.BUILD)
+
+
+# --- a run -------------------------------------------------------------------------------
+
+
+def test_a_builder_run_starts_with_build_tools_and_guidance(monkeypatch):
+    _stub(monkeypatch)
+    tools = [RecordingTool("outline.read"), RecordingTool("propose.add_block")]
+    client = ScriptedClient([FINAL_TURN])
+
+    _run(BUILDER_TASK, tools, client)
+
+    offered = _offered(client)
+    assert {"outline.read", "propose.add_block", "skill.read", "mode.switch"} <= offered
+    assert "build mode" in _system_prompt(client)
+    assert "quiz-quality" in _system_prompt(client)
+
+
+def test_a_switch_changes_the_next_request_and_emits_one_event(monkeypatch):
+    _stub(monkeypatch)
+    tools = [RecordingTool("outline.read"), RecordingTool("propose.add_block")]
+    events = []
+    client = ScriptedClient([tool_turn("mode.switch", {"mode": "chat"}, "c1"), FINAL_TURN])
+
+    _run(BUILDER_TASK, tools, client, emit=lambda kind, payload: events.append((kind, payload)))
+
+    first, second = _offered(client, 0), _offered(client, 1)
+    assert "propose.add_block" in first
+    assert "propose.add_block" not in second
+    assert {"outline.read", "skill.read", "mode.switch"} <= second
+    assert "chat mode" in _system_prompt(client, 1)
+    assert [kind for kind, _ in events].count("mode_changed") == 1
+    changed = dict(events)["mode_changed"]
+    assert changed["from"] == modes.BUILD and changed["to"] == modes.CHAT
+
+
+def test_a_switch_outside_the_targets_is_refused_and_changes_nothing(monkeypatch):
+    _stub(monkeypatch)
+    client = ScriptedClient([tool_turn("mode.switch", {"mode": "teach"}, "c1"), FINAL_TURN])
+    tools = [RecordingTool("outline.read")]
+
+    _run(HOME_TASK, tools, client)
+
+    # Home/chat may declare teach as a target, but a teach run needs an enrolment and a lesson;
+    # the tool says so and the second request still carries chat mode.
+    assert _offered(client, 0) == _offered(client, 1)
+    assert "chat mode" in _system_prompt(client, 1)
+    assert any("needs an enrolment" in str(m.get("content", "")) for m in client.messages[1])
+
+
+def test_build_mode_needs_a_course_and_says_so(monkeypatch):
+    _stub(monkeypatch)
+    client = ScriptedClient([tool_turn("mode.switch", {"mode": "build"}, "c1"), FINAL_TURN])
+
+    _run(HOME_TASK, [RecordingTool("outline.read")], client)
+
+    assert "You are in chat mode" in _system_prompt(client, 0)
+    assert any("needs a course" in str(m.get("content", "")) for m in client.messages[1])
+
+
+def test_read_skill_returns_the_card_body_and_refuses_another_modes_card(monkeypatch):
+    _stub(monkeypatch)
+    client = ScriptedClient(
+        [
+            tool_turn("skill.read", {"name": "study-plan"}, "c1"),
+            tool_turn("skill.read", {"name": "quiz-quality"}, "c2"),
+            FINAL_TURN,
+        ]
+    )
+
+    _run(HOME_TASK, [RecordingTool("outline.read")], client)
+
+    tool_text = [
+        str(message.get("content", ""))
+        for turn in client.messages
+        for message in turn
+        if message.get("role") == "tool"
+    ]
+    assert any("at most three lessons" in text for text in tool_text)
+    assert any("No skill named 'quiz-quality'" in text for text in tool_text)
+
+
+def test_a_lesson_run_starts_in_teach_with_no_write_tools(monkeypatch):
+    _stub(monkeypatch)
+    client = ScriptedClient([FINAL_TURN])
+
+    _run(LESSON_TASK, [RecordingTool("lesson.read"), RecordingTool("memory.remember")], client)
+
+    offered = _offered(client)
+    assert {"lesson.read", "memory.remember", "skill.read", "mode.switch"} <= offered
+    assert "propose.add_block" not in offered
+    assert "teach mode" in _system_prompt(client)
+
+
+@pytest.mark.parametrize("mode", list(modes.MODES))
+def test_every_mode_offers_its_own_skill_index(monkeypatch, mode):
+    _stub(monkeypatch)
+    task = {"learner_chat": LESSON_TASK, "builder_chat": BUILDER_TASK, "home_chat": HOME_TASK}[
+        {"chat": "home_chat", "build": "builder_chat", "teach": "learner_chat"}[mode]
+    ]
+    client = ScriptedClient([FINAL_TURN])
+
+    _run(task, [], client)
+
+    prompt = _system_prompt(client)
+    for card in modes.skill_cards(mode):
+        assert card.name in prompt and card.summary in prompt

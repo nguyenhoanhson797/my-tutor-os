@@ -12,6 +12,7 @@ the course check, so they test tool and budget behaviour only.
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 from types import SimpleNamespace
 from typing import Any
@@ -95,8 +96,10 @@ class ScriptedClient:
                 self.parent = parent
 
             async def create(self, **kwargs: Any):
-                self.parent.requests.append(kwargs)
-                self.parent.messages.append(list(kwargs.get("messages") or []))
+                # Store a copy: the loop passes the live tool-schema and message lists, and a
+                # recorded request must show what it saw at that moment, not their later state.
+                self.parent.requests.append(copy.deepcopy(kwargs))
+                self.parent.messages.append(copy.deepcopy(list(kwargs.get("messages") or [])))
                 if self.parent._delay:
                     await asyncio.sleep(self.parent._delay)
                 if not self.parent._turns:
@@ -156,7 +159,8 @@ def test_only_allowlisted_tool_schemas_are_offered(monkeypatch):
     _run([web, lesson], client)
 
     offered = {schema["function"]["name"] for schema in client.requests[0].get("tools", [])}
-    assert offered == {"lesson.read"}
+    # Mode tools are always offered: every run has a mode, and the mode can change mid-run.
+    assert offered == {"lesson.read", "skill.read", "mode.switch"}
 
 
 def test_model_supplied_actor_and_course_are_ignored(monkeypatch):
