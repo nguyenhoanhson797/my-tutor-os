@@ -63,6 +63,8 @@ services:
         NEXT_PUBLIC_API_BASE: https://${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/.env}
         # Public site key for the sign-up widget. Not secret. Inlined at build time.
         NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY-}
+        # Where "Send feedback" goes (mailto: or https). Optional, not secret, inlined at build.
+        NEXT_PUBLIC_FEEDBACK_URL: ${NEXT_PUBLIC_FEEDBACK_URL-}
         # Build-time copy of the product-only switch (redirect table).
         MYTUTOROS_PRODUCT_ONLY: "true"
     image: my-tutor-os-prod/web:${APP_TAG:?Set APP_TAG (the release tag) in deploy/.env}

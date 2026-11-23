@@ -10,6 +10,7 @@ import { usePlatformSession } from "./SessionProvider";
 import { isEmailVerified } from "./verification";
 import { signInHref } from "../shell/routes";
 import { LegalFooter } from "../legal/LegalPage";
+import { FeedbackLink } from "../feedback/FeedbackLink";
 import styles from "./identity.module.css";
 
 type Outcome = { state: "done" } | { state: "failed"; message: string };
@@ -144,6 +145,7 @@ export function VerifyEmailPage() {
             {t("Sign in")}
           </Button>
         ) : null}
+        <FeedbackLink />
         <LegalFooter className={styles.legal} />
       </section>
     </div>
