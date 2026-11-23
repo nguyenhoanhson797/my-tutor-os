@@ -5,19 +5,11 @@ name: Deploy checks
 # and the web gate; this one covers what actually reaches the host, which nothing
 # else checks before a deploy.
 #
-# Runs when the deploy tree or this workflow changes.
+# Manual-only, like every other workflow in this repository (see ci.yml): run it from
+# the Actions tab or with
+#   gh workflow run deploy-checks.yml --ref <branch>
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "monolith/deploy/**"
-      - ".github/workflows/deploy-checks.yml"
-  pull_request:
-    branches: [main]
-    paths:
-      - "monolith/deploy/**"
-      - ".github/workflows/deploy-checks.yml"
   workflow_dispatch:
 
 concurrency:
