@@ -1,0 +1,31 @@
+{
+  "$comment": "Accepted npm advisories for the dependency audit. The gate (.github/scripts/npm-audit-gate.mjs) fails on any high or critical advisory that is not listed here. Owner of every entry is QA's dependency-upgrade PR; remove an entry when the package is upgraded.",
+  "accepted": [
+    {
+      "package": "source-map-js",
+      "advisories": ["GHSA-68fv-2mgg-jv7q"],
+      "severity": "high",
+      "reason": "Event-loop denial of service in indexed source-map sections. Transitive of next@16.4.1 in the production tree; fixed in source-map-js 1.2.2, a patch bump owned by QA's dependency PR."
+    },
+    {
+      "package": "next",
+      "advisories": [
+        "GHSA-mfr8-8qww-v76h",
+        "GHSA-vc7v-qv4w-wrv8",
+        "GHSA-7qx7-33qx-rqx2",
+        "GHSA-f3mh-rxg3-f5g2",
+        "GHSA-pc58-hwjq-p385",
+        "GHSA-rhh4-g77r-r9qj",
+        "GHSA-vvgp-ww4w-46vf"
+      ],
+      "severity": "moderate",
+      "reason": "Cache-disclosure, cookie-header and image-optimizer advisories fixed in next 16.4.5. Reported at the high threshold, not gated; QA's dependency PR owns the bump."
+    },
+    {
+      "package": "uuid",
+      "advisories": ["GHSA-w5hq-g745-h8pq"],
+      "severity": "moderate",
+      "reason": "Missing buffer bounds check in v3/v5/v6 when a buf is supplied; fixed in 11.1.1. Reported at the high threshold, not gated; QA's dependency PR owns the bump."
+    }
+  ]
+}

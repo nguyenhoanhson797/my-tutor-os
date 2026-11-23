@@ -1,0 +1,13 @@
+# Accepted Python advisories for the dependency audit.
+#
+# One advisory id per line. Everything else fails the build. Every entry needs
+# an owner and a reason, and stays here only until the dependency is upgraded
+# or replaced.
+#
+# Owner: QA dependency-upgrade PR.
+#   PYSEC-2026-4298  python-jose 3.5.0
+#   PYSEC-2026-1325  ecdsa 0.19.2 (transitive of python-jose)
+#   PYSEC-2026-1835  PyPDF2 3.0.1 (fixed in 3.9.0)
+PYSEC-2026-4298
+PYSEC-2026-1325
+PYSEC-2026-1835
