@@ -111,6 +111,16 @@ export function visibleSettingsChildren(
 
 const MODEL_CHILDREN: SettingsLeaf[] = [
   {
+    key: "agent",
+    href: "/settings/agent",
+    label: { zh: "AI 智能体", en: "AI agent" },
+    blurb: {
+      zh: "为导师智能体选择提供方、模型、自有 API 密钥和消费上限。",
+      en: "Provider, model, your own API key, and spend caps for the tutor agent.",
+    },
+    icon: Bot,
+  },
+  {
     key: "voice",
     href: "/settings/voice",
     label: { en: "Voice", zh: "语音" },

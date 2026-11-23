@@ -34,6 +34,19 @@ trap on_failure ERR
 require_cmd docker
 require_cmd curl
 
+# One deploy at a time: two runs share the Compose project and the object-bucket
+# step (runbook section 12.4). flock exists on Linux; the Windows rehearsal skips it.
+if command -v flock >/dev/null 2>&1; then
+	exec 9>"${TMPDIR:-/tmp}/my-tutor-os-deploy.lock"
+	flock -n 9 || fail "another deploy.sh is running on this host; wait for it to finish"
+fi
+
+# The rest of this script needs `docker compose up --wait` (Compose 2.20 or later).
+# Check before anything is stopped, so an old plugin cannot leave a half-deployed stack.
+docker compose version >/dev/null 2>&1 || fail "the docker compose plugin is required (docker compose version)"
+docker compose up --help 2>/dev/null | grep -q -- '--wait' \
+	|| fail "docker compose >= 2.20 is required (up --wait); upgrade the compose plugin"
+
 log "Preflight"
 load_env
 check_no_placeholders
@@ -46,7 +59,23 @@ esac
 if is_production; then
 	[ "${PLATFORM_SIGNUP_CHALLENGE:-turnstile}" = "turnstile" ] \
 		|| fail "production requires PLATFORM_SIGNUP_CHALLENGE=turnstile"
+	# Only `free` is supported for a public single-VM deploy. `local` skips the HTTPS,
+	# email, Turnstile and external-service checks, so it must never face the internet.
+	[ "${PLATFORM_PROFILE:-}" = "free" ] \
+		|| fail "production requires PLATFORM_PROFILE=free (found '${PLATFORM_PROFILE:-<unset>}')"
 	[ "$TAG" != "local" ] || fail "tag 'local' is not allowed in production; deploy a release tag"
+	# Email is not optional in production. A new account cannot verify its address,
+	# recover a password, receive an invite or accept one without it, so a stack with no
+	# SMTP sender is silently half-usable. Refuse before building anything.
+	[ -n "${PLATFORM_SMTP_HOST:-}" ] \
+		|| fail "production requires PLATFORM_SMTP_HOST; without email no account can verify or accept an invite"
+	[ -n "${PLATFORM_SMTP_FROM:-}" ] \
+		|| fail "production requires PLATFORM_SMTP_FROM; verification and invite mail need a sender address"
+	case "${PLATFORM_SMTP_HOST}" in
+	localhost | 127.0.0.1 | ::1)
+		fail "production PLATFORM_SMTP_HOST must not be the loopback sink"
+		;;
+	esac
 fi
 export APP_TAG="$TAG"
 dc config --quiet || fail "compose configuration is invalid"

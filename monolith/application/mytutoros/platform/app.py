@@ -14,6 +14,8 @@ from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.integrations import evaluate_profile
 from mytutoros.platform.integrations.health import integration_health as collect_integration_health
 from mytutoros.platform.integrations.profiles import (
+    PROFILE_FREE,
+    PROFILE_SCALE,
     PROVIDED_AGENT,
     PROVIDED_CACHE,
     PROVIDED_DATABASE,
@@ -138,7 +140,17 @@ def create_app(
 
         from mytutoros.platform.ratelimit import RateLimiter
 
-        rate_limiter = RateLimiter(redis.Redis.from_url(settings.redis_url))
+        # Bounded timeouts: a black-holed Redis must not hang the boot either.
+        rate_limiter = RateLimiter(
+            redis.Redis.from_url(
+                settings.redis_url, socket_connect_timeout=2.0, socket_timeout=2.0
+            )
+        )
+        if settings.profile in (PROFILE_FREE, PROFILE_SCALE):
+            # The profile report proves the URL is configured; this proves Redis answers.
+            # Without it a dead Redis leaves a container that looks healthy while every
+            # rate-limited route answers 503.
+            rate_limiter.require_ready()
     app.state.rate_limiter = rate_limiter
     app.state.session_factory = session_factory or make_session_factory(
         make_engine(settings.database_url)
@@ -314,7 +326,20 @@ def create_app(
         return {"status": "ok"}
 
     @app.get("/api/v1/health/integrations")
-    def integrations_health():
+    def integrations_health(request: Request):
+        # Public by design: the deploy smoke check and uptime monitors call it without a
+        # session. Bound the amplification instead of requiring auth: probes are cached for
+        # 10s in integration_health(), and one caller may ask 60 times a minute.
+        limiter = getattr(app.state, "rate_limiter", None)
+        if limiter is not None:
+            caller = request.client.host if request.client else "unknown"
+            decision = limiter.hit(f"integrations-health:{caller}", 60, 60)
+            if not decision.allowed and not decision.unavailable:
+                raise PlatformError(
+                    "rate_limited",
+                    "Too many requests. Try again later.",
+                    details={"retry_after_seconds": decision.retry_after},
+                )
         payload, status_code = collect_integration_health(app)
         return JSONResponse(
             status_code=status_code,

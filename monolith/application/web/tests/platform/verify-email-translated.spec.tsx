@@ -17,6 +17,9 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
   useSearchParams: () => fixture.params,
 }));
+vi.mock("@/features/platform/identity/SessionProvider", () => ({
+  usePlatformSession: () => ({ session: null }),
+}));
 vi.mock("@/shared/api/platform", async importOriginal => {
   const actual = await importOriginal<typeof import("@/shared/api/platform")>();
   return { ...actual, platformFetch: vi.fn() };

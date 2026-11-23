@@ -143,10 +143,9 @@ def test_free_profile_names_every_missing_integration():
     )
     report = evaluate_profile(settings)
     assert not report.ok
-    assert set(report.missing) == {"cache", "object_storage", "email", "google_oauth"}
+    assert set(report.missing) == {"cache", "object_storage", "email"}
     assert "PLATFORM_REDIS_URL" in report.missing["cache"]
-    assert "PLATFORM_GOOGLE_CLIENT_ID" in report.missing["google_oauth"]
-    assert "PLATFORM_GOOGLE_CLIENT_SECRET" in report.missing["google_oauth"]
+    assert any("Google sign-in is recommended" in warning for warning in report.warnings)
 
 
 def test_free_profile_with_all_integrations_is_ready(agent_env):
@@ -234,9 +233,33 @@ def test_validate_profile_raises_without_leaking_values():
         validate_profile(settings)
     message = str(refused.value)
     assert "PLATFORM_REDIS_URL" in message
-    assert "PLATFORM_GOOGLE_CLIENT_ID" in message
     assert "super-secret-password" not in message
     assert "client-secret" not in message
+
+
+def test_free_profile_without_google_keys_is_ready_and_warns(agent_env):
+    report = evaluate_profile(
+        free_settings(google_client_id=None, google_client_secret=None)
+    )
+    assert report.ok, report.problems
+    assert any("Google sign-in is recommended" in warning for warning in report.warnings)
+
+
+def test_scale_profile_still_requires_google(agent_env):
+    report = evaluate_profile(
+        free_settings(
+            profile=PROFILE_SCALE,
+            database_url="postgresql+psycopg://tutor:secret@db.example.com:5432/tutor",
+            redis_url="rediss://cache.example.com:6379/0",
+            s3_endpoint_url="https://s3.example.com",
+            smtp_host="smtp.example.com",
+            google_client_id=None,
+            google_client_secret=None,
+            agent_enabled=True,
+        )
+    )
+    assert not report.ok
+    assert "google_oauth" in report.missing
 
 
 def test_profile_and_region_are_read_from_the_environment(monkeypatch):

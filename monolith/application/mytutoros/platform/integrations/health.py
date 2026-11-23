@@ -10,6 +10,7 @@ or credentials.
 from __future__ import annotations
 
 import socket
+from time import monotonic
 
 from mytutoros.platform.integrations.profiles import (
     ProfileReport,
@@ -20,6 +21,10 @@ from mytutoros.platform.integrations.profiles import (
 CRITICAL = frozenset({"database", "cache", "object_storage"})
 
 _TIMEOUT_SECONDS = 2.0
+# The endpoint is public, so one anonymous loop must not become a probe storm: every
+# answer is reused for this long, which bounds the work at one round of probes per
+# window per process. Ten seconds still shows a seam that just went down.
+_CACHE_TTL_SECONDS = 10.0
 
 
 def _database(app):
@@ -117,9 +122,7 @@ def _entry(check, status, detail):
     }
 
 
-def integration_health(app):
-    """Return ``(payload, http_status)`` for the integrations health endpoint."""
-
+def _probe_all(app):
     report: ProfileReport | None = getattr(app.state, "integration_report", None)
     if report is None:
         report = evaluate_profile(app.state.settings)
@@ -168,3 +171,15 @@ def integration_health(app):
         },
         http_status,
     )
+
+
+def integration_health(app):
+    """Return ``(payload, http_status)`` for the integrations health endpoint."""
+
+    cached = getattr(app.state, "integration_health_cache", None)
+    if cached is not None and monotonic() - cached[0] < _CACHE_TTL_SECONDS:
+        return cached[1], cached[2]
+
+    payload, http_status = _probe_all(app)
+    app.state.integration_health_cache = (monotonic(), payload, http_status)
+    return payload, http_status

@@ -7,10 +7,10 @@ import json
 from mytutoros.core.context import Attachment, UnifiedContext
 from mytutoros.core.errors import (
     ConfigurationError,
-    MyTutorOSError,
     EnvironmentConfigError,
     LLMContextError,
     LLMServiceError,
+    MyTutorOSError,
     ServiceError,
     ValidationError,
 )

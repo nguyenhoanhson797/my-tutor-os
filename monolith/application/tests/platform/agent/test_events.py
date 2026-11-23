@@ -45,12 +45,8 @@ async def _healthy_probe():
     return True
 
 
-def _task(db, key="events-1"):
-    session, actor, other, enrollment, lesson, *_ = db
-    AgentTask.__table__.create(session.connection())
-    AgentEvent.__table__.create(session.connection())
-    register(session.info["platform_registry"])
-    gateway = SDKGateway(
+def _enabled_gateway():
+    return SDKGateway(
         AgentPolicy(enabled=True),
         complete=lambda: None,
         model_selection={"profile_id": "offline-test", "model_id": "offline-test"},
@@ -58,6 +54,14 @@ def _task(db, key="events-1"):
         probe=_healthy_probe,
         spawn=lambda refresh: refresh(),
     )
+
+
+def _task(db, key="events-1"):
+    session, actor, other, enrollment, lesson, *_ = db
+    AgentTask.__table__.create(session.connection())
+    AgentEvent.__table__.create(session.connection())
+    register(session.info["platform_registry"])
+    gateway = _enabled_gateway()
     assert gateway.status()["available"] is True
     inputs = {"prompt": "Help", "enrollment_id": str(enrollment), "lesson_id": str(lesson)}
     view = tasks.start_task(session, actor, "tutor", inputs, key, gateway)
@@ -301,7 +305,9 @@ class _NoMail:
 
 
 def _login(client, email, password):
-    csrf = client.get("/api/v1/auth/session").json()["csrf_token"]
+    session = client.get("/api/v1/auth/session")
+    assert session.status_code == 200, session.text
+    csrf = session.json()["csrf_token"]
     response = client.post(
         "/api/v1/auth/login",
         json={"email": email, "password": password},
@@ -325,6 +331,9 @@ def _route_app(planner_db, pg_factory, tmp_path):
         PlatformSettings(insecure_loopback_cookies=True, deletion_ledger_path=str(ledger)),
         session_factory=pg_factory,
         email_adapter=_NoMail(),
+        # These tests cover the events route, so the agent is on; the off switch has its own
+        # sweep in test_limits.py.
+        agent_gateway=_enabled_gateway(),
     )
     return app, task_id, owner_email, outsider_email
 

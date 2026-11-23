@@ -1,7 +1,7 @@
 import hashlib
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from mytutoros.platform.assets.models import Asset
 from mytutoros.platform.context import ResolvedResource, ResourceRef
@@ -38,10 +38,40 @@ def validate_upload(data, mime_type, limit):
         raise PlatformError("validation_error", "Unsupported asset MIME")
 
 
-def upload_asset(session, actor, filename, mime_type, data, storage, limit):
+def storage_scope(tenant, actor):
+    """The ownership filter for one account's assets, shared by upload, list and quota."""
+    if tenant is None or tenant.kind == "personal":
+        return Asset.owner_id == actor.user_id
+    return Asset.owner_id.is_(None)
+
+
+def stored_bytes(session, actor):
+    """Bytes already held by the caller's quota scope: the user, or the workspace."""
+    tenant = session.get(Tenant, actor.tenant_id)
+    return (
+        session.scalar(
+            select(func.coalesce(func.sum(Asset.size_bytes), 0)).where(
+                Asset.tenant_id == actor.tenant_id, storage_scope(tenant, actor)
+            )
+        )
+        or 0
+    )
+
+
+def remaining_bytes(session, actor, quota_bytes):
+    """Bytes left in the quota, or None when no quota is configured."""
+    if not quota_bytes:
+        return None
+    return max(quota_bytes - stored_bytes(session, actor), 0)
+
+
+def upload_asset(session, actor, filename, mime_type, data, storage, limit, quota_bytes=None):
     if "asset.write" not in actor.permissions:
         raise PlatformError("forbidden")
     validate_upload(data, mime_type, limit)
+    remaining = remaining_bytes(session, actor, quota_bytes)
+    if remaining is not None and len(data) > remaining:
+        raise PlatformError("validation_error", "Storage quota exceeded")
     asset_id = uuid4()
     key = f"quarantine/{actor.tenant_id}/{asset_id}"
     staged = session.info.get("platform_staged_objects")
@@ -164,11 +194,7 @@ def list_assets(session, actor, course_id=None, mine=False, limit=25, cursor=Non
     # Personal tenants own assets per user. Organization tenants own them per workspace, and
     # upload_asset stores those with owner_id NULL. Both paths stay inside the caller's tenant.
     tenant = session.get(Tenant, actor.tenant_id)
-    owned = (
-        Asset.owner_id == actor.user_id
-        if tenant is None or tenant.kind == "personal"
-        else Asset.owner_id.is_(None)
-    )
+    owned = storage_scope(tenant, actor)
     statement = select(Asset).where(
         Asset.tenant_id == actor.tenant_id,
         owned,

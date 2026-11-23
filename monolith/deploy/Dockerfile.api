@@ -20,12 +20,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Dependency layers first, so source edits do not reinstall packages.
+# Dependency layers first, so source edits do not reinstall packages. The lock pins
+# every version with its hashes, so the image is reproducible and pip-audit on the
+# lock describes what the image actually installs.
 COPY requirements/ ./requirements/
-COPY requirements.txt ./
 RUN pip install --upgrade pip \
-    && pip install -r requirements/full.txt \
-    && pip install -r requirements/platform.txt
+    && pip install --require-hashes -r requirements/lock.txt
 
 # Product source. Only what the package install and runtime need is copied.
 COPY pyproject.toml setup.py MANIFEST.in README.md build_metadata.py build_support.py alembic.ini ./

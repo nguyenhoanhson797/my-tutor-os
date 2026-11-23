@@ -272,7 +272,11 @@ def _email(settings, profile, provided) -> IntegrationCheck:
 def _google(settings, profile) -> IntegrationCheck:
     client_id = (getattr(settings, "google_client_id", None) or "").strip()
     client_secret = (getattr(settings, "google_client_secret", None) or "").strip()
-    required = profile in {PROFILE_FREE, PROFILE_SCALE}
+    # Google sign-in is recommended for free, required only for scale. Free must boot on a
+    # VM that has no OAuth client yet: email/password sign-in works without it, and a
+    # required-but-absent client is a hard startup failure the owner cannot clear at deploy
+    # time. ``evaluate_profile`` adds a warning so the gap is visible in the report.
+    required = profile == PROFILE_SCALE
     enabled = required or bool(client_id or client_secret)
     missing: list[str] = []
     if not client_id:
@@ -474,6 +478,13 @@ def evaluate_profile(settings, *, provided=frozenset()) -> ProfileReport:
     ):
         warnings.append(
             "open sign-up is not protected by Turnstile; enable the challenge before public traffic"
+        )
+    google = next(check for check in checks if check.name == "google_oauth")
+    if profile in {PROFILE_FREE, PROFILE_SCALE} and not google.configured:
+        warnings.append(
+            "Google sign-in is recommended but not configured; only email and password "
+            "sign-in will be offered (set PLATFORM_GOOGLE_CLIENT_ID and "
+            "PLATFORM_GOOGLE_CLIENT_SECRET)"
         )
 
     return ProfileReport(

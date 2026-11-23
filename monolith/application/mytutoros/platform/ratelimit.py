@@ -1,9 +1,11 @@
 """Redis fixed-window rate limits for authentication and invitation endpoints."""
 
 from dataclasses import dataclass
+import time
 
 import redis
 
+from mytutoros.platform.config import ConfigError
 from mytutoros.platform.errors import PlatformError
 
 KEY_PREFIX = "mt:rl:"
@@ -27,6 +29,27 @@ class RateLimiter:
     def __init__(self, redis_client, *, fail_closed=True):
         self.redis = redis_client
         self.fail_closed = fail_closed
+
+    def require_ready(self, *, attempts=5, delay_seconds=1.0):
+        """Raise ConfigError unless Redis answers PING.
+
+        Called at startup for the free and scale profiles: a rate-limit store that is
+        configured but unreachable must fail the boot, not leave a container that
+        reports healthy while every sign-in answers 503. The Redis URL and the
+        provider error are left out of the message, because both can carry credentials.
+        """
+        last_error = None
+        for _ in range(max(1, attempts)):
+            try:
+                self.redis.ping()
+                return
+            except redis.RedisError as exc:
+                last_error = exc
+                if delay_seconds:
+                    time.sleep(delay_seconds)
+        raise ConfigError(
+            "PLATFORM_REDIS_URL is set but Redis does not answer PING; refusing to start"
+        ) from last_error
 
     def hit(self, key, limit, window_seconds):
         name = KEY_PREFIX + key
