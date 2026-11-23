@@ -335,6 +335,19 @@ def test_global_limits_reject_zero_until_the_rows_are_enforced():
     assert refused.value.details["fields"]["limits.global.daily_usd"] == "must_be_positive"
 
 
+@pytest.mark.parametrize("name", ["daily_usd", "monthly_usd", "daily_tokens"])
+def test_tenant_limits_reject_zero_as_well(name):
+    # The tenant route must not accept a value the global route and the screen both refuse.
+    # null already means "inherit", so 0 is a distinct value that caps everything at zero.
+    session = FakeSession(scalars_rows=[])
+    body = {"provider": "openai", "model": "gpt-4o-mini", "limits": {"tenant": {name: 0}}}
+    with pytest.raises(PlatformError) as refused:
+        settings_service.save_settings(session, member("admin"), body, environ=ENV)
+    assert refused.value.code == "validation_error"
+    field = refused.value.details["fields"][f"limits.tenant.{name}"]
+    assert field == "must_be_positive"
+
+
 def test_the_audit_vocabulary_refuses_an_invented_field_name():
     session = FakeSession(scalars_rows=[])
     with pytest.raises(ValueError, match="outside the vocabulary"):

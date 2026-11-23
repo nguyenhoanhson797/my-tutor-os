@@ -39,8 +39,11 @@ class SettingsInput(BaseModel):
 
 class GlobalLimitsInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    daily_usd: float | None = Field(default=None, ge=0)
-    monthly_usd: float | None = Field(default=None, ge=0)
+    # Greater than zero: 0 is not "no ceiling". The config refuses a zero ceiling and no turn
+    # path reads the saved rows yet, so 0 would be a value with no effect. null restores the
+    # environment default.
+    daily_usd: float | None = Field(default=None, gt=0)
+    monthly_usd: float | None = Field(default=None, gt=0)
     allow_platform_key: bool | None = None
 
 

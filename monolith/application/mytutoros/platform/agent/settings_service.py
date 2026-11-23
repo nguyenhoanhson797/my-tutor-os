@@ -506,10 +506,12 @@ def _save_limits(session, actor, limits, *, changed, environ=None):
             value = payload[name]
             if value is not None:
                 value = float(value) if name != "daily_tokens" else int(value)
-                if value < 0:
+                if value <= 0:
+                    # null means inherit; zero is a distinct value that caps everything at zero
+                    # and reads as a mistake, and the global route refuses it for the same reason.
                     raise PlatformError(
                         "validation_error",
-                        details={"fields": {f"limits.{scope}.{name}": "negative"}},
+                        details={"fields": {f"limits.{scope}.{name}": "must_be_positive"}},
                     )
             if getattr(row, name) != value:
                 setattr(row, name, value)

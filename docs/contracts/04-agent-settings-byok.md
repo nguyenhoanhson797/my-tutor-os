@@ -116,9 +116,13 @@ cap the token cap alone applies.
 
 ### `PUT /api/v1/agent/settings`
 Tenant admin only. Body: `provider`, `model`, optional `base_url`, optional `limits` with a
-`tenant` layer only (`daily_usd`, `monthly_usd`, `daily_tokens`). Validates `base_url` is
+`tenant` layer only (`daily_usd`, `monthly_usd`, `daily_tokens`). Every limit must be **greater
+than zero**; `null` clears the override and means "inherit". A non-positive value is `422
+validation_error`, `details.fields = {"limits.tenant.daily_usd": "must_be_positive"}` (same for
+`monthly_usd` and `daily_tokens`), because `0` caps everything at zero and reads as a mistake.
+Validates `base_url` is
 `https://` with no credentials, query or fragment **and that its host resolves only to public
-addresses** — the same rule as before, checked on save. Returns the new `GET` body.
+addresses** - the same rule as before, checked on save. Returns the new `GET` body.
 `422 validation_error` with `details.fields` otherwise. Saving the same values again writes no
 audit row.
 
@@ -132,7 +136,8 @@ Platform admin only. Body: optional `daily_usd`, `monthly_usd`, `allow_platform_
 fields are left unchanged and `null` restores the environment default. Values must be **greater
 than zero**: `0` is not a supported "no ceiling" yet, because the config refuses a zero ceiling
 and no turn path consumes the saved rows, so accepting it would document a state with no effect.
-A non-positive value is `422 validation_error`,
+A non-positive value is `422 validation_error`: the request schema declares `gt=0`, so it is
+rejected before the service runs, and the service repeats the check with
 `details.fields = {"limits.global.daily_usd": "must_be_positive"}`. Returns the new `GET` body.
 `403 forbidden` for anyone without the platform operator flag. An audit row `limits_saved` is
 written at `scope = "global"`.
