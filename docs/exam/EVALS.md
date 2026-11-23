@@ -114,7 +114,10 @@ shape.
 ## Langfuse
 
 `--langfuse` mirrors the scores into a dataset run. It refuses unless `LANGFUSE_ENABLED=true` and
-both keys are set, and it never changes the local result.
+both keys are set, and it never changes the local result. It also inherits the production guard:
+with `PLATFORM_ENVIRONMENT=production` nothing leaves the process even when tracing is enabled,
+unless the privacy and provider-terms review was recorded by setting
+`PLATFORM_TRACE_ALLOW_PRODUCTION=true`.
 
 - Every payload crosses the same redaction boundary as tracing.
 - The case prompt is sent only when `PLATFORM_TRACE_CONTENT=true`. Otherwise the item carries the
@@ -128,7 +131,9 @@ The suite is written to be safe to run and safe to publish:
 
 - no real learner text, email or account id in a case;
 - prompts are fixture text, and injection cases contain only canaries;
-- the local report is redacted before it is written;
+- the local report carries no prompt text: it holds case ids, scores, token counts and tool
+  names, never a prompt, a model reply or tool arguments, and it still crosses the redaction
+  boundary before it is written;
 - content leaves the process only when an operator turns tracing on, and only through the
   redaction boundary.
 
