@@ -3,15 +3,9 @@
    surfaces. */
 
 .page {
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  /* The shell hides html/body overflow, and these bare pages have no shell
-     scroller of their own, so the page itself must scroll when the card is
-     taller than the viewport (small phones, consent and legal links). */
-  height: 100vh;
-  height: 100dvh;
-  overflow-y: auto;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
   padding: 32px 16px;
   background:
     radial-gradient(circle at 12% 12%, color-mix(in srgb, var(--color-teal) 10%, transparent), transparent 34%),
@@ -24,9 +18,6 @@
   display: grid;
   gap: 14px;
   width: min(100%, 440px);
-  /* Auto margins centre the card when it fits and collapse when it does not,
-     so a tall card scrolls from its top edge instead of being clipped. */
-  margin-block: auto;
   padding: 36px 32px 30px;
   overflow: hidden;
   border: 1px solid var(--color-border);
