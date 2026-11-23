@@ -43,10 +43,15 @@ real numbers before enablement.
 ### Pricing must never be silent
 
 The USD caps used to be skipped unless **both** price variables were set, which meant a
-deployment that forgot them enforced only the token cap. `platform_priced()` now prices every
-turn: a missing price falls back to `DEFAULT_LLM_PRICE_*` in
-`application/mytutoros/platform/config.py` (0.15 in / 0.60 out per million tokens) and logs a
-warning. An unpriced deployment is priced high, never free.
+deployment that forgot them enforced only the token cap. The rule now is stricter: under a USD
+cap, an unpriced model is **refused**, not guessed. `require_price_when_capped()` runs at task
+start before any row exists and answers `503 provider_unavailable` with
+`details.reason = "unknown_price"` and `details.action = "set_model_price"`.
+
+`DEFAULT_LLM_PRICE_*` in `application/mytutoros/platform/config.py` (0.15 in / 0.60 out per
+million tokens) survives only as a display/estimate value for an uncapped path; it is never used
+to bill a capped turn. Because this deployment refuses a zero global ceiling, every turn is
+capped, so an unpriced start is always refused.
 
 ## 3. Launch gate (agent off) ΓÇö all must hold
 
@@ -62,7 +67,7 @@ warning. An unpriced deployment is priced high, never free.
 **Spend**
 
 - [ ] Global daily and monthly ceilings are set to numbers the owner has approved in writing.
-- [ ] Both price variables are set from the provider's current price list; the fallback warning does not appear in the launch logs.
+- [ ] Both price variables are set from the provider's current price list. With either unset, every start is refused with `unknown_price`; this is a hard gate now, not a warning.
 - [ ] A refused start creates no task row and no job, and the refusal names the cap that was hit.
 
 **Switch**
@@ -79,7 +84,7 @@ warning. An unpriced deployment is priced high, never free.
 | # | What it proves | How | Pass |
 |---|---|---|---|
 | E1 | The off switch covers the surface | Route sweep plus one live request per route against the host with the flag false | every route refuses; no provider traffic in logs |
-| E2 | Cost accounting | Replay recorded token usage through `platform_priced` with prices set, one price unset, both unset | cost is never zero when tokens were spent |
+| E2 | Cost accounting and the price gate | Replay recorded token usage through `platform_priced` with both prices set; then attempt a start with both unset under a cap | priced turns report `price_source = "configured"`; the unpriced start is refused with `unknown_price` and creates no row |
 | E3 | Ceilings under contention | 10 concurrent starts with the monthly ceiling at 95% | total spend never passes the ceiling; refusals are clean 429s |
 | E4 | Ceilings survive a restart | Restart the API and worker mid-window, then start again | totals are unchanged because they are read from Postgres, not memory |
 | E5 | Provider down | Point the base URL at a refused host, then run a lesson | lesson journey passes; agent reports unavailable |

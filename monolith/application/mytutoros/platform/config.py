@@ -16,9 +16,10 @@ def _csv(name, default=""):
     return tuple(item.strip() for item in os.environ.get(name, default).split(",") if item.strip())
 
 
-# Fallback platform price in USD per million tokens. The agent never bills a turn at zero just
-# because the operator left the price variables unset: an unpriced deployment is charged at
-# these rates, which overstate a cheap model, so the USD caps still bind.
+# Display/estimate price in USD per million tokens. It is NOT a billing fallback: under a USD cap
+# an unpriced model is refused (unknown_price) before the turn starts, because an estimate can
+# undercount the real bill. The value is used only where no cap applies, and outputs are flagged
+# price_source="fallback".
 DEFAULT_LLM_PRICE_IN_PER_MTOK = 0.15
 DEFAULT_LLM_PRICE_OUT_PER_MTOK = 0.60
 
@@ -141,9 +142,9 @@ class PlatformSettings:
     trusted_proxy: str | None = field(
         default_factory=lambda: os.environ.get("PLATFORM_TRUSTED_PROXY") or None
     )
-    # USD per million tokens. When either price is unset the platform uses the documented
-    # fallback price (DEFAULT_LLM_PRICE_*), so the USD caps are still enforced. They are never
-    # skipped: an unpriced deployment is priced high, not free.
+    # USD per million tokens. Both must be set for a capped deployment: with either unset, a
+    # start is refused with unknown_price before any row exists. DEFAULT_LLM_PRICE_* is only an
+    # estimate for an uncapped path, never a billing substitute.
     llm_price_in_per_mtok: float | None = field(
         default_factory=lambda: _optional_float("PLATFORM_LLM_PRICE_IN_PER_MTOK")
     )
