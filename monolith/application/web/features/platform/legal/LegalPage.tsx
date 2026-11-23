@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
 import { BrandLogo, Callout, Heading } from "@/shared/ui";
+import { formatDate } from "@/lib/datetime";
+import { normalizeLanguage } from "@/i18n/languages";
 import {
   LEGAL_COPY_REVIEWED,
   LEGAL_EFFECTIVE_DATE,
@@ -11,13 +13,23 @@ import {
   type LegalDocument,
 } from "./legal-content";
 
+/** The policy date is a calendar day, not an instant: format it in UTC so a negative offset cannot show the day before. */
+function effectiveDate(lang: string): string {
+  return formatDate(new Date(`${LEGAL_EFFECTIVE_DATE}T00:00:00Z`), normalizeLanguage(lang), {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 /**
  * Legal surfaces are readable before sign-in, so they carry their own page
  * chrome: the brand, the document, and the legal footer. No product shell, no
  * scroll container of their own beyond the document flow.
  */
 export function LegalPage({ document }: { document: LegalDocument }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   return (
     <div className="h-dvh overflow-y-auto bg-canvas">
       <article className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 py-10 sm:px-8">
@@ -29,7 +41,7 @@ export function LegalPage({ document }: { document: LegalDocument }) {
             {document.title}
           </Heading>
           <p className="text-sm text-muted-foreground">
-            {t("Effective {{date}}", { date: LEGAL_EFFECTIVE_DATE })}
+            {t("Effective {{date}}", { date: effectiveDate(i18n.language) })}
           </p>
           {LEGAL_COPY_REVIEWED ? null : (
             <Callout tone="warning" title={t("Draft — pending legal review")}>
@@ -74,7 +86,13 @@ export function LegalPage({ document }: { document: LegalDocument }) {
  * The one legal footer: used by the legal pages, the sign-in and sign-up cards,
  * the invitation page and the verification page. It carries the AGPL source
  * offer required for a network service.
+ *
+ * The links keep a 24 px target floor like the consent links do: at `text-xs`
+ * an inline link is about 16 px tall, which is hard to hit on a phone.
  */
+const footerLinkClass =
+  "inline-flex min-h-6 items-center underline underline-offset-2 hover:no-underline";
+
 export function LegalFooter({ className }: { className?: string }) {
   const { t } = useTranslation();
   return (
@@ -83,17 +101,17 @@ export function LegalFooter({ className }: { className?: string }) {
         .filter(Boolean)
         .join(" ")}
     >
-      <Link href="/privacy" className="underline underline-offset-2 hover:no-underline">
+      <Link href="/privacy" className={footerLinkClass}>
         {t("Privacy Policy")}
       </Link>
-      <Link href="/terms" className="underline underline-offset-2 hover:no-underline">
+      <Link href="/terms" className={footerLinkClass}>
         {t("Terms of Service")}
       </Link>
       <a
         href={SOURCE_CODE_URL}
         target="_blank"
         rel="noopener noreferrer"
-        className="underline underline-offset-2 hover:no-underline"
+        className={footerLinkClass}
       >
         {t("Source code (AGPL-3.0)")}
       </a>
