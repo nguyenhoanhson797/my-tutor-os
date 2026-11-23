@@ -27,18 +27,18 @@ export function AgentUsageCard({ usage }: { usage: AgentUsage | null }) {
     <div className="grid gap-4">
       <div className="grid gap-3 sm:grid-cols-3">
         <StatTile
-          icon={<Banknote aria-hidden className="h-4 w-4" />}
+          icon={<Banknote size={18} />}
           value={formatUsd(usage.today.usd)}
           label={t("Spend today")}
         />
         <StatTile
-          icon={<Coins aria-hidden className="h-4 w-4" />}
+          icon={<Coins size={18} />}
           iconTone="violet"
           value={formatCount(usage.today.tokens)}
           label={t("Tokens today")}
         />
         <StatTile
-          icon={<MessagesSquare aria-hidden className="h-4 w-4" />}
+          icon={<MessagesSquare size={18} />}
           iconTone="teal"
           value={formatCount(usage.today.turns)}
           label={t("Turns today")}

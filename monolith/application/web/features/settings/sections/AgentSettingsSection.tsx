@@ -28,11 +28,9 @@ import { AgentUsageCard } from "./agent/AgentUsageCard";
 
 interface AgentSettingsSectionProps {
   api?: AgentSettingsApi;
-  /** Test seam; the real gate is the session role behind `useSettingsAccess`. */
-  admin?: boolean;
 }
 
-export default function AgentSettingsSection({ api: injected, admin }: AgentSettingsSectionProps) {
+export default function AgentSettingsSection({ api: injected }: AgentSettingsSectionProps) {
   const { t } = useTranslation();
   const access = useSettingsAccess();
   const api = useMemo(() => injected ?? createAgentSettingsApi(), [injected]);
@@ -98,14 +96,14 @@ export default function AgentSettingsSection({ api: injected, admin }: AgentSett
     }
   }, [api]);
 
-  // `permissions` is computed per caller by the server. The role from the
-  // session is only a fallback while the contract has no `permissions` field.
-  const isAdmin =
-    admin ?? settings?.permissions?.can_edit_settings ?? !access.hideAdminOnly;
+  // `permissions` is computed per caller by the server. The settings access
+  // gate only decides whether the page is reachable; an older server without
+  // `permissions` falls back to it, and the server still enforces every write.
+  const canEdit =
+    settings?.permissions?.can_edit_settings ?? (access.resolved && !access.hideAdminOnly);
 
   const selectionDirty =
     settings != null &&
-    isAdmin &&
     (provider !== (settings.provider ?? "") || model.trim() !== (settings.model ?? ""));
 
   async function saveSelection() {
@@ -209,88 +207,98 @@ export default function AgentSettingsSection({ api: injected, admin }: AgentSett
         title={t("Provider and model")}
         description={t("The model that answers the tutor's turns and tool calls.")}
       >
-        <div className="grid gap-4 py-5 sm:grid-cols-2">
-          <Field
-            label={t("Provider")}
-            hint={
-              isAdmin
-                ? t("Choose where the model is hosted.")
-                : t("Only a workspace administrator can change this.")
-            }
-          >
-            <select
-              id="agent-provider"
-              className={selectClass}
-              value={provider}
-              onChange={(event) => {
-                setProvider(event.target.value);
-                setSelectionNote(null);
-              }}
-              disabled={!isAdmin || savingSelection}
+        <form
+          className="grid gap-4 py-5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (canEdit) void saveSelection();
+          }}
+        >
+          {!canEdit ? (
+            <p className="text-size-compact text-muted-foreground">
+              {t("Only a workspace administrator can change this.")}
+            </p>
+          ) : null}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label={t("Provider")}
+              hint={canEdit ? t("Choose where the model is hosted.") : undefined}
             >
-              <option value="">{t("Select a provider")}</option>
-              {providerOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
+              <select
+                id="agent-provider"
+                className={selectClass}
+                value={provider}
+                onChange={(event) => {
+                  setProvider(event.target.value);
+                  setModel("");
+                  setSelectionNote(null);
+                }}
+                disabled={!canEdit || savingSelection}
+              >
+                <option value="">{t("Select a provider")}</option>
+                {providerOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field
+              label={t("Model")}
+              hint={
+                canEdit
+                  ? suggestions.length
+                    ? t("Pick a suggestion or type a model name your account can use.")
+                    : t("Type the model name exactly as the provider writes it.")
+                  : undefined
+              }
+            >
+              <input
+                id="agent-model"
+                className={inputClass}
+                value={model}
+                onChange={(event) => {
+                  setModel(event.target.value);
+                  setSelectionNote(null);
+                }}
+                list="agent-model-suggestions"
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                placeholder={t("e.g. gpt-4.1-mini")}
+                readOnly={!canEdit}
+                disabled={savingSelection}
+              />
+            </Field>
+            <datalist id="agent-model-suggestions">
+              {suggestions.map((value) => (
+                <option key={value} value={value} />
               ))}
-            </select>
-          </Field>
-          <Field
-            label={t("Model")}
-            hint={
-              !isAdmin
-                ? t("Only a workspace administrator can change this.")
-                : suggestions.length
-                  ? t("Pick a suggestion or type a model name your account can use.")
-                  : t("Type the model name exactly as the provider writes it.")
-            }
-          >
-            <input
-              id="agent-model"
-              className={inputClass}
-              value={model}
-              onChange={(event) => {
-                setModel(event.target.value);
-                setSelectionNote(null);
-              }}
-              list="agent-model-suggestions"
-              autoComplete="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              placeholder={t("e.g. gpt-4.1-mini")}
-              readOnly={!isAdmin}
-              disabled={!isAdmin || savingSelection}
-            />
-          </Field>
-          <datalist id="agent-model-suggestions">
-            {suggestions.map((value) => (
-              <option key={value} value={value} />
-            ))}
-          </datalist>
-        </div>
-        {isAdmin ? (
-          <div className="flex flex-wrap items-center gap-3 pb-5">
-            <Button
-              size="sm"
-              onClick={() => void saveSelection()}
-              disabled={!provider || !selectionDirty || savingSelection}
-              loading={savingSelection}
-            >
-              {t("Save provider and model")}
-            </Button>
-            {selectionNote ? (
-              <InlineAlert tone="success" appearance="plain">
-                {selectionNote}
-              </InlineAlert>
-            ) : null}
-            {selectionError ? (
-              <InlineAlert tone="danger" appearance="plain">
-                {selectionError}
-              </InlineAlert>
-            ) : null}
+            </datalist>
           </div>
-        ) : null}
+          {canEdit ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                type="submit"
+                size="sm"
+                disabled={!provider || !selectionDirty || savingSelection}
+                loading={savingSelection}
+              >
+                {t("Save provider and model")}
+              </Button>
+              {selectionNote ? (
+                <InlineAlert tone="success" appearance="plain" role="status">
+                  {selectionNote}
+                </InlineAlert>
+              ) : null}
+              {selectionError ? (
+                <InlineAlert tone="danger" appearance="plain">
+                  {selectionError}
+                </InlineAlert>
+              ) : null}
+            </div>
+          ) : null}
+        </form>
       </SettingSection>
 
       <SettingSection
@@ -301,10 +309,12 @@ export default function AgentSettingsSection({ api: injected, admin }: AgentSett
       >
         <div className="py-5">
           <AgentKeyCard
+            key={provider}
             api={api}
             provider={provider}
             model={model.trim() || null}
             baseUrl={settings.base_url}
+            agentEnabled={settings.agent_enabled}
             keyStatus={{
               scope: "user",
               last4: settings.key_last4,
@@ -345,7 +355,7 @@ export default function AgentSettingsSection({ api: injected, admin }: AgentSett
 
       <SettingSection
         title={t("Usage today")}
-        description={t("What the tutor has spent for you since midnight.")}
+        description={t("What the tutor has spent for you since midnight, UTC.")}
       >
         <div className="py-5">
           {usageError ? (
@@ -358,18 +368,19 @@ export default function AgentSettingsSection({ api: injected, admin }: AgentSett
         </div>
       </SettingSection>
 
-      {isAdmin ? (
-        <SettingSection
-          title={t("Spend limits")}
-          description={t(
-            "Caps for everyone in this workspace. Only administrators can change them.",
-          )}
-        >
-          <div className="py-5">
-            <AgentLimitsCard api={api} settings={settings} onSaved={(next) => setSettings(next)} />
-          </div>
-        </SettingSection>
-      ) : null}
+      <SettingSection
+        title={t("Spend limits")}
+        description={t("Caps for everyone in this workspace, counted in UTC.")}
+      >
+        <div className="py-5">
+          <AgentLimitsCard
+            api={api}
+            settings={settings}
+            canEdit={canEdit}
+            onSaved={(next) => setSettings(next)}
+          />
+        </div>
+      </SettingSection>
     </div>
   );
 }

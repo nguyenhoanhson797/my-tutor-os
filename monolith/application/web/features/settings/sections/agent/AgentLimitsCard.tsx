@@ -4,11 +4,12 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button, Field, InlineAlert } from "@/shared/ui";
-import { inputClass } from "@/features/settings/components/shared";
+import { inputClass, subPanelClass } from "@/features/settings/components/shared";
 import {
   agentErrorMessage,
   formatCount,
   formatUsd,
+  type AgentLimitLayer,
   type AgentSettings,
   type AgentSettingsApi,
 } from "@/lib/agent-settings";
@@ -45,18 +46,31 @@ function parseField(raw: string, integer: boolean): number | null | "invalid" {
   return parsed;
 }
 
+/** "set by this workspace" / "inherited from the platform" for a limit layer. */
+function layerSource(layer: AgentLimitLayer | null | undefined): string | null {
+  if (!layer?.source) return null;
+  if (layer.source === "tenant") return "Set by this workspace";
+  if (layer.source === "user") return "Set for you";
+  if (layer.source === "default") return "Platform default";
+  if (layer.source === "env") return "Platform setting";
+  return null;
+}
+
 /**
  * Spend caps, split by the layer the operator actually owns: workspace caps
  * (tenant) and member caps (user). The global layer is display-only here; only
- * a platform admin can move it.
+ * a platform admin can move it. Everyone else reads the values and is told who
+ * can change them.
  */
 export function AgentLimitsCard({
   api,
   settings,
+  canEdit,
   onSaved,
 }: {
   api: AgentSettingsApi;
   settings: AgentSettings;
+  canEdit: boolean;
   onSaved: (settings: AgentSettings) => void;
 }) {
   const { t } = useTranslation();
@@ -64,7 +78,6 @@ export function AgentLimitsCard({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [touched, setTouched] = useState(false);
 
   const parsed = {
     tenant_daily_usd: parseField(draft.tenant_daily_usd, false),
@@ -85,10 +98,7 @@ export function AgentLimitsCard({
   });
 
   async function save() {
-    if (invalid) {
-      setTouched(true);
-      return;
-    }
+    if (invalid || !canEdit) return;
     if (!settings.provider) {
       setError(t("Choose a provider before saving caps."));
       return;
@@ -115,7 +125,6 @@ export function AgentLimitsCard({
       });
       onSaved(next);
       setDraft(toDraft(next));
-      setTouched(false);
       setNote(t("Caps saved. Usage already counted is not reset."));
     } catch (failure) {
       setError(agentErrorMessage(failure));
@@ -125,24 +134,37 @@ export function AgentLimitsCard({
   }
 
   const fieldError = (entry: number | null | "invalid") =>
-    touched && entry === "invalid"
+    entry === "invalid"
       ? t("Enter a number greater than zero, or leave it empty to inherit.")
       : undefined;
 
   const global = settings.limits.global;
+  const tenantSource = layerSource(settings.limits.tenant);
+  const userSource = layerSource(settings.limits.user);
 
   return (
-    <div className="grid gap-6">
+    <form
+      className="grid gap-6"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
       <p className="text-size-compact leading-relaxed text-muted-foreground">
-        {t(
-          "Leave a field empty to inherit the layer above; a cap of zero is not allowed. Saving a cap never resets usage or re-opens a refused turn.",
-        )}
+        {canEdit
+          ? t(
+              "Leave a field empty to inherit the layer above; a cap of zero is not allowed. Saving a cap never resets usage or re-opens a refused turn.",
+            )
+          : t("Only a workspace administrator can change these caps.")}
       </p>
 
-      <fieldset className="grid gap-4">
+      <fieldset className="grid gap-4" disabled={!canEdit || saving}>
         <legend className="text-size-sm font-label text-foreground">
           {t("Workspace limits")}
         </legend>
+        {tenantSource ? (
+          <p className="text-size-micro text-muted-foreground">{t(tenantSource)}</p>
+        ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label={t("Daily spend (USD)")}
@@ -158,7 +180,7 @@ export function AgentLimitsCard({
                 setDraft((current) => ({ ...current, tenant_daily_usd: event.target.value }))
               }
               placeholder={t("Inherit")}
-              disabled={saving}
+              readOnly={!canEdit}
             />
           </Field>
           <Field
@@ -175,16 +197,19 @@ export function AgentLimitsCard({
                 setDraft((current) => ({ ...current, tenant_monthly_usd: event.target.value }))
               }
               placeholder={t("Inherit")}
-              disabled={saving}
+              readOnly={!canEdit}
             />
           </Field>
         </div>
       </fieldset>
 
-      <fieldset className="grid gap-4">
+      <fieldset className="grid gap-4" disabled={!canEdit || saving}>
         <legend className="text-size-sm font-label text-foreground">
           {t("Member limits")}
         </legend>
+        {userSource ? (
+          <p className="text-size-micro text-muted-foreground">{t(userSource)}</p>
+        ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label={t("Daily spend per member (USD)")}
@@ -200,7 +225,7 @@ export function AgentLimitsCard({
                 setDraft((current) => ({ ...current, user_daily_usd: event.target.value }))
               }
               placeholder={t("Inherit")}
-              disabled={saving}
+              readOnly={!canEdit}
             />
           </Field>
           <Field
@@ -217,13 +242,13 @@ export function AgentLimitsCard({
                 setDraft((current) => ({ ...current, user_daily_tokens: event.target.value }))
               }
               placeholder={t("Inherit")}
-              disabled={saving}
+              readOnly={!canEdit}
             />
           </Field>
         </div>
       </fieldset>
 
-      <div className="rounded-card border border-border/60 bg-card px-4 py-3">
+      <div className={`px-4 py-3 ${subPanelClass}`}>
         <p className="text-size-micro font-label uppercase tracking-[0.14em] text-muted-foreground">
           {t("Platform ceiling (read-only)")}
         </p>
@@ -240,26 +265,33 @@ export function AgentLimitsCard({
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Button size="sm" onClick={() => void save()} disabled={saving || !dirty} loading={saving}>
-          {t("Save caps")}
-        </Button>
-        {dirty && !saving ? (
+      {canEdit ? (
+        <div className="flex flex-wrap items-center gap-3">
           <Button
-            variant="ghost"
+            type="submit"
             size="sm"
-            onClick={() => {
-              setDraft(toDraft(settings));
-              setTouched(false);
-              setError(null);
-            }}
+            disabled={saving || !dirty || invalid}
+            loading={saving}
           >
-            {t("Discard")}
+            {t("Save caps")}
           </Button>
-        ) : null}
-      </div>
+          {dirty && !saving ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setDraft(toDraft(settings));
+                setError(null);
+              }}
+            >
+              {t("Discard")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       {note ? (
-        <InlineAlert tone="success" appearance="plain">
+        <InlineAlert tone="success" appearance="plain" role="status">
           {note}
         </InlineAlert>
       ) : null}
@@ -268,6 +300,6 @@ export function AgentLimitsCard({
           {error}
         </InlineAlert>
       ) : null}
-    </div>
+    </form>
   );
 }

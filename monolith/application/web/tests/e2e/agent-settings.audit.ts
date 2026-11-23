@@ -238,22 +238,27 @@ test.describe("Agent settings (BYOK)", () => {
     await page.screenshot({ path: "test-results/agent-settings-mobile.png" });
   });
 
-  test("hides caps and the model editor from a non-admin and refuses a zero cap", async ({
+  test("hides the caps form and the model editor from a non-admin, and refuses a zero cap", async ({
     page,
   }) => {
     await mockAgent(page, { admin: false });
     await page.goto("/settings/agent", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "AI agent", level: 1 })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Spend limits", level: 2 })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Spend limits", level: 2 })).toBeVisible();
+    await expect(
+      page.getByText("Only a workspace administrator can change these caps."),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save caps" })).toHaveCount(0);
+    await expect(page.getByLabel("Daily spend (USD)")).toHaveAttribute("readonly", "");
     await expect(page.getByLabel("Provider")).toBeDisabled();
 
     await page.unroute("**/api/**");
     await mockAgent(page);
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.getByLabel("Daily spend (USD)").fill("0");
-    await page.getByRole("button", { name: "Save caps" }).click();
     await expect(
       page.getByText("Enter a number greater than zero, or leave it empty to inherit."),
     ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save caps" })).toBeDisabled();
   });
 });

@@ -1,16 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Eye, EyeOff, KeyRound, PlugZap, Trash2 } from "lucide-react";
+import { Eye, EyeOff, KeyRound, PlugZap, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button, ConfirmDialog, Field, InlineAlert } from "@/shared/ui";
-import { inputClass } from "@/features/settings/components/shared";
+import { inputClass, subPanelClass } from "@/features/settings/components/shared";
 import {
   agentErrorMessage,
   agentFieldErrors,
   providerKeyHint,
   providerLabel,
+  redactSecret,
   type AgentKeySource,
   type AgentKeyStatus,
   type AgentSettingsApi,
@@ -54,6 +55,7 @@ export function AgentKeyCard({
   keyStatus,
   configured,
   keySource,
+  agentEnabled,
   disabled = false,
   onKeyChange,
   onRefresh,
@@ -66,6 +68,8 @@ export function AgentKeyCard({
   keyStatus: AgentKeyStatus;
   configured: boolean;
   keySource: AgentKeySource;
+  /** While the agent is off the test route refuses, so the button waits. */
+  agentEnabled: boolean;
   disabled?: boolean;
   /** `null` means the caller's key was deleted. */
   onKeyChange: (status: AgentKeyStatus | null) => void;
@@ -89,6 +93,7 @@ export function AgentKeyCard({
   const trimmed = value.trim();
   const tooShort = trimmed.length > 0 && trimmed.length < 8;
   const busy = saving || removing || testing || disabled;
+  const canTest = agentEnabled && configured && !busy;
 
   async function save() {
     if (!trimmed || tooShort) return;
@@ -114,7 +119,14 @@ export function AgentKeyCard({
       // `agentErrorMessage` strips the typed key before it can be rendered, and
       // the field is cleared so a refused value never survives to the next paint.
       setError(agentErrorMessage(failure, trimmed));
-      setFieldErrors(agentFieldErrors(failure));
+      setFieldErrors(
+        Object.fromEntries(
+          Object.entries(agentFieldErrors(failure)).map(([field, message]) => [
+            field,
+            redactSecret(message, trimmed),
+          ]),
+        ),
+      );
       setValue("");
       setReveal(false);
     } finally {
@@ -195,7 +207,7 @@ export function AgentKeyCard({
       ) : null}
 
       {personalSaved && !editing ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border/60 bg-card px-4 py-3">
+        <div className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 ${subPanelClass}`}>
           <div className="min-w-0">
             <p className="font-mono text-size-compact tracking-wider text-foreground">
               {mask(keyStatus.last4)}
@@ -243,7 +255,7 @@ export function AgentKeyCard({
             hint={providerKeyHint(provider)}
             error={
               fieldErrors.api_key
-                ? t("The provider did not accept this key. Check it and try again.")
+                ? fieldErrors.api_key
                 : tooShort
                   ? t("That key looks too short. Check you copied all of it.")
                   : undefined
@@ -254,7 +266,10 @@ export function AgentKeyCard({
               className={inputClass}
               type={reveal ? "text" : "password"}
               value={value}
-              onChange={(event) => setValue(event.target.value)}
+              onChange={(event) => {
+                setValue(event.target.value);
+                if (fieldErrors.api_key) setFieldErrors({});
+              }}
               autoComplete="new-password"
               autoCapitalize="off"
               autoCorrect="off"
@@ -280,7 +295,7 @@ export function AgentKeyCard({
                 )
               }
             >
-              {reveal ? t("Hide") : t("Show")}
+              {reveal ? t("Hide key") : t("Show key")}
             </Button>
             {personalSaved ? (
               <Button
@@ -307,31 +322,33 @@ export function AgentKeyCard({
           variant="secondary"
           size="sm"
           onClick={() => void test()}
-          disabled={busy || !configured}
+          disabled={!canTest}
           loading={testing}
           icon={testing ? undefined : <PlugZap aria-hidden className="h-3.5 w-3.5" />}
         >
           {t("Test connection")}
         </Button>
         <p className="text-size-micro text-muted-foreground">
-          {configured
-            ? t("Uses the resolved key. Only a yes/no answer comes back.")
-            : t("Save a key before testing the connection.")}
+          {!agentEnabled
+            ? t("An administrator has to turn the agent on before a key can be tested.")
+            : configured
+              ? t("Uses the resolved key. Only a yes/no answer comes back.")
+              : t("Save a key before testing the connection.")}
         </p>
         {testResult ? (
-          <div role="status" aria-live="polite" className="w-full">
-            <InlineAlert appearance="plain" tone={testResult.ok ? "success" : "danger"}>
-              {testResult.ok ? (
-                <CheckCircle2 aria-hidden className="mr-1 inline h-3.5 w-3.5" />
-              ) : null}
-              {testResult.message}
-            </InlineAlert>
-          </div>
+          <InlineAlert
+            appearance="plain"
+            tone={testResult.ok ? "success" : "danger"}
+            role={testResult.ok ? "status" : "alert"}
+            className="w-full"
+          >
+            {testResult.message}
+          </InlineAlert>
         ) : null}
       </div>
 
       {note ? (
-        <InlineAlert tone="success" appearance="plain">
+        <InlineAlert tone="success" appearance="plain" role="status">
           {note}
         </InlineAlert>
       ) : null}
@@ -350,7 +367,9 @@ export function AgentKeyCard({
         onConfirm={() => void remove()}
         onCancel={() => setConfirmRemove(false)}
       >
-        {t("Tasks will stop until you save a key again. The key itself cannot be recovered.")}
+        {t(
+          "Your own key is deleted. If no workspace or platform key is available, turns stop until you save one. The key itself cannot be recovered.",
+        )}
       </ConfirmDialog>
     </div>
   );

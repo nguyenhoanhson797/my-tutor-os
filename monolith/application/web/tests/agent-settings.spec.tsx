@@ -97,8 +97,20 @@ function fakeApi(overrides: Partial<AgentSettingsApi> = {}) {
   return { api, state };
 }
 
-function renderPage(api: AgentSettingsApi, admin = true) {
-  return render(<AgentSettingsSection api={api} admin={admin} />);
+function renderPage(api: AgentSettingsApi) {
+  return render(<AgentSettingsSection api={api} />);
+}
+
+/** The server's permission answer for a caller who may not edit settings. */
+function readOnly(overrides: Partial<AgentSettings> = {}) {
+  return fakeApi({
+    load: vi.fn(async () =>
+      settings({
+        permissions: { can_edit_settings: false, can_write_workspace_key: false },
+        ...overrides,
+      }),
+    ),
+  });
 }
 
 beforeEach(() => {
@@ -168,7 +180,7 @@ describe("agent settings page", () => {
   });
 
   it("tests only the resolved key, never an unsaved one", async () => {
-    const first = renderPage(fakeApi().api);
+    const first = renderPage(fakeApi({ load: vi.fn(async () => settings({ agent_enabled: true })) }).api);
     await screen.findByLabelText("Provider");
     expect(screen.getByRole("button", { name: "Test connection" })).toBeDisabled();
     first.unmount();
@@ -180,6 +192,7 @@ describe("agent settings page", () => {
           key_source: "workspace",
           key_last4: "b3f9",
           key_updated_at: "2026-11-23T10:00:00Z",
+          agent_enabled: true,
         }),
       ),
     });
@@ -194,34 +207,37 @@ describe("agent settings page", () => {
     ).toEqual([]);
   });
 
-  it("reads the admin gate from the server's permissions, not the role", async () => {
-    render(
-      <AgentSettingsSection
-        api={
-          fakeApi({
-            load: vi.fn(async () =>
-              settings({
-                permissions: { can_edit_settings: false, can_write_workspace_key: false },
-              }),
-            ),
-          }).api
-        }
-      />,
-    );
+  it("waits for an administrator before offering the connection test", async () => {
+    const { api } = fakeApi({
+      load: vi.fn(async () =>
+        settings({
+          configured: true,
+          key_source: "user",
+          key_last4: "9f3a",
+          key_updated_at: "2026-11-23T10:00:00Z",
+        }),
+      ),
+    });
+    renderPage(api);
 
-    await screen.findByLabelText("Provider");
-    expect(screen.queryByText("Spend limits")).toBeNull();
-    expect(screen.getByLabelText("Provider")).toBeDisabled();
-    expect(screen.getByLabelText(/Paste your OpenAI key/)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Test connection" })).toBeDisabled();
+    expect(
+      screen.getByText("An administrator has to turn the agent on before a key can be tested."),
+    ).toBeInTheDocument();
   });
 
-  it("keeps the caps form and the model editor away from non-admins", async () => {
-    renderPage(fakeApi().api, false);
+  it("reads the admin gate from the server's permissions, not the session role", async () => {
+    renderPage(readOnly().api);
+
     await screen.findByLabelText("Provider");
-    expect(screen.queryByText("Spend limits")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Save caps" })).toBeNull();
     expect(screen.getByLabelText("Provider")).toBeDisabled();
     expect(screen.getByLabelText("Model")).toHaveAttribute("readonly");
+    // Caps stay visible, with the values and the reason, but not the form.
+    expect(screen.getByRole("heading", { name: "Spend limits" })).toBeInTheDocument();
+    expect(screen.getByText("Only a workspace administrator can change these caps.")).toBeVisible();
+    expect(screen.getByLabelText("Daily spend (USD)")).toHaveAttribute("readonly");
+    expect(screen.queryByRole("button", { name: "Save caps" })).toBeNull();
+    expect(screen.getByLabelText(/Paste your OpenAI key/)).toBeInTheDocument();
   });
 
   it("lets an admin change the workspace daily cap", async () => {
@@ -266,6 +282,7 @@ describe("agent settings page", () => {
           key_source: "user",
           key_last4: "9f3a",
           key_updated_at: "2026-11-23T10:00:00Z",
+          agent_enabled: true,
         }),
       ),
       testConnection: vi.fn(async () => {
