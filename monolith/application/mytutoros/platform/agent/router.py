@@ -24,20 +24,6 @@ proposals_router = APIRouter(tags=["agent"])
 TASKS_PER_HOUR = 30
 HOUR_SECONDS = 3600
 
-
-def agent_surface_enabled(request: Request):
-    """Refuse to start agent work while PLATFORM_AGENT_ENABLED is false.
-
-    The launch kill switch. It guards the routes that can begin a model turn: `POST /agent/tasks`
-    and, through `AgentPolicy.require_available()`, every worker turn. Read routes stay open on
-    purpose: they serve already-stored rows, never call a provider, and the UI needs them to show
-    what happened while the agent was on. `status` stays open so the UI can say why the feature
-    is unavailable. Fails closed when the app has no gateway: a missing gateway is not permission.
-    """
-    gateway = getattr(request.app.state, "agent_gateway", None) or SDKGateway()
-    gateway.policy.require_available()
-
-
 _WITHOUT_AI = "Reading, practice and planning work without it."
 STATUS_MESSAGES = {
     None: "AI assistance is available.",
@@ -73,7 +59,7 @@ def status(request: Request, actor=Depends(require_verified_actor)):
     }
 
 
-@router.post("/agent/tasks", status_code=202, dependencies=[Depends(agent_surface_enabled)])
+@router.post("/agent/tasks", status_code=202)
 def start(
     body: StartTask,
     request: Request,

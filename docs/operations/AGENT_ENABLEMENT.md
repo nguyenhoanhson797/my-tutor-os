@@ -12,7 +12,7 @@ Source of truth is the code; this page names it so the checks can be re-run.
 |---|---|---|
 | Compose | `PLATFORM_AGENT_ENABLED: "false"`, hard-coded, not read from `deploy/.env` | `deploy/compose.prod.yaml` |
 | Deploy script | Refuses to treat any form other than the literal `"false"` as off | `deploy/scripts/common.sh` |
-| API surface | Every route that can begin a model turn refuses: `POST /api/v1/agent/tasks` depends on `agent_surface_enabled` (503 `provider_unavailable`), and the worker calls `AgentPolicy.require_available()` before any turn. Read routes stay open because they serve stored rows and never call a provider | `application/mytutoros/platform/agent/router.py` |
+| API surface | `POST /api/v1/agent/tasks` calls `AgentPolicy.require_available()` in the handler — after authentication, before the rate limiter and before any task row — and the worker does the same before any turn. Read routes serve stored rows and never call a provider | `application/mytutoros/platform/agent/router.py` |
 | Worker | `SDKGateway.require_available()` runs before any turn or job | `application/mytutoros/platform/agent/gateway.py` |
 | Memory consolidation | Job refuses when the policy is disabled | `application/mytutoros/platform/agent/consolidation_job.py` |
 | Status route | Stays `200` and reports `not_configured` so the UI can explain the absence | `application/mytutoros/platform/agent/router.py` |
