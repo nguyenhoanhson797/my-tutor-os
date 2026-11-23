@@ -22,10 +22,12 @@
  */
 
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { nextEnvContents } from "./next-type-includes.mjs";
 
 const HEAP_CEILING_MB = 4096;
 const WEB_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -58,12 +60,27 @@ const child = spawn(process.execPath, [NEXT_BIN, "dev", ...process.argv.slice(2)
   env: { ...process.env, NODE_OPTIONS: nodeOptions },
 });
 
+/**
+ * `next dev` rewrites next-env.d.ts for its own dist directory, which since
+ * Next 16 is `./.next/dev/types`. The tracked file must keep the canonical
+ * `.next` imports that typecheck and build write, or the next commit ships a
+ * dev path and `npm run test:node` fails. Restore it when the server stops.
+ */
+function restoreNextEnv() {
+  writeFileSync(
+    path.join(WEB_DIR, "next-env.d.ts"),
+    nextEnvContents(process.env.MYTUTOROS_NEXT_DIST_DIR || ".next"),
+    "utf8",
+  );
+}
+
 // Let Next own the terminal: forward the signals it already handles (lock file
 // cleanup, worker teardown) instead of dying first and orphaning the worker.
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   process.on(signal, () => child.kill(signal));
 }
 child.on("exit", (code, signal) => {
+  restoreNextEnv();
   if (signal) process.kill(process.pid, signal);
   else process.exit(code ?? 0);
 });
