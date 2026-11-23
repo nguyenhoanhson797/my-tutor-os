@@ -47,6 +47,18 @@ if is_production; then
 	[ "${PLATFORM_SIGNUP_CHALLENGE:-turnstile}" = "turnstile" ] \
 		|| fail "production requires PLATFORM_SIGNUP_CHALLENGE=turnstile"
 	[ "$TAG" != "local" ] || fail "tag 'local' is not allowed in production; deploy a release tag"
+	# Email is not optional in production. A new account cannot verify its address,
+	# recover a password, receive an invite or accept one without it, so a stack with no
+	# SMTP sender is silently half-usable. Refuse before building anything.
+	[ -n "${PLATFORM_SMTP_HOST:-}" ] \
+		|| fail "production requires PLATFORM_SMTP_HOST; without email no account can verify or accept an invite"
+	[ -n "${PLATFORM_SMTP_FROM:-}" ] \
+		|| fail "production requires PLATFORM_SMTP_FROM; verification and invite mail need a sender address"
+	case "${PLATFORM_SMTP_HOST}" in
+	localhost | 127.0.0.1 | ::1)
+		fail "production PLATFORM_SMTP_HOST must not be the loopback sink"
+		;;
+	esac
 fi
 export APP_TAG="$TAG"
 dc config --quiet || fail "compose configuration is invalid"
