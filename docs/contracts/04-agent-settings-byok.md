@@ -6,15 +6,16 @@ against fixed shapes. Numbers marked **assumption** are for the owner to confirm
 
 Rules that hold for every endpoint here:
 
-- Problem Details bodies as in `docs/contracts/01-be-foundation.md` §3.1 (`code`, `request_id`,
-  422 `errors`, 429 `retry_after_seconds`).
-- `Cache-Control: no-store` on every response in this document.
+- Error envelope is the platform one: `{"code","message","details","request_id"}`, with
+  `Cache-Control: no-store`. Validation failures are `422 validation_error` and carry
+  `details.fields` (`{"api_key": "required"}`) so the screen can mark the field.
+- `429 rate_limited` carries `details.retry_after_seconds` (integer).
 - A key is **write-only**. No response, log line, trace, error detail or `repr()` may contain it.
   The only key-derived value ever returned is `last4`.
-- Request bodies are `extra="forbid"`.
+- Request bodies are `extra="forbid"`; writes require the CSRF token (`X-CSRF-Token`) and a
+  verified actor.
 
 ## 1. Scope and permissions
-
 | Actor | May read | May write |
 |---|---|---|
 | Any verified member | own resolved settings, usage, own key metadata | own BYOK key (save, test, rotate, delete) |
@@ -94,10 +95,12 @@ credentials, query or fragment — the existing `_require_https` rule. Returns t
 Save or rotate the caller's key (a workspace admin's call affects the workspace scope).
 
 ```json
-{"scope": "user", "provider": "openai", "api_key": "sk-..."}
+{"scope": "user", "provider": "openai", "model": "gpt-4o-mini", "base_url": null, "api_key": "sk-..."}
 ```
 
-- `scope` is `"user"` (default) or `"workspace"` (admin only).
+`scope` is `"user"` (default) or `"workspace"` (admin only). `model` and `base_url` are optional
+per-scope overrides; when omitted the scope inherits the layer below it, then the tenant
+settings, then the environment.
 - Encrypted with AES-256-GCM before insert; the key comes from the server secret
   (`PLATFORM_AGENT_KEY_ENCRYPTION_KEY`, base64 32 bytes), never from git and never from the
   database. Startup refuses when it is absent, so there is no plaintext mode.
@@ -119,8 +122,11 @@ Never echoes provider error bodies (they can contain the key). Rate limited per 
 tenant, bounded timeout, one request, no retries (review gate P5). It is the only path that makes
 a provider call while the agent is off (G1), and nothing builds a provider client at startup (G2).
 
-### `GET /api/v1/agent/usage`
-`{"today": {"usd": 0.21, "tokens": 18400}, "month": {...}, "caps": {...}, "by_billing": {"platform": 0.18, "byok": 0.03}}`.
+### `GET /api/v1/agent/usage?tz=Asia/Ho_Chi_Minh`
+`{"timezone": "Asia/Ho_Chi_Minh", "today": {"usd": 0.21, "tokens": 18400, "turns": 7}, "month": {"usd": 1.40, "tokens": 121000, "turns": 42}, "caps": {"user_daily_usd": 1.0, "tenant_daily_usd": 10.0, "global_daily_usd": 15.0, "global_monthly_usd": 200.0}, "by_billing": {"platform": 0.18, "byok": 0.03}}`.
+
+`today` and `month` are the UTC windows the caps are enforced on; `tz` only changes the label
+the screen prints, not the accounting. Any `tz` the server cannot resolve is `422`.
 
 ## 4. Storage
 
