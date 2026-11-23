@@ -7572,11 +7572,11 @@
   "The test did not pass. Check the provider, model and key, then try again.": "Bài kiểm tra không đạt. Kiểm tra nhà cung cấp, mô hình và khóa rồi thử lại.",
   "Daily spend per member": "Chi tiêu hằng ngày mỗi thành viên",
   "Inherited": "Kế thừa",
-  "Per-member caps are set by the platform and cannot be changed here.": "Giới hạn mỗi thành viên do nền tảng đặt và không thể thay đổi tại đây.",
   "Operator ceiling (read-only)": "Trần của nhà vận hành (chỉ đọc)",
   "Set by the operator. It cannot be changed from this workspace.": "Do nhà vận hành đặt. Không thể thay đổi từ không gian làm việc này.",
   "Daily spend target": "Mục tiêu chi tiêu hằng ngày",
   "Daily spend against the target": "Chi tiêu hằng ngày so với mục tiêu",
   "Spend caps for this workspace, counted in UTC. Saved here; the caps that apply today come from the deployment configuration.": "Giới hạn chi tiêu của không gian làm việc này, tính theo UTC. Được lưu tại đây; giới hạn đang áp dụng hôm nay đến từ cấu hình triển khai.",
-  "Leave a field empty to inherit the layer above; a cap of zero is not allowed. These values are saved but not applied to turns yet; today's caps come from the deployment configuration.": "Để trống một trường để kế thừa lớp bên trên; không cho phép giới hạn bằng không. Các giá trị này được lưu nhưng chưa áp dụng cho các lượt; giới hạn hôm nay đến từ cấu hình triển khai."
+  "Leave a field empty to inherit the layer above; a cap of zero is not allowed. These values are saved but not applied to turns yet; today's caps come from the deployment configuration.": "Để trống một trường để kế thừa lớp bên trên; không cho phép giới hạn bằng không. Các giá trị này được lưu nhưng chưa áp dụng cho các lượt; giới hạn hôm nay đến từ cấu hình triển khai.",
+  "Per-member caps come from the deployment configuration and cannot be changed here.": "Giới hạn mỗi thành viên đến từ cấu hình triển khai và không thể thay đổi tại đây."
 }

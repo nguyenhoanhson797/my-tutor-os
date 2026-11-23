@@ -7580,11 +7580,11 @@
   "The test did not pass. Check the provider, model and key, then try again.": "Тест не пройшов. Перевірте постачальника, модель і ключ та повторіть спробу.",
   "Daily spend per member": "Денні витрати на учасника",
   "Inherited": "Успадковано",
-  "Per-member caps are set by the platform and cannot be changed here.": "Обмеження на учасника встановлює платформа, тут їх змінити не можна.",
   "Operator ceiling (read-only)": "Стеля оператора (лише читання)",
   "Set by the operator. It cannot be changed from this workspace.": "Встановлено оператором. Змінити це з цього робочого простору не можна.",
   "Daily spend target": "Денна ціль витрат",
   "Daily spend against the target": "Денні витрати щодо цілі",
   "Spend caps for this workspace, counted in UTC. Saved here; the caps that apply today come from the deployment configuration.": "Обмеження витрат для цього робочого простору, що рахуються в UTC. Збережено тут; чинні сьогодні обмеження походять з конфігурації розгортання.",
-  "Leave a field empty to inherit the layer above; a cap of zero is not allowed. These values are saved but not applied to turns yet; today's caps come from the deployment configuration.": "Залиште поле порожнім, щоб успадкувати рівень вище; обмеження нуль не дозволено. Ці значення зберігаються, але ще не застосовуються до ходів; сьогоднішні обмеження походять з конфігурації розгортання."
+  "Leave a field empty to inherit the layer above; a cap of zero is not allowed. These values are saved but not applied to turns yet; today's caps come from the deployment configuration.": "Залиште поле порожнім, щоб успадкувати рівень вище; обмеження нуль не дозволено. Ці значення зберігаються, але ще не застосовуються до ходів; сьогоднішні обмеження походять з конфігурації розгортання.",
+  "Per-member caps come from the deployment configuration and cannot be changed here.": "Обмеження на учасника походять з конфігурації розгортання, тут їх змінити не можна."
 }

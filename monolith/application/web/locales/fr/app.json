@@ -7576,11 +7576,11 @@
   "The test did not pass. Check the provider, model and key, then try again.": "Le test n'a pas réussi. Vérifiez le fournisseur, le modèle et la clé, puis réessayez.",
   "Daily spend per member": "Dépenses quotidiennes par membre",
   "Inherited": "Hérité",
-  "Per-member caps are set by the platform and cannot be changed here.": "Les plafonds par membre sont définis par la plateforme et ne peuvent pas être modifiés ici.",
   "Operator ceiling (read-only)": "Plafond de l'opérateur (lecture seule)",
   "Set by the operator. It cannot be changed from this workspace.": "Défini par l'opérateur. Ne peut pas être modifié depuis cet espace de travail.",
   "Daily spend target": "Objectif de dépenses quotidien",
   "Daily spend against the target": "Dépenses quotidiennes par rapport à l'objectif",
   "Spend caps for this workspace, counted in UTC. Saved here; the caps that apply today come from the deployment configuration.": "Plafonds de dépenses pour cet espace de travail, comptés en UTC. Enregistrés ici ; les plafonds appliqués aujourd'hui viennent de la configuration de déploiement.",
-  "Leave a field empty to inherit the layer above; a cap of zero is not allowed. These values are saved but not applied to turns yet; today's caps come from the deployment configuration.": "Laissez un champ vide pour hériter du niveau supérieur ; un plafond de zéro n'est pas autorisé. Ces valeurs sont enregistrées mais pas encore appliquées aux tours ; les plafonds du jour viennent de la configuration de déploiement."
+  "Leave a field empty to inherit the layer above; a cap of zero is not allowed. These values are saved but not applied to turns yet; today's caps come from the deployment configuration.": "Laissez un champ vide pour hériter du niveau supérieur ; un plafond de zéro n'est pas autorisé. Ces valeurs sont enregistrées mais pas encore appliquées aux tours ; les plafonds du jour viennent de la configuration de déploiement.",
+  "Per-member caps come from the deployment configuration and cannot be changed here.": "Les plafonds par membre viennent de la configuration de déploiement et ne peuvent pas être modifiés ici."
 }

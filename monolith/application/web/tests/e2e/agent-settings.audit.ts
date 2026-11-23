@@ -7,9 +7,6 @@ import { expect, test, type Page } from "@playwright/test";
 const SECRET = "sk-audit-1234567890abcdef";
 const TZ = "Asia/Ho_Chi_Minh";
 
-/** The last mock's recorded `/api/v1/agent/*` writes, per test. */
-const captured = new Map<string, { path: string; body: unknown }[]>();
-
 function catalog() {
   return {
     version: 1,
@@ -173,9 +170,17 @@ async function mockAgent(
             )
           : [];
         const violations = [
-          ...unknownTop.map((key) => key),
-          ...unknownLayer.map((key) => `limits.${key}`),
-          ...unknownTenantField.map((key) => `limits.tenant.${key}`),
+          ...unknownTop.map((key) => ({ field: key, code: "unknown_field" })),
+          ...unknownLayer.map((key) => ({
+            field: `limits.${key}`,
+            // The route names a global edit separately; it is a known field on
+            // the wrong route, not an unknown one.
+            code: key === "global" ? "separate_route" : "unknown_field",
+          })),
+          ...unknownTenantField.map((key) => ({
+            field: `limits.tenant.${key}`,
+            code: "unknown_field",
+          })),
         ];
         if (violations.length) {
           return route.fulfill({
@@ -183,7 +188,9 @@ async function mockAgent(
             json: {
               code: "validation_error",
               message: "Unknown field.",
-              details: { fields: Object.fromEntries(violations.map((key) => [key, "forbidden"])) },
+              details: {
+                fields: Object.fromEntries(violations.map(({ field, code }) => [field, code])),
+              },
               request_id: "audit-extra-field",
             },
           });
@@ -300,7 +307,6 @@ test.describe("Agent settings (BYOK)", () => {
 
     await page.unroute("**/api/**");
     const admin = await mockAgent(page);
-    captured.set("page", admin.writes);
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.getByLabel("Daily spend (USD)").fill("0");
     await expect(
@@ -314,9 +320,13 @@ test.describe("Agent settings (BYOK)", () => {
     await page.getByRole("button", { name: "Save caps" }).click();
     await expect(page.getByText("Caps saved. Usage already counted is not reset.")).toBeVisible();
 
-    const writes = captured.get("page") ?? [];
-    const capWrite = writes.find((entry) => entry.path === "/api/v1/agent/settings");
-    const capBody = capWrite?.body as {
+    // The provider/model save also writes this path, so take the last body that
+    // carries limits rather than the first write of any kind.
+    const capWrites = admin.writes.filter(
+      (entry) => (entry.body as { limits?: unknown } | null)?.limits != null,
+    );
+    expect(capWrites.length).toBeGreaterThan(0);
+    const capBody = capWrites.at(-1)?.body as {
       limits: Record<string, unknown>;
       [key: string]: unknown;
     };
@@ -331,8 +341,7 @@ test.describe("Agent settings (BYOK)", () => {
   test("waits with the test button while the agent is off, and reports a failed test once", async ({
     page,
   }) => {
-    const { writes } = await mockAgent(page, { savedKey: true, testOutcome: "invalid_key" });
-    captured.set("page", writes);
+    await mockAgent(page, { savedKey: true, testOutcome: "invalid_key" });
     await page.goto("/settings/agent", { waitUntil: "domcontentloaded" });
 
     // Agent off: the test route would 503, so the button is not offered.
@@ -342,12 +351,11 @@ test.describe("Agent settings (BYOK)", () => {
     ).toBeVisible();
 
     await page.unroute("**/api/**");
-    const enabled = await mockAgent(page, {
+    await mockAgent(page, {
       savedKey: true,
       agentEnabled: true,
       testOutcome: "invalid_key",
     });
-    captured.set("page", enabled.writes);
     await page.reload({ waitUntil: "domcontentloaded" });
 
     await page.getByRole("button", { name: "Test connection" }).click();

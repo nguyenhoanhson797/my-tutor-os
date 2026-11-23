@@ -222,7 +222,7 @@ export function AgentLimitsCard({
           </div>
         </dl>
         <p className="text-size-micro text-muted-foreground">
-          {t("Per-member caps are set by the platform and cannot be changed here.")}
+          {t("Per-member caps come from the deployment configuration and cannot be changed here.")}
         </p>
       </section>
 

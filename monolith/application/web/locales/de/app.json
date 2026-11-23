@@ -7572,11 +7572,11 @@
   "The test did not pass. Check the provider, model and key, then try again.": "Der Test war nicht erfolgreich. Prüfe Anbieter, Modell und Schlüssel und versuche es erneut.",
   "Daily spend per member": "Tägliche Ausgaben pro Mitglied",
   "Inherited": "Geerbt",
-  "Per-member caps are set by the platform and cannot be changed here.": "Obergrenzen pro Mitglied werden von der Plattform festgelegt und können hier nicht geändert werden.",
   "Operator ceiling (read-only)": "Betreiber-Obergrenze (schreibgeschützt)",
   "Set by the operator. It cannot be changed from this workspace.": "Vom Betreiber festgelegt. Kann in diesem Arbeitsbereich nicht geändert werden.",
   "Daily spend target": "Tägliches Ausgabenziel",
   "Daily spend against the target": "Tägliche Ausgaben im Vergleich zum Ziel",
   "Spend caps for this workspace, counted in UTC. Saved here; the caps that apply today come from the deployment configuration.": "Ausgabenobergrenzen für diesen Arbeitsbereich, gezählt in UTC. Hier gespeichert; die heute geltenden Obergrenzen kommen aus der Deployment-Konfiguration.",
-  "Leave a field empty to inherit the layer above; a cap of zero is not allowed. These values are saved but not applied to turns yet; today's caps come from the deployment configuration.": "Lasse ein Feld leer, um die Ebene darüber zu erben; eine Obergrenze von null ist nicht erlaubt. Diese Werte werden gespeichert, aber noch nicht auf Züge angewendet; die heutigen Obergrenzen kommen aus der Deployment-Konfiguration."
+  "Leave a field empty to inherit the layer above; a cap of zero is not allowed. These values are saved but not applied to turns yet; today's caps come from the deployment configuration.": "Lasse ein Feld leer, um die Ebene darüber zu erben; eine Obergrenze von null ist nicht erlaubt. Diese Werte werden gespeichert, aber noch nicht auf Züge angewendet; die heutigen Obergrenzen kommen aus der Deployment-Konfiguration.",
+  "Per-member caps come from the deployment configuration and cannot be changed here.": "Obergrenzen pro Mitglied kommen aus der Deployment-Konfiguration und können hier nicht geändert werden."
 }

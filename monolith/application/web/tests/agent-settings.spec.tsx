@@ -267,8 +267,9 @@ describe("agent settings page", () => {
     renderPage(api);
 
     await screen.findByText("Member limits");
-    expect(screen.getByText("Per-member caps are set by the platform and cannot be changed here."))
-      .toBeVisible();
+    expect(
+      screen.getByText("Per-member caps come from the deployment configuration and cannot be changed here."),
+    ).toBeVisible();
     expect(screen.queryByLabelText("Daily spend per member (USD)")).toBeNull();
     expect(screen.queryByLabelText("Daily tokens per member")).toBeNull();
     expect(screen.getByText("$1.00 per day")).toBeInTheDocument();
