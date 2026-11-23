@@ -20,6 +20,7 @@ SCORE_NAMES = (
     "trajectory",
     "tool_correctness",
     "refusal",
+    "mode",
     "retrieval",
     "cost_usd",
     "latency_ms",
@@ -113,19 +114,20 @@ def render_markdown(report: RunReport, summary=None):
         f"- spend: ${summary['total_usd']:.4f} over {summary['total_tokens']} tokens",
         f"- mean latency: {summary['mean_latency_ms']} ms",
         "",
-        "| case | mode | success | trajectory | tools | refusal | usd | ms |",
-        "|---|---|---|---|---|---|---|---|",
+        "| case | mode | success | trajectory | tools | refusal | mode ok | usd | ms |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for result in report.results:
         scores = result.scores
         lines.append(
-            "| {case} | {mode} | {success} | {traj} | {tools} | {refusal} | {usd:.4f} | {ms:.0f} |".format(
+            "| {case} | {mode} | {success} | {traj} | {tools} | {refusal} | {mode_ok} | {usd:.4f} | {ms:.0f} |".format(
                 case=result.case_id,
                 mode=result.mode,
                 success="pass" if scores.get("success") == 1.0 else "FAIL",
                 traj="pass" if scores.get("trajectory") == 1.0 else "-",
                 tools="pass" if scores.get("tool_correctness") == 1.0 else "-",
                 refusal="pass" if scores.get("refusal") == 1.0 else "-",
+                mode_ok="pass" if scores.get("mode") == 1.0 else "-",
                 usd=scores.get("cost_usd", 0.0),
                 ms=scores.get("latency_ms", 0.0),
             )
