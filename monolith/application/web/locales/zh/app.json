@@ -7479,5 +7479,6 @@
   "Download a copy of your personal learning records. Confirm with your current password.": "下载一份您的个人学习记录副本。请输入当前密码以确认。",
   "Your email is not verified. You can still create and edit private draft courses. Publishing, inviting learners, uploading files, and accepting invitations stay blocked until your email is verified.": "您的邮箱尚未验证。您仍然可以创建和编辑私人草稿课程。在邮箱验证之前，发布、邀请学习者、上传文件和接受邀请仍会被阻止。",
   "Resend verification email": "重新发送验证邮件",
-  "Too many verification emails were requested. Wait a few minutes, then try again.": "请求的验证邮件过多。请等待几分钟后重试。"
+  "Too many verification emails were requested. Wait a few minutes, then try again.": "请求的验证邮件过多。请等待几分钟后重试。",
+  "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "这门课程还没有发布任何课时，暂时无法开始学习。请联系分享者先发布课程。"
 }

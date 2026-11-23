@@ -5,7 +5,13 @@ import { useTranslation } from "react-i18next";
 
 import { loadSession, platformFetch } from "@/shared/api/platform";
 
-import type { EnrollmentSummary, ListingView, PageResult } from "./types";
+import type { EnrollmentSummary, PageResult } from "./types";
+
+/** Anything the enrollment POST needs: the catalog listing, or an accessible course card. */
+export interface EnrollableRelease {
+  id: string;
+  release_id?: string | null;
+}
 
 type SessionStatus = "loading" | "signed-in" | "anonymous";
 
@@ -21,7 +27,7 @@ export interface CatalogEnrollments {
   /** Failure of the enrollment list, if any. The visitor stays signed in. */
   enrollmentsError: string;
   retryEnrollments: () => void;
-  enroll: (listing: ListingView) => Promise<EnrollmentSummary | null>;
+  enroll: (listing: EnrollableRelease) => Promise<EnrollmentSummary | null>;
 }
 
 /**
@@ -88,7 +94,7 @@ export function useCatalogEnrollments(): CatalogEnrollments {
   }, [enrollments]);
 
   const enroll = useCallback(
-    async (listing: ListingView): Promise<EnrollmentSummary | null> => {
+    async (listing: EnrollableRelease): Promise<EnrollmentSummary | null> => {
       if (!listing.release_id) return null;
       setEnrollingId(listing.id);
       setError("");
