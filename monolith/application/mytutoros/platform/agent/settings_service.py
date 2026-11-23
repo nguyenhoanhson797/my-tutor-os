@@ -244,11 +244,7 @@ def settings_view(session, actor, *, settings=None, environ=None) -> dict:
         "key_source": resolved.key_source,
         "key_last4": resolved.key_last4,
         "key_updated_at": _iso(winning.key_updated_at) if winning is not None else None,
-        "prices": {
-            "in_per_mtok": _number(price.in_per_mtok) if price else None,
-            "out_per_mtok": _number(price.out_per_mtok) if price else None,
-            "source": "table" if price else "unset",
-        },
+        "prices": model_settings.prices_view(price, settings=settings),
         "limits": limits_view(
             session,
             tenant_id=actor.tenant_id,

@@ -30,6 +30,9 @@ WORKSPACE = "workspace"
 PLATFORM = "platform"
 NONE = "none"
 ADMIN_ROLES = frozenset({"owner", "admin"})
+# Display/estimate only. A USD cap may never rely on these values (owner decision, gate C2).
+FALLBACK_PRICE_IN = 0.15
+FALLBACK_PRICE_OUT = 0.60
 
 
 @dataclass(frozen=True)
@@ -166,28 +169,66 @@ def price_for(prices, provider, model):
     return None
 
 
+def _cap(settings, name):
+    """A cap that may not exist on this branch's settings yet (global caps arrive with #16)."""
+    return float(getattr(settings, name, 0) or 0)
+
+
+def usd_capped(settings):
+    """Does any USD ceiling apply? Zero means "no dollar ceiling" for that layer."""
+    return (
+        _cap(settings, "agent_daily_usd") > 0
+        or _cap(settings, "agent_global_daily_usd") > 0
+        or _cap(settings, "agent_global_monthly_usd") > 0
+    )
+
+
 def require_price(prices, provider, model, *, settings=None):
     """Refuse a turn when a USD cap applies and the model has no price (gate R5).
 
     Without a USD cap (a zero cap means "no dollar ceiling"), the token cap still holds and the
-    missing price is not an error.
+    missing price is not an error. The message names the fix, because this is an admin action, not
+    a transient provider failure.
     """
     settings = settings or PlatformSettings()
     priced = price_for(prices, provider, model)
     if priced is not None:
         return priced
-    usd_capped = (
-        settings.agent_daily_usd > 0
-        or settings.agent_global_daily_usd > 0
-        or settings.agent_global_monthly_usd > 0
-    )
-    if usd_capped:
+    if usd_capped(settings):
         raise PlatformError(
             "provider_unavailable",
-            "This model has no price, so the USD caps cannot be enforced",
-            details={"reason": "unknown_price", "provider": provider, "model": model},
+            "This model has no price, so the USD caps cannot be enforced. "
+            "Set the model price before using a dollar ceiling.",
+            details={
+                "reason": "unknown_price",
+                "action": "set_model_price",
+                "provider": provider,
+                "model": model,
+            },
         )
     return None
+
+
+def prices_view(price, *, settings=None):
+    """The price block of a settings read.
+
+    A configured row is authoritative. Without a USD cap, the documented fallback is shown as an
+    estimate and flagged ``source = "fallback"`` so no report mistakes it for a priced turn. Under
+    a cap the model would be refused, so nothing is asserted about its price.
+    """
+    if price is not None:
+        return {
+            "in_per_mtok": float(price.in_per_mtok),
+            "out_per_mtok": float(price.out_per_mtok),
+            "source": "table",
+        }
+    if not usd_capped(settings or PlatformSettings()):
+        return {
+            "in_per_mtok": FALLBACK_PRICE_IN,
+            "out_per_mtok": FALLBACK_PRICE_OUT,
+            "source": "fallback",
+        }
+    return {"in_per_mtok": None, "out_per_mtok": None, "source": "unset"}
 
 
 def permissions_for(role: str | None, *, platform_admin: bool = False):

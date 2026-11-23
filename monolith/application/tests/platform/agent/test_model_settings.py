@@ -155,7 +155,25 @@ def test_unknown_price_fails_closed_only_when_a_usd_cap_applies():
     with pytest.raises(PlatformError) as refused:
         require_price([], "openai", "mystery-model", settings=capped)
     assert refused.value.details["reason"] == "unknown_price"
+    assert refused.value.details["action"] == "set_model_price"
+    assert "Set the model price" in refused.value.message
     assert require_price([], "openai", "mystery-model", settings=uncapped) is None
+
+
+def test_an_uncapped_estimate_is_shown_as_fallback_not_as_a_price():
+    from mytutoros.platform.agent.model_settings import prices_view
+
+    uncapped = SimpleNamespace(agent_daily_usd=0.0)
+    estimates = prices_view(None, settings=uncapped)
+    assert estimates["source"] == "fallback"
+    assert estimates["in_per_mtok"] == 0.15 and estimates["out_per_mtok"] == 0.60
+
+    capped = SimpleNamespace(agent_daily_usd=1.0)
+    assert prices_view(None, settings=capped) == {
+        "in_per_mtok": None,
+        "out_per_mtok": None,
+        "source": "unset",
+    }
 
 
 def test_permissions_follow_the_role():
