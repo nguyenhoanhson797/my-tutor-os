@@ -143,7 +143,6 @@ describe("agent settings page", () => {
       scope: "user",
       provider: "openai",
       model: "gpt-4.1-mini",
-      base_url: null,
       api_key: secret,
     });
 
@@ -251,7 +250,6 @@ describe("agent settings page", () => {
     expect(api.saveSettings).toHaveBeenCalledWith({
       provider: "openai",
       model: "gpt-4.1-mini",
-      base_url: null,
       limits: {
         // The tenant layer only, and only the fields the route accepts.
         tenant: { daily_usd: 7.5, monthly_usd: null },
@@ -276,6 +274,56 @@ describe("agent settings page", () => {
     expect(screen.getByText("100,000 tokens per day")).toBeInTheDocument();
   });
 
+  it("sends the pair the route requires, and never the resolved base URL", async () => {
+    const { api } = fakeApi({
+      load: vi.fn(async () =>
+        settings({ base_url: "http://localhost:8001/v1", provider: "openai" }),
+      ),
+    });
+    renderPage(api);
+
+    const modelField = await screen.findByLabelText("Model");
+    fireEvent.change(modelField, { target: { value: "gpt-5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save provider and model" }));
+
+    await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(1));
+    // `provider` and `model` are both required by main's SettingsInput, so a
+    // model-only edit still sends the provider; `base_url` is never sent.
+    expect(api.saveSettings).toHaveBeenCalledWith({ provider: "openai", model: "gpt-5" });
+    const body = (api.saveSettings as unknown as { mock: { calls: unknown[][] } }).mock
+      .calls[0][0] as Record<string, unknown>;
+    expect(body).not.toHaveProperty("base_url");
+  });
+
+  it("refuses to save an empty model instead of sending null", async () => {
+    const { api } = fakeApi();
+    renderPage(api);
+
+    const modelField = await screen.findByLabelText("Model");
+    fireEvent.change(modelField, { target: { value: "" } });
+
+    expect(await screen.findByText("Enter a model name before saving.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save provider and model" })).toBeDisabled();
+    expect(api.saveSettings).not.toHaveBeenCalled();
+  });
+
+  it("names a workspace whose caps were never set", async () => {
+    const { api } = fakeApi({
+      load: vi.fn(async () =>
+        settings({
+          limits: {
+            global: { daily_usd: 15, monthly_usd: 200, source: "env" },
+            tenant: { daily_usd: null, monthly_usd: null, source: "unset" },
+            user: { daily_usd: 1, daily_tokens: 100_000, source: "default" },
+          },
+        }),
+      ),
+    });
+    renderPage(api);
+
+    expect(await screen.findByText("Not set in this workspace")).toBeInTheDocument();
+  });
+
   it("refuses a zero cap and says where the platform default comes from", async () => {
     const { api } = fakeApi();
     renderPage(api);
@@ -288,6 +336,36 @@ describe("agent settings page", () => {
       await screen.findByText("Enter a number greater than zero, or leave it empty to inherit."),
     ).toBeInTheDocument();
     expect(api.saveSettings).not.toHaveBeenCalled();
+  });
+
+  it("does not blame the provider when the rate-limit store is down", async () => {
+    const { api } = fakeApi({
+      load: vi.fn(async () =>
+        settings({
+          configured: true,
+          key_source: "user",
+          key_last4: "9f3a",
+          key_updated_at: "2026-11-23T10:00:00Z",
+          agent_enabled: true,
+        }),
+      ),
+      testConnection: vi.fn(async () => {
+        throw new PlatformApiError(503, {
+          code: "service_unavailable",
+          message: "Rate limit store unavailable",
+          details: {},
+          request_id: "r4",
+        });
+      }),
+    });
+    renderPage(api);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Test connection" }));
+
+    expect(
+      await screen.findByText("The server could not run this request. Try again shortly."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/provider is not responding/i)).toBeNull();
   });
 
   it("turns a rate-limited connection test into a plain wait message", async () => {

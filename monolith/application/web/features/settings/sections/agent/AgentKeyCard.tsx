@@ -49,7 +49,6 @@ export function AgentKeyCard({
   api,
   provider,
   model,
-  baseUrl,
   keyStatus,
   configured,
   keySource,
@@ -61,7 +60,6 @@ export function AgentKeyCard({
   api: AgentSettingsApi;
   provider: string;
   model: string | null;
-  baseUrl: string | null;
   /** Metadata only: the contract never returns the key. */
   keyStatus: AgentKeyStatus;
   configured: boolean;
@@ -104,7 +102,6 @@ export function AgentKeyCard({
         scope: "user",
         provider,
         model,
-        base_url: baseUrl,
         api_key: trimmed,
       });
       onKeyChange(status);
