@@ -1,0 +1,180 @@
+"""HTTP routes for agent settings, keys, limits and usage (contract 04).
+
+Everything here works while ``PLATFORM_AGENT_ENABLED`` is false: a user can save a provider, a
+model, a key and the caps before the agent is switched on. Only ``POST /agent/settings/test``
+refuses, because it is the one route that would call a provider; it fails with
+``503 provider_unavailable`` and ``details.reason = "disabled"``.
+
+No response carries a key. ``settings_view`` reads metadata only; ``save_key`` answers with
+``last4`` and the timestamp.
+"""
+
+from time import monotonic
+
+from fastapi import APIRouter, Depends, Query, Request, Response
+from pydantic import BaseModel, ConfigDict, Field
+
+from mytutoros.platform.dependencies import get_session
+from mytutoros.platform.errors import PlatformError
+from mytutoros.platform.identity.verification import require_verified_actor
+from mytutoros.platform.ratelimit import enforce
+
+from . import settings_service, usage_service
+
+router = APIRouter(tags=["agent-settings"])
+TEST_PER_HOUR_USER = 10
+TEST_PER_HOUR_TENANT = 60
+TEST_TIMEOUT_SECONDS = 10.0
+HOUR_SECONDS = 3600
+
+
+class SettingsInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    provider: str = Field(min_length=1, max_length=40)
+    model: str = Field(min_length=1, max_length=200)
+    base_url: str | None = Field(default=None, max_length=500)
+    limits: dict | None = None
+    allow_platform_key: bool | None = None
+
+
+class KeyInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    scope: str = Field(default="user", pattern="^(user|workspace)$")
+    provider: str = Field(min_length=1, max_length=40)
+    model: str | None = Field(default=None, max_length=200)
+    base_url: str | None = Field(default=None, max_length=500)
+    api_key: str = Field(min_length=1, max_length=settings_service.MAX_KEY_CHARS)
+
+
+def _no_store(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+
+
+@router.get("/agent/settings")
+def get_settings(
+    request: Request,
+    response: Response,
+    session=Depends(get_session),
+    actor=Depends(require_verified_actor),
+):
+    _no_store(response)
+    return settings_service.settings_view(session, actor, settings=request.app.state.settings)
+
+
+@router.put("/agent/settings")
+def put_settings(
+    body: SettingsInput,
+    request: Request,
+    response: Response,
+    session=Depends(get_session),
+    actor=Depends(require_verified_actor),
+):
+    _no_store(response)
+    return settings_service.save_settings(
+        session,
+        actor,
+        body.model_dump(exclude_unset=True),
+        settings=request.app.state.settings,
+    )
+
+
+@router.put("/agent/settings/key")
+def put_key(
+    body: KeyInput,
+    request: Request,
+    session=Depends(get_session),
+    actor=Depends(require_verified_actor),
+):
+    return settings_service.save_key(session, actor, body.model_dump(exclude_unset=True))
+
+
+@router.delete("/agent/settings/key", status_code=204)
+def delete_key(
+    request: Request,
+    scope: str = Query("user", pattern="^(user|workspace)$"),
+    session=Depends(get_session),
+    actor=Depends(require_verified_actor),
+):
+    settings_service.delete_key(session, actor, scope)
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/agent/settings/test")
+def test_connection(
+    request: Request,
+    response: Response,
+    session=Depends(get_session),
+    actor=Depends(require_verified_actor),
+):
+    """One cheap provider call. No retries, bounded timeout, no provider body is echoed."""
+    _no_store(response)
+    settings = request.app.state.settings
+    if not settings.agent_enabled:
+        raise PlatformError(
+            "provider_unavailable",
+            "The agent is not enabled yet",
+            details={"reason": "disabled"},
+        )
+    limiter = request.app.state.rate_limiter
+    if limiter is None:
+        raise PlatformError(
+            "service_unavailable",
+            "Rate limit store is not configured",
+            details={"reason": "rate_limit_store_missing"},
+        )
+    enforce(limiter, f"agent-settings-test:{actor.user_id}", TEST_PER_HOUR_USER, HOUR_SECONDS)
+    enforce(
+        limiter,
+        f"agent-settings-test-tenant:{actor.tenant_id}",
+        TEST_PER_HOUR_TENANT,
+        HOUR_SECONDS,
+    )
+    resolved, base_url = settings_service.resolved_endpoint(session, actor, settings=settings)
+    return _probe(resolved, base_url)
+
+
+def _probe(resolved, base_url):
+    import httpx
+
+    provider = str(resolved.provider or "").lower()
+    headers = {"accept": "application/json"}
+    if provider == "anthropic":
+        headers["x-api-key"] = resolved.api_key or ""
+        headers["anthropic-version"] = "2023-06-01"
+    else:
+        headers["authorization"] = f"Bearer {resolved.api_key or ''}"
+    url = base_url.rstrip("/") + "/models"
+    started = monotonic()
+    try:
+        with httpx.Client(timeout=TEST_TIMEOUT_SECONDS, follow_redirects=False) as client:
+            reply = client.get(url, headers=headers)
+    except httpx.TimeoutException:
+        return {"ok": False, "code": "provider_unavailable", "reason": "timeout"}
+    except httpx.HTTPError:
+        return {"ok": False, "code": "provider_unavailable", "reason": "request_failed"}
+    latency_ms = int((monotonic() - started) * 1000)
+    if reply.status_code in (401, 403):
+        return {"ok": False, "code": "provider_unavailable", "reason": "invalid_key"}
+    if reply.status_code == 404:
+        return {"ok": False, "code": "provider_unavailable", "reason": "model_not_found"}
+    if 200 <= reply.status_code < 300:
+        return {"ok": True, "latency_ms": latency_ms}
+    # The status is enough to debug with; the body may repeat the key and is never read.
+    return {"ok": False, "code": "provider_unavailable", "reason": "provider_error"}
+
+
+@router.get("/agent/usage")
+def get_usage(
+    request: Request,
+    response: Response,
+    tz: str = Query("UTC", max_length=64),
+    session=Depends(get_session),
+    actor=Depends(require_verified_actor),
+):
+    _no_store(response)
+    return usage_service.usage_view(session, actor, tz=tz, settings=request.app.state.settings)
+
+
+def register(registry):
+    registry.register_domain("agent_settings", router)

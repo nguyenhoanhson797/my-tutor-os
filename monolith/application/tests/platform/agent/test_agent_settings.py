@@ -1,0 +1,476 @@
+"""Unit tests for the settings service, catalog, usage summary and network guard.
+
+These run without a database and without a network: sessions are stubs that expose only the four
+calls the service makes (``scalars``, ``scalar``, ``add``, ``flush``) and DNS is injected. The
+routes themselves need a database and are marked unverified in the PR until one runs.
+"""
+
+import base64
+from datetime import UTC, datetime
+import json
+from types import SimpleNamespace
+from uuid import uuid4
+
+import pytest
+
+from mytutoros.platform.agent import keyvault, network_guard, provider_catalog, settings_service
+from mytutoros.platform.agent.settings_service import (
+    Actor,
+    delete_key,
+    permissions_for,
+    require_global_admin,
+    require_scope,
+    save_key,
+    settings_view,
+)
+from mytutoros.platform.agent.usage_service import summarise, usage_view, validate_timezone
+from mytutoros.platform.errors import PlatformError
+
+SENTINEL = "sk-live-4d9a1c7e55f2b8a6"
+KEK = bytes([3]) * 32
+ENV = {"PLATFORM_AGENT_KEY_ENCRYPTION_KEY": base64.urlsafe_b64encode(KEK).decode()}
+TENANT = uuid4()
+MEMBER = uuid4()
+OTHER_USER = uuid4()
+
+
+class FakeScalars:
+    def __init__(self, rows):
+        self._rows = rows
+
+    def all(self):
+        return list(self._rows)
+
+
+class FakeSession:
+    """The smallest session the service needs; nothing is persisted.
+
+    ``scalars_sequence`` is one list per ``scalars`` call, because a settings read loads model
+    rows and then policy rows in the same request.
+    """
+
+    def __init__(self, *, scalars_rows=None, scalars_sequence=None, scalar_rows=None):
+        if scalars_sequence is not None:
+            self._sequence = [list(rows) for rows in scalars_sequence]
+        else:
+            self._sequence = [list(scalars_rows or [])]
+        self._scalar_rows = list(scalar_rows or [])
+        self.added = []
+        self.flushed = 0
+
+    def scalars(self, statement):  # noqa: ARG002
+        rows = self._sequence.pop(0) if len(self._sequence) > 1 else self._sequence[0]
+        return FakeScalars(rows)
+
+    def scalar(self, statement):  # noqa: ARG002
+        return self._scalar_rows.pop(0) if self._scalar_rows else None
+
+    def add(self, obj):
+        self.added.append(obj)
+
+    def flush(self):
+        self.flushed += 1
+
+
+def member(role="learner", permissions=frozenset()):
+    return Actor(MEMBER, TENANT, frozenset({role}), frozenset(permissions))
+
+
+def operator():
+    return Actor(
+        MEMBER, TENANT, frozenset({"learner"}), frozenset({"platform.operator", "catalog.moderate"})
+    )
+
+
+# --- permissions -------------------------------------------------------------------------
+
+
+def test_permissions_separate_the_tenant_admin_from_the_platform_admin():
+    assert permissions_for(member()) == {
+        "can_edit_settings": False,
+        "can_write_workspace_key": False,
+        "can_edit_global": False,
+    }
+    tenant_admin = permissions_for(member("admin"))
+    assert tenant_admin["can_edit_settings"] and tenant_admin["can_write_workspace_key"]
+    assert tenant_admin["can_edit_global"] is False
+    assert permissions_for(operator())["can_edit_global"] is True
+
+
+def test_a_platform_admin_may_edit_tenant_settings_even_without_a_tenant_role():
+    assert permissions_for(operator())["can_edit_settings"] is True
+
+
+def test_global_limits_are_refused_to_a_tenant_admin():
+    with pytest.raises(PlatformError) as refused:
+        require_global_admin(member("owner"))
+    assert refused.value.code == "forbidden"
+
+
+def test_a_workspace_key_needs_an_admin_but_a_personal_key_does_not():
+    require_scope(member(), "user")
+    with pytest.raises(PlatformError):
+        require_scope(member(), "workspace")
+    require_scope(member("admin"), "workspace")
+    with pytest.raises(PlatformError):
+        require_scope(member(), "global")
+
+
+# --- settings view -----------------------------------------------------------------------
+
+
+def _model_row(**overrides):
+    values = {
+        "id": uuid4(),
+        "user_id": MEMBER,
+        "scope": "user",
+        "provider": "openai",
+        "model": "gpt-4o-mini",
+        "base_url": None,
+        "key_ciphertext": "v1.ciphertext",
+        "key_last4": "b8a6",
+        "key_updated_at": datetime(2026, 11, 23, 10, tzinfo=UTC),
+    }
+    values.update(overrides)
+    return SimpleNamespace(**values)
+
+
+def test_settings_view_reports_metadata_and_never_a_key():
+    session = FakeSession(scalars_sequence=[[_model_row()], []], scalar_rows=[None, None])
+    body = settings_view(session, member(), environ=ENV)
+    serialised = json.dumps(body)
+    assert SENTINEL not in serialised
+    assert body["key_source"] == "user"
+    assert body["key_last4"] == "b8a6"
+    assert body["provider"] == "openai"
+    assert body["configured"] is True
+    assert body["agent_enabled"] is False
+    assert body["prices"]["source"] == "unset"
+    assert body["permissions"]["can_edit_settings"] is False
+    assert body["key_updated_at"] == "2026-11-23T10:00:00Z"
+
+
+def test_settings_view_without_a_key_is_unconfigured():
+    session = FakeSession(scalars_sequence=[[], []], scalar_rows=[None])
+    body = settings_view(session, member(), environ={})
+    assert body["configured"] is False
+    assert body["key_source"] == "none"
+    assert body["key_last4"] is None
+
+
+def test_limits_fall_back_to_the_environment_and_keep_sources_visible():
+    session = FakeSession(scalars_rows=[], scalar_rows=[])
+    limits = settings_service.limits_view(
+        session,
+        tenant_id=TENANT,
+        user_id=MEMBER,
+        settings=SimpleNamespace(agent_daily_usd=1.0, agent_daily_tokens=400000),
+        environ={},
+    )
+    assert limits["global"] == {"daily_usd": 15.0, "monthly_usd": 200.0, "source": "env"}
+    assert limits["tenant"]["source"] == "unset"
+    assert limits["user"] == {"daily_usd": 1.0, "daily_tokens": 400000, "source": "default"}
+
+
+def test_a_saved_global_row_replaces_the_environment_default():
+    row = SimpleNamespace(
+        scope="global",
+        tenant_id=None,
+        user_id=None,
+        daily_usd=5,
+        monthly_usd=50,
+        daily_tokens=None,
+        allow_platform_key=True,
+    )
+    session = FakeSession(scalars_rows=[row], scalar_rows=[])
+    limits = settings_service.limits_view(
+        session,
+        tenant_id=TENANT,
+        user_id=MEMBER,
+        settings=SimpleNamespace(agent_daily_usd=1.0, agent_daily_tokens=400000),
+        environ={},
+    )
+    assert limits["global"]["daily_usd"] == 5.0
+    assert limits["global"]["source"] == "global"
+
+
+# --- key writes --------------------------------------------------------------------------
+
+
+def test_saving_a_key_returns_metadata_only_and_stores_ciphertext():
+    session = FakeSession(scalars_rows=[], scalar_rows=[None])
+    body = {"scope": "user", "provider": "openai", "api_key": SENTINEL}
+    result = save_key(session, member(), body, environ=ENV)
+    assert set(result) == {"provider", "scope", "last4", "updated_at"}
+    assert result["last4"] == "b8a6"
+    assert SENTINEL not in json.dumps(result)
+    stored = session.added[0]
+    assert stored.key_ciphertext and stored.key_ciphertext.startswith("v1.")
+    assert SENTINEL not in stored.key_ciphertext
+    assert decode(session) == SENTINEL
+    audit = session.added[1]
+    assert audit.action == "key_saved"
+    assert "api_key" in audit.changed
+    assert SENTINEL not in json.dumps(audit.changed)
+
+
+def test_re_saving_the_same_key_is_idempotent_and_writes_no_audit_row():
+    existing = _model_row()
+    existing.key_ciphertext = keyvault.seal(
+        KEK, SENTINEL, aad=keyvault.generation(TENANT, MEMBER, "openai")
+    )
+    session = FakeSession(scalar_rows=[existing])
+    result = save_key(
+        session,
+        member(),
+        {"scope": "user", "provider": "openai", "api_key": SENTINEL},
+        environ=ENV,
+    )
+    assert result["last4"] == "b8a6"
+    assert session.added == []
+
+
+def test_rotating_a_key_is_audited_as_a_rotation():
+    existing = _model_row()
+    existing.key_ciphertext = keyvault.seal(
+        KEK, "sk-old-key-1111", aad=keyvault.generation(TENANT, MEMBER, "openai")
+    )
+    session = FakeSession(scalar_rows=[existing])
+    result = save_key(
+        session,
+        member(),
+        {"scope": "user", "provider": "openai", "api_key": SENTINEL},
+        environ=ENV,
+    )
+    assert result["last4"] == "b8a6"
+    assert session.added[0].action == "key_rotated"
+
+
+def test_a_workspace_key_is_refused_to_a_plain_member():
+    session = FakeSession(scalars_rows=[])
+    with pytest.raises(PlatformError) as refused:
+        save_key(
+            session,
+            member(),
+            {"scope": "workspace", "provider": "openai", "api_key": SENTINEL},
+            environ=ENV,
+        )
+    assert refused.value.code == "forbidden"
+    assert session.added == []
+
+
+def test_an_empty_or_short_key_is_a_field_error():
+    session = FakeSession(scalars_rows=[])
+    for value, reason in (("   ", "required"), ("abc", "too_short")):
+        with pytest.raises(PlatformError) as refused:
+            save_key(
+                session,
+                member(),
+                {"scope": "user", "provider": "openai", "api_key": value},
+                environ=ENV,
+            )
+        assert refused.value.details["fields"]["api_key"] == reason
+        assert refused.value.code == "validation_error"
+
+
+def test_deleting_a_missing_key_is_idempotent():
+    session = FakeSession(scalars_rows=[])
+    assert delete_key(session, member(), "user") is None
+    assert session.added == []
+
+
+def test_deleting_a_key_keeps_the_row_and_writes_one_audit_row():
+    existing = _model_row()
+    session = FakeSession(scalar_rows=[existing])
+    delete_key(session, member(), "user")
+    assert existing.key_ciphertext is None and existing.key_last4 is None
+    assert session.added[0].action == "key_deleted"
+
+
+def test_saving_settings_is_refused_to_a_plain_member():
+    session = FakeSession(scalars_rows=[])
+    with pytest.raises(PlatformError) as refused:
+        settings_service.save_settings(
+            session, member(), {"provider": "openai", "model": "gpt-4o-mini"}, environ=ENV
+        )
+    assert refused.value.code == "forbidden"
+    assert session.added == []
+
+
+def test_changing_the_workspace_provider_re_seals_the_workspace_key():
+    workspace_row = _model_row(
+        user_id=None,
+        scope="workspace",
+        provider="openai",
+        key_ciphertext=keyvault.seal(
+            KEK, SENTINEL, aad=keyvault.generation(TENANT, TENANT, "openai")
+        ),
+    )
+    session = FakeSession(
+        scalars_sequence=[[workspace_row], [workspace_row], []], scalar_rows=[None, None]
+    )
+    body = settings_service.save_settings(
+        session,
+        member("admin"),
+        {"provider": "anthropic", "model": "claude-sonnet-4"},
+        settings=SimpleNamespace(agent_enabled=False, agent_daily_usd=1.0, agent_daily_tokens=1),
+        environ=ENV,
+    )
+    assert body["provider"] == "anthropic"
+    assert (
+        keyvault.open_sealed(
+            KEK,
+            workspace_row.key_ciphertext,
+            aad=keyvault.generation(TENANT, TENANT, "anthropic"),
+        )
+        == SENTINEL
+    )
+
+
+def decode(session):
+    row = session.added[0]
+    return keyvault.open_sealed(
+        KEK,
+        row.key_ciphertext,
+        aad=keyvault.generation(TENANT, MEMBER, row.provider),
+    )
+
+
+# --- usage -------------------------------------------------------------------------------
+
+
+def _task(cost, tokens, when, billing="platform"):
+    return SimpleNamespace(
+        usage={"total_cost_usd": cost, "total_tokens": tokens, "billing": billing},
+        created_at=when,
+    )
+
+
+def test_summary_splits_platform_and_byok_spend():
+    rows = [_task(0.10, 1000, None), _task(0.05, 500, None, billing="byok")]
+    totals, by_billing = summarise(rows)
+    assert totals == {"usd": 0.15, "tokens": 1500, "turns": 2}
+    assert by_billing == {"platform": 0.10, "byok": 0.05}
+
+
+def test_usage_view_windows_the_day_and_the_month():
+    now = datetime(2026, 11, 23, 12, tzinfo=UTC)
+    month_row = _task(0.20, 2000, datetime(2026, 11, 2, 9, tzinfo=UTC))
+    day_row = _task(0.30, 3000, datetime(2026, 11, 23, 8, tzinfo=UTC))
+    session = FakeSession(scalars_sequence=[[month_row, day_row], []])
+    body = usage_view(
+        session,
+        member(),
+        tz="Asia/Ho_Chi_Minh",
+        now=now,
+        settings=SimpleNamespace(agent_daily_usd=1.0, agent_daily_tokens=400000),
+        environ={},
+    )
+    assert body["timezone"] == "Asia/Ho_Chi_Minh"
+    assert body["today"] == {"usd": 0.3, "tokens": 3000, "turns": 1}
+    assert body["month"] == {"usd": 0.5, "tokens": 5000, "turns": 2}
+    assert body["caps"]["global_daily_usd"] == 15.0
+
+
+def test_an_unknown_timezone_is_a_field_error():
+    with pytest.raises(PlatformError) as refused:
+        validate_timezone("Mars/Olympus")
+    assert refused.value.details["fields"]["tz"] == "unknown"
+    assert validate_timezone(None) == "UTC"
+
+
+# --- network guard -----------------------------------------------------------------------
+
+
+def resolver_for(*addresses):
+    return lambda host: [(2, 1, 6, "", (address, 443)) for address in addresses]
+
+
+def test_a_public_https_url_is_accepted():
+    url = "https://api.openai.com/v1"
+    assert network_guard.check_url(url, resolver=resolver_for("104.18.7.192")) == url
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://api.example.com/v1",
+        "https://user:pass@api.example.com/v1",
+        "https://api.example.com/v1?x=1",
+        "https://api.example.com/v1#frag",
+        "https://169.254.169.254/latest/meta-data",
+        "https://[::1]/v1",
+        "https://metadata.google.internal/v1",
+        "ftp://api.example.com/v1",
+    ],
+)
+def test_unsafe_urls_are_refused(url):
+    with pytest.raises(network_guard.UnsafeUrl):
+        network_guard.check_url(url, resolver=resolver_for("104.18.7.192"))
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["127.0.0.1", "10.1.2.3", "172.20.0.1", "192.168.1.1", "100.64.0.1", "169.254.169.254"],
+)
+def test_private_addresses_are_refused_even_under_a_public_name(address):
+    with pytest.raises(network_guard.UnsafeUrl) as refused:
+        network_guard.check_url("https://api.example.com/v1", resolver=resolver_for(address))
+    assert refused.value.reason == "private_address"
+
+
+def test_an_ipv4_address_mapped_into_ipv6_is_still_private():
+    with pytest.raises(network_guard.UnsafeUrl):
+        network_guard.check_url(
+            "https://api.example.com/v1", resolver=resolver_for("::ffff:127.0.0.1")
+        )
+
+
+def test_an_unresolvable_name_is_refused_not_waved_through():
+    def broken(host):
+        raise OSError("no such host")
+
+    with pytest.raises(network_guard.UnsafeUrl) as refused:
+        network_guard.check_url("https://api.example.com/v1", resolver=broken)
+    assert refused.value.reason == "unresolvable"
+
+
+def test_the_route_helper_maps_a_refusal_to_a_field_error():
+    with pytest.raises(PlatformError) as refused:
+        network_guard.validate_base_url(
+            "http://api.example.com", resolver=resolver_for("104.18.7.192")
+        )
+    assert refused.value.details["fields"]["base_url"] == "invalid"
+    assert refused.value.code == "validation_error"
+
+
+# --- provider catalog --------------------------------------------------------------------
+
+
+def test_catalog_lists_curated_providers_and_models():
+    listing = provider_catalog.listing({})
+    ids = [entry["id"] for entry in listing]
+    assert "openai" in ids and "anthropic" in ids
+    openai = next(entry for entry in listing if entry["id"] == "openai")
+    assert "gpt-4o-mini" in openai["models"]
+    assert provider_catalog.known_provider("OpenAI", {})
+    assert not provider_catalog.known_provider("not-a-provider", {})
+
+
+def test_the_environment_can_narrow_the_provider_list():
+    listing = provider_catalog.listing({"PLATFORM_LLM_PROVIDERS": "anthropic, unknown"})
+    assert [entry["id"] for entry in listing] == ["anthropic"]
+    assert provider_catalog.default_base_url("anthropic").startswith("https://")
+    assert provider_catalog.default_base_url("openai-compatible") is None
+
+
+def test_an_unknown_provider_is_a_field_error():
+    session = FakeSession(scalars_rows=[])
+    with pytest.raises(PlatformError) as refused:
+        save_key(
+            session,
+            member(),
+            {"scope": "user", "provider": "mystery", "api_key": SENTINEL},
+            environ=ENV,
+        )
+    assert refused.value.details["fields"]["provider"] == "unknown_provider"

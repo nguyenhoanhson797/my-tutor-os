@@ -2,6 +2,7 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -153,3 +154,67 @@ class AgentModelPrice(Base):
     out_per_mtok: Mapped[float] = mapped_column(Numeric(12, 6))
     updated_by: Mapped[UUID | None] = mapped_column(nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AgentPolicySettings(Base):
+    """Editable ceilings and the platform-key flag, one row per scope.
+
+    ``global`` rows are platform-wide (``tenant_id`` and ``user_id`` are NULL), ``tenant`` rows
+    belong to one tenant and ``user`` rows to one member. A missing row means "use the next layer
+    or the environment default", so an empty table behaves exactly like today's env-only caps.
+    """
+
+    __tablename__ = "platform_agent_policy_settings"
+    __table_args__ = (
+        CheckConstraint(
+            "scope IN ('global', 'tenant', 'user')", name="ck_agent_policy_settings_scope"
+        ),
+        CheckConstraint(
+            "(scope = 'global' AND tenant_id IS NULL AND user_id IS NULL) "
+            "OR (scope = 'tenant' AND tenant_id IS NOT NULL AND user_id IS NULL) "
+            "OR (scope = 'user' AND tenant_id IS NOT NULL AND user_id IS NOT NULL)",
+            name="ck_agent_policy_settings_owner",
+        ),
+        CheckConstraint(
+            "daily_usd IS NULL OR daily_usd >= 0", name="ck_agent_policy_settings_daily_usd"
+        ),
+        CheckConstraint(
+            "monthly_usd IS NULL OR monthly_usd >= 0", name="ck_agent_policy_settings_monthly_usd"
+        ),
+        CheckConstraint(
+            "daily_tokens IS NULL OR daily_tokens >= 0",
+            name="ck_agent_policy_settings_daily_tokens",
+        ),
+        Index("ix_agent_policy_settings_tenant_user", "tenant_id", "user_id", "scope"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID | None] = mapped_column(ForeignKey("platform_tenants.id"), nullable=True)
+    user_id: Mapped[UUID | None] = mapped_column(ForeignKey("platform_users.id"), nullable=True)
+    scope: Mapped[str] = mapped_column(String(10))
+    daily_usd: Mapped[float | None] = mapped_column(Numeric(12, 6), nullable=True)
+    monthly_usd: Mapped[float | None] = mapped_column(Numeric(12, 6), nullable=True)
+    daily_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    allow_platform_key: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    updated_by: Mapped[UUID | None] = mapped_column(nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AgentSettingsAudit(Base):
+    """One immutable row per settings or key write (review gate L5).
+
+    ``changed`` holds field names only. The key and its ``last4`` are never written here, so an
+    audit export cannot leak key material even partially.
+    """
+
+    __tablename__ = "platform_agent_settings_audit"
+    __table_args__ = (Index("ix_agent_settings_audit_tenant_created", "tenant_id", "created_at"),)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(ForeignKey("platform_tenants.id"))
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("platform_users.id"))
+    action: Mapped[str] = mapped_column(String(40))
+    scope: Mapped[str] = mapped_column(String(10))
+    provider: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    model: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    changed: Mapped[list] = mapped_column(JSONB, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
