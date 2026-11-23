@@ -325,6 +325,60 @@ def test_global_limits_need_a_platform_admin():
     assert session.added == []
 
 
+def test_global_limits_reject_zero_until_the_rows_are_enforced():
+    # "0 = no ceiling" exists only in the contract today; the config refuses it and enforcement
+    # does not read the table, so accepting it would document a state with no effect.
+    session = FakeSession(scalar_rows=[None])
+    with pytest.raises(PlatformError) as refused:
+        settings_service.save_global_limits(session, operator(), {"daily_usd": 0}, environ=ENV)
+    assert refused.value.code == "validation_error"
+    assert refused.value.details["fields"]["limits.global.daily_usd"] == "must_be_positive"
+
+
+@pytest.mark.parametrize("name", ["daily_usd", "monthly_usd", "daily_tokens"])
+def test_tenant_limits_reject_zero_as_well(name):
+    # The tenant route must not accept a value the global route and the screen both refuse.
+    # null already means "inherit", so 0 is a distinct value that caps everything at zero.
+    session = FakeSession(scalars_rows=[])
+    body = {"provider": "openai", "model": "gpt-4o-mini", "limits": {"tenant": {name: 0}}}
+    with pytest.raises(PlatformError) as refused:
+        settings_service.save_settings(session, member("admin"), body, environ=ENV)
+    assert refused.value.code == "validation_error"
+    field = refused.value.details["fields"][f"limits.tenant.{name}"]
+    assert field == "must_be_positive"
+
+
+def test_a_tokens_only_save_audits_as_limits_saved():
+    # This used to raise ValueError in _audit: limits.tenant.daily_tokens was missing from
+    # CHANGED_FIELDS, so the vocabulary guard turned a valid save into a 500.
+    workspace_row = _model_row(user_id=None, scope="workspace", provider="openai", model="gpt-4o")
+    session = FakeSession(
+        scalars_sequence=[[workspace_row], [workspace_row], []], scalar_rows=[None, None]
+    )
+    settings_service.save_settings(
+        session,
+        member("admin"),
+        {"provider": "openai", "model": "gpt-4o", "limits": {"tenant": {"daily_tokens": 5000}}},
+        settings=SimpleNamespace(agent_enabled=False, agent_daily_usd=1.0, agent_daily_tokens=1),
+        environ=ENV,
+    )
+    audit = [row for row in session.added if isinstance(row, settings_service.AgentSettingsAudit)]
+    assert len(audit) == 1
+    assert audit[0].action == "limits_saved"
+    assert audit[0].changed_fields == ["limits.tenant.daily_tokens"]
+
+
+@pytest.mark.parametrize("name", ["daily_usd", "monthly_usd"])
+def test_a_negative_global_limit_answers_with_the_field_not_a_bare_422(name):
+    # The schema deliberately carries no gt=0 constraint so this reaches the service: a client
+    # needs details.fields to mark the input, not a generic Pydantic failure.
+    session = FakeSession(scalar_rows=[None])
+    with pytest.raises(PlatformError) as refused:
+        settings_service.save_global_limits(session, operator(), {name: -1}, environ=ENV)
+    assert refused.value.code == "validation_error"
+    assert refused.value.details["fields"][f"limits.global.{name}"] == "must_be_positive"
+
+
 def test_the_audit_vocabulary_refuses_an_invented_field_name():
     session = FakeSession(scalars_rows=[])
     with pytest.raises(ValueError, match="outside the vocabulary"):

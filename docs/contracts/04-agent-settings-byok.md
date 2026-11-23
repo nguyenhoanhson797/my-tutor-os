@@ -1,6 +1,6 @@
 # Agent settings, BYOK and limits — HTTP contract (v1, proposed)
 
-Contract between the agent backend (`monolith/application`, branch base `local-trunk`) and the
+Contract between the agent backend (`monolith/application`, branch base `main`) and the
 settings screen owned by `tutor-ui`. Written before implementation so the screen can be built
 against fixed shapes. Numbers marked **assumption** are for the owner to confirm.
 
@@ -40,6 +40,13 @@ Spend rules: platform-key usage counts against the per-user, per-tenant, global 
 monthly ceilings. BYOK usage is metered (`usage` rows carry `billing = "byok"`) but is exempt from
 the USD ceilings; token limits still apply to every source.
 
+**Saved is not yet enforced.** The ceilings and the platform-key flag are stored in
+`platform_agent_policy_settings`, but the turn path still reads the environment
+(`PlatformSettings`). Until the resolver consumes the rows (a follow-up), a value saved here is
+configuration and display only: the numbers that actually cap a turn are `PLATFORM_AGENT_DAILY_*`
+and `PLATFORM_AGENT_GLOBAL_*`. The screen must not say a saved cap is enforced. Tenant and global
+rows resolve in the `limits` block for display only.
+
 ## 3. Endpoints
 
 ### `GET /api/v1/agent/settings`
@@ -62,7 +69,7 @@ Returns the resolved configuration for the caller. Never a key.
   },
   "allow_platform_key": false,
   "agent_enabled": false,
-  "permissions": {"can_edit_settings": true, "can_write_workspace_key": false},
+  "permissions": {"can_edit_settings": true, "can_write_workspace_key": false, "can_edit_global": false},
   "providers": [
     {"id": "openai", "label": "OpenAI", "models": ["gpt-4o-mini", "gpt-4.1"]},
     {"id": "anthropic", "label": "Anthropic", "models": ["claude-sonnet-4"]}
@@ -71,9 +78,12 @@ Returns the resolved configuration for the caller. Never a key.
 ```
 
 `permissions` is computed for the caller in the active tenant, so the screen hides the admin caps
-form and the workspace scope instead of provoking a 403. `providers` is the server's supported
-list (a curated table in config, not a live provider call); an empty list means the screen falls
-back to free text.
+form and the workspace scope instead of provoking a 403. `can_edit_global` is the **platform
+admin** flag, separate from the tenant admin role: a tenant owner has `can_edit_settings` and
+`can_write_workspace_key` but never `can_edit_global`, so the screen must not show a global-ceiling
+control to them even when it shows the tenant form. `providers` is the server's supported list (a
+curated table in config, not a live provider call); an empty list means the screen falls back to
+free text.
 
 `agent_enabled` mirrors `PLATFORM_AGENT_ENABLED`. Settings and key storage **work while it is
 false**: read, save, rotate and delete of provider/model/limits and keys all succeed, so a user
@@ -92,16 +102,46 @@ sufficient to reach the metadata endpoint.
 `configured` is false when no key resolves; `key_last4` is then `null`, and no other key-derived
 field is ever returned (review gate A2).
 
-`prices.source` is `"table"` for a configured entry. An unknown model under a USD cap **fails
-closed**: the turn is refused with `provider_unavailable`, `details.reason = "unknown_price"`
-(review gate R5) and the screen shows that reason on the field. Outside a USD cap the token cap
-alone applies.
+A stored key that cannot be opened (wrong KEK, a ciphertext copied into another row) refuses a
+turn with `503 provider_unavailable`, `details.reason = "key_unreadable"`; it never falls back to
+another layer, because that would bill a different owner (R6).
+
+`prices.source` is `"table"` for a configured entry, `"fallback"` for the documented estimate
+(only when no USD cap applies), and `"unset"` when a USD cap applies and the model has no price.
+Under a cap an unknown model **fails closed**: the turn is refused with
+`503 provider_unavailable`, `details.reason = "unknown_price"`,
+`details.action = "set_model_price"`, and the screen shows that reason on the field (review gate
+R5). The fallback is for display/estimates only; it must never stand in for a cap. Outside a USD
+cap the token cap alone applies.
 
 ### `PUT /api/v1/agent/settings`
-Admin only. Body: `provider`, `model`, optional `base_url`, optional `limits` (`tenant`
-layer; platform layer requires platform admin). Validates `base_url` is `https://` with no
-credentials, query or fragment — the existing `_require_https` rule. Returns the new
-`GET` body. `422 validation_error` with field-level `errors` otherwise.
+Tenant admin only. Body: `provider`, `model`, optional `base_url`, optional `limits` with a
+`tenant` layer only (`daily_usd`, `monthly_usd`, `daily_tokens`). Every limit must be **greater
+than zero**; `null` clears the override and means "inherit". A non-positive value is `422
+validation_error`, `details.fields = {"limits.tenant.daily_usd": "must_be_positive"}` (same for
+`monthly_usd` and `daily_tokens`), because `0` caps everything at zero and reads as a mistake.
+Validates `base_url` is
+`https://` with no credentials, query or fragment **and that its host resolves only to public
+addresses** - the same rule as before, checked on save. Returns the new `GET` body.
+`422 validation_error` with `details.fields` otherwise. Saving the same values again writes no
+audit row.
+
+This route is tenant-scoped, so a `global` layer or `allow_platform_key` is refused here with
+`422`, `details.fields = {"limits.global": "separate_route"}` (or
+`{"allow_platform_key": "separate_route"}`) even for a platform admin. Global settings have their
+own route so a tenant admin's screen can never reach them.
+
+### `PUT /api/v1/agent/settings/global`
+Platform admin only. Body: optional `daily_usd`, `monthly_usd`, `allow_platform_key`; omitted
+fields are left unchanged and `null` restores the environment default. Values must be **greater
+than zero**: `0` is not a supported "no ceiling" yet, because the config refuses a zero ceiling
+and no turn path consumes the saved rows, so accepting it would document a state with no effect.
+A non-positive value is `422 validation_error` with
+`details.fields = {"limits.global.daily_usd": "must_be_positive"}` (same for `monthly_usd`). The
+request schema deliberately carries no numeric constraint: a Pydantic `gt` failure returns a bare
+`422` with no field details, and the screen needs the field key. Returns the new `GET` body.
+`403 forbidden` for anyone without the platform operator flag. An audit row `limits_saved` is
+written at `scope = "global"`.
 
 ### `PUT /api/v1/agent/settings/key`
 Save or rotate the caller's key (a workspace admin's call affects the workspace scope).
@@ -130,6 +170,10 @@ Audit entry `key_deleted`.
 ### `POST /api/v1/agent/settings/test`
 One cheap call with the resolved credential: `{"ok": true, "latency_ms": 320}` or
 `{"ok": false, "code": "provider_unavailable", "reason": "invalid_key"|"model_not_found"|"timeout"}`.
+Two reasons were added during implementation and the screen should treat any non-`ok` the same:
+`request_failed` (transport error) and `provider_error` (any other non-2xx status). A saved URL
+that fails the safety check just before the call answers
+`503 provider_unavailable`, `details.reason = "unsafe_endpoint"`.
 Never echoes provider error bodies (they can contain the key). Rate limited per user **and** per
 tenant, bounded timeout, one request, no retries (review gate P5). While the agent is off it
 refuses with `503 provider_unavailable`, `details.reason = "disabled"`: it is the only settings
@@ -146,10 +190,33 @@ the screen prints, not the accounting. Any `tz` the server cannot resolve is `42
 New table `platform_agent_model_settings` (`tenant_id`, `user_id` nullable, `scope`,
 `provider`, `model`, `base_url`, `key_ciphertext`, `key_last4`, `key_updated_at`, `updated_by`,
 timestamps) and `platform_agent_model_prices` (`provider`, `model`, `in_per_mtok`,
-`out_per_mtok`, `updated_by`, timestamps). One forward migration, nullable at first, no key
-material in defaults (M1); downgrade drops both tables and is documented as destructive (M2).
-Unique keys: `(tenant_id, user_id, scope)` and `(provider, model)`, so a race cannot leave two
-active keys for one scope (M3).
+`out_per_mtok`, `updated_by`, timestamps). One forward migration
+(`0024_agent_model_settings`), nullable at first, no key material in defaults (M1); downgrade
+drops both tables and is documented as destructive (M2). Unique keys: `(tenant_id, user_id,
+scope)` and `(provider, model)`, so a race cannot leave two active keys for one scope (M3).
+
+Two more tables, added because the caps and the flag need persistence (migration
+`0025_agent_policy_settings`):
+
+- `platform_agent_policy_settings` — `scope` (`global` | `tenant` | `user`), nullable
+  `daily_usd`, `monthly_usd`, `daily_tokens`, `allow_platform_key`, `updated_by`, timestamps.
+  A missing row means "fall back to the layer below, then the environment", so an empty table
+  reproduces today's env-only caps. `global` rows have NULL tenant and user.
+- `platform_agent_settings_audit` — one typed, append-only row per write:
+  `id`, `tenant_id`, `actor_id`, `actor_role` (the role at the time, because roles change),
+  `action`, `scope`, `provider`, `model`, `changed_fields` (JSONB, field names from a fixed
+  vocabulary), `created_at`; indexes `(tenant_id, created_at)` and `(actor_id, created_at)`.
+  `action` is checked against `settings_saved`, `key_saved`, `key_rotated`, `key_deleted`,
+  `limits_saved`; `scope` against `user`, `workspace`, `tenant`, `global`. There is deliberately
+  **no `last4` and no free-text summary**, and `changed_fields` is validated in code so a later
+  contributor cannot put a value in it. SQLAlchemy `before_update` and `before_delete` listeners
+  raise: updating or deleting a row is a bug, not an edit. There is **no FK cascade** from tenant
+  or user deletion, so deleting a workspace does not erase the evidence of what was done in it.
+  A hard workspace delete must call the settings service's guard before deleting: it counts audit
+  rows and returns `409 conflict`, `details.reason = "audit_history"`, "not deleted by this route,
+  contact the platform operator". It does not say "archive", because `platform_tenants` has no
+  `deleted_at` and no archive path exists; adding one and filtering reads is a separate change.
+  Account deletion is unaffected because it tombstones the user rather than deleting the row.
 
 Key rotation (S6): the KEK is a single 32-byte secret; the v1 format has no per-row data key, so
 rotating the KEK means re-encrypting every row with a small script that decrypts with the old
@@ -160,21 +227,26 @@ Backups carry ciphertext only. Restoring on a new host requires the KEK from the
 without it every stored key is unreadable and the agent reports `not_configured` (S5).
 
 Audit rows carry `action` (`settings_saved`, `key_saved`, `key_rotated`, `key_deleted`,
-`limits_changed`), actor, scope, provider, model and changed field names — **never the key and
-never `last4`** (L5).
+`limits_saved`), actor, actor role, scope, provider, model and changed field names — **never the
+key and never `last4`** (L5). Retention: 365 days, per the owner; the purge job is not written
+yet, so nothing is deleted in the meantime.
 
-## 5. Open questions for the owner
+A provider change on a scope re-seals that scope's stored key, because the AAD names the
+provider; without that, changing the picker would silently orphan the key.
 
-1. Are global ceilings editable from the screen, or env-only plus a read-only display?
-2. Does a workspace admin's key override a user's own key, or stay below it?
-3. Is `allow_platform_key` per workspace (as written) or a single platform-wide switch?
-4. Retention: keep an audit row forever, or 12 months?
+## 5. Owner decisions (questions from v1, now closed)
 
-## 6. One conflict to settle before implementation
+1. Global ceilings are editable by a platform admin in settings, with the environment values as
+   defaults; they are not env-only.
+2. The user's own key wins; the workspace key is used only when the member has none.
+3. `allow_platform_key` is platform-wide, set by a platform admin.
+4. Audit rows are kept 365 days.
 
-The QA gate says (C2) "the USD cap applies only with both price keys; without them the token cap
-still holds". PR #16 changes that on purpose, following the CTO brief: usage is priced at a
-documented fallback when a price is missing, so the USD cap always binds. Both cannot be true.
-Either #16 stands and C2 is read as "the token cap still holds" (it does), or #16 is reverted and
-R5 — unknown price fails closed under a USD cap — becomes the only price guard. Decided by the
-CTO with QA before any price table ships.
+## 6. The pricing conflict, resolved
+
+The QA gate said (C2) "the USD cap applies only with both price keys; without them the token cap
+still holds". #16 originally answered that with a documented fallback price so the cap always
+bound. The owner has settled it: under a USD cap an unknown price **fails closed** with
+`unknown_price` and `action = "set_model_price"`, because a fallback can undercount a real bill.
+The fallback survives only as a display/estimate for an uncapped deployment, flagged
+`prices.source = "fallback"`. #16 and #18 implement the same rule; both must agree before merge.

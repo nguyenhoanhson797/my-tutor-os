@@ -41,12 +41,15 @@ CHANGED_FIELDS = frozenset(
         "api_key",
         "limits.tenant.daily_usd",
         "limits.tenant.monthly_usd",
+        "limits.tenant.daily_tokens",
         "limits.global.daily_usd",
         "limits.global.monthly_usd",
         "allow_platform_key",
     }
 )
-TENANT_LIMIT_FIELDS = frozenset({"limits.tenant.daily_usd", "limits.tenant.monthly_usd"})
+TENANT_LIMIT_FIELDS = frozenset(
+    {"limits.tenant.daily_usd", "limits.tenant.monthly_usd", "limits.tenant.daily_tokens"}
+)
 
 
 @dataclass(frozen=True)
@@ -409,7 +412,10 @@ def save_global_limits(session, actor, body, *, settings=None, environ=None) -> 
     """Platform-wide ceilings and the platform-key flag. Platform admin only.
 
     ``body``: optional ``daily_usd``, ``monthly_usd``, ``allow_platform_key``. ``None`` means
-    "inherit the environment default", zero is a valid value and means "no dollar ceiling".
+    "inherit the environment default"; values must be greater than zero. Zero is not a "no
+    dollar ceiling" value: the config refuses a zero ceiling and no turn path reads these rows
+    yet, so it is refused with ``must_be_positive`` instead of being stored as a cap with no
+    effect.
     """
     actor = _actor(actor)
     require_global_admin(actor)
@@ -428,10 +434,14 @@ def save_global_limits(session, actor, body, *, settings=None, environ=None) -> 
         value = body[name]
         if value is not None:
             value = float(value)
-            if value < 0:
+            if value <= 0:
+                # Zero is not "no ceiling" yet: saved caps are not consumed by enforcement, and
+                # the config itself refuses a zero ceiling. Accepting it would document a state
+                # that has no effect. Positive values only until the resolver reads this table.
                 raise PlatformError(
                     "validation_error",
-                    details={"fields": {f"limits.global.{name}": "negative"}},
+                    "Global ceilings must be greater than zero",
+                    details={"fields": {f"limits.global.{name}": "must_be_positive"}},
                 )
         if _number(getattr(row, name)) != value:
             setattr(row, name, value)
@@ -502,10 +512,12 @@ def _save_limits(session, actor, limits, *, changed, environ=None):
             value = payload[name]
             if value is not None:
                 value = float(value) if name != "daily_tokens" else int(value)
-                if value < 0:
+                if value <= 0:
+                    # null means inherit; zero is a distinct value that caps everything at zero
+                    # and reads as a mistake, and the global route refuses it for the same reason.
                     raise PlatformError(
                         "validation_error",
-                        details={"fields": {f"limits.{scope}.{name}": "negative"}},
+                        details={"fields": {f"limits.{scope}.{name}": "must_be_positive"}},
                     )
             if getattr(row, name) != value:
                 setattr(row, name, value)
