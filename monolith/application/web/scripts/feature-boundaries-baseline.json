@@ -16,6 +16,7 @@
   "features/my-courses/CourseOverviewPage.tsx -> studio",
   "features/my-courses/CreatedCourseCard.tsx -> studio",
   "features/my-courses/MyCoursesPage.tsx -> learner-home",
+  "features/my-courses/MyCoursesPage.tsx -> market",
   "features/my-courses/MyCoursesPage.tsx -> platform",
   "features/my-courses/MyCoursesPage.tsx -> studio",
   "features/my-courses/mergeCourses.ts -> learner-home",
