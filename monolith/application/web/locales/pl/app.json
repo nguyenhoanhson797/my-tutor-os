@@ -7487,5 +7487,13 @@
   "Download a copy of your personal learning records. Confirm with your current password.": "Pobierz kopię swoich danych o nauce. Potwierdź aktualnym hasłem.",
   "Your email is not verified. You can still create and edit private draft courses. Publishing, inviting learners, uploading files, and accepting invitations stay blocked until your email is verified.": "Twój adres e-mail nie jest zweryfikowany. Nadal możesz tworzyć i edytować prywatne kursy w wersji roboczej. Publikowanie, zapraszanie uczniów, przesyłanie plików i przyjmowanie zaproszeń pozostają zablokowane do czasu weryfikacji adresu e-mail.",
   "Resend verification email": "Wyślij ponownie e-mail weryfikacyjny",
-  "Too many verification emails were requested. Wait a few minutes, then try again.": "Zażądano zbyt wielu e-maili weryfikacyjnych. Odczekaj kilka minut i spróbuj ponownie."
+  "Too many verification emails were requested. Wait a few minutes, then try again.": "Zażądano zbyt wielu e-maili weryfikacyjnych. Odczekaj kilka minut i spróbuj ponownie.",
+  "Privacy Policy": "Polityka prywatności",
+  "Terms of Service": "Warunki korzystania z usługi",
+  "Source code (AGPL-3.0)": "Kod źródłowy (AGPL-3.0)",
+  "By creating an account, you agree to our": "Tworząc konto, akceptujesz nasze",
+  "and": "i",
+  "Effective {{date}}": "Obowiązuje od {{date}}",
+  "Draft — pending legal review": "Projekt — oczekuje na przegląd prawny",
+  "This text is a placeholder for the owner and legal counsel. It is not legal advice and must be reviewed before the service is offered to the public.": "Ten tekst jest wersją roboczą dla właściciela i obsługi prawnej. Nie stanowi porady prawnej i wymaga przeglądu przed udostępnieniem usługi publicznie."
 }

@@ -230,8 +230,8 @@ const nextConfig = {
       { source: "/knowledge-bases", destination: "/learn/today", permanent: false },
       { source: "/memory/:path*", destination: "/learn/today", permanent: false },
       { source: "/memory", destination: "/learn/today", permanent: false },
-      // "Memory & privacy" became "What your agent knows", under the account.
-      { source: "/privacy", destination: "/account/memory", permanent: false },
+      // `/privacy` is the privacy policy page, not a memory alias: the legal
+      // page must exist for the consent copy and the AGPL footer to link to.
       { source: "/space/:path*", destination: "/learn/today", permanent: false },
       { source: "/session-handoff/:path*", destination: "/learn/today", permanent: false },
     ];

@@ -7479,5 +7479,13 @@
   "Download a copy of your personal learning records. Confirm with your current password.": "Download a copy of your personal learning records. Confirm with your current password.",
   "Your email is not verified. You can still create and edit private draft courses. Publishing, inviting learners, uploading files, and accepting invitations stay blocked until your email is verified.": "Your email is not verified. You can still create and edit private draft courses. Publishing, inviting learners, uploading files, and accepting invitations stay blocked until your email is verified.",
   "Resend verification email": "Resend verification email",
-  "Too many verification emails were requested. Wait a few minutes, then try again.": "Too many verification emails were requested. Wait a few minutes, then try again."
+  "Too many verification emails were requested. Wait a few minutes, then try again.": "Too many verification emails were requested. Wait a few minutes, then try again.",
+  "Privacy Policy": "Privacy Policy",
+  "Terms of Service": "Terms of Service",
+  "Source code (AGPL-3.0)": "Source code (AGPL-3.0)",
+  "By creating an account, you agree to our": "By creating an account, you agree to our",
+  "and": "and",
+  "Effective {{date}}": "Effective {{date}}",
+  "Draft — pending legal review": "Draft — pending legal review",
+  "This text is a placeholder for the owner and legal counsel. It is not legal advice and must be reviewed before the service is offered to the public.": "This text is a placeholder for the owner and legal counsel. It is not legal advice and must be reviewed before the service is offered to the public."
 }

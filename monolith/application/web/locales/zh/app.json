@@ -7479,5 +7479,13 @@
   "Download a copy of your personal learning records. Confirm with your current password.": "下载一份您的个人学习记录副本。请输入当前密码以确认。",
   "Your email is not verified. You can still create and edit private draft courses. Publishing, inviting learners, uploading files, and accepting invitations stay blocked until your email is verified.": "您的邮箱尚未验证。您仍然可以创建和编辑私人草稿课程。在邮箱验证之前，发布、邀请学习者、上传文件和接受邀请仍会被阻止。",
   "Resend verification email": "重新发送验证邮件",
-  "Too many verification emails were requested. Wait a few minutes, then try again.": "请求的验证邮件过多。请等待几分钟后重试。"
+  "Too many verification emails were requested. Wait a few minutes, then try again.": "请求的验证邮件过多。请等待几分钟后重试。",
+  "Privacy Policy": "隐私政策",
+  "Terms of Service": "服务条款",
+  "Source code (AGPL-3.0)": "源代码（AGPL-3.0）",
+  "By creating an account, you agree to our": "创建账户即表示您同意我们的",
+  "and": "和",
+  "Effective {{date}}": "生效日期 {{date}}",
+  "Draft — pending legal review": "草稿 — 待法律审核",
+  "This text is a placeholder for the owner and legal counsel. It is not legal advice and must be reviewed before the service is offered to the public.": "此文本为占位内容，供所有者和法律顾问审阅。它不是法律意见，在向公众提供服务前必须经过审核。"
 }

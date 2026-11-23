@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { platformFetch } from "@/shared/api/platform";
 import { BrandLogo } from "@/shared/ui";
 import { errorMessage } from "./auth-errors";
+import { LegalFooter } from "../legal/LegalPage";
 import styles from "./identity.module.css";
 
 type Outcome = { state: "done" } | { state: "failed"; message: string };
@@ -50,6 +51,7 @@ export function VerifyEmailPage() {
       {token && !outcome && <p className={styles.subtitle} aria-busy="true">{t("Checking your link…")}</p>}
       {outcome?.state === "done" && <p className={styles.notice} role="status">{t("Your email is verified. You can now create courses, accept invites, and upload files.")} <Link href="/learn/today">{t("Continue learning")}</Link></p>}
       {outcome?.state === "failed" && <p className={styles.error} role="alert">{outcome.message}</p>}
+      <LegalFooter className={styles.legal} />
     </section>
   </div>;
 }

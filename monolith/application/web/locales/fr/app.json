@@ -7483,5 +7483,13 @@
   "Download a copy of your personal learning records. Confirm with your current password.": "Téléchargez une copie de vos données d'apprentissage personnelles. Confirmez avec votre mot de passe actuel.",
   "Your email is not verified. You can still create and edit private draft courses. Publishing, inviting learners, uploading files, and accepting invitations stay blocked until your email is verified.": "Votre adresse e-mail n'est pas vérifiée. Vous pouvez toujours créer et modifier des cours brouillons privés. La publication, l'invitation d'apprenants, le téléversement de fichiers et l'acceptation d'invitations restent bloqués jusqu'à ce que votre adresse e-mail soit vérifiée.",
   "Resend verification email": "Renvoyer l'e-mail de vérification",
-  "Too many verification emails were requested. Wait a few minutes, then try again.": "Trop d'e-mails de vérification ont été demandés. Patientez quelques minutes, puis réessayez."
+  "Too many verification emails were requested. Wait a few minutes, then try again.": "Trop d'e-mails de vérification ont été demandés. Patientez quelques minutes, puis réessayez.",
+  "Privacy Policy": "Politique de confidentialité",
+  "Terms of Service": "Conditions d'utilisation",
+  "Source code (AGPL-3.0)": "Code source (AGPL-3.0)",
+  "By creating an account, you agree to our": "En créant un compte, vous acceptez nos",
+  "and": "et",
+  "Effective {{date}}": "En vigueur le {{date}}",
+  "Draft — pending legal review": "Brouillon — en attente de validation juridique",
+  "This text is a placeholder for the owner and legal counsel. It is not legal advice and must be reviewed before the service is offered to the public.": "Ce texte est un texte provisoire destiné au propriétaire et au service juridique. Il ne constitue pas un avis juridique et doit être validé avant la mise à disposition publique du service."
 }

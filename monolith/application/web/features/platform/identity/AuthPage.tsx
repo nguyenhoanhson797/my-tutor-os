@@ -13,6 +13,7 @@ import { TurnstileWidget } from "./TurnstileWidget";
 import { authErrorMessage, errorMessage } from "./auth-errors";
 import { rememberSignupEmail, takeSignupEmail } from "./signup-handoff";
 import { safeReturnPath } from "../shell/routes";
+import { LegalFooter } from "../legal/LegalPage";
 import styles from "./identity.module.css";
 
 function errorText(
@@ -254,6 +255,13 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
                       ? t("Create account")
                       : t("Sign in")}
             </Button>
+            {signup ? (
+              <p className={styles.consent}>
+                {t("By creating an account, you agree to our")}{" "}
+                <Link href="/terms">{t("Terms of Service")}</Link> {t("and")}{" "}
+                <Link href="/privacy">{t("Privacy Policy")}</Link>.
+              </p>
+            ) : null}
           </form>
         )}
         {!recovery && !checkEmail ? (
@@ -304,6 +312,7 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
             "Your notes, reflections, and learning history stay private. Sharing a course does not share your personal learning records.",
           )}
         </p>
+        <LegalFooter className={styles.legal} />
       </section>
     </div>
   );

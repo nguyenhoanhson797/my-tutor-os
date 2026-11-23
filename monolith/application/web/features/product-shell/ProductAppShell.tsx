@@ -16,8 +16,9 @@ import { anonymousNav, isPublicDiscoverPath, navFromContext } from "@/features/a
 import { AppShell } from "@/features/app-shell/AppShell";
 import { Button, InlineAlert } from "@/shared/ui";
 
-// Sign-in, sign-up and email verification render without the shell's chrome.
-const BARE_PATHS = ["/signin", "/signup", "/verify-email"];
+// Sign-in, sign-up, email verification and the legal pages render without the
+// shell's chrome: the legal pages must be readable before an account exists.
+const BARE_PATHS = ["/signin", "/signup", "/verify-email", "/privacy", "/terms"];
 
 /** Course-scoped studio routes own their panes; list pages keep the content column. */
 function isStudioCoursePath(pathname: string | null): boolean {
