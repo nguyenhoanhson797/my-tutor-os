@@ -112,9 +112,12 @@ def put_global_limits(
 def put_key(
     body: KeyInput,
     request: Request,
+    response: Response,
     session=Depends(get_session),
     actor=Depends(require_verified_actor),
 ):
+    # The body is metadata (provider, last4, timestamp), but it is still key-derived.
+    _no_store(response)
     return settings_service.save_key(session, actor, body.model_dump(exclude_unset=True))
 
 
@@ -176,7 +179,11 @@ def _probe(resolved, base_url):
     url = base_url.rstrip("/") + "/models"
     started = monotonic()
     try:
-        with httpx.Client(timeout=TEST_TIMEOUT_SECONDS, follow_redirects=False) as client:
+        # trust_env=False keeps HTTP(S)_PROXY out of the path: a proxy would connect to a
+        # different address than the one the SSRF guard just approved.
+        with httpx.Client(
+            timeout=TEST_TIMEOUT_SECONDS, follow_redirects=False, trust_env=False
+        ) as client:
             reply = client.get(url, headers=headers)
     except httpx.TimeoutException:
         return {"ok": False, "code": "provider_unavailable", "reason": "timeout"}
