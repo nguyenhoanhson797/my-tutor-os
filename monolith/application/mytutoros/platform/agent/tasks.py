@@ -257,13 +257,28 @@ DAY_SECONDS = 86400
 IN_FLIGHT_STATES = ("queued", "running")
 
 
+def _spend(rows, policy):
+    """Sum cost and tokens over usage rows, counting an in-flight task at its reservation."""
+    cost = 0.0
+    tokens = 0
+    for usage, state in rows:
+        if usage is None and state in IN_FLIGHT_STATES:
+            tokens += policy.max_total_tokens
+            cost += policy.max_cost_usd
+        else:
+            cost += float((usage or {}).get("total_cost_usd") or 0)
+            tokens += int((usage or {}).get("total_tokens") or 0)
+    return cost, tokens
+
+
 def _enforce_daily_caps(session, actor, policy):
     """Refuse a start when the user's agent tasks in the last 24 hours reach a daily cap.
 
     Usage is summed per user over a rolling 24 hours. A queued or running task has no usage
-    yet, so it counts the per-task caps as a reservation. The cost cap applies only when both
-    platform prices are set. A refused start creates no task row and no job. Callers hold the
-    per-user advisory lock taken at the top of start_task.
+    yet, so it counts the per-task caps as a reservation. The cost cap always applies: usage
+    is priced even when the operator left the price variables unset (see platform_priced). A
+    refused start creates no task row and no job. Callers hold the per-user advisory lock
+    taken at the top of start_task.
     """
     settings = PlatformSettings()
     rows = session.execute(
@@ -278,19 +293,8 @@ def _enforce_daily_caps(session, actor, policy):
     ).all()
     if not rows:
         return
-    cost = 0.0
-    tokens = 0
-    for usage, _, state in rows:
-        if usage is None and state in IN_FLIGHT_STATES:
-            tokens += policy.max_total_tokens
-            cost += policy.max_cost_usd
-        else:
-            cost += float((usage or {}).get("total_cost_usd") or 0)
-            tokens += int((usage or {}).get("total_tokens") or 0)
-    priced = (
-        settings.llm_price_in_per_mtok is not None and settings.llm_price_out_per_mtok is not None
-    )
-    if tokens < settings.agent_daily_tokens and not (priced and cost >= settings.agent_daily_usd):
+    cost, tokens = _spend([(usage, state) for usage, _, state in rows], policy)
+    if tokens < settings.agent_daily_tokens and cost < settings.agent_daily_usd:
         return
     # The oldest counted task leaving the window is the earliest a start can succeed. The start
     # is still refused then if the usage left in the window reaches the cap.
@@ -300,6 +304,57 @@ def _enforce_daily_caps(session, actor, policy):
         "Daily assistance limit reached",
         details={"retry_after_seconds": min(max(retry, 1), DAY_SECONDS)},
     )
+
+
+def _month_window_start(now):
+    return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+
+def _next_month_start(now):
+    start = _month_window_start(now)
+    if start.month == 12:
+        return start.replace(year=start.year + 1, month=1)
+    return start.replace(month=start.month + 1)
+
+
+def _enforce_global_caps(session, policy):
+    """Refuse a start when every tenant's spend reaches a product-wide ceiling.
+
+    Two windows, both summed over all tenants so one account cannot spend the budget the
+    ceilings protect: a rolling 24 hours and the current UTC calendar month. The per-user caps
+    run first and stay in force. A queued or running task counts its per-task caps as a
+    reservation, the same rule as the per-user caps. Callers hold the global advisory lock
+    taken in start_task, so concurrent starts cannot all pass a check that only one of them
+    should. A refused start creates no task row and no job.
+    """
+    settings = PlatformSettings()
+    now = utcnow()
+    month_start = _month_window_start(now)
+    daily_cutoff = now - timedelta(seconds=DAY_SECONDS)
+    rows = session.execute(
+        select(AgentTask.usage, AgentTask.created_at, Job.state)
+        .outerjoin(Job, Job.id == AgentTask.job_id)
+        .where(AgentTask.created_at >= month_start)
+    ).all()
+    # One query, two windows: the month covers the day, so the daily window is a filter here.
+    daily, _ = _spend(
+        [(usage, state) for usage, created_at, state in rows if created_at >= daily_cutoff],
+        policy,
+    )
+    if daily >= settings.agent_global_daily_usd:
+        raise PlatformError(
+            "rate_limited",
+            "Service assistance limit reached",
+            details={"scope": "global_daily", "retry_after_seconds": DAY_SECONDS},
+        )
+    monthly, _ = _spend([(usage, state) for usage, _, state in rows], policy)
+    if monthly >= settings.agent_global_monthly_usd:
+        retry = int((_next_month_start(now) - now).total_seconds())
+        raise PlatformError(
+            "rate_limited",
+            "Service assistance limit reached",
+            details={"scope": "global_monthly", "retry_after_seconds": max(retry, 1)},
+        )
 
 
 def view(session, actor, row):
@@ -378,6 +433,14 @@ def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
     if count >= gateway.policy.daily_tasks:
         raise PlatformError("rate_limited", "Daily assistance limit reached")
     _enforce_daily_caps(session, actor, gateway.policy)
+    # The global ceilings are checked under their own lock, taken after the per-user lock so
+    # concurrent starts share one lock order. It is global, not per user, because the daily and
+    # monthly spend it protects is summed over every tenant.
+    session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:scope, 0))"),
+        {"scope": "agent:global-spend"},
+    )
+    _enforce_global_caps(session, gateway.policy)
 
     conversation_id = inputs.get("conversation_id")
     if conversation_id:

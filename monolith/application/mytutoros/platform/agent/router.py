@@ -24,6 +24,20 @@ proposals_router = APIRouter(tags=["agent"])
 TASKS_PER_HOUR = 30
 HOUR_SECONDS = 3600
 
+
+def agent_surface_enabled(request: Request):
+    """Close the whole agent surface while PLATFORM_AGENT_ENABLED is false.
+
+    The launch kill switch. Every agent route except `status` depends on this, so a route added
+    later is refused as soon as its decorator carries the dependency, and a disabled agent
+    cannot read, start or mutate anything. `status` stays readable so the UI can say why the
+    feature is unavailable. Fails closed when the app has no gateway: a missing gateway is not
+    permission.
+    """
+    gateway = getattr(request.app.state, "agent_gateway", None) or SDKGateway()
+    gateway.policy.require_available()
+
+
 _WITHOUT_AI = "Reading, practice and planning work without it."
 STATUS_MESSAGES = {
     None: "AI assistance is available.",
@@ -59,7 +73,7 @@ def status(request: Request, actor=Depends(require_verified_actor)):
     }
 
 
-@router.post("/agent/tasks", status_code=202)
+@router.post("/agent/tasks", status_code=202, dependencies=[Depends(agent_surface_enabled)])
 def start(
     body: StartTask,
     request: Request,
@@ -89,12 +103,12 @@ def start(
     )
 
 
-@router.get("/agent/tasks/{task_id}")
+@router.get("/agent/tasks/{task_id}", dependencies=[Depends(agent_surface_enabled)])
 def get(task_id: UUID, session=Depends(get_session), actor=Depends(require_actor)):
     return tasks.get_task(session, actor, task_id)
 
 
-@router.get("/agent/tasks/{task_id}/events")
+@router.get("/agent/tasks/{task_id}/events", dependencies=[Depends(agent_surface_enabled)])
 def events(
     task_id: UUID,
     after_seq: int = 0,
@@ -105,12 +119,14 @@ def events(
     return list_events(session, actor, task_id, after_seq, limit)
 
 
-@router.post("/agent/tasks/{task_id}/cancel")
+@router.post("/agent/tasks/{task_id}/cancel", dependencies=[Depends(agent_surface_enabled)])
 def cancel(task_id: UUID, session=Depends(get_session), actor=Depends(require_actor)):
     return tasks.cancel_task(session, actor, task_id)
 
 
-@proposals_router.get("/courses/{course_id}/proposals")
+@proposals_router.get(
+    "/courses/{course_id}/proposals", dependencies=[Depends(agent_surface_enabled)]
+)
 def list_course_proposals(
     course_id: UUID,
     status: str = Query("pending"),
@@ -120,7 +136,9 @@ def list_course_proposals(
     return proposal_service.list_proposals(session, actor, course_id, status)
 
 
-@proposals_router.post("/proposals/{proposal_id}/accept")
+@proposals_router.post(
+    "/proposals/{proposal_id}/accept", dependencies=[Depends(agent_surface_enabled)]
+)
 def accept_proposal(
     proposal_id: UUID,
     response: Response,
@@ -142,7 +160,9 @@ def accept_proposal(
     return result
 
 
-@proposals_router.post("/proposals/{proposal_id}/discard")
+@proposals_router.post(
+    "/proposals/{proposal_id}/discard", dependencies=[Depends(agent_surface_enabled)]
+)
 def discard_proposal(
     proposal_id: UUID,
     session=Depends(get_session),
@@ -151,7 +171,7 @@ def discard_proposal(
     return proposal_service.discard_proposal(session, actor, proposal_id)
 
 
-@proposals_router.get("/agent/home/conversations")
+@proposals_router.get("/agent/home/conversations", dependencies=[Depends(agent_surface_enabled)])
 def home_conversations(
     limit: int = Query(20, ge=1, le=50),
     session=Depends(get_session),
@@ -160,7 +180,10 @@ def home_conversations(
     return list_home_conversations(session, actor, limit)
 
 
-@proposals_router.get("/agent/lesson-threads/{enrollment_id}/{lesson_id}")
+@proposals_router.get(
+    "/agent/lesson-threads/{enrollment_id}/{lesson_id}",
+    dependencies=[Depends(agent_surface_enabled)],
+)
 def lesson_thread_turns(
     enrollment_id: UUID,
     lesson_id: UUID,
@@ -170,7 +193,9 @@ def lesson_thread_turns(
     return lesson_thread(session, actor, enrollment_id, lesson_id)
 
 
-@proposals_router.get("/agent/conversations/{conversation_id}")
+@proposals_router.get(
+    "/agent/conversations/{conversation_id}", dependencies=[Depends(agent_surface_enabled)]
+)
 def conversation(
     conversation_id: UUID,
     session=Depends(get_session),

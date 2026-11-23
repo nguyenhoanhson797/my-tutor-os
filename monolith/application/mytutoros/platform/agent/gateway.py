@@ -11,7 +11,11 @@ from pathlib import Path
 import threading
 import time
 
-from mytutoros.platform.config import PlatformSettings
+from mytutoros.platform.config import (
+    DEFAULT_LLM_PRICE_IN_PER_MTOK,
+    DEFAULT_LLM_PRICE_OUT_PER_MTOK,
+    PlatformSettings,
+)
 from mytutoros.platform.errors import PlatformError
 
 from .adapters import StorageAdapter
@@ -142,17 +146,29 @@ class _ModelCallBoundary:
 
 
 def platform_priced(usage):
-    """Replace the cost with the platform price, when both prices are set (USD per million tokens)."""
-    settings = PlatformSettings()
-    if (
-        usage is None
-        or settings.llm_price_in_per_mtok is None
-        or settings.llm_price_out_per_mtok is None
-    ):
+    """Price usage at the platform price, falling back to DEFAULT_LLM_PRICE_* per missing price.
+
+    Only absent usage is returned untouched. Whenever tokens were spent the cost is set, so a
+    deployment that forgets a price variable cannot silently switch the USD caps off: it is
+    charged at the fallback price instead.
+    """
+    if usage is None:
         return usage
+    settings = PlatformSettings()
+    price_in = settings.llm_price_in_per_mtok
+    price_out = settings.llm_price_out_per_mtok
+    if price_in is None or price_out is None:
+        logger.warning(
+            "Platform LLM price variables are unset; the USD caps use the fallback price in=%s out=%s",
+            DEFAULT_LLM_PRICE_IN_PER_MTOK,
+            DEFAULT_LLM_PRICE_OUT_PER_MTOK,
+        )
+    if price_in is None:
+        price_in = DEFAULT_LLM_PRICE_IN_PER_MTOK
+    if price_out is None:
+        price_out = DEFAULT_LLM_PRICE_OUT_PER_MTOK
     cost = (
-        usage.get("prompt_tokens", 0) * settings.llm_price_in_per_mtok
-        + usage.get("completion_tokens", 0) * settings.llm_price_out_per_mtok
+        usage.get("prompt_tokens", 0) * price_in + usage.get("completion_tokens", 0) * price_out
     ) / 1_000_000
     return {**usage, "total_cost_usd": cost}
 
