@@ -46,11 +46,13 @@ Returns the resolved configuration for the caller. Never a key.
 
 ```json
 {
+  "configured": true,
   "provider": "openai",
   "model": "gpt-4o-mini",
   "base_url": null,
   "key_source": "workspace",
   "key_last4": "b3f9",
+  "key_updated_at": "2026-11-23T10:00:00Z",
   "prices": {"in_per_mtok": 0.15, "out_per_mtok": 0.60, "source": "table"},
   "limits": {
     "global": {"daily_usd": 15.0, "monthly_usd": 200.0, "source": "env"},
@@ -62,10 +64,25 @@ Returns the resolved configuration for the caller. Never a key.
 }
 ```
 
-`prices.source` is `"table"` for a configured entry, `"fallback"` when the documented fallback is
-in use (the response must then carry a warning in `messages`). `agent_enabled` mirrors
-`PLATFORM_AGENT_ENABLED`; while it is false every write below returns `503 provider_unavailable`
-with `details.reason = "disabled"` **except** key delete, which always works.
+`agent_enabled` mirrors `PLATFORM_AGENT_ENABLED`. While it is false every write below returns
+`503 provider_unavailable` with `details.reason = "disabled"` **except** key delete and the
+explicit `test`, so the screen and key storage work while the agent is off (review gate G1).
+
+### Base URL (applies to `PUT /settings` and every stored URL)
+`https://` only; no userinfo, query or fragment (existing `_require_https`); and the host must
+not resolve to loopback, private (`10/8`, `172.16/12`, `192.168/16`), link-local (`169.254/16`),
+CGNAT (`100.64/10`) or their IPv6 equivalents. Resolution happens on save and again before a
+provider client is built, so a DNS rebind cannot pass (review gate P2). The deploy keeps an
+egress rule denying `169.254.0.0/16` from the app container (P4), so a regression here is not
+sufficient to reach the metadata endpoint.
+
+`configured` is false when no key resolves; `key_last4` is then `null`, and no other key-derived
+field is ever returned (review gate A2).
+
+`prices.source` is `"table"` for a configured entry. An unknown model under a USD cap **fails
+closed**: the turn is refused with `provider_unavailable`, `details.reason = "unknown_price"`
+(review gate R5) and the screen shows that reason on the field. Outside a USD cap the token cap
+alone applies.
 
 ### `PUT /api/v1/agent/settings`
 Admin only. Body: `provider`, `model`, optional `base_url`, optional `limits` (`tenant`
@@ -81,8 +98,13 @@ Save or rotate the caller's key (a workspace admin's call affects the workspace 
 ```
 
 - `scope` is `"user"` (default) or `"workspace"` (admin only).
-- Encrypted with AES-256-GCM before insert; the data key comes from the server secret
-  (`PLATFORM_AGENT_KEY_ENCRYPTION_KEY`, base64 32 bytes), never from git.
+- Encrypted with AES-256-GCM before insert; the key comes from the server secret
+  (`PLATFORM_AGENT_KEY_ENCRYPTION_KEY`, base64 32 bytes), never from git and never from the
+  database. Startup refuses when it is absent, so there is no plaintext mode.
+- AAD binds the ciphertext to `tenant_id | scope_id | provider`, so a ciphertext copied between
+  rows fails to decrypt (review gate S4).
+- Nonce is 12 random bytes per write; ciphertext is stored with a version prefix
+  (`v1.` + base64(nonce || ciphertext)) so the format can rotate (S1, S2).
 - The response is metadata only: `{"provider","scope","last4","updated_at"}`.
 - An empty `api_key` is `422`; the same key re-saved is idempotent (no audit row).
 
@@ -93,7 +115,9 @@ Audit entry `key_deleted`.
 ### `POST /api/v1/agent/settings/test`
 One cheap call with the resolved credential: `{"ok": true, "latency_ms": 320}` or
 `{"ok": false, "code": "provider_unavailable", "reason": "invalid_key"|"model_not_found"|"timeout"}`.
-Never echoes provider error bodies (they can contain the key). Rate limited per user.
+Never echoes provider error bodies (they can contain the key). Rate limited per user **and** per
+tenant, bounded timeout, one request, no retries (review gate P5). It is the only path that makes
+a provider call while the agent is off (G1), and nothing builds a provider client at startup (G2).
 
 ### `GET /api/v1/agent/usage`
 `{"today": {"usd": 0.21, "tokens": 18400}, "month": {...}, "caps": {...}, "by_billing": {"platform": 0.18, "byok": 0.03}}`.
@@ -103,12 +127,22 @@ Never echoes provider error bodies (they can contain the key). Rate limited per 
 New table `platform_agent_model_settings` (`tenant_id`, `user_id` nullable, `scope`,
 `provider`, `model`, `base_url`, `key_ciphertext`, `key_last4`, `key_updated_at`, `updated_by`,
 timestamps) and `platform_agent_model_prices` (`provider`, `model`, `in_per_mtok`,
-`out_per_mtok`, `updated_by`, timestamps). One migration, no data backfill. Unique keys:
-`(tenant_id, user_id, scope)`, `(provider, model)`.
+`out_per_mtok`, `updated_by`, timestamps). One forward migration, nullable at first, no key
+material in defaults (M1); downgrade drops both tables and is documented as destructive (M2).
+Unique keys: `(tenant_id, user_id, scope)` and `(provider, model)`, so a race cannot leave two
+active keys for one scope (M3).
 
-Audit rows go to the existing audit/event trail with `action` = `settings_saved`,
-`key_saved`, `key_rotated`, `key_deleted`, `limits_changed`; the payload records scope, provider,
-`last4` and changed field names — never a value.
+Key rotation (S6): the KEK is a single 32-byte secret; the v1 format has no per-row data key, so
+rotating the KEK means re-encrypting every row with a small script that decrypts with the old
+key and writes with the new one. The plan is recorded in the runbook before the first real key
+is stored; until then the KEK is treated as permanent.
+
+Backups carry ciphertext only. Restoring on a new host requires the KEK from the secret store;
+without it every stored key is unreadable and the agent reports `not_configured` (S5).
+
+Audit rows carry `action` (`settings_saved`, `key_saved`, `key_rotated`, `key_deleted`,
+`limits_changed`), actor, scope, provider, model and changed field names — **never the key and
+never `last4`** (L5).
 
 ## 5. Open questions for the owner
 
@@ -116,3 +150,12 @@ Audit rows go to the existing audit/event trail with `action` = `settings_saved`
 2. Does a workspace admin's key override a user's own key, or stay below it?
 3. Is `allow_platform_key` per workspace (as written) or a single platform-wide switch?
 4. Retention: keep an audit row forever, or 12 months?
+
+## 6. One conflict to settle before implementation
+
+The QA gate says (C2) "the USD cap applies only with both price keys; without them the token cap
+still holds". PR #16 changes that on purpose, following the CTO brief: usage is priced at a
+documented fallback when a price is missing, so the USD cap always binds. Both cannot be true.
+Either #16 stands and C2 is read as "the token cap still holds" (it does), or #16 is reverted and
+R5 — unknown price fails closed under a USD cap — becomes the only price guard. Decided by the
+CTO with QA before any price table ships.
