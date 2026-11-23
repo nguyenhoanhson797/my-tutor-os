@@ -19,6 +19,11 @@ export type AgentKeySource = "user" | "workspace" | "platform" | "none" | null;
 export type AgentPermissions = {
   can_edit_settings: boolean;
   can_write_workspace_key: boolean;
+  /**
+   * Platform-admin only. `PUT /agent/settings` is tenant-scoped, so a global
+   * ceiling edit needs its own platform route; the screen shows it read-only.
+   */
+  can_edit_global?: boolean;
 };
 
 export type AgentProviderOption = {
