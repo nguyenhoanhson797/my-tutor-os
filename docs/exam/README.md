@@ -73,7 +73,7 @@ python -m pytest tests/platform/agent -q                 # unit-level, no databa
 python -m pytest tests/platform/agent -q -k "not http"   # same, named explicitly
 ```
 
-The offline run on this tree: **310 passed, 178 skipped in 27.4s**. The skips are the database
+The offline run on this tree: **312 passed, 178 skipped in 36.9s**. The skips are the database
 cases; a skip is not a pass.
 
 The database-backed suites (`test_limits.py`, `test_settings_http.py`,

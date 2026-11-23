@@ -103,6 +103,39 @@ def test_the_teach_guideline_tells_the_model_to_search():
     assert "lesson.search" not in modes.prompt_for(modes.CHAT, "base")
 
 
+def test_the_search_cannot_be_pointed_at_another_lesson(monkeypatch):
+    # The schema offers no lesson_id, but a text-protocol call can put one in the arguments.
+    # It is ignored: the tool searches only the lesson of this turn, even when the outline in the
+    # same context carries another lesson's blocks.
+    other = {
+        "id": "lesson-2",
+        "title": "Respiration",
+        "blocks": [
+            {
+                "id": "other-1",
+                "type": "prose",
+                "text": "Respiration releases energy and carbon dioxide.",
+            }
+        ],
+    }
+    context = {
+        "lesson": LESSON,
+        "course": {"id": "c1", "modules": [{"id": "m1", "lessons": [LESSON, other]}]},
+    }
+    tool = LessonSearchTool(context)
+    result = asyncio.run(tool.execute(query="carbon dioxide", lesson_id="lesson-2", course_id="c1"))
+    assert "other-1" not in result.content
+    assert "Respiration releases energy" not in result.content
+    assert "No block in this lesson" in result.content
+
+
+def test_a_lesson_without_blocks_is_refused_rather_than_searched():
+    tool = LessonSearchTool({"lesson": {"id": "empty", "blocks": []}})
+    result = asyncio.run(tool.execute(query="anything"))
+    assert result.success is False
+    assert "No lesson is available" in result.content
+
+
 @pytest.mark.parametrize("mode", [modes.CHAT, modes.BUILD, modes.TEACH])
 def test_the_mode_prompt_still_fits_its_budget(mode):
     assert len(modes.prompt_for(mode, "base")) - len("base") <= modes.MODE_PROMPT_LIMIT_CHARS

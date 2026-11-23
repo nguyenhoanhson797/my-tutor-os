@@ -243,8 +243,11 @@ class LessonSearchTool(_ContextTool):
         query = str(kwargs.get("query") or "").strip()
         if not query:
             return ToolResult(content="query is required.", success=False)
-        lesson = _find_lesson(self.context, kwargs.get("lesson_id"))
-        if lesson is None:
+        # Only the lesson of this turn. A model-supplied lesson_id is ignored on purpose: the
+        # schema does not offer one, and a text-protocol call can still put it in the arguments,
+        # so the tool must not let it point at another lesson that happens to be in the outline.
+        lesson = self.context.get("lesson")
+        if not isinstance(lesson, dict) or not lesson.get("blocks"):
             return ToolResult(
                 content="No lesson is available to search in this turn.", success=False
             )
