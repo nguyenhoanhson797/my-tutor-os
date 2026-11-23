@@ -325,6 +325,16 @@ def test_global_limits_need_a_platform_admin():
     assert session.added == []
 
 
+def test_global_limits_reject_zero_until_the_rows_are_enforced():
+    # "0 = no ceiling" exists only in the contract today; the config refuses it and enforcement
+    # does not read the table, so accepting it would document a state with no effect.
+    session = FakeSession(scalar_rows=[None])
+    with pytest.raises(PlatformError) as refused:
+        settings_service.save_global_limits(session, operator(), {"daily_usd": 0}, environ=ENV)
+    assert refused.value.code == "validation_error"
+    assert refused.value.details["fields"]["limits.global.daily_usd"] == "must_be_positive"
+
+
 def test_the_audit_vocabulary_refuses_an_invented_field_name():
     session = FakeSession(scalars_rows=[])
     with pytest.raises(ValueError, match="outside the vocabulary"):

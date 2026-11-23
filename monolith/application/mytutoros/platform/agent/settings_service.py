@@ -428,10 +428,14 @@ def save_global_limits(session, actor, body, *, settings=None, environ=None) -> 
         value = body[name]
         if value is not None:
             value = float(value)
-            if value < 0:
+            if value <= 0:
+                # Zero is not "no ceiling" yet: saved caps are not consumed by enforcement, and
+                # the config itself refuses a zero ceiling. Accepting it would document a state
+                # that has no effect. Positive values only until the resolver reads this table.
                 raise PlatformError(
                     "validation_error",
-                    details={"fields": {f"limits.global.{name}": "negative"}},
+                    "Global ceilings must be greater than zero",
+                    details={"fields": {f"limits.global.{name}": "must_be_positive"}},
                 )
         if _number(getattr(row, name)) != value:
             setattr(row, name, value)
