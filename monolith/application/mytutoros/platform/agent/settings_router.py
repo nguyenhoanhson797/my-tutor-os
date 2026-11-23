@@ -39,11 +39,15 @@ class SettingsInput(BaseModel):
 
 class GlobalLimitsInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # Greater than zero: 0 is not "no ceiling". The config refuses a zero ceiling and no turn
-    # path reads the saved rows yet, so 0 would be a value with no effect. null restores the
-    # environment default.
-    daily_usd: float | None = Field(default=None, gt=0)
-    monthly_usd: float | None = Field(default=None, gt=0)
+    # No gt constraint here on purpose: a constraint at this layer returns a bare Pydantic 422
+    # with no field details. The service refuses a non-positive value with
+    # details.fields = {"limits.global.daily_usd": "must_be_positive"}, which a client can show.
+    daily_usd: float | None = Field(
+        default=None, description="USD. Must be greater than zero; null restores the env default."
+    )
+    monthly_usd: float | None = Field(
+        default=None, description="USD. Must be greater than zero; null restores the env default."
+    )
     allow_platform_key: bool | None = None
 
 

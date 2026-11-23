@@ -41,12 +41,15 @@ CHANGED_FIELDS = frozenset(
         "api_key",
         "limits.tenant.daily_usd",
         "limits.tenant.monthly_usd",
+        "limits.tenant.daily_tokens",
         "limits.global.daily_usd",
         "limits.global.monthly_usd",
         "allow_platform_key",
     }
 )
-TENANT_LIMIT_FIELDS = frozenset({"limits.tenant.daily_usd", "limits.tenant.monthly_usd"})
+TENANT_LIMIT_FIELDS = frozenset(
+    {"limits.tenant.daily_usd", "limits.tenant.monthly_usd", "limits.tenant.daily_tokens"}
+)
 
 
 @dataclass(frozen=True)
@@ -409,7 +412,10 @@ def save_global_limits(session, actor, body, *, settings=None, environ=None) -> 
     """Platform-wide ceilings and the platform-key flag. Platform admin only.
 
     ``body``: optional ``daily_usd``, ``monthly_usd``, ``allow_platform_key``. ``None`` means
-    "inherit the environment default", zero is a valid value and means "no dollar ceiling".
+    "inherit the environment default"; values must be greater than zero. Zero is not a "no
+    dollar ceiling" value: the config refuses a zero ceiling and no turn path reads these rows
+    yet, so it is refused with ``must_be_positive`` instead of being stored as a cap with no
+    effect.
     """
     actor = _actor(actor)
     require_global_admin(actor)

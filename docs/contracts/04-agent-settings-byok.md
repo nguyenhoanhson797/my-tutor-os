@@ -136,9 +136,10 @@ Platform admin only. Body: optional `daily_usd`, `monthly_usd`, `allow_platform_
 fields are left unchanged and `null` restores the environment default. Values must be **greater
 than zero**: `0` is not a supported "no ceiling" yet, because the config refuses a zero ceiling
 and no turn path consumes the saved rows, so accepting it would document a state with no effect.
-A non-positive value is `422 validation_error`: the request schema declares `gt=0`, so it is
-rejected before the service runs, and the service repeats the check with
-`details.fields = {"limits.global.daily_usd": "must_be_positive"}`. Returns the new `GET` body.
+A non-positive value is `422 validation_error` with
+`details.fields = {"limits.global.daily_usd": "must_be_positive"}` (same for `monthly_usd`). The
+request schema deliberately carries no numeric constraint: a Pydantic `gt` failure returns a bare
+`422` with no field details, and the screen needs the field key. Returns the new `GET` body.
 `403 forbidden` for anyone without the platform operator flag. An audit row `limits_saved` is
 written at `scope = "global"`.
 
