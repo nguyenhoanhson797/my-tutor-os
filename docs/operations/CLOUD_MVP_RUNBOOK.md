@@ -8,7 +8,7 @@ Placeholders in this document (`tutor.example.com`, `<repo-url>`, `<tag>`) stand
 
 ## 1. Architecture in one paragraph
 
-Caddy is the only service with host ports (80 and 443). It sends `/api/v1/*` to the product API and everything else to the Next.js web app. Upstream DeepTutor paths and WebSocket paths are refused at Caddy. The API and the worker are one image: the API runs uvicorn with one worker process, and the worker runs `python -m deeptutor.app.platform_agent`. PostgreSQL, Redis, MinIO, and ClamAV have no host ports. Redis, PostgreSQL, and MinIO sit on an internal-only network with no route out. The deletion ledger and the staged-object registry live on their own volumes and are not part of backups.
+Caddy is the only service with host ports (80 and 443). It sends `/api/v1/*` to the product API and everything else to the Next.js web app. Upstream DeepTutor paths and WebSocket paths are refused at Caddy. The API and the worker are one image: the API runs uvicorn with one worker process, and the worker runs `python -m mytutoros.app.platform_agent`. PostgreSQL, Redis, MinIO, and ClamAV have no host ports. Redis, PostgreSQL, and MinIO sit on an internal-only network with no route out. The deletion ledger and the staged-object registry live on their own volumes and are not part of backups.
 
 Caddy has a fixed address, `172.28.10.2`, on the `edge` network (subnet `172.28.10.0/24`). Docker hands out dynamic addresses only from `172.28.10.128/25`, so the fixed address is never given to another container. The API sets `PLATFORM_TRUSTED_PROXY=172.28.10.2` and reads `X-Forwarded-For` only from that one address. Rate limits then count the real client. Do not change the value to a range. If Caddy's address changes, change both the Caddy `ipv4_address` and `PLATFORM_TRUSTED_PROXY` in `monolith/deploy/compose.prod.yaml`, and redeploy.
 
@@ -124,7 +124,7 @@ Deploy only from a tagged release. Deploy refuses to run on a dirty working tree
 ## 4. Logs, health, and disk
 
 ```bash
-cd /opt/my-tutor-os/deploy
+cd /opt/my-tutor-os/monolith/deploy
 docker compose -f compose.prod.yaml ps
 docker compose -f compose.prod.yaml logs --tail 200 api worker
 curl -fsS https://tutor.example.com/api/v1/health
@@ -141,7 +141,7 @@ Disk usage: the disk alert from the design is not yet in place. Until an owner-c
 ### 5.1 Create the env file
 
 ```bash
-cd /opt/my-tutor-os/deploy
+cd /opt/my-tutor-os/monolith/deploy
 cp .env.example .env
 chmod 600 .env
 ./scripts/generate-secrets.sh
@@ -192,7 +192,7 @@ Register that exact URI as an Authorized redirect URI in the Google Cloud consol
 From the server, with the tag checked out and `monolith/deploy/.env` complete:
 
 ```bash
-cd /opt/my-tutor-os/deploy
+cd /opt/my-tutor-os/monolith/deploy
 ./scripts/deploy.sh <tag>
 ```
 
@@ -239,7 +239,7 @@ Downtime during a deploy: the API and web are stopped while migrations run, whic
 Deploy the previous tag with the same script:
 
 ```bash
-cd /opt/my-tutor-os/deploy
+cd /opt/my-tutor-os/monolith/deploy
 ./scripts/deploy.sh <previous-tag>
 ```
 
@@ -300,11 +300,13 @@ Create `/etc/systemd/system/tutor-backup.service`:
 ```
 [Unit]
 Description=My Tutor OS encrypted backup
+Wants=docker.service
+After=docker.service network-online.target
 
 [Service]
 Type=oneshot
 User=deploy
-WorkingDirectory=/opt/my-tutor-os/deploy
+WorkingDirectory=/opt/my-tutor-os/monolith/deploy
 ExecStart=/opt/my-tutor-os/monolith/deploy/scripts/backup.sh
 ```
 
@@ -350,7 +352,7 @@ A restore must be rehearsed on a second machine before the MVP opens to testers.
 Choose an account that existed when the backup was taken and was deleted afterwards. Record its UUID. The login check (criterion 6) also needs two accounts that exist in the backup, with known passwords: the deleted account, and a keeper account that was not deleted. Give both to the script through environment variables. Do not put passwords on the command line.
 
 ```bash
-cd /opt/my-tutor-os/deploy
+cd /opt/my-tutor-os/monolith/deploy
 RESTORE_AGE_IDENTITY=/secure/path/backup-identity.txt \
 RESTORE_DELETED_EMAIL=<deleted-email> RESTORE_DELETED_PASSWORD=<deleted-password> \
 RESTORE_KEEPER_EMAIL=<keeper-email> RESTORE_KEEPER_PASSWORD=<keeper-password> \
@@ -379,18 +381,18 @@ Record the date, the backup set name, the account UUID, and the exit code in the
 
 These gaps block go-live or limit operations. They are tracked, not hidden.
 
-- Web image: built from the current web source with `DEEPTUTOR_PRODUCT_ONLY=true`. The type check passes (63 of 63 pages). Verified routes: `/` goes to `/learn` (307, then 200), `/login` goes to `/signin`, and `/register` goes to `/signup`. Non-product pages return 404. Re-verify after every web change.
-- Product-only switch: `DEEPTUTOR_PRODUCT_ONLY` must stay `true` on the production web container (`compose.prod.yaml` sets it). If it is unset, `/settings` renders, and its saves (for example `PUT /api/settings/ui`) fail with 404 at Caddy, because Caddy refuses every `/api/*` path except `/api/v1/*`. Do not remove the variable. Verified in the T7.4 audit: no product page calls an upstream `/api/*` path.
+- Web image: built from the current web source with `MYTUTOROS_PRODUCT_ONLY=true`. The type check passes (63 of 63 pages). Verified routes: `/` goes to `/learn` (307, then 200), `/login` goes to `/signin`, and `/register` goes to `/signup`. Non-product pages return 404. Re-verify after every web change.
+- Product-only switch: `MYTUTOROS_PRODUCT_ONLY` must stay `true` on the production web container (build arg and runtime, both set in `compose.prod.yaml`). The web app reads no other name; the older `DEEPTUTOR_PRODUCT_ONLY` variable is not read by `web/next.config.js`. If it is unset, `/settings` renders, and its saves (for example `PUT /api/settings/ui`) fail with 404 at Caddy, because Caddy refuses every `/api/*` path except `/api/v1/*`. Do not remove the variable. Verified in the T7.4 audit: no product page calls an upstream `/api/*` path.
 - Rate limiter without Redis: the local profile starts even when `PLATFORM_REDIS_URL` is unset; the free and scale profiles refuse startup because Redis carries the shared rate limits. The identity, catalog, and sharing routes return 503 (`service_unavailable`) while Redis is missing. `POST /api/v1/agent/tasks` returned 500 before a 503 guard was added (`rate_limit_store_missing`, in `monolith/application/mytutoros/platform/agent/router.py`). The guard is in the source tree. It is not yet confirmed in a deployed app image, so check the image tag the next time the app is built. Production compose always sets `PLATFORM_REDIS_URL`.
-- AI provider variables (agent turns, not yet enabled): `PLATFORM_LLM_BASE_URL`, `PLATFORM_LLM_MODEL`, and `PLATFORM_LLM_API_KEY` are read by `monolith/application/deeptutor/platform/agent/provider.py`. The optional cost-cap pair `PLATFORM_LLM_PRICE_IN_PER_MTOK` and `PLATFORM_LLM_PRICE_OUT_PER_MTOK` is read by `monolith/application/deeptutor/platform/config.py`. Source: the server's `monolith/deploy/.env`, set from the placeholders in `monolith/deploy/.env.example`. The key is never committed. `compose.prod.yaml` passes all five to the `api` and `worker` services through the shared `app-environment` block, and not to `web`. The API and worker read these at startup even while the agent is off. A placeholder value fails closed there, so the agent stays unconfigured and startup continues. While the agent is off, `monolith/deploy/scripts/deploy.sh` skips the placeholder check for the three provider keys. It still refuses placeholders in the two price keys and in every other key. Compose sets `PLATFORM_AGENT_ENABLED: "false"`, so agent turns refuse before they use these values.
+- AI provider variables (agent turns, not yet enabled): `PLATFORM_LLM_BASE_URL`, `PLATFORM_LLM_MODEL`, and `PLATFORM_LLM_API_KEY` are read by `monolith/application/mytutoros/platform/agent/provider.py`. The optional cost-cap pair `PLATFORM_LLM_PRICE_IN_PER_MTOK` and `PLATFORM_LLM_PRICE_OUT_PER_MTOK` is read by `monolith/application/mytutoros/platform/config.py`. Source: the server's `monolith/deploy/.env`, set from the placeholders in `monolith/deploy/.env.example`. The key is never committed. `compose.prod.yaml` passes all five to the `api` and `worker` services through the shared `app-environment` block, and not to `web`. The API and worker read these at startup even while the agent is off. A placeholder value fails closed there, so the agent stays unconfigured and startup continues. While the agent is off, `monolith/deploy/scripts/deploy.sh` skips the placeholder check for the three provider keys. It still refuses placeholders in the two price keys and in every other key. Compose sets `PLATFORM_AGENT_ENABLED: "false"`, so agent turns refuse before they use these values.
 
 Deviation from the plan: the plan lists `PLATFORM_AGENT_ENABLED` as an env template entry. It is not in the template. It is hard-coded in `compose.prod.yaml`, so an operator cannot switch the agent on from `monolith/deploy/.env` alone. While it is `"true"`, `deploy.sh` refuses placeholder and empty values for the five provider keys, and refuses a missing key. Enablement gates, all required before `PLATFORM_AGENT_ENABLED` is set to `true`:
   1. All three required values are set (`PLATFORM_LLM_BASE_URL`, `PLATFORM_LLM_MODEL`, `PLATFORM_LLM_API_KEY`). Without them the agent reports `not_configured`.
   2. The base URL is HTTPS with no credentials, query, or fragment. The code refuses any other form.
-  3. Both `PLATFORM_LLM_PRICE_IN_PER_MTOK` and `PLATFORM_LLM_PRICE_OUT_PER_MTOK` are set. The daily USD cap in `monolith/application/deeptutor/platform/agent/tasks.py` (lines 242 to 245) applies only when both are set. Without them the USD cap is skipped, and only the daily token cap (`PLATFORM_AGENT_DAILY_TOKENS`) remains.
+  3. Both `PLATFORM_LLM_PRICE_IN_PER_MTOK` and `PLATFORM_LLM_PRICE_OUT_PER_MTOK` are set. The daily USD cap in `monolith/application/mytutoros/platform/agent/tasks.py` (lines 242 to 245) applies only when both are set. Without them the USD cap is skipped, and only the daily token cap (`PLATFORM_AGENT_DAILY_TOKENS`) remains.
   Keep `PLATFORM_AGENT_ENABLED` at `false` in `compose.prod.yaml` until all three gates pass, and redeploy after the change.
 - Product nav gaps (not deploy blockers): the Operator nav link points to `/operator`, which Task 6.3 builds, so it returns 404 until then. Operator work is reached through `/platform-admin`. The learner nav links `/discover`, `/learning-path`, `/planner`, `/progress`, `/companion`, and `/studio` have no route yet and return 404 until their tasks land.
-- Mail: the backend mail adapter is a loopback-only sink with no authentication or STARTTLS. Production mail will not work until the backend adds a real SMTP adapter and the names in section 2 are confirmed.
+- Mail: production mail uses the STARTTLS adapter (`SmtpIdentityMail` in `monolith/application/mytutoros/platform/identity/email.py`): port 587, authentication required, and `starttls()` with the default SSL context before any credential is sent. A server that does not offer STARTTLS fails closed with 503, and implicit TLS on port 465 is not supported. The loopback sink is selected only for `localhost`, `127.0.0.1` and `::1` (`platform/app.py`). What is still open is the end-to-end check: section 2 item 2 filled in, and one real sign-up mail arriving in a real inbox.
 - Turnstile and Google: the backend checks for these settings but the sign-up challenge and Google login paths are not yet verified end to end on this stack.
 - Route issue for the web owner: `/books` returns 301 to `/learning/books`, and that page returns 404. Web code is not changed here.
 - Backup gate: the rmdirs prune failure in section 12.2 is unexplained. The gate is closed on the evidence in section 12.2. It must be rechecked after any change to the prune step (section 11).
@@ -409,7 +411,7 @@ Each item must be done and recorded before the public URL is shared with testers
 - [ ] `PLATFORM_SIGNUP_CHALLENGE=turnstile` in the production env file.
 - [ ] The Google redirect URI in section 5.4 is registered exactly.
 - [ ] MinIO AGPL legal sign-off recorded.
-- [ ] The web image is rebuilt from a tag that type-checks, with `DEEPTUTOR_PRODUCT_ONLY=true`.
+- [ ] The web image is rebuilt from a tag that type-checks, with `MYTUTOROS_PRODUCT_ONLY=true`.
 - [ ] `deploy.sh <tag>` exits 0 on the server. Smoke output recorded.
 - [ ] Backup timer runs. One off-server backup verified with `rclone check`.
 - [ ] Backup gate (section 12.2) rechecked after the last change to the prune step: five consecutive `backup.sh` runs exit 0, each with prune started and completed.
@@ -419,7 +421,7 @@ Each item must be done and recorded before the public URL is shared with testers
 
 ## 12. Operator notes from the Windows rehearsal
 
-The scripts run under Git Bash on Windows during rehearsals. The production server runs Linux, where these issues do not occur. The three fixes below are in the current scripts, so an operator who copies an older checkout must update it first.
+The scripts run under Git Bash on Windows during rehearsals. The production server runs Linux. Container behaviour is the same on both, because Docker Desktop runs the same Linux images; what the rehearsal did not cover is host-level: absolute paths under `/opt`, POSIX file modes, systemd timers, CRLF line endings in shell scripts, and `flock`. Those are covered by `.gitattributes`, the mode check in `common.sh`, and the lock and Compose preflight in `deploy.sh`, and they are the first things to watch on the real host.
 
 ### 12.1 Smoke check and `/dev/null` on Windows
 
