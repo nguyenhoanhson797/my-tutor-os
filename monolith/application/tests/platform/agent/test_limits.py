@@ -120,22 +120,36 @@ def test_daily_cost_cap_returns_429(planner_db, monkeypatch):
     assert _task_count(session) == 1
 
 
-def test_daily_cost_cap_applies_without_prices(planner_db, monkeypatch):
-    # Regression: the cap used to be skipped unless both price variables were set, so an
-    # operator who forgot them silently turned it off and only the token cap remained.
+def test_a_usd_cap_refuses_a_start_when_no_price_is_configured(planner_db, monkeypatch):
+    # QA's rule, now the CTO decision: a fallback price can undercount a real bill, so a USD cap
+    # is not allowed to run on one. The start is refused before a task row or job exists.
     for name in PRICES:
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("PLATFORM_AGENT_DAILY_USD", "0.50")
     session, actor, enrollment, lesson = _setup_tutor(planner_db)
-    _start(session, actor, enrollment, lesson, "first")
-    session.execute(update(AgentTask).values(usage={"total_cost_usd": 0.60, "total_tokens": 1000}))
     with pytest.raises(PlatformError) as refused:
-        _start(session, actor, enrollment, lesson, "second")
-    assert refused.value.code == "rate_limited"
+        _start(session, actor, enrollment, lesson, "first")
+    assert refused.value.code == "provider_unavailable"
+    assert refused.value.details["reason"] == "unknown_price"
+    assert refused.value.details["action"] == "set_model_price"
+    assert _task_count(session) == 0
+
+
+def test_an_uncapped_deployment_may_run_on_the_flagged_fallback(planner_db, monkeypatch):
+    # No USD ceiling means the estimate cannot undercount a cap; tokens are still capped.
+    for name in PRICES:
+        monkeypatch.delenv(name, raising=False)
+    for name in ("PLATFORM_AGENT_DAILY_USD", "PLATFORM_AGENT_GLOBAL_DAILY_USD"):
+        monkeypatch.setenv(name, "0")
+    monkeypatch.setenv("PLATFORM_AGENT_GLOBAL_MONTHLY_USD", "0")
+    session, actor, enrollment, lesson = _setup_tutor(planner_db)
+    _start(session, actor, enrollment, lesson, "first")
     assert _task_count(session) == 1
 
 
 def test_daily_token_cap_returns_429(planner_db, monkeypatch):
+    for name, value in PRICES.items():
+        monkeypatch.setenv(name, value)
     monkeypatch.delenv("PLATFORM_AGENT_DAILY_TOKENS", raising=False)
     session, actor, enrollment, lesson = _setup_tutor(planner_db)
     _start(session, actor, enrollment, lesson, "first")
@@ -393,7 +407,8 @@ def test_two_concurrent_starts_for_the_last_slot_only_one_passes(
 
 
 def test_usage_is_priced_at_the_fallback_rate_when_prices_are_unset(monkeypatch):
-    # The fallback is what makes the cap above bind: an unpriced turn is never billed at zero.
+    # The fallback is an estimate for an uncapped deployment; it is flagged so no report mistakes
+    # it for a priced turn, and a capped deployment refuses instead (test above).
     from mytutoros.platform.agent.gateway import platform_priced
     from mytutoros.platform.config import (
         DEFAULT_LLM_PRICE_IN_PER_MTOK,
@@ -406,6 +421,17 @@ def test_usage_is_priced_at_the_fallback_rate_when_prices_are_unset(monkeypatch)
     expected = DEFAULT_LLM_PRICE_IN_PER_MTOK + DEFAULT_LLM_PRICE_OUT_PER_MTOK
     assert priced["total_cost_usd"] == pytest.approx(expected)
     assert priced["total_cost_usd"] > 0
+    assert priced["price_source"] == "fallback"
+
+
+def test_usage_is_priced_from_the_configured_rate(monkeypatch):
+    from mytutoros.platform.agent.gateway import platform_priced
+
+    for name, value in PRICES.items():
+        monkeypatch.setenv(name, value)
+    priced = platform_priced({"prompt_tokens": 1_000_000, "completion_tokens": 0})
+    assert priced["total_cost_usd"] == pytest.approx(2.0)
+    assert priced["price_source"] == "configured"
 
 
 def test_global_daily_ceiling_refuses_a_start(planner_db, monkeypatch):
@@ -521,14 +547,14 @@ def test_agent_disabled_closes_every_agent_route(planner_db, pg_factory, tmp_pat
                     _concrete(path),
                     headers={**ORIGIN, "X-CSRF-Token": csrf, "Idempotency-Key": f"off-{uuid4()}"},
                     # A valid body, so the refusal is judged after validation rather than by the
-                # validator: the off check deliberately sits inside the handler so auth answers
-                # first, and an empty body would 422 before it ran.
-                json={
-                    "task_type": "tutor",
-                    "inputs": {"prompt": "hello"},
-                }
-                if (method, path) == ("POST", "/api/v1/agent/tasks")
-                else ({} if method in {"POST", "PUT", "PATCH"} else None),
+                    # validator: the off check deliberately sits inside the handler so auth answers
+                    # first, and an empty body would 422 before it ran.
+                    json={
+                        "task_type": "tutor",
+                        "inputs": {"prompt": "hello"},
+                    }
+                    if (method, path) == ("POST", "/api/v1/agent/tasks")
+                    else ({} if method in {"POST", "PUT", "PATCH"} else None),
                 )
                 statuses[(method, path)] = (response.status_code, response.json().get("code"))
     assert provider_calls == []

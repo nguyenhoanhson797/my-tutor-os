@@ -400,6 +400,11 @@ def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
         )
     AgentContextAdapter().build(session, actor, task_type, inputs)
     gateway.require_available()
+    # A USD cap that cannot see a price would be a false guarantee, so refuse before the lock and
+    # before any row. Uncapped deployments may still run on the documented fallback estimate.
+    from mytutoros.platform.agent.gateway import require_price_when_capped
+
+    require_price_when_capped()
     if not idempotency_key or len(idempotency_key) > 128:
         raise PlatformError("validation_error", "Idempotency-Key is required")
     session.execute(
