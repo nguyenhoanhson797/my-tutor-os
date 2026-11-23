@@ -25,10 +25,19 @@ Each item is a placeholder in `monolith/deploy/.env` until the owner supplies th
 | 3 | Google OAuth client | `PLATFORM_GOOGLE_CLIENT_ID`, `PLATFORM_GOOGLE_CLIENT_SECRET` | Register the redirect URI in section 5.4. |
 | 4 | Cloudflare Turnstile keys | `PLATFORM_TURNSTILE_SECRET_KEY` (secret), `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (public) | Required before sign-up opens. See section 5.3. |
 | 5 | Server provider and size | Not in the file | At least 8 GB RAM and 80 GB disk. ClamAV needs about 4 GB. |
-| 6 | MinIO AGPL legal sign-off | Not in the file | MinIO runs unmodified from official source. Legal review is a go-live blocker. |
+| 6 | MinIO AGPL legal sign-off | Not in the file | MinIO runs unmodified from official source. Legal review is a go-live blocker. An S3-compatible store (B2/R2) can run in production through configuration only; see the object storage note below. |
 | 7 | Off-server backup destination | `BACKUP_RCLONE_REMOTE`, rclone config on the server | Owner chooses the provider and creates the account and credentials. |
 | 8 | SSH access holders | `authorized_keys` on the server | Only key-based access. Name the holders here before opening access. |
 | 9 | Backup encryption key pair | `BACKUP_AGE_RECIPIENT` (public key only) | The private key stays off the server, with the owner. See section 8. |
+
+Object storage: MinIO is the default object store. The API reads its
+connection through the `PLATFORM_S3_ENDPOINT_URL`, `PLATFORM_S3_BUCKET`,
+`PLATFORM_S3_REGION`, `PLATFORM_S3_ACCESS_KEY` and `PLATFORM_S3_SECRET_KEY`
+variables in `monolith/deploy/.env`. To run against an S3-compatible store
+instead of MinIO, such as Backblaze B2 or Cloudflare R2, set the endpoint and
+the matching credentials and region there (see the `free` and `scale` profile
+templates under `monolith/deploy/profiles/`); no application changes are
+needed. Local development stays on MinIO (`monolith/runtime/compose.yaml`).
 
 ## 3. Server setup (Ubuntu 24.04 LTS)
 
@@ -397,7 +406,7 @@ Deviation from the plan: the plan lists `PLATFORM_AGENT_ENABLED` as an env templ
 - Route issue for the web owner: `/books` returns 301 to `/learning/books`, and that page returns 404. Web code is not changed here.
 - Backup gate: the rmdirs prune failure in section 12.2 is unexplained. The gate is closed on the evidence in section 12.2. It must be rechecked after any change to the prune step (section 11).
 - Storage credentials: the API and worker use the MinIO root credentials. A least-privilege MinIO user is a follow-up.
-- Object storage license: MinIO AGPL review is open (section 2, item 6).
+- Object storage license: MinIO AGPL review is open (section 2, item 6). Until the review is signed off, production can run on an S3-compatible store (Backblaze B2 or Cloudflare R2) configured via `PLATFORM_S3_*` in `monolith/deploy/.env`; local development stays on MinIO (`monolith/runtime/compose.yaml`).
 - Ledger copy: the deletion ledger has no off-server copy yet (section 8.1).
 - ETag through gzip: Caddy's `encode` directive rewrites a strong ETag to a weak-looking variant with a `-gzip` suffix, for example `"1-gzip"`, on compressed responses. The web client is not affected, because it builds `If-Match` from the revision in the response body. Other API clients that send `If-Match` taken from the ETag header can get a precondition failure. Accepted for now. Do not change the Caddy setting until a fix is agreed, and recheck this item if an external API client is added.
 - Disk alert: no automated disk-usage alert yet (section 4).
@@ -411,6 +420,7 @@ Each item must be done and recorded before the public URL is shared with testers
 - [ ] `PLATFORM_SIGNUP_CHALLENGE=turnstile` in the production env file.
 - [ ] The Google redirect URI in section 5.4 is registered exactly.
 - [ ] MinIO AGPL legal sign-off recorded.
+- [ ] Object storage decision recorded: MinIO AGPL sign-off, or production runs on an S3-compatible store configured via `PLATFORM_S3_*` (section 2, item 6).
 - [ ] The web image is rebuilt from a tag that type-checks, with `MYTUTOROS_PRODUCT_ONLY=true`.
 - [ ] `deploy.sh <tag>` exits 0 on the server. Smoke output recorded.
 - [ ] Backup timer runs. One off-server backup verified with `rclone check`.
