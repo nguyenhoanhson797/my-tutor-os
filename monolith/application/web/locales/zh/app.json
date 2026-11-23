@@ -7572,8 +7572,6 @@
   "Spend caps for this workspace, counted in UTC. Saved now; turns are not capped yet.": "此工作区的消费上限，按 UTC 计算。现已保存；对话尚未受限。",
   "The test did not pass. Check the provider, model and key, then try again.": "测试未通过。请检查提供方、模型和密钥后重试。",
   "Leave a field empty to inherit the layer above; a cap of zero is not allowed. Caps are saved now; turns are not capped yet.": "字段留空以继承上一层；不允许上限为零。上限现已保存；对话尚未受限。",
-  "Daily tokens (workspace)": "每日令牌（工作区）",
-  "Counted per member, at the workspace's own limit.": "按成员计算，受工作区自身的限制。",
   "Daily spend per member": "每位成员每日消费",
   "Inherited": "继承",
   "Per-member caps are set by the platform and cannot be changed here.": "每位成员的上限由平台设置，无法在此更改。",

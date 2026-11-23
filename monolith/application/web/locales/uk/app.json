@@ -7580,8 +7580,6 @@
   "Spend caps for this workspace, counted in UTC. Saved now; turns are not capped yet.": "Обмеження витрат для цього робочого простору, що рахуються в UTC. Збережено; ходи ще не обмежуються.",
   "The test did not pass. Check the provider, model and key, then try again.": "Тест не пройшов. Перевірте постачальника, модель і ключ та повторіть спробу.",
   "Leave a field empty to inherit the layer above; a cap of zero is not allowed. Caps are saved now; turns are not capped yet.": "Залиште поле порожнім, щоб успадкувати рівень вище; обмеження нуль не дозволено. Обмеження зберігаються; ходи ще не обмежуються.",
-  "Daily tokens (workspace)": "Денні токени (робочий простір)",
-  "Counted per member, at the workspace's own limit.": "Рахуються на учасника, у межах ліміту робочого простору.",
   "Daily spend per member": "Денні витрати на учасника",
   "Inherited": "Успадковано",
   "Per-member caps are set by the platform and cannot be changed here.": "Обмеження на учасника встановлює платформа, тут їх змінити не можна.",

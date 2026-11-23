@@ -7572,8 +7572,6 @@
   "Spend caps for this workspace, counted in UTC. Saved now; turns are not capped yet.": "Giới hạn chi tiêu của không gian làm việc này, tính theo UTC. Đã lưu; các lượt chưa bị giới hạn.",
   "The test did not pass. Check the provider, model and key, then try again.": "Bài kiểm tra không đạt. Kiểm tra nhà cung cấp, mô hình và khóa rồi thử lại.",
   "Leave a field empty to inherit the layer above; a cap of zero is not allowed. Caps are saved now; turns are not capped yet.": "Để trống một trường để kế thừa lớp bên trên; không cho phép giới hạn bằng không. Giới hạn được lưu; các lượt chưa bị giới hạn.",
-  "Daily tokens (workspace)": "Token hằng ngày (không gian làm việc)",
-  "Counted per member, at the workspace's own limit.": "Tính theo từng thành viên, trong giới hạn của không gian làm việc.",
   "Daily spend per member": "Chi tiêu hằng ngày mỗi thành viên",
   "Inherited": "Kế thừa",
   "Per-member caps are set by the platform and cannot be changed here.": "Giới hạn mỗi thành viên do nền tảng đặt và không thể thay đổi tại đây.",

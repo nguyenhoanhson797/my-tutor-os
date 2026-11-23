@@ -253,8 +253,8 @@ describe("agent settings page", () => {
       model: "gpt-4.1-mini",
       base_url: null,
       limits: {
-        // The tenant layer only: the route forbids any other layer.
-        tenant: { daily_usd: 7.5, monthly_usd: null, daily_tokens: null },
+        // The tenant layer only, and only the fields the route accepts.
+        tenant: { daily_usd: 7.5, monthly_usd: null },
       },
     });
     const body = (api.saveSettings as unknown as { mock: { calls: unknown[][] } }).mock

@@ -17,7 +17,6 @@ import {
 type Draft = {
   tenant_daily_usd: string;
   tenant_monthly_usd: string;
-  tenant_daily_tokens: string;
 };
 
 function value(value: number | null | undefined): string {
@@ -28,19 +27,15 @@ function toDraft(settings: AgentSettings): Draft {
   return {
     tenant_daily_usd: value(settings.limits.tenant?.daily_usd),
     tenant_monthly_usd: value(settings.limits.tenant?.monthly_usd),
-    tenant_daily_tokens: value(settings.limits.tenant?.daily_tokens),
   };
 }
 
-function parseField(raw: string, integer: boolean): number | null | "invalid" {
+function parseField(raw: string): number | null | "invalid" {
   const trimmed = raw.trim();
   if (!trimmed) return null;
-  const normalized = integer
-    ? trimmed.replace(/[\s,_]/g, "")
-    : trimmed.replace(/\s|_/g, "").replace(",", ".");
+  const normalized = trimmed.replace(/\s|_/g, "").replace(",", ".");
   const parsed = Number(normalized);
   if (!Number.isFinite(parsed) || parsed <= 0) return "invalid";
-  if (integer && !Number.isInteger(parsed)) return "invalid";
   return parsed;
 }
 
@@ -57,10 +52,11 @@ function layerSource(layer: AgentLimitLayer | null | undefined): string | null {
 /**
  * Spend caps.
  *
- * Only the tenant layer is writable: `PUT /agent/settings` accepts `limits`
- * with a `tenant` layer and nothing else (bodies are `extra="forbid"`), so the
- * member layer and the global ceiling are shown as the effective values. Caps
- * are stored now; the turn path starts enforcing them with the spend check.
+ * Only the tenant layer is writable, and only its two USD fields: `PUT
+ * /agent/settings` accepts `limits: {tenant}` and refuses anything else
+ * (bodies are `extra="forbid"`). The member layer and the operator ceiling are
+ * shown as the effective values. Caps are stored now; the turn path starts
+ * enforcing them with the spend check (#16).
  */
 export function AgentLimitsCard({
   api,
@@ -80,15 +76,13 @@ export function AgentLimitsCard({
   const [note, setNote] = useState<string | null>(null);
 
   const parsed = {
-    tenant_daily_usd: parseField(draft.tenant_daily_usd, false),
-    tenant_monthly_usd: parseField(draft.tenant_monthly_usd, false),
-    tenant_daily_tokens: parseField(draft.tenant_daily_tokens, true),
+    tenant_daily_usd: parseField(draft.tenant_daily_usd),
+    tenant_monthly_usd: parseField(draft.tenant_monthly_usd),
   };
   const invalid = Object.values(parsed).some((entry) => entry === "invalid");
   const current = {
     tenant_daily_usd: settings.limits.tenant?.daily_usd ?? null,
     tenant_monthly_usd: settings.limits.tenant?.monthly_usd ?? null,
-    tenant_daily_tokens: settings.limits.tenant?.daily_tokens ?? null,
   };
   const dirty = (Object.keys(parsed) as (keyof Draft)[]).some((field) => {
     const next = parsed[field];
@@ -113,7 +107,6 @@ export function AgentLimitsCard({
           tenant: {
             daily_usd: parsed.tenant_daily_usd === "invalid" ? null : parsed.tenant_daily_usd,
             monthly_usd: parsed.tenant_monthly_usd === "invalid" ? null : parsed.tenant_monthly_usd,
-            daily_tokens: parsed.tenant_daily_tokens === "invalid" ? null : parsed.tenant_daily_tokens,
           },
         },
       });
@@ -189,23 +182,6 @@ export function AgentLimitsCard({
               value={draft.tenant_monthly_usd}
               onChange={(event) =>
                 setDraft((current) => ({ ...current, tenant_monthly_usd: event.target.value }))
-              }
-              placeholder={t("Inherit")}
-              readOnly={!canEdit}
-            />
-          </Field>
-          <Field
-            label={t("Daily tokens (workspace)")}
-            error={fieldError(parsed.tenant_daily_tokens)}
-            hint={t("Counted per member, at the workspace's own limit.")}
-          >
-            <input
-              id="agent-tenant-daily-tokens"
-              className={inputClass}
-              inputMode="numeric"
-              value={draft.tenant_daily_tokens}
-              onChange={(event) =>
-                setDraft((current) => ({ ...current, tenant_daily_tokens: event.target.value }))
               }
               placeholder={t("Inherit")}
               readOnly={!canEdit}
