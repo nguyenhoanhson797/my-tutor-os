@@ -35,7 +35,10 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq shellcheck
-          shellcheck --severity=error monolith/deploy/scripts/*.sh
+          shellcheck --severity=error monolith/deploy/scripts/*.sh \
+            monolith/deploy/free-tier-bootstrap/bootstrap.sh
+          # --help exits before the root check, so it runs on a runner too.
+          bash monolith/deploy/free-tier-bootstrap/bootstrap.sh --help >/dev/null
 
       - name: Compose file resolves
         run: |

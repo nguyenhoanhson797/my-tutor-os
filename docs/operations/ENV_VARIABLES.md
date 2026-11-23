@@ -1,0 +1,101 @@
+# Environment values the owner must provide
+
+Every value on this page goes into `monolith/deploy/.env` on the server, mode 600,
+never committed. The template is `monolith/deploy/.env.example`; the placeholder
+strings (`REPLACE_WITH_...`, `example.invalid`) are what `deploy.sh` refuses.
+
+This table names the source of each value, not the value. Do not paste a value
+into chat, a log, an issue or a commit. "Generated" means
+`monolith/deploy/scripts/generate-secrets.sh` writes it on the server and prints
+only the key name.
+
+Shapes below are formats, not real credentials.
+
+## Required for the first deploy
+
+| Variable | Where it comes from | Example shape | Notes |
+| --- | --- | --- | --- |
+| `PUBLIC_HOST` | the hostname you chose | `lesson.example.org`, `203.0.113.10.sslip.io` | Hostname only: no scheme, no trailing slash, no path. Must already resolve to the VM before the first deploy, because Caddy requests a certificate at startup. |
+| `CADDY_TLS` | your decision, usually nothing | empty | Leave empty for automatic Let's Encrypt. Exactly `internal` is the local rehearsal CA only; `deploy.sh` refuses anything else. An empty value is correct and expected, not a missing one. |
+| `APP_TAG` | set by `deploy.sh` from its tag argument | `v0.1.0` | Leave empty in `.env`. Compose refuses to start without the variable, and the deploy script exports the tag it is deploying. `local` is refused in production. |
+| `PLATFORM_PROFILE` | the template | `free` | `free` is the only value allowed for a public single-VM host. `scale` is for the managed topology (`compose.managed.yaml`). |
+| `POSTGRES_DB` | template default, keep it | `my_tutor_os` | Changing it after the first start needs a fresh database volume. |
+| `POSTGRES_USER` | template default, keep it | `tutor` | Same caveat as `POSTGRES_DB`. |
+| `POSTGRES_PASSWORD` | generated | 64 hex characters | `generate-secrets.sh` fills it. Never reuse it elsewhere; changing it after the first start needs the database re-initialised. |
+| `REDIS_PASSWORD` | generated | 64 hex characters | Same as `POSTGRES_PASSWORD`. The API refuses to start when Redis does not answer (`PLATFORM_PROFILE=free`). |
+| `MINIO_ROOT_USER` | generated | `tutor-<12 hex>` | Object storage admin, internal to the host. |
+| `MINIO_ROOT_PASSWORD` | generated | 64 hex characters | Same. |
+| `PLATFORM_SIGNING_KEY` | generated | 64 hex characters | Signs sessions and Google login state. Rotating it signs every user out. Generate on the server only; never copy it between environments. |
+| `PLATFORM_S3_BUCKET` | template default, or your bucket name | `tutor-private` | `deploy.sh` creates the bucket in MinIO if it is missing. Keep it private. |
+| `PLATFORM_S3_REGION` | provider console | `us-east-1` | MinIO accepts `us-east-1`. Cloudflare R2 uses `auto`; B2 and AWS use their own region. |
+| `PLATFORM_MAX_USER_ASSET_BYTES` | template default | `209715200` | Per-account storage ceiling (200 MiB). Caddy also caps each request body at 32 MB. |
+| `PLATFORM_UPLOADS_PER_MINUTE` | template default | `20` | Per-account upload rate limit. |
+| `PLATFORM_SMTP_HOST` | SMTP provider console | `smtp.brevo.com`, `smtp.resend.com` | Hostname only. Must not be loopback: `deploy.sh` refuses `localhost`, `127.0.0.1`, `::1` because the rehearsal sink would silently swallow verification mail. |
+| `PLATFORM_SMTP_PORT` | provider console | `587` | 587 with STARTTLS only. The adapter does not support implicit TLS on 465. |
+| `PLATFORM_SMTP_USERNAME` | provider console | `smtp-login-name` | Often an account id or a generated key name. |
+| `PLATFORM_SMTP_PASSWORD` | provider console | provider-generated key | Treat as a secret: it can send mail as your domain. |
+| `PLATFORM_SMTP_FROM` | a sender address you verified | `no-reply@example.org` | The domain must have SPF and DKIM from the provider, or mail lands in spam. `deploy.sh` refuses an empty value. |
+| `PLATFORM_SIGNUP_CHALLENGE` | template default, keep it | `turnstile` | `deploy.sh` refuses anything but `turnstile` for a public host. `off` is rehearsal-only. |
+| `PLATFORM_TURNSTILE_SECRET_KEY` | Cloudflare Turnstile, site settings | `0x4AAA...` | Server-side verification. Never put it in the web build. |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Cloudflare Turnstile, site settings | `0x4AAA...` | Public: it is inlined into the sign-up page at build time. Changing it needs a web rebuild, so set it before the first deploy. |
+| `PLATFORM_GOOGLE_CLIENT_ID` | Google Cloud console, OAuth client (Web application) | `1234-abc.apps.googleusercontent.com` | Requires the exact redirect URI `https://<PUBLIC_HOST>/api/v1/auth/google/callback`, no trailing slash. |
+| `PLATFORM_GOOGLE_CLIENT_SECRET` | Google Cloud console, same client | short random string | Secret. Rotating it signs out Google sessions only. |
+| `BACKUP_AGE_RECIPIENT` | `age-keygen` on a machine that is not the server | `age1...` | Public key only. The private key stays offline, never on the server. `backup.sh` refuses to run without it: every part is streamed through `age`. |
+| `BACKUP_RCLONE_REMOTE` | `rclone config` on the server as `deploy` | `b2remote:tutor-backups` | Name of a configured remote plus path. The remote's own keys live in `~deploy/.config/rclone/`, not in this file. |
+| `BACKUP_RETENTION_DAYS` | template default | `30` | How long off-server sets are kept. |
+
+## Optional: AI provider (the agent stays off for launch)
+
+`compose.prod.yaml` hard-codes `PLATFORM_AGENT_ENABLED: "false"`. Nothing below
+enables it; a reviewed compose change does. While the agent is off, the three
+provider values may stay as placeholders, and `deploy.sh` skips their placeholder
+check. The two price values are still checked, so they must not keep a
+placeholder.
+
+| Variable | Where it comes from | Example shape | Notes |
+| --- | --- | --- | --- |
+| `PLATFORM_LLM_BASE_URL` | provider console (OpenAI-compatible) | `https://api.provider.example/v1` | Must be HTTPS with no credentials, query or fragment; the API refuses anything else. |
+| `PLATFORM_LLM_MODEL` | provider model list | `provider-model-id` | Exact id the provider expects. |
+| `PLATFORM_LLM_API_KEY` | provider console | provider key | Rotate the key named in `HANDOFF.md` before enabling. Never commit it. |
+| `PLATFORM_LLM_PRICE_IN_PER_MTOK` | provider price page | `0.15` | USD per million input tokens. The daily cap applies only when both price values are set. |
+| `PLATFORM_LLM_PRICE_OUT_PER_MTOK` | provider price page | `0.60` | Same, output tokens. |
+| `PLATFORM_AGENT_DAILY_USD` | template default | `1.00` | Per-user rolling 24-hour spend cap. |
+| `PLATFORM_AGENT_DAILY_TOKENS` | template default | `400000` | Per-user rolling 24-hour token cap. |
+| `PLATFORM_AGENT_ENGINE` | template default | `tool_loop` | `langgraph` routes only the task types in `PLATFORM_AGENT_LANGGRAPH_TASKS` through the LangGraph adapter. |
+| `PLATFORM_AGENT_LANGGRAPH_TASKS` | template default | `home_chat` | Comma-separated task types for the `langgraph` engine. |
+
+## Off by default: Langfuse tracing
+
+Present in `.env.example` so the values have a home when tracing is approved.
+They are inert today: no code reads them, and `LANGFUSE_ENABLED=false` keeps that
+true after a client is wired. Turning tracing on needs the privacy and
+provider-terms review named in `docs/contracts/02-agent-api.md` (section on
+Langfuse), because prompts and user content would leave the host.
+
+| Variable | Where it comes from | Example shape | Notes |
+| --- | --- | --- | --- |
+| `LANGFUSE_ENABLED` | template default | `false` | Keep `false` for launch. |
+| `LANGFUSE_PUBLIC_KEY` | Langfuse project settings | `pk-lf-...` | Empty while disabled. Sent from the browser only if a client is wired. |
+| `LANGFUSE_SECRET_KEY` | Langfuse project settings | `sk-lf-...` | Empty while disabled. Server-side only; never in the web build. |
+| `LANGFUSE_HOST` | Langfuse project settings | `https://cloud.langfuse.com` | Self-hosted Langfuse uses its own HTTPS origin. Empty means the client default. |
+
+## Names that are not in `.env`
+
+| Variable | Where it is set | Why not in `.env` |
+| --- | --- | --- |
+| `PLATFORM_AGENT_ENABLED` | `compose.prod.yaml`, literal `"false"` | The deploy scripts read this literal to decide whether the enabled-path checks apply. A passthrough would count as "on" and change the placeholder rules. |
+| `LANGSMITH_TRACING` | `compose.prod.yaml`, `"false"` | Same reason: tracing stays off with the release, not with one operator's file. |
+| `PLATFORM_AGENT_STATE_ROOT`, `PLATFORM_DELETION_LEDGER_PATH`, `PLATFORM_STAGED_OBJECTS_PATH`, `MYTUTOROS_HOME` | `compose.prod.yaml` | Container paths. Setting them from `.env` would point the app outside its volume. |
+
+## Rules that avoid the usual failures
+
+- One `.env`, on the server, mode 600. Do not keep a copy in the repository, a
+  note, a password manager export or a chat log.
+- Generate, do not invent: `generate-secrets.sh` is idempotent and replaces only
+  its own placeholders. Re-running it never overwrites a value you set.
+- Changing `PUBLIC_HOST` after the first deploy means new certificates, a new
+  Google redirect URI and new links in already-sent mail. Decide it once.
+- Changing `NEXT_PUBLIC_TURNSTILE_SITE_KEY` needs a web rebuild: it is baked in.
+  Changing the secret key does not.
+- `deploy.sh` stops with the key names that still hold a placeholder. That error
+  is a list of this table's rows, not a bug.
