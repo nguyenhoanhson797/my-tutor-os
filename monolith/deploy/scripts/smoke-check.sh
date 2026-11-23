@@ -169,11 +169,13 @@ for path in /settings /chat /calendar /notebooks /personalization /profile /sess
 done
 
 echo "== Security headers (values from deploy/Caddyfile)"
+# Must equal the Caddyfile Content-Security-Policy character for character.
+CSP="default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self' https://accounts.google.com; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.googleusercontent.com; font-src 'self' data:; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; media-src 'self' data: blob:; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests"
 page_headers="$(headers_of "$BASE/learn")"
 expect_header "page /learn" "$page_headers" Strict-Transport-Security "max-age=31536000"
 expect_header "page /learn" "$page_headers" X-Content-Type-Options "nosniff"
 expect_header "page /learn" "$page_headers" Referrer-Policy "strict-origin-when-cross-origin"
-expect_header "page /learn" "$page_headers" Content-Security-Policy "frame-ancestors 'none'"
+expect_header "page /learn" "$page_headers" Content-Security-Policy "$CSP"
 expect_header "page /learn" "$page_headers" X-Frame-Options "DENY"
 expect_no_header "page /learn" "$page_headers" Server
 
@@ -181,12 +183,12 @@ refused_headers="$(headers_of "$BASE/api/settings")"
 expect_header "refused /api/settings" "$refused_headers" Strict-Transport-Security "max-age=31536000"
 expect_header "refused /api/settings" "$refused_headers" X-Content-Type-Options "nosniff"
 expect_header "refused /api/settings" "$refused_headers" Referrer-Policy "strict-origin-when-cross-origin"
-expect_header "refused /api/settings" "$refused_headers" Content-Security-Policy "frame-ancestors 'none'"
+expect_header "refused /api/settings" "$refused_headers" Content-Security-Policy "$CSP"
 expect_header "refused /api/settings" "$refused_headers" X-Frame-Options "DENY"
 expect_no_header "refused /api/settings" "$refused_headers" Server
 
 api_headers="$(headers_of "$BASE/api/v1/health")"
-expect_header "api /api/v1/health" "$api_headers" Content-Security-Policy "frame-ancestors 'none'"
+expect_header "api /api/v1/health" "$api_headers" Content-Security-Policy "$CSP"
 expect_header "api /api/v1/health" "$api_headers" X-Frame-Options "DENY"
 expect_no_header "api /api/v1/health" "$api_headers" Server
 

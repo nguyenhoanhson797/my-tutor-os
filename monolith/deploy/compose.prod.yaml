@@ -284,8 +284,11 @@ services:
 
   clamav:
     <<: [*restart, *security]
-    # Official patch release and immutable manifest digest (same as runtime).
-    image: clamav/clamav:1.4.3@sha256:75fb5fd95fcbe1d7e6d240c369c1572b686ee2c95949d1042b5148de8eddebb4
+    # Official patch release, immutable manifest digest. The "-debian" line is the
+    # multi-arch build (linux/amd64, linux/arm64, linux/ppc64le); the plain 1.4.x
+    # tag is amd64-only and cannot start on an ARM host (Oracle Ampere A1).
+    # Do not switch back to 1.4.3 without checking `docker manifest inspect`.
+    image: clamav/clamav:1.4-debian@sha256:cac3829563613e6eb21962bc2e6ef999492d4c20c01f17d0b5bec2f4b7ce0320
     logging: *logging
     environment:
       CLAMAV_NO_MILTERD: "true"

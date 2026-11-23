@@ -1,0 +1,17 @@
+# Normalize line endings so a Windows checkout cannot break Linux tooling.
+#
+# The production server runs these files directly on Linux. A CRLF in a shell
+# script fails with `bad interpreter: /usr/bin/env: 'bash\r'`, and a CRLF in a
+# Caddyfile or Compose file is reported as a parse error far from the cause.
+* text=auto
+
+*.sh          text eol=lf
+*.bash        text eol=lf
+*.py          text eol=lf
+Dockerfile*   text eol=lf
+Caddyfile     text eol=lf
+.env.example  text eol=lf
+*.yml         text eol=lf
+*.yaml        text eol=lf
+*.json        text eol=lf
+*.md          text eol=lf

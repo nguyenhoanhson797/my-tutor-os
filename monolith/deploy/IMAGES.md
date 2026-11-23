@@ -15,7 +15,7 @@ Rebuild on the server with `monolith/deploy/scripts/deploy.sh <tag>` and record 
 | `redis` | `7.4.2-bookworm` | `sha256:fbdbaea47b9ae4ecc2082ecdb4e1cea81e32176ffb1dcf643d422ad07427e5d9` | `redis` service |
 | `golang` | `1.24.2-bookworm` | `sha256:79390b5e5af9ee6e7b1173ee3eac7fadf6751a545297672916b59bfa0ecf6f71` | `minio/Dockerfile` build stage |
 | `debian` | `bookworm-slim` | `sha256:99c0b25c46d0214d5a2091092e7908907dcaecd6a962cde0ac700acee222b6f3` | `minio/Dockerfile` runtime stage |
-| `clamav/clamav` | `1.4.3` | `sha256:75fb5fd95fcbe1d7e6d240c369c1572b686ee2c95949d1042b5148de8eddebb4` | `clamav` service (same pin as `monolith/runtime/compose.yaml`) |
+| `clamav/clamav` | `1.4-debian` | `sha256:cac3829563613e6eb21962bc2e6ef999492d4c20c01f17d0b5bec2f4b7ce0320` | `clamav` service. Multi-arch (amd64, arm64, ppc64le). Replaced `1.4.3` on 2026-11-23: that tag is amd64-only, so it cannot run on an ARM host (Oracle Ampere A1 free tier). |
 
 ## Built images (local rehearsal, 2026-10-31)
 
