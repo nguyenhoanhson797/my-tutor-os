@@ -338,6 +338,16 @@ def test_the_audit_vocabulary_refuses_an_invented_field_name():
     assert session.added == []
 
 
+def test_a_workspace_with_audit_history_refuses_a_hard_delete():
+    # No cascade means an FK violation; a user-reachable path must answer a sentence, not a 500.
+    with pytest.raises(PlatformError) as refused:
+        settings_service.ensure_tenant_can_be_removed(FakeSession(scalar_rows=[3]), TENANT)
+    assert refused.value.code == "conflict"
+    assert refused.value.details["reason"] == "audit_history"
+    assert "Archive it" in refused.value.message
+    settings_service.ensure_tenant_can_be_removed(FakeSession(scalar_rows=[0]), TENANT)
+
+
 def test_changing_the_workspace_provider_re_seals_the_workspace_key():
     workspace_row = _model_row(
         user_id=None,

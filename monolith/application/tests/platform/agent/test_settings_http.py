@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 
 from mytutoros.platform.agent import keyvault
 from mytutoros.platform.agent.models import (
@@ -261,6 +261,21 @@ def test_audit_rows_are_immutable_and_never_hold_key_material(pg_factory, tmp_pa
                 assert SENTINEL not in str(value)
                 assert "b8a6" not in str(value)
                 assert "sk-live-rotated-9999" not in str(value)
+
+    # A JSONB column is not text until cast, so this sweep reads the column the way a report
+    # would. It is the check that can actually fail if someone puts a value in changed_fields.
+    with pg_factory() as session:
+        for needle in (SENTINEL, "b8a6", "sk-live-rotated-9999"):
+            leaked = session.execute(
+                text(
+                    "SELECT count(*) FROM platform_agent_settings_audit "
+                    "WHERE CAST(changed_fields AS text) LIKE :needle "
+                    "OR provider LIKE :needle OR model LIKE :needle "
+                    "OR action LIKE :needle OR scope LIKE :needle"
+                ),
+                {"needle": f"%{needle}%"},
+            ).scalar_one()
+            assert leaked == 0, needle
 
     with pg_factory() as session, session.begin():
         row = session.scalars(select(AgentSettingsAudit)).first()

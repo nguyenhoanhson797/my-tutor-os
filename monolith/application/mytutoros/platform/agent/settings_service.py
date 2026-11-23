@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 import hmac
 import os
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from mytutoros.platform.config import PlatformSettings
 from mytutoros.platform.errors import PlatformError
@@ -677,3 +677,25 @@ def audit_retention_cutoff(now=None):
     from datetime import timedelta
 
     return (now or datetime.now(UTC)) - timedelta(days=AUDIT_RETENTION_DAYS)
+
+
+def ensure_tenant_can_be_removed(session, tenant_id):
+    """Refuse a hard workspace delete that would erase audit history.
+
+    The audit table has no cascade, so deleting a tenant with rows would raise an FK violation -
+    a 500 on a user-reachable path. There is no hard tenant-delete flow in the codebase today
+    (account deletion tombstones the user), so this exists for the service that adds one: call it
+    before the delete and answer the typed conflict instead of a traceback. Archiving the
+    workspace, not deleting it, is the intended resolution.
+    """
+    count = session.scalar(
+        select(func.count())
+        .select_from(AgentSettingsAudit)
+        .where(AgentSettingsAudit.tenant_id == tenant_id)
+    )
+    if count:
+        raise PlatformError(
+            "conflict",
+            "This workspace has agent settings history. Archive it instead of deleting it.",
+            details={"reason": "audit_history"},
+        )
