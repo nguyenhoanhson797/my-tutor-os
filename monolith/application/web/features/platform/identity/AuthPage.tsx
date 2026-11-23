@@ -14,6 +14,7 @@ import { authErrorMessage, errorMessage } from "./auth-errors";
 import { rememberSignupEmail, takeSignupEmail } from "./signup-handoff";
 import { safeReturnPath } from "../shell/routes";
 import { LegalFooter } from "../legal/LegalPage";
+import { FeedbackLink } from "../feedback/FeedbackLink";
 import { SignupConsent } from "../legal/SignupConsent";
 import styles from "./identity.module.css";
 
@@ -337,6 +338,7 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
             "Your notes, reflections, and learning history stay private. Sharing a course does not share your personal learning records.",
           )}
         </p>
+        <FeedbackLink />
         <LegalFooter className={styles.legal} />
       </section>
     </div>

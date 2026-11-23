@@ -152,6 +152,8 @@ services:
       args:
         NEXT_PUBLIC_API_BASE: https://${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/.env}
         NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY-}
+        # Where "Send feedback" goes (mailto: or https). Optional, not secret, inlined at build.
+        NEXT_PUBLIC_FEEDBACK_URL: ${NEXT_PUBLIC_FEEDBACK_URL-}
         MYTUTOROS_PRODUCT_ONLY: "true"
     image: my-tutor-os-prod/web:${APP_TAG:?Set APP_TAG in deploy/.env}
     logging: *logging
