@@ -70,6 +70,22 @@ test("Next's checked-in environment declaration imports the types typegen writes
   assert.doesNotMatch(nextEnv, /\.next-[^/]+\//);
 });
 
+test("the dev server restores Next's canonical environment declaration on exit", () => {
+  const source = readFileSync(
+    path.resolve(webRoot, "scripts", "dev.mjs"),
+    "utf8",
+  );
+
+  // Since Next 16, `next dev` writes .next/dev/types into next-env.d.ts. The
+  // tracked file must return to the canonical .next imports when it stops, or
+  // the next commit ships a dev path and the test above fails.
+  assert.match(
+    source,
+    /nextEnvContents\(process\.env\.MYTUTOROS_NEXT_DIST_DIR \|\| "\.next"\)/,
+  );
+  assert.match(source, /child\.on\("exit",[\s\S]*restoreNextEnv\(\)/);
+});
+
 test("package exposes deterministic frontend checks", () => {
   const packageJson = readJson("package.json");
   const scripts = packageJson.scripts as Record<string, string>;
