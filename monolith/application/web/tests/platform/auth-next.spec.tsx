@@ -41,6 +41,7 @@ function fillSignIn() {
 
 function fillSignUp() {
   fireEvent.change(screen.getByLabelText("Display name"), { target: { value: "Ada" } });
+  fireEvent.click(screen.getByRole("checkbox", { name: /agree to our/ }));
   fillSignIn();
 }
 

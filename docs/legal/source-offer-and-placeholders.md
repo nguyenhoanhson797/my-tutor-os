@@ -1,0 +1,183 @@
+# Legal launch review: source offer, placeholders, route crawl
+
+Prepared on 2026-11-23 for the owner and counsel, alongside PR #14
+(`pr/legal-consent`, "Publish privacy policy and terms, add sign-up consent and
+the AGPL footer"). This note does not change the legal text; it records what is
+still open and the wording options for the source offer.
+
+## 1. Source offer: the facts first
+
+Checked in this repository today:
+
+| Component | Licence | Evidence |
+| --- | --- | --- |
+| MyTutorOS application (this repo) | Apache-2.0 | `monolith/application/LICENSE` |
+| Upstream HKUDS/DeepTutor | Apache-2.0 | GitHub API `license.spdx_id` for `HKUDS/DeepTutor` |
+| MinIO (object store, run unmodified in the prod stack) | AGPL-3.0 | `monolith/runtime/README.md`, `monolith/deploy/IMAGES.md` |
+| PostgreSQL, Redis, Caddy, ClamAV, Mailpit | their own licences (not AGPL) | image pins under `monolith/deploy/` |
+
+The footer used to link to this repository with the label "Source code
+(AGPL-3.0)". It now opens `/licenses` ("Open-source notices"), a neutral page
+that lists the components and their licences with a draft banner. Two problems
+with the old link, kept here because the choice still belongs to counsel:
+
+1. The repository is **private**, so the link was a dead end for every user who
+   is not the owner. A source offer that only the owner can open satisfies
+   nobody, and it is the same class of defect as the 404 links this launch is
+   fixing.
+2. The label may be inaccurate. AGPL-3.0 §13 applies to a **modified** AGPL
+   program that users interact with over a network. MinIO runs unmodified, and
+   the application's own licence is Apache-2.0. If counsel agrees that no
+   modified AGPL component is served, there is no §13 duty to offer *our*
+   source; the duty is to make MinIO's source available, and it already is at
+   its upstream project.
+
+Do not take this note as legal advice: it is the evidence counsel needs to
+decide which of the two options below applies.
+
+## 2. Wording options
+
+### Option A - an AGPL component is modified, or counsel wants a source offer anyway
+
+Publish the Corresponding Source of the deployed build (for example a public
+mirror of this repository or a release archive) and use:
+
+- `/licenses` page: add a "Corresponding source" entry with the **public source
+  URL**, and keep the neutral footer label **"Open-source notices"**.
+- Terms section, "Open-source notices" (drafted today, placeholder marked):
+
+> MyTutorOS is built on open-source software and runs an AGPL-3.0 component
+> (MinIO). If you interact with this service over a network, you may obtain the
+> Corresponding Source for the version we deploy, at no charge, from
+> **[PUBLIC SOURCE URL]** or by writing to **[PLACEHOLDER: legal contact]**.
+> The source is offered under the licences of its components; nothing in these
+> terms restricts rights you have under those licences.
+
+- Privacy policy: no source clause needed; it is not personal-data processing.
+
+### Option B - only unmodified AGPL components are used (today's state)
+
+Keep the licence facts visible without claiming a duty that does not exist:
+
+- `/licenses` page: the shipped list (application Apache-2.0, upstream
+  DeepTutor Apache-2.0, MinIO AGPL-3.0 unmodified, PostgreSQL, Redis, Caddy,
+  ClamAV, Next.js/React), with the upstream project link for each.
+- Footer label: **"Open-source notices"** (shipped).
+- Terms section "Open-source notices" (shipped, placeholder marked).
+
+The page must stay in step with the deployed images. If counsel wants the
+application's own source offered, add it to the page; do not link the private
+repository from the public UI.
+
+**Recommendation:** Option B if counsel confirms no modified AGPL component is
+served; otherwise Option A with a public mirror. Either way, the public UI must
+not rely on a private URL.
+
+## 3. Placeholder inventory
+
+Every `[PLACEHOLDER:]` currently rendered by `legal-content.ts`, plus the two
+values that were presented as fact without a placeholder.
+
+| # | Where | What the owner or counsel must supply |
+| --- | --- | --- |
+| 1 | Privacy, "Who we are" | Legal entity name, registered address, DPO (if required) |
+| 2 | Privacy, "Who else sees it" | Service providers and their locations |
+| 3 | Privacy, "Who else sees it" (new) | Transfer mechanism (adequacy decision or SCCs) |
+| 4 | Privacy, "How long we keep it" | Security-log retention period |
+| 5 | Privacy, "Your choices and rights" | **Monitored privacy/legal contact email** (was `privacy@mytutoros.example`, undeliverable) |
+| 6 | Privacy, "Children and age" (new) | Minimum age (16 or 18) and guardian-consent policy; audience not confirmed |
+| 7 | Terms, "The agreement" | Legal entity that operates the service |
+| 8 | Terms, "Accounts" | Minimum age, consistent with #6 |
+| 9 | Terms, "Disclaimers and liability" | Liability cap amount, or a fees-based formula |
+| 10 | Terms, "Governing law" | Jurisdiction and venue |
+| 11 | Terms, "Contact" (new) | Same contact as #5 |
+| 12 | `/licenses` page | Confirm the component/licence list against the deployed images; add a public source URL only if counsel chooses Option A |
+| 13 | `LEGAL_EFFECTIVE_DATE` | Replace the draft date with the date counsel signs off; the date is hidden until `LEGAL_COPY_REVIEWED` is true |
+| 14 | Sign-up | Whether an explicit checkbox (now added) or click-through is the required consent evidence |
+| 15 | Backend | No consent event is stored today; if evidence of consent is needed, sign-up must persist a version/timestamp |
+
+Two other owner questions are still open in the text but not marked with a
+`[PLACEHOLDER]` marker: whether the service is adults-only (see #6) and whether
+GDPR/UK GDPR applies at all (the policy says "where the GDPR applies").
+
+## 4. Route crawl (trunk plus PR #14)
+
+Method: enumerated every `app/**/page.tsx` route, every literal `href` in
+`app/`, `features/`, `shared/` and `lib/`, the server nav catalog
+(`mytutoros/platform/ui/catalog.py`) and the redirect table in
+`next.config.js`; then checked the routes on the running trunk build where a
+server was available. No dev server was started for this pass.
+
+**Nav links: none 404.** Every destination the shell, account menu, learn rail,
+auth cards and the new footer can reach has a page: `/learn/today`,
+`/learn/courses`, `/learn/paths`, `/learn/progress`, `/discover`, `/settings`,
+`/account`, `/account/memory`, `/workspaces`, `/notifications`, `/operator`,
+`/platform-admin`, `/course-packages`, `/organizations`, `/signin`, `/signup`,
+`/verify-email`, `/invites/<token>`, `/create`, `/create/paths`,
+`/privacy`, `/terms`, `/licenses`.
+
+**Reported 404s are not reproducible.** On trunk, `/discover` and
+`/learn/planner` both return 200, matching what tutor-ui reported. The
+`/learn/planner` route exists at `app/(product)/learn/planner/page.tsx`; it is
+not in the rail because Today's alias marks it, not because it is missing.
+
+**Dead URLs that are not nav links** (no page, no redirect, nothing links to
+them):
+
+| URL | Today | Note |
+| --- | --- | --- |
+| `/courses` | 404 | Only `/courses/<listingId>` exists; the bare catalog root has no index page |
+| `/paths` | 404 | Only `/paths/<listingId>` exists |
+| `/creators` | 404 | Only `/creators/<id>` exists |
+| `/collections` | 404 | No page at all, but listed in the public/product route sets |
+
+These four are listed in `PRODUCT_ROOTS`/public roots but have no index page.
+Either add a redirect to `/discover` (small, safe) or remove the roots; nothing
+in the UI links to them, so this is not a launch blocker.
+
+**Redirects that look odd but are intentional:** `/` and `/learn` to
+`/learn/today`; `/studio*` to `/create*`; `/planner` to `/learn/planner`;
+`/learning-path` to `/learn/paths`; `/progress` to `/learn/progress`;
+`/explore` to `/discover`; `/login` and `/register` to `/signin`/`/signup`;
+retired surfaces (`/chat`, `/notebook*`, `/kanban*`, `/memory*`, ...) to
+`/learn/today`; `/handoff` is a 404 in product-only mode by design.
+
+**Fixed by PR #14:** `/privacy` used to redirect to `/account/memory`; it is the
+policy page now (`next.config.js` rule removed). `/terms` did not exist.
+
+**Stale deployment, not code:** the rehearsed prod container
+(`my-tutor-os-prod-web-1`, built before the settings refactor) returns 404 for
+`/settings`. Trunk has `app/(settings)/settings/page.tsx` and returns 200, so no
+change is needed; the next image rebuild picks it up.
+
+## 5. Smaller review points from PR #14
+
+Fixed on top of the PR in `review/legal-gaps`:
+
+- Sign-up now has the required checkbox the owner asked for (it was a passive
+  sentence), still linking both documents.
+- The undeliverable `privacy@mytutoros.example` contact is a marked placeholder.
+- The "Effective 2026-11-23" line is hidden until review, so a draft no longer
+  claims an effective date.
+- Privacy gains a children/age section and an international-transfer
+  placeholder; terms gain "Changes" and "Contact" sections.
+- The footer no longer says "Source code (AGPL-3.0)" or links the private
+  repository. It says "Open-source notices" and opens `/licenses`, which lists
+  the application (Apache-2.0), upstream DeepTutor (Apache-2.0), MinIO
+  (AGPL-3.0, unmodified), PostgreSQL, Redis, Caddy, ClamAV and Next.js/React,
+  all marked as a draft pending counsel.
+- Terms gains an "Open-source notices" section that points at `/licenses` and
+  leaves any source offer to counsel.
+
+Left for the owner (not changed):
+
+- **SSR:** the legal pages live inside `ProductAppShell`, which renders
+  "Checking your session..." before the session request resolves, so the policy
+  text is client-rendered. Fine for users; weak for crawlers, no-JS readers and
+  archival. Moving the legal and licences pages outside the product shell would
+  fix it.
+- **Footer reach:** the legal footer is on sign-in, sign-up, verify-email,
+  invitation and legal pages, not in the signed-in shell. Consider one legal
+  link in the Account menu so a signed-in user can reach the documents.
+- **Licence position:** section 1; the label is neutral now, but whether any
+  component needs a source offer is still counsel's call.

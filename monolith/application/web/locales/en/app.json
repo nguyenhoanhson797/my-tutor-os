@@ -7579,5 +7579,14 @@
   "Spend caps for this workspace, counted in UTC. Saved here; the caps that apply today come from the deployment configuration.": "Spend caps for this workspace, counted in UTC. Saved here; the caps that apply today come from the deployment configuration.",
   "Leave a field empty to inherit the layer above; a cap of zero is not allowed. These values are saved but not applied to turns yet; today's caps come from the deployment configuration.": "Leave a field empty to inherit the layer above; a cap of zero is not allowed. These values are saved but not applied to turns yet; today's caps come from the deployment configuration.",
   "Per-member caps come from the deployment configuration and cannot be changed here.": "Per-member caps come from the deployment configuration and cannot be changed here.",
-  "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it."
+  "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.",
+  "Privacy Policy": "Privacy Policy",
+  "Terms of Service": "Terms of Service",
+  "By creating an account, you agree to our": "By creating an account, you agree to our",
+  "and": "and",
+  "Effective {{date}}": "Effective {{date}}",
+  "Draft — pending legal review": "Draft — pending legal review",
+  "This text is a placeholder for the owner and legal counsel. It is not legal advice and must be reviewed before the service is offered to the public.": "This text is a placeholder for the owner and legal counsel. It is not legal advice and must be reviewed before the service is offered to the public.",
+  "Open-source notices": "Open-source notices",
+  "By continuing with Google, you agree to our": "By continuing with Google, you agree to our"
 }

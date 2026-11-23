@@ -286,6 +286,15 @@ test("each public root is exempt from the auth gate without a session", () => {
   assert.equal(isAuthExempt("/learn"), false);
 });
 
+// The consent copy on sign-up links to both documents before an account
+// exists: a signed-out visitor must be able to read them in product-only mode.
+test("the legal pages are public and served in product-only mode", () => {
+  for (const page of ["/privacy", "/terms", "/licenses"]) {
+    assert.equal(isAuthExempt(page), true, `auth gate: ${page}`);
+    assert.equal(isProductOnlyAllowed(page), true, `product-only: ${page}`);
+  }
+});
+
 // Learning-path listing pages live under the public market roots like /courses,
 // so a product-only deployment must serve them to anonymous and signed-in
 // visitors alike (they used to 404 because `paths` was missing from both sets).

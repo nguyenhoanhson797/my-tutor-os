@@ -8,8 +8,9 @@ import { PlatformApiError, platformFetch } from "@/shared/api/platform";
 import { errorMessage } from "../../identity/auth-errors";
 import { usePlatformSession } from "../../identity/SessionProvider";
 import { isEmailVerified, VERIFICATION_REASON } from "../../identity/verification";
-import { Skeleton } from "@/shared/ui";
-import shell from "../../shell/platform.module.css";
+import { Button, BrandLogo, Skeleton } from "@/shared/ui";
+import { LegalFooter } from "../../legal/LegalPage";
+import identity from "../../identity/identity.module.css";
 import styles from "../sharing.module.css";
 
 type InviteState = "valid" | "expired" | "accepted" | "invalid";
@@ -87,9 +88,12 @@ export function InviteAcceptPage({ token }: { token: string }) {
           : null;
   const terminalMessage = error?.terminal ? error.message : deadMessage;
 
-  return <div className={shell.authGrid}>
-    <section className={styles.card} aria-labelledby="invite-title">
-      <h1 id="invite-title">{t("Course invitation")}</h1>
+  return <div className={identity.page}>
+    <section className={identity.card} aria-labelledby="invite-title">
+      <div className={identity.brandRow}>
+        <BrandLogo variant="full" height={44} label={t("MyTutorOS")} />
+      </div>
+      <h1 id="invite-title" className={identity.title}>{t("Course invitation")}</h1>
       {done ? (
         <p role="status" className={styles.notice}>{t("You now have access to this course.")} <Link href="/learn/today">{t("Go to my courses")}</Link></p>
       ) : terminalMessage ? (
@@ -106,11 +110,32 @@ export function InviteAcceptPage({ token }: { token: string }) {
         <>
           <p className={styles.muted}>{t("Accept to join this private course with your verified account.")}</p>
           {error && <p role="alert" className={styles.error}>{error.message}</p>}
-          {error?.signIn && <p><Link href="/signin">{t("Sign in to accept")}</Link></p>}
-          <button className={shell.primary} disabled={busy || locked} onClick={() => void accept()} type="button">{t("Accept invitation")}</button>
-          {locked && <p className={styles.muted}>{VERIFICATION_REASON.accept}</p>}
+          {session?.user ? (
+            error?.signIn ? (
+              // The server answered 401: the session is gone, so the only useful offer is sign-in.
+              <Button href="/signin" block>{t("Sign in to accept")}</Button>
+            ) : locked ? (
+              // A signed-in learner with an unverified email cannot accept yet; say so instead of
+              // offering a button whose only outcome is a refusal.
+              <p className={styles.muted}>
+                {t(VERIFICATION_REASON.accept)}{" "}
+                <Link href="/verify-email">{t("Verify your email")}</Link>
+              </p>
+            ) : (
+              <Button block disabled={busy} onClick={() => void accept()}>
+                {t("Accept invitation")}
+              </Button>
+            )
+          ) : (
+            // Signed out: accepting needs an account first, so the only offer is sign-in. The
+            // one-time token is never copied into `next`; the invitation link itself is the way back.
+            <Button href="/signin" block>
+              {t("Sign in to accept")}
+            </Button>
+          )}
         </>
       )}
+      <LegalFooter className={identity.legal} />
     </section>
   </div>;
 }

@@ -7583,5 +7583,14 @@
   "Spend caps for this workspace, counted in UTC. Saved here; the caps that apply today come from the deployment configuration.": "Plafonds de dépenses pour cet espace de travail, comptés en UTC. Enregistrés ici ; les plafonds appliqués aujourd'hui viennent de la configuration de déploiement.",
   "Leave a field empty to inherit the layer above; a cap of zero is not allowed. These values are saved but not applied to turns yet; today's caps come from the deployment configuration.": "Laissez un champ vide pour hériter du niveau supérieur ; un plafond de zéro n'est pas autorisé. Ces valeurs sont enregistrées mais pas encore appliquées aux tours ; les plafonds du jour viennent de la configuration de déploiement.",
   "Per-member caps come from the deployment configuration and cannot be changed here.": "Les plafonds par membre viennent de la configuration de déploiement et ne peuvent pas être modifiés ici.",
-  "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "Ce cours n'a pas encore de leçons publiées, il n'y a donc rien à commencer. Demandez à la personne qui l'a partagé de le publier."
+  "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "Ce cours n'a pas encore de leçons publiées, il n'y a donc rien à commencer. Demandez à la personne qui l'a partagé de le publier.",
+  "Privacy Policy": "Politique de confidentialité",
+  "Terms of Service": "Conditions d'utilisation",
+  "By creating an account, you agree to our": "En créant un compte, vous acceptez nos",
+  "and": "et",
+  "Effective {{date}}": "En vigueur le {{date}}",
+  "Draft — pending legal review": "Brouillon — en attente de validation juridique",
+  "This text is a placeholder for the owner and legal counsel. It is not legal advice and must be reviewed before the service is offered to the public.": "Ce texte est un texte provisoire destiné au propriétaire et au service juridique. Il ne constitue pas un avis juridique et doit être validé avant la mise à disposition publique du service.",
+  "Open-source notices": "Mentions open source",
+  "By continuing with Google, you agree to our": "En continuant avec Google, vous acceptez :"
 }

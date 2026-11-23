@@ -1,4 +1,4 @@
-const PRODUCT_ROOTS = ["signin", "signup", "workspaces", "learn", "create", "explore", "discover", "courses", "creators", "collections", "search", "learning-path", "planner", "progress", "notifications", "studio", "operator", "paths", "platform-admin", "account", "organizations", "goals", "plans", "privacy", "tutor", "invites", "verify-email", "course-packages"];
+const PRODUCT_ROOTS = ["signin", "signup", "workspaces", "learn", "create", "explore", "discover", "courses", "creators", "collections", "search", "learning-path", "planner", "progress", "notifications", "studio", "operator", "paths", "platform-admin", "account", "organizations", "goals", "plans", "privacy", "terms", "licenses", "tutor", "invites", "verify-email", "course-packages"];
 
 export function isPlatformPath(path: string | null): boolean {
   return !!path && PRODUCT_ROOTS.some(root => path === `/${root}` || path.startsWith(`/${root}/`));
