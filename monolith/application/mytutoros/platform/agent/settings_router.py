@@ -30,8 +30,11 @@ HOUR_SECONDS = 3600
 
 class SettingsInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    provider: str = Field(min_length=1, max_length=40)
-    model: str = Field(min_length=1, max_length=200)
+    # Partial update: an absent field is left unchanged, so saving only caps does not need to
+    # repeat the pair. null is answered by the service: base_url clears the override, while
+    # provider/model cannot be cleared and is a field error.
+    provider: str | None = Field(default=None, min_length=1, max_length=40)
+    model: str | None = Field(default=None, min_length=1, max_length=200)
     base_url: str | None = Field(default=None, max_length=500)
     limits: dict | None = None
     allow_platform_key: bool | None = None
