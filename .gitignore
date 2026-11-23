@@ -26,6 +26,9 @@
 /monolith/deploy/logs/
 /monolith/deploy/restore/
 
+# Eval reports: local output, regenerated per run, never committed
+/monolith/application/output/
+
 # Dependencies and build output
 .venv/
 venv/
