@@ -29,7 +29,7 @@ export function LegalPage({ document }: { document: LegalDocument }) {
             {document.title}
           </Heading>
           <p className="text-sm text-muted-foreground">
-            {t("Effective {{date}}", { date: LEGAL_EFFECTIVE_DATE })}
+            {LEGAL_COPY_REVIEWED ? t("Effective {{date}}", { date: LEGAL_EFFECTIVE_DATE }) : null}
           </p>
           {LEGAL_COPY_REVIEWED ? null : (
             <Callout tone="warning" title={t("Draft — pending legal review")}>

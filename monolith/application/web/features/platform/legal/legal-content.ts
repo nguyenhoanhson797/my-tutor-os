@@ -37,7 +37,12 @@ export interface LegalDocument {
   sections: LegalSection[];
 }
 
-const CONTACT = "privacy@mytutoros.example";
+/**
+ * PLACEHOLDER: a monitored inbox the owner will answer. The old value used a
+ * `.example` address, which is reserved and cannot receive mail, so it read as
+ * a real contact while being undeliverable.
+ */
+const CONTACT = "[PLACEHOLDER: monitored privacy and legal contact email]";
 
 export const PRIVACY_POLICY: LegalDocument = {
   id: "privacy",
@@ -87,6 +92,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       title: "Who else sees it",
       paragraphs: [
         "Course owners and workspace members see the content you share with them; your personal learning records stay private to you. We use service providers for hosting, object storage, transactional email and error monitoring. [PLACEHOLDER: name the providers and their locations.] We do not sell personal data.",
+        "Where a provider processes data outside your region, the transfer relies on [PLACEHOLDER: transfer mechanism, for example an adequacy decision or standard contractual clauses].",
       ],
     },
     {
@@ -110,6 +116,13 @@ export const PRIVACY_POLICY: LegalDocument = {
       title: "Cookies",
       paragraphs: [
         "We set a session cookie so you stay signed in, and a security cookie for the sign-up challenge. We do not use advertising or cross-site tracking cookies at launch.",
+      ],
+    },
+    {
+      id: "children",
+      title: "Children and age",
+      paragraphs: [
+        "The service is intended for adults. [PLACEHOLDER: confirm the minimum age (16 or 18) and whether younger learners may use the service with guardian consent; the audience has not been confirmed.] We do not knowingly collect personal data from anyone below that age. If you believe a child has an account, contact us and we will remove it.",
       ],
     },
     {
@@ -190,6 +203,18 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       paragraphs: [
         "These terms are governed by the law of [PLACEHOLDER: jurisdiction], and disputes go to the courts of [PLACEHOLDER: venue].",
       ],
+    },
+    {
+      id: "changes",
+      title: "Changes to these terms",
+      paragraphs: [
+        "We may update these terms as the service develops. We post the new version on this page and, for material changes, tell you in the product or by email before they take effect. Continuing to use the service after a change means you accept the updated terms.",
+      ],
+    },
+    {
+      id: "contact",
+      title: "Contact",
+      paragraphs: ["Questions about these terms: " + CONTACT + "."],
     },
   ],
 };
