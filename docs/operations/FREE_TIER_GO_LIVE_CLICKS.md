@@ -14,13 +14,16 @@ Two prerequisites you can do while reading:
   `my-tutor-os` → Permissions → Repository contents: **Read-only**. It is used
   once, in step 8.
 
-Also: if no release tag exists yet, create one before step 8. On a machine with
-the repository:
+`v0.1.0` is tagged and pushed (`ad97df0`), so step 8 has a tag to deploy. For a
+later release, create one the same way from the commit you mean to ship:
 
 ```bash
-git tag -a v0.1.0 -m "first free-tier deploy" origin/main
-git push origin v0.1.0
+git tag -a v0.1.1 -m "second free-tier deploy" origin/main
+git push origin v0.1.1
 ```
+
+What to send back (and what never to send) is
+`docs/operations/FREE_TIER_VALUES_HANDOFF.md`.
 
 ## 1. Oracle Cloud VM
 
