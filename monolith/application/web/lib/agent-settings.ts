@@ -84,7 +84,8 @@ export interface SaveKeyInput {
   scope: AgentKeyScope;
   provider: string;
   model: string | null;
-  base_url: string | null;
+  /** Sent only when the user typed one; the resolved URL is never echoed back. */
+  base_url?: string | null;
   api_key: string;
 }
 
@@ -124,15 +125,22 @@ export interface AgentUsage {
   by_billing: { platform: number; byok: number };
 }
 
+/**
+ * `PUT /agent/settings` body.
+ *
+ * Every field is optional on this side: the screen sends only what it changed,
+ * and never the resolved `base_url` it merely displays. The route validates
+ * `base_url` against the SSRF rules, so echoing a value that came from the
+ * environment would fail on a field the user cannot see.
+ */
 export interface SaveSettingsInput {
-  provider: string;
-  model: string | null;
-  base_url: string | null;
+  provider?: string;
+  model?: string;
+  /** Only when the user typed one; there is no base-URL control on this screen. */
+  base_url?: string | null;
   /**
-   * Tenant layer only: `PUT /agent/settings` refuses any other layer with 422
-   * (`details.fields = {"limits.global": "separate_route"}`). The tenant layer
-   * also accepts `daily_tokens`; it is not sent because this screen has no
-   * workspace token control, and the member token cap is platform-set.
+   * Tenant layer only: the route refuses any other layer
+   * (`details.fields = {"limits.global": "separate_route"}`).
    */
   limits?: { tenant?: AgentLimitLayer };
 }
@@ -206,6 +214,7 @@ export type AgentErrorKind =
   | "disabled"
   | "not_configured"
   | "key_unreadable"
+  | "service_unavailable"
   | "unavailable"
   | "network"
   | "unknown";
@@ -221,6 +230,9 @@ export function agentErrorKind(error: unknown): AgentErrorKind {
   if (api.status === 404 || api.code === "not_found") return "not_found";
   if (api.status === 429 || api.code === "rate_limited") return "rate_limited";
   if (api.status === 422 || api.code === "validation_error") return "invalid";
+  // The rate-limit store being down says nothing about the provider: no request
+  // was attempted, so it must not read as "the provider is not responding".
+  if (api.code === "service_unavailable") return "service_unavailable";
   if (api.code === "provider_unavailable") {
     const reason = api.details?.reason;
     if (reason === "disabled") return "disabled";
@@ -250,6 +262,8 @@ export function agentErrorMessage(error: unknown, secret?: string): string {
   if (kind === "key_unreadable")
     return "The saved key cannot be read on the server. Save it again.";
   if (kind === "unavailable") return "The provider is not responding. Try again shortly.";
+  if (kind === "service_unavailable")
+    return "The server could not run this request. Try again shortly.";
   if (kind === "invalid") {
     return redactSecret(validationMessage(error) ?? "Check the highlighted fields.", secret);
   }

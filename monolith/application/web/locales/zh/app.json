@@ -7579,5 +7579,7 @@
   "Spend caps for this workspace, counted in UTC. Saved here; the caps that apply today come from the deployment configuration.": "此工作区的消费上限，按 UTC 计算。在此保存；当前生效的上限来自部署配置。",
   "Leave a field empty to inherit the layer above; a cap of zero is not allowed. These values are saved but not applied to turns yet; today's caps come from the deployment configuration.": "字段留空以继承上一层；不允许上限为零。这些值会被保存，但尚未应用于对话；当前的上限来自部署配置。",
   "Per-member caps come from the deployment configuration and cannot be changed here.": "每位成员的上限来自部署配置，无法在此更改。",
-  "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "这门课程还没有发布任何课时，暂时无法开始学习。请联系分享者先发布课程。"
+  "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "这门课程还没有发布任何课时，暂时无法开始学习。请联系分享者先发布课程。",
+  "Enter a model name before saving.": "保存前请输入模型名称。",
+  "Not set in this workspace": "此工作区未设置"
 }

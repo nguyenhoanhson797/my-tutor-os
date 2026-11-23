@@ -330,7 +330,7 @@ test.describe("Agent settings (BYOK)", () => {
       limits: Record<string, unknown>;
       [key: string]: unknown;
     };
-    expect(Object.keys(capBody).sort()).toEqual(["base_url", "limits", "model", "provider"]);
+    expect(Object.keys(capBody).sort()).toEqual(["limits", "model", "provider"]);
     expect(Object.keys(capBody.limits)).toEqual(["tenant"]);
     expect(Object.keys(capBody.limits.tenant as Record<string, unknown>).sort()).toEqual([
       "daily_usd",

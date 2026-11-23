@@ -105,16 +105,20 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
   const selectionDirty =
     settings != null &&
     (provider !== (settings.provider ?? "") || model.trim() !== (settings.model ?? ""));
+  const modelMissing = selectionDirty && model.trim().length === 0;
 
   async function saveSelection() {
+    if (!provider || !model.trim()) return;
     setSavingSelection(true);
     setSelectionError(null);
     setSelectionNote(null);
     try {
+      // Only what this form owns, and only what changed. `base_url` has no
+      // control here: echoing the resolved URL would be revalidated by the
+      // route and could refuse a value the user never typed.
       const next = await api.saveSettings({
-        provider,
-        model: model.trim() || null,
-        base_url: settings?.base_url ?? null,
+        ...(provider !== (settings?.provider ?? "") ? { provider } : {}),
+        ...(model.trim() !== (settings?.model ?? "") ? { model: model.trim() } : {}),
       });
       setSettings(next);
       setProvider(next.provider ?? "");
@@ -245,6 +249,7 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
             </Field>
             <Field
               label={t("Model")}
+              error={modelMissing ? t("Enter a model name before saving.") : undefined}
               hint={
                 canEdit
                   ? suggestions.length
@@ -281,7 +286,7 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
               <Button
                 type="submit"
                 size="sm"
-                disabled={!provider || !selectionDirty || savingSelection}
+                disabled={!provider || !model.trim() || !selectionDirty || savingSelection}
                 loading={savingSelection}
               >
                 {t("Save provider and model")}
@@ -313,7 +318,6 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
             api={api}
             provider={provider}
             model={model.trim() || null}
-            baseUrl={settings.base_url}
             agentEnabled={settings.agent_enabled}
             keyStatus={{
               scope: "user",

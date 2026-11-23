@@ -7583,5 +7583,7 @@
   "Spend caps for this workspace, counted in UTC. Saved here; the caps that apply today come from the deployment configuration.": "Plafonds de dépenses pour cet espace de travail, comptés en UTC. Enregistrés ici ; les plafonds appliqués aujourd'hui viennent de la configuration de déploiement.",
   "Leave a field empty to inherit the layer above; a cap of zero is not allowed. These values are saved but not applied to turns yet; today's caps come from the deployment configuration.": "Laissez un champ vide pour hériter du niveau supérieur ; un plafond de zéro n'est pas autorisé. Ces valeurs sont enregistrées mais pas encore appliquées aux tours ; les plafonds du jour viennent de la configuration de déploiement.",
   "Per-member caps come from the deployment configuration and cannot be changed here.": "Les plafonds par membre viennent de la configuration de déploiement et ne peuvent pas être modifiés ici.",
-  "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "Ce cours n'a pas encore de leçons publiées, il n'y a donc rien à commencer. Demandez à la personne qui l'a partagé de le publier."
+  "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "Ce cours n'a pas encore de leçons publiées, il n'y a donc rien à commencer. Demandez à la personne qui l'a partagé de le publier.",
+  "Enter a model name before saving.": "Saisissez un nom de modèle avant d'enregistrer.",
+  "Not set in this workspace": "Non défini dans cet espace de travail"
 }

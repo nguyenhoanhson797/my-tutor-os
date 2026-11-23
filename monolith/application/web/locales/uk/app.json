@@ -7587,5 +7587,7 @@
   "Spend caps for this workspace, counted in UTC. Saved here; the caps that apply today come from the deployment configuration.": "Обмеження витрат для цього робочого простору, що рахуються в UTC. Збережено тут; чинні сьогодні обмеження походять з конфігурації розгортання.",
   "Leave a field empty to inherit the layer above; a cap of zero is not allowed. These values are saved but not applied to turns yet; today's caps come from the deployment configuration.": "Залиште поле порожнім, щоб успадкувати рівень вище; обмеження нуль не дозволено. Ці значення зберігаються, але ще не застосовуються до ходів; сьогоднішні обмеження походять з конфігурації розгортання.",
   "Per-member caps come from the deployment configuration and cannot be changed here.": "Обмеження на учасника походять з конфігурації розгортання, тут їх змінити не можна.",
-  "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "Цей курс ще не має опублікованих уроків, тому починати нічого. Попросіть того, хто ним поділився, опублікувати його."
+  "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "Цей курс ще не має опублікованих уроків, тому починати нічого. Попросіть того, хто ним поділився, опублікувати його.",
+  "Enter a model name before saving.": "Введіть назву моделі перед збереженням.",
+  "Not set in this workspace": "Не задано в цьому робочому просторі"
 }

@@ -7579,5 +7579,7 @@
   "Spend caps for this workspace, counted in UTC. Saved here; the caps that apply today come from the deployment configuration.": "Ausgabenobergrenzen für diesen Arbeitsbereich, gezählt in UTC. Hier gespeichert; die heute geltenden Obergrenzen kommen aus der Deployment-Konfiguration.",
   "Leave a field empty to inherit the layer above; a cap of zero is not allowed. These values are saved but not applied to turns yet; today's caps come from the deployment configuration.": "Lasse ein Feld leer, um die Ebene darüber zu erben; eine Obergrenze von null ist nicht erlaubt. Diese Werte werden gespeichert, aber noch nicht auf Züge angewendet; die heutigen Obergrenzen kommen aus der Deployment-Konfiguration.",
   "Per-member caps come from the deployment configuration and cannot be changed here.": "Obergrenzen pro Mitglied kommen aus der Deployment-Konfiguration und können hier nicht geändert werden.",
-  "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "Dieser Kurs hat noch keine veröffentlichten Lektionen, es gibt also nichts zu beginnen. Bitten Sie die Person, die ihn geteilt hat, ihn zu veröffentlichen."
+  "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "Dieser Kurs hat noch keine veröffentlichten Lektionen, es gibt also nichts zu beginnen. Bitten Sie die Person, die ihn geteilt hat, ihn zu veröffentlichen.",
+  "Enter a model name before saving.": "Gib vor dem Speichern einen Modellnamen ein.",
+  "Not set in this workspace": "In diesem Arbeitsbereich nicht festgelegt"
 }

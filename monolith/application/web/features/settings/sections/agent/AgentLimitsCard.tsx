@@ -46,6 +46,7 @@ function layerSource(layer: AgentLimitLayer | null | undefined): string | null {
   if (layer.source === "user") return "Set for you";
   if (layer.source === "default") return "Platform default";
   if (layer.source === "env") return "Platform setting";
+  if (layer.source === "unset") return "Not set in this workspace";
   return null;
 }
 
@@ -101,10 +102,17 @@ export function AgentLimitsCard({
     setError(null);
     setNote(null);
     try {
+      // This card owns `limits` and nothing else. `base_url` is never echoed:
+      // the route revalidates it and the value on screen came from the
+      // environment, not from the user.
+      //
+      // `provider`/`model` are still carried so a workspace with a resolved
+      // pair keeps working against the strict body (`model` required). They
+      // are dropped as soon as `PUT /agent/settings` accepts a partial body,
+      // which is the same change that removes the required `model`.
       const next = await api.saveSettings({
-        provider: settings.provider,
-        model: settings.model,
-        base_url: settings.base_url,
+        ...(settings.provider ? { provider: settings.provider } : {}),
+        ...(settings.model ? { model: settings.model } : {}),
         limits: {
           tenant: {
             daily_usd: parsed.tenant_daily_usd === "invalid" ? null : parsed.tenant_daily_usd,
