@@ -34,6 +34,19 @@ trap on_failure ERR
 require_cmd docker
 require_cmd curl
 
+# One deploy at a time: two runs share the Compose project and the object-bucket
+# step (runbook section 12.4). flock exists on Linux; the Windows rehearsal skips it.
+if command -v flock >/dev/null 2>&1; then
+	exec 9>"${TMPDIR:-/tmp}/my-tutor-os-deploy.lock"
+	flock -n 9 || fail "another deploy.sh is running on this host; wait for it to finish"
+fi
+
+# The rest of this script needs `docker compose up --wait` (Compose 2.20 or later).
+# Check before anything is stopped, so an old plugin cannot leave a half-deployed stack.
+docker compose version >/dev/null 2>&1 || fail "the docker compose plugin is required (docker compose version)"
+docker compose up --help 2>/dev/null | grep -q -- '--wait' \
+	|| fail "docker compose >= 2.20 is required (up --wait); upgrade the compose plugin"
+
 log "Preflight"
 load_env
 check_no_placeholders

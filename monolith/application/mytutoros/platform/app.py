@@ -14,6 +14,8 @@ from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.integrations import evaluate_profile
 from mytutoros.platform.integrations.health import integration_health as collect_integration_health
 from mytutoros.platform.integrations.profiles import (
+    PROFILE_FREE,
+    PROFILE_SCALE,
     PROVIDED_AGENT,
     PROVIDED_CACHE,
     PROVIDED_DATABASE,
@@ -138,7 +140,17 @@ def create_app(
 
         from mytutoros.platform.ratelimit import RateLimiter
 
-        rate_limiter = RateLimiter(redis.Redis.from_url(settings.redis_url))
+        # Bounded timeouts: a black-holed Redis must not hang the boot either.
+        rate_limiter = RateLimiter(
+            redis.Redis.from_url(
+                settings.redis_url, socket_connect_timeout=2.0, socket_timeout=2.0
+            )
+        )
+        if settings.profile in (PROFILE_FREE, PROFILE_SCALE):
+            # The profile report proves the URL is configured; this proves Redis answers.
+            # Without it a dead Redis leaves a container that looks healthy while every
+            # rate-limited route answers 503.
+            rate_limiter.require_ready()
     app.state.rate_limiter = rate_limiter
     app.state.session_factory = session_factory or make_session_factory(
         make_engine(settings.database_url)
