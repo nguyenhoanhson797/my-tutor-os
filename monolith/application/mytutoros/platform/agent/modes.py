@@ -1,0 +1,225 @@
+"""The three agent modes: what each one may do, and what it can teach itself.
+
+A mode is the smallest honest description of "what is this turn for":
+
+- ``chat`` - talk about the course the person can read.
+- ``build`` - change the course, always by staging a proposal.
+- ``teach`` - tutor one learner inside one lesson.
+
+Three things vary by mode, and only these: the **tool allowlist**, a **guideline block** appended to
+the system prompt, and a **skill index**. The index is one line per card; the body is fetched with
+``skill.read`` only when the model decides it needs it, so the prompt stays small and a mode can
+carry more guidance than would fit inline.
+
+A run starts in the mode its task type implies and may switch once or more for the rest of that
+run (``mode.switch``). Nothing is persisted: a new run starts where its task type says, which is
+the contract's rule and removes any need for a migration.
+"""
+
+from dataclasses import dataclass
+
+CHAT = "chat"
+BUILD = "build"
+TEACH = "teach"
+MODES = (CHAT, BUILD, TEACH)
+DEFAULT_MODE = CHAT
+
+#: A task type that changes the course starts in build; a lesson chat starts in teach.
+MODE_BY_TASK_TYPE = {
+    "home_chat": CHAT,
+    "recommend": CHAT,
+    "builder_chat": BUILD,
+    "assist_block": BUILD,
+    "assist_quiz": BUILD,
+    "assist_explain": BUILD,
+    "learner_chat": TEACH,
+}
+
+#: Tools that only exist because modes exist. They are allowed in every mode.
+MODE_TOOL_NAMES = frozenset({"skill.read", "mode.switch"})
+
+#: The prompt budget for the mode block. A test pins it; growing the index is the easy way to
+#: blow up every turn's context, so the ceiling is explicit rather than discovered.
+MODE_PROMPT_LIMIT_CHARS = 1400
+
+
+@dataclass(frozen=True)
+class SkillCard:
+    name: str
+    summary: str
+    body: str
+
+
+@dataclass(frozen=True)
+class AgentMode:
+    name: str
+    guideline: str
+    tools: frozenset[str]
+    skills: tuple[SkillCard, ...]
+    switch_targets: frozenset[str]
+
+
+_CHAT = AgentMode(
+    name=CHAT,
+    guideline=(
+        "Answer what was asked, from the course the person can read. Keep the reply short and "
+        "concrete, and end with one next step they can take. You cannot change the course in "
+        "this mode: if the request is to change it, switch to build mode instead of describing "
+        "the change as done."
+    ),
+    tools=frozenset({"outline.read", "lesson.read", "memory.remember"}) | MODE_TOOL_NAMES,
+    skills=(
+        SkillCard(
+            name="grounded-answer",
+            summary="answer only from the supplied course data",
+            body=(
+                "Use the outline and lesson you were given. If the answer is not in them, say so "
+                "and name what would be needed. Never fill a gap with general knowledge about the "
+                "subject and never state a quiz answer."
+            ),
+        ),
+        SkillCard(
+            name="study-plan",
+            summary="turn a goal into a short ordered plan",
+            body=(
+                "Pick at most three lessons that already exist. Order them by dependency, not by "
+                "number. For each, one line: what it covers and why it comes at that point. Do not "
+                "invent lessons that are not in the outline."
+            ),
+        ),
+    ),
+    switch_targets=frozenset({BUILD, TEACH}),
+)
+
+_BUILD = AgentMode(
+    name=BUILD,
+    guideline=(
+        "Stage every change as a proposal: the person accepts it, not you. Never claim a change "
+        "was made. Read before you write, keep the edit inside the course you were given, and if "
+        "you need a decision only the person can make, ask one question."
+    ),
+    tools=frozenset(
+        {
+            "outline.read",
+            "lesson.read",
+            "propose.add_module",
+            "propose.add_lesson",
+            "propose.add_block",
+            "propose.update_block",
+            "propose.move",
+            "propose.remove",
+            "quiz.generate",
+            "ask_user",
+        }
+    )
+    | MODE_TOOL_NAMES,
+    skills=(
+        SkillCard(
+            name="lesson-shape",
+            summary="order the blocks of one lesson",
+            body=(
+                "Open with one short block that states the goal, then explain, then show one "
+                "worked example, then ask the learner to do something with it. Keep a lesson under "
+                "eight blocks; if it needs more, propose two lessons."
+            ),
+        ),
+        SkillCard(
+            name="quiz-quality",
+            summary="write questions that test the lesson, not memory of wording",
+            body=(
+                "One idea per question, four plausible options, one unambiguously correct. The "
+                "distractors should be mistakes a learner actually makes. Never write a question "
+                "whose answer is stated word for word in the lesson."
+            ),
+        ),
+    ),
+    switch_targets=frozenset({CHAT, TEACH}),
+)
+
+_TEACH = AgentMode(
+    name=TEACH,
+    guideline=(
+        "Tutor one learner inside one lesson. Keep replies short and plain, and end with one "
+        "small next step. You are never given quiz answers or explanations, so do not state or "
+        "guess them: give a hint or a different way to see it and invite another try. Remember "
+        "only what the learner says about themselves, in their own words."
+    ),
+    tools=frozenset({"outline.read", "lesson.read", "memory.remember"}) | MODE_TOOL_NAMES,
+    skills=(
+        SkillCard(
+            name="hint-ladder",
+            summary="escalate hints instead of giving the answer",
+            body=(
+                "First hint: point at the part of the lesson that applies. Second: name the step "
+                "they are missing. Third: work one similar example, not their example. Stop there "
+                "and ask them to try again."
+            ),
+        ),
+        SkillCard(
+            name="explain-plainly",
+            summary="explain one idea without new jargon",
+            body=(
+                "Use the words the lesson already uses. One idea per paragraph, two sentences "
+                "each. If a term is unavoidable, define it in the same sentence, then use it once "
+                "more so the learner sees it in context."
+            ),
+        ),
+    ),
+    switch_targets=frozenset({CHAT, BUILD}),
+)
+
+MODE_SPECS = {mode.name: mode for mode in (_CHAT, _BUILD, _TEACH)}
+
+
+def mode_for_task_type(task_type: str) -> str:
+    return MODE_BY_TASK_TYPE.get(task_type, DEFAULT_MODE)
+
+
+def spec(mode: str) -> AgentMode:
+    return MODE_SPECS.get(mode, MODE_SPECS[DEFAULT_MODE])
+
+
+def tools_for_mode(mode: str) -> frozenset[str]:
+    return spec(mode).tools
+
+
+def switch_targets(mode: str) -> frozenset[str]:
+    return spec(mode).switch_targets
+
+
+def can_switch(current: str, target: str) -> bool:
+    return target in spec(current).switch_targets
+
+
+def skill_cards(mode: str) -> tuple[SkillCard, ...]:
+    return spec(mode).skills
+
+
+def read_skill(mode: str, name: str) -> str | None:
+    """The card body, or None when this mode does not carry that skill.
+
+    None is the authorization answer: a skill outside the mode's index is not readable, whatever
+    the model asks for.
+    """
+    for card in spec(mode).skills:
+        if card.name == name:
+            return card.body
+    return None
+
+
+def skill_index(mode: str) -> str:
+    return "\n".join(f"- {card.name}: {card.summary}" for card in spec(mode).skills)
+
+
+def prompt_for(mode: str, base_prompt: str) -> str:
+    """The system prompt for this run: the base rules, the mode guideline, and a small index."""
+    chosen = spec(mode)
+    index = skill_index(mode)
+    block = (
+        f" You are in {chosen.name} mode. {chosen.guideline} "
+        "Skills you can load on demand with skill.read (name: what it covers):\n"
+        f"{index}\n"
+        "Call mode.switch to change mode for the rest of this turn; the tool tells you which "
+        "modes you may move to."
+    )
+    return base_prompt + block

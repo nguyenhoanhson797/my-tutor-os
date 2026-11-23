@@ -27,6 +27,7 @@ from mytutoros.runtime.providers.allowlist import Allowlist
 from mytutoros.runtime.registry.scoped_registry import ScopedToolRegistry
 from mytutoros.runtime.stream_bus import StreamBus
 
+from . import modes
 from .policy import LEARNER_TASK_TYPES, WRITE_TASK_TYPES
 
 # Task types and their tool allowlists. Names follow the spec (design spec line 101
@@ -103,18 +104,23 @@ class _EmptyToolLookup:
         raise KeyError(name)
 
 
-def scoped_tool_registry(tools: list[BaseTool], task_type: str) -> ScopedToolRegistry:
-    """One scoped registry per task: only this task type's allowlisted tools.
+def scoped_tool_registry(
+    tools: list[BaseTool], task_type: str, mode: str | None = None
+) -> ScopedToolRegistry:
+    """One scoped registry per task: this task type's allowlisted tools, plus the mode tools.
 
-    Only allowed tools enter the overlay, so the registry's visible list, its
-    schemas and its execute gate all agree. The execute gate stays in place as a
-    second line of defence.
+    Only allowed tools enter the overlay, so the registry's visible list, its schemas and its
+    execute gate all agree. The execute gate stays in place as a second line of defence. When a
+    mode is active, the mode tools are in the overlay for the whole run, because a switch can add
+    one mid-run; the per-mode gate is ``authorize_tool_call(..., mode=...)`` at dispatch.
     """
-    allowed = PLATFORM_TOOL_ALLOWLIST.get(task_type, frozenset())
+    allowed = set(PLATFORM_TOOL_ALLOWLIST.get(task_type, frozenset()))
+    if mode is not None:
+        allowed |= modes.MODE_TOOL_NAMES
     return ScopedToolRegistry(
         base=_EmptyToolLookup(),
         overlay=[tool for tool in tools if tool.name in allowed],
-        allowed=Allowlist.of(allowed),
+        allowed=Allowlist.of(frozenset(allowed)),
         refusal_message=_REFUSAL,
     )
 
@@ -185,8 +191,20 @@ def budget_for(task_type: str) -> Budget:
     return Budget(tool_calls=tool_calls, seconds=seconds, tokens=tokens)
 
 
-def authorize_tool_call(task_type: str, tool_name: str) -> bool:
-    return tool_name in PLATFORM_TOOL_ALLOWLIST.get(task_type, frozenset())
+def authorize_tool_call(task_type: str, tool_name: str, mode: str | None = None) -> bool:
+    """The tool gate for one call: the active mode's allowlist, inside the task type's own.
+
+    ``mode=None`` keeps the task-type answer for callers that do not run a mode (tests, older
+    paths); mode tools are then refused, because they only exist while a mode is active.
+    """
+    if mode is None:
+        return tool_name in PLATFORM_TOOL_ALLOWLIST.get(task_type, frozenset())
+    if tool_name in modes.MODE_TOOL_NAMES:
+        return tool_name in modes.tools_for_mode(mode)
+    # A mode can only narrow the task type's set, never add a tool the task did not build.
+    return tool_name in modes.tools_for_mode(mode) and tool_name in PLATFORM_TOOL_ALLOWLIST.get(
+        task_type, frozenset()
+    )
 
 
 def bind_arguments(args: dict[str, Any], *, actor: Any, course_id: Any) -> dict[str, Any]:
@@ -365,6 +383,7 @@ class _PlatformHost:
         usage: UsageTracker,
         emit: Any = None,
         pulse: Any = None,
+        run_mode: dict[str, str] | None = None,
     ) -> None:
         self._task_type = task_type
         self._actor = actor
@@ -375,6 +394,9 @@ class _PlatformHost:
         self._usage = usage
         self._emit = emit
         self._pulse = pulse
+        #: ``{"current": mode}`` for the run. A mode switch rewrites it in place; the host reads it
+        #: on every dispatch, so the gate follows the switch without rebuilding the host.
+        self._run_mode = run_mode or {"current": modes.mode_for_task_type(task_type)}
         self.final_text: str | None = None
 
     def _event(self, event_type: str, payload: dict[str, Any]) -> None:
@@ -424,7 +446,9 @@ class _PlatformHost:
     async def _run_one(self, call: dict[str, Any]) -> str:
         name = call.get("name", "")
         tool = self._registry.get(name)
-        if tool is None or not authorize_tool_call(self._task_type, name):
+        if tool is None or not authorize_tool_call(
+            self._task_type, name, self._run_mode["current"]
+        ):
             return _REFUSAL
         try:
             args = json.loads(call.get("arguments") or "{}")
@@ -631,8 +655,74 @@ async def run_platform_agent(
         # construction failure is a provider problem, not a task crash.
         return AgentOutcome(status="error", code="provider_unavailable")
 
-    allowed = [tool for tool in tools if authorize_tool_call(task_type, tool.name)]
-    tool_schemas = [tool.get_definition().to_openai_schema() for tool in allowed]
+    run_mode = {"current": modes.mode_for_task_type(task_type)}
+    base_prompt = _SYSTEM_PROMPTS.get(task_type, _SYSTEM_PROMPT)
+    initial_messages: list[dict[str, Any]] = [
+        {"role": "system", "content": modes.prompt_for(run_mode["current"], base_prompt)},
+        {"role": "user", "content": _user_message(task_type, inputs, context)},
+    ]
+    tool_schemas: list[dict[str, Any]] = []
+
+    def schemas_for(mode: str) -> list[dict[str, Any]]:
+        return [
+            tool.get_definition().to_openai_schema()
+            for tool in tools
+            if authorize_tool_call(task_type, tool.name, mode)
+        ]
+
+    def switch_mode(target: str, reason: str) -> ToolResult:
+        current = run_mode["current"]
+        if target not in modes.MODES:
+            return ToolResult(content=f"Unknown mode '{target}'.", success=False)
+        if target == current:
+            return ToolResult(content=f"Already in {current} mode.")
+        if not modes.can_switch(current, target):
+            allowed = ", ".join(sorted(modes.switch_targets(current)))
+            return ToolResult(
+                content=f"You cannot switch from {current} to {target}. From here: {allowed}.",
+                success=False,
+            )
+        if target == modes.BUILD and course_id is None:
+            return ToolResult(
+                content="Build mode needs a course. Ask which course, or stay in chat.",
+                success=False,
+            )
+        if target == modes.TEACH and not (inputs.get("enrollment_id") and inputs.get("lesson_id")):
+            return ToolResult(
+                content="Teach mode needs an enrolment and a lesson. Stay in chat instead.",
+                success=False,
+            )
+        run_mode["current"] = target
+        initial_messages[0]["content"] = modes.prompt_for(target, base_prompt)
+        # The loop holds this list by reference; rewriting it in place is what changes the tool
+        # list the next model call sees.
+        tool_schemas[:] = schemas_for(target)
+        if emit is not None:
+            try:
+                emit(
+                    "mode_changed",
+                    {"from": current, "to": target, "reason": reason[:200]},
+                )
+            except Exception:
+                # Event delivery is best effort, like every other agent event.
+                pass
+        return ToolResult(
+            content=f"Switched to {target} mode for the rest of this turn. "
+            "The available tools have changed."
+        )
+
+    # Imported here, not at module scope: the tools package imports this module's allowlist.
+    from .tools.modes_tools import ReadSkillTool, SwitchModeTool
+
+    tools = [
+        *tools,
+        ReadSkillTool(lambda: run_mode["current"]),
+        SwitchModeTool(switch_mode),
+    ]
+    allowed = [
+        tool for tool in tools if authorize_tool_call(task_type, tool.name, run_mode["current"])
+    ]
+    tool_schemas.extend(tool.get_definition().to_openai_schema() for tool in allowed)
     usage = usage or UsageTracker()
     if usage.model is None and model != "scripted":
         # The tracker prices the summary from the model table; platform prices are
@@ -643,11 +733,12 @@ async def run_platform_agent(
         actor=actor,
         course_id=course_id,
         authorize=check_authorization,
-        registry=scoped_tool_registry(tools, task_type),
+        registry=scoped_tool_registry(tools, task_type, mode=run_mode["current"]),
         budget=budget,
         usage=usage,
         emit=emit,
         pulse=pulse,
+        run_mode=run_mode,
     )
 
     def error(code, events=None):
@@ -664,10 +755,7 @@ async def run_platform_agent(
     try:
         outcome = await asyncio.wait_for(
             run_agentic_loop(
-                initial_messages=[
-                    {"role": "system", "content": _SYSTEM_PROMPTS.get(task_type, _SYSTEM_PROMPT)},
-                    {"role": "user", "content": _user_message(task_type, inputs, context)},
-                ],
+                initial_messages=initial_messages,
                 protocol=_PROTOCOL,
                 client=client,
                 model=model,

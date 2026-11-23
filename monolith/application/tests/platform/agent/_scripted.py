@@ -6,6 +6,7 @@ Each model turn is a ``TOOL`` label plus native tool-call deltas, or ``FINISH``.
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 from types import SimpleNamespace
 from typing import Any
@@ -56,8 +57,10 @@ class ScriptedClient:
                 self.parent = parent
 
             async def create(self, **kwargs: Any):
-                self.parent.requests.append(kwargs)
-                self.parent.messages.append(list(kwargs.get("messages") or []))
+                # Record what this call saw. The loop owns the tool-schema list and rewrites it in
+                # place on a mode switch, so a stored reference would show a later state.
+                self.parent.requests.append(copy.deepcopy(kwargs))
+                self.parent.messages.append(copy.deepcopy(list(kwargs.get("messages") or [])))
                 if self.parent._delay:
                     await asyncio.sleep(self.parent._delay)
                 if not self.parent._turns:
