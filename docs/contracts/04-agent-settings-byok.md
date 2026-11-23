@@ -61,13 +61,25 @@ Returns the resolved configuration for the caller. Never a key.
     "user":   {"daily_usd": 1.0,  "daily_tokens": 400000, "source": "default"}
   },
   "allow_platform_key": false,
-  "agent_enabled": false
+  "agent_enabled": false,
+  "permissions": {"can_edit_settings": true, "can_write_workspace_key": false},
+  "providers": [
+    {"id": "openai", "label": "OpenAI", "models": ["gpt-4o-mini", "gpt-4.1"]},
+    {"id": "anthropic", "label": "Anthropic", "models": ["claude-sonnet-4"]}
+  ]
 }
 ```
 
-`agent_enabled` mirrors `PLATFORM_AGENT_ENABLED`. While it is false every write below returns
-`503 provider_unavailable` with `details.reason = "disabled"` **except** key delete and the
-explicit `test`, so the screen and key storage work while the agent is off (review gate G1).
+`permissions` is computed for the caller in the active tenant, so the screen hides the admin caps
+form and the workspace scope instead of provoking a 403. `providers` is the server's supported
+list (a curated table in config, not a live provider call); an empty list means the screen falls
+back to free text.
+
+`agent_enabled` mirrors `PLATFORM_AGENT_ENABLED`. Settings and key storage **work while it is
+false**: read, save, rotate and delete of provider/model/limits and keys all succeed, so a user
+can configure everything before the agent is switched on. Only two things refuse: `POST /settings/test`
+(`503 provider_unavailable`, `details.reason = "disabled"`) and any model turn. Nothing builds a
+provider client at startup.
 
 ### Base URL (applies to `PUT /settings` and every stored URL)
 `https://` only; no userinfo, query or fragment (existing `_require_https`); and the host must
@@ -119,8 +131,9 @@ Audit entry `key_deleted`.
 One cheap call with the resolved credential: `{"ok": true, "latency_ms": 320}` or
 `{"ok": false, "code": "provider_unavailable", "reason": "invalid_key"|"model_not_found"|"timeout"}`.
 Never echoes provider error bodies (they can contain the key). Rate limited per user **and** per
-tenant, bounded timeout, one request, no retries (review gate P5). It is the only path that makes
-a provider call while the agent is off (G1), and nothing builds a provider client at startup (G2).
+tenant, bounded timeout, one request, no retries (review gate P5). While the agent is off it
+refuses with `503 provider_unavailable`, `details.reason = "disabled"`: it is the only settings
+route that would call a provider, and none may run before enablement (G1).
 
 ### `GET /api/v1/agent/usage?tz=Asia/Ho_Chi_Minh`
 `{"timezone": "Asia/Ho_Chi_Minh", "today": {"usd": 0.21, "tokens": 18400, "turns": 7}, "month": {"usd": 1.40, "tokens": 121000, "turns": 42}, "caps": {"user_daily_usd": 1.0, "tenant_daily_usd": 10.0, "global_daily_usd": 15.0, "global_monthly_usd": 200.0}, "by_billing": {"platform": 0.18, "byok": 0.03}}`.
