@@ -16,10 +16,10 @@ secret in the repository.
 | --- | --- | --- |
 | 1 | Operator account `deploy` | sudo + docker groups, NOPASSWD sudo rule (key-only login means no Unix password), `~/.ssh` mode 700 |
 | 2 | SSH | your public key in `authorized_keys`; key-only login via `/etc/ssh/sshd_config.d/10-tutor-hardening.conf`, validated with `sshd -t` before reload |
-| 3 | Packages | `ca-certificates curl git ufw openssl age rclone unattended-upgrades`, security upgrades on |
+| 3 | Packages | `ca-certificates curl git gnupg ufw openssl age rclone unattended-upgrades`, security upgrades on |
 | 4 | Swap | 2 GB `/swapfile` in `/etc/fstab`, `vm.swappiness=10` |
 | 5 | Firewall | ufw deny incoming, allow 22/80/443, enabled |
-| 6 | Docker | Engine + Compose plugin from Docker's apt repository; refuses Compose older than 2.20 (deploy.sh needs `up --wait`) |
+| 6 | Docker | Engine + Compose plugin from Docker's apt repository, signing key pinned to fingerprint `9DC8 5822 9FC7 DD38 854A E2D8 8D81 803C 0EBF CD88`; refuses Compose older than 2.20 (deploy.sh needs `up --wait`) |
 | 7 | Checkout | clone at `/opt/my-tutor-os`, detached at the release tag |
 | 8 | Env | `.env` from `.env.example`, mode 600, `generate-secrets.sh` run as `deploy` |
 | 9 | Deploy | `deploy.sh <tag>`, then `smoke-check.sh https://<PUBLIC_HOST>` |
@@ -34,8 +34,9 @@ counts; the script's own pre-check reports missing key names only.
 ## Before you run it
 
 1. The VM exists and you can log in over SSH with the key from the console.
-2. The provider firewall (VCN security list / NSG) allows inbound 22, 80, 443.
-   ufw inside the VM cannot fix a closed cloud rule.
+2. The provider firewall (VCN security list / NSG) allows inbound 22, 80, 443,
+   with 22 restricted to your own address. ufw inside the VM cannot fix an open
+   cloud rule, and it cannot compensate for one either.
 3. `PUBLIC_HOST` resolves to this VM. `sslip.io` shorthand: `<public-ip>.sslip.io`.
 4. A release tag exists on the remote; `git tag --list | tail -5` shows it.
 5. The owner values are ready, or you accept stopping at exit code 3 to fill them.
@@ -66,6 +67,11 @@ lock you out; re-run with the key.
 `--tag` defaults to the newest tag in the clone. `--dry-run` prints the plan and
 changes nothing. `--skip-deploy` stops after `.env` is generated, which is the
 usual first pass on a brand-new host.
+
+`--repo-url` may be an HTTPS URL with a token. The script prints the userinfo as
+`***@` and sets `GIT_TERMINAL_PROMPT=0`, so a missing credential fails instead of
+hanging. Prefer an SSH deploy key anyway: git can repeat the remote in its own
+error output, and a token in a URL is easy to leak.
 
 First pass, typical:
 
@@ -102,10 +108,11 @@ df -h /
 
 ## Notes and limits
 
-- `deploy` has no Unix password (key-only SSH) and a NOPASSWD sudo rule
+- `deploy` has no Unix password (key-only SSH) and a `NOPASSWD:ALL` sudo rule
   (`/etc/sudoers.d/90-tutor-deploy`), because a locked password would leave sudo
-  unusable. The docker group is already root-equivalent; add only people you would
-  trust with root on this host.
+  unusable. That rule stays by review: the account is already root-equivalent
+  through the docker group, so removing the password from sudo would only move the
+  prompt, not the power. Add only people you would trust with root on this host.
 - Docker publishes container ports past ufw. `compose.prod.yaml` publishes only
   Caddy's 80 and 443; do not add host ports to other services.
 - The first arm64 build is slow (ClamAV plus Next.js). 2 GB swap is there so a

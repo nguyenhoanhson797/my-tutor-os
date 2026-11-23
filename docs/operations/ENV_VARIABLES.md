@@ -57,7 +57,7 @@ placeholder.
 | `PLATFORM_LLM_BASE_URL` | provider console (OpenAI-compatible) | `https://api.provider.example/v1` | Must be HTTPS with no credentials, query or fragment; the API refuses anything else. |
 | `PLATFORM_LLM_MODEL` | provider model list | `provider-model-id` | Exact id the provider expects. |
 | `PLATFORM_LLM_API_KEY` | provider console | provider key | Rotate the key named in `HANDOFF.md` before enabling. Never commit it. |
-| `PLATFORM_LLM_PRICE_IN_PER_MTOK` | provider price page | `0.15` | USD per million input tokens. The daily cap applies only when both price values are set. |
+| `PLATFORM_LLM_PRICE_IN_PER_MTOK` | provider price page | `0.15` | USD per million input tokens. Set both price values before enabling; the API applies the daily USD cap from them, and `platform/config.py` is the source of truth for how. |
 | `PLATFORM_LLM_PRICE_OUT_PER_MTOK` | provider price page | `0.60` | Same, output tokens. |
 | `PLATFORM_AGENT_DAILY_USD` | template default | `1.00` | Per-user rolling 24-hour spend cap. |
 | `PLATFORM_AGENT_DAILY_TOKENS` | template default | `400000` | Per-user rolling 24-hour token cap. |

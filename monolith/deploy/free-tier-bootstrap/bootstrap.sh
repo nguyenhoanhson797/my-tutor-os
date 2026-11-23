@@ -9,14 +9,16 @@
 #   2. base packages, unattended security upgrades
 #   3. 2 GB swap file (a Next.js build plus ClamAV is tight on 12 GB)
 #   4. ufw: deny incoming except 22, 80, 443
-#   5. Docker Engine and the Compose plugin from Docker's apt repository
+#   5. Docker Engine and the Compose plugin from Docker's apt repository,
+#      with its signing key pinned to a fingerprint
 #   6. clone at /opt/my-tutor-os, checkout the requested tag
 #   7. deploy/.env from the template + generate-secrets.sh
 #   8. deploy.sh <tag> and smoke-check.sh, unless --skip-deploy
 #
 # Every step checks before it acts, so the script can be re-run after a fix.
-# It never prints a secret: .env values stay on disk, and only key names are
-# reported. Placeholders are refused instead of deployed.
+# It never prints a secret: .env values stay on disk, only key names are
+# reported, and userinfo in --repo-url is redacted from every echo.
+# Placeholders are refused instead of deployed.
 #
 # Options:
 #   --tag <git-tag>      release to deploy (default: newest local tag after clone)
@@ -25,9 +27,12 @@
 #                        authorized_keys, SSH hardening is skipped (so nobody is
 #                        locked out) and the script says so.
 #   --user <name>        operator account (default: deploy)
-#   --dir <path>         checkout directory (default: /opt/my-tutor-os)
-#   --repo-url <url>     clone URL (default: ask git for the origin of the copy
-#                        this script is run from, else refuse)
+#   --dir <path>         checkout directory, absolute, no spaces
+#                        (default: /opt/my-tutor-os)
+#   --repo-url <url>     clone URL, https/ssh/git/file or user@host:path
+#                        (default: ask git for the origin of the copy this
+#                        script is run from, else refuse); any userinfo is
+#                        printed as ***@
 #   --swap-mb <size>     swap file size (default: 2048)
 #   --skip-deploy        stop after .env is generated
 #   --dry-run            print the steps and change nothing
@@ -57,6 +62,63 @@ run() {
 		return 0
 	fi
 	"$@"
+}
+
+# Print a clone URL without credentials. An HTTPS token must never reach the
+# terminal, a cloud-init log or a CI transcript; a plain ssh username is not a
+# secret, so it stays.
+redact_url() {
+	case "$1" in
+	http://*@* | https://*@*)
+		printf '%s' "$1" | sed -E 's#^(https?://)[^/@]*@#\1***@#'
+		;;
+	*://*:*@*)
+		printf '%s' "$1" | sed -E 's#^([A-Za-z][A-Za-z0-9+.-]*://)[^/@]*@#\1***@#'
+		;;
+	*) printf '%s' "$1" ;;
+	esac
+}
+
+# Arguments end up in sudoers, bash -c strings and rm paths. Validate them first.
+validate_tag() {
+	[[ "$1" =~ ^[A-Za-z0-9._/-]+$ ]] \
+		|| die "--tag may contain only letters, digits, dot, underscore, slash and dash"
+	case "$1" in
+	-* | */../* | */./* | ..* | */) die "--tag is not a valid git tag" ;;
+	esac
+}
+
+validate_repo_url() {
+	case "$1" in
+	*[[:space:]]*) die "--repo-url must not contain whitespace" ;;
+	esac
+	case "$1" in
+	https://* | http://* | ssh://* | git://* | file://*) ;;
+	*@*:*) ;;
+	*) die "--repo-url must be https://, ssh://, git://, file:// or user@host:path" ;;
+	esac
+}
+
+validate_settings() {
+	[[ "$OP_USER" =~ ^[a-z_][a-z0-9_-]{0,30}$ ]] \
+		|| die "--user must be a lowercase account name (letters, digits, _ and -)"
+	[ "$OP_USER" != "root" ] || die "--user root is not supported; use a dedicated operator account"
+	[[ "$SWAP_MB" =~ ^[0-9]+$ ]] || die "--swap-mb must be a whole number"
+	[ "$SWAP_MB" -ge 512 ] || die "--swap-mb must be at least 512"
+	case "$APP_DIR" in
+	/*) ;;
+	*) die "--dir must be an absolute path" ;;
+	esac
+	[[ "$APP_DIR" =~ ^/[A-Za-z0-9._/-]+$ ]] \
+		|| die "--dir may contain only letters, digits, dot, underscore, slash and dash (no spaces)"
+	case "/$APP_DIR/" in
+	*/../* | */./*) die "--dir must not contain . or .. segments" ;;
+	esac
+	case "$APP_DIR" in
+	/ | *//* | */) die "--dir must be a plain absolute path without '//' or a trailing slash" ;;
+	esac
+	[ -z "$REPO_URL" ] || validate_repo_url "$REPO_URL"
+	[ -z "$TAG" ] || validate_tag "$TAG"
 }
 
 usage() {
@@ -100,6 +162,8 @@ done
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_SRC="$(cd "$SCRIPT_DIR/../.." && pwd)"
 DEPLOY_DIR="$APP_DIR/monolith/deploy"
+
+validate_settings
 
 [ "$DRY_RUN" -eq 1 ] || [ "$(id -u)" -eq 0 ] || die "run this with sudo (it creates a user, edits sshd and ufw, installs packages)"
 if [ -r /etc/os-release ]; then
@@ -218,6 +282,7 @@ fi
 
 if [ -s "$AUTH_KEYS" ] || [ "$DRY_RUN" -eq 1 ]; then
 	SSHD_DROPIN=/etc/ssh/sshd_config.d/10-tutor-hardening.conf
+	dropin_written=0
 	if [ ! -f "$SSHD_DROPIN" ]; then
 		if [ "$DRY_RUN" -eq 0 ]; then
 			cat >"$SSHD_DROPIN" <<'EOF'
@@ -228,13 +293,21 @@ PasswordAuthentication no
 KbdInteractiveAuthentication no
 PubkeyAuthentication yes
 EOF
+			dropin_written=1
 		fi
 		say "wrote $SSHD_DROPIN"
 	fi
 	if [ "$DRY_RUN" -eq 0 ]; then
-		# Refuse to reload a config that sshd itself would reject. Keep the current
-		# session open until a second login has been tested by hand.
-		sshd -t || die "sshd rejected its configuration; not reloading (check $SSHD_DROPIN)"
+		# Refuse to reload a config that sshd itself would reject, and take our own
+		# drop-in back out so a failed run leaves the host exactly as it was.
+		# Keep the current session open until a second login has been tested by hand.
+		if ! sshd -t; then
+			if [ "$dropin_written" -eq 1 ]; then
+				rm -f "$SSHD_DROPIN"
+				warn "removed $SSHD_DROPIN again; sshd is unchanged"
+			fi
+			die "sshd rejected its configuration; not reloading"
+		fi
 		systemctl reload ssh 2>/dev/null || systemctl reload sshd \
 			|| warn "could not reload ssh; the new config applies at the next restart"
 	fi
@@ -245,7 +318,7 @@ else
 fi
 
 step "Base packages and unattended security upgrades"
-apt_install ca-certificates curl git ufw openssl age rclone unattended-upgrades
+apt_install ca-certificates curl git gnupg ufw openssl age rclone unattended-upgrades
 if [ "$DRY_RUN" -eq 0 ]; then
 	# Non-interactive equivalent of dpkg-reconfigure -plow unattended-upgrades.
 	cat >/etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
@@ -319,6 +392,12 @@ else
 	install -m 0755 -d /etc/apt/keyrings
 	curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
 	chmod a+r /etc/apt/keyrings/docker.asc
+	# Pin the key, not only the URL. Without this the repository is trusted on
+	# whatever the TLS connection returned.
+	docker_key_fpr="$(gpg --show-keys --with-colons /etc/apt/keyrings/docker.asc 2>/dev/null \
+		| awk -F: '/^fpr:/ {print $10; exit}')"
+	[ "$docker_key_fpr" = "9DC858229FC7DD38854AE2D88D81803C0EBFCD88" ] \
+		|| die "Docker apt key fingerprint mismatch (got ${docker_key_fpr:-none}); refusing to add the repository"
 	printf 'deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu %s stable\n' \
 		"$arch" "$VERSION_CODENAME" >/etc/apt/sources.list.d/docker.list
 	apt-get update -qq
@@ -341,14 +420,24 @@ step "Checkout at $APP_DIR"
 if [ -z "$REPO_URL" ]; then
 	REPO_URL="$(git -c safe.directory='*' -C "$REPO_SRC" config --get remote.origin.url 2>/dev/null || true)"
 	[ -n "$REPO_URL" ] || die "cannot infer the clone URL; pass --repo-url <url>"
+	validate_repo_url "$REPO_URL"
 fi
+# Never echo userinfo: an HTTPS URL may carry a token.
+repo_display="$(redact_url "$REPO_URL")"
 if [ -d "$APP_DIR/.git" ]; then
 	say "checkout exists"
-	as_op git -C "$APP_DIR" fetch --tags --prune origin
+	as_op env GIT_TERMINAL_PROMPT=0 git -C "$APP_DIR" fetch --tags --prune origin
 else
-	say "cloning $REPO_URL (the URL must be readable without a prompt; use a deploy key or HTTPS token)"
+	say "cloning $repo_display (it must be readable without a prompt: deploy key, ssh agent or a credential helper)"
 	run install -d -o "$OP_USER" -g "$OP_USER" "$APP_DIR"
-	as_op git clone "$REPO_URL" "$APP_DIR"
+	if [ "$DRY_RUN" -eq 1 ]; then
+		printf '   [dry-run] runuser -u %s -- env GIT_TERMINAL_PROMPT=0 git clone %s %s\n' \
+			"$OP_USER" "$repo_display" "$APP_DIR"
+	else
+		# A token in the URL is fine here, but the command line is not echoed:
+		# this call is not routed through run/as_op on purpose.
+		runuser -u "$OP_USER" -- env GIT_TERMINAL_PROMPT=0 git clone "$REPO_URL" "$APP_DIR"
+	fi
 fi
 if [ -z "$TAG" ]; then
 	TAG="$(git -c safe.directory='*' -C "$APP_DIR" describe --tags --abbrev=0 2>/dev/null || true)"
@@ -359,6 +448,7 @@ if [ -z "$TAG" ]; then
 	[ -n "$TAG" ] || die "no tag in the clone and no --tag given; push a release tag first"
 	[ "$TAG" = "<newest-tag>" ] || say "no --tag given, using the newest tag: $TAG"
 fi
+[ "$TAG" = "<newest-tag>" ] || validate_tag "$TAG"
 as_op git -C "$APP_DIR" checkout --detach "refs/tags/$TAG"
 say "checked out $TAG"
 

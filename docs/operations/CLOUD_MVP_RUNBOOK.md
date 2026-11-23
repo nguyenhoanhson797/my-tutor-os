@@ -91,7 +91,7 @@ sudo ufw enable
 sudo ufw status verbose
 ```
 
-Docker publishes container ports through its own firewall rules, so ports that a container publishes can bypass `ufw`. The production compose file publishes only 80 and 443 on Caddy. Do not add host ports to any other service.
+Docker publishes container ports through its own firewall rules, so ports that a container publishes can bypass `ufw`. The production compose file publishes only 80 and 443 on Caddy. Do not add host ports to any other service. At the provider firewall, restrict 22 to the operators' addresses: ufw cannot compensate for a cloud rule that lets the world in.
 
 ### 3.4 Unattended security updates
 
