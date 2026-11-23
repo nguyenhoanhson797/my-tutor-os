@@ -7479,5 +7479,6 @@
   "Download a copy of your personal learning records. Confirm with your current password.": "Download a copy of your personal learning records. Confirm with your current password.",
   "Your email is not verified. You can still create and edit private draft courses. Publishing, inviting learners, uploading files, and accepting invitations stay blocked until your email is verified.": "Your email is not verified. You can still create and edit private draft courses. Publishing, inviting learners, uploading files, and accepting invitations stay blocked until your email is verified.",
   "Resend verification email": "Resend verification email",
-  "Too many verification emails were requested. Wait a few minutes, then try again.": "Too many verification emails were requested. Wait a few minutes, then try again."
+  "Too many verification emails were requested. Wait a few minutes, then try again.": "Too many verification emails were requested. Wait a few minutes, then try again.",
+  "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it."
 }

@@ -7479,5 +7479,6 @@
   "Download a copy of your personal learning records. Confirm with your current password.": "Tải xuống bản sao dữ liệu học tập cá nhân của bạn. Xác nhận bằng mật khẩu hiện tại.",
   "Your email is not verified. You can still create and edit private draft courses. Publishing, inviting learners, uploading files, and accepting invitations stay blocked until your email is verified.": "Email của bạn chưa được xác minh. Bạn vẫn có thể tạo và chỉnh sửa các khóa học nháp riêng tư. Việc xuất bản, mời người học, tải tệp lên và chấp nhận lời mời sẽ bị chặn cho đến khi email của bạn được xác minh.",
   "Resend verification email": "Gửi lại email xác minh",
-  "Too many verification emails were requested. Wait a few minutes, then try again.": "Đã yêu cầu quá nhiều email xác minh. Hãy đợi vài phút rồi thử lại."
+  "Too many verification emails were requested. Wait a few minutes, then try again.": "Đã yêu cầu quá nhiều email xác minh. Hãy đợi vài phút rồi thử lại.",
+  "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "Khoá học này chưa có bài học nào được phát hành nên chưa thể bắt đầu. Hãy đề nghị người chia sẻ phát hành khoá học."
 }

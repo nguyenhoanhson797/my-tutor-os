@@ -7487,5 +7487,6 @@
   "Download a copy of your personal learning records. Confirm with your current password.": "Pobierz kopię swoich danych o nauce. Potwierdź aktualnym hasłem.",
   "Your email is not verified. You can still create and edit private draft courses. Publishing, inviting learners, uploading files, and accepting invitations stay blocked until your email is verified.": "Twój adres e-mail nie jest zweryfikowany. Nadal możesz tworzyć i edytować prywatne kursy w wersji roboczej. Publikowanie, zapraszanie uczniów, przesyłanie plików i przyjmowanie zaproszeń pozostają zablokowane do czasu weryfikacji adresu e-mail.",
   "Resend verification email": "Wyślij ponownie e-mail weryfikacyjny",
-  "Too many verification emails were requested. Wait a few minutes, then try again.": "Zażądano zbyt wielu e-maili weryfikacyjnych. Odczekaj kilka minut i spróbuj ponownie."
+  "Too many verification emails were requested. Wait a few minutes, then try again.": "Zażądano zbyt wielu e-maili weryfikacyjnych. Odczekaj kilka minut i spróbuj ponownie.",
+  "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "Ten kurs nie ma jeszcze opublikowanych lekcji, więc nie ma czego rozpocząć. Poproś osobę, która go udostępniła, o jego opublikowanie."
 }

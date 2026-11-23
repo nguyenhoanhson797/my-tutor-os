@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { BookOpen, Bookmark, Clock, GraduationCap, PenTool, Plus, Users } from "lucide-react";
 import { Button, Card, Empty, Skeleton, Tabs, Tag } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
@@ -27,8 +28,10 @@ import type {
 } from "@/features/learner-home/types";
 
 import { EditLink } from "@/features/studio/EditLink";
+import { useCatalogEnrollments } from "@/features/market/useCatalogEnrollments";
 
 import { CreatedCourseCard } from "./CreatedCourseCard";
+import { StartCourseAction } from "./StartCourseAction";
 import { mergeCourseRows, type CourseRow } from "./mergeCourses";
 
 const resumeClass = buttonClass({ variant: "ink", size: "sm" });
@@ -155,6 +158,16 @@ export function MyCoursesPage() {
   const authoring = canAuthor(context);
   const authored = useAuthoredCourses(authoring);
   const [creating, setCreating] = useState(false);
+  const router = useRouter();
+  // Starting a shared course is an enrollment, then the course's own page.
+  const { enroll, enrollingId, error: enrollError } = useCatalogEnrollments();
+  const [attempted, setAttempted] = useState<string | null>(null);
+
+  async function startCourse(course: AccessibleCourse) {
+    setAttempted(course.id);
+    const created = await enroll(course);
+    if (created) router.push(`/learn/courses/${encodeURIComponent(created.id)}`);
+  }
 
   // The sidebar and the old Studio address land here with ?new=1. Open the dialog
   // once and drop the flag, so a reload does not reopen it.
@@ -300,9 +313,12 @@ export function MyCoursesPage() {
                       </p>
                     ) : null}
                   </div>
-                  <Link href="/discover" className={outlineButton}>
-                    {t("Open in Discover")}
-                  </Link>
+                  <StartCourseAction
+                    course={course}
+                    busy={enrollingId === course.id}
+                    error={attempted === course.id ? enrollError : ""}
+                    onStart={() => void startCourse(course)}
+                  />
                 </div>
               </Card>
             </li>
