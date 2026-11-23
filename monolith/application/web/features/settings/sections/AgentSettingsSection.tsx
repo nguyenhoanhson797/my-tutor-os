@@ -170,6 +170,20 @@ export default function AgentSettingsSection({ api: injected, admin }: AgentSett
         </Callout>
       ) : null}
 
+      {settings.prices == null ||
+      settings.prices.in_per_mtok == null ||
+      settings.prices.out_per_mtok == null ? (
+        <InlineAlert tone="warning" appearance="plain" className="mb-6">
+          {t(
+            "The model price is unknown, so a USD cap will refuse turns until it is known.",
+          )}
+        </InlineAlert>
+      ) : settings.prices.source !== "table" ? (
+        <InlineAlert tone="warning" appearance="plain" className="mb-6">
+          {t("This model uses fallback pricing, so USD caps are approximate.")}
+        </InlineAlert>
+      ) : null}
+
       <SettingSection
         title={t("Provider and model")}
         description={t("The model that answers the tutor's turns and tool calls.")}

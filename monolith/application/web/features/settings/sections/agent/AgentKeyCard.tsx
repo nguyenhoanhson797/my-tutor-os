@@ -107,9 +107,12 @@ export function AgentKeyCard({
       setEditing(false);
       setNote(t("Key saved. It ends in {{last4}}.", { last4: status.last4 ?? "••••" }));
     } catch (failure) {
-      // `agentErrorMessage` strips the typed key before it can be rendered.
+      // `agentErrorMessage` strips the typed key before it can be rendered, and
+      // the field is cleared so a refused value never survives to the next paint.
       setError(agentErrorMessage(failure, trimmed));
       setFieldErrors(agentFieldErrors(failure));
+      setValue("");
+      setReveal(false);
     } finally {
       setSaving(false);
     }
@@ -137,12 +140,13 @@ export function AgentKeyCard({
     setTestResult(null);
     setError(null);
     try {
+      // The contract has no "test this unsaved key" body: the server tests the
+      // key that resolves for this turn, so the typed key is never sent here.
       const result = await api.testConnection({
         scope: "user",
         provider,
         model,
         base_url: baseUrl,
-        ...(trimmed ? { api_key: trimmed } : {}),
       });
       setTestResult({
         ok: result.ok,
@@ -165,7 +169,7 @@ export function AgentKeyCard({
         <div className="flex min-w-0 items-center gap-2">
           <KeyRound aria-hidden className="h-4 w-4 text-muted-foreground" />
           <div className="min-w-0">
-            <p className="text-sm font-label text-foreground">{t("API key")}</p>
+            <p className="text-size-sm font-label text-foreground">{t("API key")}</p>
             <p className="text-size-compact text-muted-foreground">
               {t(
                 "Stored encrypted and write-only: only the last four characters are ever shown.",
@@ -304,16 +308,16 @@ export function AgentKeyCard({
           variant="secondary"
           size="sm"
           onClick={() => void test()}
-          disabled={busy || (!personalSaved && !trimmed)}
+          disabled={busy || !keyStatus.configured}
           loading={testing}
           icon={testing ? undefined : <PlugZap aria-hidden className="h-3.5 w-3.5" />}
         >
           {t("Test connection")}
         </Button>
         <p className="text-size-micro text-muted-foreground">
-          {personalSaved
-            ? t("Uses the saved key. Only a yes/no answer comes back.")
-            : t("Uses the key above without saving it. Only a yes/no answer comes back.")}
+          {keyStatus.configured
+            ? t("Uses the resolved key. Only a yes/no answer comes back.")
+            : t("Save a key before testing the connection.")}
         </p>
         {testResult ? (
           <div role="status" aria-live="polite" className="w-full">

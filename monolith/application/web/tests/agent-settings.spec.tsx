@@ -155,10 +155,43 @@ describe("agent settings page", () => {
     fireEvent.change(input, { target: { value: secret } });
     fireEvent.click(screen.getByRole("button", { name: "Save key" }));
 
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("••••");
-    expect(alert.textContent).not.toContain(secret);
+    const alerts = await screen.findAllByRole("alert");
+    const alert = alerts.find((entry) => entry.textContent?.includes("••••"));
+    expect(alert?.textContent ?? "").not.toContain(secret);
     expect(screen.queryByText(new RegExp(secret))).toBeNull();
+    // A refused value is cleared before the next paint, so it cannot linger.
+    expect(screen.getByLabelText(/Paste your OpenAI key/)).toHaveValue("");
+  });
+
+  it("tests only the resolved key, never an unsaved one", async () => {
+    const first = renderPage(fakeApi().api);
+    await screen.findByLabelText("Provider");
+    expect(screen.getByRole("button", { name: "Test connection" })).toBeDisabled();
+    first.unmount();
+
+    const { api: savedApi } = fakeApi({
+      load: vi.fn(async () =>
+        settings({
+          configured: true,
+          key_source: "workspace",
+          key_last4: "b3f9",
+          key_updated_at: "2026-11-23T10:00:00Z",
+        }),
+      ),
+    });
+    renderPage(savedApi);
+    fireEvent.click(await screen.findByRole("button", { name: "Test connection" }));
+
+    await waitFor(() => expect(savedApi.testConnection).toHaveBeenCalledTimes(1));
+    expect(savedApi.testConnection).toHaveBeenCalledWith({
+      scope: "user",
+      provider: "openai",
+      model: "gpt-4.1-mini",
+      base_url: null,
+    });
+    expect(
+      (savedApi.testConnection as unknown as { mock: { calls: unknown[][] } }).mock.calls[0][0],
+    ).not.toHaveProperty("api_key");
   });
 
   it("keeps the caps form and the model editor away from non-admins", async () => {

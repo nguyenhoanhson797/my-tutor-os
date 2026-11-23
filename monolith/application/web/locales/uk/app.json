@@ -7578,5 +7578,10 @@
   "This month": "Цього місяця",
   "Paid by your key": "Сплачено вашим ключем",
   "Paid by the platform": "Сплачено платформою",
-  "Caps are counted in UTC; today's window is labelled in {{timezone}} for reading only.": "Обмеження рахуються в UTC; сьогоднішнє вікно позначено {{timezone}} лише для зручності читання."
+  "Caps are counted in UTC; today's window is labelled in {{timezone}} for reading only.": "Обмеження рахуються в UTC; сьогоднішнє вікно позначено {{timezone}} лише для зручності читання.",
+  "The agent is switched off right now, so nothing was saved. It will save once an administrator turns it on.": "Агент наразі вимкнено, тому нічого не збережено. Збережеться, коли адміністратор його ввімкне.",
+  "Save a key before testing the connection.": "Збережіть ключ перед перевіркою з'єднання.",
+  "Uses the resolved key. Only a yes/no answer comes back.": "Використовує визначений ключ. Повертається лише відповідь так/ні.",
+  "The model price is unknown, so a USD cap will refuse turns until it is known.": "Ціна моделі невідома, тому обмеження в USD відхилятиме ходи, доки її не буде визначено.",
+  "This model uses fallback pricing, so USD caps are approximate.": "Ця модель використовує резервну ціну, тому обмеження в USD є приблизними."
 }

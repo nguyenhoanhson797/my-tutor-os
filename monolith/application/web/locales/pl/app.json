@@ -7578,5 +7578,10 @@
   "This month": "W tym miesiącu",
   "Paid by your key": "Opłacone Twoim kluczem",
   "Paid by the platform": "Opłacone przez platformę",
-  "Caps are counted in UTC; today's window is labelled in {{timezone}} for reading only.": "Limity liczone są w UTC; dzisiejsze okno jest opisane w {{timezone}} tylko informacyjnie."
+  "Caps are counted in UTC; today's window is labelled in {{timezone}} for reading only.": "Limity liczone są w UTC; dzisiejsze okno jest opisane w {{timezone}} tylko informacyjnie.",
+  "The agent is switched off right now, so nothing was saved. It will save once an administrator turns it on.": "Agent jest teraz wyłączony, więc nic nie zapisano. Zapisze się, gdy administrator go włączy.",
+  "Save a key before testing the connection.": "Zapisz klucz przed testowaniem połączenia.",
+  "Uses the resolved key. Only a yes/no answer comes back.": "Używa klucza wynikowego. Zwracana jest tylko odpowiedź tak/nie.",
+  "The model price is unknown, so a USD cap will refuse turns until it is known.": "Cena modelu jest nieznana, więc limit w USD będzie odrzucać tury, dopóki nie będzie znana.",
+  "This model uses fallback pricing, so USD caps are approximate.": "Ten model używa ceny zastępczej, więc limity w USD są przybliżone."
 }

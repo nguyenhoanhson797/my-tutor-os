@@ -218,7 +218,7 @@ export function agentErrorMessage(error: unknown, secret?: string): string {
   if (kind === "rate_limited")
     return "Too many connection tests. Wait a minute and try again.";
   if (kind === "disabled")
-    return "The agent is switched off right now. Settings are saved; turn it on to test.";
+    return "The agent is switched off right now, so nothing was saved. It will save once an administrator turns it on.";
   if (kind === "not_configured") return "No provider key is configured yet.";
   if (kind === "unavailable") return "The provider is not responding. Try again shortly.";
   if (kind === "invalid") {

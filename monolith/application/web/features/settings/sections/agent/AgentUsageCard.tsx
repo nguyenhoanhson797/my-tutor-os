@@ -45,7 +45,7 @@ export function AgentUsageCard({ usage }: { usage: AgentUsage | null }) {
         />
       </div>
       {ratio != null ? (
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <div className="flex items-center justify-between text-size-micro text-muted-foreground">
             <span>{t("Daily spend cap")}</span>
             <span className="tabular-nums">
