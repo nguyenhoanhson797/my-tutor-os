@@ -8,8 +8,7 @@ import { PlatformApiError, platformFetch } from "@/shared/api/platform";
 import { errorMessage } from "../../identity/auth-errors";
 import { usePlatformSession } from "../../identity/SessionProvider";
 import { isEmailVerified, VERIFICATION_REASON } from "../../identity/verification";
-import { Skeleton } from "@/shared/ui";
-import { BrandLogo } from "@/shared/ui";
+import { Button, BrandLogo, Skeleton } from "@/shared/ui";
 import { LegalFooter } from "../../legal/LegalPage";
 import identity from "../../identity/identity.module.css";
 import styles from "../sharing.module.css";
@@ -114,7 +113,7 @@ export function InviteAcceptPage({ token }: { token: string }) {
           {session?.user ? (
             error?.signIn ? (
               // The server answered 401: the session is gone, so the only useful offer is sign-in.
-              <Link className={identity.primary} href="/signin">{t("Sign in to accept")}</Link>
+              <Button href="/signin" block>{t("Sign in to accept")}</Button>
             ) : locked ? (
               // A signed-in learner with an unverified email cannot accept yet; say so instead of
               // offering a button whose only outcome is a refusal.
@@ -123,14 +122,16 @@ export function InviteAcceptPage({ token }: { token: string }) {
                 <Link href="/verify-email">{t("Verify your email")}</Link>
               </p>
             ) : (
-              <button className={identity.primary} disabled={busy} onClick={() => void accept()} type="button">{t("Accept invitation")}</button>
+              <Button block disabled={busy} onClick={() => void accept()}>
+                {t("Accept invitation")}
+              </Button>
             )
           ) : (
             // Signed out: accepting needs an account first, so the only offer is sign-in. The
             // one-time token is never copied into `next`; the invitation link itself is the way back.
-            <Link className={identity.primary} href="/signin">
+            <Button href="/signin" block>
               {t("Sign in to accept")}
-            </Link>
+            </Button>
           )}
         </>
       )}
