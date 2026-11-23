@@ -344,7 +344,8 @@ def test_a_workspace_with_audit_history_refuses_a_hard_delete():
         settings_service.ensure_tenant_can_be_removed(FakeSession(scalar_rows=[3]), TENANT)
     assert refused.value.code == "conflict"
     assert refused.value.details["reason"] == "audit_history"
-    assert "Archive it" in refused.value.message
+    assert "not deleted by this route" in refused.value.message
+    assert "Contact the platform operator" in refused.value.message
     settings_service.ensure_tenant_can_be_removed(FakeSession(scalar_rows=[0]), TENANT)
 
 

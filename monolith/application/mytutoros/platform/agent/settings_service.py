@@ -685,8 +685,11 @@ def ensure_tenant_can_be_removed(session, tenant_id):
     The audit table has no cascade, so deleting a tenant with rows would raise an FK violation -
     a 500 on a user-reachable path. There is no hard tenant-delete flow in the codebase today
     (account deletion tombstones the user), so this exists for the service that adds one: call it
-    before the delete and answer the typed conflict instead of a traceback. Archiving the
-    workspace, not deleting it, is the intended resolution.
+    before the delete and answer the typed conflict instead of a traceback.
+
+    The product has no archive mechanism yet (``platform_tenants`` has no ``deleted_at``), so the
+    message must not tell an operator to archive. It says the route does not delete this workspace
+    and to contact the operator; adding an archive path and filtering reads is a separate change.
     """
     count = session.scalar(
         select(func.count())
@@ -696,6 +699,7 @@ def ensure_tenant_can_be_removed(session, tenant_id):
     if count:
         raise PlatformError(
             "conflict",
-            "This workspace has agent settings history. Archive it instead of deleting it.",
+            "This workspace has agent settings history and is not deleted by this route. "
+            "Contact the platform operator to close it.",
             details={"reason": "audit_history"},
         )
