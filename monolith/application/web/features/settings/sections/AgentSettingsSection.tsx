@@ -371,7 +371,7 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
       <SettingSection
         title={t("Spend limits")}
         description={t(
-          "Spend caps for this workspace, counted in UTC. Saved now; turns are not capped yet.",
+          "Spend caps for this workspace, counted in UTC. Saved here; the caps that apply today come from the deployment configuration.",
         )}
       >
         <div className="py-5">

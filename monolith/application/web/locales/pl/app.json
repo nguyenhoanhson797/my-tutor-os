@@ -7577,14 +7577,14 @@
   "Platform default": "Domyślne platformy",
   "Platform setting": "Ustawienie platformy",
   "The model price is unknown, so USD caps cannot be checked yet.": "Cena modelu jest nieznana, więc limitów w USD nie można jeszcze sprawdzić.",
-  "Spend caps for this workspace, counted in UTC. Saved now; turns are not capped yet.": "Limity wydatków tej przestrzeni roboczej, liczone w UTC. Zapisane; tury nie są jeszcze ograniczane.",
   "The test did not pass. Check the provider, model and key, then try again.": "Test nie przeszedł. Sprawdź dostawcę, model i klucz, a następnie spróbuj ponownie.",
-  "Leave a field empty to inherit the layer above; a cap of zero is not allowed. Caps are saved now; turns are not capped yet.": "Pozostaw pole puste, aby odziedziczyć warstwę wyżej; limit zero nie jest dozwolony. Limity są zapisywane; tury nie są jeszcze ograniczane.",
   "Daily spend per member": "Dzienne wydatki na członka",
   "Inherited": "Odziedziczone",
   "Per-member caps are set by the platform and cannot be changed here.": "Limity na członka są ustawiane przez platformę i nie można ich tu zmienić.",
   "Operator ceiling (read-only)": "Limit operatora (tylko odczyt)",
   "Set by the operator. It cannot be changed from this workspace.": "Ustawione przez operatora. Nie można tego zmienić w tej przestrzeni roboczej.",
   "Daily spend target": "Dzienny cel wydatków",
-  "Daily spend against the target": "Dzienne wydatki wobec celu"
+  "Daily spend against the target": "Dzienne wydatki wobec celu",
+  "Spend caps for this workspace, counted in UTC. Saved here; the caps that apply today come from the deployment configuration.": "Limity wydatków tej przestrzeni roboczej, liczone w UTC. Zapisane tutaj; obowiązujące dziś limity pochodzą z konfiguracji wdrożenia.",
+  "Leave a field empty to inherit the layer above; a cap of zero is not allowed. These values are saved but not applied to turns yet; today's caps come from the deployment configuration.": "Pozostaw pole puste, aby odziedziczyć warstwę wyżej; limit zero nie jest dozwolony. Te wartości są zapisywane, ale nie są jeszcze stosowane do tur; dzisiejsze limity pochodzą z konfiguracji wdrożenia."
 }

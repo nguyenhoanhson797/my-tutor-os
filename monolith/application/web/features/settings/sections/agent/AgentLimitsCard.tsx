@@ -141,7 +141,7 @@ export function AgentLimitsCard({
       <p className="text-size-compact leading-relaxed text-muted-foreground">
         {canEdit
           ? t(
-              "Leave a field empty to inherit the layer above; a cap of zero is not allowed. Caps are saved now; turns are not capped yet.",
+              "Leave a field empty to inherit the layer above; a cap of zero is not allowed. These values are saved but not applied to turns yet; today's caps come from the deployment configuration.",
             )
           : t("Only a workspace administrator can change these caps.")}
       </p>

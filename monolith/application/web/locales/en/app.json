@@ -7569,14 +7569,14 @@
   "Platform default": "Platform default",
   "Platform setting": "Platform setting",
   "The model price is unknown, so USD caps cannot be checked yet.": "The model price is unknown, so USD caps cannot be checked yet.",
-  "Spend caps for this workspace, counted in UTC. Saved now; turns are not capped yet.": "Spend caps for this workspace, counted in UTC. Saved now; turns are not capped yet.",
   "The test did not pass. Check the provider, model and key, then try again.": "The test did not pass. Check the provider, model and key, then try again.",
-  "Leave a field empty to inherit the layer above; a cap of zero is not allowed. Caps are saved now; turns are not capped yet.": "Leave a field empty to inherit the layer above; a cap of zero is not allowed. Caps are saved now; turns are not capped yet.",
   "Daily spend per member": "Daily spend per member",
   "Inherited": "Inherited",
   "Per-member caps are set by the platform and cannot be changed here.": "Per-member caps are set by the platform and cannot be changed here.",
   "Operator ceiling (read-only)": "Operator ceiling (read-only)",
   "Set by the operator. It cannot be changed from this workspace.": "Set by the operator. It cannot be changed from this workspace.",
   "Daily spend target": "Daily spend target",
-  "Daily spend against the target": "Daily spend against the target"
+  "Daily spend against the target": "Daily spend against the target",
+  "Spend caps for this workspace, counted in UTC. Saved here; the caps that apply today come from the deployment configuration.": "Spend caps for this workspace, counted in UTC. Saved here; the caps that apply today come from the deployment configuration.",
+  "Leave a field empty to inherit the layer above; a cap of zero is not allowed. These values are saved but not applied to turns yet; today's caps come from the deployment configuration.": "Leave a field empty to inherit the layer above; a cap of zero is not allowed. These values are saved but not applied to turns yet; today's caps come from the deployment configuration."
 }
