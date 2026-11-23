@@ -7540,7 +7540,6 @@
   "The provider answered in {{ms}} ms. This key works.": "Der Anbieter hat in {{ms}} ms geantwortet. Dieser Schlüssel funktioniert.",
   "A workspace key is answering right now. Saving your own replaces it for your turns.": "Derzeit antwortet ein Arbeitsbereichsschlüssel. Dein eigener Schlüssel ersetzt ihn für deine Züge.",
   "The platform key is answering right now. Your own key takes over for your turns.": "Derzeit antwortet der Plattformschlüssel. Dein eigener Schlüssel übernimmt für deine Züge.",
-  "Choose a provider before saving caps.": "Wähle einen Anbieter, bevor du Obergrenzen speicherst.",
   "Workspace limits": "Arbeitsbereichslimits",
   "Resets at midnight, UTC.": "Wird um Mitternacht UTC zurückgesetzt.",
   "Calendar month, UTC.": "Kalendermonat, UTC.",
@@ -7581,5 +7580,6 @@
   "Per-member caps come from the deployment configuration and cannot be changed here.": "Obergrenzen pro Mitglied kommen aus der Deployment-Konfiguration und können hier nicht geändert werden.",
   "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "Dieser Kurs hat noch keine veröffentlichten Lektionen, es gibt also nichts zu beginnen. Bitten Sie die Person, die ihn geteilt hat, ihn zu veröffentlichen.",
   "Enter a model name before saving.": "Gib vor dem Speichern einen Modellnamen ein.",
-  "Not set in this workspace": "In diesem Arbeitsbereich nicht festgelegt"
+  "Not set in this workspace": "In diesem Arbeitsbereich nicht festgelegt",
+  "Choose a provider and model before saving caps.": "Wähle Anbieter und Modell, bevor du Obergrenzen speicherst."
 }

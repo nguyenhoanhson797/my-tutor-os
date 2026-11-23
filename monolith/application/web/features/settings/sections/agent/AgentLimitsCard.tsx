@@ -94,8 +94,8 @@ export function AgentLimitsCard({
 
   async function save() {
     if (invalid || !canEdit) return;
-    if (!settings.provider) {
-      setError(t("Choose a provider before saving caps."));
+    if (!settings.provider || !settings.model) {
+      setError(t("Choose a provider and model before saving caps."));
       return;
     }
     setSaving(true);
@@ -255,22 +255,34 @@ export function AgentLimitsCard({
       </div>
 
       {canEdit ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" size="sm" disabled={saving || !dirty || invalid} loading={saving}>
-            {t("Save caps")}
-          </Button>
-          {dirty && !saving ? (
+        <div className="grid gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             <Button
-              type="button"
-              variant="ghost"
+              type="submit"
               size="sm"
-              onClick={() => {
-                setDraft(toDraft(settings));
-                setError(null);
-              }}
+              disabled={saving || !dirty || invalid || !settings.provider || !settings.model}
+              loading={saving}
             >
-              {t("Discard")}
+              {t("Save caps")}
             </Button>
+            {dirty && !saving ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setDraft(toDraft(settings));
+                  setError(null);
+                }}
+              >
+                {t("Discard")}
+              </Button>
+            ) : null}
+          </div>
+          {!settings.provider || !settings.model ? (
+            <p className="text-size-micro text-muted-foreground">
+              {t("Choose a provider and model before saving caps.")}
+            </p>
           ) : null}
         </div>
       ) : null}

@@ -113,13 +113,11 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
     setSelectionError(null);
     setSelectionNote(null);
     try {
-      // Only what this form owns, and only what changed. `base_url` has no
-      // control here: echoing the resolved URL would be revalidated by the
-      // route and could refuse a value the user never typed.
-      const next = await api.saveSettings({
-        ...(provider !== (settings?.provider ?? "") ? { provider } : {}),
-        ...(model.trim() !== (settings?.model ?? "") ? { model: model.trim() } : {}),
-      });
+      // The route requires both `provider` and `model` (min_length 1), so both
+      // go in every time. `base_url` is the one field this form does not own:
+      // echoing the resolved URL would be revalidated and could refuse a value
+      // the user never typed.
+      const next = await api.saveSettings({ provider, model: model.trim() });
       setSettings(next);
       setProvider(next.provider ?? "");
       setModel(next.model ?? "");

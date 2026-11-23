@@ -7544,7 +7544,6 @@
   "The provider answered in {{ms}} ms. This key works.": "Le fournisseur a répondu en {{ms}} ms. Cette clé fonctionne.",
   "A workspace key is answering right now. Saving your own replaces it for your turns.": "Une clé de l'espace de travail répond actuellement. Votre clé remplacera celle-ci pour vos tours.",
   "The platform key is answering right now. Your own key takes over for your turns.": "La clé de la plateforme répond actuellement. Votre clé prendra le relais pour vos tours.",
-  "Choose a provider before saving caps.": "Choisissez un fournisseur avant d'enregistrer les plafonds.",
   "Workspace limits": "Limites de l'espace de travail",
   "Resets at midnight, UTC.": "Réinitialisé à minuit UTC.",
   "Calendar month, UTC.": "Mois calendaire, UTC.",
@@ -7585,5 +7584,6 @@
   "Per-member caps come from the deployment configuration and cannot be changed here.": "Les plafonds par membre viennent de la configuration de déploiement et ne peuvent pas être modifiés ici.",
   "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "Ce cours n'a pas encore de leçons publiées, il n'y a donc rien à commencer. Demandez à la personne qui l'a partagé de le publier.",
   "Enter a model name before saving.": "Saisissez un nom de modèle avant d'enregistrer.",
-  "Not set in this workspace": "Non défini dans cet espace de travail"
+  "Not set in this workspace": "Non défini dans cet espace de travail",
+  "Choose a provider and model before saving caps.": "Choisissez un fournisseur et un modèle avant d'enregistrer les plafonds."
 }

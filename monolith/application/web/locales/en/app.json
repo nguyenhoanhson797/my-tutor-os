@@ -7540,7 +7540,6 @@
   "The provider answered in {{ms}} ms. This key works.": "The provider answered in {{ms}} ms. This key works.",
   "A workspace key is answering right now. Saving your own replaces it for your turns.": "A workspace key is answering right now. Saving your own replaces it for your turns.",
   "The platform key is answering right now. Your own key takes over for your turns.": "The platform key is answering right now. Your own key takes over for your turns.",
-  "Choose a provider before saving caps.": "Choose a provider before saving caps.",
   "Workspace limits": "Workspace limits",
   "Resets at midnight, UTC.": "Resets at midnight, UTC.",
   "Calendar month, UTC.": "Calendar month, UTC.",
@@ -7581,5 +7580,6 @@
   "Per-member caps come from the deployment configuration and cannot be changed here.": "Per-member caps come from the deployment configuration and cannot be changed here.",
   "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.",
   "Enter a model name before saving.": "Enter a model name before saving.",
-  "Not set in this workspace": "Not set in this workspace"
+  "Not set in this workspace": "Not set in this workspace",
+  "Choose a provider and model before saving caps.": "Choose a provider and model before saving caps."
 }

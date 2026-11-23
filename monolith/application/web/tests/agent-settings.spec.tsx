@@ -274,7 +274,7 @@ describe("agent settings page", () => {
     expect(screen.getByText("100,000 tokens per day")).toBeInTheDocument();
   });
 
-  it("sends only the field that changed, and never the resolved base URL", async () => {
+  it("sends the pair the route requires, and never the resolved base URL", async () => {
     const { api } = fakeApi({
       load: vi.fn(async () =>
         settings({ base_url: "http://localhost:8001/v1", provider: "openai" }),
@@ -287,11 +287,12 @@ describe("agent settings page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save provider and model" }));
 
     await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(1));
-    expect(api.saveSettings).toHaveBeenCalledWith({ model: "gpt-5" });
+    // `provider` and `model` are both required by main's SettingsInput, so a
+    // model-only edit still sends the provider; `base_url` is never sent.
+    expect(api.saveSettings).toHaveBeenCalledWith({ provider: "openai", model: "gpt-5" });
     const body = (api.saveSettings as unknown as { mock: { calls: unknown[][] } }).mock
       .calls[0][0] as Record<string, unknown>;
     expect(body).not.toHaveProperty("base_url");
-    expect(body).not.toHaveProperty("provider");
   });
 
   it("refuses to save an empty model instead of sending null", async () => {

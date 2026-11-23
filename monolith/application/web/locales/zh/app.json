@@ -7540,7 +7540,6 @@
   "The provider answered in {{ms}} ms. This key works.": "提供方在 {{ms}} 毫秒内响应。此密钥可用。",
   "A workspace key is answering right now. Saving your own replaces it for your turns.": "当前由工作区密钥应答。保存你自己的密钥后会替换它来回答你的对话。",
   "The platform key is answering right now. Your own key takes over for your turns.": "当前由平台密钥应答。你的密钥将用于你的对话。",
-  "Choose a provider before saving caps.": "保存上限前请先选择提供方。",
   "Workspace limits": "工作区上限",
   "Resets at midnight, UTC.": "在 UTC 午夜重置。",
   "Calendar month, UTC.": "UTC 日历月。",
@@ -7581,5 +7580,6 @@
   "Per-member caps come from the deployment configuration and cannot be changed here.": "每位成员的上限来自部署配置，无法在此更改。",
   "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "这门课程还没有发布任何课时，暂时无法开始学习。请联系分享者先发布课程。",
   "Enter a model name before saving.": "保存前请输入模型名称。",
-  "Not set in this workspace": "此工作区未设置"
+  "Not set in this workspace": "此工作区未设置",
+  "Choose a provider and model before saving caps.": "保存上限前请先选择提供方和模型。"
 }

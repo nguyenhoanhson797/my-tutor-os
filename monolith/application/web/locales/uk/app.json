@@ -7548,7 +7548,6 @@
   "The provider answered in {{ms}} ms. This key works.": "Постачальник відповів за {{ms}} мс. Цей ключ працює.",
   "A workspace key is answering right now. Saving your own replaces it for your turns.": "Зараз відповідає ключ робочого простору. Ваш власний ключ замінить його для ваших ходів.",
   "The platform key is answering right now. Your own key takes over for your turns.": "Зараз відповідає ключ платформи. Ваш власний ключ візьме на себе ваші ходи.",
-  "Choose a provider before saving caps.": "Виберіть постачальника перед збереженням обмежень.",
   "Workspace limits": "Ліміти робочого простору",
   "Resets at midnight, UTC.": "Скидається опівночі UTC.",
   "Calendar month, UTC.": "Календарний місяць, UTC.",
@@ -7589,5 +7588,6 @@
   "Per-member caps come from the deployment configuration and cannot be changed here.": "Обмеження на учасника походять з конфігурації розгортання, тут їх змінити не можна.",
   "This course has no published lessons yet, so there is nothing to start. Ask the person who shared it to publish it.": "Цей курс ще не має опублікованих уроків, тому починати нічого. Попросіть того, хто ним поділився, опублікувати його.",
   "Enter a model name before saving.": "Введіть назву моделі перед збереженням.",
-  "Not set in this workspace": "Не задано в цьому робочому просторі"
+  "Not set in this workspace": "Не задано в цьому робочому просторі",
+  "Choose a provider and model before saving caps.": "Виберіть постачальника й модель перед збереженням обмежень."
 }
