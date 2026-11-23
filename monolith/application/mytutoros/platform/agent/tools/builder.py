@@ -197,6 +197,124 @@ class LessonReadTool(_ContextTool):
         return ToolResult(content=json.dumps(lesson, ensure_ascii=False, default=str))
 
 
+class LessonSearchTool(_ContextTool):
+    """Search the one authored lesson this turn may read, and return bounded, cited snippets.
+
+    The lesson is already authorized and already in the context, so this is not a second read
+    path: it is how a long lesson is used without pasting all of it into the prompt. Answers and
+    explanations are never searchable, because a teach turn must not be handed them.
+    """
+
+    NON_SEARCHABLE_KEYS = frozenset(
+        {
+            "answer",
+            "answers",
+            "answer_key",
+            "correct",
+            "correct_answer",
+            "explanation",
+            "solution",
+            "rubric",
+            # Block metadata is returned next to the snippet, not searched as if it were prose.
+            "id",
+            "type",
+            "kind",
+            "order",
+            "position",
+        }
+    )
+    SNIPPET_CHARS = 200
+    MAX_MATCHES = 5
+
+    def get_definition(self):
+        return _definition(
+            "lesson.search",
+            "Search the current lesson's text for words or a phrase. Returns up to three matching "
+            "blocks with their ids and a short snippet, so you can quote or point at the right "
+            "part. Use it when the lesson is long or you need an exact passage.",
+            {
+                "query": _string("Words to find in this lesson"),
+                "limit": _integer("How many blocks to return", minimum=1, maximum=5),
+            },
+            ["query"],
+        )
+
+    async def execute(self, **kwargs):
+        query = str(kwargs.get("query") or "").strip()
+        if not query:
+            return ToolResult(content="query is required.", success=False)
+        lesson = _find_lesson(self.context, kwargs.get("lesson_id"))
+        if lesson is None:
+            return ToolResult(
+                content="No lesson is available to search in this turn.", success=False
+            )
+        try:
+            limit = int(kwargs.get("limit") or 3)
+        except (TypeError, ValueError):
+            limit = 3
+        limit = max(1, min(self.MAX_MATCHES, limit))
+        matches = _search_lesson(lesson, query, limit, self)
+        if not matches:
+            return ToolResult(
+                content=f"No block in this lesson mentions {query!r}. Tell the learner it is not "
+                "in the lesson rather than guessing."
+            )
+        return ToolResult(
+            content=json.dumps(
+                {"lesson_id": lesson.get("id"), "query": query, "matches": matches},
+                ensure_ascii=False,
+            )
+        )
+
+
+def _searchable_text(value, tool):
+    """Every string under a block, minus the keys a teach turn must never surface."""
+    if isinstance(value, dict):
+        parts = [
+            _searchable_text(item, tool)
+            for key, item in value.items()
+            if str(key).strip().lower() not in tool.NON_SEARCHABLE_KEYS
+        ]
+        return " ".join(part for part in parts if part)
+    if isinstance(value, (list, tuple)):
+        return " ".join(_searchable_text(item, tool) for item in value)
+    if isinstance(value, str):
+        return value
+    return "" if value is None else str(value)
+
+
+def _search_lesson(lesson, query, limit, tool):
+    tokens = [token for token in re.split(r"\W+", query.lower()) if len(token) >= 2][:8]
+    if not tokens:
+        tokens = [query.lower()]
+    ranked = []
+    for block in lesson.get("blocks") or []:
+        if not isinstance(block, dict):
+            continue
+        text = _searchable_text(block, tool)
+        lowered = text.lower()
+        hits = sum(lowered.count(token) for token in tokens)
+        if not hits:
+            continue
+        first = min(
+            (lowered.find(token) for token in tokens if lowered.find(token) >= 0), default=0
+        )
+        ranked.append((-hits, first, block, text))
+    ranked.sort(key=lambda row: (row[0], row[1]))
+    matches = []
+    for _, first, block, text in ranked[:limit]:
+        start = max(0, first - tool.SNIPPET_CHARS // 3)
+        snippet = " ".join(text[start : start + tool.SNIPPET_CHARS].split())
+        matches.append(
+            {
+                "block_id": block.get("id"),
+                "block_type": block.get("type") or block.get("kind"),
+                "snippet": snippet,
+            }
+        )
+    return matches
+
+
 class _ProposeTool(BaseTool):
     def __init__(self, recorder: ProposalRecorder | None):
         self.recorder = recorder
@@ -618,6 +736,7 @@ class AskUserTool(_ContextTool):
 _TOOL_CLASSES = {
     "outline.read": OutlineReadTool,
     "lesson.read": LessonReadTool,
+    "lesson.search": LessonSearchTool,
     "propose.add_module": AddModuleTool,
     "propose.add_lesson": AddLessonTool,
     "propose.add_block": AddBlockTool,

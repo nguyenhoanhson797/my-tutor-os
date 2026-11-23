@@ -51,7 +51,9 @@ PLATFORM_TOOL_ALLOWLIST: dict[str, frozenset[str]] = {
     "assist_block": frozenset({"propose.add_block", "propose.update_block"}),
     "assist_quiz": frozenset({"outline.read", "lesson.read", "propose.add_block", "quiz.generate"}),
     "assist_explain": frozenset({"outline.read", "lesson.read"}),
-    "learner_chat": frozenset({"outline.read", "lesson.read", "memory.remember"}),
+    "learner_chat": frozenset(
+        {"outline.read", "lesson.read", "lesson.search", "memory.remember"}
+    ),
     "recommend": frozenset({"outline.read", "lesson.read"}),
     "home_chat": frozenset({"outline.read", "lesson.read", "memory.remember"}),
 }

@@ -62,7 +62,7 @@ EXPECTED_ALLOWLISTS = {
     "assist_block": {"propose.add_block", "propose.update_block"},
     "assist_quiz": {"outline.read", "lesson.read", "propose.add_block", "quiz.generate"},
     "assist_explain": {"outline.read", "lesson.read"},
-    "learner_chat": {"outline.read", "lesson.read", "memory.remember"},
+    "learner_chat": {"outline.read", "lesson.read", "lesson.search", "memory.remember"},
     "recommend": {"outline.read", "lesson.read"},
     "home_chat": {"outline.read", "lesson.read", "memory.remember"},
 }

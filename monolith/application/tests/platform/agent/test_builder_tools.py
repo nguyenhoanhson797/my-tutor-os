@@ -253,7 +253,7 @@ def test_build_agent_tools_matches_each_allowlist_exactly():
             "quiz.generate",
         },
         "assist_explain": {"outline.read", "lesson.read"},
-        "learner_chat": {"outline.read", "lesson.read", "memory.remember"},
+        "learner_chat": {"outline.read", "lesson.read", "lesson.search", "memory.remember"},
         "recommend": {"outline.read", "lesson.read"},
     }
     for task_type, names in expected.items():

@@ -16,7 +16,7 @@ the loop behind `/api/v1/agent/tasks`, not the in-app assistant engine in `mytut
 | Agent loop | one labelled, tool-calling loop; budgets; binding identity from the task row, never from the model | `mytutoros/runtime/agentic/loop.py`, `platform/agent/loop.py`, `platform/agent/policy.py` | `tests/platform/agent/test_loop.py`, `test_loop_scripted.py`, `test_policy.py`, `test_task_types.py` |
 | Tools | allowlisted tools per task type; proposals staged, never written | `platform/agent/tools/builder.py`, `platform/agent/proposals.py`, `core/tool_protocol.py` | `test_builder_tools.py`, `test_proposals.py`, `test_proposal_http.py` |
 | Memory and skills | what a learner states can be remembered; per-mode skill cards load on demand through `skill.read` | `platform/agent/memory_recorder.py`, `platform/agent/modes.py`, `platform/agent/tools/modes_tools.py` | `test_home_memory.py`, `test_modes.py` |
-| Retrieval | **not implemented in the platform agent**; it reads the authorized context the task hands it | the in-app engine has `mytutoros/services/rag/` and the built-in `rag`/`read_source` tools | none on the platform agent's side |
+| Retrieval | in-lesson search for teach mode: `lesson.search` returns matching blocks with ids and bounded snippets from the lesson the task already authorized; no cross-course index | `platform/agent/tools/builder.py` (`LessonSearchTool`), `platform/agent/modes.py` | `test_lesson_search.py`, `test_modes.py` |
 | Multi-agent | **not implemented**; the platform agent is one loop with no delegation | `mytutoros/agents/research/pipeline.py` is a supervisor-shaped pipeline in the in-app engine | none on the platform agent's side |
 | Evals | declarative cases, deterministic scoring, replay, optional Langfuse dataset run | `platform/agent/evals/` | `test_eval_cases.py`, `test_eval_runner.py`, `test_tracing_redaction.py` |
 | Modes | chat / build / teach, per-mode tools, guideline and skill index, `mode.switch` for the rest of a run | `platform/agent/modes.py`, `platform/agent/tools/modes_tools.py`, `platform/agent/loop.py` | `test_modes.py`, `test_loop_scripted.py` |
@@ -34,7 +34,7 @@ describes the target architecture.
 
 | Course topic | Closest thing in this repository | What is absent on the platform agent |
 |---|---|---|
-| Retrieval | `mytutoros/services/rag/` (hybrid retriever, query rewrite, index versioning) and the built-in `rag`/`read_source` tools, all for the in-app engine | no retrieval tool on `/agent/tasks`; the loop answers from the authorized context it is handed, so long courses are truncated at `MAX_CONTEXT_CHARS` rather than searched |
+| Retrieval | `mytutoros/services/rag/` (hybrid retriever, query rewrite, index versioning) and the built-in `rag`/`read_source` tools, all for the in-app engine; the platform agent now has `lesson.search` for the one current lesson | no cross-course or workspace index on `/agent/tasks`; a lesson longer than `MAX_CONTEXT_CHARS` is reachable through `lesson.search` block by block, not by semantic search |
 | Multi-agent | `mytutoros/agents/research/pipeline.py`, a supervisor-shaped research pipeline in the in-app engine | no sub-agents, delegation or hand-off in the platform loop; one model, one tool list per mode |
 | Installed skill packs | `mytutoros/services/skill/` and the `read_skill` tool of the in-app engine | platform modes use authored skill cards (`modes.py`), not workspace-installed skills |
 | Streaming SSE runs | contracts 02 describes the run/stream surface | `/agent/tasks` is a start-then-poll task row plus task events; there is no token stream |
@@ -73,7 +73,7 @@ python -m pytest tests/platform/agent -q                 # unit-level, no databa
 python -m pytest tests/platform/agent -q -k "not http"   # same, named explicitly
 ```
 
-The offline run on this tree: **298 passed, 178 skipped in 20.6s**. The skips are the database
+The offline run on this tree: **310 passed, 178 skipped in 27.4s**. The skips are the database
 cases; a skip is not a pass.
 
 The database-backed suites (`test_limits.py`, `test_settings_http.py`,
