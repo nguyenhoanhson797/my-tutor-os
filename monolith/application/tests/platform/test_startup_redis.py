@@ -62,6 +62,9 @@ def _settings(tmp_path, profile):
         signup_challenge="off",
         public_base_url=PUBLIC,
         frontend_origins=(PUBLIC,),
+        # CI exports PLATFORM_INSECURE_LOOPBACK_COOKIES=true for the loopback suites;
+        # this settings object is public-HTTPS, so it must not inherit that.
+        insecure_loopback_cookies=False,
         google_client_id="client-id",
         google_client_secret="client-secret",
     )
