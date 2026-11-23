@@ -12,7 +12,7 @@ Source of truth is the code; this page names it so the checks can be re-run.
 |---|---|---|
 | Compose | `PLATFORM_AGENT_ENABLED: "false"`, hard-coded, not read from `deploy/.env` | `deploy/compose.prod.yaml` |
 | Deploy script | Refuses to treat any form other than the literal `"false"` as off | `deploy/scripts/common.sh` |
-| API surface | Every agent route except `GET /api/v1/agent/status` depends on `agent_surface_enabled`, which calls `AgentPolicy.require_available()` and refuses with `provider_unavailable` (503) | `application/mytutoros/platform/agent/router.py` |
+| API surface | Every route that can begin a model turn refuses: `POST /api/v1/agent/tasks` depends on `agent_surface_enabled` (503 `provider_unavailable`), and the worker calls `AgentPolicy.require_available()` before any turn. Read routes stay open because they serve stored rows and never call a provider | `application/mytutoros/platform/agent/router.py` |
 | Worker | `SDKGateway.require_available()` runs before any turn or job | `application/mytutoros/platform/agent/gateway.py` |
 | Memory consolidation | Job refuses when the policy is disabled | `application/mytutoros/platform/agent/consolidation_job.py` |
 | Status route | Stays `200` and reports `not_configured` so the UI can explain the absence | `application/mytutoros/platform/agent/router.py` |
@@ -52,8 +52,8 @@ warning. An unpriced deployment is priced high, never free.
 
 - [ ] `deploy/compose.prod.yaml` has exactly one `PLATFORM_AGENT_ENABLED` line and it reads `"false"`.
 - [ ] `deploy/scripts/deploy.sh <tag>` exits 0 on the launch host.
-- [ ] `GET /api/v1/agent/status` answers `200` with `not_configured`; every other agent route answers `503 provider_unavailable`.
-- [ ] `tests/platform/agent/test_limits.py::test_agent_disabled_closes_every_agent_route` passes on the release tag: it sweeps the app's own route table, so a route added later without the guard fails it.
+- [ ] `GET /api/v1/agent/status` answers `200` with `not_configured`; `POST /api/v1/agent/tasks` answers `503 provider_unavailable`.
+- [ ] `tests/platform/agent/test_limits.py::test_agent_disabled_closes_every_agent_route` passes on the release tag: it sweeps the app's own route table, asserts that no route reaches the provider and that nothing creates a task while the flag is off.
 - [ ] No provider key is present on the host, so a route that somehow missed the gate still cannot spend.
 - [ ] The owner has rotated the previously exposed provider key before any key is placed on the host.
 

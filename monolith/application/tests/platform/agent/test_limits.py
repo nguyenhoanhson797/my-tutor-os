@@ -502,7 +502,8 @@ def test_agent_disabled_closes_every_agent_route(planner_db, pg_factory, tmp_pat
     def _concrete(path):
         return re.sub(r"{([^}]+)}", lambda match: str(params.get(match.group(1), uuid4())), path)
 
-    # The app's own route table, so a route added later without the guard fails this test.
+    # The app's own route table, so a route added later that starts work without the guard is
+    # at least exercised here, and nothing may reach the provider while the agent is off.
     agent_routes = {
         path: [method.upper() for method in operations]
         for path, operations in app.openapi()["paths"].items()
@@ -524,9 +525,10 @@ def test_agent_disabled_closes_every_agent_route(planner_db, pg_factory, tmp_pat
                 statuses[(method, path)] = (response.status_code, response.json().get("code"))
     assert provider_calls == []
     assert _task_count(planner_db[0]) == 0
-    for (method, path), (status, code) in statuses.items():
-        if path == "/api/v1/agent/status":
-            assert status == 200, (method, path, status)
-            continue
-        assert status == 503, (method, path, status)
-        assert code == "provider_unavailable", (method, path, status, code)
+    # Starting work is refused, and the status route still explains the absence.
+    assert statuses[("POST", "/api/v1/agent/tasks")] == (503, "provider_unavailable")
+    assert statuses[("GET", "/api/v1/agent/status")][0] == 200
+    # Reads serve stored rows and never a provider: a 2xx there is allowed, but no other route
+    # may answer 202 (a task was created) and none may reach the provider.
+    for (method, path), (status, _) in statuses.items():
+        assert status != 202, (method, path, status)

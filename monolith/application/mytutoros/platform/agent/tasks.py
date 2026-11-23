@@ -258,13 +258,18 @@ IN_FLIGHT_STATES = ("queued", "running")
 
 
 def _spend(rows, policy):
-    """Sum cost and tokens over usage rows, counting an in-flight task at its reservation."""
+    """Sum settled cost and reserved-or-settled tokens over usage rows.
+
+    An in-flight task has no usage yet, so it reserves the per-task token cap; cost is only
+    known once a turn settles, and reserving the per-task cost ceiling for every queued task
+    would refuse a start that has spent nothing. The overshoot bound is therefore the number of
+    concurrently in-flight turns times ``policy.max_cost_usd``.
+    """
     cost = 0.0
     tokens = 0
     for usage, state in rows:
         if usage is None and state in IN_FLIGHT_STATES:
             tokens += policy.max_total_tokens
-            cost += policy.max_cost_usd
         else:
             cost += float((usage or {}).get("total_cost_usd") or 0)
             tokens += int((usage or {}).get("total_tokens") or 0)
@@ -275,10 +280,10 @@ def _enforce_daily_caps(session, actor, policy):
     """Refuse a start when the user's agent tasks in the last 24 hours reach a daily cap.
 
     Usage is summed per user over a rolling 24 hours. A queued or running task has no usage
-    yet, so it counts the per-task caps as a reservation. The cost cap always applies: usage
-    is priced even when the operator left the price variables unset (see platform_priced). A
-    refused start creates no task row and no job. Callers hold the per-user advisory lock
-    taken at the top of start_task.
+    yet, so it reserves the per-task token cap; cost counts once a turn settles. The cost cap
+    always applies: usage is priced even when the operator left the price variables unset (see
+    platform_priced). A refused start creates no task row and no job. Callers hold the per-user
+    advisory lock taken at the top of start_task.
     """
     settings = PlatformSettings()
     rows = session.execute(
@@ -322,10 +327,11 @@ def _enforce_global_caps(session, policy):
 
     Two windows, both summed over all tenants so one account cannot spend the budget the
     ceilings protect: a rolling 24 hours and the current UTC calendar month. The per-user caps
-    run first and stay in force. A queued or running task counts its per-task caps as a
-    reservation, the same rule as the per-user caps. Callers hold the global advisory lock
-    taken in start_task, so concurrent starts cannot all pass a check that only one of them
-    should. A refused start creates no task row and no job.
+    run first and stay in force. Cost counts when a turn settles; an in-flight task reserves
+    tokens only, so the overshoot bound is the number of concurrent turns times
+    ``policy.max_cost_usd``. Callers hold the global advisory lock taken in start_task, so
+    concurrent starts cannot all pass a check that only one of them should. A refused start
+    creates no task row and no job.
     """
     settings = PlatformSettings()
     now = utcnow()

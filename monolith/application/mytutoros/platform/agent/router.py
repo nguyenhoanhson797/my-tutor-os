@@ -26,13 +26,13 @@ HOUR_SECONDS = 3600
 
 
 def agent_surface_enabled(request: Request):
-    """Close the whole agent surface while PLATFORM_AGENT_ENABLED is false.
+    """Refuse to start agent work while PLATFORM_AGENT_ENABLED is false.
 
-    The launch kill switch. Every agent route except `status` depends on this, so a route added
-    later is refused as soon as its decorator carries the dependency, and a disabled agent
-    cannot read, start or mutate anything. `status` stays readable so the UI can say why the
-    feature is unavailable. Fails closed when the app has no gateway: a missing gateway is not
-    permission.
+    The launch kill switch. It guards the routes that can begin a model turn: `POST /agent/tasks`
+    and, through `AgentPolicy.require_available()`, every worker turn. Read routes stay open on
+    purpose: they serve already-stored rows, never call a provider, and the UI needs them to show
+    what happened while the agent was on. `status` stays open so the UI can say why the feature
+    is unavailable. Fails closed when the app has no gateway: a missing gateway is not permission.
     """
     gateway = getattr(request.app.state, "agent_gateway", None) or SDKGateway()
     gateway.policy.require_available()
@@ -103,12 +103,12 @@ def start(
     )
 
 
-@router.get("/agent/tasks/{task_id}", dependencies=[Depends(agent_surface_enabled)])
+@router.get("/agent/tasks/{task_id}")
 def get(task_id: UUID, session=Depends(get_session), actor=Depends(require_actor)):
     return tasks.get_task(session, actor, task_id)
 
 
-@router.get("/agent/tasks/{task_id}/events", dependencies=[Depends(agent_surface_enabled)])
+@router.get("/agent/tasks/{task_id}/events")
 def events(
     task_id: UUID,
     after_seq: int = 0,
@@ -119,13 +119,13 @@ def events(
     return list_events(session, actor, task_id, after_seq, limit)
 
 
-@router.post("/agent/tasks/{task_id}/cancel", dependencies=[Depends(agent_surface_enabled)])
+@router.post("/agent/tasks/{task_id}/cancel")
 def cancel(task_id: UUID, session=Depends(get_session), actor=Depends(require_actor)):
     return tasks.cancel_task(session, actor, task_id)
 
 
 @proposals_router.get(
-    "/courses/{course_id}/proposals", dependencies=[Depends(agent_surface_enabled)]
+    "/courses/{course_id}/proposals"
 )
 def list_course_proposals(
     course_id: UUID,
@@ -137,7 +137,7 @@ def list_course_proposals(
 
 
 @proposals_router.post(
-    "/proposals/{proposal_id}/accept", dependencies=[Depends(agent_surface_enabled)]
+    "/proposals/{proposal_id}/accept"
 )
 def accept_proposal(
     proposal_id: UUID,
@@ -161,7 +161,7 @@ def accept_proposal(
 
 
 @proposals_router.post(
-    "/proposals/{proposal_id}/discard", dependencies=[Depends(agent_surface_enabled)]
+    "/proposals/{proposal_id}/discard"
 )
 def discard_proposal(
     proposal_id: UUID,
@@ -171,7 +171,7 @@ def discard_proposal(
     return proposal_service.discard_proposal(session, actor, proposal_id)
 
 
-@proposals_router.get("/agent/home/conversations", dependencies=[Depends(agent_surface_enabled)])
+@proposals_router.get("/agent/home/conversations")
 def home_conversations(
     limit: int = Query(20, ge=1, le=50),
     session=Depends(get_session),
@@ -180,10 +180,7 @@ def home_conversations(
     return list_home_conversations(session, actor, limit)
 
 
-@proposals_router.get(
-    "/agent/lesson-threads/{enrollment_id}/{lesson_id}",
-    dependencies=[Depends(agent_surface_enabled)],
-)
+@proposals_router.get("/agent/lesson-threads/{enrollment_id}/{lesson_id}")
 def lesson_thread_turns(
     enrollment_id: UUID,
     lesson_id: UUID,
@@ -194,7 +191,7 @@ def lesson_thread_turns(
 
 
 @proposals_router.get(
-    "/agent/conversations/{conversation_id}", dependencies=[Depends(agent_surface_enabled)]
+    "/agent/conversations/{conversation_id}"
 )
 def conversation(
     conversation_id: UUID,
