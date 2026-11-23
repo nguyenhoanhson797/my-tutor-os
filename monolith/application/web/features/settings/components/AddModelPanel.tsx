@@ -9,7 +9,7 @@ import { SERVICE_TITLES, type ProviderSource } from "@/lib/provider-registry";
 import type { ServiceName } from "@/features/settings/store/SettingsStore";
 import { Select, type SelectProps } from "@/shared/ui/antd";
 
-import { registryButton, registryPrimary } from "./RegistryControls";
+import { Button } from "@/shared/ui";
 import { subPanelClass } from "./shared";
 import { PAGE_SERVICES, type ModelPage } from "../model/modelWorkspaceTypes";
 
@@ -123,17 +123,17 @@ export function AddModelPanel({
         {t(service === "search" ? "settings.serviceConfig.search" : service === "videogen" ? "settings.serviceConfig.video" : "settings.serviceConfig.providers")}
       </p>
       <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)] pt-4">
-        <button
+        <Button
           type="button"
+          variant="ink"
           disabled={!provider || !visible.some(source => source.id === provider)}
           onClick={onCreate}
-          className={registryPrimary}
         >
           {t("Continue")}
-        </button>
-        <button type="button" onClick={onCancel} className={registryButton}>
+        </Button>
+        <Button type="button" variant="secondary" onClick={onCancel}>
           {t("Cancel")}
-        </button>
+        </Button>
       </div>
     </section>
   );

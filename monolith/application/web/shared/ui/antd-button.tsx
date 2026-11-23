@@ -1,83 +1,77 @@
 "use client";
 
-import { forwardRef, type ComponentRef } from "react";
+import { forwardRef } from "react";
 import type { ButtonProps as AntdButtonProps } from "antd";
 
-import { Button as DesignButton, type ButtonProps, type ButtonVariant } from "./Button";
-import { cn } from "./styles";
-
-type AntdVariant = NonNullable<AntdButtonProps["variant"]>;
+import { Button as KitButton, type ButtonSize, type ButtonVariant } from "./Button";
 
 /**
- * Compatibility props: the design-system contract plus antd's visual aliases.
- * Feature files still spell `variant="secondary"`/`size="small"` and, rarely,
- * antd's `type`/`variant` names; both resolve to one variant.
+ * Compatibility bridge for files that still import the antd Button name. It renders the kit Button,
+ * never antd's button, and maps antd's `type`/`size`/`variant` onto the kit variants. Behaviour
+ * props (loading, href, icon, block, htmlType, disabled, handlers) pass straight through.
  */
-export interface CompatButtonProps
-  extends Omit<AntdButtonProps, "type" | "size" | "variant"> {
-  variant?: ButtonVariant | AntdVariant;
-  size?: ButtonProps["size"];
-  type?: AntdButtonProps["type"] | "button" | "submit" | "reset";
-}
-
-const ANTD_VARIANTS: Record<AntdVariant, ButtonVariant> = {
-  outlined: "secondary",
-  dashed: "secondary",
-  solid: "primary",
-  filled: "soft",
-  text: "ghost",
-  link: "link",
-};
-
-const ANTD_TYPES: Partial<Record<NonNullable<AntdButtonProps["type"]>, ButtonVariant>> = {
-  primary: "primary",
-  dashed: "secondary",
-  text: "ghost",
-  link: "link",
-};
-
-function isNativeType(
-  type: CompatButtonProps["type"],
-): type is "button" | "submit" | "reset" {
-  return type === "button" || type === "submit" || type === "reset";
-}
-
-function resolveVariant(
-  variant: CompatButtonProps["variant"],
-  type: CompatButtonProps["type"],
-): ButtonVariant {
-  if (variant) {
-    return variant in ANTD_VARIANTS
-      ? ANTD_VARIANTS[variant as AntdVariant]
-      : (variant as ButtonVariant);
+function variantFor({
+  type,
+  danger,
+  ghost,
+  variant,
+}: {
+  type: AntdButtonProps["type"];
+  danger?: boolean;
+  ghost?: boolean;
+  variant?: string;
+}): ButtonVariant {
+  if (ghost) return danger ? "danger-text" : "ghost";
+  if (danger) {
+    const visual = type ?? variant;
+    return visual === "text" || visual === "link" ? "danger-text" : "danger";
   }
-  if (isNativeType(type) || type === undefined) return "secondary";
-  return ANTD_TYPES[type] ?? "secondary";
+  if (variant === "text") return "ghost";
+  if (variant === "link") return "link";
+  if (variant === "solid" || variant === "filled") return "primary";
+  if (variant === "outlined" || variant === "dashed") return "secondary";
+  switch (type) {
+    case "primary":
+      return "primary";
+    case "text":
+      return "ghost";
+    case "link":
+      return "link";
+    case "dashed":
+    case "default":
+      return "secondary";
+    default:
+      // antd's default Button is the quiet, bordered one. A native submit/reset keeps the kit's
+      // primary default; an explicit native button type stays quiet.
+      return type === "submit" || type === "reset" ? "primary" : "secondary";
+  }
 }
 
-/**
- * Compatibility bridge for feature files that import antd's Button.
- *
- * It maps antd's visual `type` and `variant` onto the design-system variants,
- * so every button in the app uses one visual contract. `text` becomes `ghost`,
- * `link` stays `link`, `dashed` keeps its dashed edge, and the native values
- * (`button`/`submit`/`reset`) keep their form behaviour.
- */
-export const Button = forwardRef<
-  ComponentRef<typeof DesignButton>,
-  CompatButtonProps
->(function Button({ type, variant, className, ...props }, ref) {
-  const designVariant = resolveVariant(variant, type);
-  const dashed = type === "dashed" || variant === "dashed";
-  return (
-    <DesignButton
-      ref={ref}
-      variant={designVariant}
-      type={isNativeType(type) ? type : undefined}
-      className={dashed ? cn("border-dashed", className) : className}
-      {...props}
-    />
-  );
-});
+function kitSize(size: AntdButtonProps["size"]): ButtonSize {
+  if (size === "small") return "sm";
+  if (size === "large") return "lg";
+  return "md";
+}
+
+export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, AntdButtonProps>(
+  function Button({ type, danger, ghost, variant, size, loading, ...props }, ref) {
+    const rawType = type as string | undefined;
+    const nativeType =
+      rawType === "button" || rawType === "submit" || rawType === "reset"
+        ? (rawType as "button" | "submit" | "reset")
+        : undefined;
+    return (
+      <KitButton
+        ref={ref}
+        variant={variantFor({ type, danger, ghost, variant })}
+        size={kitSize(size)}
+        type={nativeType}
+        // antd allows `{ delay, icon }`; the kit only needs the pending state and draws its spinner.
+        loading={typeof loading === "boolean" ? loading : Boolean(loading)}
+        {...props}
+      />
+    );
+  },
+);
 
 export default Button;

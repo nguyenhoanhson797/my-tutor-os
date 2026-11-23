@@ -276,7 +276,7 @@
   --shadow-control-active: 1px 1px 0 var(--color-ink);
   --shadow-card: 0 0 #0000;
   --shadow-raised: 4px 4px 0 var(--color-ink);
-  --shadow-popover: 6px 6px 0 var(--color-ink);
+  --shadow-popover: 0 8px 24px color-mix(in srgb, var(--color-ink) 14%, transparent);
   --shadow-filled: 3px 3px 0 var(--color-ink);
   --shadow-field: 0 0 #0000;
   --control-lift: 1px;
@@ -343,7 +343,7 @@
   --gradient-hero: linear-gradient(135deg, #9c96f8 0%, #feb4f7 100%);
   --gradient-brand: linear-gradient(120deg, #feb4f7 0%, #d98cd2 100%);
   --color-brand-hover-text: var(--color-brand-text);
-  --shadow-focus-select: 0 0 0 3px var(--color-focus-ring);
+  --shadow-focus-select: var(--shadow-focus);
 }
 
 :root[data-mode="dark"]:not([data-theme]), :root[data-theme="pop"][data-mode="dark"] {
@@ -409,7 +409,7 @@
   --gradient-hero: linear-gradient(135deg, #2a1f3d 0%, #3d1f33 100%);
   --gradient-brand: linear-gradient(120deg, #f5b3dc 0%, #d88bbd 100%);
   --color-brand-hover-text: var(--color-brand-hover);
-  --shadow-focus-select: 0 0 0 3px var(--color-focus-ring);
+  --shadow-focus-select: var(--shadow-focus);
 }
 
 :root[data-theme="mytutor"] {

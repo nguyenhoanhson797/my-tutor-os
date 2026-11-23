@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { initI18n } from "@/i18n/init";
@@ -187,7 +188,7 @@ describe("Discover home", () => {
     );
     render(<MarketDiscover />);
     const card = await cardFor("Linear Algebra");
-    expect(within(card).getByRole("link", { name: "Start learning" })).toHaveAttribute(
+    expect(await within(card).findByRole("link", { name: "Start learning" })).toHaveAttribute(
       "href",
       "/learn/courses/enrollment-1",
     );
@@ -267,17 +268,18 @@ describe("Discover home", () => {
     render(<MarketDiscover />);
     await cardFor("Linear Algebra");
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Mathematics" }));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("checkbox", { name: "Mathematics" }));
     await waitFor(() =>
       expect(nav.replace).toHaveBeenLastCalledWith("/discover?topic%5B%5D=Mathematics", expect.anything()),
     );
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Beginner" }));
+    await user.click(screen.getByRole("checkbox", { name: "Beginner" }));
     await waitFor(() =>
       expect(nav.replace).toHaveBeenLastCalledWith("/discover?level%5B%5D=beginner", expect.anything()),
     );
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "4.5 and up" }));
+    await user.click(screen.getByRole("checkbox", { name: "4.5 and up" }));
     await waitFor(() => expect(nav.replace).toHaveBeenLastCalledWith("/discover?min_rating=4.5", expect.anything()));
   });
 

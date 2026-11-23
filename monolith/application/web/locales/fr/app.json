@@ -7480,5 +7480,8 @@
   "Workspace selection failed.": "La sélection de l’espace de travail a échoué.",
   "Organization creation failed.": "La création de l’organisation a échoué.",
   "Organization created. Select it below to make it your active workspace.": "Organisation créée. Sélectionnez-la ci-dessous pour en faire votre espace de travail actif.",
-  "Download a copy of your personal learning records. Confirm with your current password.": "Téléchargez une copie de vos données d'apprentissage personnelles. Confirmez avec votre mot de passe actuel."
+  "Download a copy of your personal learning records. Confirm with your current password.": "Téléchargez une copie de vos données d'apprentissage personnelles. Confirmez avec votre mot de passe actuel.",
+  "Your email is not verified. You can still create and edit private draft courses. Publishing, inviting learners, uploading files, and accepting invitations stay blocked until your email is verified.": "Votre adresse e-mail n'est pas vérifiée. Vous pouvez toujours créer et modifier des cours brouillons privés. La publication, l'invitation d'apprenants, le téléversement de fichiers et l'acceptation d'invitations restent bloqués jusqu'à ce que votre adresse e-mail soit vérifiée.",
+  "Resend verification email": "Renvoyer l'e-mail de vérification",
+  "Too many verification emails were requested. Wait a few minutes, then try again.": "Trop d'e-mails de vérification ont été demandés. Patientez quelques minutes, puis réessayez."
 }

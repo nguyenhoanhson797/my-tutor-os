@@ -1,6 +1,6 @@
 "use client";
 
-import Tooltip from "@/shared/ui/Tooltip";
+import { Button, IconButton } from "@/shared/ui";
 import { Fragment, useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
@@ -253,19 +253,21 @@ export default function AdminUsersPage() {
               {t("{{count}} users selected", { count: selectedUsernames.length })}
             </span>
             <div className="flex items-center gap-2">
-              <button
+              <Button
+                type="button"
+                variant="ghost"
                 onClick={() => setSelectedUsernames([])}
-                className="rounded-control px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
               >
                 {t("Clear selection")}
-              </button>
-              <button
+              </Button>
+              <Button
+                type="button"
+                variant="danger-soft"
                 onClick={() => setShowBatchDeleteConfirm(true)}
-                className="flex items-center gap-1.5 rounded-control border border-destructive/40 px-3 py-1.5 text-sm text-destructive-soft-foreground hover:bg-destructive-surface transition-colors"
               >
                 <Trash2 size={14} />
                 {t("Delete selected")}
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -304,15 +306,15 @@ export default function AdminUsersPage() {
               <p className="mt-1 text-sm text-muted-foreground">
                 {t("Accounts you create will appear here.")}
               </p>
-              <button
+              <Button
+                type="button"
+                variant="secondary"
+                className="mt-4"
                 onClick={() => setShowCreateDialog(true)}
-                className="mt-4 flex items-center gap-1.5 rounded-control px-3 py-1.5 text-sm
-                           border border-border text-foreground
-                           hover:bg-canvas/60 transition-colors"
               >
                 <UserPlus size={14} />
                 {t("Add user")}
-              </button>
+              </Button>
             </div>
           ) : filteredUsers.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
@@ -324,14 +326,14 @@ export default function AdminUsersPage() {
               <p className="mt-3 text-sm font-label text-foreground">
                 {t("No users match “{{query}}”", { query: query.trim() })}
               </p>
-              <button
+              <Button
+                type="button"
+                variant="secondary"
+                className="mt-4"
                 onClick={() => setQuery("")}
-                className="mt-4 rounded-control px-3 py-1.5 text-sm border border-border
-                           text-muted-foreground hover:text-foreground
-                           hover:bg-canvas/60 transition-colors"
               >
                 {t("Clear search")}
-              </button>
+              </Button>
             </div>
           ) : (
             <table className="w-full text-sm">
@@ -442,81 +444,60 @@ export default function AdminUsersPage() {
                         <td className="px-5 py-3.5">
                           <div className="flex items-center justify-end gap-1.5">
                             {canManageAssignments && (
-                              <Tooltip label={t("Manage assignments")} side="top">
-                                <button
-                                  onClick={() =>
-                                    setExpandedUserId((current) =>
-                                      current === user.id ? null : user.id,
-                                    )
-                                  }
-                                  aria-label={t("Manage assignments")}
-                                  className="rounded-control p-1.5 text-muted-foreground
-                                           hover:bg-canvas hover:text-foreground
-                                           transition-colors"
-                                >
-                                  <SlidersHorizontal size={15} />
-                                </button>
-                              </Tooltip>
+                              <IconButton
+                                label={t("Manage assignments")}
+                                tooltipSide="top"
+                                size="sm"
+                                icon={<SlidersHorizontal size={15} />}
+                                onClick={() =>
+                                  setExpandedUserId((current) =>
+                                    current === user.id ? null : user.id,
+                                  )
+                                }
+                              />
                             )}
-                            <Tooltip label={
+                            <IconButton
+                              label={
                                 isSelf
                                   ? t("Cannot change your own role")
                                   : user.role === "admin"
                                     ? t("Demote to user")
                                     : t("Promote to admin")
-                              } side="top">
-                              <button
-                                onClick={() =>
-                                  setConfirmTarget({
-                                    kind: isAdmin ? "demote" : "promote",
-                                    user,
-                                  })
-                                }
-                                disabled={isSelf}
-                                aria-label={
-                                  isSelf
-                                    ? t("Cannot change your own role")
-                                    : user.role === "admin"
-                                      ? t("Demote to user")
-                                      : t("Promote to admin")
-                                }
-                                className="rounded-control p-1.5 text-muted-foreground
-                                         hover:bg-canvas hover:text-foreground
-                                         disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                              >
-                                {user.role === "admin" ? (
+                              }
+                              tooltipSide="top"
+                              size="sm"
+                              icon={
+                                user.role === "admin" ? (
                                   <ShieldOff size={15} />
                                 ) : (
                                   <Shield size={15} />
-                                )}
-                              </button>
-                            </Tooltip>
-                            <Tooltip label={
+                                )
+                              }
+                              onClick={() =>
+                                setConfirmTarget({
+                                  kind: isAdmin ? "demote" : "promote",
+                                  user,
+                                })
+                              }
+                              disabled={isSelf}
+                            />
+                            <IconButton
+                              label={
                                 isSelf
                                   ? t("Cannot delete your own account")
                                   : t("Delete {{username}}", {
                                       username: user.username,
                                     })
-                              } side="top">
-                              <button
-                                onClick={() =>
-                                  setConfirmTarget({ kind: "delete", user })
-                                }
-                                disabled={isSelf}
-                                aria-label={
-                                  isSelf
-                                    ? t("Cannot delete your own account")
-                                    : t("Delete {{username}}", {
-                                        username: user.username,
-                                      })
-                                }
-                                className="rounded-control p-1.5 text-muted-foreground
-                                         hover:bg-destructive-surface hover:text-destructive-soft-foreground
-                                         disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                              >
-                                <Trash2 size={15} />
-                              </button>
-                            </Tooltip>
+                              }
+                              tooltipSide="top"
+                              size="sm"
+                              icon={<Trash2 size={15} />}
+                              className="hover:bg-destructive-surface hover:text-destructive-soft-foreground"
+                              onClick={() =>
+                                setConfirmTarget({ kind: "delete", user })
+                              }
+                              disabled={isSelf}
+                            />
                           </div>
                         </td>
                       </tr>

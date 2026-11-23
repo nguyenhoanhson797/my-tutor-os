@@ -1,15 +1,14 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
-import { Loader2, Volume2 } from 'lucide-react'
+import { Volume2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSettings } from '@/features/settings/store/SettingsStore'
 import { apiFetch, apiUrl } from '@/lib/api'
 import { modelTestFingerprint } from '@/lib/model-settings'
 import { speechRequestTimeout, SPEECH_TIMEOUT_MESSAGE } from '@/lib/voice-settings'
 import { inputClass, subPanelClass } from './shared'
-import { registryButton } from './RegistryControls'
-import { InlineAlert } from '@/shared/ui'
+import { Button, InlineAlert } from '@/shared/ui'
 
 export function VoicePreviewPanel({
   profileId,
@@ -110,15 +109,16 @@ function PreviewRequest({
     <section aria-label={t('Voice preview')} className={`space-y-3 p-4 ${subPanelClass}`}>
       <div className="flex items-center justify-between gap-3">
         <h4 className="text-sm font-label">{t('Voice preview')}</h4>
-        <button
+        <Button
           type="button"
-          className={registryButton}
+          variant="secondary"
+          loading={pending}
           onClick={() => void preview()}
           disabled={pending || !text.trim() || text.length > maxChars}
         >
-          {pending ? <Loader2 size={15} className="animate-spin" /> : <Volume2 size={15} />}
+          {pending ? null : <Volume2 size={15} />}
           {t(pending ? 'Generating preview…' : 'Preview voice')}
-        </button>
+        </Button>
       </div>
       <label htmlFor={textId} className="block text-xs font-label">
         {t('Preview text')}
@@ -141,16 +141,16 @@ function PreviewRequest({
         )}
       </p>
       {pending && (
-        <button
+        <Button
           type="button"
-          className={registryButton}
+          variant="secondary"
           onClick={() => {
             clear()
             controller.current = null
           }}
         >
           {t('Cancel')}
-        </button>
+        </Button>
       )}
       {error && (
         <InlineAlert appearance="plain" tone="danger" className="text-xs">

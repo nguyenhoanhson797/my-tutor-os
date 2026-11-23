@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { FlaskConical, Loader2, Square } from 'lucide-react'
+import { FlaskConical, Square } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   useSettings,
@@ -11,7 +11,7 @@ import {
 import { apiFetch, apiUrl } from '@/lib/api'
 import { modelTestFingerprint } from '@/lib/model-settings'
 import { inputClass, subPanelClass } from './shared'
-import { registryButton, registryPrimary } from './RegistryControls'
+import { Button } from '@/shared/ui'
 
 type Service = 'search' | 'stt' | 'imagegen' | 'videogen'
 type Result = {
@@ -255,9 +255,10 @@ function Preview({ service, profile, model }: Props) {
         </label>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <button
+        <Button
           type="button"
-          className={registryPrimary}
+          variant="ink"
+          loading={running}
           disabled={
             running ||
             (service === 'stt' ? !file : !text.trim()) ||
@@ -265,13 +266,13 @@ function Preview({ service, profile, model }: Props) {
           }
           onClick={() => void run()}
         >
-          {running ? <Loader2 size={14} className="animate-spin" /> : <FlaskConical size={14} />}
+          {running ? null : <FlaskConical size={14} />}
           {t(`settings.servicePreview.action.${service}`)}
-        </button>
+        </Button>
         {running && (
-          <button
+          <Button
             type="button"
-            className={registryButton}
+            variant="secondary"
             onClick={() => {
               request.current?.abort()
               setState('cancelled')
@@ -279,7 +280,7 @@ function Preview({ service, profile, model }: Props) {
           >
             <Square size={12} />
             {t('Cancel')}
-          </button>
+          </Button>
         )}
       </div>
       {state !== 'idle' && (

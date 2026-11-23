@@ -31,9 +31,8 @@ import {
   RegistryField,
   RegistryModelIdField,
   RegistryProbe,
-  registryButton,
-  registryDanger
 } from "./RegistryControls";
+import { Button } from "@/shared/ui";
 import { ServicePreviewPanel } from "./ServicePreviewPanel";
 import { inputClass, subPanelClass } from "./shared";
 import { VoiceDiscoveryField } from "./VoiceDiscoveryField";
@@ -308,8 +307,9 @@ export function ModelEditor({
         </p>}
         <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
 
-          <button
+          <Button
             type="button"
+            variant="secondary"
             disabled={applying || !savedModel || Boolean(active)}
             onClick={() =>
               void stageRegistry({
@@ -319,21 +319,21 @@ export function ModelEditor({
                 model_id: model?.id,
               })
             }
-            className={registryButton}
           >
-            {active && <Check size={13} />}{" "}
+            {active && <Check size={13} />}
             {t(active ? (service === "search" ? "settings.serviceConfig.defaultSearch" : "Default model") : "Set as default")}
-          </button>
+          </Button>
           <Tooltip label={assignedToTask ? t("Choose another background task model before removing this model.") : t(service === "search" ? "settings.serviceConfig.removeSearch" : "Remove model")} side="top">
-            <button
+            <Button
               type="button"
+              variant="danger-soft"
+              className="ml-auto"
               aria-label={t(service === "search" ? "settings.serviceConfig.removeSearch" : "Remove model")}
               disabled={applying || managed || assignedToTask}
               onClick={() => void remove()}
-              className={`${registryDanger} ml-auto`}
             >
               <Trash2 size={14} />
-            </button>
+            </Button>
           </Tooltip>
         </div>
       </div>
@@ -399,17 +399,18 @@ function ModelParameters({
                   <label htmlFor={contextId} className="text-size-compact font-label">
                     {t("Context length (tokens)")}
                   </label>
-                  <button
+                  <Button
                     type="button"
+                    variant="link"
                     onClick={() => update("context_window", "")}
                     disabled={
                       managed ||
                       !(model.context_window || model.context_window_tokens)
                     }
-                    className="rounded-control text-size-compact text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground disabled:opacity-40 disabled:hover:text-muted-foreground"
+                    className="text-size-compact"
                   >
                     {t("Use default")}
-                  </button>
+                  </Button>
                 </div>
                 <input
                   id={contextId}

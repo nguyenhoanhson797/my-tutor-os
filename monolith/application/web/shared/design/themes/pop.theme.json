@@ -274,11 +274,12 @@
       ],
       "popover": [
         {
-          "x": 6,
-          "y": 6,
-          "blur": 0,
+          "x": 0,
+          "y": 8,
+          "blur": 24,
           "spread": 0,
-          "role": "ink"
+          "role": "ink",
+          "opacity": 0.14
         }
       ]
     },

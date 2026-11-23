@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowLeft, RefreshCw, Upload, UserPlus } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Button } from "@/shared/ui";
 
 export function AdminUsersHeader({
   loading,
@@ -35,35 +36,23 @@ export function AdminUsersHeader({
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <button
-            onClick={onCreate}
-            className="flex items-center gap-1.5 rounded-control px-3 py-1.5 text-sm
-                       border border-border text-foreground
-                       hover:bg-card transition-colors"
-          >
+          <Button type="button" variant="secondary" onClick={onCreate}>
             <UserPlus size={14} />
             {t("Add user")}
-          </button>
-          <button
-            onClick={onImport}
-            className="flex items-center gap-1.5 rounded-control px-3 py-1.5 text-sm
-                       border border-border text-foreground
-                       hover:bg-card transition-colors"
-          >
+          </Button>
+          <Button type="button" variant="secondary" onClick={onImport}>
             <Upload size={14} />
             {t("Import users")}
-          </button>
-          <button
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            loading={loading}
             onClick={onRefresh}
-            disabled={loading}
-            className="flex items-center gap-1.5 rounded-control px-3 py-1.5 text-sm
-                       border border-border text-muted-foreground
-                       hover:text-foreground hover:bg-card
-                       disabled:opacity-50 transition-colors"
           >
-            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+            {loading ? null : <RefreshCw size={14} />}
             {t("Refresh")}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

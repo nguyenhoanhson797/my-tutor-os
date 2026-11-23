@@ -172,7 +172,7 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
               )}
             </p>
             <Button
-              type="primary"
+              variant="primary"
               block
               href={nextParam ? `/signin?next=${encodeURIComponent(safeReturnPath(nextParam))}` : "/signin"}
             >
@@ -237,7 +237,13 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
                 {notice}
               </p>
             ) : null}
-            <Button type="primary" block htmlType="submit" disabled={busy || !!session?.user}>
+            <Button
+              type="submit"
+              variant="primary"
+              block
+              loading={busy}
+              disabled={busy || !!session?.user}
+            >
               {busy
                 ? t("Please wait…")
                 : reset
@@ -251,18 +257,18 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
           </form>
         )}
         {!recovery && !checkEmail ? (
-          <a className={styles.google} href="/api/v1/auth/google/start">
+          <Button variant="secondary" block href="/api/v1/auth/google/start">
             {t("Continue with Google")}
-          </a>
+          </Button>
         ) : null}
         {!checkEmail ? (
           <div className={styles.links}>
-            <Button type="link" variant="ghost" size="sm" href={signup ? "/signin" : "/signup"}>
+            <Button variant="ghost" size="sm" href={signup ? "/signin" : "/signup"}>
               {signup ? t("Already have an account? Sign in") : t("Create an account")}
             </Button>
             {!signup ? (
               <Button
-                type="link"
+                type="button"
                 variant="ghost"
                 size="sm"
                 disabled={busy}
@@ -278,7 +284,7 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
             ) : null}
             {recovery && !reset ? (
               <Button
-                type="link"
+                type="button"
                 variant="ghost"
                 size="sm"
                 disabled={busy}

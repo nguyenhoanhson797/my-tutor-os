@@ -1,8 +1,8 @@
 "use client";
 
-import Tooltip from "@/shared/ui/Tooltip";
+import { Button, IconButton } from "@/shared/ui";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
-import { Check, ChevronDown, Loader2, Pencil, PlugZap } from "lucide-react";
+import { Check, ChevronDown, Pencil, PlugZap } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { apiFetch, apiUrl } from "@/lib/api";
 import type { Discovery } from "@/lib/provider-registry";
@@ -11,18 +11,10 @@ import type { ProviderProbeInput } from "./ProviderModelDiscovery";
 import { inputClass, subPanelClass } from "./shared";
 
 // These buttons only ever had a hover fill, so pressing one produced no
-// response at all and the pages felt like inert blocks. Every variant now moves
-// on press and shows a real focus ring. Disabled buttons keep pointer events —
-// several of them explain why they are disabled through `title`.
-const registryButtonBase =
-  "inline-flex min-h-control items-center justify-center gap-2 rounded-control border px-3 text-size-compact font-label outline-none transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:opacity-40 disabled:active:scale-100";
-export const registryButton =
-  `${registryButtonBase} border-border hover:border-[color-mix(in_srgb,var(--foreground)_20%,var(--border))] hover:bg-accent disabled:hover:border-border disabled:hover:bg-transparent`;
-/** Destructive action: reads as neutral until you reach for it. */
-export const registryDanger =
-  `${registryButtonBase} border-border text-muted-foreground hover:border-destructive/40 hover:bg-destructive-surface hover:text-destructive-soft-foreground disabled:hover:border-border disabled:hover:bg-transparent disabled:hover:text-muted-foreground`;
-export const registryPrimary =
-  "inline-flex min-h-control items-center justify-center gap-2 rounded-control bg-ink px-4 text-size-compact font-label text-ink-foreground outline-none transition-[background-color,box-shadow,transform] duration-150 hover:bg-[color-mix(in_srgb,var(--foreground)_86%,var(--background))] active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:opacity-40 disabled:hover:bg-ink disabled:active:scale-100";
+// response at all and the pages felt like inert blocks. Every action now uses
+// the kit Button, whose one recipe gives it a press state, a real focus ring
+// and the theme's secondary/danger-soft fill. Disabled buttons keep pointer
+// events - several explain why through `title`.
 
 export function EditableRegistryName({
   name,
@@ -58,18 +50,16 @@ export function EditableRegistryName({
       >
         {name}
       </h3>
-      <Tooltip label={label} side="top">
-        <button
-          type="button"
-          aria-label={label}
-          onClick={() => {
-            setEditing(true);
-          }}
-          className="shrink-0 rounded-control p-2 text-muted-foreground hover:bg-accent hover:text-foreground"
-        >
-          <Pencil size={14} />
-        </button>
-      </Tooltip>
+      <IconButton
+        label={label}
+        tooltipSide="top"
+        size="sm"
+        icon={<Pencil size={14} />}
+        onClick={() => {
+          setEditing(true);
+        }}
+        className="shrink-0"
+      />
     </div>
   );
 }
@@ -204,21 +194,17 @@ function ProbeForm({
             )}
           </p>
         </div>
-        <button
+        <Button
           type="button"
-          disabled={pending}
+          variant="secondary"
+          loading={pending}
           onClick={() => void probe()}
-          className={registryButton}
         >
-          {pending ? (
-            <Loader2 size={14} className="animate-spin" />
-          ) : (
-            <PlugZap size={14} />
-          )}{" "}
+          {pending ? null : <PlugZap size={14} />}
           {t(
             pending ? "Testing…" : listing ? "Get model list" : "Test provider",
           )}
-        </button>
+        </Button>
       </div>
       {result && (
         <div

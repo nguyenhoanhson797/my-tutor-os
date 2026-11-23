@@ -146,8 +146,16 @@ describe("StudioShell", () => {
   });
 
   it("shows real minutes since the last save", () => {
-    render(shell({ savedAt: new Date(Date.now() - 3 * 60_000).toISOString() }));
-    expect(screen.getByText("Last saved 3 minutes ago")).toBeInTheDocument();
+    // Freeze the clock: the component derives the minute from Date.now(), so a real clock can
+    // cross a minute boundary between building savedAt and rendering and read 4 instead of 3.
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-01-01T12:00:30.000Z"));
+      render(shell({ savedAt: "2026-01-01T11:57:30.000Z" }));
+      expect(screen.getByText("Last saved 3 minutes ago")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("disables Save draft while the draft cannot accept a batch", async () => {

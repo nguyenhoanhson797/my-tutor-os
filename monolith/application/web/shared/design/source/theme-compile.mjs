@@ -268,31 +268,8 @@ export function compileModeVars(theme, mode) {
   vars["--gradient-hero"] = gradientCss(source.gradients.hero);
   vars["--gradient-brand"] = gradientCss(source.gradients.brand);
   vars["--color-brand-hover-text"] = `var(${SEMANTIC_ROLES[outlineHoverTextRole(source.roles)]})`;
-  vars["--shadow-focus-select"] = selectFocusHalo(source.roles, theme.shape.border.control.role);
+  vars["--shadow-focus-select"] = "var(--shadow-focus)";
   return vars;
-}
-
-/** The solid focus halo: the focus ring itself, 3px, the same geometry as --shadow-focus. */
-const SOLID_FOCUS_HALO = "0 0 0 3px";
-
-/**
- * The focus halo of an antd select, for one colour mode. A select whose control
- * edge changes colour on focus shows that change, so it keeps the soft halo
- * (`--shadow-focus`, 28 percent). When the edge already equals the focus ring in
- * this mode (Pop: ink on ink, in light and dark), the edge shows nothing on focus,
- * so the halo is the only indicator and must be solid to reach 3:1 (task 12e, S-2).
- * The rule reads the theme's own colours; no theme id is named.
- *
- * @param {Record<string, string>} roles the roles for one mode
- * @param {string} edgeRole the control border's role (shape.border.control.role)
- * @returns {string}
- */
-function selectFocusHalo(roles, edgeRole) {
-  const edge = parseColor(safeColour(roles[edgeRole]));
-  const ring = parseColor(safeColour(roles.focusRing));
-  const sameColour =
-    edge !== null && ring !== null && edge.r === ring.r && edge.g === ring.g && edge.b === ring.b && edge.a === ring.a;
-  return sameColour ? `${SOLID_FOCUS_HALO} var(${roleVar("focusRing")})` : "var(--shadow-focus)";
 }
 
 /** The backgrounds an outline primary button's hover text sits on: its surface, the canvas and its brand tint. */

@@ -76,7 +76,7 @@ export function Modal({
         </Button>
         <Button
           disabled={okButtonProps?.disabled}
-          loading={okButtonProps?.loading}
+          loading={Boolean(okButtonProps?.loading)}
           onClick={onOk}
         >
           {okText ?? t("OK")}

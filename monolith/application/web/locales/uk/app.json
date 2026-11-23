@@ -7484,5 +7484,8 @@
   "Workspace selection failed.": "Не вдалося вибрати робочий простір.",
   "Organization creation failed.": "Не вдалося створити організацію.",
   "Organization created. Select it below to make it your active workspace.": "Організацію створено. Оберіть її нижче, щоб зробити її активним робочим простором.",
-  "Download a copy of your personal learning records. Confirm with your current password.": "Завантажте копію своїх особистих навчальних даних. Підтвердьте поточним паролем."
+  "Download a copy of your personal learning records. Confirm with your current password.": "Завантажте копію своїх особистих навчальних даних. Підтвердьте поточним паролем.",
+  "Your email is not verified. You can still create and edit private draft courses. Publishing, inviting learners, uploading files, and accepting invitations stay blocked until your email is verified.": "Вашу електронну адресу не підтверджено. Ви все ще можете створювати й редагувати приватні чернетки курсів. Публікація, запрошення учнів, завантаження файлів і прийняття запрошень залишаються заблокованими, доки вашу електронну адресу не буде підтверджено.",
+  "Resend verification email": "Надіслати лист підтвердження ще раз",
+  "Too many verification emails were requested. Wait a few minutes, then try again.": "Запитано забагато листів підтвердження. Зачекайте кілька хвилин і спробуйте знову."
 }

@@ -85,6 +85,17 @@
   border-color: var(--color-focus-ring);
   box-shadow: var(--shadow-focus);
 }
+/* The affix wrapper or the input's own border is the focus indicator; the inner input must not
+   draw a second UA outline (the square black box seen inside search fields). */
+.ant-input:focus,
+.ant-input:focus-visible,
+.ant-input-affix-wrapper input:focus,
+.ant-input-affix-wrapper input:focus-visible,
+.ant-input-number input:focus,
+.ant-input-number input:focus-visible {
+  outline: none;
+}
+
 /* A select whose edge does not change on focus shows a solid halo (see selectFocusHalo in theme-compile.mjs). */
 .ant-select.ant-select-focused {
   border-color: var(--color-focus-ring);
@@ -109,6 +120,16 @@
 .ant-input-number.ant-input-number-disabled,
 .ant-select.ant-select-disabled {
   box-shadow: none;
+}
+
+/* The dropdown is a separate surface: give every edge the panel border so the top and left do not
+   disappear into a light page, and use the same popover shadow as the other antd menus. */
+.ant-select-dropdown {
+  border-width: var(--border-width-panel);
+  border-style: solid;
+  border-color: var(--color-border-strong);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-popover);
 }
 
 .ant-card {
@@ -138,8 +159,19 @@
   border-radius: var(--radius-card) var(--radius-card) 0 0;
 }
 .ant-dropdown-menu {
+  border-width: var(--border-width-panel);
+  border-style: solid;
+  border-color: var(--color-border-strong);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-popover);
+}
+
+/* Menu labels are actions, not editorial links: they inherit the item's text colour instead of the
+   global brand-link colour, and the item already supplies the hover background. */
+.ant-dropdown-menu .ant-dropdown-menu-title-content a,
+.ant-dropdown-menu .ant-dropdown-menu-title-content a:hover {
+  color: inherit;
+  text-decoration: none;
 }
 
 .ant-tabs-tab {
@@ -167,84 +199,9 @@
   border-color: var(--color-border-control-filled, transparent);
 }
 
-.mt-btn-ink.ant-btn:not(:disabled) {
-  background: var(--color-ink);
-  border-color: var(--color-ink);
-  color: var(--color-ink-foreground);
-}
-.mt-btn-ink.ant-btn:not(:disabled):hover {
-  background: color-mix(in srgb, var(--color-ink) 88%, var(--color-surface));
-  border-color: color-mix(in srgb, var(--color-ink) 88%, var(--color-surface));
-  color: var(--color-ink-foreground);
-}
-
-/* Each solid fill takes the foreground role of its own fill (see the theme's *Foreground roles). */
-.mt-btn-start.ant-btn:not(:disabled) {
-  background: var(--color-teal);
-  border-color: var(--color-border-control-filled, var(--color-teal));
-  color: var(--color-teal-foreground);
-}
-.mt-btn-start.ant-btn:not(:disabled):hover {
-  background: color-mix(in srgb, var(--color-teal) 88%, black);
-  border-color: var(--color-border-control-filled, color-mix(in srgb, var(--color-teal) 88%, black));
-  color: var(--color-teal-foreground);
-}
-
-.mt-btn-success.ant-btn:not(:disabled) {
-  background: var(--color-success);
-  border-color: var(--color-border-control-filled, var(--color-success));
-  color: var(--color-success-foreground);
-}
-.mt-btn-success.ant-btn:not(:disabled):hover {
-  background: color-mix(in srgb, var(--color-success) 88%, black);
-  border-color: var(--color-border-control-filled, color-mix(in srgb, var(--color-success) 88%, black));
-  color: var(--color-success-foreground);
-}
-
-.mt-btn-soft.ant-btn:not(:disabled) {
-  background: var(--color-brand-soft);
-  border-color: transparent;
-  color: var(--color-brand-soft-foreground);
-}
-.mt-btn-soft.ant-btn:not(:disabled):hover {
-  background: color-mix(in srgb, var(--color-brand-soft) 78%, var(--color-brand));
-  border-color: transparent;
-  color: var(--color-brand-soft-foreground);
-}
-
-.mt-btn-secondary.ant-btn:not(:disabled) {
-  background: var(--color-surface);
-  border-color: var(--color-border);
-  color: var(--color-text);
-}
-.mt-btn-secondary.ant-btn:not(:disabled):hover {
-  background: var(--color-surface-subtle);
-  border-color: var(--color-border-strong);
-  color: var(--color-text);
-}
-
-.mt-btn-outline-primary.ant-btn:not(:disabled) {
-  background: var(--color-surface);
-  border-color: var(--color-brand-text);
-  color: var(--color-brand-text);
-}
-/* Hover edge is the brand hover colour. Hover text is brand-hover where that reads at 4.5:1, else brand text. */
-.mt-btn-outline-primary.ant-btn:not(:disabled):hover {
-  background: var(--color-brand-soft);
-  border-color: var(--color-brand-hover);
-  color: var(--color-brand-hover-text);
-}
-
-.mt-btn-danger.ant-btn:not(:disabled) {
-  background: var(--color-danger);
-  border-color: var(--color-border-control-filled, var(--color-danger));
-  color: var(--color-danger-foreground);
-}
-.mt-btn-danger.ant-btn:not(:disabled):hover {
-  background: color-mix(in srgb, var(--color-danger) 88%, black);
-  border-color: var(--color-border-control-filled, color-mix(in srgb, var(--color-danger) 88%, black));
-  color: var(--color-danger-foreground);
-}
+/* Product button fills, hovers and sizes live in the one `buttonClass` recipe. The bridge maps
+   every product call to the antd Button name onto the kit Button, so there is no second set of
+   variant rules here. */
 
 /* ---- Brand glyphs: antd paints these white (colorWhite) on a colorPrimary fill. ---- */
 

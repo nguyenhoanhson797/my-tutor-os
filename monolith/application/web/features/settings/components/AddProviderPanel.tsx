@@ -7,7 +7,7 @@ import { formatProviderLabel } from '@/lib/provider-branding'
 import type { ApiFormat, ServiceName } from '@/lib/model-catalog-types'
 import { SERVICE_TITLES } from '@/lib/provider-registry'
 import { inputClass, selectClass, subPanelClass } from './shared'
-import { registryButton, registryPrimary } from './RegistryControls'
+import { Button } from '@/shared/ui'
 
 export type ProviderCatalogOption = { value: string; label: string; services: ServiceName[] }
 export type CustomProviderInput = { name: string; base_url: string; api_format: ApiFormat }
@@ -203,9 +203,9 @@ export function AddProviderPanel({
         {t('settings.providerServices.addHint')}
       </p>
       <div className="flex gap-2 border-t border-border pt-4">
-        <button
+        <Button
           type="button"
-          className={registryPrimary}
+          variant="ink"
           disabled={
             !vendor ||
             !visible.some(p => p.value === vendor) ||
@@ -218,10 +218,10 @@ export function AddProviderPanel({
           }
         >
           {t('Continue')}
-        </button>
-        <button type="button" className={registryButton} onClick={onCancel}>
+        </Button>
+        <Button type="button" variant="secondary" onClick={onCancel}>
           {t('Cancel')}
-        </button>
+        </Button>
       </div>
     </section>
   )

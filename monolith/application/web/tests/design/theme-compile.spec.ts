@@ -150,36 +150,12 @@ describe("generated shadows are valid box-shadow layers (task 12e)", () => {
   });
 });
 
-describe("select focus halo per mode (task 12e, S-2)", () => {
-  // Solid where the control edge already equals the focus ring in that mode (the edge cannot show
-  // focus); the soft 28 percent halo where the edge changes colour on focus.
-  const EXPECTED: Record<string, { light: string; dark: string }> = {
-    pop: { light: "0 0 0 3px var(--color-focus-ring)", dark: "0 0 0 3px var(--color-focus-ring)" },
-    mytutor: { light: "var(--shadow-focus)", dark: "var(--shadow-focus)" },
-    friendly: { light: "var(--shadow-focus)", dark: "var(--shadow-focus)" },
-    "mytutor-contrast": { light: "var(--shadow-focus)", dark: "var(--shadow-focus)" },
-  };
-
-  for (const [id, modes] of Object.entries(EXPECTED)) {
-    it(`${id}: light and dark select halos`, () => {
-      const theme = themes.find(t => t.id === id);
-      expect(theme, id).toBeDefined();
-      expect(compileModeVars(theme as never, "light")["--shadow-focus-select"], `${id} light`).toBe(modes.light);
-      expect(compileModeVars(theme as never, "dark")["--shadow-focus-select"], `${id} dark`).toBe(modes.dark);
-    });
-  }
-
-  it("Pop's solid halo is its focus ring colour, which equals its ink edge in both modes", () => {
-    const pop = themes.find(t => t.id === "pop");
-    expect(compileModeVars(pop as never, "light")["--color-focus-ring"]).toBe("#060606");
-    expect(compileModeVars(pop as never, "dark")["--color-focus-ring"]).toBe("#f2f2f2");
-  });
-
-  it("every built-in mode emits a select halo (no mode is left without the variable)", () => {
+describe("select focus halo", () => {
+  it("matches the input focus halo in every theme and mode", () => {
     for (const theme of themes) {
       for (const mode of theme.dark ? ["light", "dark"] : ["light"]) {
-        expect(compileModeVars(theme as never, mode as never)["--shadow-focus-select"], `${theme.id} ${mode}`).toMatch(
-          /^(0 0 0 3px var\(--color-focus-ring\)|var\(--shadow-focus\))$/,
+        expect(compileModeVars(theme as never, mode as never)["--shadow-focus-select"], `${theme.id} ${mode}`).toBe(
+          "var(--shadow-focus)",
         );
       }
     }

@@ -12,8 +12,8 @@ function filesUnder(dir: string): string[] {
 }
 
 // Every product route group mounts its own AntdProvider; the root layout never does.
-// Settings joined the product groups when it moved inside the product shell.
-const routeGroups = ["(platform)", "(product)", "(market)", "(create)", "(settings)"];
+// Settings and admin are product surfaces with antd controls of their own.
+const routeGroups = ["(platform)", "(product)", "(market)", "(create)", "(settings)", "(admin)"];
 
 describe("antd mounting", () => {
   it("mounts AntdProvider in every product route group, not the root layout", () => {

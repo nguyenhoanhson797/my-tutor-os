@@ -23,9 +23,7 @@ import {
   type ProviderSource,
 } from "@/lib/provider-registry";
 import { voiceModelOptions } from "@/lib/voice-settings";
-import {
-  registryButton
-} from "./RegistryControls";
+import { Button } from "@/shared/ui";
 import { Select } from "@/shared/ui/antd";
 import {
   WorkspaceDetailEmpty,
@@ -211,14 +209,10 @@ export function ModelsWorkspace({
             {t("Go to providers")}
           </Link>
           <Tooltip label={t("Add a provider first")} side="top">
-            <button
-              type="button"
-              disabled
-              className={`${registryButton} py-2`}
-            >
+            <Button type="button" variant="secondary" disabled>
               <Plus size={14} />
               {addLabel}
-            </button>
+            </Button>
           </Tooltip>
         </div>
       </div>
@@ -232,14 +226,15 @@ export function ModelsWorkspace({
             // description row above the split that only repeated the page
             // description, costing a band of height and telling nobody anything.
             action={
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                block
                 onClick={start}
-                className={`${registryButton} w-full py-2`}
               >
                 <Plus size={14} />
                 {addLabel}
-              </button>
+              </Button>
             }
             search={{
               label: t(page === "search" ? "settings.serviceConfig.findSearch" : "Find model"),

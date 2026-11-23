@@ -29,9 +29,8 @@ import {
   EditableRegistryName,
   RegistryField,
   RegistryProbe,
-  registryButton,
-  registryDanger
 } from "./RegistryControls";
+import { Button } from "@/shared/ui";
 import { ProviderServices } from "./ProviderServices";
 import { AddProviderPanel, ProviderProtocol, type CustomProviderInput } from "./AddProviderPanel";
 import { CodexOAuthCard } from "./CodexOAuthCard";
@@ -184,16 +183,17 @@ export function ProvidersWorkspace() {
             // The add action sits with the list it appends to. It used to head a
             // row above the split that only repeated the page description.
             action={
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                block
                 onClick={() => {
                   setAdding(true);
                 }}
-                className={`${registryButton} w-full py-2`}
               >
                 <Plus size={14} />
                 {t("Add provider")}
-              </button>
+              </Button>
             }
             search={{
               label: t("Find provider"),
@@ -384,8 +384,10 @@ export function ProvidersWorkspace() {
                           ? t("Change or remove the models using this provider first.")
                           : t("Remove provider")
                       } side="top">
-                      <button
+                      <Button
                         type="button"
+                        variant="danger-soft"
+                        className="ml-auto"
                         disabled={
                           applying || providerUsage(draft, source) > 0 || managed
                         }
@@ -394,11 +396,10 @@ export function ProvidersWorkspace() {
                           await stageRegistry({ kind: "provider", ref: source.ref, delete: true });
                           setSelected(null);
                         }}
-                        className={`${registryDanger} ml-auto`}
                       >
                         <Trash2 size={13} />
                         {t("Remove provider")}
-                      </button>
+                      </Button>
                     </Tooltip>
                   </div>
                   {source && (

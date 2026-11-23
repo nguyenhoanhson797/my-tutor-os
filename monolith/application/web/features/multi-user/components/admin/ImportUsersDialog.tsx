@@ -59,7 +59,7 @@ export function ImportUsersDialog({
             loading={submitting}
             disabled={!file}
           >
-            <Upload size={14} />
+            {submitting ? null : <Upload size={14} />}
             {submitting ? t("Importing…") : t("Import")}
           </Button>
         </>

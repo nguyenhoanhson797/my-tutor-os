@@ -41,7 +41,7 @@ import type {
   PanelState
 } from "@/features/learner-home/types";
 
-const quiet = buttonClass({ variant: "secondary", size: "sm" });
+const quiet = buttonClass({ variant: "secondary", size: "md" });
 
 function dayKey(date: Dayjs): string {
   return date.format("YYYY-MM-DD");

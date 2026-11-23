@@ -65,8 +65,11 @@ const BUTTON_VARIANTS = [
   "success",
   "start",
   "danger",
-  "link",
+  "danger-soft",
+  "danger-text",
+  "outline",
   "ghost",
+  "link",
 ] as const;
 
 const BADGE_TONES = ["neutral", "info", "success", "warning", "danger", "violet", "rose", "teal"] as const;
