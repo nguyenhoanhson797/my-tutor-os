@@ -64,7 +64,7 @@ Returns the resolved configuration for the caller. Never a key.
   "prices": {"in_per_mtok": 0.15, "out_per_mtok": 0.60, "source": "table"},
   "limits": {
     "global": {"daily_usd": 15.0, "monthly_usd": 200.0, "source": "env"},
-    "tenant": {"daily_usd": 10.0, "monthly_usd": 120.0, "source": "tenant"},
+    "tenant": {"daily_usd": 10.0, "monthly_usd": 120.0, "daily_tokens": 300000, "source": "tenant"},
     "user":   {"daily_usd": 1.0,  "daily_tokens": 400000, "source": "default"}
   },
   "allow_platform_key": false,
@@ -115,16 +115,28 @@ R5). The fallback is for display/estimates only; it must never stand in for a ca
 cap the token cap alone applies.
 
 ### `PUT /api/v1/agent/settings`
-Tenant admin only. Body: `provider`, `model`, optional `base_url`, optional `limits` with a
-`tenant` layer only (`daily_usd`, `monthly_usd`, `daily_tokens`). Every limit must be **greater
-than zero**; `null` clears the override and means "inherit". A non-positive value is `422
+Tenant admin only. **Partial update**: an absent field is left unchanged, so saving only caps does
+not need to repeat the pair. Body fields: `provider`, `model`, `base_url`, and `limits` with a
+`tenant` layer only (`daily_usd`, `monthly_usd`, `daily_tokens`). `null` clears where clearing is
+meaningful: `base_url: null` removes the override, and a limit `null` clears it so the scope
+inherits. `provider: null` or `model: null` is `422 validation_error` with
+`details.fields.<field> = "required"` - the pair cannot be cleared while the agent is configured.
+Every limit must be **greater
+than zero**; a non-positive value is `422
 validation_error`, `details.fields = {"limits.tenant.daily_usd": "must_be_positive"}` (same for
 `monthly_usd` and `daily_tokens`), because `0` caps everything at zero and reads as a mistake.
 Validates `base_url` is
 `https://` with no credentials, query or fragment **and that its host resolves only to public
-addresses** - the same rule as before, checked on save. Returns the new `GET` body.
+addresses** - but only when the caller actually changes it. The screen echoes back the value the
+`GET` showed, which in a development environment can be the environment's `http://` or loopback
+URL; an echoed value that is unchanged is ignored, not revalidated and not written as an
+override. Returns the new `GET` body.
 `422 validation_error` with `details.fields` otherwise. Saving the same values again writes no
 audit row.
+
+The `limits.tenant` read model always carries `daily_tokens` (null when no tenant override is
+set), so a cap the route accepts is visible on the same screen that wrote it. `source` is
+`tenant` when any tenant cap is set, `unset` otherwise.
 
 This route is tenant-scoped, so a `global` layer or `allow_platform_key` is refused here with
 `422`, `details.fields = {"limits.global": "separate_route"}` (or

@@ -403,6 +403,140 @@ def test_a_workspace_with_audit_history_refuses_a_hard_delete():
     settings_service.ensure_tenant_can_be_removed(FakeSession(scalar_rows=[0]), TENANT)
 
 
+def _settings_namespace(**overrides):
+    values = {
+        "agent_enabled": False,
+        "agent_daily_usd": 1.0,
+        "agent_daily_tokens": 1,
+        "llm_base_url": None,
+    }
+    values.update(overrides)
+    return SimpleNamespace(**values)
+
+
+def test_a_caps_only_save_leaves_the_model_pair_and_base_url_alone():
+    workspace_row = _model_row(user_id=None, scope="workspace")
+    session = FakeSession(
+        scalars_sequence=[[workspace_row], [workspace_row], []], scalar_rows=[None, None]
+    )
+    body = settings_service.save_settings(
+        session,
+        member("admin"),
+        {"limits": {"tenant": {"daily_usd": 2.0}}},
+        settings=_settings_namespace(),
+        environ=ENV,
+    )
+    assert body["provider"] == "openai"
+    assert body["model"] == "gpt-4o-mini"
+    assert workspace_row.provider == "openai"
+    assert workspace_row.model == "gpt-4o-mini"
+    assert workspace_row.base_url is None
+    audit = [row for row in session.added if isinstance(row, settings_service.AgentSettingsAudit)]
+    assert audit and audit[-1].action == "limits_saved"
+
+
+def test_an_echoed_base_url_is_not_revalidated(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        settings_service, "validate_base_url", lambda value: calls.append(value) or value
+    )
+    environ = {**ENV, "PLATFORM_LLM_BASE_URL": "http://127.0.0.1:11434/v1/"}
+    workspace_row = _model_row(user_id=None, scope="workspace", base_url=None)
+    session = FakeSession(
+        scalars_sequence=[[workspace_row], [workspace_row], []], scalar_rows=[None, None]
+    )
+    settings_service.save_settings(
+        session,
+        member("admin"),
+        {"base_url": "http://127.0.0.1:11434/v1"},
+        settings=_settings_namespace(),
+        environ=environ,
+    )
+    assert calls == []
+    # The echoed environment value is not written as an override.
+    assert workspace_row.base_url is None
+
+
+def test_a_base_url_the_caller_changes_is_validated(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        settings_service, "validate_base_url", lambda value: calls.append(value) or value
+    )
+    workspace_row = _model_row(user_id=None, scope="workspace", base_url="https://old.example/v1")
+    session = FakeSession(
+        scalars_sequence=[[workspace_row], [workspace_row], []], scalar_rows=[None, None]
+    )
+    settings_service.save_settings(
+        session,
+        member("admin"),
+        {"base_url": "https://new.example/v1"},
+        settings=_settings_namespace(),
+        environ=ENV,
+    )
+    assert calls == ["https://new.example/v1"]
+    assert workspace_row.base_url == "https://new.example/v1"
+
+
+def test_null_clears_a_base_url_without_validating_it(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        settings_service, "validate_base_url", lambda value: calls.append(value) or value
+    )
+    workspace_row = _model_row(user_id=None, scope="workspace", base_url="https://old.example/v1")
+    session = FakeSession(
+        scalars_sequence=[[workspace_row], [workspace_row], []], scalar_rows=[None, None]
+    )
+    settings_service.save_settings(
+        session,
+        member("admin"),
+        {"base_url": None},
+        settings=_settings_namespace(),
+        environ=ENV,
+    )
+    assert calls == []
+    assert workspace_row.base_url is None
+
+
+def test_null_cannot_clear_the_provider_or_model():
+    for field in ("provider", "model"):
+        session = FakeSession(scalars_rows=[])
+        with pytest.raises(PlatformError) as refused:
+            settings_service.save_settings(session, member("admin"), {field: None}, environ=ENV)
+        assert refused.value.code == "validation_error"
+        assert refused.value.details["fields"][field] == "required"
+
+
+def test_the_settings_input_accepts_an_empty_partial_body():
+    from mytutoros.platform.agent.settings_router import SettingsInput
+
+    assert SettingsInput().model_dump(exclude_unset=True) == {}
+    with pytest.raises(ValueError):
+        SettingsInput(provider="")
+
+
+def test_tenant_limits_read_model_includes_daily_tokens():
+    row = SimpleNamespace(
+        scope="tenant",
+        tenant_id=TENANT,
+        user_id=None,
+        daily_usd=None,
+        monthly_usd=None,
+        daily_tokens=5000,
+        allow_platform_key=False,
+    )
+    session = FakeSession(scalars_rows=[row])
+    limits = settings_service.limits_view(
+        session,
+        tenant_id=TENANT,
+        user_id=MEMBER,
+        settings=_settings_namespace(),
+        environ={},
+    )
+    assert limits["tenant"]["daily_tokens"] == 5000
+    assert limits["tenant"]["daily_usd"] is None
+    assert limits["tenant"]["source"] == "tenant"
+
+
 def test_changing_the_workspace_provider_re_seals_the_workspace_key():
     workspace_row = _model_row(
         user_id=None,

@@ -30,6 +30,8 @@ GLOBAL = "global"
 TENANT = "tenant"
 USER = "user"
 WORKSPACE = "workspace"
+#: Sentinel for "the caller did not send this field", so null (clear) and absent differ.
+_UNSET = object()
 ADMIN_ROLES = frozenset({"owner", "admin"})
 MAX_KEY_CHARS = 4000
 AUDIT_RETENTION_DAYS = 365
@@ -192,7 +194,12 @@ def limits_view(session, *, tenant_id, user_id, settings=None, environ=None) -> 
         global_row and (global_row.daily_usd is not None or global_row.monthly_usd is not None)
     )
     tenant_set = bool(
-        tenant_row and (tenant_row.daily_usd is not None or tenant_row.monthly_usd is not None)
+        tenant_row
+        and (
+            tenant_row.daily_usd is not None
+            or tenant_row.monthly_usd is not None
+            or tenant_row.daily_tokens is not None
+        )
     )
     user_set = bool(
         user_row
@@ -213,6 +220,9 @@ def limits_view(session, *, tenant_id, user_id, settings=None, environ=None) -> 
         "tenant": {
             "daily_usd": _number(tenant_row.daily_usd) if tenant_set else None,
             "monthly_usd": _number(tenant_row.monthly_usd) if tenant_set else None,
+            "daily_tokens": int(tenant_row.daily_tokens)
+            if tenant_row is not None and tenant_row.daily_tokens is not None
+            else None,
             "source": TENANT if tenant_set else "unset",
         },
         "user": {
@@ -329,6 +339,34 @@ def _reseal_workspace_key(row, tenant_id, provider, environ):
         return
 
 
+def _effective_base_url(workspace_row, environ):
+    """The base URL the view would show: the workspace override, else the environment's.
+
+    The UI echoes this value back on save, and a dev environment commonly uses a loopback or
+    plain-http URL that the SSRF validator refuses. An echoed value is not a change, so it is
+    never revalidated; only a value the caller actually differs on is.
+    """
+    if workspace_row is not None and workspace_row.base_url:
+        return str(workspace_row.base_url).rstrip("/")
+    env_url = model_settings.env_layer(environ).base_url
+    return env_url.rstrip("/") if env_url else None
+
+
+def _base_url_change(body, *, effective):
+    """``_UNSET`` when the field was not sent or merely echoes the current value.
+
+    A blank value clears the override; anything else must pass the SSRF validator.
+    """
+    if "base_url" not in body:
+        return _UNSET
+    raw = str(body.get("base_url") or "").strip()
+    if not raw:
+        return None
+    if effective and raw.rstrip("/") == effective:
+        return _UNSET
+    return validate_base_url(raw)
+
+
 def save_settings(
     session,
     actor,
@@ -337,17 +375,17 @@ def save_settings(
     settings=None,
     environ=None,
 ) -> dict:
-    """Save the tenant's provider/model/base URL and the tenant caps.
+    """Save the tenant's provider/model/base URL and the tenant caps, partially.
 
     ``body`` is a mapping: ``provider``, ``model``, optional ``base_url`` and optional ``limits``
-    with a ``tenant`` layer only. Global ceilings and ``allow_platform_key`` are platform-wide and
-    have their own route (``save_global_limits``), because this route is tenant-scoped.
+    with a ``tenant`` layer only. An absent field is left unchanged, so a caps-only save does not
+    need to repeat the provider and model. ``base_url: null`` clears the override; an echoed
+    value that already matches what the view shows is ignored rather than revalidated. Global
+    ceilings and ``allow_platform_key`` are platform-wide and have their own route
+    (``save_global_limits``), because this route is tenant-scoped.
     """
     actor = _actor(actor)
     require_settings_admin(actor)
-    provider = _clean_provider(body.get("provider"), environ)
-    model = _clean_model(body.get("model"))
-    base_url = _clean_base_url(body.get("base_url"), environ)
     limits = body.get("limits") or {}
     if not isinstance(limits, dict):
         raise PlatformError("validation_error", details={"fields": {"limits": "invalid"}})
@@ -373,13 +411,27 @@ def save_settings(
             scope=WORKSPACE,
         )
         session.add(workspace_row)
+
+    updates = {}
+    if "provider" in body:
+        if body["provider"] is None:
+            raise PlatformError("validation_error", details={"fields": {"provider": "required"}})
+        updates["provider"] = _clean_provider(body["provider"], environ)
+    if "model" in body:
+        updates["model"] = _clean_model(body["model"])
+    base_url = _base_url_change(body, effective=_effective_base_url(workspace_row, environ))
+    if base_url is not _UNSET:
+        updates["base_url"] = base_url
+
+    provider = updates.get("provider", workspace_row.provider)
     if (
         workspace_row.key_ciphertext
         and workspace_row.provider
+        and provider
         and workspace_row.provider != provider
     ):
         _reseal_workspace_key(workspace_row, actor.tenant_id, provider, environ)
-    for name, value in (("provider", provider), ("model", model), ("base_url", base_url)):
+    for name, value in updates.items():
         if getattr(workspace_row, name) != value:
             setattr(workspace_row, name, value)
             changed.append(name)
@@ -400,8 +452,8 @@ def save_settings(
             actor,
             action="limits_saved" if only_limits else "settings_saved",
             scope=WORKSPACE,
-            provider=provider,
-            model=model,
+            provider=workspace_row.provider,
+            model=workspace_row.model,
             changed=changed,
         )
     session.flush()
