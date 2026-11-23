@@ -167,6 +167,9 @@ services:
       # Defaults, not blanks: an empty value would fail the float() parse in the application.
       PLATFORM_AGENT_DAILY_USD: ${PLATFORM_AGENT_DAILY_USD:-1.00}
       PLATFORM_AGENT_DAILY_TOKENS: ${PLATFORM_AGENT_DAILY_TOKENS:-400000}
+      # Product-wide USD ceilings: rolling 24 hours and the current UTC calendar month.
+      PLATFORM_AGENT_GLOBAL_DAILY_USD: ${PLATFORM_AGENT_GLOBAL_DAILY_USD:-15.00}
+      PLATFORM_AGENT_GLOBAL_MONTHLY_USD: ${PLATFORM_AGENT_GLOBAL_MONTHLY_USD:-200.00}
       # BYOK provider keys are sealed with this key-encryption key; empty means a write is refused.
       PLATFORM_AGENT_KEY_ENCRYPTION_KEY: ${PLATFORM_AGENT_KEY_ENCRYPTION_KEY-}
     volumes:

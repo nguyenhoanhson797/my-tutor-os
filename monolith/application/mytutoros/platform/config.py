@@ -13,9 +13,15 @@ def _optional_float(name):
 
 
 def _csv(name, default=""):
-    return tuple(
-        item.strip() for item in os.environ.get(name, default).split(",") if item.strip()
-    )
+    return tuple(item.strip() for item in os.environ.get(name, default).split(",") if item.strip())
+
+
+# Display/estimate price in USD per million tokens. It is NOT a billing fallback: under a USD cap
+# an unpriced model is refused (unknown_price) before the turn starts, because an estimate can
+# undercount the real bill. The value is used only where no cap applies, and outputs are flagged
+# price_source="fallback".
+DEFAULT_LLM_PRICE_IN_PER_MTOK = 0.15
+DEFAULT_LLM_PRICE_OUT_PER_MTOK = 0.60
 
 
 @dataclass
@@ -27,7 +33,9 @@ class PlatformSettings:
         default_factory=lambda: os.environ.get("PLATFORM_PROFILE", "local").strip().lower()
     )
     environment: str = field(
-        default_factory=lambda: os.environ.get("PLATFORM_ENVIRONMENT", "development").strip().lower()
+        default_factory=lambda: (
+            os.environ.get("PLATFORM_ENVIRONMENT", "development").strip().lower()
+        )
     )
     database_url: str = field(default_factory=lambda: os.environ.get("PLATFORM_DATABASE_URL", ""))
     frontend_origins: tuple[str, ...] = field(
@@ -97,9 +105,7 @@ class PlatformSettings:
     # "tool_loop" is the existing engine. "langgraph" routes only the task types
     # named by PLATFORM_AGENT_LANGGRAPH_TASKS through the LangGraph adapter.
     agent_engine: str = field(
-        default_factory=lambda: os.environ.get("PLATFORM_AGENT_ENGINE", "tool_loop")
-        .strip()
-        .lower()
+        default_factory=lambda: os.environ.get("PLATFORM_AGENT_ENGINE", "tool_loop").strip().lower()
     )
     agent_langgraph_tasks: tuple[str, ...] = field(
         default_factory=lambda: _csv("PLATFORM_AGENT_LANGGRAPH_TASKS", "home_chat")
@@ -136,7 +142,9 @@ class PlatformSettings:
     trusted_proxy: str | None = field(
         default_factory=lambda: os.environ.get("PLATFORM_TRUSTED_PROXY") or None
     )
-    # USD per million tokens. The cost cap applies only when both prices are set.
+    # USD per million tokens. Both must be set for a capped deployment: with either unset, a
+    # start is refused with unknown_price before any row exists. DEFAULT_LLM_PRICE_* is only an
+    # estimate for an uncapped path, never a billing substitute.
     llm_price_in_per_mtok: float | None = field(
         default_factory=lambda: _optional_float("PLATFORM_LLM_PRICE_IN_PER_MTOK")
     )
@@ -150,6 +158,16 @@ class PlatformSettings:
     agent_daily_tokens: int = field(
         default_factory=lambda: int(os.environ.get("PLATFORM_AGENT_DAILY_TOKENS", "400000"))
     )
+    # Product-wide ceilings over every tenant, in USD: a rolling 24-hour window and the current
+    # UTC calendar month. They sit above the per-user caps so one runaway account, or many busy
+    # ones, cannot spend the whole provider budget. The monthly ceiling defaults below
+    # 50 users x the $1 daily cap, which is the worst case the assessment warned about.
+    agent_global_daily_usd: float = field(
+        default_factory=lambda: float(os.environ.get("PLATFORM_AGENT_GLOBAL_DAILY_USD", "15.00"))
+    )
+    agent_global_monthly_usd: float = field(
+        default_factory=lambda: float(os.environ.get("PLATFORM_AGENT_GLOBAL_MONTHLY_USD", "200.00"))
+    )
     # Characters (system plus prompt) one memory consolidation may send to the model.
     memory_consolidation_max_chars: int = field(
         default_factory=lambda: int(
@@ -158,6 +176,8 @@ class PlatformSettings:
     )
 
     def __post_init__(self):
+        if self.agent_global_daily_usd <= 0 or self.agent_global_monthly_usd <= 0:
+            raise ValueError("Agent global spend ceilings must be greater than zero")
         if self.insecure_loopback_cookies and any(
             urlparse(origin).hostname not in {"localhost", "127.0.0.1", "::1"}
             for origin in self.frontend_origins

@@ -63,6 +63,14 @@ def maintenance_off(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def llm_prices_configured(monkeypatch):
+    # A USD cap now refuses an unpriced model, by design. The suite therefore runs as a priced
+    # deployment; tests that exercise the unknown-price path delete these in their own body.
+    monkeypatch.setenv("PLATFORM_LLM_PRICE_IN_PER_MTOK", "2.0")
+    monkeypatch.setenv("PLATFORM_LLM_PRICE_OUT_PER_MTOK", "8.0")
+
+
+@pytest.fixture(autouse=True)
 def clear_rate_limits():
     url = os.environ.get("PLATFORM_REDIS_URL")
     if not url:
