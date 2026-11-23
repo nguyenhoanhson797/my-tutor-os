@@ -7487,5 +7487,6 @@
   "and": "和",
   "Effective {{date}}": "生效日期 {{date}}",
   "Draft — pending legal review": "草稿 — 待法律审核",
-  "This text is a placeholder for the owner and legal counsel. It is not legal advice and must be reviewed before the service is offered to the public.": "此文本为占位内容，供所有者和法律顾问审阅。它不是法律意见，在向公众提供服务前必须经过审核。"
+  "This text is a placeholder for the owner and legal counsel. It is not legal advice and must be reviewed before the service is offered to the public.": "此文本为占位内容，供所有者和法律顾问审阅。它不是法律意见，在向公众提供服务前必须经过审核。",
+  "Open-source notices": "开源声明"
 }

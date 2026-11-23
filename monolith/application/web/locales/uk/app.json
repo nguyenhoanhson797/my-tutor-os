@@ -7495,5 +7495,6 @@
   "and": "та",
   "Effective {{date}}": "Чинна з {{date}}",
   "Draft — pending legal review": "Чернетка — очікує юридичної перевірки",
-  "This text is a placeholder for the owner and legal counsel. It is not legal advice and must be reviewed before the service is offered to the public.": "Цей текст є чернеткою для власника та юридичного відділу. Він не є юридичною консультацією і потребує перевірки перед публічним запуском сервісу."
+  "This text is a placeholder for the owner and legal counsel. It is not legal advice and must be reviewed before the service is offered to the public.": "Цей текст є чернеткою для власника та юридичного відділу. Він не є юридичною консультацією і потребує перевірки перед публічним запуском сервісу.",
+  "Open-source notices": "Повідомлення про відкритий код"
 }

@@ -16,10 +16,12 @@ Checked in this repository today:
 | MinIO (object store, run unmodified in the prod stack) | AGPL-3.0 | `monolith/runtime/README.md`, `monolith/deploy/IMAGES.md` |
 | PostgreSQL, Redis, Caddy, ClamAV, Mailpit | their own licences (not AGPL) | image pins under `monolith/deploy/` |
 
-The footer currently links to this repository with the label "Source code
-(AGPL-3.0)". Two problems:
+The footer used to link to this repository with the label "Source code
+(AGPL-3.0)". It now opens `/licenses` ("Open-source notices"), a neutral page
+that lists the components and their licences with a draft banner. Two problems
+with the old link, kept here because the choice still belongs to counsel:
 
-1. The repository is **private**, so the link is a dead end for every user who
+1. The repository is **private**, so the link was a dead end for every user who
    is not the owner. A source offer that only the owner can open satisfies
    nobody, and it is the same class of defect as the 404 links this launch is
    fixing.
@@ -40,8 +42,9 @@ decide which of the two options below applies.
 Publish the Corresponding Source of the deployed build (for example a public
 mirror of this repository or a release archive) and use:
 
-- Footer link label: **"Corresponding source (AGPL-3.0)"**
-- Terms section, "Source code and licences":
+- `/licenses` page: add a "Corresponding source" entry with the **public source
+  URL**, and keep the neutral footer label **"Open-source notices"**.
+- Terms section, "Open-source notices" (drafted today, placeholder marked):
 
 > MyTutorOS is built on open-source software and runs an AGPL-3.0 component
 > (MinIO). If you interact with this service over a network, you may obtain the
@@ -56,21 +59,19 @@ mirror of this repository or a release archive) and use:
 
 Keep the licence facts visible without claiming a duty that does not exist:
 
-- Footer link label: **"Source code and licences"**
-- Terms section:
+- `/licenses` page: the shipped list (application Apache-2.0, upstream
+  DeepTutor Apache-2.0, MinIO AGPL-3.0 unmodified, PostgreSQL, Redis, Caddy,
+  ClamAV, Next.js/React), with the upstream project link for each.
+- Footer label: **"Open-source notices"** (shipped).
+- Terms section "Open-source notices" (shipped, placeholder marked).
 
-> MyTutorOS is built on open-source software. The application is Apache-2.0;
-> the object store we deploy (MinIO) is AGPL-3.0 and runs unmodified. Licence
-> texts and the upstream source for each component are listed in
-> `THIRD_PARTY_NOTICES.md` and at **[PUBLIC SOURCE URL]**.
-
-Then link to a public page or file listing the components. If the repository
-stays private, that page cannot be the repository; publish the notices file or
-a static `/source` page instead.
+The page must stay in step with the deployed images. If counsel wants the
+application's own source offered, add it to the page; do not link the private
+repository from the public UI.
 
 **Recommendation:** Option B if counsel confirms no modified AGPL component is
-served; otherwise Option A with a public mirror. Either way, the footer must
-not point at a private URL at launch.
+served; otherwise Option A with a public mirror. Either way, the public UI must
+not rely on a private URL.
 
 ## 3. Placeholder inventory
 
@@ -90,7 +91,7 @@ values that were presented as fact without a placeholder.
 | 9 | Terms, "Disclaimers and liability" | Liability cap amount, or a fees-based formula |
 | 10 | Terms, "Governing law" | Jurisdiction and venue |
 | 11 | Terms, "Contact" (new) | Same contact as #5 |
-| 12 | `SOURCE_CODE_URL` / footer | Public source URL (see section 2) |
+| 12 | `/licenses` page | Confirm the component/licence list against the deployed images; add a public source URL only if counsel chooses Option A |
 | 13 | `LEGAL_EFFECTIVE_DATE` | Replace the draft date with the date counsel signs off; the date is hidden until `LEGAL_COPY_REVIEWED` is true |
 | 14 | Sign-up | Whether an explicit checkbox (now added) or click-through is the required consent evidence |
 | 15 | Backend | No consent event is stored today; if evidence of consent is needed, sign-up must persist a version/timestamp |
@@ -113,7 +114,7 @@ auth cards and the new footer can reach has a page: `/learn/today`,
 `/account`, `/account/memory`, `/workspaces`, `/notifications`, `/operator`,
 `/platform-admin`, `/course-packages`, `/organizations`, `/signin`, `/signup`,
 `/verify-email`, `/invites/<token>`, `/create`, `/create/paths`,
-`/privacy`, `/terms`.
+`/privacy`, `/terms`, `/licenses`.
 
 **Reported 404s are not reproducible.** On trunk, `/discover` and
 `/learn/planner` both return 200, matching what tutor-ui reported. The
@@ -160,14 +161,23 @@ Fixed on top of the PR in `review/legal-gaps`:
   claims an effective date.
 - Privacy gains a children/age section and an international-transfer
   placeholder; terms gain "Changes" and "Contact" sections.
+- The footer no longer says "Source code (AGPL-3.0)" or links the private
+  repository. It says "Open-source notices" and opens `/licenses`, which lists
+  the application (Apache-2.0), upstream DeepTutor (Apache-2.0), MinIO
+  (AGPL-3.0, unmodified), PostgreSQL, Redis, Caddy, ClamAV and Next.js/React,
+  all marked as a draft pending counsel.
+- Terms gains an "Open-source notices" section that points at `/licenses` and
+  leaves any source offer to counsel.
 
 Left for the owner (not changed):
 
 - **SSR:** the legal pages live inside `ProductAppShell`, which renders
   "Checking your session..." before the session request resolves, so the policy
   text is client-rendered. Fine for users; weak for crawlers, no-JS readers and
-  archival. Moving the two pages outside the product shell would fix it.
+  archival. Moving the legal and licences pages outside the product shell would
+  fix it.
 - **Footer reach:** the legal footer is on sign-in, sign-up, verify-email,
   invitation and legal pages, not in the signed-in shell. Consider one legal
   link in the Account menu so a signed-in user can reach the documents.
-- **AGPL label and URL:** section 1.
+- **Licence position:** section 1; the label is neutral now, but whether any
+  component needs a source offer is still counsel's call.

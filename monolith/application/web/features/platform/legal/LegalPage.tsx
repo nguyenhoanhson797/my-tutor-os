@@ -7,7 +7,6 @@ import { BrandLogo, Callout, Heading } from "@/shared/ui";
 import {
   LEGAL_COPY_REVIEWED,
   LEGAL_EFFECTIVE_DATE,
-  SOURCE_CODE_URL,
   type LegalDocument,
 } from "./legal-content";
 
@@ -72,8 +71,9 @@ export function LegalPage({ document }: { document: LegalDocument }) {
 
 /**
  * The one legal footer: used by the legal pages, the sign-in and sign-up cards,
- * the invitation page and the verification page. It carries the AGPL source
- * offer required for a network service.
+ * the invitation page and the verification page. It links the documents and the
+ * open-source notices page; whether a licence needs a source offer is a counsel
+ * decision recorded in docs/legal/source-offer-and-placeholders.md.
  */
 export function LegalFooter({ className }: { className?: string }) {
   const { t } = useTranslation();
@@ -89,14 +89,9 @@ export function LegalFooter({ className }: { className?: string }) {
       <Link href="/terms" className="underline underline-offset-2 hover:no-underline">
         {t("Terms of Service")}
       </Link>
-      <a
-        href={SOURCE_CODE_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="underline underline-offset-2 hover:no-underline"
-      >
-        {t("Source code (AGPL-3.0)")}
-      </a>
+      <Link href="/licenses" className="underline underline-offset-2 hover:no-underline">
+        {t("Open-source notices")}
+      </Link>
     </footer>
   );
 }

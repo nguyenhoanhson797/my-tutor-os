@@ -54,6 +54,7 @@ const PRODUCT_PAGE_ROOTS = new Set([
   "plans",
   "privacy",
   "terms",
+  "licenses",
   "platform-admin",
   "course-packages",
 ]);
@@ -71,6 +72,7 @@ const PUBLIC_PAGE_ROOTS = new Set([
   // Legal pages must be readable before sign-up.
   "privacy",
   "terms",
+  "licenses",
 ]);
 
 export function isProductPagePath(pathname: string): boolean {

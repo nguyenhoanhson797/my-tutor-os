@@ -289,7 +289,7 @@ test("each public root is exempt from the auth gate without a session", () => {
 // The consent copy on sign-up links to both documents before an account
 // exists: a signed-out visitor must be able to read them in product-only mode.
 test("the legal pages are public and served in product-only mode", () => {
-  for (const page of ["/privacy", "/terms"]) {
+  for (const page of ["/privacy", "/terms", "/licenses"]) {
     assert.equal(isAuthExempt(page), true, `auth gate: ${page}`);
     assert.equal(isProductOnlyAllowed(page), true, `product-only: ${page}`);
   }

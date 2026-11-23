@@ -14,11 +14,11 @@
 export const LEGAL_COPY_REVIEWED = false;
 
 /**
- * Where the AGPL-3.0 Corresponding Source is offered. The repository is private
- * today, so this link does not yet satisfy section 13 of the licence for people
- * who use the hosted service: publish a public source mirror before launch.
+ * The licence notices live on /licenses (features/platform/legal/LicensesPage).
+ * The footer links there instead of claiming a source offer: the application is
+ * Apache-2.0 and the AGPL component (MinIO) runs unmodified, so counsel must
+ * decide whether any component needs a network source offer before launch.
  */
-export const SOURCE_CODE_URL = "https://github.com/nguyenhoanhson797/my-tutor-os";
 
 export const LEGAL_EFFECTIVE_DATE = "2026-11-23";
 
@@ -188,6 +188,13 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       title: "Disclaimers and liability",
       paragraphs: [
         "To the extent the law allows, the service is provided without warranties, and our total liability is limited to [PLACEHOLDER: amount or twelve months of fees]. Nothing here limits liability that cannot be limited by law.",
+      ],
+    },
+    {
+      id: "notices",
+      title: "Open-source notices",
+      paragraphs: [
+        "The service runs open-source software: this application is Apache-2.0 and the object store, MinIO, is AGPL-3.0 and runs unmodified. The components and their licences are listed on the open-source notices page (/licenses). [PLACEHOLDER: counsel to confirm the notices and whether any component needs a further source offer under its licence.] Nothing in these terms restricts rights you have under those licences.",
       ],
     },
     {
