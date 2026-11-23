@@ -1,0 +1,385 @@
+import { PlatformApiError } from "@/shared/api/platform";
+import { platformFetch } from "@/shared/api/platform";
+
+/**
+ * Typed client for the tutor agent's BYOK settings.
+ *
+ * Contract: `docs/contracts/04-agent-settings-byok.md` on tutor-ai-agent's PR
+ * (routes under `/api/v1/agent/*`, CSRF and the platform error envelope are
+ * handled by `platformFetch`). Everything the screen knows about the shapes
+ * lives here, so a contract change is a one-file edit.
+ *
+ * Nothing in this module may carry a key back into the page: the read model
+ * exposes `configured` and `key_last4` only, and every write sends the key one
+ * way.
+ */
+
+export type AgentKeySource = "user" | "workspace" | "platform" | "none" | null;
+
+export type AgentPermissions = {
+  can_edit_settings: boolean;
+  can_write_workspace_key: boolean;
+  /**
+   * Platform-admin only. `PUT /agent/settings` is tenant-scoped, so a global
+   * ceiling edit needs its own platform route; the screen shows it read-only.
+   */
+  can_edit_global?: boolean;
+};
+
+export type AgentProviderOption = {
+  id: string;
+  label: string;
+  models: string[];
+};
+
+export type AgentLimitLayer = {
+  daily_usd?: number | null;
+  monthly_usd?: number | null;
+  daily_tokens?: number | null;
+  /** Where the effective value came from: env, tenant, default, user. */
+  source?: string | null;
+};
+
+export type AgentLimits = {
+  global?: AgentLimitLayer | null;
+  tenant?: AgentLimitLayer | null;
+  user?: AgentLimitLayer | null;
+};
+
+export type AgentPrices = {
+  in_per_mtok: number | null;
+  out_per_mtok: number | null;
+  source: string | null;
+};
+
+export interface AgentSettings {
+  configured: boolean;
+  provider: string | null;
+  model: string | null;
+  base_url: string | null;
+  key_source: AgentKeySource;
+  key_last4: string | null;
+  key_updated_at: string | null;
+  prices: AgentPrices | null;
+  limits: AgentLimits;
+  allow_platform_key: boolean;
+  agent_enabled: boolean;
+  /** Computed for the caller in the active tenant; the server still enforces it. */
+  permissions?: AgentPermissions | null;
+  /** The server's supported providers; empty means fall back to free text. */
+  providers?: AgentProviderOption[] | null;
+}
+
+/** What `PUT /agent/settings/key` returns: metadata only, never the key. */
+export interface AgentKeyStatus {
+  scope: AgentKeyScope;
+  provider: string | null;
+  last4: string | null;
+  updated_at: string | null;
+}
+
+export type AgentKeyScope = "user" | "workspace";
+
+export interface SaveKeyInput {
+  scope: AgentKeyScope;
+  provider: string;
+  model: string | null;
+  base_url: string | null;
+  api_key: string;
+}
+
+export interface TestConnectionInput {
+  scope: AgentKeyScope;
+  provider: string;
+  model: string | null;
+  base_url: string | null;
+}
+
+/** The route answers 200 for a failed key too; only transport failures throw. */
+export interface TestConnectionResult {
+  ok: boolean;
+  latency_ms?: number | null;
+  code?: string | null;
+  reason?: string | null;
+}
+
+export interface AgentUsageWindow {
+  usd: number;
+  tokens: number;
+  turns: number;
+}
+
+export interface AgentUsageCaps {
+  user_daily_usd?: number | null;
+  tenant_daily_usd?: number | null;
+  global_daily_usd?: number | null;
+  global_monthly_usd?: number | null;
+}
+
+export interface AgentUsage {
+  timezone: string;
+  today: AgentUsageWindow;
+  month: AgentUsageWindow;
+  caps: AgentUsageCaps;
+  by_billing: { platform: number; byok: number };
+}
+
+export interface SaveSettingsInput {
+  provider: string;
+  model: string | null;
+  base_url: string | null;
+  /**
+   * Tenant layer only: `PUT /agent/settings` refuses any other layer with 422
+   * (`details.fields = {"limits.global": "separate_route"}`). The tenant layer
+   * also accepts `daily_tokens`; it is not sent because this screen has no
+   * workspace token control, and the member token cap is platform-set.
+   */
+  limits?: { tenant?: AgentLimitLayer };
+}
+
+export interface AgentSettingsApi {
+  load(signal?: AbortSignal): Promise<AgentSettings>;
+  saveSettings(input: SaveSettingsInput): Promise<AgentSettings>;
+  saveKey(input: SaveKeyInput): Promise<AgentKeyStatus>;
+  removeKey(scope: AgentKeyScope): Promise<void>;
+  testConnection(): Promise<TestConnectionResult>;
+  loadUsage(timeZone: string, signal?: AbortSignal): Promise<AgentUsage>;
+}
+
+export const AGENT_SETTINGS_ENDPOINTS = {
+  settings: "/agent/settings",
+  key: "/agent/settings/key",
+  test: "/agent/settings/test",
+  usage: "/agent/usage",
+} as const;
+
+export function createAgentSettingsApi(): AgentSettingsApi {
+  return {
+    load(signal) {
+      return platformFetch<AgentSettings>(AGENT_SETTINGS_ENDPOINTS.settings, {
+        method: "GET",
+        signal,
+        cache: "no-store",
+      });
+    },
+    saveSettings(input) {
+      return platformFetch<AgentSettings>(AGENT_SETTINGS_ENDPOINTS.settings, {
+        method: "PUT",
+        body: input,
+      });
+    },
+    saveKey(input) {
+      return platformFetch<AgentKeyStatus>(AGENT_SETTINGS_ENDPOINTS.key, {
+        method: "PUT",
+        body: input,
+      });
+    },
+    async removeKey(scope) {
+      const query = new URLSearchParams({ scope });
+      await platformFetch<void>(`${AGENT_SETTINGS_ENDPOINTS.key}?${query}`, {
+        method: "DELETE",
+      });
+    },
+    testConnection() {
+      // The contract defines no body: the server tests the credential that
+      // resolves for this caller, so no key material is ever sent here.
+      return platformFetch<TestConnectionResult>(AGENT_SETTINGS_ENDPOINTS.test, {
+        method: "POST",
+      });
+    },
+    loadUsage(timeZone, signal) {
+      const query = new URLSearchParams({ tz: timeZone });
+      return platformFetch<AgentUsage>(`${AGENT_SETTINGS_ENDPOINTS.usage}?${query}`, {
+        method: "GET",
+        signal,
+        cache: "no-store",
+      });
+    },
+  };
+}
+
+export type AgentErrorKind =
+  | "forbidden"
+  | "not_found"
+  | "rate_limited"
+  | "invalid"
+  | "disabled"
+  | "not_configured"
+  | "key_unreadable"
+  | "unavailable"
+  | "network"
+  | "unknown";
+
+function platformError(error: unknown): PlatformApiError | null {
+  return error instanceof PlatformApiError ? error : null;
+}
+
+export function agentErrorKind(error: unknown): AgentErrorKind {
+  const api = platformError(error);
+  if (!api) return error instanceof Error ? "unknown" : "unknown";
+  if (api.status === 401 || api.status === 403 || api.code === "forbidden") return "forbidden";
+  if (api.status === 404 || api.code === "not_found") return "not_found";
+  if (api.status === 429 || api.code === "rate_limited") return "rate_limited";
+  if (api.status === 422 || api.code === "validation_error") return "invalid";
+  if (api.code === "provider_unavailable") {
+    const reason = api.details?.reason;
+    if (reason === "disabled") return "disabled";
+    if (reason === "not_configured") return "not_configured";
+    if (reason === "key_unreadable") return "key_unreadable";
+    return "unavailable";
+  }
+  return "unknown";
+}
+
+/**
+ * Error text for the screen, with the typed key stripped first.
+ *
+ * A validation error that echoes its input is exactly how a secret leaks back
+ * out of the API, so the page removes the string it just sent before anyone can
+ * read it. Provider SDK text is never repeated verbatim.
+ */
+export function agentErrorMessage(error: unknown, secret?: string): string {
+  const kind = agentErrorKind(error);
+  if (kind === "forbidden") return "You do not have permission to change this setting.";
+  if (kind === "not_found") return "This setting is no longer available. Reload the page.";
+  if (kind === "rate_limited")
+    return "Too many connection tests. Wait a minute and try again.";
+  if (kind === "disabled")
+    return "The agent is switched off right now, so no provider call was made. It will work once an administrator turns it on.";
+  if (kind === "not_configured") return "No provider key is configured yet.";
+  if (kind === "key_unreadable")
+    return "The saved key cannot be read on the server. Save it again.";
+  if (kind === "unavailable") return "The provider is not responding. Try again shortly.";
+  if (kind === "invalid") {
+    return redactSecret(validationMessage(error) ?? "Check the highlighted fields.", secret);
+  }
+  if (error instanceof Error && error.message) {
+    return redactSecret(error.message, secret);
+  }
+  return "Something went wrong.";
+}
+
+/** Field-level messages from `details.fields`, without echoing values. */
+export function agentFieldErrors(error: unknown): Record<string, string> {
+  const api = platformError(error);
+  if (!api || agentErrorKind(error) !== "invalid") return {};
+  const fields = api.details?.fields;
+  if (!fields || typeof fields !== "object") return {};
+  return Object.fromEntries(
+    Object.entries(fields as Record<string, unknown>).map(([field, value]) => [
+      field,
+      typeof value === "string" ? value : "is invalid",
+    ]),
+  );
+}
+
+function validationMessage(error: unknown): string | null {
+  const api = platformError(error);
+  if (!api) return null;
+  return api.message || null;
+}
+
+/** Remove any occurrence of the secret (and its long prefixes) from display text. */
+export function redactSecret(text: string, secret?: string): string {
+  const value = secret?.trim();
+  if (!value || value.length < 8) return text;
+  let result = text;
+  for (let length = value.length; length >= Math.max(8, value.length - 8); length--) {
+    result = result.split(value.slice(0, length)).join("••••");
+  }
+  return result;
+}
+
+/** Provider choices with model suggestions. Free text stays allowed for new models. */
+export const AGENT_PROVIDERS: {
+  id: string;
+  label: string;
+  keyHint: string;
+  models: string[];
+}[] = [
+  {
+    id: "openai",
+    label: "OpenAI",
+    keyHint: "Starts with sk-",
+    models: ["gpt-4.1-mini", "gpt-4.1", "o4-mini"],
+  },
+  {
+    id: "anthropic",
+    label: "Anthropic",
+    keyHint: "Starts with sk-ant-",
+    models: ["claude-sonnet-4-5", "claude-haiku-4-5", "claude-opus-4-1"],
+  },
+  {
+    id: "google",
+    label: "Google Gemini",
+    keyHint: "Google AI Studio key",
+    models: ["gemini-2.5-flash", "gemini-2.5-pro"],
+  },
+  {
+    id: "openrouter",
+    label: "OpenRouter",
+    keyHint: "Starts with sk-or-",
+    models: ["openrouter/auto", "anthropic/claude-sonnet-4.5"],
+  },
+  {
+    id: "groq",
+    label: "Groq",
+    keyHint: "Groq console key",
+    models: ["llama-3.3-70b-versatile", "openai/gpt-oss-120b"],
+  },
+  {
+    id: "ollama",
+    label: "Ollama (self-hosted)",
+    keyHint: "Often empty for a local server",
+    models: ["llama3.2", "qwen2.5"],
+  },
+];
+
+export function providerLabel(id: string | null | undefined): string {
+  if (!id) return "Not set";
+  return AGENT_PROVIDERS.find(provider => provider.id === id)?.label ?? id;
+}
+
+export function providerModels(id: string | null | undefined): string[] {
+  if (!id) return [];
+  return AGENT_PROVIDERS.find(provider => provider.id === id)?.models ?? [];
+}
+
+export function providerKeyHint(id: string | null | undefined): string {
+  if (!id) return "";
+  return AGENT_PROVIDERS.find(provider => provider.id === id)?.keyHint ?? "";
+}
+
+export function formatUsd(value: number | null | undefined): string {
+  if (value == null || Number.isNaN(value)) return "—";
+  return new Intl.NumberFormat(undefined, {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: value < 1 ? 4 : 2,
+  }).format(value);
+}
+
+export function formatCount(value: number | null | undefined): string {
+  if (value == null || Number.isNaN(value)) return "—";
+  return new Intl.NumberFormat().format(value);
+}
+
+/** 0–1 ratio for a usage bar, or null when no cap applies. */
+export function usageRatio(used: number | null | undefined, limit: number | null | undefined) {
+  if (used == null || limit == null || limit <= 0) return null;
+  return Math.max(0, Math.min(1, used / limit));
+}
+
+/** The effective daily USD cap the bar should be drawn against. */
+export function effectiveDailyUsdCaps(caps: AgentUsageCaps | null | undefined) {
+  if (!caps) return null;
+  return caps.user_daily_usd ?? caps.tenant_daily_usd ?? caps.global_daily_usd ?? null;
+}
+
+export function clientTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+}

@@ -23,7 +23,7 @@ export const SETTINGS_PAGE_GROUPS: { label: Lang; keys: string[]; collapsible?: 
   {
     label: { en: 'AI Runtime & Models', zh: 'AI 运行与模型' },
     keys: [
-      'connections', 'llm', 'task-models', 'embedding', 'search', 'voice', 'multimodal',
+      'connections', 'agent', 'llm', 'task-models', 'embedding', 'search', 'voice', 'multimodal',
       'tools', 'capabilities', 'agent-claude-code', 'knowledge',
       'data-migration', 'network', 'status', 'attachments', 'video-learning',
     ],

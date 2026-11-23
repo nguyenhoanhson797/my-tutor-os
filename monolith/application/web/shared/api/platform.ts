@@ -21,8 +21,14 @@ export function setSession(value: SessionView) { generation++; pending = null; s
 export function invalidateSession() { generation++; pending = null; session = null; listeners.forEach(listener => listener()); }
 
 function apiPath(path: string) {
-  if (!path.startsWith("/") || path.startsWith("//") || /[\\#]/.test(path) || /%(?:2f|5c|2e)/i.test(path) || path.split("?")[0].split("/").some(part => part === "." || part === "..")) throw new Error("Expected a same-origin product API path");
-  return path.startsWith("/api/v1/") ? path : `/api/v1${path}`;
+  // The guards are about the path: a query value may legitimately carry an
+  // encoded slash (a timezone such as `Asia%2FHo_Chi_Minh`) or a dot, and it
+  // cannot move the request off this origin.
+  const [rawPath, ...query] = path.split("?");
+  if (!rawPath.startsWith("/") || rawPath.startsWith("//") || /[\\#]/.test(rawPath) || /%(?:2f|5c|2e)/i.test(rawPath) || rawPath.split("/").some(part => part === "." || part === "..")) throw new Error("Expected a same-origin product API path");
+  if (/[\\#]/.test(query.join("?"))) throw new Error("Expected a same-origin product API path");
+  const suffix = query.length ? `?${query.join("?")}` : "";
+  return rawPath.startsWith("/api/v1/") ? `${rawPath}${suffix}` : `/api/v1${rawPath}${suffix}`;
 }
 async function readResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
