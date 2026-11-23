@@ -56,8 +56,9 @@ function layerSource(layer: AgentLimitLayer | null | undefined): string | null {
  * fields: `PUT /agent/settings` accepts `limits: {tenant}` (which also knows
  * `daily_tokens`) and refuses anything else (bodies are `extra="forbid"`).
  * The member layer and the operator ceiling are shown as the effective values.
- * Caps are stored now; the turn path starts enforcing them with the spend
- * check (#16).
+ * Caps are stored here but not applied to turns: enforcement today comes from
+ * the deployment configuration (#16 reads the environment ceilings, not these
+ * rows). A follow-up has to connect the saved rows before they bind.
  */
 export function AgentLimitsCard({
   api,
