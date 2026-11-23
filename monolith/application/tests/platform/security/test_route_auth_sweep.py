@@ -7,10 +7,16 @@ from fastapi.testclient import TestClient
 
 from mytutoros.platform.app import create_app
 from mytutoros.platform.config import PlatformSettings
+from mytutoros.platform.courses.models import CourseDraft
 from mytutoros.platform.registry import PlatformRegistry
+from mytutoros.platform.sharing.models import CourseInvite
 
 PUBLIC_ROUTES = {
     ("GET", "/api/v1/health"),
+    # Public by design: the signed-out invite pre-check (the token is the secret) and the
+    # deployment probe. The integrations probe is unthrottled; guarding it is tracked separately.
+    ("GET", "/api/v1/invites/{token}"),
+    ("GET", "/api/v1/health/integrations"),
     ("GET", "/api/v1/auth/session"),
     ("POST", "/api/v1/auth/signup"),
     ("POST", "/api/v1/auth/login"),
@@ -35,6 +41,12 @@ PUBLIC_ROUTES = {
 def test_every_non_public_api_route_refuses_anonymous_callers(pg_factory, tmp_path):
     ledger = tmp_path / "deletion-ledger.jsonl"
     ledger.write_text("", encoding="utf-8")
+    # The public invite pre-check reads course_invites, which migration 0011 adds. pg_factory only
+    # builds the foundation tables, so create the invite table and the course table it references.
+    with pg_factory() as session:
+        for model in (CourseDraft, CourseInvite):
+            model.__table__.create(session.get_bind(), checkfirst=True)
+        session.commit()
     app = create_app(
         PlatformSettings(insecure_loopback_cookies=True, deletion_ledger_path=str(ledger)),
         registry=PlatformRegistry(),

@@ -83,6 +83,24 @@ class RecordingMail:
         self.tokens[(address, purpose)] = token
 
 
+class MemoryStorage:
+    """In-memory object store, so lifecycle tests need no S3 endpoint in CI."""
+
+    def __init__(self):
+        self.objects = {}
+
+    def put(self, key, data, mime_type):
+        self.objects[key] = (data, mime_type)
+
+    def read(self, key):
+        import io
+
+        return io.BytesIO(self.objects[key][0])
+
+    def delete(self, key):
+        self.objects.pop(key, None)
+
+
 class LearnerHttp:
     """Drives the real app over HTTP: verified accounts, one quiz course, enrollments and goals."""
 
@@ -175,7 +193,12 @@ class LearnerHttp:
         settings = PlatformSettings(
             insecure_loopback_cookies=True, deletion_ledger_path=str(ledger)
         )
-        return create_app(settings, session_factory=self.pg_factory, email_adapter=self.mail)
+        return create_app(
+            settings,
+            session_factory=self.pg_factory,
+            email_adapter=self.mail,
+            storage=MemoryStorage(),
+        )
 
     def email(self):
         return f"{uuid4().hex}@example.test"

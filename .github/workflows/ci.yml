@@ -70,12 +70,15 @@ jobs:
 
       - name: Create runtime state files
         run: |
-          mkdir -p "$RUNNER_TEMP/tutor"
+          mkdir -p "$RUNNER_TEMP/tutor" "$RUNNER_TEMP/agent-state"
           touch "$RUNNER_TEMP/tutor/deletion-ledger.jsonl" "$RUNNER_TEMP/tutor/staged.jsonl"
 
       - name: Run platform tests
         env:
           PLATFORM_TEST_DATABASE_URL: postgresql+psycopg://tutor:test@127.0.0.1:5432/mytutoros_test
+          # Alembic's env.py requires this even when a test supplies its own connection. Same
+          # throwaway CI database; the migration tests work in isolated schemas.
+          PLATFORM_DATABASE_URL: postgresql+psycopg://tutor:test@127.0.0.1:5432/mytutoros_test
           PLATFORM_REDIS_URL: redis://127.0.0.1:6379/0
           PLATFORM_PUBLIC_BASE_URL: http://localhost:3000
           PLATFORM_FRONTEND_ORIGINS: http://localhost:3000
@@ -85,6 +88,8 @@ jobs:
           PLATFORM_SIGNING_KEY: ci-signing-key-0123456789abcdef0123456789abcdef
           PLATFORM_DELETION_LEDGER_PATH: ${{ runner.temp }}/tutor/deletion-ledger.jsonl
           PLATFORM_STAGED_OBJECTS_PATH: ${{ runner.temp }}/tutor/staged.jsonl
+          # Account lifecycle needs a workspace root, outside the ledger directory.
+          PLATFORM_AGENT_STATE_ROOT: ${{ runner.temp }}/agent-state
           PYTHONPATH: monolith/application
         run: pytest -q monolith/application/tests/platform
 
