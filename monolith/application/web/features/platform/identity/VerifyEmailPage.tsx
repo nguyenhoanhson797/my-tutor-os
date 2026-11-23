@@ -1,22 +1,34 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { platformFetch } from "@/shared/api/platform";
-import { BrandLogo } from "@/shared/ui";
+import { PlatformApiError, platformFetch } from "@/shared/api/platform";
+import { BrandLogo, Button } from "@/shared/ui";
 import { errorMessage } from "./auth-errors";
+import { usePlatformSession } from "./SessionProvider";
+import { isEmailVerified } from "./verification";
+import { signInHref } from "../shell/routes";
 import styles from "./identity.module.css";
 
 type Outcome = { state: "done" } | { state: "failed"; message: string };
+type Resend = { ok: boolean; message: string };
 
-// Confirms the one-time verification token from the emailed link.
+// Confirms the one-time verification token from the emailed link. A dead or incomplete link is not
+// a dead end: the page offers the way out (sign in, or a fresh link when the visitor already is).
 export function VerifyEmailPage() {
   const { t } = useTranslation();
   const token = useSearchParams().get("token") ?? "";
   const router = useRouter();
+  const { session } = usePlatformSession();
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [resend, setResend] = useState<Resend | null>(null);
+  const [sending, setSending] = useState(false);
+  const messagesRef = useRef<HTMLDivElement>(null);
+
+  // A fresh link needs the signed-in account: the endpoint issues a token for the session user.
+  const canResend = !!session?.user && !isEmailVerified(session);
+  const signedIn = !!session?.user;
 
   useEffect(() => {
     if (!token) return;
@@ -30,7 +42,15 @@ export function VerifyEmailPage() {
       })
       .catch((cause: unknown) => {
         if (!active) return;
-        setOutcome({ state: "failed", message: errorMessage(cause, t("The verification could not be completed. Please retry."), t) });
+        setOutcome({
+          state: "failed",
+          message: errorMessage(cause, t("The verification could not be completed. Please retry."), t),
+        });
+        // A rejected token is spent or invalid: a reload cannot succeed, so the address bar keeps
+        // the clean path. A network or server failure keeps the link, so a reload can retry it.
+        if (cause instanceof PlatformApiError && cause.status >= 400 && cause.status < 500) {
+          router.replace("/verify-email");
+        }
       });
     return () => {
       active = false;
@@ -40,16 +60,90 @@ export function VerifyEmailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
-  return <div className={styles.page}>
-    <section className={styles.card} aria-labelledby="verify-title">
-      <div className={styles.brandRow}>
-        <BrandLogo variant="full" height={44} />
-      </div>
-      <h1 id="verify-title" className={styles.title}>{t("Verify your email")}</h1>
-      {!token && !outcome && <p className={styles.error} role="alert">{t("This verification link is incomplete. Open the link from your email again.")}</p>}
-      {token && !outcome && <p className={styles.subtitle} aria-busy="true">{t("Checking your link…")}</p>}
-      {outcome?.state === "done" && <p className={styles.notice} role="status">{t("Your email is verified. You can now create courses, accept invites, and upload files.")} <Link href="/learn/today">{t("Continue learning")}</Link></p>}
-      {outcome?.state === "failed" && <p className={styles.error} role="alert">{outcome.message}</p>}
-    </section>
-  </div>;
+  // Every result replaces the only control on the page, so focus follows it: a keyboard or
+  // screen-reader user hears the outcome instead of landing on <body>.
+  useEffect(() => {
+    if (outcome || resend) messagesRef.current?.focus();
+  }, [outcome, resend]);
+
+  async function requestNewLink() {
+    setSending(true);
+    setResend(null);
+    try {
+      await platformFetch("/auth/verification/request", { method: "POST", body: {} });
+      setResend({ ok: true, message: t("Verification request accepted. Check your email.") });
+    } catch (cause) {
+      const limited = cause instanceof PlatformApiError && cause.code === "rate_limited";
+      setResend({
+        ok: false,
+        message: limited
+          ? t("Too many verification emails were requested. Wait a few minutes, then try again.")
+          : errorMessage(cause, t("Verification request failed."), t),
+      });
+    } finally {
+      setSending(false);
+    }
+  }
+
+  const done = outcome?.state === "done";
+
+  return (
+    <div className={styles.page}>
+      <section className={styles.card} aria-labelledby="verify-title">
+        <div className={styles.brandRow}>
+          <BrandLogo variant="full" height={44} />
+        </div>
+        <h1 id="verify-title" className={styles.title}>
+          {t("Verify your email")}
+        </h1>
+        <div ref={messagesRef} tabIndex={-1} className={styles.messages}>
+          {!token && !outcome && (
+            <p className={styles.error} role="alert">
+              {t("This verification link is incomplete. Open the link from your email again.")}
+            </p>
+          )}
+          {token && !outcome && (
+            <p className={styles.subtitle} aria-busy="true">
+              {t("Checking your link…")}
+            </p>
+          )}
+          {done && (
+            <p className={styles.notice} role="status">
+              {t("Your email is verified. You can now create courses, accept invites, and upload files.")}
+            </p>
+          )}
+          {outcome?.state === "failed" && (
+            <p className={styles.error} role="alert">
+              {outcome.message}
+            </p>
+          )}
+          {resend ? (
+            <p className={resend.ok ? styles.notice : styles.error} role={resend.ok ? "status" : "alert"}>
+              {resend.message}
+            </p>
+          ) : null}
+        </div>
+        {done ? (
+          <Button variant="primary" block href="/learn/today">
+            {t("Continue learning")}
+          </Button>
+        ) : canResend ? (
+          <Button
+            type="button"
+            variant="secondary"
+            block
+            loading={sending}
+            disabled={sending}
+            onClick={() => void requestNewLink()}
+          >
+            {t("Resend verification email")}
+          </Button>
+        ) : !signedIn && (outcome || !token) ? (
+          <Button variant="secondary" block href={signInHref("/verify-email")}>
+            {t("Sign in")}
+          </Button>
+        ) : null}
+      </section>
+    </div>
+  );
 }
