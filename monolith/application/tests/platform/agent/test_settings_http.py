@@ -1,0 +1,251 @@
+"""HTTP contracts for agent settings, keys, limits and usage (contract 04).
+
+Runs against a real PostgreSQL schema (``PLATFORM_TEST_DATABASE_URL``) so the migration-created
+tables and the routes are exercised together. Rate limits and provider calls are never reached:
+the agent is off in every case here, and test-connection must refuse before it could dial.
+"""
+
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+from sqlalchemy import select, update
+
+from mytutoros.platform.agent import keyvault
+from mytutoros.platform.agent.models import (
+    AgentModelPrice,
+    AgentModelSettings,
+    AgentPolicySettings,
+    AgentSettingsAudit,
+    AgentTask,
+)
+from mytutoros.platform.app import create_app
+from mytutoros.platform.config import PlatformSettings
+from mytutoros.platform.identity.models import User
+
+PASSWORD = "Strong-password-482!"
+ORIGIN = {"Origin": "http://localhost:3000"}
+SENTINEL = "sk-live-4d9a1c7e55f2b8a6"
+KEK = bytes([7]) * 32
+
+
+class _NoMail:
+    def send(self, address, purpose, token):
+        pass
+
+
+def _csrf(client):
+    return client.get("/api/v1/auth/session").json()["csrf_token"]
+
+
+def _signup(client):
+    email = f"settings-{uuid4()}@test.invalid"
+    response = client.post(
+        "/api/v1/auth/signup",
+        json={"email": email, "password": PASSWORD, "display_name": "Settings"},
+        headers={**ORIGIN, "X-CSRF-Token": _csrf(client)},
+    )
+    assert response.status_code in (200, 201), response.text
+    return email
+
+
+def _login(client, email):
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": PASSWORD},
+        headers={**ORIGIN, "X-CSRF-Token": _csrf(client)},
+    )
+    assert response.status_code == 200, response.text
+    return {**ORIGIN, "X-CSRF-Token": response.json()["csrf_token"]}
+
+
+def _client(pg_factory, tmp_path, *, enabled=False):
+    ledger = tmp_path / f"ledger-{uuid4().hex}.jsonl"
+    ledger.write_text("", encoding="utf-8")
+    app = create_app(
+        PlatformSettings(
+            insecure_loopback_cookies=True,
+            deletion_ledger_path=str(ledger),
+            agent_enabled=enabled,
+        ),
+        session_factory=pg_factory,
+        email_adapter=_NoMail(),
+    )
+    return TestClient(app)
+
+
+def _prepare(pg_session_factory):
+    with pg_session_factory() as session, session.begin():
+        for model in (
+            AgentModelSettings,
+            AgentPolicySettings,
+            AgentSettingsAudit,
+            AgentModelPrice,
+            AgentTask,
+        ):
+            model.__table__.create(session.connection(), checkfirst=True)
+
+
+def _verify(pg_session_factory, email):
+    with pg_session_factory() as session, session.begin():
+        session.execute(update(User).where(User.email == email).values(email_verified=True))
+
+
+def _seed(pg_factory, tmp_path, *, enabled=False):
+    _prepare(pg_factory)
+    client = _client(pg_factory, tmp_path, enabled=enabled)
+    email = _signup(client)
+    _verify(pg_factory, email)
+    return client, email, _login(client, email)
+
+
+def test_settings_read_works_while_the_agent_is_off(pg_factory, tmp_path, monkeypatch):
+    monkeypatch.delenv("PLATFORM_LLM_API_KEY", raising=False)
+    client, _, headers = _seed(pg_factory, tmp_path)
+    response = client.get("/api/v1/agent/settings", headers=headers)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["agent_enabled"] is False
+    assert body["configured"] is False
+    assert body["key_source"] == "none"
+    assert body["permissions"]["can_edit_settings"] is True
+    assert body["permissions"]["can_edit_global"] is False
+    assert body["providers"]
+    assert body["limits"]["global"]["source"] == "env"
+    assert response.headers["cache-control"] == "no-store"
+
+
+def test_a_key_can_be_saved_read_and_deleted_while_the_agent_is_off(
+    pg_factory, tmp_path, monkeypatch
+):
+    import base64
+
+    monkeypatch.setenv("PLATFORM_AGENT_KEY_ENCRYPTION_KEY", base64.urlsafe_b64encode(KEK).decode())
+    client, _, headers = _seed(pg_factory, tmp_path)
+
+    saved = client.put(
+        "/api/v1/agent/settings/key",
+        json={
+            "scope": "user",
+            "provider": "openai",
+            "model": "gpt-4o-mini",
+            "api_key": SENTINEL,
+        },
+        headers=headers,
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["last4"] == "b8a6"
+    assert SENTINEL not in saved.text
+
+    body = client.get("/api/v1/agent/settings", headers=headers).json()
+    assert body["key_source"] == "user"
+    assert body["key_last4"] == "b8a6"
+    assert body["configured"] is True
+    assert SENTINEL not in str(body)
+
+    with pg_factory() as session:
+        row = session.scalar(select(AgentModelSettings))
+        assert row.key_ciphertext.startswith("v1.")
+        assert SENTINEL not in row.key_ciphertext
+        opened = keyvault.open_sealed(
+            KEK,
+            row.key_ciphertext,
+            aad=keyvault.generation(row.tenant_id, row.user_id, "openai"),
+        )
+        assert opened == SENTINEL
+        audit = session.scalar(select(AgentSettingsAudit))
+        assert audit.action == "key_saved"
+        assert SENTINEL not in str(audit.changed)
+
+    deleted = client.delete("/api/v1/agent/settings/key?scope=user", headers=headers)
+    assert deleted.status_code == 204
+    body = client.get("/api/v1/agent/settings", headers=headers).json()
+    assert body["key_source"] == "none"
+
+
+def test_settings_save_is_audited_without_the_key(pg_factory, tmp_path, monkeypatch):
+    monkeypatch.delenv("PLATFORM_LLM_API_KEY", raising=False)
+    client, _, headers = _seed(pg_factory, tmp_path)
+    response = client.put(
+        "/api/v1/agent/settings",
+        json={"provider": "openai", "model": "gpt-4o-mini"},
+        headers=headers,
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["provider"] == "openai"
+    with pg_factory() as session:
+        audit = session.scalar(select(AgentSettingsAudit))
+        assert audit.action == "settings_saved"
+        assert "provider" in audit.changed
+
+
+def test_global_limits_are_refused_to_a_tenant_owner(pg_factory, tmp_path, monkeypatch):
+    monkeypatch.delenv("PLATFORM_LLM_API_KEY", raising=False)
+    client, _, headers = _seed(pg_factory, tmp_path)
+    response = client.put(
+        "/api/v1/agent/settings",
+        json={
+            "provider": "openai",
+            "model": "gpt-4o-mini",
+            "limits": {"global": {"daily_usd": 5}},
+        },
+        headers=headers,
+    )
+    assert response.status_code == 403
+    assert response.json()["code"] == "forbidden"
+
+
+def test_a_platform_operator_may_edit_global_limits(pg_factory, tmp_path, monkeypatch):
+    monkeypatch.delenv("PLATFORM_LLM_API_KEY", raising=False)
+    client, email, headers = _seed(pg_factory, tmp_path)
+    with pg_factory() as session, session.begin():
+        session.execute(update(User).where(User.email == email).values(is_operator=True))
+    response = client.put(
+        "/api/v1/agent/settings",
+        json={
+            "provider": "openai",
+            "model": "gpt-4o-mini",
+            "limits": {"global": {"daily_usd": 5, "monthly_usd": 50}},
+            "allow_platform_key": True,
+        },
+        headers=headers,
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["limits"]["global"] == {"daily_usd": 5.0, "monthly_usd": 50.0, "source": "global"}
+    assert body["allow_platform_key"] is True
+    assert body["permissions"]["can_edit_global"] is True
+
+
+def test_test_connection_refuses_while_the_agent_is_off(pg_factory, tmp_path, monkeypatch):
+    monkeypatch.delenv("PLATFORM_LLM_API_KEY", raising=False)
+    client, _, headers = _seed(pg_factory, tmp_path)
+    response = client.post("/api/v1/agent/settings/test", headers=headers)
+    assert response.status_code == 503
+    body = response.json()
+    assert body["code"] == "provider_unavailable"
+    assert body["details"]["reason"] == "disabled"
+
+
+def test_usage_reports_windows_caps_and_refuses_an_unknown_timezone(pg_factory, tmp_path):
+    client, _, headers = _seed(pg_factory, tmp_path)
+    response = client.get("/api/v1/agent/usage?tz=Asia/Ho_Chi_Minh", headers=headers)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["timezone"] == "Asia/Ho_Chi_Minh"
+    assert body["caps"]["global_daily_usd"] == 15.0
+    assert body["today"] == {"usd": 0.0, "tokens": 0, "turns": 0}
+    bad = client.get("/api/v1/agent/usage?tz=Mars/Olympus", headers=headers)
+    assert bad.status_code == 422
+    assert bad.json()["details"]["fields"]["tz"] == "unknown"
+
+
+def test_settings_routes_authenticate_before_anything_else(pg_factory, tmp_path):
+    # The route-auth sweep's rule: an anonymous caller gets 401, never the off-state 503.
+    _prepare(pg_factory)
+    client = _client(pg_factory, tmp_path)
+    for path in ("/api/v1/agent/settings", "/api/v1/agent/usage"):
+        assert client.get(path).status_code == 401
+    assert client.put("/api/v1/agent/settings", json={}).status_code in (401, 403)
+    # CSRF is checked before a session is resolved, so an anonymous write is 403; either way the
+    # off-state 503 never reaches an anonymous caller.
+    assert client.post("/api/v1/agent/settings/test").status_code in (401, 403)
