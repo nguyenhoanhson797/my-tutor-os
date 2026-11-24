@@ -14,6 +14,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from mytutoros.core.tool_protocol import BaseTool, ToolDefinition, ToolResult
+from mytutoros.platform.errors import PlatformError
 
 from ..loop import PLATFORM_TOOL_ALLOWLIST
 from ..proposals import ProposalRecorder, ProposalRejected
@@ -295,6 +296,19 @@ class LessonSearchTool(_ContextTool):
         count = max(1, min(self.MAX_MATCHES, count))
         try:
             matches = self.course_search(query, count)
+        except PlatformError as error:
+            if error.code == "not_indexed":
+                # Missing index is not evidence the course lacks the fact. Say so, and let the
+                # turn fall back to the lesson it can already see.
+                return ToolResult(
+                    content=(
+                        "This course has no search index yet, so course-wide search cannot "
+                        "confirm anything. Answer from the lesson you can see, and say the "
+                        "course-wide index is not ready; never say the fact is not in the course."
+                    ),
+                    success=False,
+                )
+            return ToolResult(content="Course search is unavailable right now.", success=False)
         except Exception:
             # A failed query is a refusal, never a crash and never a partial answer.
             return ToolResult(content="Course search is unavailable right now.", success=False)

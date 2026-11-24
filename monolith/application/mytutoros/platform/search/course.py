@@ -142,12 +142,61 @@ def _snippet(body: str, query: str) -> str:
     return body[:SNIPPET_CHARS].strip()
 
 
+def index_missing_releases(session, limit=20) -> int:
+    """Index published releases that have no documents, oldest first.
+
+    The outbox is the normal path, and no code prunes ``platform_outbox_events`` today, so a
+    release published before this consumer existed still replays its event. This sweep is the
+    safety net for the case where an event is gone anyway (a manual delete, a future retention
+    policy): it reads the release snapshot directly, exactly like the consumer.
+    """
+    from mytutoros.platform.courses.models import CourseRelease
+    from mytutoros.platform.courses.service import reader_outline
+
+    rows = session.execute(
+        select(
+            CourseRelease.id,
+            CourseRelease.tenant_id,
+            CourseRelease.course_id,
+        )
+        .where(
+            ~select(CourseSearchDocument.id)
+            .where(CourseSearchDocument.release_id == CourseRelease.id)
+            .exists()
+        )
+        .order_by(CourseRelease.published_at)
+        .limit(limit)
+    ).all()
+    count = 0
+    for release_id, tenant_id, course_id in rows:
+        release = session.get(CourseRelease, release_id)
+        if release is None:
+            continue
+        index_release(
+            session,
+            tenant_id=tenant_id,
+            course_id=course_id,
+            release_id=release_id,
+            snapshot=reader_outline(release.snapshot),
+        )
+        count += 1
+    return count
+
+
 def search_course(session, actor, course_id, query, limit=5) -> list[dict]:
     """Rank the readable passages of one course against a query, bounded and cited."""
     query = " ".join(str(query or "").split())[:MAX_QUERY_CHARS]
     if not query:
         return []
     releases = readable_release_ids(session, actor, course_id)
+    indexed = session.scalar(
+        select(func.count())
+        .select_from(CourseSearchDocument)
+        .where(CourseSearchDocument.release_id.in_(releases))
+    )
+    if not indexed:
+        # An empty index is not evidence that the course lacks the fact.
+        raise PlatformError("not_indexed", "This course has no search index yet")
     try:
         limit = int(limit or 5)
     except (TypeError, ValueError):

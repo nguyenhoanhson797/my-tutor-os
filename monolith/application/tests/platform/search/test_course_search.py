@@ -15,7 +15,12 @@ from mytutoros.platform.database import session_scope
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.events.consumers.search import process_pending_release_indexes
 from mytutoros.platform.identity.models import Membership
-from mytutoros.platform.search.course import MAX_CHARS, MAX_RESULTS, search_course
+from mytutoros.platform.search.course import (
+    MAX_CHARS,
+    MAX_RESULTS,
+    index_missing_releases,
+    search_course,
+)
 from mytutoros.platform.sharing.models import CourseGrant
 
 pytestmark = pytest.mark.integration
@@ -203,6 +208,54 @@ def test_a_grant_opens_the_release_to_search(learner_http, pg_factory):
     with _service_session(pg_factory, app) as session:
         results = search_course(session, reader, course["id"], "magnitude", 5)
     assert len(results) == 1
+
+
+def test_an_unindexed_course_says_not_indexed_instead_of_no_match(learner_http, pg_factory):
+    app = learner_http.app()
+    email = learner_http.email()
+    from fastapi.testclient import TestClient
+
+    with TestClient(app) as client:
+        headers = learner_http.account(client, email)
+        course, _release_id = _publish_and_index(
+            learner_http, client, headers, [_prose("Chlorophyll absorbs light.")]
+        )
+
+    # The consumer has not run: the course exists and is readable, but the index is empty.
+    actor = _actor(pg_factory, email)
+    with _service_session(pg_factory, app) as session:
+        with pytest.raises(PlatformError) as error:
+            search_course(session, actor, course["id"], "chlorophyll", 5)
+    assert error.value.code == "not_indexed"
+
+
+def test_backfill_indexes_a_release_whose_event_is_gone(learner_http, pg_factory):
+    app = learner_http.app()
+    email = learner_http.email()
+    from fastapi.testclient import TestClient
+
+    with TestClient(app) as client:
+        headers = learner_http.account(client, email)
+        course, _release_id = _publish_and_index(
+            learner_http, client, headers, [_prose("Chlorophyll absorbs light.")]
+        )
+
+    from sqlalchemy import delete
+
+    from mytutoros.platform.events.models import OutboxEvent
+
+    with session_scope(pg_factory) as session:
+        session.execute(
+            delete(OutboxEvent).where(OutboxEvent.event_type == "course.release_published.v1")
+        )
+    with session_scope(pg_factory) as session:
+        assert process_pending_release_indexes(session) == 0
+    with session_scope(pg_factory) as session:
+        assert index_missing_releases(session) == 1
+
+    actor = _actor(pg_factory, email)
+    with _service_session(pg_factory, app) as session:
+        assert search_course(session, actor, course["id"], "chlorophyll", 5)
 
 
 def test_results_are_bounded_in_count_and_characters(learner_http, pg_factory):

@@ -11,6 +11,7 @@ from mytutoros.platform.events.consumers.search import process_pending_release_i
 from mytutoros.platform.identity.email import SmtpMailSender
 from mytutoros.platform.jobs.dispatcher import run_one
 from mytutoros.platform.jobs.service import WorkerScope
+from mytutoros.platform.search.course import index_missing_releases
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +60,7 @@ def run_cycle(app, scope):
             session, app.state.settings, SmtpMailSender(app.state.settings)
         )
         process_pending_release_indexes(session)
+        index_missing_releases(session)
     _queue_consolidations(app, ledger)
     return run_one(
         app.state.session_factory,
