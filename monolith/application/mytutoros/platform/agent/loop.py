@@ -621,7 +621,7 @@ def _production_llm(resolved: ResolvedTurn | None = None) -> tuple[Any, str, str
         completion_kwargs.pop("temperature", None)
     # Any other endpoint that still answers 400 gets one retry without the optional sampling
     # parameters, remembered per endpoint and model so later calls skip the failing shape.
-    client = tolerant_client(client, base_url=base_url, model=model)
+    client = tolerant_client(client, base_url=base_url, model=model, binding=binding)
     return client, model, binding, completion_kwargs
 
 

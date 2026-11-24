@@ -75,9 +75,20 @@ def _usage(response) -> dict[str, Any] | None:
     if usage is None:
         return None
     cached = getattr(getattr(usage, "prompt_tokens_details", None), "cached_tokens", None)
-    return {
+    # Anthropic-style counters some gateways add next to the OpenAI ones.
+    read = getattr(usage, "cache_read_input_tokens", None)
+    created = getattr(usage, "cache_creation_input_tokens", None)
+    if read is None and isinstance(getattr(usage, "model_extra", None), dict):
+        read = usage.model_extra.get("cache_read_input_tokens")
+        created = (
+            created if created is not None else usage.model_extra.get("cache_creation_input_tokens")
+        )
+    counters = {
         "prompt_tokens": getattr(usage, "prompt_tokens", None),
         "completion_tokens": getattr(usage, "completion_tokens", None),
         "total_tokens": getattr(usage, "total_tokens", None),
-        "cached_tokens": cached,
+        "cached_tokens": read if read is not None else cached,
     }
+    if created is not None:
+        counters["cache_creation_input_tokens"] = created
+    return counters

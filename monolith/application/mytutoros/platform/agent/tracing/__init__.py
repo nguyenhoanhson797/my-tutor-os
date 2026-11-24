@@ -189,7 +189,8 @@ def usage_details(usage):
         "input": usage.get("prompt_tokens", usage.get("input_tokens")),
         "output": usage.get("completion_tokens", usage.get("output_tokens")),
         "total": usage.get("total_tokens"),
-        "cache_read_input_tokens": usage.get("cached_tokens"),
+        "cache_read_input_tokens": usage.get("cached_tokens", usage.get("cache_read_input_tokens")),
+        "cache_creation_input_tokens": usage.get("cache_creation_input_tokens"),
     }
     return {
         key: int(value)

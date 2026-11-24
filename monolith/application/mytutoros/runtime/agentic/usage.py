@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from mytutoros.services.llm.usage_frame import token_counts
+from mytutoros.services.llm.usage_frame import usage_breakdown
 
 logger = logging.getLogger(__name__)
 
@@ -30,11 +30,16 @@ class UsageTracker:
         self.total_tokens: int = 0
         self.calls: int = 0
         self.model: str | None = model
+        # Prompt-cache counters, a subset of ``prompt_tokens``; zero when the provider reports none.
+        self.cache_read_tokens: int = 0
+        self.cache_creation_tokens: int = 0
 
     def add_from_response(self, response_or_usage: Any) -> None:
-        counts = token_counts(getattr(response_or_usage, "usage", None) or response_or_usage)
+        counts = usage_breakdown(getattr(response_or_usage, "usage", None) or response_or_usage)
         if not counts:
             return
+        self.cache_read_tokens += counts.get("cache_read_input_tokens", 0)
+        self.cache_creation_tokens += counts.get("cache_creation_input_tokens", 0)
         self.prompt_tokens += counts["prompt_tokens"]
         self.completion_tokens += counts["completion_tokens"]
         self.total_tokens += counts["total_tokens"]
@@ -89,13 +94,18 @@ class UsageTracker:
             cost_usd = (self.prompt_tokens / 1000.0) * pricing.get("input", 0.0) + (
                 self.completion_tokens / 1000.0
             ) * pricing.get("output", 0.0)
-        return {
+        summary = {
             "total_cost_usd": cost_usd,
             "total_tokens": self.total_tokens,
             "total_calls": self.calls,
             "prompt_tokens": self.prompt_tokens,
             "completion_tokens": self.completion_tokens,
         }
+        if self.cache_read_tokens:
+            summary["cache_read_tokens"] = self.cache_read_tokens
+        if self.cache_creation_tokens:
+            summary["cache_creation_tokens"] = self.cache_creation_tokens
+        return summary
 
 
 def message_content_chars(message: dict[str, Any]) -> int:
