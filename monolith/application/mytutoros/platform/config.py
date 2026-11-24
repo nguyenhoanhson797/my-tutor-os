@@ -16,6 +16,15 @@ def _csv(name, default=""):
     return tuple(item.strip() for item in os.environ.get(name, default).split(",") if item.strip())
 
 
+def _bounded_int(name, default, low, high):
+    """An integer setting, clamped to its range; a missing or malformed value is the default."""
+    try:
+        value = int(os.environ.get(name, "").strip() or default)
+    except ValueError:
+        return default
+    return max(low, min(high, value))
+
+
 # Display/estimate price in USD per million tokens. It is NOT a billing fallback: under a USD cap
 # an unpriced model is refused (unknown_price) before the turn starts, because an estimate can
 # undercount the real bill. The value is used only where no cap applies, and outputs are flagged
@@ -110,6 +119,10 @@ class PlatformSettings:
     )
     agent_langgraph_tasks: tuple[str, ...] = field(
         default_factory=lambda: _csv("PLATFORM_AGENT_LANGGRAPH_TASKS", "home_chat")
+    )
+    # The most characters of the "Learner profile" block every agent run carries (0 turns it off).
+    agent_profile_max_chars: int = field(
+        default_factory=lambda: _bounded_int("PLATFORM_AGENT_PROFILE_MAX_CHARS", 600, 0, 4000)
     )
     signing_key: str | None = field(default_factory=lambda: os.environ.get("PLATFORM_SIGNING_KEY"))
     public_base_url: str = field(

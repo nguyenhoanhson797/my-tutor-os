@@ -23,6 +23,7 @@ from mytutoros.platform.organizations.models import Group, GroupMember, LinkRede
 from mytutoros.platform.permissions import authorize
 from mytutoros.platform.sharing.models import CourseGrant
 
+from . import learner_profile
 from .adapters import AgentContextAdapter
 from .call_guard import JobScope, tag
 from .conversations import HOME_KIND, LESSON_KIND, bind_lesson_thread, ensure_conversation
@@ -648,6 +649,9 @@ class AgentTaskHandler(PhasedJobHandler):
         tag(session, scope)
         row = self._task(session, lease)
         context, _ = AgentContextAdapter().build(session, lease.actor, row.task_type, row.inputs)
+        # Every run, whatever its mode or engine, starts knowing what this learner said about
+        # themselves: their own rows only, read-only, within a fixed size.
+        context = learner_profile.attach(session, lease.actor, row.task_type, context)
         return LoadedTask(
             row.id,
             row.task_type,
@@ -903,7 +907,6 @@ class AgentTaskHandler(PhasedJobHandler):
             # A chat can start a course, or keep building the one its own conversation made. The
             # course is found here from the person's own accepted proposal, never from the model.
             from mytutoros.platform.agent import creation
-
             from mytutoros.platform.agent.path_proposals import PathAccess, PathRecorder
 
             # One proposal per turn: the recorders share a slot, the first to stage claims it.
