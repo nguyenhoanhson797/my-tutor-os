@@ -16,6 +16,10 @@ from tests.platform.agent._scripted import FINAL_TURN, ScriptedClient, tool_turn
 ACTOR = ActorContext(user_id=uuid4(), tenant_id=uuid4(), session_id=uuid4())
 COURSE = uuid4()
 SESSION = object()
+# The loop's own refusal text: every gate layer answers with exactly this line.
+REFUSAL = (
+    "This tool is not available for this task. Only the tools listed in the prompt can be called."
+)
 
 BUILDER_TASK = {
     "task_type": "builder_chat",
@@ -151,6 +155,66 @@ def test_the_mode_gate_bounds_the_task_allowlist():
     # Mode tools do not exist for callers that run without a mode.
     assert agent_loop.authorize_tool_call("builder_chat", "mode.switch") is False
     assert agent_loop.authorize_tool_call("builder_chat", "mode.switch", modes.BUILD)
+
+
+def test_each_mode_has_its_own_job_in_its_tool_set():
+    chat_only = {"progress.read", "plan.today"}
+    teach_only = {"quiz.check", "practice.next", "progress.mark"}
+    assert chat_only <= modes.tools_for_mode(modes.CHAT)
+    assert not chat_only & modes.tools_for_mode(modes.TEACH)
+    assert teach_only <= modes.tools_for_mode(modes.TEACH)
+    assert not teach_only & modes.tools_for_mode(modes.CHAT)
+    # Build keeps its proposal tools and gains nothing from either learner job.
+    assert not (chat_only | teach_only) & modes.tools_for_mode(modes.BUILD)
+
+
+def test_every_mode_carries_at_least_four_skill_cards_with_a_body():
+    for mode in modes.MODES:
+        cards = modes.skill_cards(mode)
+        assert len(cards) >= 4
+        assert len({card.name for card in cards}) == len(cards)
+        for card in cards:
+            assert card.summary.strip() and card.body.strip()
+            assert modes.read_skill(mode, card.name) == card.body
+
+
+def _tool_text(client):
+    return [
+        str(message.get("content", ""))
+        for turn in client.messages
+        for message in turn
+        if message.get("role") == "tool"
+    ]
+
+
+def test_a_tool_outside_the_active_mode_is_refused_with_the_existing_text(monkeypatch):
+    _stub(monkeypatch)
+    propose = RecordingTool("propose.add_block")
+    client = ScriptedClient(
+        [
+            tool_turn("mode.switch", {"mode": "chat"}, "c1"),
+            tool_turn("propose.add_block", {"lesson_id": "l1"}, "c2"),
+            FINAL_TURN,
+        ]
+    )
+
+    _run(BUILDER_TASK, [RecordingTool("outline.read"), propose], client)
+
+    # The write tool is still on the task allowlist, so only the mode gate stops it.
+    assert agent_loop.authorize_tool_call("builder_chat", "propose.add_block", modes.CHAT) is False
+    assert propose.calls == []
+    assert REFUSAL in _tool_text(client)
+
+
+def test_a_chat_tool_is_refused_in_a_teach_run(monkeypatch):
+    _stub(monkeypatch)
+    reader = RecordingTool("progress.read")
+    client = ScriptedClient([tool_turn("progress.read", {}, "c1"), FINAL_TURN])
+
+    _run(LESSON_TASK, [RecordingTool("lesson.read"), reader], client)
+
+    assert reader.calls == []
+    assert REFUSAL in _tool_text(client)
 
 
 # --- a run -------------------------------------------------------------------------------

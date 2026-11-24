@@ -701,6 +701,29 @@ class AgentTaskHandler(PhasedJobHandler):
 
         return search
 
+    def _learner_access(self, task):
+        """One callable for the learner tools, bound to the task row's actor and a fresh session.
+
+        Each call opens its own short transaction, exactly like the course search, so no
+        transaction is open while the model works. The actor is rebuilt from the task row on every
+        call: a tool argument can name only an id that actor already owns, and the learner tools
+        accept no actor or learner id at all.
+        """
+
+        def call(method, **kwargs):
+            from mytutoros.platform.agent import loop
+            from mytutoros.platform.agent.tools import learner_service
+
+            with session_scope(self.factory) as current:
+                current.info["platform_registry"] = self.registry
+                current.info["platform_storage"] = self.storage
+                current.info["platform_scanner"] = self.scanner
+                current.info["deletion_ledger"] = self.deletion_ledger
+                actor = loop.task_actor(current, task)
+                return getattr(learner_service, method)(current, actor, **kwargs)
+
+        return call
+
     def _auxiliary_completion(self, lease, emit):
         """The completion for model calls outside the tool loop (quiz, LangGraph), for this run.
 
@@ -799,6 +822,7 @@ class AgentTaskHandler(PhasedJobHandler):
             usage=usage,
             memory_recorder=memory_recorder,
             course_search=self._course_search(task),
+            learner_access=self._learner_access(task),
         )
         budget = budget_for(loaded.task_type)
         from .langgraph_runner import run_langgraph_agent, uses_langgraph
