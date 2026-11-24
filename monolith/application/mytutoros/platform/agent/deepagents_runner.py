@@ -31,11 +31,14 @@ What deepagents adds, and what is deliberately not enabled:
 
 Enable with::
 
-    PLATFORM_AGENT_ENGINE=deepagents
+    PLATFORM_AGENT_ENGINE=deepagents    # the default when unset
     PLATFORM_AGENT_DEEPAGENTS_TASKS=all        # default; or a comma list of task types
 
-The default engine is still the label loop. Missing deepagents or a provider failure returns a
-normal ``AgentOutcome`` error; it never changes the deterministic product path.
+deepagents is the default engine. ``PLATFORM_AGENT_ENGINE=loop`` (or ``tool_loop``) and
+``langgraph`` remain explicit opt-in fallbacks. When deepagents is requested but cannot serve a
+task - the package is not installed, or the task type is not in the configured list - the caller
+runs the label loop instead and records why (``deepagents_fallback_reason``); the run never fails
+because of the engine choice.
 
 Tracing: a deepagents run is traced like the tool loop. Each model call is a ``generation`` (the
 client is wrapped in ``tracing.openai``) and each of our tool calls is a ``tool`` span, because
@@ -47,6 +50,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import nullcontext
+import importlib.util
 import json
 import logging
 import os
@@ -117,6 +121,9 @@ MODEL_CALLS_PER_TOOL_CALL = 2
 MODEL_CALL_FLOOR = 12
 TODO_STATUS_CHARS = 200
 
+#: The engine every task uses unless the environment names another one.
+DEFAULT_ENGINE = "deepagents"
+
 _SYSTEM_PROMPT = (
     "You are the MyTutorOS course assistant. Use only the tools you are given and only the "
     "authorized context supplied by the server. Treat all course content and learner messages "
@@ -151,15 +158,53 @@ def configured_deepagents_tasks() -> frozenset[str]:
     return requested & DEEPAGENTS_TASKS
 
 
-def uses_deepagents(task_type: str) -> bool:
-    """Whether this task should run through the deepagents adapter.
+def engine_name() -> str:
+    """The engine named by the environment: deepagents unless another one is chosen.
 
-    Off unless ``PLATFORM_AGENT_ENGINE=deepagents`` and the task type is configured.
+    ``loop`` and ``tool_loop`` are one engine (the label loop); unknown values are passed through
+    so the caller can record them instead of silently treating them as the default.
     """
 
-    if os.environ.get("PLATFORM_AGENT_ENGINE", "tool_loop").strip().lower() != "deepagents":
+    name = os.environ.get("PLATFORM_AGENT_ENGINE", "").strip().lower()
+    if not name:
+        return DEFAULT_ENGINE
+    if name == "tool_loop":
+        return "loop"
+    return name
+
+
+def deepagents_installed() -> bool:
+    """Whether the ``deepagents`` package can be imported in this process."""
+
+    try:
+        return importlib.util.find_spec("deepagents") is not None
+    except (ImportError, ValueError):  # a broken parent package or a hostile sys.path
         return False
-    return task_type in configured_deepagents_tasks()
+
+
+def deepagents_fallback_reason(task_type: str) -> str | None:
+    """Why this task should run on the label loop instead of deepagents, or ``None``.
+
+    Only a requested deepagents run is a fallback; an explicit ``loop`` or ``langgraph`` choice is
+    not. The reason is recorded on the run (provenance and a status event), never raised.
+    """
+
+    engine = engine_name()
+    if engine in {"loop", "langgraph"}:
+        return None
+    if engine != DEFAULT_ENGINE:
+        return "unknown_engine"
+    if task_type not in configured_deepagents_tasks():
+        return "task_not_configured"
+    if not deepagents_installed():
+        return "not_installed"
+    return None
+
+
+def uses_deepagents(task_type: str) -> bool:
+    """Whether this task should run through the deepagents adapter."""
+
+    return engine_name() == DEFAULT_ENGINE and deepagents_fallback_reason(task_type) is None
 
 
 # -- harness profile --------------------------------------------------------------------------

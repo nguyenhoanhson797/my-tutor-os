@@ -386,6 +386,7 @@ def test_home_chat_emits_content_event(monkeypatch):
     monkeypatch.setattr("mytutoros.platform.agent.loop.run_platform_agent", fake_run)
     monkeypatch.setattr("mytutoros.platform.agent.tools.build_agent_tools", lambda *a, **k: [])
     monkeypatch.setattr("mytutoros.platform.agent.gateway.platform_priced", lambda usage: None)
+    monkeypatch.setenv("PLATFORM_AGENT_ENGINE", "loop")
 
     loaded = SimpleNamespace(
         task_id=uuid4(),
@@ -402,6 +403,50 @@ def test_home_chat_emits_content_event(monkeypatch):
     assert output["text"] == "Try the angles lesson next."
     assert provenance["task_type"] == "home_chat"
     assert recorded == [("content", {"text": "Try the angles lesson next."})]
+
+
+def test_a_run_falls_back_to_the_loop_when_deepagents_cannot_serve_it(monkeypatch):
+    recorded = []
+    handler = tasks.AgentTaskHandler(_Gateway(), None, None, None, None, None)
+    monkeypatch.setattr(
+        handler,
+        "_store_event",
+        lambda task_id, kind, payload, scope=None: recorded.append((kind, payload)),
+    )
+    monkeypatch.delenv("PLATFORM_AGENT_ENGINE", raising=False)
+    monkeypatch.setattr(
+        "mytutoros.platform.agent.deepagents_runner.deepagents_installed", lambda: False
+    )
+
+    async def fake_run(*args, **kwargs):
+        return SimpleNamespace(
+            status="ok",
+            proposal={"text": "Try the angles lesson next."},
+            usage=None,
+            events=[],
+        )
+
+    monkeypatch.setattr("mytutoros.platform.agent.loop.run_platform_agent", fake_run)
+    monkeypatch.setattr("mytutoros.platform.agent.tools.build_agent_tools", lambda *a, **k: [])
+    monkeypatch.setattr("mytutoros.platform.agent.gateway.platform_priced", lambda usage: None)
+
+    loaded = SimpleNamespace(
+        task_id=uuid4(),
+        task_type="home_chat",
+        user_id=uuid4(),
+        tenant_id=uuid4(),
+        inputs={},
+        prompt="",
+        context={},
+        scope=None,
+    )
+    output, _usage, provenance = handler._run_tool_task(loaded, None)
+
+    # The label loop answered, and the run says why it did.
+    assert output["text"] == "Try the angles lesson next."
+    assert provenance["adapter_version"] == "tool-loop-v1"
+    assert provenance["engine_fallback"] == "not_installed"
+    assert ("status", {"code": "engine_fallback", "reason": "not_installed"}) in recorded
 
 
 def test_authorize_scope_allows_home_without_enrollment(planner_db):

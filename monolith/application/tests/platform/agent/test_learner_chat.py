@@ -89,6 +89,7 @@ def test_tool_task_publishes_its_answer_as_a_content_event(monkeypatch):
     monkeypatch.setattr("mytutoros.platform.agent.loop.run_platform_agent", fake_run)
     monkeypatch.setattr("mytutoros.platform.agent.tools.build_agent_tools", lambda *a, **k: [])
     monkeypatch.setattr("mytutoros.platform.agent.gateway.platform_priced", lambda usage: None)
+    monkeypatch.setenv("PLATFORM_AGENT_ENGINE", "loop")
 
     loaded = SimpleNamespace(
         task_id=uuid4(),
