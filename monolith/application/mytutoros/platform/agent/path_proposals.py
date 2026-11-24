@@ -347,15 +347,22 @@ def accept_path(session, actor, task, proposal, sync_output):
         {"release_id": str(item.release_id), "note": item.note}
         for item in service._items(session, path.id)
     ]
-    try:
-        items = apply_path_ops(current, ops)
-    except PathOpError as error:
+    reason = None
+    items = []
+    if path.revision != proposal["base_revision"]:
+        reason = "path_changed"
+    else:
+        try:
+            items = apply_path_ops(current, ops)
+        except PathOpError as error:
+            reason = str(error)
+    if reason is not None:
         updated = sync_output({"status": "stale"})
         return {
             "stale": True,
             "code": "proposal_stale",
             "message": "This proposal is out of date",
-            "details": {"reason": str(error)},
+            "details": {"reason": reason},
             "proposal": {**proposal, **updated, "task_id": str(task.id)},
             "revision": path.revision,
         }

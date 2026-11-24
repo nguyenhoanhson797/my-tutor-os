@@ -373,6 +373,57 @@ def test_a_path_edited_in_between_makes_the_proposal_stale(planner_db, pg_factor
     assert discard_proposal(session, actor, UUID(task["id"]))["status"] == "discarded"
 
 
+def test_any_change_to_the_path_since_staging_makes_the_proposal_stale(planner_db, pg_factory):
+    session, actor, _ = _setup(planner_db)
+    one, two, three = (_publish(session, actor, name) for name in ("One", "Two", "Three"))
+    created = paths.create_path(
+        session, actor, "P", items=[{"release_id": UUID(one), "note": None}, {"release_id": UUID(two), "note": None}]
+    )
+    gateway = ToolGateway(
+        ScriptedClient(
+            [
+                tool_turn("mode_switch", {"mode": "build"}, "c1"),
+                tool_turn("propose_path_remove_course", {"path_id": created["id"], "release_id": two}, "c2"),
+                FINAL_TURN,
+            ]
+        )
+    )
+    task = _home(session, actor, gateway)
+    _run_worker(session, pg_factory, gateway)
+    # An unrelated edit: the staged removal would still fit, but the revision moved on.
+    from mytutoros.platform.paths.schemas import PathItemInput, PathUpdate
+
+    paths.update_path(
+        session,
+        actor,
+        UUID(created["id"]),
+        1,
+        PathUpdate(items=[PathItemInput(release_id=UUID(i)) for i in (one, two, three)]),
+    )
+
+    result = accept_proposal(session, actor, UUID(task["id"]), None, None)
+    assert result["stale"] and result["details"]["reason"] == "path_changed"
+    assert _path_items(session, created["id"]) == [one, two, three]
+
+
+def test_an_invalid_op_does_not_claim_the_turn():
+    slot = creation.ProposalSlot()
+    course = ProposalRecorder(
+        course_id=str(uuid4()), base_revision=1, base_content={"title": "T", "modules": []}, slot=slot
+    )
+    from mytutoros.platform.agent.proposals import ProposalRejected
+
+    with pytest.raises(ProposalRejected):
+        course.propose({"op": "update_module", "id": str(uuid4()), "patch": {"title": "x"}})
+    assert slot.kind is None
+    created = creation.CourseCreationRecorder(slot=slot)
+    with pytest.raises(ValueError):
+        created.stage({"title": ""})
+    assert slot.kind is None
+    created.stage({"title": "Python basics", "outline": [{"title": "M", "lessons": ["L"]}]})
+    assert slot.kind == creation.CREATE_COURSE
+
+
 def test_a_learner_cannot_stage_or_accept_a_path(planner_db, pg_factory):
     session, actor, _ = _setup(planner_db)
     one = _publish(session, actor, "One")

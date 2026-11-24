@@ -94,12 +94,15 @@ class ProposalRecorder:
 
         Raises :class:`ProposalRejected` with the operations module's reason code.
         """
-        if self.slot is not None and not self.slot.claim("ops"):
+        if self.slot is not None and not self.slot.allows("ops"):
             raise ProposalRejected("another_proposal_open")
         try:
             self._working = apply_ops(self._working, [op])
         except OpError as error:
             raise ProposalRejected(error.code) from None
+        # Claim only once the op is valid, so one bad call does not block the turn.
+        if self.slot is not None:
+            self.slot.claim("ops")
         self.ops.append(op)
         self.descriptions.append(description or _describe(op))
         return len(self.ops) - 1

@@ -140,7 +140,7 @@ class CourseCreationRecorder:
     _created_at: str = field(default="", repr=False)
 
     def stage(self, args: dict) -> int:
-        if self.slot is not None and not self.slot.claim(CREATE_COURSE):
+        if self.slot is not None and not self.slot.allows(CREATE_COURSE):
             raise ValueError(
                 "Another proposal is already open in this turn. Wait for the person to accept it."
             )
@@ -148,7 +148,11 @@ class CourseCreationRecorder:
             raise ValueError(
                 "A course is already proposed in this turn. Wait for the person to accept it."
             )
-        self.course = build_course_payload(args)
+        course = build_course_payload(args)
+        # Claim only once the payload is valid, so one bad call does not block the turn.
+        if self.slot is not None:
+            self.slot.claim(CREATE_COURSE)
+        self.course = course
         self.audience = " ".join(str(args.get("audience") or "").split())[:MAX_AUDIENCE_CHARS]
         self._created_at = utcnow().isoformat()
         return 0
@@ -201,6 +205,10 @@ class ProposalSlot:
 
     def __init__(self):
         self.kind = None
+
+    def allows(self, kind: str) -> bool:
+        """Whether ``kind`` could claim the slot, without claiming it."""
+        return self.kind is None or self.kind == kind
 
     def claim(self, kind: str) -> bool:
         if self.kind is None:
