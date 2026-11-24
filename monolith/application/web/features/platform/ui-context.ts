@@ -26,10 +26,18 @@ export class UiContextError extends Error {
 let context: UiContextView | null = null;
 let pending: Promise<UiContextView> | null = null;
 let fetchedAt = 0;
+// Bumped by invalidateUiContext(). The hook re-reads on every bump, so a context
+// error from before an auth change (the anonymous 401 on the sign-in page) cannot
+// outlive the sign-in that makes it obsolete.
+let generation = 0;
 const listeners = new Set<() => void>();
 
 export function getUiContext(): UiContextView | null {
   return context;
+}
+
+function getGeneration(): number {
+  return generation;
 }
 
 export function subscribeUiContext(listener: () => void) {
@@ -47,6 +55,7 @@ export function invalidateUiContext() {
   context = null;
   pending = null;
   fetchedAt = 0;
+  generation += 1;
   emit();
 }
 
@@ -102,38 +111,40 @@ export interface UiContextState {
  */
 export function useUiContext(): UiContextState {
   const value = useSyncExternalStore(subscribeUiContext, getUiContext, () => null);
-  const [error, setError] = useState<UiContextError | null>(null);
-  const [loading, setLoading] = useState(value === null);
+  const generation = useSyncExternalStore(subscribeUiContext, getGeneration, () => 0);
+  // A failure is tagged with the generation that produced it. A later
+  // invalidation (sign-in, sign-out, workspace switch) makes the reason for it
+  // possibly gone, so the old failure simply stops matching instead of being
+  // reset from inside an effect; the effect below then asks again.
+  const [failure, setFailure] = useState<{ generation: number; error: UiContextError } | null>(null);
+  const error = failure && failure.generation === generation ? failure.error : null;
+  // No context and no current failure is an answer still in flight.
+  const loading = value === null && error === null;
+
   useEffect(() => {
     let active = true;
     loadUiContext()
       .then(() => {
-        if (active) {
-          setError(null);
-          setLoading(false);
-        }
+        if (active) setFailure(null);
       })
       .catch((cause: unknown) => {
-        if (active) {
-          setError(cause instanceof UiContextError ? cause : new UiContextError("unavailable", null));
-          setLoading(false);
-        }
+        if (!active) return;
+        const next = cause instanceof UiContextError ? cause : new UiContextError("unavailable", null);
+        setFailure({ generation: getGeneration(), error: next });
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [generation]);
+
   const refresh = async () => {
-    setLoading(true);
-    setError(null);
+    setFailure(null);
     try {
       return await loadUiContext(true);
     } catch (cause: unknown) {
-      const failure = cause instanceof UiContextError ? cause : new UiContextError("unavailable", null);
-      setError(failure);
-      throw failure;
-    } finally {
-      setLoading(false);
+      const next = cause instanceof UiContextError ? cause : new UiContextError("unavailable", null);
+      setFailure({ generation: getGeneration(), error: next });
+      throw next;
     }
   };
   return { context: value, loading, error, refresh };
