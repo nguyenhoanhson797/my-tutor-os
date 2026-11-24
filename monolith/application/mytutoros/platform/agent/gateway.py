@@ -183,6 +183,11 @@ def require_price_when_capped(settings=None):
         )
 
 
+# A cached prompt token is billed at a tenth of an input token, a cache write at 1.25x.
+CACHE_READ_PRICE_RATIO = 0.1
+CACHE_WRITE_PRICE_RATIO = 1.25
+
+
 def platform_priced(usage):
     """Price usage at the configured rate; fall back only for an uncapped estimate.
 
@@ -201,9 +206,17 @@ def platform_priced(usage):
             DEFAULT_LLM_PRICE_IN_PER_MTOK,
             DEFAULT_LLM_PRICE_OUT_PER_MTOK,
         )
-    cost = (
-        usage.get("prompt_tokens", 0) * price_in + usage.get("completion_tokens", 0) * price_out
-    ) / 1_000_000
+    prompt = usage.get("prompt_tokens", 0)
+    read = min(usage.get("cache_read_tokens", 0) or 0, prompt)
+    written = min(usage.get("cache_creation_tokens", 0) or 0, prompt - read)
+    # Cache reads and writes are part of the prompt but priced differently (Anthropic's list
+    # ratios); a run that reports none is priced exactly as before.
+    input_cost = (
+        (prompt - read - written) * price_in
+        + read * price_in * CACHE_READ_PRICE_RATIO
+        + written * price_in * CACHE_WRITE_PRICE_RATIO
+    )
+    cost = (input_cost + usage.get("completion_tokens", 0) * price_out) / 1_000_000
     return {**usage, "total_cost_usd": cost, "price_source": source}
 
 
