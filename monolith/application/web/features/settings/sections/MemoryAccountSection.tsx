@@ -17,10 +17,15 @@ import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 
 const COUNT_LIMIT = 100;
 
+interface Fact {
+  id: string;
+  text: string;
+}
+
 type Load =
   | { status: "loading" }
   | { status: "error" }
-  | { status: "ready"; count: number; more: boolean; personalization: boolean };
+  | { status: "ready"; items: Fact[]; more: boolean; personalization: boolean };
 
 /**
  * Memory settings on the product backend, which has no consolidator tuning
@@ -35,20 +40,21 @@ export default function MemoryAccountSection() {
   const [switching, setSwitching] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [forgetting, setForgetting] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
     void Promise.all([
-      platformFetch<PageResult<unknown>>(`/memory?limit=${COUNT_LIMIT}`),
+      platformFetch<PageResult<Fact>>(`/memory?limit=${COUNT_LIMIT}`),
       platformFetch<{ personalization: boolean }>("/memory/preferences"),
     ])
       .then(([facts, preferences]) => {
         if (!active) return;
         setLoad({
           status: "ready",
-          count: facts.items.length,
+          items: facts.items,
           more: Boolean(facts.next_cursor),
           personalization: preferences.personalization,
         });
@@ -87,6 +93,27 @@ export default function MemoryAccountSection() {
     [failure],
   );
 
+  const forget = useCallback(
+    async (id: string) => {
+      setForgetting(id);
+      setError("");
+      setNotice("");
+      try {
+        await platformFetch(`/memory/${encodeURIComponent(id)}`, { method: "DELETE" });
+        setLoad((current) =>
+          current.status === "ready"
+            ? { ...current, items: current.items.filter((item) => item.id !== id) }
+            : current,
+        );
+      } catch {
+        setError(failure);
+      } finally {
+        setForgetting("");
+      }
+    },
+    [failure],
+  );
+
   const deleteEverything = useCallback(async () => {
     setDeleting(true);
     setError("");
@@ -94,7 +121,7 @@ export default function MemoryAccountSection() {
       await platformFetch("/memory", { method: "DELETE" });
       setLoad((current) =>
         current.status === "ready"
-          ? { ...current, count: 0, more: false }
+          ? { ...current, items: [], more: false }
           : current,
       );
       setConfirmOpen(false);
@@ -183,24 +210,48 @@ export default function MemoryAccountSection() {
           }
         />
       </SettingSection>
-      <SettingSection title={t("What your agent knows")}>
-        <SettingRow
-          title={t("Saved facts")}
-          description={t("Review, correct or delete each item.")}
-          control={
-            <div className="flex items-center gap-4">
-              <span className="text-size-sm tabular-nums text-foreground">
-                {load.more ? `${load.count}+` : load.count}
-              </span>
-              <Link
-                href="/account/memory"
-                className="text-size-compact underline underline-offset-4"
+      <SettingSection
+        title={t("What your agent knows")}
+        description={t("Review, correct or delete each item.")}
+      >
+        {load.items.length === 0 ? (
+          <p className="py-4 text-size-compact text-muted-foreground">
+            {t("Nothing here yet.")}
+          </p>
+        ) : (
+          <ul>
+            {load.items.map((item) => (
+              <li
+                key={item.id}
+                className="flex items-start justify-between gap-4 border-t border-border/50 py-3 first:border-t-0"
               >
-                {t("Open")}
-              </Link>
-            </div>
-          }
-        />
+                <span className="min-w-0 break-words text-size-compact text-foreground">
+                  {item.text}
+                </span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  loading={forgetting === item.id}
+                  disabled={Boolean(forgetting)}
+                  aria-label={`${t("Forget")}: ${item.text}`}
+                  onClick={() => void forget(item.id)}
+                >
+                  {t("Forget")}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="pt-3 text-size-compact">
+          {load.more ? (
+            <span className="mr-3 text-muted-foreground">
+              {t("Showing the first {{count}}.", { count: load.items.length })}
+            </span>
+          ) : null}
+          <Link href="/account/memory" className="underline underline-offset-4">
+            {t("Open")}
+          </Link>
+        </p>
       </SettingSection>
       <SettingSection
         title={t("Your data")}
@@ -216,7 +267,7 @@ export default function MemoryAccountSection() {
           control={
             <Button
               variant="danger"
-              disabled={load.count === 0}
+              disabled={load.items.length === 0}
               onClick={() => setConfirmOpen(true)}
             >
               {t("Delete everything")}

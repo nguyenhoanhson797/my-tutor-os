@@ -28,7 +28,7 @@ function backend(overrides: Record<string, unknown> = {}) {
         return value;
       }
       if (key === "GET /memory?limit=100")
-        return { items: [{ id: "a" }, { id: "b" }], next_cursor: null };
+        return { items: [{ id: "a", text: "Prefers short lessons" }, { id: "b", text: "Studies at night" }], next_cursor: null };
       if (key === "GET /memory/preferences") return { personalization: true };
       throw new Error(`unexpected ${key}`);
     },
@@ -48,13 +48,49 @@ it("reads the product memory endpoints and never the legacy consolidator setting
   backend();
   render(<MemoryAccountSection />);
 
-  expect(await screen.findByText("Saved facts")).toBeTruthy();
-  expect(screen.getByText("2")).toBeTruthy();
+  expect(await screen.findByText("Prefers short lessons")).toBeTruthy();
+  expect(screen.getByText("Studies at night")).toBeTruthy();
   expect(screen.getByRole("link", { name: "Open" }).getAttribute("href")).toBe(
     "/account/memory",
   );
   expect(paths().sort()).toEqual(["GET /memory/preferences", "GET /memory?limit=100"]);
   expect(paths().some((path) => path.includes("/api/memory/settings"))).toBe(false);
+});
+
+it("Forget removes one fact with DELETE /memory/{id} and keeps the rest", async () => {
+  backend({ "DELETE /memory/a": undefined });
+  render(<MemoryAccountSection />);
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Forget: Prefers short lessons" }),
+  );
+
+  await waitFor(() => expect(paths()).toContain("DELETE /memory/a"));
+  await waitFor(() => expect(screen.queryByText("Prefers short lessons")).toBeNull());
+  expect(screen.getByText("Studies at night")).toBeTruthy();
+  expect(paths()).not.toContain("DELETE /memory");
+});
+
+it("a failed Forget keeps the fact and shows one calm message", async () => {
+  backend({ "DELETE /memory/a": new Error("boom") });
+  render(<MemoryAccountSection />);
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Forget: Prefers short lessons" }),
+  );
+
+  expect(await screen.findByText("This request could not be completed.")).toBeTruthy();
+  expect(screen.getByText("Prefers short lessons")).toBeTruthy();
+});
+
+it("an empty memory shows a quiet empty state and no delete-all", async () => {
+  backend({ "GET /memory?limit=100": { items: [], next_cursor: null } });
+  render(<MemoryAccountSection />);
+
+  expect(await screen.findByText("Nothing here yet.")).toBeTruthy();
+  expect(
+    (screen.getByRole("button", { name: "Delete everything" }) as HTMLButtonElement).disabled,
+  ).toBe(true);
 });
 
 it("saves personalization through the product preferences endpoint", async () => {
