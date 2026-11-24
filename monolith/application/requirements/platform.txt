@@ -12,3 +12,6 @@ langgraph==1.2.20
 # in the image through PyJWT[crypto] in some profiles; pinned here so the agent never depends on
 # another profile pulling it.
 cryptography==50.0.2
+# Langfuse tracing (agent/tracing/). Imported lazily, so the agent runs without it, but the image
+# installs it: the facade targets the OpenTelemetry-based SDK, whose observation API starts at v3.
+langfuse==5.2.0
