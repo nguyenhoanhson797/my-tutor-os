@@ -21,6 +21,7 @@ from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass, field, replace
 import logging
 import os
+import sys
 from typing import Any, Protocol
 import uuid
 
@@ -104,16 +105,21 @@ class TraceConfig:
 class Observation:
     """A child observation. ``update`` adds output, metadata or usage once the call has returned."""
 
-    def __init__(self, span, config: TraceConfig):
+    def __init__(self, span, config: TraceConfig, guard=None):
         self._span = span
         self._config = config
+        #: The tracer's guard: a failing SDK call is counted and logged, never raised into a turn.
+        self._guard = guard
 
     def update(self, *, output=None, metadata=None, usage=None):
         if self._span is None:
             return None
         payload: dict[str, Any] = {}
         if output is not None:
-            payload["output"] = _clean(output, self._config, text_key=False)
+            # Model and tool output is content: hashed unless content tracing is on, exactly
+            # like the person's own words. Otherwise a trace would carry the answer text with
+            # the switch off.
+            payload["output"] = _clean(output, self._config)
         if metadata is not None:
             payload["metadata"] = _clean(metadata, self._config, text_key=False)
         if usage is not None:
@@ -121,7 +127,10 @@ class Observation:
             if details:
                 payload["usage_details"] = details
         if payload:
-            self._span.update(**payload)
+            if self._guard is None:
+                self._span.update(**payload)
+            else:
+                self._guard("update", lambda: self._span.update(**payload))
         return None
 
 
@@ -154,7 +163,7 @@ class Run:
         return self._tracer.score(self.trace_id, name=name, value=value, comment=comment)
 
     def update(self, *, output=None, metadata=None):
-        return Observation(self._root, self._tracer.config).update(
+        return Observation(self._root, self._tracer.config, self._tracer._call).update(
             output=output, metadata=metadata
         )
 
@@ -166,7 +175,9 @@ def _clean(value, config: TraceConfig, *, text_key=True):
     if isinstance(value, (list, tuple)):
         return [_clean(item, config, text_key=text_key) for item in value]
     if isinstance(value, str):
-        return user_text(value, trace_content=config.trace_content) if text_key else redact_text(value)
+        return (
+            user_text(value, trace_content=config.trace_content) if text_key else redact_text(value)
+        )
     return value
 
 
@@ -229,11 +240,17 @@ class LangfuseTracer:
             raise RuntimeError("Langfuse tracing is disabled")
         if client is None or attributes is None:
             try:
-                from langfuse import Langfuse, propagate_attributes  # type: ignore[import-not-found]
+                from langfuse import (  # type: ignore[import-not-found]
+                    Langfuse,
+                    propagate_attributes,
+                )
             except ImportError:
                 raise RuntimeError("langfuse is not installed") from None
             if client is None:
-                client = Langfuse(
+                # One client per process: it owns the background export thread and a connection
+                # pool, and a worker runs many tasks. A different deployment config rebuilds it.
+                client = _shared_client(
+                    Langfuse,
                     public_key=config.public_key,
                     secret_key=config.secret_key,
                     host=config.host,
@@ -247,14 +264,17 @@ class LangfuseTracer:
         #: and the type is logged; the message is not, because it can quote the payload.
         self.failures = 0
 
+    def _count(self, operation, exc) -> None:
+        self.failures += 1
+        logger.warning("langfuse %s failed (%s)", operation, type(exc).__name__)
+
     def _call(self, operation, thunk, default=None):
         """Run one SDK call. Attribute access is inside the guard too: a broken client is a failure
         like any other, not an AttributeError escaping into the turn."""
         try:
             return thunk()
         except Exception as exc:
-            self.failures += 1
-            logger.warning("langfuse %s failed (%s)", operation, type(exc).__name__)
+            self._count(operation, exc)
             return default
 
     @contextmanager
@@ -293,7 +313,7 @@ class LangfuseTracer:
             ),
             default=None,
         )
-        with (attributes if attributes is not None else nullcontext()):
+        with attributes if attributes is not None else nullcontext():
             with self.observation(
                 "agent",
                 name=f"agent.{task_type}",
@@ -322,10 +342,27 @@ class LangfuseTracer:
             default=None,
         )
         if opened is None:
-            yield Observation(None, self.config)
+            yield Observation(None, self.config, self._call)
             return
-        with opened as span:
-            yield Observation(span, self.config)
+        # The SDK's own __enter__ and __exit__ can raise too. A tracer that fails to open or close
+        # an observation degrades to a no-op for that observation; it never reaches the turn.
+        try:
+            span = opened.__enter__()
+        except Exception as exc:
+            self._count("observation-enter", exc)
+            yield Observation(None, self.config, self._call)
+            return
+        exc_info: tuple[Any, Any, Any] = (None, None, None)
+        try:
+            yield Observation(span, self.config, self._call)
+        except BaseException:
+            exc_info = sys.exc_info()
+            raise
+        finally:
+            try:
+                opened.__exit__(*exc_info)
+            except Exception as exc:
+                self._count("observation-exit", exc)
 
     def score(self, trace_id, *, name, value, comment=None):
         """A score on the run's trace. Kept for the eval runner and the future feedback route."""
@@ -341,6 +378,22 @@ class LangfuseTracer:
 
     def flush(self):
         return self._call("flush", lambda: self._client.flush())
+
+
+#: The process's Langfuse client and the config it was built for. The client owns a background
+#: exporter thread and a connection pool; a worker runs many tasks, so it is built once.
+_CLIENT: Any = None
+_CLIENT_KEY: tuple[tuple[str, Any], ...] | None = None
+
+
+def _shared_client(factory, **options):
+    """Reuse one client per process unless the deployment config changes."""
+    global _CLIENT, _CLIENT_KEY
+    key = tuple(sorted(options.items()))
+    if _CLIENT is None or _CLIENT_KEY != key:
+        _CLIENT = factory(**options)
+        _CLIENT_KEY = key
+    return _CLIENT
 
 
 def build_tracer(
@@ -364,7 +417,9 @@ def build_tracer(
         return NullTracer()
     try:
         return LangfuseTracer(config, client=client, attributes=attributes)
-    except RuntimeError:
+    except Exception:
+        # Any construction failure (missing package, bad keys, a client that raises on import or
+        # init) is observability failing, not the turn. Count it and carry on untraced.
         return NullTracer()
 
 

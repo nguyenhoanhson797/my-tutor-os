@@ -736,30 +736,36 @@ class AgentTaskHandler(PhasedJobHandler):
             # ``run_platform_agent`` nest under it. ``build_tracer`` applies the tenant's opt-out
             # and degrades to the no-op tracer when tracing is off, unconfigured or production
             # without the explicit review switch.
-            with build_tracer(tenant_id=loaded.tenant_id).run(
-                run_id=str(loaded.task_id),
-                task_type=loaded.task_type,
-                tenant_id=loaded.tenant_id,
-                user_id=loaded.user_id,
-                session_id=loaded.inputs.get("conversation_id"),
-                tags=[f"task:{loaded.task_type}"],
-                metadata={"course_id": str(loaded.inputs.get("course_id") or "") or None},
-                input=loaded.prompt,
-            ) as traced:
-                outcome = asyncio.run(
-                    run_platform_agent(
-                        task,
-                        tools,
-                        budget,
-                        session_factory=self._agent_session,
-                        client=getattr(self.gateway, "tool_client", None),
-                        context=loaded.context,
-                        pulse=pulse,
-                        emit=emit,
-                        usage=usage,
-                        tracer_run=traced,
+            tracer = build_tracer(tenant_id=loaded.tenant_id)
+            try:
+                with tracer.run(
+                    run_id=str(loaded.task_id),
+                    task_type=loaded.task_type,
+                    tenant_id=loaded.tenant_id,
+                    user_id=loaded.user_id,
+                    session_id=loaded.inputs.get("conversation_id"),
+                    tags=[f"task:{loaded.task_type}"],
+                    metadata={"course_id": str(loaded.inputs.get("course_id") or "") or None},
+                    input=loaded.prompt,
+                ) as traced:
+                    outcome = asyncio.run(
+                        run_platform_agent(
+                            task,
+                            tools,
+                            budget,
+                            session_factory=self._agent_session,
+                            client=getattr(self.gateway, "tool_client", None),
+                            context=loaded.context,
+                            pulse=pulse,
+                            emit=emit,
+                            usage=usage,
+                            tracer_run=traced,
+                        )
                     )
-                )
+            finally:
+                # Flush per run: a task is a short-lived unit and the exporter's own interval is
+                # not good enough when the point is to see a trace now. A no-op tracer ignores it.
+                tracer.flush()
         if outcome.status != "ok":
             code = outcome.code or "provider_unavailable"
             payload = {"code": code}

@@ -7,6 +7,7 @@ package installed and never touch the network.
 """
 
 from contextlib import nullcontext
+from types import SimpleNamespace
 
 import pytest
 
@@ -201,9 +202,7 @@ def test_a_run_opens_an_agent_observation_with_hashed_identity():
 def test_a_generation_carries_the_model_and_cached_tokens():
     tracer, client, _ = _tracer()
 
-    with tracer.run(
-        run_id="run-1", task_type="tutor", tenant_id=TENANT, user_id=MEMBER
-    ) as run:
+    with tracer.run(run_id="run-1", task_type="tutor", tenant_id=TENANT, user_id=MEMBER) as run:
         with run.generation(name="generate-response", model="gpt-4o-mini") as generation:
             generation.update(
                 output="the answer",
@@ -214,16 +213,13 @@ def test_a_generation_carries_the_model_and_cached_tokens():
     assert generation["as_type"] == "generation"
     assert generation["name"] == "generate-response"
     assert generation["model"] == "gpt-4o-mini"
-    assert client.observations[1]["updates"] == [
-        {
-            "output": "the answer",
-            "usage_details": {
-                "input": 900,
-                "output": 100,
-                "cache_read_input_tokens": 640,
-            },
-        }
-    ]
+    assert client.observations[1]["updates"][0]["usage_details"] == {
+        "input": 900,
+        "output": 100,
+        "cache_read_input_tokens": 640,
+    }
+    # The output is content, so it is hashed while content tracing is off; usage stays exact.
+    assert str(client.observations[1]["updates"][0]["output"]).startswith("<user_text sha256:")
 
 
 def test_a_tool_call_is_typed_as_a_tool_and_a_retrieval_as_a_retriever():
@@ -248,9 +244,7 @@ def test_a_tool_call_is_typed_as_a_tool_and_a_retrieval_as_a_retriever():
 def test_a_score_lands_on_the_run_trace_and_its_comment_is_redacted():
     tracer, client, _ = _tracer()
 
-    with tracer.run(
-        run_id="run-3", task_type="tutor", tenant_id=TENANT, user_id=MEMBER
-    ) as run:
+    with tracer.run(run_id="run-3", task_type="tutor", tenant_id=TENANT, user_id=MEMBER) as run:
         run.score(name="answer_accepted", value=1.0, comment=f"failed on {SENTINEL} for a@b.co")
 
     assert client.scores[0]["trace_id"] == "trace-run-3"
@@ -313,9 +307,7 @@ class _RaisingClient:
 def test_a_failing_sdk_never_reaches_the_turn(caplog):
     tracer = LangfuseTracer(_config(), client=_RaisingClient(), attributes=FakeAttributes())
     with caplog.at_level("WARNING"):
-        with tracer.run(
-            run_id="r", task_type="tutor", tenant_id=TENANT, user_id=MEMBER
-        ) as run:
+        with tracer.run(run_id="r", task_type="tutor", tenant_id=TENANT, user_id=MEMBER) as run:
             assert run is not None
             run.score(name="success", value=1.0)
         tracer.flush()
@@ -366,3 +358,126 @@ def test_an_opted_out_tenant_never_builds_a_client_and_others_do():
     assert isinstance(
         build_tracer(config, tenant_id=other, client=object(), attributes=object()), LangfuseTracer
     )
+
+
+# --- the SDK can fail at any of the four points of an observation -------------------------
+
+
+class _EnterFails:
+    def __init__(self):
+        self.closed = False
+
+    def __enter__(self):
+        raise RuntimeError("enter blew up on sk-live-should-not-appear")
+
+    def __exit__(self, *_exc):
+        return False
+
+
+class _ExitFails:
+    def __enter__(self):
+        return SimpleNamespace(update=lambda **_kw: None)
+
+    def __exit__(self, *_exc):
+        raise RuntimeError("exit blew up on sk-live-should-not-appear")
+
+
+class _UpdateFails:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        return False
+
+    def update(self, **_kwargs):
+        raise RuntimeError("update blew up on sk-live-should-not-appear")
+
+
+class _HalfBrokenClient:
+    """Creates observations, but the context manager or the span it returns misbehaves."""
+
+    def __init__(self, opened):
+        self._opened = opened
+
+    def create_trace_id(self, *, seed=None):
+        return "trace-half"
+
+    def start_as_current_observation(self, **_kwargs):
+        return self._opened
+
+
+@pytest.mark.parametrize("opened", [_EnterFails(), _ExitFails(), _UpdateFails()])
+def test_a_failing_enter_exit_or_update_never_reaches_the_turn(opened, caplog):
+    tracer = LangfuseTracer(
+        _config(), client=_HalfBrokenClient(opened), attributes=FakeAttributes()
+    )
+    with caplog.at_level("WARNING"):
+        with tracer.run(run_id="r", task_type="tutor", tenant_id=TENANT, user_id=MEMBER) as run:
+            with run.generation(name="generate-response", model="m") as generation:
+                generation.update(output="the answer", usage={"prompt_tokens": 3})
+            with run.span(kind="tool_call", name="lesson.read") as span:
+                span.update(output="tool text")
+        tracer.flush()
+
+    assert tracer.failures >= 1
+    assert "RuntimeError" in caplog.text
+    assert "sk-live-should-not-appear" not in caplog.text
+
+
+def test_build_tracer_survives_any_construction_failure(monkeypatch):
+    import mytutoros.platform.agent.tracing as tracing_module
+
+    class _Exploding:
+        def __init__(self, **_kwargs):
+            raise ValueError("not a RuntimeError")
+
+    monkeypatch.setattr(tracing_module, "LangfuseTracer", _Exploding)
+    tracer = build_tracer(_config(), client=object(), attributes=object())
+    assert isinstance(tracer, NullTracer)
+
+
+def test_one_client_is_reused_across_tracers():
+    built = []
+
+    class _Counting:
+        def __init__(self, **kwargs):
+            built.append(kwargs)
+            self.kwargs = kwargs
+
+        def start_as_current_observation(self, **_kwargs):  # pragma: no cover - not used
+            raise AssertionError
+
+        def flush(self):
+            return None
+
+    import mytutoros.platform.agent.tracing as tracing_module
+
+    tracing_module._CLIENT = None
+    tracing_module._CLIENT_KEY = None
+    tracing_module._shared_client(_Counting, public_key="pk", secret_key="sk", host=None)
+    tracing_module._shared_client(_Counting, public_key="pk", secret_key="sk", host=None)
+    tracing_module._shared_client(_Counting, public_key="pk2", secret_key="sk", host=None)
+    assert len(built) == 2
+    tracing_module._CLIENT = None
+    tracing_module._CLIENT_KEY = None
+
+
+def test_model_and_tool_output_is_hashed_unless_content_tracing_is_on():
+    tracer, client, _ = _tracer()
+
+    with tracer.run(run_id="run-h", task_type="tutor", tenant_id=TENANT, user_id=MEMBER) as run:
+        with run.generation(name="generate-response", model="m") as generation:
+            generation.update(output="Sam lives in Hanoi")
+        with run.span(kind="tool_call", name="lesson.read") as span:
+            span.update(output="lesson text with Sam")
+
+    for index in (1, 2):
+        output = str(client.observations[index]["updates"][0]["output"])
+        assert "Sam" not in output
+        assert output.startswith("<user_text sha256:")
+
+    visible, visible_client, _ = _tracer(_config(trace_content=True))
+    with visible.run(run_id="run-v", task_type="tutor", tenant_id=TENANT, user_id=MEMBER) as run:
+        with run.generation(name="generate-response", model="m") as generation:
+            generation.update(output="Sam lives in Hanoi")
+    assert "Sam" in str(visible_client.observations[1]["updates"][0]["output"])

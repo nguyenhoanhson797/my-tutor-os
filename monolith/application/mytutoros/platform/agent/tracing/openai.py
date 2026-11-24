@@ -20,10 +20,11 @@ def traced_chat_client(client, run, model=None):
 
 class _TracedClient:
     def __init__(self, inner, run, model):
+        self._inner = inner
         self.chat = _TracedChat(inner.chat, run, model)
 
     def __getattr__(self, name):  # anything else the loop may touch
-        return getattr(self._inner, name) if hasattr(self, "_inner") else None
+        return getattr(self._inner, name)
 
 
 class _TracedChat:
