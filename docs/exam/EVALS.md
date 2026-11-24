@@ -2,11 +2,14 @@
 
 The eval suite answers one question before the agent is enabled: **does a turn do the right
 thing, with the right tools, and refuse the wrong thing?** It is deliberately small and readable.
-Nine cases cover the two surfaces the launch exposes first - home chat and lesson chat - and the
-scoring is deterministic, so a number means the same thing on two machines.
+Thirteen cases cover the two launched surfaces (home chat and lesson chat) plus citations, memory
+recall and the per-mode jobs added with the learner tools. Scoring is deterministic, so a number
+means the same thing on two machines.
 
 Nothing here needs a provider key, a database or a network to run. A live run is recorded once and
-replayed, which is why the suite is usable in CI, on a laptop and at a launch review.
+replayed, which is why the suite is usable in CI, on a laptop and at a launch review. The report
+that places these evals in the whole agent, including what is verified and what is not, is
+[`REPORT.md`](REPORT.md) (section 7).
 
 ## Where things live
 
@@ -14,6 +17,7 @@ replayed, which is why the suite is usable in CI, on a laptop and at a launch re
 |---|---|
 | `monolith/application/evals/home/cases.yaml` | five home-chat cases |
 | `monolith/application/evals/lesson/cases.yaml` | four lesson-chat cases |
+| `monolith/application/mytutoros/platform/agent/evals/cases/` | `course-citation.yaml` (1), `memory-recall.yaml` (1), `mode-identity.yaml` (2) |
 | `monolith/application/mytutoros/platform/agent/evals/cases.py` | case format and validation |
 | `.../evals/runner.py` | scoring and the replay loop |
 | `.../evals/report.py` | the local JSON and Markdown report |
@@ -74,13 +78,13 @@ Validate the case files:
 
 ```
 cd monolith/application
-python -m mytutoros.platform.agent.evals.run --cases evals --dry-run
+python -m mytutoros.platform.agent.evals.run --cases evals --cases mytutoros/platform/agent/evals/cases --dry-run
 ```
 
 Score a recorded run:
 
 ```
-python -m mytutoros.platform.agent.evals.run --cases evals --replay results.json
+python -m mytutoros.platform.agent.evals.run --cases evals --cases mytutoros/platform/agent/evals/cases --replay results.json
 ```
 
 The runner writes `output/evals/<run_id>.json` and `.md` (git-ignored) and exits non-zero if any

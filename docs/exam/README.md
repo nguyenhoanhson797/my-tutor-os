@@ -8,17 +8,19 @@ The exam covers the **platform agent** in `monolith/application/mytutoros/platfo
 the loop behind `/api/v1/agent/tasks`, not the in-app assistant engine in `mytutoros/agents/`.
 
 - [`EVALS.md`](EVALS.md) - the case format, the scores, the replay file and the Langfuse mirror.
+- [`REPORT.md`](REPORT.md) - the full course report: architecture, loop, modes, every tool, safety,
+  evals and the honest gaps. It links back here for the per-topic code map and the commands.
 
 ## The sessions, and where each one lives
 
 | Session | What it covers | Code | Tests |
 |---|---|---|---|
-| Agent loop | one labelled, tool-calling loop; budgets; binding identity from the task row, never from the model | `mytutoros/runtime/agentic/loop.py`, `platform/agent/loop.py`, `platform/agent/policy.py` | `tests/platform/agent/test_loop.py`, `test_loop_scripted.py`, `test_policy.py`, `test_task_types.py` |
-| Tools | allowlisted tools per task type; proposals staged, never written | `platform/agent/tools/builder.py`, `platform/agent/proposals.py`, `core/tool_protocol.py` | `test_builder_tools.py`, `test_proposals.py`, `test_proposal_http.py` |
+| Agent loop | three engines behind one host gate (deepagents default, the label loop fallback, LangGraph opt-in); budgets; binding identity from the task row, never from the model | `mytutoros/runtime/agentic/loop.py`, `platform/agent/loop.py`, `platform/agent/deepagents_runner.py`, `platform/agent/langgraph_runner.py`, `platform/agent/run_limits.py` | `tests/platform/agent/test_loop.py`, `test_loop_scripted.py`, `test_deepagents_runner.py`, `test_langgraph_runner.py`, `test_run_limits.py` |
+| Tools | allowlisted tools per task type (course, path, learner and navigation tools); proposals staged, never written | `platform/agent/tools/`, `platform/agent/proposals.py`, `core/tool_protocol.py` | `test_builder_tools.py`, `test_proposals.py`, `test_proposal_http.py`, `test_path_and_metadata_proposals.py`, `test_learner_tools.py`, `test_learner_tools_db.py` |
 | Memory and skills | what a learner states can be remembered; per-mode skill cards load on demand through `skill.read` | `platform/agent/memory_recorder.py`, `platform/agent/modes.py`, `platform/agent/tools/modes_tools.py` | `test_home_memory.py`, `test_modes.py` |
 | Retrieval | in-lesson search for teach mode: `lesson.search` returns matching blocks with ids and bounded snippets from the lesson the task already authorized; no cross-course index | `platform/agent/tools/builder.py` (`LessonSearchTool`), `platform/agent/modes.py` | `test_lesson_search.py`, `test_modes.py` |
-| Multi-agent | **opt-in, off by default**: with `PLATFORM_AGENT_ENGINE=deepagents` the platform agent runs on the `deepagents` harness (planning via `write_todos`, a `task` tool, and two read-only sub-agents: `lesson-critic` and `researcher`). The label loop stays the default engine. Filesystem and shell tools are excluded, the general-purpose sub-agent is disabled, and sub-agent tool calls spend the parent run's budget through the same host gate | `platform/agent/deepagents_runner.py`; `mytutoros/agents/research/pipeline.py` is the supervisor-shaped pipeline in the in-app engine | `tests/platform/agent/test_deepagents_runner.py` (offline, scripted model: allowlist, actor binding, budget, no filesystem tools, sub-agent tool scope, modes); not exercised against a live provider, and a deepagents run is not traced yet |
-| Evals | declarative cases, deterministic scoring, replay, optional Langfuse dataset run | `platform/agent/evals/` | `test_eval_cases.py`, `test_eval_runner.py`, `test_tracing_redaction.py` |
+| Multi-agent | **default engine**: with no `PLATFORM_AGENT_ENGINE` (or `=deepagents`) the platform agent runs on the `deepagents` harness (planning via `write_todos`, a `task` tool, and two read-only sub-agents: `lesson-critic` and `researcher`). The label loop is the explicit fallback, and an unavailable deepagents falls back to it with a recorded reason. Filesystem and shell tools are excluded, the general-purpose sub-agent is disabled, and sub-agent tool calls spend the parent run's budget through the same host gate. Course build uses four sub-agents per lesson | `platform/agent/deepagents_runner.py`, `platform/agent/course_build.py`; `mytutoros/agents/research/pipeline.py` is the supervisor-shaped pipeline in the in-app engine | `tests/platform/agent/test_deepagents_runner.py` (offline, scripted model: allowlist, actor binding, budget, no filesystem tools, sub-agent tool scope, modes), `test_course_build.py`, `test_learner_profile.py`; every engine is traced when tracing is on |
+| Evals | 13 declarative cases, deterministic scoring, replay, optional Langfuse dataset run, plus online scores on every live run | `platform/agent/evals/`, `evals/` | `test_eval_cases.py`, `test_eval_runner.py`, `test_eval_mode_identity.py`, `test_tracing_redaction.py` |
 | Modes | chat / build / teach, per-mode tools, guideline and skill index, `mode.switch` for the rest of a run | `platform/agent/modes.py`, `platform/agent/tools/modes_tools.py`, `platform/agent/loop.py` | `test_modes.py`, `test_loop_scripted.py` |
 | BYOK and settings | provider key vault, scopes, resolution, prices, partial settings writes, SSRF guard on the probe | `platform/agent/keyvault.py`, `settings_service.py`, `settings_router.py`, `model_settings.py`, `network_guard.py` | `test_keyvault.py`, `test_agent_settings.py`, `test_model_settings.py`, `test_settings_probe.py`; `test_settings_http.py` with a database |
 | Safety | off gate on every route, spend ceilings, redaction boundary, append-only audit | `platform/agent/router.py`, `tasks.py`, `gateway.py`, `call_guard.py`, `tracing/` | `test_limits.py`, `test_route_auth_sweep.py` (in `tests/platform/security/`; both need Postgres), `test_tracing_redaction.py` |
@@ -35,9 +37,9 @@ describes the target architecture.
 | Course topic | Closest thing in this repository | What is absent on the platform agent |
 |---|---|---|
 | Retrieval | `mytutoros/services/rag/` (hybrid retriever, query rewrite, index versioning) and the built-in `rag`/`read_source` tools, all for the in-app engine; the platform agent now has `lesson.search` for the one current lesson | no cross-course or workspace index on `/agent/tasks`; a lesson longer than `MAX_CONTEXT_CHARS` is reachable through `lesson.search` block by block, not by semantic search |
-| Multi-agent | `mytutoros/agents/research/pipeline.py`, a supervisor-shaped research pipeline in the in-app engine; on the platform agent, the opt-in deepagents engine (`deepagents_runner.py`) with two read-only sub-agents | the default engine (label loop) has no sub-agents, delegation or hand-off; the sub-agents exist only when `PLATFORM_AGENT_ENGINE=deepagents`, are read-only, and share the parent's budget; untraced, no live-provider eval yet |
+| Multi-agent | `mytutoros/agents/research/pipeline.py`, a supervisor-shaped research pipeline in the in-app engine; on the platform agent, deepagents is the default engine with two read-only sub-agents, and course build runs four sub-agents per lesson | the label-loop fallback has no sub-agents or hand-off; chat/teach sub-agents are read-only and share the parent's budget; there is no hand-off between task types |
 | Installed skill packs | `mytutoros/services/skill/` and the `read_skill` tool of the in-app engine | platform modes use authored skill cards (`modes.py`), not workspace-installed skills |
-| Streaming SSE runs | contracts 02 describes the run/stream surface | `/agent/tasks` is a start-then-poll task row plus task events; there is no token stream |
+| Streaming SSE runs | `GET /agent/tasks/{id}/events` (cursor) and `GET /agent/tasks/{id}/stream` (SSE tail of the event log, 4 streams per user per process, 600 s cap) | deltas are batched by the narrator, not provider token-by-token, and the stream budget is per process, not cluster-wide |
 
 ## What is deliberately off
 
@@ -56,8 +58,8 @@ describes the target architecture.
 No provider key, no database, no network. From `monolith/application`:
 
 ```
-python -m mytutoros.platform.agent.evals.run --cases evals --dry-run
-python -m mytutoros.platform.agent.evals.run --cases evals --replay results.json
+python -m mytutoros.platform.agent.evals.run --cases evals --cases mytutoros/platform/agent/evals/cases --dry-run
+python -m mytutoros.platform.agent.evals.run --cases evals --cases mytutoros/platform/agent/evals/cases --replay results.json
 ```
 
 `--dry-run` validates every case and lists it; `--replay` scores a recorded run and writes
@@ -73,7 +75,7 @@ python -m pytest tests/platform/agent -q                 # unit-level, no databa
 python -m pytest tests/platform/agent -q -k "not http"   # same, named explicitly
 ```
 
-The offline run on this tree: **312 passed, 178 skipped in 36.9s**. The skips are the database
+The offline run on this tree: **595 passed, 237 skipped**. The skips are the database
 cases; a skip is not a pass.
 
 The database-backed suites (`test_limits.py`, `test_settings_http.py`,
