@@ -4,7 +4,7 @@
  */
 
 export interface Shortcut {
-  /** A letter or digit, e.g. "K" or "1". */
+  /** A letter, digit or the period, e.g. "K", "1" or ".". */
   key: string
   /** ⌘ on macOS, Ctrl elsewhere. */
   mod?: boolean
@@ -27,7 +27,10 @@ export function shortcutKeys(shortcut: Shortcut, mac = isMacPlatform()): string[
   return keys
 }
 
+const PUNCTUATION_CODES: Record<string, string> = { '.': 'Period' }
+
 function physicalCode(key: string): string {
+  if (PUNCTUATION_CODES[key]) return PUNCTUATION_CODES[key]
   return /^\d$/.test(key) ? `Digit${key}` : `Key${key.toUpperCase()}`
 }
 
@@ -46,4 +49,6 @@ export const SHORTCUTS = {
   /** A side chat with Dito about the open conversation, in the viewer. */
   sideChat: { key: 'S', mod: true, alt: true },
   category: (index: number): Shortcut => ({ key: String(index + 1), mod: true, alt: true }),
+  /** Course builder: hide the side panels and the build strip (Esc restores). */
+  builderFocus: { key: '.', mod: true },
 } as const

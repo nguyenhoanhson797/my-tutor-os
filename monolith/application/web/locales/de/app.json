@@ -7721,5 +7721,12 @@
   "Course build cancelled": "Kursaufbau abgebrochen",
   "Course build": "Kursaufbau",
   "Hide details": "Details ausblenden",
-  "Show details": "Details anzeigen"
+  "Show details": "Details anzeigen",
+  "Focus mode": "Fokusmodus",
+  "Exit focus mode": "Fokusmodus beenden",
+  "Hide block library": "Blockbibliothek ausblenden",
+  "Show block library": "Blockbibliothek anzeigen",
+  "Hide inspector": "Inspektor ausblenden",
+  "Show inspector": "Inspektor anzeigen",
+  "More formatting": "Weitere Formatierung"
 }

@@ -22,6 +22,7 @@ import { useStudio } from "../StudioContext";
 import { draftBlocked } from "../draftStatus";
 import { BLOCK_TILE_ICONS } from "../builder/blockVisuals";
 import { RichTextBlockEditor } from "../editors/BlockEditor";
+import { blockWidthClass } from "./blockWidth";
 
 const TONES = [
   { key: "default", label: "Default" },
@@ -168,7 +169,7 @@ export function CanvasBlock({
 
   return (
     <li
-      className={`group relative rounded-card border transition ${
+      className={`group relative mx-auto w-full ${blockWidthClass(block.type)} rounded-card border transition ${
         selected
           ? "border-brand-text/75 bg-card ring-1 ring-primary/10"
           : "border-transparent hover:border-border hover:bg-card/60"

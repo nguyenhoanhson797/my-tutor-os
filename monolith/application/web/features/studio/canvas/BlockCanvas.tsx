@@ -12,7 +12,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { Button, Input, Modal } from "@/shared/ui/antd";
 import { EmptyState } from "@/shared/ui";
-import { BookOpen, ListTree, Plus, Settings2, X } from "lucide-react";
+import { BookOpen, PanelLeftOpen, PanelRightOpen, Plus } from "lucide-react";
 import type { BlockType } from "@/shared/contracts/platform";
 import type { DraftOp } from "../draft/applyOps";
 import {
@@ -29,6 +29,7 @@ import { CanvasBlock } from "./CanvasBlock";
 import { DropZone } from "./DropZone";
 import { LessonHero } from "../builder/LessonHero";
 import { BlockToolbar } from "../toolbar/BlockToolbar";
+import { useBuilderLayout } from "../layout/BuilderLayout";
 
 interface DragNode {
   id: string;
@@ -76,14 +77,25 @@ export interface BlockCanvasProps {
   rightRail?: React.ReactNode;
 }
 
-type MobileRail = "left" | "right" | null;
+/**
+ * Side panels. At 1024px and up the left panel is a column that collapses to a
+ * thin rail; below that it is a drawer. The right panel is a column from 1440px
+ * and an overlay drawer below it, with a rail at 1024px and up while closed.
+ * Both panels stay mounted in one place, so the same state drives every width.
+ */
+const LEFT_PANEL =
+  "absolute inset-y-0 left-0 z-30 flex min-h-0 w-block-drawer flex-col border-r border-border bg-card shadow-raised lg:static lg:w-[var(--layout-studio-outline-width)] lg:shadow-none";
+const RIGHT_PANEL =
+  "absolute inset-y-0 right-0 z-30 flex min-h-0 w-block-drawer flex-col border-l border-border bg-card shadow-raised 2xl:static 2xl:w-[var(--layout-studio-inspector-width)] 2xl:shadow-none";
+const RAIL = "hidden w-12 shrink-0 flex-col items-center gap-2 bg-card py-2 lg:flex";
+const SCRIM = "absolute inset-0 z-20 bg-overlay";
 
 export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
   const { t } = useTranslation();
   const { draft, lessonId, blockId, selectBlock, selectedLesson } = useStudio();
   const blocked = draftBlocked(draft.status);
+  const { outlineOpen, settingsOpen, focus, toggleOutline, toggleSettings } = useBuilderLayout();
   const [dragging, setDragging] = useState(false);
-  const [mobileRail, setMobileRail] = useState<MobileRail>(null);
   const [videoAt, setVideoAt] = useState<number | null>(null);
   const [videoUrl, setVideoUrl] = useState("");
   const [videoTitle, setVideoTitle] = useState("");
@@ -210,56 +222,81 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
       onDragEnd={handleDragEnd}
     >
       <div className="relative flex min-h-0 flex-1">
-        {leftRail ? (
-          <aside
-            aria-label={t("Block Library")}
-            className="hidden w-[var(--layout-studio-outline-width)] shrink-0 border-r border-border bg-card xl:flex xl:flex-col"
-          >
-            {leftRail}
-          </aside>
+        {leftRail && !focus ? (
+          outlineOpen ? (
+            <>
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-hidden="true"
+                className={`${SCRIM} lg:hidden`}
+                onClick={toggleOutline}
+              />
+              <aside id="builder-outline" aria-label={t("Block Library")} className={LEFT_PANEL}>
+                {leftRail}
+              </aside>
+            </>
+          ) : (
+            <div className={`${RAIL} border-r border-border`}>
+              <Button
+                type="text"
+                aria-label={t("Show block library")}
+                aria-expanded={false}
+                icon={<PanelLeftOpen className="h-4 w-4" aria-hidden="true" />}
+                onClick={toggleOutline}
+              />
+            </div>
+          )
         ) : null}
 
         <div className="flex min-w-0 flex-1 flex-col bg-card">
-          <div className="shrink-0 border-b border-border px-3 py-1.5">
-            <div className="mx-auto w-full max-w-[var(--layout-studio-canvas-width)]">
-              <BlockToolbar />
-            </div>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2 xl:hidden">
-            {leftRail ? (
-              <Button
-                size="small"
-                icon={<ListTree className="h-4 w-4" aria-hidden="true" />}
-                onClick={() => setMobileRail("left")}
-              >
-                {t("Blocks")}
-              </Button>
-            ) : null}
-            {rightRail ? (
-              <Button
-                size="small"
-                icon={<Settings2 className="h-4 w-4" aria-hidden="true" />}
-                onClick={() => setMobileRail("right")}
-              >
-                {t("Inspector")}
-              </Button>
-            ) : null}
+          <div className="flex shrink-0 items-center gap-2 border-b border-border px-2 py-1.5 sm:px-3">
+              <div className="min-w-0 flex-1">
+                <BlockToolbar />
+              </div>
+              {(leftRail || rightRail) && !focus ? (
+                <div className="flex shrink-0 items-center gap-1 lg:hidden">
+                  {leftRail ? (
+                    <Button
+                      size="small"
+                      aria-expanded={outlineOpen}
+                      aria-controls="builder-outline"
+                      icon={<PanelLeftOpen className="h-4 w-4" aria-hidden="true" />}
+                      onClick={toggleOutline}
+                    >
+                      {t("Blocks")}
+                    </Button>
+                  ) : null}
+                  {rightRail ? (
+                    <Button
+                      size="small"
+                      aria-expanded={settingsOpen}
+                      aria-controls="builder-inspector"
+                      icon={<PanelRightOpen className="h-4 w-4" aria-hidden="true" />}
+                      onClick={toggleSettings}
+                    >
+                      {t("Inspector")}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
           </div>
 
           <section
             aria-label={t("Block canvas")}
             className="min-h-0 flex-1 overflow-y-auto"
           >
-            <div className="mx-auto w-full max-w-[var(--layout-studio-canvas-width)] px-5 py-6 sm:px-6 sm:py-8">
-              <LessonHero
-                lesson={lesson}
-                courseDescription={draft.content?.description}
-                lessonTotal={lessonTotal}
-              />
-              <ol className="mt-7 space-y-5">
+            <div className="mx-auto w-full px-5 py-6 sm:px-8 sm:py-8">
+              <div className="mx-auto w-full max-w-content-feature">
+                <LessonHero
+                  lesson={lesson}
+                  courseDescription={draft.content?.description}
+                  lessonTotal={lessonTotal}
+                />
+              </div>
+              <ol className="mx-auto mt-7 w-full space-y-5">
                 {blocks.length === 0 ? (
-                  <li className="rounded-card border border-dashed border-border p-10 text-center">
+                  <li className="mx-auto w-full max-w-reading rounded-card border border-dashed border-border p-10 text-center">
                     <BookOpen
                       className="mx-auto size-icon-md text-muted-foreground"
                       aria-hidden="true"
@@ -300,7 +337,7 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
           </section>
 
           <footer className="shrink-0 border-t border-border px-5 py-2.5 text-xs text-muted-foreground">
-            <div className="mx-auto flex w-full max-w-[var(--layout-studio-canvas-width)] items-center justify-between gap-3">
+            <div className="mx-auto flex w-full max-w-content-feature items-center justify-between gap-3">
               <span>{t("Lesson body")}</span>
               <span>
                 {t(blocks.length === 1 ? "{{count}} block" : "{{count}} blocks", {
@@ -311,45 +348,31 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
           </footer>
         </div>
 
-        {rightRail ? (
-          <aside
-            aria-label={t("Inspector")}
-            className="hidden w-[var(--layout-studio-inspector-width)] shrink-0 border-l border-border bg-card xl:flex xl:flex-col"
-          >
-            {rightRail}
-          </aside>
-        ) : null}
-
-        {mobileRail ? (
-          <div className="absolute inset-0 z-30 flex xl:hidden">
-            <button
-              type="button"
-              aria-label={t("Close panel")}
-              className="absolute inset-0 bg-overlay"
-              onClick={() => setMobileRail(null)}
-            />
-            <div
-              className={`relative z-10 flex h-full w-block-drawer flex-col bg-card shadow-raised ${
-                mobileRail === "right" ? "ml-auto border-l" : "border-r"
-              } border-border`}
-            >
-              <div className="flex items-center justify-between border-b border-border px-3 py-2">
-                <span className="text-xs font-strong uppercase tracking-wide text-muted-foreground">
-                  {mobileRail === "left" ? t("Block Library") : t("Inspector")}
-                </span>
-                <Button
-                  type="text"
-                  size="small"
-                  aria-label={t("Close panel")}
-                  icon={<X className="h-4 w-4" aria-hidden="true" />}
-                  onClick={() => setMobileRail(null)}
-                />
-              </div>
-              <div className="min-h-0 flex-1 overflow-y-auto">
-                {mobileRail === "left" ? leftRail : rightRail}
-              </div>
+        {rightRail && !focus ? (
+          settingsOpen ? (
+            <>
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-hidden="true"
+                className={`${SCRIM} 2xl:hidden`}
+                onClick={toggleSettings}
+              />
+              <aside id="builder-inspector" aria-label={t("Inspector")} className={RIGHT_PANEL}>
+                {rightRail}
+              </aside>
+            </>
+          ) : (
+            <div className={`${RAIL} border-l border-border`}>
+              <Button
+                type="text"
+                aria-label={t("Show inspector")}
+                aria-expanded={false}
+                icon={<PanelRightOpen className="h-4 w-4" aria-hidden="true" />}
+                onClick={toggleSettings}
+              />
             </div>
-          </div>
+          )
         ) : null}
       </div>
 

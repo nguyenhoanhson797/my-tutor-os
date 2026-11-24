@@ -140,7 +140,7 @@ describe("BlockCanvas", () => {
     ]);
   });
 
-  it("keeps both rails and exposes drawer buttons under 1280px", () => {
+  it("keeps both panels as drawers below their breakpoints, and as columns above them", () => {
     const content = fixture();
     renderWorkspace(
       <BlockCanvas leftRail={<p>Library rail</p>} rightRail={<p>Inspector rail</p>} />,
@@ -148,9 +148,10 @@ describe("BlockCanvas", () => {
     );
     const library = screen.getByText("Library rail").parentElement;
     const inspector = screen.getByText("Inspector rail").parentElement;
-    expect(library?.className).toContain("hidden");
-    expect(library?.className).toContain("xl:flex");
-    expect(inspector?.className).toContain("xl:flex");
+    expect(library?.className).toContain("absolute");
+    expect(library?.className).toContain("lg:static");
+    expect(inspector?.className).toContain("absolute");
+    expect(inspector?.className).toContain("2xl:static");
     expect(screen.getByRole("button", { name: "Blocks" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Inspector" })).toBeInTheDocument();
   });

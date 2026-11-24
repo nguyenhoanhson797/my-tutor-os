@@ -11,7 +11,11 @@ import {
 } from "@/features/studio/tabs";
 import { StudioShell } from "@/features/product-shell/StudioShell";
 import { useUiContext } from "@/features/platform/ui-context";
+import { usePlatformSession } from "@/features/platform/identity/SessionProvider";
 import { DraftStatusBanner } from "./DraftStatusBanner";
+import { BuilderFocusButton } from "./layout/BuilderFocusButton";
+import { BuilderLayoutProvider } from "./layout/BuilderLayout";
+import { LessonSwitcher } from "./builder/LessonSwitcher";
 import { firstLessonId, StudioProvider } from "./StudioContext";
 import { findLesson } from "./model";
 import { DraftSaveError, useCourseDraft } from "./draft/useCourseDraft";
@@ -79,11 +83,15 @@ function StudioDraftShell({
   const draft = useCourseDraft(courseId);
   // Publish readiness is compiled server-side (creator + verified email).
   const { context: uiContext } = useUiContext();
+  const { session } = usePlatformSession();
   const verified = uiContext?.capabilities.publish ?? false;
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const blocked = draftBlocked(draft.status);
   const { publish, issues, clearIssues } = usePublish({ courseId, draft, reload });
   const breadcrumb = findLesson(draft.content, lessonId);
+  const activeTab = tabFromPath(pathname);
+  // The builder owns the window: its panels, focus mode and lesson picker live in the bar.
+  const building = activeTab === "builder";
 
   useEffect(() => {
     if (!draft.content) return;
@@ -124,34 +132,39 @@ function StudioDraftShell({
       reload={reload}
       sync={draft.sync}
     >
-      <StudioShell
-        courseId={courseId}
-        courseTitle={draft.content?.title || t("Untitled course")}
-        moduleTitle={breadcrumb?.module.title ?? null}
-        lessonTitle={breadcrumb?.lesson.title ?? null}
-        activeTab={tabFromPath(pathname)}
-        emailVerified={verified}
-        savedAt={lastSavedAt}
-        saveDisabled={blocked}
-        canUndo={!blocked && draft.canUndo}
-        canRedo={!blocked && draft.canRedo}
-        onUndo={draft.undo}
-        onRedo={draft.redo}
-        validationError={
-          blocked ? t("Resolve the draft status before publishing.") : null
-        }
-        onSave={save}
-        onPublish={() => publish()}
-      >
-        {tabFromPath(pathname) === "builder" ? (
-          <div className="shrink-0 px-4 pt-3">
+      <BuilderLayoutProvider userId={session?.user?.id} active={building}>
+        <StudioShell
+          courseId={courseId}
+          courseTitle={draft.content?.title || t("Untitled course")}
+          moduleTitle={breadcrumb?.module.title ?? null}
+          lessonTitle={breadcrumb?.lesson.title ?? null}
+          breadcrumbSlot={building ? <LessonSwitcher /> : null}
+          barControls={building ? <BuilderFocusButton /> : null}
+          globalHeaderHidden={building}
+          activeTab={activeTab}
+          emailVerified={verified}
+          savedAt={lastSavedAt}
+          saveDisabled={blocked}
+          canUndo={!blocked && draft.canUndo}
+          canRedo={!blocked && draft.canRedo}
+          onUndo={draft.undo}
+          onRedo={draft.redo}
+          validationError={
+            blocked ? t("Resolve the draft status before publishing.") : null
+          }
+          onSave={save}
+          onPublish={() => publish()}
+        >
+          {building ? (
+            <div className="shrink-0 px-4 pt-3">
+              <DraftStatusBanner />
+            </div>
+          ) : (
             <DraftStatusBanner />
-          </div>
-        ) : (
-          <DraftStatusBanner />
-        )}
-        {children}
-      </StudioShell>
+          )}
+          {children}
+        </StudioShell>
+      </BuilderLayoutProvider>
       <Modal
         open={issues.length > 0}
         title={t("This draft is not ready to publish")}

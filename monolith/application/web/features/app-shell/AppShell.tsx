@@ -32,6 +32,11 @@ export interface AppShellProps {
    * the top bar, so the shell leaves out Learn's section menu.
    */
   ownHeader?: boolean;
+  /**
+   * The page owns the whole window (the course builder): the global top bar is
+   * not drawn, and its account and search actions live in the page's own menu.
+   */
+  chromeless?: boolean;
   children: React.ReactNode;
 }
 
@@ -41,6 +46,7 @@ export interface AppShellProps {
 const CHROME_WITH_SECTION_ROW =
   "[--layout-chrome-height:calc(var(--layout-topbar-height)+var(--layout-subnav-height-mobile))] md:[--layout-chrome-height:calc(var(--layout-topbar-height)+var(--layout-subnav-height))] lg:[--layout-chrome-height:var(--layout-topbar-height)]";
 const CHROME_TOP_BAR_ONLY = "[--layout-chrome-height:var(--layout-topbar-height)]";
+const CHROME_NONE = "[--layout-chrome-height:0px]";
 
 /**
  * The one product shell: a top bar with search and Account, Learn's icon rail
@@ -59,6 +65,7 @@ export function AppShell({
   fullBleed = false,
   edgeToEdge = false,
   ownHeader = false,
+  chromeless = false,
   children,
 }: AppShellProps) {
   const { t } = useTranslation();
@@ -70,7 +77,7 @@ export function AppShell({
   return (
     <div
       className={`flex h-dvh flex-col overflow-hidden bg-canvas bg-page-pattern bg-pattern ${
-        subNav || iconRail ? CHROME_WITH_SECTION_ROW : CHROME_TOP_BAR_ONLY
+        chromeless ? CHROME_NONE : subNav || iconRail ? CHROME_WITH_SECTION_ROW : CHROME_TOP_BAR_ONLY
       }`}
     >
       <a
@@ -79,15 +86,17 @@ export function AppShell({
       >
         {t("Skip to content")}
       </a>
-      <TopNav
-        nav={nav}
-        userName={userName}
-        admin={admin}
-        onSignOut={onSignOut}
-        onSwitchWorkspace={onSwitchWorkspace}
-        language={language}
-        onLanguageChange={onLanguageChange}
-      />
+      {chromeless ? null : (
+        <TopNav
+          nav={nav}
+          userName={userName}
+          admin={admin}
+          onSignOut={onSignOut}
+          onSwitchWorkspace={onSwitchWorkspace}
+          language={language}
+          onLanguageChange={onLanguageChange}
+        />
+      )}
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {iconRail ? (
           <>

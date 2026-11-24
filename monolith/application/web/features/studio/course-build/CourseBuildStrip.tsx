@@ -78,7 +78,7 @@ export function CourseBuildStrip({ courseId, onLessonCommitted }: CourseBuildStr
   const percent = buildProgressPercent(state);
 
   return (
-    <section aria-label={t("Course build")} className="flex shrink-0 flex-col gap-2 border-b border-border bg-card px-4 py-2">
+    <section aria-label={t("Course build")} className="flex shrink-0 flex-col gap-1 border-b border-border bg-card px-3 py-1">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
         <StatusChip tone={BUILD_STATUS_TONE[state.status]}>{t(BUILD_STATUS_LABEL[state.status])}</StatusChip>
         <span className="min-w-0 text-xs text-muted-foreground">

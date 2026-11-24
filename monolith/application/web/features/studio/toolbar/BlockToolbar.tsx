@@ -11,6 +11,7 @@ import {
   Link2,
   List,
   ListOrdered,
+  MoreHorizontal,
   Plus,
   Redo2,
   Strikethrough,
@@ -41,6 +42,11 @@ const INSERT_ORDER: BlockType[] = [
   "quiz.fill_blank",
 ];
 
+/**
+ * The editor toolbar. In the builder it is one row that never wraps: the common
+ * actions stay in view and the rest (undo, redo, strikethrough, inline code) sit in
+ * the More menu. The rich-text inline variant (`formatOnly`) keeps its own layout.
+ */
 export function BlockToolbar({ formatOnly = false }: { formatOnly?: boolean }) {
   const { t } = useTranslation();
   const { draft, selectedLesson, selectedBlock } = useStudio();
@@ -104,6 +110,16 @@ export function BlockToolbar({ formatOnly = false }: { formatOnly?: boolean }) {
     label: t(BLOCK_LABELS[type]),
   }));
 
+  const moreItems: MenuProps["items"] = [
+    { key: "strike", label: t("Strikethrough"), disabled: !target },
+    { key: "code", label: t("Inline code"), disabled: !target },
+  ];
+
+  function runMore(key: string) {
+    if (key === "strike") target?.strike();
+    else if (key === "code") target?.code();
+  }
+
   return (
     <div
       role="toolbar"
@@ -111,7 +127,7 @@ export function BlockToolbar({ formatOnly = false }: { formatOnly?: boolean }) {
       className={
         formatOnly
           ? "flex flex-wrap items-center gap-0.5 rounded-control border border-border bg-surface-subtle p-0.5"
-          : "flex flex-wrap items-center gap-0.5 p-0.5"
+          : "flex flex-nowrap items-center gap-0.5 overflow-x-auto p-0.5"
       }
     >
       {formatOnly ? null : (
@@ -125,7 +141,11 @@ export function BlockToolbar({ formatOnly = false }: { formatOnly?: boolean }) {
               {t("Add block")}
             </Button>
           </Dropdown>
-          <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+          <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden="true" />
+        </>
+      )}
+      {formatOnly ? null : (
+        <>
           <Tooltip title={t("Undo")}>
             <Button
               type="text"
@@ -144,7 +164,7 @@ export function BlockToolbar({ formatOnly = false }: { formatOnly?: boolean }) {
               onClick={draft.redo}
             />
           </Tooltip>
-          <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+          <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden="true" />
         </>
       )}
       <Tooltip title={t("Bold")}>
@@ -177,26 +197,30 @@ export function BlockToolbar({ formatOnly = false }: { formatOnly?: boolean }) {
           onClick={() => target?.underline()}
         />
       </Tooltip>
-      <Tooltip title={t("Strikethrough")}>
-        <Button
-          type="text"
-          aria-label={t("Strikethrough")}
-          disabled={!target}
-          icon={<Strikethrough className="h-4 w-4" aria-hidden="true" />}
-          onMouseDown={event => event.preventDefault()}
-          onClick={() => target?.strike()}
-        />
-      </Tooltip>
-      <Tooltip title={t("Inline code")}>
-        <Button
-          type="text"
-          aria-label={t("Inline code")}
-          disabled={!target}
-          icon={<Code2 className="h-4 w-4" aria-hidden="true" />}
-          onMouseDown={event => event.preventDefault()}
-          onClick={() => target?.code()}
-        />
-      </Tooltip>
+      {formatOnly ? (
+        <>
+          <Tooltip title={t("Strikethrough")}>
+            <Button
+              type="text"
+              aria-label={t("Strikethrough")}
+              disabled={!target}
+              icon={<Strikethrough className="h-4 w-4" aria-hidden="true" />}
+              onMouseDown={event => event.preventDefault()}
+              onClick={() => target?.strike()}
+            />
+          </Tooltip>
+          <Tooltip title={t("Inline code")}>
+            <Button
+              type="text"
+              aria-label={t("Inline code")}
+              disabled={!target}
+              icon={<Code2 className="h-4 w-4" aria-hidden="true" />}
+              onMouseDown={event => event.preventDefault()}
+              onClick={() => target?.code()}
+            />
+          </Tooltip>
+        </>
+      ) : null}
       <Tooltip title={t("Bullet list")}>
         <Button
           type="text"
@@ -232,7 +256,7 @@ export function BlockToolbar({ formatOnly = false }: { formatOnly?: boolean }) {
       </Tooltip>
       {formatOnly ? null : (
         <>
-          <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+          <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden="true" />
           <Tooltip title={t("Insert image")}>
             <Button
               type="text"
@@ -260,6 +284,17 @@ export function BlockToolbar({ formatOnly = false }: { formatOnly?: boolean }) {
               onClick={() => addBlock("code")}
             />
           </Tooltip>
+          <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden="true" />
+          <Dropdown
+            menu={{ items: moreItems, onClick: ({ key }) => runMore(key) }}
+            trigger={["click"]}
+          >
+            <Button
+              type="text"
+              aria-label={t("More formatting")}
+              icon={<MoreHorizontal className="h-4 w-4" aria-hidden="true" />}
+            />
+          </Dropdown>
         </>
       )}
 
