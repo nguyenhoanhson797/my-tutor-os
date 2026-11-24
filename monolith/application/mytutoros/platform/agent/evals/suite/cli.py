@@ -462,6 +462,16 @@ def main(argv: list[str] | None = None) -> int:
             except OSError:
                 pass
 
+    if not args.live and not args.replay:
+        # Live cases this run did not select are still listed, so the report shows them as not run.
+        seen_ids = {r["id"] for r in records}
+        for case in cases:
+            if case.runner == "live" and case.id not in seen_ids:
+                if args.ability and case.ability not in set(args.ability):
+                    continue
+                if args.case and case.id not in set(args.case):
+                    continue
+                records.append(_not_run(case, "live case: not selected for this run (needs --live, --max-cost-usd, --platform-env)", args.engine))
     records.sort(key=lambda r: (r["ability"], r["id"]))
     finished = utc_now()
     results = {
