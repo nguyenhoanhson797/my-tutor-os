@@ -9,6 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from mytutoros.platform.errors import PlatformError
 
+from . import run_limits
+
 TaskType = Literal[
     "tutor",
     "outline",
@@ -47,9 +49,14 @@ PROPOSAL_STATUSES = ("pending", "accepted", "partially_accepted", "discarded", "
 
 class TaskInputs(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # Legacy restricted tasks carry a prompt. Builder and learner tasks carry a message.
-    prompt: str | None = Field(default=None, max_length=4000)
-    message: str | None = Field(default=None, max_length=8000)
+    # The size caps here are the safety rails; the smaller, configurable limit is enforced in
+    # ``tasks.start_task`` against the resolved limits, so a workspace can allow a long paste.
+    prompt: str | None = Field(
+        default=None, max_length=run_limits.SPECS["prompt_max_chars"].ceiling
+    )
+    message: str | None = Field(
+        default=None, max_length=run_limits.SPECS["message_max_chars"].ceiling
+    )
     course_id: UUID | None = None
     enrollment_id: UUID | None = None
     lesson_id: UUID | None = None
@@ -60,19 +67,24 @@ class TaskInputs(BaseModel):
     # after a missed question, "start" to open a lesson.
     turn: Literal["adapt", "start"] | None = None
     action: Literal["improve", "simplify", "expand"] | None = None
-    count: int | None = Field(default=None, ge=1, le=10)
+    count: int | None = Field(default=None, ge=1, le=run_limits.SPECS["max_quiz_blocks"].ceiling)
     types: list[str] = Field(default_factory=list, max_length=10)
 
 
 @dataclass(frozen=True)
 class AgentPolicy:
     enabled: bool = False
-    timeout_seconds: float = 40
-    max_output_tokens: int = 2048
-    max_input_chars: int = 24000
-    max_total_tokens: int = 10000
-    max_cost_usd: float = 0.10
-    daily_tasks: int = 20
+    # Every number here comes from ``run_limits.SPECS`` so a deployment default and a saved limit
+    # cannot disagree. A run builds its own policy from its resolved limits (``Limits.as_policy``).
+    timeout_seconds: float = run_limits.SPECS["task_timeout_seconds"].default
+    max_output_tokens: int = run_limits.SPECS["max_output_tokens"].default
+    max_input_chars: int = run_limits.SPECS["max_input_chars"].default
+    max_total_tokens: int = run_limits.SPECS["max_total_tokens"].default
+    max_cost_usd: float = run_limits.SPECS["max_cost_usd"].default
+    # The allowance a deployment without a saved row uses; the rail lives in ``run_limits``.
+    daily_tasks: int = run_limits.DAILY_TASKS_DEFAULT
+    # How many facts one reply may stage; the rail lives in ``run_limits``.
+    max_remembered: int = run_limits.SPECS["max_remembered"].default
 
     @classmethod
     def from_environment(cls):
@@ -173,16 +185,12 @@ def _valid_proposal(proposal):
     )
 
 
-def _valid_remembered(items):
-    from mytutoros.platform.agent.memory_recorder import (
-        MAX_REMEMBERED,
-        MAX_TEXT,
-        REMEMBER_CATEGORIES,
-    )
+def _valid_remembered(items, max_remembered=run_limits.SPECS["max_remembered"].default):
+    from mytutoros.platform.agent.memory_recorder import MAX_TEXT, REMEMBER_CATEGORIES
 
     return (
         isinstance(items, list)
-        and len(items) <= MAX_REMEMBERED
+        and len(items) <= max_remembered
         and all(
             isinstance(item, dict)
             and set(item) == {"category", "text"}
@@ -194,7 +202,12 @@ def _valid_remembered(items):
     )
 
 
-def validate_output(task_type, output):
+def validate_output(
+    task_type,
+    output,
+    *,
+    max_remembered=run_limits.SPECS["max_remembered"].default,
+):
     from mytutoros.platform.content.registry import validate_block
 
     if not isinstance(output, dict):
@@ -252,7 +265,10 @@ def validate_output(task_type, output):
             and len(text) <= 16000
             and "<" not in text
             and (proposal is None or _valid_proposal(proposal))
-            and ("remembered" not in output or _valid_remembered(output["remembered"]))
+            and (
+                "remembered" not in output
+                or _valid_remembered(output["remembered"], max_remembered)
+            )
         )
         # A write task may return an empty message when it staged a proposal.
         if valid and task_type in WRITE_TASK_TYPES:

@@ -123,11 +123,18 @@ def _tool_specs(tools: list[Any]) -> list[dict[str, Any]]:
     return specs
 
 
-def _render_prompt(user_message: str, messages: list[dict[str, Any]], specs) -> str:
+def _render_prompt(
+    user_message: str,
+    messages: list[dict[str, Any]],
+    specs,
+    *,
+    history_max: int = MAX_HISTORY_MESSAGES,
+    message_max: int = MAX_MESSAGE_CHARS,
+) -> str:
     lines = [user_message]
-    for message in messages[-MAX_HISTORY_MESSAGES:]:
+    for message in messages[-history_max:]:
         role = message.get("role")
-        content = str(message.get("content") or "")[:MAX_MESSAGE_CHARS]
+        content = str(message.get("content") or "")[:message_max]
         if role == "tool":
             lines.append(f"Tool {message.get('name', '')} result:\n{content}")
         elif role == "assistant":
@@ -135,8 +142,7 @@ def _render_prompt(user_message: str, messages: list[dict[str, Any]], specs) -> 
         else:
             lines.append(f"User:\n{content}")
     lines.append(
-        "Available tools (JSON Schema):\n"
-        + json.dumps(specs, ensure_ascii=False, sort_keys=True)
+        "Available tools (JSON Schema):\n" + json.dumps(specs, ensure_ascii=False, sort_keys=True)
     )
     lines.append(
         "Reply with one JSON object only. Use a tool only when it is necessary; "
@@ -155,11 +161,16 @@ class _GraphState(TypedDict, total=False):
     error: str
 
 
-def _build_graph(*, host, system: str, user_message: str, specs, completion, usage, budget):
+def _build_graph(
+    *, host, system: str, user_message: str, specs, completion, usage, budget, limits=None
+):
     """Build the graph lazily so the rest of the app imports without LangGraph."""
 
     from langgraph.graph import END, START, StateGraph
 
+    from . import run_limits
+
+    limits = limits or run_limits.defaults_for("")
     deadline = time.monotonic() + budget.seconds
     max_iterations = max(2, budget.tool_calls + MAX_JSON_RETRIES + 2)
 
@@ -169,7 +180,13 @@ def _build_graph(*, host, system: str, user_message: str, specs, completion, usa
             budget.exhausted = True
             return {"error": "budget_exhausted", "iterations": iterations}
         messages = list(state.get("messages", []))
-        prompt = _render_prompt(user_message, messages, specs)
+        prompt = _render_prompt(
+            user_message,
+            messages,
+            specs,
+            history_max=int(limits.history_max_messages),
+            message_max=int(limits.history_max_message_chars),
+        )
         try:
             answer = await completion(prompt, system)
         except PlatformError as error:
@@ -308,9 +325,7 @@ def _build_graph(*, host, system: str, user_message: str, specs, completion, usa
     graph.add_node("agent", agent_node)
     graph.add_node("tools", tools_node)
     graph.add_edge(START, "agent")
-    graph.add_conditional_edges(
-        "agent", route, {"agent": "agent", "tools": "tools", "end": END}
-    )
+    graph.add_conditional_edges("agent", route, {"agent": "agent", "tools": "tools", "end": END})
     graph.add_edge("tools", "agent")
     return graph.compile()
 
@@ -328,6 +343,7 @@ async def run_langgraph_agent(
     emit=None,
     usage: UsageTracker | None = None,
     model: str | None = None,
+    limits=None,
 ) -> AgentOutcome:
     """Run one ``home_chat`` task through LangGraph.
 
@@ -404,6 +420,7 @@ async def run_langgraph_agent(
             completion=completion,
             usage=usage,
             budget=budget,
+            limits=limits,
         )
         final = await asyncio.wait_for(
             graph.ainvoke(

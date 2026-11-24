@@ -9,14 +9,18 @@ from urllib.parse import urlsplit
 
 from mytutoros.platform.errors import PlatformError
 
+from . import run_limits
+
 CompletionFn = Callable[[str, str], Awaitable[str]]
 ProbeFn = Callable[[], Awaitable[bool]]
 
 # Reasoning models spend part of max_tokens before emitting visible content;
-# a tight budget yields an empty answer rather than a short one.
-COMPLETION_MAX_TOKENS = 8192
-COMPLETION_TIMEOUT_SECONDS = 120.0
+# a tight budget yields an empty answer rather than a short one. The two numbers come from the
+# one table in ``run_limits`` so a saved setting and the built-in default cannot disagree.
+COMPLETION_MAX_TOKENS = run_limits.SPECS["completion_max_tokens"].default
+COMPLETION_TIMEOUT_SECONDS = run_limits.SPECS["completion_timeout_seconds"].default
 PROBE_TIMEOUT_SECONDS = 10.0
+# A safety rail, not a setting: a model catalog body larger than this is refused unread.
 MAX_MODELS_BODY_BYTES = 1_000_000
 REDACTED = "[redacted]"
 

@@ -21,10 +21,12 @@ def _normalized(value):
 
 
 class MemoryRecorder:
-    def __init__(self, message, enabled):
+    def __init__(self, message, enabled, max_remembered=None):
         self._message = _normalized(message or "")
         self.enabled = bool(enabled)
         self.facts = []
+        # The run's resolved cap, else the built-in default; the rail lives in ``run_limits``.
+        self.max_remembered = int(max_remembered or MAX_REMEMBERED)
 
     def stage(self, category, text, quote):
         """Stage one fact, or raise ``ValueError`` with the reason it was not kept."""
@@ -41,8 +43,8 @@ class MemoryRecorder:
         text = text.strip()
         if any(_normalized(fact["text"]) == _normalized(text) for fact in self.facts):
             return
-        if len(self.facts) >= MAX_REMEMBERED:
-            raise ValueError("Only three facts can be remembered in one reply.")
+        if len(self.facts) >= self.max_remembered:
+            raise ValueError(f"Only {self.max_remembered} facts can be remembered in one reply.")
         self.facts.append({"category": category, "text": text, "quote": quote.strip()})
 
     def staged(self):

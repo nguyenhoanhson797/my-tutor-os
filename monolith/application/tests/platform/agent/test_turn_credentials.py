@@ -14,7 +14,7 @@ from uuid import uuid4
 
 import pytest
 
-from mytutoros.platform.agent import keyvault, turn_credentials
+from mytutoros.platform.agent import keyvault, run_limits, turn_credentials
 from mytutoros.platform.agent import loop as agent_loop
 from mytutoros.platform.agent.tools import build_agent_tools
 from mytutoros.platform.context import ActorContext
@@ -304,6 +304,8 @@ def test_the_quiz_tool_uses_the_resolved_byok_key_not_the_environment(monkeypatc
 
     def fake_make_completion(settings, **kwargs):  # noqa: ARG001
         seen["settings"] = settings
+        seen["max_tokens"] = kwargs.get("max_tokens")
+        seen["timeout"] = kwargs.get("timeout")
 
         async def complete(prompt, system):  # noqa: ARG001
             seen["called"] = True
@@ -324,7 +326,14 @@ def test_the_quiz_tool_uses_the_resolved_byok_key_not_the_environment(monkeypatc
 
     handler = tasks.AgentTaskHandler(_Gateway(), None, None, None, None, None)
     monkeypatch.setattr(handler, "_agent_session", lambda: nullcontext(object()))
-    complete = handler._auxiliary_completion(SimpleNamespace(actor=object()), lambda *a: None)
+    complete = handler._auxiliary_completion(
+        SimpleNamespace(actor=object()),
+        lambda *a: None,
+        run_limits.defaults_for("home_chat"),
+    )
+    # The run's resolved cap is what the auxiliary client was built with.
+    assert seen["max_tokens"] == run_limits.defaults_for("home_chat").completion_max_tokens
+    assert seen["timeout"] == run_limits.defaults_for("home_chat").completion_timeout_seconds
     assert complete is not None
     assert seen["settings"].api_key == SECRET
     assert seen["settings"].base_url == ENDPOINT
@@ -341,7 +350,9 @@ def test_a_non_resolving_gateway_keeps_its_own_completion():
     sentinel = object()
     gateway = SimpleNamespace(resolved_turns_enabled=False, completion=sentinel)
     handler = tasks.AgentTaskHandler(gateway, None, None, None, None, None)
-    assert handler._auxiliary_completion(None, None) is sentinel
+    assert (
+        handler._auxiliary_completion(None, None, run_limits.defaults_for("home_chat")) is sentinel
+    )
 
 
 def test_a_byok_start_skips_the_platform_probe(monkeypatch):
@@ -416,7 +427,7 @@ def _run(monkeypatch, resolution):
         monkeypatch.setattr(
             agent_loop,
             "_production_llm",
-            lambda resolved=None: (client, "gpt-4o-mini", "openai", {}),
+            lambda resolved=None, *, limits=None: (client, "gpt-4o-mini", "openai", {}),
         )
     task = _task(actor)
     outcome = asyncio.run(

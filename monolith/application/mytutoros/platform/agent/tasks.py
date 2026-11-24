@@ -31,7 +31,7 @@ from .models import AgentTask
 from .narration import DeltaGuard
 from .policy import TOOL_TASK_TYPES, WRITE_TASK_TYPES, TaskInputs, validate_output
 from .tracing import build_tracer
-from .turn_credentials import resolve_turn
+from .turn_credentials import BYOK_SOURCES, key_source, resolve_turn
 
 logger = logging.getLogger(__name__)
 
@@ -288,16 +288,19 @@ def _spend(rows, policy):
 NOT_COUNTED_FAILURES = ("provider_unavailable", "provider_rejected_request")
 
 
-def _enforce_daily_task_count(session, actor, policy):
-    """Refuse a start when the user's counted tasks in the last 24 hours reach the task cap.
+def _enforce_daily_task_count(session, actor, limit):
+    """Refuse a start when the user's counted tasks in the last 24 hours reach ``limit``.
 
     Counted: every task on the platform key except the ones that failed with a provider error
     before answering. BYOK tasks are not counted; a run on the user's own key never reaches here,
     but a key the user used earlier in the window must not eat today's platform slots.
+
+    ``limit`` is the resolved allowance (``run_limits.daily_task_limit``), not a fixed number.
+    The refusal names the limit and when the oldest counted task leaves the window.
     """
     billing = AgentTask.usage["billing"].astext
-    count = session.scalar(
-        select(func.count())
+    count, oldest = session.execute(
+        select(func.count(), func.min(AgentTask.created_at))
         .select_from(AgentTask)
         .outerjoin(Job, Job.id == AgentTask.job_id)
         .where(
@@ -311,9 +314,25 @@ def _enforce_daily_task_count(session, actor, policy):
                 func.coalesce(Job.error_code, "").not_in(NOT_COUNTED_FAILURES),
             ),
         )
+    ).one()
+    if count < limit:
+        return
+    reset = (
+        int(
+            max(
+                (oldest + timedelta(seconds=DAY_SECONDS) - utcnow()).total_seconds(),
+                1,
+            )
+        )
+        if oldest is not None
+        else DAY_SECONDS
     )
-    if count >= policy.daily_tasks:
-        raise PlatformError("rate_limited", "Daily assistance limit reached")
+    raise PlatformError(
+        "rate_limited",
+        f"You have reached today's tutor limit ({limit} messages); it resets in "
+        f"{max(1, -(-reset // 3600))} h.",
+        details={"scope": "daily_tasks", "limit": limit, "retry_after_seconds": reset},
+    )
 
 
 def _enforce_daily_caps(session, actor, policy):
@@ -451,7 +470,31 @@ def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
                 f"agent-conversation:{actor.tenant_id}:{actor.user_id}:{idempotency_key}",
             )
         )
-    AgentContextAdapter().build(session, actor, task_type, inputs)
+    byok = _pays_with_own_key(session, actor, gateway)
+    # One resolution for the start path: the input caps the caller is held to, the context budget
+    # the adapter fits into, and the daily allowance checked below. The worker resolves again for
+    # the run itself, because a setting can change while the task waits in the queue.
+    from . import run_limits
+
+    policy_rows = run_limits.load_rows(session, tenant_id=actor.tenant_id, user_id=actor.user_id)
+    limits = run_limits.resolve(
+        session,
+        tenant_id=actor.tenant_id,
+        user_id=actor.user_id,
+        task_type=task_type,
+        byok=byok,
+        rows=policy_rows,
+    )
+    # The pydantic model carries the rail; this is the resolved, smaller limit.
+    for name, field in (("prompt", "prompt_max_chars"), ("message", "message_max_chars")):
+        value = inputs.get(name)
+        if value is not None and len(str(value)) > int(getattr(limits, field)):
+            raise PlatformError(
+                "validation_error",
+                f"{name.capitalize()} is longer than this workspace allows",
+                details={"fields": {name: "too_long"}, "limit": int(getattr(limits, field))},
+            )
+    AgentContextAdapter().build(session, actor, task_type, inputs, limits=limits)
     # Which layer pays decides whether the platform probe is needed; a BYOK member must be able
     # to start while the platform key is absent or unhealthy. Test gateways keep the old gate.
     startable = getattr(gateway, "require_startable", None)
@@ -463,8 +506,7 @@ def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
     # before any row. Uncapped deployments may still run on the documented fallback estimate.
     # A BYOK run is exempt from the USD ceilings, so it has no use for the platform price: a
     # BYOK-only workspace with no PLATFORM_LLM_PRICE_* must still be able to start. Decided once,
-    # here, from stored settings: nothing the client sends can claim to be BYOK.
-    byok = _pays_with_own_key(session, actor, gateway)
+    # above, from stored settings: nothing the client sends can claim to be BYOK.
     if not byok:
         from mytutoros.platform.agent.gateway import require_price_when_capped
 
@@ -499,8 +541,12 @@ def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
     # A run on the caller's own key is paid by them, so no platform quota stops it. The per-run
     # budget, the request rate limiter and tenant isolation are not quotas and still apply.
     if not byok:
-        _enforce_daily_task_count(session, actor, gateway.policy)
-        _enforce_daily_caps(session, actor, gateway.policy)
+        # The allowance is a saved setting now; the counting rules live in the helper.
+        daily_limit, _ = run_limits.daily_task_limit(
+            policy_rows, platform_default=gateway.policy.daily_tasks
+        )
+        _enforce_daily_task_count(session, actor, daily_limit)
+        _enforce_daily_caps(session, actor, limits.as_policy())
         # The global ceilings are checked under their own lock, taken after the per-user lock so
         # concurrent starts share one lock order. It is global, not per user, because the daily
         # and monthly spend it protects is summed over every tenant.
@@ -508,7 +554,7 @@ def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
             text("SELECT pg_advisory_xact_lock(hashtextextended(:scope, 0))"),
             {"scope": "agent:global-spend"},
         )
-        _enforce_global_caps(session, gateway.policy)
+        _enforce_global_caps(session, limits.as_policy())
 
     conversation_id = inputs.get("conversation_id")
     if conversation_id:
@@ -724,7 +770,7 @@ class AgentTaskHandler(PhasedJobHandler):
 
         return call
 
-    def _auxiliary_completion(self, lease, emit):
+    def _auxiliary_completion(self, lease, emit, limits):
         """The completion for model calls outside the tool loop (quiz, LangGraph), for this run.
 
         A deployment gateway builds its completion from ``PLATFORM_LLM_*`` once; handing that to a
@@ -750,7 +796,11 @@ class AgentTaskHandler(PhasedJobHandler):
             emit("error", payload)
             raise
         try:
-            return make_completion(provider_settings_for(resolved))
+            return make_completion(
+                provider_settings_for(resolved),
+                max_tokens=int(limits.completion_max_tokens),
+                timeout=float(limits.completion_timeout_seconds),
+            )
         except Exception:
             # The class of failure is not interesting and its text may echo a URL; the tools that
             # need a completion report that the model could not be reached.
@@ -781,8 +831,31 @@ class AgentTaskHandler(PhasedJobHandler):
         except Exception:
             return None
 
+    def _run_limits(self, loaded, lease):
+        """This run's limits: the saved layers when they apply, otherwise the defaults.
+
+        A member's own numbers apply only while their own key pays for the run; a platform-key
+        run keeps the workspace limits (``run_limits.resolve``). The read is one short query; a
+        database that cannot answer leaves the defaults, which are the tighter numbers, in place.
+        """
+        from . import run_limits
+
+        try:
+            with self._agent_session() as current:
+                byok = key_source(current, lease.actor) in BYOK_SOURCES
+                return run_limits.resolve(
+                    current,
+                    tenant_id=loaded.tenant_id,
+                    user_id=loaded.user_id,
+                    task_type=loaded.task_type,
+                    byok=byok,
+                )
+        except Exception:
+            logger.warning("Run limits could not be read; the defaults apply for this task")
+            return run_limits.defaults_for(loaded.task_type)
+
     def _run_tool_task(self, loaded, lease):
-        from mytutoros.platform.agent.loop import budget_for, run_platform_agent
+        from mytutoros.platform.agent.loop import run_platform_agent
         from mytutoros.platform.agent.proposals import ProposalRecorder
         from mytutoros.platform.agent.tools import build_agent_tools
         from mytutoros.runtime.agentic.usage import UsageTracker
@@ -813,6 +886,7 @@ class AgentTaskHandler(PhasedJobHandler):
             self._pulse(loaded, lease)
 
         usage = UsageTracker()
+        limits = self._run_limits(loaded, lease)
         recorder = None
         if loaded.task_type in WRITE_TASK_TYPES:
             course = loaded.context.get("course") or {}
@@ -849,7 +923,11 @@ class AgentTaskHandler(PhasedJobHandler):
             # write phase reads the switch again before it stores anything. A turn the
             # server started has no learner words to quote, so nothing can be staged.
             message = None if loaded.inputs.get("turn") else loaded.inputs.get("message")
-            memory_recorder = MemoryRecorder(message, enabled=loaded.context.get("personalization"))
+            memory_recorder = MemoryRecorder(
+                message,
+                enabled=loaded.context.get("personalization"),
+                max_remembered=int(limits.max_remembered),
+            )
         task = {
             "task_type": loaded.task_type,
             "user_id": loaded.user_id,
@@ -859,7 +937,7 @@ class AgentTaskHandler(PhasedJobHandler):
             "inputs": loaded.inputs,
             "prompt": loaded.prompt,
         }
-        complete = self._auxiliary_completion(lease, emit)
+        complete = self._auxiliary_completion(lease, emit, limits)
         tools = build_agent_tools(
             loaded.task_type,
             context=context,
@@ -871,8 +949,9 @@ class AgentTaskHandler(PhasedJobHandler):
             memory_recorder=memory_recorder,
             course_search=self._course_search(task),
             learner_access=self._learner_access(task),
+            max_quiz_blocks=int(limits.max_quiz_blocks),
         )
-        budget = budget_for(loaded.task_type)
+        budget = limits.as_budget()
         from .langgraph_runner import run_langgraph_agent, uses_langgraph
 
         # LangGraph's model calls go through the same completion, so it runs only when this run
@@ -891,6 +970,7 @@ class AgentTaskHandler(PhasedJobHandler):
                     emit=emit,
                     usage=usage,
                     model=getattr(self.gateway, "model", None),
+                    limits=limits,
                 )
             )
         else:
@@ -922,6 +1002,7 @@ class AgentTaskHandler(PhasedJobHandler):
                             emit=emit,
                             usage=usage,
                             tracer_run=traced,
+                            limits=limits,
                         )
                     )
             finally:
@@ -966,7 +1047,9 @@ class AgentTaskHandler(PhasedJobHandler):
                 },
             )
         try:
-            output = validate_output(loaded.task_type, output)
+            output = validate_output(
+                loaded.task_type, output, max_remembered=int(limits.max_remembered)
+            )
         except PlatformError:
             # A model answer that fails the output contract is deterministic; the
             # tokens that produced it were still spent.
@@ -1002,6 +1085,8 @@ class AgentTaskHandler(PhasedJobHandler):
         if loaded.task_type in TOOL_TASK_TYPES:
             return self._run_tool_task(loaded, lease)
 
+        limits = self._run_limits(loaded, lease)
+
         def pulse():
             self._pulse(loaded, lease)
 
@@ -1027,6 +1112,11 @@ class AgentTaskHandler(PhasedJobHandler):
                 emit("error", payload)
                 raise
         kwargs = {"resolved": resolved} if supports_resolved else {}
+        # The legacy host reads a policy for its input cap, deadline and usage check; give it this
+        # run's resolved numbers instead of the deployment-wide defaults.
+        policy = limits.as_policy()
+        if supports_resolved:
+            kwargs["policy"] = policy
         output, usage, provenance = self.gateway.run(
             lease.actor,
             loaded.task_type,
@@ -1038,10 +1128,10 @@ class AgentTaskHandler(PhasedJobHandler):
             guard=loaded.scope,
             **kwargs,
         )
-        output = validate_output(loaded.task_type, output)
-        self.gateway.policy.check_usage(
-            usage, own_key=bool(resolved is not None and resolved.billing)
+        output = validate_output(
+            loaded.task_type, output, max_remembered=int(limits.max_remembered)
         )
+        policy.check_usage(usage, own_key=bool(resolved is not None and resolved.billing))
         return output, usage, provenance
 
     def _store_event(self, task_id, event_type, payload, scope=None):

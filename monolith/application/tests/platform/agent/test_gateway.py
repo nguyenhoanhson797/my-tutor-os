@@ -81,7 +81,7 @@ def test_budget_rejects_before_provider_and_invalid_usage(tmp_path):
     assert error.value.code == "rate_limited"
     for usage in (
         {},
-        {"total_tokens": 10001, "total_cost_usd": 0},
+        {"total_tokens": AgentPolicy().max_total_tokens + 1, "total_cost_usd": 0},
         {"total_tokens": 1, "total_cost_usd": float("nan")},
     ):
         with pytest.raises(PlatformError):

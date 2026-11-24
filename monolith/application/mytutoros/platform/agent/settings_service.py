@@ -22,7 +22,7 @@ from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.models import utcnow
 from mytutoros.platform.identity.service import OPERATOR_PERMISSIONS
 
-from . import keyvault, model_settings, provider_catalog
+from . import keyvault, model_settings, provider_catalog, run_limits
 from .models import AgentModelPrice, AgentModelSettings, AgentPolicySettings, AgentSettingsAudit
 from .network_guard import require_safe_endpoint, validate_base_url
 
@@ -30,27 +30,36 @@ GLOBAL = "global"
 TENANT = "tenant"
 USER = "user"
 WORKSPACE = "workspace"
+#: The sub-section of ``limits`` that carries run limits instead of daily caps.
+RUN = "run"
+#: The sub-section that carries the daily task allowance.
+DAILY = "daily_tasks"
 #: Sentinel for "the caller did not send this field", so null (clear) and absent differ.
 _UNSET = object()
 ADMIN_ROLES = frozenset({"owner", "admin"})
 MAX_KEY_CHARS = 4000
 AUDIT_RETENTION_DAYS = 365
-CHANGED_FIELDS = frozenset(
-    {
-        "provider",
-        "model",
-        "base_url",
-        "api_key",
-        "limits.tenant.daily_usd",
-        "limits.tenant.monthly_usd",
-        "limits.tenant.daily_tokens",
-        "limits.global.daily_usd",
-        "limits.global.monthly_usd",
-        "allow_platform_key",
-    }
-)
-TENANT_LIMIT_FIELDS = frozenset(
-    {"limits.tenant.daily_usd", "limits.tenant.monthly_usd", "limits.tenant.daily_tokens"}
+CAP_FIELDS = ("daily_usd", "monthly_usd", "daily_tokens")
+TENANT_LIMIT_FIELDS = frozenset(f"limits.tenant.{name}" for name in CAP_FIELDS)
+RUN_LIMIT_CHANGED = frozenset(
+    f"limits.run.{scope}.{field}" for scope in (TENANT, USER) for field in run_limits.SPECS
+) | frozenset(f"limits.daily_tasks.{scope}" for scope in (TENANT, USER))
+CHANGED_FIELDS = (
+    frozenset(
+        {
+            "provider",
+            "model",
+            "base_url",
+            "api_key",
+            "limits.tenant.daily_usd",
+            "limits.tenant.monthly_usd",
+            "limits.tenant.daily_tokens",
+            "limits.global.daily_usd",
+            "limits.global.monthly_usd",
+            "allow_platform_key",
+        }
+    )
+    | RUN_LIMIT_CHANGED
 )
 
 
@@ -182,7 +191,7 @@ def price_row(session, provider, model):
     )
 
 
-def limits_view(session, *, tenant_id, user_id, settings=None, environ=None) -> dict:
+def limits_view(session, *, tenant_id, user_id, settings=None, environ=None, byok=False) -> dict:
     settings = settings or PlatformSettings()
     policy = load_policy(session, tenant_id=tenant_id, user_id=user_id)
     global_daily_default, global_monthly_default = global_defaults(environ)
@@ -234,6 +243,9 @@ def limits_view(session, *, tenant_id, user_id, settings=None, environ=None) -> 
             else int(settings.agent_daily_tokens),
             "source": USER if user_set else "default",
         },
+        # Run limits are a separate section: they are per run, not per day, and the daily caps
+        # above stay exactly as they were for clients that already read them.
+        "run": run_limits.view(rows=policy, byok=byok),
     }
 
 
@@ -271,6 +283,7 @@ def settings_view(session, actor, *, settings=None, environ=None) -> dict:
             user_id=actor.user_id,
             settings=settings,
             environ=environ,
+            byok=resolved.key_source in (model_settings.USER, model_settings.WORKSPACE),
         ),
         "allow_platform_key": allow_platform_key(session),
         "agent_enabled": bool(settings.agent_enabled),
@@ -397,29 +410,60 @@ def save_settings(
     settings=None,
     environ=None,
 ) -> dict:
-    """Save the provider/model/base URL and the tenant caps, partially.
+    """Save the provider/model/base URL, the tenant caps and the run limits, partially.
 
-    ``body`` is a mapping: ``provider``, ``model``, optional ``base_url`` and optional ``limits``
-    with a ``tenant`` layer only. An absent field is left unchanged, so a caps-only save does not
-    need to repeat the provider and model. ``base_url: null`` clears the override; an echoed
-    value that already matches what the view shows is ignored rather than revalidated. Global
-    ceilings and ``allow_platform_key`` are platform-wide and have their own route
-    (``save_global_limits``), because this route is tenant-scoped.
+    ``body`` is a mapping: ``provider``, ``model``, optional ``base_url`` and optional ``limits``.
+    ``limits.tenant`` carries the workspace daily caps and run limits; ``limits.run.user``
+    carries the caller's own run limits. An absent field is left unchanged, so a caps-only save
+    does not need to repeat the provider and model. ``base_url: null`` clears the override; an
+    echoed value that already matches what the view shows is ignored rather than revalidated.
+
+    A workspace cap or run limit, and any endpoint change, needs a workspace admin. A member may
+    still set their own run limits, which apply only while their own key pays for the run
+    (``run_limits.resolve``). Global ceilings and ``allow_platform_key`` have their own route.
 
     The endpoint row is the caller's own row when it exists, else the workspace row: the read
     path resolves user-first, so writing the other row would store values that never win
     (``_target_row``). Key columns are never written here.
     """
     actor = _actor(actor)
-    require_settings_admin(actor)
     limits = body.get("limits") or {}
     if not isinstance(limits, dict):
         raise PlatformError("validation_error", details={"fields": {"limits": "invalid"}})
-    if set(limits) - {TENANT}:
+    if GLOBAL in limits:
         raise PlatformError(
             "validation_error",
             "Global ceilings have their own route",
             details={"fields": {"limits.global": "separate_route"}},
+        )
+    unknown_scopes = set(limits) - {TENANT, RUN, DAILY}
+    if unknown_scopes:
+        raise PlatformError(
+            "validation_error",
+            "Unknown limit section",
+            details={"fields": {f"limits.{name}": "invalid" for name in sorted(unknown_scopes)}},
+        )
+    run = limits.get(RUN) or {}
+    if not isinstance(run, dict):
+        raise PlatformError("validation_error", details={"fields": {"limits.run": "invalid"}})
+    unknown_run = set(run) - {TENANT, USER}
+    if unknown_run:
+        raise PlatformError(
+            "validation_error",
+            "Run limits are set for the workspace or the caller",
+            details={"fields": {f"limits.run.{name}": "invalid" for name in sorted(unknown_run)}},
+        )
+    daily = limits.get(DAILY) or {}
+    if not isinstance(daily, dict):
+        raise PlatformError("validation_error", details={"fields": {f"limits.{DAILY}": "invalid"}})
+    unknown_daily = set(daily) - {TENANT, USER}
+    if unknown_daily:
+        raise PlatformError(
+            "validation_error",
+            "The daily task cap is set for the workspace or the caller",
+            details={
+                "fields": {f"limits.{DAILY}.{name}": "invalid" for name in sorted(unknown_daily)}
+            },
         )
     if "allow_platform_key" in body:
         raise PlatformError(
@@ -427,11 +471,16 @@ def save_settings(
             "The platform-key flag has its own route",
             details={"fields": {"allow_platform_key": "separate_route"}},
         )
+    # A workspace cap or run limit is an admin action, and so is the endpoint pair. A member's
+    # own run limits are not: they only ever apply to a run their own key pays for.
+    if TENANT in limits or TENANT in run or TENANT in daily or (set(body) - {"limits"}):
+        require_settings_admin(actor)
 
     changed = []
     user_row, workspace_row = load_rows(session, tenant_id=actor.tenant_id, user_id=actor.user_id)
+    endpoint_change = bool(set(body) & {"provider", "model", "base_url"})
     target_row = _target_row(user_row, workspace_row)
-    if target_row is None:
+    if target_row is None and endpoint_change:
         target_row = AgentModelSettings(
             tenant_id=actor.tenant_id,
             user_id=None,
@@ -452,44 +501,52 @@ def save_settings(
     if base_url is not _UNSET:
         updates["base_url"] = base_url
 
-    provider = updates.get("provider", target_row.provider)
-    if (
-        target_row.key_ciphertext
-        and target_row.provider
-        and provider
-        and target_row.provider != provider
-    ):
-        scope_id = actor.user_id if target_row.scope == USER else actor.tenant_id
-        _reseal_row_key(
-            target_row,
-            tenant_id=actor.tenant_id,
-            scope_id=scope_id,
-            provider=provider,
-            environ=environ,
-        )
-    for name, value in updates.items():
-        if getattr(target_row, name) != value:
-            setattr(target_row, name, value)
-            changed.append(name)
-    target_row.updated_by = actor.user_id
-    target_row.updated_at = utcnow()
+    if target_row is not None:
+        provider = updates.get("provider", target_row.provider)
+        if (
+            target_row.key_ciphertext
+            and target_row.provider
+            and provider
+            and target_row.provider != provider
+        ):
+            scope_id = actor.user_id if target_row.scope == USER else actor.tenant_id
+            _reseal_row_key(
+                target_row,
+                tenant_id=actor.tenant_id,
+                scope_id=scope_id,
+                provider=provider,
+                environ=environ,
+            )
+        for name, value in updates.items():
+            if getattr(target_row, name) != value:
+                setattr(target_row, name, value)
+                changed.append(name)
+        target_row.updated_by = actor.user_id
+        target_row.updated_at = utcnow()
 
     limits_changed = _save_limits(
         session,
         actor,
-        limits,
+        limits.get(TENANT) or {},
         changed=changed,
         environ=environ,
     )
+    run_changed = _save_run_limits(session, actor, run, daily, changed=changed)
     if changed:
-        only_limits = limits_changed and not (set(changed) - TENANT_LIMIT_FIELDS)
+        only_limits = (limits_changed or run_changed) and not (
+            set(changed) - (TENANT_LIMIT_FIELDS | RUN_LIMIT_CHANGED)
+        )
+        if target_row is not None:
+            scope = target_row.scope
+        else:
+            scope = USER if (USER in run or USER in daily) else TENANT
         _audit(
             session,
             actor,
             action="limits_saved" if only_limits else "settings_saved",
-            scope=target_row.scope,
-            provider=target_row.provider,
-            model=target_row.model,
+            scope=scope,
+            provider=target_row.provider if target_row is not None else None,
+            model=target_row.model if target_row is not None else None,
             changed=changed,
         )
     session.flush()
@@ -567,53 +624,122 @@ def _policy_row(session, *, scope, tenant_id, user_id):
     return row
 
 
-def _save_limits(session, actor, limits, *, changed, environ=None):
-    """Write the tenant layer only; each changed cap is recorded by its own field name."""
+def _save_limits(session, actor, payload, *, changed, environ=None):
+    """Write the tenant caps; each changed cap is recorded by its own field name."""
+    if not payload:
+        return False
+    if not isinstance(payload, dict):
+        raise PlatformError(
+            "validation_error",
+            details={"fields": {f"limits.{TENANT}": "invalid"}},
+        )
+    unknown = set(payload) - set(CAP_FIELDS)
+    if unknown:
+        raise PlatformError(
+            "validation_error",
+            details={
+                "fields": {f"limits.{TENANT}.{name}": "unknown_field" for name in sorted(unknown)}
+            },
+        )
+    row = _policy_row(
+        session,
+        scope=TENANT,
+        tenant_id=actor.tenant_id,
+        user_id=None,
+    )
+    fields = []
+    for name in CAP_FIELDS:
+        if name not in payload:
+            continue
+        value = payload[name]
+        if value is not None:
+            value = float(value) if name != "daily_tokens" else int(value)
+            if value <= 0:
+                # null means inherit; zero is a distinct value that caps everything at zero
+                # and reads as a mistake, and the global route refuses it for the same reason.
+                raise PlatformError(
+                    "validation_error",
+                    details={"fields": {f"limits.{TENANT}.{name}": "must_be_positive"}},
+                )
+        if getattr(row, name) != value:
+            setattr(row, name, value)
+            fields.append(name)
+    if fields:
+        row.updated_by = actor.user_id
+        row.updated_at = utcnow()
+        changed.extend(f"limits.{TENANT}.{name}" for name in fields)
+        return True
+    return False
+
+
+def _save_run_limits(session, actor, run, daily, *, changed):
+    """Merge run limits and the daily cap into the workspace row and/or the caller's own row.
+
+    The caller already checked that a workspace edit is an admin action. A member's own row is
+    theirs to set; ``run_limits.resolve`` decides whether a billable number applies to a run.
+    The column holds only names this row overrides, so merging keeps the rest intact.
+    """
     changed_any = False
-    for scope, payload in limits.items():
-        if scope != TENANT:
+    for scope in (TENANT, USER):
+        values = run.get(scope) if isinstance(run, dict) else None
+        if values is not None and not isinstance(values, dict):
             raise PlatformError(
                 "validation_error",
-                details={"fields": {f"limits.{scope}": "separate_route"}},
+                details={"fields": {f"limits.run.{scope}": "invalid"}},
             )
-        if not isinstance(payload, dict):
-            raise PlatformError(
-                "validation_error",
-                details={"fields": {f"limits.{scope}": "invalid"}},
-            )
-        unknown = set(payload) - {"daily_usd", "monthly_usd", "daily_tokens"}
-        if unknown:
-            raise PlatformError(
-                "validation_error",
-                details={"fields": {f"limits.{scope}": "unknown_field"}},
-            )
+        updates = {}
+        for name, raw in (values or {}).items():
+            if name not in run_limits.SPECS:
+                raise PlatformError(
+                    "validation_error",
+                    details={"fields": {f"limits.run.{scope}.{name}": "unknown_field"}},
+                )
+            try:
+                updates[name] = run_limits.parse(name, raw)
+            except ValueError as error:
+                raise PlatformError(
+                    "validation_error",
+                    "Agent limits must stay inside the safety rails",
+                    details={"fields": {f"limits.run.{scope}.{name}": str(error)}},
+                ) from None
+        if isinstance(daily, dict) and scope in daily:
+            try:
+                updates[run_limits.DAILY_TASKS] = run_limits.parse(
+                    run_limits.DAILY_TASKS, daily[scope]
+                )
+            except ValueError as error:
+                raise PlatformError(
+                    "validation_error",
+                    "The daily task cap must stay inside its rail",
+                    details={"fields": {f"limits.{DAILY}.{scope}": str(error)}},
+                ) from None
+        if not updates:
+            continue
         row = _policy_row(
             session,
             scope=scope,
             tenant_id=actor.tenant_id,
             user_id=actor.user_id if scope == USER else None,
         )
+        merged = dict(row.limits or {})
         fields = []
-        for name in ("daily_usd", "monthly_usd", "daily_tokens"):
-            if name not in payload:
-                continue
-            value = payload[name]
-            if value is not None:
-                value = float(value) if name != "daily_tokens" else int(value)
-                if value <= 0:
-                    # null means inherit; zero is a distinct value that caps everything at zero
-                    # and reads as a mistake, and the global route refuses it for the same reason.
-                    raise PlatformError(
-                        "validation_error",
-                        details={"fields": {f"limits.{scope}.{name}": "must_be_positive"}},
-                    )
-            if getattr(row, name) != value:
-                setattr(row, name, value)
+        for name, value in updates.items():
+            if value is None:
+                if name in merged:
+                    merged.pop(name)
+                    fields.append(name)
+            elif merged.get(name) != value:
+                merged[name] = value
                 fields.append(name)
         if fields:
+            row.limits = merged
             row.updated_by = actor.user_id
             row.updated_at = utcnow()
-            changed.extend(f"limits.{scope}.{name}" for name in fields)
+            for name in fields:
+                if name == run_limits.DAILY_TASKS:
+                    changed.append(f"limits.{DAILY}.{scope}")
+                else:
+                    changed.append(f"limits.run.{scope}.{name}")
             changed_any = True
     return changed_any
 
