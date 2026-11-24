@@ -1,7 +1,7 @@
 # Lesson player focus layout — report
 
-- **PR:** https://github.com/nguyenhoanhson797/my-tutor-os/pull/121 (base `nguyenhoanhson797/gar`, stacked on #117 until it merges)
-- **Code head:** `dba8d95199ac5fd1a97dc581c4f39f20d6fe6b87` (the evidence report is a docs-only commit on top)
+- **PR:** https://github.com/nguyenhoanhson797/my-tutor-os/pull/121 (base `nguyenhoanhson797/gar` at `b3cef47`, stacked on #117 until it merges)
+- **Code head:** `625f63e` on the rebased base; the evidence report is docs-only on top
 - **Branch:** `nguyenhoanhson797/lesson-focus`
 - **Screenshots:** [`README.md`](./README.md), 11 images in this folder
 - **Not merged.** Owner approves the screenshots before the CTO merges.
@@ -33,7 +33,7 @@ No studio files, `PreviewTab`, builder data path, backend, `/settings/agent`, Do
 | `npm run i18n:parity` | ✅ |
 | `npm run boundaries:check` | ✅ 0 new feature edges (45 known) |
 | `npm run architecture:check` | ✅ 567 modules, no violations |
-| `npm run size:check` | ✅ |
+| `npm run size:check` | ⚠️ fails on the rebased base, not on this branch: `features/studio/draft/useCourseDraft.ts` is 715 lines with no baseline entry. Reproduced on a clean `b3cef47` worktree; the file is #117's builder data path and was not touched here, so #117 needs to split or baseline it. |
 | `npm run tokens:check` | ✅ |
 | `npm run i18n:audit` | ⚠️ exit 1 from the same 3 missing keys as the base branch (`Course build`, `Hide details`, `Show details`); no new key is missing |
 
@@ -50,6 +50,6 @@ See [`README.md`](./README.md) for the per-image line. Summary:
 
 ## Notes for the rebase
 
-- The preview-outline worker keeps `features/studio/outline/PreviewOutline.tsx` uncommitted. `shared/ui/LessonOutline` is a lift of that component with the same props plus `hrefForLesson`; on rebase, point the preview tab at the shared component and delete the studio copy (or leave it; the player does not import it).
+- PR #119 (`nguyenhoanhson797/preview-outline`, head `f1c28a7`, rebased on `b3cef47`) has `features/studio/outline/PreviewOutline.tsx` with exactly `{ modules, selectedLessonId, onSelectLesson, showHeading }`. `shared/ui/LessonOutline` is a lift of that component with the same props plus optional `hrefForLesson`/`className`; the preview tab can switch to it and delete the studio copy. The player does not import the studio file, so the boundary stays clean until then.
 - If #117 merges first, retarget this PR to `main` and rebase; the only shared file touched from #117's set is `shared/ui/shortcuts.ts` (new `lessonFocus` key, additive).
 - Issue 49 is split: #117 did the builder (first half), this is the learner player (second half).
