@@ -298,7 +298,23 @@ def _agent_event(turn_event):
     return None
 
 
+def provider_settings_for(resolved):
+    """The legacy turn's ``ProviderSettings`` for a resolved run credential.
+
+    That path speaks the OpenAI-compatible wire protocol, so a stored non-OpenAI provider still
+    reaches it through its OpenAI-compatible endpoint. A base URL from a row was already checked
+    before the client was built; the catalog default is used only when the row set none.
+    """
+    from .provider_catalog import default_base_url
+
+    base_url = resolved.base_url or default_base_url(resolved.provider) or ""
+    return ProviderSettings(base_url=base_url, model=resolved.model, api_key=resolved.api_key)
+
+
 class SDKGateway:
+    #: This gateway accepts a resolved per-run credential on ``run``; a test double need not.
+    supports_resolved_turn = True
+
     def __init__(
         self,
         policy=None,
@@ -326,6 +342,10 @@ class SDKGateway:
         # Injectable model client for the tool loop. Production leaves it None and
         # the loop builds the pinned provider; tests supply a scripted client.
         self.tool_client = tool_client
+        #: Whether each run resolves its own layer. A gateway built without a provider must;
+        #: a test double with an injected completion keeps its own client. ``from_environment``
+        #: turns it on for the deployment gateway even when an environment provider exists.
+        self.resolved_turns_enabled = complete is None
         self.model_selection = model_selection
         # Supplied by the application composition root; platform code never imports the facade.
         self.turn_host_factory = turn_host_factory
@@ -354,12 +374,15 @@ class SDKGateway:
         return self._complete
 
     def require_tool_runtime(self):
-        """Readiness for the tool loop: enabled, and a client or a completion callable.
+        """Readiness for the tool loop: enabled, and a way to obtain this run's model.
 
-        The worker does not probe: the task was admitted by a fresh probe at start.
+        The worker does not probe: the task was admitted by a fresh probe at start. A run
+        resolves its own credential, so a missing process-wide key is not a blocker here; the
+        turn refuses later with a reason if no layer is allowed. Keeping the old gate would
+        strand a workspace that configured BYOK while the platform key is absent.
         """
         self.policy.require_available()
-        if self._complete is None and self.tool_client is None:
+        if self._complete is None and self.tool_client is None and not self.supports_resolved_turn:
             raise PlatformError(
                 "provider_unavailable",
                 "An explicitly approved provider adapter is required",
@@ -382,7 +405,7 @@ class SDKGateway:
         try:
             settings = ProviderSettings.from_environment()
         except PlatformError as exc:
-            return cls(
+            gateway = cls(
                 policy,
                 storage,
                 model_selection=model_selection,
@@ -390,7 +413,9 @@ class SDKGateway:
                 provider_reason=exc.details.get("reason", "not_configured"),
                 **options,
             )
-        return cls(
+            gateway.resolved_turns_enabled = True
+            return gateway
+        gateway = cls(
             policy,
             storage,
             make_completion(settings, transport=transport),
@@ -401,12 +426,16 @@ class SDKGateway:
             secrets=lambda: (settings.api_key, *system_prompts()),
             **options,
         )
+        # The deployment gateway resolves each run's own layer even when the environment also
+        # has a key: the member's or workspace's key wins.
+        gateway.resolved_turns_enabled = True
+        return gateway
 
-    def _readiness(self):
+    def _readiness(self, *, require_provider=True):
         """Return ``(reason, message)`` for the first unmet runtime condition, else None."""
         if not self.policy.enabled:
             return "disabled", None
-        if self._complete is None:
+        if require_provider and self._complete is None:
             # Enabling an environment flag alone never permits credential/data use.
             return (
                 self._provider_reason or "not_configured",
@@ -435,10 +464,50 @@ class SDKGateway:
         if unmet:
             raise PlatformError("provider_unavailable", unmet[1], details={"reason": unmet[0]})
 
-    def _require_runtime(self):
+    def require_startable(self, actor, session):
+        """The start gate for one actor: policy, turn host, then the layer that will pay.
+
+        A BYOK member does not need the platform probe, and a platform-key turn does. The key
+        source is read without decrypting, so this gate never touches a secret; the run resolves
+        the actual credential when it starts.
+        """
+        self.policy.require_available()
+        unmet = self._readiness(require_provider=False)
+        if unmet:
+            raise PlatformError("provider_unavailable", unmet[1], details={"reason": unmet[0]})
+        if not self.supports_resolved_turn:
+            return self.require_available()
+        from .turn_credentials import key_source
+
+        source = key_source(session, actor)
+        if source in {"user", "workspace"}:
+            return
+        if self._complete is not None:
+            # An injected or environment completion is this deployment's provider; the probe is
+            # the readiness signal for it. The run still resolves its own layer.
+            return self.require_available()
+        if source == "none":
+            raise PlatformError(
+                "provider_unavailable",
+                "The AI provider is not configured",
+                details={"reason": "not_configured"},
+            )
+        if self._probe is None:
+            raise PlatformError(
+                "provider_unavailable",
+                "An AI provider health check is required",
+                details={"reason": "not_configured"},
+            )
+        reason = self._probe_reason()
+        if reason:
+            raise PlatformError(
+                "provider_unavailable", PROBE_MESSAGES[reason], details={"reason": reason}
+            )
+
+    def _require_runtime(self, resolved=None):
         # The worker never probes: its task was admitted by a fresh probe at start.
         self.policy.require_available()
-        unmet = self._readiness()
+        unmet = self._readiness(require_provider=resolved is None)
         if unmet:
             raise PlatformError("provider_unavailable", unmet[1], details={"reason": unmet[0]})
 
@@ -531,17 +600,30 @@ class SDKGateway:
         finally:
             loop.close()
 
-    def run(self, actor, task_type, context, prompt, submission_id, pulse, emit=None, guard=None):
-        self._require_runtime()
+    def run(
+        self,
+        actor,
+        task_type,
+        context,
+        prompt,
+        submission_id,
+        pulse,
+        emit=None,
+        guard=None,
+        resolved=None,
+    ):
+        self._require_runtime(resolved)
         content = json.dumps({"task_type": task_type, "prompt": prompt, "context": context})
         if len(content) > self.policy.max_input_chars:
             raise PlatformError("rate_limited", "Authorized context exceeds the input budget")
         with exclusive_host(self.storage.root):
             return asyncio.run(
-                self._run(actor, task_type, content, submission_id, pulse, emit, guard)
+                self._run(actor, task_type, content, submission_id, pulse, emit, guard, resolved)
             )
 
-    async def _run(self, actor, task_type, content, submission_id, pulse, emit=None, guard=None):
+    async def _run(
+        self, actor, task_type, content, submission_id, pulse, emit=None, guard=None, resolved=None
+    ):
         from mytutoros.multi_user.context import reset_current_user, set_current_user
         from mytutoros.multi_user.models import CurrentUser, UserScope
         from mytutoros.multi_user.paths import get_current_path_service
@@ -562,12 +644,16 @@ class SDKGateway:
         pin_token = None
         try:
             # Pin the platform model for this turn and everything it starts, so no catalog
-            # default can be reached from inside it.
-            pin_token = set_platform_llm_config(
-                platform_llm_config(ProviderSettings.from_environment())
+            # default can be reached from inside it. A resolved run pins that run's own layer.
+            settings = (
+                provider_settings_for(resolved)
+                if resolved is not None
+                else ProviderSettings.from_environment()
             )
+            complete = make_completion(settings) if resolved is not None else self._complete
+            pin_token = set_platform_llm_config(platform_llm_config(settings))
             store = get_sqlite_session_store_for(get_current_path_service())
-            boundary = _ModelCallBoundary(self._complete, emit or _discard, guard=guard)
+            boundary = _ModelCallBoundary(complete, emit or _discard, guard=guard)
             registry = RestrictedRegistry(restricted_capability(boundary, self.policy))
             # Explicit private container avoids upstream global plugin discovery.
             app, runtimes = self.turn_host_factory(registry, store)
@@ -627,7 +713,11 @@ class SDKGateway:
                         metadata = event.get("metadata", {})
                         result = validate_output(task_type, metadata.get("response"))
                         usage = platform_priced(metadata.get("cost_summary"))
-                        self.policy.check_usage(usage or {})
+                        if resolved is not None and resolved.billing:
+                            usage = {**(usage or {}), "billing": resolved.billing}
+                        self.policy.check_usage(
+                            usage or {}, usd_exempt=bool(resolved and resolved.billing)
+                        )
                     if event["type"] == "done":
                         if event.get("metadata", {}).get("status") != "completed":
                             raise PlatformError("provider_unavailable")

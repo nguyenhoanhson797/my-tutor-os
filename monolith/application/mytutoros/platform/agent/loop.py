@@ -29,6 +29,7 @@ from mytutoros.runtime.stream_bus import StreamBus
 
 from . import modes
 from .policy import LEARNER_TASK_TYPES, WRITE_TASK_TYPES
+from .turn_credentials import ResolvedTurn, resolve_turn
 
 # Task types and their tool allowlists. Names follow the spec (design spec line 101
 # lists the task types; line 108 lists the builder tools).
@@ -51,9 +52,7 @@ PLATFORM_TOOL_ALLOWLIST: dict[str, frozenset[str]] = {
     "assist_block": frozenset({"propose.add_block", "propose.update_block"}),
     "assist_quiz": frozenset({"outline.read", "lesson.read", "propose.add_block", "quiz.generate"}),
     "assist_explain": frozenset({"outline.read", "lesson.read"}),
-    "learner_chat": frozenset(
-        {"outline.read", "lesson.read", "lesson.search", "memory.remember"}
-    ),
+    "learner_chat": frozenset({"outline.read", "lesson.read", "lesson.search", "memory.remember"}),
     "recommend": frozenset({"outline.read", "lesson.read"}),
     "home_chat": frozenset({"outline.read", "lesson.read", "memory.remember"}),
 }
@@ -500,8 +499,26 @@ class _PlatformHost:
         return ("", False, 0)
 
 
-def _production_llm() -> tuple[Any, str, str, dict[str, Any]]:
-    """Build the real client from the platform-pinned model, as the upstream readers do."""
+def _error_events(error: PlatformError) -> list[dict[str, Any]]:
+    """One error event, carrying the reason the client refused for.
+
+    The worker copies ``reason`` into its own event, so an operator sees ``not_configured`` or
+    ``key_unreadable`` instead of a bare provider failure.
+    """
+    event: dict[str, Any] = {"type": "error", "code": error.code}
+    reason = (error.details or {}).get("reason")
+    if reason:
+        event["reason"] = reason
+    return [event]
+
+
+def _production_llm(resolved: ResolvedTurn | None = None) -> tuple[Any, str, str, dict[str, Any]]:
+    """Build the client for one run, from the resolved layer or, without one, from the environment.
+
+    ``resolved`` is what ``turn_credentials.resolve_turn`` found for this actor: the winning
+    provider, model, base URL and key. Passing it here is what keeps the tool loop off
+    ``PLATFORM_LLM_*``; the no-argument form remains for the upstream/turn path and for tests.
+    """
     # The platform's own provider settings win. Falling back to the upstream resolver
     # only when no platform provider variable is set keeps local/test wiring working;
     # an invalid or partial platform configuration stays an honest provider error.
@@ -517,33 +534,48 @@ def _production_llm() -> tuple[Any, str, str, dict[str, Any]]:
 
     from .provider import ProviderSettings, platform_llm_config
 
-    configured = any(
-        os.environ.get(name, "").strip()
-        for name in ("PLATFORM_LLM_BASE_URL", "PLATFORM_LLM_MODEL", "PLATFORM_LLM_API_KEY")
-    )
-    try:
-        if configured:
-            llm = platform_llm_config(ProviderSettings.from_environment())
-        else:
-            from mytutoros.services.llm import get_llm_config
+    if resolved is not None:
+        binding = resolved.binding
+        model = resolved.model
+        api_key = resolved.api_key
+        base_url = resolved.base_url
+        api_version = None
+        extra_headers = None
+        reasoning_effort = None
+    else:
+        configured = any(
+            os.environ.get(name, "").strip()
+            for name in ("PLATFORM_LLM_BASE_URL", "PLATFORM_LLM_MODEL", "PLATFORM_LLM_API_KEY")
+        )
+        try:
+            if configured:
+                llm = platform_llm_config(ProviderSettings.from_environment())
+            else:
+                from mytutoros.services.llm import get_llm_config
 
-            llm = get_llm_config()
-    except LLMConfigError as exc:
-        raise PlatformError("provider_unavailable", "The AI provider is not configured") from exc
+                llm = get_llm_config()
+        except LLMConfigError as exc:
+            raise PlatformError(
+                "provider_unavailable", "The AI provider is not configured"
+            ) from exc
+        binding = str(getattr(llm, "binding", None) or "openai")
+        model = getattr(llm, "model", None)
+        api_key = getattr(llm, "api_key", None)
+        base_url = getattr(llm, "base_url", None)
+        api_version = getattr(llm, "api_version", None)
+        extra_headers = getattr(llm, "extra_headers", None)
+        reasoning_effort = getattr(llm, "reasoning_effort", None)
 
-    binding = str(getattr(llm, "binding", None) or "openai")
-    model = getattr(llm, "model", None)
     if not can_use_native_tool_calling(binding=binding, model=model):
         raise PlatformError("provider_unavailable", "The configured model cannot call tools.")
-    reasoning_effort = getattr(llm, "reasoning_effort", None)
     client = build_openai_client(
         LLMClientConfig(
             binding=binding,
             model=model,
-            api_key=getattr(llm, "api_key", None),
-            base_url=getattr(llm, "base_url", None),
-            api_version=getattr(llm, "api_version", None),
-            extra_headers=getattr(llm, "extra_headers", None),
+            api_key=api_key,
+            base_url=base_url,
+            api_version=api_version,
+            extra_headers=extra_headers,
             reasoning_effort=reasoning_effort,
         )
     )
@@ -645,16 +677,23 @@ async def run_platform_agent(
             # A database failure is a denial, never a crash that leaks detail.
             raise PlatformError("not_found") from exc
 
+    billing: str | None = None
     try:
         if client is None:
-            client, model, binding, completion_kwargs = _production_llm()
+            # Resolve this turn's own credential, not a process-wide environment key. The layer
+            # that wins is the layer that is charged; a stored key that fails to open refuses the
+            # turn instead of falling back to another owner (contract 04, R6).
+            with auth_session() as current:
+                resolved = resolve_turn(current, actor)
+            client, model, binding, completion_kwargs = _production_llm(resolved)
+            billing = resolved.billing
         else:
             model, binding, completion_kwargs = "scripted", "openai", {}
     except PlatformError as exc:
-        return AgentOutcome(status="error", code=exc.code)
+        return AgentOutcome(status="error", code=exc.code, events=_error_events(exc))
     except Exception:
-        # Missing/invalid LLM config, a failed client build, or any other
-        # construction failure is a provider problem, not a task crash.
+        # Missing/invalid LLM configuration, a failed client build, or any other construction
+        # failure is a provider problem, not a task crash.
         return AgentOutcome(status="error", code="provider_unavailable")
 
     run_mode = {"current": modes.mode_for_task_type(task_type)}
@@ -726,6 +765,18 @@ async def run_platform_agent(
     ]
     tool_schemas.extend(tool.get_definition().to_openai_schema() for tool in allowed)
     usage = usage or UsageTracker()
+
+    def usage_summary():
+        """The usage map, labelled with the key that paid when it was not the platform's.
+
+        ``tasks.store`` prices and merges this map; ``usage_service`` splits on ``billing``, so
+        the label is what keeps BYOK spend out of the platform USD ceilings.
+        """
+        value = usage.summary()
+        if value is not None and billing:
+            value = {**value, "billing": billing}
+        return value
+
     if usage.model is None and model != "scripted":
         # The tracker prices the summary from the model table; platform prices are
         # applied by the caller with ``platform_priced``.
@@ -744,7 +795,7 @@ async def run_platform_agent(
     )
 
     def error(code, events=None):
-        return AgentOutcome(status="error", code=code, events=events or [], usage=usage.summary())
+        return AgentOutcome(status="error", code=code, events=events or [], usage=usage_summary())
 
     async def beat():
         # Between model calls only: a heartbeat transaction is short and never
@@ -774,7 +825,7 @@ async def run_platform_agent(
             timeout=budget.seconds,
         )
     except BudgetExhausted:
-        return settle(budget, None, tokens_used=usage.total_tokens, usage=usage.summary())
+        return settle(budget, None, tokens_used=usage.total_tokens, usage=usage_summary())
     except asyncio.TimeoutError:
         budget.exhausted = True
         return error(
@@ -805,7 +856,7 @@ async def run_platform_agent(
         budget,
         {"text": outcome.final_text or ""},
         tokens_used=usage.total_tokens,
-        usage=usage.summary(),
+        usage=usage_summary(),
     )
 
 

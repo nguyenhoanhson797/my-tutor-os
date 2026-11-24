@@ -40,7 +40,26 @@ The global defaults are a starting point, not a decision: 50 users at the $1.00 
 $1,500 a month of worst case, so the monthly default sits well below it. The owner sets the
 real numbers before enablement.
 
-### Pricing must never be silent
+### Provider key resolution (BYOK)
+
+A run now resolves its own credential once, at the start of the turn, in this order: the member's
+key, the workspace key, then the platform key **only when `allow_platform_key` is true** for that
+workspace (`turn_credentials.resolve_turn`). `PLATFORM_LLM_*` is the platform layer, not a
+universal fallback: without a member or workspace key and with the flag off, the turn refuses with
+`provider_unavailable` / `details.reason = "not_configured"` and nothing is spent. The same
+resolver covers the tool-free legacy task types (`tutor`, `outline`, `draft_blocks`) through their
+OpenAI-compatible path.
+
+Refusals are explicit and are published as an `error` event: `not_configured` (no key at any
+allowed layer), `key_unreadable` (the winning ciphertext cannot be opened, and there is no fallback
+to another layer), `unsafe_endpoint` (a stored base URL fails the SSRF check again before the
+client is built) or `model_without_tools` (the model cannot call tools). BYOK usage is metered with
+`billing = "byok"`; the platform key is unlabelled.
+
+Before enablement, either set `allow_platform_key` for the workspaces that should share the
+platform key or make sure each enabled workspace or member has saved one. Settings and key storage
+work while the agent is off, so this can be prepared in advance.
+
 
 The USD caps used to be skipped unless **both** price variables were set, which meant a
 deployment that forgot them enforced only the token cap. The rule now is stricter: under a USD

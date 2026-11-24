@@ -544,7 +544,9 @@ def test_agent_disabled_closes_every_agent_route(planner_db, pg_factory, tmp_pat
                     if (method, path) == ("POST", "/api/v1/agent/tasks")
                     else ({} if method in {"POST", "PUT", "PATCH"} else None),
                 )
-                statuses[(method, path)] = (response.status_code, response.json().get("code"))
+                # 204 carries no body (the settings key DELETE), so parse only when there is one.
+                body = response.json() if response.content else {}
+                statuses[(method, path)] = (response.status_code, body.get("code"))
     assert provider_calls == []
     assert _task_count(planner_db[0]) == 0
     # Starting work is refused, and the status route still explains the absence.
