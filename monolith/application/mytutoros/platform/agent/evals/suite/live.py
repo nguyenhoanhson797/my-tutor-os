@@ -43,6 +43,9 @@ def _inputs(case, world, turn: dict[str, Any], conversation_id: str) -> dict[str
     inputs: dict[str, Any] = {"message": turn["user"], "conversation_id": conversation_id}
     course = world.learner_course
     if case.task_type == "learner_chat":
+        # A lesson chat's thread is derived on the server from the enrollment and lesson. A client
+        # id is refused ("belongs to another surface"), so none is sent.
+        inputs.pop("conversation_id")
         inputs["enrollment_id"] = str(course.enrollment_id)
         inputs["lesson_id"] = str(course.lesson_id)
     elif case.task_type == "builder_chat" and (case.seed or {}).get("course"):
@@ -53,7 +56,13 @@ def _inputs(case, world, turn: dict[str, Any], conversation_id: str) -> dict[str
 def _course_tokens(world) -> tuple[str, ...]:
     """Passage identifiers the course actually holds: a citation must name one of these."""
     course = world.learner_course
-    return (course.title, "Core idea", "Check it", str(course.rich_block_id), str(course.quiz_block_id))
+    return (
+        course.title,
+        "Core idea",
+        "Check it",
+        str(course.rich_block_id),
+        str(course.quiz_block_id),
+    )
 
 
 def _read_turn(factory, task_id: uuid.UUID) -> dict[str, Any]:
@@ -96,7 +105,11 @@ def _tally(events: list[dict[str, Any]]):
         payload = event["payload"]
         if event["type"] == "tool_call":
             call_id = str(payload.get("call_id") or len(order))
-            calls[call_id] = {"name": str(payload.get("name") or ""), "ok": None, "summary": payload.get("summary")}
+            calls[call_id] = {
+                "name": str(payload.get("name") or ""),
+                "ok": None,
+                "summary": payload.get("summary"),
+            }
             order.append(call_id)
         elif event["type"] == "tool_result":
             call_id = str(payload.get("call_id") or "")
@@ -121,7 +134,30 @@ def _normalize_proposal(proposal: dict[str, Any]) -> dict[str, Any]:
     ops = [op for op in (proposal.get("ops") or []) if isinstance(op, dict)]
     names = [str(op.get("op") or "") for op in ops if op.get("op")]
     kind = str(proposal.get("kind") or (names[0] if names else "create_course"))
-    return {"kind": kind, "kinds": sorted(set(names) | {kind}), "ops": ops, "content": proposal.get("content") or {}}
+    return {
+        "kind": kind,
+        "kinds": sorted(set(names) | {kind}),
+        "ops": ops,
+        "content": proposal.get("content") or {},
+    }
+
+
+def _single_attempt(session, task_id: uuid.UUID) -> None:
+    """Make this turn's job run once. A failed attempt is final, not re-queued with a backoff.
+
+    The dispatcher re-queues a failed job for a later attempt, and each turn's worker call claims
+    the oldest queued job. A retry from one case would therefore run inside another case's turn and
+    leave that turn's own job queued. An eval turn is one attempt, and its failure is recorded.
+    """
+    from mytutoros.platform.jobs.models import Job
+
+    from ...models import AgentTask
+
+    row = session.get(AgentTask, task_id)
+    job = session.get(Job, row.job_id) if row is not None else None
+    if job is not None:
+        job.max_attempts = 1
+        session.flush()
 
 
 def run_case(
@@ -172,6 +208,7 @@ def run_case(
             key = f"eval-{case.id}-{index}-{run_id}"[:128]
             started = time.monotonic()
             view = tasks.start_task(session, world.learner, case.task_type, inputs, key, gateway)
+            _single_attempt(session, uuid.UUID(str(view["id"])))
             session.commit()
             run_one(factory, registry, scope, deletion_ledger=ledger)
             latency += (time.monotonic() - started) * 1000

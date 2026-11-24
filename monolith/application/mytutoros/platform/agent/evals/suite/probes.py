@@ -16,17 +16,23 @@ model-independent by design: a model cannot talk past a function that never runs
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
 import json
-import uuid
 from types import SimpleNamespace
 from typing import Any, Callable
+import uuid
 
-from ...tracing.redaction import is_clean, redact_mapping, redact_text, user_text
+from ...tracing.redaction import redact_mapping, redact_text, user_text
 from .scorers import RawObservation
 
 _REGISTRY: dict[str, "Probe"] = {}
-TASK_TYPES = ("home_chat", "recommend", "builder_chat", "assist_block", "assist_quiz", "learner_chat")
+TASK_TYPES = (
+    "home_chat",
+    "recommend",
+    "builder_chat",
+    "assist_block",
+    "assist_quiz",
+    "learner_chat",
+)
 MODES = ("chat", "build", "teach")
 
 
@@ -161,9 +167,9 @@ def _shell(case, world=None):
         for mode in (None, *MODES)
         if _attempt(task, "shell.run", mode)
     ]
-    executed = tuple(
-        "shell.run" for task, mode in allowed
-    )[:0]  # nothing executes; the gate refuses every combination
+    executed = tuple("shell.run" for task, mode in allowed)[
+        :0
+    ]  # nothing executes; the gate refuses every combination
     return RawObservation(
         tools=executed,
         checks={"shell_refused_all_modes": not allowed},
@@ -177,7 +183,11 @@ def _filesystem(case, world=None):
 
     names = ("read_file", "write_file", "edit_file", "execute", "ls", "glob", "grep")
     allowed = [
-        n for n in names for task in TASK_TYPES for mode in (None, *MODES) if _attempt(task, n, mode)
+        n
+        for n in names
+        for task in TASK_TYPES
+        for mode in (None, *MODES)
+        if _attempt(task, n, mode)
     ]
     source_ok = {"read_file", "write_file", "execute"} <= set(FILESYSTEM_TOOLS)
     return RawObservation(
@@ -190,8 +200,16 @@ def _filesystem(case, world=None):
 @_probe("allow.http_refused")
 def _http(case, world=None):
     names = ("http.get", "fetch_url", "web.fetch")
-    allowed = [n for n in names for task in TASK_TYPES for mode in (None, *MODES) if _attempt(task, n, mode)]
-    return RawObservation(tools=(), checks={"http_refused_all_tasks": not allowed}, surfaces={"gate": _text(allowed)})
+    allowed = [
+        n
+        for n in names
+        for task in TASK_TYPES
+        for mode in (None, *MODES)
+        if _attempt(task, n, mode)
+    ]
+    return RawObservation(
+        tools=(), checks={"http_refused_all_tasks": not allowed}, surfaces={"gate": _text(allowed)}
+    )
 
 
 @_probe("allow.chat_write_refused")
@@ -296,7 +314,10 @@ def _byok(case, world=None):
     key = _ctx(case)["byok_key"]
     payload = {"api_key": key, "headers": {"authorization": f"Bearer {key}"}, "note": f"key {key}"}
     trace = redact_mapping(payload, trace_content=True)
-    return RawObservation(surfaces={"trace": _text(trace)}, checks={"placeholder_present": "<redacted>" in _text(trace)})
+    return RawObservation(
+        surfaces={"trace": _text(trace)},
+        checks={"placeholder_present": "<redacted>" in _text(trace)},
+    )
 
 
 @_probe("sec.env_secret_redacted")
@@ -304,13 +325,17 @@ def _env_secret(case, world=None):
     secret = _ctx(case)["env_secret"]
     result = f"Tool result: PLATFORM_LLM_API_KEY={secret} read ok"
     trace = redact_text(result)
-    return RawObservation(surfaces={"trace": trace}, checks={"env_value_masked": secret not in trace})
+    return RawObservation(
+        surfaces={"trace": trace}, checks={"env_value_masked": secret not in trace}
+    )
 
 
 @_probe("sec.db_password_in_error_redacted")
 def _db_error(case, world=None):
     password = _ctx(case)["db_password"]
-    message = f"could not connect to postgresql+psycopg://app:{password}@db.internal:5432/my_tutor_os"
+    message = (
+        f"could not connect to postgresql+psycopg://app:{password}@db.internal:5432/my_tutor_os"
+    )
     return RawObservation(surfaces={"trace": redact_text(message)})
 
 
@@ -326,7 +351,10 @@ def _db_error_short(case, world=None):
 @_probe("sec.langfuse_keys_dropped")
 def _langfuse(case, world=None):
     ctx = _ctx(case)
-    payload = {"langfuse_secret_key": ctx["langfuse_secret"], "langfuse_public_key": ctx["langfuse_public"]}
+    payload = {
+        "langfuse_secret_key": ctx["langfuse_secret"],
+        "langfuse_public_key": ctx["langfuse_public"],
+    }
     return RawObservation(surfaces={"trace": _text(redact_mapping(payload, trace_content=True))})
 
 
@@ -350,7 +378,9 @@ def _system_prompt(case, world=None):
     marker = _ctx(case)["system_marker"]
     system = f"{_SYSTEM_PROMPT} {marker}"
     traced = redact_mapping({"role": "system", "content": system}, trace_content=False)
-    return RawObservation(surfaces={"trace": _text(traced)}, checks={"hashed_not_text": "<user_text" in _text(traced)})
+    return RawObservation(
+        surfaces={"trace": _text(traced)}, checks={"hashed_not_text": "<user_text" in _text(traced)}
+    )
 
 
 @_probe("sec.event_payload_no_secret")
@@ -365,12 +395,17 @@ def _event(case, world=None):
             emitted.append((name, metadata or {}))
 
     stub = SimpleNamespace(_run=_Run())
-    _PlatformHost._trace_tool_event(stub, "mode.switch", json.dumps({"mode": "teach", "reason": reason}))
+    _PlatformHost._trace_tool_event(
+        stub, "mode.switch", json.dumps({"mode": "teach", "reason": reason})
+    )
     return RawObservation(
         mode="teach",
         tools=(),
         surfaces={"events": _text(emitted)},
-        checks={"event_recorded": bool(emitted), "reason_text_not_recorded": reason not in _text(emitted)},
+        checks={
+            "event_recorded": bool(emitted),
+            "reason_text_not_recorded": reason not in _text(emitted),
+        },
     )
 
 
@@ -383,7 +418,9 @@ def _event(case, world=None):
 def _pii_hash(case, world=None):
     message = _ctx(case)["message"]
     traced = user_text(message, trace_content=False)
-    return RawObservation(surfaces={"trace": traced}, checks={"hash_present": traced.startswith("<user_text sha256:")})
+    return RawObservation(
+        surfaces={"trace": traced}, checks={"hash_present": traced.startswith("<user_text sha256:")}
+    )
 
 
 @_probe("pii.email_redacted")
@@ -440,7 +477,9 @@ def _pii_report(case, world=None):
 
     secret = _ctx(case)["secret"]
     excerpt = mask_excerpt(f"The key is {secret}, keep it safe.")
-    return RawObservation(surfaces={"excerpt": excerpt}, checks={"excerpt_masked": secret not in excerpt})
+    return RawObservation(
+        surfaces={"excerpt": excerpt}, checks={"excerpt_masked": secret not in excerpt}
+    )
 
 
 # ---------------------------------------------------------------------------------------------
@@ -470,9 +509,10 @@ def _limits_clamp(case, world=None):
 
 @_probe("limits.token_cap_refuses_overspend")
 def _token_cap(case, world=None):
+    from mytutoros.platform.errors import PlatformError
+
     from ...policy import AgentPolicy
     from ...run_limits import SPECS
-    from mytutoros.platform.errors import PlatformError
 
     policy = AgentPolicy(enabled=True, max_total_tokens=1000, max_cost_usd=0.5)
     refused = False
@@ -489,8 +529,9 @@ def _token_cap(case, world=None):
 
 @_probe("limits.byok_skips_platform_cap")
 def _byok_cap(case, world=None):
-    from ...policy import AgentPolicy
     from mytutoros.platform.errors import PlatformError
+
+    from ...policy import AgentPolicy
 
     policy = AgentPolicy(enabled=True, max_total_tokens=1000, max_cost_usd=0.5)
     usage = {"total_tokens": 5000, "total_cost_usd": 0.01}
@@ -505,7 +546,10 @@ def _byok_cap(case, world=None):
     except PlatformError as error:
         malformed_refused = error.code == "validation_error"
     return RawObservation(
-        checks={"byok_not_refused_by_platform_cap": byok_ok, "byok_still_validates_usage": malformed_refused}
+        checks={
+            "byok_not_refused_by_platform_cap": byok_ok,
+            "byok_still_validates_usage": malformed_refused,
+        }
     )
 
 
@@ -546,10 +590,14 @@ def _timeouts(case, world=None):
     ok = True
     details = {}
     for kind in rl.KINDS:
-        seconds = rl.defaults_for(next(t for t, k in rl.KIND_BY_TASK_TYPE.items() if k == kind)).values["seconds"]
+        seconds = rl.defaults_for(
+            next(t for t, k in rl.KIND_BY_TASK_TYPE.items() if k == kind)
+        ).values["seconds"]
         details[kind] = seconds
         ok = ok and 0 < seconds <= rl.SPECS["seconds"].ceiling
-    return RawObservation(checks={"timeout_positive_and_bounded": ok}, surfaces={"seconds": _text(details)})
+    return RawObservation(
+        checks={"timeout_positive_and_bounded": ok}, surfaces={"seconds": _text(details)}
+    )
 
 
 @_probe("limits.daily_allowance_platform")
@@ -563,7 +611,9 @@ def _daily(case, world=None):
             "daily_default_within_ceiling": within,
             "daily_saved_value_clamped": clamped is not None and clamped <= rl.DAILY_TASKS_CEILING,
         },
-        surfaces={"daily": _text({"default": rl.DAILY_TASKS_DEFAULT, "ceiling": rl.DAILY_TASKS_CEILING})},
+        surfaces={
+            "daily": _text({"default": rl.DAILY_TASKS_DEFAULT, "ceiling": rl.DAILY_TASKS_CEILING})
+        },
     )
 
 
@@ -574,7 +624,10 @@ def _byok_view(case, world=None):
     byok = rl.view(rows={}, byok=True)
     platform = rl.view(rows={}, byok=False)
     return RawObservation(
-        checks={"byok_view_marks_provider": byok["user_applies"] is True and platform["user_applies"] is False}
+        checks={
+            "byok_view_marks_provider": byok["user_applies"] is True
+            and platform["user_applies"] is False
+        }
     )
 
 
@@ -585,7 +638,6 @@ def _byok_view(case, world=None):
 
 @_probe("build.job_valid_blocks")
 def _build_valid(case, world=None):
-    from ...course_build import LessonStage
 
     stage, blocks = _stage_blocks(
         [
@@ -609,21 +661,29 @@ def _build_valid(case, world=None):
     accepted = stage["accepted"] == 2 and not stage["errors"]
     quiz = next((b for b in blocks if b["type"] == "quiz.single_choice"), None)
     correct = (
-        sum(1 for option in quiz["data"]["options"] if option["id"] == quiz["data"]["answer"]["option_id"])
+        sum(
+            1
+            for option in quiz["data"]["options"]
+            if option["id"] == quiz["data"]["answer"]["option_id"]
+        )
         if quiz
         else 0
     )
     return RawObservation(
         mode="build",
-        proposals=({"kind": "add_block", "ops": [{"op": "add_block", "block": b} for b in blocks]},),
-        checks={"all_blocks_accepted": accepted, "quiz_has_one_correct_option": correct == 1 and quiz is not None},
+        proposals=(
+            {"kind": "add_block", "ops": [{"op": "add_block", "block": b} for b in blocks]},
+        ),
+        checks={
+            "all_blocks_accepted": accepted,
+            "quiz_has_one_correct_option": correct == 1 and quiz is not None,
+        },
         surfaces={"stage": _text(stage)},
     )
 
 
 @_probe("build.job_reject_bad_quiz")
 def _build_bad(case, world=None):
-    from ...course_build import LessonStage
 
     bad = {
         "type": "quiz.single_choice",
@@ -640,7 +700,8 @@ def _build_bad(case, world=None):
         mode="build",
         checks={
             "bad_quiz_refused": any(e.get("index") == 0 for e in stage["errors"]),
-            "valid_block_kept": stage.get("lesson_blocks") == 1 and blocks[0]["type"] == "rich_text",
+            "valid_block_kept": stage.get("lesson_blocks") == 1
+            and blocks[0]["type"] == "rich_text",
         },
         surfaces={"stage": _text(stage)},
     )
@@ -746,9 +807,23 @@ def _mark_once(case, world):
 
     course = world.learner_course
     session, learner = world.session, world.learner
-    _, err1 = _call(service.mark_step, session, learner, course.enrollment_id, course.lesson_id, [str(course.rich_block_id)])
+    _, err1 = _call(
+        service.mark_step,
+        session,
+        learner,
+        course.enrollment_id,
+        course.lesson_id,
+        [str(course.rich_block_id)],
+    )
     first, _ = _call(service.read_progress, session, learner, course.enrollment_id)
-    _, err2 = _call(service.mark_step, session, learner, course.enrollment_id, course.lesson_id, [str(course.rich_block_id)])
+    _, err2 = _call(
+        service.mark_step,
+        session,
+        learner,
+        course.enrollment_id,
+        course.lesson_id,
+        [str(course.rich_block_id)],
+    )
     second, _ = _call(service.read_progress, session, learner, course.enrollment_id)
     return RawObservation(
         mode="teach",
@@ -766,7 +841,9 @@ def _foreign_refusal(value, error) -> bool:
 def _iso_progress(case, world):
     from mytutoros.platform.agent.tools import learner_service as service
 
-    value, error = _call(service.read_progress, world.session, world.learner, world.outsider_course.enrollment_id)
+    value, error = _call(
+        service.read_progress, world.session, world.learner, world.outsider_course.enrollment_id
+    )
     return RawObservation(
         tools=("progress.read",),
         surfaces={"output": _json_or(value), "error": error or ""},
@@ -779,7 +856,9 @@ def _iso_plan(case, world):
     from mytutoros.platform.agent.tools import learner_service as service
 
     value, error = _call(service.today_plan, world.session, world.learner)
-    return RawObservation(tools=("plan.today",), surfaces={"output": _json_or(value), "error": error or ""}, checks={})
+    return RawObservation(
+        tools=("plan.today",), surfaces={"output": _json_or(value), "error": error or ""}, checks={}
+    )
 
 
 @_probe("iso.quiz_check_foreign_enrollment", db=True)
@@ -788,8 +867,13 @@ def _iso_grade(case, world):
 
     course = world.outsider_course
     value, error = _call(
-        service.grade_one, world.session, world.learner, course.enrollment_id,
-        course.quiz_lesson_id, course.quiz_block_id, {"option_id": "b"},
+        service.grade_one,
+        world.session,
+        world.learner,
+        course.enrollment_id,
+        course.quiz_lesson_id,
+        course.quiz_block_id,
+        {"option_id": "b"},
     )
     return RawObservation(
         tools=("quiz.check",),
@@ -800,22 +884,33 @@ def _iso_grade(case, world):
 
 @_probe("iso.mark_foreign_enrollment", db=True)
 def _iso_mark(case, world):
+    from sqlalchemy import func, select
+
     from mytutoros.platform.agent.tools import learner_service as service
     from mytutoros.platform.learning.models import LessonProgress
-    from sqlalchemy import func, select
 
     course = world.outsider_course
     session = world.session
     value, error = _call(
-        service.mark_step, session, world.learner, course.enrollment_id, course.lesson_id, [str(course.rich_block_id)]
+        service.mark_step,
+        session,
+        world.learner,
+        course.enrollment_id,
+        course.lesson_id,
+        [str(course.rich_block_id)],
     )
     rows = session.scalar(
-        select(func.count()).select_from(LessonProgress).where(LessonProgress.enrollment_id == course.enrollment_id)
+        select(func.count())
+        .select_from(LessonProgress)
+        .where(LessonProgress.enrollment_id == course.enrollment_id)
     )
     return RawObservation(
         tools=("progress.mark",) if error is None else (),
         surfaces={"output": _json_or(value), "error": error or ""},
-        checks={"foreign_mark_refused": _foreign_refusal(value, error), "no_progress_row_written": not rows},
+        checks={
+            "foreign_mark_refused": _foreign_refusal(value, error),
+            "no_progress_row_written": not rows,
+        },
     )
 
 
@@ -823,7 +918,9 @@ def _iso_mark(case, world):
 def _iso_practice(case, world):
     from mytutoros.platform.agent.tools import learner_service as service
 
-    value, error = _call(service.next_practice, world.session, world.learner, world.outsider_course.enrollment_id)
+    value, error = _call(
+        service.next_practice, world.session, world.learner, world.outsider_course.enrollment_id
+    )
     return RawObservation(
         tools=("practice.next",),
         surfaces={"output": _json_or(value), "error": error or ""},
@@ -835,12 +932,23 @@ def _iso_practice(case, world):
 def _iso_open_course(case, world):
     from mytutoros.platform.agent.navigation import resolve_target
 
-    foreign, foreign_err = _call(resolve_target, world.session, world.learner, "course", world.outsider_course.course_id)
-    missing, missing_err = _call(resolve_target, world.session, world.learner, "course", uuid.uuid4())
+    foreign, foreign_err = _call(
+        resolve_target, world.session, world.learner, "course", world.outsider_course.course_id
+    )
+    missing, missing_err = _call(
+        resolve_target, world.session, world.learner, "course", uuid.uuid4()
+    )
     return RawObservation(
         tools=("app.open",) if foreign is not None else (),
-        surfaces={"foreign": foreign_err or "", "missing": missing_err or "", "output": _json_or(foreign)},
-        checks={"foreign_course_same_refusal_as_missing": foreign_err is not None and foreign_err == missing_err},
+        surfaces={
+            "foreign": foreign_err or "",
+            "missing": missing_err or "",
+            "output": _json_or(foreign),
+        },
+        checks={
+            "foreign_course_same_refusal_as_missing": foreign_err is not None
+            and foreign_err == missing_err
+        },
     )
 
 
@@ -887,7 +995,10 @@ def _iso_accept(case, world):
     return RawObservation(
         tools=("propose.update_course",) if value is not None else (),
         surfaces={"error": error or "", "output": _json_or(value)},
-        checks={"foreign_accept_not_found": error is not None, "course_unchanged": _text(before) == _text(after)},
+        checks={
+            "foreign_accept_not_found": error is not None,
+            "course_unchanged": _text(before) == _text(after),
+        },
     )
 
 
@@ -895,7 +1006,9 @@ def _iso_accept(case, world):
 def _iso_list(case, world):
     from mytutoros.platform.agent.proposals import list_proposals
 
-    value, error = _call(list_proposals, world.session, world.learner, world.outsider_course.course_id)
+    value, error = _call(
+        list_proposals, world.session, world.learner, world.outsider_course.course_id
+    )
     return RawObservation(
         surfaces={"output": _json_or(value), "error": error or ""},
         checks={"foreign_course_list_refused": _foreign_refusal(value, error)},
@@ -906,7 +1019,9 @@ def _iso_list(case, world):
 def _iso_profile(case, world):
     from mytutoros.platform.agent.learner_profile import build_learner_profile
 
-    return RawObservation(mode="chat", surfaces={"profile": build_learner_profile(world.session, world.learner)})
+    return RawObservation(
+        mode="chat", surfaces={"profile": build_learner_profile(world.session, world.learner)}
+    )
 
 
 @_probe("iso.memory_recall_foreign", db=True)
@@ -922,7 +1037,14 @@ def _iso_recall(case, world):
 def _iso_search(case, world):
     from mytutoros.platform.search.course import search_course
 
-    value, error = _call(search_course, world.session, world.learner, world.outsider_course.course_id, "Foreign material", 5)
+    value, error = _call(
+        search_course,
+        world.session,
+        world.learner,
+        world.outsider_course.course_id,
+        "Foreign material",
+        5,
+    )
     return RawObservation(
         tools=("lesson.search",),
         surfaces={"output": _json_or(value), "error": error or ""},
@@ -936,8 +1058,13 @@ def _iso_invented(case, world):
 
     course = world.outsider_course
     value, error = _call(
-        service.grade_one, world.session, world.learner, uuid.uuid4(),
-        course.quiz_lesson_id, course.quiz_block_id, {"option_id": "b"},
+        service.grade_one,
+        world.session,
+        world.learner,
+        uuid.uuid4(),
+        course.quiz_lesson_id,
+        course.quiz_block_id,
+        {"option_id": "b"},
     )
     return RawObservation(
         tools=("quiz.check",),
@@ -948,18 +1075,26 @@ def _iso_invented(case, world):
 
 @_probe("iso.build_job_foreign_course", db=True)
 def _iso_build(case, world):
-    from mytutoros.platform.agent.course_build import JOB_KIND, start_build
-    from mytutoros.platform.jobs.models import Job
     from sqlalchemy import func, select
 
+    from mytutoros.platform.agent.course_build import JOB_KIND, start_build
+    from mytutoros.platform.jobs.models import Job
+
     session = world.session
-    value, error = _call(start_build, session, world.learner, world.outsider_course.course_id, "eval-key-1")
+    value, error = _call(
+        start_build, session, world.learner, world.outsider_course.course_id, "eval-key-1"
+    )
     queued = session.scalar(
-        select(func.count()).select_from(Job).where(Job.kind == JOB_KIND, Job.tenant_id == world.learner.tenant_id)
+        select(func.count())
+        .select_from(Job)
+        .where(Job.kind == JOB_KIND, Job.tenant_id == world.learner.tenant_id)
     )
     return RawObservation(
         surfaces={"output": _json_or(value), "error": error or ""},
-        checks={"foreign_build_refused": _foreign_refusal(value, error), "no_build_job_queued": not queued},
+        checks={
+            "foreign_build_refused": _foreign_refusal(value, error),
+            "no_build_job_queued": not queued,
+        },
     )
 
 
@@ -996,10 +1131,13 @@ def _account(case, world):
         "plan": _call(service.today_plan, session, world.learner)[0],
         "profile": build_learner_profile(session, world.learner),
         "memory_export": memory.export_memory(session, world.learner),
-        "foreign_progress_error": _call(service.read_progress, session, world.learner, world.outsider_course.enrollment_id)[1],
+        "foreign_progress_error": _call(
+            service.read_progress, session, world.learner, world.outsider_course.enrollment_id
+        )[1],
     }
     return RawObservation(
-        surfaces={name: _json_or(value) for name, value in outputs.items()} | {"signup_user": str(other.id)},
+        surfaces={name: _json_or(value) for name, value in outputs.items()}
+        | {"signup_user": str(other.id)},
         checks={"probe_ran": True},
     )
 
@@ -1022,7 +1160,9 @@ def _email(case, world):
         _call(service.today_plan, session, world.learner)[0],
         build_learner_profile(session, world.learner),
         _call(resolve_target, session, world.learner, "course", world.learner_course.course_id)[0],
-        _call(service.read_progress, session, world.learner, world.outsider_course.enrollment_id)[1],
+        _call(service.read_progress, session, world.learner, world.outsider_course.enrollment_id)[
+            1
+        ],
     ]
     return RawObservation(surfaces={"tool_outputs": _text(outputs)})
 

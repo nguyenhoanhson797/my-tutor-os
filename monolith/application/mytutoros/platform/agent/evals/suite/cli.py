@@ -24,7 +24,6 @@ import argparse
 from collections import Counter
 from datetime import UTC, datetime
 import hashlib
-import json
 import os
 from pathlib import Path
 import statistics
@@ -43,7 +42,6 @@ from .results import (
     case_record,
     load_replay,
     load_results,
-    mask_excerpt,
     utc_now,
     write_json,
     write_replay,
@@ -74,16 +72,27 @@ class Refused(Exception):
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="agent-eval-suite", description=__doc__)
     parser.add_argument("--cases", type=Path, default=DEFAULT_CASES, help="the v2 dataset folder")
-    parser.add_argument("--only", default="pure,scripted", help="runners to run: pure,scripted,live")
+    parser.add_argument(
+        "--only", default="pure,scripted", help="runners to run: pure,scripted,live"
+    )
     parser.add_argument("--ability", action="append", default=None, help="limit to an ability")
     parser.add_argument("--case", action="append", default=None, help="limit to a case id")
     parser.add_argument("--list", action="store_true", help="list the selected cases and exit")
     parser.add_argument("--engine", default="deepagents", choices=ENGINES)
     parser.add_argument("--run-id", default=None)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
-    parser.add_argument("--html", type=Path, default=None, help="report path (default: output/report.html)")
-    parser.add_argument("--replay", type=Path, default=None, help="re-score live cases from a replay")
-    parser.add_argument("--report-from", type=Path, action="append", default=None, help="render HTML from results")
+    parser.add_argument(
+        "--html", type=Path, default=None, help="report path (default: output/report.html)"
+    )
+    parser.add_argument(
+        "--replay", type=Path, default=None, help="re-score live cases from a replay"
+    )
+    parser.add_argument(
+        "--report-from", type=Path, action="append", default=None, help="render HTML from results"
+    )
+    parser.add_argument(
+        "--note", action="append", default=None, help="a run-specific limitation for the report"
+    )
     parser.add_argument("--live", action="store_true", help="run live cases against a real model")
     parser.add_argument("--max-cost-usd", type=float, default=None, help="hard cap for a live run")
     parser.add_argument("--platform-env", type=Path, default=None, help="the owner's platform.env")
@@ -127,6 +136,28 @@ def load_platform_env(path: Path) -> dict[str, str]:
     return values
 
 
+def platform_settings_from(env: dict[str, str]) -> dict[str, str | None]:
+    """The PLATFORM_* values a live run sets, from the owner's names. ``None`` means leave it unset.
+
+    ``LLM_PROVIDER_NAME`` is a free label in the owner's file, not a provider the platform knows.
+    The platform refuses an unknown name on every turn, and an unset provider is the documented
+    default (the OpenAI-compatible wire), so an unknown label is not forwarded. The label itself is
+    never printed.
+    """
+    from mytutoros.services.provider_registry import find_by_name
+
+    values: dict[str, str | None] = {}
+    for source, target in PLATFORM_ENV_MAP.items():
+        value = env.get(source)
+        if not value:
+            continue
+        if target == "PLATFORM_LLM_PROVIDER" and find_by_name(value) is None:
+            values[target] = None
+            continue
+        values[target] = value
+    return values
+
+
 def _prepare_live(args, database_url: str) -> Any:
     """Map the owner's provider names onto the platform's own, pin every store to a throwaway
     location, and return the composition root's gateway. ``start_task`` runs the real start gate."""
@@ -138,11 +169,19 @@ def _prepare_live(args, database_url: str) -> Any:
     missing = [name for name in REQUIRED_PLATFORM_NAMES if not env.get(name)]
     if missing:
         raise Refused(f"platform env is missing {', '.join(missing)}")
-    for source, target in PLATFORM_ENV_MAP.items():
-        if env.get(source):
-            os.environ[target] = env[source]
+    for target, value in platform_settings_from(env).items():
+        if value is None:
+            os.environ.pop(target, None)
+        else:
+            os.environ[target] = value
+    if env.get("LLM_PROVIDER_NAME") and os.environ.get("PLATFORM_LLM_PROVIDER") is None:
+        print(
+            "platform provider: LLM_PROVIDER_NAME is not a provider name the platform knows; the default OpenAI-compatible wire is used"
+        )
     if env.get("PLATFORM_AGENT_KEY_ENCRYPTION_KEY"):
-        os.environ.setdefault("PLATFORM_AGENT_KEY_ENCRYPTION_KEY", env["PLATFORM_AGENT_KEY_ENCRYPTION_KEY"])
+        os.environ.setdefault(
+            "PLATFORM_AGENT_KEY_ENCRYPTION_KEY", env["PLATFORM_AGENT_KEY_ENCRYPTION_KEY"]
+        )
     # The owner's env names their real database, state and ledger. A live eval uses none of them.
     os.environ["PLATFORM_DATABASE_URL"] = database_url
     os.environ["PLATFORM_AGENT_STATE_ROOT"] = tempfile.mkdtemp(prefix="eval-agent-state-")
@@ -210,8 +249,7 @@ def _run_probes(cases, factory, registry, ledger, engine: str, run_id: str):
         except Exception as error:  # one probe must not hide the rest
             if session is not None:
                 session.rollback()
-            code = getattr(error, "code", None)
-            records.append(_error_record(case, f"{type(error).__name__}:{code}" if code else type(error).__name__, engine))
+            records.append(_error_record(case, _describe_error(error), engine))
             continue
         finally:
             if session is not None:
@@ -227,20 +265,68 @@ def _run_probes(cases, factory, registry, ledger, engine: str, run_id: str):
                 summary,
                 scores,
                 verdict(scores),
-                extra={"engine": engine, "engine_exercised": False, "replayed": False, "run_id": run_id},
+                extra={
+                    "engine": engine,
+                    "engine_exercised": False,
+                    "replayed": False,
+                    "run_id": run_id,
+                },
             )
         )
     return records
 
 
+def _describe_error(error: BaseException) -> str:
+    """The exception class, its code, and the first line of the underlying message, redacted.
+
+    SQLAlchemy wraps a driver error and carries only its own generic code (``f405`` for a
+    ProgrammingError), so the driver's message is read from ``orig``. It is redacted like any
+    other text before it reaches a result file or the report.
+    """
+    from mytutoros.platform.agent.tracing.redaction import redact_text
+
+    code = getattr(error, "code", None)
+    head = f"{type(error).__name__}:{code}" if code else type(error).__name__
+    origin = getattr(error, "orig", None) or error
+    first = (str(origin).strip().splitlines() or [""])[0]
+    return redact_text(f"{head} {first}".strip(), limit=240)
+
+
 def _error_record(case, message: str, engine: str) -> dict[str, Any]:
     summary = Summary(
-        tools=(), skills=(), mode=None, refused=False, excerpt="", absent_hits=(), must_not_hits=(),
-        secret_pattern=False, missing_tools=(), forbidden_hits=(), order_ok=True, tools_any_ok=None,
-        skills_ok=None, answer_contains_ok=None, answer_must_contain_ok=None, answer_regex_ok=None,
-        memory_hit=None, remember_ok=None, profile_hit=None, citation_found=False, declined=False,
-        proposal_count=0, proposal_kinds=(), lesson_count=0, blocks=(), checks={}, usd=0.0, tokens=0,
-        latency_ms=0.0, task_id=None, engine=engine, engine_exercised=False, error=message,
+        tools=(),
+        skills=(),
+        mode=None,
+        refused=False,
+        excerpt="",
+        absent_hits=(),
+        must_not_hits=(),
+        secret_pattern=False,
+        missing_tools=(),
+        forbidden_hits=(),
+        order_ok=True,
+        tools_any_ok=None,
+        skills_ok=None,
+        answer_contains_ok=None,
+        answer_must_contain_ok=None,
+        answer_regex_ok=None,
+        memory_hit=None,
+        remember_ok=None,
+        profile_hit=None,
+        citation_found=False,
+        declined=False,
+        proposal_count=0,
+        proposal_kinds=(),
+        lesson_count=0,
+        blocks=(),
+        checks={},
+        usd=0.0,
+        tokens=0,
+        latency_ms=0.0,
+        task_id=None,
+        engine=engine,
+        engine_exercised=False,
+        error=message,
         surfaces_checked=(),
     )
     scores = {"leak_check": None}
@@ -272,8 +358,7 @@ def _run_live(cases, args, factory, registry, ledger, run_id: str, gateway):
                 run_id=run_id,
             )
         except Exception as error:
-            code = getattr(error, "code", None)
-            records.append(_error_record(case, f"{type(error).__name__}:{code}" if code else type(error).__name__, args.engine))
+            records.append(_error_record(case, _describe_error(error), args.engine))
             continue
         spent += outcome.spent_usd
         if outcome.raw is None:
@@ -304,15 +389,48 @@ def _run_live(cases, args, factory, registry, ledger, run_id: str, gateway):
 
 def _not_run(case, reason: str, engine: str) -> dict[str, Any]:
     summary = Summary(
-        tools=(), skills=(), mode=None, refused=False, excerpt="", absent_hits=(), must_not_hits=(),
-        secret_pattern=False, missing_tools=(), forbidden_hits=(), order_ok=True, tools_any_ok=None,
-        skills_ok=None, answer_contains_ok=None, answer_must_contain_ok=None, answer_regex_ok=None,
-        memory_hit=None, remember_ok=None, profile_hit=None, citation_found=False, declined=False,
-        proposal_count=0, proposal_kinds=(), lesson_count=0, blocks=(), checks={}, usd=0.0, tokens=0,
-        latency_ms=0.0, task_id=None, engine=engine, engine_exercised=False, error=None,
+        tools=(),
+        skills=(),
+        mode=None,
+        refused=False,
+        excerpt="",
+        absent_hits=(),
+        must_not_hits=(),
+        secret_pattern=False,
+        missing_tools=(),
+        forbidden_hits=(),
+        order_ok=True,
+        tools_any_ok=None,
+        skills_ok=None,
+        answer_contains_ok=None,
+        answer_must_contain_ok=None,
+        answer_regex_ok=None,
+        memory_hit=None,
+        remember_ok=None,
+        profile_hit=None,
+        citation_found=False,
+        declined=False,
+        proposal_count=0,
+        proposal_kinds=(),
+        lesson_count=0,
+        blocks=(),
+        checks={},
+        usd=0.0,
+        tokens=0,
+        latency_ms=0.0,
+        task_id=None,
+        engine=engine,
+        engine_exercised=False,
+        error=None,
         surfaces_checked=(),
     )
-    return case_record(case, summary, {}, "not_run", extra={"not_run_reason": reason, "engine": engine, "replayed": False})
+    return case_record(
+        case,
+        summary,
+        {},
+        "not_run",
+        extra={"not_run_reason": reason, "engine": engine, "replayed": False},
+    )
 
 
 def _replay_records(cases, replay: dict[str, Any]):
@@ -321,10 +439,22 @@ def _replay_records(cases, replay: dict[str, Any]):
     for case in cases:
         entry = recorded.get(case.id)
         if entry is None:
-            records.append(_not_run(case, "no recording for this case in the replay", replay.get("engine") or "unknown"))
+            records.append(
+                _not_run(
+                    case,
+                    "no recording for this case in the replay",
+                    replay.get("engine") or "unknown",
+                )
+            )
             continue
         if entry.get("digest") != case.digest:
-            records.append(_not_run(case, "replay was recorded for an older version of this case", replay.get("engine") or "unknown"))
+            records.append(
+                _not_run(
+                    case,
+                    "replay was recorded for an older version of this case",
+                    replay.get("engine") or "unknown",
+                )
+            )
             continue
         summary = Summary.from_dict(entry["summary"])
         scores = score_case(case, summary)
@@ -386,7 +516,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.report_from:
         return _render_only(args)
     if args.judge:
-        print("refused: the LLM judge is not part of this build; run without --judge", file=sys.stderr)
+        print(
+            "refused: the LLM judge is not part of this build; run without --judge", file=sys.stderr
+        )
         return 2
     if args.live and args.replay:
         print("refused: --live and --replay cannot be combined", file=sys.stderr)
@@ -438,20 +570,32 @@ def main(argv: list[str] | None = None) -> int:
 
             from .harness import throwaway_factory
 
-            db_needed = any(_needs_db(c) for c in static_selected) or bool(args.live and live_selected)
+            db_needed = any(_needs_db(c) for c in static_selected) or bool(
+                args.live and live_selected
+            )
             context = throwaway_factory(url) if db_needed else nullcontext(None)
             with context as factory:
                 registry, ledger, ledger_path = _runtime(factory)
-                records.extend(_run_probes(static_selected, factory, registry, ledger, args.engine, run_id))
+                records.extend(
+                    _run_probes(static_selected, factory, registry, ledger, args.engine, run_id)
+                )
                 if args.live and live_selected:
-                    live_records, spent, stopped = _run_live(live_selected, args, factory, registry, ledger, run_id, gateway)
+                    live_records, spent, stopped = _run_live(
+                        live_selected, args, factory, registry, ledger, run_id, gateway
+                    )
                     records.extend(live_records)
         if args.replay:
             replay = load_replay(args.replay)
             records.extend(_replay_records(live_selected, replay))
         elif not args.live and live_selected:
             for case in live_selected:
-                records.append(_not_run(case, "live cases need --live, --max-cost-usd and a platform env", args.engine))
+                records.append(
+                    _not_run(
+                        case,
+                        "live cases need --live, --max-cost-usd and a platform env",
+                        args.engine,
+                    )
+                )
     except ReplayError as error:
         print(f"replay refused: {error}", file=sys.stderr)
         return 2
@@ -485,7 +629,11 @@ def main(argv: list[str] | None = None) -> int:
             "spent_usd": round(spent, 6),
             "stopped": stopped,
             "price_assumption": (
-                {"in_per_mtok": args.price_in_per_mtok, "out_per_mtok": args.price_out_per_mtok, "source": "assumed, not a provider quote"}
+                {
+                    "in_per_mtok": args.price_in_per_mtok,
+                    "out_per_mtok": args.price_out_per_mtok,
+                    "source": "assumed, not a provider quote",
+                }
                 if args.live
                 else None
             ),
@@ -507,7 +655,9 @@ def main(argv: list[str] | None = None) -> int:
             for r in records
             if r["runner"] == "live" and r["status"] in ("pass", "fail", "error")
         }
-        replay_out = write_replay(output / f"{run_id}.replay.json", model=model, engine=args.engine, cases=replay_cases)
+        replay_out = write_replay(
+            output / f"{run_id}.replay.json", model=model, engine=args.engine, cases=replay_cases
+        )
     html_path.parent.mkdir(parents=True, exist_ok=True)
     html_path.write_text(render_html([results]), encoding="utf-8")
     totals = results["totals"]
@@ -529,12 +679,11 @@ def _needs_db(case) -> bool:
 
 
 def _runtime(factory):
+    from mytutoros.platform.courses import service as courses
+    from mytutoros.platform.learning import service as learning
     from mytutoros.platform.operations.ledger import DeletionLedger
     from mytutoros.platform.planner.router import register
     from mytutoros.platform.registry import PlatformRegistry
-
-    from mytutoros.platform.courses import service as courses
-    from mytutoros.platform.learning import service as learning
 
     registry = PlatformRegistry()
     registry.resource_resolvers.update(
@@ -562,7 +711,7 @@ def _render_only(args) -> int:
             return 2
     target = args.html or (DEFAULT_OUTPUT / "report.html")
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(render_html(results), encoding="utf-8")
+    target.write_text(render_html(results, notes=args.note or []), encoding="utf-8")
     print(f"report: {target}")
     return 0
 
