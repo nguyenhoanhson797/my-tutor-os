@@ -43,6 +43,11 @@ _KEY_PATTERNS = (
     re.compile(r"\bgsk_[A-Za-z0-9]{20,}\b"),  # Groq
     re.compile(r"\bhf_[A-Za-z0-9]{20,}\b"),  # Hugging Face
 )
+# A connection string's password: ``scheme://user:PASSWORD@host``. The value is masked whatever its
+# length or shape, because a short human-chosen password matches none of the other rules. The
+# user and host stay, so the log still says which database failed. The password may contain "/"
+# (it is matched up to the "@"), and the scheme may carry "+driver" as in ``postgresql+psycopg``.
+_DSN_PASSWORD = re.compile(r"(\b[A-Za-z][A-Za-z0-9+.-]*://[^:/\s@]+):[^\s@]+@")
 _EMAIL_PATTERN = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _OPAQUE = re.compile(r"\b[A-Za-z0-9_-]{32,}\b")
 
@@ -69,6 +74,8 @@ def redact_text(value, *, limit=DEFAULT_TEXT_LIMIT):
     if value is None:
         return None
     text = str(value)
+    # Before the email rule: in a DSN the host's dotted tail would otherwise be read as an address.
+    text = _DSN_PASSWORD.sub(lambda match: f"{match.group(1)}:{PLACEHOLDER}@", text)
     text = _EMAIL_PATTERN.sub(EMAIL, text)
     for pattern in _KEY_PATTERNS:
         text = pattern.sub(PLACEHOLDER, text)

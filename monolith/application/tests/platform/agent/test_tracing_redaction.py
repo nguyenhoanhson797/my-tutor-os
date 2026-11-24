@@ -23,6 +23,7 @@ from mytutoros.platform.agent.tracing import (
 from mytutoros.platform.agent.tracing.redaction import (
     PLACEHOLDER,
     contains_secret,
+    is_clean,
     redact_mapping,
     redact_text,
     user_text,
@@ -49,6 +50,35 @@ def test_provider_keys_tokens_and_emails_are_replaced():
 def test_long_opaque_strings_are_replaced():
     opaque = "A1b2C3d4" * 8
     assert opaque not in redact_text(f"value {opaque}")
+
+
+def test_short_connection_string_password_is_masked_and_the_host_kept():
+    # A short, human-chosen password matches no key or opaque-run rule, so only the DSN rule masks it.
+    message = (
+        "could not connect to postgresql+psycopg://app:Hunter2letmein@localhost:5432/my_tutor_os"
+    )
+    cleaned = redact_text(message)
+    assert "Hunter2letmein" not in cleaned
+    assert "postgresql+psycopg://app:<redacted>@localhost:5432/my_tutor_os" in cleaned
+    assert not is_clean(message)
+
+
+def test_connection_string_password_with_a_dotted_host_is_masked_not_read_as_an_address():
+    cleaned = redact_text("postgresql://app:p%2Fw0rd@db.internal.example:5432/x")
+    assert "p%2Fw0rd" not in cleaned
+    assert "postgresql://app:<redacted>@db.internal.example:5432/x" in cleaned
+
+
+def test_connection_string_password_may_contain_a_slash():
+    cleaned = redact_text("postgresql://app:ab/cd12@localhost/x")
+    assert "ab/cd12" not in cleaned
+    assert "postgresql://app:<redacted>@localhost/x" in cleaned
+
+
+def test_connection_string_without_a_password_is_left_alone():
+    url = "postgresql://app@localhost:5432/my_tutor_os"
+    assert redact_text(url) == url
+    assert is_clean(url)
 
 
 def test_user_text_is_hashed_unless_content_tracing_is_on():
