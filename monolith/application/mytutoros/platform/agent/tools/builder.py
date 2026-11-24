@@ -14,6 +14,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from mytutoros.core.tool_protocol import BaseTool, ToolDefinition, ToolResult
+from mytutoros.platform.errors import PlatformError
 
 from ..loop import PLATFORM_TOOL_ALLOWLIST
 from ..proposals import ProposalRecorder, ProposalRejected
@@ -198,11 +199,14 @@ class LessonReadTool(_ContextTool):
 
 
 class LessonSearchTool(_ContextTool):
-    """Search the one authored lesson this turn may read, and return bounded, cited snippets.
+    """Search the lesson this turn may read, or the whole course, and return bounded, cited snippets.
 
-    The lesson is already authorized and already in the context, so this is not a second read
-    path: it is how a long lesson is used without pasting all of it into the prompt. Answers and
-    explanations are never searchable, because a teach turn must not be handed them.
+    The lesson is already authorized and already in the context, so lesson scope is not a second
+    read path: it is how a long lesson is used without pasting all of it into the prompt. Course
+    scope goes through the server-side callable the worker injects, which resolves the releases
+    this actor may read and queries the Postgres index. Answers and explanations are never
+    searchable in either scope: the index is built from the learner-view snapshot, and a teach
+    turn must not be handed them.
     """
 
     NON_SEARCHABLE_KEYS = frozenset(
@@ -226,15 +230,25 @@ class LessonSearchTool(_ContextTool):
     SNIPPET_CHARS = 200
     MAX_MATCHES = 5
 
+    def __init__(self, context, course_search=None):
+        super().__init__(context)
+        self.course_search = course_search
+
     def get_definition(self):
         return _definition(
             "lesson.search",
-            "Search the current lesson's text for words or a phrase. Returns up to three matching "
-            "blocks with their ids and a short snippet, so you can quote or point at the right "
-            "part. Use it when the lesson is long or you need an exact passage.",
+            "Search the current lesson's text, or the whole course with scope=course. Returns "
+            "matching blocks with their ids and a short snippet, so you can quote or point at the "
+            "right part. Use it when the text is long or you need an exact passage.",
             {
-                "query": _string("Words to find in this lesson"),
+                "query": _string("Words to find"),
                 "limit": _integer("How many blocks to return", minimum=1, maximum=5),
+                "scope": {
+                    "type": "string",
+                    "enum": ["lesson", "course"],
+                    "description": "lesson (default) searches this lesson; course searches the "
+                    "whole course and cites lesson and block ids",
+                },
             },
             ["query"],
         )
@@ -243,6 +257,9 @@ class LessonSearchTool(_ContextTool):
         query = str(kwargs.get("query") or "").strip()
         if not query:
             return ToolResult(content="query is required.", success=False)
+        scope = str(kwargs.get("scope") or "lesson").strip().lower()
+        if scope == "course":
+            return self._course(query, kwargs.get("limit"))
         # Only the lesson of this turn. A model-supplied lesson_id is ignored on purpose: the
         # schema does not offer one, and a text-protocol call can still put it in the arguments,
         # so the tool must not let it point at another lesson that happens to be in the outline.
@@ -267,6 +284,41 @@ class LessonSearchTool(_ContextTool):
                 {"lesson_id": lesson.get("id"), "query": query, "matches": matches},
                 ensure_ascii=False,
             )
+        )
+
+    def _course(self, query, limit):
+        if self.course_search is None:
+            return ToolResult(content="Course search is not available in this turn.", success=False)
+        try:
+            count = int(limit or 3)
+        except (TypeError, ValueError):
+            count = 3
+        count = max(1, min(self.MAX_MATCHES, count))
+        try:
+            matches = self.course_search(query, count)
+        except PlatformError as error:
+            if error.code == "not_indexed":
+                # Missing index is not evidence the course lacks the fact. Say so, and let the
+                # turn fall back to the lesson it can already see.
+                return ToolResult(
+                    content=(
+                        "This course has no search index yet, so course-wide search cannot "
+                        "confirm anything. Answer from the lesson you can see, and say the "
+                        "course-wide index is not ready; never say the fact is not in the course."
+                    ),
+                    success=False,
+                )
+            return ToolResult(content="Course search is unavailable right now.", success=False)
+        except Exception:
+            # A failed query is a refusal, never a crash and never a partial answer.
+            return ToolResult(content="Course search is unavailable right now.", success=False)
+        if not matches:
+            return ToolResult(
+                content=f"No block in this course mentions {query!r}. Tell the learner it is not "
+                "in the course rather than guessing."
+            )
+        return ToolResult(
+            content=json.dumps({"query": query, "matches": matches}, ensure_ascii=False)
         )
 
 
@@ -761,6 +813,7 @@ def build_agent_tools(
     emit: Any = None,
     usage: Any = None,
     memory_recorder: Any = None,
+    course_search: Any = None,
 ) -> list[BaseTool]:
     """Build only the tools on the task type's allowlist.
 
@@ -781,6 +834,8 @@ def build_agent_tools(
             tools.append(factory(recorder))
         elif name == "memory.remember":
             tools.append(factory(memory_recorder))
+        elif name == "lesson.search":
+            tools.append(factory(context, course_search=course_search))
         else:
             tools.append(factory(context))
     return tools
