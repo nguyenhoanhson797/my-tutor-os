@@ -115,6 +115,10 @@ SUBAGENT_TOOL = "task"
 
 #: Provider key the chat model reports, so the harness profile below applies to it and only to it.
 PROVIDER_KEY = "mytutoros-platform"
+#: The course build's key: the same client with a harness that has no planning tool. A lesson's
+#: plan is its outline, so the build does not need ``write_todos``; under the chat key, that tool's
+#: schema (about 1,100 tokens) rides on every model call of every sub-agent too.
+BUILD_PROVIDER_KEY = "mytutoros-platform-build"
 
 #: More model calls than this per tool call means the agent is looping, not working.
 MODEL_CALLS_PER_TOOL_CALL = 2
@@ -210,6 +214,7 @@ def uses_deepagents(task_type: str) -> bool:
 # -- harness profile --------------------------------------------------------------------------
 
 _profile_registered = False
+_build_profile_registered = False
 
 
 def register_platform_profile() -> None:
@@ -239,6 +244,31 @@ def register_platform_profile() -> None:
         ),
     )
     _profile_registered = True
+
+
+def register_build_profile() -> None:
+    """Filesystem and shell off, no planning tool, no general-purpose sub-agent. For the build only.
+
+    Keyed on :data:`BUILD_PROVIDER_KEY`, so the chat profile above is unchanged.
+    """
+
+    global _build_profile_registered
+    if _build_profile_registered:
+        return
+    from deepagents import (
+        GeneralPurposeSubagentProfile,
+        HarnessProfile,
+        register_harness_profile,
+    )
+
+    register_harness_profile(
+        BUILD_PROVIDER_KEY,
+        HarnessProfile(
+            excluded_tools=FILESYSTEM_TOOLS | {PLANNING_TOOL},
+            general_purpose_subagent=GeneralPurposeSubagentProfile(enabled=False),
+        ),
+    )
+    _build_profile_registered = True
 
 
 # -- the model: our client as a LangChain chat model ------------------------------------------
@@ -326,8 +356,13 @@ def build_chat_model(
     deadline: float,
     max_model_calls: int,
     pulse: Any = None,
+    provider_key: str = PROVIDER_KEY,
 ):
-    """The platform client as a LangChain chat model (built lazily: langchain is optional)."""
+    """The platform client as a LangChain chat model (built lazily: langchain is optional).
+
+    ``provider_key`` is the harness profile the model runs under: the chat key, or the course
+    build's own key (see :data:`BUILD_PROVIDER_KEY`).
+    """
 
     from langchain_core.language_models.chat_models import BaseChatModel
     from langchain_core.messages import AIMessage
@@ -342,15 +377,17 @@ def build_chat_model(
         model_name: str = ""
         completion_kwargs: dict[str, Any] = {}
         tool_schemas: list[dict[str, Any]] = []
+        #: The harness profile this model runs under (the provider key it reports).
+        provider: str = PROVIDER_KEY
         #: One counter for the whole run; copies made by ``bind_tools`` share it.
         counters: dict[str, int] = {}
 
         @property
         def _llm_type(self) -> str:
-            return PROVIDER_KEY
+            return self.provider
 
         def _get_ls_params(self, stop=None, **kwargs):
-            return {"ls_provider": PROVIDER_KEY, "ls_model_name": self.model_name}
+            return {"ls_provider": self.provider, "ls_model_name": self.model_name}
 
         def bind_tools(self, tools, *, tool_choice=None, **kwargs):
             schemas = [convert_to_openai_tool(tool) for tool in tools]
@@ -362,14 +399,22 @@ def build_chat_model(
         async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
             self.counters["model_calls"] = self.counters.get("model_calls", 0) + 1
             # The caps that end a run: model calls, wall clock and tokens, checked before every
-            # call so a looping agent stops here rather than at the outer timeout.
-            if (
-                self.counters["model_calls"] > max_model_calls
-                or time.monotonic() >= deadline
-                or usage.total_tokens > budget.tokens
-            ):
+            # call so a looping agent stops here rather than at the outer timeout. The reason
+            # names the cap that fired, so the caller can report which limit it was.
+            if usage.total_tokens > budget.tokens:
                 budget.exhausted = True
-                raise BudgetExhausted("model_calls")
+                raise BudgetExhausted("tokens", used=usage.total_tokens, limit=budget.tokens)
+            if self.counters["model_calls"] > max_model_calls:
+                budget.exhausted = True
+                raise BudgetExhausted(
+                    "model_calls",
+                    used=self.counters["model_calls"] - 1,
+                    limit=max_model_calls,
+                )
+            if time.monotonic() >= deadline:
+                budget.exhausted = True
+                raise BudgetExhausted("time")
+
             if pulse is not None:
                 pulse()
             request: dict[str, Any] = {
@@ -420,6 +465,7 @@ def build_chat_model(
         model_name=model,
         completion_kwargs=dict(completion_kwargs),
         counters={},
+        provider=provider_key,
     )
 
 

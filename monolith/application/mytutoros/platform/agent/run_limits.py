@@ -72,10 +72,17 @@ SPECS: dict[str, Spec] = {
     "max_remembered": Spec(3, 20),
     # --- one course build (course_build): every lesson is its own run, and the build as a whole
     # has a total. Concurrency is local (it spends no more than the per-lesson and total caps).
+    # Measured on the owner's 15-lesson build (515k tokens): the old 30k per-lesson cap was reached
+    # by every lesson after 4-14 tool calls and 42-151 s, before its critic had run. Most of each
+    # call was fixed overhead (the planning tool's schema, about 1,100 tokens, on every call), which
+    # the build no longer sends. Estimated per lesson after that: about 70k without a critic
+    # revision, more with one; 100k leaves headroom there. Confirm on the next real build: the
+    # revision path is the one to watch. The total stays at 1.5M: it reserves against the daily and
+    # global caps at admission (tasks._admit), so raising it is a separate decision.
     "build_lesson_concurrency": Spec(3, 8),
-    "build_lesson_max_tokens": Spec(30000, 120000, billable=True),
-    "build_lesson_max_tool_calls": Spec(40, 120, billable=True),
-    "build_lesson_seconds": Spec(240, 900, billable=True),
+    "build_lesson_max_tokens": Spec(100000, 200000, billable=True),
+    "build_lesson_max_tool_calls": Spec(60, 120, billable=True),
+    "build_lesson_seconds": Spec(600, 900, billable=True),
     "build_total_tokens": Spec(1500000, 5000000, billable=True),
 }
 
