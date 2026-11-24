@@ -265,6 +265,10 @@ def _spend(rows, policy):
     known once a turn settles, and reserving the per-task cost ceiling for every queued task
     would refuse a start that has spent nothing. The overshoot bound is therefore the number of
     concurrently in-flight turns times ``policy.max_cost_usd``.
+
+    A BYOK row (``billing = "byok"``) was paid by the member's or workspace's own key, so it is
+    exempt from the USD ceilings (contract 04); its tokens still count, because the token caps
+    apply to every key source.
     """
     cost = 0.0
     tokens = 0
@@ -272,7 +276,8 @@ def _spend(rows, policy):
         if usage is None and state in IN_FLIGHT_STATES:
             tokens += policy.max_total_tokens
         else:
-            cost += float((usage or {}).get("total_cost_usd") or 0)
+            if str((usage or {}).get("billing") or "").lower() != "byok":
+                cost += float((usage or {}).get("total_cost_usd") or 0)
             tokens += int((usage or {}).get("total_tokens") or 0)
     return cost, tokens
 
@@ -384,6 +389,19 @@ def view(session, actor, row):
     return result
 
 
+def _pays_with_own_key(session, actor, gateway):
+    """Whether this actor's run will be charged to their own or their workspace's key.
+
+    Read without decrypting. A test gateway that does not resolve per-run credentials always
+    runs on the platform key.
+    """
+    if not getattr(gateway, "supports_resolved_turn", False):
+        return False
+    from .turn_credentials import BYOK_SOURCES, key_source
+
+    return key_source(session, actor) in BYOK_SOURCES
+
+
 def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
     inputs = TaskInputs.model_validate(inputs).model_dump(mode="json")
     if task_type == "learner_chat":
@@ -409,9 +427,12 @@ def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
         gateway.require_available()
     # A USD cap that cannot see a price would be a false guarantee, so refuse before the lock and
     # before any row. Uncapped deployments may still run on the documented fallback estimate.
-    from mytutoros.platform.agent.gateway import require_price_when_capped
+    # A BYOK run is exempt from the USD ceilings, so it has no use for the platform price: a
+    # BYOK-only workspace with no PLATFORM_LLM_PRICE_* must still be able to start.
+    if not _pays_with_own_key(session, actor, gateway):
+        from mytutoros.platform.agent.gateway import require_price_when_capped
 
-    require_price_when_capped()
+        require_price_when_capped()
     if not idempotency_key or len(idempotency_key) > 128:
         raise PlatformError("validation_error", "Idempotency-Key is required")
     session.execute(
@@ -651,6 +672,39 @@ class AgentTaskHandler(PhasedJobHandler):
 
         return search
 
+    def _auxiliary_completion(self, lease, emit):
+        """The completion for model calls outside the tool loop (quiz, LangGraph), for this run.
+
+        A deployment gateway builds its completion from ``PLATFORM_LLM_*`` once; handing that to a
+        run whose winning layer is a member or workspace key would bill the platform and ignore
+        the key the member chose. So the run resolves its own layer here and builds the
+        completion from it. A layer that cannot produce one yields ``None`` (the quiz tool and
+        LangGraph then decline); it never falls back to the environment key. The key is never
+        logged or returned.
+        """
+        if not getattr(self.gateway, "resolved_turns_enabled", False):
+            return getattr(self.gateway, "completion", None)
+        from .gateway import provider_settings_for
+        from .provider import make_completion
+
+        try:
+            with self._agent_session() as current:
+                resolved = resolve_turn(current, lease.actor)
+        except PlatformError as error:
+            payload = {"code": error.code}
+            reason = (getattr(error, "details", {}) or {}).get("reason")
+            if reason:
+                payload["reason"] = reason
+            emit("error", payload)
+            raise
+        try:
+            return make_completion(provider_settings_for(resolved))
+        except Exception:
+            # The class of failure is not interesting and its text may echo a URL; the tools that
+            # need a completion report that the model could not be reached.
+            logger.warning("Auxiliary completion could not be built for this run")
+            return None
+
     def _run_tool_task(self, loaded, lease):
         from mytutoros.platform.agent.loop import budget_for, run_platform_agent
         from mytutoros.platform.agent.proposals import ProposalRecorder
@@ -701,11 +755,12 @@ class AgentTaskHandler(PhasedJobHandler):
             "inputs": loaded.inputs,
             "prompt": loaded.prompt,
         }
+        complete = self._auxiliary_completion(lease, emit)
         tools = build_agent_tools(
             loaded.task_type,
             context=loaded.context,
             recorder=recorder,
-            complete=getattr(self.gateway, "completion", None),
+            complete=complete,
             emit=emit,
             usage=usage,
             memory_recorder=memory_recorder,
@@ -714,14 +769,16 @@ class AgentTaskHandler(PhasedJobHandler):
         budget = budget_for(loaded.task_type)
         from .langgraph_runner import run_langgraph_agent, uses_langgraph
 
-        langgraph = uses_langgraph(loaded.task_type, self.gateway)
+        # LangGraph's model calls go through the same completion, so it runs only when this run
+        # has one built from its own resolved credential.
+        langgraph = complete is not None and uses_langgraph(loaded.task_type, self.gateway)
         if langgraph:
             outcome = asyncio.run(
                 run_langgraph_agent(
                     task,
                     tools,
                     budget,
-                    completion=self.gateway.completion,
+                    completion=complete,
                     session_factory=self._agent_session,
                     context=loaded.context,
                     pulse=pulse,

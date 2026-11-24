@@ -17,7 +17,7 @@ from sqlalchemy import func, select, update
 
 from mytutoros.platform.agent import tasks
 from mytutoros.platform.agent.gateway import SDKGateway, restricted_capability
-from mytutoros.platform.agent.models import AgentTask
+from mytutoros.platform.agent.models import AgentModelSettings, AgentTask
 from mytutoros.platform.agent.policy import AgentPolicy
 from mytutoros.platform.agent.router import register
 from mytutoros.platform.app import create_app
@@ -556,3 +556,77 @@ def test_agent_disabled_closes_every_agent_route(planner_db, pg_factory, tmp_pat
     # may answer 202 (a task was created) and none may reach the provider.
     for (method, path), (status, _) in statuses.items():
         assert status != 202, (method, path, status)
+
+
+def _own_key(session, actor):
+    """A stored member key. Starting a run reads which layer pays; it never opens the secret."""
+    AgentModelSettings.__table__.create(session.connection(), checkfirst=True)
+    session.add(
+        AgentModelSettings(
+            tenant_id=actor.tenant_id,
+            user_id=actor.user_id,
+            scope="user",
+            provider="openai",
+            model="gpt-4o-mini",
+            key_ciphertext="v1.sealed",
+            key_last4="abcd",
+        )
+    )
+    session.flush()
+
+
+def _usage(session, **fields):
+    session.execute(update(AgentTask).values(usage={"total_tokens": 1000, **fields}))
+    session.flush()
+
+
+def test_byok_spend_is_exempt_from_the_usd_ceilings(planner_db, monkeypatch):
+    # Contract 04: BYOK usage is metered but never counts against the platform USD ceilings.
+    for name, value in PRICES.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("PLATFORM_AGENT_DAILY_USD", "0.50")
+    monkeypatch.setenv("PLATFORM_AGENT_GLOBAL_DAILY_USD", "0.50")
+    monkeypatch.setenv("PLATFORM_AGENT_GLOBAL_MONTHLY_USD", "0.50")
+    session, actor, enrollment, lesson = _setup_tutor(planner_db)
+    _own_key(session, actor)
+    _start(session, actor, enrollment, lesson, "first")
+    _usage(session, total_cost_usd=5.00, billing="byok")
+    _start(session, actor, enrollment, lesson, "second")
+    assert _task_count(session) == 2
+
+
+def test_platform_spend_still_counts_against_the_usd_ceilings(planner_db, monkeypatch):
+    for name, value in PRICES.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("PLATFORM_AGENT_DAILY_USD", "0.50")
+    session, actor, enrollment, lesson = _setup_tutor(planner_db)
+    _own_key(session, actor)
+    _start(session, actor, enrollment, lesson, "first")
+    _usage(session, total_cost_usd=5.00, billing="platform")
+    with pytest.raises(PlatformError) as refused:
+        _start(session, actor, enrollment, lesson, "second")
+    assert refused.value.code == "rate_limited"
+
+
+def test_byok_tokens_still_count_against_the_token_cap(planner_db, monkeypatch):
+    for name, value in PRICES.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("PLATFORM_AGENT_DAILY_TOKENS", "500")
+    session, actor, enrollment, lesson = _setup_tutor(planner_db)
+    _own_key(session, actor)
+    _start(session, actor, enrollment, lesson, "first")
+    _usage(session, total_cost_usd=0.0, billing="byok")
+    with pytest.raises(PlatformError) as refused:
+        _start(session, actor, enrollment, lesson, "second")
+    assert refused.value.code == "rate_limited"
+
+
+def test_a_byok_start_does_not_need_the_platform_price(planner_db, monkeypatch):
+    # A BYOK-only workspace sets no PLATFORM_LLM_PRICE_*; a USD cap must not strand it.
+    for name in PRICES:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("PLATFORM_AGENT_DAILY_USD", "0.50")
+    session, actor, enrollment, lesson = _setup_tutor(planner_db)
+    _own_key(session, actor)
+    _start(session, actor, enrollment, lesson, "first")
+    assert _task_count(session) == 1

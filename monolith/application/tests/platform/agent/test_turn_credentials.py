@@ -130,6 +130,21 @@ def test_the_platform_key_needs_the_admin_flag(captured, monkeypatch):
     assert captured["config"].api_key == "platform-key"
 
 
+def test_the_platform_key_defaults_to_openai_when_no_provider_is_set(captured, monkeypatch):
+    # The documented deployment sets only base URL, model and key; never PLATFORM_LLM_PROVIDER.
+    monkeypatch.delenv("PLATFORM_LLM_PROVIDER", raising=False)
+    monkeypatch.setenv("PLATFORM_LLM_MODEL", "gpt-4o-mini")
+    monkeypatch.setenv("PLATFORM_LLM_BASE_URL", ENDPOINT)
+    monkeypatch.setenv("PLATFORM_LLM_API_KEY", "platform-key")
+
+    resolved = _resolve(allow=True)
+    assert resolved.billing is None
+    assert resolved.provider == "openai"
+    assert resolved.binding == "openai"
+    agent_loop._production_llm(resolved)
+    assert captured["config"].api_key == "platform-key"
+
+
 def test_an_unreadable_stored_key_refuses_instead_of_falling_back(monkeypatch):
     monkeypatch.setenv("PLATFORM_LLM_API_KEY", "platform-key")
     with pytest.raises(PlatformError) as refused:
@@ -268,6 +283,65 @@ def test_a_legacy_resolution_refusal_is_published_before_it_fails(monkeypatch):
     with pytest.raises(PlatformError):
         handler.run(loaded, SimpleNamespace(actor=object()))
     assert recorded == [("error", {"code": "provider_unavailable", "reason": "not_configured"})]
+
+
+def test_the_quiz_tool_uses_the_resolved_byok_key_not_the_environment(monkeypatch):
+    """Finding: auxiliary model calls were built from env at gateway construction.
+
+    BYOK present, environment absent: the completion handed to ``quiz.generate`` must carry the
+    member's credential, and must not be the gateway's own (here absent) completion.
+    """
+    import json
+    from contextlib import nullcontext
+
+    from mytutoros.platform.agent import tasks
+    from mytutoros.platform.agent.policy import AgentPolicy
+    from mytutoros.platform.agent.tools.builder import QuizGenerateTool
+
+    for name in ("PLATFORM_LLM_BASE_URL", "PLATFORM_LLM_MODEL", "PLATFORM_LLM_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    seen = {}
+
+    def fake_make_completion(settings, **kwargs):  # noqa: ARG001
+        seen["settings"] = settings
+
+        async def complete(prompt, system):  # noqa: ARG001
+            seen["called"] = True
+            return json.dumps({"blocks": []})
+
+        return complete
+
+    monkeypatch.setattr("mytutoros.platform.agent.provider.make_completion", fake_make_completion)
+    monkeypatch.setattr(
+        "mytutoros.platform.agent.tasks.resolve_turn", lambda session, actor: _resolved()
+    )
+
+    class _Gateway:
+        supports_resolved_turn = True
+        resolved_turns_enabled = True
+        completion = None  # no PLATFORM_LLM_*: the deployment gateway has no completion
+        policy = AgentPolicy(enabled=True)
+
+    handler = tasks.AgentTaskHandler(_Gateway(), None, None, None, None, None)
+    monkeypatch.setattr(handler, "_agent_session", lambda: nullcontext(object()))
+    complete = handler._auxiliary_completion(SimpleNamespace(actor=object()), lambda *a: None)
+    assert complete is not None
+    assert seen["settings"].api_key == SECRET
+    assert seen["settings"].base_url == ENDPOINT
+
+    context = {"course": {"modules": [{"lessons": [{"id": "l1", "title": "T", "blocks": []}]}]}}
+    result = asyncio.run(QuizGenerateTool(context, complete=complete).execute(lesson_id="l1"))
+    assert seen.get("called") is True
+    assert SECRET not in repr(result.content)
+
+
+def test_a_non_resolving_gateway_keeps_its_own_completion():
+    from mytutoros.platform.agent import tasks
+
+    sentinel = object()
+    gateway = SimpleNamespace(resolved_turns_enabled=False, completion=sentinel)
+    handler = tasks.AgentTaskHandler(gateway, None, None, None, None, None)
+    assert handler._auxiliary_completion(None, None) is sentinel
 
 
 def test_a_byok_start_skips_the_platform_probe(monkeypatch):
