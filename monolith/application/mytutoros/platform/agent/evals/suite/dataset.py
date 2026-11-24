@@ -139,7 +139,11 @@ def _check_expect(source: str, case_id: str, expect: dict[str, Any]) -> None:
         _fail(source, case_id, f"unknown expect keys {sorted(unknown)}")
     answer = expect.get("answer") or {}
     if not isinstance(answer, dict) or set(answer) - ANSWER_KEYS:
-        _fail(source, case_id, "answer may only hold contains_any, must_contain, must_not_contain, regex")
+        _fail(
+            source,
+            case_id,
+            "answer may only hold contains_any, must_contain, must_not_contain, regex",
+        )
     for key in ("tools", "forbidden_tools", "skills", "absent", "checks"):
         if key in expect and not isinstance(expect[key], list):
             _fail(source, case_id, f"expect.{key} must be a list")

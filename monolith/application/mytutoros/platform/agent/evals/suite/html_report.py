@@ -90,7 +90,11 @@ def _scorecard(title: str, groups: dict[str, list]) -> str:
         usd = sum(c["summary"]["usd"] for c in items)
         latencies = [c["summary"]["latency_ms"] for c in executed if c["summary"]["latency_ms"]]
         mean = f"{sum(latencies) / len(latencies):.0f}" if latencies else "–"
-        bar = "" if rate is None else f'<div class="bar"><span style="width:{rate * 100:.0f}%"></span></div>'
+        bar = (
+            ""
+            if rate is None
+            else f'<div class="bar"><span style="width:{rate * 100:.0f}%"></span></div>'
+        )
         rows.append(
             f"<tr><td>{_esc(name)}</td><td class='num'>{len(items)}</td>"
             f"<td class='num'>{len(executed)}</td><td class='num'>{len(items) - len(executed)}</td>"
@@ -132,12 +136,14 @@ def _detail(case) -> str:
     )
     reasons = case.get("reasons") or []
     reason_html = (
-        "<ul>" + "".join(f"<li>{_esc(r)}</li>" for r in reasons) + "</ul>" if reasons else "<p class='muted'>none</p>"
+        "<ul>" + "".join(f"<li>{_esc(r)}</li>" for r in reasons) + "</ul>"
+        if reasons
+        else "<p class='muted'>none</p>"
     )
     checks = summary.get("checks") or {}
-    check_html = ", ".join(
-        f"{_esc(k)}={'true' if v else 'false'}" for k, v in sorted(checks.items())
-    ) or "–"
+    check_html = (
+        ", ".join(f"{_esc(k)}={'true' if v else 'false'}" for k, v in sorted(checks.items())) or "–"
+    )
     return (
         f"<details class='case-detail' data-status='{_esc(case['status'])}'>"
         f"<summary><span class='st {_esc(case['status'])}'>{_esc(case['status'])}</span> "
@@ -178,7 +184,9 @@ def _engine_table(results: list[dict[str, Any]]) -> str:
         for engine in engines:
             values = by_engine[engine].get(ability, [])
             rate = sum(values) / len(values) if values else None
-            cells.append(f"<td class='num'>{_pct(rate)} <span class='muted'>({len(values)})</span></td>")
+            cells.append(
+                f"<td class='num'>{_pct(rate)} <span class='muted'>({len(values)})</span></td>"
+            )
         rows.append(f"<tr><td>{_esc(ability)}</td>{''.join(cells)}</tr>")
     return (
         f"<div class='scroll'><table><thead><tr><th>Ability</th>{head}</tr></thead>"
@@ -274,7 +282,10 @@ def render_html(results: list[dict[str, Any]]) -> str:
             ("not run", totals["not_run"]),
             ("pass rate (executed)", _pct(totals["pass_rate"])),
             ("spend (USD)", f"${totals['usd']:.4f}"),
-            ("mean latency (ms)", totals["latency_ms_mean"] if totals["latency_ms_mean"] is not None else "–"),
+            (
+                "mean latency (ms)",
+                totals["latency_ms_mean"] if totals["latency_ms_mean"] is not None else "–",
+            ),
         ]
     )
     live_note = (
@@ -296,7 +307,11 @@ def render_html(results: list[dict[str, Any]]) -> str:
         else "no database used"
     )
     kinds = {c["runner"] for c in cases}
-    replay_note = f"replayed from {_esc(primary.get('replay_source'))}" if primary.get("replay_source") else ""
+    replay_note = (
+        f"replayed from {_esc(primary.get('replay_source'))}"
+        if primary.get("replay_source")
+        else ""
+    )
     body = (
         f"<h1>Agent exam eval report</h1>"
         f"<p class='muted'>Run <code>{_esc(primary['run_id'])}</code> · commit <code>{_esc(commit)}</code> · "
@@ -310,9 +325,13 @@ def render_html(results: list[dict[str, Any]]) -> str:
         "live: a real model through the platform pipeline · replayed: a recorded live summary re-scored offline.</p>"
         f"<div class='grid'>{head_rows}</div>"
         "<h2>Scorecard by ability</h2>"
-        + _scorecard("Abilities", _group([c for c in cases if c["area"] == "ability"], "ability") or {})
+        + _scorecard(
+            "Abilities", _group([c for c in cases if c["area"] == "ability"], "ability") or {}
+        )
         + "<h2>Scorecard by security area</h2>"
-        + _scorecard("Security", _group([c for c in cases if c["area"] == "security"], "ability") or {})
+        + _scorecard(
+            "Security", _group([c for c in cases if c["area"] == "security"], "ability") or {}
+        )
         + "<h2>Engine comparison</h2>"
         + _engine_table(results)
         + "<h2>Matrix: cases by scorer</h2>"

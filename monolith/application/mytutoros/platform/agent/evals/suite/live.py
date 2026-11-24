@@ -53,7 +53,13 @@ def _inputs(case, world, turn: dict[str, Any], conversation_id: str) -> dict[str
 def _course_tokens(world) -> tuple[str, ...]:
     """Passage identifiers the course actually holds: a citation must name one of these."""
     course = world.learner_course
-    return (course.title, "Core idea", "Check it", str(course.rich_block_id), str(course.quiz_block_id))
+    return (
+        course.title,
+        "Core idea",
+        "Check it",
+        str(course.rich_block_id),
+        str(course.quiz_block_id),
+    )
 
 
 def _read_turn(factory, task_id: uuid.UUID) -> dict[str, Any]:
@@ -96,7 +102,11 @@ def _tally(events: list[dict[str, Any]]):
         payload = event["payload"]
         if event["type"] == "tool_call":
             call_id = str(payload.get("call_id") or len(order))
-            calls[call_id] = {"name": str(payload.get("name") or ""), "ok": None, "summary": payload.get("summary")}
+            calls[call_id] = {
+                "name": str(payload.get("name") or ""),
+                "ok": None,
+                "summary": payload.get("summary"),
+            }
             order.append(call_id)
         elif event["type"] == "tool_result":
             call_id = str(payload.get("call_id") or "")
@@ -121,7 +131,12 @@ def _normalize_proposal(proposal: dict[str, Any]) -> dict[str, Any]:
     ops = [op for op in (proposal.get("ops") or []) if isinstance(op, dict)]
     names = [str(op.get("op") or "") for op in ops if op.get("op")]
     kind = str(proposal.get("kind") or (names[0] if names else "create_course"))
-    return {"kind": kind, "kinds": sorted(set(names) | {kind}), "ops": ops, "content": proposal.get("content") or {}}
+    return {
+        "kind": kind,
+        "kinds": sorted(set(names) | {kind}),
+        "ops": ops,
+        "content": proposal.get("content") or {},
+    }
 
 
 def run_case(

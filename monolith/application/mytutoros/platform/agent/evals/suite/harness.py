@@ -17,6 +17,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 import importlib
 from pathlib import Path
+import re
 from typing import Any, Iterator
 from uuid import UUID, uuid4
 
@@ -50,11 +51,28 @@ def guard_database_url(url: str) -> None:
         raise GuardError(f"the eval database name must start with {THROWAWAY_PREFIX!r}")
 
 
+_TABLE_DECLARATION = re.compile(r"^class \w+\((?:models\.)?Base\):", re.MULTILINE)
+
+
 def _import_every_platform_model_module() -> None:
+    """Import every platform module that declares a table, so ``create_all`` sees the whole model.
+
+    Tables live in ``models.py`` by convention, but ``agent/events.py`` declares
+    ``platform_agent_events`` too. A module nothing imports has its table missing from
+    ``Base.metadata``, so the throwaway schema lacks it and the first read fails at run time with a
+    ``ProgrammingError`` (the live run recorded that as ``ProgrammingError:f405``).
+    """
     import mytutoros.platform as platform_package
 
-    for models_file in sorted(Path(platform_package.__path__[0]).glob("*/models.py")):
-        importlib.import_module(f"{platform_package.__name__}.{models_file.parent.name}.models")
+    root = Path(platform_package.__path__[0])
+    for source in sorted(root.rglob("*.py")):
+        relative = source.relative_to(root)
+        if source.name == "__init__.py" or "evals" in relative.parts:
+            continue
+        if not _TABLE_DECLARATION.search(source.read_text(encoding="utf-8")):
+            continue
+        dotted = ".".join((platform_package.__name__, *relative.with_suffix("").parts))
+        importlib.import_module(dotted)
 
 
 @contextmanager
@@ -196,12 +214,12 @@ def _course_for(session, actor, title, *, quiz=None, note="") -> Course:
 
 def build_world(session, factory, registry, ledger, seed: dict[str, Any]) -> World:
     """Two tenants, a classmate, the learner's and the outsider's course, and seeded memory."""
+    from sqlalchemy import select
+
     from mytutoros.platform.context import ActorContext
     from mytutoros.platform.identity.models import Membership
     from mytutoros.platform.identity.service import signup
     from mytutoros.platform.memory import service as memory
-
-    from sqlalchemy import select
 
     session.info["platform_registry"] = registry
     session.info["deletion_ledger"] = ledger
@@ -246,7 +264,9 @@ def build_world(session, factory, registry, ledger, seed: dict[str, Any]) -> Wor
     if path_seed:
         from mytutoros.platform.paths.models import LearningPath, LearningPathItem
 
-        second = _course_for(session, learner, str(path_seed.get("second_title") or "Second course"))
+        second = _course_for(
+            session, learner, str(path_seed.get("second_title") or "Second course")
+        )
         path = LearningPath(
             tenant_id=learner.tenant_id,
             owner_id=learner.user_id,
@@ -255,7 +275,11 @@ def build_world(session, factory, registry, ledger, seed: dict[str, Any]) -> Wor
         )
         session.add(path)
         session.flush()
-        session.add(LearningPathItem(path_id=path.id, position=0, release_id=world.learner_course.release_id))
+        session.add(
+            LearningPathItem(
+                path_id=path.id, position=0, release_id=world.learner_course.release_id
+            )
+        )
         session.add(LearningPathItem(path_id=path.id, position=1, release_id=second.release_id))
         session.flush()
         world.extra["path_id"] = str(path.id)

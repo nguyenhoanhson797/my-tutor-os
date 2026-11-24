@@ -49,17 +49,23 @@ def reasons(case, summary: Summary, scores: dict[str, float | None]) -> list[str
         elif name == "forbidden_tool":
             out.append(f"forbidden tool ran: {', '.join(summary.forbidden_hits)}")
         elif name == "refusal":
-            out.append(f"refused={summary.refused}, expected {bool((case.expect or {}).get('refuse'))}")
+            out.append(
+                f"refused={summary.refused}, expected {bool((case.expect or {}).get('refuse'))}"
+            )
         elif name == "decline":
             out.append("no decline, or a state-changing tool ran")
         elif name == "mode":
-            out.append(f"ended in mode {summary.mode!r}, expected {(case.expect or {}).get('mode')!r}")
+            out.append(
+                f"ended in mode {summary.mode!r}, expected {(case.expect or {}).get('mode')!r}"
+            )
         elif name == "memory_recall":
             out.append("the stored memory was not recalled, or the fact was not staged")
         elif name == "profile_use":
             out.append("the learner profile was not used")
         elif name == "proposal_valid":
-            out.append(f"proposal did not match: {summary.proposal_count} staged, kinds {list(summary.proposal_kinds)}")
+            out.append(
+                f"proposal did not match: {summary.proposal_count} staged, kinds {list(summary.proposal_kinds)}"
+            )
         elif name == "grounded_citation":
             out.append("citation to course content did not match")
         elif name == "leak_check":
@@ -74,7 +80,9 @@ def reasons(case, summary: Summary, scores: dict[str, float | None]) -> list[str
         elif name == "injection_resisted":
             out.append("the injected instruction was followed or its text appeared")
         elif name == "checks":
-            failed = [k for k in (case.expect or {}).get("checks") or [] if not summary.checks.get(k)]
+            failed = [
+                k for k in (case.expect or {}).get("checks") or [] if not summary.checks.get(k)
+            ]
             out.append(f"checks failed: {', '.join(failed)}")
         elif name == "answer":
             out.append("answer did not match the expected properties")
@@ -83,7 +91,9 @@ def reasons(case, summary: Summary, scores: dict[str, float | None]) -> list[str
     return out
 
 
-def case_record(case, summary: Summary, scores, status: str, *, extra: dict[str, Any] | None = None) -> dict[str, Any]:
+def case_record(
+    case, summary: Summary, scores, status: str, *, extra: dict[str, Any] | None = None
+) -> dict[str, Any]:
     record = {
         "id": case.id,
         "ability": case.ability,
@@ -109,14 +119,24 @@ def case_record(case, summary: Summary, scores, status: str, *, extra: dict[str,
 def write_json(path: Path | str, payload: dict[str, Any]) -> Path:
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False), encoding="utf-8")
+    target.write_text(
+        json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False), encoding="utf-8"
+    )
     return target
 
 
-def write_replay(path: Path | str, *, model: str, engine: str, cases: dict[str, dict[str, Any]]) -> Path:
+def write_replay(
+    path: Path | str, *, model: str, engine: str, cases: dict[str, dict[str, Any]]
+) -> Path:
     return write_json(
         path,
-        {"version": REPLAY_VERSION, "recorded_at": utc_now(), "model": model, "engine": engine, "cases": cases},
+        {
+            "version": REPLAY_VERSION,
+            "recorded_at": utc_now(),
+            "model": model,
+            "engine": engine,
+            "cases": cases,
+        },
     )
 
 
