@@ -7644,5 +7644,12 @@
   "Maximum is {{max}}.": "Maximum is {{max}}.",
   "Enter a whole number greater than zero.": "Enter a whole number greater than zero.",
   "This limit is not valid.": "This limit is not valid.",
-  "Some limits were refused. Check the fields marked below.": "Some limits were refused. Check the fields marked below."
+  "Some limits were refused. Check the fields marked below.": "Some limits were refused. Check the fields marked below.",
+  "Proposed change": "Proposed change",
+  "Proposed new course": "Proposed new course",
+  "Proposed learning path change": "Proposed learning path change",
+  "Proposed course change": "Proposed course change",
+  "This proposal is out of date. Ask the agent to propose it again.": "This proposal is out of date. Ask the agent to propose it again.",
+  "The proposal could not be saved. Please retry.": "The proposal could not be saved. Please retry.",
+  "Waiting for the agent to finish…": "Waiting for the agent to finish…"
 }

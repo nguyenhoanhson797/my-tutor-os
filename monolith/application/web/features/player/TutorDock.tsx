@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 
 import { Tooltip } from "@/shared/ui/Tooltip";
 import { ChatTimeline } from "@/shared/chat/ChatTimeline";
+import { ProposalCard } from "@/shared/chat/ProposalCard";
 
 import { useLesson } from "./useLessonSession";
 import { NotesPanel } from "./NotesPanel";
@@ -141,6 +142,14 @@ export function TutorDock({ embedded = false }: { embedded?: boolean }) {
                       ) : (
                         message.content
                       )}
+                      {message.proposal ? (
+                        <div className="mt-2">
+                          <ProposalCard
+                            proposal={message.proposal}
+                            ready={message.proposalReady !== false}
+                          />
+                        </div>
+                      ) : null}
                     </div>
                     {message.role === "ai" && anchor && message.content && !message.question ? (
                       <Button

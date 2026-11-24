@@ -7644,5 +7644,12 @@
   "Maximum is {{max}}.": "上限为 {{max}}。",
   "Enter a whole number greater than zero.": "请输入大于零的整数。",
   "This limit is not valid.": "该限制无效。",
-  "Some limits were refused. Check the fields marked below.": "部分限制被拒绝。请检查下方标记的字段。"
+  "Some limits were refused. Check the fields marked below.": "部分限制被拒绝。请检查下方标记的字段。",
+  "Proposed change": "建议的更改",
+  "Proposed new course": "建议新建课程",
+  "Proposed learning path change": "建议的学习路径更改",
+  "Proposed course change": "建议的课程更改",
+  "This proposal is out of date. Ask the agent to propose it again.": "此建议已过期。请让助手重新提出。",
+  "The proposal could not be saved. Please retry.": "无法保存该建议。请重试。",
+  "Waiting for the agent to finish…": "正在等待助手完成…"
 }

@@ -1071,14 +1071,9 @@ class AgentTaskHandler(PhasedJobHandler):
         if proposal is not None:
             # Stored on the task, never applied here. A person accepts it later.
             output["proposal"] = proposal
-            emit(
-                "proposal",
-                {
-                    "base_revision": proposal["base_revision"],
-                    "summary": proposal["summary"],
-                    "ops": len(proposal["ops"]),
-                },
-            )
+            from .proposals import event_payload
+
+            emit("proposal", event_payload(proposal))
         try:
             output = validate_output(
                 loaded.task_type, output, max_remembered=int(limits.max_remembered)

@@ -37,6 +37,37 @@ from .policy import PROPOSAL_STATUSES, WRITE_TASK_TYPES
 PROPOSING_TASK_TYPES = WRITE_TASK_TYPES | {"home_chat", "recommend"}
 
 
+CHANGE_LINES = 10
+CHANGE_CHARS = 200
+
+
+def event_payload(proposal):
+    """What the chat needs to draw a proposal card, from a staged snapshot.
+
+    The task row stays the durable record; this is the display copy the ``proposal`` event
+    carries so the card can name what will change and call accept or discard by id. It holds
+    the summary lines, never the operations themselves.
+    """
+    summary = str(proposal.get("summary") or "")
+    changes = [line.strip()[:CHANGE_CHARS] for line in summary.split("; ") if line.strip()][
+        :CHANGE_LINES
+    ]
+    payload = {
+        "id": str(proposal["id"]),
+        "kind": str(proposal.get("kind") or "course_ops"),
+        "status": str(proposal.get("status") or "pending"),
+        "base_revision": proposal["base_revision"],
+        "summary": summary,
+        "ops": len(proposal["ops"]),
+        "changes": changes,
+    }
+    if proposal.get("course_id"):
+        payload["course_id"] = str(proposal["course_id"])
+    if proposal.get("path_id"):
+        payload["path_id"] = str(proposal["path_id"])
+    return payload
+
+
 class ProposalRejected(Exception):
     """One proposed operation failed validation against the base plus earlier ops."""
 
