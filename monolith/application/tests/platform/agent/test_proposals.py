@@ -456,7 +456,10 @@ def test_worker_stages_a_proposal_without_touching_the_draft(planner_db, pg_fact
         .filter(AgentEvent.task_id == UUID(task["id"]))
         .order_by(AgentEvent.seq)
     ]
-    assert kinds == ["tool_call", "tool_result", "proposal"]
+    # The stream also carries narration events (content_delta, thinking, ...); only the order of
+    # the events that matter is pinned, so a new event type does not break this test.
+    mattering = [kind for kind in kinds if kind in {"tool_call", "tool_result", "proposal"}]
+    assert mattering == ["tool_call", "tool_result", "proposal"]
 
 
 def test_worker_budget_exhaustion_leaves_no_pending_proposal(planner_db, pg_factory):
