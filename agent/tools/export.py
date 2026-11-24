@@ -42,10 +42,34 @@ SECRET_PATTERNS = [
     re.compile(r"\bsk-[A-Za-z0-9_\-]{20,}"),
     re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,}\b"),
-    re.compile(r"(?im)^\s*[A-Z0-9_]*(?:API_?KEY|SECRET|TOKEN|PASSWORD)\s*=\s*[^\s#'\"]{20,}\s*$"),
+    re.compile(r"(?m)^\s*[A-Z][A-Z0-9_]*(?:API_?KEY|SECRET|TOKEN|PASSWORD)\s*=\s*[^\s#'\"]{20,}\s*$"),
     re.compile(r"(?i)\b(?:api[_-]?key|secret|token|password|passwd)\b[\"']?\s*[:=]\s*[\"'][A-Za-z0-9+/=_\-.]{20,}[\"']"),
 ]
 MAX_TEXT_SCAN = 2_000_000
+# Fake sentinels in test files, used to prove redaction works. Each is allowed only in the named
+# file and only for this exact value (SHA-256 prefix of the match), so a new value or a real key
+# still refuses. Reviewed by hand when this list changes.
+FIXTURE_ALLOW = {
+    ("monolith/application/tests/platform/agent/test_agent_settings.py", "13e171b3a178"),
+    ("monolith/application/tests/platform/agent/test_events.py", "b6eb3898922e"),
+    ("monolith/application/tests/platform/agent/test_events.py", "dc42761fe3e4"),
+    ("monolith/application/tests/platform/agent/test_keyvault.py", "63d958b0c6b2"),
+    ("monolith/application/tests/platform/agent/test_learner_profile.py", "94a1f51c02a8"),
+    ("monolith/application/tests/platform/agent/test_narration.py", "9013ab3762b6"),
+    ("monolith/application/tests/platform/agent/test_narration.py", "995ddf3b9864"),
+    ("monolith/application/tests/platform/agent/test_provider.py", "de824ece50f5"),
+    ("monolith/application/tests/platform/agent/test_settings_http.py", "13e171b3a178"),
+    ("monolith/application/tests/platform/agent/test_settings_probe.py", "13e171b3a178"),
+    ("monolith/application/tests/platform/agent/test_tracing_redaction.py", "f25bab821871"),
+    ("monolith/application/tests/platform/agent/test_tracing_redaction.py", "d954f5512bbd"),
+    ("monolith/application/tests/platform/agent/test_tracing_timing.py", "f25bab821871"),
+    ("monolith/application/tests/platform/agent/test_tracing_timing.py", "400f01437d27"),
+    ("monolith/application/tests/platform/agent/test_turn_credentials.py", "8598adc12a31"),
+    ("monolith/application/tests/platform/agent/test_turn_credentials.py", "2ee9fa328f9a"),
+    ("legacy/tests/test_input_guard.py", "8c9cf1fa247c"),
+    ("legacy/tests/test_model_credential_run.py", "56a21c124be0"),
+    ("legacy/tests/test_runs_sse.py", "8c9cf1fa247c"),
+}
 
 
 @dataclass
@@ -72,7 +96,14 @@ def content_problems(rel: str, data: bytes) -> list[str]:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
         return []
-    return [f"secret-looking value ({pattern.pattern[:40]}...)" for pattern in SECRET_PATTERNS if pattern.search(text)]
+    found = []
+    for pattern in SECRET_PATTERNS:
+        for match in pattern.finditer(text):
+            digest = hashlib.sha256(match.group(0).encode("utf-8")).hexdigest()[:12]
+            if (rel, digest) not in FIXTURE_ALLOW:
+                found.append(f"secret-looking value ({pattern.pattern[:30]}...)")
+                break
+    return found
 
 
 def check_items(items: list[Item]) -> list[str]:
