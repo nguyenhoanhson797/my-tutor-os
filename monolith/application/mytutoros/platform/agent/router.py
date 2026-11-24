@@ -1,11 +1,15 @@
+import threading
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from mytutoros.platform.courses.service import parse_revision
+from mytutoros.platform.database import session_scope
 from mytutoros.platform.dependencies import get_session, require_actor
 from mytutoros.platform.errors import PlatformError
+from mytutoros.platform.identity.service import resolve_actor
 from mytutoros.platform.identity.verification import require_verified_actor
 from mytutoros.platform.jobs.service import JobHandler
 from mytutoros.platform.ratelimit import enforce
@@ -13,7 +17,7 @@ from mytutoros.platform.ratelimit import enforce
 from . import consolidation_job, tasks
 from . import proposals as proposal_service
 from .conversations import get_conversation, lesson_thread, list_home_conversations
-from .events import list_events
+from .events import list_events, stream_frames
 from .gateway import SDKGateway
 from .policy import TaskInputs, TaskType
 
@@ -23,6 +27,58 @@ router = APIRouter(tags=["agent"])
 proposals_router = APIRouter(tags=["agent"])
 TASKS_PER_HOUR = 30
 HOUR_SECONDS = 3600
+# Concurrent live streams per user, per process. A tailing reader costs one cursor
+# query per second, so the bound is about not letting one tab farm connections.
+# It is not a cluster-wide limit: each process counts its own streams.
+STREAMS_PER_USER = 4
+_stream_slots = {}
+_stream_slots_lock = threading.Lock()
+
+
+def _open_stream_slot(user_id):
+    with _stream_slots_lock:
+        open_now = _stream_slots.get(user_id, 0)
+        if open_now >= STREAMS_PER_USER:
+            return False
+        _stream_slots[user_id] = open_now + 1
+        return True
+
+
+def _close_stream_slot(user_id):
+    with _stream_slots_lock:
+        open_now = _stream_slots.get(user_id, 0) - 1
+        if open_now > 0:
+            _stream_slots[user_id] = open_now
+        else:
+            _stream_slots.pop(user_id, None)
+
+
+def _stream_actor(request, session):
+    """The `require_actor` checks, run in a session the stream owns and closes.
+
+    The streaming dependency cannot be `Depends(require_actor)`: that session would
+    stay open (and its transaction with it) for the life of the stream.
+    """
+    tenant = request.headers.get("x-tenant-id")
+    try:
+        tenant = UUID(tenant) if tenant else None
+    except ValueError as exc:
+        raise PlatformError("validation_error") from exc
+    return resolve_actor(session, request.cookies.get("mt_session"), tenant)
+
+
+def _resume_cursor(after_seq, last_event_id):
+    """Resume from `Last-Event-ID` when the browser sends one, else from the query."""
+    if not last_event_id:
+        return after_seq
+    try:
+        resumed = int(last_event_id.split(":")[0])
+    except (TypeError, ValueError):
+        # A foreign id (another stream) must not fail the reconnect; replaying from
+        # after_seq is harmless because the client drops seqs it has already seen.
+        return after_seq
+    return max(resumed, 0)
+
 
 _WITHOUT_AI = "Reading, practice and planning work without it."
 STATUS_MESSAGES = {
@@ -103,6 +159,58 @@ def events(
     actor=Depends(require_actor),
 ):
     return list_events(session, actor, task_id, after_seq, limit)
+
+
+@router.get("/agent/tasks/{task_id}/stream")
+def stream(
+    task_id: UUID,
+    request: Request,
+    after_seq: int = 0,
+    last_event_id: str | None = Header(default=None, alias="Last-Event-ID"),
+):
+    """Tail the task's event log over SSE, resuming from the last seq the client read.
+
+    Ownership is checked before the response starts, so another user's task is the
+    same `not_found` JSON error the events route returns. After that each tick opens
+    its own short session and reuses `list_events`, which keeps the tenant check and
+    the redaction boundary in one place.
+    """
+    cursor = _resume_cursor(after_seq, last_event_id)
+    if cursor < 0:
+        raise PlatformError("validation_error", "Invalid event cursor")
+    session_factory = request.app.state.session_factory
+    registry = request.app.state.registry
+    with session_scope(session_factory) as session:
+        session.info["platform_registry"] = registry
+        actor = _stream_actor(request, session)
+        tasks.owned(session, actor, task_id)
+    if not _open_stream_slot(actor.user_id):
+        raise PlatformError("rate_limited", "Too many open task streams")
+
+    def read_page(from_seq):
+        with session_scope(session_factory) as tick:
+            tick.info["platform_registry"] = registry
+            return list_events(tick, actor, task_id, from_seq)
+
+    def frames():
+        try:
+            yield from stream_frames(read_page, cursor)
+        except PlatformError:
+            # The session or the membership changed under the stream. The client's
+            # polling fallback re-reads and gets the same refusal as JSON.
+            return
+        finally:
+            _close_stream_slot(actor.user_id)
+
+    return StreamingResponse(
+        frames(),
+        media_type="text/event-stream",
+        headers={
+            # Proxies must not cache or buffer a stream; Next only rewrites the path.
+            "Cache-Control": "no-cache, no-transform",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @router.post("/agent/tasks/{task_id}/cancel")

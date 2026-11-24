@@ -30,11 +30,12 @@ function apiPath(path: string) {
   const suffix = query.length ? `?${query.join("?")}` : "";
   return rawPath.startsWith("/api/v1/") ? `${rawPath}${suffix}` : `/api/v1${rawPath}${suffix}`;
 }
+async function failResponse(response: Response): Promise<never> {
+  const data = await response.json().catch(() => null);
+  throw new PlatformApiError(response.status, { code: data?.code || "service_unavailable", message: data?.message || "The service could not complete this request.", details: data?.details || {}, request_id: data?.request_id || response.headers.get("X-Request-ID") || "" });
+}
 async function readResponse<T>(response: Response): Promise<T> {
-  if (!response.ok) {
-    const data = await response.json().catch(() => null);
-    throw new PlatformApiError(response.status, { code: data?.code || "service_unavailable", message: data?.message || "The service could not complete this request.", details: data?.details || {}, request_id: data?.request_id || response.headers.get("X-Request-ID") || "" });
-  }
+  if (!response.ok) return failResponse(response);
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
@@ -90,4 +91,23 @@ export async function platformFetchConditional<T>(path: string, etag: string | n
   if (response.status === 304) return null;
   if (response.status === 401) invalidateSession();
   return readResponse<T>(response);
+}
+
+/**
+ * Opens a server-sent event stream on a product API path.
+ *
+ * `EventSource` cannot set `X-Tenant-ID`, so a user who belongs to more than one
+ * workspace would read whichever tenant the cookie defaults to. This sends the
+ * selected tenant and the same credentials as `platformFetch`, and the caller
+ * reads `response.body` itself.
+ */
+export async function openEventStream(path: string, options: { signal?: AbortSignal } = {}): Promise<Response> {
+  const url = apiPath(path);
+  const headers = new Headers({ Accept: "text/event-stream" });
+  if (session?.tenant) headers.set("X-Tenant-ID", session.tenant.id);
+  else headers.delete("X-Tenant-ID");
+  const response = await fetch(url, { method: "GET", headers, credentials: "include", cache: "no-store", signal: options.signal });
+  if (response.status === 401) invalidateSession();
+  if (!response.ok) return failResponse(response);
+  return response;
 }

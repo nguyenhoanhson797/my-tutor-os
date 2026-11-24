@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { PlatformApiError, platformFetch } from "@/shared/api/platform";
 
 import { newId } from "./ids";
+import { readTaskEventStream } from "./taskEventStream";
 
 /**
  * The learner's chat transport, shared by every surface that talks to the tutor
@@ -107,6 +108,9 @@ export function useLearnerChat(context: ChatContext = {}) {
   }
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The live event stream, when one is open. Aborting it is what stops a turn
+  // whose thread was replaced or whose surface unmounted.
+  const stream = useRef<AbortController | null>(null);
   // The task's error event may arrive in an earlier poll than `done`; keep it
   // for the turn so the failure is not lost between polls.
   const turnError = useRef(false);
@@ -128,6 +132,8 @@ export function useLearnerChat(context: ChatContext = {}) {
   useEffect(() => {
     generation.current += 1;
     turnError.current = false;
+    stream.current?.abort();
+    stream.current = null;
     if (timer.current) {
       clearTimeout(timer.current);
       timer.current = null;
@@ -138,9 +144,16 @@ export function useLearnerChat(context: ChatContext = {}) {
     active.current = true;
     return () => {
       active.current = false;
+      stream.current?.abort();
+      stream.current = null;
       if (timer.current) clearTimeout(timer.current);
     };
   }, []);
+
+  function stopStream() {
+    stream.current?.abort();
+    stream.current = null;
+  }
 
   function stopPolling() {
     if (timer.current) {
@@ -196,29 +209,53 @@ export function useLearnerChat(context: ChatContext = {}) {
     return false;
   }
 
+  /**
+   * Applies one page of events and returns the answer text it carried. A replayed
+   * seq is dropped here, so the stream and the poll can overlap without duplicating
+   * a chunk.
+   */
+  function applyEvents(taskId: string, events: AgentEvent[]) {
+    let text = "";
+    let nextActivity: ChatActivity | null = null;
+    for (const event of events) {
+      if (event.seq <= (seenSeq.current[taskId] ?? 0)) continue;
+      seenSeq.current[taskId] = event.seq;
+      if (event.type === "error") turnError.current = true;
+      if (event.type === "content" && event.payload.text) {
+        text += event.payload.text;
+        nextActivity = { kind: "writing" };
+      } else if (event.type === "tool_call") {
+        // Keep the tool on screen until text arrives: a result often lands in the
+        // same page as its call, and flipping back to "Thinking" would hide it.
+        nextActivity = { kind: "tool", name: event.payload.name ?? "" };
+      }
+    }
+    if (nextActivity) setActivity(nextActivity);
+    if (text) appendAnswer(taskId, text);
+    return text;
+  }
+
+  /** The turn is complete on the server: settle busy, error or answered. */
+  async function finishTurn(taskId: string, text: string, turnGeneration: number) {
+    if (turnError.current) {
+      // A failed task can finish with no answer; surface it instead of leaving
+      // the turn looking complete.
+      fail();
+      return;
+    }
+    setBusy(false);
+    setActivity(null);
+    const answered = text ? true : await readStoredAnswer(taskId, turnGeneration);
+    if (isCurrent(turnGeneration)) contextRef.current.onSettled?.({ ok: answered });
+  }
+
   async function poll(taskId: string, seq: number, turnGeneration: number, misses = 0) {
     try {
       const result = await platformFetch<EventsResponse>(
         `/agent/tasks/${encodeURIComponent(taskId)}/events?after_seq=${seq}`,
       );
       if (!isCurrent(turnGeneration)) return;
-      let text = "";
-      let nextActivity: ChatActivity | null = null;
-      for (const event of result.events) {
-        if (event.seq <= (seenSeq.current[taskId] ?? 0)) continue;
-        seenSeq.current[taskId] = event.seq;
-        if (event.type === "error") turnError.current = true;
-        if (event.type === "content" && event.payload.text) {
-          text += event.payload.text;
-          nextActivity = { kind: "writing" };
-        } else if (event.type === "tool_call") {
-          // Keep the tool on screen until text arrives: a result often lands in the
-          // same poll as its call, and flipping back to "Thinking" would hide it.
-          nextActivity = { kind: "tool", name: event.payload.name ?? "" };
-        }
-      }
-      if (nextActivity) setActivity(nextActivity);
-      if (text) appendAnswer(taskId, text);
+      const text = applyEvents(taskId, result.events);
       if (!result.done) {
         timer.current = setTimeout(
           () => void poll(taskId, result.next_seq, turnGeneration),
@@ -226,16 +263,7 @@ export function useLearnerChat(context: ChatContext = {}) {
         );
         return;
       }
-      if (turnError.current) {
-        // A failed task can finish with no answer; surface it instead of leaving
-        // the turn looking complete.
-        fail();
-        return;
-      }
-      setBusy(false);
-      setActivity(null);
-      const answered = text ? true : await readStoredAnswer(taskId, turnGeneration);
-      if (isCurrent(turnGeneration)) contextRef.current.onSettled?.({ ok: answered });
+      await finishTurn(taskId, text, turnGeneration);
     } catch (caught) {
       if (!isCurrent(turnGeneration)) return;
       if (
@@ -251,6 +279,61 @@ export function useLearnerChat(context: ChatContext = {}) {
       }
       fail(caught);
     }
+  }
+
+  /**
+   * Reads the task over SSE first. Any failure — an older backend, a proxy that
+   * buffers the stream, a dropped connection, the stream's own deadline — resumes
+   * through `poll`, which is the transport this hook had before streaming.
+   */
+  async function streamTurn(taskId: string, turnGeneration: number) {
+    const controller = new AbortController();
+    stream.current = controller;
+    let text = "";
+    let seq = 0;
+    let complete = false;
+    let misses = 0;
+    try {
+      while (isCurrent(turnGeneration)) {
+        try {
+          const outcome = await readTaskEventStream(
+            taskId,
+            0,
+            event => {
+              if (!isCurrent(turnGeneration)) return;
+              if (event.seq > seq) seq = event.seq;
+              text += applyEvents(taskId, [event]);
+            },
+            controller.signal,
+          );
+          seq = outcome.nextSeq;
+          complete = outcome.done;
+          break;
+        } catch (caught) {
+          if (!isCurrent(turnGeneration)) return;
+          // The task row commits after the 202 is sent, so the stream can 404 for a
+          // moment, exactly like the first poll. Retry the stream, then fall back.
+          if (
+            caught instanceof PlatformApiError &&
+            caught.status === 404 &&
+            misses < TASK_VISIBILITY_RETRIES
+          ) {
+            misses += 1;
+            await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL));
+            continue;
+          }
+          break;
+        }
+      }
+    } finally {
+      if (stream.current === controller) stream.current = null;
+    }
+    if (!isCurrent(turnGeneration)) return;
+    if (complete) {
+      await finishTurn(taskId, text, turnGeneration);
+      return;
+    }
+    await poll(taskId, seq, turnGeneration);
   }
 
   async function send(draft: string, options: SendOptions = {}) {
@@ -285,7 +368,7 @@ export function useLearnerChat(context: ChatContext = {}) {
         body: { task_type: taskType, inputs },
       });
       if (!isCurrent(turnGeneration)) return;
-      await poll(task.id, 0, turnGeneration);
+      await streamTurn(task.id, turnGeneration);
     } catch (caught) {
       if (!isCurrent(turnGeneration)) return;
       fail(caught);
@@ -296,6 +379,7 @@ export function useLearnerChat(context: ChatContext = {}) {
     generation.current += 1;
     turnError.current = false;
     stopPolling();
+    stopStream();
     setMessages([]);
     setError("");
     setBusy(false);

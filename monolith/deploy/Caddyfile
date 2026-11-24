@@ -50,12 +50,18 @@ http://{$PUBLIC_HOST} {
 	}
 
 	# Product API. Upload bodies are capped above the 25 MiB asset limit.
+	# flush_interval -1 disables response buffering, which the agent task event
+	# stream needs: the default holds frames until the buffer fills. text/event-stream
+	# is not one of Caddy's default compressible types, so `encode` leaves it alone —
+	# if a future encode matcher covers text/*, exclude /api/v1/agent/tasks/*/stream.
 	@product path /api/v1/*
 	handle @product {
 		request_body {
 			max_size 32MB
 		}
-		reverse_proxy api:8000
+		reverse_proxy api:8000 {
+			flush_interval -1
+		}
 	}
 
 	# Upstream API paths and WebSocket routes are not part of the MVP.
