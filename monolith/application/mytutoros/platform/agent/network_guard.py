@@ -73,6 +73,11 @@ def _invalid(reason, *, field="base_url"):
     )
 
 
+def _system_resolver(host):
+    """The default resolver: ``socket.getaddrinfo`` needs a port, the injected contract does not."""
+    return socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+
+
 def _addresses(host, *, resolver, policy):
     """Every address the host resolves to, capped so a hostile DNS answer cannot stall us."""
     try:
@@ -127,7 +132,7 @@ def check_url(url, *, resolver=None, policy=None):
         raise UnsafeUrl("bad_port") from None
     if port is not None and not 1 <= port <= 65535:
         raise UnsafeUrl("bad_port")
-    resolve = resolver or socket.getaddrinfo
+    resolve = resolver or _system_resolver
     try:
         literal = ipaddress.ip_address(parts.hostname)
     except ValueError:
