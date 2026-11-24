@@ -32,3 +32,7 @@ The rail does not run agents; your tool runs sub-agents and merges in git. Rail 
 - After pulling backend changes, run `pwsh monolith/runtime/mtos.ps1 restart`: it reloads only the API and worker on the checked-out code. `start` leaves running processes alone, so it would keep serving the old code.
 - Do not start the API, worker or web by hand: the worker needs the agent gateway and the web needs `--webpack`.
 - Never print values from `platform.env`.
+
+## Merging
+- GitHub Actions stay off (billing cannot be fixed). The pre-merge gate is local: `pwsh monolith/runtime/mtos.ps1 check-pr <number>`, which the CTO bot runs on every PR.
+- **PRs merge only after check-pr passes** on the PR's current head (pass `-ExpectSha <head>` so a moved head is refused). A failed or skipped step is not a pass. Steps, flags and what is not run: `monolith/runtime/README.md`, "Pre-merge check".

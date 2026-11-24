@@ -42,6 +42,42 @@ Why not start the pieces by hand: the worker must run with the agent gateway (`R
 
 `stop` ends only the node and python processes whose command line or executable is under this checkout, then runs Compose `stop` for this Compose project. Volumes, Docker Desktop and WSL are left alone.
 
+## Pre-merge check (`check-pr`)
+
+GitHub Actions stay off (billing). The pre-merge gate is this local check. The CTO bot runs it on every PR. **PRs merge only after `check-pr` passes on the PR's current head.** Run it from the main checkout so the gate script itself is the trusted main copy:
+
+```powershell
+pwsh monolith/runtime/mtos.ps1 check-pr 107                              # offline checks for PR #107
+pwsh monolith/runtime/mtos.ps1 check-pr 107 -ExpectSha 3c235cd -Postgres -Comment
+pwsh monolith/runtime/check-pr.ps1 -Ref main                             # a branch, no PR, nothing posted
+```
+
+- **Head.** It fetches `refs/pull/<n>/head` into `refs/pr-check/pull/<n>` (forks work) and checks the head out detached in `D:/temp/pr-check`, outside every checkout. `-ExpectSha` (full or short) refuses to run if the PR head is not that commit, and the run refuses if the head moves while it fetches. Each run runs `git clean -ffdx` in that worktree, so no ignored files leak between PRs.
+- **Steps.** Each step runs one command, writes its output to a log, and gets PASS or FAIL with its duration. A step whose prerequisite failed is reported as SKIP, which counts as not passed.
+  - *Backend*, with the CI environment block from `ci.yml`: Python 3.13 venv installed from the PR's `requirements/` (`full.txt`, `platform.txt`, `platform-dev.txt`, pytest); `ruff check` and `ruff format --check` on the CI lint paths (ruff 0.16.0 as pinned; pre-commit runs the same formatter); `alembic heads` must show exactly one head; `pytest` over `-PytestPath` (default `monolith/application/tests`, the whole tree) with `-m "not integration and not redis_integration"`, so no database and no Redis are used. CI's backend job runs only `monolith/application/tests/platform`; pass `-PytestPath monolith/application/tests/platform` to match CI's scope. On the check host the whole tree is I/O-bound (its SQLite fixtures fsync on a loaded disk; the observed rate extrapolates to about 8 hours), so the scope is a deliberate choice, and the summary states it. `PYTHONPATH` points at the worktree, and an import step confirms that `mytutoros` resolves to the worktree rather than to the owner's checkout.
+  - *Web*, the commands of `npm run check` in `monolith/application/web`, one step each: `npm ci --legacy-peer-deps`, `tokens:check`, `contracts:check`, `architecture:check`, `boundaries:check`, `size:check`, `typecheck`, `test:node`, `test:unit` (vitest with `--maxWorkers=2 --minWorkers=1`, to keep memory down on this machine), `lint`, `i18n:parity`, `i18n:audit`, `build`, and `perf:check` after a passing build. They run through the portable Node 22.23.4 and `Invoke-Npm.ps1` in the main checkout's `monolith/runtime/tools`.
+  - *`-Postgres`* (optional): runs the `integration`-marked tests against a throwaway database (below).
+- **Failing tests.** Read from JUnit XML written by pytest and vitest, so the summary lists the failing test names, not only exit codes.
+- **Output.** A run folder `D:/temp/pr-check-reports/<pr-or-ref>-<sha12>-<time>/` holds `summary.md`, one log per step and the JUnit files. The console prints the summary path. `-Comment` posts `summary.md` with `gh pr comment --body-file`. The summary holds no machine paths and no secret values.
+- **Exit codes.** `0` every step passed. `1` a step failed or was skipped. `2` the check could not run (bad arguments, unknown PR, head moved, worktree refused, another run holds `D:/temp/pr-check-env/check-pr.lock`).
+- **Venv cache.** The Python venv is `D:/temp/pr-check-env/py313-<hash>`, where the hash covers every file under `requirements/`. Identical requirements reuse it, and a changed pin gets a new venv. The requirements are installed with `uv pip install` when `uv` is on PATH (several times faster on a loaded disk), otherwise with pip. A venv whose install did not finish has no ready marker, so the next run completes it in place.
+
+**`-Postgres`** creates `mtos_pr_test_<random>` on the local PostgreSQL server named in `platform.env` (`PLATFORM_TEST_DATABASE_URL`, read by `Check-PrDatabase.py`, never printed), runs the `integration` tests with the three database URL variables pointing at it, and drops it in a `finally`, even when tests fail. The name must contain `test`, because the migration tests refuse any database whose name does not. It accepts only `127.0.0.1` or `localhost`, never connects to `my_tutor_os` or `my_tutor_os_test` as a test target, and needs a role with `CREATEDB` on that server. The Compose `postgres` service must be up. The same step starts a throwaway `redis:7.4-alpine` container on a random loopback port (the image `ci.yml` uses; the app needs Redis for its HTTP tests) and removes it afterwards; `PLATFORM_REDIS_URL` is set for that step only, and the owner's Redis is never used. The switch is `-Postgres` rather than `-Db`: PowerShell reserves `-db` as the alias of the common `-Debug` parameter, so a `-Db` switch cannot be declared.
+
+**Not run by `check-pr`**, with the reason (also printed in every summary):
+
+| Workflow step | Why it is not run here |
+| --- | --- |
+| `ci.yml` `rail` (Context Rail gate) | Context Rail is archived (`AGENTS.md`); there is no store to gate. |
+| `ci.yml` `images` (release images) | Docker image builds run on manual dispatch or on tags, not per PR. |
+| `ci.yml` backend `pip install -e monolith/application --no-deps` | Replaced by `PYTHONPATH`. The console entry point is not installed; no test invokes it. |
+| `deploy-checks.yml` (shellcheck, Compose config, Caddyfile) | shellcheck is not installed on this Windows host, and the Caddy step pulls an image. |
+| `dependency-audit.yml` (pip-audit, npm audit) | Queries live advisory databases, so a PR can fail without any change to it. Run it on its own schedule. |
+| `image-vulnerability-scan.yml` (Trivy) | Builds the API image and reports without a gate. |
+| Tests marked `redis_integration` | CI does not run them either, and they need `MYTUTOROS_TEST_REDIS_URL`. |
+
+**What it never touches.** It does not start, stop or restart the API, worker or web, and it does not change the owner's checkout or its `platform.env`. It reads the portable Node and `platform.env` from the main checkout (both are gitignored) and never copies or prints them. It runs one step at a time. The PR's own code does run on this machine, and `-Postgres` gives that code the local test-database credentials, so only check PRs you would run locally.
+
 ## Windows setup
 
 Run PowerShell 7 commands from any directory using the absolute workspace path:
@@ -98,7 +134,7 @@ uv pip install --python 'C:/Users/LENOVO/Desktop/my-tutor-os/monolith/applicatio
 & 'C:/Users/LENOVO/Desktop/my-tutor-os/monolith/application/.venv/Scripts/python.exe' -m pip check
 ```
 
-Scoped lint tooling is in `monolith/application/requirements/platform-dev.txt` (Ruff 0.15.7), installed in the same project virtual environment only.
+Scoped lint tooling is in `monolith/application/requirements/platform-dev.txt` (Ruff 0.16.0), installed in the same project virtual environment only.
 
 ## Product development entry points
 
