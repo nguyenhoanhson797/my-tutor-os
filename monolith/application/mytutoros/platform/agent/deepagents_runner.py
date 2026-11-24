@@ -37,7 +37,10 @@ Enable with::
 The default engine is still the label loop. Missing deepagents or a provider failure returns a
 normal ``AgentOutcome`` error; it never changes the deterministic product path.
 
-Tracing: the tool loop is traced (Langfuse); a deepagents run is not traced yet.
+Tracing: a deepagents run is traced like the tool loop. Each model call is a ``generation`` (the
+client is wrapped in ``tracing.openai``) and each of our tool calls is a ``tool`` span, because
+both go through the shared ``_PlatformHost`` with the run attached. deepagents' own planning and
+sub-agent tools are not spans of ours; they show as the generations around them.
 """
 
 from __future__ import annotations
@@ -75,6 +78,7 @@ from .narration import Narrator
 from .policy import WRITE_TASK_TYPES
 from .tool_names import ToolNames
 from .tools.modes_tools import ReadSkillTool, SwitchModeTool
+from .tracing.openai import traced_chat_client
 from .turn_credentials import resolve_turn
 
 logger = logging.getLogger(__name__)
@@ -531,12 +535,14 @@ async def run_deepagents_agent(
     usage: UsageTracker | None = None,
     model: str | None = None,
     limits: run_limits.Limits | None = None,
+    tracer_run=None,
 ) -> AgentOutcome:
     """Run one ``home_chat`` task through deepagents.
 
     Authorization, tool allowlist, budget, usage and event semantics are those of
     ``run_platform_agent``. ``client=None`` resolves this turn's own credential exactly as the
-    tool loop does; a test passes a scripted client.
+    tool loop does; a test passes a scripted client. ``tracer_run`` is the run's trace (or None):
+    model calls and our tool calls are recorded under it the same way the tool loop records them.
     """
 
     inputs = task.get("inputs") or {}
@@ -590,6 +596,8 @@ async def run_deepagents_agent(
     except Exception:
         return AgentOutcome(status="error", code="provider_unavailable")
 
+    # One generation per model call under the run's trace (a no-op when tracing is off).
+    client = traced_chat_client(client, tracer_run, model)
     if emit is not None and hasattr(client, "set_notice_sink"):
         client.set_notice_sink(lambda code, text: emit("status", {"code": code, "text": text}))
 
@@ -650,6 +658,7 @@ async def run_deepagents_agent(
         pulse=pulse,
         run_mode=run_mode,
         narrator=narrator,
+        run=tracer_run,
     )
     # What the read-only sub-agents may be handed: their own short lists, inside the task type's
     # base allowlist. The host's per-call gate applies on top, in whatever mode the run is in.

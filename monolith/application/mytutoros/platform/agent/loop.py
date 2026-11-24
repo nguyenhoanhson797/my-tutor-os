@@ -531,15 +531,47 @@ class _PlatformHost:
         """One tool call, as one ``tool`` observation when a run is being traced.
 
         The span is opened around the whole dispatch, so a refusal, a bad argument and a failing
-        tool all appear in the trace with the text the model actually received.
+        tool all appear in the trace with the text the model actually received. Its input is the
+        arguments the model sent (hashed like the learner's words unless content tracing is on).
         """
         if self._run is None:
             return await self._execute_one(call)
         name = str(call.get("name") or "")
-        with self._run.span(kind="tool_call", name=name) as span:
-            content = await self._execute_one(call)
-            span.update(output=content, metadata={"refused": content == _REFUSAL})
+        arguments = str(call.get("arguments") or "")
+        with self._run.span(kind="tool_call", name=name, input=arguments) as span:
+            try:
+                content = await self._execute_one(call)
+            except Exception as exc:
+                # The class name only: the message can quote the arguments or the learner's words.
+                span.update(level="ERROR", status_message=type(exc).__name__)
+                self._run.record_tool(name, refused=False)
+                raise
+            refused = content == _REFUSAL
+            span.update(output=content, metadata={"refused": refused})
+            self._run.record_tool(name, refused=refused)
+            if not refused:
+                self._trace_tool_event(name, arguments)
             return content
+
+    def _trace_tool_event(self, name: str, arguments: str) -> None:
+        """Skill reads and mode switches as events under the tool span. Only catalog ids go into
+        the event: a switch's reason is the model's own prose and stays out of the trace."""
+        if name not in ("skill.read", "mode.switch"):
+            return
+        try:
+            args = json.loads(arguments or "{}")
+        except ValueError:
+            return
+        if not isinstance(args, dict):
+            return
+        if name == "skill.read":
+            self._run.event(name="skill_read", metadata={"skill": str(args.get("name") or "")})
+        else:
+            reason = str(args.get("reason") or "")
+            self._run.event(
+                name="mode_switch",
+                metadata={"to": str(args.get("mode") or ""), "reason_chars": len(reason)},
+            )
 
     async def _execute_one(self, call: dict[str, Any]) -> str:
         name = call.get("name", "")

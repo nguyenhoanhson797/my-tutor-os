@@ -1,7 +1,7 @@
 """The deepagents engine reuses the platform's gates; these tests run offline on a scripted model."""
 
 import asyncio
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import json
 from types import SimpleNamespace
 from uuid import uuid4
@@ -444,3 +444,85 @@ def test_the_runs_resolved_limits_set_the_output_cap_and_the_context_size():
     )
     assert outcome.status == "ok"
     assert client.requests[0]["max_tokens"] == limits.max_output_tokens
+
+
+class _TraceRecorder:
+    """The Langfuse surface a tracer uses, recording each observation's kind and name."""
+
+    def __init__(self):
+        self.observations = []
+
+    def create_trace_id(self, *, seed=None):
+        return "trace-deepagents"
+
+    def start_as_current_observation(self, **kwargs):
+        record = {"kwargs": kwargs}
+        self.observations.append(record)
+        return _TraceRecorderContext()
+
+    def create_event(self, **kwargs):
+        self.observations.append({"kwargs": {"as_type": "event", **kwargs}})
+
+    def create_score(self, **kwargs):
+        return None
+
+    def flush(self):
+        return None
+
+
+class _TraceRecorderContext:
+    def __enter__(self):
+        return SimpleNamespace(update=lambda **kwargs: None)
+
+    def __exit__(self, *exc):
+        return False
+
+
+def test_a_deepagents_run_records_model_calls_and_tool_spans_under_its_run():
+    from mytutoros.platform.agent.tracing import TraceConfig, build_tracer
+
+    client = _TraceRecorder()
+    tracer = build_tracer(
+        TraceConfig(
+            enabled=True,
+            public_key="pk-test",
+            secret_key="sk-test",
+            host="https://langfuse.test",
+        ),
+        client=client,
+        attributes=lambda **kwargs: nullcontext(),
+    )
+    scripted = ScriptedClient(
+        [
+            reply(calls=[tool_call("skill_read", {"name": "no-such-skill"})]),
+            reply("done"),
+        ]
+    )
+    with tracer.run(
+        run_id="run-deepagents",
+        task_type="home_chat",
+        tenant_id=str(uuid4()),
+        user_id=str(uuid4()),
+        session_id="conversation-df",
+        input="What should I study next?",
+    ) as traced:
+        outcome = asyncio.run(
+            run_deepagents_agent(
+                task(),
+                all_tools(),
+                Budget(tool_calls=5, seconds=20, tokens=100000),
+                client=scripted,
+                session_factory=fake_session_factory,
+                context={"message": "What should I study next?"},
+                usage=UsageTracker(model="test-model"),
+                tracer_run=traced,
+            )
+        )
+    assert outcome.status == "ok"
+    kinds = [record["kwargs"]["as_type"] for record in client.observations]
+    names = [record["kwargs"].get("name") for record in client.observations]
+    # The root first, then one generation per model call, with our tool call typed as a tool span.
+    assert kinds[0] == "agent"
+    assert kinds.count("generation") == len(scripted.requests) >= 2
+    assert "tool_call:skill.read" in names
+    assert kinds[names.index("tool_call:skill.read")] == "tool"

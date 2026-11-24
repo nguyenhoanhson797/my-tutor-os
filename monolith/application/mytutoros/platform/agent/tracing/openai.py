@@ -5,10 +5,17 @@ tracer through the loop, this proxy keeps that interface and opens a generation 
 so the trace shows one generation per model call - interleaved with the tool spans - with the
 model, the tokens the provider reported and the cached-token count when the provider sends one.
 
+The loop streams (``stream=True``): ``create`` returns as soon as the response headers arrive, so
+a generation that closed there would last a few milliseconds, carry no output and miss the usage
+that only the final chunk reports. A streamed call therefore stays open until the stream is
+drained, and the generation's output, tool-call names and usage come from the chunks themselves.
+
 ``run`` is a ``tracing.Run``; with no run (tracing off) the client is returned untouched.
 """
 
 from typing import Any
+
+GENERATION_NAME = "generate-response"
 
 
 def traced_chat_client(client, run, model=None):
@@ -16,6 +23,27 @@ def traced_chat_client(client, run, model=None):
     if client is None or run is None:
         return client
     return _TracedClient(client, run, model)
+
+
+def traced_completion(complete, run, model=None):
+    """A plain ``complete(prompt, system) -> text`` function, one generation per call."""
+    if complete is None or run is None:
+        return complete
+
+    async def traced(prompt, system):
+        with run.generation(
+            name="complete",
+            model=model,
+            input=[
+                {"role": "system", "content": system},
+                {"role": "user", "content": prompt},
+            ],
+        ) as generation:
+            text = await complete(prompt, system)
+            generation.update(output=text if isinstance(text, str) else None)
+            return text
+
+    return traced
 
 
 class _TracedClient:
@@ -40,8 +68,10 @@ class _TracedCompletions:
 
     async def create(self, **kwargs):
         model = kwargs.get("model") or self._model
+        if kwargs.get("stream"):
+            return await self._create_stream(kwargs, model)
         with self._run.generation(
-            name="generate-response",
+            name=GENERATION_NAME,
             model=model,
             input=kwargs.get("messages"),
         ) as generation:
@@ -52,6 +82,109 @@ class _TracedCompletions:
                 metadata={"tools": len(kwargs.get("tools") or [])},
             )
             return response
+
+    async def _create_stream(self, kwargs, model):
+        # Opened detached: the stream is read on a later task (the loop's idle-timeout wrapper
+        # awaits each chunk in its own task), so the generation must not become the current span
+        # here. It is ended by the stream wrapper once the stream is drained.
+        generation = self._run.open_generation(
+            name=GENERATION_NAME,
+            model=model,
+            input=kwargs.get("messages"),
+        )
+        try:
+            stream = await self._inner.create(**kwargs)
+        except BaseException as exc:
+            generation.update(level="ERROR", status_message=type(exc).__name__)
+            generation.end()
+            raise
+        return _TracedStream(
+            stream,
+            generation,
+            tools=len(kwargs.get("tools") or []),
+        )
+
+
+class _TracedStream:
+    """Passes the provider's chunks through unchanged, and closes the generation at the end.
+
+    The output is the assistant text in order, the names of the tools it asked for (never their
+    arguments, which can carry the learner's words) and the usage from the final chunk.
+    """
+
+    def __init__(self, stream, generation, *, tools: int):
+        self._stream = stream
+        self._generation = generation
+        self._tools = tools
+        self._text: list[str] = []
+        self._tool_names: dict[int, str] = {}
+        self._usage: dict[str, Any] | None = None
+        self._closed = False
+
+    def __aiter__(self):
+        return self
+
+    async def __anext__(self):
+        try:
+            chunk = await self._stream.__anext__()
+        except StopAsyncIteration:
+            self._close(None)
+            raise
+        except BaseException as exc:
+            self._close(exc)
+            raise
+        self._absorb(chunk)
+        return chunk
+
+    async def aclose(self):
+        try:
+            closer = getattr(self._stream, "aclose", None)
+            if closer is not None:
+                await closer()
+        finally:
+            self._close(None)
+
+    def _absorb(self, chunk) -> None:
+        try:
+            usage = _usage(chunk) if getattr(chunk, "usage", None) is not None else None
+            if usage:
+                self._usage = usage
+            choices = getattr(chunk, "choices", None) or []
+            if not choices:
+                return
+            delta = getattr(choices[0], "delta", None)
+            content = getattr(delta, "content", None)
+            if isinstance(content, str):
+                self._text.append(content)
+            for call in getattr(delta, "tool_calls", None) or []:
+                index = int(getattr(call, "index", 0) or 0)
+                function = getattr(call, "function", None)
+                name = getattr(function, "name", None)
+                if isinstance(name, str) and name:
+                    self._tool_names[index] = name
+        except Exception:  # pragma: no cover - a broken chunk must not break the turn
+            return
+
+    def _close(self, exc) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        text = "".join(self._text)
+        metadata = {
+            "tools": self._tools,
+            "tool_calls": [self._tool_names[i] for i in sorted(self._tool_names)],
+        }
+        if exc is not None:
+            # The class name only: a provider error can quote the request it failed.
+            metadata["error"] = type(exc).__name__
+        self._generation.update(
+            output=text or None,
+            usage=self._usage,
+            metadata=metadata,
+            level="ERROR" if exc is not None else None,
+            status_message=type(exc).__name__ if exc is not None else None,
+        )
+        self._generation.end()
 
 
 def _output_text(response) -> str | None:

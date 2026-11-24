@@ -46,6 +46,7 @@ from .loop import (
     settle,
     task_actor,
 )
+from .tracing.openai import traced_completion
 
 logger = logging.getLogger(__name__)
 
@@ -344,6 +345,7 @@ async def run_langgraph_agent(
     usage: UsageTracker | None = None,
     model: str | None = None,
     limits=None,
+    tracer_run=None,
 ) -> AgentOutcome:
     """Run one ``home_chat`` task through LangGraph.
 
@@ -398,6 +400,7 @@ async def run_langgraph_agent(
         usage=usage,
         emit=emit,
         pulse=pulse,
+        run=tracer_run,
     )
     allowed = [tool for tool in tools if authorize_tool_call(task_type, tool.name)]
     specs = _tool_specs(allowed)
@@ -417,7 +420,7 @@ async def run_langgraph_agent(
             system=system,
             user_message=user_message,
             specs=specs,
-            completion=completion,
+            completion=traced_completion(completion, tracer_run, model),
             usage=usage,
             budget=budget,
             limits=limits,

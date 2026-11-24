@@ -25,11 +25,13 @@ import sys
 from typing import Any, Protocol
 import uuid
 
-from .redaction import redact_mapping, redact_text, user_text
+from .redaction import is_clean, redact_mapping, redact_text, user_text
 
 logger = logging.getLogger(__name__)
 
 PRODUCTION_ENVIRONMENTS = frozenset({"production", "prod"})
+#: Logged once per process, so a worker says why it is or is not tracing without a line per task.
+_ANNOUNCED: set[str] = set()
 
 #: Our span names, mapped to the observation type Langfuse expects. A retrieval is not a tool and a
 #: refusal is a guardrail, so the agent graph and the type filters stay meaningful.
@@ -111,7 +113,17 @@ class Observation:
         #: The tracer's guard: a failing SDK call is counted and logged, never raised into a turn.
         self._guard = guard
 
-    def update(self, *, output=None, metadata=None, usage=None):
+    def update(
+        self,
+        *,
+        output=None,
+        metadata=None,
+        usage=None,
+        model=None,
+        level=None,
+        status_message=None,
+        cost_usd=None,
+    ):
         if self._span is None:
             return None
         payload: dict[str, Any] = {}
@@ -126,11 +138,31 @@ class Observation:
             details = usage_details(usage)
             if details:
                 payload["usage_details"] = details
+        if cost_usd is not None:
+            payload["cost_details"] = {"total": float(cost_usd)}
+        if model is not None:
+            payload["model"] = str(model)
+        if level is not None:
+            payload["level"] = level
+        if status_message is not None:
+            # Callers pass an exception class name or an error code, never the message text.
+            payload["status_message"] = str(status_message)[:200]
         if payload:
             if self._guard is None:
                 self._span.update(**payload)
             else:
                 self._guard("update", lambda: self._span.update(**payload))
+        return None
+
+    def end(self):
+        """End an observation opened detached (a stream's generation). A context-managed one ends
+        itself when its ``with`` block exits."""
+        if self._span is None:
+            return None
+        if self._guard is None:
+            self._span.end()
+        else:
+            self._guard("end", lambda: self._span.end())
         return None
 
 
@@ -141,6 +173,9 @@ class Run:
         self._tracer = tracer
         self._root = root
         self.trace_id = trace_id
+        #: ``(tool name, refused)`` for every tool call the run dispatched, in order. The online
+        #: scores are computed from this list, so they need no second pass over the trace.
+        self.tool_calls: list[tuple[str, bool]] = []
 
     @contextmanager
     def generation(self, *, name, model=None, input=None, metadata=None):
@@ -159,13 +194,101 @@ class Run:
         ) as observation:
             yield observation
 
+    def event(self, *, name, input=None, metadata=None, level=None):
+        """A point in time under the current observation: a skill read, a mode switch, a staged
+        proposal. Events have no duration, so they are not spans."""
+        return self._tracer.event(name=name, input=input, metadata=metadata, level=level)
+
+    def record_tool(self, name: str, *, refused: bool) -> None:
+        self.tool_calls.append((str(name), bool(refused)))
+
+    def open_generation(self, *, name, model=None, input=None, metadata=None):
+        """A generation opened detached: it ends with ``end()``, whenever that is (see the stream
+        wrapper). It nests under whatever observation is current when it is opened."""
+        return self._tracer.open_detached(
+            "generation", name=name, model=model, input=input, metadata=metadata
+        )
+
     def score(self, *, name, value, comment=None):
         return self._tracer.score(self.trace_id, name=name, value=value, comment=comment)
 
-    def update(self, *, output=None, metadata=None):
-        return Observation(self._root, self._tracer.config, self._tracer._call).update(
-            output=output, metadata=metadata
+    def update(
+        self,
+        *,
+        output=None,
+        metadata=None,
+        usage=None,
+        model=None,
+        level=None,
+        status_message=None,
+        cost_usd=None,
+    ):
+        # The root is already an ``Observation`` (the facade yields one), so it is updated directly.
+        return self._root.update(
+            output=output,
+            metadata=metadata,
+            usage=usage,
+            model=model,
+            level=level,
+            status_message=status_message,
+            cost_usd=cost_usd,
         )
+
+    def finish(
+        self,
+        *,
+        output=None,
+        status="ok",
+        error_code=None,
+        usage=None,
+        cost_usd=None,
+        model=None,
+        metadata=None,
+        tool_budget=None,
+    ):
+        """Close the run's own observation with its final state, then score the run online.
+
+        ``output`` is the final answer text (hashed unless content tracing is on); a failed run
+        carries its error code instead. ``tool_budget`` is the run's tool-call cap, for the
+        ``trajectory`` score.
+        """
+        if isinstance(output, str):
+            body: Any = {"text": output}
+        elif error_code:
+            body = {"error": str(error_code)}
+        else:
+            body = None
+        self.update(
+            output=body,
+            metadata={"status": status, "error_code": error_code, **(metadata or {})},
+            usage=usage,
+            cost_usd=cost_usd,
+            model=model,
+            level=None if status == "ok" else "ERROR",
+            status_message=error_code,
+        )
+        self._score(text=output if isinstance(output, str) else None, tool_budget=tool_budget)
+
+    def _score(self, *, text, tool_budget):
+        """Deterministic online scores, from what the run did and said. Never a model judge.
+
+        ``refusal``: 1 when the model asked for a tool this mode does not allow. ``tool_correctness``:
+        the share of tool calls that were allowed (only when there were calls). ``trajectory``: 1
+        when the run stayed inside its tool-call cap. ``leak_check``: 1 when the answer passes the
+        same redaction rules the trace uses. A score is skipped rather than guessed when its input
+        is absent, and nothing is scored without a trace id to attach it to.
+        """
+        if not self.trace_id:
+            return
+        calls = self.tool_calls
+        refused = sum(1 for _, was_refused in calls if was_refused)
+        self.score(name="refusal", value=1 if refused else 0)
+        if calls:
+            self.score(name="tool_correctness", value=round((len(calls) - refused) / len(calls), 3))
+        if tool_budget is not None:
+            self.score(name="trajectory", value=1 if len(calls) <= int(tool_budget) else 0)
+        if text is not None:
+            self.score(name="leak_check", value=1 if is_clean(text) else 0)
 
 
 def _clean(value, config: TraceConfig, *, text_key=True):
@@ -189,8 +312,13 @@ def usage_details(usage):
         "input": usage.get("prompt_tokens", usage.get("input_tokens")),
         "output": usage.get("completion_tokens", usage.get("output_tokens")),
         "total": usage.get("total_tokens"),
-        "cache_read_input_tokens": usage.get("cached_tokens", usage.get("cache_read_input_tokens")),
-        "cache_creation_input_tokens": usage.get("cache_creation_input_tokens"),
+        "cache_read_input_tokens": usage.get(
+            "cached_tokens",
+            usage.get("cache_read_input_tokens", usage.get("cache_read_tokens")),
+        ),
+        "cache_creation_input_tokens": usage.get(
+            "cache_creation_input_tokens", usage.get("cache_creation_tokens")
+        ),
     }
     return {
         key: int(value)
@@ -377,6 +505,32 @@ class LangfuseTracer:
             ),
         )
 
+    def open_detached(self, as_type, *, name, input=None, metadata=None, model=None):
+        """An observation that does not become the current span. Context-managed observations end
+        where they began; work that ends on a later task (a stream read through a timeout wrapper)
+        needs this one, ended explicitly with ``Observation.end``."""
+        kwargs: dict[str, Any] = {"as_type": as_type, "name": name}
+        if input is not None:
+            kwargs["input"] = _clean(input, self.config)
+        if metadata:
+            kwargs["metadata"] = _clean(metadata, self.config, text_key=False)
+        if model:
+            kwargs["model"] = model
+        span = self._call("observation", lambda: self._client.start_observation(**kwargs), None)
+        return Observation(span, self.config, self._call)
+
+    def event(self, *, name, input=None, metadata=None, level=None):
+        """An instant observation under whatever is current: input and metadata redacted like
+        every other payload, so a staged proposal's summary is hashed with the rest of the text."""
+        kwargs: dict[str, Any] = {"name": name}
+        if input is not None:
+            kwargs["input"] = _clean(input, self.config)
+        if metadata:
+            kwargs["metadata"] = _clean(metadata, self.config, text_key=False)
+        if level is not None:
+            kwargs["level"] = level
+        return self._call("event", lambda: self._client.create_event(**kwargs))
+
     def flush(self):
         return self._call("flush", lambda: self._client.flush())
 
@@ -415,13 +569,47 @@ def build_tracer(
     if tenant_id is not None:
         config = config.for_tenant(tenant_id)
     if not config.ready:
+        _announce(
+            "off:" + _off_reason(config),
+            "langfuse tracing is off (%s)",
+            _off_reason(config),
+        )
         return NullTracer()
     try:
-        return LangfuseTracer(config, client=client, attributes=attributes)
-    except Exception:
+        tracer = LangfuseTracer(config, client=client, attributes=attributes)
+    except Exception as exc:
         # Any construction failure (missing package, bad keys, a client that raises on import or
-        # init) is observability failing, not the turn. Count it and carry on untraced.
+        # init) is observability failing, not the turn. Say so once, by exception type only.
+        _announce(
+            "construct-failed",
+            "langfuse tracing is off: the client could not be built (%s)",
+            type(exc).__name__,
+        )
         return NullTracer()
+    _announce(
+        "on",
+        "langfuse tracing is on (environment=%s, content=%s)",
+        config.environment,
+        config.trace_content,
+    )
+    return tracer
+
+
+def _off_reason(config: TraceConfig) -> str:
+    if not config.enabled:
+        return "LANGFUSE_ENABLED is not true"
+    if config.tenant_opt_out:
+        return "this tenant opted out"
+    if not (config.public_key and config.secret_key):
+        return "a Langfuse key is missing"
+    return "production needs PLATFORM_TRACE_ALLOW_PRODUCTION=true"
+
+
+def _announce(key: str, message: str, *args) -> None:
+    if key in _ANNOUNCED:
+        return
+    _ANNOUNCED.add(key)
+    logger.info(message, *args)
 
 
 def new_run_id() -> str:

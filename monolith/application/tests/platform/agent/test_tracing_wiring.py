@@ -26,6 +26,8 @@ class RecordingRun:
     def __init__(self):
         self.generations = []
         self.spans = []
+        self.events = []
+        self.tool_calls = []
 
     @contextmanager
     def generation(self, *, name, model=None, input=None, metadata=None):
@@ -40,6 +42,12 @@ class RecordingRun:
         observation = RecordingObservation()
         self.spans.append((record, observation))
         yield observation
+
+    def event(self, *, name, input=None, metadata=None, level=None):
+        self.events.append({"name": name, "input": input, "metadata": metadata})
+
+    def record_tool(self, name, *, refused):
+        self.tool_calls.append((name, refused))
 
 
 class _Completions:
