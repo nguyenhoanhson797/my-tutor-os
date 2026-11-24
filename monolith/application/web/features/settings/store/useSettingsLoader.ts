@@ -33,6 +33,9 @@ import {
   type UiSettings,
 } from "./settingsStoreModel";
 
+/** /api/settings answered 404: this deployment has no legacy settings service. */
+class LegacySettingsMissing extends Error {}
+
 export function useSettingsLoader({
   setSettingsError,
   setCatalog,
@@ -79,6 +82,12 @@ export function useSettingsLoader({
     let settingsLoaded = false;
     try {
       const settingsResponse = await apiFetch(apiUrl("/api/settings"));
+      if (settingsResponse.status === 404) {
+        // This deployment has no legacy settings service (the product backend does
+        // not mount /api/settings). That is not a failure: the product pages load
+        // their own endpoints, so the catch below resolves the loading gate without an error.
+        throw new LegacySettingsMissing();
+      }
       if (!settingsResponse.ok) {
         throw new Error(
           `Settings fetch failed: HTTP ${settingsResponse.status}`,
@@ -178,9 +187,11 @@ export function useSettingsLoader({
       }
       settingsLoaded = true;
     } catch (err) {
-      console.error("Failed to load settings:", err);
-      const message = err instanceof Error ? err.message : String(err);
-      setSettingsError(message);
+      if (!(err instanceof LegacySettingsMissing)) {
+        console.error("Failed to load settings:", err);
+        const message = err instanceof Error ? err.message : String(err);
+        setSettingsError(message);
+      }
       // Resolve the loading gate so the page can render the error UI instead
       // of staying in an infinite skeleton state.
       setCatalogEditable((current) => (current === null ? false : current));
