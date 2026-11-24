@@ -82,10 +82,16 @@ def _describe(op):
         return f"Add module {op.get('module', {}).get('title', '')}".strip()
     if kind == "add_lesson":
         return f"Add lesson {op.get('lesson', {}).get('title', '')}".strip()
-    if kind == "add_block":
-        return "Add block"
-    if kind == "update_block":
-        return "Update block"
+    if kind in {"add_block", "update_block"}:
+        # Name the block's type, so a quiz question reads as one in the proposal card.
+        block = op.get("block")
+        block_type = block.get("type") if isinstance(block, dict) else None
+        verb = "Add" if kind == "add_block" else "Update"
+        return (
+            f"{verb} {block_type} block"
+            if isinstance(block_type, str) and block_type
+            else f"{verb} block"
+        )
     if kind in {"move_module", "move_lesson", "move_block"}:
         return f"Move {kind.split('_')[1]}"
     if kind in {"remove_module", "remove_lesson", "remove_block"}:

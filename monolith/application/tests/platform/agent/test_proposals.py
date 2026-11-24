@@ -643,3 +643,14 @@ def test_event_payload_for_rowless_kinds_keeps_the_kind_and_path():
     assert payload["path_id"] == "0d6f3f2e-1f50-4a6d-8a0e-6f1f3c5a9b22"
     assert "course_id" not in payload
     assert payload["changes"] == ["Change path: 1 edit(s), 3 courses after"]
+
+
+def test_block_descriptions_name_the_block_type():
+    from mytutoros.platform.agent.proposals import _describe
+
+    assert _describe({"op": "add_block", "block": {"type": "quiz.mcq"}}) == "Add quiz.mcq block"
+    assert (
+        _describe({"op": "update_block", "block": {"type": "rich_text"}})
+        == "Update rich_text block"
+    )
+    assert _describe({"op": "add_block"}) == "Add block"
