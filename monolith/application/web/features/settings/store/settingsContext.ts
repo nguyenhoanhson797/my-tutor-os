@@ -25,7 +25,8 @@ import type {
 
 export interface SettingsExtension {
   dirty: boolean;
-  save: () => Promise<void>;
+  /** Resolves "local" when the change was kept on this device, not sent to a server. */
+  save: () => Promise<void | "server" | "local">;
   /**
    * The page's current editable state. Retained by the provider after the
    * page unmounts, so navigating away from a half-edited settings page no
@@ -44,6 +45,11 @@ export type SettingsContextValue = {
   catalogEditable: boolean | null;
   settingsLoading: boolean;
   settingsError: string | null;
+  /**
+   * Whether the legacy settings service (/api/settings) exists on this
+   * deployment: null until the first load settles, false when it answered 404.
+   */
+  legacyAvailable: boolean | null;
   reloadSettings: () => Promise<void>;
   hasUnsavedChanges: boolean;
   theme: UiSettings["theme"];

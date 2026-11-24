@@ -16,6 +16,7 @@ export function SettingsToolbar() {
     saveDraft,
     applyCatalog,
     discardDraft,
+    legacyAvailable,
     toast,
   } = useSettings();
   const busy = saving || applying;
@@ -54,6 +55,8 @@ export function SettingsToolbar() {
             <Undo2 size={14} />
             {t("Discard")}
           </button>
+          {/* No draft store without the legacy settings service. */}
+          {legacyAvailable !== false && (
           <Tooltip label={t("Store these changes without putting them into effect.")} side="top">
             <button
               type="button"
@@ -69,6 +72,7 @@ export function SettingsToolbar() {
               {t("Save draft")}
             </button>
           </Tooltip>
+          )}
           <button
             type="button"
             onClick={applyCatalog}

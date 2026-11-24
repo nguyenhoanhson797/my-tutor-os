@@ -4,6 +4,7 @@ import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction 
 import type { TFunction } from "i18next";
 
 import { apiFetch, apiUrl } from "@/lib/api";
+import { DEFAULT_THEME_ID } from "@/shared/design/generated/tokens";
 import {
   normalizeColorMode,
   normalizeTheme,
@@ -13,6 +14,8 @@ import {
   setTheme as applyThemePreference,
 } from "@/shared/design/theme";
 import {
+  readStoredLanguage,
+  readStoredResponseLanguage,
   writeStoredLanguage,
   writeStoredResponseLanguage,
 } from "@/context/app-shell-storage";
@@ -38,6 +41,7 @@ class LegacySettingsMissing extends Error {}
 
 export function useSettingsLoader({
   setSettingsError,
+  setLegacyAvailable,
   setCatalog,
   setDraft,
   setCatalogEditable,
@@ -58,6 +62,7 @@ export function useSettingsLoader({
   t,
 }: {
   setSettingsError: Dispatch<SetStateAction<string | null>>;
+  setLegacyAvailable: Dispatch<SetStateAction<boolean | null>>;
   setCatalog: Dispatch<SetStateAction<Catalog>>;
   setDraft: Dispatch<SetStateAction<Catalog>>;
   setCatalogEditable: Dispatch<SetStateAction<boolean | null>>;
@@ -82,6 +87,8 @@ export function useSettingsLoader({
     let settingsLoaded = false;
     try {
       const settingsResponse = await apiFetch(apiUrl("/api/settings"));
+      // Anything but a 404 means a settings service answered, even a failing one.
+      setLegacyAvailable(settingsResponse.status !== 404);
       if (settingsResponse.status === 404) {
         // This deployment has no legacy settings service (the product backend does
         // not mount /api/settings). That is not a failure: the product pages load
@@ -187,7 +194,20 @@ export function useSettingsLoader({
       }
       settingsLoaded = true;
     } catch (err) {
-      if (!(err instanceof LegacySettingsMissing)) {
+      if (err instanceof LegacySettingsMissing) {
+        setLegacyAvailable(false);
+        // No server copy of the preferences: the device already holds them
+        // (the boot script applied them), so the pickers start from that.
+        const storedTheme = getStoredTheme() ?? DEFAULT_THEME_ID;
+        appliedThemeRef.current = storedTheme;
+        setTheme(storedTheme);
+        setColorMode(readStoredColorMode() ?? "light");
+        const storedLanguage = readStoredLanguage();
+        setLanguage(storedLanguage);
+        setResponseLanguage(readStoredResponseLanguage());
+      } else {
+        // A network failure or 5xx is a broken service, not an absent one.
+        setLegacyAvailable(true);
         console.error("Failed to load settings:", err);
         const message = err instanceof Error ? err.message : String(err);
         setSettingsError(message);
@@ -217,7 +237,7 @@ export function useSettingsLoader({
         );
       }
     }
-  }, [appliedThemeRef, pendingRef, setCatalog, setCatalogEditable, setColorMode, setConnectionTargets, setDraft, setDraftRevision, setLanguage, setProviders, setResponseLanguage, setSavedSignature, setSettingsError, setStatus, setStoredDraft, setTaskKinds, setTheme, syncPendingKeys, t]);
+  }, [appliedThemeRef, pendingRef, setLegacyAvailable, setCatalog, setCatalogEditable, setColorMode, setConnectionTargets, setDraft, setDraftRevision, setLanguage, setProviders, setResponseLanguage, setSavedSignature, setSettingsError, setStatus, setStoredDraft, setTaskKinds, setTheme, syncPendingKeys, t]);
 
   return { loadSettings };
 }

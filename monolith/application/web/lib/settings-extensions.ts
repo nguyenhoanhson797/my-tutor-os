@@ -36,11 +36,19 @@ export function isExtensionKey(value: string): value is ExtensionKey {
   return value in EXTENSION_ENDPOINTS;
 }
 
-/** Write one drafted payload to the endpoint that owns it. */
+/**
+ * Write one drafted payload to the endpoint that owns it.
+ *
+ * Resolves "local" when the payload was not written to a server. Only the UI
+ * preferences can do that: a deployment without the legacy settings service
+ * answers 404 for /api/settings/ui, and those preferences already live on the
+ * device (theme, mode, language, code blocks), so the caller applies them
+ * locally instead of failing. Every other key, and every other status, throws.
+ */
 export async function applyExtensionPayload(
   key: string,
   payload: unknown,
-): Promise<void> {
+): Promise<"server" | "local"> {
   if (payload == null) throw new Error(`Missing settings payload: ${key}`);
   const guardian = /^guardian:(materials|restrictions):(.+)$/.exec(key);
   const endpoint = guardian
@@ -62,8 +70,10 @@ export async function applyExtensionPayload(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+  if (key === "ui" && response.status === 404) return "local";
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
     throw new Error(`${key}: ${typeof error.detail === "string" ? error.detail : `HTTP ${response.status}`}`);
   }
+  return "server";
 }

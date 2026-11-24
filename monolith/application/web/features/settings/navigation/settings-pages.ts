@@ -66,6 +66,7 @@ const extraPages: SettingsLeaf[] = [
     blurb: { en: 'Discover, migrate and export learning data', zh: '查找、迁移和导出学习数据' },
     icon: Archive,
     href: '/settings/data-migration',
+    legacyOnly: true,
   },
   {
     key: 'usage',
@@ -93,12 +94,13 @@ const extraPages: SettingsLeaf[] = [
     },
     icon: Activity,
     href: '/settings/status',
+    legacyOnly: true,
   },
 ]
 
 export function visibleSettingsPages(access: SettingsAccess): SettingsLeaf[] {
   return [
-    ...extraPages,
+    ...extraPages.filter(page => isSettingsLeafVisible(page, access)),
     ...SETTINGS_CATEGORIES.filter(category => isSettingsCategoryVisible(category, access))
       .flatMap(category => category.children ?? [{ ...category }])
       .filter(
