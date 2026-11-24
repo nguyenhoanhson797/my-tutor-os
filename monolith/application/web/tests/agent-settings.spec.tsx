@@ -444,6 +444,35 @@ describe("agent settings page", () => {
       expect(screen.getByText("Provider and model saved.")).toBeVisible();
     });
 
+    it("renders the pair the server saved, not the values the form held", async () => {
+      const { api } = fakeApi({
+        load: vi.fn(async () => settings()),
+        saveSettings: vi.fn(async () =>
+          settings({
+            provider: "openai",
+            model: "gpt-5-2026-01-01",
+            base_url: "https://canonical.example/v1",
+            base_url_override: "https://canonical.example/v1",
+            base_url_source: "user",
+          }),
+        ),
+      });
+      renderPage(api);
+
+      fireEvent.change(await screen.findByLabelText("Model"), {
+        target: { value: "gpt-5 " },
+      });
+      fireEvent.change(screen.getByLabelText("Base URL"), {
+        target: { value: "https://canonical.example/v1/" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Save provider and model" }));
+
+      await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(1));
+      // A server that normalises the model (or a proxy that stores it differently) must win.
+      expect(screen.getByLabelText("Model")).toHaveValue("gpt-5-2026-01-01");
+      expect(screen.getByLabelText("Base URL")).toHaveValue("https://canonical.example/v1");
+    });
+
     it("accepts an inherited endpoint for an OpenAI-compatible provider", async () => {
       const { api } = fakeApi({
         load: vi.fn(async () =>
