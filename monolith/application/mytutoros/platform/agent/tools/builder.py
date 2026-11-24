@@ -26,6 +26,7 @@ QUIZ_TYPES = (
     "quiz.true_false",
     "quiz.fill_blank",
 )
+# The built-in cap when no run limit is supplied; `run_limits` is the source of truth.
 MAX_QUIZ_BLOCKS = 10
 
 
@@ -620,10 +621,12 @@ class RemoveTool(_ProposeTool):
 
 
 class QuizGenerateTool(_ContextTool):
-    def __init__(self, context, complete=None, usage=None):
+    def __init__(self, context, complete=None, usage=None, max_quiz_blocks=None):
         super().__init__(context)
         self.complete = complete
         self.usage = usage
+        # One table, one number: the run's resolved cap, else the built-in default for this tool.
+        self.max_quiz_blocks = int(max_quiz_blocks or MAX_QUIZ_BLOCKS)
 
     def get_definition(self):
         return _definition(
@@ -632,7 +635,7 @@ class QuizGenerateTool(_ContextTool):
             "propose them with propose.add_block.",
             {
                 "lesson_id": _string("Lesson id"),
-                "count": _integer("How many questions", minimum=1, maximum=10),
+                "count": _integer("How many questions", minimum=1, maximum=self.max_quiz_blocks),
                 "types": _array(
                     "Quiz block types to use",
                     {"type": "string", "enum": list(QUIZ_TYPES)},
@@ -654,9 +657,11 @@ class QuizGenerateTool(_ContextTool):
         if (
             isinstance(count, bool)
             or not isinstance(count, int)
-            or not 1 <= count <= MAX_QUIZ_BLOCKS
+            or not 1 <= count <= self.max_quiz_blocks
         ):
-            return ToolResult(content="count must be between 1 and 10.", success=False)
+            return ToolResult(
+                content=f"count must be between 1 and {self.max_quiz_blocks}.", success=False
+            )
         types = [kind for kind in kwargs.get("types") or [] if kind in QUIZ_TYPES]
         types = types or list(QUIZ_TYPES)
         system = (
@@ -683,7 +688,7 @@ class QuizGenerateTool(_ContextTool):
         from mytutoros.platform.content.registry import validate_block
 
         kept, dropped = [], 0
-        for block in blocks[:MAX_QUIZ_BLOCKS]:
+        for block in blocks[: self.max_quiz_blocks]:
             if not isinstance(block, dict):
                 dropped += 1
                 continue
@@ -837,6 +842,7 @@ def build_agent_tools(
     course_search: Any = None,
     learner_access: Any = None,
     creation_recorder: Any = None,
+    max_quiz_blocks: int | None = None,
 ) -> list[BaseTool]:
     """Build only the tools on the task type's allowlist.
 
@@ -851,7 +857,14 @@ def build_agent_tools(
         if factory is None:
             continue
         if name == "quiz.generate":
-            tools.append(factory(context, complete=complete, usage=usage))
+            tools.append(
+                factory(
+                    context,
+                    complete=complete,
+                    usage=usage,
+                    max_quiz_blocks=max_quiz_blocks,
+                )
+            )
         elif name == "ask_user":
             tools.append(factory(context, emit=emit))
         elif name == "propose.create_course":

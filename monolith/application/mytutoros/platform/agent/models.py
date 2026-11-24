@@ -196,6 +196,12 @@ class AgentPolicySettings(Base):
     monthly_usd: Mapped[float | None] = mapped_column(Numeric(12, 6), nullable=True)
     daily_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     allow_platform_key: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    # The agent's own limits (``run_limits.py``): only the fields this row overrides, e.g.
+    # {"max_output_tokens": 12000, "daily_tasks": 30}. An absent name means "use the next layer,
+    # then the built-in default". The safety rail is applied on read, so a stored value above it
+    # is clamped, not fatal. JSONB keeps the family one column wide, so PR B (credits, RPM) needs
+    # no new migration.
+    limits: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     updated_by: Mapped[UUID | None] = mapped_column(nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

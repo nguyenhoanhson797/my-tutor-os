@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy import select
 
 from mytutoros.platform.agent import loop as agent_loop
+from mytutoros.platform.agent import run_limits
 from mytutoros.platform.agent.adapters import AgentContextAdapter
 from mytutoros.platform.agent.loop import (
     PLATFORM_TOOL_ALLOWLIST,
@@ -100,12 +101,23 @@ def test_write_and_learner_sets_are_pinned():
 def test_each_task_type_gets_an_independent_plan_budget():
     for task_type in TOOL_TASK_TYPES:
         budget = budget_for(task_type)
-        assert (budget.tool_calls, budget.seconds, budget.tokens) == (40, 180, 60000)
+        kind = run_limits.kind_for(task_type)
+        expected = run_limits.DEFAULTS[kind]
+        assert (budget.tool_calls, budget.seconds, budget.tokens) == (
+            expected.max_tool_calls,
+            expected.seconds,
+            expected.max_total_tokens,
+        )
         assert budget.exhausted is False
     first, second = budget_for("builder_chat"), budget_for("builder_chat")
     first.spend_tool_call()
     assert second.used_tool_calls == 0
     assert budget_for("unknown").tool_calls == 40
+    # A build turn drafts a course patch and a quiz, so it gets more room than a chat turn.
+    build = run_limits.defaults_for("builder_chat")
+    chat = run_limits.defaults_for("home_chat")
+    assert build.max_output_tokens > chat.max_output_tokens
+    assert build.seconds > chat.seconds
 
 
 def test_new_task_output_schemas():

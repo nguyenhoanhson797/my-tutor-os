@@ -180,6 +180,75 @@ def test_settings_save_is_audited_without_the_key(pg_factory, tmp_path, monkeypa
         assert "provider" in audit.changed_fields
 
 
+def test_limits_are_saved_and_read_back_through_the_settings_route(
+    pg_factory, tmp_path, monkeypatch
+):
+    monkeypatch.delenv("PLATFORM_LLM_API_KEY", raising=False)
+    client, _, headers = _seed(pg_factory, tmp_path)
+
+    saved = client.put(
+        "/api/v1/agent/settings",
+        json={
+            "limits": {
+                "run": {
+                    "tenant": {
+                        "max_output_tokens": 12000,
+                        "seconds": 240,
+                        "prompt_max_chars": 20000,
+                    }
+                },
+                "daily_tasks": {"tenant": 40},
+            }
+        },
+        headers=headers,
+    )
+    assert saved.status_code == 200, saved.text
+    run = saved.json()["limits"]["run"]
+    assert run["resolved"]["build"]["values"]["max_output_tokens"] == 12000
+    assert run["resolved"]["build"]["values"]["seconds"] == 240
+    assert run["resolved"]["build"]["values"]["prompt_max_chars"] == 20000
+    assert run["resolved"]["build"]["sources"]["max_output_tokens"] == "tenant"
+    assert run["resolved"]["chat"]["values"]["seconds"] == 240
+    assert run["tenant"] == {
+        "max_output_tokens": 12000,
+        "seconds": 240,
+        "prompt_max_chars": 20000,
+    }
+    assert saved.json()["limits"]["run"]["daily_tasks"]["value"] == 40
+    # The daily caps the settings screen already reads are untouched.
+    assert saved.json()["limits"]["tenant"]["source"] == "unset"
+
+    read = client.get("/api/v1/agent/settings", headers=headers)
+    assert read.status_code == 200, read.text
+    assert read.json()["limits"]["run"]["resolved"]["build"]["values"]["seconds"] == 240
+
+    with pg_factory() as session:
+        row = session.scalar(
+            select(AgentPolicySettings).where(AgentPolicySettings.scope == "tenant")
+        )
+        assert row.limits["max_output_tokens"] == 12000
+        audit = session.scalar(
+            select(AgentSettingsAudit).where(AgentSettingsAudit.action == "limits_saved")
+        )
+        assert "limits.run.tenant.max_output_tokens" in audit.changed_fields
+        assert "limits.daily_tasks.tenant" in audit.changed_fields
+
+
+def test_a_limit_above_its_rail_is_a_field_error_on_the_route(pg_factory, tmp_path, monkeypatch):
+    monkeypatch.delenv("PLATFORM_LLM_API_KEY", raising=False)
+    client, _, headers = _seed(pg_factory, tmp_path)
+
+    response = client.put(
+        "/api/v1/agent/settings",
+        json={"limits": {"run": {"tenant": {"max_tool_calls": 101}}}},
+        headers=headers,
+    )
+    assert response.status_code == 422, response.text
+    assert response.json()["details"]["fields"] == {
+        "limits.run.tenant.max_tool_calls": "above_ceiling"
+    }
+
+
 def test_saving_the_pair_wins_over_a_personal_key_row(pg_factory, tmp_path, monkeypatch):
     """The owner's reproduction: a key row first, then Save provider and model.
 

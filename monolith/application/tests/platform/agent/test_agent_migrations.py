@@ -77,6 +77,17 @@ def test_byok_migrations_create_the_tables_they_describe(pg_session):
         policy_columns
     )
 
+    # The configurable limits ride on the same rows in one JSONB column (migration 0027).
+    _upgrade(connection, "0028_agent_run_limits")
+    policy_columns = {column["name"] for column in sa.inspect(connection).get_columns(POLICY)}
+    assert "limits" in policy_columns
+    limits_type = next(
+        column["type"]
+        for column in sa.inspect(connection).get_columns(POLICY)
+        if column["name"] == "limits"
+    )
+    assert "JSONB" in str(limits_type).upper()
+
     audit_columns = {column["name"] for column in inspector.get_columns(AUDIT)}
     assert {"actor_role", "action", "scope", "provider", "model", "changed_fields"} <= audit_columns
     assert "last4" not in audit_columns
@@ -100,6 +111,9 @@ def test_byok_migrations_reverse_cleanly(pg_session):
     connection = pg_session.connection()
     _upgrade(connection, "0024_agent_model_settings")
     _upgrade(connection, "0025_agent_policy_settings")
+    _upgrade(connection, "0028_agent_run_limits")
+    _downgrade(connection, "0028_agent_run_limits")
+    assert "limits" not in {column["name"] for column in sa.inspect(connection).get_columns(POLICY)}
     _downgrade(connection, "0025_agent_policy_settings")
     _downgrade(connection, "0024_agent_model_settings")
 

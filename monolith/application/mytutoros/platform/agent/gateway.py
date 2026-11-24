@@ -647,19 +647,41 @@ class SDKGateway:
         emit=None,
         guard=None,
         resolved=None,
+        policy=None,
     ):
         self._require_runtime(resolved)
+        policy = policy or self.policy
         content = json.dumps({"task_type": task_type, "prompt": prompt, "context": context})
-        if len(content) > self.policy.max_input_chars:
+        if len(content) > policy.max_input_chars:
             raise PlatformError("rate_limited", "Authorized context exceeds the input budget")
         with exclusive_host(self.storage.root):
             return asyncio.run(
-                self._run(actor, task_type, content, submission_id, pulse, emit, guard, resolved)
+                self._run(
+                    actor,
+                    task_type,
+                    content,
+                    submission_id,
+                    pulse,
+                    emit,
+                    guard,
+                    resolved,
+                    policy,
+                )
             )
 
     async def _run(
-        self, actor, task_type, content, submission_id, pulse, emit=None, guard=None, resolved=None
+        self,
+        actor,
+        task_type,
+        content,
+        submission_id,
+        pulse,
+        emit=None,
+        guard=None,
+        resolved=None,
+        policy=None,
     ):
+        policy = policy or self.policy
         from mytutoros.multi_user.context import reset_current_user, set_current_user
         from mytutoros.multi_user.models import CurrentUser, UserScope
         from mytutoros.multi_user.paths import get_current_path_service
@@ -690,7 +712,7 @@ class SDKGateway:
             pin_token = set_platform_llm_config(platform_llm_config(settings))
             store = get_sqlite_session_store_for(get_current_path_service())
             boundary = _ModelCallBoundary(complete, emit or _discard, guard=guard)
-            registry = RestrictedRegistry(restricted_capability(boundary, self.policy))
+            registry = RestrictedRegistry(restricted_capability(boundary, policy))
             # Explicit private container avoids upstream global plugin discovery.
             app, runtimes = self.turn_host_factory(registry, store)
             chat = await store.create_session(title="Platform assistance", session_id=submission_id)
@@ -723,7 +745,7 @@ class SDKGateway:
                     await queue.put(None)
 
             consumer = asyncio.create_task(consume())
-            deadline = asyncio.get_running_loop().time() + self.policy.timeout_seconds
+            deadline = asyncio.get_running_loop().time() + policy.timeout_seconds
             try:
                 while True:
                     pulse()
@@ -747,11 +769,17 @@ class SDKGateway:
                         )
                     if event["type"] == "result":
                         metadata = event.get("metadata", {})
-                        result = validate_output(task_type, metadata.get("response"))
+                        result = validate_output(
+                            task_type,
+                            metadata.get("response"),
+                            max_remembered=policy.max_remembered,
+                        )
                         usage = platform_priced(metadata.get("cost_summary"))
                         if resolved is not None and resolved.billing:
                             usage = {**(usage or {}), "billing": resolved.billing}
-                        self.policy.check_usage(
+                        # The run's resolved policy, not the deployment default: this is where a
+                        # saved per-task USD/token cap is enforced for the legacy host.
+                        policy.check_usage(
                             usage or {}, own_key=bool(resolved and resolved.billing)
                         )
                     if event["type"] == "done":

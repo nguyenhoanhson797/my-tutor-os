@@ -196,13 +196,14 @@ def _clip(text, limit):
     return text[:limit] if isinstance(text, str) else text
 
 
-def _fit_home_context(context):
-    """Return a copy within HOME_CONTEXT_MAX_CHARS, unless the message alone is longer.
+def _fit_home_context(context, limit=None):
+    """Return a copy within the home context budget, unless the message alone is longer.
 
     Lessons go from the end, then the oldest history, then memory facts (oldest last), then
     profile entries, goals and enrollments, each from the end. The message and the
     personalization flag are never trimmed, and the input is unchanged.
     """
+    budget = int(limit or HOME_CONTEXT_MAX_CHARS)
     fitted = {
         "profile": dict(context["profile"]),
         "goals": list(context["goals"]),
@@ -215,7 +216,7 @@ def _fit_home_context(context):
     }
 
     def too_long():
-        return len(json.dumps(fitted, ensure_ascii=False)) > HOME_CONTEXT_MAX_CHARS
+        return len(json.dumps(fitted, ensure_ascii=False)) > budget
 
     while too_long() and fitted["lessons"]:
         fitted["lessons"].pop()
@@ -232,7 +233,7 @@ def _fit_home_context(context):
     return fitted
 
 
-def _home_context(session, actor, inputs):
+def _home_context(session, actor, inputs, limits=None):
     """The landing chat's context, built only from the actor's own rows and read-only.
 
     Every query is scoped to the actor's tenant and user. Lessons come from the reader
@@ -321,7 +322,7 @@ def _home_context(session, actor, inputs):
         "personalization": personalization_on(session, actor),
         "message": inputs.message,
     }
-    return _fit_home_context(context)
+    return _fit_home_context(context, limits.home_context_max_chars if limits else None)
 
 
 # The newest lesson thread turns the model sees; each is a message and a reply.
@@ -419,13 +420,14 @@ def _lesson_chat_context(session, actor, row, release, lesson, inputs):
     return context
 
 
-def _fit_lesson_context(context):
-    """Return a copy within HOME_CONTEXT_MAX_CHARS, unless what must stay is longer.
+def _fit_lesson_context(context, limit=None):
+    """Return a copy within the home context budget, unless what must stay is longer.
 
     The oldest history goes first, then memory facts (oldest last), then the note, then the
     lesson's blocks from the end, never the block a missed question is about. The message,
     the focus, the settings, the progress and the personalization flag are never trimmed.
     """
+    budget = int(limit or HOME_CONTEXT_MAX_CHARS)
     fitted = {
         **context,
         "history": list(context["history"]),
@@ -434,7 +436,7 @@ def _fit_lesson_context(context):
     }
 
     def too_long():
-        return len(json.dumps(fitted, ensure_ascii=False)) > HOME_CONTEXT_MAX_CHARS
+        return len(json.dumps(fitted, ensure_ascii=False)) > budget
 
     while too_long() and fitted["history"]:
         fitted["history"].pop(0)
@@ -456,7 +458,7 @@ def _fit_lesson_context(context):
 
 
 class AgentContextAdapter:
-    def build(self, session, actor, task_type, inputs):
+    def build(self, session, actor, task_type, inputs, limits=None):
         actor_for_user(session, actor.user_id, actor.tenant_id, actor.session_id)
         inputs = TaskInputs.model_validate(inputs)
         if inputs.turn and task_type != "learner_chat":
@@ -628,7 +630,7 @@ class AgentContextAdapter:
             _require(inputs.conversation_id, "A conversation is required")
             if inputs.course_id:
                 raise PlatformError("validation_error", "Home chat takes no course")
-            context = _home_context(session, actor, inputs)
+            context = _home_context(session, actor, inputs, limits)
             resource = None
         else:
             raise PlatformError("validation_error")
@@ -645,7 +647,9 @@ class AgentContextAdapter:
                         b for b in lesson["blocks"] if UUID(b["id"]) in inputs.block_ids
                     ]
         if task_type == "learner_chat":
-            context = _fit_lesson_context(context)
+            context = _fit_lesson_context(
+                context, limits.home_context_max_chars if limits else None
+            )
         return context, resource
 
 
