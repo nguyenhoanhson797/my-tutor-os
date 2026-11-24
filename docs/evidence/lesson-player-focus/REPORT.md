@@ -1,7 +1,7 @@
 # Lesson player focus layout — report
 
 - **PR:** https://github.com/nguyenhoanhson797/my-tutor-os/pull/121 (base `nguyenhoanhson797/gar`, stacked on #117 until it merges)
-- **Head:** `dba8d95199ac5fd1a97dc581c4f39f20d6fe6b87`
+- **Code head:** `dba8d95199ac5fd1a97dc581c4f39f20d6fe6b87` (the evidence report is a docs-only commit on top)
 - **Branch:** `nguyenhoanhson797/lesson-focus`
 - **Screenshots:** [`README.md`](./README.md), 11 images in this folder
 - **Not merged.** Owner approves the screenshots before the CTO merges.
