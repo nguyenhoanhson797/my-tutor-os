@@ -489,7 +489,7 @@ def test_the_runs_resolved_limits_set_the_output_cap_and_the_context_size():
 
 
 class _TraceRecorder:
-    """The Langfuse surface a tracer uses, recording each observation's kind and name."""
+    """The Langfuse surface a tracer uses, recording each observation's kind, name and updates."""
 
     def __init__(self):
         self.observations = []
@@ -498,12 +498,12 @@ class _TraceRecorder:
         return "trace-deepagents"
 
     def start_as_current_observation(self, **kwargs):
-        record = {"kwargs": kwargs}
+        record = {"kwargs": kwargs, "updates": []}
         self.observations.append(record)
-        return _TraceRecorderContext()
+        return _TraceRecorderContext(record)
 
     def create_event(self, **kwargs):
-        self.observations.append({"kwargs": {"as_type": "event", **kwargs}})
+        self.observations.append({"kwargs": {"as_type": "event", **kwargs}, "updates": []})
 
     def create_score(self, **kwargs):
         return None
@@ -513,8 +513,11 @@ class _TraceRecorder:
 
 
 class _TraceRecorderContext:
+    def __init__(self, record):
+        self._record = record
+
     def __enter__(self):
-        return SimpleNamespace(update=lambda **kwargs: None)
+        return SimpleNamespace(update=lambda **kwargs: self._record["updates"].append(kwargs))
 
     def __exit__(self, *exc):
         return False
@@ -568,3 +571,14 @@ def test_a_deepagents_run_records_model_calls_and_tool_spans_under_its_run():
     assert kinds.count("generation") == len(scripted.requests) >= 2
     assert "tool_call:skill.read" in names
     assert kinds[names.index("tool_call:skill.read")] == "tool"
+    # Each generation is priced at the run's own rate, so the calls add up to the run's total cost.
+    costs = [
+        update["cost_details"]["total"]
+        for record in client.observations
+        if record["kwargs"]["as_type"] == "generation"
+        for update in record["updates"]
+        if "cost_details" in update
+    ]
+    assert len(costs) == len(scripted.requests)
+    assert outcome.usage["total_cost_usd"] > 0
+    assert sum(costs) == pytest.approx(outcome.usage["total_cost_usd"])

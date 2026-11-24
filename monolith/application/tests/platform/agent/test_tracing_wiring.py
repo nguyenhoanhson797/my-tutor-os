@@ -160,3 +160,17 @@ def test_a_refused_tool_call_is_recorded_as_refused():
 def test_without_a_run_no_span_is_opened_and_the_tool_still_runs():
     host = _host(None)
     assert asyncio.run(host._run_one({"name": "lesson.read", "arguments": "{}"})) == "lesson text"
+
+
+def test_the_root_input_is_the_learners_message_not_an_empty_prompt():
+    from mytutoros.platform.agent.tasks import _trace_input
+
+    # A chat turn sends its words as ``message`` and no ``prompt``: the root must carry them.
+    chat = SimpleNamespace(prompt="", inputs={"message": "What should I study next?"})
+    assert _trace_input(chat) == "What should I study next?"
+    # The older ``prompt`` field still wins when a caller sends it.
+    legacy = SimpleNamespace(prompt="Explain fractions", inputs={"message": "ignored"})
+    assert _trace_input(legacy) == "Explain fractions"
+    # A turn the server started has no learner words, so its root has no input.
+    server = SimpleNamespace(prompt="", inputs={"turn": "t-1", "message": "server text"})
+    assert _trace_input(server) is None

@@ -85,15 +85,11 @@ class UsageTracker:
     def summary(self) -> dict[str, Any] | None:
         if self.calls == 0:
             return None
-        cost_usd = 0.0
-        if self.model:
-            # Local import keeps ``core.agentic`` import-light at module load.
-            from mytutoros.logging.stats.llm_stats import get_pricing
-
-            pricing = get_pricing(self.model)
-            cost_usd = (self.prompt_tokens / 1000.0) * pricing.get("input", 0.0) + (
-                self.completion_tokens / 1000.0
-            ) * pricing.get("output", 0.0)
+        cost_usd = usd_for(
+            self.model,
+            prompt_tokens=self.prompt_tokens,
+            completion_tokens=self.completion_tokens,
+        )
         summary = {
             "total_cost_usd": cost_usd,
             "total_tokens": self.total_tokens,
@@ -106,6 +102,23 @@ class UsageTracker:
         if self.cache_creation_tokens:
             summary["cache_creation_tokens"] = self.cache_creation_tokens
         return summary
+
+
+def usd_for(model: str | None, *, prompt_tokens: int, completion_tokens: int) -> float:
+    """What these token counts cost at ``model``'s rate: the one formula the run total uses.
+
+    A trace prices each model call with it, so the calls add up to the run's ``total_cost_usd``.
+    No model means no price, as in :meth:`UsageTracker.summary`.
+    """
+    if not model:
+        return 0.0
+    # Local import keeps ``core.agentic`` import-light at module load.
+    from mytutoros.logging.stats.llm_stats import get_pricing
+
+    pricing = get_pricing(model)
+    return (prompt_tokens / 1000.0) * pricing.get("input", 0.0) + (
+        completion_tokens / 1000.0
+    ) * pricing.get("output", 0.0)
 
 
 def message_content_chars(message: dict[str, Any]) -> int:
