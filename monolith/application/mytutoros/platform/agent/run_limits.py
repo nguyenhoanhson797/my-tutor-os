@@ -70,6 +70,13 @@ SPECS: dict[str, Spec] = {
     # --- counts a tool may produce in one turn ---
     "max_quiz_blocks": Spec(10, 50),
     "max_remembered": Spec(3, 20),
+    # --- one course build (course_build): every lesson is its own run, and the build as a whole
+    # has a total. Concurrency is local (it spends no more than the per-lesson and total caps).
+    "build_lesson_concurrency": Spec(3, 8),
+    "build_lesson_max_tokens": Spec(30000, 120000, billable=True),
+    "build_lesson_max_tool_calls": Spec(40, 120, billable=True),
+    "build_lesson_seconds": Spec(240, 900, billable=True),
+    "build_total_tokens": Spec(1500000, 5000000, billable=True),
 }
 
 #: Safety rails that are not settings at all, kept here so a reader can see them in one place
@@ -88,6 +95,7 @@ KIND_BY_TASK_TYPE: dict[str, str] = {
     "learner_chat": CHAT,
     "recommend": CHAT,
     "home_chat": CHAT,
+    "course_build": BUILD,
 }
 
 #: The daily task cap. It is not per run, so it is not in ``SPECS``; it is resolved by the same

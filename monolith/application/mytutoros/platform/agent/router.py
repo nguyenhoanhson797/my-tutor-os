@@ -14,7 +14,7 @@ from mytutoros.platform.identity.verification import require_verified_actor
 from mytutoros.platform.jobs.service import JobHandler
 from mytutoros.platform.ratelimit import enforce
 
-from . import consolidation_job, tasks
+from . import consolidation_job, course_build, tasks
 from . import proposals as proposal_service
 from .conversations import get_conversation, lesson_thread, list_home_conversations
 from .events import list_events, stream_frames
@@ -225,6 +225,36 @@ def cancel(task_id: UUID, session=Depends(get_session), actor=Depends(require_ac
     return tasks.cancel_task(session, actor, task_id)
 
 
+@router.post("/agent/courses/{course_id}/build", status_code=202)
+def start_course_build(
+    course_id: UUID,
+    request: Request,
+    idempotency_key: str = Header(alias="Idempotency-Key"),
+    session=Depends(get_session),
+    actor=Depends(require_verified_actor),
+):
+    """Fill in the content of a course the caller created. Refused while a build already runs."""
+    gateway = getattr(request.app.state, "agent_gateway", SDKGateway())
+    gateway.policy.require_available()
+    limiter = request.app.state.rate_limiter
+    if limiter is None:
+        raise PlatformError(
+            "service_unavailable",
+            "Rate limit store is not configured",
+            details={"reason": "rate_limit_store_missing"},
+        )
+    enforce(limiter, f"agent-task:{actor.user_id}", TASKS_PER_HOUR, HOUR_SECONDS)
+    return course_build.start_build(session, actor, course_id, idempotency_key)
+
+
+@router.get("/agent/courses/{course_id}/build")
+def latest_course_build(
+    course_id: UUID, session=Depends(get_session), actor=Depends(require_actor)
+):
+    """The newest build of a course the caller created, or ``null``."""
+    return {"build": course_build.latest_build(session, actor, course_id)}
+
+
 @proposals_router.get("/courses/{course_id}/proposals")
 def list_course_proposals(
     course_id: UUID,
@@ -319,6 +349,12 @@ def register(
             ),
             consolidation_job.JOB_KIND: JobHandler(
                 "agent.run", consolidation_job.consolidation_handler(gateway, deletion_ledger)
+            ),
+            course_build.JOB_KIND: JobHandler(
+                "agent.run",
+                course_build.course_build_handler(
+                    gateway, factory, registry, storage, scanner, deletion_ledger
+                ),
             ),
         },
     )

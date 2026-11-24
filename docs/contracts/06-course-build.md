@@ -1,0 +1,90 @@
+# Course build: API and event contract
+
+The course build fills the empty lessons of one course draft with content: explanation blocks,
+worked examples, code and exercises, and quizzes with answers. It runs as a worker job. The owner
+reviews the draft and publishes it; a build never publishes.
+
+Status: PR 1 (backend). The web panel that reads these events is PR 2.
+
+## Starting a build
+
+| Route | Who | Effect |
+| --- | --- | --- |
+| `POST /api/v1/agent/courses/{course_id}/build` (`Idempotency-Key` header) | the course's creator | Queues a build. `202` with the task view. |
+| `GET /api/v1/agent/courses/{course_id}/build` | the course's creator | `{ "build": <task view> \| null }`, the newest build. |
+| `POST /api/v1/proposals/{proposal_id}/accept` (create-course proposal) | the accepting person | Creates the course and queues its build in the same transaction. The response adds `build: {task_id, state}`, or `build: {error: <code>}` when the build cannot start (the course is still created). |
+
+Refusals: `forbidden` when the caller is not the course's creator; `conflict` with
+`details.task_id` while a build of the course is queued or running; `rate_limited` when a
+platform-key build is over the daily or global cap.
+
+Cancel an unfinished build with the existing `POST /api/v1/agent/tasks/{task_id}/cancel`. Retry
+failed lessons by starting a new build: a build plans only the lessons that are still empty.
+
+The task row has `task_type: "course_build"` and `inputs: {course_id}`. Its events are read with
+the existing `GET /api/v1/agent/tasks/{task_id}/events` and `.../stream`. The build job is
+`agent.build_course.v1`.
+
+## Events
+
+Each event is a `status` event on the task stream. Its payload is `{code, text, ...}`. The
+`code` is one of the following; `text` is a short English line for logs, and the UI should use
+the code and the fields, not the text.
+
+| `code` | Fields | When |
+| --- | --- | --- |
+| `course_build.started` | `course_id`, `lesson_count`, `concurrency`, `plan: [{module_id, lesson_id, module_title, title, needs}]` | Once, when the build starts. `needs` is a list of `writer`, `quiz`, `artifact`. |
+| `course_build.lesson` | `lesson_id`, `module_id`, `state`, plus `blocks` (on `done`), `reason` (on `failed`), `skipped` (on a lesson filled meanwhile) | Each lesson state change. The first event for every planned lesson is `state: "queued"`. |
+| `course_build.agent` | `agent`, `lesson_id?`, `state: "working"` | A sub-agent starts on a lesson. `agent` is one of `orchestrator`, `lesson-writer`, `artifact-author`, `quiz-author`, `lesson-critic`. |
+| `course_build.usage` | `tokens`, `cost_usd`, `lessons_done`, `lessons_total` | After each lesson finishes. The totals cover finished lessons only. |
+| `course_build.done` | `lessons_done`, `lessons_failed` | The build finished, possibly with failed lessons. |
+| `course_build.cancelled` | `lessons_done`, `lessons_failed` | The creator cancelled the build. |
+
+A job-level failure (for example, the model cannot be reached before any lesson starts) uses the
+existing `error` event with `code`.
+
+### Lesson states
+
+`queued` → `writing` → `authoring_quiz` → `reviewing` → (`revising` → `reviewing`, at most once)
+→ `done` or `failed`.
+
+- `writing` is the lesson-writer or artifact-author working.
+- `authoring_quiz` is the quiz-author working.
+- `reviewing` is the lesson-critic working.
+- `revising` is the lesson-writer rebuilding the lesson after one `revise` verdict from the critic.
+
+### Failure reasons (`course_build.lesson` with `state: "failed"`)
+
+| `reason` | Meaning |
+| --- | --- |
+| `review_rejected` | The critic rejected the lesson twice. Nothing was written. |
+| `no_content` | The lesson was accepted but no block was staged. |
+| `budget_exhausted` | The lesson's own budget ran out, or the build's total token cap was reached. |
+| `revision_conflict` | The draft changed during the write and the retries ran out. |
+| `provider_unavailable` | A model call failed. |
+| `not_found`, `forbidden` | The course or its permissions changed mid-build. |
+
+## Guarantees
+
+- Each lesson is written in one transaction through the draft's validated operations
+  (`apply_draft_ops`), and only while the lesson is still empty. A crash leaves the lesson empty,
+  and a resumed build plans it again.
+- Writers have no database or filesystem access. Their only tool stages blocks, which are checked
+  by the course operations module as they arrive.
+- Only the creator of the course can start or run a build. The build writes only to that course's
+  draft, and every write re-checks `course.edit`.
+- Platform-key builds pass the daily and global caps when they start. A BYOK build has no
+  platform quota.
+- Budgets come from the one defaults table in `run_limits.py`: `build_lesson_concurrency`
+  (default 3), `build_lesson_max_tokens`, `build_lesson_max_tool_calls`, `build_lesson_seconds`,
+  and `build_total_tokens`.
+
+## Not in PR 1
+
+- The artifact author is planned for courses that look practical (a keyword check on the title
+  and summary), but the first version writes code blocks and exercises only; project files for
+  learners are not produced.
+- Personalization: a personal course (the audience does not name other people) gets the
+  creator's learner-profile block, built by `learner_profile.build_learner_profile` (the same
+  block every agent run gets; it respects the personalization switch). A course written for
+  other people gets no profile block. The block is untrusted data inside the prompt.
