@@ -207,12 +207,35 @@ def test_the_daily_allowance_has_a_default_a_workspace_value_and_a_user_value():
         run_limits.TENANT: _row(daily_tasks=30),
         run_limits.USER: _row(run_limits.USER, daily_tasks=5),
     }
-    assert run_limits.daily_task_limit(both) == (5, run_limits.USER)
+    assert run_limits.daily_task_limit(both, byok=True) == (5, run_limits.USER)
     # A row edited outside the service is clamped to the rail, not obeyed.
     assert run_limits.daily_task_limit({run_limits.TENANT: _row(daily_tasks=9999)}) == (
         run_limits.DAILY_TASKS_CEILING,
         run_limits.TENANT,
     )
+
+
+def test_a_members_own_daily_value_does_not_raise_the_platform_allowance():
+    """The rail tutor-qa-security found: the user layer is BYOK-only, like the billable numbers."""
+    rows = {
+        run_limits.TENANT: _row(daily_tasks=30),
+        run_limits.USER: _row(run_limits.USER, daily_tasks=200),
+    }
+    # A platform-key run keeps the workspace number...
+    assert run_limits.daily_task_limit(rows, byok=False) == (30, run_limits.TENANT)
+    # ...and without a workspace value it keeps the default, not the member's 200.
+    only_user = {run_limits.USER: _row(run_limits.USER, daily_tasks=200)}
+    assert run_limits.daily_task_limit(only_user, byok=False) == (
+        run_limits.DAILY_TASKS_DEFAULT,
+        run_limits.DEFAULT,
+    )
+    # On the member's own key their value is the allowance.
+    assert run_limits.daily_task_limit(only_user, byok=True) == (200, run_limits.USER)
+    # The view says which value applies, so a settings screen can explain it.
+    daily = run_limits.view(rows=rows, byok=False)["daily_tasks"]
+    assert daily["value"] == 30
+    assert daily["user"] == 200
+    assert daily["user_applies"] is False
 
 
 # --- saving through the settings service --------------------------------------------------
@@ -303,6 +326,7 @@ def test_the_read_reports_every_resolved_number_its_rail_and_the_daily_allowance
         "ceiling": run_limits.DAILY_TASKS_CEILING,
         "tenant": 30,
         "user": None,
+        "user_applies": False,
     }
 
 

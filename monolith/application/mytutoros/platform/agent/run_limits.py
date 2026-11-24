@@ -296,16 +296,21 @@ def resolve(
 def daily_task_limit(
     rows: dict[str, Any],
     *,
+    byok: bool = False,
     platform_default: int = DAILY_TASKS_DEFAULT,
 ) -> tuple[int, str]:
     """The daily task allowance and the layer that set it.
 
     The value is configuration only. Which tasks count against it (a failed provider turn, a run
     on the member's own key) is a separate decision made where the window is counted.
+
+    A member's own value applies only while their own key pays, exactly like the billable run
+    limits: on a platform-key run the workspace value (or the default) is the allowance, so a
+    member cannot raise the platform's quota by writing their own row.
     """
     value = int(applied(DAILY_TASKS, platform_default) or DAILY_TASKS_DEFAULT)
     source = DEFAULT
-    for layer in (TENANT, USER):
+    for layer in (TENANT, USER) if byok else (TENANT,):
         row = rows.get(layer)
         if row is None:
             continue
@@ -317,7 +322,7 @@ def daily_task_limit(
 
 def view(*, rows: dict[str, Any], byok: bool = False) -> dict[str, Any]:
     """The read shape: what applies per kind, the rails, and the saved overrides."""
-    daily_limit, daily_source = daily_task_limit(rows)
+    daily_limit, daily_source = daily_task_limit(rows, byok=byok)
     tenant_row, user_row = rows.get(TENANT), rows.get(USER)
     return {
         "resolved": {kind: _merge(kind, rows, byok).as_view() for kind in KINDS},
@@ -336,6 +341,8 @@ def view(*, rows: dict[str, Any], byok: bool = False) -> dict[str, Any]:
             "ceiling": DAILY_TASKS_CEILING,
             "tenant": _daily_saved(tenant_row),
             "user": _daily_saved(user_row),
+            # The saved user value is shown, but it is the allowance only on a BYOK run.
+            "user_applies": bool(byok),
         },
     }
 

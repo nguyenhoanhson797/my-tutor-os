@@ -543,7 +543,7 @@ def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
     if not byok:
         # The allowance is a saved setting now; the counting rules live in the helper.
         daily_limit, _ = run_limits.daily_task_limit(
-            policy_rows, platform_default=gateway.policy.daily_tasks
+            policy_rows, byok=byok, platform_default=gateway.policy.daily_tasks
         )
         _enforce_daily_task_count(session, actor, daily_limit)
         _enforce_daily_caps(session, actor, limits.as_policy())
