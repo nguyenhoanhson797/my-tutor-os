@@ -86,7 +86,9 @@ The feed is a plain URL with no token. The default is the public releases reposi
 `nguyenhoanhson797/my-tutor-os-releases`
 (`https://github.com/nguyenhoanhson797/my-tutor-os-releases/releases/latest/download/`). Set
 `MYTUTOROS_UPDATE_FEED_URL` to point an install elsewhere, for example a local test feed
-(`http://127.0.0.1:47090/`). A feed URL that has credentials, a query, or is not `https` (except
+(`http://127.0.0.1:47090/`). The settings file (`%APPDATA%\MyTutorOS\settings.json`, key
+`updateFeedUrl`) keeps that value across restarts; the environment variable does not survive the
+restart that an update makes. A feed URL that has credentials, a query, or is not `https` (except
 loopback for tests) is refused by the code.
 
 No signing key pair is needed: electron-updater verifies the manifest's SHA-512. Code signing is
@@ -141,7 +143,7 @@ npm run smoke            # starts Electron, checks the same contracts, exits
   overwrites the legacy build's Start menu and desktop shortcuts, and the legacy shortcuts are not
   restored. Both builds stay listed in Apps under the same name; uninstall the one you do not use.
 - Measured on the test machine (Windows 11, x64): the installer is 413 MiB. The installed runtime is
-  1,029 MB in about 48,000 files; the Python environment alone is 785 MB in 41,848 files. A silent
-  install (first install or update) takes roughly 40 to 60 minutes for that many files. The first
-  start took about 3 minutes (PostgreSQL initialisation and migrations); a later start about 1.5
-  to 2 minutes.
+  1,029 MB in about 48,000 files; the Python environment alone is 785 MB in 41,848 files. The first
+  silent install took about 50 minutes; an update over an installed version took about 11 minutes.
+  A first start with a new data folder (PostgreSQL initialisation and migrations) took about 3
+  minutes; a later start took 30 to 70 seconds.
