@@ -26,6 +26,7 @@ const fetchMock = vi.mocked(platformFetch);
 const PROPOSAL_ID = "11111111-1111-4111-8111-111111111111";
 const COURSE_ID = "22222222-2222-4222-8222-222222222222";
 const PATH_ID = "33333333-3333-4333-8333-333333333333";
+const LESSON_ID = "44444444-4444-4444-8444-444444444444";
 
 const CREATE = {
   id: PROPOSAL_ID,
@@ -134,6 +135,41 @@ describe("the result of an accept", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Course Basic Python created");
     expect(screen.getByRole("link", { name: "Open course" })).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it("opens the lesson an accept edited, in the builder, and only when one lesson changed", async () => {
+    const edit = readProposal({
+      id: PROPOSAL_ID,
+      status: "pending",
+      base_revision: 4,
+      summary: "Update lesson",
+      changes: ["Update lesson"],
+      ops: 1,
+    })!;
+    fetchMock.mockResolvedValueOnce({
+      target: {
+        kind: "course",
+        id: COURSE_ID,
+        title: "Basic Python",
+        action: "updated",
+        lesson_id: LESSON_ID,
+      },
+    });
+    const { unmount } = render(<ProposalCard proposal={edit} />);
+    await userEvent.click(screen.getByRole("button", { name: "Accept" }));
+    expect(await screen.findByRole("link", { name: "Open lesson" })).toHaveAttribute(
+      "href",
+      `/create/courses/${COURSE_ID}/builder?lesson=${LESSON_ID}`,
+    );
+    unmount();
+    resetProposalDecisions();
+
+    fetchMock.mockResolvedValueOnce({
+      target: { kind: "course", id: COURSE_ID, title: "Basic Python", action: "updated" },
+    });
+    render(<ProposalCard proposal={edit} />);
+    await userEvent.click(screen.getByRole("button", { name: "Accept" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Course Basic Python updated");
+    expect(screen.queryByRole("link", { name: "Open lesson" })).toBeNull();
   });
 });
 

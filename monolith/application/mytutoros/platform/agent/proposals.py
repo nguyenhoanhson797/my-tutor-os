@@ -487,11 +487,15 @@ def accept_proposal(session, actor, proposal_id, op_indexes, expected_revision):
                 "This proposal was already accepted",
                 details={"status": status},
             )
+        target = target_of("course", course_id, (draft.content or {}).get("title"), "updated")
+        lesson = lesson_of_update(selected)
+        if lesson is not None:
+            target["lesson_id"] = lesson
         return {
             "proposal": _view_from_row(row),
             "revision": current_revision,
             "content": dict(draft.content),
-            "target": target_of("course", course_id, (draft.content or {}).get("title"), "updated"),
+            "target": target,
         }
     if status != "pending":
         raise PlatformError(
@@ -529,6 +533,9 @@ def accept_proposal(session, actor, proposal_id, op_indexes, expected_revision):
     row.updated_at = utcnow()
     session.flush()
     target = target_of("course", course_id, (result["content"] or {}).get("title"), "updated")
+    lesson = lesson_of_update(selected)
+    if lesson is not None:
+        target["lesson_id"] = lesson
     _sync_output(session, task, row, extra={"target": target})
     return {
         "proposal": _view_from_row(row),
@@ -536,6 +543,16 @@ def accept_proposal(session, actor, proposal_id, op_indexes, expected_revision):
         "content": result["content"],
         "target": target,
     }
+
+
+def lesson_of_update(ops):
+    """The one lesson the accepted ops edit, when they edit exactly one; ``None`` otherwise.
+
+    The result card offers "Open lesson" only then. A proposal that edits several lessons opens the
+    course, where all of them can be seen.
+    """
+    lessons = {str(op.get("id")) for op in ops if op.get("op") == "update_lesson"}
+    return lessons.pop() if len(lessons) == 1 else None
 
 
 def discard_proposal(session, actor, proposal_id):

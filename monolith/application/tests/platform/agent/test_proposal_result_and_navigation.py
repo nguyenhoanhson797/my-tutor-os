@@ -21,7 +21,7 @@ from mytutoros.platform.agent.navigation import (
 )
 from mytutoros.platform.agent.path_proposals import PathRecorder
 from mytutoros.platform.agent.preview import valid_preview
-from mytutoros.platform.agent.proposals import ProposalRecorder, event_payload
+from mytutoros.platform.agent.proposals import ProposalRecorder, event_payload, lesson_of_update
 from mytutoros.platform.agent.tools.navigation_tools import AppOpenTool
 from mytutoros.platform.errors import PlatformError
 
@@ -81,6 +81,15 @@ def test_a_path_result_says_created_or_updated():
         "title": "Python path",
         "action": "updated",
     }
+
+
+def test_a_result_names_the_lesson_only_when_one_lesson_was_edited():
+    one = [{"op": "update_lesson", "id": LESSON, "patch": {"title": "Renamed"}}]
+    assert lesson_of_update(one) == LESSON
+    assert (
+        lesson_of_update(one + [{"op": "update_lesson", "id": str(uuid4()), "patch": {}}]) is None
+    )
+    assert lesson_of_update([{"op": "add_module", "module": {"title": "New"}}]) is None
 
 
 # -- what the card draws -----------------------------------------------------------------------

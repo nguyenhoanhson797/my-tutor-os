@@ -121,7 +121,7 @@ title, description and level can be changed on the course (not visibility, cover
 ## After the accept: the result, the open button and the next turn
 
 `POST /proposals/{id}/accept` now also returns `target`, the course or path the accept made or changed:
-`{"kind": "course" | "path", "id": "<uuid>", "title": "...", "action": "created" | "updated"}`. The same
+`{"kind": "course" | "path", "id": "<uuid>", "title": "...", "action": "created" | "updated"}`, plus `lesson_id` when an accept edited exactly one lesson (the card then also offers "Open lesson", `?lesson=<id>` on the builder). The same
 `target` is stored on the proposal (`output.proposal.target`) once it is accepted, so a reload draws the result
 too. A new-course accept may also return `build: {task_id}` when it starts a background build; the card shows
 "Building your course..." for it. The card then offers "Open course" (`/create/courses/{id}/builder`) or

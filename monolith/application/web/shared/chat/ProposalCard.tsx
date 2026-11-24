@@ -145,6 +145,15 @@ export function ProposalCard({
               >
                 {t(target.kind === "path" ? "Open path" : "Open course")}
               </Button>
+              {target.lessonId ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  href={`${courseEditHref(target.id)}?lesson=${encodeURIComponent(target.lessonId)}`}
+                >
+                  {t("Open lesson")}
+                </Button>
+              ) : null}
             </div>
           </>
         ) : (

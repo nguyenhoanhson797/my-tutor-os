@@ -15,6 +15,8 @@ export interface ProposalTarget {
   id: string;
   title: string;
   action: "created" | "updated";
+  /** Set when an accept edited exactly one lesson of a course: the builder opens on it. */
+  lessonId?: string;
 }
 
 export interface ProposalOutlineModule {
@@ -129,11 +131,13 @@ export function readTarget(value: unknown): ProposalTarget | null {
   const kind = target.kind === "course" || target.kind === "path" ? target.kind : null;
   const id = trimmed(target.id, 80);
   if (!kind || !id) return null;
+  const lessonId = kind === "course" ? trimmed(target.lesson_id, 80) : "";
   return {
     kind,
     id,
     title: trimmed(target.title, MAX_TITLE),
     action: target.action === "created" ? "created" : "updated",
+    ...(lessonId ? { lessonId } : {}),
   };
 }
 
