@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname } from "next/navigation";
 import { Loader2, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -8,13 +9,26 @@ import { Button } from "@/shared/ui/antd";
 import { InlineAlert } from "@/shared/ui";
 import { useSettings } from "@/features/settings/store/SettingsStore";
 
-// Surface the result of the initial /api/settings load. The deployment may not
-// expose a settings service yet; say so plainly instead of leaking the
-// transport error, and keep a retry so a fixed backend is picked up.
+// Settings pages that load their own endpoints and never read the legacy
+// /api/settings payload. A failed legacy load says nothing about them.
+const INDEPENDENT_SECTIONS = new Set(["agent", "memory", "about"]);
+
+export function dependsOnLegacySettings(pathname: string | null): boolean {
+  const section = (pathname ?? "").split("/")[2] || "general";
+  return !INDEPENDENT_SECTIONS.has(section);
+}
+
+// Surface the result of the initial /api/settings load. A deployment without
+// the legacy service answers 404, which the loader treats as "nothing to load";
+// a network error or 5xx still shows here with a retry so a fixed backend is
+// picked up.
 export function SettingsLoadStatusBanner() {
   const { t } = useTranslation();
+  const pathname = usePathname();
   const { settingsLoading, settingsError, reloadSettings } = useSettings();
   const [retrying, setRetrying] = useState(false);
+
+  if (!dependsOnLegacySettings(pathname)) return null;
 
   if (settingsLoading) {
     return (
