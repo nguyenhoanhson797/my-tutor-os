@@ -4,6 +4,9 @@ Tracing is off unless `LANGFUSE_ENABLED=true` and both keys are set. Production 
 the privacy review is recorded (`PLATFORM_TRACE_ALLOW_PRODUCTION=true`). Keys never belong in the
 repo or in a trace.
 
+A fresh account needs `PLATFORM_LLM_*` (the platform's own provider) or its own BYOK key before any
+run: without one the start is refused before a job exists, so there is no trace to find.
+
 ## What a live trace contains
 
 One trace per agent run, named `agent.<task_type>`. The root observation carries:
