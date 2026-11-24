@@ -398,6 +398,34 @@ try {
     # --- commands shared by the steps -------------------------------------------------------------
     $pyCommand = { param($Log, $Arguments) & $venvPy @Arguments *> $Log; $LASTEXITCODE }
     $npmCommand = { param($Log, $Arguments) & $invokeNpm -WorkingDirectory $web -NpmArguments $Arguments *> $Log; $LASTEXITCODE }
+    # -Postgres runs with a throwaway Redis, the same image ci.yml uses, because the app needs Redis
+    # for its HTTP tests. It binds a random loopback port, serves only this step, and is removed in
+    # the finally block. The owner's Redis is never used.
+    $postgresCommand = {
+        param($Log, $Arguments)
+        $redis = 'mtos-pr-check-redis-' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+        $previousRedisUrl = $env:PLATFORM_REDIS_URL
+        try {
+            & docker run -d --rm --name $redis -p '127.0.0.1::6379' redis:7.4-alpine *> $Log
+            if ($LASTEXITCODE -ne 0) { return $LASTEXITCODE }
+            $mapping = "$(& docker port $redis 6379 2>$null | Select-Object -First 1)"
+            if ($mapping -notmatch ':(\d+)\s*$') { 'could not read the throwaway Redis port' | Add-Content -LiteralPath $Log; return 1 }
+            $redisPort = $Matches[1]
+            $answered = $false
+            for ($attempt = 0; $attempt -lt 30 -and -not $answered; $attempt++) {
+                if ("$(& docker exec $redis redis-cli ping 2>$null | Select-Object -Last 1)".Trim() -eq 'PONG') { $answered = $true } else { Start-Sleep -Seconds 1 }
+            }
+            if (-not $answered) { 'the throwaway Redis did not answer PING' | Add-Content -LiteralPath $Log; return 1 }
+            $env:PLATFORM_REDIS_URL = "redis://127.0.0.1:$redisPort/0"
+            $script:StepNote = 'throwaway Redis (redis:7.4-alpine), as ci.yml'
+            & $venvPy @Arguments *>> $Log
+            return $LASTEXITCODE
+        }
+        finally {
+            & docker rm -f $redis *>> $Log
+            $env:PLATFORM_REDIS_URL = $previousRedisUrl
+        }
+    }
     $lintPaths = @('monolith/application/mytutoros', 'monolith/application/mytutoros_cli', 'monolith/application/tests/platform')
 
     # --- backend ----------------------------------------------------------------------------------
@@ -493,7 +521,7 @@ try {
             Add-SkippedStep -Group 'Backend' -Name 'PostgreSQL tests (-Postgres, throwaway database)' -Reason 'platform.env is missing in the main checkout; run the local setup first'
         }
         else {
-            Invoke-Step -Group 'Backend' -Name 'PostgreSQL tests (-Postgres, throwaway database, dropped after)' -Directory $worktree -LogName 'backend-pytest-postgres.log' -JUnitPath $dbJUnit -Environment $backendEnv -Command $pyCommand -Arguments @(
+            Invoke-Step -Group 'Backend' -Name 'PostgreSQL tests (-Postgres: throwaway database and Redis, dropped after)' -Directory $worktree -LogName 'backend-pytest-postgres.log' -JUnitPath $dbJUnit -Environment $backendEnv -Command $postgresCommand -Arguments @(
                 $helper, '--env-file', $platformEnv, '--',
                 $venvPy, '-m', 'pytest', '-q', '-p', 'no:cacheprovider', '-m', 'integration and not redis_integration', "--junitxml=$dbJUnit", $PytestPath
             ) | Out-Null

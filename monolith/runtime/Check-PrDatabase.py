@@ -4,7 +4,8 @@
     python Check-PrDatabase.py --env-file platform.env -- <command> [args ...]
 
 PLATFORM_TEST_DATABASE_URL is read from the env file and never printed. A new database named
-mtos_pr_check_<random> is created on the same server, the command runs with
+mtos_pr_test_<random> is created on the same server (the name must contain "test": the migration
+tests refuse any database whose name does not), the command runs with
 PLATFORM_TEST_DATABASE_URL, PLATFORM_DATABASE_URL and TEST_DATABASE_URL pointing at it, and the
 database is dropped afterwards, even when the command fails. Only a local server is accepted.
 Output is limited to database names and exit codes.
@@ -25,8 +26,8 @@ import sys
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
-PREFIX = "mtos_pr_check_"
-NAME_PATTERN = re.compile(r"^mtos_pr_check_[0-9a-f]{12}$")
+PREFIX = "mtos_pr_test_"
+NAME_PATTERN = re.compile(r"^mtos_pr_test_[0-9a-f]{12}$")
 LOCAL_HOSTS = {"127.0.0.1", "localhost"}
 VARIABLES = ("PLATFORM_TEST_DATABASE_URL", "PLATFORM_DATABASE_URL", "TEST_DATABASE_URL")
 
