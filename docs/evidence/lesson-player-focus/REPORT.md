@@ -1,7 +1,7 @@
 # Lesson player focus layout — report
 
-- **PR:** https://github.com/nguyenhoanhson797/my-tutor-os/pull/121 (base `nguyenhoanhson797/gar` at `b3cef47`, stacked on #117 until it merges)
-- **Code head:** `625f63e` on the rebased base; the evidence report is docs-only on top
+- **PR:** https://github.com/nguyenhoanhson797/my-tutor-os/pull/121 (base `nguyenhoanhson797/gar` at `e733bd5`, stacked on #117; merge #117 first)
+- **Code head:** `34cc836` on the rebased base; the evidence report is docs-only on top
 - **Branch:** `nguyenhoanhson797/lesson-focus`
 - **Screenshots:** [`README.md`](./README.md), 11 images in this folder
 - **Not merged.** Owner approves the screenshots before the CTO merges.
@@ -32,8 +32,8 @@ No studio files, `PreviewTab`, builder data path, backend, `/settings/agent`, Do
 | `npx eslint` on every changed file | ✅ |
 | `npm run i18n:parity` | ✅ |
 | `npm run boundaries:check` | ✅ 0 new feature edges (45 known) |
-| `npm run architecture:check` | ✅ 567 modules, no violations |
-| `npm run size:check` | ⚠️ fails on the rebased base, not on this branch: `features/studio/draft/useCourseDraft.ts` is 715 lines with no baseline entry. Reproduced on a clean `b3cef47` worktree; the file is #117's builder data path and was not touched here, so #117 needs to split or baseline it. |
+| `npm run architecture:check` | ✅ 568 modules, no violations |
+| `npm run size:check` | ✅ (524 files, 0 over 700; #120's split brought `useCourseDraft.ts` back under the limit) |
 | `npm run tokens:check` | ✅ |
 | `npm run i18n:audit` | ⚠️ exit 1 from the same 3 missing keys as the base branch (`Course build`, `Hide details`, `Show details`); no new key is missing |
 
@@ -50,6 +50,6 @@ See [`README.md`](./README.md) for the per-image line. Summary:
 
 ## Notes for the rebase
 
-- PR #119 (`nguyenhoanhson797/preview-outline`, head `f1c28a7`, rebased on `b3cef47`) has `features/studio/outline/PreviewOutline.tsx` with exactly `{ modules, selectedLessonId, onSelectLesson, showHeading }`. `shared/ui/LessonOutline` is a lift of that component with the same props plus optional `hrefForLesson`/`className`; the preview tab can switch to it and delete the studio copy. The player does not import the studio file, so the boundary stays clean until then.
-- If #117 merges first, retarget this PR to `main` and rebase; the only shared file touched from #117's set is `shared/ui/shortcuts.ts` (new `lessonFocus` key, additive).
+- PR #119 (`nguyenhoanhson797/preview-outline`, head `a93c0e1`) still has `features/studio/outline/PreviewOutline.tsx` with exactly `{ modules, selectedLessonId, onSelectLesson, showHeading }`. `shared/ui/LessonOutline` is a lift of that component with the same props plus optional `hrefForLesson`/`className`; consolidating the two is a follow-up after both land, not a blocker here. The player does not import the studio file, so the boundary is clean.
+- #117 is now at `e733bd5` (rebased on #120's split, merged as `fe0762f`). Merge #117 first, then retarget this PR to `main`; the only shared file touched from #117's set is `shared/ui/shortcuts.ts` (new `lessonFocus` key, additive).
 - Issue 49 is split: #117 did the builder (first half), this is the learner player (second half).
