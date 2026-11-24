@@ -311,7 +311,7 @@ def test_switching_personalization_off_before_the_write_phase_saves_nothing(plan
     assert row.output["remembered"] == []
 
 
-def test_home_context_carries_memory_and_the_switch_without_writing(planner_db):
+def test_home_context_recalls_the_facts_the_turn_mentions_and_respects_the_switch(planner_db):
     session, actor = _setup(planner_db)
     memory.create_memory(
         session,
@@ -326,8 +326,16 @@ def test_home_context_carries_memory_and_the_switch_without_writing(planner_db):
         evidence=[{"kind": "attempt", "id": str(uuid4())}],
         confidence=0.7,
     )
-    inputs = TaskInputs.model_validate({"message": "Hi", "conversation_id": str(uuid4())})
 
+    # Recall is per turn by design: a greeting mentions neither fact, so it recalls none of them
+    # (the learner profile block, not this list, is what every turn carries).
+    greeting = TaskInputs.model_validate({"message": "Hi", "conversation_id": str(uuid4())})
+    assert adapters._home_context(session, actor, greeting)["memory"] == []
+
+    # A turn that does mention them recalls both, still scoped to this actor.
+    inputs = TaskInputs.model_validate(
+        {"message": "Show me TypeScript runnable examples", "conversation_id": str(uuid4())}
+    )
     context = adapters._home_context(session, actor, inputs)
     assert context["personalization"] is True
     assert {(item["text"], item["source"]) for item in context["memory"]} == {
