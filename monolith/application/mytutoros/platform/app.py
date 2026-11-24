@@ -115,8 +115,8 @@ def create_app(
         raise ConfigError("Sign-up challenge must be off or turnstile")
     if settings.signup_challenge == "turnstile" and not settings.turnstile_secret_key:
         raise ConfigError("Turnstile secret key is required when sign-up challenge is enabled")
-    if settings.agent_engine not in {"tool_loop", "langgraph"}:
-        raise ConfigError("PLATFORM_AGENT_ENGINE must be tool_loop or langgraph")
+    if settings.agent_engine not in {"tool_loop", "langgraph", "deepagents"}:
+        raise ConfigError("PLATFORM_AGENT_ENGINE must be tool_loop, langgraph or deepagents")
     provided = set()
     if session_factory is not None:
         provided.add(PROVIDED_DATABASE)
