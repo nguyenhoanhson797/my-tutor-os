@@ -619,6 +619,17 @@ def _snapshot_proposal(loaded, recorder, creation_recorder, path_recorder):
     return proposal
 
 
+def _trace_input(loaded):
+    """The learner's own words, as the run's root input. The chat tasks send them as ``message``;
+    ``prompt`` is the older field and was the only one read here."""
+    if loaded.prompt:
+        return loaded.prompt
+    # A turn the server started carries no learner words, so its root has no input either.
+    if loaded.inputs.get("turn"):
+        return None
+    return loaded.inputs.get("message") or None
+
+
 def _finish_trace(traced, outcome, *, engine, mode, model, budget):
     """Close the run's root observation with its final state; a no-op when tracing is off.
 
@@ -1113,7 +1124,7 @@ class AgentTaskHandler(PhasedJobHandler):
                     "run_limits": dict(limits.values),
                     "limits_kind": limits.kind,
                 },
-                input=loaded.prompt,
+                input=_trace_input(loaded),
             ) as traced:
                 if deepagents:
                     outcome = asyncio.run(

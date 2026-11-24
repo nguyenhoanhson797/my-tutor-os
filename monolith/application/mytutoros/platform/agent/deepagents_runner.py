@@ -59,7 +59,7 @@ from typing import Any
 
 from mytutoros.core.tool_protocol import BaseTool
 from mytutoros.platform.errors import PlatformError
-from mytutoros.runtime.agentic.usage import UsageTracker
+from mytutoros.runtime.agentic.usage import UsageTracker, usd_for
 
 from . import modes, run_limits
 from .loop import (
@@ -566,6 +566,19 @@ def build_mode_middleware(*, run_mode, task_type, has_course, internal_by_provid
 # -- the run ----------------------------------------------------------------------------------
 
 
+def _call_cost(usage: UsageTracker):
+    """One model call's USD cost at the run's own rate: the arithmetic behind the run total."""
+
+    def cost(counts: dict[str, Any]) -> float:
+        return usd_for(
+            usage.model,
+            prompt_tokens=int(counts.get("prompt_tokens") or 0),
+            completion_tokens=int(counts.get("completion_tokens") or 0),
+        )
+
+    return cost
+
+
 async def run_deepagents_agent(
     task: dict[str, Any],
     tools: list[BaseTool],
@@ -641,14 +654,15 @@ async def run_deepagents_agent(
     except Exception:
         return AgentOutcome(status="error", code="provider_unavailable")
 
-    # One generation per model call under the run's trace (a no-op when tracing is off).
-    client = traced_chat_client(client, tracer_run, model)
-    if emit is not None and hasattr(client, "set_notice_sink"):
-        client.set_notice_sink(lambda code, text: emit("status", {"code": code, "text": text}))
-
     usage = usage or UsageTracker()
     if usage.model is None and model != "scripted":
         usage.model = model
+
+    # One generation per model call under the run's trace (a no-op when tracing is off). Each one
+    # carries its own cost at the run's rate, so the generations add up to the run's total.
+    client = traced_chat_client(client, tracer_run, model, cost=_call_cost(usage))
+    if emit is not None and hasattr(client, "set_notice_sink"):
+        client.set_notice_sink(lambda code, text: emit("status", {"code": code, "text": text}))
 
     def usage_summary():
         value = usage.summary()

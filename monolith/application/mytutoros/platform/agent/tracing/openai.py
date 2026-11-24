@@ -11,6 +11,10 @@ that only the final chunk reports. A streamed call therefore stays open until th
 drained, and the generation's output, tool-call names and usage come from the chunks themselves.
 
 ``run`` is a ``tracing.Run``; with no run (tracing off) the client is returned untouched.
+
+``cost`` is optional: a function from one call's usage counters to its USD cost. When it is given,
+each generation carries its own cost, so the generations add up to the run's total. Langfuse
+prices nothing for a model it does not know, so the platform's own rate is the cost of record.
 """
 
 from typing import Any
@@ -18,11 +22,21 @@ from typing import Any
 GENERATION_NAME = "generate-response"
 
 
-def traced_chat_client(client, run, model=None):
+def traced_chat_client(client, run, model=None, cost=None):
     """The same client, opening a generation per ``chat.completions.create`` call."""
     if client is None or run is None:
         return client
-    return _TracedClient(client, run, model)
+    return _TracedClient(client, run, model, cost)
+
+
+def _priced(cost, counts):
+    """One call's USD cost from its counters, or None. Pricing never breaks a turn."""
+    if cost is None or not counts:
+        return None
+    try:
+        return float(cost(counts))
+    except Exception:  # pragma: no cover - a failing rate must not break the turn
+        return None
 
 
 def traced_completion(complete, run, model=None):
@@ -47,24 +61,25 @@ def traced_completion(complete, run, model=None):
 
 
 class _TracedClient:
-    def __init__(self, inner, run, model):
+    def __init__(self, inner, run, model, cost=None):
         self._inner = inner
-        self.chat = _TracedChat(inner.chat, run, model)
+        self.chat = _TracedChat(inner.chat, run, model, cost)
 
     def __getattr__(self, name):  # anything else the loop may touch
         return getattr(self._inner, name)
 
 
 class _TracedChat:
-    def __init__(self, inner, run, model):
-        self.completions = _TracedCompletions(inner.completions, run, model)
+    def __init__(self, inner, run, model, cost=None):
+        self.completions = _TracedCompletions(inner.completions, run, model, cost)
 
 
 class _TracedCompletions:
-    def __init__(self, inner, run, model):
+    def __init__(self, inner, run, model, cost=None):
         self._inner = inner
         self._run = run
         self._model = model
+        self._cost = cost
 
     async def create(self, **kwargs):
         model = kwargs.get("model") or self._model
@@ -76,9 +91,11 @@ class _TracedCompletions:
             input=kwargs.get("messages"),
         ) as generation:
             response = await self._inner.create(**kwargs)
+            counts = _usage(response)
             generation.update(
                 output=_output_text(response),
-                usage=_usage(response),
+                usage=counts,
+                cost_usd=_priced(self._cost, counts),
                 metadata={"tools": len(kwargs.get("tools") or [])},
             )
             return response
@@ -102,6 +119,7 @@ class _TracedCompletions:
             stream,
             generation,
             tools=len(kwargs.get("tools") or []),
+            cost=self._cost,
         )
 
 
@@ -112,10 +130,11 @@ class _TracedStream:
     arguments, which can carry the learner's words) and the usage from the final chunk.
     """
 
-    def __init__(self, stream, generation, *, tools: int):
+    def __init__(self, stream, generation, *, tools: int, cost=None):
         self._stream = stream
         self._generation = generation
         self._tools = tools
+        self._cost = cost
         self._text: list[str] = []
         self._tool_names: dict[int, str] = {}
         self._usage: dict[str, Any] | None = None
@@ -180,6 +199,7 @@ class _TracedStream:
         self._generation.update(
             output=text or None,
             usage=self._usage,
+            cost_usd=_priced(self._cost, self._usage),
             metadata=metadata,
             level="ERROR" if exc is not None else None,
             status_message=type(exc).__name__ if exc is not None else None,
