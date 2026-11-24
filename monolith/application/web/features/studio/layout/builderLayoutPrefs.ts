@@ -1,7 +1,7 @@
 /**
  * Remembered side-panel state for the course builder. Plain functions so the
  * storage rules are testable without a DOM: every read and write tolerates a
- * missing, blocked or full store and falls back to the defaults.
+ * missing, blocked or full store and falls back to the layout defaults.
  */
 
 export interface BuilderPanelPrefs {
@@ -11,7 +11,14 @@ export interface BuilderPanelPrefs {
   settings: boolean;
 }
 
-export const DEFAULT_PANEL_PREFS: BuilderPanelPrefs = { outline: true, settings: true };
+/**
+ * The open state a panel starts in when nothing is remembered yet. The left
+ * column opens from 1024px, the right one only from 1440px, where it is a column
+ * rather than an overlay that would cover the canvas.
+ */
+export function defaultPanelPrefs(layout: { wide: boolean; xl: boolean }): BuilderPanelPrefs {
+  return { outline: layout.wide, settings: layout.xl };
+}
 
 /** One key per signed-in learner, so a shared browser keeps each person's layout. */
 export function panelPrefsKey(userId: string | null | undefined): string {
@@ -27,19 +34,20 @@ export function browserStorage(): Storage | null {
   }
 }
 
-export function readPanelPrefs(storage: Storage | null, key: string): BuilderPanelPrefs {
+/** The saved choice, or null when nothing usable is stored. Missing fields stay missing. */
+export function readPanelPrefs(storage: Storage | null, key: string): Partial<BuilderPanelPrefs> | null {
   try {
     const raw = storage?.getItem(key);
-    if (!raw) return DEFAULT_PANEL_PREFS;
+    if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return DEFAULT_PANEL_PREFS;
+    if (!parsed || typeof parsed !== "object") return null;
     const record = parsed as Record<string, unknown>;
-    return {
-      outline: typeof record.outline === "boolean" ? record.outline : DEFAULT_PANEL_PREFS.outline,
-      settings: typeof record.settings === "boolean" ? record.settings : DEFAULT_PANEL_PREFS.settings,
-    };
+    const prefs: Partial<BuilderPanelPrefs> = {};
+    if (typeof record.outline === "boolean") prefs.outline = record.outline;
+    if (typeof record.settings === "boolean") prefs.settings = record.settings;
+    return prefs;
   } catch {
-    return DEFAULT_PANEL_PREFS;
+    return null;
   }
 }
 

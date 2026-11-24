@@ -7,12 +7,13 @@ import {
   useEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { matchesShortcut, SHORTCUTS } from "@/shared/ui/shortcuts";
 import {
   browserStorage,
-  DEFAULT_PANEL_PREFS,
+  defaultPanelPrefs,
   panelPrefsKey,
   readPanelPrefs,
   writePanelPrefs,
@@ -20,9 +21,9 @@ import {
 } from "./builderLayoutPrefs";
 
 export interface BuilderLayoutValue {
-  /** Whether the left column (block library / structure) is open. */
+  /** Whether the left panel is open: a column from 1024px, a drawer below. */
   outlineOpen: boolean;
-  /** Whether the right column (settings) is open. */
+  /** Whether the right panel is open: a column from 1440px, an overlay below. */
   settingsOpen: boolean;
   /** Focus mode hides both panels and the build strip; the bar and canvas stay. */
   focus: boolean;
@@ -31,12 +32,38 @@ export interface BuilderLayoutValue {
   toggleFocus: () => void;
 }
 
+type Drawer = "outline" | "settings";
+
+const WIDE = "(min-width: 1024px)";
+const XL = "(min-width: 1440px)";
+
+function matchesQuery(query: string): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(query).matches;
+}
+
+function subscribeTo(query: string) {
+  return (onChange: () => void) => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => undefined;
+    const list = window.matchMedia(query);
+    list.addEventListener("change", onChange);
+    return () => list.removeEventListener("change", onChange);
+  };
+}
+
+const subscribeWide = subscribeTo(WIDE);
+const subscribeXl = subscribeTo(XL);
+
+/** Server and first client render use the narrow layout, so no panel flashes open before the window is known. */
+function useMediaFlag(subscribe: (onChange: () => void) => () => void, query: string): boolean {
+  return useSyncExternalStore(subscribe, () => matchesQuery(query), () => false);
+}
+
 const NOOP = () => undefined;
 
-/** Used when a panel renders outside the provider (tests, previews): defaults, no memory. */
+/** Used when a panel renders outside the provider (tests, previews): desktop defaults, no memory. */
 const FALLBACK: BuilderLayoutValue = {
-  outlineOpen: DEFAULT_PANEL_PREFS.outline,
-  settingsOpen: DEFAULT_PANEL_PREFS.settings,
+  outlineOpen: true,
+  settingsOpen: true,
   focus: false,
   toggleOutline: NOOP,
   toggleSettings: NOOP,
@@ -52,9 +79,11 @@ function focusIsInPopup(): boolean {
 }
 
 /**
- * Builder panel state for one course studio. Open/closed per panel is remembered
- * per signed-in learner in localStorage; focus mode is not (it is a visit-only
- * choice). Ctrl+. toggles focus and Esc leaves it while the builder is showing.
+ * Builder panel state for one course studio. From 1024px the open state of each
+ * panel is remembered per signed-in learner in localStorage; below it the panels
+ * are drawers that open on demand and are not remembered. Focus mode is never
+ * remembered. Ctrl+. toggles focus and Esc leaves it (and closes a drawer) while
+ * the builder is showing.
  */
 export function BuilderLayoutProvider({
   userId,
@@ -67,31 +96,40 @@ export function BuilderLayoutProvider({
   children: ReactNode;
 }) {
   const key = panelPrefsKey(userId);
-  const [prefs, setPrefs] = useState<BuilderPanelPrefs>(DEFAULT_PANEL_PREFS);
+  const wide = useMediaFlag(subscribeWide, WIDE);
+  const xl = useMediaFlag(subscribeXl, XL);
+  // The saved choice is read after mount, so the server and first client render agree.
+  const [stored, setStored] = useState<Partial<BuilderPanelPrefs> | null>(null);
+  const [drawer, setDrawer] = useState<Drawer | null>(null);
   const [focus, setFocus] = useState(false);
 
-  // Read after mount so the server and first client render agree.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the browser store is the external system this state mirrors
-    setPrefs(readPanelPrefs(browserStorage(), key));
+    setStored(readPanelPrefs(browserStorage(), key));
   }, [key]);
 
-  const update = useCallback(
+  const defaults = defaultPanelPrefs({ wide, xl });
+  const outlineColumn = stored?.outline ?? defaults.outline;
+  const settingsColumn = stored?.settings ?? defaults.settings;
+
+  const commit = useCallback(
     (next: BuilderPanelPrefs) => {
-      setPrefs(next);
+      setStored(next);
       writePanelPrefs(browserStorage(), key, next);
     },
     [key],
   );
 
-  const toggleOutline = useCallback(
-    () => update({ ...prefs, outline: !prefs.outline }),
-    [prefs, update],
-  );
-  const toggleSettings = useCallback(
-    () => update({ ...prefs, settings: !prefs.settings }),
-    [prefs, update],
-  );
+  const toggleOutline = useCallback(() => {
+    if (wide) commit({ outline: !outlineColumn, settings: settingsColumn });
+    else setDrawer(current => (current === "outline" ? null : "outline"));
+  }, [wide, outlineColumn, settingsColumn, commit]);
+
+  const toggleSettings = useCallback(() => {
+    if (wide) commit({ outline: outlineColumn, settings: !settingsColumn });
+    else setDrawer(current => (current === "settings" ? null : "settings"));
+  }, [wide, outlineColumn, settingsColumn, commit]);
+
   const toggleFocus = useCallback(() => setFocus(value => !value), []);
 
   useEffect(() => {
@@ -103,6 +141,7 @@ export function BuilderLayoutProvider({
         return;
       }
       if (event.key === "Escape" && !event.defaultPrevented && !focusIsInPopup()) {
+        setDrawer(null);
         setFocus(false);
       }
     }
@@ -112,14 +151,14 @@ export function BuilderLayoutProvider({
 
   const value = useMemo<BuilderLayoutValue>(
     () => ({
-      outlineOpen: prefs.outline,
-      settingsOpen: prefs.settings,
+      outlineOpen: wide ? outlineColumn : drawer === "outline",
+      settingsOpen: wide ? settingsColumn : drawer === "settings",
       focus,
       toggleOutline,
       toggleSettings,
       toggleFocus,
     }),
-    [prefs.outline, prefs.settings, focus, toggleOutline, toggleSettings, toggleFocus],
+    [wide, outlineColumn, settingsColumn, drawer, focus, toggleOutline, toggleSettings, toggleFocus],
   );
 
   return <BuilderLayoutContext.Provider value={value}>{children}</BuilderLayoutContext.Provider>;

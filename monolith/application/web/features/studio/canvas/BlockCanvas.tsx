@@ -260,7 +260,7 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
                     <Button
                       size="small"
                       aria-expanded={outlineOpen}
-                      aria-controls="builder-outline"
+                      aria-controls={outlineOpen ? "builder-outline" : undefined}
                       icon={<PanelLeftOpen className="h-4 w-4" aria-hidden="true" />}
                       onClick={toggleOutline}
                     >
@@ -271,7 +271,7 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
                     <Button
                       size="small"
                       aria-expanded={settingsOpen}
-                      aria-controls="builder-inspector"
+                      aria-controls={settingsOpen ? "builder-inspector" : undefined}
                       icon={<PanelRightOpen className="h-4 w-4" aria-hidden="true" />}
                       onClick={toggleSettings}
                     >
