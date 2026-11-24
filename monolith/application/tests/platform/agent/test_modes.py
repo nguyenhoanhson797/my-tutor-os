@@ -9,6 +9,7 @@ import pytest
 
 from mytutoros.platform.agent import loop as agent_loop
 from mytutoros.platform.agent import modes
+from mytutoros.platform.agent.tool_names import ToolNames
 from mytutoros.platform.context import ActorContext
 from tests.platform.agent._scripted import FINAL_TURN, ScriptedClient, tool_turn
 
@@ -77,7 +78,12 @@ def _run(task, tools, client, *, emit=None, monkeypatch=None):
 
 
 def _offered(client, turn=0):
-    return {schema["function"]["name"] for schema in client.requests[turn].get("tools") or []}
+    """The internal tool names offered to the model, mapped back from the provider-safe ones."""
+    names = ToolNames(sorted(set().union(*(modes.tools_for_mode(mode) for mode in modes.MODES))))
+    return {
+        names.internal(schema["function"]["name"])
+        for schema in client.requests[turn].get("tools") or []
+    }
 
 
 def _system_prompt(client, turn=0):

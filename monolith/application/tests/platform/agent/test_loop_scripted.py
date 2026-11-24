@@ -160,7 +160,9 @@ def test_only_allowlisted_tool_schemas_are_offered(monkeypatch):
 
     offered = {schema["function"]["name"] for schema in client.requests[0].get("tools", [])}
     # Mode tools are always offered: every run has a mode, and the mode can change mid-run.
-    assert offered == {"lesson.read", "skill.read", "mode.switch"}
+    # The model sees provider-safe names (dots become underscores); the loop dispatches the
+    # dotted ones.
+    assert offered == {"lesson_read", "skill_read", "mode_switch"}
 
 
 def test_model_supplied_actor_and_course_are_ignored(monkeypatch):
