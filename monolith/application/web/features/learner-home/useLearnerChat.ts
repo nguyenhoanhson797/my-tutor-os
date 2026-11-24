@@ -22,6 +22,17 @@ export interface ChatMessage {
   key: string;
   role: "user" | "ai";
   content: string;
+  /** Set for an `ask_user` event. The turn ends with the question. */
+  question?: AskUserQuestion;
+  /** The learner has answered, or a later message closed the card. */
+  answered?: boolean;
+}
+
+/** One agent question, rendered as a card. The learner's answer starts a new turn. */
+export interface AskUserQuestion {
+  text: string;
+  /** Short answers offered as buttons; empty is a free-text question. */
+  options: string[];
 }
 
 /**
@@ -66,7 +77,7 @@ export interface SendOptions {
 interface AgentEvent {
   seq: number;
   type: string;
-  payload: { text?: string; name?: string; success?: boolean };
+  payload: { text?: string; name?: string; success?: boolean; question?: string; options?: string[] };
 }
 
 interface EventsResponse {
@@ -89,10 +100,37 @@ const POLL_INTERVAL = 300;
 // 404 for a bounded window hides that gap instead of failing a turn the agent is running.
 const TASK_VISIBILITY_RETRIES = 8;
 
+/** The `ask_user` payload as a card. Empty or unknown options are dropped. */
+function readQuestion(payload: AgentEvent["payload"]): AskUserQuestion | null {
+  const text = typeof payload.question === "string" ? payload.question.trim() : "";
+  if (!text) return null;
+  const options = Array.isArray(payload.options)
+    ? payload.options
+        .filter((option): option is string => typeof option === "string" && !!option.trim())
+        .map(option => option.trim())
+        .slice(0, 5)
+    : [];
+  return { text, options };
+}
+
+/**
+ * A card is answerable only while it is the newest message. Anything after it —
+ * the learner's answer, a later turn, or a restored thread — closes it, so a
+ * stale card cannot send a second answer.
+ */
+function closeQuestions(messages: ChatMessage[]): ChatMessage[] {
+  const last = messages.length - 1;
+  return messages.map((message, index) =>
+    message.question && index < last ? { ...message, answered: true } : message,
+  );
+}
+
 export function useLearnerChat(context: ChatContext = {}) {
   const { t } = useTranslation();
   const { conversationId, initialMessages } = context;
-  const [messages, setMessages] = useState<ChatMessage[]>(() => initialMessages ?? []);
+  const [messages, setMessages] = useState<ChatMessage[]>(() =>
+    closeQuestions(initialMessages ?? []),
+  );
   const [busy, setBusy] = useState(false);
   const [activity, setActivity] = useState<ChatActivity | null>(null);
   const [error, setError] = useState("");
@@ -101,7 +139,7 @@ export function useLearnerChat(context: ChatContext = {}) {
   const [thread, setThread] = useState({ conversationId, initialMessages });
   if (thread.conversationId !== conversationId || thread.initialMessages !== initialMessages) {
     setThread({ conversationId, initialMessages });
-    setMessages(initialMessages ?? []);
+    setMessages(closeQuestions(initialMessages ?? []));
     setError("");
     setBusy(false);
     setActivity(null);
@@ -114,6 +152,9 @@ export function useLearnerChat(context: ChatContext = {}) {
   // The task's error event may arrive in an earlier poll than `done`; keep it
   // for the turn so the failure is not lost between polls.
   const turnError = useRef(false);
+  // An ask_user event ends the turn even when the job has not reported `done`:
+  // the tool's contract says the learner's answer starts a new turn.
+  const turnQuestion = useRef(false);
   // Highest event seq applied per task. A cursor replay or a retried read must
   // never append the same answer chunk twice.
   const seenSeq = useRef<Record<string, number>>({});
@@ -132,6 +173,7 @@ export function useLearnerChat(context: ChatContext = {}) {
   useEffect(() => {
     generation.current += 1;
     turnError.current = false;
+    turnQuestion.current = false;
     stream.current?.abort();
     stream.current = null;
     if (timer.current) {
@@ -170,9 +212,22 @@ export function useLearnerChat(context: ChatContext = {}) {
     setMessages(previous => {
       const last = previous[previous.length - 1];
       if (last?.role === "ai" && last.key === `${taskId}:stream`) {
-        return [...previous.slice(0, -1), { ...last, content: `${last.content}${text}` }];
+        return closeQuestions([...previous.slice(0, -1), { ...last, content: `${last.content}${text}` }]);
       }
-      return [...previous, { key: `${taskId}:stream`, role: "ai", content: text }];
+      return closeQuestions([...previous, { key: `${taskId}:stream`, role: "ai", content: text }]);
+    });
+  }
+
+  function appendQuestion(taskId: string, question: AskUserQuestion) {
+    setMessages(previous => {
+      const key = `${taskId}:ask`;
+      const last = previous[previous.length - 1];
+      if (last?.role === "ai" && last.key === key) {
+        return closeQuestions([...previous.slice(0, -1), { ...last, question }]);
+      }
+      // The question is also the content, so a surface that does not render the
+      // card still shows the question instead of an empty bubble.
+      return closeQuestions([...previous, { key, role: "ai", content: question.text, question }]);
     });
   }
 
@@ -217,6 +272,7 @@ export function useLearnerChat(context: ChatContext = {}) {
   function applyEvents(taskId: string, events: AgentEvent[]) {
     let text = "";
     let nextActivity: ChatActivity | null = null;
+    let question: AskUserQuestion | null = null;
     for (const event of events) {
       if (event.seq <= (seenSeq.current[taskId] ?? 0)) continue;
       seenSeq.current[taskId] = event.seq;
@@ -228,15 +284,30 @@ export function useLearnerChat(context: ChatContext = {}) {
         // Keep the tool on screen until text arrives: a result often lands in the
         // same page as its call, and flipping back to "Thinking" would hide it.
         nextActivity = { kind: "tool", name: event.payload.name ?? "" };
+      } else if (event.type === "ask_user") {
+        question = readQuestion(event.payload) ?? question;
       }
     }
     if (nextActivity) setActivity(nextActivity);
     if (text) appendAnswer(taskId, text);
+    if (question) {
+      // Appended after the text so the card stays below what the agent said
+      // before asking, whatever order the events arrived in.
+      appendQuestion(taskId, question);
+      turnQuestion.current = true;
+    }
     return text;
   }
 
   /** The turn is complete on the server: settle busy, error or answered. */
   async function finishTurn(taskId: string, text: string, turnGeneration: number) {
+    if (turnQuestion.current) {
+      // The question ended the turn. No stored output is read and the owner is not
+      // told an answer arrived; the learner's answer starts the next task.
+      setBusy(false);
+      setActivity(null);
+      return;
+    }
     if (turnError.current) {
       // A failed task can finish with no answer; surface it instead of leaving
       // the turn looking complete.
@@ -256,6 +327,10 @@ export function useLearnerChat(context: ChatContext = {}) {
       );
       if (!isCurrent(turnGeneration)) return;
       const text = applyEvents(taskId, result.events);
+      if (turnQuestion.current) {
+        await finishTurn(taskId, text, turnGeneration);
+        return;
+      }
       if (!result.done) {
         timer.current = setTimeout(
           () => void poll(taskId, result.next_seq, turnGeneration),
@@ -303,6 +378,9 @@ export function useLearnerChat(context: ChatContext = {}) {
               if (!isCurrent(turnGeneration)) return;
               if (event.seq > seq) seq = event.seq;
               text += applyEvents(taskId, [event]);
+              // The question ends the turn; stop the stream instead of waiting for
+              // the worker to publish `done`.
+              if (turnQuestion.current) controller.abort();
             },
             controller.signal,
           );
@@ -329,6 +407,10 @@ export function useLearnerChat(context: ChatContext = {}) {
       if (stream.current === controller) stream.current = null;
     }
     if (!isCurrent(turnGeneration)) return;
+    if (turnQuestion.current) {
+      await finishTurn(taskId, text, turnGeneration);
+      return;
+    }
     if (complete) {
       await finishTurn(taskId, text, turnGeneration);
       return;
@@ -349,12 +431,15 @@ export function useLearnerChat(context: ChatContext = {}) {
     const turnGeneration = generation.current;
     setError("");
     turnError.current = false;
+    turnQuestion.current = false;
     setBusy(true);
     setActivity({ kind: "thinking" });
-    setMessages(previous => [
-      ...previous,
-      { key: `user-${newId()}`, role: "user", content: message },
-    ]);
+    setMessages(previous =>
+      closeQuestions([
+        ...previous,
+        { key: `user-${newId()}`, role: "user", content: message },
+      ]),
+    );
     const inputs: Record<string, unknown> = { message };
     if (enrollmentId) inputs.enrollment_id = enrollmentId;
     if (lessonId) inputs.lesson_id = lessonId;
@@ -378,6 +463,7 @@ export function useLearnerChat(context: ChatContext = {}) {
   function reset() {
     generation.current += 1;
     turnError.current = false;
+    turnQuestion.current = false;
     stopPolling();
     stopStream();
     setMessages([]);

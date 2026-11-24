@@ -313,6 +313,7 @@ function TutorThread({
               error={chat.error || (failed ? t("The tutor could not answer. Please retry.") : "")}
               nextLesson={position.next}
               onSubmitted={onSubmitted}
+              onAnswer={answer => ask(answer, { blockId: lastBlock?.id ?? null })}
             />
           </div>
           {showJump ? (
