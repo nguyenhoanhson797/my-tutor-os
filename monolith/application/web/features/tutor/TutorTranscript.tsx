@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, Send, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { ArrowDown, ArrowLeft, Send, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { AttemptView } from "@/features/learner-home/types";
@@ -278,6 +279,14 @@ function TutorThread({
       <div className={styles.column}>
         <div className={styles.headerBar}>
           <header className={styles.header}>
+            {/* The route hides the global top bar, so the guided face keeps its own way back. */}
+            <Link
+              href={`/learn/courses/${encodeURIComponent(session.enrollmentId)}`}
+              aria-label={t("Back to course")}
+              className={styles.backLink}
+            >
+              <ArrowLeft size={17} aria-hidden="true" />
+            </Link>
             <span className={styles.avatar} aria-hidden="true">
               <Sparkles size={17} />
             </span>

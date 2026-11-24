@@ -7729,5 +7729,12 @@
   "Hide inspector": "Inspektor ausblenden",
   "Show inspector": "Inspektor anzeigen",
   "Text formatting": "Textformatierung",
-  "More formatting": "Weitere Formatierung"
+  "More formatting": "Weitere Formatierung",
+  "Lesson outline": "Lektionsübersicht",
+  "Show lesson outline": "Lektionsübersicht anzeigen",
+  "Hide lesson outline": "Lektionsübersicht ausblenden",
+  "Show tutor": "Tutor anzeigen",
+  "Hide tutor": "Tutor ausblenden",
+  "Tutor panel": "Tutor-Bereich",
+  "The course outline is unavailable.": "Die Kursübersicht ist nicht verfügbar."
 }

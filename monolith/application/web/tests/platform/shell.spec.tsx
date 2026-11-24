@@ -73,6 +73,17 @@ function sectionRows() {
 }
 
 describe("MyTutorOS product shell — one shell, three destinations", () => {
+  it("hides the global top bar and Learn's chrome on the lesson player route", async () => {
+    state.pathname = "/learn/courses/e1/lessons/l1";
+    await renderShell();
+
+    // The player draws its own compact bar; account and section nav are not on screen.
+    expect(screen.queryByRole("button", { name: "Account" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Section navigation" })).toBeNull();
+    // The shell also drops the chrome height the page's viewport maths would subtract.
+    expect(document.querySelector('[class*="--layout-chrome-height:0px"]')).not.toBeNull();
+  });
+
   it("renders Learn, Marketplace and its sections for a verified creator at /learn/today", async () => {
     await renderShell();
     expect(screen.queryByRole("navigation", { name: "Product navigation" })).toBeNull();

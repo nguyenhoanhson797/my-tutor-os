@@ -294,13 +294,14 @@ describe("lesson player", () => {
     }
   });
 
-  it("keeps the course, module and lesson title and the progress in a sticky bar", async () => {
+  it("keeps the course and lesson title and the progress in the compact player bar", async () => {
     render(<LessonPlayer enrollmentId="e1" lessonId="l1" />);
 
-    const crumb = await screen.findByText("Fullstack Engineering · Frontend Engineering · React Components");
-    const bar = crumb.closest(".sticky");
+    const crumb = await screen.findByRole("navigation", { name: "Breadcrumb" });
+    const bar = crumb.closest("header");
     expect(bar).not.toBeNull();
-    expect(bar).toHaveClass("top-0");
+    expect(within(bar as HTMLElement).getByText("Fullstack Engineering")).toBeInTheDocument();
+    expect(within(bar as HTMLElement).getByText("React Components")).toBeInTheDocument();
     expect(within(bar as HTMLElement).getByText("0 of 4 blocks completed")).toBeInTheDocument();
     expect(within(bar as HTMLElement).getByLabelText("Lesson progress")).toBeInTheDocument();
   });
@@ -535,7 +536,7 @@ describe("lesson player", () => {
     );
     render(<LessonPlayer enrollmentId="e1" lessonId="l1" />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Ask Tutor" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Tutor panel" }));
     const drawer = await screen.findByRole("dialog");
     const input = within(drawer).getByRole("textbox");
     fireEvent.change(input, { target: { value: "What is a hook?" } });

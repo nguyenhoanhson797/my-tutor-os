@@ -16,6 +16,7 @@ import {
   EmptyState,
   Field,
   IconChip,
+  LessonOutline,
   OverlayPanel,
   ProgressBar,
   SearchField,
@@ -141,6 +142,7 @@ export function DesignGalleryPage() {
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [previewMode, setPreviewMode] = useState<ResolvedMode>("light");
   const [overlay, setOverlay] = useState<"bottom" | "right" | null>(null);
+  const [outlineLesson, setOutlineLesson] = useState("l2");
 
   const contracts = Object.values(COMPONENT_REGISTRY);
 
@@ -405,6 +407,34 @@ export function DesignGalleryPage() {
             ))}
           </div>
         </OverlayPanel>
+      </section>
+
+      <section aria-labelledby="design-outline" className="space-y-3">
+        <h2 id="design-outline" className="text-lg font-heading text-foreground">
+          Lesson outline
+        </h2>
+        <Card className="max-w-sm p-4">
+          <LessonOutline
+            modules={[
+              {
+                id: "m1",
+                title: "Foundations",
+                lessons: [
+                  { id: "l1", title: "Welcome" },
+                  { id: "l2", title: "Components", assessment: true },
+                  { id: "l3", title: "State" },
+                ],
+              },
+              {
+                id: "m2",
+                title: "Practice",
+                lessons: [{ id: "l4", title: "Build a form" }],
+              },
+            ]}
+            selectedLessonId={outlineLesson}
+            onSelectLesson={setOutlineLesson}
+          />
+        </Card>
       </section>
 
       <section aria-labelledby="design-data" className="space-y-3">

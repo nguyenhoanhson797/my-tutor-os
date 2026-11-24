@@ -7733,5 +7733,12 @@
   "Hide inspector": "Masquer l'inspecteur",
   "Show inspector": "Afficher l'inspecteur",
   "Text formatting": "Mise en forme du texte",
-  "More formatting": "Plus de mise en forme"
+  "More formatting": "Plus de mise en forme",
+  "Lesson outline": "Plan de la leçon",
+  "Show lesson outline": "Afficher le plan de la leçon",
+  "Hide lesson outline": "Masquer le plan de la leçon",
+  "Show tutor": "Afficher le tuteur",
+  "Hide tutor": "Masquer le tuteur",
+  "Tutor panel": "Panneau du tuteur",
+  "The course outline is unavailable.": "Le plan du cours n’est pas disponible."
 }

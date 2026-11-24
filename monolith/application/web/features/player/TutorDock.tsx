@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Sender } from "@/shared/ui/x";
 import { Alert, Button } from "@/shared/ui/antd";
-import { MessageCircle, Save, StickyNote } from "lucide-react";
+import { MessageCircle, Save, StickyNote, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Tooltip } from "@/shared/ui/Tooltip";
@@ -22,7 +22,17 @@ type Tab = "tutor" | "notes";
  * lesson session, so a question asked here is the same thread the narrow-screen
  * drawer shows, and "Save to notes" lands on the block the learner is reading.
  */
-export function TutorDock({ embedded = false }: { embedded?: boolean }) {
+export function TutorDock({
+  embedded = false,
+  framed = true,
+  onClose,
+}: {
+  embedded?: boolean;
+  /** A player panel already owns the edge, so the dock drops its own card frame. */
+  framed?: boolean;
+  /** Renders a close control in the header when the dock is a drawer body. */
+  onClose?: () => void;
+}) {
   const { t } = useTranslation();
   const session = useLesson();
   const { chat, blocks, visibleBlockId, agentAvailable, blockTypeLabel, saveTutorNote, notice } =
@@ -51,13 +61,30 @@ export function TutorDock({ embedded = false }: { embedded?: boolean }) {
     : "";
 
   return (
-    <div className="flex h-full min-h-0 flex-col rounded-card border border-border bg-card shadow-card">
+    <div
+      className={
+        framed
+          ? "flex h-full min-h-0 flex-col rounded-card border border-border bg-card shadow-card"
+          : "flex h-full min-h-0 flex-col"
+      }
+    >
       {embedded ? null : (
         <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
           <h2 className="flex items-center gap-2 text-sm font-strong text-foreground">
             <MessageCircle size={16} aria-hidden="true" className="text-brand-text" />
             {t("AI Tutor")}
           </h2>
+          {onClose ? (
+            <Button
+              type="text"
+              size="small"
+              aria-label={t("Hide tutor")}
+              aria-expanded
+              aria-controls="lesson-chat"
+              icon={<X size={16} aria-hidden="true" />}
+              onClick={onClose}
+            />
+          ) : null}
         </header>
       )}
 

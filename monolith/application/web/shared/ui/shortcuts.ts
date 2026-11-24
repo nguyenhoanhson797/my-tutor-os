@@ -51,4 +51,6 @@ export const SHORTCUTS = {
   category: (index: number): Shortcut => ({ key: String(index + 1), mod: true, alt: true }),
   /** Course builder: hide the side panels and the build strip (Esc restores). */
   builderFocus: { key: '.', mod: true },
+  /** Learner player: hide the outline and tutor panels (Esc restores). */
+  lessonFocus: { key: '.', mod: true },
 } as const

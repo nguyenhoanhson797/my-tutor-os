@@ -7729,5 +7729,12 @@
   "Hide inspector": "收起检查器",
   "Show inspector": "展开检查器",
   "Text formatting": "文本格式",
-  "More formatting": "更多格式"
+  "More formatting": "更多格式",
+  "Lesson outline": "课时大纲",
+  "Show lesson outline": "显示课时大纲",
+  "Hide lesson outline": "隐藏课时大纲",
+  "Show tutor": "显示导师",
+  "Hide tutor": "隐藏导师",
+  "Tutor panel": "导师面板",
+  "The course outline is unavailable.": "课程大纲暂不可用。"
 }

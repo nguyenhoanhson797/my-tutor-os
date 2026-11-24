@@ -7737,5 +7737,12 @@
   "Hide inspector": "Ukryj inspektor",
   "Show inspector": "Pokaż inspektor",
   "Text formatting": "Formatowanie tekstu",
-  "More formatting": "Więcej formatowania"
+  "More formatting": "Więcej formatowania",
+  "Lesson outline": "Konspekt lekcji",
+  "Show lesson outline": "Pokaż konspekt lekcji",
+  "Hide lesson outline": "Ukryj konspekt lekcji",
+  "Show tutor": "Pokaż nauczyciela",
+  "Hide tutor": "Ukryj nauczyciela",
+  "Tutor panel": "Panel nauczyciela",
+  "The course outline is unavailable.": "Konspekt kursu jest niedostępny."
 }
