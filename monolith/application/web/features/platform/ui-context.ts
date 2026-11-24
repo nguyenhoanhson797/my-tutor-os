@@ -98,8 +98,9 @@ export function loadUiContext(force = false): Promise<UiContextView> {
 
 export interface UiContextState {
   context: UiContextView | null;
+  /** No context and no current failure: the first answer is still in flight. */
   loading: boolean;
-  /** Signed-out is reported through `context === null` with no error. */
+  /** A signed-out visitor arrives as `kind: "signed-out"` with no context. */
   error: UiContextError | null;
   refresh: () => Promise<UiContextView>;
 }
