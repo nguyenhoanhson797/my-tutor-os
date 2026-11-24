@@ -903,7 +903,6 @@ class AgentTaskHandler(PhasedJobHandler):
             # A chat can start a course, or keep building the one its own conversation made. The
             # course is found here from the person's own accepted proposal, never from the model.
             from mytutoros.platform.agent import creation
-
             from mytutoros.platform.agent.path_proposals import PathAccess, PathRecorder
 
             # One proposal per turn: the recorders share a slot, the first to stage claims it.
