@@ -10,7 +10,7 @@ The returned value carries the secret so the caller can hand it straight to the 
 its ``repr`` hides it, and nothing here logs or formats it.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from mytutoros.platform.errors import PlatformError
 from mytutoros.services.provider_registry import canonical_provider_name, find_by_name
@@ -18,6 +18,7 @@ from mytutoros.services.provider_registry import canonical_provider_name, find_b
 from . import model_settings, settings_service
 from .network_guard import require_safe_endpoint
 
+PLATFORM_DEFAULT_PROVIDER = "openai"
 BYOK_SOURCES = frozenset({model_settings.USER, model_settings.WORKSPACE})
 
 
@@ -76,6 +77,11 @@ def resolve_turn(session, actor) -> ResolvedTurn:
         user_id=actor.user_id,
         allow_platform_key=settings_service.allow_platform_key(session),
     )
+    if resolved.key_source == model_settings.PLATFORM and not resolved.provider:
+        # The documented deployment sets only PLATFORM_LLM_BASE_URL / MODEL / API_KEY. The
+        # platform key has always spoken the OpenAI-compatible wire protocol, so an unset
+        # provider means "openai" rather than "not configured".
+        resolved = replace(resolved, provider=PLATFORM_DEFAULT_PROVIDER)
     if not resolved.configured:
         raise _fail("not_configured", "The AI provider is not configured")
 

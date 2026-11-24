@@ -130,6 +130,21 @@ def test_the_platform_key_needs_the_admin_flag(captured, monkeypatch):
     assert captured["config"].api_key == "platform-key"
 
 
+def test_the_platform_key_defaults_to_openai_when_no_provider_is_set(captured, monkeypatch):
+    # The documented deployment sets only base URL, model and key; never PLATFORM_LLM_PROVIDER.
+    monkeypatch.delenv("PLATFORM_LLM_PROVIDER", raising=False)
+    monkeypatch.setenv("PLATFORM_LLM_MODEL", "gpt-4o-mini")
+    monkeypatch.setenv("PLATFORM_LLM_BASE_URL", ENDPOINT)
+    monkeypatch.setenv("PLATFORM_LLM_API_KEY", "platform-key")
+
+    resolved = _resolve(allow=True)
+    assert resolved.billing is None
+    assert resolved.provider == "openai"
+    assert resolved.binding == "openai"
+    agent_loop._production_llm(resolved)
+    assert captured["config"].api_key == "platform-key"
+
+
 def test_an_unreadable_stored_key_refuses_instead_of_falling_back(monkeypatch):
     monkeypatch.setenv("PLATFORM_LLM_API_KEY", "platform-key")
     with pytest.raises(PlatformError) as refused:
