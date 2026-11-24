@@ -1,9 +1,10 @@
 # One command for the whole local My Tutor OS stack (see README.md, "Run everything with one command").
 #   pwsh monolith/runtime/mtos.ps1 start    start whatever is not running, wait until ready, open the browser
+#   pwsh monolith/runtime/mtos.ps1 restart  reload ONLY the API and worker on current code (Docker and web untouched)
 #   pwsh monolith/runtime/mtos.ps1 status   show what is up and which platform.env names are missing (reads ports only)
 #   pwsh monolith/runtime/mtos.ps1 stop     stop this repo's web/API/worker and its Compose project
 # Never prints values from platform.env, only variable names.
-param([ValidateSet('start', 'status', 'stop')][string]$Action = 'start', [switch]$NoBrowser)
+param([ValidateSet('start', 'restart', 'status', 'stop')][string]$Action = 'start', [switch]$NoBrowser)
 
 $ErrorActionPreference = 'Continue'
 $rt = $PSScriptRoot
@@ -32,6 +33,34 @@ function Get-RepoProcess([string]$Name, [string]$CommandLike = '*') {
     }
 }
 function Get-Worker { Get-RepoProcess 'python.exe' '*Run-PlatformWorker.py*' }
+# The API is identified by its command, never by "some python under the repo".
+function Get-Api { Get-RepoProcess 'python.exe' '*uvicorn*mytutoros.app.platform_agent*' }
+
+# The newest commit time on this checkout, in epoch seconds; $null when git cannot say.
+function Get-CommitEpoch {
+    try {
+        $out = & git -C $repo log -1 --format=%ct 2>$null
+        if ($LASTEXITCODE -eq 0 -and "$out" -match '^\d+$') { [long]"$out" } else { $null }
+    }
+    catch { $null }
+}
+
+# True once /api/v1/agent/status answers below 500. A 401 means the app is up and
+# asking for a sign-in, which is a perfectly good sign of life.
+function Wait-AgentStatus([int]$Seconds) {
+    $end = (Get-Date).AddSeconds($Seconds)
+    $code = $null
+    while ((Get-Date) -lt $end) {
+        try {
+            $r = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$api/api/v1/agent/status" -SkipHttpErrorCheck -TimeoutSec 3
+            $code = $r.StatusCode
+            if ($code -lt 500) { return $code }
+        }
+        catch { }
+        Start-Sleep 2
+    }
+    $code
+}
 # Names with a non-empty value in platform.env. Values are never kept or printed.
 function Get-EnvNames {
     $names = @{}
@@ -81,8 +110,8 @@ if ($Action -eq 'stop') {
     # Only the three process shapes this script starts. Anything else under the
     # repo (tests, one-off scripts, another bot's dev server) is left alone.
     $targets = @(
-        @('API', (Get-RepoProcess 'python.exe' '*uvicorn*mytutoros.app.platform_agent*')),
-        @('Worker', (Get-RepoProcess 'python.exe' '*Run-PlatformWorker.py*')),
+        @('API', (Get-Api)),
+        @('Worker', (Get-Worker)),
         @('Web', (Get-RepoProcess 'node.exe' '*53000*'))
     )
     foreach ($target in $targets) {
@@ -94,6 +123,50 @@ if ($Action -eq 'stop') {
     Write-Host 'Stopping this repo''s Compose project (data volumes are kept)...'
     & (Join-Path $rt 'Invoke-Compose.ps1') stop
     Write-Host 'Done. Docker Desktop and WSL are left running.'
+    return
+}
+
+if ($Action -eq 'restart') {
+    if (-not (Test-Path -LiteralPath (Join-Path $rt 'platform.env'))) {
+        Write-Host '  ! monolith/runtime/platform.env is missing. Run start once to set it up.' -ForegroundColor Red
+        return
+    }
+    # API and worker only: Docker, Postgres, Redis, Mailpit and the web dev server
+    # keep running. This is the command to use after a pull of backend code.
+    Write-Host 'Restarting this repo''s API and worker only (Docker and web are left alone)...'
+    $stopped = 0
+    foreach ($pair in @(@('API', (Get-Api)), @('worker', (Get-Worker)))) {
+        foreach ($p in @($pair[1] | Where-Object { $_ })) {
+            Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
+            $stopped++
+        }
+    }
+    Write-Host "  stopped $stopped process(es)"
+    $end = (Get-Date).AddSeconds(20)
+    while ((Test-Port $api) -and (Get-Date) -lt $end) { Start-Sleep 1 }
+    if (Test-Port $api) {
+        Write-Host "  ! port $api is still held after the stop. Nothing was restarted; find the holder and run restart again." -ForegroundColor Red
+        return
+    }
+
+    New-Item -ItemType Directory -Force -Path $logs | Out-Null
+    Start-Hidden 'Start-PlatformApi.ps1' 'mtos-api'
+    $apiOk = Wait-Port $api 90 'API'
+    Start-Hidden 'Start-PlatformWorker.ps1' 'mtos-worker'
+    $workerOk = $false
+    $end = (Get-Date).AddSeconds(20)
+    do { Start-Sleep 2; $workerOk = [bool](Get-Worker) } while (-not $workerOk -and (Get-Date) -lt $end)
+
+    $code = $null
+    if ($apiOk) { $code = Wait-AgentStatus 45 }
+    if (-not $apiOk -or -not $code -or $code -ge 500) {
+        Write-Host "  ! the new API did not answer /api/v1/agent/status (code: $(if ($code) { $code } else { 'none' })). Logs: $logs" -ForegroundColor Red
+        return
+    }
+    if ($workerOk) { Write-Host '  worker: running' -ForegroundColor Green }
+    else { Write-Host "  ! worker did not come up. Logs: $logs" -ForegroundColor Red }
+    Write-Host "  API answered /api/v1/agent/status: $code (401 means up and asking for a sign-in)" -ForegroundColor Green
+    Write-Host '  Docker, Postgres, Redis, Mailpit and the web dev server were not touched.'
     return
 }
 
@@ -109,6 +182,22 @@ if ($missing.Count) {
     return
 }
 foreach ($n in ($optionalEnv | Where-Object { -not $envNames[$_] })) { Write-Host "  note: $n is not set in platform.env (Langfuse tracing may be off)" -ForegroundColor Yellow }
+
+# start leaves running processes alone, so it cannot pick up new code. Say so when
+# an API or worker that predates the newest commit is still holding the old code.
+$commitEpoch = Get-CommitEpoch
+if ($commitEpoch) {
+    $commitTime = [DateTimeOffset]::FromUnixTimeSeconds($commitEpoch).UtcDateTime
+    foreach ($pair in @(@('API', (Get-Api)), @('worker', (Get-Worker)))) {
+        $procs = @($pair[1] | Where-Object { $_ })
+        if (-not $procs.Count) { continue }
+        $oldest = ($procs | Sort-Object { $_.CreationDate } | Select-Object -First 1).CreationDate
+        if ($oldest -and ([datetime]$oldest).ToUniversalTime() -lt $commitTime) {
+            Write-Host ("  ! {0} already running since {1:HH:mm} - use mtos restart to load new code" -f $pair[0], [datetime]$oldest) -ForegroundColor Yellow
+        }
+    }
+}
+
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
 
 Write-Host '1/6 Docker...'
