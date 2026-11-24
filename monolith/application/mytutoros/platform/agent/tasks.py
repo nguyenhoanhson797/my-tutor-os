@@ -28,6 +28,7 @@ from .call_guard import JobScope, tag
 from .conversations import HOME_KIND, LESSON_KIND, bind_lesson_thread, ensure_conversation
 from .memory_recorder import MemoryRecorder, store_remembered
 from .models import AgentTask
+from .narration import DeltaGuard
 from .policy import TOOL_TASK_TYPES, WRITE_TASK_TYPES, TaskInputs, validate_output
 from .tracing import build_tracer
 from .turn_credentials import resolve_turn
@@ -750,8 +751,13 @@ class AgentTaskHandler(PhasedJobHandler):
 
         tool_calls = 0
 
+        # Streamed chunks are checked across event boundaries; see ``DeltaGuard``.
+        guard = DeltaGuard(getattr(self.gateway, "secrets", ()))
+
         def emit(event_type, payload):
             nonlocal tool_calls
+            if not guard.allows(event_type, payload):
+                return
             if event_type == "tool_call":
                 tool_calls += 1
             self._store_event(loaded.task_id, event_type, payload, loaded.scope)

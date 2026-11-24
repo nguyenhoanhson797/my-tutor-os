@@ -25,9 +25,9 @@ from mytutoros.runtime.agentic.tool_dispatch import DispatchOutcome
 from mytutoros.runtime.agentic.usage import UsageTracker
 from mytutoros.runtime.providers.allowlist import Allowlist
 from mytutoros.runtime.registry.scoped_registry import ScopedToolRegistry
-from mytutoros.runtime.stream_bus import StreamBus
 
 from . import modes
+from .narration import NarratingBus, Narrator
 from .policy import LEARNER_TASK_TYPES, WRITE_TASK_TYPES
 from .sampling import provider_refusal_event, tolerant_client
 from .tool_names import ToolNames
@@ -390,6 +390,7 @@ class _PlatformHost:
         run_mode: dict[str, str] | None = None,
         run: Any = None,
         names: ToolNames | None = None,
+        narrator: Narrator | None = None,
     ) -> None:
         self._task_type = task_type
         self._actor = actor
@@ -407,6 +408,7 @@ class _PlatformHost:
         self._run = run
         #: The run's provider-name map: the model's names in, our dotted names out.
         self._names = names
+        self._narrator = narrator or Narrator(emit)
         self.final_text: str | None = None
 
     def _event(self, event_type: str, payload: dict[str, Any]) -> None:
@@ -475,31 +477,35 @@ class _PlatformHost:
 
     async def _execute_one(self, call: dict[str, Any]) -> str:
         name = call.get("name", "")
+        call_id = call.get("id")
         tool = self._registry.get(name)
         if tool is None or not authorize_tool_call(
             self._task_type, name, self._run_mode["current"]
         ):
+            self._narrator.call_rejected(call_id, name, "Not available here")
             return _REFUSAL
         try:
             args = json.loads(call.get("arguments") or "{}")
         except ValueError:
+            self._narrator.call_rejected(call_id, name, "The arguments were not valid")
             return "Invalid tool arguments: expected a JSON object."
         if not isinstance(args, dict):
+            self._narrator.call_rejected(call_id, name, "The arguments were not valid")
             return "Invalid tool arguments: expected a JSON object."
         # Re-check the course on every executed call. A PlatformError ends the task.
         self._authorize()
         # Budget is spent only for calls that run. BudgetExhausted propagates.
         self._budget.spend_tool_call()
         bound = bind_arguments(args, actor=self._actor, course_id=self._course_id)
-        self._event("tool_call", {"name": name, "arguments": args})
+        token = self._narrator.call_started(call_id, name, args)
         try:
             result = await self._registry.execute(name, **bound)
         except Exception:
-            self._event("tool_result", {"name": name, "success": False})
+            self._narrator.call_finished(token, False)
             return "The tool failed. Try again or answer without it."
         content = result.content if isinstance(result, ToolResult) else str(result)
         success = bool(getattr(result, "success", True)) if isinstance(result, ToolResult) else True
-        self._event("tool_result", {"name": name, "success": success, "text": content[:2000]})
+        self._narrator.call_finished(token, success, content)
         return content
 
     async def resolve_pause(self, dispatch: DispatchOutcome) -> bool:
@@ -741,6 +747,7 @@ async def run_platform_agent(
     # (tests, tracing off) the client comes back untouched and nothing is recorded.
     traced_client = traced_chat_client(client, tracer_run, model)
 
+    narrator = Narrator(emit, context=context)
     run_mode = {"current": modes.mode_for_task_type(task_type)}
     base_prompt = _SYSTEM_PROMPTS.get(task_type, _SYSTEM_PROMPT)
     initial_messages: list[dict[str, Any]] = [
@@ -784,15 +791,11 @@ async def run_platform_agent(
         # The loop holds this list by reference; rewriting it in place is what changes the tool
         # list the next model call sees.
         tool_schemas[:] = schemas_for(target)
-        if emit is not None:
-            try:
-                emit(
-                    "mode_changed",
-                    {"from": current, "to": target, "reason": reason[:200]},
-                )
-            except Exception:
-                # Event delivery is best effort, like every other agent event.
-                pass
+        narrator.status(
+            "mode_changed",
+            f"Switched to {target} mode",
+            **{"from": current, "to": target, "reason": reason[:200]},
+        )
         return ToolResult(
             content=f"Switched to {target} mode for the rest of this turn. "
             "The available tools have changed."
@@ -844,6 +847,7 @@ async def run_platform_agent(
         pulse=pulse,
         run_mode=run_mode,
         run=tracer_run,
+        narrator=narrator,
     )
 
     def error(code, events=None):
@@ -867,7 +871,10 @@ async def run_platform_agent(
                 completion_kwargs=completion_kwargs,
                 binding=binding,
                 tool_schemas=tool_schemas or None,
-                stream=StreamBus(max_history=0),
+                stream=NarratingBus(narrator),
+                # The answer streams to the chat as it is written; the final text still comes
+                # back in the outcome and is stored whole by the caller.
+                stream_body_live=True,
                 source="platform",
                 stage="responding",
                 max_iterations=budget.tool_calls + 2,
@@ -894,6 +901,8 @@ async def run_platform_agent(
         refusal = provider_refusal_event(exc)
         return error("provider_unavailable", [refusal] if refusal else None)
     finally:
+        # Release the last batched chunk before the caller writes the final answer event.
+        narrator.flush()
         if heartbeat is not None:
             heartbeat.cancel()
             result = await asyncio.gather(heartbeat, return_exceptions=True)
