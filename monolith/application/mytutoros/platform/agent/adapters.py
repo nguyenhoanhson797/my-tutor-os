@@ -632,6 +632,15 @@ class AgentContextAdapter:
                 raise PlatformError("validation_error", "Home chat takes no course")
             context = _home_context(session, actor, inputs, limits)
             resource = None
+        elif task_type == "course_build":
+            # A build row names only its course. Serving it (and its events) is limited to the
+            # course's editors, the same gate every write uses; the build job re-checks its creator.
+            _require(inputs.course_id, "Choose a course")
+            from mytutoros.platform.courses.service import authorize_course_action
+
+            authorize_course_action(session, actor, inputs.course_id, "course.edit")
+            context = {"course_id": str(inputs.course_id)}
+            resource = None
         else:
             raise PlatformError("validation_error")
         if inputs.block_ids and ("lesson" in context or "lessons" in context):

@@ -305,11 +305,16 @@ def accept_create_course(session, actor, task, proposal, sync_output):
     draft = create_course(session, actor, deepcopy(proposal["course"]))
     created = {"created_course_id": draft["id"], "status": "accepted"}
     updated = sync_output(created)
-    return _accept_result({**proposal, **updated, **created}, draft)
+    # The course is the accept's; the build it asks for starts with it, in the same transaction, or
+    # not at all. A build that cannot start is reported, and the accept still stands.
+    from .course_build import start_build_for_accept
+
+    build = start_build_for_accept(session, actor, UUID(str(draft["id"])), task.id)
+    return _accept_result({**proposal, **updated, **created}, draft, build=build)
 
 
-def _accept_result(proposal, draft):
-    return {
+def _accept_result(proposal, draft, build=None):
+    result = {
         "proposal": {**proposal, "task_id": proposal.get("id")},
         "course": {
             "id": draft["id"],
@@ -319,6 +324,9 @@ def _accept_result(proposal, draft):
         "revision": draft["revision"],
         "content": {key: value for key, value in draft.items() if key != "tenant_id"},
     }
+    if build is not None:
+        result["build"] = build
+    return result
 
 
 def conversation_course(session, actor, conversation_id):
