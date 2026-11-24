@@ -83,6 +83,8 @@ PLATFORM_TOOL_ALLOWLIST: dict[str, frozenset[str]] = {
             # Chat mode's own job: the learner's own record, and what is actually due today.
             "progress.read",
             "plan.today",
+            # Offers a button to a course or path the person owns; chat and build both carry it.
+            "app.open",
         }
     ),
 }

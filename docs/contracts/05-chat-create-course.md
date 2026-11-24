@@ -117,3 +117,47 @@ stages `update_lesson`. They are accepted like any other op proposal (`If-Match`
 title, description and level can be changed on the course (not visibility, cover or license); a module takes
 `title, objectives, estimated_minutes, difficulty`; a lesson also `topics`. `update_course` is also accepted by
 `POST /courses/{id}/ops`.
+
+## After the accept: the result, the open button and the next turn
+
+`POST /proposals/{id}/accept` now also returns `target`, the course or path the accept made or changed:
+`{"kind": "course" | "path", "id": "<uuid>", "title": "...", "action": "created" | "updated"}`, plus `lesson_id` when an accept edited exactly one lesson (the card then also offers "Open lesson", `?lesson=<id>` on the builder). The same
+`target` is stored on the proposal (`output.proposal.target`) once it is accepted, so a reload draws the result
+too. A new-course accept may also return `build: {task_id}` when it starts a background build; the card shows
+"Building your course..." for it. The card then offers "Open course" (`/create/courses/{id}/builder`) or
+"Open path" (`/create/paths/{id}`); the links come from `shared/studio/links.ts`.
+
+The next turn in the same conversation is told what was accepted: the home chat's context carries
+`accepted: [{kind, id, title}]` (the person's own accepted targets on that conversation, newest first, at most
+five). A create-course proposal still binds the conversation to its course as before.
+
+## What the card draws before the accept: `preview`
+
+The `proposal` event carries `preview` next to `summary` and `changes`, so the card can show more than one line:
+
+- a new course: `{"outline": [{"title": "<module>", "lessons": ["<lesson>", ...]}, ...]}`, read from the staged
+  course (the first module opens, the rest are collapsed);
+- a learning path: `{"before": ["<course title>", ...], "after": ["<course title>", ...]}`, stored on the proposal
+  when it is staged;
+- a course edit (`update_course|module|lesson`): `{"fields": [{"scope": "course|module|lesson", "field": "title",
+  "before": "...", "after": "..."}]}`, stored on the proposal when it is staged.
+
+The same `preview` (and `target` once accepted) is returned by `GET /agent/conversations/{id}` on the
+answer that staged it, so a pending card survives a reload. A proposal that was discarded is not returned.
+
+## `app.open`: a button, not a jump
+
+`app.open {kind: "course" | "path", id}` is in the home chat's allowlist and in chat and build modes (not teach,
+not recommend). The server resolves the id before anything is shown: a course needs `course.edit`, a path needs
+the owner's manage check; any other id is the same plain "not available" answer. On success the turn emits
+`navigate {kind, id, title}` and stores the target in `output.navigations` (at most five). The chat draws each
+as an "Open <title>" button. Nothing moves until the person presses it. The event and the stored list come from
+the shared tool host, so the deepagents and tool-loop engines emit the same events.
+
+## What a turn kept: `remembered`
+
+When the write phase has stored the facts a turn staged (`store_remembered`), it publishes `remembered {items:
+[{category, text}]}`, the kept list, not the staged one. The chat draws it as "Saved to your memory" under the
+answer. A reload draws it from `GET /agent/conversations/{id}` (`remembered` on the answer).
+
+Event types `navigate` and `remembered` are allowed by migration `0029_agent_navigation_events`.

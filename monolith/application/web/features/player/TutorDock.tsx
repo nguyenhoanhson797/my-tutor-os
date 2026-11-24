@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 
 import { Tooltip } from "@/shared/ui/Tooltip";
 import { ChatTimeline } from "@/shared/chat/ChatTimeline";
+import { NavigationButtons, RememberedNote } from "@/shared/chat/NavigationButtons";
 import { ProposalCard } from "@/shared/chat/ProposalCard";
 
 import { useLesson } from "./useLessonSession";
@@ -148,6 +149,16 @@ export function TutorDock({ embedded = false }: { embedded?: boolean }) {
                             proposal={message.proposal}
                             ready={message.proposalReady !== false}
                           />
+                        </div>
+                      ) : null}
+                      {message.navigations?.length ? (
+                        <div className="mt-2">
+                          <NavigationButtons items={message.navigations} />
+                        </div>
+                      ) : null}
+                      {message.remembered?.length ? (
+                        <div className="mt-2">
+                          <RememberedNote facts={message.remembered} />
                         </div>
                       ) : null}
                     </div>

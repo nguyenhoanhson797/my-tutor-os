@@ -27,6 +27,8 @@ from mytutoros.platform.agent.models import AgentTask
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.models import utcnow
 
+from .navigation import target_of
+
 CREATE_COURSE = "create_course"
 PATH = "path"
 
@@ -237,10 +239,12 @@ _PATH_KEYS = {
     "base_revision",
     "ops",
     "path",
+    "preview",
     "summary",
     "status",
     "created_at",
     "created_path_id",
+    "target",
 }
 
 
@@ -303,7 +307,11 @@ def accept_create_course(session, actor, task, proposal, sync_output):
     # ``create_course`` re-reads the person's role from the database and refuses a non-creator
     # with ``forbidden``, so a role withdrawn after staging cannot be used to create a course.
     draft = create_course(session, actor, deepcopy(proposal["course"]))
-    created = {"created_course_id": draft["id"], "status": "accepted"}
+    created = {
+        "created_course_id": draft["id"],
+        "status": "accepted",
+        "target": target_of("course", draft["id"], draft["title"], "created"),
+    }
     updated = sync_output(created)
     return _accept_result({**proposal, **updated, **created}, draft)
 
@@ -316,9 +324,43 @@ def _accept_result(proposal, draft):
             "title": draft["title"],
             "revision": draft["revision"],
         },
+        "target": target_of("course", draft["id"], draft["title"], "created"),
         "revision": draft["revision"],
         "content": {key: value for key, value in draft.items() if key != "tenant_id"},
     }
+
+
+def conversation_results(session, actor, conversation_id, limit=5):
+    """What this person's turns in a conversation have already accepted, newest first.
+
+    Read off their own task rows, and only the ``target`` the accept recorded: a course or path id
+    and title. The next turn gets these in its context, so "open it" or "add a module" does not
+    need the person to say which course again. The model is shown them; it is never trusted with
+    them, because ``app.open`` checks every id again before it opens anything.
+    """
+    if not conversation_id:
+        return []
+    try:
+        conversation = UUID(str(conversation_id))
+    except (TypeError, ValueError):
+        return []
+    rows = session.scalars(
+        select(AgentTask)
+        .where(
+            AgentTask.tenant_id == actor.tenant_id,
+            AgentTask.user_id == actor.user_id,
+            AgentTask.conversation_id == conversation,
+            AgentTask.output["proposal"]["status"].astext == "accepted",
+        )
+        .order_by(AgentTask.created_at.desc())
+        .limit(limit)
+    ).all()
+    results = []
+    for row in rows:
+        target = ((row.output or {}).get("proposal") or {}).get("target")
+        if isinstance(target, dict) and target.get("kind") in {"course", "path"}:
+            results.append({key: target[key] for key in ("kind", "id", "title") if key in target})
+    return results
 
 
 def conversation_course(session, actor, conversation_id):

@@ -111,6 +111,63 @@ def conversation_messages(session, user_id, tenant_id, conversation_id, limit=20
     return messages[-limit:]
 
 
+def conversation_view(session, user_id, tenant_id, conversation_id, limit=20):
+    """The latest ``limit`` turns of one conversation as the chat draws them, oldest first.
+
+    Like ``conversation_messages``, but an answer also carries what the turn staged or offered: a
+    pending or accepted proposal (the card, with its outline or before and after), the facts it
+    kept, and the buttons it opened. A reload then draws the same card and buttons, not only the
+    text. ``conversation_messages`` stays the model's history and is not changed by this.
+    """
+    rows = session.scalars(
+        select(AgentTask)
+        .where(
+            _turns_filter(user_id, tenant_id, conversation_id),
+            AgentTask.output.is_not(None),
+        )
+        .order_by(AgentTask.created_at.desc())
+        .limit(limit)
+    ).all()
+    messages = []
+    for row in reversed(rows):
+        text = (row.inputs or {}).get("message")
+        if isinstance(text, str) and text.strip():
+            messages.append({"role": "user", "content": text[:4000]})
+        output = row.output or {}
+        reply = (output.get("text") or "").strip()
+        if reply:
+            messages.append({"role": "assistant", "content": reply[:4000], **_turn_extras(output)})
+    return messages[-limit:]
+
+
+def _turn_extras(output):
+    """What an answer staged or offered, only the keys it actually has."""
+    extras = {}
+    proposal = output.get("proposal")
+    if isinstance(proposal, dict) and proposal.get("status") in {"pending", "accepted"}:
+        from .proposals import event_payload
+
+        payload = event_payload(proposal)
+        if proposal.get("target"):
+            payload["target"] = proposal["target"]
+        extras["proposal"] = payload
+    remembered = output.get("remembered")
+    if isinstance(remembered, list) and remembered:
+        extras["remembered"] = [
+            {"category": item["category"], "text": item["text"]}
+            for item in remembered
+            if isinstance(item, dict) and "category" in item and "text" in item
+        ]
+    navigations = output.get("navigations")
+    if isinstance(navigations, list) and navigations:
+        extras["navigations"] = [
+            {"kind": item["kind"], "id": item["id"], "title": item["title"]}
+            for item in navigations
+            if isinstance(item, dict) and {"kind", "id", "title"} <= set(item)
+        ]
+    return extras
+
+
 def get_conversation(session, actor, conversation_id):
     conversation = session.scalar(
         select(AgentConversation).where(
@@ -124,7 +181,7 @@ def get_conversation(session, actor, conversation_id):
     ).first()
     if conversation is None and first is None:
         raise PlatformError("not_found")
-    messages = conversation_messages(session, actor.user_id, actor.tenant_id, conversation_id)
+    messages = conversation_view(session, actor.user_id, actor.tenant_id, conversation_id)
     return {
         "id": str(conversation_id),
         "course_id": (first.inputs or {}).get("course_id") if first is not None else None,
@@ -270,6 +327,7 @@ __all__ = [
     "LESSON_THREAD_TURNS",
     "bind_lesson_thread",
     "conversation_messages",
+    "conversation_view",
     "ensure_conversation",
     "get_conversation",
     "lesson_conversation_id",

@@ -19,6 +19,7 @@ from mytutoros.platform.errors import PlatformError
 from ..loop import reachable_tools
 from ..proposals import ProposalRecorder, ProposalRejected
 from .creation_tools import CreateCourseTool
+from .navigation_tools import AppOpenTool
 
 QUIZ_TYPES = (
     "quiz.single_choice",
@@ -845,6 +846,8 @@ def build_agent_tools(
     max_quiz_blocks: int | None = None,
     path_recorder: Any = None,
     path_access: Any = None,
+    app_access: Any = None,
+    navigations: Any = None,
 ) -> list[BaseTool]:
     """Build only the tools on the task type's allowlist.
 
@@ -862,6 +865,9 @@ def build_agent_tools(
         if name in PATH_TOOLS:
             path_class, uses = PATH_TOOLS[name]
             tools.append(path_class(path_access if uses == "access" else path_recorder))
+            continue
+        if name == "app.open":
+            tools.append(AppOpenTool(app_access, emit=emit, recorder=navigations))
             continue
         factory = factories.get(name)
         if factory is None:

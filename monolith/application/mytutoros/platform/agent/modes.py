@@ -38,6 +38,9 @@ MODE_BY_TASK_TYPE = {
 #: Tools that only exist because modes exist. They are allowed in every mode.
 MODE_TOOL_NAMES = frozenset({"skill.read", "mode.switch"})
 
+#: Opens a course or path the person owns, behind a button. Offered in chat and in build.
+NAVIGATION_TOOL_NAMES = frozenset({"app.open"})
+
 #: Learning-path tools: reads and staged edits. They need no course, so build mode offers them
 #: with or without one.
 PATH_TOOL_NAMES = frozenset(
@@ -113,8 +116,11 @@ _CHAT = AgentMode(
         "background, say so and offer the path framed from it. If there is none, invent none; ask "
         "at most one short question. When they state a fact about themselves, call memory.remember."
     ),
-    tools=frozenset({"outline.read", "lesson.read", "memory.remember", "progress.read", "plan.today"})
-    | MODE_TOOL_NAMES,
+    tools=frozenset(
+        {"outline.read", "lesson.read", "memory.remember", "progress.read", "plan.today"}
+    )
+    | MODE_TOOL_NAMES
+    | NAVIGATION_TOOL_NAMES,
     skills=(
         SkillCard(
             name="grounded-answer",
@@ -189,7 +195,8 @@ _BUILD = AgentMode(
         }
     )
     | PATH_TOOL_NAMES
-    | MODE_TOOL_NAMES,
+    | MODE_TOOL_NAMES
+    | NAVIGATION_TOOL_NAMES,
     skills=(
         SkillCard(
             name="lesson-shape",

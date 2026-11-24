@@ -234,7 +234,16 @@ export interface HomeConversationView {
 export interface ConversationView {
   id: string;
   course_id: string | null;
-  messages: { role: string; content: string }[];
+  messages: {
+    role: string;
+    content: string;
+    /** A pending or accepted change the answer staged, in the `proposal` event's shape. */
+    proposal?: Record<string, unknown>;
+    /** Facts the memory kept from this answer. */
+    remembered?: { category: string; text: string }[];
+    /** Courses or paths the answer offered a button to. */
+    navigations?: { kind: string; id: string; title: string }[];
+  }[];
 }
 
 /** GET /search: the learner's course and lesson matches (the catalog is not used here). */

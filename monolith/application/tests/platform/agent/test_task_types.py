@@ -82,6 +82,7 @@ EXPECTED_ALLOWLISTS = {
         "memory.remember",
         "progress.read",
         "plan.today",
+        "app.open",
     },
 }
 

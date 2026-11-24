@@ -8,6 +8,8 @@ import { applyActivityEvent } from "@/shared/chat/activity";
 import type { ChatActivityItem } from "@/shared/chat/activity";
 import { readProposal } from "@/shared/chat/proposal";
 import type { ChatProposal } from "@/shared/chat/proposal";
+import { readNavigation, readRemembered } from "@/shared/chat/navigation";
+import type { ChatNavigation, ChatRemembered } from "@/shared/chat/navigation";
 
 import { newId } from "./ids";
 import { readTaskEventStream } from "./taskEventStream";
@@ -39,6 +41,10 @@ export interface ChatMessage {
   proposal?: ChatProposal;
   /** False while the turn runs: the proposal is stored with the task's result, so it cannot be decided yet. */
   proposalReady?: boolean;
+  /** Courses or paths the agent offered a button to this turn (`app.open`). */
+  navigations?: ChatNavigation[];
+  /** Facts the learner's memory kept from this turn. */
+  remembered?: ChatRemembered[];
 }
 
 /** One agent question, rendered as a card. The learner's answer starts a new turn. */
@@ -293,6 +299,20 @@ export function useLearnerChat(context: ChatContext = {}) {
     });
   }
 
+  /** Changes the turn's own message, creating it first when the turn has not written one yet. */
+  function attachToTurn(taskId: string, change: (message: ChatMessage) => ChatMessage) {
+    setMessages(previous => {
+      const key = `${taskId}:stream`;
+      const index = previous.findIndex(message => message.key === key);
+      if (index !== -1) {
+        const copy = [...previous];
+        copy[index] = change(copy[index]);
+        return closeQuestions(copy);
+      }
+      return closeQuestions([...previous, change({ key, role: "ai", content: "" })]);
+    });
+  }
+
   /** The turn is stored: its proposals can be accepted or rejected now. */
   function readyProposals(taskId: string) {
     setMessages(previous =>
@@ -375,6 +395,8 @@ export function useLearnerChat(context: ChatContext = {}) {
     let question: AskUserQuestion | null = null;
     let proposal: ChatProposal | null = null;
     let timelineChanged = false;
+    const navigations: ChatNavigation[] = [];
+    let remembered: ChatRemembered[] | null = null;
     for (const event of events) {
       if (event.seq <= (seenSeq.current[taskId] ?? 0)) continue;
       seenSeq.current[taskId] = event.seq;
@@ -413,11 +435,35 @@ export function useLearnerChat(context: ChatContext = {}) {
         question = readQuestion(event.payload) ?? question;
       } else if (event.type === "proposal") {
         proposal = readProposal(event.payload) ?? proposal;
+      } else if (event.type === "navigate") {
+        const navigation = readNavigation(event.payload);
+        if (navigation) navigations.push(navigation);
+      } else if (event.type === "remembered") {
+        const facts = readRemembered((event.payload as { items?: unknown }).items);
+        if (facts.length) remembered = facts;
       }
     }
     if (nextActivity) setActivity(nextActivity);
     if (timelineChanged) setTimeline(taskId, turnTimeline.current);
     if (proposal) setProposal(taskId, proposal);
+    if (navigations.length) {
+      attachToTurn(taskId, message => ({
+        ...message,
+        navigations: [
+          ...(message.navigations ?? []),
+          ...navigations.filter(
+            item =>
+              !(message.navigations ?? []).some(
+                known => known.kind === item.kind && known.id === item.id,
+              ),
+          ),
+        ],
+      }));
+    }
+    if (remembered) {
+      const facts = remembered;
+      attachToTurn(taskId, message => ({ ...message, remembered: facts }));
+    }
     if (question) {
       // Appended after the text so the card stays below what the agent said
       // before asking, whatever order the events arrived in.

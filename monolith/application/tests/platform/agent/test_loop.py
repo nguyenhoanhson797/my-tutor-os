@@ -117,6 +117,7 @@ def test_read_only_types_get_read_tools_only():
             "memory.remember",
             "progress.read",
             "plan.today",
+            "app.open",
         }
     )
 

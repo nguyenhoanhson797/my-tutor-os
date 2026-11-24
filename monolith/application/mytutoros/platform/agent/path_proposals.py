@@ -27,6 +27,9 @@ from sqlalchemy import select
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.models import utcnow
 
+from .navigation import target_of
+from .preview import path_preview, valid_preview
+
 PATH = "path"
 MAX_ITEMS = 30
 LEVELS = ("beginner", "intermediate", "advanced")
@@ -135,7 +138,10 @@ class PathAccess:
             return [self._summary(session, actor, item) for item in page["items"]]
 
     def load(self, path_id):
-        """``(revision, items)`` of one of the person's own paths. Anything else is ``not_found``."""
+        """``(revision, items)`` of one of the person's own paths. Anything else is ``not_found``.
+
+        Each item carries its course title, so a staged edit can show what it replaces.
+        """
         from mytutoros.platform.paths import service
 
         with self._factory() as session:
@@ -144,10 +150,20 @@ class PathAccess:
             if not service._can_manage(session, actor, path):
                 raise PlatformError("not_found")
             items = [
-                {"release_id": str(item.release_id), "note": item.note}
+                {
+                    "release_id": str(item.release_id),
+                    "note": item.note,
+                    "title": self._release_title(session, item.release_id),
+                }
                 for item in service._items(session, path.id)
             ]
             return path.revision, items
+
+    def _release_title(self, session, release_id):
+        from mytutoros.platform.courses.models import CourseRelease
+
+        release = session.get(CourseRelease, release_id)
+        return str((release.snapshot or {}).get("title", "")) if release is not None else ""
 
     def _summary(self, session, actor, summary):
         from mytutoros.platform.paths import service
@@ -175,6 +191,8 @@ class PathRecorder:
     ops: list = field(default_factory=list)
     _base_items: list = field(default_factory=list, repr=False)
     _items: list = field(default_factory=list, repr=False)
+    #: Course title by release id, for what the card shows before and after.
+    _titles: dict = field(default_factory=dict, repr=False)
     _created_at: str = field(default="", repr=False)
 
     def _claim(self):
@@ -214,6 +232,7 @@ class PathRecorder:
             self._claim()
             self.path_id, self.base_revision = path_id, revision
             self._base_items, self._items = deepcopy(items), deepcopy(items)
+            self._titles.update({item["release_id"]: item.get("title", "") for item in items})
             self._created_at = utcnow().isoformat()
         elif path_id is not None and _uuid(path_id, "path_id") != self.path_id:
             raise ValueError("This turn edits one path only.")
@@ -238,12 +257,13 @@ class PathRecorder:
         self._target(path_id)
         release_id = _uuid(release_id, "release_id")
         try:
-            self.access.check_release(release_id)
+            title = self.access.check_release(release_id)
         except PlatformError:
             self._release_if_empty()
             raise ValueError(
                 "That course cannot go in a path: use a release from path.courses."
             ) from None
+        self._titles[release_id] = str(title or "")
         note = " ".join(str(note).split())[:500] if note else None
         return self._stage(
             {"op": "add_course", "release_id": release_id, "index": index, "note": note}
@@ -266,6 +286,12 @@ class PathRecorder:
             return f"Create path {self.meta['title']} ({len(self._items)} courses)"[:2000]
         return f"Change path: {len(self.ops)} edit(s), {len(self._items)} courses after"[:2000]
 
+    def preview(self):
+        """Course titles before the change and after it, for the card."""
+        before = [item.get("title", "") for item in self._base_items]
+        after = [self._titles.get(item["release_id"], "") for item in self._items]
+        return path_preview(before, after)
+
     def snapshot(self, status="pending", proposal_id=None):
         if not self.ops:
             return None
@@ -278,6 +304,7 @@ class PathRecorder:
             "ops": list(self.ops),
             "path": deepcopy(self.meta) if self.meta is not None else None,
             "summary": self.summary(),
+            "preview": self.preview(),
             "status": status,
             "created_at": self._created_at or utcnow().isoformat(),
         }
@@ -302,6 +329,7 @@ def valid_path_proposal(proposal) -> bool:
         and (isinstance(meta, dict) and isinstance(meta.get("title"), str) if creating else meta is None)
         and (ops[0].get("op") == "create_path") == creating
         and isinstance(proposal.get("base_revision"), int)
+        and valid_preview(proposal.get("preview"))
     )
 
 
@@ -336,7 +364,13 @@ def accept_path(session, actor, task, proposal, sync_output):
             "private",
             [{"release_id": UUID(item["release_id"]), "note": item["note"]} for item in items],
         )
-        updated = sync_output({"status": "accepted", "created_path_id": detail["id"]})
+        updated = sync_output(
+            {
+                "status": "accepted",
+                "created_path_id": detail["id"],
+                "target": target_of("path", detail["id"], detail["title"], "created"),
+            }
+        )
         return _result({**proposal, **updated}, detail)
     path_id = UUID(str(proposal["path_id"]))
     path = service._load_path(session, path_id, lock=True)
@@ -378,11 +412,17 @@ def accept_path(session, actor, task, proposal, sync_output):
             ]
         ),
     )
-    updated = sync_output({"status": "accepted"})
+    updated = sync_output(
+        {
+            "status": "accepted",
+            "target": target_of("path", path_id, detail["title"], "updated"),
+        }
+    )
     return _result({**proposal, **updated}, detail)
 
 
 def _result(proposal, detail):
+    action = "updated" if proposal.get("path_id") else "created"
     return {
         "proposal": {**proposal, "task_id": proposal.get("id")},
         "path": {
@@ -391,4 +431,5 @@ def _result(proposal, detail):
             "revision": detail["revision"],
             "item_count": detail["item_count"],
         },
+        "target": target_of("path", detail["id"], detail["title"], action),
     }

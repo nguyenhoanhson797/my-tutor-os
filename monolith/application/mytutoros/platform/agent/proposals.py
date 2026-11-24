@@ -30,7 +30,9 @@ from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.models import utcnow
 
 from . import creation
+from .navigation import target_of
 from .policy import PROPOSAL_STATUSES, WRITE_TASK_TYPES
+from .preview import fields_preview, for_proposal
 
 # Task types whose run may have staged a proposal. The home and recommend chats stage one when
 # the person asks them to build: a new course, or a change to the course their conversation made.
@@ -65,6 +67,9 @@ def event_payload(proposal):
         payload["course_id"] = str(proposal["course_id"])
     if proposal.get("path_id"):
         payload["path_id"] = str(proposal["path_id"])
+    preview = for_proposal(proposal)
+    if preview is not None:
+        payload["preview"] = preview
     return payload
 
 
@@ -101,6 +106,41 @@ def _describe(op):
     return kind.replace("_", " ").capitalize()
 
 
+_UPDATE_SCOPE = {"update_course": "course", "update_module": "module", "update_lesson": "lesson"}
+
+
+def _find_item(content, op):
+    """The course, module or lesson an update op names, as it is in ``content`` now."""
+    if op.get("op") == "update_course":
+        return content
+    wanted = str(op.get("id"))
+    for module in content.get("modules") or []:
+        if op.get("op") == "update_module" and str(module.get("id")) == wanted:
+            return module
+        for lesson in module.get("lessons") or []:
+            if op.get("op") == "update_lesson" and str(lesson.get("id")) == wanted:
+                return lesson
+    return None
+
+
+def _field_changes(content, op):
+    """One before/after row per field an update op sets. Other ops change no field."""
+    scope = _UPDATE_SCOPE.get(op.get("op"))
+    patch = op.get("patch")
+    if scope is None or not isinstance(patch, dict):
+        return []
+    item = _find_item(content, op) or {}
+    return [
+        {
+            "scope": scope,
+            "field": key,
+            "before": item.get(key),
+            "after": value,
+        }
+        for key, value in patch.items()
+    ]
+
+
 @dataclass
 class ProposalRecorder:
     """Stage validated draft ops for one task. Never writes product data."""
@@ -110,6 +150,8 @@ class ProposalRecorder:
     base_content: dict
     ops: list[dict] = field(default_factory=list)
     descriptions: list[str] = field(default_factory=list)
+    #: The before and after of each field an update op changes, for the card.
+    changed: list[dict] = field(default_factory=list)
     #: Shared with the other recorders of one turn: one proposal per turn (see ``creation``).
     slot: object = field(default=None, repr=False)
     _working: dict = field(init=False, repr=False)
@@ -133,6 +175,8 @@ class ProposalRecorder:
         """
         if self.slot is not None and not self.slot.allows("ops"):
             raise ProposalRejected("another_proposal_open")
+        # Read the values an update replaces before the op changes them.
+        change = _field_changes(self._working, op)
         try:
             self._working = apply_ops(self._working, [op])
         except OpError as error:
@@ -142,6 +186,7 @@ class ProposalRecorder:
             self.slot.claim("ops")
         self.ops.append(op)
         self.descriptions.append(description or _describe(op))
+        self.changed.extend(change)
         return len(self.ops) - 1
 
     @property
@@ -161,7 +206,7 @@ class ProposalRecorder:
             return None
         if status not in PROPOSAL_STATUSES:
             raise ValueError(status)
-        return {
+        snapshot = {
             # The task row is the proposal's durable identity, so the id returned by
             # the API is exactly the id accept and discard resolve.
             "id": str(proposal_id) if proposal_id is not None else str(uuid4()),
@@ -172,6 +217,9 @@ class ProposalRecorder:
             "status": status,
             "created_at": utcnow().isoformat(),
         }
+        if self.changed:
+            snapshot["preview"] = fields_preview(self.changed)
+        return snapshot
 
 
 def _snapshot(row):
@@ -439,10 +487,15 @@ def accept_proposal(session, actor, proposal_id, op_indexes, expected_revision):
                 "This proposal was already accepted",
                 details={"status": status},
             )
+        target = target_of("course", course_id, (draft.content or {}).get("title"), "updated")
+        lesson = lesson_of_update(selected)
+        if lesson is not None:
+            target["lesson_id"] = lesson
         return {
             "proposal": _view_from_row(row),
             "revision": current_revision,
             "content": dict(draft.content),
+            "target": target,
         }
     if status != "pending":
         raise PlatformError(
@@ -479,12 +532,27 @@ def accept_proposal(session, actor, proposal_id, op_indexes, expected_revision):
     row.accepted_op_indexes = indexes
     row.updated_at = utcnow()
     session.flush()
-    _sync_output(session, task, row)
+    target = target_of("course", course_id, (result["content"] or {}).get("title"), "updated")
+    lesson = lesson_of_update(selected)
+    if lesson is not None:
+        target["lesson_id"] = lesson
+    _sync_output(session, task, row, extra={"target": target})
     return {
         "proposal": _view_from_row(row),
         "revision": result["revision"],
         "content": result["content"],
+        "target": target,
     }
+
+
+def lesson_of_update(ops):
+    """The one lesson the accepted ops edit, when they edit exactly one; ``None`` otherwise.
+
+    The result card offers "Open lesson" only then. A proposal that edits several lessons opens the
+    course, where all of them can be seen.
+    """
+    lessons = {str(op.get("id")) for op in ops if op.get("op") == "update_lesson"}
+    return lessons.pop() if len(lessons) == 1 else None
 
 
 def discard_proposal(session, actor, proposal_id):

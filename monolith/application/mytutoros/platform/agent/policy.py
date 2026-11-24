@@ -10,6 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from mytutoros.platform.errors import PlatformError
 
 from . import run_limits
+from .navigation import valid_navigations
+from .preview import valid_preview
 
 TaskType = Literal[
     "tutor",
@@ -145,6 +147,7 @@ def _valid_proposal(proposal):
         "created_at",
         "accepted_indexes",
         "stale_index",
+        "preview",
     }
     if not set(proposal) <= allowed:
         return False
@@ -170,6 +173,7 @@ def _valid_proposal(proposal):
         and proposal.get("status") in PROPOSAL_STATUSES
         and isinstance(proposal.get("summary", ""), str)
         and len(proposal.get("summary", "")) <= 2000
+        and valid_preview(proposal.get("preview"))
     )
 
 
@@ -243,10 +247,13 @@ def validate_output(
     elif task_type in TOOL_TASK_TYPES:
         text = output.get("text")
         proposal = output.get("proposal")
-        # Only the chats that hold the memory.remember tool stage memory.
+        # Only the chats that hold the memory.remember tool stage memory; only the home chat
+        # holds app.open, so only it stores navigations.
         allowed = {"text", "proposal"} | (
             {"remembered"} if task_type in {"home_chat", "learner_chat"} else set()
         )
+        if task_type == "home_chat":
+            allowed |= {"navigations"}
         valid = (
             set(output) <= allowed
             and isinstance(text, str)
@@ -257,6 +264,7 @@ def validate_output(
                 "remembered" not in output
                 or _valid_remembered(output["remembered"], max_remembered)
             )
+            and ("navigations" not in output or valid_navigations(output["navigations"]))
         )
         # A write task may return an empty message when it staged a proposal.
         if valid and task_type in WRITE_TASK_TYPES:

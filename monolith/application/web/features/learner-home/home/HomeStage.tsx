@@ -8,6 +8,7 @@ import { Button, InlineAlert, OverlayPanel, QuestionCard } from "@/shared/ui";
 import { ChatTimeline } from "@/shared/chat/ChatTimeline";
 import { ProposalCard } from "@/shared/chat/ProposalCard";
 import { Bubble } from "@/shared/ui/x";
+import { NavigationButtons, RememberedNote } from "@/shared/chat/NavigationButtons";
 
 import { bubbleRoles } from "../bubbleRoles";
 import { homeChipClass } from "../chip";
@@ -134,7 +135,8 @@ export function HomeStage({
 /**
  * One message as a bubble body. A question is a card, not text; a live turn
  * reveals as it lands and stored turns render whole. A change the agent staged
- * is a card under the text, so it is seen before the turn is read as finished.
+ * is a card under the text, so it is seen before the turn is read as finished;
+ * the buttons and memory the turn produced sit under it.
  */
 function messageContent(
   message: ChatMessage,
@@ -152,11 +154,27 @@ function messageContent(
   ) : (
     message.content
   );
-  if (!message.proposal) return body;
+  const extras: ReactNode[] = [];
+  if (message.proposal) {
+    extras.push(
+      <ProposalCard
+        key="proposal"
+        proposal={message.proposal}
+        ready={message.proposalReady !== false}
+      />,
+    );
+  }
+  if (message.navigations?.length) {
+    extras.push(<NavigationButtons key="navigate" items={message.navigations} />);
+  }
+  if (message.remembered?.length) {
+    extras.push(<RememberedNote key="remembered" facts={message.remembered} />);
+  }
+  if (!extras.length) return body;
   return (
     <div className="flex min-w-0 flex-col gap-2">
       {body}
-      <ProposalCard proposal={message.proposal} ready={message.proposalReady !== false} />
+      {extras}
     </div>
   );
 }
