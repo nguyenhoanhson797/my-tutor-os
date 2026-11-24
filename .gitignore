@@ -62,6 +62,8 @@ staging/
 /.ui-audit-redesign/
 /.zcode/
 /.droid/
+# A bot's persona file written to the repo root by mistake (never part of the product)
+/SOUL.md
 /data/
 
 # Local device data homes, when someone points --home inside the tree

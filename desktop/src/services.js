@@ -115,7 +115,7 @@ function runCompose(composeFile, home, args, { configDir, secretsDir, onLine, ti
 async function waitForReady({
   urls = READY_URLS,
   timeoutMs = 300000,
-  intervalMs = 2000,
+  intervalMs = 500,
   fetchImpl = globalThis.fetch,
 } = {}) {
   const deadline = Date.now() + timeoutMs;

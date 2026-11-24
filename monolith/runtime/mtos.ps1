@@ -103,6 +103,21 @@ function Start-Hidden([string]$Script, [string]$LogName) {
         -RedirectStandardOutput (Join-Path $logs "$LogName.log") -RedirectStandardError (Join-Path $logs "$LogName.err")
 }
 
+# `stop` kills the web dev server hard, so scripts/dev.mjs never gets to put back the
+# tracked files Next rewrites for its own dist directory (.next-platform-dev): next-env.d.ts
+# and tsconfig.json. Restore them from git when they carry that dist directory; a file
+# without it holds someone's own edit and is left alone.
+function Restore-NextGeneratedFiles {
+    $webDir = Join-Path $app 'web'
+    foreach ($name in 'next-env.d.ts', 'tsconfig.json') {
+        $file = Join-Path $webDir $name
+        if (-not (Test-Path -LiteralPath $file)) { continue }
+        if (-not (Select-String -LiteralPath $file -Pattern '\.next-platform-dev' -Quiet)) { continue }
+        git -C $webDir checkout -- $name 2>$null
+        if ($LASTEXITCODE -eq 0) { Write-Host "  Web: restored $name" }
+    }
+}
+
 if ($Action -eq 'status') { Show-Status; return }
 
 if ($Action -eq 'stop') {
@@ -120,6 +135,7 @@ if ($Action -eq 'stop') {
         if ($procs.Count) { Write-Host "  $($target[0]): stopped $($procs.Count)" }
         else { Write-Host "  $($target[0]): not running" -ForegroundColor DarkGray }
     }
+    Restore-NextGeneratedFiles
     Write-Host 'Stopping this repo''s Compose project (data volumes are kept)...'
     & (Join-Path $rt 'Invoke-Compose.ps1') stop
     Write-Host 'Done. Docker Desktop and WSL are left running.'

@@ -46,22 +46,9 @@ extraResources:
       - "!**/.env.*"
       - "!**/*.pem"
       - "!**/tests/**"
-  - from: ../mytutoros-web
-    to: mytutoros-web
-    filter:
-      - "**/*"
-      - "!**/.git/**"
-      - "!**/node_modules/**"
-      - "!**/.next/**"
-      - "!**/.next-*/**"
-      - "!**/coverage/**"
-      - "!**/playwright-report/**"
-      - "!**/test-results/**"
-      - "!**/.e2e/**"
-      - "!**/.ui-audit*/**"
-      - "!**/.env"
-      - "!**/.env.*"
-      - "!**/*.pem"
+  # The web app ships only as the built runtime (runtime/web): the standalone server is
+  # what starts, and a second copy of the sources was 21 MB and 1,400 files in every
+  # install for a fallback the packaged app never resolves.
 win:
   icon: assets/icon.ico
   executableName: MyTutorOS

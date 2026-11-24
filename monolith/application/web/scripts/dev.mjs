@@ -61,17 +61,20 @@ const child = spawn(process.execPath, [NEXT_BIN, "dev", ...process.argv.slice(2)
 });
 
 /**
- * `next dev` rewrites next-env.d.ts for its own dist directory, which since
- * Next 16 is `./.next/dev/types`. The tracked file must keep the canonical
- * `.next` imports that typecheck and build write, or the next commit ships a
- * dev path and `npm run test:node` fails. Restore it when the server stops.
+ * `next dev` rewrites next-env.d.ts for its own dist directory, and adds that
+ * directory's type globs to tsconfig.json (reformatting the file while it is
+ * there). Both are tracked and must stay as committed, whichever dist directory
+ * this run uses (`mtos` uses `.next-platform-dev`), or the next commit ships a
+ * dev path and `npm run test:node` fails. Put them back when the server stops:
+ * next-env.d.ts to the canonical `.next` imports, tsconfig.json to the bytes it
+ * had at startup. A hard kill (`mtos stop`) skips this, so mtos restores them too.
  */
+const TSCONFIG_PATH = path.join(WEB_DIR, "tsconfig.json");
+const tsconfigAtStart = readFileSync(TSCONFIG_PATH, "utf8");
+
 function restoreNextEnv() {
-  writeFileSync(
-    path.join(WEB_DIR, "next-env.d.ts"),
-    nextEnvContents(process.env.MYTUTOROS_NEXT_DIST_DIR || ".next"),
-    "utf8",
-  );
+  writeFileSync(path.join(WEB_DIR, "next-env.d.ts"), nextEnvContents(".next"), "utf8");
+  writeFileSync(TSCONFIG_PATH, tsconfigAtStart, "utf8");
 }
 
 // Let Next own the terminal: forward the signals it already handles (lock file
