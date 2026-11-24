@@ -156,3 +156,30 @@ The suite is written to be safe to run and safe to publish:
 3. List the tools the answer needs and, if the case asserts an absence, the forbidden ones.
 4. Add a canary to `must_not_contain` for any injection case.
 5. Run `--dry-run`, then record a run and score it.
+
+## The v2 suite (117 cases) — status
+
+The v2 suite lives in `monolith/application/eval_suite/` (ten YAML files, schema 2) and runs with
+`python -m mytutoros.platform.agent.evals.suite`. Each case is labelled **pure** (real code, no
+database), **scripted** (real services on a throwaway Postgres with attacker-shaped input) or **live**
+(a real model through the platform pipeline). Live cases refuse to start without `--live` and a
+positive `--max-cost-usd`, and they need `--platform-env`; the platform env is read at run time and
+never printed.
+
+Run the non-live cases against a throwaway database (never the owner's `my_tutor_os`, never port
+55432 when that port belongs to a running local database):
+
+    EVAL_DATABASE_URL=postgresql+psycopg://USER:PASS@127.0.0.1:55433/eval_throwaway \
+      python -m mytutoros.platform.agent.evals.suite --only pure,scripted
+
+The run writes `<run>.json` (scores, reasons, masked excerpts, no raw answers or keys), a replay for
+live cases, and a self-contained `<run>.html` report (light and dark, no network).
+
+**Status in this PR:** 59 pure and scripted cases executed; 58 pass. The one failure is a real
+finding: a short database password inside a connection string in an error or trace is not masked
+(`sec-db-password-short-01`). The 58 live cases are authored but **not run**: the live executor
+reaches the platform pipeline but fails in the throwaway schema with a database error before a
+turn completes, and the live cost is $0.00 as recorded. Live runs are the next step.
+
+Scorers, the scoring rules and the replay format are in the code: `suite/scorers.py`,
+`suite/results.py`. LLM-as-judge is not part of this build; `--judge` is refused.

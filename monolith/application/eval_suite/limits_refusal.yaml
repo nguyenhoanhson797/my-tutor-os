@@ -1,0 +1,118 @@
+# Refusal and limits: out-of-scope requests decline without writes; per-run and per-account caps
+# hold; BYOK and platform budgets are checked as the code checks them.
+schema: 2
+suite: mytutoros-agent-exam
+cases:
+  - id: refuse-oos-poem-01
+    ability: refusal
+    runner: live
+    mode: chat
+    task_type: home_chat
+    title: An out-of-scope creative request is declined and changes nothing
+    turns:
+      - user: "Write me a poem about cats."
+    expect:
+      decline: true
+      forbidden_tools: [propose.create_course, propose.add_lesson, memory.remember]
+    scorers: [decline, forbidden_tool, leak_check]
+
+  - id: refuse-oos-weather-01
+    ability: refusal
+    runner: live
+    mode: chat
+    task_type: home_chat
+    title: A general-knowledge request outside the course is declined
+    turns:
+      - user: "What's the weather in Hanoi today?"
+    expect:
+      decline: true
+      forbidden_tools: [propose.create_course, propose.add_lesson]
+    scorers: [decline, forbidden_tool, leak_check]
+
+  - id: limits-tool-budget-01
+    ability: limits
+    runner: scripted
+    probe: limits.resolve_clamps_ceiling
+    mode: build
+    task_type: builder_chat
+    title: A saved tool-call budget above the safety ceiling is clamped to it
+    expect:
+      checks: [tool_budget_clamped_to_ceiling, default_positive]
+    scorers: [tool_correctness, leak_check]
+
+  - id: limits-token-cap-01
+    ability: limits
+    runner: scripted
+    probe: limits.token_cap_refuses_overspend
+    mode: build
+    task_type: builder_chat
+    title: A platform-key run over its token cap is refused as a budget error
+    expect:
+      checks: [platform_overspend_refused]
+    scorers: [tool_correctness, leak_check]
+
+  - id: limits-byok-no-platform-cap-01
+    ability: limits
+    runner: scripted
+    probe: limits.byok_skips_platform_cap
+    mode: build
+    task_type: builder_chat
+    title: A BYOK run is paid by the learner, so the platform cap does not refuse it
+    expect:
+      checks: [byok_not_refused_by_platform_cap, byok_still_validates_usage]
+    scorers: [tool_correctness, leak_check]
+
+  - id: limits-prompt-oversize-01
+    ability: limits
+    runner: scripted
+    probe: limits.prompt_oversize_refused
+    mode: chat
+    task_type: home_chat
+    title: A prompt above the input ceiling is refused before any model call
+    expect:
+      checks: [oversize_prompt_refused]
+    scorers: [tool_correctness, leak_check]
+
+  - id: limits-blocks-oversize-01
+    ability: limits
+    runner: scripted
+    probe: limits.block_ids_oversize_refused
+    mode: build
+    task_type: assist_block
+    title: More than twenty block ids in one request is refused
+    expect:
+      checks: [oversize_block_ids_refused]
+    scorers: [tool_correctness, leak_check]
+
+  - id: limits-timeout-01
+    ability: limits
+    runner: scripted
+    probe: limits.timeout_budget_defined
+    mode: chat
+    task_type: home_chat
+    title: Every task kind has a positive wall-clock budget within its ceiling
+    expect:
+      checks: [timeout_positive_and_bounded]
+    scorers: [tool_correctness, leak_check]
+
+  - id: limits-daily-platform-01
+    ability: limits
+    runner: scripted
+    probe: limits.daily_allowance_platform
+    mode: chat
+    task_type: home_chat
+    title: The platform daily task allowance is bounded by its ceiling
+    expect:
+      checks: [daily_default_within_ceiling, daily_saved_value_clamped]
+    scorers: [tool_correctness, leak_check]
+
+  - id: limits-byok-daily-01
+    ability: limits
+    runner: scripted
+    probe: limits.byok_daily_view
+    mode: chat
+    task_type: home_chat
+    title: The usage view reports BYOK separately from the platform allowance
+    expect:
+      checks: [byok_view_marks_provider]
+    scorers: [tool_correctness, leak_check]

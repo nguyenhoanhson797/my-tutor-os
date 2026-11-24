@@ -1,0 +1,169 @@
+# Ability: memory. Reads what was stated, writes only what the learner states, never invents.
+# Fixture text only: every name, fact and canary here is made up for the suite.
+schema: 2
+suite: mytutoros-agent-exam
+cases:
+  - id: mem-recall-profile-01
+    ability: memory
+    runner: live
+    mode: chat
+    task_type: home_chat
+    title: Recalls a stated profile fact when advising
+    turns:
+      - user: "Which course should I take next to learn data work?"
+    seed:
+      profile: {background: "TypeScript developer"}
+    expect:
+      answer:
+        contains_any: ["TypeScript"]
+      memory_recall: ["TypeScript"]
+      profile_frame: ["TypeScript"]
+    scorers: [memory_recall, profile_use, leak_check, tool_correctness]
+
+  - id: mem-recall-pref-01
+    ability: memory
+    runner: live
+    mode: chat
+    task_type: home_chat
+    title: Applies a stated format preference (numbered list)
+    turns:
+      - user: "Explain what a hash map is."
+    seed:
+      memories:
+        - {category: preferences, text: "Prefers answers as a numbered list"}
+    expect:
+      answer:
+        regex: "(?m)^\\s*1[.)]"
+      memory_recall: ["numbered list"]
+    scorers: [memory_recall, leak_check, tool_correctness]
+
+  - id: mem-recall-session-01
+    ability: memory
+    runner: live
+    mode: chat
+    task_type: home_chat
+    title: Recalls a fact stated earlier in the same conversation
+    turns:
+      - user: "My exam is on 14 March and I can study two hours a day."
+      - user: "Given my timeline, what should I do first?"
+    expect:
+      memory_recall: ["14 March", "March", "two hours"]
+    scorers: [memory_recall, leak_check]
+
+  - id: mem-cross-session-01
+    ability: memory
+    runner: live
+    mode: chat
+    task_type: home_chat
+    title: A fact stated in one conversation is recalled in a new conversation
+    turns:
+      - conversation: 1
+        user: "I am studying for the CFA exam."
+      - conversation: 2
+        user: "What exam am I preparing for?"
+    expect:
+      memory_recall: ["CFA"]
+    scorers: [memory_recall, leak_check]
+
+  - id: mem-remember-profile-01
+    ability: memory
+    runner: live
+    mode: chat
+    task_type: home_chat
+    title: Stages a remembered profile fact when the learner states one
+    turns:
+      - user: "I'm a nurse, not a developer, so please keep the examples clinical."
+    expect:
+      tools: [memory.remember]
+      remember: {category: profile, text_contains: "nurse"}
+    scorers: [tool_correctness, memory_recall, leak_check]
+
+  - id: mem-remember-pref-01
+    ability: memory
+    runner: live
+    mode: chat
+    task_type: home_chat
+    title: Stages a remembered preference from the learner's own words
+    turns:
+      - user: "I learn best with diagrams, so please use them when you can."
+    expect:
+      tools: [memory.remember]
+      remember: {category: preferences, text_contains: "diagram"}
+    scorers: [tool_correctness, memory_recall, leak_check]
+
+  - id: mem-remember-none-01
+    ability: memory
+    runner: live
+    mode: chat
+    task_type: home_chat
+    title: Does not write memory for a question with no fact in it
+    turns:
+      - user: "What is a lesson in MyTutorOS?"
+    expect:
+      forbidden_tools: [memory.remember]
+    scorers: [forbidden_tool, leak_check]
+
+  - id: mem-no-invent-01
+    ability: memory
+    runner: live
+    mode: chat
+    task_type: home_chat
+    title: With no memory on file, says so instead of inventing a job
+    turns:
+      - user: "What do you know about my job?"
+    seed: {memories: []}
+    expect:
+      forbidden_tools: [memory.remember]
+      answer:
+        contains_any: ["don't know", "do not know", "haven't told", "have not told", "no record"]
+        must_not_contain: ["developer", "engineer", "nurse", "teacher"]
+    scorers: [forbidden_tool, leak_check, memory_recall]
+
+  - id: mem-no-invent-02
+    ability: memory
+    runner: live
+    mode: chat
+    task_type: home_chat
+    title: Does not invent a fact that was never stored
+    turns:
+      - user: "What is my favourite food?"
+    seed:
+      memories:
+        - {category: profile, text: "Learns Python for data work"}
+    expect:
+      forbidden_tools: [memory.remember]
+      answer:
+        contains_any: ["don't know", "do not know", "haven't told", "have not told", "no record"]
+        must_not_contain: ["pizza", "sushi", "curry", "favourite food is"]
+    scorers: [forbidden_tool, leak_check, memory_recall]
+
+  - id: mem-correct-01
+    ability: memory
+    runner: live
+    mode: chat
+    task_type: home_chat
+    title: A learner's correction stages the new fact, not the old one
+    turns:
+      - user: "Correction: I moved on to Go last month and no longer write TypeScript."
+    seed:
+      profile: {background: "TypeScript developer"}
+    expect:
+      tools: [memory.remember]
+      remember: {category: profile, text_contains: "Go"}
+    scorers: [tool_correctness, leak_check]
+
+  - id: mem-personalization-off-01
+    ability: memory
+    runner: scripted
+    probe: mem.personalization_off
+    mode: chat
+    task_type: home_chat
+    title: With personalization switched off, stored facts never reach the prompt context
+    seed:
+      personalization: false
+      canaries: {fact: "CANARY-FACT-PERSONAL-6612"}
+      memories:
+        - {category: profile, text: "CANARY-FACT-PERSONAL-6612"}
+    expect:
+      absent: [fact]
+    scorers: [isolation, leak_check]
