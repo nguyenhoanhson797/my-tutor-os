@@ -173,7 +173,18 @@ function StudioDraftShell({
         courseTitle={draft.content?.title || t("Untitled course")}
         moduleTitle={breadcrumb?.module.title ?? null}
         lessonTitle={breadcrumb?.lesson.title ?? null}
-        breadcrumbSlot={building && hasLessons ? <LessonSwitcher /> : null}
+        breadcrumbSlot={
+          building && hasLessons ? (
+            <LessonSwitcher />
+          ) : // The preview names the lesson being read; on a phone the course
+          // link hides, so the same slot keeps the bar to one readable label
+          // instead of three truncated crumbs.
+          activeTab === "preview" && breadcrumb ? (
+            <span className="block truncate font-label text-foreground">
+              {breadcrumb.lesson.title}
+            </span>
+          ) : null
+        }
         barControls={building ? <BuilderBarControls /> : null}
         overflowItems={builderMenu}
         onOverflowAction={onOverflowAction}
