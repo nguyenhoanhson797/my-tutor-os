@@ -2,9 +2,9 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { BuildingCoursePanel } from "@/features/studio/course-build/BuildingCoursePanel";
-import { reduceCourseBuild, type BuildEventLike, type CourseBuildState } from "@/features/studio/course-build/buildEvents";
-import type { CourseBuildController } from "@/features/studio/course-build/useCourseBuild";
+import { BuildingCoursePanel } from "@/shared/course-build/BuildingCoursePanel";
+import { reduceCourseBuild, type BuildEventLike, type CourseBuildState } from "@/shared/course-build/buildEvents";
+import type { CourseBuildController } from "@/shared/course-build/useCourseBuild";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({

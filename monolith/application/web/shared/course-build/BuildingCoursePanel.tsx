@@ -54,7 +54,7 @@ const FAILURE_LABEL: Record<string, string> = {
   forbidden: "You can no longer edit this course",
 };
 
-const STATUS_TONE: Record<BuildStatus, StatusTone> = {
+export const BUILD_STATUS_TONE: Record<BuildStatus, StatusTone> = {
   idle: "neutral",
   running: "info",
   done: "success",
@@ -62,7 +62,7 @@ const STATUS_TONE: Record<BuildStatus, StatusTone> = {
   failed: "danger",
 };
 
-const STATUS_LABEL: Record<BuildStatus, string> = {
+export const BUILD_STATUS_LABEL: Record<BuildStatus, string> = {
   idle: "Queued",
   running: "Building",
   done: "Done",
@@ -101,7 +101,7 @@ export function BuildingCoursePanel({ controller, variant = "builder", className
           level={2}
           icon={<Sparkles aria-hidden className="size-4 text-brand-text" />}
           title={t("Building your course")}
-          action={<StatusChip tone={STATUS_TONE[state.status]}>{t(STATUS_LABEL[state.status])}</StatusChip>}
+          action={<StatusChip tone={BUILD_STATUS_TONE[state.status]}>{t(BUILD_STATUS_LABEL[state.status])}</StatusChip>}
         />
 
         {unavailable ? (

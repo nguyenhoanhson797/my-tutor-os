@@ -4,30 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { platformFetch } from "@/shared/api/platform";
+import { BuildingCoursePanel, BUILD_STATUS_LABEL, BUILD_STATUS_TONE } from "@/shared/course-build/BuildingCoursePanel";
+import { buildProgressPercent } from "@/shared/course-build/buildEvents";
+import { useCourseBuild } from "@/shared/course-build/useCourseBuild";
 import { Button, ProgressBar, StatusChip } from "@/shared/ui";
-import { BuildingCoursePanel } from "./BuildingCoursePanel";
-import { buildProgressPercent, type BuildStatus } from "./buildEvents";
-import { useCourseBuild } from "./useCourseBuild";
 
 interface LatestBuild {
   build: { id: string; state?: string } | null;
 }
-
-const STATUS_TONE: Record<BuildStatus, "neutral" | "info" | "success" | "warning" | "danger"> = {
-  idle: "neutral",
-  running: "info",
-  done: "success",
-  cancelled: "warning",
-  failed: "danger",
-};
-
-const STATUS_LABEL: Record<BuildStatus, string> = {
-  idle: "Queued",
-  running: "Building",
-  done: "Done",
-  cancelled: "Cancelled",
-  failed: "Failed",
-};
 
 export interface CourseBuildStripProps {
   courseId: string;
@@ -87,7 +71,7 @@ export function CourseBuildStrip({ courseId, onFinished }: CourseBuildStripProps
   return (
     <section aria-label={t("Course build")} className="flex shrink-0 flex-col gap-2 border-b border-border bg-card px-4 py-2">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <StatusChip tone={STATUS_TONE[state.status]}>{t(STATUS_LABEL[state.status])}</StatusChip>
+        <StatusChip tone={BUILD_STATUS_TONE[state.status]}>{t(BUILD_STATUS_LABEL[state.status])}</StatusChip>
         <span className="min-w-0 text-xs text-muted-foreground">
           {state.lessonCount > 0
             ? t("{{finished}} of {{total}} lessons finished", {

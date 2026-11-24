@@ -55,6 +55,7 @@ describe("readProposal", () => {
       baseRevision: 4,
       preview: null,
       target: null,
+      buildTaskId: null,
     });
   });
 

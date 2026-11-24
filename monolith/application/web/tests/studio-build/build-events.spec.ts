@@ -6,7 +6,7 @@ import {
   planGrid,
   reduceCourseBuild,
   type BuildEventLike,
-} from "@/features/studio/course-build/buildEvents";
+} from "@/shared/course-build/buildEvents";
 
 const COURSE = "22222222-2222-4222-8222-222222222222";
 const M1 = "m-1";
