@@ -13,24 +13,33 @@ from alembic.operations import Operations
 import pytest
 import sqlalchemy as sa
 
+from mytutoros.platform.database import Base
+
 SETTINGS = "platform_agent_model_settings"
 PRICES = "platform_agent_model_prices"
 POLICY = "platform_agent_policy_settings"
 AUDIT = "platform_agent_settings_audit"
 
 
-def _upgrade(connection, version):
+def _context(connection, deployed):
+    # ``deployed`` configures it like platform_migrations/env.py: with the metadata, so the naming
+    # convention applies to every constraint name an operation is given, as it does in a real run.
+    opts = {"target_metadata": Base.metadata} if deployed else {}
+    return MigrationContext.configure(connection, opts=opts)
+
+
+def _upgrade(connection, version, deployed=False):
     module = import_module(f"platform_migrations.versions.{version}")
-    with Operations.context(MigrationContext.configure(connection)):
+    with Operations.context(_context(connection, deployed)):
         module.upgrade()
         # A second run must be harmless: every step is guarded by has_table.
         module.upgrade()
     return module
 
 
-def _downgrade(connection, version):
+def _downgrade(connection, version, deployed=False):
     module = import_module(f"platform_migrations.versions.{version}")
-    with Operations.context(MigrationContext.configure(connection)):
+    with Operations.context(_context(connection, deployed)):
         module.downgrade()
     return module
 
@@ -100,6 +109,9 @@ def test_byok_migrations_reverse_cleanly(pg_session):
 
 
 def test_the_stream_event_migration_widens_the_type_check_and_reverses(pg_session):
+    # The table as a database that ran 0013 before the stream events exist: the 8-type list under
+    # the name the naming convention gives it. The deployed migration context applies that
+    # convention again to any name it is handed, which is what broke the first version of 0027.
     connection = pg_session.connection()
     old = "'status', 'content', 'tool_call', 'tool_result', 'ask_user', 'proposal', 'error', 'done'"
     connection.execute(
@@ -122,15 +134,19 @@ def test_the_stream_event_migration_widens_the_type_check_and_reverses(pg_sessio
         insert("thinking")
 
     # A second run is harmless: the step recognises the shape it already made.
-    _upgrade(connection, "0027_agent_stream_events")
+    _upgrade(connection, "0027_agent_stream_events", deployed=True)
     insert("thinking")
     insert("content_delta")
     with pytest.raises(sa.exc.IntegrityError):
         insert("not_a_type")
 
-    _downgrade(connection, "0027_agent_stream_events")
+    _downgrade(connection, "0027_agent_stream_events", deployed=True)
     remaining = connection.execute(sa.text("SELECT type FROM platform_agent_events")).all()
     assert remaining == []
     with pytest.raises(sa.exc.IntegrityError):
         insert("thinking")
     insert("tool_call")
+
+    # And forward again: the round trip leaves the widened list in place.
+    _upgrade(connection, "0027_agent_stream_events", deployed=True)
+    insert("content_delta")
