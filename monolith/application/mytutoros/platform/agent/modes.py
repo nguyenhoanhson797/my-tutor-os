@@ -38,6 +38,32 @@ MODE_BY_TASK_TYPE = {
 #: Tools that only exist because modes exist. They are allowed in every mode.
 MODE_TOOL_NAMES = frozenset({"skill.read", "mode.switch"})
 
+#: Build tools that need no course: they start one. Offered only while the run has no course.
+CREATE_TOOL_NAMES = frozenset({"propose.create_course"})
+
+#: Build tools that edit the course the run is bound to. Offered only once it has one.
+COURSE_BOUND_TOOL_NAMES = frozenset(
+    {
+        "propose.add_module",
+        "propose.add_lesson",
+        "propose.add_block",
+        "propose.update_block",
+        "propose.move",
+        "propose.remove",
+        "quiz.generate",
+    }
+)
+
+
+def tool_fits_course(tool_name: str, has_course: bool) -> bool:
+    """A create tool needs no course yet; a course-bound tool needs one. Others do not care."""
+    if tool_name in CREATE_TOOL_NAMES:
+        return not has_course
+    if tool_name in COURSE_BOUND_TOOL_NAMES:
+        return has_course
+    return True
+
+
 #: The prompt budget for the mode block. A test pins it; growing the index is the easy way to
 #: blow up every turn's context, so the ceiling is explicit rather than discovered.
 MODE_PROMPT_LIMIT_CHARS = 1400
@@ -65,8 +91,8 @@ _CHAT = AgentMode(
         "Answer what was asked, from the course the person can read. Keep the reply short and "
         "concrete, and end with one next step they can take. Read their progress and today's plan "
         "before you advise: report only what the record holds, and if it holds nothing, say so. "
-        "You cannot change the course in this mode: if the request is to change it, switch to "
-        "build mode instead of describing the change as done."
+        "You cannot change the course in this mode: if the request is to create or change a "
+        "course, call mode.switch to build instead of refusing or describing the change as done."
     ),
     tools=frozenset({"outline.read", "lesson.read", "memory.remember", "progress.read", "plan.today"})
     | MODE_TOOL_NAMES,
@@ -116,12 +142,14 @@ _BUILD = AgentMode(
     guideline=(
         "Stage every change as a proposal: the person accepts it, not you. Never claim a change "
         "was made. Read before you write, keep the edit inside the course you were given, and if "
-        "you need a decision only the person can make, ask one question."
+        "you need a decision only the person can make, ask one question. With no course yet, "
+        "start one with propose.create_course; it exists once they accept it."
     ),
     tools=frozenset(
         {
             "outline.read",
             "lesson.read",
+            "propose.create_course",
             "propose.add_module",
             "propose.add_lesson",
             "propose.add_block",

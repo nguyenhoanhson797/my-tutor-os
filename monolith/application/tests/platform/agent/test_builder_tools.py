@@ -231,6 +231,19 @@ def test_ask_user_emits_an_event():
     ]
 
 
+CHAT_BUILD_TOOLS = {
+    "propose.create_course",
+    "propose.add_module",
+    "propose.add_lesson",
+    "propose.add_block",
+    "propose.update_block",
+    "propose.move",
+    "propose.remove",
+    "quiz.generate",
+    "ask_user",
+}
+
+
 def test_build_agent_tools_matches_each_allowlist_exactly():
     expected = {
         "builder_chat": {
@@ -262,14 +275,17 @@ def test_build_agent_tools_matches_each_allowlist_exactly():
             "practice.next",
             "progress.mark",
         },
-        "recommend": {"outline.read", "lesson.read", "plan.today"},
+        # Chats also build the tools build mode adds; the mode gate, not the builder, keeps them
+        # out of chat mode (see test_course_creation.py).
+        "recommend": {"outline.read", "lesson.read", "plan.today"} | CHAT_BUILD_TOOLS,
         "home_chat": {
             "outline.read",
             "lesson.read",
             "memory.remember",
             "progress.read",
             "plan.today",
-        },
+        }
+        | CHAT_BUILD_TOOLS,
     }
     for task_type, names in expected.items():
         tools = build_agent_tools(task_type, context={}, recorder=recorder())

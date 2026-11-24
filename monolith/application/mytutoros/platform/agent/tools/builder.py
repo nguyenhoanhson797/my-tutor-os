@@ -16,8 +16,9 @@ from uuid import UUID, uuid4
 from mytutoros.core.tool_protocol import BaseTool, ToolDefinition, ToolResult
 from mytutoros.platform.errors import PlatformError
 
-from ..loop import PLATFORM_TOOL_ALLOWLIST
+from ..loop import reachable_tools
 from ..proposals import ProposalRecorder, ProposalRejected
+from .creation_tools import CreateCourseTool
 
 QUIZ_TYPES = (
     "quiz.single_choice",
@@ -792,6 +793,7 @@ _TOOL_CLASSES = {
     "outline.read": OutlineReadTool,
     "lesson.read": LessonReadTool,
     "lesson.search": LessonSearchTool,
+    "propose.create_course": CreateCourseTool,
     "propose.add_module": AddModuleTool,
     "propose.add_lesson": AddLessonTool,
     "propose.add_block": AddBlockTool,
@@ -834,13 +836,14 @@ def build_agent_tools(
     memory_recorder: Any = None,
     course_search: Any = None,
     learner_access: Any = None,
+    creation_recorder: Any = None,
 ) -> list[BaseTool]:
     """Build only the tools on the task type's allowlist.
 
     The scoped registry filters again at dispatch, so an overlay can never expose a
     tool this function did not build or the allowlist did not name.
     """
-    allowed = PLATFORM_TOOL_ALLOWLIST.get(task_type, frozenset())
+    allowed = reachable_tools(task_type)
     learner = _learner_tool_classes()
     tools: list[BaseTool] = []
     for name in sorted(allowed):
@@ -851,6 +854,8 @@ def build_agent_tools(
             tools.append(factory(context, complete=complete, usage=usage))
         elif name == "ask_user":
             tools.append(factory(context, emit=emit))
+        elif name == "propose.create_course":
+            tools.append(factory(creation_recorder))
         elif name.startswith("propose."):
             tools.append(factory(recorder))
         elif name == "memory.remember":
