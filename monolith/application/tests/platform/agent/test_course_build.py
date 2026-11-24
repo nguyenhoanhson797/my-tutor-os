@@ -5,6 +5,7 @@ tests use, so every call the orchestrator and its sub-agents make is recorded an
 """
 
 import asyncio
+from contextlib import contextmanager
 import json
 from types import SimpleNamespace
 from uuid import uuid4
@@ -356,20 +357,29 @@ def lesson_context(limits=None):
 EVENTS: list = []
 
 
-def author_once(script, *, base=None, work_item=None):
-    """Run one lesson's deepagents author with a scripted client. Returns (draft, events, client)."""
+def author_once(script, *, base=None, work_item=None, limits=None, **overrides):
+    """Run one lesson's deepagents author with a scripted client. Returns (draft, events, client).
+
+    ``overrides`` replace fields of the lesson context (the host's actor, authorization, recorder,
+    trace, and so on), so a test can watch exactly what the tools did.
+    """
+    from dataclasses import replace
+
     EVENTS.clear()
     content = base or course(lessons=("Variables",))
     item = work_item or cb.plan_lessons(content)[0]
     client = ScriptedClient(script)
     ctx = lesson_context()
-    ctx = cb.AuthorContext(
-        client=client,
-        model="scripted",
-        completion_kwargs={"max_tokens": 1000},
-        limits=ctx.limits,
-        pulse=lambda: None,
-        emit=ctx.emit,
+    ctx = replace(
+        cb.AuthorContext(
+            client=client,
+            model="scripted",
+            completion_kwargs={"max_tokens": 1000},
+            limits=limits or ctx.limits,
+            pulse=lambda: None,
+            emit=ctx.emit,
+        ),
+        **overrides,
     )
     try:
         draft = asyncio.run(cb.author_lesson(item, content, ctx))
@@ -378,17 +388,26 @@ def author_once(script, *, base=None, work_item=None):
     return draft, list(EVENTS), client
 
 
+def _tool_messages(client):
+    return [
+        str(message.get("content") or "")
+        for request in client.requests
+        for message in request["messages"]
+        if message.get("role") == "tool"
+    ]
+
+
 def test_lesson_author_writes_quizzes_and_is_accepted_by_the_critic():
     script = [
         act(delegate("lesson-writer")),
-        act(call("stage_blocks", {"blocks": [RICH]})),
+        act(call("build_stage_blocks", {"blocks": [RICH]})),
         reply("written"),
         act(delegate("quiz-author")),
-        act(call("stage_blocks", {"blocks": [TRUE_FALSE]})),
+        act(call("build_stage_blocks", {"blocks": [TRUE_FALSE]})),
         reply("quiz written"),
         act(delegate("lesson-critic")),
-        act(call("read_lesson", {})),
-        act(call("submit_review", {"verdict": "accept", "notes": ""})),
+        act(call("build_read_lesson", {})),
+        act(call("build_submit_review", {"verdict": "accept", "notes": ""})),
         reply("accepted"),
         reply("DONE"),
     ]
@@ -405,22 +424,23 @@ def test_critic_revision_clears_the_lesson_and_rebuilds_it_once():
     script = [
         # First pass: the writer writes, the critic says revise.
         act(delegate("lesson-writer")),
-        act(call("stage_blocks", {"blocks": [RICH]})),
+        act(call("build_stage_blocks", {"blocks": [RICH]})),
         reply("written"),
         act(delegate("lesson-critic")),
-        act(call("submit_review", {"verdict": "revise", "notes": "The example is wrong."})),
+        act(call("build_submit_review", {"verdict": "revise", "notes": "The example is wrong."})),
         reply("reviewed"),
         reply("DONE"),
         # Revision: the writer rebuilds, the critic accepts.
         act(delegate("lesson-writer")),
         act(
             call(
-                "stage_blocks", {"blocks": [{**RICH, "data": {"markdown": "A corrected example."}}]}
+                "build_stage_blocks",
+                {"blocks": [{**RICH, "data": {"markdown": "A corrected example."}}]},
             )
         ),
         reply("rebuilt"),
         act(delegate("lesson-critic")),
-        act(call("submit_review", {"verdict": "accept", "notes": ""})),
+        act(call("build_submit_review", {"verdict": "accept", "notes": ""})),
         reply("accepted"),
         reply("DONE"),
     ]
@@ -440,17 +460,17 @@ def test_critic_revision_clears_the_lesson_and_rebuilds_it_once():
 def test_a_second_revise_fails_the_lesson_and_commits_nothing():
     script = [
         act(delegate("lesson-writer")),
-        act(call("stage_blocks", {"blocks": [RICH]})),
+        act(call("build_stage_blocks", {"blocks": [RICH]})),
         reply("written"),
         act(delegate("lesson-critic")),
-        act(call("submit_review", {"verdict": "revise", "notes": "wrong"})),
+        act(call("build_submit_review", {"verdict": "revise", "notes": "wrong"})),
         reply("reviewed"),
         reply("DONE"),
         act(delegate("lesson-writer")),
-        act(call("stage_blocks", {"blocks": [RICH]})),
+        act(call("build_stage_blocks", {"blocks": [RICH]})),
         reply("rebuilt"),
         act(delegate("lesson-critic")),
-        act(call("submit_review", {"verdict": "revise", "notes": "still wrong"})),
+        act(call("build_submit_review", {"verdict": "revise", "notes": "still wrong"})),
         reply("reviewed"),
         reply("DONE"),
     ]
@@ -464,7 +484,7 @@ def test_a_lesson_with_no_blocks_fails_as_no_content():
         act(delegate("lesson-writer")),
         reply("nothing to add"),
         act(delegate("lesson-critic")),
-        act(call("submit_review", {"verdict": "accept", "notes": ""})),
+        act(call("build_submit_review", {"verdict": "accept", "notes": ""})),
         reply("accepted"),
         reply("DONE"),
     ]
@@ -474,14 +494,18 @@ def test_a_lesson_with_no_blocks_fails_as_no_content():
 
 
 def test_the_writer_cannot_reach_the_database_or_the_filesystem():
+    from mytutoros.platform.agent.deepagents_runner import FILESYSTEM_TOOLS
+    from mytutoros.platform.agent.loop import PLATFORM_TOOL_ALLOWLIST
+    from mytutoros.platform.agent.tools.course_build_tools import BUILD_TOOL_NAMES, lesson_tools
+
     content = course(lessons=("Variables",))
     stage = cb.LessonStage(cb.plan_lessons(content)[0].lesson_id, content)
-    tools = cb._lesson_tools(stage)
-    assert set(tools) == {"stage_blocks", "read_lesson", "submit_review"}
-    from mytutoros.platform.agent.deepagents_runner import FILESYSTEM_TOOLS
-
-    assert not set(tools) & FILESYSTEM_TOOLS
-    assert not set(tools) & {"write_file", "execute", "task"}
+    names = {tool.name for tool in lesson_tools(stage)}
+    assert names == BUILD_TOOL_NAMES
+    assert not names & FILESYSTEM_TOOLS
+    assert not names & {"write_file", "execute", "task"}
+    # The allowlist the host enforces is exactly these three tools, and nothing from the chat.
+    assert PLATFORM_TOOL_ALLOWLIST["course_build"] == BUILD_TOOL_NAMES
 
 
 BLOCK = (
@@ -564,3 +588,147 @@ def test_a_revoked_lease_ends_the_build_instead_of_failing_one_lesson():
 
     with pytest.raises(AuthorizationRevoked):
         run_orchestrate(plan, author, lambda item, draft: "done")
+
+
+# -- the lesson's tools run through the platform host -------------------------------------------
+
+
+def _limits(**changes):
+    from mytutoros.platform.agent.run_limits import Limits
+
+    base = run_limits.defaults_for(cb.TASK_TYPE)
+    return Limits(
+        {**base.values, **changes}, sources=base.sources, kind=base.kind, source=base.source
+    )
+
+
+def test_a_tool_the_writer_was_not_given_makes_no_change_and_the_lesson_still_finishes():
+    # The writer is offered only the stage and read tools. A chat tool it names gets no host call,
+    # no op and no error that reaches the course: the lesson carries on with what was staged.
+    script = [
+        act(delegate("lesson-writer")),
+        act(call("propose_add_block", {"lesson_id": "x", "block": RICH})),
+        act(call("build_stage_blocks", {"blocks": [RICH]})),
+        reply("written"),
+        act(delegate("lesson-critic")),
+        act(call("build_submit_review", {"verdict": "accept", "notes": ""})),
+        reply("accepted"),
+        reply("DONE"),
+    ]
+    draft, _, _ = author_once(script)
+    assert isinstance(draft, cb.LessonDraft)
+    assert [op["block"]["type"] for op in draft.ops] == ["rich_text"]
+
+
+def test_the_lesson_tool_calls_are_narrated_on_the_build_stream():
+    recorded: list[tuple[str, dict]] = []
+    script = [
+        act(delegate("lesson-writer")),
+        act(call("build_stage_blocks", {"blocks": [RICH]})),
+        reply("written"),
+        act(delegate("lesson-critic")),
+        act(call("build_submit_review", {"verdict": "accept", "notes": ""})),
+        reply("accepted"),
+        reply("DONE"),
+    ]
+    draft, _, _ = author_once(
+        script, record=lambda event_type, payload: recorded.append((event_type, payload))
+    )
+    assert isinstance(draft, cb.LessonDraft)
+    calls = [payload["name"] for event_type, payload in recorded if event_type == "tool_call"]
+    assert {"build.stage_blocks", "build.submit_review"} <= set(calls)
+    assert any(event_type == "tool_result" for event_type, _ in recorded)
+
+
+class _FakeRun:
+    """The traced run's surface the host uses: a span per tool call, and a count per name."""
+
+    def __init__(self):
+        self.spans: list[tuple[str, str]] = []
+        self.tools: list[tuple[str, bool]] = []
+
+    @contextmanager
+    def span(self, *, kind, name, input=None, metadata=None):
+        self.spans.append((kind, name))
+        yield SimpleNamespace(update=lambda **_kwargs: None)
+
+    def record_tool(self, name, *, refused):
+        self.tools.append((name, refused))
+
+    def event(self, **_kwargs):
+        return None
+
+
+def test_each_lesson_tool_call_opens_a_tool_span_under_the_build_trace():
+    trace = _FakeRun()
+    script = [
+        act(delegate("lesson-writer")),
+        act(call("build_stage_blocks", {"blocks": [RICH]})),
+        reply("written"),
+        act(delegate("lesson-critic")),
+        act(call("build_submit_review", {"verdict": "accept", "notes": ""})),
+        reply("accepted"),
+        reply("DONE"),
+    ]
+    draft, _, _ = author_once(script, trace=trace)
+    assert isinstance(draft, cb.LessonDraft)
+    assert ("tool_call", "build.stage_blocks") in trace.spans
+    assert ("build.submit_review", False) in trace.tools
+
+
+def test_the_lesson_budget_counts_host_tool_calls_and_fails_the_lesson_when_spent():
+    script = [
+        act(delegate("lesson-writer")),
+        act(call("build_stage_blocks", {"blocks": [RICH]})),
+        # The budget allows one call: this second one is refused by the host's spend.
+        act(call("build_read_lesson", {})),
+        reply("done"),
+        reply("DONE"),
+    ]
+    failure, _, _ = author_once(script, limits=_limits(build_lesson_max_tool_calls=1))
+    assert isinstance(failure, cb.LessonFailed)
+    assert failure.reason == "budget_exhausted"
+
+
+def test_a_withdrawn_creator_ends_the_build_instead_of_failing_one_lesson():
+    from mytutoros.platform.jobs.dispatcher import AuthorizationRevoked
+
+    state = {"revoked": False}
+
+    def authorize():
+        state["revoked"] = True
+        raise PlatformError("forbidden")
+
+    script = [
+        act(delegate("lesson-writer")),
+        act(call("build_stage_blocks", {"blocks": [RICH]})),
+        reply("written"),
+        reply("DONE"),
+    ]
+    with pytest.raises(AuthorizationRevoked):
+        author_once(script, authorize=authorize, revoked=lambda: state["revoked"])
+
+
+def test_a_stored_accepted_card_carries_its_build_id_to_the_chat():
+    from mytutoros.platform.agent.conversations import _turn_extras
+
+    build_id = str(uuid4())
+    proposal = {
+        "id": str(uuid4()),
+        "kind": "create_course",
+        "course_id": None,
+        "base_revision": 0,
+        "ops": [{"op": "create_course"}],
+        "summary": "Create course Python",
+        "status": "accepted",
+        "created_at": "2026-11-24T00:00:00+00:00",
+        "target": {"kind": "course", "id": str(uuid4()), "title": "Python", "action": "created"},
+        "build_task_id": build_id,
+    }
+    extras = _turn_extras({"proposal": proposal})
+    assert extras["proposal"]["build"] == {"task_id": build_id}
+    assert extras["proposal"]["target"]["title"] == "Python"
+
+    without = dict(proposal)
+    del without["build_task_id"]
+    assert "build" not in _turn_extras({"proposal": without})["proposal"]

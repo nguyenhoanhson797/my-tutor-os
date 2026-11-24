@@ -150,6 +150,9 @@ def _turn_extras(output):
         payload = event_payload(proposal)
         if proposal.get("target"):
             payload["target"] = proposal["target"]
+        if proposal.get("build_task_id"):
+            # The build an accept started: the card opens its panel without asking the server.
+            payload["build"] = {"task_id": str(proposal["build_task_id"])}
         extras["proposal"] = payload
     remembered = output.get("remembered")
     if isinstance(remembered, list) and remembered:

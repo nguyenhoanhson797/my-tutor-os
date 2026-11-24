@@ -4,6 +4,7 @@ Runs on the throwaway Postgres lane (port 55432) through the planner fixtures. N
 model: the build's commits are exercised directly, and the job is only queued.
 """
 
+from contextlib import contextmanager
 from types import SimpleNamespace
 from uuid import UUID, uuid4
 
@@ -14,11 +15,13 @@ from mytutoros.platform.agent import course_build as cb
 from mytutoros.platform.agent import creation
 from mytutoros.platform.agent.adapters import AgentContextAdapter
 from mytutoros.platform.agent.call_guard import JobScope
+from mytutoros.platform.agent.events import AgentEvent
 from mytutoros.platform.agent.models import AgentTask
 from mytutoros.platform.courses import service as courses
 from mytutoros.platform.courses.models import CourseDraft
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.jobs.models import Job
+from tests.platform.agent.test_course_build import ScriptedClient, act, call, delegate, reply
 from tests.platform.agent.test_tasks import prepare
 
 RICH = {"type": "rich_text", "data": {"markdown": "A variable names a value, such as `x = 3`."}}
@@ -199,3 +202,167 @@ def test_the_build_respects_the_course_it_names_and_no_other(planner_db, pg_fact
     other_revision, other_blocks = _lesson_blocks(session, UUID(untouched["id"]))
     assert other_revision == 1
     assert all(blocks == [] for blocks in other_blocks.values())
+
+
+def test_accept_keeps_the_build_id_on_the_proposal_and_a_retried_accept_returns_it(planner_db):
+    from copy import deepcopy
+
+    from mytutoros.platform.agent.creation import accept_create_course
+
+    session, actor, _, _, _ = prepare(planner_db)
+    payload = creation.build_course_payload(
+        {
+            "title": "Python from Zero",
+            "summary": "A first course.",
+            "audience": "Adults new to the subject",
+            "level": "beginner",
+            "outline": [{"title": "Basics", "lessons": ["Variables"]}],
+        }
+    )
+    proposal = {
+        "id": str(uuid4()),
+        "kind": "create_course",
+        "course_id": None,
+        "base_revision": 0,
+        "ops": [{"op": "create_course", "course": payload}],
+        "course": payload,
+        "summary": "Create course Python from Zero",
+        "status": "pending",
+        "created_at": "2026-11-24T00:00:00+00:00",
+    }
+    snapshot = {}
+
+    def sync(extra):
+        snapshot.update(extra)
+        return snapshot
+
+    task = SimpleNamespace(id=uuid4())
+    first = accept_create_course(session, actor, task, deepcopy(proposal), sync)
+    build_id = first["build"]["task_id"]
+    assert snapshot["build_task_id"] == build_id
+    assert snapshot["status"] == "accepted"
+
+    # A retried accept answers with the same build, not a new one.
+    stored = {**proposal, **snapshot}
+    again = accept_create_course(session, actor, task, stored, sync)
+    assert again["build"] == {"task_id": build_id}
+
+
+class _TraceRun:
+    """The traced run's surface the build uses: generations, tool spans, and the final summary."""
+
+    def __init__(self, kwargs):
+        self.kwargs = kwargs
+        self.spans: list[tuple[str, str]] = []
+        self.tools: list[tuple[str, bool]] = []
+        self.generations = 0
+        self.finished = None
+
+    @contextmanager
+    def generation(self, *, name, model=None, input=None, metadata=None):
+        self.generations += 1
+        yield SimpleNamespace(update=lambda **_kwargs: None)
+
+    @contextmanager
+    def span(self, *, kind, name, input=None, metadata=None):
+        self.spans.append((kind, name))
+        yield SimpleNamespace(update=lambda **_kwargs: None)
+
+    def record_tool(self, name, *, refused):
+        self.tools.append((name, refused))
+
+    def event(self, **_kwargs):
+        return None
+
+    def finish(self, **kwargs):
+        self.finished = kwargs
+
+
+class _TraceTracer:
+    def __init__(self):
+        self.runs: list[_TraceRun] = []
+        self.flushed = 0
+
+    @contextmanager
+    def run(self, **kwargs):
+        run = _TraceRun(kwargs)
+        self.runs.append(run)
+        yield run
+
+    def flush(self):
+        self.flushed += 1
+
+
+class _ScriptGateway:
+    """What the build's handler reads from its gateway: a scripted model client and no secrets."""
+
+    secrets = ()
+    model = "scripted"
+
+    def __init__(self, client):
+        self.tool_client = client
+
+
+def test_a_build_runs_its_lessons_through_the_host_and_is_traced_end_to_end(
+    planner_db, pg_factory, monkeypatch
+):
+    session, actor, _, _, _ = prepare(planner_db)
+    course = _course(session, actor, lessons=("Variables",))
+    course_id = UUID(course["id"])
+    view = cb.start_build(session, actor, course_id, f"build-{uuid4()}")
+    task = session.get(AgentTask, UUID(view["id"]))
+    session.commit()
+
+    script = [
+        act(delegate("lesson-writer")),
+        act(call("build_stage_blocks", {"blocks": [RICH]})),
+        reply("written"),
+        act(delegate("quiz-author")),
+        act(call("build_stage_blocks", {"blocks": [TRUE_FALSE]})),
+        reply("quiz written"),
+        act(delegate("lesson-critic")),
+        act(call("build_submit_review", {"verdict": "accept", "notes": ""})),
+        reply("accepted"),
+        reply("DONE"),
+    ]
+    tracer = _TraceTracer()
+    monkeypatch.setattr(cb, "build_tracer", lambda tenant_id: tracer)
+
+    handler = cb.CourseBuildHandler(
+        _ScriptGateway(ScriptedClient(script)),
+        pg_factory,
+        session.info["platform_registry"],
+        None,
+        None,
+        session.info["deletion_ledger"],
+    )
+    # The heartbeat needs a claimed job lease; this test runs the build body without one.
+    monkeypatch.setattr(handler, "_pulse", lambda loaded, lease, scope: None)
+    lease = _lease(task)
+    loaded = handler.load(session, lease)
+    outcome = handler.run(loaded, lease)
+
+    assert outcome.output["lessons_done"] == 1
+    assert outcome.cancelled is False
+    session.expire_all()
+    _, blocks = _lesson_blocks(session, course_id)
+    assert blocks[loaded.plan[0].lesson_id] == ["rich_text", "quiz.true_false"]
+
+    # One trace for the whole build; each tool call a span under it; the summary on the root.
+    assert len(tracer.runs) == 1
+    trace = tracer.runs[0]
+    assert trace.kwargs["task_type"] == cb.TASK_TYPE
+    assert trace.generations > 0
+    assert ("tool_call", "build.stage_blocks") in trace.spans
+    assert ("build.submit_review", False) in trace.tools
+    assert trace.finished["status"] == "ok"
+    assert trace.finished["metadata"]["lessons_done"] == 1
+    assert tracer.flushed == 1
+
+    # The tools' calls are narrated on the build's own stream, next to the status codes.
+    names = [
+        event.payload.get("name")
+        for event in session.query(AgentEvent).filter(AgentEvent.task_id == task.id)
+        if event.type == "tool_call"
+    ]
+    assert "build.stage_blocks" in names

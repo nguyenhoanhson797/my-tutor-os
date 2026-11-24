@@ -38,6 +38,9 @@ from .turn_credentials import ResolvedTurn, resolve_turn
 # Task types and their tool allowlists. Names follow the spec (design spec line 101
 # lists the task types; line 108 lists the builder tools).
 PLATFORM_TOOL_ALLOWLIST: dict[str, frozenset[str]] = {
+    # One course build's lesson agents (course_build.py). The tools stage blocks into an in-memory
+    # lesson buffer; the host re-checks the course on every call and the orchestrator commits.
+    "course_build": frozenset({"build.stage_blocks", "build.read_lesson", "build.submit_review"}),
     "builder_chat": frozenset(
         {
             "outline.read",

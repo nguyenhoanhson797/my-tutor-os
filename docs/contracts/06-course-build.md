@@ -69,8 +69,18 @@ existing `error` event with `code`.
 - Each lesson is written in one transaction through the draft's validated operations
   (`apply_draft_ops`), and only while the lesson is still empty. A crash leaves the lesson empty,
   and a resumed build plans it again.
-- Writers have no database or filesystem access. Their only tool stages blocks, which are checked
-  by the course operations module as they arrive.
+- Writers have no database or filesystem access. Their only tool, `build.stage_blocks`, is served
+  by the platform host like a chat's tools: the `course_build` allowlist (`build.stage_blocks`,
+  `build.read_lesson`, `build.submit_review`, nothing else), the creator's access re-checked on
+  every call, the lesson's own budget, narration, and a trace span. Blocks are checked by the
+  course operations module as they arrive.
+- Narration: each tool call and its result are stored on the build's event stream as `tool_call`
+  and `tool_result` events (the platform's own types). The build panel reads only the
+  `course_build.*` status codes and ignores these; they are the audit trail of what the agents did.
+- Tracing: one trace per build, under the `course_build` task type. Each lesson's model calls are
+  generations and each tool call is a `tool_call` span under it, the same shape as a chat run.
+- The accepted create-course proposal keeps `build_task_id`, and a stored conversation carries it
+  as `proposal.build.task_id`, so a reloaded chat card can open the build without asking again.
 - Only the creator of the course can start or run a build. The build writes only to that course's
   draft, and every write re-checks `course.edit`.
 - Platform-key builds pass the daily and global caps when they start. A BYOK build has no
