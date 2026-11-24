@@ -1,5 +1,7 @@
 # Desktop shell
 
+> **Legacy:** this desktop build bundles the legacy child repos (`mytutoros-api`, `mytutoros-agent`, `mytutoros-web`) and does not include the monolith agent work. The product is `monolith/application`.
+
 A one-window installer for a local MyTutorOS instance. It creates a device data home,
 protects its secrets with a passphrase, starts the API, Agent, worker and web from that
 folder, and shows the app. The native device runtime needs no Docker, PostgreSQL, Redis or
