@@ -1067,17 +1067,30 @@ class AgentTaskHandler(PhasedJobHandler):
             max_quiz_blocks=int(limits.max_quiz_blocks),
         )
         budget = limits.as_budget()
-        from .deepagents_runner import run_deepagents_agent, uses_deepagents
+        from .deepagents_runner import (
+            deepagents_fallback_reason,
+            engine_name,
+            run_deepagents_agent,
+        )
         from .langgraph_runner import run_langgraph_agent, uses_langgraph
 
         # LangGraph's model calls go through the same completion, so it runs only when this run
         # has one built from its own resolved credential.
         langgraph = complete is not None and uses_langgraph(loaded.task_type, self.gateway)
-        # deepagents (PLATFORM_AGENT_ENGINE=deepagents) resolves its own model client from this
-        # run's credential, like the tool loop, so it needs no ``complete``. LangGraph wins if
-        # both somehow apply; the engine flag is a single value, so they cannot.
-        deepagents = not langgraph and uses_deepagents(loaded.task_type)
+        # deepagents is the default engine. `loop`/`tool_loop` and `langgraph` are explicit opt-in
+        # fallbacks; an engine that cannot serve this task falls back to the label loop rather than
+        # failing the run, and the reason is recorded on the run.
+        requested = engine_name()
+        fallback = None if langgraph else deepagents_fallback_reason(loaded.task_type)
+        deepagents = not langgraph and requested == "deepagents" and fallback is None
         engine = "deepagents" if deepagents else "langgraph" if langgraph else "tool_loop"
+        if fallback is not None:
+            logger.warning(
+                "deepagents cannot serve %s (%s); using the label loop",
+                loaded.task_type,
+                fallback,
+            )
+            emit("status", {"code": "engine_fallback", "reason": fallback})
         mode = mode_for_task_type(loaded.task_type)
         # One trace per run, whichever engine runs it. The caller owns the context so the model
         # calls and tool calls the engine opens nest under the run's ``agent`` observation.
@@ -1095,6 +1108,7 @@ class AgentTaskHandler(PhasedJobHandler):
                 metadata={
                     "course_id": str(loaded.inputs.get("course_id") or "") or None,
                     "engine": engine,
+                    "engine_fallback": fallback,
                     "mode": mode,
                     "run_limits": dict(limits.values),
                     "limits_kind": limits.kind,
@@ -1232,17 +1246,17 @@ class AgentTaskHandler(PhasedJobHandler):
             "total_tokens": 0,
             "total_cost_usd": 0,
         }
-        return (
-            output,
-            usage_out,
-            {
-                "adapter_version": (
-                    "deepagents-v1" if deepagents else "langgraph-v1" if langgraph else "tool-loop-v1"
-                ),
-                "task_type": loaded.task_type,
-                "tool_calls": tool_calls,
-            },
-        )
+        provenance = {
+            "adapter_version": (
+                "deepagents-v1" if deepagents else "langgraph-v1" if langgraph else "tool-loop-v1"
+            ),
+            "task_type": loaded.task_type,
+            "tool_calls": tool_calls,
+        }
+        if fallback is not None:
+            # The requested engine could not serve this task; the label loop answered instead.
+            provenance["engine_fallback"] = fallback
+        return output, usage_out, provenance
 
     def run(self, loaded, lease):
         if loaded.task_type in TOOL_TASK_TYPES:

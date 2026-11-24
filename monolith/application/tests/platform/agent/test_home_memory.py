@@ -82,6 +82,7 @@ def _run_home_turn(
 
     monkeypatch.setattr("mytutoros.platform.agent.loop.run_platform_agent", scripted_loop)
     monkeypatch.setattr("mytutoros.platform.agent.gateway.platform_priced", lambda usage: None)
+    monkeypatch.setenv("PLATFORM_AGENT_ENGINE", "loop")
     loaded = SimpleNamespace(
         task_id=uuid4(),
         task_type=task_type,

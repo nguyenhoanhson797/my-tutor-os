@@ -13,6 +13,8 @@ from mytutoros.platform.agent import deepagents_runner, modes, run_limits
 from mytutoros.platform.agent.deepagents_runner import (
     FILESYSTEM_TOOLS,
     build_subagents,
+    deepagents_fallback_reason,
+    engine_name,
     run_deepagents_agent,
     uses_deepagents,
 )
@@ -134,18 +136,44 @@ def all_tools():
 # -- engine selection ---------------------------------------------------------------------
 
 
-def test_flag_unset_keeps_the_default_engine(monkeypatch):
+def test_the_default_engine_is_deepagents_for_every_task_type(monkeypatch):
     monkeypatch.delenv("PLATFORM_AGENT_ENGINE", raising=False)
     monkeypatch.delenv("PLATFORM_AGENT_DEEPAGENTS_TASKS", raising=False)
+    assert engine_name() == "deepagents"
+    # All seven task types the platform agent has run on it when the package is installed.
+    for task_type in PLATFORM_TOOL_ALLOWLIST:
+        assert uses_deepagents(task_type) is True
+    assert uses_deepagents("not_a_task") is False
+
+
+def test_the_loop_and_langgraph_stay_explicit_opt_in_fallbacks(monkeypatch):
+    monkeypatch.delenv("PLATFORM_AGENT_DEEPAGENTS_TASKS", raising=False)
+    for name in ("loop", "tool_loop", "langgraph"):
+        monkeypatch.setenv("PLATFORM_AGENT_ENGINE", name)
+        assert engine_name() in {"loop", "langgraph"}
+        assert uses_deepagents("home_chat") is False
+        assert deepagents_fallback_reason("home_chat") is None
+
+
+def test_a_missing_package_or_unconfigured_task_falls_back_with_a_reason(monkeypatch):
+    monkeypatch.delenv("PLATFORM_AGENT_ENGINE", raising=False)
+    monkeypatch.delenv("PLATFORM_AGENT_DEEPAGENTS_TASKS", raising=False)
+    monkeypatch.setattr(deepagents_runner, "deepagents_installed", lambda: False)
     assert uses_deepagents("home_chat") is False
-    monkeypatch.setenv("PLATFORM_AGENT_ENGINE", "tool_loop")
+    assert deepagents_fallback_reason("home_chat") == "not_installed"
+
+    monkeypatch.setattr(deepagents_runner, "deepagents_installed", lambda: True)
+    monkeypatch.setenv("PLATFORM_AGENT_DEEPAGENTS_TASKS", "home_chat")
+    assert uses_deepagents("home_chat") is True
+    assert deepagents_fallback_reason("builder_chat") == "task_not_configured"
+
+    monkeypatch.setenv("PLATFORM_AGENT_ENGINE", "not_an_engine")
     assert uses_deepagents("home_chat") is False
-    monkeypatch.setenv("PLATFORM_AGENT_ENGINE", "langgraph")
-    assert uses_deepagents("home_chat") is False
+    assert deepagents_fallback_reason("home_chat") == "unknown_engine"
 
 
 def test_deepagents_covers_every_task_type_by_default_and_honours_a_list(monkeypatch):
-    monkeypatch.setenv("PLATFORM_AGENT_ENGINE", "deepagents")
+    monkeypatch.delenv("PLATFORM_AGENT_ENGINE", raising=False)
     monkeypatch.delenv("PLATFORM_AGENT_DEEPAGENTS_TASKS", raising=False)
     for task_type in PLATFORM_TOOL_ALLOWLIST:
         assert uses_deepagents(task_type) is True
