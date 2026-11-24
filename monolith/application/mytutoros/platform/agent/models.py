@@ -12,6 +12,7 @@ from sqlalchemy import (
     PrimaryKeyConstraint,
     String,
     UniqueConstraint,
+    delete,
     event,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -213,8 +214,9 @@ class AgentSettingsAudit(Base):
     ``changed_fields`` holds field names from a fixed vocabulary only. The key and its ``last4``
     are never written here, so an audit export cannot leak key material even partially. The
     listeners below make the row append-only: an update or delete raises rather than editing
-    history. There is deliberately no cascade from tenant or user deletion, so removing a
-    workspace does not erase the evidence of what was done in it.
+    history. There is deliberately no cascade from tenant deletion, so removing a workspace does
+    not erase the evidence of what was done in it. The one exception is account deletion, which
+    erases a member's own user-scope rows through ``erase_member_audit_rows`` and nothing else.
     """
 
     __tablename__ = "platform_agent_settings_audit"
@@ -248,3 +250,18 @@ def _reject_audit_write(mapper, connection, target):  # noqa: ARG001
 
 event.listen(AgentSettingsAudit, "before_update", _reject_audit_write)
 event.listen(AgentSettingsAudit, "before_delete", _reject_audit_write)
+
+
+def erase_member_audit_rows(session, user_id) -> int:
+    """Erase one member's own user-scope audit rows. Account deletion is the only caller.
+
+    The listeners above refuse ORM UPDATE and DELETE, so no other code path can edit this history.
+    This is the one sanctioned exception: a Core DELETE, which the ORM listeners never see, limited
+    to rows the member acted on in their own scope. Workspace, tenant and global rows stay with the
+    workspace, and the member's rows in those scopes keep the tombstoned actor's attribution.
+    """
+    table = AgentSettingsAudit.__table__
+    result = session.execute(
+        delete(table).where(table.c.actor_id == user_id, table.c.scope == "user")
+    )
+    return result.rowcount

@@ -36,6 +36,10 @@ RECONCILED = frozenset(
         # workspace. The sealed key and its last4 live in the model settings row.
         "platform_agent_model_settings",
         "platform_agent_policy_settings",
+        # DELETED for member rows only: the member's own user-scope audit rows are erased with the
+        # account (erase_member_audit_rows). Workspace, tenant and global rows stay with the
+        # workspace, and the audit table holds no key material or last4.
+        "platform_agent_settings_audit",
         "platform_assets",
         "platform_catalog_listings",
         "platform_catalog_reviews",
@@ -79,11 +83,6 @@ EXEMPT = {
     "platform_catalog_curation_audit": (
         "Durable operator curation history. actor_id keeps attribution through the user "
         "tombstone; rows are immutable and contain no subject content."
-    ),
-    "platform_agent_settings_audit": (
-        "Immutable settings audit: the model rejects UPDATE and DELETE on purpose. actor_id keeps "
-        "attribution through the user tombstone. Rows hold field names, provider and model only, "
-        "never a key or its last4."
     ),
 }
 # Tables that reference users and await an owner decision before deletion can remove them.

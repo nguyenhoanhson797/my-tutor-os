@@ -265,14 +265,19 @@ class LifecycleCoordinator:
                 session.execute(delete(table).where(*criteria))
         # A member's own agent settings: their sealed provider key and its last4, their provider
         # and model choice, and their saved limits. Workspace rows (scope 'workspace', 'tenant',
-        # 'global') belong to the workspace and stay when one member leaves. The audit table is
-        # not here: it is immutable by design and keeps the tombstoned actor's attribution.
+        # 'global') belong to the workspace and stay when one member leaves.
         for name in ("platform_agent_model_settings", "platform_agent_policy_settings"):
             table = inventory.get(name)
             if table is not None:
                 session.execute(
                     delete(table).where(table.c.scope == "user", table.c.user_id == subject_id)
                 )
+        # The member's own user-scope audit rows go with the account. Workspace, tenant and global
+        # audit rows stay with the workspace; erase_member_audit_rows is the only sanctioned delete.
+        if "platform_agent_settings_audit" in inventory:
+            from mytutoros.platform.agent.models import erase_member_audit_rows
+
+            erase_member_audit_rows(session, subject_id)
         if owned is not None:
             for name in ENROLLMENT_CHILDREN:
                 table = inventory.get(name)
