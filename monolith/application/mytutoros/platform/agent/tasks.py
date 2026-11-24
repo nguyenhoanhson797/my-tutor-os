@@ -265,6 +265,10 @@ def _spend(rows, policy):
     known once a turn settles, and reserving the per-task cost ceiling for every queued task
     would refuse a start that has spent nothing. The overshoot bound is therefore the number of
     concurrently in-flight turns times ``policy.max_cost_usd``.
+
+    A BYOK row (``billing = "byok"``) was paid by the member's or workspace's own key, so it is
+    exempt from the USD ceilings (contract 04); its tokens still count, because the token caps
+    apply to every key source.
     """
     cost = 0.0
     tokens = 0
@@ -272,7 +276,8 @@ def _spend(rows, policy):
         if usage is None and state in IN_FLIGHT_STATES:
             tokens += policy.max_total_tokens
         else:
-            cost += float((usage or {}).get("total_cost_usd") or 0)
+            if str((usage or {}).get("billing") or "").lower() != "byok":
+                cost += float((usage or {}).get("total_cost_usd") or 0)
             tokens += int((usage or {}).get("total_tokens") or 0)
     return cost, tokens
 
@@ -384,6 +389,19 @@ def view(session, actor, row):
     return result
 
 
+def _pays_with_own_key(session, actor, gateway):
+    """Whether this actor's run will be charged to their own or their workspace's key.
+
+    Read without decrypting. A test gateway that does not resolve per-run credentials always
+    runs on the platform key.
+    """
+    if not getattr(gateway, "supports_resolved_turn", False):
+        return False
+    from .turn_credentials import BYOK_SOURCES, key_source
+
+    return key_source(session, actor) in BYOK_SOURCES
+
+
 def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
     inputs = TaskInputs.model_validate(inputs).model_dump(mode="json")
     if task_type == "learner_chat":
@@ -409,9 +427,12 @@ def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
         gateway.require_available()
     # A USD cap that cannot see a price would be a false guarantee, so refuse before the lock and
     # before any row. Uncapped deployments may still run on the documented fallback estimate.
-    from mytutoros.platform.agent.gateway import require_price_when_capped
+    # A BYOK run is exempt from the USD ceilings, so it has no use for the platform price: a
+    # BYOK-only workspace with no PLATFORM_LLM_PRICE_* must still be able to start.
+    if not _pays_with_own_key(session, actor, gateway):
+        from mytutoros.platform.agent.gateway import require_price_when_capped
 
-    require_price_when_capped()
+        require_price_when_capped()
     if not idempotency_key or len(idempotency_key) > 128:
         raise PlatformError("validation_error", "Idempotency-Key is required")
     session.execute(
