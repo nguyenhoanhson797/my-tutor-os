@@ -1,3 +1,6 @@
+import importlib.util
+import os
+
 import pytest
 
 from mytutoros.platform.operations.ledger import DeletionLedger
@@ -40,3 +43,24 @@ def agent_settings_tables(request):
     ):
         model.__table__.create(session.connection(), checkfirst=True)
 
+
+def pytest_collection_modifyitems(config, items):
+    """Skip a test that needs an optional engine package this environment does not have.
+
+    ``langgraph`` and ``deepagents`` are pinned in ``requirements/platform.txt`` (and the lock), so
+    the image and the CI lane always install them. A developer venv that predates them would
+    otherwise fail with ``ModuleNotFoundError`` for a reason that is not a bug. Under CI the skip
+    is off, so a lane that lost the package fails loudly instead of quietly running nothing.
+    """
+    if os.environ.get("CI"):
+        return
+    for item in items:
+        for mark in item.iter_markers("requires_package"):
+            name = mark.args[0]
+            if importlib.util.find_spec(name) is None:
+                item.add_marker(
+                    pytest.mark.skip(
+                        reason=f"optional package {name!r} is not installed "
+                        "(pinned in requirements/platform.txt; CI installs it and does not skip)"
+                    )
+                )

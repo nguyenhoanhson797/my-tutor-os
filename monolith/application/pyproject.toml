@@ -283,6 +283,7 @@ markers = [
     "integration: requires explicitly configured external services",
     "redis_integration: requires MYTUTOROS_TEST_REDIS_URL",
     "real_llm_resolver: exercises LLM config resolution itself, so it keeps the real resolver",
+    "requires_package(name): skipped locally when the optional engine package is not installed; fails under CI",
 ]
 asyncio_default_fixture_loop_scope = "function"
 addopts = [
