@@ -733,6 +733,10 @@ async def run_platform_agent(
         # failure is a provider problem, not a task crash.
         return AgentOutcome(status="error", code="provider_unavailable")
 
+    if emit is not None and hasattr(client, "set_notice_sink"):
+        # A model that rejects tools still answers; the run says so once instead of staying silent.
+        client.set_notice_sink(lambda code, text: emit("status", {"code": code, "text": text}))
+
     # One generation per model call, under the same run the tool spans go to. With no traced run
     # (tests, tracing off) the client comes back untouched and nothing is recorded.
     traced_client = traced_chat_client(client, tracer_run, model)

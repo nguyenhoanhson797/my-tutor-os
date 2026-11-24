@@ -131,8 +131,8 @@ def test_a_400_that_is_not_about_sampling_is_not_remembered(monkeypatch):
     outcome = _run(monkeypatch, client, None)
 
     assert outcome.status == "error"
-    # Without sampling, then without the claude model's cache markers, then the real error.
-    assert len(client.attempts) == 3
+    # Without sampling, then without the cache markers, then without tools, then the real error.
+    assert len(client.attempts) == 4
     assert outcome.events[-1]["status"] == "400"
     assert not sampling.remembered_rejection(sampling.endpoint_key(BASE_URL, MODEL))
 
