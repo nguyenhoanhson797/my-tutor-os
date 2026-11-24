@@ -7,6 +7,7 @@ package installed and never touch the network.
 """
 
 from contextlib import nullcontext
+import inspect
 from types import SimpleNamespace
 
 import pytest
@@ -133,11 +134,20 @@ class FakeClient:
         self.flushes += 1
 
 
+def _sdk_propagate_attributes(
+    *, user_id=None, session_id=None, metadata=None, version=None, tags=None, trace_name=None,
+    as_baggage=False,
+):  # fmt: skip
+    """langfuse 3.15's ``propagate_attributes`` signature: the strictest one we may run against."""
+
+
 class FakeAttributes:
     def __init__(self):
         self.kwargs = None
 
     def __call__(self, **kwargs):
+        # A fake that rejects unknown kwargs like the real SDK, so a bad kwarg cannot slip past.
+        inspect.signature(_sdk_propagate_attributes).bind(**kwargs)
         self.kwargs = kwargs
         return nullcontext()
 
@@ -196,7 +206,8 @@ def test_a_run_opens_an_agent_observation_with_hashed_identity():
     assert attributes.kwargs["session_id"] == "conversation-9"
     assert attributes.kwargs["tags"] == [tenant_tag(TENANT), "mode:teach"]
     assert attributes.kwargs["trace_name"] == "agent.learner_chat"
-    assert attributes.kwargs["environment"] == "development"
+    assert "environment" not in attributes.kwargs
+    assert tracer.failures == 0
 
 
 def test_a_generation_carries_the_model_and_cached_tokens():
@@ -460,6 +471,35 @@ def test_one_client_is_reused_across_tracers():
     assert len(built) == 2
     tracing_module._CLIENT = None
     tracing_module._CLIENT_KEY = None
+
+
+def test_the_environment_is_set_on_the_client_not_on_propagate_attributes(monkeypatch):
+    import sys
+    import types
+
+    import mytutoros.platform.agent.tracing as tracing_module
+
+    built = []
+
+    class _Client(FakeClient):
+        def __init__(self, **kwargs):
+            super().__init__()
+            built.append(kwargs)
+
+    fake_sdk = types.ModuleType("langfuse")
+    fake_sdk.Langfuse = _Client
+    fake_sdk.propagate_attributes = FakeAttributes()
+    monkeypatch.setitem(sys.modules, "langfuse", fake_sdk)
+    monkeypatch.setattr(tracing_module, "_CLIENT", None)
+    monkeypatch.setattr(tracing_module, "_CLIENT_KEY", None)
+
+    tracer = build_tracer(_config(environment="staging"))
+    with tracer.run(run_id="r1", task_type="home_chat", tenant_id=TENANT, user_id=MEMBER):
+        pass
+
+    assert built[0]["environment"] == "staging"
+    assert tracer.failures == 0
+    assert fake_sdk.propagate_attributes.kwargs["trace_name"] == "agent.home_chat"
 
 
 def test_model_and_tool_output_is_hashed_unless_content_tracing_is_on():

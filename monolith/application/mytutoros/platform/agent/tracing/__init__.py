@@ -302,6 +302,9 @@ class LangfuseTracer:
             lambda: self._client.create_trace_id(seed=f"agent-run:{run_id}"),
             default="",
         )
+        # No ``environment`` here: langfuse 3.x ``propagate_attributes`` rejects it (TypeError, and
+        # the trace then loses user, session, tags and name). The environment is set once on the
+        # client constructor in ``__init__``, which every 3.x/5.x release accepts.
         attributes = self._call(
             "attributes",
             lambda: self._attributes(
@@ -310,7 +313,6 @@ class LangfuseTracer:
                 tags=[tenant_tag(tenant_id), *tags],
                 metadata=redact_mapping(metadata or {}, trace_content=self.config.trace_content),
                 trace_name=f"agent.{task_type}",
-                environment=self.config.environment,
             ),
             default=None,
         )
