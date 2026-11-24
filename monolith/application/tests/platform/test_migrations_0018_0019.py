@@ -42,8 +42,11 @@ def _drop_column_if_present(connection, table, name):
 
 def test_0018_and_0019_chain_from_0017_with_one_head():
     config = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
-    heads = ScriptDirectory.from_config(config).get_heads()
-    assert heads == ["0023_memory_notes"]
+    scripts = ScriptDirectory.from_config(config)
+    # The head comes from the script directory, so adding a migration never breaks this test.
+    # get_current_head raises if the chain forks, which is the one-head assertion.
+    head = scripts.get_current_head()
+    assert scripts.get_heads() == [head]
     assert (
         ScriptDirectory.from_config(config).get_revision("0019_learning_paths").down_revision
         == "0018_catalog_curation"

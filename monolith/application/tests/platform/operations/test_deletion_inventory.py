@@ -9,7 +9,12 @@ from sqlalchemy import event, select
 
 import mytutoros.platform as platform_package
 from mytutoros.platform.agent.events import AgentEvent
-from mytutoros.platform.agent.models import AgentTask
+from mytutoros.platform.agent.models import (
+    AgentModelSettings,
+    AgentPolicySettings,
+    AgentSettingsAudit,
+    AgentTask,
+)
 from mytutoros.platform.context import ActorContext
 from mytutoros.platform.courses.models import CourseDraft
 from mytutoros.platform.database import Base
@@ -209,6 +214,95 @@ def test_deleting_subject_removes_invites_they_sent_or_received(pg_factory, tmp_
     with pg_factory() as session:
         remaining = [invite.invited_email for invite in session.scalars(select(CourseInvite))]
         assert remaining == ["unrelated@test.invalid"]
+
+
+def test_deleting_member_removes_their_agent_key_and_settings_and_keeps_the_rest(
+    pg_factory, tmp_path
+):
+    service = _coordinator(tmp_path)
+    actor = _signed_up(pg_factory, "settings-subject@test.invalid")
+    with pg_factory() as session, session.begin():
+        for model in (AgentModelSettings, AgentPolicySettings, AgentSettingsAudit):
+            model.__table__.create(session.connection(), checkfirst=True)
+        other, other_tenant = signup(
+            session, "settings-other@test.invalid", "synthetic-password-123", "Other"
+        )
+        other_id, other_tenant_id = other.id, other_tenant.id
+        session.add_all(
+            [
+                # The subject's own key (sealed ciphertext and last4), provider choice and limits.
+                AgentModelSettings(
+                    tenant_id=actor.tenant_id,
+                    user_id=actor.user_id,
+                    scope="user",
+                    provider="openai",
+                    model="synthetic-model",
+                    key_ciphertext="SUBJECT-CIPHERTEXT",
+                    key_last4="0001",
+                ),
+                AgentPolicySettings(
+                    tenant_id=actor.tenant_id,
+                    user_id=actor.user_id,
+                    scope="user",
+                    limits={"max_output_tokens": 1000},
+                ),
+                AgentSettingsAudit(
+                    tenant_id=actor.tenant_id,
+                    actor_id=actor.user_id,
+                    action="key_saved",
+                    scope="user",
+                    provider="openai",
+                    changed_fields=["provider"],
+                ),
+                # Another member's own key and limits must survive the subject's deletion.
+                AgentModelSettings(
+                    tenant_id=other_tenant_id,
+                    user_id=other_id,
+                    scope="user",
+                    provider="openai",
+                    key_ciphertext="OTHER-CIPHERTEXT",
+                    key_last4="0002",
+                ),
+                AgentPolicySettings(
+                    tenant_id=other_tenant_id,
+                    user_id=other_id,
+                    scope="user",
+                    limits={"daily_tasks": 5},
+                ),
+                # Workspace rows belong to the workspace, not to the member who saved them.
+                AgentModelSettings(
+                    tenant_id=actor.tenant_id,
+                    user_id=None,
+                    scope="workspace",
+                    provider="openai",
+                    key_ciphertext="WORKSPACE-CIPHERTEXT",
+                    key_last4="0003",
+                ),
+                AgentPolicySettings(
+                    tenant_id=actor.tenant_id,
+                    user_id=None,
+                    scope="tenant",
+                    daily_tokens=100000,
+                ),
+            ]
+        )
+    with pg_factory() as session, session.begin():
+        service.delete(session, actor)
+    with pg_factory() as session:
+        keys = {
+            (row.scope, row.key_ciphertext)
+            for row in session.scalars(select(AgentModelSettings)).all()
+        }
+        # The subject's ciphertext and last4 are gone; the other member's and the workspace's remain.
+        assert keys == {("user", "OTHER-CIPHERTEXT"), ("workspace", "WORKSPACE-CIPHERTEXT")}
+        policies = {
+            (row.scope, row.user_id) for row in session.scalars(select(AgentPolicySettings))
+        }
+        assert policies == {("user", other_id), ("tenant", None)}
+        # The audit log is immutable and keeps the tombstoned actor's attribution.
+        assert [row.actor_id for row in session.scalars(select(AgentSettingsAudit))] == [
+            actor.user_id
+        ]
 
 
 def test_deleting_subject_replaces_email_with_placeholder(pg_factory, tmp_path):

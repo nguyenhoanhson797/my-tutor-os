@@ -24,10 +24,15 @@ def _tables(connection, schema):
     return set(inspect(connection).get_table_names(schema=schema))
 
 
-def test_0023_follows_0022_and_is_the_head():
+def test_0023_follows_0022_and_stays_in_the_chain_to_head():
     scripts = ScriptDirectory.from_config(_config())
     assert scripts.get_revision("0023_memory_notes").down_revision == "0022_memory_l3"
-    assert scripts.get_heads() == ["0023_memory_notes"]
+    head = scripts.get_current_head()
+    assert scripts.get_heads() == [head]
+    # Later migrations may add to the chain, but 0023 must stay reachable from the head.
+    assert "0023_memory_notes" in [
+        script.revision for script in scripts.walk_revisions("base", head)
+    ]
 
 
 @pytest.mark.integration

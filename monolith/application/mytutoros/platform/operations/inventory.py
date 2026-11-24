@@ -32,6 +32,10 @@ TASK_CHILDREN = ("platform_agent_events", "platform_draft_proposals")
 # Tables reconcile_subject handles by name, beyond DIRECT and the child tuples above.
 RECONCILED = frozenset(
     {
+        # Only the member's own rows (scope='user'); workspace and global rows stay with the
+        # workspace. The sealed key and its last4 live in the model settings row.
+        "platform_agent_model_settings",
+        "platform_agent_policy_settings",
         "platform_assets",
         "platform_catalog_listings",
         "platform_catalog_reviews",
@@ -75,6 +79,11 @@ EXEMPT = {
     "platform_catalog_curation_audit": (
         "Durable operator curation history. actor_id keeps attribution through the user "
         "tombstone; rows are immutable and contain no subject content."
+    ),
+    "platform_agent_settings_audit": (
+        "Immutable settings audit: the model rejects UPDATE and DELETE on purpose. actor_id keeps "
+        "attribution through the user tombstone. Rows hold field names, provider and model only, "
+        "never a key or its last4."
     ),
 }
 # Tables that reference users and await an owner decision before deletion can remove them.
