@@ -332,7 +332,7 @@ def mark_step(session, actor, enrollment_id, lesson_id, block_ids, resume_block_
         raise PlatformError("validation_error", "Choose between one and twenty steps")
     if resume_block_id is not None and not str(resume_block_id):
         raise PlatformError("validation_error", "Invalid resume step")
-    key = f"agent.mark:{lesson_id}:{'|'.join(sorted(set(values)))}"
+    key = f"agent.mark:{enrollment_id}:{lesson_id}:{'|'.join(sorted(set(values)))}"
     update = {"completed_block_ids": values}
     if resume_block_id is not None:
         update["resume_block_id"] = str(resume_block_id)

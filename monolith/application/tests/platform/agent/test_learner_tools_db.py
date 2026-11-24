@@ -114,6 +114,7 @@ def _course(session, actor):
     release = courses.publish_course(session, actor, UUID(draft["id"]), 1)
     enrollment = UUID(learning.enroll(session, actor, release.id, f"enroll-{uuid4()}")["id"])
     return {
+        "course_id": UUID(draft["id"]),
         "release_id": release.id,
         "enrollment_id": enrollment,
         "view_lesson_id": view_lesson,
@@ -321,6 +322,51 @@ def test_progress_mark_writes_through_the_service_and_is_idempotent(planner_db):
         == 1
     )
     assert session.scalar(select(func.count()).select_from(LearningActivity)) == 1
+
+
+def test_progress_mark_records_the_same_step_for_a_second_enrollment(planner_db):
+    """A new release of the same course is a second enrollment with the same lesson ids.
+
+    The idempotency key names the enrollment, so marking the step in the new enrollment records
+    it there instead of replaying the first enrollment's stored result.
+    """
+    session, actor, *_ = planner_db
+    course = _course(session, actor)
+    courses.update_course(
+        session, actor, course["course_id"], {"title": "The Carbon Cycle, second edition"}, 1
+    )
+    release_two = courses.publish_course(session, actor, course["course_id"], 2)
+    second = UUID(learning.enroll(session, actor, release_two.id, f"enroll-{uuid4()}")["id"])
+    assert second != course["enrollment_id"]
+
+    def mark(enrollment_id):
+        tool = ProgressMarkTool(
+            {
+                "lesson": {"id": str(course["view_lesson_id"])},
+                "progress": {"id": str(enrollment_id)},
+            },
+            _access(session, actor),
+        )
+        return _run(tool, block_ids=[str(course["rich_block_id"])])
+
+    first = mark(course["enrollment_id"])
+    replayed = mark(second)
+
+    assert first.success and replayed.success
+    assert json.loads(first.content)["enrollment_id"] == str(course["enrollment_id"])
+    assert json.loads(replayed.content)["enrollment_id"] == str(second)
+    for enrollment_id in (course["enrollment_id"], second):
+        assert (
+            session.scalar(
+                select(func.count())
+                .select_from(LessonProgress)
+                .where(
+                    LessonProgress.enrollment_id == enrollment_id,
+                    LessonProgress.lesson_id == course["view_lesson_id"],
+                )
+            )
+            == 1
+        )
 
 
 def test_progress_mark_refuses_a_block_that_is_not_in_the_lesson(planner_db):
