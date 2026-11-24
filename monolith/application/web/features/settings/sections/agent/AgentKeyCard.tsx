@@ -6,7 +6,9 @@ import { useTranslation } from "react-i18next";
 
 import { Button, ConfirmDialog, Field, InlineAlert } from "@/shared/ui";
 import { inputClass, subPanelClass } from "@/features/settings/components/shared";
+import { baseUrlMessage } from "./baseUrlMessage";
 import {
+  agentBaseUrlReason,
   agentErrorMessage,
   agentFieldErrors,
   providerKeyHint,
@@ -49,6 +51,7 @@ export function AgentKeyCard({
   api,
   provider,
   model,
+  baseUrl = null,
   keyStatus,
   configured,
   keySource,
@@ -60,6 +63,12 @@ export function AgentKeyCard({
   api: AgentSettingsApi;
   provider: string;
   model: string | null;
+  /**
+   * The endpoint the user typed in the provider form and has not saved yet, so
+   * key and endpoint land together. `null` sends nothing: the key route
+   * revalidates every value it gets and ignores a blank one.
+   */
+  baseUrl?: string | null;
   /** Metadata only: the contract never returns the key. */
   keyStatus: AgentKeyStatus;
   configured: boolean;
@@ -102,6 +111,7 @@ export function AgentKeyCard({
         scope: "user",
         provider,
         model,
+        ...(baseUrl ? { base_url: baseUrl } : {}),
         api_key: trimmed,
       });
       onKeyChange(status);
@@ -113,7 +123,8 @@ export function AgentKeyCard({
     } catch (failure) {
       // `agentErrorMessage` strips the typed key before it can be rendered, and
       // the field is cleared so a refused value never survives to the next paint.
-      setError(agentErrorMessage(failure, trimmed));
+      const urlReason = agentBaseUrlReason(failure);
+      setError(urlReason ? baseUrlMessage(t, urlReason) : agentErrorMessage(failure, trimmed));
       setFieldErrors(
         Object.fromEntries(
           Object.entries(agentFieldErrors(failure)).map(([field, message]) => [

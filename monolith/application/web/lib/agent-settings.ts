@@ -84,7 +84,11 @@ export interface SaveKeyInput {
   scope: AgentKeyScope;
   provider: string;
   model: string | null;
-  /** Sent only when the user typed one; the resolved URL is never echoed back. */
+  /**
+   * Sent only when the user changed the Base URL field. The key route
+   * revalidates every non-empty value (it has no "unchanged" shortcut), and a
+   * blank value is ignored rather than cleared.
+   */
   base_url?: string | null;
   api_key: string;
 }
@@ -128,15 +132,20 @@ export interface AgentUsage {
 /**
  * `PUT /agent/settings` body.
  *
- * Every field is optional on this side: the screen sends only what it changed,
- * and never the resolved `base_url` it merely displays. The route validates
- * `base_url` against the SSRF rules, so echoing a value that came from the
- * environment would fail on a field the user cannot see.
+ * Every field is optional on this side: the screen sends only what it changed.
+ * The route validates a changed `base_url` against the SSRF rules (https only,
+ * public addresses only), so a value that merely came from the environment is
+ * never echoed back.
  */
 export interface SaveSettingsInput {
   provider?: string;
   model?: string;
-  /** Only when the user typed one; there is no base-URL control on this screen. */
+  /**
+   * Only when the user changed the Base URL field: a string sets the override,
+   * `null` clears it, and omitting it leaves the stored value alone. The server
+   * ignores a value equal to what it already resolves, but the screen does not
+   * rely on that.
+   */
   base_url?: string | null;
   /**
    * Tenant layer only: the route refuses any other layer
@@ -273,6 +282,21 @@ export function agentErrorMessage(error: unknown, secret?: string): string {
   return "Something went wrong.";
 }
 
+/**
+ * Why the server refused `base_url`, or `null` when the error is about
+ * something else. The reason is the guard's own code (`private_address`,
+ * `https_only`, ...); a refusal without one reads as "invalid". The screen turns
+ * it into a sentence; the URL itself is never part of the answer.
+ */
+export function agentBaseUrlReason(error: unknown): string | null {
+  const api = platformError(error);
+  if (!api || agentErrorKind(error) !== "invalid") return null;
+  const fields = api.details?.fields;
+  if (!fields || typeof fields !== "object" || !("base_url" in fields)) return null;
+  const reason = api.details?.reason;
+  return typeof reason === "string" && reason ? reason : "invalid";
+}
+
 /** Field-level messages from `details.fields`, without echoing values. */
 export function agentFieldErrors(error: unknown): Record<string, string> {
   const api = platformError(error);
@@ -304,6 +328,21 @@ export function redactSecret(text: string, secret?: string): string {
   return result;
 }
 
+/** The one catalog provider with no default endpoint: it cannot work without a Base URL. */
+export const OPENAI_COMPATIBLE_PROVIDER = "openai-compatible";
+
+/** The server catalog's default endpoints, shown as the placeholder for the optional override. */
+const PROVIDER_DEFAULT_BASE_URLS: Record<string, string> = {
+  openai: "https://api.openai.com/v1",
+  anthropic: "https://api.anthropic.com/v1",
+  google: "https://generativelanguage.googleapis.com/v1beta",
+};
+
+export function providerDefaultBaseUrl(id: string | null | undefined): string | null {
+  if (!id) return null;
+  return PROVIDER_DEFAULT_BASE_URLS[id] ?? null;
+}
+
 /** Provider choices with model suggestions. Free text stays allowed for new models. */
 export const AGENT_PROVIDERS: {
   id: string;
@@ -328,6 +367,12 @@ export const AGENT_PROVIDERS: {
     label: "Google Gemini",
     keyHint: "Google AI Studio key",
     models: ["gemini-2.5-flash", "gemini-2.5-pro"],
+  },
+  {
+    id: OPENAI_COMPATIBLE_PROVIDER,
+    label: "OpenAI-compatible endpoint",
+    keyHint: "The key your endpoint expects",
+    models: [],
   },
   {
     id: "openrouter",

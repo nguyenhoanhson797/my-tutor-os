@@ -7593,5 +7593,19 @@
   "Open-source notices": "Thông báo mã nguồn mở",
   "By continuing with Google, you agree to our": "Khi tiếp tục với Google, bạn đồng ý với:",
   "Verify now": "Xác minh ngay",
-  "Send feedback": "Gửi phản hồi"
+  "Send feedback": "Gửi phản hồi",
+  "Enter the endpoint URL, e.g. https://host/v1": "Nhập URL điểm cuối, ví dụ https://host/v1",
+  "The endpoint the tutor calls, including its /v1 path. It must be a public https:// address.": "Điểm cuối mà gia sư gọi, gồm cả đường dẫn /v1. Phải là địa chỉ https:// công khai.",
+  "Optional. Leave empty to use {{url}}.": "Tùy chọn. Để trống để dùng {{url}}.",
+  "Optional. Leave empty to use the provider's default endpoint.": "Tùy chọn. Để trống để dùng điểm cuối mặc định của nhà cung cấp.",
+  "https://host/v1": "https://host/v1",
+  "That address is private or local, so the server will not call it. Use a public https:// endpoint.": "Địa chỉ này là riêng tư hoặc cục bộ nên máy chủ sẽ không gọi. Hãy dùng điểm cuối https:// công khai.",
+  "The Base URL must start with https://.": "Base URL phải bắt đầu bằng https://.",
+  "That host is not allowed. Use your provider's public https:// endpoint.": "Không cho phép máy chủ này. Hãy dùng điểm cuối https:// công khai của nhà cung cấp.",
+  "Remove the username and password from the Base URL.": "Hãy xóa tên người dùng và mật khẩu khỏi Base URL.",
+  "Remove anything after the path: no ? and no #.": "Hãy xóa mọi thứ sau đường dẫn: không dùng ? và #.",
+  "The server could not find that host. Check the spelling.": "Máy chủ không tìm thấy máy chủ đó. Kiểm tra lại chính tả.",
+  "The port number in the Base URL is not valid.": "Số cổng trong Base URL không hợp lệ.",
+  "That Base URL is too long. Keep it under 500 characters.": "Base URL này quá dài. Hãy giữ dưới 500 ký tự.",
+  "This Base URL is not allowed. Use a public https:// endpoint.": "Không cho phép Base URL này. Hãy dùng địa chỉ https:// công khai."
 }

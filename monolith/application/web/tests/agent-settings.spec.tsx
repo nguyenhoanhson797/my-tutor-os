@@ -66,6 +66,7 @@ function fakeApi(overrides: Partial<AgentSettingsApi> = {}) {
         ...state.settings,
         provider: input.provider,
         model: input.model,
+        base_url: "base_url" in input ? (input.base_url ?? null) : state.settings.base_url,
         limits: {
           ...state.settings.limits,
           ...(input.limits?.tenant ? { tenant: input.limits.tenant } : {}),
@@ -305,6 +306,134 @@ describe("agent settings page", () => {
     expect(await screen.findByText("Enter a model name before saving.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save provider and model" })).toBeDisabled();
     expect(api.saveSettings).not.toHaveBeenCalled();
+  });
+
+  describe("Base URL", () => {
+    const compatProviders = [
+      { id: "openai", label: "OpenAI", models: ["gpt-4.1-mini"] },
+      { id: "openai-compatible", label: "OpenAI-compatible endpoint", models: [] },
+    ];
+
+    it("blocks saving an OpenAI-compatible provider until an endpoint is entered", async () => {
+      const { api } = fakeApi({
+        load: vi.fn(async () => settings({ providers: compatProviders })),
+      });
+      renderPage(api);
+
+      fireEvent.change(await screen.findByLabelText("Provider"), {
+        target: { value: "openai-compatible" },
+      });
+      fireEvent.change(screen.getByLabelText("Model"), { target: { value: "llama-3.3" } });
+
+      expect(screen.getByText("Enter the endpoint URL, e.g. https://host/v1")).toBeInTheDocument();
+      const save = screen.getByRole("button", { name: "Save provider and model" });
+      expect(save).toBeDisabled();
+      fireEvent.click(save);
+      expect(api.saveSettings).not.toHaveBeenCalled();
+    });
+
+    it("sends the typed endpoint with the provider and model", async () => {
+      const { api } = fakeApi({
+        load: vi.fn(async () => settings({ providers: compatProviders })),
+      });
+      renderPage(api);
+
+      fireEvent.change(await screen.findByLabelText("Provider"), {
+        target: { value: "openai-compatible" },
+      });
+      fireEvent.change(screen.getByLabelText("Model"), { target: { value: "llama-3.3" } });
+      fireEvent.change(screen.getByLabelText("Base URL"), {
+        target: { value: "  https://llm.example.com/v1  " },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Save provider and model" }));
+
+      await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(1));
+      expect(api.saveSettings).toHaveBeenCalledWith({
+        provider: "openai-compatible",
+        model: "llama-3.3",
+        base_url: "https://llm.example.com/v1",
+      });
+    });
+
+    it("shows the catalog default as the placeholder and clears the override with null", async () => {
+      const { api } = fakeApi({
+        load: vi.fn(async () => settings({ base_url: "https://proxy.example.com/v1" })),
+      });
+      renderPage(api);
+
+      const field = await screen.findByLabelText("Base URL");
+      expect(field).toHaveAttribute("placeholder", "https://api.openai.com/v1");
+      expect(field).toHaveValue("https://proxy.example.com/v1");
+      fireEvent.change(field, { target: { value: "" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save provider and model" }));
+
+      await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(1));
+      expect(api.saveSettings).toHaveBeenCalledWith({
+        provider: "openai",
+        model: "gpt-4.1-mini",
+        base_url: null,
+      });
+    });
+
+    it("says in plain words why the server refused the endpoint, next to the field", async () => {
+      const { api } = fakeApi({
+        load: vi.fn(async () => settings({ providers: compatProviders })),
+        saveSettings: vi.fn(async () => {
+          throw new PlatformApiError(422, {
+            code: "validation_error",
+            message: "This base URL is not allowed",
+            details: { fields: { base_url: "invalid" }, reason: "private_address" },
+            request_id: "r2",
+          });
+        }),
+      });
+      renderPage(api);
+
+      fireEvent.change(await screen.findByLabelText("Provider"), {
+        target: { value: "openai-compatible" },
+      });
+      fireEvent.change(screen.getByLabelText("Model"), { target: { value: "llama-3.3" } });
+      fireEvent.change(screen.getByLabelText("Base URL"), {
+        target: { value: "https://10.0.0.5/v1" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Save provider and model" }));
+
+      expect(
+        await screen.findByText(/private or local, so the server will not call it/),
+      ).toBeInTheDocument();
+      // The generic validation banner is not shown on top of the field message.
+      expect(screen.queryByText("This base URL is not allowed")).toBeNull();
+    });
+
+    it("sends an unsaved endpoint with the key, and nothing when it is unchanged", async () => {
+      const first = fakeApi();
+      const view = renderPage(first.api);
+      fireEvent.change(await screen.findByLabelText("Base URL"), {
+        target: { value: "https://proxy.example.com/v1" },
+      });
+      fireEvent.change(screen.getByLabelText(/Paste your OpenAI key/), {
+        target: { value: "sk-test-1234567890abcdef" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Save key" }));
+      await waitFor(() => expect(first.api.saveKey).toHaveBeenCalledTimes(1));
+      expect(first.api.saveKey).toHaveBeenCalledWith(
+        expect.objectContaining({ base_url: "https://proxy.example.com/v1" }),
+      );
+      view.unmount();
+
+      const second = fakeApi({
+        load: vi.fn(async () => settings({ base_url: "http://localhost:8001/v1" })),
+      });
+      renderPage(second.api);
+      fireEvent.change(await screen.findByLabelText(/Paste your OpenAI key/), {
+        target: { value: "sk-test-1234567890abcdef" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Save key" }));
+      await waitFor(() => expect(second.api.saveKey).toHaveBeenCalledTimes(1));
+      const body = (second.api.saveKey as unknown as { mock: { calls: unknown[][] } }).mock
+        .calls[0][0] as Record<string, unknown>;
+      expect(body).not.toHaveProperty("base_url");
+    });
   });
 
   it("names a workspace whose caps were never set", async () => {

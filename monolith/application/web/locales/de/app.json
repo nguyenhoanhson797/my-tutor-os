@@ -7593,5 +7593,19 @@
   "Open-source notices": "Open-Source-Hinweise",
   "By continuing with Google, you agree to our": "Durch die Weiterfahrt mit Google akzeptieren Sie:",
   "Verify now": "Jetzt bestätigen",
-  "Send feedback": "Feedback senden"
+  "Send feedback": "Feedback senden",
+  "Enter the endpoint URL, e.g. https://host/v1": "Gib die Endpunkt-URL ein, z. B. https://host/v1",
+  "The endpoint the tutor calls, including its /v1 path. It must be a public https:// address.": "Der Endpunkt, den der Tutor aufruft, einschließlich des Pfads /v1. Es muss eine öffentliche https://-Adresse sein.",
+  "Optional. Leave empty to use {{url}}.": "Optional. Leer lassen, um {{url}} zu verwenden.",
+  "Optional. Leave empty to use the provider's default endpoint.": "Optional. Leer lassen, um den Standard-Endpunkt des Anbieters zu verwenden.",
+  "https://host/v1": "https://host/v1",
+  "That address is private or local, so the server will not call it. Use a public https:// endpoint.": "Diese Adresse ist privat oder lokal, der Server ruft sie nicht auf. Verwende einen öffentlichen https://-Endpunkt.",
+  "The Base URL must start with https://.": "Die Base URL muss mit https:// beginnen.",
+  "That host is not allowed. Use your provider's public https:// endpoint.": "Dieser Host ist nicht erlaubt. Verwende den öffentlichen https://-Endpunkt deines Anbieters.",
+  "Remove the username and password from the Base URL.": "Entferne Benutzername und Passwort aus der Base URL.",
+  "Remove anything after the path: no ? and no #.": "Entferne alles nach dem Pfad: kein ? und kein #.",
+  "The server could not find that host. Check the spelling.": "Der Server konnte diesen Host nicht finden. Prüfe die Schreibweise.",
+  "The port number in the Base URL is not valid.": "Die Portnummer in der Base URL ist ungültig.",
+  "That Base URL is too long. Keep it under 500 characters.": "Diese Base URL ist zu lang. Verwende höchstens 500 Zeichen.",
+  "This Base URL is not allowed. Use a public https:// endpoint.": "Diese Base URL ist nicht erlaubt. Verwende eine öffentliche https://-Adresse."
 }

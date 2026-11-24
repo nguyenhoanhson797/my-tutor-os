@@ -7593,5 +7593,19 @@
   "Open-source notices": "开源声明",
   "By continuing with Google, you agree to our": "继续使用 Google 即表示您同意：",
   "Verify now": "立即验证",
-  "Send feedback": "发送反馈"
+  "Send feedback": "发送反馈",
+  "Enter the endpoint URL, e.g. https://host/v1": "请输入端点网址，例如 https://host/v1",
+  "The endpoint the tutor calls, including its /v1 path. It must be a public https:// address.": "导师调用的端点，包含 /v1 路径。必须是公开的 https:// 地址。",
+  "Optional. Leave empty to use {{url}}.": "可选。留空则使用 {{url}}。",
+  "Optional. Leave empty to use the provider's default endpoint.": "可选。留空则使用提供商的默认端点。",
+  "https://host/v1": "https://host/v1",
+  "That address is private or local, so the server will not call it. Use a public https:// endpoint.": "该地址是私有或本地地址，服务器不会调用它。请使用公开的 https:// 端点。",
+  "The Base URL must start with https://.": "Base URL 必须以 https:// 开头。",
+  "That host is not allowed. Use your provider's public https:// endpoint.": "不允许该主机。请使用提供商的公开 https:// 端点。",
+  "Remove the username and password from the Base URL.": "请从 Base URL 中移除用户名和密码。",
+  "Remove anything after the path: no ? and no #.": "请删除路径之后的内容：不要带 ? 和 #。",
+  "The server could not find that host. Check the spelling.": "服务器找不到该主机。请检查拼写。",
+  "The port number in the Base URL is not valid.": "Base URL 中的端口号无效。",
+  "That Base URL is too long. Keep it under 500 characters.": "该 Base URL 过长。请控制在 500 个字符以内。",
+  "This Base URL is not allowed. Use a public https:// endpoint.": "不允许该 Base URL。请使用公开的 https:// 地址。"
 }
