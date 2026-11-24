@@ -739,7 +739,7 @@ class SDKGateway:
                         if resolved is not None and resolved.billing:
                             usage = {**(usage or {}), "billing": resolved.billing}
                         self.policy.check_usage(
-                            usage or {}, usd_exempt=bool(resolved and resolved.billing)
+                            usage or {}, own_key=bool(resolved and resolved.billing)
                         )
                     if event["type"] == "done":
                         if event.get("metadata", {}).get("status") != "completed":

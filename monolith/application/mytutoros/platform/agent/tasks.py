@@ -5,7 +5,7 @@ from datetime import timedelta
 import logging
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, or_, select, text
 
 from mytutoros.platform.catalog.models import CatalogListing
 from mytutoros.platform.config import PlatformSettings
@@ -267,20 +267,52 @@ def _spend(rows, policy):
     would refuse a start that has spent nothing. The overshoot bound is therefore the number of
     concurrently in-flight turns times ``policy.max_cost_usd``.
 
-    A BYOK row (``billing = "byok"``) was paid by the member's or workspace's own key, so it is
-    exempt from the USD ceilings (contract 04); its tokens still count, because the token caps
-    apply to every key source.
+    A BYOK row (``billing = "byok"``) was paid by the member's or workspace's own key, so it
+    counts toward none of the platform caps, tokens included. (A BYOK task still in flight has
+    no usage to tell it apart yet and reserves tokens until it settles.)
     """
     cost = 0.0
     tokens = 0
     for usage, state in rows:
         if usage is None and state in IN_FLIGHT_STATES:
             tokens += policy.max_total_tokens
-        else:
-            if str((usage or {}).get("billing") or "").lower() != "byok":
-                cost += float((usage or {}).get("total_cost_usd") or 0)
+        elif str((usage or {}).get("billing") or "").lower() != "byok":
+            cost += float((usage or {}).get("total_cost_usd") or 0)
             tokens += int((usage or {}).get("total_tokens") or 0)
     return cost, tokens
+
+
+#: A task that failed on the provider before it produced an answer cost the platform nothing and
+#: gave the member nothing, so it is not a used-up slot of the daily task count.
+NOT_COUNTED_FAILURES = ("provider_unavailable", "provider_rejected_request")
+
+
+def _enforce_daily_task_count(session, actor, policy):
+    """Refuse a start when the user's counted tasks in the last 24 hours reach the task cap.
+
+    Counted: every task on the platform key except the ones that failed with a provider error
+    before answering. BYOK tasks are not counted; a run on the user's own key never reaches here,
+    but a key the user used earlier in the window must not eat today's platform slots.
+    """
+    billing = AgentTask.usage["billing"].astext
+    count = session.scalar(
+        select(func.count())
+        .select_from(AgentTask)
+        .outerjoin(Job, Job.id == AgentTask.job_id)
+        .where(
+            AgentTask.tenant_id == actor.tenant_id,
+            AgentTask.user_id == actor.user_id,
+            AgentTask.created_at >= utcnow() - timedelta(seconds=DAY_SECONDS),
+            func.coalesce(billing, "") != "byok",
+            or_(
+                Job.state.is_(None),
+                Job.state != "failed",
+                func.coalesce(Job.error_code, "").not_in(NOT_COUNTED_FAILURES),
+            ),
+        )
+    )
+    if count >= policy.daily_tasks:
+        raise PlatformError("rate_limited", "Daily assistance limit reached")
 
 
 def _enforce_daily_caps(session, actor, policy):
@@ -429,8 +461,10 @@ def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
     # A USD cap that cannot see a price would be a false guarantee, so refuse before the lock and
     # before any row. Uncapped deployments may still run on the documented fallback estimate.
     # A BYOK run is exempt from the USD ceilings, so it has no use for the platform price: a
-    # BYOK-only workspace with no PLATFORM_LLM_PRICE_* must still be able to start.
-    if not _pays_with_own_key(session, actor, gateway):
+    # BYOK-only workspace with no PLATFORM_LLM_PRICE_* must still be able to start. Decided once,
+    # here, from stored settings: nothing the client sends can claim to be BYOK.
+    byok = _pays_with_own_key(session, actor, gateway)
+    if not byok:
         from mytutoros.platform.agent.gateway import require_price_when_capped
 
         require_price_when_capped()
@@ -461,26 +495,19 @@ def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
         if previous.request_digest != request_digest([JOB_KIND, ref, payload]):
             raise PlatformError("idempotency_conflict")
         return view(session, actor, owned(session, actor, previous.resource_id))
-    count = session.scalar(
-        select(func.count())
-        .select_from(AgentTask)
-        .where(
-            AgentTask.tenant_id == actor.tenant_id,
-            AgentTask.user_id == actor.user_id,
-            AgentTask.created_at >= utcnow() - timedelta(days=1),
+    # A run on the caller's own key is paid by them, so no platform quota stops it. The per-run
+    # budget, the request rate limiter and tenant isolation are not quotas and still apply.
+    if not byok:
+        _enforce_daily_task_count(session, actor, gateway.policy)
+        _enforce_daily_caps(session, actor, gateway.policy)
+        # The global ceilings are checked under their own lock, taken after the per-user lock so
+        # concurrent starts share one lock order. It is global, not per user, because the daily
+        # and monthly spend it protects is summed over every tenant.
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:scope, 0))"),
+            {"scope": "agent:global-spend"},
         )
-    )
-    if count >= gateway.policy.daily_tasks:
-        raise PlatformError("rate_limited", "Daily assistance limit reached")
-    _enforce_daily_caps(session, actor, gateway.policy)
-    # The global ceilings are checked under their own lock, taken after the per-user lock so
-    # concurrent starts share one lock order. It is global, not per user, because the daily and
-    # monthly spend it protects is summed over every tenant.
-    session.execute(
-        text("SELECT pg_advisory_xact_lock(hashtextextended(:scope, 0))"),
-        {"scope": "agent:global-spend"},
-    )
-    _enforce_global_caps(session, gateway.policy)
+        _enforce_global_caps(session, gateway.policy)
 
     conversation_id = inputs.get("conversation_id")
     if conversation_id:
@@ -933,7 +960,7 @@ class AgentTaskHandler(PhasedJobHandler):
         )
         output = validate_output(loaded.task_type, output)
         self.gateway.policy.check_usage(
-            usage, usd_exempt=bool(resolved is not None and resolved.billing)
+            usage, own_key=bool(resolved is not None and resolved.billing)
         )
         return output, usage, provenance
 
