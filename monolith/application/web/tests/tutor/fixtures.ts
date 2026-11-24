@@ -88,6 +88,8 @@ export interface BackendOptions {
   progressGate?: Promise<void>;
   /** Makes starting a tutor task fail. */
   tasksFail?: boolean;
+  /** The event log of a task, keyed by task id; defaults to a plain content event. */
+  taskEvents?: (taskId: string) => unknown[] | undefined;
 }
 
 export function createBackend(options: BackendOptions = {}) {
@@ -196,11 +198,11 @@ export function createBackend(options: BackendOptions = {}) {
       return { id: `task${state.tasks}` };
     }
     if (/^\/agent\/tasks\/task\d+\/events$/.test(base)) {
-      return {
-        events: [{ seq: 1, type: "content", payload: { text: "Tutor reply." } }],
-        next_seq: 2,
-        done: true,
-      };
+      const taskId = base.split("/")[3];
+      const events = options.taskEvents?.(taskId) ?? [
+        { seq: 1, type: "content", payload: { text: "Tutor reply." } },
+      ];
+      return { events, next_seq: events.length + 1, done: true };
     }
     return {};
   }

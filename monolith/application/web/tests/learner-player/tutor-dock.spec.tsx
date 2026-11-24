@@ -96,6 +96,42 @@ function answerTask() {
   };
 }
 
+/** The same turn, but narrated: a tool pair, streamed deltas and the final content. */
+function narratedTask() {
+  return async (path: string, options?: { method?: string; body?: unknown }) => {
+    const base = path.split("?")[0];
+    if (base === "/agent/tasks" && options?.method === "POST") return { id: "t1" } as never;
+    if (base === "/agent/tasks/t1/events") {
+      return {
+        events: [
+          {
+            seq: 1,
+            type: "tool_call",
+            payload: {
+              call_id: "c1",
+              name: "lesson.read",
+              label: "Reading the lesson",
+              kind: "read",
+              args: "lesson_id=l1",
+            },
+          },
+          {
+            seq: 2,
+            type: "tool_result",
+            payload: { call_id: "c1", ok: true, summary: "12 blocks", duration_ms: 120 },
+          },
+          { seq: 3, type: "content_delta", payload: { text: "Because x " } },
+          { seq: 4, type: "content_delta", payload: { text: "is positive." } },
+          { seq: 5, type: "content", payload: { text: "Because x is positive." } },
+        ],
+        next_seq: 5,
+        done: true,
+      } as never;
+    }
+    return baseRespond(path) as never;
+  };
+}
+
 beforeEach(() => {
   vi.mocked(platformFetch).mockImplementation(async (path: string) => baseRespond(path) as never);
 });
@@ -189,5 +225,33 @@ describe("tutor dock", () => {
     expect(
       screen.getByText("Reading and practice still work without the AI Companion."),
     ).toBeInTheDocument();
+  });
+
+  // The failure this pins: the narration was invisible, so a turn that read the
+  // lesson looked like a slow, empty reply, and streamed deltas plus the final
+  // content could show the answer twice.
+  it("shows the turn's tools and streams its answer once", async () => {
+    vi.mocked(platformFetch).mockImplementation(narratedTask() as never);
+    renderDock();
+    await screen.findByText("§1");
+
+    const input = screen.getByRole("textbox");
+    fireEvent.change(input, { target: { value: "Why?" } });
+    fireEvent.keyDown(input, { key: "Enter", code: "Enter", keyCode: 13 });
+
+    const answer = await screen.findByText("Because x is positive.");
+    expect(screen.getAllByText("Because x is positive.")).toHaveLength(1);
+    // Only the answer is announced; the rows are explicitly quiet.
+    expect(answer).toHaveAttribute("aria-live", "polite");
+
+    // The turn finished, so its one step waits behind the count.
+    const summary = screen.getByRole("button", { name: "1 step" });
+    expect(summary).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(summary);
+
+    const row = screen.getByText("Reading the lesson").closest("li");
+    expect(row).not.toHaveAttribute("aria-live");
+    expect(screen.getByText(/12 blocks · 120 ms/)).toBeInTheDocument();
+    expect(screen.getByText("Done")).toBeInTheDocument();
   });
 });

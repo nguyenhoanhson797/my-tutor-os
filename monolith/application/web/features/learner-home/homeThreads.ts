@@ -1,5 +1,7 @@
 import type { TFunction } from "i18next";
 
+import { activityFrom } from "@/shared/chat/storedActivity";
+
 import { newId } from "./ids";
 import type { ChatMessage } from "./useLearnerChat";
 import { dateKeyInZone } from "./time";
@@ -38,11 +40,17 @@ export function pickTodayConversation(
 
 /** A stored thread as chat bubbles. The assistant is the only non-user role. */
 export function toChatMessages(view: ConversationView): ChatMessage[] {
-  return view.messages.map((message, index) => ({
-    key: `${view.id}:${index}`,
-    role: message.role === "user" ? "user" : "ai",
-    content: message.content,
-  }));
+  return view.messages.map((message, index) => {
+    // A conversation view that only carries text keeps rendering its answer;
+    // a persisted activity payload, when one is present, renders its rows.
+    const timeline = activityFrom((message as { activity?: unknown }).activity);
+    return {
+      key: `${view.id}:${index}`,
+      role: message.role === "user" ? "user" : "ai",
+      content: message.content,
+      ...(timeline ? { timeline } : {}),
+    };
+  });
 }
 
 /** Starter prompts for the home composer, at most three, study prompt first. */

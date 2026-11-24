@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { LessonThreadView } from "@/features/learner-home/types";
 import { platformFetch } from "@/shared/api/platform";
+import { activityFrom } from "@/shared/chat/storedActivity";
 
 import type { StoredTurn } from "./thread";
 
@@ -23,6 +24,8 @@ function toStoredTurns(view: LessonThreadView): StoredTurn[] {
     remembered: Array.isArray(turn.remembered) ? turn.remembered : [],
     turn: turn.turn === "adapt" || turn.turn === "start" ? turn.turn : "chat",
     createdAt: turn.created_at,
+    // The view does not send this today; when it does, the same rows render.
+    activity: activityFrom((turn as { activity?: unknown }).activity),
   }));
 }
 

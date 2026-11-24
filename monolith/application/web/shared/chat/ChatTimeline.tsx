@@ -94,7 +94,11 @@ export function ChatTimeline({
             </button>
           ) : null}
           {showRows ? (
-            <ol aria-label={t("Agent activity")} className="flex min-w-0 flex-col gap-0.5">
+            <ol
+              aria-label={t("Agent activity")}
+              aria-live="off"
+              className="flex min-w-0 flex-col gap-0.5"
+            >
               {items.map(item =>
                 item.type === "tool" ? (
                   <ToolRow key={item.key} item={item} running={running} />
@@ -127,24 +131,30 @@ function ToolRow({ item, running }: { item: ToolActivity; running: boolean }) {
   const duration = formatDuration(item.durationMs);
 
   return (
-    <li className="flex min-h-control-sm min-w-0 items-start gap-2 px-1 py-0.5 text-xs">
+    <li
+      className="flex min-h-control-sm min-w-0 items-start gap-2 px-1 py-0.5 text-xs"
+      title={settled ? item.args || undefined : undefined}
+    >
       <Icon size={13} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-foreground">{item.label}</span>
-        {item.args ? (
-          <span className="truncate font-mono text-micro text-muted-foreground">{item.args}</span>
-        ) : null}
-        {settled && item.summary ? (
-          <span
-            className={cn(
-              "line-clamp-2 text-micro",
-              item.status === "failed" ? "text-destructive" : "text-muted-foreground",
-            )}
-          >
-            {item.summary}
-            {duration ? ` · ${duration}` : null}
-          </span>
-        ) : null}
+        {/* One fixed-height detail line: the args while it runs, the outcome
+            after. The row never changes height when the result lands. */}
+        <span className="flex h-4 min-w-0 items-center text-micro">
+          {settled && item.summary ? (
+            <span
+              className={cn(
+                "min-w-0 truncate",
+                item.status === "failed" ? "text-destructive" : "text-muted-foreground",
+              )}
+            >
+              {item.summary}
+              {duration ? ` · ${duration}` : null}
+            </span>
+          ) : item.args ? (
+            <span className="min-w-0 truncate font-mono text-muted-foreground">{item.args}</span>
+          ) : null}
+        </span>
       </div>
       {pending ? (
         <Loader2 size={12} aria-hidden className="mt-0.5 shrink-0 animate-spin text-muted-foreground" />
