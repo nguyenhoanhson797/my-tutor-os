@@ -6,12 +6,16 @@ from fastapi.testclient import TestClient
 import pytest
 from sqlalchemy import func, select, text
 
+from mytutoros.platform.agent import router as agent_router
 from mytutoros.platform.agent import tasks
 from mytutoros.platform.agent.events import (
+    STREAM_POLL_SECONDS,
     AgentEvent,
     append_event,
+    format_sse_event,
     list_events,
     prune_events,
+    stream_frames,
 )
 from mytutoros.platform.agent.gateway import SDKGateway
 from mytutoros.platform.agent.models import AgentTask
@@ -432,3 +436,199 @@ def test_0013_creates_agent_events_and_downgrades_cleanly(monkeypatch):
         assert table not in inspect(connection).get_table_names(schema=schema)
         connection.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
     engine.dispose()
+
+
+# --- The event stream: transport over the same log ---------------------------
+
+
+def _page(*events, next_seq=None, done=False):
+    return {
+        "events": list(events),
+        "next_seq": next_seq if next_seq is not None else (events[-1]["seq"] if events else 0),
+        "done": done,
+    }
+
+
+def _event(seq, kind="content", **payload):
+    return {
+        "seq": seq,
+        "type": kind,
+        "payload": payload or {"text": f"part-{seq}"},
+        "created_at": "2026-01-01T00:00:00+00:00",
+    }
+
+
+def test_sse_frame_carries_the_seq_as_id_and_the_event_as_data():
+    frame = format_sse_event(_event(7, "content", text="hi"))
+    assert frame == (
+        "id: 7\n"
+        "event: content\n"
+        'data: {"created_at": "2026-01-01T00:00:00+00:00", "payload": {"text": "hi"}, '
+        '"seq": 7, "type": "content"}\n\n'
+    )
+
+
+def test_stream_frames_tail_the_log_and_close_on_a_terminal_page():
+    seen = []
+    waits = []
+    pages = iter([_page(_event(1, "status", state="running")), _page(_event(2, "done"), done=True)])
+
+    def read_page(cursor):
+        seen.append(cursor)
+        return next(pages)
+
+    frames = list(stream_frames(read_page, sleep=waits.append))
+
+    assert seen == [0, 1]
+    # One wait while the first page had nothing final, none after the terminal page.
+    assert waits == [STREAM_POLL_SECONDS]
+    assert frames[0].startswith("id: 1\nevent: status\n")
+    assert frames[1].startswith("id: 2\nevent: done\n")
+    assert frames[2] == 'event: stream_done\ndata: {"next_seq": 2}\n\n'
+
+
+def test_stream_frames_resume_after_the_clients_last_event_id():
+    seen = []
+    frames = list(
+        stream_frames(
+            lambda cursor: seen.append(cursor) or _page(_event(6), done=True),
+            after_seq=5,
+        )
+    )
+    assert seen == [5]
+    assert frames[0].startswith("id: 6\n")
+
+
+def test_stream_frames_heartbeat_an_idle_stream_and_stop_at_the_deadline():
+    clock = [0.0]
+    frames = list(
+        stream_frames(
+            lambda _cursor: _page(),
+            max_seconds=20,
+            poll_seconds=1,
+            heartbeat_seconds=15,
+            sleep=lambda seconds: clock.__setitem__(0, clock[0] + seconds),
+            monotonic=lambda: clock[0],
+        )
+    )
+    assert frames == [": keep-alive\n\n"]
+
+
+def test_stream_frames_stop_at_the_deadline_without_a_done_marker():
+    clock = [0.0]
+    frames = list(
+        stream_frames(
+            lambda _cursor: _page(),
+            max_seconds=10,
+            poll_seconds=10,
+            sleep=lambda seconds: clock.__setitem__(0, clock[0] + seconds),
+            monotonic=lambda: clock[0],
+        )
+    )
+    assert not any("stream_done" in frame for frame in frames)
+
+
+def test_stream_frames_refuse_a_negative_cursor():
+    with pytest.raises(PlatformError) as refused:
+        list(stream_frames(lambda _cursor: pytest.fail("must validate first"), after_seq=-1))
+    assert refused.value.code == "validation_error"
+
+
+def _stream_app(planner_db, pg_factory, tmp_path):
+    """The events route's app, but with a finished job so the stream ends by itself."""
+    session, actor, outsider, *_ = planner_db
+    _, _, _, task_id, job_id = _task(planner_db)
+    for kind in ("status", "content", "content", "done"):
+        append_event(session, task_id, kind, {"n": kind})
+    _finish(session, job_id)
+    owner_email = session.get(User, actor.user_id).email
+    outsider_email = session.get(User, outsider.user_id).email
+    session.commit()
+    ledger = tmp_path / "deletions.jsonl"
+    ledger.write_text("")
+    app = create_app(
+        PlatformSettings(insecure_loopback_cookies=True, deletion_ledger_path=str(ledger)),
+        session_factory=pg_factory,
+        email_adapter=_NoMail(),
+        agent_gateway=_enabled_gateway(),
+    )
+    return app, task_id, owner_email, outsider_email
+
+
+def test_stream_route_serves_the_log_as_sse_and_closes_on_done(planner_db, pg_factory, tmp_path):
+    app, task_id, owner_email, _ = _stream_app(planner_db, pg_factory, tmp_path)
+    url = f"/api/v1/agent/tasks/{task_id}/stream"
+    with TestClient(app) as owner:
+        _login(owner, owner_email, LEARNER_PASSWORD)
+        with owner.stream("GET", url) as response:
+            assert response.status_code == 200
+            assert response.headers["content-type"].startswith("text/event-stream")
+            body = "".join(response.iter_text())
+    assert "id: 1\nevent: status\n" in body
+    assert "id: 4\nevent: done\n" in body
+    assert body.endswith('event: stream_done\ndata: {"next_seq": 4}\n\n')
+
+
+def test_stream_route_resumes_from_last_event_id_and_from_the_query(
+    planner_db, pg_factory, tmp_path
+):
+    app, task_id, owner_email, _ = _stream_app(planner_db, pg_factory, tmp_path)
+    url = f"/api/v1/agent/tasks/{task_id}/stream"
+    with TestClient(app) as owner:
+        _login(owner, owner_email, LEARNER_PASSWORD)
+        with owner.stream("GET", url, params={"after_seq": 2}) as response:
+            body = "".join(response.iter_text())
+        with owner.stream("GET", url, headers={"Last-Event-ID": "3"}) as resumed:
+            replayed = "".join(resumed.iter_text())
+    assert "id: 3\n" in body and "id: 2\n" not in body
+    assert "id: 4\nevent: done\n" in replayed and "id: 3\n" not in replayed
+    assert replayed.endswith('event: stream_done\ndata: {"next_seq": 4}\n\n')
+
+
+def test_stream_route_hides_another_users_task_and_unknown_tasks_alike(
+    planner_db, pg_factory, tmp_path
+):
+    app, task_id, owner_email, outsider_email = _stream_app(planner_db, pg_factory, tmp_path)
+    url = f"/api/v1/agent/tasks/{task_id}/stream"
+    with TestClient(app) as other, TestClient(app) as anonymous:
+        _login(other, outsider_email, LEARNER_PASSWORD)
+        denied = other.get(url)
+        unknown = other.get(f"/api/v1/agent/tasks/{uuid4()}/stream")
+        signed_out = anonymous.get(url)
+    assert denied.status_code == 404
+    assert denied.json()["code"] == "not_found"
+    assert _without_request_id(denied) == _without_request_id(unknown)
+    assert signed_out.status_code == 401
+
+
+def test_stream_route_refuses_a_negative_cursor(planner_db, pg_factory, tmp_path):
+    app, task_id, owner_email, _ = _stream_app(planner_db, pg_factory, tmp_path)
+    with TestClient(app) as owner:
+        _login(owner, owner_email, LEARNER_PASSWORD)
+        response = owner.get(f"/api/v1/agent/tasks/{task_id}/stream", params={"after_seq": -1})
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_error"
+
+
+def test_stream_route_refuses_above_the_per_user_bound(
+    planner_db, pg_factory, tmp_path, monkeypatch
+):
+    app, task_id, owner_email, _ = _stream_app(planner_db, pg_factory, tmp_path)
+    monkeypatch.setattr(agent_router, "_open_stream_slot", lambda _user_id: False)
+    with TestClient(app) as owner:
+        _login(owner, owner_email, LEARNER_PASSWORD)
+        response = owner.get(f"/api/v1/agent/tasks/{task_id}/stream")
+    assert response.status_code == 429
+    assert response.json()["code"] == "rate_limited"
+
+
+def test_stream_slots_bound_one_user_and_are_released():
+    user_id = uuid4()
+    for _ in range(agent_router.STREAMS_PER_USER):
+        assert agent_router._open_stream_slot(user_id) is True
+    assert agent_router._open_stream_slot(user_id) is False
+    agent_router._close_stream_slot(user_id)
+    assert agent_router._open_stream_slot(user_id) is True
+    for _ in range(agent_router.STREAMS_PER_USER):
+        agent_router._close_stream_slot(user_id)
+    assert user_id not in agent_router._stream_slots

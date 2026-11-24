@@ -2,6 +2,7 @@
 
 from datetime import datetime, timedelta
 import json
+import time
 from uuid import UUID
 
 from sqlalchemy import (
@@ -38,6 +39,13 @@ EVENT_TYPES = (
 TERMINAL_JOB_STATES = frozenset({"succeeded", "failed", "cancelled"})
 PAGE_SIZE = 200
 RETENTION = timedelta(days=7)
+# Stream pacing. The page read is a cursor query, not a wait: the stream holds no
+# transaction and no connection between ticks.
+STREAM_POLL_SECONDS = 1.0
+STREAM_HEARTBEAT_SECONDS = 15.0
+# A turn the agent has stopped moving still ends here. The client keeps the seq it
+# read and resumes from it (by cursor or by polling), so this is not a lost turn.
+STREAM_MAX_SECONDS = 600.0
 
 
 class AgentEvent(Base):
@@ -120,6 +128,61 @@ def list_events(session, actor, task_id, after_seq=0, limit=PAGE_SIZE):
         # Done means the job is final and the client has read every event.
         "done": job.state in TERMINAL_JOB_STATES and not truncated,
     }
+
+
+def format_sse_event(event):
+    """One event as an SSE frame. `id` carries the seq, so a reconnect resumes."""
+    return (
+        f"id: {event['seq']}\n"
+        f"event: {event['type']}\n"
+        f"data: {json.dumps(event, sort_keys=True, ensure_ascii=False)}\n\n"
+    )
+
+
+def format_sse_done(next_seq):
+    """The transport end marker. It is not an agent event, so it has no `id`."""
+    return f"event: stream_done\ndata: {json.dumps({'next_seq': next_seq})}\n\n"
+
+
+def stream_frames(
+    read_page,
+    after_seq=0,
+    *,
+    max_seconds=STREAM_MAX_SECONDS,
+    poll_seconds=STREAM_POLL_SECONDS,
+    heartbeat_seconds=STREAM_HEARTBEAT_SECONDS,
+    sleep=time.sleep,
+    monotonic=time.monotonic,
+):
+    """Yield SSE frames for one task's log until it is final or ``max_seconds`` pass.
+
+    ``read_page(after_seq)`` returns one ``list_events`` page. The caller opens and
+    closes that page's transaction, so no transaction or connection is held while
+    the stream waits for the next tick.
+    """
+    if after_seq < 0:
+        raise PlatformError("validation_error", "Invalid event cursor")
+    cursor = after_seq
+    started = monotonic()
+    last_write = started
+    while True:
+        page = read_page(cursor)
+        for event in page["events"]:
+            yield format_sse_event(event)
+        cursor = page["next_seq"]
+        if page["done"]:
+            yield format_sse_done(cursor)
+            return
+        now = monotonic()
+        if page["events"]:
+            last_write = now
+        elif now - last_write >= heartbeat_seconds:
+            # A comment frame keeps proxies and browsers from closing an idle stream.
+            yield ": keep-alive\n\n"
+            last_write = now
+        if now - started >= max_seconds:
+            return
+        sleep(poll_seconds)
 
 
 def prune_events(session, now=None):
