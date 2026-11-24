@@ -42,6 +42,9 @@ PLATFORM_TOOL_ALLOWLIST: dict[str, frozenset[str]] = {
         {
             "outline.read",
             "lesson.read",
+            "propose.update_course",
+            "propose.update_module",
+            "propose.update_lesson",
             "propose.add_module",
             "propose.add_lesson",
             "propose.add_block",
@@ -88,7 +91,10 @@ PLATFORM_TOOL_ALLOWLIST: dict[str, frozenset[str]] = {
 # path that never runs modes (the LangGraph adapter, the legacy tool gate) must not offer them.
 # The create tool starts a course; the others edit the one the conversation made.
 _HOME_BUILD_TOOLS = (
-    modes.CREATE_TOOL_NAMES | modes.COURSE_BOUND_TOOL_NAMES | frozenset({"ask_user"})
+    modes.CREATE_TOOL_NAMES
+    | modes.COURSE_BOUND_TOOL_NAMES
+    | modes.PATH_TOOL_NAMES
+    | frozenset({"ask_user"})
 )
 BUILD_TOOLS_BY_TASK_TYPE: dict[str, frozenset[str]] = {
     "home_chat": _HOME_BUILD_TOOLS,

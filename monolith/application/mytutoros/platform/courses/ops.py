@@ -17,6 +17,7 @@ from mytutoros.platform.courses.schemas import (
     RemoveLessonOp,
     RemoveModuleOp,
     UpdateBlockOp,
+    UpdateCourseOp,
     UpdateLessonOp,
     UpdateModuleOp,
 )
@@ -164,6 +165,13 @@ def _place(siblings, index, item):
     siblings.insert(index, item)
 
 
+def _update_course(working, op: UpdateCourseOp):
+    patch = op.patch.model_dump(mode="json", exclude_unset=True)
+    if not patch:
+        raise _Reject(INVALID_PAYLOAD)
+    working.update(patch)
+
+
 def _add_module(working, op: AddModuleOp):
     module = op.module.model_dump(mode="json", exclude_none=True)
     _require_fresh(working, _subtree_ids(module))
@@ -233,6 +241,7 @@ def _remove_block(working, op: RemoveBlockOp):
 
 
 _HANDLERS = {
+    UpdateCourseOp: _update_course,
     AddModuleOp: _add_module,
     UpdateModuleOp: _update_module,
     MoveModuleOp: _move_module,

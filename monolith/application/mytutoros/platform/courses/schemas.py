@@ -123,6 +123,19 @@ class LessonPatch(MetadataPatch):
     topics: list[Topic] | None = Field(default=None, max_length=5)
 
 
+class CourseMetadataPatch(StrictModel):
+    """The course fields an ``update_course`` op may change. Visibility, cover and license are not ops."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=1000)
+    description: str | None = Field(default=None, max_length=20000)
+    level: Level | None = None
+
+
+class UpdateCourseOp(StrictModel):
+    op: Literal["update_course"]
+    patch: CourseMetadataPatch
+
+
 class AddModuleOp(StrictModel):
     op: Literal["add_module"]
     module: ModuleInput
@@ -198,6 +211,7 @@ class RemoveBlockOp(StrictModel):
 
 DraftOp = Annotated[
     Union[
+        UpdateCourseOp,
         AddModuleOp,
         UpdateModuleOp,
         MoveModuleOp,

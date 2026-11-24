@@ -131,22 +131,10 @@ def _valid_proposal(proposal):
     """Shape check only. Each op was already validated by ``apply_ops``."""
     if not isinstance(proposal, dict):
         return False
-    if proposal.get("kind") == "create_course":
-        from .creation import valid_create_proposal
+    if proposal.get("kind") in {"create_course", "path"}:
+        from .creation import valid_rowless_proposal
 
-        return set(proposal) <= {
-            "id",
-            "kind",
-            "course_id",
-            "base_revision",
-            "ops",
-            "course",
-            "audience",
-            "summary",
-            "status",
-            "created_at",
-            "created_course_id",
-        } and valid_create_proposal(proposal, PROPOSAL_STATUSES)
+        return valid_rowless_proposal(proposal, PROPOSAL_STATUSES)
     allowed = {
         "id",
         "course_id",

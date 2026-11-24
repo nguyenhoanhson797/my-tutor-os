@@ -70,3 +70,50 @@ After a successful accept, open the builder at `course.id`.
 `title` (required), `summary` (required), `audience`, `level` (`beginner|intermediate|advanced`),
 `outline`: `[{title, lessons: [title | {title}]}]` (≤ 20 modules, ≤ 20 lessons each). Any `course_id`,
 `tenant_id` or owner the model adds is ignored.
+
+## Learning-path proposals (`kind: "path"`)
+
+Staged from home chat in build mode (no course needed). Needs a creator role; a learner is refused
+at `mode.switch` and in every tool. Tools: reads `path.courses` (the person's own published releases)
+and `path.list` (their own paths); staged edits `propose.create_path`, `propose.path_add_course`,
+`propose.path_remove_course`, `propose.path_reorder`. One proposal per turn: a turn that stages course
+edits cannot also stage a path (the tool says so) and the reverse.
+
+```json
+{
+  "id": "<task id = proposal id>",
+  "kind": "path",
+  "status": "pending",
+  "course_id": null,
+  "path_id": null,
+  "base_revision": 0,
+  "summary": "Create path Python track (2 courses)",
+  "created_at": "2026-11-24T10:00:00+00:00",
+  "path": {"title": "Python track", "description": "", "topic": "", "level": "beginner"},
+  "ops": [
+    {"op": "create_path", "path": {"title": "Python track", "description": "", "topic": "", "level": "beginner"}},
+    {"op": "add_course", "release_id": "<uuid>", "index": null, "note": null}
+  ]
+}
+```
+
+- New path: `path_id` is null, `path` is set and the first op is `create_path`. Existing path:
+  `path_id` is one of the person's own paths, `path` is null, `base_revision` is the path revision when staged.
+- Ops: `add_course {release_id, index|null, note|null}`, `remove_course {release_id}`,
+  `move_course {release_id, index}`.
+- Accept: `POST /proposals/{id}/accept` (no `If-Match`) → `{"proposal": {…status: "accepted", created_path_id?}, "path": {"id","title","revision","item_count"}}`.
+  A new path is created private, owned by the accepting user in their tenant. Ops are replayed on the path's
+  **current** items: if one no longer fits the response is `409` with `code: "proposal_stale"` and the proposal
+  becomes `stale` (it can still be discarded). Another tenant or another owner gets `404 not_found`.
+- Discard: `POST /proposals/{id}/discard` (allowed while `pending` or `stale`).
+- Like a create-course proposal, a path proposal is not listed by `GET /courses/{id}/proposals`: render it
+  from the chat task's `output.proposal`.
+
+## Metadata edits (ordinary op proposals, no `kind`)
+
+`propose.update_course {title?, description?, level?}` stages `{"op": "update_course", "patch": {...}}`;
+`propose.update_module {module_id, patch}` stages `update_module`; `propose.update_lesson {lesson_id, patch}`
+stages `update_lesson`. They are accepted like any other op proposal (`If-Match` = course revision). Only
+title, description and level can be changed on the course (not visibility, cover or license); a module takes
+`title, objectives, estimated_minutes, difficulty`; a lesson also `topics`. `update_course` is also accepted by
+`POST /courses/{id}/ops`.

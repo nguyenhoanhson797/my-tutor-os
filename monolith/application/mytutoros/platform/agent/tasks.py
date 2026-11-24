@@ -896,6 +896,7 @@ class AgentTaskHandler(PhasedJobHandler):
                 base_content=course,
             )
         creation_recorder = None
+        path_recorder = path_access = None
         build_course_id = None
         context = loaded.context
         if loaded.task_type in {"home_chat", "recommend"}:
@@ -903,7 +904,13 @@ class AgentTaskHandler(PhasedJobHandler):
             # course is found here from the person's own accepted proposal, never from the model.
             from mytutoros.platform.agent import creation
 
-            creation_recorder = creation.CourseCreationRecorder()
+            from mytutoros.platform.agent.path_proposals import PathAccess, PathRecorder
+
+            # One proposal per turn: the recorders share a slot, the first to stage claims it.
+            slot = creation.ProposalSlot()
+            creation_recorder = creation.CourseCreationRecorder(slot=slot)
+            path_access = PathAccess(self._agent_session, loaded.user_id, loaded.tenant_id)
+            path_recorder = PathRecorder(path_access, slot=slot)
             bound = self._conversation_course(loaded)
             if bound is not None:
                 build_course_id, draft = bound
@@ -911,6 +918,7 @@ class AgentTaskHandler(PhasedJobHandler):
                     course_id=str(build_course_id),
                     base_revision=int(draft.get("revision") or 0),
                     base_content=draft,
+                    slot=slot,
                 )
                 context = {
                     **loaded.context,
@@ -943,6 +951,8 @@ class AgentTaskHandler(PhasedJobHandler):
             context=context,
             recorder=recorder,
             creation_recorder=creation_recorder,
+            path_recorder=path_recorder,
+            path_access=path_access,
             complete=complete,
             emit=emit,
             usage=usage,
@@ -1052,6 +1062,8 @@ class AgentTaskHandler(PhasedJobHandler):
         proposal = recorder.snapshot(proposal_id=loaded.task_id) if recorder is not None else None
         if proposal is None and creation_recorder is not None:
             proposal = creation_recorder.snapshot(proposal_id=loaded.task_id)
+        if proposal is None and path_recorder is not None:
+            proposal = path_recorder.snapshot(proposal_id=loaded.task_id)
         output = {"text": text}
         if memory_recorder is not None and memory_recorder.facts:
             # Stored by the write phase, never here.
