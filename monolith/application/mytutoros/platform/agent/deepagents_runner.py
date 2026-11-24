@@ -54,7 +54,7 @@ from mytutoros.core.tool_protocol import BaseTool
 from mytutoros.platform.errors import PlatformError
 from mytutoros.runtime.agentic.usage import UsageTracker
 
-from . import modes
+from . import modes, run_limits
 from .loop import (
     _LESSON_CHAT_PROMPT,
     PLATFORM_TOOL_ALLOWLIST,
@@ -530,6 +530,7 @@ async def run_deepagents_agent(
     emit=None,
     usage: UsageTracker | None = None,
     model: str | None = None,
+    limits: run_limits.Limits | None = None,
 ) -> AgentOutcome:
     """Run one ``home_chat`` task through deepagents.
 
@@ -540,6 +541,8 @@ async def run_deepagents_agent(
 
     inputs = task.get("inputs") or {}
     task_type = task["task_type"]
+    # The run's resolved limits (member, workspace, default; own-key vs platform), as in the loop.
+    limits = limits or run_limits.defaults_for(task_type)
     if task_type not in DEEPAGENTS_TASKS:
         return AgentOutcome(status="error", code="validation_error")
 
@@ -574,10 +577,10 @@ async def run_deepagents_agent(
         if client is None:
             with auth_session() as current:
                 resolved = resolve_turn(current, actor)
-            client, model, _binding, completion_kwargs = _production_llm(resolved)
+            client, model, _binding, completion_kwargs = _production_llm(resolved, limits=limits)
             billing = resolved.billing
         else:
-            model, completion_kwargs = model or "scripted", {}
+            model, completion_kwargs = model or "scripted", {"max_tokens": limits.max_output_tokens}
     except PlatformError as error:
         return AgentOutcome(
             status="error",
@@ -702,7 +705,7 @@ async def run_deepagents_agent(
             agent.ainvoke(
                 {
                     "messages": [
-                        {"role": "user", "content": _user_message(task_type, inputs, context)}
+                        {"role": "user", "content": _user_message(task_type, inputs, context, limits)}
                     ]
                 },
                 {"recursion_limit": max(25, budget.tool_calls * 4 + 12)},

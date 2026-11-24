@@ -975,6 +975,7 @@ class AgentTaskHandler(PhasedJobHandler):
                     emit=emit,
                     usage=usage,
                     model=getattr(self.gateway, "model", None),
+                    limits=limits,
                 )
             )
         elif langgraph:

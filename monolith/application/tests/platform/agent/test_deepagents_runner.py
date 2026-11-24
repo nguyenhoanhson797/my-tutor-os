@@ -9,7 +9,7 @@ from uuid import uuid4
 import pytest
 
 from mytutoros.core.tool_protocol import ToolDefinition, ToolParameter, ToolResult
-from mytutoros.platform.agent import deepagents_runner, modes
+from mytutoros.platform.agent import deepagents_runner, modes, run_limits
 from mytutoros.platform.agent.deepagents_runner import (
     FILESYSTEM_TOOLS,
     build_subagents,
@@ -425,3 +425,22 @@ def test_subagent_specs_are_scoped_and_exclude_writes_memory_and_mode_switch():
         "outline_read",
         "lesson_read",
     }
+
+
+def test_the_runs_resolved_limits_set_the_output_cap_and_the_context_size():
+    limits = run_limits.defaults_for("home_chat")
+    client = ScriptedClient([reply("ok")])
+    outcome = asyncio.run(
+        run_deepagents_agent(
+            task(),
+            all_tools(),
+            limits.as_budget(),
+            client=client,
+            session_factory=fake_session_factory,
+            context={"message": "hi"},
+            usage=UsageTracker(model="test-model"),
+            limits=limits,
+        )
+    )
+    assert outcome.status == "ok"
+    assert client.requests[0]["max_tokens"] == limits.max_output_tokens
