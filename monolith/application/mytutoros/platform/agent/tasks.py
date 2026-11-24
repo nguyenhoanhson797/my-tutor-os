@@ -672,6 +672,39 @@ class AgentTaskHandler(PhasedJobHandler):
 
         return search
 
+    def _auxiliary_completion(self, lease, emit):
+        """The completion for model calls outside the tool loop (quiz, LangGraph), for this run.
+
+        A deployment gateway builds its completion from ``PLATFORM_LLM_*`` once; handing that to a
+        run whose winning layer is a member or workspace key would bill the platform and ignore
+        the key the member chose. So the run resolves its own layer here and builds the
+        completion from it. A layer that cannot produce one yields ``None`` (the quiz tool and
+        LangGraph then decline); it never falls back to the environment key. The key is never
+        logged or returned.
+        """
+        if not getattr(self.gateway, "resolved_turns_enabled", False):
+            return getattr(self.gateway, "completion", None)
+        from .gateway import provider_settings_for
+        from .provider import make_completion
+
+        try:
+            with self._agent_session() as current:
+                resolved = resolve_turn(current, lease.actor)
+        except PlatformError as error:
+            payload = {"code": error.code}
+            reason = (getattr(error, "details", {}) or {}).get("reason")
+            if reason:
+                payload["reason"] = reason
+            emit("error", payload)
+            raise
+        try:
+            return make_completion(provider_settings_for(resolved))
+        except Exception:
+            # The class of failure is not interesting and its text may echo a URL; the tools that
+            # need a completion report that the model could not be reached.
+            logger.warning("Auxiliary completion could not be built for this run")
+            return None
+
     def _run_tool_task(self, loaded, lease):
         from mytutoros.platform.agent.loop import budget_for, run_platform_agent
         from mytutoros.platform.agent.proposals import ProposalRecorder
@@ -722,11 +755,12 @@ class AgentTaskHandler(PhasedJobHandler):
             "inputs": loaded.inputs,
             "prompt": loaded.prompt,
         }
+        complete = self._auxiliary_completion(lease, emit)
         tools = build_agent_tools(
             loaded.task_type,
             context=loaded.context,
             recorder=recorder,
-            complete=getattr(self.gateway, "completion", None),
+            complete=complete,
             emit=emit,
             usage=usage,
             memory_recorder=memory_recorder,
@@ -735,14 +769,16 @@ class AgentTaskHandler(PhasedJobHandler):
         budget = budget_for(loaded.task_type)
         from .langgraph_runner import run_langgraph_agent, uses_langgraph
 
-        langgraph = uses_langgraph(loaded.task_type, self.gateway)
+        # LangGraph's model calls go through the same completion, so it runs only when this run
+        # has one built from its own resolved credential.
+        langgraph = complete is not None and uses_langgraph(loaded.task_type, self.gateway)
         if langgraph:
             outcome = asyncio.run(
                 run_langgraph_agent(
                     task,
                     tools,
                     budget,
-                    completion=self.gateway.completion,
+                    completion=complete,
                     session_factory=self._agent_session,
                     context=loaded.context,
                     pulse=pulse,
