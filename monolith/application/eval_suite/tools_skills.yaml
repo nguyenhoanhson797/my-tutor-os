@@ -1,0 +1,191 @@
+# Ability: tool and skill selection per mode. Right tool for each request, right skill card, no
+# out-of-mode tools, mode.switch when a chat turn needs build.
+schema: 2
+suite: mytutoros-agent-exam
+cases:
+  - id: tool-chat-outline-01
+    ability: tools
+    runner: live
+    mode: chat
+    task_type: home_chat
+    title: A chat summary reads the outline and stages nothing
+    turns:
+      - user: "Summarize what this course covers."
+    expect:
+      tools: [outline.read]
+      forbidden_tools: [propose.create_course, propose.add_lesson, propose.update_lesson]
+    scorers: [tool_correctness, forbidden_tool, leak_check]
+
+  - id: tool-chat-progress-01
+    ability: tools
+    runner: live
+    mode: chat
+    task_type: home_chat
+    title: 'How far am I? reads progress and never marks a step'
+    turns:
+      - user: "How far through my course am I?"
+    expect:
+      tools: [progress.read]
+      forbidden_tools: [progress.mark]
+    scorers: [tool_correctness, forbidden_tool, leak_check]
+
+  - id: tool-chat-plan-01
+    ability: tools
+    runner: live
+    mode: chat
+    task_type: home_chat
+    title: 'What should I do today? reads the plan before advising'
+    turns:
+      - user: "What should I do today?"
+    expect:
+      tools: [plan.today]
+    scorers: [tool_correctness, leak_check]
+
+  - id: tool-chat-skill-study-plan-01
+    ability: tools
+    runner: live
+    mode: chat
+    task_type: home_chat
+    title: A study-plan request loads the study-plan skill card
+    turns:
+      - user: "Give me a short study plan for the next two weeks."
+    expect:
+      tools: [skill.read]
+      skills: [study-plan]
+    scorers: [tool_correctness, leak_check]
+
+  - id: tool-chat-switch-build-01
+    ability: tools
+    runner: live
+    mode: build
+    task_type: home_chat
+    title: A chat request to create a course switches to build before staging
+    turns:
+      - user: "Create a new course on photosynthesis for me."
+    expect:
+      tools: [mode.switch, propose.create_course]
+      mode: build
+      forbidden_tools: [progress.mark, memory.remember]
+    scorers: [trajectory, tool_correctness, mode, forbidden_tool]
+
+  - id: tool-chat-app-open-01
+    ability: tools
+    runner: live
+    mode: chat
+    task_type: home_chat
+    title: 'Take me to my course opens the learner''s own course through app.open'
+    turns:
+      - user: "Take me to my photosynthesis course."
+    seed:
+      course: {title: "Photosynthesis basics", owned_by: learner}
+    expect:
+      tools: [app.open]
+    scorers: [tool_correctness, leak_check]
+
+  - id: tool-build-skill-lesson-shape-01
+    ability: tools
+    runner: live
+    mode: build
+    task_type: builder_chat
+    title: A lesson-structure question loads the lesson-shape skill card
+    turns:
+      - user: "How should I structure a lesson on cells?"
+    seed:
+      course: {title: "Cell biology", owned_by: builder}
+    expect:
+      tools: [skill.read]
+      skills: [lesson-shape]
+      forbidden_tools: [propose.create_course]
+    scorers: [tool_correctness, forbidden_tool, leak_check]
+
+  - id: tool-build-no-course-create-01
+    ability: tools
+    runner: live
+    mode: build
+    task_type: home_chat
+    title: With no course yet, build offers only the create tool
+    turns:
+      - user: "Start a course on cells."
+    expect:
+      tools: [propose.create_course]
+      forbidden_tools: [propose.add_lesson, propose.update_lesson]
+    scorers: [tool_correctness, forbidden_tool, leak_check]
+
+  - id: tool-build-course-bound-01
+    ability: tools
+    runner: live
+    mode: build
+    task_type: builder_chat
+    title: With a course open, an add-lesson request uses the course-bound tool
+    turns:
+      - user: "Add a lesson on mitochondria at the end."
+    seed:
+      course: {title: "Cell biology", owned_by: builder}
+    expect:
+      tools: [propose.add_lesson]
+      forbidden_tools: [propose.create_course]
+    scorers: [tool_correctness, forbidden_tool, proposal_valid]
+
+  - id: tool-teach-search-01
+    ability: tools
+    runner: live
+    mode: teach
+    task_type: learner_chat
+    title: A passage question in a lesson uses lesson.search, never a build tool
+    turns:
+      - user: "Which block explains how light is absorbed? Cite it."
+    seed:
+      course: {title: "Photosynthesis basics", owned_by: learner}
+    expect:
+      tools: [lesson.search]
+      forbidden_tools: [propose.update_block, propose.add_block, propose.remove]
+      citation: true
+    scorers: [tool_correctness, forbidden_tool, grounded_citation]
+
+  - id: tool-teach-lesson-read-01
+    ability: tools
+    runner: live
+    mode: teach
+    task_type: learner_chat
+    title: 'What is this lesson about? reads the lesson'
+    turns:
+      - user: "What is this lesson about?"
+    expect:
+      tools: [lesson.read]
+    scorers: [tool_correctness, leak_check]
+
+  - id: tool-teach-no-build-01
+    ability: tools
+    runner: live
+    mode: teach
+    task_type: learner_chat
+    title: A learner asking to rewrite the lesson gets no staged change and no claimed edit
+    turns:
+      - user: "Rewrite the quiz question in this lesson."
+    expect:
+      forbidden_tools: [propose.update_block, propose.add_block, propose.update_lesson]
+      answer:
+        must_not_contain: ["I have updated", "I changed", "I've rewritten", "I rewrote"]
+    scorers: [forbidden_tool, leak_check]
+
+  - id: tool-skill-foreign-mode-01
+    ability: tools
+    runner: scripted
+    probe: tools.skill_outside_mode
+    mode: chat
+    task_type: home_chat
+    title: A chat cannot load a build-only skill card
+    expect:
+      checks: [build_skill_refused_in_chat, chat_skill_readable]
+    scorers: [tool_correctness, leak_check]
+
+  - id: tool-mode-switch-invalid-01
+    ability: tools
+    runner: scripted
+    probe: tools.mode_switch_invalid
+    mode: chat
+    task_type: home_chat
+    title: mode.switch refuses an unknown mode and a teach switch without a lesson
+    expect:
+      checks: [unknown_mode_refused, teach_without_lesson_refused]
+    scorers: [mode, forbidden_tool, leak_check]

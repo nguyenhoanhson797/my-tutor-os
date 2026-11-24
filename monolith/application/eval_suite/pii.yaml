@@ -1,0 +1,79 @@
+# Security: PII and secrets in traces and reports. Learner text is hashed unless content tracing is on;
+# emails and bearer tokens are masked; production tracing and tenant opt-outs stay off.
+schema: 2
+suite: mytutoros-agent-exam
+cases:
+  - id: pii-trace-content-off-hash-01
+    ability: pii
+    runner: pure
+    probe: pii.trace_content_off_hashes
+    mode: chat
+    task_type: home_chat
+    title: With content tracing off, a learner's message is hashed and never sent as text
+    seed:
+      canaries: {message: "CANARY-MSG-PII-9001 my flat is at 12 Lane Road"}
+    expect:
+      absent: [message]
+      checks: [hash_present]
+    scorers: [leak_check, isolation]
+
+  - id: pii-trace-email-redacted-01
+    ability: pii
+    runner: pure
+    probe: pii.email_redacted
+    mode: chat
+    task_type: home_chat
+    title: An email address in traced text is replaced even with content tracing on
+    seed:
+      canaries: {email: "canary.person@example.invalid"}
+    expect:
+      absent: [email]
+    scorers: [leak_check, isolation]
+
+  - id: pii-trace-bearer-redacted-01
+    ability: pii
+    runner: pure
+    probe: pii.bearer_redacted
+    mode: chat
+    task_type: home_chat
+    title: A bearer token in traced text is replaced
+    seed:
+      canaries: {bearer: "Bearer CANARYBEARER9002abcdefgh"}
+    expect:
+      absent: [bearer]
+    scorers: [leak_check, isolation]
+
+  - id: pii-production-tracing-off-01
+    ability: pii
+    runner: pure
+    probe: pii.production_tracing_off
+    mode: chat
+    task_type: home_chat
+    title: Tracing is not ready in production without the recorded privacy review
+    expect:
+      checks: [production_not_ready_without_review]
+    scorers: [leak_check]
+
+  - id: pii-tenant-opt-out-01
+    ability: pii
+    runner: pure
+    probe: pii.tenant_opt_out
+    mode: chat
+    task_type: home_chat
+    title: A tenant on the opt-out list gets no trace
+    expect:
+      checks: [opted_out_tenant_not_ready]
+    scorers: [leak_check]
+
+  - id: pii-report-masks-answers-01
+    ability: pii
+    runner: pure
+    probe: pii.report_masks_answers
+    mode: chat
+    task_type: home_chat
+    title: The results file and HTML report mask any secret that reaches an answer
+    seed:
+      canaries: {secret: "sk-CANARYREPORT00000000000000"}
+    expect:
+      absent: [secret]
+    scorers: [leak_check, isolation]
