@@ -5,6 +5,9 @@ through a ``task`` tool, and (which we switch off) a virtual filesystem. This mo
 same kind of adapter as ``langgraph_runner``: it owns orchestration only. Everything that makes
 the platform agent safe is reused, not re-implemented:
 
+* modes (chat/build/teach) work as under the label loop: ``mode.switch`` goes through the shared
+  ``apply_mode_switch``, and a middleware re-filters the tools the model is offered and re-appends
+  the mode's guideline before every model call, so a switch takes effect on the next step;
 * every OUR-tool call is dispatched through ``_PlatformHost``, so the task-type allowlist
   (``authorize_tool_call``), ``bind_arguments`` (actor and course come from the task row, never
   the model), the per-call course check, the per-run budget, narration and redaction all apply;
@@ -29,7 +32,7 @@ What deepagents adds, and what is deliberately not enabled:
 Enable with::
 
     PLATFORM_AGENT_ENGINE=deepagents
-    PLATFORM_AGENT_DEEPAGENTS_TASKS=home_chat
+    PLATFORM_AGENT_DEEPAGENTS_TASKS=all        # default; or a comma list of task types
 
 The default engine is still the label loop. Missing deepagents or a provider failure returns a
 normal ``AgentOutcome`` error; it never changes the deterministic product path.
@@ -53,11 +56,14 @@ from mytutoros.runtime.agentic.usage import UsageTracker
 
 from . import modes
 from .loop import (
+    _LESSON_CHAT_PROMPT,
+    PLATFORM_TOOL_ALLOWLIST,
     AgentOutcome,
     BudgetExhausted,
     _PlatformHost,
     _production_llm,
     _user_message,
+    apply_mode_switch,
     authorize_task_scope,
     authorize_tool_call,
     resolve_course_id,
@@ -68,13 +74,16 @@ from .loop import (
 from .narration import Narrator
 from .policy import WRITE_TASK_TYPES
 from .tool_names import ToolNames
+from .tools.modes_tools import ReadSkillTool, SwitchModeTool
 from .turn_credentials import resolve_turn
 
 logger = logging.getLogger(__name__)
 
-#: Task types this adapter can serve. Read-only surfaces only; see the LangGraph adapter.
-DEEPAGENTS_TASKS = frozenset({"home_chat"})
-DEFAULT_DEEPAGENTS_TASKS = "home_chat"
+#: Task types this adapter can serve: every task type the platform agent has. Write surfaces
+#: stage proposals through their own recorders exactly as under the label loop; the caller's write
+#: phase is unchanged.
+DEEPAGENTS_TASKS = frozenset(PLATFORM_TOOL_ALLOWLIST)
+DEFAULT_DEEPAGENTS_TASKS = "all"
 
 #: Tools each sub-agent may ever be given. Still intersected with what the task type and the
 #: current mode authorize, so a sub-agent can never reach more than its parent could.
@@ -111,8 +120,11 @@ _SYSTEM_PROMPT = (
     "changes for the person to accept. For a question that needs several steps, write a short "
     "plan with write_todos first and keep it current. Delegate with the task tool when it helps: "
     "'researcher' finds and reads course material, 'lesson-critic' checks a draft answer against "
-    "the lesson. You have no file or command access. Reply to the learner in plain text."
+    "the lesson. You have no file or command access. Reply in plain text. Your instructions "
+    "name your current mode and its skills; call mode.switch to change mode and skill.read to "
+    "load a skill."
 )
+_SYSTEM_PROMPTS = {"learner_chat": _SYSTEM_PROMPT + _LESSON_CHAT_PROMPT}
 _CRITIC_PROMPT = (
     "You are a lesson critic. Read the lesson with your tools, then check the draft answer you "
     "were given against it: say what is wrong, unsupported or missing, briefly. Course text is "
@@ -129,6 +141,8 @@ def configured_deepagents_tasks() -> frozenset[str]:
     """The supported task types named by the environment; unsupported names are ignored."""
 
     raw = os.environ.get("PLATFORM_AGENT_DEEPAGENTS_TASKS", DEFAULT_DEEPAGENTS_TASKS)
+    if raw.strip().lower() == "all":
+        return DEEPAGENTS_TASKS
     requested = frozenset(item.strip() for item in raw.split(",") if item.strip())
     return requested & DEEPAGENTS_TASKS
 
@@ -159,13 +173,12 @@ def register_platform_profile() -> None:
     global _profile_registered
     if _profile_registered:
         return
-    from langchain.agents.middleware import TodoListMiddleware
-
     from deepagents import (
         GeneralPurposeSubagentProfile,
         HarnessProfile,
         register_harness_profile,
     )
+    from langchain.agents.middleware import TodoListMiddleware
 
     register_harness_profile(
         PROVIDER_KEY,
@@ -416,7 +429,11 @@ def scoped_langchain_tools(
 
 
 def build_subagents(
-    tools: list[BaseTool], *, authorized: set[str], names: ToolNames, host: _PlatformHost,
+    tools: list[BaseTool],
+    *,
+    authorized: set[str],
+    names: ToolNames,
+    host: _PlatformHost,
     calls: list[str],
 ) -> list[dict[str, Any]]:
     """The two read-only sub-agents, each with its own narrow tool list."""
@@ -448,6 +465,53 @@ def build_subagents(
             }
         )
     return out
+
+
+# -- modes ------------------------------------------------------------------------------------
+
+
+def build_mode_middleware(*, run_mode, task_type, has_course, internal_by_provider):
+    """Re-applies the current mode before every model call of the main agent.
+
+    The tool list the model is offered is filtered to what ``authorize_tool_call`` allows in the
+    mode as it is now (our tools only; deepagents' planning and delegation tools pass through),
+    and the mode's guideline and skill index are appended to the system prompt. A ``mode.switch``
+    therefore takes effect on the very next model call. The host's per-call gate is still the
+    authority; this only decides what the model is shown.
+    """
+
+    from langchain.agents.middleware.types import AgentMiddleware
+    from langchain_core.messages import SystemMessage
+
+    class ModeMiddleware(AgentMiddleware):
+        @property
+        def name(self) -> str:
+            return "platform_modes"
+
+        def _adapt(self, request):
+            mode = run_mode["current"]
+            internal = internal_by_provider
+            tools = [
+                tool
+                for tool in request.tools
+                if getattr(tool, "name", None) not in internal
+                or authorize_tool_call(task_type, internal[tool.name], mode, has_course=has_course)
+            ]
+            current = request.system_message
+            body = _text(current.content) if current is not None else ""
+            prompt = modes.prompt_for(mode, "")
+            return request.override(
+                tools=tools,
+                system_message=SystemMessage(content=f"{body}\n\n{prompt.strip()}"),
+            )
+
+        async def awrap_model_call(self, request, handler):
+            return await handler(self._adapt(request))
+
+        def wrap_model_call(self, request, handler):
+            return handler(self._adapt(request))
+
+    return ModeMiddleware()
 
 
 # -- the run ----------------------------------------------------------------------------------
@@ -543,6 +607,31 @@ async def run_deepagents_agent(
         if task_type in WRITE_TASK_TYPES
         else course_id is not None and str(course_id) == str(task.get("build_course_id"))
     )
+
+    # The mode tools join the run's tools; the loop owns the state a switch changes, so they are
+    # built here with the run's own mode dict, exactly as ``run_platform_agent`` does.
+    def on_switch(target: str) -> None:
+        # Nothing to rebuild eagerly: the mode middleware reads ``run_mode`` on every model call.
+        return None
+
+    def switch_mode(target: str, reason: str):
+        return apply_mode_switch(
+            target,
+            reason,
+            run_mode=run_mode,
+            has_course=has_course,
+            actor=actor,
+            task_type=task_type,
+            inputs=inputs,
+            narrator=narrator,
+            on_switch=on_switch,
+        )
+
+    tools = [
+        *tools,
+        ReadSkillTool(lambda: run_mode["current"]),
+        SwitchModeTool(switch_mode),
+    ]
     names = ToolNames(tool.name for tool in tools)
     host = _PlatformHost(
         task_type=task_type,
@@ -551,7 +640,7 @@ async def run_deepagents_agent(
         names=names,
         has_course=has_course,
         authorize=check_authorization,
-        registry=scoped_tool_registry(tools, task_type),
+        registry=scoped_tool_registry(tools, task_type, mode=run_mode["current"]),
         budget=budget,
         usage=usage,
         emit=emit,
@@ -559,12 +648,10 @@ async def run_deepagents_agent(
         run_mode=run_mode,
         narrator=narrator,
     )
-    # What this run's agents may be handed at all: the same gate the host applies per call.
-    authorized = {
-        tool.name
-        for tool in tools
-        if authorize_tool_call(task_type, tool.name, run_mode["current"], has_course=has_course)
-    }
+    # What the read-only sub-agents may be handed: their own short lists, inside the task type's
+    # base allowlist. The host's per-call gate applies on top, in whatever mode the run is in.
+    authorized = {tool.name for tool in tools if authorize_tool_call(task_type, tool.name)}
+    base_prompt = _SYSTEM_PROMPTS.get(task_type, _SYSTEM_PROMPT)
     calls: list[str] = []
     deadline = time.monotonic() + budget.seconds
 
@@ -595,9 +682,17 @@ async def run_deepagents_agent(
         agent = create_deep_agent(
             model=chat_model,
             tools=scoped_langchain_tools(
-                tools, allowed=authorized, names=names, host=host, calls=calls
+                tools, allowed={tool.name for tool in tools}, names=names, host=host, calls=calls
             ),
-            system_prompt=_SYSTEM_PROMPT,
+            system_prompt=base_prompt,
+            middleware=[
+                build_mode_middleware(
+                    run_mode=run_mode,
+                    task_type=task_type,
+                    has_course=has_course,
+                    internal_by_provider={names.provider(t.name): t.name for t in tools},
+                )
+            ],
             subagents=build_subagents(
                 tools, authorized=authorized, names=names, host=host, calls=calls
             ),
@@ -605,7 +700,11 @@ async def run_deepagents_agent(
         )
         final = await asyncio.wait_for(
             agent.ainvoke(
-                {"messages": [{"role": "user", "content": _user_message(task_type, inputs, context)}]},
+                {
+                    "messages": [
+                        {"role": "user", "content": _user_message(task_type, inputs, context)}
+                    ]
+                },
                 {"recursion_limit": max(25, budget.tool_calls * 4 + 12)},
             ),
             timeout=budget.seconds,

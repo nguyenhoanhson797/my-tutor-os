@@ -731,6 +731,64 @@ def _user_message(task_type, inputs, context, limits=None):
     return text[: int(limits.context_max_total_chars)]
 
 
+def apply_mode_switch(
+    target: str,
+    reason: str,
+    *,
+    run_mode: dict[str, str],
+    has_course: bool,
+    actor: Any,
+    task_type: str,
+    inputs: dict[str, Any],
+    narrator: Narrator,
+    on_switch: Any,
+) -> ToolResult:
+    """One ``mode.switch`` request: validate it against this run, then move the run.
+
+    Shared by every engine. ``on_switch(target)`` runs after ``run_mode`` has changed and before
+    the status event, so the caller can rebuild whatever depends on the mode (the system prompt
+    and the tool list the next model call sees).
+    """
+    current = run_mode["current"]
+    if target not in modes.MODES:
+        return ToolResult(content=f"Unknown mode '{target}'.", success=False)
+    if target == current:
+        return ToolResult(content=f"Already in {current} mode.")
+    if not modes.can_switch(current, target):
+        allowed = ", ".join(sorted(modes.switch_targets(current)))
+        return ToolResult(
+            content=f"You cannot switch from {current} to {target}. From here: {allowed}.",
+            success=False,
+        )
+    if target == modes.BUILD and not has_course:
+        # No course yet is fine when this person may create one and the task type offers a
+        # create tool: build mode then offers only the create tools.
+        offers_create = bool(modes.CREATE_TOOL_NAMES & reachable_tools(task_type))
+        if not offers_create:
+            return ToolResult(
+                content="Build mode needs a course. Ask which course, or stay in chat.",
+                success=False,
+            )
+        if not can_create_course(actor):
+            return ToolResult(content=NOT_A_CREATOR, success=False)
+    if target == modes.TEACH and not (inputs.get("enrollment_id") and inputs.get("lesson_id")):
+        return ToolResult(
+            content="Teach mode needs an enrolment and a lesson. Stay in chat instead.",
+            success=False,
+        )
+    run_mode["current"] = target
+    on_switch(target)
+    narrator.status(
+        "mode_changed",
+        f"Switched to {target} mode",
+        **{"from": current, "to": target, "reason": reason[:200]},
+    )
+    return ToolResult(
+        content=f"Switched to {target} mode for the rest of this turn. "
+        "The available tools have changed."
+    )
+
+
 async def run_platform_agent(
     task: dict[str, Any],
     tools: list[BaseTool],
@@ -845,47 +903,23 @@ async def run_platform_agent(
             if authorize_tool_call(task_type, tool.name, mode, has_course=has_course)
         ]
 
-    def switch_mode(target: str, reason: str) -> ToolResult:
-        current = run_mode["current"]
-        if target not in modes.MODES:
-            return ToolResult(content=f"Unknown mode '{target}'.", success=False)
-        if target == current:
-            return ToolResult(content=f"Already in {current} mode.")
-        if not modes.can_switch(current, target):
-            allowed = ", ".join(sorted(modes.switch_targets(current)))
-            return ToolResult(
-                content=f"You cannot switch from {current} to {target}. From here: {allowed}.",
-                success=False,
-            )
-        if target == modes.BUILD and not has_course:
-            # No course yet is fine when this person may create one and the task type offers a
-            # create tool: build mode then offers only the create tools.
-            offers_create = bool(modes.CREATE_TOOL_NAMES & reachable_tools(task_type))
-            if not offers_create:
-                return ToolResult(
-                    content="Build mode needs a course. Ask which course, or stay in chat.",
-                    success=False,
-                )
-            if not can_create_course(actor):
-                return ToolResult(content=NOT_A_CREATOR, success=False)
-        if target == modes.TEACH and not (inputs.get("enrollment_id") and inputs.get("lesson_id")):
-            return ToolResult(
-                content="Teach mode needs an enrolment and a lesson. Stay in chat instead.",
-                success=False,
-            )
-        run_mode["current"] = target
+    def on_switch(target: str) -> None:
         initial_messages[0]["content"] = modes.prompt_for(target, base_prompt)
         # The loop holds this list by reference; rewriting it in place is what changes the tool
         # list the next model call sees.
         tool_schemas[:] = schemas_for(target)
-        narrator.status(
-            "mode_changed",
-            f"Switched to {target} mode",
-            **{"from": current, "to": target, "reason": reason[:200]},
-        )
-        return ToolResult(
-            content=f"Switched to {target} mode for the rest of this turn. "
-            "The available tools have changed."
+
+    def switch_mode(target: str, reason: str) -> ToolResult:
+        return apply_mode_switch(
+            target,
+            reason,
+            run_mode=run_mode,
+            has_course=has_course,
+            actor=actor,
+            task_type=task_type,
+            inputs=inputs,
+            narrator=narrator,
+            on_switch=on_switch,
         )
 
     # Imported here, not at module scope: the tools package imports this module's allowlist.

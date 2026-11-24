@@ -9,14 +9,14 @@ from uuid import uuid4
 import pytest
 
 from mytutoros.core.tool_protocol import ToolDefinition, ToolParameter, ToolResult
-from mytutoros.platform.agent import deepagents_runner
+from mytutoros.platform.agent import deepagents_runner, modes
 from mytutoros.platform.agent.deepagents_runner import (
     FILESYSTEM_TOOLS,
     build_subagents,
     run_deepagents_agent,
     uses_deepagents,
 )
-from mytutoros.platform.agent.loop import Budget
+from mytutoros.platform.agent.loop import PLATFORM_TOOL_ALLOWLIST, Budget, authorize_tool_call
 from mytutoros.platform.agent.tool_names import ToolNames
 from mytutoros.runtime.agentic.usage import UsageTracker
 
@@ -113,7 +113,9 @@ def run(client, tools, budget=None, events=None, task_type="home_chat"):
             client=client,
             session_factory=fake_session_factory,
             context={"message": "What should I study next?"},
-            emit=(lambda kind, payload: events.append((kind, payload))) if events is not None else None,
+            emit=(lambda kind, payload: events.append((kind, payload)))
+            if events is not None
+            else None,
             usage=UsageTracker(model="test-model"),
         )
     )
@@ -142,20 +144,90 @@ def test_flag_unset_keeps_the_default_engine(monkeypatch):
     assert uses_deepagents("home_chat") is False
 
 
-def test_deepagents_applies_only_to_the_configured_supported_tasks(monkeypatch):
+def test_deepagents_covers_every_task_type_by_default_and_honours_a_list(monkeypatch):
     monkeypatch.setenv("PLATFORM_AGENT_ENGINE", "deepagents")
     monkeypatch.delenv("PLATFORM_AGENT_DEEPAGENTS_TASKS", raising=False)
+    for task_type in PLATFORM_TOOL_ALLOWLIST:
+        assert uses_deepagents(task_type) is True
+    assert uses_deepagents("not_a_task") is False
+    monkeypatch.setenv("PLATFORM_AGENT_DEEPAGENTS_TASKS", "home_chat, recommend, bogus")
     assert uses_deepagents("home_chat") is True
+    assert uses_deepagents("recommend") is True
     assert uses_deepagents("builder_chat") is False
-    monkeypatch.setenv("PLATFORM_AGENT_DEEPAGENTS_TASKS", "builder_chat,learner_chat")
-    # Write surfaces and unsupported names are ignored, never routed to a different contract.
-    assert uses_deepagents("builder_chat") is False
-    assert uses_deepagents("home_chat") is False
 
 
-def test_an_unsupported_task_type_is_refused_by_the_runner():
-    outcome = run(ScriptedClient([]), all_tools(), task_type="builder_chat")
+def test_an_unknown_task_type_is_refused_by_the_runner():
+    outcome = run(ScriptedClient([]), all_tools(), task_type="not_a_task")
     assert outcome.status == "error" and outcome.code == "validation_error"
+
+
+@pytest.mark.parametrize("task_type", sorted(PLATFORM_TOOL_ALLOWLIST))
+def test_every_task_type_runs_and_answers(task_type):
+    client = ScriptedClient([reply("An answer.")])
+    outcome = run(client, all_tools(), task_type=task_type)
+    assert outcome.status == "ok", (task_type, outcome)
+    assert outcome.proposal == {"text": "An answer."}
+    offered = client.tool_names()
+    assert not offered & FILESYSTEM_TOOLS
+    # Only what the task type's allowlist (in its mode) lets through is ever offered.
+    for name in offered - {"write_todos", "task", "skill_read", "mode_switch"}:
+        internal = ToolNames(t.name for t in all_tools()).internal(name)
+        assert authorize_tool_call(task_type, internal, modes.mode_for_task_type(task_type))
+
+
+def test_mode_switch_is_validated_by_the_shared_switch_and_changes_what_the_model_sees():
+    tools = all_tools()
+    client = ScriptedClient(
+        [
+            reply(calls=[tool_call("mode_switch", {"mode": "teach", "reason": "practise"})]),
+            reply("Let us practise."),
+        ]
+    )
+    events = []
+    work = task("home_chat")
+    work["inputs"] = {"message": "quiz me", "enrollment_id": "e1", "lesson_id": "l1"}
+    outcome = asyncio.run(
+        run_deepagents_agent(
+            work,
+            tools,
+            Budget(tool_calls=5, seconds=20, tokens=100000),
+            client=client,
+            session_factory=fake_session_factory,
+            emit=lambda kind, payload: events.append((kind, payload)),
+            usage=UsageTracker(model="test-model"),
+        )
+    )
+    assert outcome.status == "ok", outcome
+    changed = [p for k, p in events if k == "status" and p.get("code") == "mode_changed"]
+    assert changed and changed[0]["to"] == "teach"
+    before, after = client.requests[0], client.requests[1]
+    assert "chat mode" in before["messages"][0]["content"]
+    assert "teach mode" in after["messages"][0]["content"]
+
+
+def test_a_refused_mode_switch_leaves_the_mode_alone():
+    # Build mode needs a course (or a creator); this actor is neither.
+    client = ScriptedClient(
+        [reply(calls=[tool_call("mode_switch", {"mode": "build"})]), reply("Staying in chat.")]
+    )
+    events = []
+    outcome = run(client, all_tools(), events=events)
+    assert outcome.status == "ok"
+    assert not [p for k, p in events if k == "status" and p.get("code") == "mode_changed"]
+    assert "chat mode" in client.requests[1]["messages"][0]["content"]
+
+
+def test_skill_read_returns_a_card_through_the_host():
+    client = ScriptedClient(
+        [
+            reply(calls=[tool_call("skill_read", {"name": "no-such-skill"})]),
+            reply("done"),
+        ]
+    )
+    events = []
+    outcome = run(client, all_tools(), events=events)
+    assert outcome.status == "ok"
+    assert any(k == "tool_call" and p["name"] == "skill.read" for k, p in events)
 
 
 # -- the run ------------------------------------------------------------------------------
@@ -240,7 +312,9 @@ def test_the_tool_call_budget_stops_the_run():
     tools = all_tools()
     lesson = tools[1]
     script = [reply(calls=[tool_call("lesson_read", {"lesson_id": str(n)})]) for n in range(10)]
-    outcome = run(ScriptedClient(script), tools, budget=Budget(tool_calls=2, seconds=20, tokens=100000))
+    outcome = run(
+        ScriptedClient(script), tools, budget=Budget(tool_calls=2, seconds=20, tokens=100000)
+    )
     assert outcome.status == "error" and outcome.code == "budget_exhausted"
     assert len(lesson.calls) == 2
 
@@ -248,7 +322,9 @@ def test_the_tool_call_budget_stops_the_run():
 def test_the_token_budget_stops_the_run():
     tools = all_tools()
     script = [reply(calls=[tool_call("lesson_read", {"lesson_id": str(n)})]) for n in range(10)]
-    outcome = run(ScriptedClient(script), tools, budget=Budget(tool_calls=40, seconds=20, tokens=20))
+    outcome = run(
+        ScriptedClient(script), tools, budget=Budget(tool_calls=40, seconds=20, tokens=20)
+    )
     assert outcome.status == "error" and outcome.code == "budget_exhausted"
 
 
@@ -277,8 +353,12 @@ def test_filesystem_and_shell_tools_are_absent_from_every_agent():
     assert not offered & FILESYSTEM_TOOLS
     assert {"write_todos", "task"} <= offered
     # No general-purpose sub-agent: only the two read-only ones are offered for delegation.
-    task_tool_request = next(r for r in client.requests if "task" in {t["function"]["name"] for t in r["tools"]})
-    task_description = next(t for t in task_tool_request["tools"] if t["function"]["name"] == "task")
+    task_tool_request = next(
+        r for r in client.requests if "task" in {t["function"]["name"] for t in r["tools"]}
+    )
+    task_description = next(
+        t for t in task_tool_request["tools"] if t["function"]["name"] == "task"
+    )
     text = task_description["function"]["description"]
     assert "- lesson-critic:" in text and "- researcher:" in text
     assert "- general-purpose:" not in text
@@ -290,7 +370,9 @@ def test_a_subagent_has_only_read_tools_and_spends_the_parents_budget():
     client = ScriptedClient(
         [
             reply(
-                calls=[tool_call("task", {"description": "check it", "subagent_type": "lesson-critic"})]
+                calls=[
+                    tool_call("task", {"description": "check it", "subagent_type": "lesson-critic"})
+                ]
             ),
             # the critic reads a lesson (one budgeted call), then reports
             reply(calls=[tool_call("lesson_read", {"lesson_id": "abc"})]),
@@ -325,7 +407,10 @@ def test_subagent_specs_are_scoped_and_exclude_writes_memory_and_mode_switch():
     host = SimpleNamespace()
     # The researcher gets lesson.search only where the task type authorized it.
     authorized = {"outline.read", "lesson.read", "memory.remember", "lesson.search"}
-    specs = {s["name"]: s for s in build_subagents(tools, authorized=authorized, names=names, host=host, calls=[])}
+    specs = {
+        s["name"]: s
+        for s in build_subagents(tools, authorized=authorized, names=names, host=host, calls=[])
+    }
     assert {t.name for t in specs["lesson-critic"]["tools"]} == {"outline_read", "lesson_read"}
     assert {t.name for t in specs["researcher"]["tools"]} == {
         "lesson_search",
