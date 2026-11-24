@@ -11,7 +11,7 @@ import {
 } from "@/features/studio/tabs";
 import { StudioShell } from "@/features/product-shell/StudioShell";
 import { useUiContext } from "@/features/platform/ui-context";
-import { usePlatformSession } from "@/features/platform/identity/SessionProvider";
+import { useOptionalPlatformSession } from "@/features/platform/identity/SessionProvider";
 import { DraftStatusBanner } from "./DraftStatusBanner";
 import { BuilderFocusButton } from "./layout/BuilderFocusButton";
 import { BuilderLayoutProvider } from "./layout/BuilderLayout";
@@ -83,7 +83,7 @@ function StudioDraftShell({
   const draft = useCourseDraft(courseId);
   // Publish readiness is compiled server-side (creator + verified email).
   const { context: uiContext } = useUiContext();
-  const { session } = usePlatformSession();
+  const platform = useOptionalPlatformSession();
   const verified = uiContext?.capabilities.publish ?? false;
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const blocked = draftBlocked(draft.status);
@@ -132,7 +132,7 @@ function StudioDraftShell({
       reload={reload}
       sync={draft.sync}
     >
-      <BuilderLayoutProvider userId={session?.user?.id} active={building}>
+      <BuilderLayoutProvider userId={platform?.session?.user?.id} active={building}>
         <StudioShell
           courseId={courseId}
           courseTitle={draft.content?.title || t("Untitled course")}
