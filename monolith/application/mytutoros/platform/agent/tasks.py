@@ -623,6 +623,27 @@ class AgentTaskHandler(PhasedJobHandler):
                 "Job %s retry policy was not updated: %s", lease.job_id, type(error).__name__
             )
 
+    def _course_search(self, task):
+        """A course-scoped search bound to this task's actor, handed to the search tool.
+
+        The actor and course are resolved here, from the server-side task row, so a model-supplied
+        course id can never widen the search. The tool turns any refusal into an unavailable
+        message; nothing is caught here, so a real failure is visible as one.
+        """
+
+        def search(query, limit):
+            from mytutoros.platform.agent.loop import resolve_course_id, task_actor
+            from mytutoros.platform.search.course import search_course
+
+            with session_scope(self.factory) as current:
+                actor = task_actor(current, task)
+                course_id, _ = resolve_course_id(current, actor, task)
+                if not course_id:
+                    return []
+                return search_course(current, actor, course_id, query, limit)
+
+        return search
+
     def _run_tool_task(self, loaded, lease):
         from mytutoros.platform.agent.loop import budget_for, run_platform_agent
         from mytutoros.platform.agent.proposals import ProposalRecorder
@@ -665,15 +686,6 @@ class AgentTaskHandler(PhasedJobHandler):
             # server started has no learner words to quote, so nothing can be staged.
             message = None if loaded.inputs.get("turn") else loaded.inputs.get("message")
             memory_recorder = MemoryRecorder(message, enabled=loaded.context.get("personalization"))
-        tools = build_agent_tools(
-            loaded.task_type,
-            context=loaded.context,
-            recorder=recorder,
-            complete=getattr(self.gateway, "completion", None),
-            emit=emit,
-            usage=usage,
-            memory_recorder=memory_recorder,
-        )
         task = {
             "task_type": loaded.task_type,
             "user_id": loaded.user_id,
@@ -682,6 +694,16 @@ class AgentTaskHandler(PhasedJobHandler):
             "inputs": loaded.inputs,
             "prompt": loaded.prompt,
         }
+        tools = build_agent_tools(
+            loaded.task_type,
+            context=loaded.context,
+            recorder=recorder,
+            complete=getattr(self.gateway, "completion", None),
+            emit=emit,
+            usage=usage,
+            memory_recorder=memory_recorder,
+            course_search=self._course_search(task),
+        )
         budget = budget_for(loaded.task_type)
         from .langgraph_runner import run_langgraph_agent, uses_langgraph
 

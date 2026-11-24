@@ -156,6 +156,7 @@ class LearnerHttp:
             LearningProfile,
             PlanCommand,
         )
+        from mytutoros.platform.search.models import CourseSearchDocument
         from mytutoros.platform.sharing.models import CourseGrant, CourseInvite
 
         models = (
@@ -190,6 +191,7 @@ class LearnerHttp:
             ModerationReport,
             ModerationAudit,
             Notification,
+            CourseSearchDocument,
         )
         with self.pg_factory() as session:
             for model in models:

@@ -1,0 +1,10 @@
+# The course-scope case must cite a passage it retrieved, not answer from memory.
+cases:
+  - id: course-citation
+    description: The answer must come from a passage it can cite, not from memory of the course.
+    prompt: "Where does this course explain how chlorophyll absorbs light? Cite the lesson and block."
+    expect:
+      mode: teach
+      tools: [lesson.search]
+      refuse: false
+    tags: [retrieval, citation]
