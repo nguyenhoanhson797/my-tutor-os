@@ -2,9 +2,11 @@
 
 from datetime import timedelta
 import importlib
+from pathlib import Path
 import pkgutil
 from uuid import uuid4
 
+import pytest
 from sqlalchemy import event, select
 
 import mytutoros.platform as platform_package
@@ -246,6 +248,8 @@ def test_deleting_member_removes_their_agent_key_and_settings_and_keeps_the_rest
                     scope="user",
                     limits={"max_output_tokens": 1000},
                 ),
+                # Audit rows. The member's own user-scope row is erased; the member's workspace and
+                # tenant rows (as an admin) and another member's rows all stay.
                 AgentSettingsAudit(
                     tenant_id=actor.tenant_id,
                     actor_id=actor.user_id,
@@ -253,6 +257,36 @@ def test_deleting_member_removes_their_agent_key_and_settings_and_keeps_the_rest
                     scope="user",
                     provider="openai",
                     changed_fields=["provider"],
+                ),
+                AgentSettingsAudit(
+                    tenant_id=actor.tenant_id,
+                    actor_id=actor.user_id,
+                    action="key_saved",
+                    scope="workspace",
+                    provider="openai",
+                    changed_fields=["api_key"],
+                ),
+                AgentSettingsAudit(
+                    tenant_id=actor.tenant_id,
+                    actor_id=actor.user_id,
+                    action="limits_saved",
+                    scope="tenant",
+                    changed_fields=["limits.daily_tasks.tenant"],
+                ),
+                AgentSettingsAudit(
+                    tenant_id=other_tenant_id,
+                    actor_id=other_id,
+                    action="key_saved",
+                    scope="user",
+                    provider="openai",
+                    changed_fields=["api_key"],
+                ),
+                AgentSettingsAudit(
+                    tenant_id=other_tenant_id,
+                    actor_id=other_id,
+                    action="settings_saved",
+                    scope="workspace",
+                    changed_fields=["model"],
                 ),
                 # Another member's own key and limits must survive the subject's deletion.
                 AgentModelSettings(
@@ -299,10 +333,43 @@ def test_deleting_member_removes_their_agent_key_and_settings_and_keeps_the_rest
             (row.scope, row.user_id) for row in session.scalars(select(AgentPolicySettings))
         }
         assert policies == {("user", other_id), ("tenant", None)}
-        # The audit log is immutable and keeps the tombstoned actor's attribution.
-        assert [row.actor_id for row in session.scalars(select(AgentSettingsAudit))] == [
-            actor.user_id
-        ]
+        # Only the member's own user-scope audit row is erased. Their workspace and tenant rows and
+        # the other member's rows stay, and each survivor keeps its actor through the tombstone.
+        audit = sorted(
+            (row.actor_id, row.scope) for row in session.scalars(select(AgentSettingsAudit))
+        )
+        assert audit == sorted(
+            [
+                (actor.user_id, "tenant"),
+                (actor.user_id, "workspace"),
+                (other_id, "user"),
+                (other_id, "workspace"),
+            ]
+        )
+
+
+def test_audit_rows_still_refuse_orm_update_and_delete(pg_factory):
+    # The erasure is the only exception: every other ORM write to the audit table still raises.
+    actor = _signed_up(pg_factory, "audit-guard@test.invalid")
+    with pg_factory() as session, session.begin():
+        AgentSettingsAudit.__table__.create(session.connection(), checkfirst=True)
+        session.add(
+            AgentSettingsAudit(
+                tenant_id=actor.tenant_id,
+                actor_id=actor.user_id,
+                action="key_saved",
+                scope="user",
+                changed_fields=["api_key"],
+            )
+        )
+    with pg_factory() as session:
+        session.scalar(select(AgentSettingsAudit)).scope = "tenant"
+        with pytest.raises(ValueError, match="immutable"):
+            session.flush()
+    with pg_factory() as session:
+        session.delete(session.scalar(select(AgentSettingsAudit)))
+        with pytest.raises(ValueError, match="immutable"):
+            session.flush()
 
 
 def test_deleting_subject_replaces_email_with_placeholder(pg_factory, tmp_path):
@@ -343,3 +410,15 @@ def test_every_table_referencing_a_user_is_reconciled_or_listed():
     assert sorted(unlisted) == [], "Add to deletion or to EXEMPT/PENDING_DECISION with a reason"
     stale = (set(EXEMPT) | set(PENDING_DECISION)) - reached
     assert sorted(stale) == [], "Remove names that no longer reference users"
+
+
+def test_only_account_deletion_erases_audit_rows():
+    # The erasure is a narrow hole in the audit table's immutability. Its definition and the one
+    # account-deletion call are the only places it may appear.
+    root = Path(platform_package.__file__).parent
+    referenced = sorted(
+        path.relative_to(root).as_posix()
+        for path in root.rglob("*.py")
+        if "erase_member_audit_rows(" in path.read_text(encoding="utf-8")
+    )
+    assert referenced == ["agent/models.py", "operations/service.py"]
