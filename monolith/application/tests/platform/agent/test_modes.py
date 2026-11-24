@@ -182,9 +182,11 @@ def test_a_switch_changes_the_next_request_and_emits_one_event(monkeypatch):
     assert "propose.add_block" not in second
     assert {"outline.read", "skill.read", "mode.switch"} <= second
     assert "chat mode" in _system_prompt(client, 1)
-    assert [kind for kind, _ in events].count("mode_changed") == 1
-    changed = dict(events)["mode_changed"]
+    changes = [payload for kind, payload in events if kind == "status"]
+    assert [payload["code"] for payload in changes] == ["mode_changed"]
+    changed = changes[0]
     assert changed["from"] == modes.BUILD and changed["to"] == modes.CHAT
+    assert changed["text"] == "Switched to chat mode"
 
 
 def test_a_switch_outside_the_targets_is_refused_and_changes_nothing(monkeypatch):

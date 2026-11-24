@@ -31,6 +31,8 @@ EVENT_TYPES = (
     "content",
     "tool_call",
     "tool_result",
+    "thinking",
+    "content_delta",
     "ask_user",
     "proposal",
     "error",
