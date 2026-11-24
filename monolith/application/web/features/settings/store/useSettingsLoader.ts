@@ -85,6 +85,7 @@ export function useSettingsLoader({
   const loadSettings = useCallback(async () => {
     setSettingsError(null);
     let settingsLoaded = false;
+    let legacyMissing = false;
     try {
       const settingsResponse = await apiFetch(apiUrl("/api/settings"));
       // Anything but a 404 means a settings service answered, even a failing one.
@@ -195,6 +196,7 @@ export function useSettingsLoader({
       settingsLoaded = true;
     } catch (err) {
       if (err instanceof LegacySettingsMissing) {
+        legacyMissing = true;
         setLegacyAvailable(false);
         // No server copy of the preferences: the device already holds them
         // (the boot script applied them), so the pickers start from that.
@@ -216,6 +218,9 @@ export function useSettingsLoader({
       // of staying in an infinite skeleton state.
       setCatalogEditable((current) => (current === null ? false : current));
     }
+    // /api/system/status belongs to the same legacy service: without it there is
+    // no status to read, and asking would only add a failing request.
+    if (legacyMissing) return;
     try {
       const statusResponse = await apiFetch(apiUrl("/api/system/status"));
       if (statusResponse.ok) {

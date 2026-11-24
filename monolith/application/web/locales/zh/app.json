@@ -7651,5 +7651,11 @@
   "Proposed course change": "建议的课程更改",
   "This proposal is out of date. Ask the agent to propose it again.": "此建议已过期。请让助手重新提出。",
   "The proposal could not be saved. Please retry.": "无法保存该建议。请重试。",
-  "Waiting for the agent to finish…": "正在等待助手完成…"
+  "Waiting for the agent to finish…": "正在等待助手完成…",
+  "Optional. Your saved key currently uses {{url}}.": "可选。你保存的密钥目前使用 {{url}}。",
+  "Saving with this field empty removes the workspace override.": "保存时留空会移除工作区的覆盖值。",
+  "Saved facts": "已保存的信息",
+  "Review, correct or delete each item.": "逐条查看、更正或删除。",
+  "Forget": "忘记",
+  "Showing the first {{count}}.": "显示前 {{count}} 项。"
 }

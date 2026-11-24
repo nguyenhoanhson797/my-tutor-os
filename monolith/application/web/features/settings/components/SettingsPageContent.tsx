@@ -49,6 +49,10 @@ const Memory = dynamic(
     loading,
   },
 );
+const MemoryAccount = dynamic(
+  () => import("@/features/settings/sections/MemoryAccountSection"),
+  { loading },
+);
 const About = dynamic(
   () => import("@/features/settings/sections/AboutSettingsSection"),
   {
@@ -227,7 +231,7 @@ export default function SettingsPageContent({ section }: { section: string }) {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const access = useSettingsAccess();
-  const { settingsLoading, saving, applying } = useSettings();
+  const { settingsLoading, saving, applying, legacyAvailable } = useSettings();
   const key = resolveSettingsKey(section);
   const pages = visibleSettingsPages(access);
   const page = pages.find((item) => item.key === key);
@@ -283,7 +287,8 @@ export default function SettingsPageContent({ section }: { section: string }) {
     );
   }
   const modelConfig = MODEL_PAGES[key];
-  const Component = PAGES[key];
+  const Component =
+    key === "memory" && legacyAvailable === false ? MemoryAccount : PAGES[key];
   const kind = AGENTS[key as keyof typeof AGENTS];
   return (
     <fieldset disabled={saving || applying} aria-busy={saving || applying} className="min-w-0" data-settings-page={key}>

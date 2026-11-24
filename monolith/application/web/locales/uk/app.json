@@ -7659,5 +7659,11 @@
   "Proposed course change": "Запропонована зміна курсу",
   "This proposal is out of date. Ask the agent to propose it again.": "Ця пропозиція застаріла. Попросіть агента запропонувати її ще раз.",
   "The proposal could not be saved. Please retry.": "Не вдалося зберегти пропозицію. Спробуйте ще раз.",
-  "Waiting for the agent to finish…": "Очікуємо завершення роботи агента…"
+  "Waiting for the agent to finish…": "Очікуємо завершення роботи агента…",
+  "Optional. Your saved key currently uses {{url}}.": "Необов'язково. Ваш збережений ключ зараз використовує {{url}}.",
+  "Saving with this field empty removes the workspace override.": "Збереження з порожнім полем видалить налаштування робочого простору.",
+  "Saved facts": "Збережені відомості",
+  "Review, correct or delete each item.": "Перегляньте, виправте або видаліть кожен запис.",
+  "Forget": "Забути",
+  "Showing the first {{count}}.": "Показано перші {{count}}."
 }

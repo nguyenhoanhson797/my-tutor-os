@@ -7655,5 +7655,11 @@
   "Proposed course change": "Modification de cours proposée",
   "This proposal is out of date. Ask the agent to propose it again.": "Cette proposition est périmée. Demandez à l'agent de la reformuler.",
   "The proposal could not be saved. Please retry.": "La proposition n'a pas pu être enregistrée. Veuillez réessayer.",
-  "Waiting for the agent to finish…": "En attente de la fin de l'agent…"
+  "Waiting for the agent to finish…": "En attente de la fin de l'agent…",
+  "Optional. Your saved key currently uses {{url}}.": "Facultatif. Votre clé enregistrée utilise actuellement {{url}}.",
+  "Saving with this field empty removes the workspace override.": "Enregistrer avec ce champ vide supprime la valeur définie pour l'espace de travail.",
+  "Saved facts": "Informations enregistrées",
+  "Review, correct or delete each item.": "Relisez, corrigez ou supprimez chaque élément.",
+  "Forget": "Oublier",
+  "Showing the first {{count}}.": "Affichage des {{count}} premiers."
 }

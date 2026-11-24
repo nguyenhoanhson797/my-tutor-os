@@ -74,6 +74,7 @@ const extraPages: SettingsLeaf[] = [
     blurb: { en: 'Model usage and conversation activity', zh: '模型用量与对话活跃情况' },
     icon: BarChart3,
     href: '/settings/usage',
+    legacyOnly: true,
   },
   {
     key: 'general',

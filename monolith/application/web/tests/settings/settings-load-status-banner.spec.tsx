@@ -43,7 +43,7 @@ function settingsAnswers(status: number) {
   });
 }
 
-async function mountSettled() {
+async function mountSettled(expectStatusCall = true) {
   render(
     <SettingsProvider>
       <SettingsLoadStatusBanner />
@@ -51,9 +51,10 @@ async function mountSettled() {
   );
   // The loading row disappears once the load has settled either way.
   await waitFor(() => expect(screen.queryByText("Loading settings…")).toBeNull());
-  await waitFor(() =>
-    expect(mocks.fetch).toHaveBeenCalledWith("/api/system/status"),
-  );
+  if (expectStatusCall)
+    await waitFor(() =>
+      expect(mocks.fetch).toHaveBeenCalledWith("/api/system/status"),
+    );
 }
 
 beforeEach(() => {
@@ -64,8 +65,9 @@ beforeEach(() => {
 
 it("a deployment without the legacy settings service (404) shows no banner", async () => {
   settingsAnswers(404);
-  await mountSettled();
+  await mountSettled(false);
   expect(screen.queryByText(BANNER)).toBeNull();
+  expect(mocks.fetch).not.toHaveBeenCalledWith("/api/system/status");
 });
 
 it("a failing settings service (500) shows the banner with Retry", async () => {
