@@ -362,6 +362,7 @@ export function AgentHomePage() {
       error={error}
       composer={composer}
       header={header}
+      onAnswer={answer => void chat.send(answer)}
       onOpenBriefing={() => setBriefingOpen(true)}
     />,
   );

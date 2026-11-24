@@ -11,7 +11,7 @@ import { Tooltip } from "@/shared/ui/Tooltip";
 import { useLesson } from "./useLessonSession";
 import { NotesPanel } from "./NotesPanel";
 
-import { InlineAlert } from "@/shared/ui";
+import { InlineAlert, QuestionCard } from "@/shared/ui";
 type Tab = "tutor" | "notes";
 
 /**
@@ -114,9 +114,17 @@ export function TutorDock({ embedded = false }: { embedded?: boolean }) {
                           : "w-fit max-w-[92%] whitespace-pre-wrap rounded-card border border-border bg-muted px-3 py-2 text-sm text-foreground"
                       }
                     >
-                      {message.content}
+                      {message.question ? (
+                        <QuestionCard
+                          question={message.question}
+                          onAnswer={answer => void chat.send(answer)}
+                          disabled={message.answered}
+                        />
+                      ) : (
+                        message.content
+                      )}
                     </div>
-                    {message.role === "ai" && anchor && message.content ? (
+                    {message.role === "ai" && anchor && message.content && !message.question ? (
                       <Button
                         size="small"
                         type="text"

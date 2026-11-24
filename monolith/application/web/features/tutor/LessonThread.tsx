@@ -8,6 +8,7 @@ import type { ChatMessage } from "@/features/learner-home/useLearnerChat";
 import { LessonPractice } from "@/features/player/LessonPractice";
 import { useLesson } from "@/features/player/useLessonSession";
 import { BlockView } from "@/shared/blocks/BlockView";
+import { QuestionCard } from "@/shared/ui";
 
 import type { StoredTurn, ThreadItem } from "./thread";
 import styles from "./tutor.module.css";
@@ -42,6 +43,7 @@ export function LessonThread({
   error,
   nextLesson,
   onSubmitted,
+  onAnswer,
 }: {
   items: ThreadItem[];
   /** The turn in flight, or one that failed; replaced by the stored turn once it is saved. */
@@ -49,6 +51,8 @@ export function LessonThread({
   error: string;
   nextLesson: { id: string; title: string } | undefined;
   onSubmitted: (attempt: AttemptView) => void;
+  /** Sends a question card's option as the next turn. */
+  onAnswer: (answer: string) => void;
 }) {
   const { t } = useTranslation();
   const session = useLesson();
@@ -162,7 +166,15 @@ export function LessonThread({
           key={message.key}
           className={`${styles.bubble} ${message.role === "user" ? styles.learner : styles.tutor}`}
         >
-          {message.content}
+          {message.question ? (
+            <QuestionCard
+              question={message.question}
+              onAnswer={onAnswer}
+              disabled={message.answered}
+            />
+          ) : (
+            message.content
+          )}
         </div>
       ))}
       {error ? (

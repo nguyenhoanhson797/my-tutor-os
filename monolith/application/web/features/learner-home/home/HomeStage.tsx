@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { PanelRight, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { Button, InlineAlert, OverlayPanel } from "@/shared/ui";
+import { Button, InlineAlert, OverlayPanel, QuestionCard } from "@/shared/ui";
 import { Bubble } from "@/shared/ui/x";
 
 import { bubbleRoles } from "../bubbleRoles";
@@ -27,6 +27,7 @@ export function HomeStage({
   error,
   composer,
   header,
+  onAnswer,
   onOpenBriefing,
 }: {
   dashboard: HomeDashboard;
@@ -35,6 +36,8 @@ export function HomeStage({
   composer: ReactNode;
   /** History / New chat, docked in the context rail rather than above the chat. */
   header?: ReactNode;
+  /** Sends a question card's option as the next turn. */
+  onAnswer: (answer: string) => void;
   onOpenBriefing: () => void;
 }) {
   const { t } = useTranslation();
@@ -63,13 +66,19 @@ export function HomeStage({
               items={messages.map(message => ({
                 key: message.key,
                 role: message.role,
-                // A live turn reveals as it lands; stored turns render whole.
-                content:
-                  message.role === "ai" && message.key.endsWith(":stream") ? (
-                    <RevealText text={message.content} />
-                  ) : (
-                    message.content
-                  ),
+                // A question is a card, not text. A live turn reveals as it lands;
+                // stored turns render whole.
+                content: message.question ? (
+                  <QuestionCard
+                    question={message.question}
+                    onAnswer={onAnswer}
+                    disabled={message.answered}
+                  />
+                ) : message.role === "ai" && message.key.endsWith(":stream") ? (
+                  <RevealText text={message.content} />
+                ) : (
+                  message.content
+                ),
               }))}
             />
           </div>
