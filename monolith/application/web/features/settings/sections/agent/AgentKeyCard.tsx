@@ -52,6 +52,8 @@ export function AgentKeyCard({
   provider,
   model,
   baseUrl = null,
+  needsBaseUrl = false,
+  canEdit = false,
   keyStatus,
   configured,
   keySource,
@@ -69,6 +71,14 @@ export function AgentKeyCard({
    * revalidates every value it gets and ignores a blank one.
    */
   baseUrl?: string | null;
+  /**
+   * True when the provider has no endpoint of its own and none is inherited
+   * from the workspace or the environment, so the key route would store a key
+   * that cannot be used.
+   */
+  needsBaseUrl?: boolean;
+  /** Whether this caller can fix the Base URL on this screen. */
+  canEdit?: boolean;
   /** Metadata only: the contract never returns the key. */
   keyStatus: AgentKeyStatus;
   configured: boolean;
@@ -101,7 +111,7 @@ export function AgentKeyCard({
   const canTest = agentEnabled && configured && !busy;
 
   async function save() {
-    if (!trimmed || tooShort) return;
+    if (!trimmed || tooShort || needsBaseUrl) return;
     setSaving(true);
     setError(null);
     setFieldErrors({});
@@ -121,8 +131,9 @@ export function AgentKeyCard({
       setEditing(false);
       setNote(t("Key saved. It ends in {{last4}}.", { last4: status.last4 ?? "••••" }));
     } catch (failure) {
-      // `agentErrorMessage` strips the typed key before it can be rendered, and
-      // the field is cleared so a refused value never survives to the next paint.
+      // `agentErrorMessage` strips the typed key before it can be rendered. A
+      // refused endpoint is not a refused key, so the key survives for a retry;
+      // any other failure clears it so it never survives to the next paint.
       const urlReason = agentBaseUrlReason(failure);
       setError(urlReason ? baseUrlMessage(t, urlReason) : agentErrorMessage(failure, trimmed));
       setFieldErrors(
@@ -133,8 +144,10 @@ export function AgentKeyCard({
           ]),
         ),
       );
-      setValue("");
-      setReveal(false);
+      if (!urlReason) {
+        setValue("");
+        setReveal(false);
+      }
     } finally {
       setSaving(false);
     }
@@ -283,8 +296,22 @@ export function AgentKeyCard({
               disabled={busy}
             />
           </Field>
+          {needsBaseUrl ? (
+            <p className="text-size-compact text-muted-foreground" role="status">
+              {canEdit
+                ? t("Enter the Base URL above before saving a key.")
+                : t(
+                    "A workspace administrator has to set the Base URL before a key can be saved.",
+                  )}
+            </p>
+          ) : null}
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" size="sm" disabled={!trimmed || tooShort || saving} loading={saving}>
+            <Button
+              type="submit"
+              size="sm"
+              disabled={!trimmed || tooShort || saving || needsBaseUrl}
+              loading={saving}
+            >
               {t("Save key")}
             </Button>
             <Button

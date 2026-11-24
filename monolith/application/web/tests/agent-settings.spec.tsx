@@ -26,6 +26,8 @@ function settings(overrides: Partial<AgentSettings> = {}): AgentSettings {
     provider: "openai",
     model: "gpt-4.1-mini",
     base_url: null,
+    base_url_override: null,
+    base_url_source: "none",
     key_source: "platform",
     key_last4: null,
     key_updated_at: null,
@@ -39,8 +41,18 @@ function settings(overrides: Partial<AgentSettings> = {}): AgentSettings {
     agent_enabled: false,
     permissions: { can_edit_settings: true, can_write_workspace_key: true },
     providers: [
-      { id: "openai", label: "OpenAI", models: ["gpt-4.1-mini", "gpt-4.1"] },
-      { id: "anthropic", label: "Anthropic", models: ["claude-sonnet-4-5"] },
+      {
+        id: "openai",
+        label: "OpenAI",
+        models: ["gpt-4.1-mini", "gpt-4.1"],
+        default_base_url: "https://api.openai.com/v1",
+      },
+      {
+        id: "anthropic",
+        label: "Anthropic",
+        models: ["claude-sonnet-4-5"],
+        default_base_url: "https://api.anthropic.com/v1",
+      },
     ],
     ...overrides,
   };
@@ -62,11 +74,18 @@ function fakeApi(overrides: Partial<AgentSettingsApi> = {}) {
   const api: AgentSettingsApi = {
     load: vi.fn(async () => state.settings),
     saveSettings: vi.fn(async (input) => {
+      const hasBaseUrl = "base_url" in input;
       state.settings = settings({
         ...state.settings,
         provider: input.provider,
         model: input.model,
-        base_url: "base_url" in input ? (input.base_url ?? null) : state.settings.base_url,
+        ...(hasBaseUrl
+          ? {
+              base_url_override: input.base_url ?? null,
+              base_url: input.base_url ?? null,
+              base_url_source: input.base_url ? "workspace" : "none",
+            }
+          : {}),
         limits: {
           ...state.settings.limits,
           ...(input.limits?.tenant ? { tenant: input.limits.tenant } : {}),
@@ -325,9 +344,12 @@ describe("agent settings page", () => {
       });
       fireEvent.change(screen.getByLabelText("Model"), { target: { value: "llama-3.3" } });
 
-      expect(screen.getByText("Enter the endpoint URL, e.g. https://host/v1")).toBeInTheDocument();
       const save = screen.getByRole("button", { name: "Save provider and model" });
       expect(save).toBeDisabled();
+      // Nothing red until the field has been visited; the hint still says what is needed.
+      expect(screen.queryByText("Enter the endpoint URL, e.g. https://host/v1")).toBeNull();
+      fireEvent.blur(screen.getByLabelText("Base URL"));
+      expect(screen.getByText("Enter the endpoint URL, e.g. https://host/v1")).toBeInTheDocument();
       fireEvent.click(save);
       expect(api.saveSettings).not.toHaveBeenCalled();
     });
@@ -355,16 +377,36 @@ describe("agent settings page", () => {
       });
     });
 
-    it("shows the catalog default as the placeholder and clears the override with null", async () => {
-      const { api } = fakeApi({
-        load: vi.fn(async () => settings({ base_url: "https://proxy.example.com/v1" })),
-      });
+    it("shows the catalog default as the placeholder when nothing is inherited", async () => {
+      const { api } = fakeApi();
       renderPage(api);
 
       const field = await screen.findByLabelText("Base URL");
       expect(field).toHaveAttribute("placeholder", "https://api.openai.com/v1");
-      expect(field).toHaveValue("https://proxy.example.com/v1");
+      expect(
+        screen.getByText("Optional. Leave empty to use https://api.openai.com/v1."),
+      ).toBeVisible();
+    });
+
+    it("renders the workspace override, and clears it with null", async () => {
+      const override = "https://proxy.example.com/v1";
+      const { api } = fakeApi({
+        load: vi.fn(async () =>
+          settings({
+            base_url: override,
+            base_url_override: override,
+            base_url_source: "workspace",
+          }),
+        ),
+      });
+      renderPage(api);
+
+      const field = await screen.findByLabelText("Base URL");
+      expect(field).toHaveValue(override);
       fireEvent.change(field, { target: { value: "" } });
+      expect(
+        screen.getByText("Saving with this field empty removes the workspace override."),
+      ).toBeVisible();
       fireEvent.click(screen.getByRole("button", { name: "Save provider and model" }));
 
       await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(1));
@@ -373,6 +415,62 @@ describe("agent settings page", () => {
         model: "gpt-4.1-mini",
         base_url: null,
       });
+    });
+
+    it("uses the caller's own endpoint only as the placeholder, never as a write", async () => {
+      const { api } = fakeApi({
+        load: vi.fn(async () =>
+          settings({
+            base_url: "https://user.example/v1",
+            base_url_override: null,
+            base_url_source: "user",
+          }),
+        ),
+      });
+      renderPage(api);
+
+      const field = await screen.findByLabelText("Base URL");
+      expect(field).toHaveValue("");
+      expect(field).toHaveAttribute("placeholder", "https://user.example/v1");
+      expect(
+        screen.getByText("Optional. Your saved key currently uses https://user.example/v1."),
+      ).toBeVisible();
+
+      fireEvent.change(screen.getByLabelText("Model"), { target: { value: "gpt-5" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save provider and model" }));
+
+      await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(1));
+      const body = (api.saveSettings as unknown as { mock: { calls: unknown[][] } }).mock
+        .calls[0][0] as Record<string, unknown>;
+      expect(body).not.toHaveProperty("base_url");
+    });
+
+    it("does not let another layer's endpoint satisfy an OpenAI-compatible provider", async () => {
+      const { api } = fakeApi({
+        load: vi.fn(async () =>
+          settings({
+            providers: compatProviders,
+            provider: "openai-compatible",
+            model: "llama-3.3",
+            base_url: "https://user.example/v1",
+            base_url_override: null,
+            base_url_source: "user",
+          }),
+        ),
+      });
+      renderPage(api);
+
+      // A model edit makes the pair dirty; the Save stays blocked because the workspace has no
+      // endpoint of its own and the caller's personal one is not the tenant's.
+      fireEvent.change(await screen.findByLabelText("Model"), {
+        target: { value: "llama-3.3:70b" },
+      });
+      expect(screen.getByRole("button", { name: "Save provider and model" })).toBeDisabled();
+      expect(
+        screen.getByText(
+          "The endpoint the tutor calls, including its /v1 path. It must be a public https:// address.",
+        ),
+      ).toBeVisible();
     });
 
     it("says in plain words why the server refused the endpoint, next to the field", async () => {
@@ -405,7 +503,54 @@ describe("agent settings page", () => {
       expect(screen.queryByText("This base URL is not allowed")).toBeNull();
     });
 
-    it("sends an unsaved endpoint with the key, and nothing when it is unchanged", async () => {
+    it("blocks the key save when the provider needs an endpoint and none is set", async () => {
+      const { api } = fakeApi({
+        load: vi.fn(async () =>
+          settings({
+            providers: compatProviders,
+            provider: "openai-compatible",
+            model: "llama-3.3",
+            base_url: null,
+            base_url_source: "none",
+          }),
+        ),
+      });
+      renderPage(api);
+
+      fireEvent.change(await screen.findByLabelText(/Paste your/), {
+        target: { value: "sk-test-1234567890abcdef" },
+      });
+
+      expect(screen.getByText("Enter the Base URL above before saving a key.")).toBeVisible();
+      expect(screen.getByRole("button", { name: "Save key" })).toBeDisabled();
+      expect(api.saveKey).not.toHaveBeenCalled();
+    });
+
+    it("keeps the typed key when only the endpoint was refused", async () => {
+      const { api } = fakeApi({
+        saveKey: vi.fn(async () => {
+          throw new PlatformApiError(422, {
+            code: "validation_error",
+            message: "This base URL is not allowed",
+            details: { fields: { base_url: "invalid" }, reason: "https_only" },
+            request_id: "r3",
+          });
+        }),
+      });
+      renderPage(api);
+
+      const key = await screen.findByLabelText(/Paste your OpenAI key/);
+      fireEvent.change(key, { target: { value: "sk-test-1234567890abcdef" } });
+      fireEvent.change(screen.getByLabelText("Base URL"), {
+        target: { value: "http://llm.example.com/v1" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Save key" }));
+
+      expect(await screen.findByText("The Base URL must start with https://.")).toBeInTheDocument();
+      expect(key).toHaveValue("sk-test-1234567890abcdef");
+    });
+
+    it("sends an unsaved endpoint with the key, and nothing when only an inherited one is on screen", async () => {
       const first = fakeApi();
       const view = renderPage(first.api);
       fireEvent.change(await screen.findByLabelText("Base URL"), {

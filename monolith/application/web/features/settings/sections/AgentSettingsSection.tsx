@@ -19,7 +19,6 @@ import {
   agentErrorMessage,
   clientTimeZone,
   createAgentSettingsApi,
-  providerDefaultBaseUrl,
   providerModels,
   type AgentSettings,
   type AgentSettingsApi,
@@ -34,6 +33,18 @@ interface AgentSettingsSectionProps {
   api?: AgentSettingsApi;
 }
 
+/**
+ * The endpoint the provider form owns: the workspace override, never the
+ * resolved value (which may come from the user's own key or the environment).
+ * Older servers send only `base_url`, and for them resolution started at the
+ * workspace row, so falling back keeps a save from clearing a stored override.
+ */
+function baseUrlOverride(settings: AgentSettings): string {
+  return "base_url_override" in settings
+    ? (settings.base_url_override ?? "")
+    : (settings.base_url ?? "");
+}
+
 export default function AgentSettingsSection({ api: injected }: AgentSettingsSectionProps) {
   const { t } = useTranslation();
   const access = useSettingsAccess();
@@ -46,6 +57,7 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
   const [provider, setProvider] = useState("");
   const [model, setModel] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
+  const [baseUrlTouched, setBaseUrlTouched] = useState(false);
   const [baseUrlError, setBaseUrlError] = useState<string | null>(null);
   const [savingSelection, setSavingSelection] = useState(false);
   const [selectionError, setSelectionError] = useState<string | null>(null);
@@ -62,7 +74,7 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
         setSettings(next);
         setProvider(next.provider ?? "");
         setModel(next.model ?? "");
-        setBaseUrl(next.base_url ?? "");
+        setBaseUrl(baseUrlOverride(next));
       } catch (failure) {
         if (signal?.aborted) return;
         setLoadError(agentErrorMessage(failure));
@@ -98,7 +110,8 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
       setSettings(next);
       setProvider(next.provider ?? "");
       setModel(next.model ?? "");
-      setBaseUrl(next.base_url ?? "");
+      setBaseUrl(baseUrlOverride(next));
+      setBaseUrlTouched(false);
       setBaseUrlError(null);
     } catch {
       // Keep what is on screen; the delete already succeeded and said so.
@@ -112,9 +125,11 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
     settings?.permissions?.can_edit_settings ?? (access.resolved && !access.hideAdminOnly);
 
   const baseUrlValue = baseUrl.trim();
-  // Only a changed value is sent: what the screen shows may have come from the
-  // environment, and the server would revalidate it as if the user had typed it.
-  const baseUrlDirty = settings != null && baseUrlValue !== (settings.base_url ?? "").trim();
+  // The form owns the workspace override. The resolved value is only the
+  // placeholder: echoing it would copy the user's own key or the environment
+  // into the tenant row, and would revalidate a URL nobody typed.
+  const savedBaseUrl = settings ? baseUrlOverride(settings) : "";
+  const baseUrlDirty = settings != null && baseUrlValue !== savedBaseUrl.trim();
   const selectionDirty =
     settings != null &&
     (provider !== (settings.provider ?? "") ||
@@ -122,10 +137,38 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
       baseUrlDirty);
   const modelMissing = selectionDirty && model.trim().length === 0;
   const baseUrlRequired = provider === OPENAI_COMPATIBLE_PROVIDER;
-  const baseUrlMissing = baseUrlRequired && baseUrlValue.length === 0;
-  const defaultBaseUrl = providerDefaultBaseUrl(provider);
+  const baseUrlSource = settings?.base_url_source ?? "none";
+  const resolvedBaseUrl = settings?.base_url ?? null;
+  // An environment endpoint is deployment-wide, so leaving the field empty is
+  // safe for every member. One from the caller's own key is not: it would leave
+  // the tenant form configured only for that one person.
+  const baseUrlAvailable =
+    baseUrlValue.length > 0 || (baseUrlSource === "env" && resolvedBaseUrl != null);
+  const baseUrlMissing = baseUrlRequired && !baseUrlAvailable;
+  const defaultBaseUrl =
+    settings?.providers?.find((entry) => entry.id === provider)?.default_base_url ?? null;
+  const baseUrlPlaceholder =
+    baseUrlDirty && !baseUrlValue
+      ? (defaultBaseUrl ?? t("https://host/v1"))
+      : (resolvedBaseUrl ?? defaultBaseUrl ?? t("https://host/v1"));
+  const baseUrlHint = !canEdit
+    ? undefined
+    : baseUrlRequired
+      ? t(
+          "The endpoint the tutor calls, including its /v1 path. It must be a public https:// address.",
+        )
+      : baseUrlDirty && !baseUrlValue
+        ? t("Saving with this field empty removes the workspace override.")
+        : baseUrlSource === "user" && resolvedBaseUrl
+          ? t("Optional. Your saved key currently uses {{url}}.", { url: resolvedBaseUrl })
+          : resolvedBaseUrl ?? defaultBaseUrl
+            ? t("Optional. Leave empty to use {{url}}.", {
+                url: resolvedBaseUrl ?? defaultBaseUrl,
+              })
+            : t("Optional. Leave empty to use the provider's default endpoint.");
 
   async function saveSelection() {
+    if (baseUrlMissing) setBaseUrlTouched(true);
     if (!provider || !model.trim() || baseUrlMissing) return;
     setSavingSelection(true);
     setSelectionError(null);
@@ -133,9 +176,8 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
     setSelectionNote(null);
     try {
       // The route requires both `provider` and `model` (min_length 1), so both
-      // go in every time. `base_url` goes in only when the user changed it: a
-      // string sets the override and `null` clears it. Leaving it out keeps the
-      // stored value, so the resolved URL on screen is never echoed back.
+      // go in every time. `base_url` goes in only when the user changed the
+      // workspace override: a string sets it and `null` clears it.
       const next = await api.saveSettings({
         provider,
         model: model.trim(),
@@ -144,7 +186,8 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
       setSettings(next);
       setProvider(next.provider ?? "");
       setModel(next.model ?? "");
-      setBaseUrl(next.base_url ?? "");
+      setBaseUrl(baseUrlOverride(next));
+      setBaseUrlTouched(false);
       setSelectionNote(t("Provider and model saved."));
     } catch (failure) {
       const reason = agentBaseUrlReason(failure);
@@ -237,6 +280,7 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
       >
         <form
           className="grid gap-4 py-5"
+          noValidate
           onSubmit={(event) => {
             event.preventDefault();
             if (canEdit) void saveSelection();
@@ -262,7 +306,8 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
                   setModel("");
                   // An endpoint belongs to the provider it was saved for: another
                   // provider starts empty (and saving then clears the override).
-                  setBaseUrl(next === (settings.provider ?? "") ? (settings.base_url ?? "") : "");
+                  setBaseUrl(next === (settings.provider ?? "") ? baseUrlOverride(settings) : "");
+                  setBaseUrlTouched(false);
                   setBaseUrlError(null);
                   setSelectionNote(null);
                 }}
@@ -314,21 +359,11 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
                 label={t("Base URL")}
                 error={
                   baseUrlError ??
-                  (baseUrlMissing && canEdit
+                  (baseUrlMissing && canEdit && baseUrlTouched
                     ? t("Enter the endpoint URL, e.g. https://host/v1")
                     : undefined)
                 }
-                hint={
-                  !canEdit
-                    ? undefined
-                    : baseUrlRequired
-                      ? t(
-                          "The endpoint the tutor calls, including its /v1 path. It must be a public https:// address.",
-                        )
-                      : defaultBaseUrl
-                        ? t("Optional. Leave empty to use {{url}}.", { url: defaultBaseUrl })
-                        : t("Optional. Leave empty to use the provider's default endpoint.")
-                }
+                hint={baseUrlHint}
               >
                 <input
                   id="agent-base-url"
@@ -341,11 +376,12 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
                     setBaseUrlError(null);
                     setSelectionNote(null);
                   }}
+                  onBlur={() => setBaseUrlTouched(true)}
                   autoComplete="off"
                   autoCapitalize="off"
                   spellCheck={false}
                   maxLength={500}
-                  placeholder={defaultBaseUrl ?? t("https://host/v1")}
+                  placeholder={baseUrlPlaceholder}
                   readOnly={!canEdit}
                   disabled={savingSelection}
                 />
@@ -392,6 +428,8 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
             provider={provider}
             model={model.trim() || null}
             baseUrl={baseUrlDirty && baseUrlValue ? baseUrlValue : null}
+            needsBaseUrl={baseUrlMissing}
+            canEdit={canEdit}
             agentEnabled={settings.agent_enabled}
             keyStatus={{
               scope: "user",

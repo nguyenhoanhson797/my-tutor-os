@@ -249,11 +249,18 @@ def settings_view(session, actor, *, settings=None, environ=None) -> dict:
     )
     winning = user_row if resolved.key_source == USER else workspace_row
     price = price_row(session, resolved.provider, resolved.model)
+    workspace_url = model_settings.Layer.from_row(workspace_row).base_url
     return {
         "configured": resolved.configured,
         "provider": resolved.provider,
         "model": resolved.model,
         "base_url": resolved.base_url,
+        # The settings form edits the workspace override, so it gets that value and the layer
+        # the displayed base_url came from. Without them a workspace admin who also saved a
+        # personal key sees their own endpoint in the tenant form and cannot tell an inherited
+        # value from one the form owns.
+        "base_url_override": workspace_url,
+        "base_url_source": resolved.base_url_source,
         "key_source": resolved.key_source,
         "key_last4": resolved.key_last4,
         "key_updated_at": _iso(winning.key_updated_at) if winning is not None else None,

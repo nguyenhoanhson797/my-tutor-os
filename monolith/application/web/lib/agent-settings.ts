@@ -30,6 +30,8 @@ export type AgentProviderOption = {
   id: string;
   label: string;
   models: string[];
+  /** The catalog endpoint, shown as the placeholder while the field is empty. */
+  default_base_url?: string | null;
 };
 
 export type AgentLimitLayer = {
@@ -52,11 +54,21 @@ export type AgentPrices = {
   source: string | null;
 };
 
+/** Which layer supplied the resolved `base_url`. */
+export type AgentBaseUrlSource = "user" | "workspace" | "env" | "none";
+
 export interface AgentSettings {
   configured: boolean;
   provider: string | null;
   model: string | null;
+  /** The endpoint a turn would use, after user, workspace and environment. */
   base_url: string | null;
+  /**
+   * The workspace override the provider form edits; `null` when it inherits.
+   * Optional because a server from before this field sent only `base_url`.
+   */
+  base_url_override?: string | null;
+  base_url_source?: AgentBaseUrlSource | null;
   key_source: AgentKeySource;
   key_last4: string | null;
   key_updated_at: string | null;
@@ -330,18 +342,6 @@ export function redactSecret(text: string, secret?: string): string {
 
 /** The one catalog provider with no default endpoint: it cannot work without a Base URL. */
 export const OPENAI_COMPATIBLE_PROVIDER = "openai-compatible";
-
-/** The server catalog's default endpoints, shown as the placeholder for the optional override. */
-const PROVIDER_DEFAULT_BASE_URLS: Record<string, string> = {
-  openai: "https://api.openai.com/v1",
-  anthropic: "https://api.anthropic.com/v1",
-  google: "https://generativelanguage.googleapis.com/v1beta",
-};
-
-export function providerDefaultBaseUrl(id: string | null | undefined): string | null {
-  if (!id) return null;
-  return PROVIDER_DEFAULT_BASE_URLS[id] ?? null;
-}
 
 /** Provider choices with model suggestions. Free text stays allowed for new models. */
 export const AGENT_PROVIDERS: {

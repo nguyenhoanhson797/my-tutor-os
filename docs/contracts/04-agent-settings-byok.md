@@ -60,6 +60,8 @@ Returns the resolved configuration for the caller. Never a key.
   "provider": "openai",
   "model": "gpt-4o-mini",
   "base_url": null,
+  "base_url_override": null,
+  "base_url_source": "none",
   "key_source": "workspace",
   "key_last4": "b3f9",
   "key_updated_at": "2026-11-23T10:00:00Z",
@@ -73,8 +75,8 @@ Returns the resolved configuration for the caller. Never a key.
   "agent_enabled": false,
   "permissions": {"can_edit_settings": true, "can_write_workspace_key": false, "can_edit_global": false},
   "providers": [
-    {"id": "openai", "label": "OpenAI", "models": ["gpt-4o-mini", "gpt-4.1"]},
-    {"id": "anthropic", "label": "Anthropic", "models": ["claude-sonnet-4"]}
+    {"id": "openai", "label": "OpenAI", "models": ["gpt-4o-mini", "gpt-4.1"], "default_base_url": "https://api.openai.com/v1"},
+    {"id": "anthropic", "label": "Anthropic", "models": ["claude-sonnet-4"], "default_base_url": "https://api.anthropic.com/v1"}
   ]
 }
 ```
@@ -85,7 +87,17 @@ admin** flag, separate from the tenant admin role: a tenant owner has `can_edit_
 `can_write_workspace_key` but never `can_edit_global`, so the screen must not show a global-ceiling
 control to them even when it shows the tenant form. `providers` is the server's supported list (a
 curated table in config, not a live provider call); an empty list means the screen falls back to
-free text.
+free text. Each entry carries `default_base_url` (`null` for `openai-compatible`), which the screen
+uses as the Base URL placeholder and hint when nothing is inherited: the catalog is the only copy
+of those defaults, so the screen never restates them.
+
+`base_url` is the endpoint a turn would use, after user, workspace and environment. The settings
+screen edits the **workspace** layer, so it renders the Base URL field from `base_url_override`
+(the workspace row's stored value, `null` when it inherits) and uses `base_url` only as the
+placeholder. `base_url_source` names the winning layer (`user`, `workspace`, `env` or `none`) so
+the form can say what an empty field inherits; it exists precisely because a member's own key can
+point somewhere else than the tenant row, and the value alone cannot say which layer it came
+from.
 
 `agent_enabled` mirrors `PLATFORM_AGENT_ENABLED`. Settings and key storage **work while it is
 false**: read, save, rotate and delete of provider/model/limits and keys all succeed, so a user
@@ -129,10 +141,10 @@ validation_error`, `details.fields = {"limits.tenant.daily_usd": "must_be_positi
 `monthly_usd` and `daily_tokens`), because `0` caps everything at zero and reads as a mistake.
 Validates `base_url` is
 `https://` with no credentials, query or fragment **and that its host resolves only to public
-addresses** - but only when the caller actually changes it. The screen echoes back the value the
-`GET` showed, which in a development environment can be the environment's `http://` or loopback
-URL; an echoed value that is unchanged is ignored, not revalidated and not written as an
-override. Returns the new `GET` body.
+addresses** - but only when the caller actually changes it. The screen sends `base_url` only when
+the field differs from `base_url_override`; the value it displays while inheriting comes from
+`base_url`/`base_url_source` and is never echoed. An unchanged value that does arrive (an older
+client) is ignored, not revalidated and not written as an override. Returns the new `GET` body.
 `422 validation_error` with `details.fields` otherwise. Saving the same values again writes no
 audit row.
 

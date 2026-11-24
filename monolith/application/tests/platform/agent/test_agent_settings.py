@@ -151,6 +151,36 @@ def test_settings_view_reports_metadata_and_never_a_key():
     assert body["key_updated_at"] == "2026-11-23T10:00:00Z"
 
 
+def test_settings_view_separates_the_workspace_override_from_the_resolved_url():
+    workspace = _model_row(user_id=None, scope="workspace", base_url="https://workspace.example/v1")
+    session = FakeSession(scalars_sequence=[[workspace], []], scalar_rows=[None, None])
+    body = settings_view(session, member(), environ={})
+    assert body["base_url"] == "https://workspace.example/v1"
+    assert body["base_url_override"] == "https://workspace.example/v1"
+    assert body["base_url_source"] == "workspace"
+
+
+def test_settings_view_names_the_user_layer_when_a_personal_endpoint_wins():
+    user = _model_row(base_url="https://user.example/v1")
+    workspace = _model_row(user_id=None, scope="workspace", base_url="https://workspace.example/v1")
+    session = FakeSession(scalars_sequence=[[user, workspace], []], scalar_rows=[None, None])
+    body = settings_view(session, member(), environ={})
+    assert body["base_url"] == "https://user.example/v1"
+    assert body["base_url_source"] == "user"
+    # The form edits the workspace row, so it must not receive the user's URL as its own.
+    assert body["base_url_override"] == "https://workspace.example/v1"
+
+
+def test_settings_view_reports_an_environment_endpoint_as_inherited():
+    session = FakeSession(scalars_sequence=[[], []], scalar_rows=[None, None])
+    body = settings_view(
+        session, member(), environ={"PLATFORM_LLM_BASE_URL": "https://env.example/v1"}
+    )
+    assert body["base_url"] == "https://env.example/v1"
+    assert body["base_url_override"] is None
+    assert body["base_url_source"] == "env"
+
+
 def test_settings_view_without_a_key_is_unconfigured():
     session = FakeSession(scalars_sequence=[[], []], scalar_rows=[None])
     body = settings_view(session, member(), environ={})
@@ -724,6 +754,8 @@ def test_catalog_lists_curated_providers_and_models():
     assert "openai" in ids and "anthropic" in ids
     openai = next(entry for entry in listing if entry["id"] == "openai")
     assert "gpt-4o-mini" in openai["models"]
+    # The screen shows this as the placeholder, so the catalog is the only copy of it.
+    assert openai["default_base_url"] == "https://api.openai.com/v1"
     assert provider_catalog.known_provider("OpenAI", {})
     assert not provider_catalog.known_provider("not-a-provider", {})
 
