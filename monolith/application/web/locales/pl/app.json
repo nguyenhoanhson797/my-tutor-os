@@ -7617,9 +7617,8 @@
   "The port number in the Base URL is not valid.": "Numer portu w Base URL jest nieprawidłowy.",
   "That Base URL is too long. Keep it under 500 characters.": "Ten Base URL jest za długi. Użyj najwyżej 500 znaków.",
   "This Base URL is not allowed. Use a public https:// endpoint.": "Ten Base URL jest niedozwolony. Użyj publicznego adresu https://.",
-  "Optional. Your saved key currently uses {{url}}.": "Opcjonalnie. Zapisany klucz używa obecnie {{url}}.",
   "Enter the Base URL above before saving a key.": "Wpisz Base URL powyżej przed zapisaniem klucza.",
   "A workspace administrator has to set the Base URL before a key can be saved.": "Administrator przestrzeni roboczej musi ustawić Base URL, zanim będzie można zapisać klucz.",
   "That host resolves to too many addresses. Use a different endpoint.": "Ten host rozwiązuje się na zbyt wiele adresów. Użyj innego punktu końcowego.",
-  "Saving with this field empty removes the workspace override.": "Zapisanie z pustym polem usuwa ustawienie przestrzeni roboczej."
+  "Saving with this field empty removes the override.": "Zapisanie z pustym polem usuwa ustawienie."
 }

@@ -388,7 +388,7 @@ describe("agent settings page", () => {
       ).toBeVisible();
     });
 
-    it("renders the workspace override, and clears it with null", async () => {
+    it("renders the override the route writes, and clears it with null", async () => {
       const override = "https://proxy.example.com/v1";
       const { api } = fakeApi({
         load: vi.fn(async () =>
@@ -405,7 +405,7 @@ describe("agent settings page", () => {
       expect(field).toHaveValue(override);
       fireEvent.change(field, { target: { value: "" } });
       expect(
-        screen.getByText("Saving with this field empty removes the workspace override."),
+        screen.getByText("Saving with this field empty removes the override."),
       ).toBeVisible();
       fireEvent.click(screen.getByRole("button", { name: "Save provider and model" }));
 
@@ -417,13 +417,43 @@ describe("agent settings page", () => {
       });
     });
 
-    it("uses the caller's own endpoint only as the placeholder, never as a write", async () => {
+    it("keeps the saved pair and endpoint on screen after a save", async () => {
       const { api } = fakeApi({
         load: vi.fn(async () =>
           settings({
+            provider: "openai",
+            model: "gpt-4.1-mini",
             base_url: "https://user.example/v1",
-            base_url_override: null,
+            base_url_override: "https://user.example/v1",
             base_url_source: "user",
+          }),
+        ),
+      });
+      renderPage(api);
+
+      fireEvent.change(await screen.findByLabelText("Model"), { target: { value: "gpt-5" } });
+      fireEvent.change(screen.getByLabelText("Base URL"), {
+        target: { value: "https://new.example/v1" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Save provider and model" }));
+
+      await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(1));
+      // The route writes the row that wins, so the response (not the old value) is what stays.
+      expect(screen.getByLabelText("Model")).toHaveValue("gpt-5");
+      expect(screen.getByLabelText("Base URL")).toHaveValue("https://new.example/v1");
+      expect(screen.getByText("Provider and model saved.")).toBeVisible();
+    });
+
+    it("accepts an inherited endpoint for an OpenAI-compatible provider", async () => {
+      const { api } = fakeApi({
+        load: vi.fn(async () =>
+          settings({
+            providers: compatProviders,
+            provider: "openai-compatible",
+            model: "llama-3.3",
+            base_url: "https://workspace.example/v1",
+            base_url_override: null,
+            base_url_source: "workspace",
           }),
         ),
       });
@@ -431,46 +461,17 @@ describe("agent settings page", () => {
 
       const field = await screen.findByLabelText("Base URL");
       expect(field).toHaveValue("");
-      expect(field).toHaveAttribute("placeholder", "https://user.example/v1");
-      expect(
-        screen.getByText("Optional. Your saved key currently uses https://user.example/v1."),
-      ).toBeVisible();
+      expect(field).toHaveAttribute("placeholder", "https://workspace.example/v1");
 
-      fireEvent.change(screen.getByLabelText("Model"), { target: { value: "gpt-5" } });
+      fireEvent.change(screen.getByLabelText("Model"), {
+        target: { value: "llama-3.3:70b" },
+      });
       fireEvent.click(screen.getByRole("button", { name: "Save provider and model" }));
 
       await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(1));
       const body = (api.saveSettings as unknown as { mock: { calls: unknown[][] } }).mock
         .calls[0][0] as Record<string, unknown>;
       expect(body).not.toHaveProperty("base_url");
-    });
-
-    it("does not let another layer's endpoint satisfy an OpenAI-compatible provider", async () => {
-      const { api } = fakeApi({
-        load: vi.fn(async () =>
-          settings({
-            providers: compatProviders,
-            provider: "openai-compatible",
-            model: "llama-3.3",
-            base_url: "https://user.example/v1",
-            base_url_override: null,
-            base_url_source: "user",
-          }),
-        ),
-      });
-      renderPage(api);
-
-      // A model edit makes the pair dirty; the Save stays blocked because the workspace has no
-      // endpoint of its own and the caller's personal one is not the tenant's.
-      fireEvent.change(await screen.findByLabelText("Model"), {
-        target: { value: "llama-3.3:70b" },
-      });
-      expect(screen.getByRole("button", { name: "Save provider and model" })).toBeDisabled();
-      expect(
-        screen.getByText(
-          "The endpoint the tutor calls, including its /v1 path. It must be a public https:// address.",
-        ),
-      ).toBeVisible();
     });
 
     it("says in plain words why the server refused the endpoint, next to the field", async () => {

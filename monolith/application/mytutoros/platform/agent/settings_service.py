@@ -249,17 +249,17 @@ def settings_view(session, actor, *, settings=None, environ=None) -> dict:
     )
     winning = user_row if resolved.key_source == USER else workspace_row
     price = price_row(session, resolved.provider, resolved.model)
-    workspace_url = model_settings.Layer.from_row(workspace_row).base_url
+    target_url = model_settings.Layer.from_row(_target_row(user_row, workspace_row)).base_url
     return {
         "configured": resolved.configured,
         "provider": resolved.provider,
         "model": resolved.model,
         "base_url": resolved.base_url,
-        # The settings form edits the workspace override, so it gets that value and the layer
-        # the displayed base_url came from. Without them a workspace admin who also saved a
-        # personal key sees their own endpoint in the tenant form and cannot tell an inherited
-        # value from one the form owns.
-        "base_url_override": workspace_url,
+        # The form edits whichever row PUT writes (the caller's own row when it exists), so it
+        # gets that row's override and the layer the displayed base_url came from. Without them
+        # a caller with a personal row sees a resolved value the form cannot own, and the field
+        # snaps back after a save.
+        "base_url_override": target_url,
         "base_url_source": resolved.base_url_source,
         "key_source": resolved.key_source,
         "key_last4": resolved.key_last4,
@@ -324,9 +324,11 @@ def _clean_base_url(base_url, environ=None):
     return validate_base_url(str(base_url).strip())
 
 
-def _reseal_workspace_key(row, tenant_id, provider, environ):
+def _reseal_row_key(row, *, tenant_id, scope_id, provider, environ):
     """A key's AAD names its provider, so a provider change re-seals instead of orphaning it.
 
+    ``scope_id`` is the tenant for a workspace row and the user for a personal row; the key card
+    seals with the same value, so a provider edit on either row must use it.
     If the old value cannot be opened, it is left alone: the next turn fails closed with
     ``key_unreadable`` and the admin is asked to save the key again. Deleting a key we cannot read
     would be a silent loss of the only copy.
@@ -335,28 +337,41 @@ def _reseal_workspace_key(row, tenant_id, provider, environ):
         plaintext = keyvault.open_sealed(
             keyvault.load_kek(environ),
             row.key_ciphertext,
-            aad=keyvault.generation(tenant_id, tenant_id, row.provider),
+            aad=keyvault.generation(tenant_id, scope_id, row.provider),
         )
         row.key_ciphertext = keyvault.seal(
             keyvault.load_kek(environ),
             plaintext,
-            aad=keyvault.generation(tenant_id, tenant_id, provider),
+            aad=keyvault.generation(tenant_id, scope_id, provider),
         )
     except keyvault.KeyVaultError:
         return
 
 
-def _effective_base_url(workspace_row, environ):
-    """The base URL the view would show: the workspace override, else the environment's.
+def _resolved_base_url(user_row, workspace_row, environ):
+    """The base URL the view shows, so an echoed value can be told from a change.
 
-    The UI echoes this value back on save, and a dev environment commonly uses a loopback or
-    plain-http URL that the SSRF validator refuses. An echoed value is not a change, so it is
-    never revalidated; only a value the caller actually differs on is.
+    A dev environment commonly uses a loopback or plain-http URL that the SSRF validator refuses.
+    An echoed value is not a change, so it is never revalidated; only a value the caller actually
+    differs on is.
     """
-    if workspace_row is not None and workspace_row.base_url:
-        return str(workspace_row.base_url).rstrip("/")
-    env_url = model_settings.env_layer(environ).base_url
-    return env_url.rstrip("/") if env_url else None
+    resolved = model_settings.resolve_metadata(
+        model_settings.Layer.from_row(user_row),
+        model_settings.Layer.from_row(workspace_row),
+        allow_platform_key=False,
+        environ=environ,
+    )
+    return resolved.base_url
+
+
+def _target_row(user_row, workspace_row):
+    """The row ``PUT /agent/settings`` writes: the caller's own row when they have one.
+
+    The read path resolves provider/model/base_url user-first (owner decision), so writing the
+    workspace row while a personal row exists would store values that never win and the form
+    would snap back. The form therefore edits the row that wins.
+    """
+    return user_row if user_row is not None else workspace_row
 
 
 def _base_url_change(body, *, effective):
@@ -382,7 +397,7 @@ def save_settings(
     settings=None,
     environ=None,
 ) -> dict:
-    """Save the tenant's provider/model/base URL and the tenant caps, partially.
+    """Save the provider/model/base URL and the tenant caps, partially.
 
     ``body`` is a mapping: ``provider``, ``model``, optional ``base_url`` and optional ``limits``
     with a ``tenant`` layer only. An absent field is left unchanged, so a caps-only save does not
@@ -390,6 +405,10 @@ def save_settings(
     value that already matches what the view shows is ignored rather than revalidated. Global
     ceilings and ``allow_platform_key`` are platform-wide and have their own route
     (``save_global_limits``), because this route is tenant-scoped.
+
+    The endpoint row is the caller's own row when it exists, else the workspace row: the read
+    path resolves user-first, so writing the other row would store values that never win
+    (``_target_row``). Key columns are never written here.
     """
     actor = _actor(actor)
     require_settings_admin(actor)
@@ -410,14 +429,15 @@ def save_settings(
         )
 
     changed = []
-    _, workspace_row = load_rows(session, tenant_id=actor.tenant_id, user_id=actor.user_id)
-    if workspace_row is None:
-        workspace_row = AgentModelSettings(
+    user_row, workspace_row = load_rows(session, tenant_id=actor.tenant_id, user_id=actor.user_id)
+    target_row = _target_row(user_row, workspace_row)
+    if target_row is None:
+        target_row = AgentModelSettings(
             tenant_id=actor.tenant_id,
             user_id=None,
             scope=WORKSPACE,
         )
-        session.add(workspace_row)
+        session.add(target_row)
 
     updates = {}
     if "provider" in body:
@@ -426,24 +446,33 @@ def save_settings(
         updates["provider"] = _clean_provider(body["provider"], environ)
     if "model" in body:
         updates["model"] = _clean_model(body["model"])
-    base_url = _base_url_change(body, effective=_effective_base_url(workspace_row, environ))
+    base_url = _base_url_change(
+        body, effective=_resolved_base_url(user_row, workspace_row, environ)
+    )
     if base_url is not _UNSET:
         updates["base_url"] = base_url
 
-    provider = updates.get("provider", workspace_row.provider)
+    provider = updates.get("provider", target_row.provider)
     if (
-        workspace_row.key_ciphertext
-        and workspace_row.provider
+        target_row.key_ciphertext
+        and target_row.provider
         and provider
-        and workspace_row.provider != provider
+        and target_row.provider != provider
     ):
-        _reseal_workspace_key(workspace_row, actor.tenant_id, provider, environ)
+        scope_id = actor.user_id if target_row.scope == USER else actor.tenant_id
+        _reseal_row_key(
+            target_row,
+            tenant_id=actor.tenant_id,
+            scope_id=scope_id,
+            provider=provider,
+            environ=environ,
+        )
     for name, value in updates.items():
-        if getattr(workspace_row, name) != value:
-            setattr(workspace_row, name, value)
+        if getattr(target_row, name) != value:
+            setattr(target_row, name, value)
             changed.append(name)
-    workspace_row.updated_by = actor.user_id
-    workspace_row.updated_at = utcnow()
+    target_row.updated_by = actor.user_id
+    target_row.updated_at = utcnow()
 
     limits_changed = _save_limits(
         session,
@@ -458,9 +487,9 @@ def save_settings(
             session,
             actor,
             action="limits_saved" if only_limits else "settings_saved",
-            scope=WORKSPACE,
-            provider=workspace_row.provider,
-            model=workspace_row.model,
+            scope=target_row.scope,
+            provider=target_row.provider,
+            model=target_row.model,
             changed=changed,
         )
     session.flush()

@@ -34,10 +34,11 @@ interface AgentSettingsSectionProps {
 }
 
 /**
- * The endpoint the provider form owns: the workspace override, never the
- * resolved value (which may come from the user's own key or the environment).
- * Older servers send only `base_url`, and for them resolution started at the
- * workspace row, so falling back keeps a save from clearing a stored override.
+ * The endpoint the provider form owns: the override on the row `PUT` writes
+ * (the caller's own row when they have one), never the resolved value, which
+ * may come from another layer. Older servers send only `base_url`, and their
+ * resolution started at the workspace row, so falling back keeps a save from
+ * clearing a stored override.
  */
 function baseUrlOverride(settings: AgentSettings): string {
   return "base_url_override" in settings
@@ -137,13 +138,9 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
       baseUrlDirty);
   const modelMissing = selectionDirty && model.trim().length === 0;
   const baseUrlRequired = provider === OPENAI_COMPATIBLE_PROVIDER;
-  const baseUrlSource = settings?.base_url_source ?? "none";
-  const resolvedBaseUrl = settings?.base_url ?? null;
-  // An environment endpoint is deployment-wide, so leaving the field empty is
-  // safe for every member. One from the caller's own key is not: it would leave
-  // the tenant form configured only for that one person.
-  const baseUrlAvailable =
-    baseUrlValue.length > 0 || (baseUrlSource === "env" && resolvedBaseUrl != null);
+  const resolvedBaseUrl = settings?.base_url ?? null;  // The form edits whichever row wins (the caller's own row once they have a key), so any
+  // resolved endpoint is one this save can fall back on.
+  const baseUrlAvailable = baseUrlValue.length > 0 || resolvedBaseUrl != null;
   const baseUrlMissing = baseUrlRequired && !baseUrlAvailable;
   const defaultBaseUrl =
     settings?.providers?.find((entry) => entry.id === provider)?.default_base_url ?? null;
@@ -157,15 +154,13 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
       ? t(
           "The endpoint the tutor calls, including its /v1 path. It must be a public https:// address.",
         )
-      : baseUrlDirty && !baseUrlValue
-        ? t("Saving with this field empty removes the workspace override.")
-        : baseUrlSource === "user" && resolvedBaseUrl
-          ? t("Optional. Your saved key currently uses {{url}}.", { url: resolvedBaseUrl })
-          : resolvedBaseUrl ?? defaultBaseUrl
-            ? t("Optional. Leave empty to use {{url}}.", {
-                url: resolvedBaseUrl ?? defaultBaseUrl,
-              })
-            : t("Optional. Leave empty to use the provider's default endpoint.");
+      : baseUrlDirty || baseUrlValue.length > 0
+        ? t("Saving with this field empty removes the override.")
+        : resolvedBaseUrl ?? defaultBaseUrl
+          ? t("Optional. Leave empty to use {{url}}.", {
+              url: resolvedBaseUrl ?? defaultBaseUrl,
+            })
+          : t("Optional. Leave empty to use the provider's default endpoint.");
 
   async function saveSelection() {
     if (baseUrlMissing) setBaseUrlTouched(true);

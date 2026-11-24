@@ -7609,9 +7609,8 @@
   "The port number in the Base URL is not valid.": "Die Portnummer in der Base URL ist ungültig.",
   "That Base URL is too long. Keep it under 500 characters.": "Diese Base URL ist zu lang. Verwende höchstens 500 Zeichen.",
   "This Base URL is not allowed. Use a public https:// endpoint.": "Diese Base URL ist nicht erlaubt. Verwende eine öffentliche https://-Adresse.",
-  "Optional. Your saved key currently uses {{url}}.": "Optional. Dein gespeicherter Schlüssel verwendet derzeit {{url}}.",
   "Enter the Base URL above before saving a key.": "Gib oben die Base URL ein, bevor du einen Schlüssel speicherst.",
   "A workspace administrator has to set the Base URL before a key can be saved.": "Ein Workspace-Administrator muss die Base URL festlegen, bevor ein Schlüssel gespeichert werden kann.",
   "That host resolves to too many addresses. Use a different endpoint.": "Dieser Host löst zu viele Adressen auf. Verwende einen anderen Endpunkt.",
-  "Saving with this field empty removes the workspace override.": "Beim Speichern mit leerem Feld wird die Workspace-Vorgabe entfernt."
+  "Saving with this field empty removes the override.": "Beim Speichern mit leerem Feld wird die Vorgabe entfernt."
 }

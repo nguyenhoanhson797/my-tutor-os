@@ -7613,9 +7613,8 @@
   "The port number in the Base URL is not valid.": "Le numéro de port de la Base URL n'est pas valide.",
   "That Base URL is too long. Keep it under 500 characters.": "Cette Base URL est trop longue. Gardez-la sous 500 caractères.",
   "This Base URL is not allowed. Use a public https:// endpoint.": "Cette Base URL n'est pas autorisée. Utilisez une adresse https:// publique.",
-  "Optional. Your saved key currently uses {{url}}.": "Facultatif. Votre clé enregistrée utilise actuellement {{url}}.",
   "Enter the Base URL above before saving a key.": "Saisissez l'URL de base ci-dessus avant d'enregistrer une clé.",
   "A workspace administrator has to set the Base URL before a key can be saved.": "Un administrateur de l'espace de travail doit définir l'URL de base avant qu'une clé puisse être enregistrée.",
   "That host resolves to too many addresses. Use a different endpoint.": "Cet hôte résout trop d'adresses. Utilisez un autre point de terminaison.",
-  "Saving with this field empty removes the workspace override.": "Enregistrer avec ce champ vide supprime la valeur définie pour l'espace de travail."
+  "Saving with this field empty removes the override.": "Enregistrer avec ce champ vide supprime la valeur définie."
 }
