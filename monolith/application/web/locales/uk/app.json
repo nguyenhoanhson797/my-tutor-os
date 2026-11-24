@@ -7601,5 +7601,19 @@
   "Open-source notices": "Повідомлення про відкритий код",
   "By continuing with Google, you agree to our": "Продовжуючи через Google, ви погоджуєтеся з документами:",
   "Verify now": "Підтвердити зараз",
-  "Send feedback": "Надіслати відгук"
+  "Send feedback": "Надіслати відгук",
+  "Enter the endpoint URL, e.g. https://host/v1": "Введіть URL кінцевої точки, наприклад https://host/v1",
+  "The endpoint the tutor calls, including its /v1 path. It must be a public https:// address.": "Кінцева точка, яку викликає репетитор, зі шляхом /v1. Це має бути публічна адреса https://.",
+  "Optional. Leave empty to use {{url}}.": "Необов'язково. Залиште порожнім, щоб використати {{url}}.",
+  "Optional. Leave empty to use the provider's default endpoint.": "Необов'язково. Залиште порожнім, щоб використати кінцеву точку постачальника за замовчуванням.",
+  "https://host/v1": "https://host/v1",
+  "That address is private or local, so the server will not call it. Use a public https:// endpoint.": "Ця адреса приватна або локальна, тому сервер її не викличе. Використайте публічну кінцеву точку https://.",
+  "The Base URL must start with https://.": "Base URL має починатися з https://.",
+  "That host is not allowed. Use your provider's public https:// endpoint.": "Цей хост не дозволено. Використайте публічну кінцеву точку https:// вашого постачальника.",
+  "Remove the username and password from the Base URL.": "Приберіть ім'я користувача та пароль із Base URL.",
+  "Remove anything after the path: no ? and no #.": "Приберіть усе після шляху: без ? і без #.",
+  "The server could not find that host. Check the spelling.": "Сервер не знайшов цей хост. Перевірте написання.",
+  "The port number in the Base URL is not valid.": "Номер порту в Base URL недійсний.",
+  "That Base URL is too long. Keep it under 500 characters.": "Цей Base URL задовгий. Використайте не більше 500 символів.",
+  "This Base URL is not allowed. Use a public https:// endpoint.": "Цей Base URL не дозволено. Використайте публічну адресу https://."
 }

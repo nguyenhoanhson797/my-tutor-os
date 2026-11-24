@@ -7601,5 +7601,19 @@
   "Open-source notices": "Informacje o otwartym kodzie źródłowym",
   "By continuing with Google, you agree to our": "Kontynuując z Google, akceptujesz dokumenty:",
   "Verify now": "Zweryfikuj teraz",
-  "Send feedback": "Wyślij opinię"
+  "Send feedback": "Wyślij opinię",
+  "Enter the endpoint URL, e.g. https://host/v1": "Podaj adres punktu końcowego, np. https://host/v1",
+  "The endpoint the tutor calls, including its /v1 path. It must be a public https:// address.": "Punkt końcowy, który wywołuje tutor, wraz ze ścieżką /v1. Musi to być publiczny adres https://.",
+  "Optional. Leave empty to use {{url}}.": "Opcjonalnie. Zostaw puste, aby użyć {{url}}.",
+  "Optional. Leave empty to use the provider's default endpoint.": "Opcjonalnie. Zostaw puste, aby użyć domyślnego punktu końcowego dostawcy.",
+  "https://host/v1": "https://host/v1",
+  "That address is private or local, so the server will not call it. Use a public https:// endpoint.": "Ten adres jest prywatny lub lokalny, więc serwer go nie wywoła. Użyj publicznego punktu końcowego https://.",
+  "The Base URL must start with https://.": "Base URL musi zaczynać się od https://.",
+  "That host is not allowed. Use your provider's public https:// endpoint.": "Ten host jest niedozwolony. Użyj publicznego punktu końcowego https:// swojego dostawcy.",
+  "Remove the username and password from the Base URL.": "Usuń nazwę użytkownika i hasło z Base URL.",
+  "Remove anything after the path: no ? and no #.": "Usuń wszystko po ścieżce: bez ? i bez #.",
+  "The server could not find that host. Check the spelling.": "Serwer nie znalazł tego hosta. Sprawdź pisownię.",
+  "The port number in the Base URL is not valid.": "Numer portu w Base URL jest nieprawidłowy.",
+  "That Base URL is too long. Keep it under 500 characters.": "Ten Base URL jest za długi. Użyj najwyżej 500 znaków.",
+  "This Base URL is not allowed. Use a public https:// endpoint.": "Ten Base URL jest niedozwolony. Użyj publicznego adresu https://."
 }

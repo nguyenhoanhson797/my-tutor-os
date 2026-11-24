@@ -14,9 +14,12 @@ import {
 import { useSettingsAccess } from "@/features/settings/navigation/SettingsAccessProvider";
 import {
   AGENT_PROVIDERS,
+  OPENAI_COMPATIBLE_PROVIDER,
+  agentBaseUrlReason,
   agentErrorMessage,
   clientTimeZone,
   createAgentSettingsApi,
+  providerDefaultBaseUrl,
   providerModels,
   type AgentSettings,
   type AgentSettingsApi,
@@ -25,6 +28,7 @@ import {
 import { AgentKeyCard } from "./agent/AgentKeyCard";
 import { AgentLimitsCard } from "./agent/AgentLimitsCard";
 import { AgentUsageCard } from "./agent/AgentUsageCard";
+import { baseUrlMessage } from "./agent/baseUrlMessage";
 
 interface AgentSettingsSectionProps {
   api?: AgentSettingsApi;
@@ -41,6 +45,8 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
   const [loadError, setLoadError] = useState<string | null>(null);
   const [provider, setProvider] = useState("");
   const [model, setModel] = useState("");
+  const [baseUrl, setBaseUrl] = useState("");
+  const [baseUrlError, setBaseUrlError] = useState<string | null>(null);
   const [savingSelection, setSavingSelection] = useState(false);
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const [selectionNote, setSelectionNote] = useState<string | null>(null);
@@ -56,6 +62,7 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
         setSettings(next);
         setProvider(next.provider ?? "");
         setModel(next.model ?? "");
+        setBaseUrl(next.base_url ?? "");
       } catch (failure) {
         if (signal?.aborted) return;
         setLoadError(agentErrorMessage(failure));
@@ -91,6 +98,8 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
       setSettings(next);
       setProvider(next.provider ?? "");
       setModel(next.model ?? "");
+      setBaseUrl(next.base_url ?? "");
+      setBaseUrlError(null);
     } catch {
       // Keep what is on screen; the delete already succeeded and said so.
     }
@@ -102,28 +111,45 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
   const canEdit =
     settings?.permissions?.can_edit_settings ?? (access.resolved && !access.hideAdminOnly);
 
+  const baseUrlValue = baseUrl.trim();
+  // Only a changed value is sent: what the screen shows may have come from the
+  // environment, and the server would revalidate it as if the user had typed it.
+  const baseUrlDirty = settings != null && baseUrlValue !== (settings.base_url ?? "").trim();
   const selectionDirty =
     settings != null &&
-    (provider !== (settings.provider ?? "") || model.trim() !== (settings.model ?? ""));
+    (provider !== (settings.provider ?? "") ||
+      model.trim() !== (settings.model ?? "") ||
+      baseUrlDirty);
   const modelMissing = selectionDirty && model.trim().length === 0;
+  const baseUrlRequired = provider === OPENAI_COMPATIBLE_PROVIDER;
+  const baseUrlMissing = baseUrlRequired && baseUrlValue.length === 0;
+  const defaultBaseUrl = providerDefaultBaseUrl(provider);
 
   async function saveSelection() {
-    if (!provider || !model.trim()) return;
+    if (!provider || !model.trim() || baseUrlMissing) return;
     setSavingSelection(true);
     setSelectionError(null);
+    setBaseUrlError(null);
     setSelectionNote(null);
     try {
       // The route requires both `provider` and `model` (min_length 1), so both
-      // go in every time. `base_url` is the one field this form does not own:
-      // echoing the resolved URL would be revalidated and could refuse a value
-      // the user never typed.
-      const next = await api.saveSettings({ provider, model: model.trim() });
+      // go in every time. `base_url` goes in only when the user changed it: a
+      // string sets the override and `null` clears it. Leaving it out keeps the
+      // stored value, so the resolved URL on screen is never echoed back.
+      const next = await api.saveSettings({
+        provider,
+        model: model.trim(),
+        ...(baseUrlDirty ? { base_url: baseUrlValue || null } : {}),
+      });
       setSettings(next);
       setProvider(next.provider ?? "");
       setModel(next.model ?? "");
+      setBaseUrl(next.base_url ?? "");
       setSelectionNote(t("Provider and model saved."));
     } catch (failure) {
-      setSelectionError(agentErrorMessage(failure));
+      const reason = agentBaseUrlReason(failure);
+      if (reason) setBaseUrlError(baseUrlMessage(t, reason));
+      else setSelectionError(agentErrorMessage(failure));
     } finally {
       setSavingSelection(false);
     }
@@ -231,8 +257,13 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
                 className={selectClass}
                 value={provider}
                 onChange={(event) => {
-                  setProvider(event.target.value);
+                  const next = event.target.value;
+                  setProvider(next);
                   setModel("");
+                  // An endpoint belongs to the provider it was saved for: another
+                  // provider starts empty (and saving then clears the override).
+                  setBaseUrl(next === (settings.provider ?? "") ? (settings.base_url ?? "") : "");
+                  setBaseUrlError(null);
                   setSelectionNote(null);
                 }}
                 disabled={!canEdit || savingSelection}
@@ -278,13 +309,57 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
                 <option key={value} value={value} />
               ))}
             </datalist>
+            <div className="sm:col-span-2">
+              <Field
+                label={t("Base URL")}
+                error={
+                  baseUrlError ??
+                  (baseUrlMissing && canEdit
+                    ? t("Enter the endpoint URL, e.g. https://host/v1")
+                    : undefined)
+                }
+                hint={
+                  !canEdit
+                    ? undefined
+                    : baseUrlRequired
+                      ? t(
+                          "The endpoint the tutor calls, including its /v1 path. It must be a public https:// address.",
+                        )
+                      : defaultBaseUrl
+                        ? t("Optional. Leave empty to use {{url}}.", { url: defaultBaseUrl })
+                        : t("Optional. Leave empty to use the provider's default endpoint.")
+                }
+              >
+                <input
+                  id="agent-base-url"
+                  className={inputClass}
+                  type="url"
+                  inputMode="url"
+                  value={baseUrl}
+                  onChange={(event) => {
+                    setBaseUrl(event.target.value);
+                    setBaseUrlError(null);
+                    setSelectionNote(null);
+                  }}
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  maxLength={500}
+                  placeholder={defaultBaseUrl ?? t("https://host/v1")}
+                  readOnly={!canEdit}
+                  disabled={savingSelection}
+                />
+              </Field>
+            </div>
           </div>
           {canEdit ? (
             <div className="flex flex-wrap items-center gap-3">
               <Button
                 type="submit"
                 size="sm"
-                disabled={!provider || !model.trim() || !selectionDirty || savingSelection}
+                disabled={
+                  !provider || !model.trim() || baseUrlMissing || !selectionDirty || savingSelection
+                }
                 loading={savingSelection}
               >
                 {t("Save provider and model")}
@@ -316,6 +391,7 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
             api={api}
             provider={provider}
             model={model.trim() || null}
+            baseUrl={baseUrlDirty && baseUrlValue ? baseUrlValue : null}
             agentEnabled={settings.agent_enabled}
             keyStatus={{
               scope: "user",

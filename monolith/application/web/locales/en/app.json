@@ -7593,5 +7593,19 @@
   "Open-source notices": "Open-source notices",
   "By continuing with Google, you agree to our": "By continuing with Google, you agree to our",
   "Verify now": "Verify now",
-  "Send feedback": "Send feedback"
+  "Send feedback": "Send feedback",
+  "Enter the endpoint URL, e.g. https://host/v1": "Enter the endpoint URL, e.g. https://host/v1",
+  "The endpoint the tutor calls, including its /v1 path. It must be a public https:// address.": "The endpoint the tutor calls, including its /v1 path. It must be a public https:// address.",
+  "Optional. Leave empty to use {{url}}.": "Optional. Leave empty to use {{url}}.",
+  "Optional. Leave empty to use the provider's default endpoint.": "Optional. Leave empty to use the provider's default endpoint.",
+  "https://host/v1": "https://host/v1",
+  "That address is private or local, so the server will not call it. Use a public https:// endpoint.": "That address is private or local, so the server will not call it. Use a public https:// endpoint.",
+  "The Base URL must start with https://.": "The Base URL must start with https://.",
+  "That host is not allowed. Use your provider's public https:// endpoint.": "That host is not allowed. Use your provider's public https:// endpoint.",
+  "Remove the username and password from the Base URL.": "Remove the username and password from the Base URL.",
+  "Remove anything after the path: no ? and no #.": "Remove anything after the path: no ? and no #.",
+  "The server could not find that host. Check the spelling.": "The server could not find that host. Check the spelling.",
+  "The port number in the Base URL is not valid.": "The port number in the Base URL is not valid.",
+  "That Base URL is too long. Keep it under 500 characters.": "That Base URL is too long. Keep it under 500 characters.",
+  "This Base URL is not allowed. Use a public https:// endpoint.": "This Base URL is not allowed. Use a public https:// endpoint."
 }

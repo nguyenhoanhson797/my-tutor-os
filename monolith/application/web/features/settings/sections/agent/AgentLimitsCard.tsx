@@ -102,9 +102,9 @@ export function AgentLimitsCard({
     setError(null);
     setNote(null);
     try {
-      // This card owns `limits` and nothing else. `base_url` is never echoed:
-      // the route revalidates it and the value on screen came from the
-      // environment, not from the user.
+      // This card owns `limits` and nothing else. `base_url` is left out so the
+      // stored endpoint is kept: it belongs to the provider form, and a value
+      // that came from the environment would be revalidated as if typed.
       //
       // `provider`/`model` are still carried so a workspace with a resolved
       // pair keeps working against the strict body (`model` required). They
