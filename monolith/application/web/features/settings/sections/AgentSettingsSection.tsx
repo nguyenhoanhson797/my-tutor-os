@@ -26,6 +26,7 @@ import {
 } from "@/lib/agent-settings";
 import { AgentKeyCard } from "./agent/AgentKeyCard";
 import { AgentLimitsCard } from "./agent/AgentLimitsCard";
+import { AgentRunLimitsCard } from "./agent/AgentRunLimitsCard";
 import { AgentUsageCard } from "./agent/AgentUsageCard";
 import { baseUrlMessage } from "./agent/baseUrlMessage";
 
@@ -494,6 +495,19 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
           />
         </div>
       </SettingSection>
+
+      {settings.limits.run ? (
+        <SettingSection
+          title={t("Run limits")}
+          description={t(
+            "What one run may spend and how much it may read. Empty fields inherit the workspace or deployment default.",
+          )}
+        >
+          <div className="py-5">
+            <AgentRunLimitsCard api={api} settings={settings} onSaved={setSettings} />
+          </div>
+        </SettingSection>
+      ) : null}
     </div>
   );
 }

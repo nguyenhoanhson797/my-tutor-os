@@ -46,6 +46,30 @@ export type AgentLimits = {
   global?: AgentLimitLayer | null;
   tenant?: AgentLimitLayer | null;
   user?: AgentLimitLayer | null;
+  /** Per-run limits; absent on a server from before they were configurable. */
+  run?: AgentRunLimits | null;
+};
+
+export type AgentRunLimitKind = "chat" | "build";
+
+export type AgentRunLimits = {
+  resolved: Record<
+    AgentRunLimitKind,
+    { values: Record<string, number>; sources: Record<string, string> }
+  >;
+  kinds: Record<AgentRunLimitKind, string[]>;
+  ceilings: Record<string, number>;
+  tenant: Record<string, number | null>;
+  user: Record<string, number | null>;
+  /** A billable personal value applies only while the caller's own key pays. */
+  user_applies: boolean;
+  daily_tasks: {
+    value: number;
+    source: string;
+    ceiling: number;
+    tenant: number | null;
+    user: number | null;
+  };
 };
 
 export type AgentPrices = {
@@ -161,10 +185,14 @@ export interface SaveSettingsInput {
    */
   base_url?: string | null;
   /**
-   * Tenant layer only: the route refuses any other layer
-   * (`details.fields = {"limits.global": "separate_route"}`).
+   * The tenant daily caps, or the caller's own run limits and daily task cap. Any other layer
+   * is refused (`details.fields = {"limits.global": "separate_route"}`).
    */
-  limits?: { tenant?: AgentLimitLayer };
+  limits?: {
+    tenant?: AgentLimitLayer;
+    run?: { tenant?: Record<string, number | null>; user?: Record<string, number | null> };
+    daily_tasks?: { tenant?: number | null; user?: number | null };
+  };
 }
 
 export interface AgentSettingsApi {
