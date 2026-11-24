@@ -29,7 +29,7 @@ export function baseUrlMessage(t: (key: string) => string, reason: string): stri
       return t("That host resolves to too many addresses. Use a different endpoint.");
     case "required":
     case "missing_host":
-      return t("Enter the endpoint URL, e.g. https://host/v1");
+      return t("Enter the endpoint URL, e.g. https://api.example.com/v1");
     default:
       return t("This Base URL is not allowed. Use a public https:// endpoint.");
   }

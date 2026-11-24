@@ -91,6 +91,9 @@ export function AgentKeyCard({
   onRefresh?: () => void;
 }) {
   const { t } = useTranslation();
+  // No provider chosen yet: naming "Not set" in the copy would read as a
+  // provider the caller picked, so the field stays neutral until one is.
+  const named = provider.trim().length > 0;
   const personalSaved = configured && keySource === "user";
   const otherSource = !personalSaved && configured ? keySource : null;
   const [editing, setEditing] = useState(!personalSaved);
@@ -213,7 +216,9 @@ export function AgentKeyCard({
         >
           {personalSaved
             ? t("Saved for {{provider}}", { provider: providerLabel(provider) })
-            : t("No key saved for {{provider}}", { provider: providerLabel(provider) })}
+            : named
+              ? t("No key saved for {{provider}}", { provider: providerLabel(provider) })
+              : t("No key saved yet")}
         </span>
       </div>
 
@@ -270,7 +275,11 @@ export function AgentKeyCard({
           }}
         >
           <Field
-            label={t("Paste your {{provider}} key", { provider: providerLabel(provider) })}
+            label={
+              named
+                ? t("Paste your {{provider}} key", { provider: providerLabel(provider) })
+                : t("Paste your API key")
+            }
             hint={providerKeyHint(provider)}
             error={
               fieldErrors.api_key
