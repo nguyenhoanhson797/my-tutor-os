@@ -42,7 +42,7 @@ export function RememberedNote({ facts }: { facts: ChatRemembered[] }) {
       aria-label={t("Saved to your memory")}
       className="min-w-0 space-y-1.5 rounded-card border border-border bg-card p-3 text-xs text-foreground"
     >
-      <header className="flex items-center gap-1.5 font-medium text-muted-foreground">
+      <header className="flex items-center gap-1.5 font-label text-muted-foreground">
         <Bookmark size={13} aria-hidden />
         <span>{t("Saved to your memory")}</span>
       </header>

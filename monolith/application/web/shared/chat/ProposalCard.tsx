@@ -192,7 +192,7 @@ export function ProposalCard({
       aria-label={t("Proposed change")}
       className="min-w-0 space-y-2 rounded-card border border-border bg-card p-3 text-sm text-foreground"
     >
-      <header className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+      <header className="flex items-center gap-1.5 text-xs font-label text-muted-foreground">
         <PenLine size={13} aria-hidden />
         <span>{kindLabel(t, proposal.kind)}</span>
       </header>
