@@ -308,7 +308,12 @@ def provider_settings_for(resolved):
     from .provider_catalog import default_base_url
 
     base_url = resolved.base_url or default_base_url(resolved.provider) or ""
-    return ProviderSettings(base_url=base_url, model=resolved.model, api_key=resolved.api_key)
+    return ProviderSettings(
+        base_url=base_url,
+        model=resolved.model,
+        api_key=resolved.api_key,
+        send_temperature=resolved.billing != "byok",
+    )
 
 
 class SDKGateway:

@@ -47,6 +47,8 @@ class ProviderSettings:
     base_url: str
     model: str
     api_key: str = field(repr=False)
+    #: ``False`` for a member's own endpoint: it may reject ``temperature``, so none is sent.
+    send_temperature: bool = True
 
     @classmethod
     def from_environment(cls):
@@ -128,7 +130,12 @@ def make_completion(
         try:
             provider = build_provider(settings, transport=transport, timeout=timeout)
             try:
-                response = await provider.chat(messages, max_tokens=max_tokens)
+                # ``None`` sends no temperature: the endpoint's own default applies.
+                response = await provider.chat(
+                    messages,
+                    max_tokens=max_tokens,
+                    **({} if settings.send_temperature else {"temperature": None}),
+                )
             finally:
                 try:
                     await provider.aclose()

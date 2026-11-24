@@ -29,6 +29,7 @@ from mytutoros.runtime.stream_bus import StreamBus
 
 from . import modes
 from .policy import LEARNER_TASK_TYPES, WRITE_TASK_TYPES
+from .sampling import provider_refusal_event, tolerant_client
 from .tracing.openai import traced_chat_client
 from .turn_credentials import ResolvedTurn, resolve_turn
 
@@ -604,6 +605,13 @@ def _production_llm(resolved: ResolvedTurn | None = None) -> tuple[Any, str, str
         binding=binding,
         reasoning_effort=reasoning_effort,
     )
+    if resolved is not None and resolved.billing == "byok":
+        # A member's own endpoint may reject sampling parameters outright (a bare 400), and a
+        # default is always acceptable. The platform's own provider keeps its tuned value.
+        completion_kwargs.pop("temperature", None)
+    # Any other endpoint that still answers 400 gets one retry without the optional sampling
+    # parameters, remembered per endpoint and model so later calls skip the failing shape.
+    client = tolerant_client(client, base_url=base_url, model=model)
     return client, model, binding, completion_kwargs
 
 
@@ -858,10 +866,13 @@ async def run_platform_agent(
         )
     except PlatformError as exc:
         return error(exc.code)
-    except Exception:
+    except Exception as exc:
         # The loop is an upstream boundary. Any non-protocol failure becomes a
-        # fixed outcome instead of escaping into the job handler.
-        return error("provider_unavailable")
+        # fixed outcome instead of escaping into the job handler. A provider that answered
+        # with an HTTP error says so by status class only: the response body may echo the
+        # request, so it is never read here.
+        refusal = provider_refusal_event(exc)
+        return error("provider_unavailable", [refusal] if refusal else None)
     finally:
         if heartbeat is not None:
             heartbeat.cancel()
