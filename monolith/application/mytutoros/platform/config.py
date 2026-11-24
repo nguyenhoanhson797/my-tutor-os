@@ -103,7 +103,8 @@ class PlatformSettings:
         default_factory=lambda: os.environ.get("PLATFORM_AGENT_ENABLED", "").lower() == "true"
     )
     # "tool_loop" is the existing engine. "langgraph" routes only the task types
-    # named by PLATFORM_AGENT_LANGGRAPH_TASKS through the LangGraph adapter.
+    # named by PLATFORM_AGENT_LANGGRAPH_TASKS through the LangGraph adapter, and "deepagents"
+    # those named by PLATFORM_AGENT_DEEPAGENTS_TASKS through the deepagents adapter.
     agent_engine: str = field(
         default_factory=lambda: os.environ.get("PLATFORM_AGENT_ENGINE", "tool_loop").strip().lower()
     )

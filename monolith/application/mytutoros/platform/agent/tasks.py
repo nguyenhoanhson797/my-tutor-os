@@ -952,12 +952,33 @@ class AgentTaskHandler(PhasedJobHandler):
             max_quiz_blocks=int(limits.max_quiz_blocks),
         )
         budget = limits.as_budget()
+        from .deepagents_runner import run_deepagents_agent, uses_deepagents
         from .langgraph_runner import run_langgraph_agent, uses_langgraph
 
         # LangGraph's model calls go through the same completion, so it runs only when this run
         # has one built from its own resolved credential.
         langgraph = complete is not None and uses_langgraph(loaded.task_type, self.gateway)
-        if langgraph:
+        # deepagents (PLATFORM_AGENT_ENGINE=deepagents) resolves its own model client from this
+        # run's credential, like the tool loop, so it needs no ``complete``. LangGraph wins if
+        # both somehow apply; the engine flag is a single value, so they cannot.
+        deepagents = not langgraph and uses_deepagents(loaded.task_type)
+        if deepagents:
+            outcome = asyncio.run(
+                run_deepagents_agent(
+                    task,
+                    tools,
+                    budget,
+                    client=getattr(self.gateway, "tool_client", None),
+                    session_factory=self._agent_session,
+                    context=context,
+                    pulse=pulse,
+                    emit=emit,
+                    usage=usage,
+                    model=getattr(self.gateway, "model", None),
+                    limits=limits,
+                )
+            )
+        elif langgraph:
             outcome = asyncio.run(
                 run_langgraph_agent(
                     task,
@@ -1075,7 +1096,9 @@ class AgentTaskHandler(PhasedJobHandler):
             output,
             usage_out,
             {
-                "adapter_version": "langgraph-v1" if langgraph else "tool-loop-v1",
+                "adapter_version": (
+                    "deepagents-v1" if deepagents else "langgraph-v1" if langgraph else "tool-loop-v1"
+                ),
                 "task_type": loaded.task_type,
                 "tool_calls": tool_calls,
             },

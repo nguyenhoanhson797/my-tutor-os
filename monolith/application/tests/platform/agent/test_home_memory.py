@@ -380,3 +380,9 @@ def _keys(value):
     elif isinstance(value, list):
         for item in value:
             yield from _keys(item)
+
+
+@pytest.fixture(autouse=True)
+def _label_loop_engine(monkeypatch):
+    """These tests script the label protocol, so they test the label loop on purpose."""
+    monkeypatch.setenv("PLATFORM_AGENT_ENGINE", "loop")
