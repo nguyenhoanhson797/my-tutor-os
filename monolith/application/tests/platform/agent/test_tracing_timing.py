@@ -289,6 +289,16 @@ def test_finish_sets_the_root_answer_usage_and_online_scores():
     finished = next(u for u in root["updates"] if "usage_details" in u)
     assert finished["model"] == "model-x"
     assert finished["cost_details"] == {"total": 0.001}
+    # Langfuse reads usage and cost on generations only, so the run's totals sit in the root's
+    # metadata too: a trace reader sees the tokens and the cost on the run itself.
+    run_metadata = next(
+        u["metadata"]
+        for u in root["updates"]
+        if "metadata" in u and "total_tokens" in u["metadata"]
+    )
+    assert run_metadata["total_tokens"] == 12
+    assert run_metadata["total_cost_usd"] == 0.001
+    assert run_metadata["model"] == "model-x"
     assert any(u.get("output") == {"text": "Here is the lesson"} for u in root["updates"])
     scores = {s["name"]: s["value"] for s in client.scores}
     assert scores == {
