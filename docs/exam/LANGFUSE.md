@@ -76,3 +76,27 @@ Tag the run with its case id to link a trace to a case; the trace does not carry
 - The offline cases do not produce traces of their own, so replay scores are not in Langfuse
   traces.
 - No user-feedback score (no thumbs control in the chat).
+
+## When nothing reaches Langfuse
+
+A trace is lost inside the SDK's export thread, so a failure does not stop a turn: the job
+succeeds and the trace is missing. Check these in order.
+
+1. **The worker log.** `runtime/logs/mtos-worker.err` gets the tracer's state once per process:
+   `langfuse export check accepted the keys and host` (good), or `export check failed (<reason>)`
+   (the keys or the host are wrong, or the host is unreachable). The SDK's own export errors are
+   logged there too.
+2. **The values in `runtime/platform.env`.** Write them without quotes. The loader strips one
+   matching pair and warns by name, but a quoted host or key is the usual cause of the failure
+   above.
+3. **Reload.** `pwsh monolith/runtime/mtos.ps1 restart` reloads the API and the worker; a running
+   worker keeps the environment it started with.
+
+To read a run back, use the current endpoints. The v1 read endpoints (`/api/public/traces`,
+`/observations`, `/sessions`, `/scores`) and `/api/public/v2/scores` answer `410 Gone`.
+
+- `GET /api/public/v2/observations?fromStartTime=<ISO>&fields=core,basic,time,io,metadata,usage`:
+  the root's input, output and latency, `sessionId`, and the nested generation and tool spans
+  (filter by `traceId`). Input and output are not returned unless `io` is requested.
+- `GET /api/public/v3/scores?traceId=<id>`: the run's scores. The list does not repeat the
+  `traceId` on each row, so the filter is the way to check the link.

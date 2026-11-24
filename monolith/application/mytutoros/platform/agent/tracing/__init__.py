@@ -46,6 +46,19 @@ SPAN_TYPES = {
 }
 
 
+#: The usage counters a run's root carries in its metadata: the summary's names, not the provider's.
+_RUN_TOTAL_KEYS = frozenset(
+    {
+        "total_tokens",
+        "prompt_tokens",
+        "completion_tokens",
+        "cache_read_tokens",
+        "cache_creation_tokens",
+        "total_calls",
+    }
+)
+
+
 @dataclass(frozen=True)
 class TraceConfig:
     enabled: bool = False
@@ -258,9 +271,22 @@ class Run:
             body = {"error": str(error_code)}
         else:
             body = None
+        # Langfuse keeps usage and cost on generation observations only, so the run's totals and
+        # its model travel in the root's metadata, where a trace reader can see them.
+        totals = {
+            key: value
+            for key, value in (usage or {}).items()
+            if key in _RUN_TOTAL_KEYS
+            and isinstance(value, (int, float))
+            and not isinstance(value, bool)
+        }
+        if cost_usd is not None:
+            totals["total_cost_usd"] = float(cost_usd)
+        if model:
+            totals["model"] = str(model)
         self.update(
             output=body,
-            metadata={"status": status, "error_code": error_code, **(metadata or {})},
+            metadata={"status": status, "error_code": error_code, **totals, **(metadata or {})},
             usage=usage,
             cost_usd=cost_usd,
             model=model,
@@ -548,7 +574,26 @@ def _shared_client(factory, **options):
     if _CLIENT is None or _CLIENT_KEY != key:
         _CLIENT = factory(**options)
         _CLIENT_KEY = key
+        _check_export(_CLIENT)
     return _CLIENT
+
+
+def _check_export(client) -> None:
+    """Ask Langfuse once, when the client is built, whether its keys and host are accepted.
+
+    A wrong key, or a host with stray characters, otherwise fails inside the SDK's own export
+    thread, where nothing here sees it: every trace is lost and the turn still succeeds. Logging
+    the answer at start-up is what makes a silent export failure visible in the worker's log.
+    """
+    try:
+        accepted = bool(client.auth_check())
+        reason = None if accepted else "rejected"
+    except Exception as exc:
+        accepted, reason = False, type(exc).__name__
+    if accepted:
+        logger.info("langfuse export check accepted the keys and host")
+    else:
+        logger.warning("langfuse export check failed (%s): traces will not reach Langfuse", reason)
 
 
 def build_tracer(
