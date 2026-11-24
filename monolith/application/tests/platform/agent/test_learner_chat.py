@@ -105,3 +105,9 @@ def test_tool_task_publishes_its_answer_as_a_content_event(monkeypatch):
     assert output["text"].startswith("Angles in a triangle")
     assert provenance["task_type"] == "learner_chat"
     assert recorded == [("content", {"text": "Angles in a triangle add to 180 degrees."})]
+
+
+@pytest.fixture(autouse=True)
+def _label_loop_engine(monkeypatch):
+    """These tests script the label protocol, so they test the label loop on purpose."""
+    monkeypatch.setenv("PLATFORM_AGENT_ENGINE", "loop")

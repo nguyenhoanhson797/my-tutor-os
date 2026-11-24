@@ -612,3 +612,9 @@ def test_task_type_filter_applies_before_the_latest_window(planner_db):
     )
 
     assert [item["content"] for item in messages] == ["Where was I?", "On the angles lesson."]
+
+
+@pytest.fixture(autouse=True)
+def _label_loop_engine(monkeypatch):
+    """These tests script the label protocol, so they test the label loop on purpose."""
+    monkeypatch.setenv("PLATFORM_AGENT_ENGINE", "loop")
