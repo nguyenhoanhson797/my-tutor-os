@@ -548,3 +548,75 @@ def path_detail(session, actor, path_id):
     """Catalog projection for a path listing: readable public detail with hidden markers."""
     path = _readable_path(session, actor, path_id)
     return _detail(session, actor, path)
+
+
+def next_courses(session, actor, limit=2):
+    """Followed paths in follow order, each with the first course the learner has not finished.
+
+    A read for the agent's today plan: it names only releases the learner can still read, and skips
+    a withdrawn one instead of failing the whole plan. ``enrollment_id`` is set when the learner is
+    already enrolled in that course, so the caller can turn the step into a lesson.
+    """
+    actor = _require_actor(session, actor)
+    if not 1 <= limit <= 25:
+        raise PlatformError("validation_error")
+    follows = session.scalars(
+        select(LearningPathFollow)
+        .where(
+            LearningPathFollow.tenant_id == actor.tenant_id,
+            LearningPathFollow.user_id == actor.user_id,
+        )
+        .order_by(LearningPathFollow.created_at, LearningPathFollow.id)
+        .limit(limit)
+    ).all()
+    items = []
+    for follow in follows:
+        path = session.get(LearningPath, follow.path_id)
+        if path is None:
+            continue
+        if not _can_manage(session, actor, path) and _approved_listing(session, path.id) is None:
+            continue
+        ordered = _items(session, path.id)
+        release_ids = [item.release_id for item in ordered]
+        if not release_ids:
+            continue
+        completed = set(
+            session.scalars(
+                select(Enrollment.release_id).where(
+                    Enrollment.tenant_id == actor.tenant_id,
+                    Enrollment.learner_id == actor.user_id,
+                    Enrollment.release_id.in_(release_ids),
+                    Enrollment.status == "completed",
+                )
+            ).all()
+        )
+        for item in ordered:
+            if item.release_id in completed:
+                continue
+            try:
+                release = get_reader_release(session, actor, item.release_id)
+            except PlatformError as error:
+                if error.code in {"not_found", "forbidden"}:
+                    # Access can be withdrawn after the path was built; the next course may still
+                    # be readable, so this one is skipped rather than ending the plan.
+                    continue
+                raise
+            row = session.scalar(
+                select(Enrollment).where(
+                    Enrollment.tenant_id == actor.tenant_id,
+                    Enrollment.learner_id == actor.user_id,
+                    Enrollment.release_id == item.release_id,
+                )
+            )
+            items.append(
+                {
+                    "path_id": str(path.id),
+                    "path_title": path.title,
+                    "release_id": str(item.release_id),
+                    "course_title": release.get("title"),
+                    "position": item.position,
+                    "enrollment_id": str(row.id) if row is not None else None,
+                }
+            )
+            break
+    return items

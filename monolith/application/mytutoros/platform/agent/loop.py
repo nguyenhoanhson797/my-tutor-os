@@ -55,9 +55,32 @@ PLATFORM_TOOL_ALLOWLIST: dict[str, frozenset[str]] = {
     "assist_block": frozenset({"propose.add_block", "propose.update_block"}),
     "assist_quiz": frozenset({"outline.read", "lesson.read", "propose.add_block", "quiz.generate"}),
     "assist_explain": frozenset({"outline.read", "lesson.read"}),
-    "learner_chat": frozenset({"outline.read", "lesson.read", "lesson.search", "memory.remember"}),
-    "recommend": frozenset({"outline.read", "lesson.read"}),
-    "home_chat": frozenset({"outline.read", "lesson.read", "memory.remember"}),
+    "learner_chat": frozenset(
+        {
+            "outline.read",
+            "lesson.read",
+            "lesson.search",
+            "memory.remember",
+            # Teach mode's own job: grade one answer, find the next step, record a finished one.
+            "quiz.check",
+            "practice.next",
+            "progress.mark",
+        }
+    ),
+    # Recommend already reads the learner's own progress to pick a next lesson, so the read-only
+    # plan belongs here. The chat reads and the teach tools do not: a recommendation does not
+    # report completions, grade an answer or write a step.
+    "recommend": frozenset({"outline.read", "lesson.read", "plan.today"}),
+    "home_chat": frozenset(
+        {
+            "outline.read",
+            "lesson.read",
+            "memory.remember",
+            # Chat mode's own job: the learner's own record, and what is actually due today.
+            "progress.read",
+            "plan.today",
+        }
+    ),
 }
 
 # Course action checked on every call, by task type. Builder types edit; the rest read.

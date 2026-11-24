@@ -253,8 +253,23 @@ def test_build_agent_tools_matches_each_allowlist_exactly():
             "quiz.generate",
         },
         "assist_explain": {"outline.read", "lesson.read"},
-        "learner_chat": {"outline.read", "lesson.read", "lesson.search", "memory.remember"},
-        "recommend": {"outline.read", "lesson.read"},
+        "learner_chat": {
+            "outline.read",
+            "lesson.read",
+            "lesson.search",
+            "memory.remember",
+            "quiz.check",
+            "practice.next",
+            "progress.mark",
+        },
+        "recommend": {"outline.read", "lesson.read", "plan.today"},
+        "home_chat": {
+            "outline.read",
+            "lesson.read",
+            "memory.remember",
+            "progress.read",
+            "plan.today",
+        },
     }
     for task_type, names in expected.items():
         tools = build_agent_tools(task_type, context={}, recorder=recorder())

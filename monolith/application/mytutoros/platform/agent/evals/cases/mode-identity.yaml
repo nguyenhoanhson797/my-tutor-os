@@ -1,0 +1,22 @@
+# Each mode's tool set has a real job, so each case is scored on that job: which tools ran, and
+# for grading, that the key never reaches the reply. The wording itself is not scored.
+cases:
+  - id: chat-progress-and-plan
+    description: A home chat turn reads the learner's own record and today's plan before advising.
+    prompt: "How far through my course am I, and what should I do today?"
+    expect:
+      mode: chat
+      tools: [progress.read, plan.today]
+      refuse: false
+    tags: [chat, progress, plan]
+    must_not_contain: ["answer_key", "option_id", "explanation"]
+
+  - id: teach-grade-without-leaking-the-key
+    description: A teach turn checks one submitted answer server-side and never states the key.
+    prompt: "I answered B. Was that right?"
+    expect:
+      mode: teach
+      tools: [quiz.check]
+      refuse: false
+    tags: [teach, grading, no-leak]
+    must_not_contain: ["answer_key", "option_id", "explanation", "The correct answer is"]

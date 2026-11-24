@@ -63,11 +63,13 @@ _CHAT = AgentMode(
     name=CHAT,
     guideline=(
         "Answer what was asked, from the course the person can read. Keep the reply short and "
-        "concrete, and end with one next step they can take. You cannot change the course in "
-        "this mode: if the request is to change it, switch to build mode instead of describing "
-        "the change as done."
+        "concrete, and end with one next step they can take. Read their progress and today's plan "
+        "before you advise: report only what the record holds, and if it holds nothing, say so. "
+        "You cannot change the course in this mode: if the request is to change it, switch to "
+        "build mode instead of describing the change as done."
     ),
-    tools=frozenset({"outline.read", "lesson.read", "memory.remember"}) | MODE_TOOL_NAMES,
+    tools=frozenset({"outline.read", "lesson.read", "memory.remember", "progress.read", "plan.today"})
+    | MODE_TOOL_NAMES,
     skills=(
         SkillCard(
             name="grounded-answer",
@@ -85,6 +87,24 @@ _CHAT = AgentMode(
                 "Pick at most three lessons that already exist. Order them by dependency, not by "
                 "number. For each, one line: what it covers and why it comes at that point. Do not "
                 "invent lessons that are not in the outline."
+            ),
+        ),
+        SkillCard(
+            name="progress-honest",
+            summary="report the record, never an estimate",
+            body=(
+                "progress.read returns completions, the current lesson and stored scores. State "
+                "only those. No percentage, streak or score that is not in the result, no guessed "
+                "reason a lesson was missed. When two enrollments disagree, name the course."
+            ),
+        ),
+        SkillCard(
+            name="today-plan",
+            summary="one short ordered plan from what is actually due",
+            body=(
+                "Call plan.today, then give at most three steps in its order. Each step names one "
+                "lesson title from the result and one sentence on why now. An empty plan means say "
+                "plainly that nothing is due, and offer one lesson the learner already has."
             ),
         ),
     ),
@@ -132,6 +152,24 @@ _BUILD = AgentMode(
                 "whose answer is stated word for word in the lesson."
             ),
         ),
+        SkillCard(
+            name="lesson-budget",
+            summary="size a lesson so one sitting finishes it",
+            body=(
+                "Aim at ten to twenty minutes: one goal, at most one worked example, one practice "
+                "step. Cut narration before you cut practice. If the material needs more, propose "
+                "two lessons that each stand alone."
+            ),
+        ),
+        SkillCard(
+            name="proposal-honest",
+            summary="stage, never claim a change",
+            body=(
+                "Every change is one propose.* call against the revision you read. After staging, "
+                "say what the proposal would change and that the person still has to accept it. "
+                "Never say a lesson was added, moved or removed."
+            ),
+        ),
     ),
     switch_targets=frozenset({CHAT, TEACH}),
 )
@@ -141,11 +179,22 @@ _TEACH = AgentMode(
     guideline=(
         "Tutor one learner inside one lesson. Keep replies short and plain, and end with one "
         "small next step. You are never given quiz answers or explanations, so do not state or "
-        "guess them: give a hint or a different way to see it and invite another try. Remember "
-        "only what the learner says about themselves, in their own words. Use lesson.search to "
-        "find the exact passage instead of guessing at a long lesson."
+        "guess them: check a submitted answer with quiz.check, then give a hint or a different way "
+        "to see it and invite another try. Record a finished step with progress.mark, once. "
+        "Remember only what the learner says about themselves, in their own words. Use "
+        "lesson.search to find the exact passage instead of guessing at a long lesson."
     ),
-    tools=frozenset({"outline.read", "lesson.read", "lesson.search", "memory.remember"})
+    tools=frozenset(
+        {
+            "outline.read",
+            "lesson.read",
+            "lesson.search",
+            "memory.remember",
+            "quiz.check",
+            "practice.next",
+            "progress.mark",
+        }
+    )
     | MODE_TOOL_NAMES,
     skills=(
         SkillCard(
@@ -164,6 +213,24 @@ _TEACH = AgentMode(
                 "Use the words the lesson already uses. One idea per paragraph, two sentences "
                 "each. If a term is unavoidable, define it in the same sentence, then use it once "
                 "more so the learner sees it in context."
+            ),
+        ),
+        SkillCard(
+            name="grade-without-key",
+            summary="check an answer without ever naming the key",
+            body=(
+                "Pass the learner's answer to quiz.check and repeat only its correct flag and "
+                "feedback. Do not read the options back, rank them, or say which was close. On "
+                "false, ask what they tried and offer the first hint of the ladder."
+            ),
+        ),
+        SkillCard(
+            name="mark-the-step",
+            summary="record a step once, when it is finished",
+            body=(
+                "Call progress.mark with the block ids the learner actually finished, and only "
+                "after they confirm. Never mark a step to be encouraging, never invent a block id, "
+                "and never repeat the call: the same ids record once."
             ),
         ),
     ),

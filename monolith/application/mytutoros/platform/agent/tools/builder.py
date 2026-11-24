@@ -804,6 +804,25 @@ _TOOL_CLASSES = {
 }
 
 
+def _learner_tool_classes():
+    """The learner tools, imported here so the tools package does not load the services early."""
+    from .learner import (
+        PlanTodayTool,
+        PracticeNextTool,
+        ProgressMarkTool,
+        ProgressReadTool,
+        QuizCheckTool,
+    )
+
+    return {
+        "progress.read": ProgressReadTool,
+        "plan.today": PlanTodayTool,
+        "quiz.check": QuizCheckTool,
+        "practice.next": PracticeNextTool,
+        "progress.mark": ProgressMarkTool,
+    }
+
+
 def build_agent_tools(
     task_type: str,
     *,
@@ -814,6 +833,7 @@ def build_agent_tools(
     usage: Any = None,
     memory_recorder: Any = None,
     course_search: Any = None,
+    learner_access: Any = None,
 ) -> list[BaseTool]:
     """Build only the tools on the task type's allowlist.
 
@@ -821,9 +841,10 @@ def build_agent_tools(
     tool this function did not build or the allowlist did not name.
     """
     allowed = PLATFORM_TOOL_ALLOWLIST.get(task_type, frozenset())
+    learner = _learner_tool_classes()
     tools: list[BaseTool] = []
     for name in sorted(allowed):
-        factory = _TOOL_CLASSES.get(name)
+        factory = _TOOL_CLASSES.get(name) or learner.get(name)
         if factory is None:
             continue
         if name == "quiz.generate":
@@ -836,6 +857,8 @@ def build_agent_tools(
             tools.append(factory(memory_recorder))
         elif name == "lesson.search":
             tools.append(factory(context, course_search=course_search))
+        elif name in learner:
+            tools.append(factory(context, learner_access))
         else:
             tools.append(factory(context))
     return tools

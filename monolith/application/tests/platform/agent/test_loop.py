@@ -87,12 +87,34 @@ def test_quiz_generate_only_for_builder_chat_and_assist_quiz():
 
 
 def test_read_only_types_get_read_tools_only():
-    for task_type in ("assist_explain", "recommend"):
-        assert PLATFORM_TOOL_ALLOWLIST[task_type] == frozenset({"outline.read", "lesson.read"})
+    assert PLATFORM_TOOL_ALLOWLIST["assist_explain"] == frozenset({"outline.read", "lesson.read"})
+    # A recommendation reads the plan to pick a next lesson; it never reports a record or grades.
+    assert PLATFORM_TOOL_ALLOWLIST["recommend"] == frozenset(
+        {"outline.read", "lesson.read", "plan.today"}
+    )
     # The lesson chat also stages what the learner states; the tool never writes by itself, and
-    # lesson.search is a read inside the same authorized lesson.
+    # lesson.search is a read inside the same authorized lesson. Its own job - grade one answer,
+    # find the next practice step, record a finished one - is the teach half of the mode split.
     assert PLATFORM_TOOL_ALLOWLIST["learner_chat"] == frozenset(
-        {"outline.read", "lesson.read", "lesson.search", "memory.remember"}
+        {
+            "outline.read",
+            "lesson.read",
+            "lesson.search",
+            "memory.remember",
+            "quiz.check",
+            "practice.next",
+            "progress.mark",
+        }
+    )
+    # Home chat reads the learner's own record and today's plan; it grades and writes nothing.
+    assert PLATFORM_TOOL_ALLOWLIST["home_chat"] == frozenset(
+        {
+            "outline.read",
+            "lesson.read",
+            "memory.remember",
+            "progress.read",
+            "plan.today",
+        }
     )
 
 

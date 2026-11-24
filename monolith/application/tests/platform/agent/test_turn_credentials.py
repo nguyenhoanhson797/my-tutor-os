@@ -291,8 +291,8 @@ def test_the_quiz_tool_uses_the_resolved_byok_key_not_the_environment(monkeypatc
     BYOK present, environment absent: the completion handed to ``quiz.generate`` must carry the
     member's credential, and must not be the gateway's own (here absent) completion.
     """
-    import json
     from contextlib import nullcontext
+    import json
 
     from mytutoros.platform.agent import tasks
     from mytutoros.platform.agent.policy import AgentPolicy
