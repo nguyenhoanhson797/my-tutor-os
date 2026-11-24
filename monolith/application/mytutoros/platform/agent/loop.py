@@ -30,6 +30,7 @@ from mytutoros.runtime.stream_bus import StreamBus
 from . import modes
 from .policy import LEARNER_TASK_TYPES, WRITE_TASK_TYPES
 from .sampling import provider_refusal_event, tolerant_client
+from .tool_names import ToolNames
 from .tracing.openai import traced_chat_client
 from .turn_credentials import ResolvedTurn, resolve_turn
 
@@ -388,6 +389,7 @@ class _PlatformHost:
         pulse: Any = None,
         run_mode: dict[str, str] | None = None,
         run: Any = None,
+        names: ToolNames | None = None,
     ) -> None:
         self._task_type = task_type
         self._actor = actor
@@ -403,6 +405,8 @@ class _PlatformHost:
         self._run_mode = run_mode or {"current": modes.mode_for_task_type(task_type)}
         #: The traced run, when one is open. ``None`` keeps every span a no-op.
         self._run = run
+        #: The run's provider-name map: the model's names in, our dotted names out.
+        self._names = names
         self.final_text: str | None = None
 
     def _event(self, event_type: str, payload: dict[str, Any]) -> None:
@@ -438,7 +442,13 @@ class _PlatformHost:
     ) -> DispatchOutcome:
         messages = []
         for call in tool_calls:
-            content = await self._run_one(call)
+            # The model called a provider-safe name; dispatch, authorize and log the dotted one.
+            # The tool message keeps the name the model itself used, which is what it must see
+            # in the history it is sent back.
+            internal = call
+            if self._names is not None:
+                internal = {**call, "name": self._names.internal(str(call.get("name") or ""))}
+            content = await self._run_one(internal)
             messages.append(
                 {
                     "role": "tool",
@@ -734,10 +744,11 @@ async def run_platform_agent(
         {"role": "user", "content": _user_message(task_type, inputs, context)},
     ]
     tool_schemas: list[dict[str, Any]] = []
+    names = ToolNames(tool.name for tool in tools)
 
     def schemas_for(mode: str) -> list[dict[str, Any]]:
         return [
-            tool.get_definition().to_openai_schema()
+            names.schema(tool.get_definition().to_openai_schema())
             for tool in tools
             if authorize_tool_call(task_type, tool.name, mode)
         ]
@@ -794,7 +805,11 @@ async def run_platform_agent(
     allowed = [
         tool for tool in tools if authorize_tool_call(task_type, tool.name, run_mode["current"])
     ]
-    tool_schemas.extend(tool.get_definition().to_openai_schema() for tool in allowed)
+    # Provider-legal function names for this run, built after the mode tools join the list so
+    # skill.read and mode.switch are mapped too. The loop's own names keep their dots; the model
+    # sees lesson_read and never the dotted form, which some endpoints reject with a 400.
+    names = ToolNames(tool.name for tool in tools)
+    tool_schemas.extend(names.schema(tool.get_definition().to_openai_schema()) for tool in allowed)
     usage = usage or UsageTracker()
 
     def usage_summary():
@@ -816,6 +831,7 @@ async def run_platform_agent(
         task_type=task_type,
         actor=actor,
         course_id=course_id,
+        names=names,
         authorize=check_authorization,
         registry=scoped_tool_registry(tools, task_type, mode=run_mode["current"]),
         budget=budget,
