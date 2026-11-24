@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Sender } from "@/shared/ui/x";
 import { Alert, Button } from "@/shared/ui/antd";
 import { MessageCircle, Save, StickyNote } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Tooltip } from "@/shared/ui/Tooltip";
+import { ChatTimeline } from "@/shared/chat/ChatTimeline";
 
 import { useLesson } from "./useLessonSession";
 import { NotesPanel } from "./NotesPanel";
@@ -27,6 +28,17 @@ export function TutorDock({ embedded = false }: { embedded?: boolean }) {
   const [tab, setTab] = useState<Tab>("tutor");
   const [value, setValue] = useState("");
   const offline = agentAvailable === false;
+  const log = useRef<HTMLDivElement | null>(null);
+
+  // Follow the turn: rows land and the answer streams without changing the
+  // message count, so the log would otherwise stay where it was.
+  const tail = chat.messages[chat.messages.length - 1];
+  const growth = tail ? tail.content.length + (tail.timeline?.length ?? 0) : 0;
+  useEffect(() => {
+    const node = log.current;
+    if (!node || typeof node.scrollTo !== "function") return;
+    node.scrollTo({ top: node.scrollHeight, behavior: chat.busy ? "auto" : "smooth" });
+  }, [chat.messages.length, growth, chat.busy]);
 
   const anchorIndex = blocks.findIndex(block => block.id === visibleBlockId);
   const anchor = anchorIndex >= 0 ? blocks[anchorIndex] : null;
@@ -98,7 +110,7 @@ export function TutorDock({ embedded = false }: { embedded?: boolean }) {
             </div>
           ) : null}
 
-          <div role="log" aria-label={t("Tutor conversation")} className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+          <div ref={log} role="log" aria-label={t("Tutor conversation")} className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
             {chat.messages.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {t("Start a conversation with your AI Companion.")}
@@ -119,6 +131,12 @@ export function TutorDock({ embedded = false }: { embedded?: boolean }) {
                           question={message.question}
                           onAnswer={answer => void chat.send(answer)}
                           disabled={message.answered}
+                        />
+                      ) : message.role === "ai" && message.timeline?.length ? (
+                        <ChatTimeline
+                          items={message.timeline}
+                          running={chat.busy}
+                          answer={message.content}
                         />
                       ) : (
                         message.content

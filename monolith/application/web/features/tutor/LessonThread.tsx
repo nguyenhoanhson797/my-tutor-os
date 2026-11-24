@@ -8,6 +8,8 @@ import type { ChatMessage } from "@/features/learner-home/useLearnerChat";
 import { LessonPractice } from "@/features/player/LessonPractice";
 import { useLesson } from "@/features/player/useLessonSession";
 import { BlockView } from "@/shared/blocks/BlockView";
+import { ChatTimeline } from "@/shared/chat/ChatTimeline";
+import { useStoredActivity } from "@/shared/chat/storedActivity";
 import { QuestionCard } from "@/shared/ui";
 
 import type { StoredTurn, ThreadItem } from "./thread";
@@ -15,13 +17,22 @@ import styles from "./tutor.module.css";
 
 function TurnView({ turn }: { turn: StoredTurn }) {
   const { t } = useTranslation();
+  // A stored turn replays its own event log; a view that carried a persisted
+  // payload already has its rows.
+  const stored = useStoredActivity(turn.activity ? null : turn.taskId);
+  const activity = turn.activity ?? stored;
+
   return (
     <>
       {turn.turn === "chat" && turn.message ? (
         <div className={`${styles.bubble} ${styles.learner}`}>{turn.message}</div>
       ) : null}
       <div className={`${styles.bubble} ${styles.tutor}`}>
-        {turn.reply}
+        {activity?.length ? (
+          <ChatTimeline items={activity} running={false} answer={turn.reply} />
+        ) : (
+          turn.reply
+        )}
         {turn.remembered.map(fact => (
           <p key={`${fact.category}:${fact.text}`} className={styles.remembered}>
             {t("Remembered: {{text}}", { text: fact.text })}
@@ -40,6 +51,7 @@ function TurnView({ turn }: { turn: StoredTurn }) {
 export function LessonThread({
   items,
   unsaved,
+  running,
   error,
   nextLesson,
   onSubmitted,
@@ -48,6 +60,8 @@ export function LessonThread({
   items: ThreadItem[];
   /** The turn in flight, or one that failed; replaced by the stored turn once it is saved. */
   unsaved: ChatMessage[];
+  /** True while a turn is in flight: its tool rows are still running. */
+  running: boolean;
   error: string;
   nextLesson: { id: string; title: string } | undefined;
   onSubmitted: (attempt: AttemptView) => void;
@@ -172,6 +186,8 @@ export function LessonThread({
               onAnswer={onAnswer}
               disabled={message.answered}
             />
+          ) : message.role === "ai" && message.timeline?.length ? (
+            <ChatTimeline items={message.timeline} running={running} answer={message.content} />
           ) : (
             message.content
           )}

@@ -1,4 +1,5 @@
 import type { TutorLead } from "@/features/learner-home/memory/types";
+import type { ChatActivityItem } from "@/shared/chat/activity";
 import type { LearnerBlock } from "@/shared/contracts/platform";
 
 /**
@@ -20,6 +21,8 @@ export interface StoredTurn {
   /** `adapt` follows a missed question and `start` opens a lesson; neither shows a learner message. */
   turn: "chat" | "adapt" | "start";
   createdAt: string;
+  /** The turn's activity, when the stored view carried it. Otherwise it is replayed from its task log. */
+  activity?: ChatActivityItem[];
 }
 
 export type ThreadItem =

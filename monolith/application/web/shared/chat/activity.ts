@@ -202,9 +202,28 @@ export function countSteps(items: ChatActivityItem[]): number {
   return items.reduce((count, item) => (item.type === "tool" ? count + 1 : count), 0);
 }
 
-/** `820 ms` / `1.4 s`; null when the backend sent no duration. */
+/** `820 ms` / `1.4 s`; empty when the backend sent no duration. */
 export function formatDuration(ms: number | null): string {
   if (ms === null) return "";
   if (ms < 1000) return `${Math.round(ms)} ms`;
   return `${(ms / 1000).toFixed(1)} s`;
+}
+
+/**
+ * Reduces a stored event log — the task's own append-only events, or a
+ * persisted activity payload — into timeline rows. Anything that is not an
+ * event object is skipped, so a view that only carries text yields `[]`.
+ */
+export function reduceActivityEvents(events: unknown): ChatActivityItem[] {
+  if (!Array.isArray(events)) return [];
+  return events.reduce<ChatActivityItem[]>((items, event) => {
+    if (!event || typeof event !== "object") return items;
+    const { seq, type, payload } = event as { seq?: unknown; type?: unknown; payload?: unknown };
+    if (typeof type !== "string") return items;
+    return applyActivityEvent(items, {
+      seq: typeof seq === "number" ? seq : 0,
+      type,
+      payload: payload && typeof payload === "object" ? (payload as Record<string, unknown>) : {},
+    });
+  }, []);
 }

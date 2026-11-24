@@ -178,12 +178,17 @@ function TutorThread({
 
   const itemCount = items.length;
   const unsavedCount = unsaved.length;
+  // The tail grows as rows land and as the answer streams, so the thread follows
+  // the turn instead of waiting for the message count to change.
+  const tail = unsaved[unsaved.length - 1];
+  const streamGrowth = tail ? tail.content.length + (tail.timeline?.length ?? 0) : 0;
   useEffect(() => {
     const node = scroller.current;
-    if (node && typeof node.scrollTo === "function") {
-      node.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
-    }
-  }, [itemCount, unsavedCount]);
+    if (!node || typeof node.scrollTo !== "function") return;
+    // A learner who scrolled up keeps their place; the jump button brings them back.
+    if (showJump) return;
+    node.scrollTo({ top: node.scrollHeight, behavior: chat.busy ? "auto" : "smooth" });
+  }, [itemCount, unsavedCount, streamGrowth, showJump, chat.busy]);
 
   function ask(message: string, options: SendOptions = {}, quietTurn = false) {
     lastAsk.current = { message, options, quiet: quietTurn };
@@ -310,6 +315,7 @@ function TutorThread({
             <LessonThread
               items={items}
               unsaved={unsaved}
+              running={chat.busy}
               error={chat.error || (failed ? t("The tutor could not answer. Please retry.") : "")}
               nextLesson={position.next}
               onSubmitted={onSubmitted}
