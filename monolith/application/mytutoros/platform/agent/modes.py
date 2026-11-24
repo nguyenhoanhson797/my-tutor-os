@@ -38,12 +38,28 @@ MODE_BY_TASK_TYPE = {
 #: Tools that only exist because modes exist. They are allowed in every mode.
 MODE_TOOL_NAMES = frozenset({"skill.read", "mode.switch"})
 
+#: Learning-path tools: reads and staged edits. They need no course, so build mode offers them
+#: with or without one.
+PATH_TOOL_NAMES = frozenset(
+    {
+        "path.courses",
+        "path.list",
+        "propose.create_path",
+        "propose.path_add_course",
+        "propose.path_remove_course",
+        "propose.path_reorder",
+    }
+)
+
 #: Build tools that need no course: they start one. Offered only while the run has no course.
 CREATE_TOOL_NAMES = frozenset({"propose.create_course"})
 
 #: Build tools that edit the course the run is bound to. Offered only once it has one.
 COURSE_BOUND_TOOL_NAMES = frozenset(
     {
+        "propose.update_course",
+        "propose.update_module",
+        "propose.update_lesson",
         "propose.add_module",
         "propose.add_lesson",
         "propose.add_block",
@@ -150,6 +166,9 @@ _BUILD = AgentMode(
             "outline.read",
             "lesson.read",
             "propose.create_course",
+            "propose.update_course",
+            "propose.update_module",
+            "propose.update_lesson",
             "propose.add_module",
             "propose.add_lesson",
             "propose.add_block",
@@ -160,6 +179,7 @@ _BUILD = AgentMode(
             "ask_user",
         }
     )
+    | PATH_TOOL_NAMES
     | MODE_TOOL_NAMES,
     skills=(
         SkillCard(

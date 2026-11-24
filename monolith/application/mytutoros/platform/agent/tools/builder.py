@@ -843,17 +843,27 @@ def build_agent_tools(
     learner_access: Any = None,
     creation_recorder: Any = None,
     max_quiz_blocks: int | None = None,
+    path_recorder: Any = None,
+    path_access: Any = None,
 ) -> list[BaseTool]:
     """Build only the tools on the task type's allowlist.
 
     The scoped registry filters again at dispatch, so an overlay can never expose a
     tool this function did not build or the allowlist did not name.
     """
+    from .metadata_tools import TOOL_CLASSES as METADATA_TOOLS
+    from .path_tools import TOOL_CLASSES as PATH_TOOLS
+
     allowed = reachable_tools(task_type)
     learner = _learner_tool_classes()
+    factories = {**_TOOL_CLASSES, **METADATA_TOOLS, **learner}
     tools: list[BaseTool] = []
     for name in sorted(allowed):
-        factory = _TOOL_CLASSES.get(name) or learner.get(name)
+        if name in PATH_TOOLS:
+            path_class, uses = PATH_TOOLS[name]
+            tools.append(path_class(path_access if uses == "access" else path_recorder))
+            continue
+        factory = factories.get(name)
         if factory is None:
             continue
         if name == "quiz.generate":

@@ -233,6 +233,15 @@ def test_ask_user_emits_an_event():
 
 CHAT_BUILD_TOOLS = {
     "propose.create_course",
+    "propose.update_course",
+    "propose.update_module",
+    "propose.update_lesson",
+    "path.courses",
+    "path.list",
+    "propose.create_path",
+    "propose.path_add_course",
+    "propose.path_remove_course",
+    "propose.path_reorder",
     "propose.add_module",
     "propose.add_lesson",
     "propose.add_block",
@@ -249,6 +258,9 @@ def test_build_agent_tools_matches_each_allowlist_exactly():
         "builder_chat": {
             "outline.read",
             "lesson.read",
+            "propose.update_course",
+            "propose.update_module",
+            "propose.update_lesson",
             "propose.add_module",
             "propose.add_lesson",
             "propose.add_block",

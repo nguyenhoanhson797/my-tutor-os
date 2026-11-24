@@ -28,6 +28,10 @@ from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.models import utcnow
 
 CREATE_COURSE = "create_course"
+PATH = "path"
+
+#: Proposal kinds with no ``DraftProposal`` row: the task's output snapshot is their record.
+ROWLESS_KINDS = frozenset({CREATE_COURSE, PATH})
 
 #: The roles that may create a course (the same set ``courses.service.create_course`` enforces).
 CREATOR_ROLES = frozenset({"creator", "owner", "admin"})
@@ -132,9 +136,14 @@ class CourseCreationRecorder:
 
     course: dict | None = None
     audience: str = ""
+    slot: object = None
     _created_at: str = field(default="", repr=False)
 
     def stage(self, args: dict) -> int:
+        if self.slot is not None and not self.slot.claim(CREATE_COURSE):
+            raise ValueError(
+                "Another proposal is already open in this turn. Wait for the person to accept it."
+            )
         if self.course is not None:
             raise ValueError(
                 "A course is already proposed in this turn. Wait for the person to accept it."
@@ -177,6 +186,69 @@ class CourseCreationRecorder:
 
 def is_create_proposal(proposal) -> bool:
     return isinstance(proposal, dict) and proposal.get("kind") == CREATE_COURSE
+
+
+def is_rowless_proposal(proposal) -> bool:
+    return isinstance(proposal, dict) and proposal.get("kind") in ROWLESS_KINDS
+
+
+class ProposalSlot:
+    """One proposal per turn: the first recorder to stage claims it, the others are refused.
+
+    A task's output carries a single proposal and its id is the task's id, so a turn that stages
+    course edits cannot also stage a path (or the reverse).
+    """
+
+    def __init__(self):
+        self.kind = None
+
+    def claim(self, kind: str) -> bool:
+        if self.kind is None:
+            self.kind = kind
+        return self.kind == kind
+
+
+_CREATE_KEYS = {
+    "id",
+    "kind",
+    "course_id",
+    "base_revision",
+    "ops",
+    "course",
+    "audience",
+    "summary",
+    "status",
+    "created_at",
+    "created_course_id",
+}
+_PATH_KEYS = {
+    "id",
+    "kind",
+    "course_id",
+    "path_id",
+    "base_revision",
+    "ops",
+    "path",
+    "summary",
+    "status",
+    "created_at",
+    "created_path_id",
+}
+
+
+def valid_rowless_proposal(proposal, statuses) -> bool:
+    """Shape check for a create-course or path proposal in the output contract."""
+    if proposal.get("kind") == PATH:
+        from .path_proposals import valid_path_proposal
+
+        return (
+            set(proposal) <= _PATH_KEYS
+            and proposal.get("status") in statuses
+            and isinstance(proposal.get("summary", ""), str)
+            and len(proposal.get("summary", "")) <= 2000
+            and valid_path_proposal(proposal)
+        )
+    return set(proposal) <= _CREATE_KEYS and valid_create_proposal(proposal, statuses)
 
 
 def valid_create_proposal(proposal, statuses) -> bool:

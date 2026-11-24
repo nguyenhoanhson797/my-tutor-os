@@ -73,6 +73,8 @@ class ProposalRecorder:
     base_content: dict
     ops: list[dict] = field(default_factory=list)
     descriptions: list[str] = field(default_factory=list)
+    #: Shared with the other recorders of one turn: one proposal per turn (see ``creation``).
+    slot: object = field(default=None, repr=False)
     _working: dict = field(init=False, repr=False)
 
     def __post_init__(self):
@@ -92,6 +94,8 @@ class ProposalRecorder:
 
         Raises :class:`ProposalRejected` with the operations module's reason code.
         """
+        if self.slot is not None and not self.slot.claim("ops"):
+            raise ProposalRejected("another_proposal_open")
         try:
             self._working = apply_ops(self._working, [op])
         except OpError as error:
@@ -170,9 +174,9 @@ def record_task_proposal(session, task):
     roll back together.
     """
     proposal = _snapshot(task)
-    if proposal is None or creation.is_create_proposal(proposal):
-        # A create-course proposal has no course yet, so it has no durable row: the task's
-        # output snapshot is its record until an accept creates the course.
+    if proposal is None or creation.is_rowless_proposal(proposal):
+        # A create-course or path proposal has no course to hang a row on: the task's output
+        # snapshot is its record until an accept creates the course or edits the path.
         return
     session.add(
         DraftProposal(
@@ -241,7 +245,7 @@ def _sync_create(session, task, extra):
 
 def _discard_create(session, task, proposal):
     status = proposal.get("status")
-    if status != "pending":
+    if status not in {"pending", "stale"}:
         raise PlatformError(
             "conflict", "This proposal is no longer pending", details={"status": status}
         )
@@ -361,10 +365,13 @@ def accept_proposal(session, actor, proposal_id, op_indexes, expected_revision):
     if task.task_type not in PROPOSING_TASK_TYPES:
         raise PlatformError("not_found")
     proposal = _snapshot(task)
-    if row is None and creation.is_create_proposal(proposal):
-        return creation.accept_create_course(
-            session, actor, task, proposal, lambda extra: _sync_create(session, task, extra)
-        )
+    if row is None and creation.is_rowless_proposal(proposal):
+        sync = lambda extra: _sync_create(session, task, extra)  # noqa: E731
+        if proposal["kind"] == creation.PATH:
+            from .path_proposals import accept_path
+
+            return accept_path(session, actor, task, proposal, sync)
+        return creation.accept_create_course(session, actor, task, proposal, sync)
     if row is None:
         if proposal is None:
             raise PlatformError("not_found")
@@ -450,7 +457,7 @@ def discard_proposal(session, actor, proposal_id):
         proposal = _snapshot(task)
         if proposal is None:
             raise PlatformError("not_found")
-        if creation.is_create_proposal(proposal):
+        if creation.is_rowless_proposal(proposal):
             return _discard_create(session, task, proposal)
         row = _materialize(session, task, proposal)
     if row.status not in {"pending", "stale"}:

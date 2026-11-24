@@ -47,6 +47,9 @@ def test_builder_chat_has_the_exact_allowlist():
         {
             "outline.read",
             "lesson.read",
+            "propose.update_course",
+            "propose.update_module",
+            "propose.update_lesson",
             "propose.add_module",
             "propose.add_lesson",
             "propose.add_block",
