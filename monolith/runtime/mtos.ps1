@@ -78,8 +78,18 @@ if ($Action -eq 'status') { Show-Status; return }
 
 if ($Action -eq 'stop') {
     Write-Host 'Stopping this repo''s web, API and worker...'
-    foreach ($name in 'node.exe', 'python.exe') {
-        Get-RepoProcess $name | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    # Only the three process shapes this script starts. Anything else under the
+    # repo (tests, one-off scripts, another bot's dev server) is left alone.
+    $targets = @(
+        @('API', (Get-RepoProcess 'python.exe' '*uvicorn*mytutoros.app.platform_agent*')),
+        @('Worker', (Get-RepoProcess 'python.exe' '*Run-PlatformWorker.py*')),
+        @('Web', (Get-RepoProcess 'node.exe' '*53000*'))
+    )
+    foreach ($target in $targets) {
+        $procs = @($target[1] | Where-Object { $_ })
+        foreach ($p in $procs) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
+        if ($procs.Count) { Write-Host "  $($target[0]): stopped $($procs.Count)" }
+        else { Write-Host "  $($target[0]): not running" -ForegroundColor DarkGray }
     }
     Write-Host 'Stopping this repo''s Compose project (data volumes are kept)...'
     & (Join-Path $rt 'Invoke-Compose.ps1') stop
@@ -113,14 +123,27 @@ if ($LASTEXITCODE -ne 0) {
 
 Write-Host '2/6 Database, Redis, Mailpit...'
 & (Join-Path $rt 'Invoke-Compose.ps1') up -d --wait --wait-timeout 300 postgres redis mailpit 2>&1 | Select-Object -Last 3
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "  ! Docker Compose could not bring up postgres, redis and mailpit (compose exit $LASTEXITCODE). Nothing else was started." -ForegroundColor Red
+    Write-Host "    Read the output above, then run: pwsh $PSCommandPath status" -ForegroundColor Red
+    return
+}
 
 Write-Host '3/6 Database migrations...'
+$migrated = $true
+$migrateExit = 0
 Push-Location $app
 try {
     . (Join-Path $rt 'Import-PlatformEnvironment.ps1')
     & (Join-Path $app '.venv/Scripts/python.exe') -m alembic -c alembic.ini upgrade head 2>&1 | Select-Object -Last 2
+    if ($LASTEXITCODE -ne 0) { $migrated = $false; $migrateExit = $LASTEXITCODE }
 }
 finally { Pop-Location }
+if (-not $migrated) {
+    Write-Host "  ! Database migrations failed (alembic exit $migrateExit). The API and web were NOT started, because they would run against an old schema." -ForegroundColor Red
+    Write-Host '    Fix the migration, then run start again. The data volumes are untouched.' -ForegroundColor Red
+    return
+}
 
 Write-Host '4/6 API...'
 if (-not (Test-Port $api)) { Start-Hidden 'Start-PlatformApi.ps1' 'mtos-api' }
