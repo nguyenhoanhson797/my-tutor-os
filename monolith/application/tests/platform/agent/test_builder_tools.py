@@ -296,6 +296,7 @@ def test_build_agent_tools_matches_each_allowlist_exactly():
             "memory.remember",
             "progress.read",
             "plan.today",
+            "app.open",
         }
         | CHAT_BUILD_TOOLS,
     }

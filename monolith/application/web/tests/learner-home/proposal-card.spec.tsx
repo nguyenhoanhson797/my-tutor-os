@@ -48,10 +48,13 @@ describe("readProposal", () => {
     expect(readProposal(PAYLOAD)).toEqual({
       id: PAYLOAD.id,
       kind: "course_ops",
+      status: "pending",
       summary: "Add module Fractions; Add lesson Halves",
       changes: ["Add module Fractions", "Add lesson Halves"],
       ops: 2,
       baseRevision: 4,
+      preview: null,
+      target: null,
     });
   });
 

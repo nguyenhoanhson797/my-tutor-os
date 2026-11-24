@@ -1,6 +1,8 @@
 import type { TFunction } from "i18next";
 
 import { activityFrom } from "@/shared/chat/storedActivity";
+import { readNavigations, readRemembered } from "@/shared/chat/navigation";
+import { readProposal } from "@/shared/chat/proposal";
 
 import { newId } from "./ids";
 import type { ChatMessage } from "./useLearnerChat";
@@ -44,11 +46,18 @@ export function toChatMessages(view: ConversationView): ChatMessage[] {
     // A conversation view that only carries text keeps rendering its answer;
     // a persisted activity payload, when one is present, renders its rows.
     const timeline = activityFrom((message as { activity?: unknown }).activity);
+    // A pending card comes back as a card, and the buttons and memory the answer produced come back too.
+    const proposal = readProposal(message.proposal);
+    const remembered = readRemembered(message.remembered);
+    const navigations = readNavigations(message.navigations);
     return {
       key: `${view.id}:${index}`,
       role: message.role === "user" ? "user" : "ai",
       content: message.content,
       ...(timeline ? { timeline } : {}),
+      ...(proposal ? { proposal, proposalReady: true } : {}),
+      ...(remembered.length ? { remembered } : {}),
+      ...(navigations.length ? { navigations } : {}),
     };
   });
 }

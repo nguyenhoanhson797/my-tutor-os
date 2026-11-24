@@ -35,6 +35,9 @@ EVENT_TYPES = (
     "content_delta",
     "ask_user",
     "proposal",
+    # A course or path the agent offers a button to, and the memory a turn kept.
+    "navigate",
+    "remembered",
     "error",
     "done",
 )

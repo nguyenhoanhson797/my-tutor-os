@@ -873,6 +873,61 @@ class AgentTaskHandler(PhasedJobHandler):
         except Exception:
             return None
 
+    def _conversation_results(self, loaded):
+        """What this conversation's person has already accepted: ``[{kind, id, title}]``.
+
+        Read off their own task rows. A failure is "nothing accepted yet", never a crash.
+        """
+        from mytutoros.platform.agent import creation
+        from mytutoros.platform.agent.loop import task_actor
+
+        try:
+            with self._agent_session() as current:
+                actor = task_actor(
+                    current, {"user_id": loaded.user_id, "tenant_id": loaded.tenant_id}
+                )
+                return creation.conversation_results(
+                    current, actor, loaded.inputs.get("conversation_id")
+                )
+        except Exception:
+            return []
+
+    def _app_access(self, task):
+        """``(kind, target_id) -> {kind, id, title}`` for ``app.open``, checked as the task's actor.
+
+        Each call opens its own short transaction, like the course search. The actor is rebuilt from
+        the task row, so an id the model names is only ever resolved against what that person can
+        manage; a refusal is a ``PlatformError`` the tool turns into a plain answer.
+        """
+
+        def access(kind, target_id):
+            from mytutoros.platform.agent.loop import task_actor
+            from mytutoros.platform.agent.navigation import resolve_target
+
+            with session_scope(self.factory) as current:
+                actor = task_actor(current, task)
+                return resolve_target(current, actor, kind, target_id)
+
+        return access
+
+    def _publish_remembered(self, session, row):
+        """Tell the chat which facts this turn kept, once they are stored (the write phase)."""
+        from .events import append_event
+
+        kept = (row.output or {}).get("remembered") or []
+        if not kept:
+            return
+        try:
+            append_event(
+                session,
+                row.id,
+                "remembered",
+                {"items": kept},
+                secrets=getattr(self.gateway, "secrets", ()),
+            )
+        except PlatformError:
+            logger.warning("Remembered facts for task %s were not published", row.id)
+
     def _run_limits(self, loaded, lease):
         """This run's limits: the saved layers when they apply, otherwise the defaults.
 
@@ -898,6 +953,7 @@ class AgentTaskHandler(PhasedJobHandler):
 
     def _run_tool_task(self, loaded, lease):
         from mytutoros.platform.agent.loop import run_platform_agent
+        from mytutoros.platform.agent.navigation import NavigationRecorder
         from mytutoros.platform.agent.proposals import ProposalRecorder
         from mytutoros.platform.agent.tools import build_agent_tools
         from mytutoros.runtime.agentic.usage import UsageTracker
@@ -966,6 +1022,12 @@ class AgentTaskHandler(PhasedJobHandler):
                     "course": creation.model_view(draft),
                     "revision": draft.get("revision"),
                 }
+            # What this conversation already accepted, so "open it" and "add a module" need no
+            # second question. Shown to the model; ``app.open`` still checks each id when used.
+            accepted = self._conversation_results(loaded)
+            if accepted:
+                context = {**context, "accepted": accepted}
+        navigations = NavigationRecorder() if loaded.task_type == "home_chat" else None
         memory_recorder = None
         if loaded.task_type in {"home_chat", "learner_chat"}:
             # The context says whether personalization was on when the turn began; the
@@ -1000,6 +1062,8 @@ class AgentTaskHandler(PhasedJobHandler):
             memory_recorder=memory_recorder,
             course_search=self._course_search(task),
             learner_access=self._learner_access(task),
+            app_access=self._app_access(task),
+            navigations=navigations,
             max_quiz_blocks=int(limits.max_quiz_blocks),
         )
         budget = limits.as_budget()
@@ -1134,6 +1198,9 @@ class AgentTaskHandler(PhasedJobHandler):
         if memory_recorder is not None and memory_recorder.facts:
             # Stored by the write phase, never here.
             output["remembered"] = memory_recorder.staged()
+        if navigations is not None and navigations.items:
+            # The buttons the turn offered, kept so a reload draws them again.
+            output["navigations"] = navigations.staged()
         if proposal is not None:
             # Stored on the task, never applied here. A person accepts it later.
             output["proposal"] = proposal
@@ -1273,6 +1340,8 @@ class AgentTaskHandler(PhasedJobHandler):
             record_task_proposal(session, row)
         if isinstance((row.output or {}).get("remembered"), list):
             store_remembered(session, lease.actor, row)
+            # The kept list is the one the chat shows, so it is published after the store.
+            self._publish_remembered(session, row)
         session.flush()
         return {"task_id": str(row.id)}
 
