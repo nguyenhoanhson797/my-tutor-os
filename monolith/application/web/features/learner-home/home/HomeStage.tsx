@@ -5,6 +5,7 @@ import { PanelRight, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button, InlineAlert, OverlayPanel, QuestionCard } from "@/shared/ui";
+import { ChatTimeline } from "@/shared/chat/ChatTimeline";
 import { Bubble } from "@/shared/ui/x";
 
 import { bubbleRoles } from "../bubbleRoles";
@@ -24,6 +25,7 @@ import { TodayContextRail } from "./TodayContextRail";
 export function HomeStage({
   dashboard,
   messages,
+  running,
   error,
   composer,
   header,
@@ -32,6 +34,8 @@ export function HomeStage({
 }: {
   dashboard: HomeDashboard;
   messages: ChatMessage[];
+  /** True while a turn is in flight: its tool rows are still running. */
+  running: boolean;
   error: string | null;
   composer: ReactNode;
   /** History / New chat, docked in the context rail rather than above the chat. */
@@ -74,6 +78,10 @@ export function HomeStage({
                     onAnswer={onAnswer}
                     disabled={message.answered}
                   />
+                ) : message.role === "ai" && message.timeline?.length ? (
+                  // The turn's work with its answer underneath, live while the
+                  // turn streams and rebuilt from the same events on a replay.
+                  <ChatTimeline items={message.timeline} running={running} answer={message.content} />
                 ) : message.role === "ai" && message.key.endsWith(":stream") ? (
                   <RevealText text={message.content} />
                 ) : (

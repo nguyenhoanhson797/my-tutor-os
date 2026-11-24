@@ -359,6 +359,7 @@ export function AgentHomePage() {
     <HomeStage
       dashboard={dashboard}
       messages={messages}
+      running={busy}
       error={error}
       composer={composer}
       header={header}
