@@ -830,6 +830,8 @@ class AgentTaskHandler(PhasedJobHandler):
                 # A wall-clock stop records {"reason": "time"}; keep that detail.
                 if event.get("type") == "error" and event.get("reason"):
                     payload["reason"] = event["reason"]
+                    if event.get("status"):
+                        payload["status"] = event["status"]
             emit("error", payload)
             # Tokens were spent even though the task failed; they still count against
             # the daily cap and must survive the failed job (which has no write phase).

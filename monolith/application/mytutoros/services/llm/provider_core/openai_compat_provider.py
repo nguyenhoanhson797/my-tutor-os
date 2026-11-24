@@ -472,7 +472,7 @@ class OpenAICompatProvider(LLMProvider):
         tools: list[dict[str, Any]] | None,
         model: str | None,
         max_tokens: int,
-        temperature: float,
+        temperature: float | None,
         reasoning_effort: str | None,
         tool_choice: str | dict[str, Any] | None,
     ) -> dict[str, Any]:
@@ -491,7 +491,7 @@ class OpenAICompatProvider(LLMProvider):
             "messages": self._sanitize_messages(self._sanitize_empty_content(messages)),
         }
 
-        if self._supports_temperature(model_name, reasoning_effort):
+        if temperature is not None and self._supports_temperature(model_name, reasoning_effort):
             kwargs["temperature"] = temperature
 
         if spec and getattr(spec, "supports_max_completion_tokens", False):
@@ -782,7 +782,7 @@ class OpenAICompatProvider(LLMProvider):
         tools: list[dict[str, Any]] | None,
         model: str | None,
         max_tokens: int,
-        temperature: float,
+        temperature: float | None,
         reasoning_effort: str | None,
         tool_choice: str | dict[str, Any] | None,
     ) -> dict[str, Any]:
@@ -802,7 +802,7 @@ class OpenAICompatProvider(LLMProvider):
             "stream": False,
         }
 
-        if self._supports_temperature(model_name, reasoning_effort):
+        if temperature is not None and self._supports_temperature(model_name, reasoning_effort):
             body["temperature"] = temperature
         for key, value in model_overrides_for(model_name, self._spec).items():
             if value is None:
@@ -1053,7 +1053,7 @@ class OpenAICompatProvider(LLMProvider):
         tools: list[dict[str, Any]] | None = None,
         model: str | None = None,
         max_tokens: int = 4096,
-        temperature: float = 0.7,
+        temperature: float | None = 0.7,
         reasoning_effort: str | None = None,
         tool_choice: str | dict[str, Any] | None = None,
         **extra_kwargs: Any,
