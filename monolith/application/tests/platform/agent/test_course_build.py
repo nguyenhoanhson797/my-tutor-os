@@ -122,12 +122,40 @@ def test_stage_refuses_a_quiz_whose_answer_is_not_one_of_its_options():
     assert result["errors"]
 
 
-def test_stage_refuses_an_empty_call_and_an_oversized_one():
+def test_stage_refuses_an_empty_call_and_keeps_the_first_blocks_of_an_oversized_one():
     content = course()
     stage = cb.LessonStage(lesson_ids(content)[0], content)
     assert stage.stage([])["errors"][0]["reason"] == "blocks_required"
-    too_many = [RICH] * (cb.MAX_BLOCKS_PER_CALL + 1)
-    assert stage.stage(too_many)["errors"][0]["reason"] == "too_many_blocks"
+    result = stage.stage([RICH] * (cb.MAX_BLOCKS_PER_CALL + 2))
+    # The first twelve are kept; only the excess is refused, so the model's work is not lost.
+    assert result["accepted"] == cb.MAX_BLOCKS_PER_CALL
+    assert [error["reason"] for error in result["errors"]] == ["too_many_blocks"] * 2
+    assert [error["index"] for error in result["errors"]] == [
+        cb.MAX_BLOCKS_PER_CALL,
+        cb.MAX_BLOCKS_PER_CALL + 1,
+    ]
+
+
+def test_a_refused_block_says_which_field_is_wrong_without_echoing_the_content():
+    content = course()
+    stage = cb.LessonStage(lesson_ids(content)[0], content)
+    result = stage.stage([{"type": "heading", "data": {"text": "Loops", "level": 5}}])
+    error = result["errors"][0]
+    assert error["reason"] == "invalid_block"
+    assert error["field"] == "level"
+    assert error["message"].startswith("Input should be 2, 3 or 4")
+    assert "Loops" not in error["message"]
+
+
+def test_a_rich_text_with_a_jsx_tag_is_refused_and_a_code_block_is_not():
+    content = course()
+    stage = cb.LessonStage(lesson_ids(content)[0], content)
+    jsx = {"type": "rich_text", "data": {"markdown": "Wrap it in a <Link> tag."}}
+    result = stage.stage(
+        [jsx, {"type": "code", "data": {"code": "<Link href='/a' />", "language": "tsx"}}]
+    )
+    assert [error["reason"] for error in result["errors"]] == ["invalid_block"]
+    assert result["accepted"] == 1
 
 
 def test_reset_clears_the_lesson_for_a_revision():
@@ -282,7 +310,8 @@ def test_the_build_total_stops_new_lessons_with_a_budget_reason():
         plan, author, lambda item, draft: "done", concurrency=1, budget=lambda tokens: False
     )
     assert result.done == []
-    assert [entry["reason"] for entry in result.failed] == ["budget_exhausted", "budget_exhausted"]
+    assert [entry["reason"] for entry in result.failed] == ["tokens_exhausted", "tokens_exhausted"]
+    assert all(entry["unit"] == "tokens" and entry["scope"] == "build" for entry in result.failed)
 
 
 def test_every_event_code_is_in_the_contract():
@@ -685,9 +714,204 @@ def test_the_lesson_budget_counts_host_tool_calls_and_fails_the_lesson_when_spen
         reply("done"),
         reply("DONE"),
     ]
+    # The block was staged before the budget ran out, so the lesson is kept, not reviewed.
+    draft, _, _ = author_once(script, limits=_limits(build_lesson_max_tool_calls=1))
+    assert isinstance(draft, cb.LessonDraft)
+    assert draft.reviewed is False
+    assert draft.unreviewed.reason == "tool_calls_exhausted"
+    assert (draft.unreviewed.used, draft.unreviewed.limit, draft.unreviewed.unit) == (
+        1,
+        1,
+        "tool_calls",
+    )
+
+
+# -- why a lesson ran out, and what happens to what it staged ----------------------------------
+
+
+def spend(response, tokens):
+    """The same model reply, reporting ``tokens`` of usage for the call."""
+    response.usage = SimpleNamespace(
+        prompt_tokens=tokens - 5, completion_tokens=5, total_tokens=tokens
+    )
+    return response
+
+
+def test_tokens_exhausted_with_nothing_staged_fails_and_names_the_number_hit():
+    script = [spend(act(delegate("lesson-writer")), 40000), reply("DONE")]
+    failure, events, _ = author_once(script, limits=_limits(build_lesson_max_tokens=30000))
+    assert isinstance(failure, cb.LessonFailed)
+    assert failure.reason == "tokens_exhausted"
+    assert failure.detail() == {"used": 40000, "limit": 30000, "unit": "tokens"}
+
+
+def test_tokens_exhausted_after_blocks_are_staged_keeps_them_marked_not_reviewed():
+    base = course(lessons=("Variables",))
+    script = [
+        spend(act(delegate("lesson-writer")), 1000),
+        spend(act(call("build_stage_blocks", {"blocks": [RICH]})), 20000),
+        spend(reply("written"), 20000),
+        reply("DONE"),
+    ]
+    draft, _, _ = author_once(script, base=base, limits=_limits(build_lesson_max_tokens=30000))
+    assert isinstance(draft, cb.LessonDraft)
+    assert draft.reviewed is False
+    assert draft.blocks == 1
+    assert draft.unreviewed.reason == "tokens_exhausted"
+    # The last op is the instructor-only note: the creator sees it, learners never do.
+    note = draft.ops[-1]["block"]
+    assert note["type"] == "callout" and note["visibility"] == "instructor"
+    assert note["data"]["title"] == cb.UNREVIEWED_TITLE
+    # The committed ops pass the course's own validation: the staged blocks are not thrown away.
+    from mytutoros.platform.courses.ops import apply_ops
+
+    final = apply_ops(base, draft.ops)
+    blocks = [
+        block
+        for module in final["modules"]
+        for lesson in module["lessons"]
+        for block in lesson["blocks"]
+    ]
+    assert [block["type"] for block in blocks] == ["rich_text", "callout"]
+
+
+def test_a_lesson_accepted_before_the_budget_ran_out_is_reviewed_and_has_no_note():
+    script = [
+        spend(act(delegate("lesson-writer")), 1000),
+        spend(act(call("build_stage_blocks", {"blocks": [RICH]})), 1000),
+        spend(reply("written"), 1000),
+        spend(act(delegate("lesson-critic")), 1000),
+        spend(act(call("build_read_lesson", {})), 1000),
+        spend(act(call("build_submit_review", {"verdict": "accept", "notes": ""})), 1000),
+        spend(reply("accepted"), 40000),
+        reply("DONE"),
+    ]
+    draft, _, _ = author_once(script, limits=_limits(build_lesson_max_tokens=30000))
+    assert isinstance(draft, cb.LessonDraft)
+    assert draft.reviewed is True
+    assert [op["block"]["type"] for op in draft.ops] == ["rich_text"]
+
+
+def test_tool_calls_exhausted_with_nothing_staged_fails_as_tool_calls_not_tokens():
+    script = [
+        act(delegate("lesson-writer")),
+        act(call("build_read_lesson", {})),
+        # The second tool call is over the one-call budget: nothing was staged.
+        act(call("build_stage_blocks", {"blocks": [RICH]})),
+        reply("done"),
+        reply("DONE"),
+    ]
     failure, _, _ = author_once(script, limits=_limits(build_lesson_max_tool_calls=1))
     assert isinstance(failure, cb.LessonFailed)
-    assert failure.reason == "budget_exhausted"
+    assert failure.reason == "tool_calls_exhausted"
+    assert failure.detail() == {"used": 1, "limit": 1, "unit": "tool_calls"}
+
+
+def test_a_lesson_with_no_time_left_fails_as_timed_out_with_the_seconds_it_had():
+    failure, _, _ = author_once([reply("DONE")], limits=_limits(build_lesson_seconds=0))
+    assert isinstance(failure, cb.LessonFailed)
+    assert failure.reason == "timed_out"
+    assert failure.detail()["unit"] == "seconds"
+    assert failure.detail()["limit"] == 0
+
+
+def test_a_slow_model_that_outlasts_the_lesson_times_out_and_keeps_what_was_staged():
+    import time as _time
+
+    class SlowAfter(ScriptedClient):
+        """Replies at once for the first calls, then takes longer than the lesson has left."""
+
+        async def _create(self, **kwargs):
+            if len(self.requests) >= 3:
+                await asyncio.sleep(30)
+            return await super()._create(**kwargs)
+
+    script = [
+        act(delegate("lesson-writer")),
+        act(call("build_stage_blocks", {"blocks": [RICH]})),
+        reply("written"),
+    ]
+    client = SlowAfter(script)
+    # Room for the first writes (the first model call also pays for the graph's setup), then the
+    # orchestrator's next call stalls past the lesson's seconds.
+    ctx = lesson_context(_limits(build_lesson_seconds=3))
+    from dataclasses import replace
+
+    ctx = replace(
+        cb.AuthorContext(
+            client=client,
+            model="scripted",
+            completion_kwargs={"max_tokens": 1000},
+            limits=ctx.limits,
+            pulse=lambda: None,
+            emit=ctx.emit,
+        )
+    )
+    started = _time.monotonic()
+    content = course(lessons=("Variables",))
+    draft = asyncio.run(cb.author_lesson(cb.plan_lessons(content)[0], content, ctx))
+    assert _time.monotonic() - started < 10
+    assert isinstance(draft, cb.LessonDraft)
+    assert draft.reviewed is False
+    assert draft.unreviewed.reason == "timed_out"
+    assert draft.unreviewed.unit == "seconds"
+
+
+def test_a_lesson_that_ran_out_is_committed_unreviewed_and_reported_on_the_done_event():
+    plan = [work(1), work(2)]
+    draft_unreviewed = cb.LessonDraft(
+        ops=[{"op": "add_block"}, {"op": "add_block"}],
+        tokens=41000,
+        reviewed=False,
+        unreviewed=cb.LessonFailed("tokens_exhausted", used=41000, limit=30000, unit="tokens"),
+    )
+
+    async def author(item):
+        if item.lesson_id == "lesson-1":
+            return draft_unreviewed
+        raise cb.LessonFailed(
+            "tokens_exhausted", tokens=30500, used=30500, limit=30000, unit="tokens"
+        )
+
+    result, events = run_orchestrate(plan, author, lambda item, draft: "done", concurrency=1)
+    assert result.done == ["lesson-1"]
+    assert result.unreviewed == [
+        {
+            "lesson_id": "lesson-1",
+            "review_skipped_reason": "tokens_exhausted",
+            "used": 41000,
+            "limit": 30000,
+            "unit": "tokens",
+        }
+    ]
+    done = [
+        p
+        for code, _, p in events
+        if code == cb.EVENT_LESSON and p.get("lesson_id") == "lesson-1" and p.get("state") == "done"
+    ]
+    assert (
+        done
+        and done[0]["reviewed"] is False
+        and done[0]["review_skipped_reason"] == "tokens_exhausted"
+    )
+    failed = [p for _, _, p in events if p.get("state") == "failed"]
+    assert failed[0]["reason"] == "tokens_exhausted" and failed[0]["used"] == 30500
+
+
+def test_retry_plans_only_the_lessons_still_empty_so_a_failed_one_is_redone():
+    content = course(lessons=("Variables", "Loops", "Functions"))
+    ids = lesson_ids(content)
+    # The first lesson was committed (unreviewed), the second failed and stayed empty.
+    fill(content, ids[0])
+    plan = cb.plan_lessons(content)
+    assert [item.lesson_id for item in plan] == ids[1:]
+
+
+def test_the_build_total_and_each_lesson_name_their_own_limit_in_the_contract_codes():
+    assert {cb.TOKENS_EXHAUSTED, cb.TOOL_CALLS_EXHAUSTED, cb.TIMED_OUT, cb.BUDGET_EXHAUSTED} == set(
+        cb.BUDGET_REASONS
+    )
+    assert cb.BUDGET_EXHAUSTED == "budget_exhausted"
 
 
 def test_a_withdrawn_creator_ends_the_build_instead_of_failing_one_lesson():
@@ -732,3 +956,34 @@ def test_a_stored_accepted_card_carries_its_build_id_to_the_chat():
     without = dict(proposal)
     del without["build_task_id"]
     assert "build" not in _turn_extras({"proposal": without})["proposal"]
+
+
+def test_no_agent_is_sent_the_planning_tool_or_its_instructions():
+    # write_todos (and its instructions) cost about 1,100 tokens on every model call of every
+    # agent; the course build's plan is its outline, so no request carries them.
+    script = [
+        act(delegate("lesson-writer")),
+        act(call("build_stage_blocks", {"blocks": [RICH]})),
+        reply("written"),
+        act(delegate("lesson-critic")),
+        act(call("build_read_lesson", {})),
+        act(call("build_submit_review", {"verdict": "accept", "notes": ""})),
+        reply("accepted"),
+        reply("DONE"),
+    ]
+    draft, _, client = author_once(script)
+    assert isinstance(draft, cb.LessonDraft)
+    assert client.requests
+    for request in client.requests:
+        tool_names = {tool["function"]["name"] for tool in request.get("tools") or []}
+        assert "write_todos" not in tool_names
+        assert "write_todos" not in str(request["messages"][0].get("content", ""))
+
+
+def test_the_orchestrator_is_given_this_lesson_and_not_the_other_lessons():
+    content = course(lessons=("Variables", "Loops"))
+    item = cb.plan_lessons(content)[0]
+    _, _, client = author_once([reply("DONE")], base=content, work_item=item)
+    context = str(client.requests[0]["messages"][1]["content"])
+    assert "Variables" in context
+    assert "Loops" not in context

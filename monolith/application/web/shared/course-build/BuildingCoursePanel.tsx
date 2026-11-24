@@ -13,6 +13,7 @@ import {
   type BuildLesson,
   type BuildStatus,
   type LessonState,
+  type LessonStop,
 } from "./buildEvents";
 import type { CourseBuildController } from "./useCourseBuild";
 
@@ -48,6 +49,11 @@ const FAILURE_LABEL: Record<string, string> = {
   review_rejected: "Review rejected it",
   no_content: "No content was written",
   budget_exhausted: "Out of budget for this lesson",
+  // Used when the build sent no numbers: the same budget message, named by its limit in the
+  // numbers when they are there (see stopMessage).
+  tokens_exhausted: "Out of budget for this lesson",
+  tool_calls_exhausted: "Out of budget for this lesson",
+  timed_out: "Out of budget for this lesson",
   revision_conflict: "The draft changed during the write",
   provider_unavailable: "The model was unavailable",
   not_found: "The course is no longer available",
@@ -207,7 +213,8 @@ function LessonChip({ lesson }: { lesson: BuildLesson }) {
   const { t } = useTranslation();
   const label = t(LESSON_LABEL[lesson.state]);
   const reason =
-    lesson.state === "failed" && lesson.reason ? t(FAILURE_LABEL[lesson.reason] ?? "Failed") : null;
+    lesson.state === "failed" && lesson.reason ? stopMessage(lesson.reason, lesson.stop) : null;
+  const unreviewed = lesson.state === "done" && !lesson.reviewed ? stopMessage(lesson.stop?.reason ?? "", lesson.stop) : null;
   return (
     <li className="min-w-0 max-w-full">
       <div className="flex max-w-full flex-col gap-0.5 rounded-control border border-border px-2.5 py-1.5">
@@ -220,9 +227,45 @@ function LessonChip({ lesson }: { lesson: BuildLesson }) {
         <StatusChip tone={LESSON_TONE[lesson.state]} aria-label={`${lesson.title}: ${label}`}>
           {label}
         </StatusChip>
-        {reason ? <span className="text-xs text-destructive">{reason}</span> : null}
+        {reason ? <span className="text-xs text-destructive">{t(reason.key, reason.values)}</span> : null}
+        {unreviewed ? (
+          <span className="text-xs text-muted-foreground">
+            {t("Not reviewed")}: {t(unreviewed.key, unreviewed.values)}
+          </span>
+        ) : null}
       </div>
     </li>
   );
+}
+
+/**
+ * What a stopped lesson says: the number that was hit when the build sent one ("Used 100,000 of
+ * 100,000 tokens"), else the reason's fixed label. Pure: the caller translates the key.
+ */
+export function stopMessage(
+  code: string,
+  stop: LessonStop | null,
+): { key: string; values?: Record<string, string> } {
+  const numbers =
+    stop && stop.used !== null && stop.limit !== null
+      ? { used: formatCount(stop.used), limit: formatCount(stop.limit) }
+      : null;
+  if (numbers && stop?.scope === "build") {
+    return { key: "The build's token budget was used up: {{used}} of {{limit}}", values: numbers };
+  }
+  if (numbers && code === "tokens_exhausted") {
+    return { key: "Used {{used}} of {{limit}} tokens", values: numbers };
+  }
+  if (numbers && code === "tool_calls_exhausted") {
+    return { key: "Used {{used}} of {{limit}} tool calls", values: numbers };
+  }
+  if (numbers && code === "timed_out") {
+    return { key: "Stopped after {{used}} of {{limit}} seconds", values: numbers };
+  }
+  return { key: FAILURE_LABEL[code] ?? "Failed" };
+}
+
+function formatCount(value: number): string {
+  return new Intl.NumberFormat(undefined).format(value);
 }
 

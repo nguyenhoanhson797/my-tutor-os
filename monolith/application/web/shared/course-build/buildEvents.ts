@@ -36,10 +36,24 @@ export interface BuildLesson {
   moduleId: string;
   title: string;
   state: LessonState;
-  /** Set only on `failed`: a stable code such as `review_rejected`. */
+  /** Set only on `failed`: a stable code such as `review_rejected` or `tokens_exhausted`. */
   reason: string | null;
+  /** False on `done` when the budget ran out after blocks were staged: the critic was skipped. */
+  reviewed: boolean;
+  /** The limit a failed or unreviewed lesson hit, with the number it reached. */
+  stop: LessonStop | null;
   blocks: number;
   needs: readonly string[];
+}
+
+/** Why a lesson stopped early: the code, and the number that was hit when the build sent one. */
+export interface LessonStop {
+  reason: string;
+  used: number | null;
+  limit: number | null;
+  unit: string | null;
+  /** `build` when the whole build's token total was spent, not one lesson's. */
+  scope: string | null;
 }
 
 export interface BuildModule {
@@ -184,6 +198,8 @@ function started(state: CourseBuildState, payload: Record<string, unknown>): Cou
       title: text(item.title),
       state: "queued",
       reason: null,
+      reviewed: true,
+      stop: null,
       blocks: 0,
       needs,
     });
@@ -210,14 +226,33 @@ function lessonChanged(
   const moduleId = text(payload.module_id, 64);
   if (!lessonId || !moduleId || !isLessonState(payload.state)) return state;
   const previous = state.lessons[lessonId];
+  const failed = payload.state === "failed";
+  const unreviewed = payload.state === "done" && payload.reviewed === false;
   return upsertLesson(state, {
     lessonId,
     moduleId,
     title: previous?.title ?? "",
     state: payload.state,
-    reason: payload.state === "failed" ? text(payload.reason, 64) || "failed" : null,
+    reason: failed ? text(payload.reason, 64) || "failed" : null,
+    reviewed: !unreviewed,
+    stop: failed
+      ? stopOf(payload.reason, payload)
+      : unreviewed
+        ? stopOf(payload.review_skipped_reason, payload)
+        : null,
     blocks: count(payload.blocks) || previous?.blocks || 0,
   });
+}
+
+/** The stop a lesson event carries: its code and, when sent, the number that was hit. */
+function stopOf(code: unknown, payload: Record<string, unknown>): LessonStop {
+  return {
+    reason: text(code, 64) || "failed",
+    used: typeof payload.used === "number" ? payload.used : null,
+    limit: typeof payload.limit === "number" ? payload.limit : null,
+    unit: text(payload.unit, 32) || null,
+    scope: text(payload.scope, 32) || null,
+  };
 }
 
 function agentChanged(state: CourseBuildState, payload: Record<string, unknown>): CourseBuildState {

@@ -214,7 +214,18 @@ _SYSTEM_PROMPTS = {"learner_chat": _SYSTEM_PROMPT + _LESSON_CHAT_PROMPT}
 
 
 class BudgetExhausted(Exception):
-    """Raised when a task spends past its budget."""
+    """Raised when a task spends past its budget.
+
+    ``reason`` names the cap that stopped the run: ``tokens``, ``tool_calls``, ``model_calls`` or
+    ``time``. ``used`` and ``limit`` are the numbers that were hit, so a caller can report
+    "used 30,000 of 30,000 tokens" rather than a generic budget message.
+    """
+
+    def __init__(self, reason: str = "", *, used: float = 0, limit: float = 0):
+        super().__init__(reason)
+        self.reason = reason
+        self.used = used
+        self.limit = limit
 
 
 @dataclass
@@ -230,7 +241,7 @@ class Budget:
     def spend_tool_call(self) -> None:
         if self.used_tool_calls >= self.tool_calls:
             self.exhausted = True
-            raise BudgetExhausted("tool_calls")
+            raise BudgetExhausted("tool_calls", used=self.used_tool_calls, limit=self.tool_calls)
         self.used_tool_calls += 1
 
 
@@ -505,7 +516,9 @@ class _PlatformHost:
         # to finish, and ``settle`` then sees no exhaustion flag.
         if self._usage.total_tokens > self._budget.tokens:
             self._budget.exhausted = True
-            raise BudgetExhausted("tokens")
+            raise BudgetExhausted(
+                "tokens", used=self._usage.total_tokens, limit=self._budget.tokens
+            )
 
     def build_iteration_trace_meta(self, iteration: int) -> tuple[dict[str, Any], dict[str, Any]]:
         return ({"iter": iteration}, {"iter": iteration, "final": True})
