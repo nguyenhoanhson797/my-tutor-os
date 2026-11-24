@@ -7648,5 +7648,12 @@
   "Maximum is {{max}}.": "Le maximum est {{max}}.",
   "Enter a whole number greater than zero.": "Saisissez un nombre entier supérieur à zéro.",
   "This limit is not valid.": "Cette limite n'est pas valide.",
-  "Some limits were refused. Check the fields marked below.": "Certaines limites ont été refusées. Vérifiez les champs indiqués ci-dessous."
+  "Some limits were refused. Check the fields marked below.": "Certaines limites ont été refusées. Vérifiez les champs indiqués ci-dessous.",
+  "Proposed change": "Modification proposée",
+  "Proposed new course": "Nouveau cours proposé",
+  "Proposed learning path change": "Modification de parcours proposée",
+  "Proposed course change": "Modification de cours proposée",
+  "This proposal is out of date. Ask the agent to propose it again.": "Cette proposition est périmée. Demandez à l'agent de la reformuler.",
+  "The proposal could not be saved. Please retry.": "La proposition n'a pas pu être enregistrée. Veuillez réessayer.",
+  "Waiting for the agent to finish…": "En attente de la fin de l'agent…"
 }

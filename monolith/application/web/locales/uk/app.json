@@ -7652,5 +7652,12 @@
   "Maximum is {{max}}.": "Максимум — {{max}}.",
   "Enter a whole number greater than zero.": "Введіть ціле число більше нуля.",
   "This limit is not valid.": "Цей ліміт недійсний.",
-  "Some limits were refused. Check the fields marked below.": "Деякі ліміти відхилено. Перевірте позначені поля."
+  "Some limits were refused. Check the fields marked below.": "Деякі ліміти відхилено. Перевірте позначені поля.",
+  "Proposed change": "Запропонована зміна",
+  "Proposed new course": "Запропонований новий курс",
+  "Proposed learning path change": "Запропонована зміна навчального шляху",
+  "Proposed course change": "Запропонована зміна курсу",
+  "This proposal is out of date. Ask the agent to propose it again.": "Ця пропозиція застаріла. Попросіть агента запропонувати її ще раз.",
+  "The proposal could not be saved. Please retry.": "Не вдалося зберегти пропозицію. Спробуйте ще раз.",
+  "Waiting for the agent to finish…": "Очікуємо завершення роботи агента…"
 }

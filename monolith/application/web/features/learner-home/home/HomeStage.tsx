@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { Button, InlineAlert, OverlayPanel, QuestionCard } from "@/shared/ui";
 import { ChatTimeline } from "@/shared/chat/ChatTimeline";
+import { ProposalCard } from "@/shared/chat/ProposalCard";
 import { Bubble } from "@/shared/ui/x";
 
 import { bubbleRoles } from "../bubbleRoles";
@@ -70,23 +71,7 @@ export function HomeStage({
               items={messages.map(message => ({
                 key: message.key,
                 role: message.role,
-                // A question is a card, not text. A live turn reveals as it lands;
-                // stored turns render whole.
-                content: message.question ? (
-                  <QuestionCard
-                    question={message.question}
-                    onAnswer={onAnswer}
-                    disabled={message.answered}
-                  />
-                ) : message.role === "ai" && message.timeline?.length ? (
-                  // The turn's work with its answer underneath, live while the
-                  // turn streams and rebuilt from the same events on a replay.
-                  <ChatTimeline items={message.timeline} running={running} answer={message.content} />
-                ) : message.role === "ai" && message.key.endsWith(":stream") ? (
-                  <RevealText text={message.content} />
-                ) : (
-                  message.content
-                ),
+                content: messageContent(message, running, onAnswer),
               }))}
             />
           </div>
@@ -142,6 +127,36 @@ export function HomeStage({
           onActionActivated={() => setSheetOpen(false)}
         />
       </OverlayPanel>
+    </div>
+  );
+}
+
+/**
+ * One message as a bubble body. A question is a card, not text; a live turn
+ * reveals as it lands and stored turns render whole. A change the agent staged
+ * is a card under the text, so it is seen before the turn is read as finished.
+ */
+function messageContent(
+  message: ChatMessage,
+  running: boolean,
+  onAnswer: (answer: string) => void,
+): ReactNode {
+  const body = message.question ? (
+    <QuestionCard question={message.question} onAnswer={onAnswer} disabled={message.answered} />
+  ) : message.role === "ai" && message.timeline?.length ? (
+    // The turn's work with its answer underneath, live while the turn streams
+    // and rebuilt from the same events on a replay.
+    <ChatTimeline items={message.timeline} running={running} answer={message.content} />
+  ) : message.role === "ai" && message.key.endsWith(":stream") && message.content ? (
+    <RevealText text={message.content} />
+  ) : (
+    message.content
+  );
+  if (!message.proposal) return body;
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      {body}
+      <ProposalCard proposal={message.proposal} ready={message.proposalReady !== false} />
     </div>
   );
 }

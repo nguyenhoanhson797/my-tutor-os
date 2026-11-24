@@ -9,6 +9,7 @@ import { LessonPractice } from "@/features/player/LessonPractice";
 import { useLesson } from "@/features/player/useLessonSession";
 import { BlockView } from "@/shared/blocks/BlockView";
 import { ChatTimeline } from "@/shared/chat/ChatTimeline";
+import { ProposalCard } from "@/shared/chat/ProposalCard";
 import { useStoredActivity } from "@/shared/chat/storedActivity";
 import { QuestionCard } from "@/shared/ui";
 
@@ -191,6 +192,11 @@ export function LessonThread({
           ) : (
             message.content
           )}
+          {message.proposal ? (
+            <div className="mt-2">
+              <ProposalCard proposal={message.proposal} ready={message.proposalReady !== false} />
+            </div>
+          ) : null}
         </div>
       ))}
       {error ? (

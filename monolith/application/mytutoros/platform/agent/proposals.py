@@ -37,6 +37,37 @@ from .policy import PROPOSAL_STATUSES, WRITE_TASK_TYPES
 PROPOSING_TASK_TYPES = WRITE_TASK_TYPES | {"home_chat", "recommend"}
 
 
+CHANGE_LINES = 10
+CHANGE_CHARS = 200
+
+
+def event_payload(proposal):
+    """What the chat needs to draw a proposal card, from a staged snapshot.
+
+    The task row stays the durable record; this is the display copy the ``proposal`` event
+    carries so the card can name what will change and call accept or discard by id. It holds
+    the summary lines, never the operations themselves.
+    """
+    summary = str(proposal.get("summary") or "")
+    changes = [line.strip()[:CHANGE_CHARS] for line in summary.split("; ") if line.strip()][
+        :CHANGE_LINES
+    ]
+    payload = {
+        "id": str(proposal["id"]),
+        "kind": str(proposal.get("kind") or "course_ops"),
+        "status": str(proposal.get("status") or "pending"),
+        "base_revision": proposal["base_revision"],
+        "summary": summary,
+        "ops": len(proposal["ops"]),
+        "changes": changes,
+    }
+    if proposal.get("course_id"):
+        payload["course_id"] = str(proposal["course_id"])
+    if proposal.get("path_id"):
+        payload["path_id"] = str(proposal["path_id"])
+    return payload
+
+
 class ProposalRejected(Exception):
     """One proposed operation failed validation against the base plus earlier ops."""
 
@@ -51,10 +82,16 @@ def _describe(op):
         return f"Add module {op.get('module', {}).get('title', '')}".strip()
     if kind == "add_lesson":
         return f"Add lesson {op.get('lesson', {}).get('title', '')}".strip()
-    if kind == "add_block":
-        return "Add block"
-    if kind == "update_block":
-        return "Update block"
+    if kind in {"add_block", "update_block"}:
+        # Name the block's type, so a quiz question reads as one in the proposal card.
+        block = op.get("block")
+        block_type = block.get("type") if isinstance(block, dict) else None
+        verb = "Add" if kind == "add_block" else "Update"
+        return (
+            f"{verb} {block_type} block"
+            if isinstance(block_type, str) and block_type
+            else f"{verb} block"
+        )
     if kind in {"move_module", "move_lesson", "move_block"}:
         return f"Move {kind.split('_')[1]}"
     if kind in {"remove_module", "remove_lesson", "remove_block"}:

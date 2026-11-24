@@ -7644,5 +7644,12 @@
   "Maximum is {{max}}.": "Tối đa là {{max}}.",
   "Enter a whole number greater than zero.": "Nhập số nguyên lớn hơn không.",
   "This limit is not valid.": "Giới hạn này không hợp lệ.",
-  "Some limits were refused. Check the fields marked below.": "Một số giới hạn bị từ chối. Kiểm tra các ô được đánh dấu bên dưới."
+  "Some limits were refused. Check the fields marked below.": "Một số giới hạn bị từ chối. Kiểm tra các ô được đánh dấu bên dưới.",
+  "Proposed change": "Thay đổi được đề xuất",
+  "Proposed new course": "Khóa học mới được đề xuất",
+  "Proposed learning path change": "Thay đổi lộ trình học được đề xuất",
+  "Proposed course change": "Thay đổi khóa học được đề xuất",
+  "This proposal is out of date. Ask the agent to propose it again.": "Đề xuất này đã cũ. Hãy nhờ trợ lý đề xuất lại.",
+  "The proposal could not be saved. Please retry.": "Không thể lưu đề xuất. Vui lòng thử lại.",
+  "Waiting for the agent to finish…": "Đang chờ trợ lý hoàn tất…"
 }

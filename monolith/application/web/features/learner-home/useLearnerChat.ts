@@ -6,6 +6,8 @@ import { useTranslation } from "react-i18next";
 import { PlatformApiError, platformFetch } from "@/shared/api/platform";
 import { applyActivityEvent } from "@/shared/chat/activity";
 import type { ChatActivityItem } from "@/shared/chat/activity";
+import { readProposal } from "@/shared/chat/proposal";
+import type { ChatProposal } from "@/shared/chat/proposal";
 
 import { newId } from "./ids";
 import { readTaskEventStream } from "./taskEventStream";
@@ -33,6 +35,10 @@ export interface ChatMessage {
   question?: AskUserQuestion;
   /** The learner has answered, or a later message closed the card. */
   answered?: boolean;
+  /** A change the agent staged this turn. Drawn under the answer; nothing is applied until it is accepted. */
+  proposal?: ChatProposal;
+  /** False while the turn runs: the proposal is stored with the task's result, so it cannot be decided yet. */
+  proposalReady?: boolean;
 }
 
 /** One agent question, rendered as a card. The learner's answer starts a new turn. */
@@ -270,6 +276,49 @@ export function useLearnerChat(context: ChatContext = {}) {
     });
   }
 
+  /** The staged change joins the turn's own message, so the card sits under the text the agent wrote. */
+  function setProposal(taskId: string, proposal: ChatProposal) {
+    setMessages(previous => {
+      const key = `${taskId}:stream`;
+      const index = previous.findIndex(message => message.key === key);
+      if (index !== -1) {
+        const copy = [...previous];
+        copy[index] = { ...copy[index], proposal, proposalReady: false };
+        return closeQuestions(copy);
+      }
+      return closeQuestions([
+        ...previous,
+        { key, role: "ai", content: "", proposal, proposalReady: false },
+      ]);
+    });
+  }
+
+  /** The turn is stored: its proposals can be accepted or rejected now. */
+  function readyProposals(taskId: string) {
+    setMessages(previous =>
+      previous.some(message => message.key === `${taskId}:stream` && message.proposal)
+        ? previous.map(message =>
+            message.key === `${taskId}:stream` && message.proposal
+              ? { ...message, proposalReady: true }
+              : message,
+          )
+        : previous,
+    );
+  }
+
+  /** A failed turn stored nothing, so a card staged during it has nothing to accept. */
+  function dropProposals(taskId: string) {
+    setMessages(previous =>
+      previous.some(message => message.key === `${taskId}:stream` && message.proposal)
+        ? previous.map(message =>
+            message.key === `${taskId}:stream` && message.proposal
+              ? { ...message, proposal: undefined, proposalReady: undefined }
+              : message,
+          )
+        : previous,
+    );
+  }
+
   function appendQuestion(taskId: string, question: AskUserQuestion) {
     setMessages(previous => {
       const key = `${taskId}:ask`;
@@ -324,6 +373,7 @@ export function useLearnerChat(context: ChatContext = {}) {
   function applyEvents(taskId: string, events: AgentEvent[]) {
     let nextActivity: ChatActivity | null = null;
     let question: AskUserQuestion | null = null;
+    let proposal: ChatProposal | null = null;
     let timelineChanged = false;
     for (const event of events) {
       if (event.seq <= (seenSeq.current[taskId] ?? 0)) continue;
@@ -361,10 +411,13 @@ export function useLearnerChat(context: ChatContext = {}) {
         nextActivity = { kind: "tool", name: typeof event.payload.name === "string" ? event.payload.name : "" };
       } else if (event.type === "ask_user") {
         question = readQuestion(event.payload) ?? question;
+      } else if (event.type === "proposal") {
+        proposal = readProposal(event.payload) ?? proposal;
       }
     }
     if (nextActivity) setActivity(nextActivity);
     if (timelineChanged) setTimeline(taskId, turnTimeline.current);
+    if (proposal) setProposal(taskId, proposal);
     if (question) {
       // Appended after the text so the card stays below what the agent said
       // before asking, whatever order the events arrived in.
@@ -379,6 +432,8 @@ export function useLearnerChat(context: ChatContext = {}) {
     if (turnQuestion.current) {
       // The question ended the turn. No stored output is read and the owner is not
       // told an answer arrived; the learner's answer starts the next task.
+      // A change staged before the question is stored with the task, so it is decidable.
+      readyProposals(taskId);
       setBusy(false);
       setActivity(null);
       return;
@@ -386,9 +441,11 @@ export function useLearnerChat(context: ChatContext = {}) {
     if (turnError.current) {
       // A failed task can finish with no answer; surface it instead of leaving
       // the turn looking complete.
+      dropProposals(taskId);
       fail();
       return;
     }
+    readyProposals(taskId);
     setBusy(false);
     setActivity(null);
     const answered = text ? true : await readStoredAnswer(taskId, turnGeneration);

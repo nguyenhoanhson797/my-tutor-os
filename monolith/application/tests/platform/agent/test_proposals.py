@@ -601,3 +601,56 @@ def test_worker_without_a_provider_fails_honestly(planner_db, pg_factory):
         if event.type == "error"
     ]
     assert errors and errors[-1].payload["code"] == "provider_unavailable"
+
+
+def test_event_payload_names_the_proposal_and_its_changes():
+    from mytutoros.platform.agent.proposals import event_payload
+
+    snapshot = {
+        "id": "7b0f6c0e-61a5-4e84-9f27-2f2d1d1f0a11",
+        "course_id": "0d6f3f2e-1f50-4a6d-8a0e-6f1f3c5a9b22",
+        "base_revision": 3,
+        "ops": [{"op": "add_block"}, {"op": "add_module"}],
+        "summary": "Add block; Add module Fractions",
+        "status": "pending",
+    }
+    payload = event_payload(snapshot)
+    assert payload["id"] == snapshot["id"]
+    assert payload["kind"] == "course_ops"
+    assert payload["status"] == "pending"
+    assert payload["ops"] == 2
+    assert payload["changes"] == ["Add block", "Add module Fractions"]
+    assert payload["course_id"] == snapshot["course_id"]
+    assert "path_id" not in payload
+
+
+def test_event_payload_for_rowless_kinds_keeps_the_kind_and_path():
+    from mytutoros.platform.agent.proposals import event_payload
+
+    payload = event_payload(
+        {
+            "id": "7b0f6c0e-61a5-4e84-9f27-2f2d1d1f0a11",
+            "kind": "path",
+            "course_id": None,
+            "path_id": "0d6f3f2e-1f50-4a6d-8a0e-6f1f3c5a9b22",
+            "base_revision": 2,
+            "ops": [{"op": "add_course"}],
+            "summary": "Change path: 1 edit(s), 3 courses after",
+            "status": "pending",
+        }
+    )
+    assert payload["kind"] == "path"
+    assert payload["path_id"] == "0d6f3f2e-1f50-4a6d-8a0e-6f1f3c5a9b22"
+    assert "course_id" not in payload
+    assert payload["changes"] == ["Change path: 1 edit(s), 3 courses after"]
+
+
+def test_block_descriptions_name_the_block_type():
+    from mytutoros.platform.agent.proposals import _describe
+
+    assert _describe({"op": "add_block", "block": {"type": "quiz.mcq"}}) == "Add quiz.mcq block"
+    assert (
+        _describe({"op": "update_block", "block": {"type": "rich_text"}})
+        == "Update rich_text block"
+    )
+    assert _describe({"op": "add_block"}) == "Add block"
