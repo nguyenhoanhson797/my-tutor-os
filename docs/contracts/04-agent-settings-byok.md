@@ -40,12 +40,14 @@ Spend rules: platform-key usage counts against the per-user, per-tenant, global 
 monthly ceilings. BYOK usage is metered (`usage` rows carry `billing = "byok"`) but is exempt from
 the USD ceilings; token limits still apply to every source.
 
-**Saved is not yet enforced.** The ceilings and the platform-key flag are stored in
+**Saved ceilings are not yet enforced.** The ceilings are stored in
 `platform_agent_policy_settings`, but the turn path still reads the environment
-(`PlatformSettings`). Until the resolver consumes the rows (a follow-up), a value saved here is
-configuration and display only: the numbers that actually cap a turn are `PLATFORM_AGENT_DAILY_*`
-and `PLATFORM_AGENT_GLOBAL_*`. The screen must not say a saved cap is enforced. Tenant and global
-rows resolve in the `limits` block for display only.
+(`PlatformSettings`) for them. Until the start gate consumes the rows (a follow-up), a saved
+ceiling is configuration and display only: the numbers that actually cap a turn are
+`PLATFORM_AGENT_DAILY_*` and `PLATFORM_AGENT_GLOBAL_*`. The screen must not say a saved cap is
+enforced. The **platform-key flag is enforced**: each run resolves user key, then workspace key,
+then the platform key only when `allow_platform_key` is true (`turn_credentials.resolve_turn`).
+Tenant and global rows resolve in the `limits` block for display.
 
 ## 3. Endpoints
 

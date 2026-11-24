@@ -29,6 +29,7 @@ from .conversations import HOME_KIND, LESSON_KIND, bind_lesson_thread, ensure_co
 from .memory_recorder import MemoryRecorder, store_remembered
 from .models import AgentTask
 from .policy import TOOL_TASK_TYPES, WRITE_TASK_TYPES, TaskInputs, validate_output
+from .turn_credentials import resolve_turn
 
 logger = logging.getLogger(__name__)
 
@@ -399,7 +400,13 @@ def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
             )
         )
     AgentContextAdapter().build(session, actor, task_type, inputs)
-    gateway.require_available()
+    # Which layer pays decides whether the platform probe is needed; a BYOK member must be able
+    # to start while the platform key is absent or unhealthy. Test gateways keep the old gate.
+    startable = getattr(gateway, "require_startable", None)
+    if startable is not None:
+        startable(actor, session)
+    else:
+        gateway.require_available()
     # A USD cap that cannot see a price would be a false guarantee, so refuse before the lock and
     # before any row. Uncapped deployments may still run on the documented fallback estimate.
     from mytutoros.platform.agent.gateway import require_price_when_capped
@@ -815,6 +822,23 @@ class AgentTaskHandler(PhasedJobHandler):
             # short transaction and no transaction is open while the model runs.
             self._store_event(loaded.task_id, event_type, payload, loaded.scope)
 
+        # Resolve this run's own credential before the legacy turn host starts, so the tool-free
+        # task types are charged to the same layer they report. A test gateway that does not
+        # support it keeps its own run signature.
+        resolved = None
+        supports_resolved = bool(getattr(self.gateway, "resolved_turns_enabled", False))
+        if supports_resolved:
+            try:
+                with self._agent_session() as current:
+                    resolved = resolve_turn(current, lease.actor)
+            except PlatformError as error:
+                payload = {"code": error.code}
+                reason = (getattr(error, "details", {}) or {}).get("reason")
+                if reason:
+                    payload["reason"] = reason
+                emit("error", payload)
+                raise
+        kwargs = {"resolved": resolved} if supports_resolved else {}
         output, usage, provenance = self.gateway.run(
             lease.actor,
             loaded.task_type,
@@ -824,9 +848,12 @@ class AgentTaskHandler(PhasedJobHandler):
             pulse,
             emit=emit,
             guard=loaded.scope,
+            **kwargs,
         )
         output = validate_output(loaded.task_type, output)
-        self.gateway.policy.check_usage(usage)
+        self.gateway.policy.check_usage(
+            usage, usd_exempt=bool(resolved is not None and resolved.billing)
+        )
         return output, usage, provenance
 
     def _store_event(self, task_id, event_type, payload, scope=None):

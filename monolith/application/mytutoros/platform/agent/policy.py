@@ -94,7 +94,7 @@ class AgentPolicy:
             return None
         raise PlatformError("forbidden", "Agent tools are disabled")
 
-    def check_usage(self, usage):
+    def check_usage(self, usage, *, usd_exempt=False):
         tokens, cost = usage.get("total_tokens"), usage.get("total_cost_usd")
         if (
             not isinstance(tokens, int)
@@ -105,7 +105,7 @@ class AgentPolicy:
             or cost < 0
         ):
             raise PlatformError("validation_error", "Invalid usage accounting")
-        if tokens > self.max_total_tokens or cost > self.max_cost_usd:
+        if tokens > self.max_total_tokens or (not usd_exempt and cost > self.max_cost_usd):
             raise PlatformError("rate_limited", "Agent budget exceeded")
 
 
