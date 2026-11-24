@@ -8,6 +8,8 @@ import { PlatformApiError, platformFetch } from "@/shared/api/platform";
 import { courseEditHref, pathEditHref } from "@/shared/studio/links";
 import { Button, InlineAlert } from "@/shared/ui";
 
+import { ProposalBuild } from "@/shared/course-build/ProposalBuild";
+
 import { ProposalPreview } from "./ProposalPreview";
 import { readBuildTaskId, readTarget } from "./proposal";
 import type { ChatProposal, ProposalKind, ProposalTarget } from "./proposal";
@@ -37,7 +39,7 @@ function initialOutcome(proposal: ChatProposal): Outcome {
   return {
     decision: accepted ? "accepted" : "idle",
     target: accepted ? proposal.target : null,
-    buildTaskId: null,
+    buildTaskId: accepted ? proposal.buildTaskId : null,
   };
 }
 
@@ -135,8 +137,12 @@ export function ProposalCard({
                 ? t("Open it, or tell me what to build next.")
                 : t("Open it to see the change.")}
             </p>
-            {buildTaskId ? (
-              <p className="text-xs text-muted-foreground">{t("Building your course...")}</p>
+            {buildTaskId && target.kind === "course" ? (
+              <ProposalBuild
+                courseId={target.id}
+                taskId={buildTaskId}
+                onTaskChange={next => settle({ ...outcome, buildTaskId: next })}
+              />
             ) : null}
             <div className="flex flex-wrap items-center gap-1.5">
               <Button
@@ -186,7 +192,7 @@ export function ProposalCard({
       aria-label={t("Proposed change")}
       className="min-w-0 space-y-2 rounded-card border border-border bg-card p-3 text-sm text-foreground"
     >
-      <header className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+      <header className="flex items-center gap-1.5 text-xs font-label text-muted-foreground">
         <PenLine size={13} aria-hidden />
         <span>{kindLabel(t, proposal.kind)}</span>
       </header>

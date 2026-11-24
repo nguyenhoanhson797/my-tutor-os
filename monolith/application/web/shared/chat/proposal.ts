@@ -53,6 +53,8 @@ export interface ChatProposal {
   preview: ProposalPreview | null;
   /** Set once the proposal is accepted: what it made or changed. */
   target: ProposalTarget | null;
+  /** The background build an accept started for a new course, when the server kept its id. */
+  buildTaskId: string | null;
 }
 
 const MAX_CHANGES = 10;
@@ -172,5 +174,6 @@ export function readProposal(payload: Record<string, unknown> | undefined): Chat
     baseRevision: base,
     preview: readPreview(payload.preview),
     target: readTarget(payload.target),
+    buildTaskId: readBuildTaskId(payload),
   };
 }

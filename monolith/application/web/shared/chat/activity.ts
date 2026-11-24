@@ -93,6 +93,38 @@ function resultStatus(ok: unknown): "ok" | "failed" {
   return ok === false ? "failed" : "ok";
 }
 
+/** The course build's status codes (`course_build.started`, `course_build.lesson`, ...). */
+export const BUILD_CODE_PREFIX = "course_build.";
+/** The one timeline row a course build shows; its code, not a status code, names it. */
+export const BUILD_ROW_CODE = "course_build";
+
+/** The row's line for a build code: the build is running until it reports a finish. */
+export function buildRowText(code: string): string {
+  if (code === `${BUILD_CODE_PREFIX}done`) return "Course built";
+  if (code === `${BUILD_CODE_PREFIX}cancelled`) return "Course build cancelled";
+  return "Building your course";
+}
+
+function collapseBuildRow(
+  items: ChatActivityItem[],
+  seq: number,
+  code: string,
+): ChatActivityItem[] {
+  const row: StatusActivity = {
+    type: "status",
+    key: `status:${BUILD_ROW_CODE}`,
+    code: BUILD_ROW_CODE,
+    text: buildRowText(code),
+  };
+  const index = items.findIndex(item => item.type === "status" && item.code === BUILD_ROW_CODE);
+  if (index === -1) return [...items, { ...row, key: `status:${BUILD_ROW_CODE}:${seq}` }];
+  const current = items[index] as StatusActivity;
+  if (current.text === row.text) return items;
+  const copy = [...items];
+  copy[index] = { ...current, text: row.text };
+  return copy;
+}
+
 /**
  * Applies one event to a turn's activity, returning the same array when the
  * event has no row (content, errors, anything unknown). Callers compare
@@ -185,6 +217,11 @@ export function applyActivityEvent(
       const code = string(payload.code);
       const text = string(payload.text);
       if (!code && !text) return items;
+      if (code.startsWith(BUILD_CODE_PREFIX)) {
+        // A course build reports many codes. The timeline keeps one compact row for the whole
+        // build, updated in place; the build panel carries the detail.
+        return collapseBuildRow(items, event.seq, code);
+      }
       const last = items[items.length - 1];
       if (last?.type === "status" && last.code === code && last.text === text) return items;
       return [...items, { type: "status", key: `status:${event.seq}`, code, text }];
