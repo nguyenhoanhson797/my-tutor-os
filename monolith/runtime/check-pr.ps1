@@ -228,6 +228,10 @@ function Invoke-Step {
     if ($tests -and $tests.Total -gt 0) {
         $script:StepNote = (@("$($tests.Passed) passed", "$($tests.Failed) failed", "$($tests.Skipped) skipped") -join ', ') + $(if ($script:StepNote) { "; $($script:StepNote)" } else { '' })
     }
+    # A failure with no test counts (lint, build, a tool that did not start) points at its log.
+    if ($status -eq 'FAIL' -and -not ($script:StepNote -match 'passed, \d+ failed')) {
+        $script:StepNote = (@($script:StepNote, "exit $code; see $LogName") | Where-Object { $_ }) -join '; '
+    }
     $record = [pscustomobject]@{
         Group   = $Group
         Name    = $Name
@@ -510,7 +514,7 @@ try {
         @{ Name = 'test:node'; Args = @('run', 'test:node'); Log = 'web-test-node.log' },
         @{
             Name = 'test:unit (vitest, memory-safe: 2 workers)'; Log = 'web-vitest.log'; JUnit = $vitestJUnit
-            Args = @('run', 'test:unit', '--', '--maxWorkers=2', '--minWorkers=1', '--reporter=default', '--reporter=junit', "--outputFile.junit=$vitestJUnit")
+            Args = @('run', 'test:unit', '--', '--maxWorkers=2', '--reporter=default', '--reporter=junit', "--outputFile.junit=$vitestJUnit")
         },
         @{ Name = 'lint (eslint)'; Args = @('run', 'lint'); Log = 'web-lint.log' },
         @{ Name = 'i18n:parity'; Args = @('run', 'i18n:parity'); Log = 'web-i18n-parity.log' },
