@@ -177,7 +177,8 @@ def test_a_teach_run_offers_the_tool_and_returns_a_cited_snippet(monkeypatch):
     )
     assert outcome.status == "ok"
     offered = {schema["function"]["name"] for schema in client.requests[0].get("tools") or []}
-    # Provider-safe names on the wire: the dot becomes an underscore.`n    assert "lesson_search" in offered
+    # Provider-safe names on the wire: the dot becomes an underscore.
+    assert "lesson_search" in offered
     tool_text = [
         str(message.get("content", ""))
         for turn in client.messages
