@@ -23,3 +23,8 @@ The rail does not run agents; your tool runs sub-agents and merges in git. Rail 
 - Profiles: `cto` (CTO); `implementer` (Implementer); `reviewer` (Reviewer).
 - Skills (bodies live in your brief / `.agents/skills/`): `portfolio-lead` (Coordinate components, slices, contracts, releases and component-cto seats on the portfolio rail.); `rail-coordinate` (Run the CTO loop on the rail - read the queue, plan Items, hand off work, read Markdown result records, judge candidates, and leave human-only decisions to people.); `rail-recover` (Recover from a refused rail command by reading its error code and details, retrying only what the error allows, and stopping when the budget is spent.); `rail-triage` (Turn filed reports into fixes, decisions or proposals for the human, and close each loop.); `lean-testing` (Pick the smallest check that proves a change, and add a permanent test only when it guards a named failure.); `review-checklist` (The checks a separated reviewer runs before approving a candidate commit.); `portfolio-report` (Run the component CTO loop against the master portfolio store using a named session environment variable.)
 <!-- CONTEXT-RAIL-END -->
+
+## Local product
+- To run the local product use `pwsh monolith/runtime/mtos.ps1 start` (`status` / `stop`).
+- Do not start the API, worker or web by hand: the worker needs the agent gateway and the web needs `--webpack`.
+- Never print values from `platform.env`.
