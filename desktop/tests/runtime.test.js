@@ -6,10 +6,27 @@ const path = require("node:path");
 
 const runtimes = require("../src/runtimes");
 const { MonolithRuntime, RuntimeFailure, waitFor } = require("../src/monolith");
-const config = require("../src/config");
 
 function tempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+}
+
+// Free loopback ports, so these tests never depend on the desktop's real ports being unused.
+async function freePorts(count) {
+  const net = require("node:net");
+  const servers = [];
+  for (let i = 0; i < count; i++) {
+    const server = net.createServer();
+    await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+    servers.push(server);
+  }
+  const ports = servers.map(server => server.address().port);
+  await Promise.all(servers.map(server => new Promise(resolve => server.close(resolve))));
+  return ports;
+}
+
+function portsFrom([web, api, mailSmtp, mailHttp, postgres]) {
+  return { web, api, mailSmtp, mailHttp, postgres };
 }
 
 test("an incomplete runtime is reported with what is missing and how to stage it", () => {
@@ -34,7 +51,8 @@ test("a missing PostgreSQL runtime fails cleanly, leaves no password file, and s
   };
   const secrets = { postgresPassword: "c".repeat(48), agentKeyEncryptionKey: "d".repeat(43) };
   const lines = [];
-  const runtime = new MonolithRuntime({ home, secrets, paths, onLine: line => lines.push(line), timeoutMs: 2000 });
+  const ports = portsFrom(await freePorts(5));
+  const runtime = new MonolithRuntime({ home, secrets, paths, ports, onLine: line => lines.push(line), timeoutMs: 2000 });
   await assert.rejects(runtime.up(), error => error instanceof RuntimeFailure && /database cluster/.test(error.message));
   assert.equal(fs.existsSync(path.join(home, "secrets", "initdb-password.tmp")), false, "the password file is removed");
   assert.equal(runtime.running, false);
@@ -44,14 +62,16 @@ test("a missing PostgreSQL runtime fails cleanly, leaves no password file, and s
 
 test("the runtime refuses to start over a port another program holds", async () => {
   const net = require("node:net");
+  const ports = portsFrom(await freePorts(5));
   const server = net.createServer();
-  await new Promise(resolve => server.listen(config.PORTS.api, "127.0.0.1", resolve));
+  await new Promise(resolve => server.listen(ports.api, "127.0.0.1", resolve));
   try {
     const root = tempDir("mtos-port-");
     const home = path.join(root, "home");
     fs.mkdirSync(home, { recursive: true });
     const runtime = new MonolithRuntime({
       home,
+      ports,
       secrets: { postgresPassword: "e".repeat(48), agentKeyEncryptionKey: "f".repeat(43) },
       paths: { python: "x", appSrc: root, postgresBin: root, mailpit: "x", webServer: "x", webDir: root },
     });

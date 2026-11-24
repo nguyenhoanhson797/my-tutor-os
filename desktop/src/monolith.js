@@ -96,10 +96,12 @@ class MonolithRuntime {
    * @param {object} options.paths     from runtimes.resolveRuntime()
    * @param {function} [options.onLine] receives one short status line at a time (never secrets)
    */
-  constructor({ home, secrets, paths, onLine = () => {}, fetchImpl = globalThis.fetch, timeoutMs = 300000 }) {
+  constructor({ home, secrets, paths, ports = PORTS, onLine = () => {}, fetchImpl = globalThis.fetch, timeoutMs = 300000 }) {
     this.home = path.resolve(home);
     this.secrets = secrets;
     this.paths = paths;
+    // The desktop's own ports unless a test passes free ones, so a running app cannot break the tests.
+    this.ports = ports;
     this.onLine = onLine;
     this.fetchImpl = fetchImpl;
     this.timeoutMs = timeoutMs;
@@ -142,7 +144,7 @@ class MonolithRuntime {
         "--host",
         "127.0.0.1",
         "--port",
-        String(PORTS.api),
+        String(this.ports.api),
         "--workers",
         "1",
         "--no-access-log",
@@ -160,7 +162,7 @@ class MonolithRuntime {
           NODE_ENV: "production",
           NEXT_TELEMETRY_DISABLED: "1",
           HOSTNAME: "127.0.0.1",
-          PORT: String(PORTS.web),
+          PORT: String(this.ports.web),
           MYTUTOROS_API_BASE_URL: API_URL,
           MYTUTOROS_AUTH_ENABLED: "false",
           MYTUTOROS_PRODUCT_ONLY: "1",
@@ -182,10 +184,10 @@ class MonolithRuntime {
 
   async checkPorts() {
     const checks = [
-      ["the web app", PORTS.web],
-      ["the API", PORTS.api],
-      ["the mail inbox", PORTS.mailSmtp],
-      ["the mail inbox page", PORTS.mailHttp],
+      ["the web app", this.ports.web],
+      ["the API", this.ports.api],
+      ["the mail inbox", this.ports.mailSmtp],
+      ["the mail inbox page", this.ports.mailHttp],
     ];
     for (const [label, port] of checks) {
       if (await portOpen(port)) {
@@ -201,14 +203,14 @@ class MonolithRuntime {
     if (!fs.existsSync(path.join(pgdata, "PG_VERSION"))) await this.initCluster(pgdata);
     const status = await this.pgctl(["status"]);
     if (status.code !== 0) {
-      if (await portOpen(PORTS.postgres)) {
-        throw new RuntimeFailure(`Port ${PORTS.postgres} (PostgreSQL) is in use by another program.`);
+      if (await portOpen(this.ports.postgres)) {
+        throw new RuntimeFailure(`Port ${this.ports.postgres} (PostgreSQL) is in use by another program.`);
       }
       this.onLine("starting PostgreSQL");
       // pg_ctl writes the server log itself (-l). No Node stream may hold that file: on Windows a second
       // writer makes the server refuse to start.
       const started = await this.pgctl(
-        ["-l", this.logPath("postgres"), "-o", `-p ${PORTS.postgres} -c listen_addresses=127.0.0.1`, "-w", "-t", "90", "start"],
+        ["-l", this.logPath("postgres"), "-o", `-p ${this.ports.postgres} -c listen_addresses=127.0.0.1`, "-w", "-t", "90", "start"],
         { timeoutMs: 150000 },
       );
       if (started.code !== 0) throw new RuntimeFailure("PostgreSQL did not start. See logs/postgres.log.");
@@ -240,7 +242,7 @@ class MonolithRuntime {
   async ensureDatabase() {
     // Connect to the server's own `postgres` database with the desktop login, then create only
     // mytutoros_desktop if it is missing. The URL reaches the helper through its environment.
-    const adminUrl = `postgresql://${DATABASE.user}:${this.secrets.postgresPassword}@127.0.0.1:${PORTS.postgres}/postgres`;
+    const adminUrl = `postgresql://${DATABASE.user}:${this.secrets.postgresPassword}@127.0.0.1:${this.ports.postgres}/postgres`;
     const stream = this.logStream("database");
     const result = await runCommand(this.paths.python, ["-m", "mtos_desktop.database"], {
       cwd: this.paths.appSrc,
@@ -270,9 +272,9 @@ class MonolithRuntime {
     // Loopback only; SMTP authentication stays off (mailpit's default), so only this app can post.
     const child = spawn(this.paths.mailpit, [
       "--smtp",
-      `127.0.0.1:${PORTS.mailSmtp}`,
+      `127.0.0.1:${this.ports.mailSmtp}`,
       "--listen",
-      `127.0.0.1:${PORTS.mailHttp}`,
+      `127.0.0.1:${this.ports.mailHttp}`,
       "--database",
       path.join(this.home, "state", "mailpit.db"),
       "--max",
@@ -290,7 +292,7 @@ class MonolithRuntime {
       this.onLine(`mail inbox stopped (code ${code})`);
     });
     this.children.set("mailpit", child);
-    const up = await waitFor(() => portOpen(PORTS.mailHttp), { timeoutMs: 30000 });
+    const up = await waitFor(() => portOpen(this.ports.mailHttp), { timeoutMs: 30000 });
     if (!up) throw new RuntimeFailure("The local mail inbox did not start. See logs/mailpit.log.");
   }
 
