@@ -63,7 +63,8 @@ _SYSTEM_PROMPT = (
     "Return exactly one JSON object and no markdown: either "
     '{"action":"tool","tool":"<name>","arguments":{...}} to call one tool, or '
     '{"action":"final","text":"<answer>"} when you are ready to answer. '
-    "Call at most one tool per turn. If a tool fails, answer without it."
+    "Call at most one tool per turn. If a tool fails, answer without it. A learner profile, "
+    "when present, is what the learner said about themselves: adapt to it, and invent none."
 )
 
 

@@ -108,7 +108,10 @@ _CHAT = AgentMode(
         "concrete, and end with one next step they can take. Read their progress and today's plan "
         "before you advise: report only what the record holds, and if it holds nothing, say so. "
         "You cannot change the course in this mode: if the request is to create or change a "
-        "course, call mode.switch to build instead of refusing or describing the change as done."
+        "course, call mode.switch to build instead of refusing or describing the change as done. "
+        "Read the learner profile before you advise what to learn: if it names a related "
+        "background, say so and offer the path framed from it. If there is none, invent none; ask "
+        "at most one short question. When they state a fact about themselves, call memory.remember."
     ),
     tools=frozenset({"outline.read", "lesson.read", "memory.remember", "progress.read", "plan.today"})
     | MODE_TOOL_NAMES,
@@ -159,7 +162,11 @@ _BUILD = AgentMode(
         "Stage every change as a proposal: the person accepts it, not you. Never claim a change "
         "was made. Read before you write, keep the edit inside the course you were given, and if "
         "you need a decision only the person can make, ask one question. With no course yet, "
-        "start one with propose.create_course; it exists once they accept it."
+        "start one with propose.create_course; it exists once they accept it. Before you propose "
+        "a course or path, read the learner profile: if it names a related background, frame it "
+        "from there (Python for TypeScript developers: map types, async, packaging, tooling to "
+        "what they know) and say so in the summary and audience. With no profile, invent none: ask "
+        "at most one short question and offer memory.remember for the answer."
     ),
     tools=frozenset(
         {
@@ -177,6 +184,8 @@ _BUILD = AgentMode(
             "propose.remove",
             "quiz.generate",
             "ask_user",
+            # A chat that switched to build keeps its one memory tool; builder tasks never list it.
+            "memory.remember",
         }
     )
     | PATH_TOOL_NAMES
@@ -230,7 +239,8 @@ _TEACH = AgentMode(
         "guess them: check a submitted answer with quiz.check, then give a hint or a different way "
         "to see it and invite another try. Record a finished step with progress.mark, once. "
         "Remember only what the learner says about themselves, in their own words. Use "
-        "lesson.search to find the exact passage instead of guessing at a long lesson."
+        "lesson.search to find the exact passage instead of guessing at a long lesson. Explain new "
+        "ideas by analogy to the stack in the learner profile; with no profile, assume none."
     ),
     tools=frozenset(
         {

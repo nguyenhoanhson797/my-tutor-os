@@ -41,8 +41,15 @@ class CreateCourseTool(BaseTool):
             "course yet.",
             {
                 "title": {"type": "string", "description": "Course title"},
-                "summary": {"type": "string", "description": "Two or three sentences"},
-                "audience": {"type": "string", "description": "Who it is for"},
+                "summary": {
+                    "type": "string",
+                    "description": "Two or three sentences; name the learner's own background "
+                    "here when their profile states a related one",
+                },
+                "audience": {
+                    "type": "string",
+                    "description": "Who it is for, such as developers who already know TypeScript",
+                },
                 "level": {
                     "type": "string",
                     "enum": list(creation.LEVELS),
