@@ -89,6 +89,13 @@ def user_text(value, *, trace_content=False, limit=DEFAULT_TEXT_LIMIT):
     return f"<user_text sha256:{digest} chars:{len(text)}>"
 
 
+def is_clean(value) -> bool:
+    """True when the redaction rules would leave this text unchanged (no key, token, email or
+    opaque secret-like run). The online ``leak_check`` score is this, read on the raw answer."""
+    text = str(value)
+    return redact_text(text, limit=max(len(text), 1)) == text
+
+
 def redact_mapping(value, *, trace_content=False, limit=DEFAULT_TEXT_LIMIT):
     """Recursively redact a JSON-like value. Secret-named keys are dropped whatever they hold."""
     if isinstance(value, dict):

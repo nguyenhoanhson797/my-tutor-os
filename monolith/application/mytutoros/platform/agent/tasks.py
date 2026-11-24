@@ -28,6 +28,7 @@ from .call_guard import JobScope, tag
 from .conversations import HOME_KIND, LESSON_KIND, bind_lesson_thread, ensure_conversation
 from .memory_recorder import MemoryRecorder, store_remembered
 from .models import AgentTask
+from .modes import mode_for_task_type
 from .narration import DeltaGuard
 from .policy import TOOL_TASK_TYPES, WRITE_TASK_TYPES, TaskInputs, validate_output
 from .tracing import build_tracer
@@ -605,6 +606,43 @@ def cancel_task(session, actor, task_id):
     return view(session, actor, row)
 
 
+def _snapshot_proposal(loaded, recorder, creation_recorder, path_recorder):
+    """The proposal this run staged, if any: the first recorder that holds one. Pure."""
+    # The task row is the proposal's durable identity: the API id is exactly the id accept and
+    # discard resolve.
+    proposal = recorder.snapshot(proposal_id=loaded.task_id) if recorder is not None else None
+    if proposal is None and creation_recorder is not None:
+        proposal = creation_recorder.snapshot(proposal_id=loaded.task_id)
+    if proposal is None and path_recorder is not None:
+        proposal = path_recorder.snapshot(proposal_id=loaded.task_id)
+    return proposal
+
+
+def _finish_trace(traced, outcome, *, engine, mode, model, budget):
+    """Close the run's root observation with its final state; a no-op when tracing is off.
+
+    The root carries the final answer (hashed unless content tracing is on), the status and the
+    error code, the usage and cost, the model, the provider kind (``byok`` when the learner's own
+    key paid, otherwise ``platform``), the engine and mode, and the limits the run applied. The
+    run's online scores are written from the same call.
+    """
+    if traced is None:
+        return
+    usage = outcome.usage or {}
+    provider = "byok" if usage.get("billing") == "byok" else "platform"
+    ok = outcome.status == "ok"
+    traced.finish(
+        output=((outcome.proposal or {}).get("text") or "") if ok else None,
+        status="ok" if ok else "error",
+        error_code=None if ok else (outcome.code or "provider_unavailable"),
+        usage=usage or None,
+        cost_usd=usage.get("total_cost_usd"),
+        model=model,
+        metadata={"engine": engine, "mode": mode, "provider": provider},
+        tool_budget=budget.tool_calls,
+    )
+
+
 @dataclass(frozen=True)
 class LoadedTask:
     task_id: UUID
@@ -971,55 +1009,65 @@ class AgentTaskHandler(PhasedJobHandler):
         # run's credential, like the tool loop, so it needs no ``complete``. LangGraph wins if
         # both somehow apply; the engine flag is a single value, so they cannot.
         deepagents = not langgraph and uses_deepagents(loaded.task_type)
-        if deepagents:
-            outcome = asyncio.run(
-                run_deepagents_agent(
-                    task,
-                    tools,
-                    budget,
-                    client=getattr(self.gateway, "tool_client", None),
-                    session_factory=self._agent_session,
-                    context=context,
-                    pulse=pulse,
-                    emit=emit,
-                    usage=usage,
-                    model=getattr(self.gateway, "model", None),
-                    limits=limits,
-                )
-            )
-        elif langgraph:
-            outcome = asyncio.run(
-                run_langgraph_agent(
-                    task,
-                    tools,
-                    budget,
-                    completion=complete,
-                    session_factory=self._agent_session,
-                    context=context,
-                    pulse=pulse,
-                    emit=emit,
-                    usage=usage,
-                    model=getattr(self.gateway, "model", None),
-                    limits=limits,
-                )
-            )
-        else:
-            # One trace per run: the caller owns the context so the generations opened inside
-            # ``run_platform_agent`` nest under it. ``build_tracer`` applies the tenant's opt-out
-            # and degrades to the no-op tracer when tracing is off, unconfigured or production
-            # without the explicit review switch.
-            tracer = build_tracer(tenant_id=loaded.tenant_id)
-            try:
-                with tracer.run(
-                    run_id=str(loaded.task_id),
-                    task_type=loaded.task_type,
-                    tenant_id=loaded.tenant_id,
-                    user_id=loaded.user_id,
-                    session_id=loaded.inputs.get("conversation_id"),
-                    tags=[f"task:{loaded.task_type}"],
-                    metadata={"course_id": str(loaded.inputs.get("course_id") or "") or None},
-                    input=loaded.prompt,
-                ) as traced:
+        engine = "deepagents" if deepagents else "langgraph" if langgraph else "tool_loop"
+        mode = mode_for_task_type(loaded.task_type)
+        # One trace per run, whichever engine runs it. The caller owns the context so the model
+        # calls and tool calls the engine opens nest under the run's ``agent`` observation.
+        # ``build_tracer`` applies the tenant's opt-out and degrades to the no-op tracer when
+        # tracing is off, unconfigured or production without the explicit review switch.
+        tracer = build_tracer(tenant_id=loaded.tenant_id)
+        try:
+            with tracer.run(
+                run_id=str(loaded.task_id),
+                task_type=loaded.task_type,
+                tenant_id=loaded.tenant_id,
+                user_id=loaded.user_id,
+                session_id=loaded.inputs.get("conversation_id"),
+                tags=[f"task:{loaded.task_type}", f"engine:{engine}", f"mode:{mode}"],
+                metadata={
+                    "course_id": str(loaded.inputs.get("course_id") or "") or None,
+                    "engine": engine,
+                    "mode": mode,
+                    "run_limits": dict(limits.values),
+                    "limits_kind": limits.kind,
+                },
+                input=loaded.prompt,
+            ) as traced:
+                if deepagents:
+                    outcome = asyncio.run(
+                        run_deepagents_agent(
+                            task,
+                            tools,
+                            budget,
+                            client=getattr(self.gateway, "tool_client", None),
+                            session_factory=self._agent_session,
+                            context=context,
+                            pulse=pulse,
+                            emit=emit,
+                            usage=usage,
+                            model=getattr(self.gateway, "model", None),
+                            limits=limits,
+                            tracer_run=traced,
+                        )
+                    )
+                elif langgraph:
+                    outcome = asyncio.run(
+                        run_langgraph_agent(
+                            task,
+                            tools,
+                            budget,
+                            completion=complete,
+                            session_factory=self._agent_session,
+                            context=context,
+                            pulse=pulse,
+                            emit=emit,
+                            usage=usage,
+                            model=getattr(self.gateway, "model", None),
+                            limits=limits,
+                            tracer_run=traced,
+                        )
+                    )
+                else:
                     outcome = asyncio.run(
                         run_platform_agent(
                             task,
@@ -1035,10 +1083,29 @@ class AgentTaskHandler(PhasedJobHandler):
                             limits=limits,
                         )
                     )
-            finally:
-                # Flush per run: a task is a short-lived unit and the exporter's own interval is
-                # not good enough when the point is to see a trace now. A no-op tracer ignores it.
-                tracer.flush()
+                if traced is not None and outcome.status == "ok":
+                    # The proposal the person will accept or discard, as it is staged, with its kind
+                    # and summary. The summary is text, so it is hashed like the rest unless content
+                    # tracing is on.
+                    staged = _snapshot_proposal(loaded, recorder, creation_recorder, path_recorder)
+                    if staged is not None:
+                        traced.event(
+                            name="proposal_staged",
+                            input=staged.get("summary") or "",
+                            metadata={"kind": staged.get("kind"), "status": staged.get("status")},
+                        )
+                _finish_trace(
+                    traced,
+                    outcome,
+                    engine=engine,
+                    mode=mode,
+                    model=getattr(usage, "model", None) or getattr(self.gateway, "model", None),
+                    budget=budget,
+                )
+        finally:
+            # Flush per run: a task is a short-lived unit and the exporter's own interval is not
+            # good enough when the point is to see a trace now. A no-op tracer ignores it.
+            tracer.flush()
         if outcome.status != "ok":
             code = outcome.code or "provider_unavailable"
             payload = {"code": code}
@@ -1058,11 +1125,7 @@ class AgentTaskHandler(PhasedJobHandler):
         text = (outcome.proposal or {}).get("text") or ""
         # The task row is the proposal's durable identity: the API id is exactly the
         # id accept and discard resolve.
-        proposal = recorder.snapshot(proposal_id=loaded.task_id) if recorder is not None else None
-        if proposal is None and creation_recorder is not None:
-            proposal = creation_recorder.snapshot(proposal_id=loaded.task_id)
-        if proposal is None and path_recorder is not None:
-            proposal = path_recorder.snapshot(proposal_id=loaded.task_id)
+        proposal = _snapshot_proposal(loaded, recorder, creation_recorder, path_recorder)
         output = {"text": text}
         if memory_recorder is not None and memory_recorder.facts:
             # Stored by the write phase, never here.

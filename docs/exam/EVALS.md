@@ -113,6 +113,9 @@ shape.
 
 ## Langfuse
 
+How to run the suite against Langfuse, what the live-run scores mean and how to record a replay
+are in [`LANGFUSE.md`](LANGFUSE.md). The rest of this section covers the mirror itself.
+
 `--langfuse` mirrors the scores into a dataset run. It refuses unless `LANGFUSE_ENABLED=true` and
 both keys are set, and it never changes the local result. It also inherits the production guard:
 with `PLATFORM_ENVIRONMENT=production` nothing leaves the process even when tracing is enabled,
