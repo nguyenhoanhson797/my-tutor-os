@@ -597,9 +597,11 @@ def test_build_limits_are_in_the_one_table_with_defaults_and_rails():
 
 
 def test_build_limits_refuse_a_value_above_their_rail():
+    rails = run_limits.default_rails()
+    ceiling = rails["build_lesson_concurrency"][0]
     with pytest.raises(ValueError, match="above_ceiling"):
-        run_limits.parse("build_lesson_concurrency", 9)
-    assert run_limits.parse("build_lesson_concurrency", 8) == 8
+        run_limits.parse("build_lesson_concurrency", ceiling + 1, rails=rails)
+    assert run_limits.parse("build_lesson_concurrency", 8, rails=rails) == 8
 
 
 def test_only_the_billable_build_limits_gate_a_member_on_the_platform_key():

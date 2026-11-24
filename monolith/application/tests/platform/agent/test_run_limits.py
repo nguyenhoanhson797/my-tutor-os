@@ -146,6 +146,99 @@ def test_a_stored_value_above_its_rail_is_clamped_instead_of_stopping_the_run():
     assert run_limits.applied("seconds", None) is None
 
 
+# --- the ceiling follows the model and the deployment ---------------------------------------
+
+
+def test_a_known_large_context_model_raises_the_token_and_size_rails():
+    rails = run_limits.model_rails("google", "gemini-2.5-pro", byok=True, environ={})
+    assert rails["max_total_tokens"] == (1_048_576, "model")
+    assert rails["max_output_tokens"] == (65_536, "model")
+    # Roughly four characters per token, with the deployment's size backstop on top.
+    assert rails["prompt_max_chars"] == (4_000_000, "deployment")
+    # Counts and wall clock are deployment configuration, not model properties.
+    assert rails["max_tool_calls"] == (500, "deployment")
+    assert rails["seconds"] == (3600, "deployment")
+    assert rails["max_quiz_blocks"] == (100, "deployment")
+    assert rails["build_lesson_seconds"] == (3600, "deployment")
+
+
+def test_an_unknown_model_uses_the_configurable_large_context_default():
+    rails = run_limits.model_rails("openai", "gpt-future-1m", byok=True, environ={})
+    assert rails["max_total_tokens"] == (1_000_000, "deployment")
+    assert rails["max_output_tokens"] == (64_000, "deployment")
+
+    tuned = run_limits.model_rails(
+        "openai",
+        "gpt-future-1m",
+        byok=True,
+        environ={
+            "PLATFORM_AGENT_MODEL_CONTEXT_DEFAULT": "500000",
+            "PLATFORM_AGENT_MODEL_OUTPUT_DEFAULT": "32000",
+        },
+    )
+    assert tuned["max_total_tokens"] == (500_000, "deployment")
+    assert tuned["max_output_tokens"] == (32_000, "deployment")
+
+
+def test_a_platform_key_run_keeps_the_conservative_rails_while_byok_can_reach_the_model():
+    platform = run_limits.model_rails("google", "gemini-2.5-pro", byok=False, environ={})
+    assert platform["max_total_tokens"] == (200_000, "platform")
+    assert platform["max_output_tokens"] == (32_000, "platform")
+    assert platform["max_tool_calls"] == (100, "platform")
+    assert platform["seconds"] == (600, "platform")
+
+    byok = run_limits.model_rails("google", "gemini-2.5-pro", byok=True, environ={})
+    assert byok["max_total_tokens"] == (1_048_576, "model")
+    assert byok["max_output_tokens"] == (65_536, "model")
+    assert byok["max_tool_calls"] == (500, "deployment")
+
+
+def test_a_saved_override_above_the_old_cap_is_accepted_up_to_the_model_limit():
+    byok = run_limits.model_rails("openai", "gpt-4.1", byok=True, environ={})
+    assert run_limits.parse("max_total_tokens", 400_000, rails=byok) == 400_000
+    # The same value is still refused on the platform key, which keeps its spend rail.
+    platform = run_limits.model_rails("openai", "gpt-4.1", byok=False, environ={})
+    with pytest.raises(ValueError, match="above_ceiling"):
+        run_limits.parse("max_total_tokens", 400_000, rails=platform)
+
+
+def test_the_deployment_backstop_still_bounds_a_models_full_window():
+    rails = run_limits.model_rails(
+        "google",
+        "gemini-2.5-pro",
+        byok=True,
+        environ={"PLATFORM_AGENT_MAX_TOTAL_TOKENS_CEILING": "300000"},
+    )
+    assert rails["max_total_tokens"] == (300_000, "deployment")
+    with pytest.raises(ValueError, match="above_ceiling"):
+        run_limits.parse("max_total_tokens", 300_001, rails=rails)
+
+
+def test_a_saved_high_value_applies_on_byok_and_is_clamped_on_the_platform_key():
+    rows = {run_limits.TENANT: _row(max_total_tokens=400_000)}
+    platform = run_limits.resolve(
+        None,
+        tenant_id=TENANT,
+        user_id=MEMBER,
+        task_type="home_chat",
+        rows=rows,
+        byok=False,
+        rails=run_limits.model_rails("openai", "gpt-4.1", byok=False, environ={}),
+    )
+    assert platform.max_total_tokens == 200_000
+
+    byok = run_limits.resolve(
+        None,
+        tenant_id=TENANT,
+        user_id=MEMBER,
+        task_type="home_chat",
+        rows=rows,
+        byok=True,
+        rails=run_limits.model_rails("openai", "gpt-4.1", byok=True, environ={}),
+    )
+    assert byok.max_total_tokens == 400_000
+
+
 # --- resolution ---------------------------------------------------------------------------
 
 
@@ -298,6 +391,61 @@ def test_a_member_may_set_their_own_limits_but_not_the_workspaces():
     assert refused.value.code == "forbidden"
 
 
+def _model_row(**overrides):
+    values = {
+        "id": uuid4(),
+        "scope": "workspace",
+        "tenant_id": TENANT,
+        "user_id": None,
+        "provider": "openai",
+        "model": "gpt-4.1",
+        "base_url": None,
+        "key_ciphertext": "v1.sealed",
+        "key_last4": "1234",
+        "key_updated_at": None,
+        "updated_by": None,
+        "created_at": None,
+        "updated_at": None,
+    }
+    values.update(overrides)
+    return SimpleNamespace(**values)
+
+
+def test_a_member_can_save_a_limit_above_the_old_cap_when_their_model_and_key_allow_it():
+    session = FakeSession(model_rows=[_model_row()])
+    body = {"limits": {"run": {"user": {"max_total_tokens": 400_000}}}}
+    settings_service.save_settings(session, _member(), body, environ={})
+    row = next(item for item in session.added if isinstance(item, AgentPolicySettings))
+    assert row.scope == run_limits.USER
+    assert row.limits == {"max_total_tokens": 400_000}
+
+
+def test_the_same_limit_is_refused_on_the_platform_key():
+    session = FakeSession(model_rows=[_model_row(key_ciphertext=None)])
+    body = {"limits": {"run": {"user": {"max_total_tokens": 400_000}}}}
+    with pytest.raises(PlatformError) as refused:
+        settings_service.save_settings(session, _member(), body, environ={})
+    assert refused.value.details["fields"] == {"limits.run.user.max_total_tokens": "above_ceiling"}
+
+
+def test_the_read_uses_the_selected_model_when_it_is_known():
+    limits = settings_service.limits_view(
+        FakeSession(),
+        tenant_id=TENANT,
+        user_id=MEMBER,
+        settings=SimpleNamespace(agent_daily_usd=1.0, agent_daily_tokens=400000),
+        environ={},
+        byok=True,
+        provider="google",
+        model="gemini-2.5-pro",
+    )
+    run = limits["run"]
+    assert run["ceilings"]["max_total_tokens"] == 1_048_576
+    assert run["ceilings"]["max_output_tokens"] == 65_536
+    assert run["ceiling_sources"]["max_total_tokens"] == "model"
+    assert run["ceilings"]["max_tool_calls"] == 500
+
+
 def test_the_read_reports_every_resolved_number_its_rail_and_the_daily_allowance():
     session = FakeSession(
         policy_rows=[_row(max_output_tokens=12000, daily_tasks=30, max_quiz_blocks=20)]
@@ -316,7 +464,14 @@ def test_the_read_reports_every_resolved_number_its_rail_and_the_daily_allowance
     assert build["sources"]["max_output_tokens"] == run_limits.TENANT
     assert build["sources"]["seconds"] == run_limits.DEFAULT
     assert run["resolved"]["chat"]["values"]["max_output_tokens"] == 12000
-    assert run["ceilings"] == {name: spec.ceiling for name, spec in run_limits.SPECS.items()}
+    # With no model selected the ceiling is the deployment's large-context assumption; the
+    # platform-key fields stay at the conservative spend rails.
+    assert run["ceilings"]["max_total_tokens"] == 200_000
+    assert run["ceilings"]["max_output_tokens"] == 32_000
+    assert run["ceilings"]["prompt_max_chars"] == 4_000_000
+    assert run["ceilings"]["build_lesson_concurrency"] == 16
+    assert run["ceiling_sources"]["max_total_tokens"] == "platform"
+    assert run["ceiling_sources"]["prompt_max_chars"] == "deployment"
     assert run["tenant"] == {"max_output_tokens": 12000, "max_quiz_blocks": 20}
     assert run["user"] == {}
     assert run["user_applies"] is False
@@ -324,6 +479,7 @@ def test_the_read_reports_every_resolved_number_its_rail_and_the_daily_allowance
         "value": 30,
         "source": run_limits.TENANT,
         "ceiling": run_limits.DAILY_TASKS_CEILING,
+        "ceiling_source": "deployment",
         "tenant": 30,
         "user": None,
         "user_applies": False,

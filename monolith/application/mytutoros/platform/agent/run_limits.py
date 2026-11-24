@@ -1,9 +1,12 @@
 """Every limit one agent run works under: defaults, rails, layers, and the resolved object.
 
-One table (``SPECS``) holds the default and the danger rail for each number, so a cap is changed
-in one place. A number is either *billable* - it can raise what a provider charges, so a member's
-own value applies only while their own key pays - or a local limit (an input size, a count), which
-is theirs to set either way.
+One table (``SPECS``) holds each default and the conservative ceiling a platform-key run keeps, so
+a cap is changed in one place. The ceiling a settings screen shows and the rail a save is checked
+against are resolved from the selected model (``model_rails``) and the deployment, not from a
+literal: a 1M-context model gets room for a 1M-token run on the member's own key, while a
+platform-key run stays inside the conservative table and spend caps. A number is either
+*billable* - it can raise what a provider charges, so a member's own value applies only while
+their own key pays - or a local limit (an input size, a count), which is theirs to set either way.
 
 The layers are the ones the model settings use: the member's row, then the workspace (tenant) row
 of ``platform_agent_policy_settings``, then the default for the task's kind. A stored value above
@@ -14,6 +17,7 @@ its rail is clamped on read instead of stopping a run; the settings service refu
 """
 
 from dataclasses import dataclass, field
+import os
 from typing import Any
 
 from sqlalchemy import select
@@ -31,9 +35,10 @@ DEFAULT = "default"
 
 @dataclass(frozen=True)
 class Spec:
-    """One configurable number: its default, its rail, and whether a provider bills for it."""
+    """One configurable number: its default, its conservative rail, and whether a provider bills."""
 
     default: int | float
+    #: The platform-key ceiling and the fallback for a model the catalog does not know.
     ceiling: int | float
     #: The default for a build task when it differs from a chat task.
     build: int | float | None = None
@@ -43,7 +48,10 @@ class Spec:
     integer: bool = True
 
 
-#: The one table. Raises are safety rails, not defaults: nobody may save above one.
+#: The one table of defaults and the conservative ceiling a platform-key run keeps. The rail a
+#: save is checked against is ``model_rails``: the selected model's real limits (or the
+#: deployment's large-context default) for own-key runs, capped by ``Spec.ceiling`` for
+#: spend-billable fields on the platform key.
 SPECS: dict[str, Spec] = {
     # --- one run's budget, read by the tool loop ---
     "max_output_tokens": Spec(5000, 32000, build=16000, billable=True),
@@ -109,7 +117,180 @@ KIND_BY_TASK_TYPE: dict[str, str] = {
 #: layers and has its own rail.
 DAILY_TASKS = "daily_tasks"
 DAILY_TASKS_DEFAULT = 20
-DAILY_TASKS_CEILING = 200
+DAILY_TASKS_CEILING = 2000
+
+# --- rails: what a model and the deployment allow --------------------------------------------
+
+#: Tokens are bounded by the model's own context/output limits (and one deployment backstop).
+#: ``context`` fields scale from the context window; ``output`` fields from the max output.
+_TOKEN_RAILS = {
+    "max_output_tokens": "output",
+    "max_total_tokens": "context",
+    "completion_max_tokens": "output",
+    "build_lesson_max_tokens": "context",
+}
+
+#: Characters scale from the token window at roughly four characters per token.
+_CHAR_RAILS = frozenset(
+    {
+        "max_input_chars",
+        "prompt_max_chars",
+        "message_max_chars",
+        "context_max_chars",
+        "context_max_total_chars",
+        "home_context_max_chars",
+        "history_max_message_chars",
+    }
+)
+
+#: One absolute backstop per token-sized field. A model may advertise a huge window; a
+#: deployment still says the largest number it will run with. ``None`` means "use the model".
+_BACKSTOPS = {
+    "max_output_tokens": ("PLATFORM_AGENT_MAX_OUTPUT_TOKENS_CEILING", 128_000),
+    "max_total_tokens": ("PLATFORM_AGENT_MAX_TOTAL_TOKENS_CEILING", 2_000_000),
+    "completion_max_tokens": ("PLATFORM_AGENT_COMPLETION_MAX_TOKENS_CEILING", 128_000),
+    "build_lesson_max_tokens": ("PLATFORM_AGENT_BUILD_LESSON_TOKENS_CEILING", 2_000_000),
+}
+
+#: Non-token rails are deployment configuration, not literals. The default is the modern
+#: large-context assumption the owner asked for; an operator can lower it in one env value.
+_DEPLOYMENT_CEILINGS: dict[str, tuple[str, int | float]] = {
+    "max_tool_calls": ("PLATFORM_AGENT_TOOL_CALLS_CEILING", 500),
+    "seconds": ("PLATFORM_AGENT_SECONDS_CEILING", 3600),
+    "max_cost_usd": ("PLATFORM_AGENT_MAX_COST_USD_CEILING", 10.0),
+    "task_timeout_seconds": ("PLATFORM_AGENT_TASK_TIMEOUT_CEILING", 3600),
+    "completion_timeout_seconds": ("PLATFORM_AGENT_COMPLETION_TIMEOUT_CEILING", 1800),
+    "history_max_messages": ("PLATFORM_AGENT_HISTORY_MESSAGES_CEILING", 200),
+    "max_quiz_blocks": ("PLATFORM_AGENT_QUIZ_BLOCKS_CEILING", 100),
+    "max_remembered": ("PLATFORM_AGENT_REMEMBERED_CEILING", 50),
+    "build_lesson_concurrency": ("PLATFORM_AGENT_BUILD_CONCURRENCY_CEILING", 16),
+    "build_lesson_max_tool_calls": ("PLATFORM_AGENT_BUILD_TOOL_CALLS_CEILING", 500),
+    "build_lesson_seconds": ("PLATFORM_AGENT_BUILD_SECONDS_CEILING", 3600),
+    "build_total_tokens": ("PLATFORM_AGENT_BUILD_TOTAL_TOKENS_CEILING", 5_000_000),
+}
+
+#: One character backstop, shared by every character field (a 1M-token window is ~4M chars).
+_CHAR_BACKSTOP = ("PLATFORM_AGENT_CONTEXT_CHARS_CEILING", 4_000_000)
+_CHARS_PER_TOKEN = 4
+
+
+def _env_number(environ, name: str, fallback: int | float, *, integer: bool = True):
+    raw = (environ or os.environ).get(name)
+    try:
+        value = float(str(raw).strip())
+    except (TypeError, ValueError):
+        return fallback
+    if value <= 0:
+        return fallback
+    return int(value) if integer else value
+
+
+def model_rails(provider=None, model=None, *, byok: bool = False, environ=None):
+    """The ceilings for one selected model, and which source set each one.
+
+    A BYOK run may use the model's real context and output limits. A platform-key run keeps the
+    conservative platform numbers (the old SPECS ceilings) for billable fields, so a saved
+    override cannot raise what the platform pays for. Input sizes are not billable and follow the
+    model either way. Non-token fields follow the deployment configuration in both cases.
+    """
+
+    from .provider_catalog import model_limits
+
+    limits = model_limits(model, environ)
+    source = limits.source
+    context_tokens = int(limits.context_tokens)
+    output_tokens = int(limits.output_tokens)
+    rails: dict[str, tuple[int | float, str]] = {}
+    for name, spec in SPECS.items():
+        if name in _TOKEN_RAILS:
+            wanted = output_tokens if _TOKEN_RAILS[name] == "output" else context_tokens
+            backstop_env, backstop_default = _BACKSTOPS[name]
+            backstop = _env_number(environ, backstop_env, backstop_default)
+            value = min(wanted, int(backstop))
+            why = source if wanted <= backstop else "deployment"
+            if spec.billable and not byok:
+                value, why = min(value, spec.ceiling), "platform"
+        elif name in _CHAR_RAILS:
+            backstop_env, backstop_default = _CHAR_BACKSTOP
+            backstop = _env_number(environ, backstop_env, backstop_default)
+            wanted = context_tokens * _CHARS_PER_TOKEN
+            value = min(wanted, int(backstop))
+            why = source if wanted <= backstop else "deployment"
+        else:
+            env_name, fallback = _DEPLOYMENT_CEILINGS.get(name, ("", spec.ceiling))
+            value = (
+                _env_number(environ, env_name, fallback, integer=spec.integer)
+                if env_name
+                else spec.ceiling
+            )
+            why = "deployment"
+            if spec.billable and not byok:
+                value, why = min(value, spec.ceiling), "platform"
+        rails[name] = (value, why)
+    daily_env, daily_default = (
+        "PLATFORM_AGENT_DAILY_TASKS_CEILING",
+        DAILY_TASKS_CEILING,
+    )
+    rails[DAILY_TASKS] = (_env_number(environ, daily_env, daily_default), "deployment")
+    return rails
+
+
+def default_rails(*, byok: bool = False, environ=None) -> dict[str, tuple[int | float, str]]:
+    """The rails for a deployment with no model selected.
+
+    An unknown model is the deployment's large-context assumption, so this is the same table a
+    model the catalog does not know gets (``model_rails`` with no model). Platform-key fields
+    stay conservative because ``byok`` is false by default.
+    """
+
+    return model_rails(None, None, byok=byok, environ=environ)
+
+
+def rails_for(session, *, tenant_id, user_id, byok: bool | None = None, environ=None):
+    """Resolve the selected model for this person and return its rails (read-only).
+
+    ``byok=None`` means "decide from the stored key", the same rule the settings view uses.
+    """
+
+    from . import model_settings
+    from .models import AgentModelSettings
+
+    rows = session.scalars(
+        select(AgentModelSettings).where(
+            AgentModelSettings.tenant_id == tenant_id,
+            AgentModelSettings.scope.in_(("user", "workspace")),
+        )
+    ).all()
+    user_row = next(
+        (row for row in rows if row.scope == "user" and str(row.user_id) == str(user_id)), None
+    )
+    workspace_row = next((row for row in rows if row.scope == "workspace"), None)
+    metadata = model_settings.resolve_metadata(
+        model_settings.Layer.from_row(user_row),
+        model_settings.Layer.from_row(workspace_row),
+        allow_platform_key=True,
+        environ=environ,
+    )
+    if byok is None:
+        byok = metadata.key_source in (model_settings.USER, model_settings.WORKSPACE)
+    return model_rails(metadata.provider, metadata.model, byok=byok, environ=environ)
+
+
+def _rail(rails, name: str) -> int | float:
+    if rails is None:
+        rails = default_rails()
+    entry = rails.get(name)
+    if isinstance(entry, tuple):
+        return entry[0]
+    if entry is not None:
+        return entry
+    spec = SPECS.get(name)
+    return spec.ceiling if spec is not None else DAILY_TASKS_CEILING
+
+
+def _rail_source(rails, name: str) -> str:
+    entry = rails.get(name) if isinstance(rails, dict) else None
+    return entry[1] if isinstance(entry, tuple) else "deployment"
 
 
 @dataclass(frozen=True)
@@ -185,7 +366,7 @@ def defaults_for(task_type: str) -> Limits:
     return DEFAULTS[kind_for(task_type)]
 
 
-def parse(name: str, value: Any) -> int | float | None:
+def parse(name: str, value: Any, *, rails=None) -> int | float | None:
     """A value a caller sent, checked against its rail. ``None`` clears the override.
 
     Raises ``ValueError`` with a stable reason (``invalid``, ``must_be_positive``,
@@ -197,7 +378,7 @@ def parse(name: str, value: Any) -> int | float | None:
         raise ValueError("unknown_field")
     spec = SPECS.get(name)
     integer = spec.integer if spec is not None else True
-    ceiling = spec.ceiling if spec is not None else DAILY_TASKS_CEILING
+    ceiling = _rail(rails, name)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError("invalid")
     if integer:
@@ -217,7 +398,7 @@ def parse(name: str, value: Any) -> int | float | None:
     return number
 
 
-def applied(name: str, stored: Any) -> int | float | None:
+def applied(name: str, stored: Any, *, rails=None) -> int | float | None:
     """A stored value as it will apply, or ``None`` when it does not.
 
     A row written before a rail existed, or edited by hand, is clamped instead of refused: the
@@ -227,7 +408,7 @@ def applied(name: str, stored: Any) -> int | float | None:
         return None
     spec = SPECS.get(name)
     integer = spec.integer if spec is not None else True
-    ceiling = spec.ceiling if spec is not None else DAILY_TASKS_CEILING
+    ceiling = _rail(rails, name)
     try:
         number = int(stored) if integer else float(stored)
     except (TypeError, ValueError):
@@ -267,7 +448,7 @@ def _daily_saved(row: Any) -> Any:
     return values.get(DAILY_TASKS) if isinstance(values, dict) else None
 
 
-def _merge(kind: str, rows: dict[str, Any], byok: bool) -> Limits:
+def _merge(kind: str, rows: dict[str, Any], byok: bool, *, rails=None) -> Limits:
     values = {name: _default(name, kind) for name in SPECS}
     sources = {name: DEFAULT for name in SPECS}
     source = DEFAULT
@@ -284,7 +465,7 @@ def _merge(kind: str, rows: dict[str, Any], byok: bool) -> Limits:
             overrides = _saved(rows.get(layer))
         used = False
         for name, stored in overrides.items():
-            value = applied(name, stored)
+            value = applied(name, stored, rails=rails)
             if value is not None:
                 values[name] = value
                 sources[name] = layer
@@ -302,10 +483,19 @@ def resolve(
     task_type: str,
     byok: bool = False,
     rows: dict[str, Any] | None = None,
+    rails=None,
+    environ=None,
 ) -> Limits:
     """This run's limits. ``byok`` is whether the member's own key pays for the run."""
     rows = load_rows(session, tenant_id=tenant_id, user_id=user_id) if rows is None else rows
-    return _merge(kind_for(task_type), rows, byok)
+    if rails is None:
+        if session is None:
+            rails = default_rails(byok=byok, environ=environ)
+        else:
+            rails = rails_for(
+                session, tenant_id=tenant_id, user_id=user_id, byok=byok, environ=environ
+            )
+    return _merge(kind_for(task_type), rows, byok, rails=rails)
 
 
 def daily_task_limit(
@@ -313,6 +503,7 @@ def daily_task_limit(
     *,
     byok: bool = False,
     platform_default: int = DAILY_TASKS_DEFAULT,
+    rails=None,
 ) -> tuple[int, str]:
     """The daily task allowance and the layer that set it.
 
@@ -323,29 +514,32 @@ def daily_task_limit(
     limits: on a platform-key run the workspace value (or the default) is the allowance, so a
     member cannot raise the platform's quota by writing their own row.
     """
-    value = int(applied(DAILY_TASKS, platform_default) or DAILY_TASKS_DEFAULT)
+    value = int(applied(DAILY_TASKS, platform_default, rails=rails) or DAILY_TASKS_DEFAULT)
     source = DEFAULT
     for layer in (TENANT, USER) if byok else (TENANT,):
         row = rows.get(layer)
         if row is None:
             continue
-        stored = applied(DAILY_TASKS, _daily_saved(row))
+        stored = applied(DAILY_TASKS, _daily_saved(row), rails=rails)
         if stored is not None:
             value, source = int(stored), layer
     return value, source
 
 
-def view(*, rows: dict[str, Any], byok: bool = False) -> dict[str, Any]:
+def view(*, rows: dict[str, Any], byok: bool = False, rails=None) -> dict[str, Any]:
     """The read shape: what applies per kind, the rails, and the saved overrides."""
-    daily_limit, daily_source = daily_task_limit(rows, byok=byok)
+    rails = rails or default_rails(byok=byok)
+    daily_limit, daily_source = daily_task_limit(rows, byok=byok, rails=rails)
     tenant_row, user_row = rows.get(TENANT), rows.get(USER)
     return {
-        "resolved": {kind: _merge(kind, rows, byok).as_view() for kind in KINDS},
+        "resolved": {kind: _merge(kind, rows, byok, rails=rails).as_view() for kind in KINDS},
         "kinds": {
             kind: sorted(task for task, name in KIND_BY_TASK_TYPE.items() if name == kind)
             for kind in KINDS
         },
-        "ceilings": {name: spec.ceiling for name, spec in SPECS.items()},
+        "ceilings": {name: _rail(rails, name) for name in SPECS},
+        # A settings screen can say "Max 1,000,000 (model)" without guessing.
+        "ceiling_sources": {name: _rail_source(rails, name) for name in SPECS},
         "tenant": _saved(tenant_row),
         "user": _saved(user_row),
         # The user layer's billable numbers only apply while the member's own key pays.
@@ -353,7 +547,8 @@ def view(*, rows: dict[str, Any], byok: bool = False) -> dict[str, Any]:
         "daily_tasks": {
             "value": daily_limit,
             "source": daily_source,
-            "ceiling": DAILY_TASKS_CEILING,
+            "ceiling": _rail(rails, DAILY_TASKS),
+            "ceiling_source": _rail_source(rails, DAILY_TASKS),
             "tenant": _daily_saved(tenant_row),
             "user": _daily_saved(user_row),
             # The saved user value is shown, but it is the allowance only on a BYOK run.

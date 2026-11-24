@@ -59,6 +59,8 @@ export type AgentRunLimits = {
   >;
   kinds: Record<AgentRunLimitKind, string[]>;
   ceilings: Record<string, number>;
+  /** Where each ceiling came from: "model", "deployment" or "platform". */
+  ceiling_sources?: Record<string, string>;
   tenant: Record<string, number | null>;
   user: Record<string, number | null>;
   /** A billable personal value applies only while the caller's own key pays. */
@@ -67,6 +69,7 @@ export type AgentRunLimits = {
     value: number;
     source: string;
     ceiling: number;
+    ceiling_source?: string;
     tenant: number | null;
     user: number | null;
   };

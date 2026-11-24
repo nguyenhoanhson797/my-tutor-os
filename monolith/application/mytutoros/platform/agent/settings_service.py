@@ -191,9 +191,20 @@ def price_row(session, provider, model):
     )
 
 
-def limits_view(session, *, tenant_id, user_id, settings=None, environ=None, byok=False) -> dict:
+def limits_view(
+    session,
+    *,
+    tenant_id,
+    user_id,
+    settings=None,
+    environ=None,
+    byok=False,
+    provider=None,
+    model=None,
+) -> dict:
     settings = settings or PlatformSettings()
     policy = load_policy(session, tenant_id=tenant_id, user_id=user_id)
+    rails = run_limits.model_rails(provider, model, byok=byok, environ=environ)
     global_daily_default, global_monthly_default = global_defaults(environ)
 
     global_row = policy.get(GLOBAL)
@@ -245,7 +256,7 @@ def limits_view(session, *, tenant_id, user_id, settings=None, environ=None, byo
         },
         # Run limits are a separate section: they are per run, not per day, and the daily caps
         # above stay exactly as they were for clients that already read them.
-        "run": run_limits.view(rows=policy, byok=byok),
+        "run": run_limits.view(rows=policy, byok=byok, rails=rails),
     }
 
 
@@ -284,6 +295,8 @@ def settings_view(session, actor, *, settings=None, environ=None) -> dict:
             settings=settings,
             environ=environ,
             byok=resolved.key_source in (model_settings.USER, model_settings.WORKSPACE),
+            provider=resolved.provider,
+            model=resolved.model,
         ),
         "allow_platform_key": allow_platform_key(session),
         "agent_enabled": bool(settings.agent_enabled),
@@ -531,7 +544,14 @@ def save_settings(
         changed=changed,
         environ=environ,
     )
-    run_changed = _save_run_limits(session, actor, run, daily, changed=changed)
+    run_changed = _save_run_limits(
+        session,
+        actor,
+        run,
+        daily,
+        changed=changed,
+        rails_by_scope=_rails_for_save(user_row, workspace_row, target_row, environ),
+    )
     if changed:
         only_limits = (limits_changed or run_changed) and not (
             set(changed) - (TENANT_LIMIT_FIELDS | RUN_LIMIT_CHANGED)
@@ -672,7 +692,36 @@ def _save_limits(session, actor, payload, *, changed, environ=None):
     return False
 
 
-def _save_run_limits(session, actor, run, daily, *, changed):
+def _rails_for_save(user_row, workspace_row, target_row, environ):
+    """The ceilings a save is checked against, per scope: the selected model and who pays.
+
+    A workspace limit is checked against the workspace's model and key; a member's own limit
+    against the member's. Uses the rows this request already loaded (and the row it is writing)
+    so a save adds no query.
+    """
+
+    if target_row is not None:
+        if target_row.scope == USER:
+            user_row = target_row
+        elif target_row.scope == WORKSPACE:
+            workspace_row = target_row
+
+    def rails_for(user, workspace):
+        resolved = model_settings.resolve_metadata(
+            model_settings.Layer.from_row(user),
+            model_settings.Layer.from_row(workspace),
+            allow_platform_key=True,
+            environ=environ,
+        )
+        byok = resolved.key_source in (model_settings.USER, model_settings.WORKSPACE)
+        return run_limits.model_rails(
+            resolved.provider, resolved.model, byok=byok, environ=environ
+        )
+
+    return {USER: rails_for(user_row, workspace_row), TENANT: rails_for(None, workspace_row)}
+
+
+def _save_run_limits(session, actor, run, daily, *, changed, rails_by_scope=None):
     """Merge run limits and the daily cap into the workspace row and/or the caller's own row.
 
     The caller already checked that a workspace edit is an admin action. A member's own row is
@@ -687,6 +736,7 @@ def _save_run_limits(session, actor, run, daily, *, changed):
                 "validation_error",
                 details={"fields": {f"limits.run.{scope}": "invalid"}},
             )
+        scope_rails = (rails_by_scope or {}).get(scope)
         updates = {}
         for name, raw in (values or {}).items():
             if name not in run_limits.SPECS:
@@ -695,7 +745,7 @@ def _save_run_limits(session, actor, run, daily, *, changed):
                     details={"fields": {f"limits.run.{scope}.{name}": "unknown_field"}},
                 )
             try:
-                updates[name] = run_limits.parse(name, raw)
+                updates[name] = run_limits.parse(name, raw, rails=scope_rails)
             except ValueError as error:
                 raise PlatformError(
                     "validation_error",
@@ -705,7 +755,7 @@ def _save_run_limits(session, actor, run, daily, *, changed):
         if isinstance(daily, dict) and scope in daily:
             try:
                 updates[run_limits.DAILY_TASKS] = run_limits.parse(
-                    run_limits.DAILY_TASKS, daily[scope]
+                    run_limits.DAILY_TASKS, daily[scope], rails=scope_rails
                 )
             except ValueError as error:
                 raise PlatformError(
