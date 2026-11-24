@@ -29,7 +29,12 @@ from mytutoros.platform.courses.service import (
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.models import utcnow
 
+from . import creation
 from .policy import PROPOSAL_STATUSES, WRITE_TASK_TYPES
+
+# Task types whose run may have staged a proposal. The home and recommend chats stage one when
+# the person asks them to build: a new course, or a change to the course their conversation made.
+PROPOSING_TASK_TYPES = WRITE_TASK_TYPES | {"home_chat", "recommend"}
 
 
 class ProposalRejected(Exception):
@@ -165,7 +170,9 @@ def record_task_proposal(session, task):
     roll back together.
     """
     proposal = _snapshot(task)
-    if proposal is None:
+    if proposal is None or creation.is_create_proposal(proposal):
+        # A create-course proposal has no course yet, so it has no durable row: the task's
+        # output snapshot is its record until an accept creates the course.
         return
     session.add(
         DraftProposal(
@@ -221,6 +228,25 @@ def _sync_output(session, task, row, extra=None):
         snapshot.update(extra)
     task.output = {**output, "proposal": snapshot}
     session.flush()
+
+
+def _sync_create(session, task, extra):
+    """Write fields onto a create-course proposal's snapshot and return it."""
+    output = task.output if isinstance(task.output, dict) else {}
+    snapshot = {**output["proposal"], **extra}
+    task.output = {**output, "proposal": snapshot}
+    session.flush()
+    return snapshot
+
+
+def _discard_create(session, task, proposal):
+    status = proposal.get("status")
+    if status != "pending":
+        raise PlatformError(
+            "conflict", "This proposal is no longer pending", details={"status": status}
+        )
+    snapshot = _sync_create(session, task, {"status": "discarded"})
+    return {**snapshot, "task_id": str(task.id)}
 
 
 def _resolve(session, actor, proposal_id):
@@ -332,9 +358,13 @@ def accept_proposal(session, actor, proposal_id, op_indexes, expected_revision):
     row, task = _resolve(session, actor, proposal_id)
     if row is None and task is None:
         raise PlatformError("not_found")
-    if task.task_type not in WRITE_TASK_TYPES:
+    if task.task_type not in PROPOSING_TASK_TYPES:
         raise PlatformError("not_found")
     proposal = _snapshot(task)
+    if row is None and creation.is_create_proposal(proposal):
+        return creation.accept_create_course(
+            session, actor, task, proposal, lambda extra: _sync_create(session, task, extra)
+        )
     if row is None:
         if proposal is None:
             raise PlatformError("not_found")
@@ -414,12 +444,14 @@ def discard_proposal(session, actor, proposal_id):
     row, task = _resolve(session, actor, proposal_id)
     if row is None and task is None:
         raise PlatformError("not_found")
-    if task.task_type not in WRITE_TASK_TYPES:
+    if task.task_type not in PROPOSING_TASK_TYPES:
         raise PlatformError("not_found")
     if row is None:
         proposal = _snapshot(task)
         if proposal is None:
             raise PlatformError("not_found")
+        if creation.is_create_proposal(proposal):
+            return _discard_create(session, task, proposal)
         row = _materialize(session, task, proposal)
     if row.status not in {"pending", "stale"}:
         raise PlatformError(

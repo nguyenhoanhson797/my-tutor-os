@@ -757,6 +757,30 @@ class AgentTaskHandler(PhasedJobHandler):
             logger.warning("Auxiliary completion could not be built for this run")
             return None
 
+    def _conversation_course(self, loaded):
+        """``(course_id, draft)`` for the course this conversation's person created, or ``None``.
+
+        Server-side only: it reads the person's own accepted create-course proposal on this
+        conversation and re-checks ``course.edit``. Any failure is "no course", never a crash.
+        """
+        from mytutoros.platform.agent import creation
+        from mytutoros.platform.agent.loop import task_actor
+        from mytutoros.platform.courses.service import get_draft
+
+        try:
+            with self._agent_session() as current:
+                actor = task_actor(
+                    current, {"user_id": loaded.user_id, "tenant_id": loaded.tenant_id}
+                )
+                course_id = creation.conversation_course(
+                    current, actor, loaded.inputs.get("conversation_id")
+                )
+                if course_id is None:
+                    return None
+                return course_id, get_draft(current, actor, course_id)
+        except Exception:
+            return None
+
     def _run_tool_task(self, loaded, lease):
         from mytutoros.platform.agent.loop import budget_for, run_platform_agent
         from mytutoros.platform.agent.proposals import ProposalRecorder
@@ -797,6 +821,28 @@ class AgentTaskHandler(PhasedJobHandler):
                 base_revision=int(loaded.context.get("revision") or course.get("revision") or 0),
                 base_content=course,
             )
+        creation_recorder = None
+        build_course_id = None
+        context = loaded.context
+        if loaded.task_type in {"home_chat", "recommend"}:
+            # A chat can start a course, or keep building the one its own conversation made. The
+            # course is found here from the person's own accepted proposal, never from the model.
+            from mytutoros.platform.agent import creation
+
+            creation_recorder = creation.CourseCreationRecorder()
+            bound = self._conversation_course(loaded)
+            if bound is not None:
+                build_course_id, draft = bound
+                recorder = ProposalRecorder(
+                    course_id=str(build_course_id),
+                    base_revision=int(draft.get("revision") or 0),
+                    base_content=draft,
+                )
+                context = {
+                    **loaded.context,
+                    "course": creation.model_view(draft),
+                    "revision": draft.get("revision"),
+                }
         memory_recorder = None
         if loaded.task_type in {"home_chat", "learner_chat"}:
             # The context says whether personalization was on when the turn began; the
@@ -808,15 +854,17 @@ class AgentTaskHandler(PhasedJobHandler):
             "task_type": loaded.task_type,
             "user_id": loaded.user_id,
             "tenant_id": loaded.tenant_id,
-            "course_id": loaded.inputs.get("course_id"),
+            "course_id": loaded.inputs.get("course_id") or build_course_id,
+            "build_course_id": build_course_id,
             "inputs": loaded.inputs,
             "prompt": loaded.prompt,
         }
         complete = self._auxiliary_completion(lease, emit)
         tools = build_agent_tools(
             loaded.task_type,
-            context=loaded.context,
+            context=context,
             recorder=recorder,
+            creation_recorder=creation_recorder,
             complete=complete,
             emit=emit,
             usage=usage,
@@ -838,7 +886,7 @@ class AgentTaskHandler(PhasedJobHandler):
                     budget,
                     completion=complete,
                     session_factory=self._agent_session,
-                    context=loaded.context,
+                    context=context,
                     pulse=pulse,
                     emit=emit,
                     usage=usage,
@@ -869,7 +917,7 @@ class AgentTaskHandler(PhasedJobHandler):
                             budget,
                             session_factory=self._agent_session,
                             client=getattr(self.gateway, "tool_client", None),
-                            context=loaded.context,
+                            context=context,
                             pulse=pulse,
                             emit=emit,
                             usage=usage,
@@ -900,6 +948,8 @@ class AgentTaskHandler(PhasedJobHandler):
         # The task row is the proposal's durable identity: the API id is exactly the
         # id accept and discard resolve.
         proposal = recorder.snapshot(proposal_id=loaded.task_id) if recorder is not None else None
+        if proposal is None and creation_recorder is not None:
+            proposal = creation_recorder.snapshot(proposal_id=loaded.task_id)
         output = {"text": text}
         if memory_recorder is not None and memory_recorder.facts:
             # Stored by the write phase, never here.

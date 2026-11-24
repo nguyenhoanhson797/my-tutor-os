@@ -244,7 +244,9 @@ def accept_proposal(
     session=Depends(get_session),
     actor=Depends(require_actor),
 ):
-    expected = parse_revision(if_match)
+    # A create-course proposal has no revision to guard; an op proposal without one is still
+    # refused by the revision check inside ``accept_proposal``.
+    expected = parse_revision(if_match) if if_match is not None else None
     result = proposal_service.accept_proposal(
         session,
         actor,

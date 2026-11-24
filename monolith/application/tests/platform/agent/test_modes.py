@@ -267,13 +267,59 @@ def test_a_switch_outside_the_targets_is_refused_and_changes_nothing(monkeypatch
     assert any("needs an enrolment" in str(m.get("content", "")) for m in client.messages[1])
 
 
-def test_build_mode_needs_a_course_and_says_so(monkeypatch):
+def _as(monkeypatch, *roles):
+    actor = ActorContext(
+        user_id=ACTOR.user_id,
+        tenant_id=ACTOR.tenant_id,
+        session_id=ACTOR.session_id,
+        roles=frozenset(roles),
+    )
+    monkeypatch.setattr("mytutoros.platform.identity.service.actor_for_user", lambda *args: actor)
+
+
+def test_a_chat_without_a_course_can_switch_to_build_and_is_offered_only_the_create_tool(
+    monkeypatch,
+):
     _stub(monkeypatch)
+    _as(monkeypatch, "creator")
+    client = ScriptedClient([tool_turn("mode.switch", {"mode": "build"}, "c1"), FINAL_TURN])
+
+    tools = [
+        RecordingTool("outline.read"),
+        RecordingTool("propose.create_course"),
+        RecordingTool("propose.add_lesson"),
+    ]
+    _run(HOME_TASK, tools, client)
+
+    assert "You are in chat mode" in _system_prompt(client, 0)
+    assert "You are in build mode" in _system_prompt(client, 1)
+    # Chat mode offers no build tool; with no course yet, build mode offers only the one that
+    # starts a course.
+    assert {name for name in _offered(client, 0) if name.startswith("propose.")} == set()
+    assert {name for name in _offered(client, 1) if name.startswith("propose.")} == {
+        "propose.create_course"
+    }
+    assert not any("needs a course" in str(m.get("content", "")) for m in client.messages[1])
+
+
+def test_a_chat_without_a_course_is_refused_plainly_when_the_person_cannot_create(monkeypatch):
+    _stub(monkeypatch)
+    _as(monkeypatch, "learner")
     client = ScriptedClient([tool_turn("mode.switch", {"mode": "build"}, "c1"), FINAL_TURN])
 
     _run(HOME_TASK, [RecordingTool("outline.read")], client)
 
-    assert "You are in chat mode" in _system_prompt(client, 0)
+    assert "You are in chat mode" in _system_prompt(client, 1)
+    assert any("permission to create courses" in str(m.get("content", "")) for m in client.messages[1])
+
+
+def test_build_mode_still_needs_a_course_where_no_task_can_create_one(monkeypatch):
+    _stub(monkeypatch)
+    _as(monkeypatch, "creator")
+    client = ScriptedClient([tool_turn("mode.switch", {"mode": "build"}, "c1"), FINAL_TURN])
+
+    _run(LESSON_TASK, [RecordingTool("outline.read")], client)
+
     assert any("needs a course" in str(m.get("content", "")) for m in client.messages[1])
 
 

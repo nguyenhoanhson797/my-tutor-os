@@ -28,6 +28,7 @@ from mytutoros.runtime.registry.scoped_registry import ScopedToolRegistry
 
 from . import modes
 from .narration import NarratingBus, Narrator
+from .creation import NOT_A_CREATOR, can_create_course
 from .policy import LEARNER_TASK_TYPES, WRITE_TASK_TYPES
 from .sampling import provider_refusal_event, tolerant_client
 from .tool_names import ToolNames
@@ -82,6 +83,25 @@ PLATFORM_TOOL_ALLOWLIST: dict[str, frozenset[str]] = {
         }
     ),
 }
+
+# What a chat may reach only by switching to build mode. Not in the base allowlist on purpose: a
+# path that never runs modes (the LangGraph adapter, the legacy tool gate) must not offer them.
+# The create tool starts a course; the others edit the one the conversation made.
+_HOME_BUILD_TOOLS = (
+    modes.CREATE_TOOL_NAMES | modes.COURSE_BOUND_TOOL_NAMES | frozenset({"ask_user"})
+)
+BUILD_TOOLS_BY_TASK_TYPE: dict[str, frozenset[str]] = {
+    "home_chat": _HOME_BUILD_TOOLS,
+    "recommend": _HOME_BUILD_TOOLS,
+}
+
+
+def reachable_tools(task_type: str) -> frozenset[str]:
+    """Every tool a task type could ever use: its base set plus what build mode adds."""
+    return PLATFORM_TOOL_ALLOWLIST.get(task_type, frozenset()) | BUILD_TOOLS_BY_TASK_TYPE.get(
+        task_type, frozenset()
+    )
+
 
 # Course action checked on every call, by task type. Builder types edit; the rest read.
 COURSE_ACTION_BY_TASK_TYPE: dict[str, str] = {
@@ -143,7 +163,7 @@ def scoped_tool_registry(
     """
     allowed = set(PLATFORM_TOOL_ALLOWLIST.get(task_type, frozenset()))
     if mode is not None:
-        allowed |= modes.MODE_TOOL_NAMES
+        allowed |= modes.MODE_TOOL_NAMES | BUILD_TOOLS_BY_TASK_TYPE.get(task_type, frozenset())
     return ScopedToolRegistry(
         base=_EmptyToolLookup(),
         overlay=[tool for tool in tools if tool.name in allowed],
@@ -218,8 +238,13 @@ def budget_for(task_type: str) -> Budget:
     return Budget(tool_calls=tool_calls, seconds=seconds, tokens=tokens)
 
 
-def authorize_tool_call(task_type: str, tool_name: str, mode: str | None = None) -> bool:
+def authorize_tool_call(
+    task_type: str, tool_name: str, mode: str | None = None, *, has_course: bool = True
+) -> bool:
     """The tool gate for one call: the active mode's allowlist, inside the task type's own.
+
+    ``has_course`` is whether the run is bound to a course it may edit: create tools need none,
+    course-bound build tools need one. A task type that always has a course keeps the default.
 
     ``mode=None`` keeps the task-type answer for callers that do not run a mode (tests, older
     paths); mode tools are then refused, because they only exist while a mode is active.
@@ -228,9 +253,11 @@ def authorize_tool_call(task_type: str, tool_name: str, mode: str | None = None)
         return tool_name in PLATFORM_TOOL_ALLOWLIST.get(task_type, frozenset())
     if tool_name in modes.MODE_TOOL_NAMES:
         return tool_name in modes.tools_for_mode(mode)
-    # A mode can only narrow the task type's set, never add a tool the task did not build.
-    return tool_name in modes.tools_for_mode(mode) and tool_name in PLATFORM_TOOL_ALLOWLIST.get(
-        task_type, frozenset()
+    # A mode can only narrow what the task type can reach, never add a tool it did not build.
+    return (
+        tool_name in modes.tools_for_mode(mode)
+        and tool_name in reachable_tools(task_type)
+        and modes.tool_fits_course(tool_name, has_course)
     )
 
 
@@ -414,6 +441,7 @@ class _PlatformHost:
         run: Any = None,
         names: ToolNames | None = None,
         narrator: Narrator | None = None,
+        has_course: bool = True,
     ) -> None:
         self._task_type = task_type
         self._actor = actor
@@ -432,6 +460,7 @@ class _PlatformHost:
         #: The run's provider-name map: the model's names in, our dotted names out.
         self._names = names
         self._narrator = narrator or Narrator(emit)
+        self._has_course = has_course
         self.final_text: str | None = None
 
     def _event(self, event_type: str, payload: dict[str, Any]) -> None:
@@ -503,7 +532,7 @@ class _PlatformHost:
         call_id = call.get("id")
         tool = self._registry.get(name)
         if tool is None or not authorize_tool_call(
-            self._task_type, name, self._run_mode["current"]
+            self._task_type, name, self._run_mode["current"], has_course=self._has_course
         ):
             self._narrator.call_rejected(call_id, name, "Not available here")
             return _REFUSAL
@@ -780,11 +809,20 @@ async def run_platform_agent(
     tool_schemas: list[dict[str, Any]] = []
     names = ToolNames(tool.name for tool in tools)
 
+    # Whether the run may edit a course. A write task always has one; a chat has one only when the
+    # server bound the conversation's own course to it (``build_course_id`` on the task row, never
+    # a model or client value), and a chat without one can still start a course.
+    has_course = (
+        course_id is not None
+        if task_type in WRITE_TASK_TYPES
+        else course_id is not None and str(course_id) == str(task.get("build_course_id"))
+    )
+
     def schemas_for(mode: str) -> list[dict[str, Any]]:
         return [
             names.schema(tool.get_definition().to_openai_schema())
             for tool in tools
-            if authorize_tool_call(task_type, tool.name, mode)
+            if authorize_tool_call(task_type, tool.name, mode, has_course=has_course)
         ]
 
     def switch_mode(target: str, reason: str) -> ToolResult:
@@ -799,11 +837,17 @@ async def run_platform_agent(
                 content=f"You cannot switch from {current} to {target}. From here: {allowed}.",
                 success=False,
             )
-        if target == modes.BUILD and course_id is None:
-            return ToolResult(
-                content="Build mode needs a course. Ask which course, or stay in chat.",
-                success=False,
-            )
+        if target == modes.BUILD and not has_course:
+            # No course yet is fine when this person may create one and the task type offers a
+            # create tool: build mode then offers only the create tools.
+            offers_create = bool(modes.CREATE_TOOL_NAMES & reachable_tools(task_type))
+            if not offers_create:
+                return ToolResult(
+                    content="Build mode needs a course. Ask which course, or stay in chat.",
+                    success=False,
+                )
+            if not can_create_course(actor):
+                return ToolResult(content=NOT_A_CREATOR, success=False)
         if target == modes.TEACH and not (inputs.get("enrollment_id") and inputs.get("lesson_id")):
             return ToolResult(
                 content="Teach mode needs an enrolment and a lesson. Stay in chat instead.",
@@ -833,7 +877,9 @@ async def run_platform_agent(
         SwitchModeTool(switch_mode),
     ]
     allowed = [
-        tool for tool in tools if authorize_tool_call(task_type, tool.name, run_mode["current"])
+        tool
+        for tool in tools
+        if authorize_tool_call(task_type, tool.name, run_mode["current"], has_course=has_course)
     ]
     # Provider-legal function names for this run, built after the mode tools join the list so
     # skill.read and mode.switch are mapped too. The loop's own names keep their dots; the model
@@ -862,6 +908,7 @@ async def run_platform_agent(
         actor=actor,
         course_id=course_id,
         names=names,
+        has_course=has_course,
         authorize=check_authorization,
         registry=scoped_tool_registry(tools, task_type, mode=run_mode["current"]),
         budget=budget,
@@ -952,6 +999,7 @@ __all__ = [
     "Budget",
     "BudgetExhausted",
     "COURSE_ACTION_BY_TASK_TYPE",
+    "BUILD_TOOLS_BY_TASK_TYPE",
     "PLATFORM_TOOL_ALLOWLIST",
     "TASK_BUDGETS",
     "authorize_course",
@@ -962,6 +1010,7 @@ __all__ = [
     "budget_for",
     "check_course_binding",
     "resolve_course_id",
+    "reachable_tools",
     "run_platform_agent",
     "scoped_tool_registry",
     "settle",
