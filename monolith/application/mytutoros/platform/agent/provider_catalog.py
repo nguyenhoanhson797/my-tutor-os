@@ -49,7 +49,12 @@ def catalog(environ=None):
 
 def listing(environ=None):
     return [
-        {"id": entry.id, "label": entry.label, "models": list(entry.models)}
+        {
+            "id": entry.id,
+            "label": entry.label,
+            "models": list(entry.models),
+            "default_base_url": entry.default_base_url,
+        }
         for entry in catalog(environ)
     ]
 

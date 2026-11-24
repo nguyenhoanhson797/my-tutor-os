@@ -28,6 +28,7 @@ from .models import AgentModelSettings
 USER = "user"
 WORKSPACE = "workspace"
 PLATFORM = "platform"
+ENV = "env"
 NONE = "none"
 ADMIN_ROLES = frozenset({"owner", "admin"})
 # Display/estimate only. A USD cap may never rely on these values (owner decision, gate C2).
@@ -65,6 +66,10 @@ class ResolvedModel:
     base_url: str | None
     key_source: str
     key_last4: str | None
+    # Which layer supplied ``base_url``: "user", "workspace", "env" or "none". The settings
+    # screen edits the workspace override, so it needs this to tell an inherited value from one
+    # it owns; the value alone cannot say which layer it came from.
+    base_url_source: str = NONE
     api_key: str | None = field(default=None, repr=False)
     price_in: float | None = None
     price_out: float | None = None
@@ -92,6 +97,14 @@ def _first(*values):
     return None
 
 
+def _first_source(*pairs):
+    """Like ``_first``, but also names the layer that won."""
+    for value, source in pairs:
+        if value:
+            return value, source
+    return None, NONE
+
+
 def resolve_metadata(user: Layer, workspace: Layer, *, allow_platform_key: bool, environ=None):
     """The read path: precedence without decrypting anything."""
     env = env_layer(environ)
@@ -106,10 +119,16 @@ def resolve_metadata(user: Layer, workspace: Layer, *, allow_platform_key: bool,
         source, last4 = PLATFORM, None
     else:
         source, last4 = NONE, None
+    base_url, base_url_source = _first_source(
+        (user.base_url, USER),
+        (workspace.base_url, WORKSPACE),
+        (env.base_url, ENV),
+    )
     return ResolvedModel(
         provider=_first(user.provider, workspace.provider, env.provider),
         model=_first(user.model, workspace.model, env.model),
-        base_url=_first(user.base_url, workspace.base_url, env.base_url),
+        base_url=base_url,
+        base_url_source=base_url_source,
         key_source=source,
         key_last4=last4,
     )

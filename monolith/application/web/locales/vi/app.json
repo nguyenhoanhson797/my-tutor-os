@@ -7608,5 +7608,10 @@
   "The server could not find that host. Check the spelling.": "Máy chủ không tìm thấy máy chủ đó. Kiểm tra lại chính tả.",
   "The port number in the Base URL is not valid.": "Số cổng trong Base URL không hợp lệ.",
   "That Base URL is too long. Keep it under 500 characters.": "Base URL này quá dài. Hãy giữ dưới 500 ký tự.",
-  "This Base URL is not allowed. Use a public https:// endpoint.": "Không cho phép Base URL này. Hãy dùng địa chỉ https:// công khai."
+  "This Base URL is not allowed. Use a public https:// endpoint.": "Không cho phép Base URL này. Hãy dùng địa chỉ https:// công khai.",
+  "Optional. Your saved key currently uses {{url}}.": "Không bắt buộc. Khóa đã lưu của bạn hiện dùng {{url}}.",
+  "Enter the Base URL above before saving a key.": "Nhập Base URL ở trên trước khi lưu khóa.",
+  "A workspace administrator has to set the Base URL before a key can be saved.": "Quản trị viên không gian làm việc phải đặt Base URL trước khi có thể lưu khóa.",
+  "That host resolves to too many addresses. Use a different endpoint.": "Máy chủ đó phân giải quá nhiều địa chỉ. Hãy dùng điểm cuối khác.",
+  "Saving with this field empty removes the workspace override.": "Lưu với ô trống sẽ xóa giá trị ghi đè của không gian làm việc."
 }

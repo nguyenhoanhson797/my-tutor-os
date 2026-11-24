@@ -25,6 +25,8 @@ export function baseUrlMessage(t: (key: string) => string, reason: string): stri
       return t("The port number in the Base URL is not valid.");
     case "too_long":
       return t("That Base URL is too long. Keep it under 500 characters.");
+    case "too_many_addresses":
+      return t("That host resolves to too many addresses. Use a different endpoint.");
     case "required":
     case "missing_host":
       return t("Enter the endpoint URL, e.g. https://host/v1");
