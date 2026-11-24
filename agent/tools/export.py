@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import io
+import os
 import re
 import shutil
 import subprocess
@@ -30,7 +31,7 @@ import manifest  # noqa: E402
 
 ROOT = manifest.ROOT
 DEFAULT_OUT = Path("D:/temp/exam-export")
-DEFAULT_LEGACY = Path("C:/Users/LENOVO/Desktop/my-tutor-os/mytutoros-agent")
+DEFAULT_LEGACY = Path(os.environ["MYTUTOROS_LEGACY_REPO"]) if os.environ.get("MYTUTOROS_LEGACY_REPO") else None
 MARKER = "EXPORT-MANIFEST.txt"
 EXCLUDED_PARTS = {".venv", "venv", "env", "node_modules", "__pycache__", ".pytest_cache", ".ruff_cache",
                   ".mypy_cache", ".next", "dist", ".git", ".superpowers"}
@@ -157,7 +158,8 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--deck", type=Path, default=None)
-    parser.add_argument("--legacy-repo", type=Path, default=DEFAULT_LEGACY)
+    parser.add_argument("--legacy-repo", type=Path, default=DEFAULT_LEGACY,
+                        help="legacy mytutoros-agent git repo (or set MYTUTOROS_LEGACY_REPO)")
     parser.add_argument("--eval-report", type=Path, default=None)
     parser.add_argument("--replace", action="store_true", help="replace an earlier export made by this tool")
     parser.add_argument("--no-zip", action="store_true")
@@ -173,6 +175,9 @@ def main(argv: list[str]) -> int:
             return 2
         shutil.rmtree(out)
 
+    if args.legacy_repo is None:
+        print("refused: pass --legacy-repo or set MYTUTOROS_LEGACY_REPO", file=sys.stderr)
+        return 2
     items = repo_items() + legacy_items(args.legacy_repo) + eval_report_items(args.eval_report) + deck_items(args.deck)
     problems = check_items(items)
     if problems:
