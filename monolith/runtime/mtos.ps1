@@ -3,7 +3,7 @@
 #   pwsh monolith/runtime/mtos.ps1 restart  reload ONLY the API and worker on current code (Docker and web untouched)
 #   pwsh monolith/runtime/mtos.ps1 status   show what is up and which platform.env names are missing (reads ports only)
 #   pwsh monolith/runtime/mtos.ps1 stop     stop this repo's web/API/worker and its Compose project
-#   pwsh monolith/runtime/mtos.ps1 check-pr <number> [-ExpectSha <sha>] [-Postgres] [-Comment]
+#   pwsh monolith/runtime/mtos.ps1 check-pr <number> [-ExpectSha <sha>] [-PytestPath <path>] [-Postgres] [-Comment]
 #                                           pre-merge check of one PR in a throwaway worktree (check-pr.ps1)
 # Never prints values from platform.env, only variable names.
 param(
@@ -11,6 +11,7 @@ param(
     [Parameter()][switch]$NoBrowser,
     [Parameter(Position = 1)][int]$Number,
     [Parameter()][string]$ExpectSha,
+    [Parameter()][string]$PytestPath,
     [Parameter()][switch]$Postgres,
     [Parameter()][switch]$Comment
 )
@@ -129,9 +130,10 @@ function Restore-NextGeneratedFiles {
 
 if ($Action -eq 'check-pr') {
     # The check runs in its own throwaway worktree. It never starts or stops the API, worker or web.
-    if (-not $Number) { Write-Host '  usage: mtos.ps1 check-pr <PR number> [-ExpectSha <sha>] [-Postgres] [-Comment]' -ForegroundColor Red; exit 2 }
+    if (-not $Number) { Write-Host '  usage: mtos.ps1 check-pr <PR number> [-ExpectSha <sha>] [-PytestPath <path>] [-Postgres] [-Comment]' -ForegroundColor Red; exit 2 }
     $checkArgs = @{ Number = $Number }
     if ($ExpectSha) { $checkArgs.ExpectSha = $ExpectSha }
+    if ($PytestPath) { $checkArgs.PytestPath = $PytestPath }
     if ($Postgres) { $checkArgs.Postgres = $true }
     if ($Comment) { $checkArgs.Comment = $true }
     & (Join-Path $rt 'check-pr.ps1') @checkArgs

@@ -35,6 +35,10 @@ Also run the PostgreSQL-marked tests against a throwaway database on the local s
 .PARAMETER Comment
 Post the summary on the PR with gh pr comment. Needs -Number.
 
+.PARAMETER PytestPath
+Backend test path, under monolith/application/tests. Default: the whole tree. CI runs only
+monolith/application/tests/platform; use that path to match CI's scope or to finish sooner.
+
 .EXAMPLE
 pwsh monolith/runtime/check-pr.ps1 -Number 107
 pwsh monolith/runtime/check-pr.ps1 -Number 107 -ExpectSha 3c235cd -Postgres -Comment
@@ -59,6 +63,12 @@ param(
     [Parameter(ParameterSetName = 'Pr')]
     [switch]$Comment,
 
+    # Which backend tests to run. The default is the whole tree; CI's backend job runs only
+    # monolith/application/tests/platform. On the check host the whole tree is I/O-bound (about
+    # 8 hours), so a narrower path is a deliberate choice that the summary reports.
+    [ValidatePattern('^monolith/application/tests(/[A-Za-z0-9_./-]+)?$')]
+    [string]$PytestPath = 'monolith/application/tests',
+
     [string]$WorktreePath = 'D:/temp/pr-check',
     [string]$ReportRoot = 'D:/temp/pr-check-reports',
     [string]$EnvRoot = 'D:/temp/pr-check-env'
@@ -66,6 +76,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+if ($PytestPath -match '(^|/)\.\.(/|$)') { Write-Host "check-pr could not run: -PytestPath must not contain '..'." -ForegroundColor Red; exit 2 }
 
 # Workflow steps this check does not run, and why. Printed in every summary.
 $NotRun = @(
@@ -453,11 +464,11 @@ try {
             Arguments = @()
         },
         @{
-            Name = 'pytest, offline (no PostgreSQL, no Redis; markers integration and redis_integration deselected)'
+            Name = "pytest, offline: $PytestPath (no PostgreSQL, no Redis; integration and redis_integration deselected)"
             Directory = $worktree; LogName = 'backend-pytest-offline.log'
             JUnitPath = (Join-Path $script:RunDir 'junit-backend-offline.xml')
             Command = $pyCommand
-            Arguments = @('-m', 'pytest', '-q', '-p', 'no:cacheprovider', '-m', 'not integration and not redis_integration', "--junitxml=$(Join-Path $script:RunDir 'junit-backend-offline.xml')", 'monolith/application/tests')
+            Arguments = @('-m', 'pytest', '-q', '-p', 'no:cacheprovider', '-m', 'not integration and not redis_integration', "--junitxml=$(Join-Path $script:RunDir 'junit-backend-offline.xml')", $PytestPath)
         }
     )
     foreach ($step in $backendSteps) {
@@ -480,7 +491,7 @@ try {
         else {
             Invoke-Step -Group 'Backend' -Name 'PostgreSQL tests (-Postgres, throwaway database, dropped after)' -Directory $worktree -LogName 'backend-pytest-postgres.log' -JUnitPath $dbJUnit -Environment $backendEnv -Command $pyCommand -Arguments @(
                 $helper, '--env-file', $platformEnv, '--',
-                $venvPy, '-m', 'pytest', '-q', '-p', 'no:cacheprovider', '-m', 'integration and not redis_integration', "--junitxml=$dbJUnit", 'monolith/application/tests'
+                $venvPy, '-m', 'pytest', '-q', '-p', 'no:cacheprovider', '-m', 'integration and not redis_integration', "--junitxml=$dbJUnit", $PytestPath
             ) | Out-Null
         }
     }
@@ -523,7 +534,7 @@ try {
     $failures = @($script:Steps | Where-Object Status -ne 'PASS').Count
     $verdict = if ($failures) { 'FAIL' } else { 'PASS' }
     $exitCode = if ($failures) { 1 } else { 0 }
-    $mode = if ($Postgres) { 'backend offline, plus PostgreSQL tests on a throwaway database (-Postgres)' } else { 'backend offline; PostgreSQL tests not run (add -Postgres to run them)' }
+    $mode = "pytest scope $PytestPath; " + $(if ($Postgres) { 'offline, plus PostgreSQL tests on a throwaway database (-Postgres)' } else { 'offline; PostgreSQL tests not run (add -Postgres to run them)' })
     $header = "$header`nNode $("$nodeVersion".Trim()); Python 3.13 venv (key $pyKey); $(Format-Seconds $watch.Elapsed.TotalSeconds) total"
     $summaryPath = Join-Path $script:RunDir 'summary.md'
     Write-Summary -Path $summaryPath -Title $title -Verdict $verdict -Header $header -Mode $mode
