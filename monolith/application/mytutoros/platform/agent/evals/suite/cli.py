@@ -90,6 +90,9 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--report-from", type=Path, action="append", default=None, help="render HTML from results"
     )
+    parser.add_argument(
+        "--note", action="append", default=None, help="a run-specific limitation for the report"
+    )
     parser.add_argument("--live", action="store_true", help="run live cases against a real model")
     parser.add_argument("--max-cost-usd", type=float, default=None, help="hard cap for a live run")
     parser.add_argument("--platform-env", type=Path, default=None, help="the owner's platform.env")
@@ -708,7 +711,7 @@ def _render_only(args) -> int:
             return 2
     target = args.html or (DEFAULT_OUTPUT / "report.html")
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(render_html(results), encoding="utf-8")
+    target.write_text(render_html(results, notes=args.note or []), encoding="utf-8")
     print(f"report: {target}")
     return 0
 

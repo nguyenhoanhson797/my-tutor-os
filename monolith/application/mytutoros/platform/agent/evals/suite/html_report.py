@@ -264,7 +264,7 @@ SCRIPT = """
 """
 
 
-def render_html(results: list[dict[str, Any]]) -> str:
+def render_html(results: list[dict[str, Any]], notes: list[str] | None = None) -> str:
     if not results:
         raise ValueError("render_html needs at least one results payload")
     primary = results[-1]
@@ -342,7 +342,7 @@ def render_html(results: list[dict[str, Any]]) -> str:
         + "<h2>Per case</h2>"
         + "".join(_detail(c) for c in cases)
         + "<h2>Not covered and limitations</h2><ul>"
-        + "".join(f"<li>{_esc(item)}</li>" for item in LIMITATIONS)
+        + "".join(f"<li>{_esc(item)}</li>" for item in [*LIMITATIONS, *(notes or [])])
         + "</ul>"
         + "<p class='muted'>Every number above comes from the results file named in the run header. Nothing on this page is estimated outside it.</p>"
     )
