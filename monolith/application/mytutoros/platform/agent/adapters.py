@@ -243,7 +243,7 @@ def _home_context(session, actor, inputs):
 
     from mytutoros.platform.learning.models import Enrollment
     from mytutoros.platform.learning.service import _release
-    from mytutoros.platform.memory.service import personalization_on, prompt_facts
+    from mytutoros.platform.memory.service import personalization_on, recall_facts
     from mytutoros.platform.planner.models import Goal, LearningProfile
 
     profile = session.scalar(
@@ -317,7 +317,7 @@ def _home_context(session, actor, inputs):
         "enrollments": enrollments,
         "lessons": lessons,
         "history": history,
-        "memory": prompt_facts(session, actor),
+        "memory": recall_facts(session, actor, inputs.message),
         "personalization": personalization_on(session, actor),
         "message": inputs.message,
     }
@@ -386,7 +386,7 @@ def _lesson_chat_context(session, actor, row, release, lesson, inputs):
     from mytutoros.platform.learning.service import enrollment_view
     from mytutoros.platform.memory.lesson_settings import settings_view
     from mytutoros.platform.memory.notes import note_text
-    from mytutoros.platform.memory.service import personalization_on, prompt_facts
+    from mytutoros.platform.memory.service import personalization_on, recall_facts
 
     history = []
     if inputs.lesson_id is not None:
@@ -409,7 +409,7 @@ def _lesson_chat_context(session, actor, row, release, lesson, inputs):
         "progress": enrollment_view(row),
         "message": inputs.message,
         "history": history,
-        "memory": prompt_facts(session, actor),
+        "memory": recall_facts(session, actor, inputs.message),
         "personalization": personalization_on(session, actor),
         "note": note_text(session, actor, row.id),
         "settings": {"lead": settings_view(session, actor)["lead"]},
@@ -472,13 +472,13 @@ class AgentContextAdapter:
             context = {"lesson": lesson, "progress": enrollment_view(row)}
             resource = ("enrollment", row.id)
             # Context construction is read-only, including first-use preferences:
-            # prompt_facts never takes the advisory lock that a separate heartbeat
+            # recall_facts never takes the advisory lock that a separate heartbeat
             # reauthorization would deadlock on.
             from sqlalchemy import select
 
-            from mytutoros.platform.memory.service import prompt_facts
+            from mytutoros.platform.memory.service import recall_facts
 
-            context["memory"] = prompt_facts(session, actor)
+            context["memory"] = recall_facts(session, actor, inputs.prompt)
             from mytutoros.platform.planner.models import Goal, LearningPlan
 
             context["plans"] = [

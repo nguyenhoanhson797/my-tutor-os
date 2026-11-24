@@ -203,14 +203,22 @@ def test_prompt_facts_returns_user_and_noticed_facts_only_when_on(planner_db):
     assert memory.prompt_facts(session, actor) == []
 
 
-def test_tutor_context_uses_prompt_facts(planner_db):
+def test_tutor_context_uses_recalled_facts(planner_db):
     session, actor, _, enrollment, lesson, *_ = planner_db
     _noticed(session, actor)
-    inputs = {"prompt": "Explain this", "enrollment_id": str(enrollment), "lesson_id": str(lesson)}
+    inputs = {
+        "prompt": "Explain this with runnable examples",
+        "enrollment_id": str(enrollment),
+        "lesson_id": str(lesson),
+    }
     context, _ = AgentContextAdapter().build(session, actor, "tutor", inputs)
     assert [(x["text"], x["source"]) for x in context["memory"]] == [
         ("Prefers runnable examples", "noticed")
     ]
+    # A turn that has nothing to do with the fact recalls nothing.
+    unrelated = {**inputs, "prompt": "Explain this"}
+    context, _ = AgentContextAdapter().build(session, actor, "tutor", unrelated)
+    assert context["memory"] == []
     memory.preferences(session, actor, False)
     context, _ = AgentContextAdapter().build(session, actor, "tutor", inputs)
     assert context["memory"] == []

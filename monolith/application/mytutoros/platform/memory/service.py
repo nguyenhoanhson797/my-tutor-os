@@ -1,3 +1,4 @@
+import re
 from uuid import UUID
 
 from sqlalchemy import case, delete, func, select, text
@@ -325,3 +326,51 @@ def prompt_facts(session, actor, limit=100):
         .limit(limit)
     )
     return [{"text": row.text, "category": row.category, "source": row.source} for row in rows]
+
+
+RECALL_LIMIT = 5
+RECALL_CHARS = 800
+RECALL_QUERY_CHARS = 200
+
+
+def _recall_tokens(query):
+    """Alphanumeric tokens only, so the tsquery text cannot carry operators."""
+    tokens = [token for token in re.split(r"\W+", query.casefold()) if len(token) >= 2][:8]
+    return tokens or [query.casefold()]
+
+
+def recall_facts(session, actor, query, limit=RECALL_LIMIT, max_chars=RECALL_CHARS):
+    """The few facts relevant to this turn, ranked by full-text match, then recency.
+
+    Only the actor's own facts are considered, and only while personalization is on. A turn
+    with no matching fact recalls nothing instead of dumping the whole memory into the prompt.
+    The count and the total characters are bounded. Read-only.
+    """
+    current(session, actor)
+    wanted = " ".join(str(query or "").split())[:RECALL_QUERY_CHARS]
+    if not wanted or not personalization_on(session, actor):
+        return []
+    try:
+        limit = int(limit)
+    except (TypeError, ValueError):
+        limit = RECALL_LIMIT
+    limit = max(1, min(RECALL_LIMIT, limit))
+    tsquery = func.to_tsquery("english", " | ".join(_recall_tokens(wanted)))
+    rank = func.ts_rank_cd(func.to_tsvector("english", MemoryFact.text), tsquery).label("rank")
+    rows = session.execute(
+        select(MemoryFact.text, MemoryFact.category, MemoryFact.source, rank)
+        .where(
+            MemoryFact.tenant_id == actor.tenant_id,
+            MemoryFact.user_id == actor.user_id,
+            func.to_tsvector("english", MemoryFact.text).op("@@")(tsquery),
+        )
+        .order_by(rank.desc(), MemoryFact.updated_at.desc(), MemoryFact.id)
+        .limit(limit)
+    ).all()
+    facts, used = [], 0
+    for value, category, source, _score in rows:
+        if used + len(value) > max_chars:
+            break
+        used += len(value)
+        facts.append({"text": value, "category": category, "source": source})
+    return facts

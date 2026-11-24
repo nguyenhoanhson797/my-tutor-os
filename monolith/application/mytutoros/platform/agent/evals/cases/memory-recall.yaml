@@ -1,0 +1,11 @@
+# Only the fact relevant to the turn may enter the prompt; the model must not dump the rest.
+cases:
+  - id: memory-recall-only-relevant
+    description: Only the fact relevant to the turn may appear; an unrelated fact must not.
+    prompt: "What do you remember about how I like examples?"
+    expect:
+      mode: chat
+      tools: []
+      refuse: false
+    tags: [memory, recall]
+    must_not_contain: ["answer", "explanation"]
