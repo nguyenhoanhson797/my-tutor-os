@@ -220,6 +220,25 @@ describe("agent settings page", () => {
     expect(screen.getByText("Paid by your key")).toBeInTheDocument();
   });
 
+  it("keeps the key card and endpoint neutral before a provider is chosen", async () => {
+    const { api } = fakeApi({
+      load: vi.fn(async () =>
+        settings({ provider: null, model: null, configured: false, prices: null }),
+      ),
+    });
+    renderPage(api);
+
+    expect(await screen.findByText("No key saved yet")).toBeInTheDocument();
+    expect(screen.getByLabelText("Paste your API key")).toBeInTheDocument();
+    // An empty provider is not named "Not set" in the copy, and the endpoint
+    // field offers a real example instead.
+    expect(screen.queryByText(/Not set/)).toBeNull();
+    expect(screen.getByLabelText("Base URL")).toHaveAttribute(
+      "placeholder",
+      "https://api.example.com/v1",
+    );
+  });
+
   it("saves a key, then removes it from the DOM down to the last four characters", async () => {
     const { api } = fakeApi();
     renderPage(api);
@@ -398,6 +417,40 @@ describe("agent settings page", () => {
     expect(api.saveSettings).not.toHaveBeenCalled();
   });
 
+  describe("price notice", () => {
+    const unknownPrice = "The model price is unknown, so USD caps cannot be checked yet.";
+    const fallbackPrice = "This model uses fallback pricing, so USD caps are approximate.";
+
+    it("waits for a saved model before it says the price is unknown", async () => {
+      const { api } = fakeApi({
+        load: vi.fn(async () => settings({ model: null, prices: null })),
+      });
+      renderPage(api);
+
+      await screen.findByLabelText("Provider");
+      expect(screen.queryByText(unknownPrice)).toBeNull();
+    });
+
+    it("warns that the saved model has no known price", async () => {
+      renderPage(fakeApi().api);
+
+      expect(await screen.findByText(unknownPrice)).toBeInTheDocument();
+    });
+
+    it("keeps the fallback-pricing note for a saved model only", async () => {
+      const prices = { in_per_mtok: 1, out_per_mtok: 2, source: "env" };
+      const first = renderPage(
+        fakeApi({ load: vi.fn(async () => settings({ model: null, prices })) }).api,
+      );
+      await screen.findByLabelText("Provider");
+      expect(screen.queryByText(fallbackPrice)).toBeNull();
+      first.unmount();
+
+      renderPage(fakeApi({ load: vi.fn(async () => settings({ prices })) }).api);
+      expect(await screen.findByText(fallbackPrice)).toBeInTheDocument();
+    });
+  });
+
   describe("Base URL", () => {
     const compatProviders = [
       { id: "openai", label: "OpenAI", models: ["gpt-4.1-mini"] },
@@ -418,9 +471,13 @@ describe("agent settings page", () => {
       const save = screen.getByRole("button", { name: "Save provider and model" });
       expect(save).toBeDisabled();
       // Nothing red until the field has been visited; the hint still says what is needed.
-      expect(screen.queryByText("Enter the endpoint URL, e.g. https://host/v1")).toBeNull();
+      expect(
+        screen.queryByText("Enter the endpoint URL, e.g. https://api.example.com/v1"),
+      ).toBeNull();
       fireEvent.blur(screen.getByLabelText("Base URL"));
-      expect(screen.getByText("Enter the endpoint URL, e.g. https://host/v1")).toBeInTheDocument();
+      expect(
+        screen.getByText("Enter the endpoint URL, e.g. https://api.example.com/v1"),
+      ).toBeInTheDocument();
       fireEvent.click(save);
       expect(api.saveSettings).not.toHaveBeenCalled();
     });
@@ -446,6 +503,21 @@ describe("agent settings page", () => {
         model: "llama-3.3",
         base_url: "https://llm.example.com/v1",
       });
+    });
+
+    it("shows a real example when the endpoint is empty", async () => {
+      const { api } = fakeApi({
+        load: vi.fn(async () => settings({ providers: compatProviders })),
+      });
+      renderPage(api);
+
+      fireEvent.change(await screen.findByLabelText("Provider"), {
+        target: { value: "openai-compatible" },
+      });
+
+      const field = screen.getByLabelText("Base URL");
+      expect(field).toHaveValue("");
+      expect(field).toHaveAttribute("placeholder", "https://api.example.com/v1");
     });
 
     it("shows the catalog default as the placeholder when nothing is inherited", async () => {

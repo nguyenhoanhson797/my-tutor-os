@@ -141,14 +141,25 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
   const baseUrlRequired = provider === OPENAI_COMPATIBLE_PROVIDER;
   const resolvedBaseUrl = settings?.base_url ?? null;  // The form edits whichever row wins (the caller's own row once they have a key), so any
   // resolved endpoint is one this save can fall back on.
+  // Prices describe the model the server has stored. Before a model is saved
+  // there is nothing to price, so no warning belongs on the screen yet.
+  const savedModel = (settings?.model ?? "").trim();
+  const priceWarning =
+    settings?.prices == null ||
+    settings.prices.in_per_mtok == null ||
+    settings.prices.out_per_mtok == null
+      ? "unknown"
+      : settings.prices.source !== "table"
+        ? "fallback"
+        : null;
   const baseUrlAvailable = baseUrlValue.length > 0 || resolvedBaseUrl != null;
   const baseUrlMissing = baseUrlRequired && !baseUrlAvailable;
   const defaultBaseUrl =
     settings?.providers?.find((entry) => entry.id === provider)?.default_base_url ?? null;
   const baseUrlPlaceholder =
     baseUrlDirty && !baseUrlValue
-      ? (defaultBaseUrl ?? t("https://host/v1"))
-      : (resolvedBaseUrl ?? defaultBaseUrl ?? t("https://host/v1"));
+      ? (defaultBaseUrl ?? t("https://api.example.com/v1"))
+      : (resolvedBaseUrl ?? defaultBaseUrl ?? t("https://api.example.com/v1"));
   const baseUrlHint = !canEdit
     ? undefined
     : baseUrlRequired
@@ -256,17 +267,11 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
         </Callout>
       ) : null}
 
-      {settings.prices == null ||
-      settings.prices.in_per_mtok == null ||
-      settings.prices.out_per_mtok == null ? (
+      {savedModel && priceWarning ? (
         <InlineAlert tone="warning" appearance="plain" className="mb-6">
-          {t(
-            "The model price is unknown, so USD caps cannot be checked yet.",
-          )}
-        </InlineAlert>
-      ) : settings.prices.source !== "table" ? (
-        <InlineAlert tone="warning" appearance="plain" className="mb-6">
-          {t("This model uses fallback pricing, so USD caps are approximate.")}
+          {priceWarning === "unknown"
+            ? t("The model price is unknown, so USD caps cannot be checked yet.")
+            : t("This model uses fallback pricing, so USD caps are approximate.")}
         </InlineAlert>
       ) : null}
 
@@ -356,7 +361,7 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
                 error={
                   baseUrlError ??
                   (baseUrlMissing && canEdit && baseUrlTouched
-                    ? t("Enter the endpoint URL, e.g. https://host/v1")
+                    ? t("Enter the endpoint URL, e.g. https://api.example.com/v1")
                     : undefined)
                 }
                 hint={baseUrlHint}
