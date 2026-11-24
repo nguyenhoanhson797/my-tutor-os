@@ -17,7 +17,7 @@ from sqlalchemy import delete, func, select, update
 
 from mytutoros.platform.agent import tasks
 from mytutoros.platform.agent.gateway import SDKGateway, restricted_capability
-from mytutoros.platform.agent.models import AgentModelSettings, AgentTask
+from mytutoros.platform.agent.models import AgentModelSettings, AgentPolicySettings, AgentTask
 from mytutoros.platform.agent.policy import AgentPolicy
 from mytutoros.platform.agent.router import register
 from mytutoros.platform.app import create_app
@@ -59,14 +59,14 @@ def _setup_tutor(db):
     return session, actor, enrollment, lesson
 
 
-def _start(session, actor, enrollment, lesson, key):
+def _start(session, actor, enrollment, lesson, key, gateway=None):
     return tasks.start_task(
         session,
         actor,
         "tutor",
         {"prompt": "Help", "enrollment_id": str(enrollment), "lesson_id": str(lesson)},
         key,
-        _gateway(),
+        gateway or _gateway(),
     )
 
 
@@ -619,6 +619,31 @@ def test_byok_tokens_do_not_count_against_the_token_cap(planner_db, monkeypatch)
     _usage(session, total_cost_usd=0.0, billing="byok")
     _start(session, actor, enrollment, lesson, "second")
     assert _task_count(session) == 2
+
+
+def test_a_members_own_daily_allowance_does_not_raise_a_platform_key_run(planner_db):
+    """The rail: the user layer is BYOK-only, so a saved 200 cannot lift a platform quota."""
+    session, actor, enrollment, lesson = _setup_tutor(planner_db)
+    AgentPolicySettings.__table__.create(session.connection(), checkfirst=True)
+    session.add(
+        AgentPolicySettings(
+            tenant_id=actor.tenant_id,
+            user_id=actor.user_id,
+            scope="user",
+            limits={"daily_tasks": 200},
+        )
+    )
+    session.flush()
+    gateway = _gateway(policy=AgentPolicy(enabled=True, daily_tasks=3))
+    for index in range(3):
+        _start(session, actor, enrollment, lesson, f"run-{index}", gateway)
+    with pytest.raises(PlatformError) as refused:
+        _start(session, actor, enrollment, lesson, "one-too-many", gateway)
+    assert refused.value.code == "rate_limited"
+    assert refused.value.details["scope"] == "daily_tasks"
+    # The deployment's 3 applied, not the member's saved 200.
+    assert refused.value.details["limit"] == 3
+    assert _task_count(session) == 3
 
 
 def test_a_byok_task_over_the_per_task_token_cap_completes_but_a_platform_task_fails():

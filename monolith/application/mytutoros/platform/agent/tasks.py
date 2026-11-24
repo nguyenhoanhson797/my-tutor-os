@@ -543,7 +543,7 @@ def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
     if not byok:
         # The allowance is a saved setting now; the counting rules live in the helper.
         daily_limit, _ = run_limits.daily_task_limit(
-            policy_rows, platform_default=gateway.policy.daily_tasks
+            policy_rows, byok=byok, platform_default=gateway.policy.daily_tasks
         )
         _enforce_daily_task_count(session, actor, daily_limit)
         _enforce_daily_caps(session, actor, limits.as_policy())
@@ -903,7 +903,6 @@ class AgentTaskHandler(PhasedJobHandler):
             # A chat can start a course, or keep building the one its own conversation made. The
             # course is found here from the person's own accepted proposal, never from the model.
             from mytutoros.platform.agent import creation
-
             from mytutoros.platform.agent.path_proposals import PathAccess, PathRecorder
 
             # One proposal per turn: the recorders share a slot, the first to stage claims it.
