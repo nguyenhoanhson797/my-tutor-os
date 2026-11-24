@@ -104,9 +104,16 @@ class AcceptProposal(BaseModel):
 
 
 @router.get("/agent/status")
-def status(request: Request, actor=Depends(require_verified_actor)):
+def status(
+    request: Request,
+    session=Depends(get_session),
+    actor=Depends(require_verified_actor),
+):
     gateway = getattr(request.app.state, "agent_gateway", SDKGateway())
-    state = gateway.status()
+    # Per actor: a saved member/workspace key admits a run (see `require_startable`), so the
+    # learner must not be told the agent is offline when only the platform key is missing.
+    status_for = getattr(gateway, "status_for", None)
+    state = status_for(session, actor) if status_for else gateway.status()
     return {
         **state,
         "tools_enabled": True,

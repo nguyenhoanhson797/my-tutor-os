@@ -38,6 +38,21 @@ def _fail(reason: str, message: str) -> PlatformError:
     return PlatformError("provider_unavailable", message, details={"reason": reason})
 
 
+def key_metadata(session, actor) -> model_settings.ResolvedModel:
+    """The winning layer's provider/model and key source, without decrypting anything."""
+    if session is None:
+        empty = model_settings.Layer()
+        return model_settings.resolve_metadata(empty, empty, allow_platform_key=False)
+    user, workspace = model_settings.load_layers(
+        session, tenant_id=actor.tenant_id, user_id=actor.user_id
+    )
+    return model_settings.resolve_metadata(
+        user,
+        workspace,
+        allow_platform_key=settings_service.allow_platform_key(session),
+    )
+
+
 def key_source(session, actor) -> str:
     """Which layer would pay for this actor's run, without decrypting anything.
 
@@ -46,14 +61,7 @@ def key_source(session, actor) -> str:
     """
     if session is None:
         return model_settings.NONE
-    user, workspace = model_settings.load_layers(
-        session, tenant_id=actor.tenant_id, user_id=actor.user_id
-    )
-    return model_settings.resolve_metadata(
-        user,
-        workspace,
-        allow_platform_key=settings_service.allow_platform_key(session),
-    ).key_source
+    return key_metadata(session, actor).key_source
 
 
 def resolve_turn(session, actor) -> ResolvedTurn:
@@ -95,4 +103,4 @@ def resolve_turn(session, actor) -> ResolvedTurn:
     )
 
 
-__all__ = ["BYOK_SOURCES", "ResolvedTurn", "key_source", "resolve_turn"]
+__all__ = ["BYOK_SOURCES", "ResolvedTurn", "key_metadata", "key_source", "resolve_turn"]

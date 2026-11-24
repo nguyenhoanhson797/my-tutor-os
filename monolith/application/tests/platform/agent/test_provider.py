@@ -124,7 +124,7 @@ def _ready_gateway(handler, *, clock=None, spawn=None):
     )
 
 
-def _status_client(gateway):
+def _status_client(gateway, *, session=None, actor=None):
     from uuid import uuid4
 
     from fastapi import FastAPI
@@ -132,13 +132,15 @@ def _status_client(gateway):
 
     from mytutoros.platform.agent.router import router
     from mytutoros.platform.context import ActorContext
-    from mytutoros.platform.dependencies import require_actor
+    from mytutoros.platform.dependencies import get_session, require_actor
     from mytutoros.platform.identity.verification import require_verified_actor
 
     app = FastAPI()
     app.include_router(router, prefix="/api/v1")
     app.state.agent_gateway = gateway
-    actor = ActorContext(uuid4(), uuid4(), uuid4())
+    actor = actor or ActorContext(uuid4(), uuid4(), uuid4())
+    # Status reads the actor's saved key source; None means "no saved settings".
+    app.dependency_overrides[get_session] = lambda: session
     app.dependency_overrides[require_actor] = lambda: actor
     # Availability requires a verified user (3.4), so the status route runs as a verified actor.
     app.dependency_overrides[require_verified_actor] = lambda: actor
@@ -1049,3 +1051,72 @@ def test_models_probe_refuses_valid_listing_over_cap_split_across_chunks(monkeyp
 
     probe = make_probe(ProviderSettings.from_environment(), transport=httpx.MockTransport(handler))
     assert asyncio.run(probe()) is False
+
+
+class _SettingsSession:
+    """The two reads ``key_source`` makes: the settings rows and the platform-key flag."""
+
+    def __init__(self, rows):
+        self._rows = rows
+
+    def scalars(self, statement):  # noqa: ARG002
+        rows = self._rows
+        return type("Rows", (), {"all": lambda self: list(rows)})()
+
+    def scalar(self, statement):  # noqa: ARG002
+        return None
+
+
+def _byok_actor_and_session(model="gpt-4o-mini"):
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from mytutoros.platform.context import ActorContext
+
+    actor = ActorContext(uuid4(), uuid4(), uuid4())
+    row = SimpleNamespace(
+        scope="user",
+        user_id=actor.user_id,
+        provider="openai",
+        model=model,
+        base_url=None,
+        key_ciphertext="sealed-not-a-key",
+        key_last4="cdef",
+    )
+    return actor, _SettingsSession([row])
+
+
+def _no_platform_provider(monkeypatch, enabled="true"):
+    monkeypatch.setenv("PLATFORM_AGENT_ENABLED", enabled)
+    for name in ("PLATFORM_LLM_BASE_URL", "PLATFORM_LLM_MODEL", "PLATFORM_LLM_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    return SDKGateway.from_environment(
+        model_selection=READY_SELECTION, turn_host_factory=_no_turn_host
+    )
+
+
+def test_status_available_with_member_byok_key(monkeypatch):
+    # Start admission accepts a member key without the platform provider; status agrees.
+    gateway = _no_platform_provider(monkeypatch)
+    actor, session = _byok_actor_and_session()
+    response = _status_client(gateway, session=session, actor=actor).get("/api/v1/agent/status")
+    body = response.json()
+    assert body["available"] is True
+    assert body["reason"] is None
+    assert body["model"] == "gpt-4o-mini"
+    assert "sealed-not-a-key" not in response.text
+
+
+def test_status_not_configured_without_any_key(monkeypatch):
+    gateway = _no_platform_provider(monkeypatch)
+    body = _status_client(gateway, session=_SettingsSession([])).get("/api/v1/agent/status").json()
+    assert body["available"] is False
+    assert body["reason"] == "not_configured"
+
+
+def test_status_disabled_policy_ignores_member_key(monkeypatch):
+    gateway = _no_platform_provider(monkeypatch, enabled="false")
+    actor, session = _byok_actor_and_session()
+    body = _status_client(gateway, session=session, actor=actor).get("/api/v1/agent/status").json()
+    assert body["available"] is False
+    assert body["reason"] == "disabled"

@@ -516,6 +516,24 @@ class SDKGateway:
         reason = unmet[0] if unmet else None
         return {"available": reason is None, "reason": reason, "model": self.model}
 
+    def status_for(self, session, actor):
+        """``status`` for one actor, using the same rule as ``require_startable``.
+
+        A member or workspace key admits a run without the platform provider, so it must not
+        report the agent offline. Reads the key source and saved model only; never a key.
+        """
+        if (
+            self.policy.enabled
+            and self.supports_resolved_turn
+            and self._readiness(require_provider=False) is None
+        ):
+            from .turn_credentials import key_metadata
+
+            metadata = key_metadata(session, actor)
+            if metadata.key_source in {"user", "workspace"}:
+                return {"available": True, "reason": None, "model": metadata.model or self.model}
+        return self.status()
+
     def _probe_reason(self):
         refresh = None
         with self._probe_lock:
