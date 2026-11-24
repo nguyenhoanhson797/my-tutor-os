@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { PlatformApiError, platformFetch } from "@/shared/api/platform";
+import { applyActivityEvent } from "@/shared/chat/activity";
+import type { ChatActivityItem } from "@/shared/chat/activity";
 
 import { newId } from "./ids";
 import { readTaskEventStream } from "./taskEventStream";
@@ -22,6 +24,11 @@ export interface ChatMessage {
   key: string;
   role: "user" | "ai";
   content: string;
+  /**
+   * What the agent did for this turn — tools, reasoning, status lines — in the
+   * order the task log published it. Rebuilt from the same events on a replay.
+   */
+  timeline?: ChatActivityItem[];
   /** Set for an `ask_user` event. The turn ends with the question. */
   question?: AskUserQuestion;
   /** The learner has answered, or a later message closed the card. */
@@ -77,7 +84,7 @@ export interface SendOptions {
 interface AgentEvent {
   seq: number;
   type: string;
-  payload: { text?: string; name?: string; success?: boolean; question?: string; options?: string[] };
+  payload: Record<string, unknown>;
 }
 
 interface EventsResponse {
@@ -158,6 +165,13 @@ export function useLearnerChat(context: ChatContext = {}) {
   // Highest event seq applied per task. A cursor replay or a retried read must
   // never append the same answer chunk twice.
   const seenSeq = useRef<Record<string, number>>({});
+  // The current turn's activity, built by the shared reducer from the same
+  // events on both transports, so a replay renders the same timeline.
+  const turnTimeline = useRef<ChatActivityItem[]>([]);
+  // The answer as it stands. `content` replaces it once deltas have streamed;
+  // without deltas it appends, which is what an older backend sends.
+  const answerText = useRef("");
+  const sawDelta = useRef(false);
   const active = useRef(true);
   // Bumped whenever the thread is replaced, so a turn still in flight from the
   // previous thread cannot write its answer into the new one.
@@ -174,6 +188,9 @@ export function useLearnerChat(context: ChatContext = {}) {
     generation.current += 1;
     turnError.current = false;
     turnQuestion.current = false;
+    turnTimeline.current = [];
+    answerText.current = "";
+    sawDelta.current = false;
     stream.current?.abort();
     stream.current = null;
     if (timer.current) {
@@ -210,11 +227,46 @@ export function useLearnerChat(context: ChatContext = {}) {
 
   function appendAnswer(taskId: string, text: string) {
     setMessages(previous => {
-      const last = previous[previous.length - 1];
-      if (last?.role === "ai" && last.key === `${taskId}:stream`) {
-        return closeQuestions([...previous.slice(0, -1), { ...last, content: `${last.content}${text}` }]);
+      const key = `${taskId}:stream`;
+      const index = previous.findIndex(message => message.key === key);
+      if (index !== -1) {
+        const copy = [...previous];
+        copy[index] = { ...copy[index], content: `${copy[index].content}${text}` };
+        return closeQuestions(copy);
       }
-      return closeQuestions([...previous, { key: `${taskId}:stream`, role: "ai", content: text }]);
+      return closeQuestions([...previous, { key, role: "ai", content: text }]);
+    });
+  }
+
+  /** The authoritative final text replaces what the deltas built. */
+  function replaceAnswer(taskId: string, text: string) {
+    setMessages(previous => {
+      const key = `${taskId}:stream`;
+      const index = previous.findIndex(message => message.key === key);
+      if (index === -1) {
+        return closeQuestions([...previous, { key, role: "ai", content: text }]);
+      }
+      const copy = [...previous];
+      copy[index] = { ...copy[index], content: text };
+      return closeQuestions(copy);
+    });
+  }
+
+  /**
+   * The turn's activity, attached to its assistant message. A turn whose first
+   * event is a tool call starts its message here, so the work is visible before
+   * any answer text exists.
+   */
+  function setTimeline(taskId: string, items: ChatActivityItem[]) {
+    setMessages(previous => {
+      const key = `${taskId}:stream`;
+      const index = previous.findIndex(message => message.key === key);
+      if (index !== -1) {
+        const copy = [...previous];
+        copy[index] = { ...copy[index], timeline: items };
+        return closeQuestions(copy);
+      }
+      return closeQuestions([...previous, { key, role: "ai", content: "", timeline: items }]);
     });
   }
 
@@ -265,38 +317,61 @@ export function useLearnerChat(context: ChatContext = {}) {
   }
 
   /**
-   * Applies one page of events and returns the answer text it carried. A replayed
-   * seq is dropped here, so the stream and the poll can overlap without duplicating
-   * a chunk.
+   * Applies one page of events and returns the answer text so far. A replayed
+   * seq is dropped here, so the stream and the poll can overlap without
+   * duplicating a chunk, a tool row or a line of reasoning.
    */
   function applyEvents(taskId: string, events: AgentEvent[]) {
-    let text = "";
     let nextActivity: ChatActivity | null = null;
     let question: AskUserQuestion | null = null;
+    let timelineChanged = false;
     for (const event of events) {
       if (event.seq <= (seenSeq.current[taskId] ?? 0)) continue;
       seenSeq.current[taskId] = event.seq;
+
+      const timeline = turnTimeline.current;
+      const next = applyActivityEvent(timeline, event);
+      if (next !== timeline) {
+        turnTimeline.current = next;
+        timelineChanged = true;
+      }
+
+      const text = typeof event.payload.text === "string" ? event.payload.text : "";
       if (event.type === "error") turnError.current = true;
-      if (event.type === "content" && event.payload.text) {
-        text += event.payload.text;
+      if (event.type === "content" && text) {
+        if (sawDelta.current) {
+          // The final content event is the whole answer, not one more append.
+          answerText.current = text;
+          replaceAnswer(taskId, text);
+        } else {
+          answerText.current += text;
+          appendAnswer(taskId, text);
+        }
         nextActivity = { kind: "writing" };
+      } else if (event.type === "content_delta" && text) {
+        sawDelta.current = true;
+        answerText.current += text;
+        appendAnswer(taskId, text);
+        nextActivity = { kind: "writing" };
+      } else if (event.type === "thinking") {
+        nextActivity = { kind: "thinking" };
       } else if (event.type === "tool_call") {
         // Keep the tool on screen until text arrives: a result often lands in the
         // same page as its call, and flipping back to "Thinking" would hide it.
-        nextActivity = { kind: "tool", name: event.payload.name ?? "" };
+        nextActivity = { kind: "tool", name: typeof event.payload.name === "string" ? event.payload.name : "" };
       } else if (event.type === "ask_user") {
         question = readQuestion(event.payload) ?? question;
       }
     }
     if (nextActivity) setActivity(nextActivity);
-    if (text) appendAnswer(taskId, text);
+    if (timelineChanged) setTimeline(taskId, turnTimeline.current);
     if (question) {
       // Appended after the text so the card stays below what the agent said
       // before asking, whatever order the events arrived in.
       appendQuestion(taskId, question);
       turnQuestion.current = true;
     }
-    return text;
+    return answerText.current;
   }
 
   /** The turn is complete on the server: settle busy, error or answered. */
@@ -377,7 +452,7 @@ export function useLearnerChat(context: ChatContext = {}) {
             event => {
               if (!isCurrent(turnGeneration)) return;
               if (event.seq > seq) seq = event.seq;
-              text += applyEvents(taskId, [event]);
+              text = applyEvents(taskId, [event]);
               // The question ends the turn; stop the stream instead of waiting for
               // the worker to publish `done`.
               if (turnQuestion.current) controller.abort();
@@ -432,6 +507,9 @@ export function useLearnerChat(context: ChatContext = {}) {
     setError("");
     turnError.current = false;
     turnQuestion.current = false;
+    turnTimeline.current = [];
+    answerText.current = "";
+    sawDelta.current = false;
     setBusy(true);
     setActivity({ kind: "thinking" });
     setMessages(previous =>
@@ -464,6 +542,9 @@ export function useLearnerChat(context: ChatContext = {}) {
     generation.current += 1;
     turnError.current = false;
     turnQuestion.current = false;
+    turnTimeline.current = [];
+    answerText.current = "";
+    sawDelta.current = false;
     stopPolling();
     stopStream();
     setMessages([]);
