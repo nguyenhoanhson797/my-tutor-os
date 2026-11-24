@@ -83,7 +83,11 @@ export function useUiPreferences({
     registerExtension("ui", {
       dirty: JSON.stringify(next) !== JSON.stringify(liveUi),
       payload: next,
-      save: async () => { await applyExtensionPayload("ui", next); applyUi(next); },
+      save: async () => {
+        const mode = await applyExtensionPayload("ui", next);
+        applyUi(next);
+        return mode;
+      },
     });
   }, [liveUi, pendingRef, registerExtension, applyUi]);
   const updateTheme = useCallback(async (theme: UiSettings["theme"]) => stageUi({ theme }), [stageUi]);

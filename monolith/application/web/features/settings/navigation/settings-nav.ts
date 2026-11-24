@@ -62,6 +62,8 @@ export interface SettingsLeaf {
   service?: ServiceName;
   /** Hidden from non-admin users (the backend rejects them anyway). */
   adminOnly?: boolean;
+  /** Edits the legacy settings service; hidden where that service is absent. */
+  legacyOnly?: boolean;
 }
 
 export interface SettingsCategory {
@@ -78,12 +80,15 @@ export interface SettingsCategory {
   learnerOnly?: boolean;
   /** Shown only to authenticated standard users who may act as guardians. */
   guardianOnly?: boolean;
+  /** Edits the legacy settings service; hidden where that service is absent. */
+  legacyOnly?: boolean;
 }
 
 export function isSettingsLeafVisible(
   leaf: SettingsLeaf,
   access: SettingsAccess,
 ): boolean {
+  if (leaf.legacyOnly && access.hideLegacyOnly) return false;
   return !(leaf.adminOnly && access.hideAdminOnly);
 }
 
@@ -93,6 +98,7 @@ export function isSettingsCategoryVisible(
 ): boolean {
   if (category.learnerOnly && !access.showLearnerOnly) return false;
   if (category.guardianOnly && !access.showGuardianOnly) return false;
+  if (category.legacyOnly && access.hideLegacyOnly) return false;
   return (
     !category.children ||
     category.children.some((leaf) => isSettingsLeafVisible(leaf, access))
@@ -129,6 +135,7 @@ const MODEL_CHILDREN: SettingsLeaf[] = [
       zh: "使用已配置的提供方管理语音合成与语音识别模型。",
     },
     icon: AudioLines,
+    legacyOnly: true,
   },
   {
     key: "multimodal",
@@ -139,6 +146,7 @@ const MODEL_CHILDREN: SettingsLeaf[] = [
       zh: "使用已配置的提供方管理图片与视频生成模型。",
     },
     icon: ImageIcon,
+    legacyOnly: true,
   },
   {
     key: "connections",
@@ -149,6 +157,7 @@ const MODEL_CHILDREN: SettingsLeaf[] = [
       en: "Manage provider names, addresses, credentials, and connectivity.",
     },
     icon: KeyRound,
+    legacyOnly: true,
   },
   {
     key: "llm",
@@ -160,6 +169,7 @@ const MODEL_CHILDREN: SettingsLeaf[] = [
     },
     icon: Brain,
     service: "llm",
+    legacyOnly: true,
   },
   {
     key: "task-models",
@@ -170,6 +180,7 @@ const MODEL_CHILDREN: SettingsLeaf[] = [
       en: "The model behind the calls MyTutorOS makes on its own.",
     },
     icon: ListChecks,
+    legacyOnly: true,
   },
   {
     key: "embedding",
@@ -181,6 +192,7 @@ const MODEL_CHILDREN: SettingsLeaf[] = [
     },
     icon: Database,
     service: "embedding",
+    legacyOnly: true,
   },
   {
     key: "search",
@@ -189,6 +201,7 @@ const MODEL_CHILDREN: SettingsLeaf[] = [
     blurb: { zh: "联网搜索供应商。", en: "Web search providers." },
     icon: Search,
     service: "search",
+    legacyOnly: true,
   },
   {
     key: "tts",
@@ -200,6 +213,7 @@ const MODEL_CHILDREN: SettingsLeaf[] = [
     },
     icon: AudioLines,
     service: "tts",
+    legacyOnly: true,
   },
   {
     key: "stt",
@@ -211,6 +225,7 @@ const MODEL_CHILDREN: SettingsLeaf[] = [
     },
     icon: Mic,
     service: "stt",
+    legacyOnly: true,
   },
   {
     key: "imagegen",
@@ -222,6 +237,7 @@ const MODEL_CHILDREN: SettingsLeaf[] = [
     },
     icon: ImageIcon,
     service: "imagegen",
+    legacyOnly: true,
   },
   {
     key: "videogen",
@@ -233,6 +249,7 @@ const MODEL_CHILDREN: SettingsLeaf[] = [
     },
     icon: Clapperboard,
     service: "videogen",
+    legacyOnly: true,
   },
 ];
 
@@ -247,6 +264,7 @@ const CHAT_CHILDREN: SettingsLeaf[] = [
     },
     icon: Clapperboard,
     adminOnly: true,
+    legacyOnly: true,
   },
   {
     key: "tools",
@@ -257,6 +275,7 @@ const CHAT_CHILDREN: SettingsLeaf[] = [
       en: "Built-in tools the chat agent can invoke.",
     },
     icon: Wrench,
+    legacyOnly: true,
   },
   {
     key: "capabilities",
@@ -267,6 +286,7 @@ const CHAT_CHILDREN: SettingsLeaf[] = [
       en: "Per-capability LLM parameters and runtime knobs.",
     },
     icon: SlidersHorizontal,
+    legacyOnly: true,
   },
   {
     key: "starters",
@@ -288,6 +308,7 @@ const CHAT_CHILDREN: SettingsLeaf[] = [
     },
     icon: Paperclip,
     adminOnly: true,
+    legacyOnly: true,
   },
 ];
 
@@ -303,6 +324,7 @@ const AGENT_CHILDREN: SettingsLeaf[] = [
     // Brand glyph shares the lucide call signature (size/className).
     icon: ClaudeGlyph as unknown as LucideIcon,
     adminOnly: true,
+    legacyOnly: true,
   },
   {
     key: "agent-codex",
@@ -314,6 +336,7 @@ const AGENT_CHILDREN: SettingsLeaf[] = [
     },
     icon: CodexGlyph as unknown as LucideIcon,
     adminOnly: true,
+    legacyOnly: true,
   },
   {
     key: "agent-grok",
@@ -325,6 +348,7 @@ const AGENT_CHILDREN: SettingsLeaf[] = [
     },
     icon: GrokGlyph as unknown as LucideIcon,
     adminOnly: true,
+    legacyOnly: true,
   },
   {
     // Gemini CLI's supported replacement.
@@ -337,6 +361,7 @@ const AGENT_CHILDREN: SettingsLeaf[] = [
     },
     icon: GeminiGlyph as unknown as LucideIcon,
     adminOnly: true,
+    legacyOnly: true,
   },
   {
     key: "agent-kimi",
@@ -348,6 +373,7 @@ const AGENT_CHILDREN: SettingsLeaf[] = [
     },
     icon: KimiGlyph as unknown as LucideIcon,
     adminOnly: true,
+    legacyOnly: true,
   },
   {
     key: "agent-opencode",
@@ -359,6 +385,7 @@ const AGENT_CHILDREN: SettingsLeaf[] = [
     },
     icon: OpencodeGlyph as unknown as LucideIcon,
     adminOnly: true,
+    legacyOnly: true,
   },
   {
     key: "agent-mimo",
@@ -370,6 +397,7 @@ const AGENT_CHILDREN: SettingsLeaf[] = [
     },
     icon: MimoGlyph as unknown as LucideIcon,
     adminOnly: true,
+    legacyOnly: true,
   },
   {
     key: "agent-hermes",
@@ -381,6 +409,7 @@ const AGENT_CHILDREN: SettingsLeaf[] = [
     },
     icon: HermesGlyph as unknown as LucideIcon,
     adminOnly: true,
+    legacyOnly: true,
   },
   {
     key: "agent-hermes-remote",
@@ -392,6 +421,7 @@ const AGENT_CHILDREN: SettingsLeaf[] = [
     },
     icon: HermesGlyph as unknown as LucideIcon,
     adminOnly: true,
+    legacyOnly: true,
   },
   {
     key: "agent-openclaw",
@@ -403,6 +433,7 @@ const AGENT_CHILDREN: SettingsLeaf[] = [
     },
     icon: OpenClawGlyph as unknown as LucideIcon,
     adminOnly: true,
+    legacyOnly: true,
   },
 ];
 
@@ -423,6 +454,7 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     },
     icon: Network,
     href: "/settings#network",
+    legacyOnly: true,
   },
   {
     key: "models",
@@ -441,6 +473,7 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     blurb: { zh: "文档解析引擎", en: "Document parsing engine" },
     icon: Library,
     href: "/settings#document-parsing",
+    legacyOnly: true,
   },
   {
     key: "chat",

@@ -1,0 +1,209 @@
+import React, { useEffect } from "react";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+
+import {
+  SettingsProvider,
+  useSettings,
+  type SettingsContextValue,
+} from "@/features/settings/store/SettingsStore";
+import { SettingsAccessProvider } from "@/features/settings/navigation/SettingsAccessProvider";
+import { settingsAccessFromAuthStatus } from "@/features/settings/navigation/settings-access";
+import { visibleSettingsPages } from "@/features/settings/navigation/settings-pages";
+import { useSettingsAccess } from "@/features/settings/navigation/SettingsAccessProvider";
+import { DEFAULT_THEME_ID } from "@/shared/design/generated/tokens";
+import { THEME_IDS, getStoredTheme } from "@/shared/design/theme";
+
+const mocks = vi.hoisted(() => ({
+  fetch: vi.fn(),
+  router: { push: vi.fn() },
+}));
+
+vi.mock("@/lib/api", () => ({
+  apiUrl: (url: string) => url,
+  apiFetch: (...args: unknown[]) => mocks.fetch(...args),
+}));
+vi.mock("@/lib/auth", () => ({
+  fetchAuthStatus: async () => ({ enabled: false, authenticated: false }),
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => mocks.router,
+  usePathname: () => "/settings/appearance",
+}));
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (key: string, values?: Record<string, string>) =>
+      Object.entries(values ?? {}).reduce(
+        (text, [name, value]) => text.split("{{" + name + "}}").join(value),
+        key,
+      ),
+  }),
+}));
+vi.mock("@/context/AppShellContext", () => ({
+  useAppShell: () => ({
+    codeBlockTheme: "github",
+    codeBlockShowLineNumbers: true,
+    codeBlockWrapLongLines: false,
+    setCodeBlockTheme: vi.fn(),
+    setCodeBlockShowLineNumbers: vi.fn(),
+    setCodeBlockWrapLongLines: vi.fn(),
+  }),
+}));
+vi.mock("@/lib/llm-options", () => ({ invalidateLLMOptionsCache: vi.fn() }));
+
+const LEGACY_ONLY_KEYS = [
+  "connections", "llm", "task-models", "embedding", "search", "voice",
+  "multimodal", "tools", "capabilities", "knowledge", "network",
+  "data-migration", "status", "attachments", "video-learning", "agent-claude-code",
+];
+const KEPT_KEYS = ["general", "appearance", "usage", "starters", "progress", "memory", "about", "agent"];
+
+let settings: SettingsContextValue;
+function Capture() {
+  const value = useSettings();
+  useEffect(() => {
+    settings = value;
+  }, [value]);
+  return null;
+}
+
+function Pages() {
+  const access = useSettingsAccess();
+  return <p data-testid="pages">{visibleSettingsPages(access).map((page) => page.key).join(",")}</p>;
+}
+
+const answer = (status: number, body: unknown = {}) => ({
+  ok: status >= 200 && status < 300,
+  status,
+  statusText: status === 404 ? "Not Found" : "Server Error",
+  json: async () => body,
+});
+
+/** The product backend: no legacy settings routes, so each one is a 404. */
+function backend(overrides: Record<string, ReturnType<typeof answer>> = {}) {
+  mocks.fetch.mockImplementation(async (url: string, init?: RequestInit) => {
+    const key = `${init?.method ?? "GET"} ${url}`;
+    return overrides[key] ?? answer(404, { detail: "Not Found" });
+  });
+}
+
+function calls(method: string, url: string) {
+  return mocks.fetch.mock.calls.filter(
+    ([target, init]) => target === url && (init?.method ?? "GET") === method,
+  );
+}
+
+async function mount(extra: React.ReactNode = null) {
+  render(
+    <SettingsProvider>
+      <SettingsAccessProvider>
+        <Capture />
+        {extra}
+      </SettingsAccessProvider>
+    </SettingsProvider>,
+  );
+  await waitFor(() => expect(settings.settingsLoading).toBe(false));
+}
+
+const otherTheme = THEME_IDS.find((id) => id !== DEFAULT_THEME_ID)!;
+
+beforeEach(() => {
+  mocks.fetch.mockReset();
+  localStorage.clear();
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+});
+
+it("Apply with no legacy service applies the preferences on this device and reports no error", async () => {
+  backend();
+  await mount();
+  expect(settings.legacyAvailable).toBe(false);
+
+  await act(async () => settings.updateTheme(otherTheme));
+  await act(async () => settings.updateColorMode("dark"));
+  expect(settings.draftState).toBe("unsaved");
+  await act(async () => settings.applyCatalog());
+
+  expect(settings.toast).toBe("Saved on this device");
+  expect(settings.toast).not.toMatch(/Could not apply/);
+  expect(settings.draftState).toBe("clean");
+  expect(settings.theme).toBe(otherTheme);
+  expect(getStoredTheme()).toBe(otherTheme);
+  expect(localStorage.getItem("mytutoros-color-mode")).toBe("dark");
+  // There is no draft store to park in or clear.
+  expect(calls("PUT", "/api/settings/draft")).toHaveLength(0);
+  expect(calls("DELETE", "/api/settings/draft")).toHaveLength(0);
+});
+
+it("a legacy service that is found missing only at save time (404) still applies locally", async () => {
+  backend({ "GET /api/settings": answer(500) });
+  await mount();
+  expect(settings.legacyAvailable).toBe(true);
+
+  await act(async () => settings.updateTheme(otherTheme));
+  await act(async () => settings.applyCatalog());
+
+  expect(settings.toast).toBe("Saved on this device");
+  expect(settings.legacyAvailable).toBe(false);
+  expect(getStoredTheme()).toBe(otherTheme);
+});
+
+it("a 500 from the UI settings endpoint is still an error and applies nothing", async () => {
+  backend({ "PUT /api/settings/ui": answer(500, { detail: "boom" }) });
+  await mount();
+
+  await act(async () => settings.updateTheme(otherTheme));
+  await act(async () => settings.applyCatalog());
+
+  expect(settings.toast).toBe("Could not apply: ui: boom");
+  expect(settings.draftState).toBe("unsaved");
+  expect(getStoredTheme()).not.toBe(otherTheme);
+});
+
+it("a 500 from a present legacy service stays an error", async () => {
+  backend({
+    "GET /api/settings": answer(500),
+    "PUT /api/settings/draft": answer(500),
+  });
+  await mount();
+
+  await act(async () => settings.updateTheme(otherTheme));
+  await act(async () => settings.applyCatalog());
+
+  expect(settings.toast).toBe("Could not apply: 500 Server Error");
+  expect(settings.legacyAvailable).toBe(true);
+  expect(getStoredTheme()).not.toBe(otherTheme);
+});
+
+it("navigation hides the legacy-only pages when the service is absent and keeps the rest", async () => {
+  backend();
+  await mount(<Pages />);
+  const keys = (await screen.findByTestId("pages")).textContent!.split(",");
+
+  for (const key of KEPT_KEYS) expect(keys).toContain(key);
+  for (const key of LEGACY_ONLY_KEYS) expect(keys).not.toContain(key);
+});
+
+it("navigation is the full legacy list when the service exists", async () => {
+  backend({
+    "GET /api/settings": answer(200, { catalog: null, ui: {} }),
+  });
+  await mount(<Pages />);
+  const keys = (await screen.findByTestId("pages")).textContent!.split(",");
+
+  for (const key of [...KEPT_KEYS, ...LEGACY_ONLY_KEYS]) expect(keys).toContain(key);
+});
+
+it("a failing legacy service keeps its pages so the Retry banner still has somewhere to lead", async () => {
+  backend({ "GET /api/settings": answer(500) });
+  await mount(<Pages />);
+  const keys = (await screen.findByTestId("pages")).textContent!.split(",");
+  for (const key of LEGACY_ONLY_KEYS) expect(keys).toContain(key);
+});
+
+it("the access rule is a pure function of the account and the legacy detection", () => {
+  const admin = { enabled: false, authenticated: false };
+  expect(settingsAccessFromAuthStatus(admin, true).hideLegacyOnly).toBe(false);
+  expect(settingsAccessFromAuthStatus(admin, false).hideLegacyOnly).toBe(true);
+  expect(settingsAccessFromAuthStatus(admin, null).hideLegacyOnly).toBe(true);
+  expect(settingsAccessFromAuthStatus(null, false).hideLegacyOnly).toBe(true);
+});

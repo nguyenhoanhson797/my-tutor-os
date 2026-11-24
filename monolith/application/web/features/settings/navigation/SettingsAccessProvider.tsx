@@ -2,7 +2,8 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
-import { fetchAuthStatus } from "@/lib/auth";
+import { fetchAuthStatus, type AuthStatus } from "@/lib/auth";
+import { useSettings } from "@/features/settings/store/SettingsStore";
 import {
   PENDING_SETTINGS_ACCESS,
   settingsAccessFromAuthStatus,
@@ -17,19 +18,28 @@ const SettingsAccessContext = createContext<SettingsAccess>(
 export function SettingsAccessProvider({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const [access, setAccess] = useState<SettingsAccess>(PENDING_SETTINGS_ACCESS);
+  // The legacy-service answer comes from the settings load (a 404 on
+  // /api/settings), the same detection the load banner and the save path use.
+  const { legacyAvailable } = useSettings();
+  const [auth, setAuth] = useState<{ status: AuthStatus | null } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    void fetchAuthStatus().then((authStatus) => {
-      if (!cancelled) setAccess(settingsAccessFromAuthStatus(authStatus));
+    void fetchAuthStatus().then((status) => {
+      if (!cancelled) setAuth({ status });
     });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const value = useMemo(() => access, [access]);
+  const value = useMemo<SettingsAccess>(
+    () =>
+      auth
+        ? settingsAccessFromAuthStatus(auth.status, legacyAvailable)
+        : PENDING_SETTINGS_ACCESS,
+    [auth, legacyAvailable],
+  );
   return (
     <SettingsAccessContext.Provider value={value}>
       {children}

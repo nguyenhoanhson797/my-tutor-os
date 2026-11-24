@@ -155,8 +155,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
 
   const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [legacyAvailable, setLegacyAvailable] = useState<boolean | null>(null);
   const { loadSettings } = useSettingsLoader({
     setSettingsError,
+    setLegacyAvailable,
     setCatalog,
     setDraft,
     setCatalogEditable,
@@ -293,6 +295,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     envelopeSignature,
     clearPending,
     applyUi,
+    legacyAvailable,
+    setLegacyAvailable,
     t,
   });
 
@@ -369,6 +373,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       catalogEditable,
       settingsLoading,
       settingsError,
+      legacyAvailable,
       reloadSettings: loadSettings,
       hasUnsavedChanges,
       theme: editedUi.theme,
@@ -482,6 +487,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       saving,
       setActiveSection,
       settingsError,
+      legacyAvailable,
       loadSettings,
       settingsLoading,
       skipTour,

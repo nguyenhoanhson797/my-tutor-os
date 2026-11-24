@@ -57,6 +57,8 @@ export function useSettingsPersistence({
   envelopeSignature,
   clearPending,
   applyUi,
+  legacyAvailable,
+  setLegacyAvailable,
   t,
 }: {
   catalog: Catalog;
@@ -80,6 +82,8 @@ export function useSettingsPersistence({
   envelopeSignature: string;
   clearPending: (applied?: Map<string, unknown>) => void;
   applyUi: (ui: UiSettings) => void;
+  legacyAvailable: boolean | null;
+  setLegacyAvailable: Dispatch<SetStateAction<boolean | null>>;
   t: TFunction;
 }) {
   const draftEnvelope = useCallback(
@@ -381,21 +385,32 @@ export function useSettingsPersistence({
 
       // Park the current state server-side first so Apply promotes exactly
       // what is on screen, and so credentials typed into a draft never have
-      // to round-trip through the browser as placeholders.
-      const draftResponse = await apiFetch(apiUrl("/api/settings/draft"), {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(draftEnvelope()),
-      });
-
-      await asJsonOrThrow(draftResponse);
+      // to round-trip through the browser as placeholders. A deployment without
+      // the legacy settings service has no draft store (404): the preferences
+      // below are then kept on this device only.
+      let legacyMissing = legacyAvailable === false;
+      let deviceOnly = legacyMissing;
+      if (!legacyMissing) {
+        const draftResponse = await apiFetch(apiUrl("/api/settings/draft"), {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(draftEnvelope()),
+        });
+        if (draftResponse.status === 404 && !catalogEditable) {
+          legacyMissing = true;
+          deviceOnly = true;
+          setLegacyAvailable(false);
+        } else {
+          await asJsonOrThrow(draftResponse);
+        }
+      }
 
       // Pages still on screen save themselves — they refresh their own local
       // state and surface their own errors. Everything else pending is
       // written straight to the endpoint that owns it.
       for (const { key, payload, save } of applyingExtensions) {
-        if (save) await save();
-        else await applyExtensionPayload(key, payload);
+        const mode = save ? await save() : await applyExtensionPayload(key, payload);
+        if (mode === "local") deviceOnly = true;
         // A ui save closure already applies the theme and mode; apply here
         // only when there is no closure (a restored draft payload).
         if (key === "ui" && !save) applyUi(payload as UiSettings);
@@ -419,7 +434,7 @@ export function useSettingsPersistence({
         } catch {
           /* Applying succeeded; diagnostics can be retried independently. */
         }
-      } else {
+      } else if (!legacyMissing) {
         const response = await apiFetch(apiUrl("/api/settings/draft"), {
           method: "DELETE",
         });
@@ -431,7 +446,8 @@ export function useSettingsPersistence({
       setStoredDraft(null);
       setSavedSignature(null);
       setDraftRevision((value) => value + 1);
-      setToast(t("Applied"));
+      // Never claim a server save that did not happen.
+      setToast(deviceOnly ? t("Saved on this device") : t("Applied"));
     } catch (err) {
       setToast(
         t("Could not apply: {{message}}", {
@@ -441,7 +457,7 @@ export function useSettingsPersistence({
     } finally {
       setApplying(false);
     }
-  }, [catalog, draft, catalogEditable, clearPending, draftEnvelope, applyUi, extensionsRef, pendingRef, setApplying, setCatalog, setDraft, setDraftRevision, setSavedSignature, setStatus, setStoredDraft, setToast, t]);
+  }, [catalog, draft, catalogEditable, legacyAvailable, setLegacyAvailable, clearPending, draftEnvelope, applyUi, extensionsRef, pendingRef, setApplying, setCatalog, setDraft, setDraftRevision, setSavedSignature, setStatus, setStoredDraft, setToast, t]);
 
   /** Stage a named preset over the current draft without applying anything. */
   const stagePreset = useCallback(
@@ -501,10 +517,13 @@ export function useSettingsPersistence({
   const discardDraft = useCallback(async () => {
     setApplying(true);
     try {
-      const response = await apiFetch(apiUrl("/api/settings/draft"), {
-        method: "DELETE",
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      // Without the legacy service there is no stored draft to delete.
+      if (legacyAvailable !== false) {
+        const response = await apiFetch(apiUrl("/api/settings/draft"), {
+          method: "DELETE",
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      }
       clearPending();
       setStoredDraft(null);
       setSavedSignature(null);
@@ -523,7 +542,7 @@ export function useSettingsPersistence({
     } finally {
       setApplying(false);
     }
-  }, [appliedThemeRef, catalog, clearPending, setApplying, setDraft, setDraftRevision, setSavedSignature, setStoredDraft, setTheme, setToast, t]);
+  }, [appliedThemeRef, catalog, clearPending, legacyAvailable, setApplying, setDraft, setDraftRevision, setSavedSignature, setStoredDraft, setTheme, setToast, t]);
 
   return {
     draftEnvelope,
