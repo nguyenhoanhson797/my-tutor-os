@@ -91,13 +91,13 @@ free text. Each entry carries `default_base_url` (`null` for `openai-compatible`
 uses as the Base URL placeholder and hint when nothing is inherited: the catalog is the only copy
 of those defaults, so the screen never restates them.
 
-`base_url` is the endpoint a turn would use, after user, workspace and environment. The settings
-screen edits the **workspace** layer, so it renders the Base URL field from `base_url_override`
-(the workspace row's stored value, `null` when it inherits) and uses `base_url` only as the
-placeholder. `base_url_source` names the winning layer (`user`, `workspace`, `env` or `none`) so
-the form can say what an empty field inherits; it exists precisely because a member's own key can
-point somewhere else than the tenant row, and the value alone cannot say which layer it came
-from.
+`base_url` is the endpoint a turn would use, after user, workspace and environment. `PUT /settings`
+writes the caller's own row when they have one, else the workspace row (the read path resolves
+user-first, so writing the other row would store values that never win). The screen therefore
+renders the Base URL field from `base_url_override` (that row's stored value, `null` when it
+inherits) and uses `base_url` only as the placeholder. `base_url_source` names the winning layer
+(`user`, `workspace`, `env` or `none`) so the form can say what an empty field inherits; it exists
+because the value alone cannot say which layer it came from.
 
 `agent_enabled` mirrors `PLATFORM_AGENT_ENABLED`. Settings and key storage **work while it is
 false**: read, save, rotate and delete of provider/model/limits and keys all succeed, so a user
@@ -131,7 +131,13 @@ cap the token cap alone applies.
 ### `PUT /api/v1/agent/settings`
 Tenant admin only. **Partial update**: an absent field is left unchanged, so saving only caps does
 not need to repeat the pair. Body fields: `provider`, `model`, `base_url`, and `limits` with a
-`tenant` layer only (`daily_usd`, `monthly_usd`, `daily_tokens`). `null` clears where clearing is
+`tenant` layer only (`daily_usd`, `monthly_usd`, `daily_tokens`). The save lands on the caller's
+own row when they have one, else on the workspace row: the read path resolves user-first, so
+writing the workspace row while a personal row exists would store values that never win and the
+form would snap back. Key columns are never written here; a provider change on a row that holds a
+key re-seals it for the new provider (AAD binds the provider), leaving it untouched if it cannot
+be opened. The audit row's `scope` follows the row written (`user` or `workspace`). `null` clears
+where clearing is
 meaningful: `base_url: null` removes the override, and a limit `null` clears it so the scope
 inherits. `provider: null` or `model: null` is `422 validation_error` with
 `details.fields.<field> = "required"` - the pair cannot be cleared while the agent is configured.

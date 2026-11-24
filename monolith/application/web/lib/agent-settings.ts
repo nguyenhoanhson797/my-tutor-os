@@ -64,8 +64,9 @@ export interface AgentSettings {
   /** The endpoint a turn would use, after user, workspace and environment. */
   base_url: string | null;
   /**
-   * The workspace override the provider form edits; `null` when it inherits.
-   * Optional because a server from before this field sent only `base_url`.
+   * The override the provider form edits: the row `PUT /agent/settings` writes (the caller's
+   * own row when they have one, else the workspace row). `null` when it inherits. Optional
+   * because a server from before this field sent only `base_url`.
    */
   base_url_override?: string | null;
   base_url_source?: AgentBaseUrlSource | null;

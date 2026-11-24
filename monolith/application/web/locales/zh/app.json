@@ -7609,9 +7609,8 @@
   "The port number in the Base URL is not valid.": "Base URL 中的端口号无效。",
   "That Base URL is too long. Keep it under 500 characters.": "该 Base URL 过长。请控制在 500 个字符以内。",
   "This Base URL is not allowed. Use a public https:// endpoint.": "不允许该 Base URL。请使用公开的 https:// 地址。",
-  "Optional. Your saved key currently uses {{url}}.": "可选。你保存的密钥目前使用 {{url}}。",
   "Enter the Base URL above before saving a key.": "保存密钥前，请先在上方填写 Base URL。",
   "A workspace administrator has to set the Base URL before a key can be saved.": "工作区管理员必须先设置 Base URL，才能保存密钥。",
   "That host resolves to too many addresses. Use a different endpoint.": "该主机解析出过多地址。请使用其他端点。",
-  "Saving with this field empty removes the workspace override.": "保存时留空会移除工作区的覆盖值。"
+  "Saving with this field empty removes the override.": "保存时留空会移除覆盖值。"
 }

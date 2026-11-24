@@ -167,8 +167,8 @@ def test_settings_view_names_the_user_layer_when_a_personal_endpoint_wins():
     body = settings_view(session, member(), environ={})
     assert body["base_url"] == "https://user.example/v1"
     assert body["base_url_source"] == "user"
-    # The form edits the workspace row, so it must not receive the user's URL as its own.
-    assert body["base_url_override"] == "https://workspace.example/v1"
+    # The form edits the row the save writes (the personal one here), so its override is that URL.
+    assert body["base_url_override"] == "https://user.example/v1"
 
 
 def test_settings_view_reports_an_environment_endpoint_as_inherited():
@@ -596,6 +596,81 @@ def test_changing_the_workspace_provider_re_seals_the_workspace_key():
         )
         == SENTINEL
     )
+
+
+def test_a_model_change_with_a_personal_row_updates_that_row_not_the_workspace(monkeypatch):
+    monkeypatch.setattr(settings_service, "validate_base_url", lambda value: value)
+    user_row = _model_row(provider="openai", model="gpt-4o-mini")
+    workspace_row = _model_row(
+        user_id=None, scope="workspace", provider="openai", model="gpt-4o-mini"
+    )
+    session = FakeSession(
+        scalars_sequence=[[user_row, workspace_row], [user_row, workspace_row], []],
+        scalar_rows=[None, None],
+    )
+    body = settings_service.save_settings(
+        session,
+        member("admin"),
+        {"provider": "openai", "model": "gpt-5", "base_url": "https://new.example/v1"},
+        settings=_settings_namespace(),
+        environ=ENV,
+    )
+    assert user_row.model == "gpt-5"
+    assert user_row.base_url == "https://new.example/v1"
+    assert workspace_row.model == "gpt-4o-mini"
+    assert workspace_row.base_url is None
+    # The response is what the next read sees, so the form cannot snap back.
+    assert body["model"] == "gpt-5"
+    assert body["base_url"] == "https://new.example/v1"
+    # Key columns are never written by this route.
+    assert user_row.key_ciphertext == "v1.ciphertext"
+    assert user_row.key_last4 == "b8a6"
+    audit = [row for row in session.added if isinstance(row, settings_service.AgentSettingsAudit)]
+    assert audit[-1].scope == "user"
+
+
+def test_changing_the_provider_re_seals_the_personal_key():
+    user_row = _model_row(
+        provider="openai",
+        key_ciphertext=keyvault.seal(
+            KEK, SENTINEL, aad=keyvault.generation(TENANT, MEMBER, "openai")
+        ),
+    )
+    session = FakeSession(scalars_sequence=[[user_row], [user_row], []], scalar_rows=[None, None])
+    body = settings_service.save_settings(
+        session,
+        member("admin"),
+        {"provider": "anthropic", "model": "claude-sonnet-4"},
+        settings=_settings_namespace(),
+        environ=ENV,
+    )
+    assert body["provider"] == "anthropic"
+    assert (
+        keyvault.open_sealed(
+            KEK,
+            user_row.key_ciphertext,
+            aad=keyvault.generation(TENANT, MEMBER, "anthropic"),
+        )
+        == SENTINEL
+    )
+
+
+def test_a_workspace_save_still_targets_the_workspace_row_without_a_personal_row():
+    workspace_row = _model_row(
+        user_id=None, scope="workspace", provider="openai", model="gpt-4o-mini"
+    )
+    session = FakeSession(
+        scalars_sequence=[[workspace_row], [workspace_row], []], scalar_rows=[None, None]
+    )
+    body = settings_service.save_settings(
+        session,
+        member("admin"),
+        {"provider": "anthropic", "model": "claude-sonnet-4"},
+        settings=_settings_namespace(),
+        environ=ENV,
+    )
+    assert workspace_row.model == "claude-sonnet-4"
+    assert body["model"] == "claude-sonnet-4"
 
 
 def decode(session):

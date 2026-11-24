@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 import pytest
 from sqlalchemy import select, text, update
 
-from mytutoros.platform.agent import keyvault
+from mytutoros.platform.agent import keyvault, settings_service
 from mytutoros.platform.agent.models import (
     AgentModelPrice,
     AgentModelSettings,
@@ -179,6 +179,106 @@ def test_settings_save_is_audited_without_the_key(pg_factory, tmp_path, monkeypa
         assert "provider" in audit.changed_fields
 
 
+def test_saving_the_pair_wins_over_a_personal_key_row(pg_factory, tmp_path, monkeypatch):
+    """The owner's reproduction: a key row first, then Save provider and model.
+
+    The save must land where the read path wins, so the next GET returns it and the form cannot
+    snap back.
+    """
+    import base64
+
+    monkeypatch.setenv("PLATFORM_AGENT_KEY_ENCRYPTION_KEY", base64.urlsafe_b64encode(KEK).decode())
+    # The SSRF guard has its own tests; here the question is which row the save writes.
+    monkeypatch.setattr(settings_service, "validate_base_url", lambda value: value)
+    client, _, headers = _seed(pg_factory, tmp_path)
+
+    saved = client.put(
+        "/api/v1/agent/settings/key",
+        json={
+            "scope": "user",
+            "provider": "openai",
+            "model": "gpt-4o-mini",
+            "api_key": SENTINEL,
+        },
+        headers=headers,
+    )
+    assert saved.status_code == 200, saved.text
+
+    changed = client.put(
+        "/api/v1/agent/settings",
+        json={
+            "provider": "anthropic",
+            "model": "claude-sonnet-4",
+            "base_url": "https://llm.example.com/v1",
+        },
+        headers=headers,
+    )
+    assert changed.status_code == 200, changed.text
+    body = changed.json()
+    assert (
+        body["provider"],
+        body["model"],
+        body["base_url"],
+        body["base_url_override"],
+    ) == (
+        "anthropic",
+        "claude-sonnet-4",
+        "https://llm.example.com/v1",
+        "https://llm.example.com/v1",
+    )
+
+    got = client.get("/api/v1/agent/settings", headers=headers).json()
+    assert (got["provider"], got["model"], got["base_url"]) == (
+        "anthropic",
+        "claude-sonnet-4",
+        "https://llm.example.com/v1",
+    )
+
+    with pg_factory() as session:
+        rows = session.scalars(select(AgentModelSettings)).all()
+        assert [row.scope for row in rows] == ["user"]
+        row = rows[0]
+        # The key was re-sealed for the new provider, so it must still open for this row.
+        assert (
+            keyvault.open_sealed(
+                KEK,
+                row.key_ciphertext,
+                aad=keyvault.generation(row.tenant_id, row.user_id, "anthropic"),
+            )
+            == SENTINEL
+        )
+
+
+def test_saving_the_pair_without_a_personal_row_writes_the_workspace(
+    pg_factory, tmp_path, monkeypatch
+):
+    monkeypatch.delenv("PLATFORM_LLM_BASE_URL", raising=False)
+    monkeypatch.setattr(settings_service, "validate_base_url", lambda value: value)
+    client, _, headers = _seed(pg_factory, tmp_path)
+
+    changed = client.put(
+        "/api/v1/agent/settings",
+        json={
+            "provider": "openai",
+            "model": "gpt-4o-mini",
+            "base_url": "https://llm.example.com/v1",
+        },
+        headers=headers,
+    )
+    assert changed.status_code == 200, changed.text
+
+    got = client.get("/api/v1/agent/settings", headers=headers).json()
+    assert (got["provider"], got["model"], got["base_url"]) == (
+        "openai",
+        "gpt-4o-mini",
+        "https://llm.example.com/v1",
+    )
+    with pg_factory() as session:
+        row = session.scalar(select(AgentModelSettings))
+        assert row.scope == "workspace" and row.user_id is None
+        assert row.base_url == "https://llm.example.com/v1"
+
+
 def test_global_limits_are_refused_on_the_tenant_route(pg_factory, tmp_path, monkeypatch):
     monkeypatch.delenv("PLATFORM_LLM_API_KEY", raising=False)
     client, _, headers = _seed(pg_factory, tmp_path)
@@ -247,7 +347,7 @@ def test_audit_rows_are_immutable_and_never_hold_key_material(pg_factory, tmp_pa
     )
     client.put(
         "/api/v1/agent/settings",
-        json={"provider": "openai", "model": "gpt-4o-mini"},
+        json={"provider": "openai", "model": "gpt-4.1"},
         headers=headers,
     )
 
