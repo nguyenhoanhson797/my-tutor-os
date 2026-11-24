@@ -29,6 +29,7 @@ from .conversations import HOME_KIND, LESSON_KIND, bind_lesson_thread, ensure_co
 from .memory_recorder import MemoryRecorder, store_remembered
 from .models import AgentTask
 from .policy import TOOL_TASK_TYPES, WRITE_TASK_TYPES, TaskInputs, validate_output
+from .tracing import build_tracer
 from .turn_credentials import resolve_turn
 
 logger = logging.getLogger(__name__)
@@ -731,19 +732,34 @@ class AgentTaskHandler(PhasedJobHandler):
                 )
             )
         else:
-            outcome = asyncio.run(
-                run_platform_agent(
-                    task,
-                    tools,
-                    budget,
-                    session_factory=self._agent_session,
-                    client=getattr(self.gateway, "tool_client", None),
-                    context=loaded.context,
-                    pulse=pulse,
-                    emit=emit,
-                    usage=usage,
+            # One trace per run: the caller owns the context so the generations opened inside
+            # ``run_platform_agent`` nest under it. ``build_tracer`` applies the tenant's opt-out
+            # and degrades to the no-op tracer when tracing is off, unconfigured or production
+            # without the explicit review switch.
+            with build_tracer(tenant_id=loaded.tenant_id).run(
+                run_id=str(loaded.task_id),
+                task_type=loaded.task_type,
+                tenant_id=loaded.tenant_id,
+                user_id=loaded.user_id,
+                session_id=loaded.inputs.get("conversation_id"),
+                tags=[f"task:{loaded.task_type}"],
+                metadata={"course_id": str(loaded.inputs.get("course_id") or "") or None},
+                input=loaded.prompt,
+            ) as traced:
+                outcome = asyncio.run(
+                    run_platform_agent(
+                        task,
+                        tools,
+                        budget,
+                        session_factory=self._agent_session,
+                        client=getattr(self.gateway, "tool_client", None),
+                        context=loaded.context,
+                        pulse=pulse,
+                        emit=emit,
+                        usage=usage,
+                        tracer_run=traced,
+                    )
                 )
-            )
         if outcome.status != "ok":
             code = outcome.code or "provider_unavailable"
             payload = {"code": code}

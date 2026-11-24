@@ -29,6 +29,7 @@ from mytutoros.runtime.stream_bus import StreamBus
 
 from . import modes
 from .policy import LEARNER_TASK_TYPES, WRITE_TASK_TYPES
+from .tracing.openai import traced_chat_client
 from .turn_credentials import ResolvedTurn, resolve_turn
 
 # Task types and their tool allowlists. Names follow the spec (design spec line 101
@@ -385,6 +386,7 @@ class _PlatformHost:
         emit: Any = None,
         pulse: Any = None,
         run_mode: dict[str, str] | None = None,
+        run: Any = None,
     ) -> None:
         self._task_type = task_type
         self._actor = actor
@@ -398,6 +400,8 @@ class _PlatformHost:
         #: ``{"current": mode}`` for the run. A mode switch rewrites it in place; the host reads it
         #: on every dispatch, so the gate follows the switch without rebuilding the host.
         self._run_mode = run_mode or {"current": modes.mode_for_task_type(task_type)}
+        #: The traced run, when one is open. ``None`` keeps every span a no-op.
+        self._run = run
         self.final_text: str | None = None
 
     def _event(self, event_type: str, payload: dict[str, Any]) -> None:
@@ -445,6 +449,20 @@ class _PlatformHost:
         return DispatchOutcome(sources=[], tool_messages=messages)
 
     async def _run_one(self, call: dict[str, Any]) -> str:
+        """One tool call, as one ``tool`` observation when a run is being traced.
+
+        The span is opened around the whole dispatch, so a refusal, a bad argument and a failing
+        tool all appear in the trace with the text the model actually received.
+        """
+        if self._run is None:
+            return await self._execute_one(call)
+        name = str(call.get("name") or "")
+        with self._run.span(kind="tool_call", name=name) as span:
+            content = await self._execute_one(call)
+            span.update(output=content, metadata={"refused": content == _REFUSAL})
+            return content
+
+    async def _execute_one(self, call: dict[str, Any]) -> str:
         name = call.get("name", "")
         tool = self._registry.get(name)
         if tool is None or not authorize_tool_call(
@@ -636,6 +654,7 @@ async def run_platform_agent(
     pulse: Any = None,
     emit: Any = None,
     usage: UsageTracker | None = None,
+    tracer_run: Any = None,
 ) -> AgentOutcome:
     """Run one tool-enabled task.
 
@@ -695,6 +714,10 @@ async def run_platform_agent(
         # Missing/invalid LLM configuration, a failed client build, or any other construction
         # failure is a provider problem, not a task crash.
         return AgentOutcome(status="error", code="provider_unavailable")
+
+    # One generation per model call, under the same run the tool spans go to. With no traced run
+    # (tests, tracing off) the client comes back untouched and nothing is recorded.
+    traced_client = traced_chat_client(client, tracer_run, model)
 
     run_mode = {"current": modes.mode_for_task_type(task_type)}
     base_prompt = _SYSTEM_PROMPTS.get(task_type, _SYSTEM_PROMPT)
@@ -792,6 +815,7 @@ async def run_platform_agent(
         emit=emit,
         pulse=pulse,
         run_mode=run_mode,
+        run=tracer_run,
     )
 
     def error(code, events=None):
@@ -810,7 +834,7 @@ async def run_platform_agent(
             run_agentic_loop(
                 initial_messages=initial_messages,
                 protocol=_PROTOCOL,
-                client=client,
+                client=traced_client,
                 model=model,
                 completion_kwargs=completion_kwargs,
                 binding=binding,
