@@ -6,7 +6,9 @@ Nine cases cover the two surfaces the launch exposes first - home chat and lesso
 scoring is deterministic, so a number means the same thing on two machines.
 
 Nothing here needs a provider key, a database or a network to run. A live run is recorded once and
-replayed, which is why the suite is usable in CI, on a laptop and at a launch review.
+replayed, which is why the suite is usable in CI, on a laptop and at a launch review. The report
+that places these evals in the whole agent, including what is verified and what is not, is
+[`REPORT.md`](REPORT.md) (section 7).
 
 ## Where things live
 

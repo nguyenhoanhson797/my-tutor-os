@@ -8,6 +8,8 @@ The exam covers the **platform agent** in `monolith/application/mytutoros/platfo
 the loop behind `/api/v1/agent/tasks`, not the in-app assistant engine in `mytutoros/agents/`.
 
 - [`EVALS.md`](EVALS.md) - the case format, the scores, the replay file and the Langfuse mirror.
+- [`REPORT.md`](REPORT.md) - the full course report: architecture, loop, modes, every tool, safety,
+  evals and the honest gaps. It links back here for the per-topic code map and the commands.
 
 ## The sessions, and where each one lives
 
