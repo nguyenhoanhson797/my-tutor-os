@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 import pytest
 from sqlalchemy import select, text, update
 
-from mytutoros.platform.agent import keyvault, settings_service
+from mytutoros.platform.agent import keyvault, settings_service, turn_credentials
 from mytutoros.platform.agent.models import (
     AgentModelPrice,
     AgentModelSettings,
@@ -21,6 +21,7 @@ from mytutoros.platform.agent.models import (
 )
 from mytutoros.platform.app import create_app
 from mytutoros.platform.config import PlatformSettings
+from mytutoros.platform.context import ActorContext
 from mytutoros.platform.identity.models import User
 
 PASSWORD = "Strong-password-482!"
@@ -277,6 +278,102 @@ def test_saving_the_pair_without_a_personal_row_writes_the_workspace(
         row = session.scalar(select(AgentModelSettings))
         assert row.scope == "workspace" and row.user_id is None
         assert row.base_url == "https://llm.example.com/v1"
+
+
+def test_the_saved_pair_is_what_a_turn_uses_with_a_personal_row(pg_factory, tmp_path, monkeypatch):
+    """Acceptance: save, then the turn resolves exactly the saved provider/model/endpoint."""
+    import base64
+
+    monkeypatch.setenv("PLATFORM_AGENT_KEY_ENCRYPTION_KEY", base64.urlsafe_b64encode(KEK).decode())
+    monkeypatch.setattr(settings_service, "validate_base_url", lambda value: value)
+    # The save-time guard is tested on its own; the turn path only needs the stored value here.
+    monkeypatch.setattr(turn_credentials, "require_safe_endpoint", lambda url: url)
+    client, _, headers = _seed(pg_factory, tmp_path)
+
+    assert (
+        client.put(
+            "/api/v1/agent/settings/key",
+            json={
+                "scope": "user",
+                "provider": "openai",
+                "model": "gpt-4o-mini",
+                "api_key": SENTINEL,
+            },
+            headers=headers,
+        ).status_code
+        == 200
+    )
+    saved = client.put(
+        "/api/v1/agent/settings",
+        json={
+            "provider": "anthropic",
+            "model": "claude-sonnet-4",
+            "base_url": "https://llm.example.com/v1",
+        },
+        headers=headers,
+    )
+    assert saved.status_code == 200, saved.text
+
+    with pg_factory() as session:
+        row = session.scalar(select(AgentModelSettings).where(AgentModelSettings.scope == "user"))
+        actor = ActorContext(row.user_id, row.tenant_id, uuid4())
+        turn = turn_credentials.resolve_turn(session, actor)
+        assert (turn.provider, turn.model, turn.base_url, turn.api_key) == (
+            "anthropic",
+            "claude-sonnet-4",
+            "https://llm.example.com/v1",
+            SENTINEL,
+        )
+
+
+def test_the_saved_pair_is_what_a_turn_uses_without_a_personal_row(
+    pg_factory, tmp_path, monkeypatch
+):
+    import base64
+
+    monkeypatch.setenv("PLATFORM_AGENT_KEY_ENCRYPTION_KEY", base64.urlsafe_b64encode(KEK).decode())
+    monkeypatch.setattr(settings_service, "validate_base_url", lambda value: value)
+    monkeypatch.setattr(turn_credentials, "require_safe_endpoint", lambda url: url)
+    client, email, headers = _seed(pg_factory, tmp_path)
+
+    # No personal row: the workspace key answers, and the pair must land on the workspace row.
+    assert (
+        client.put(
+            "/api/v1/agent/settings/key",
+            json={
+                "scope": "workspace",
+                "provider": "openai",
+                "model": "gpt-4o-mini",
+                "api_key": SENTINEL,
+            },
+            headers=headers,
+        ).status_code
+        == 200
+    )
+    saved = client.put(
+        "/api/v1/agent/settings",
+        json={
+            "provider": "anthropic",
+            "model": "claude-sonnet-4",
+            "base_url": "https://llm.example.com/v1",
+        },
+        headers=headers,
+    )
+    assert saved.status_code == 200, saved.text
+
+    with pg_factory() as session:
+        row = session.scalar(
+            select(AgentModelSettings).where(AgentModelSettings.scope == "workspace")
+        )
+        user = session.scalar(select(User).where(User.email == email))
+        actor = ActorContext(user.id, row.tenant_id, uuid4())
+        turn = turn_credentials.resolve_turn(session, actor)
+        assert (turn.provider, turn.model, turn.base_url, turn.api_key) == (
+            "anthropic",
+            "claude-sonnet-4",
+            "https://llm.example.com/v1",
+            SENTINEL,
+        )
 
 
 def test_global_limits_are_refused_on_the_tenant_route(pg_factory, tmp_path, monkeypatch):
