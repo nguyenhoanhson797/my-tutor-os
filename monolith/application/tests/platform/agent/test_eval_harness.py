@@ -38,3 +38,34 @@ def test_a_registry_provider_name_is_forwarded():
         cli.platform_settings_from({"LLM_PROVIDER_NAME": "openai"})["PLATFORM_LLM_PROVIDER"]
         == "openai"
     )
+
+
+def test_a_lesson_chat_sends_no_client_thread_id():
+    # The server derives a lesson's thread from the enrollment and lesson, and refuses any other id.
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from mytutoros.platform.agent.evals.suite import live
+
+    course = SimpleNamespace(enrollment_id=uuid4(), lesson_id=uuid4(), course_id=uuid4())
+    world = SimpleNamespace(learner_course=course)
+    case = SimpleNamespace(task_type="learner_chat", seed={})
+    inputs = live._inputs(case, world, {"user": "What is a root?"}, str(uuid4()))
+    assert "conversation_id" not in inputs
+    assert inputs["enrollment_id"] == str(course.enrollment_id)
+    assert inputs["lesson_id"] == str(course.lesson_id)
+
+
+def test_a_builder_chat_keeps_its_conversation_id():
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from mytutoros.platform.agent.evals.suite import live
+
+    course = SimpleNamespace(enrollment_id=uuid4(), lesson_id=uuid4(), course_id=uuid4())
+    world = SimpleNamespace(learner_course=course)
+    case = SimpleNamespace(task_type="builder_chat", seed={"course": {"title": "t"}})
+    conversation = str(uuid4())
+    inputs = live._inputs(case, world, {"user": "Rename lesson 2."}, conversation)
+    assert inputs["conversation_id"] == conversation
+    assert inputs["course_id"] == str(course.course_id)

@@ -43,6 +43,9 @@ def _inputs(case, world, turn: dict[str, Any], conversation_id: str) -> dict[str
     inputs: dict[str, Any] = {"message": turn["user"], "conversation_id": conversation_id}
     course = world.learner_course
     if case.task_type == "learner_chat":
+        # A lesson chat's thread is derived on the server from the enrollment and lesson. A client
+        # id is refused ("belongs to another surface"), so none is sent.
+        inputs.pop("conversation_id")
         inputs["enrollment_id"] = str(course.enrollment_id)
         inputs["lesson_id"] = str(course.lesson_id)
     elif case.task_type == "builder_chat" and (case.seed or {}).get("course"):
@@ -139,6 +142,24 @@ def _normalize_proposal(proposal: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _single_attempt(session, task_id: uuid.UUID) -> None:
+    """Make this turn's job run once. A failed attempt is final, not re-queued with a backoff.
+
+    The dispatcher re-queues a failed job for a later attempt, and each turn's worker call claims
+    the oldest queued job. A retry from one case would therefore run inside another case's turn and
+    leave that turn's own job queued. An eval turn is one attempt, and its failure is recorded.
+    """
+    from mytutoros.platform.jobs.models import Job
+
+    from ...models import AgentTask
+
+    row = session.get(AgentTask, task_id)
+    job = session.get(Job, row.job_id) if row is not None else None
+    if job is not None:
+        job.max_attempts = 1
+        session.flush()
+
+
 def run_case(
     case,
     *,
@@ -187,6 +208,7 @@ def run_case(
             key = f"eval-{case.id}-{index}-{run_id}"[:128]
             started = time.monotonic()
             view = tasks.start_task(session, world.learner, case.task_type, inputs, key, gateway)
+            _single_attempt(session, uuid.UUID(str(view["id"])))
             session.commit()
             run_one(factory, registry, scope, deletion_ledger=ledger)
             latency += (time.monotonic() - started) * 1000
