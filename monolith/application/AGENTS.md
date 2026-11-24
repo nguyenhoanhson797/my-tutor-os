@@ -176,5 +176,6 @@ with `python -m pip check`, `mytutoros module list`, and the setup readiness che
 
 ## Local product
 - To run the local product use `pwsh monolith/runtime/mtos.ps1 start` (`status` / `stop`).
+- After pulling backend changes, run `pwsh monolith/runtime/mtos.ps1 restart`: it reloads only the API and worker on the checked-out code. `start` leaves running processes alone, so it would keep serving the old code.
 - Do not start the API, worker or web by hand: the worker needs the agent gateway and the web needs `--webpack`.
 - Never print values from `platform.env`.

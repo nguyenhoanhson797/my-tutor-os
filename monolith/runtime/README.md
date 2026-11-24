@@ -8,11 +8,18 @@ After the one-time setup below, start, inspect and stop the whole local product 
 
 ```powershell
 pwsh monolith/runtime/mtos.ps1 start    # add -NoBrowser to skip opening the browser
+pwsh monolith/runtime/mtos.ps1 restart  # reload only the API and worker on current code
 pwsh monolith/runtime/mtos.ps1 status   # read-only: checks ports and platform.env variable names
 pwsh monolith/runtime/mtos.ps1 stop
 ```
 
-`start` is idempotent: anything already listening or running is left alone. It first checks that `platform.env` exists and holds `PLATFORM_AGENT_ENABLED` and `PLATFORM_AGENT_KEY_ENCRYPTION_KEY` (it stops with the missing names if not, and notes any missing `LANGFUSE_ENABLED`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST`). Then:
+`start` is idempotent: anything already listening or running is left alone. That is
+also why it cannot pick up new backend code while the API or worker is up — after a
+pull that changes backend files, run `restart`. It stops those two processes, starts
+them again on the checked-out code and waits until `/api/v1/agent/status` answers;
+Docker, Postgres, Redis, Mailpit and the web dev server keep running. If the API or
+worker is older than the newest commit, `start` prints a warning with the command to
+use. It first checks that `platform.env` exists and holds `PLATFORM_AGENT_ENABLED` and `PLATFORM_AGENT_KEY_ENCRYPTION_KEY` (it stops with the missing names if not, and notes any missing `LANGFUSE_ENABLED`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST`). Then:
 
 1. Docker: starts Docker Desktop if the engine is down and waits for it.
 2. `postgres`, `redis`, `mailpit` via Compose, waiting until healthy.
