@@ -161,6 +161,7 @@ def test_an_unknown_task_type_is_refused_by_the_runner():
     assert outcome.status == "error" and outcome.code == "validation_error"
 
 
+@pytest.mark.requires_package("deepagents")
 @pytest.mark.parametrize("task_type", sorted(PLATFORM_TOOL_ALLOWLIST))
 def test_every_task_type_runs_and_answers(task_type):
     client = ScriptedClient([reply("An answer.")])
@@ -175,6 +176,7 @@ def test_every_task_type_runs_and_answers(task_type):
         assert authorize_tool_call(task_type, internal, modes.mode_for_task_type(task_type))
 
 
+@pytest.mark.requires_package("deepagents")
 def test_mode_switch_is_validated_by_the_shared_switch_and_changes_what_the_model_sees():
     tools = all_tools()
     client = ScriptedClient(
@@ -205,6 +207,7 @@ def test_mode_switch_is_validated_by_the_shared_switch_and_changes_what_the_mode
     assert "teach mode" in after["messages"][0]["content"]
 
 
+@pytest.mark.requires_package("deepagents")
 def test_a_refused_mode_switch_leaves_the_mode_alone():
     # Build mode needs a course (or a creator); this actor is neither.
     client = ScriptedClient(
@@ -217,6 +220,7 @@ def test_a_refused_mode_switch_leaves_the_mode_alone():
     assert "chat mode" in client.requests[1]["messages"][0]["content"]
 
 
+@pytest.mark.requires_package("deepagents")
 def test_skill_read_returns_a_card_through_the_host():
     client = ScriptedClient(
         [
@@ -233,6 +237,7 @@ def test_skill_read_returns_a_card_through_the_host():
 # -- the run ------------------------------------------------------------------------------
 
 
+@pytest.mark.requires_package("deepagents")
 def test_plans_reads_a_lesson_and_answers_with_timeline_events():
     tools = all_tools()
     lesson = tools[1]
@@ -266,6 +271,7 @@ def test_plans_reads_a_lesson_and_answers_with_timeline_events():
     assert outcome.usage["total_tokens"] > 0
 
 
+@pytest.mark.requires_package("deepagents")
 def test_a_tool_outside_the_task_allowlist_is_never_offered_or_run():
     tools = all_tools()
     propose = tools[4]
@@ -284,6 +290,7 @@ def test_a_tool_outside_the_task_allowlist_is_never_offered_or_run():
     assert {"lesson_read", "outline_read", "memory_remember"} <= offered
 
 
+@pytest.mark.requires_package("deepagents")
 def test_the_model_cannot_override_the_actor_or_course():
     tools = all_tools()
     lesson = tools[1]
@@ -308,6 +315,7 @@ def test_the_model_cannot_override_the_actor_or_course():
     assert call["lesson_id"] == "abc"
 
 
+@pytest.mark.requires_package("deepagents")
 def test_the_tool_call_budget_stops_the_run():
     tools = all_tools()
     lesson = tools[1]
@@ -319,6 +327,7 @@ def test_the_tool_call_budget_stops_the_run():
     assert len(lesson.calls) == 2
 
 
+@pytest.mark.requires_package("deepagents")
 def test_the_token_budget_stops_the_run():
     tools = all_tools()
     script = [reply(calls=[tool_call("lesson_read", {"lesson_id": str(n)})]) for n in range(10)]
@@ -331,6 +340,7 @@ def test_the_token_budget_stops_the_run():
 # -- what is switched off -----------------------------------------------------------------
 
 
+@pytest.mark.requires_package("deepagents")
 def test_filesystem_and_shell_tools_are_absent_from_every_agent():
     tools = all_tools()
     client = ScriptedClient(
@@ -364,6 +374,7 @@ def test_filesystem_and_shell_tools_are_absent_from_every_agent():
     assert "- general-purpose:" not in text
 
 
+@pytest.mark.requires_package("deepagents")
 def test_a_subagent_has_only_read_tools_and_spends_the_parents_budget():
     tools = all_tools()
     lesson = tools[1]
@@ -391,6 +402,7 @@ def test_a_subagent_has_only_read_tools_and_spends_the_parents_budget():
         assert forbidden not in critic
 
 
+@pytest.mark.requires_package("deepagents")
 def test_a_subagent_that_exhausts_the_shared_budget_stops_the_whole_run():
     tools = all_tools()
     client = ScriptedClient(
@@ -401,6 +413,7 @@ def test_a_subagent_that_exhausts_the_shared_budget_stops_the_whole_run():
     assert outcome.status == "error" and outcome.code == "budget_exhausted"
 
 
+@pytest.mark.requires_package("deepagents")
 def test_subagent_specs_are_scoped_and_exclude_writes_memory_and_mode_switch():
     tools = [*all_tools(), RecordingTool("mode.switch", "mode")]
     names = ToolNames(tool.name for tool in tools)
@@ -427,6 +440,7 @@ def test_subagent_specs_are_scoped_and_exclude_writes_memory_and_mode_switch():
     }
 
 
+@pytest.mark.requires_package("deepagents")
 def test_the_runs_resolved_limits_set_the_output_cap_and_the_context_size():
     limits = run_limits.defaults_for("home_chat")
     client = ScriptedClient([reply("ok")])

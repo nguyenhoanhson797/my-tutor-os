@@ -81,6 +81,7 @@ def test_uses_langgraph_only_for_the_configured_read_only_surface(monkeypatch):
     assert uses_langgraph("home_chat", gateway) is False
 
 
+@pytest.mark.requires_package("langgraph")
 def test_graph_calls_an_allowed_tool_then_returns_the_final_text():
     answers = [
         json.dumps(
@@ -118,6 +119,7 @@ def test_graph_calls_an_allowed_tool_then_returns_the_final_text():
     assert [event_type for event_type, _ in events] == ["tool_call", "tool_result"]
 
 
+@pytest.mark.requires_package("langgraph")
 def test_graph_stops_at_the_tool_call_budget():
     calls = 0
 
@@ -147,6 +149,7 @@ def test_graph_stops_at_the_tool_call_budget():
     assert outcome.code == "budget_exhausted"
 
 
+@pytest.mark.requires_package("langgraph")
 def test_graph_refuses_repeated_invalid_json():
     async def completion(prompt, system):
         return "not json"
