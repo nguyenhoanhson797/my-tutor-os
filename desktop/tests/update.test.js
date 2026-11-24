@@ -1,76 +1,58 @@
+const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const test = require("node:test");
 
-const { checkForUpdate, compareVersions, parseVersion } = require("../src/update");
+const update = require("../src/update");
 
-function response(body, status = 200) {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    json: async () => body,
-  };
-}
-
-test("versions compare numerically, not as strings", () => {
-  assert.equal(compareVersions("0.10.0", "0.9.9"), 1);
-  assert.equal(compareVersions("1.2.3", "1.2.3"), 0);
-  assert.equal(compareVersions("v1.2.3", "1.2.4"), -1);
-  assert.equal(parseVersion("nope"), null);
+test("version comparison follows semantic order for the three numbers", () => {
+  assert.equal(update.compareVersions("0.0.2", "0.0.1"), 1);
+  assert.equal(update.compareVersions("0.0.1", "0.0.2"), -1);
+  assert.equal(update.compareVersions("v1.0.0", "0.9.9"), 1);
+  assert.equal(update.compareVersions("0.0.1", "0.0.1"), 0);
+  assert.equal(update.compareVersions("not-a-version", "0.0.1"), 0);
 });
 
-test("no URL means no network call and no update", async () => {
-  let called = false;
-  const result = await checkForUpdate({
-    currentVersion: "0.1.0",
-    url: "",
-    fetchImpl: async () => {
-      called = true;
-      return response({});
-    },
-  });
-  assert.deepEqual(result, { configured: false, available: false });
-  assert.equal(called, false);
+test("the default feed is the public releases location and needs no token", () => {
+  const feed = update.resolveFeedUrl({});
+  assert.equal(feed, "https://github.com/nguyenhoanhson797/my-tutor-os-releases/releases/latest/download/");
+  assert.ok(!feed.includes("@"), "no credentials are embedded");
 });
 
-test("a newer manifest reports an update", async () => {
-  const result = await checkForUpdate({
-    currentVersion: "0.1.0",
-    url: "https://updates.example.test/latest.json",
-    fetchImpl: async () => response({ version: "0.2.0", url: "https://example.test/app", notes: "Faster starts." }),
-  });
-  assert.equal(result.configured, true);
-  assert.equal(result.available, true);
-  assert.equal(result.latest, "0.2.0");
-  assert.equal(result.notes, "Faster starts.");
+test("the feed precedence is environment, then settings, then the build default", () => {
+  assert.equal(
+    update.resolveFeedUrl({ envValue: "http://127.0.0.1:47090", settingsValue: "https://example.test/feed" }),
+    "http://127.0.0.1:47090/",
+  );
+  assert.equal(update.resolveFeedUrl({ settingsValue: "https://example.test/feed" }), "https://example.test/feed/");
+  assert.equal(
+    update.resolveFeedUrl({ config: { feedUrl: "https://example.test/build/" } }),
+    "https://example.test/build/",
+  );
 });
 
-test("the same or older version reports no update", async () => {
-  const result = await checkForUpdate({
-    currentVersion: "0.2.0",
-    url: "https://updates.example.test/latest.json",
-    fetchImpl: async () => response({ version: "0.2.0" }),
-  });
-  assert.equal(result.available, false);
+test("a feed URL with credentials is refused, so no token can be stored in settings or the app", () => {
+  assert.throws(() => update.normalizeFeedUrl("https://user:token@example.test/releases/"), /must not contain credentials/);
+  assert.throws(() => update.normalizeFeedUrl("https://ghp_token@example.test/releases/"), /must not contain credentials/);
 });
 
-test("a broken answer is reported, never treated as an update", async () => {
-  const result = await checkForUpdate({
-    currentVersion: "0.1.0",
-    url: "https://updates.example.test/latest.json",
-    fetchImpl: async () => response({ version: "not-a-version" }),
-  });
-  assert.equal(result.available, false);
-  assert.match(result.error, /did not name a version/);
+test("the feed must be https, or http on loopback for tests only", () => {
+  assert.throws(() => update.normalizeFeedUrl("http://example.test/releases/"), /must use https/);
+  assert.equal(update.normalizeFeedUrl("http://127.0.0.1:47090"), "http://127.0.0.1:47090/");
+  assert.throws(() => update.normalizeFeedUrl("ftp://127.0.0.1/feed"), /must use https/);
 });
 
-test("an unreachable service is reported", async () => {
-  const result = await checkForUpdate({
-    currentVersion: "0.1.0",
-    url: "https://updates.example.test/latest.json",
-    fetchImpl: async () => {
-      throw new Error("offline");
-    },
-  });
-  assert.equal(result.available, false);
-  assert.match(result.error, /unreachable/);
+test("a feed URL with a query or fragment is refused", () => {
+  assert.throws(() => update.normalizeFeedUrl("https://example.test/feed?token=1"), /query or fragment/);
+  assert.throws(() => update.normalizeFeedUrl("https://example.test/feed#x"), /query or fragment/);
+  assert.throws(() => update.normalizeFeedUrl("not a url"), /not a valid URL/);
+});
+
+test("configuring the updater points it at a generic feed and disables automatic install", () => {
+  const calls = [];
+  const fake = { setFeedURL: options => calls.push(options) };
+  update.configureUpdater(fake, "http://127.0.0.1:47090/", null);
+  assert.deepEqual(calls, [{ provider: "generic", url: "http://127.0.0.1:47090/" }]);
+  assert.equal(fake.autoDownload, false);
+  assert.equal(fake.autoInstallOnAppQuit, false);
+  assert.equal(fake.allowDowngrade, false);
+  assert.throws(() => update.configureUpdater({ setFeedURL() {} }, "", null), /No update feed/);
 });

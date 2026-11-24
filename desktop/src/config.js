@@ -1,0 +1,121 @@
+/**
+ * Fixed local addresses and the environment the monolith services receive.
+ *
+ * The desktop app runs its own copy of the stack on ports that the monolith's developer stack
+ * (Compose PostgreSQL 55432, Redis 56379, API 58000, web 53000, Mailpit 58025 and 51025) never
+ * uses, and against its own database, `mytutoros_desktop`. The product database `my_tutor_os` and
+ * the platform.env file of the repository are never read. Every child process receives an
+ * explicit environment built here, so a PLATFORM_* value exported in the user's shell cannot leak
+ * into the desktop stack.
+ */
+
+const path = require("node:path");
+
+const PORTS = Object.freeze({
+  web: 47010,
+  api: 47011,
+  postgres: 47432,
+  mailSmtp: 47025,
+  mailHttp: 47026,
+});
+
+/** Ports the developer stack and the legacy desktop use. The desktop must never bind them. */
+const RESERVED_PORTS = Object.freeze([53000, 58000, 55432, 56379, 58025, 51025, 59000, 59001, 53310, 3010, 8011, 8002]);
+
+const DATABASE = Object.freeze({ name: "mytutoros_desktop", user: "mtos", forbidden: "my_tutor_os" });
+
+const WEB_URL = `http://127.0.0.1:${PORTS.web}`;
+const API_URL = `http://127.0.0.1:${PORTS.api}`;
+const MAIL_URL = `http://127.0.0.1:${PORTS.mailHttp}`;
+
+const READY = Object.freeze({
+  // The API answers 401 when nobody is signed in: that is a live service.
+  api: `${API_URL}/api/v1/agent/status`,
+  web: `${WEB_URL}/signin`,
+});
+
+/** The variables a child process inherits from Windows. Nothing else from the parent is passed on. */
+const INHERITED = Object.freeze([
+  "SYSTEMROOT",
+  "WINDIR",
+  "PATH",
+  "PATHEXT",
+  "COMSPEC",
+  "TEMP",
+  "TMP",
+  "USERPROFILE",
+  "APPDATA",
+  "LOCALAPPDATA",
+  "HOMEDRIVE",
+  "HOMEPATH",
+  "USERNAME",
+  "COMPUTERNAME",
+  "PROGRAMDATA",
+  "PROCESSOR_ARCHITECTURE",
+]);
+
+function cleanBaseEnv(source = process.env) {
+  const env = {};
+  for (const name of INHERITED) {
+    if (source[name] !== undefined) env[name] = source[name];
+  }
+  return env;
+}
+
+function databaseUrl(password) {
+  return `postgresql+psycopg://${DATABASE.user}:${password}@127.0.0.1:${PORTS.postgres}/${DATABASE.name}`;
+}
+
+/**
+ * The PLATFORM_* values the API and the worker read. Paths point into the desktop home; the
+ * secrets come from the home's encrypted secret store, never from the repository.
+ */
+function platformEnv(home, secrets) {
+  const state = path.join(home, "state");
+  return {
+    PLATFORM_PROFILE: "local",
+    PLATFORM_ENVIRONMENT: "local",
+    PLATFORM_DATABASE_URL: databaseUrl(secrets.postgresPassword),
+    PLATFORM_FRONTEND_ORIGINS: `${WEB_URL},http://localhost:${PORTS.web}`,
+    PLATFORM_INSECURE_LOOPBACK_COOKIES: "true",
+    PLATFORM_PUBLIC_BASE_URL: WEB_URL,
+    PLATFORM_SIGNUP_CHALLENGE: "off",
+    PLATFORM_SMTP_HOST: "127.0.0.1",
+    PLATFORM_SMTP_PORT: String(PORTS.mailSmtp),
+    PLATFORM_SMTP_FROM: "no-reply@localhost",
+    PLATFORM_DELETION_LEDGER_PATH: path.join(state, "deletion-ledger.jsonl"),
+    PLATFORM_STAGED_OBJECTS_PATH: path.join(state, "staged-objects.jsonl"),
+    PLATFORM_AGENT_STATE_ROOT: path.join(state, "upstream"),
+    PLATFORM_BACKUP_ROOT: path.join(home, "backups"),
+    PLATFORM_MAINTENANCE: "false",
+    PLATFORM_AGENT_ENABLED: "true",
+    PLATFORM_AGENT_KEY_ENCRYPTION_KEY: secrets.agentKeyEncryptionKey,
+  };
+}
+
+/** Environment for a Python child (API, worker, migrations): no user site packages, UTF-8 output. */
+function pythonEnv(extra) {
+  return {
+    ...cleanBaseEnv(),
+    PYTHONNOUSERSITE: "1",
+    PYTHONDONTWRITEBYTECODE: "1",
+    PYTHONUTF8: "1",
+    PYTHONIOENCODING: "utf-8",
+    ...extra,
+  };
+}
+
+module.exports = {
+  API_URL,
+  DATABASE,
+  INHERITED,
+  MAIL_URL,
+  PORTS,
+  READY,
+  RESERVED_PORTS,
+  WEB_URL,
+  cleanBaseEnv,
+  databaseUrl,
+  platformEnv,
+  pythonEnv,
+};

@@ -1,92 +1,79 @@
+const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const test = require("node:test");
 
-const home = require("../src/home");
+const homeModule = require("../src/home");
+const secretsModule = require("../src/secrets");
 
-function tempHome() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), "mytutoros-home-test-"));
+function tempDir(prefix) {
+  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
 
-test("init creates the layout, the manifest and the secrets", () => {
-  const root = tempHome();
-  try {
-    const manifest = home.initHome(root);
-    assert.equal(manifest.schema, 1);
-    assert.equal(manifest.kind, "mytutoros-home");
-    assert.equal(manifest.profile, "local");
-    for (const relative of home.LAYOUT) {
-      assert.ok(fs.statSync(path.join(root, relative)).isDirectory(), relative);
-    }
-    const env = fs.readFileSync(path.join(root, "config", ".env"), "utf8");
-    for (const name of [
-      "POSTGRES_PASSWORD",
-      "MINIO_ROOT_PASSWORD",
-      "BYOK_ENCRYPTION_KEY",
-      "AGENT_JOB_SECRET_KEY",
-      "AGENT_PUBLIC_KEYS",
-      "BE_SERVICE_PUBLIC_KEYS",
-    ]) {
-      assert.match(env, new RegExp(`^${name}=.+$`, "m"));
-    }
-    assert.ok(fs.existsSync(path.join(root, "secrets", "api_jwt_private_key.pem")));
-    assert.ok(fs.existsSync(path.join(root, "secrets", "agent_jwt_private_key.pem")));
-    assert.deepEqual(home.problems(root), []);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
+function sealingBox() {
+  return {
+    available: async () => true,
+    encrypt: async value => Buffer.from(`sealed:${value}`).toString("base64"),
+    decrypt: async value => {
+      const text = Buffer.from(value, "base64").toString("utf8");
+      if (!text.startsWith("sealed:")) throw new Error("not sealed by this box");
+      return text.slice("sealed:".length);
+    },
+  };
+}
+
+test("a new home gets its layout, manifest and empty lifecycle authorities", () => {
+  const root = path.join(tempDir("mtos-home-"), "home");
+  const manifest = homeModule.initHome(root, { appVersion: "0.0.1" });
+  assert.equal(manifest.kind, homeModule.KIND);
+  assert.equal(manifest.created_with, "0.0.1");
+  assert.deepEqual(homeModule.problems(root), []);
+  for (const relative of homeModule.LIFECYCLE_FILES) {
+    assert.equal(fs.statSync(path.join(root, relative)).size, 0);
   }
 });
 
-test("init is idempotent and keeps existing secrets", () => {
-  const root = tempHome();
-  try {
-    home.initHome(root);
-    const envPath = path.join(root, "config", ".env");
-    const before = fs.readFileSync(envPath);
-    home.initHome(root);
-    assert.deepEqual(fs.readFileSync(envPath), before);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+test("initialising an existing home keeps its manifest and any ledger records", () => {
+  const root = path.join(tempDir("mtos-home-"), "home");
+  homeModule.initHome(root, { appVersion: "0.0.1" });
+  const ledger = path.join(root, "state", "deletion-ledger.jsonl");
+  fs.writeFileSync(ledger, '{"kept":true}\n');
+  const again = homeModule.initHome(root, { appVersion: "0.0.2" });
+  assert.equal(again.created_with, "0.0.1", "the original manifest is not rewritten");
+  assert.equal(fs.readFileSync(ledger, "utf8"), '{"kept":true}\n', "existing records survive");
 });
 
-test("problems names a missing env file and an unsupported schema", () => {
-  const root = tempHome();
-  try {
-    home.initHome(root);
-    fs.rmSync(path.join(root, "config", ".env"));
-    assert.ok(home.problems(root).some(problem => problem.includes(".env")));
-
-    const manifest = home.readManifest(root);
-    home.writeManifest(root, { ...manifest, schema: 99 });
-    assert.throws(() => home.readManifest(root), /schema 99/);
-    assert.ok(home.problems(root).some(problem => problem.includes("schema 99")));
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+test("a folder that is not a desktop home is reported, not adopted", () => {
+  const root = tempDir("mtos-home-");
+  fs.writeFileSync(path.join(root, "home.json"), JSON.stringify({ schema: 1, kind: "mytutoros-device-home" }));
+  assert.throws(() => homeModule.readManifest(root), /not a MyTutorOS desktop home/);
+  assert.ok(homeModule.problems(root).length > 0);
 });
 
-test("compose paths stay inside the home and carry no secret", () => {
-  const root = tempHome();
-  try {
-    home.initHome(root);
-    const composeFile = path.join(root, "deploy", "selfhost", "compose.yaml");
-    const env = home.composeEnv(root, composeFile);
-    for (const name of [
-      "MYTUTOROS_ENV_FILE",
-      "MYTUTOROS_POSTGRES_DATA",
-      "MYTUTOROS_REDIS_DATA",
-      "MYTUTOROS_MINIO_DATA",
-      "MYTUTOROS_API_KEY_FILE",
-      "MYTUTOROS_AGENT_KEY_FILE",
-    ]) {
-      assert.ok(env[name].startsWith(home.toPosix(root)), name);
-    }
-    assert.ok(env.MYTUTOROS_POSTGRES_INIT.endsWith("deploy/selfhost/postgres-init"));
-    assert.equal(env.POSTGRES_PASSWORD, undefined);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+test("secrets are created once and reused, and are never stored in clear when the box can encrypt", async () => {
+  const root = path.join(tempDir("mtos-secrets-"), "home");
+  homeModule.initHome(root);
+  const first = await secretsModule.ensureSecrets(root, sealingBox());
+  const second = await secretsModule.ensureSecrets(root, sealingBox());
+  assert.equal(first.encrypted, true);
+  assert.equal(first.secrets.postgresPassword, second.secrets.postgresPassword);
+  assert.equal(first.secrets.postgresPassword.length, 48);
+  const onDisk = fs.readFileSync(secretsModule.secretsFile(root), "utf8");
+  assert.ok(!onDisk.includes(first.secrets.postgresPassword), "the password is not stored in clear");
+});
+
+test("when Windows cannot encrypt, the secret store is marked plain rather than failing silently", async () => {
+  const root = path.join(tempDir("mtos-secrets-"), "home");
+  homeModule.initHome(root);
+  const result = await secretsModule.ensureSecrets(root, null);
+  assert.equal(result.encrypted, false);
+  assert.ok(result.secrets.agentKeyEncryptionKey.length >= 32);
+});
+
+test("an encrypted store cannot be opened without the same Windows user's key", async () => {
+  const root = path.join(tempDir("mtos-secrets-"), "home");
+  homeModule.initHome(root);
+  await secretsModule.ensureSecrets(root, sealingBox());
+  await assert.rejects(secretsModule.ensureSecrets(root, null), /cannot be opened now/);
 });

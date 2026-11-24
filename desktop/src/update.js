@@ -1,15 +1,22 @@
 /**
- * Update check for the desktop shell.
+ * Update feed for the desktop app.
  *
- * There is no silent auto-updater yet. The shell asks a configured JSON document
- * ({ "version": "0.2.0", "url": "https://...", "notes": "..." }) and tells the user when a
- * newer version exists. No URL means "not configured", never a network call.
+ * The app asks electron-updater, which reads `latest.yml` from a feed directory, compares the
+ * version, downloads the installer and checks its SHA-512 against the manifest before it installs.
+ * The feed is a plain URL: the default is the public releases repository, and a local directory
+ * server can be used for tests. A feed URL never carries credentials, so no token is ever stored in
+ * the app or in its settings.
  */
+
+const DEFAULT_FEED_CONFIG = require("../config/update.json");
+
+class UpdateError extends Error {}
+
+const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
 
 function parseVersion(value) {
   const match = /^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(String(value || "").trim());
-  if (!match) return null;
-  return match.slice(1, 4).map(Number);
+  return match ? match.slice(1, 4).map(Number) : null;
 }
 
 function compareVersions(left, right) {
@@ -22,38 +29,54 @@ function compareVersions(left, right) {
   return 0;
 }
 
-async function checkForUpdate({ currentVersion, url, fetchImpl = globalThis.fetch, timeoutMs = 10000 } = {}) {
-  if (!url) return { configured: false, available: false };
-  let response;
+/**
+ * Normalize a feed base URL: https, or http on loopback for tests. Credentials, query strings and
+ * fragments are refused. The result ends with a slash so the manifest name can be appended.
+ */
+function normalizeFeedUrl(value) {
+  const text = String(value || "").trim();
+  if (!text) return "";
+  let url;
   try {
-    response = await fetchImpl(url, {
-      signal: AbortSignal.timeout(timeoutMs),
-      headers: { Accept: "application/json" },
-    });
-  } catch (error) {
-    return { configured: true, available: false, error: `The update service is unreachable: ${error.message}` };
-  }
-  if (!response.ok) {
-    return { configured: true, available: false, error: `The update service answered ${response.status}.` };
-  }
-  let body;
-  try {
-    body = await response.json();
+    url = new URL(text);
   } catch {
-    return { configured: true, available: false, error: "The update service did not return JSON." };
+    throw new UpdateError("The update feed is not a valid URL.");
   }
-  const latest = body && typeof body.version === "string" ? body.version : "";
-  if (!parseVersion(latest)) {
-    return { configured: true, available: false, error: "The update service did not name a version." };
+  if (url.username || url.password) {
+    throw new UpdateError("The update feed URL must not contain credentials. Public releases need no token.");
   }
-  return {
-    configured: true,
-    available: compareVersions(latest, currentVersion) > 0,
-    current: currentVersion,
-    latest,
-    url: typeof body.url === "string" ? body.url : "",
-    notes: typeof body.notes === "string" ? body.notes : "",
-  };
+  if (url.search || url.hash) throw new UpdateError("The update feed URL must not have a query or fragment.");
+  const loopback = LOOPBACK.has(url.hostname);
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && loopback)) {
+    throw new UpdateError("The update feed must use https (http is allowed only on 127.0.0.1 for tests).");
+  }
+  url.pathname = url.pathname.endsWith("/") ? url.pathname : `${url.pathname}/`;
+  return url.href;
 }
 
-module.exports = { checkForUpdate, compareVersions, parseVersion };
+/** The effective feed: environment, then the user's settings, then the build's default. */
+function resolveFeedUrl({ envValue = "", settingsValue = "", config = DEFAULT_FEED_CONFIG } = {}) {
+  return normalizeFeedUrl(envValue || settingsValue || config.feedUrl || "");
+}
+
+/** Point an electron-updater instance at a generic feed and turn off its automatic behaviour. */
+function configureUpdater(updater, feedUrl, logger) {
+  updater.autoDownload = false;
+  updater.autoInstallOnAppQuit = false;
+  updater.allowPrerelease = false;
+  updater.allowDowngrade = false;
+  if (logger) updater.logger = logger;
+  if (!feedUrl) throw new UpdateError("No update feed is configured.");
+  updater.setFeedURL({ provider: "generic", url: feedUrl });
+  return updater;
+}
+
+module.exports = {
+  DEFAULT_FEED_CONFIG,
+  UpdateError,
+  compareVersions,
+  configureUpdater,
+  normalizeFeedUrl,
+  parseVersion,
+  resolveFeedUrl,
+};

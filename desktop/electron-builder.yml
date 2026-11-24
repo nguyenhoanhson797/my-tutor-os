@@ -1,57 +1,38 @@
-appId: os.mytutoros.desktop
+appId: os.mytutoros.monolith.desktop
 productName: MyTutorOS
 copyright: MyTutorOS
 directories:
   output: dist
+  buildResources: assets
 files:
   - src/**/*
+  - config/**/*
   - package.json
+  - "!**/*.map"
 extraResources:
-  - from: ../deploy/selfhost/compose.yaml
-    to: deploy/selfhost/compose.yaml
-  - from: ../deploy/selfhost/postgres-init
-    to: deploy/selfhost/postgres-init
-  # Staged by `npm run prepare-runtime`: a relocatable Python, the web standalone build
-  # and an optional Node. The directory always exists (with a .gitkeep) so a dev `pack`
-  # does not fail; `dist` prepares the real runtimes first.
+  # Staged by `npm run prepare-runtime`: Python with the locked dependencies, the monolith sources,
+  # PostgreSQL, mailpit and the production web build. The scratch cache is never shipped.
   - from: runtime
     to: runtime
     filter:
       - "**/*"
-  - from: ../mytutoros-api
-    to: mytutoros-api
-    filter:
-      - "**/*"
-      - "!**/.git/**"
-      - "!**/.venv/**"
+      - "!.cache/**"
       - "!**/__pycache__/**"
-      - "!**/.pytest_cache/**"
-      - "!**/.ruff_cache/**"
-      - "!**/.mypy_cache/**"
-      - "!**/.env"
-      - "!**/.env.*"
-      - "!**/*.pem"
-      - "!**/tests/**"
-  - from: ../mytutoros-agent
-    to: mytutoros-agent
-    filter:
-      - "**/*"
-      - "!**/.git/**"
-      - "!**/.venv/**"
-      - "!**/__pycache__/**"
-      - "!**/.pytest_cache/**"
-      - "!**/.ruff_cache/**"
-      - "!**/.mypy_cache/**"
-      - "!**/.env"
-      - "!**/.env.*"
-      - "!**/*.pem"
-      - "!**/tests/**"
-  # The web app ships only as the built runtime (runtime/web): the standalone server is
-  # what starts, and a second copy of the sources was 21 MB and 1,400 files in every
-  # install for a fallback the packaged app never resolves.
+      - "!**/*.pyc"
+      - "!**/*.map"
+publish:
+  # Where the installed app looks for updates. Public releases need no token, so none is stored.
+  # desktop/config/update.json holds the same default; the app's settings or
+  # MYTUTOROS_UPDATE_FEED_URL can point it elsewhere (for example a local test feed).
+  provider: generic
+  url: https://github.com/nguyenhoanhson797/my-tutor-os-releases/releases/latest/download/
+  channel: latest
 win:
   icon: assets/icon.ico
   executableName: MyTutorOS
+  # No code-signing certificate yet: the build is unsigned, so SmartScreen warns. Turn this off
+  # explicitly, because electron-builder would otherwise fetch the signing toolchain.
+  signAndEditExecutable: false
   target:
     - target: nsis
       arch:
@@ -67,5 +48,6 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: MyTutorOS
+  deleteAppDataOnUninstall: false
 npmRebuild: false
 asar: true

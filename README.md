@@ -19,7 +19,7 @@ my-tutor-os/
 │  ├─ runtime/           # local run tooling: mtos.ps1 and the Start-*.ps1 helpers
 │  └─ deploy/            # Compose stack, Caddy and deploy scripts
 ├─ docs/                 # blueprint, contracts, portfolio, operations, design
-├─ desktop/              # LEGACY desktop installer (tracked; see below)
+├─ desktop/              # Windows desktop app for the monolith (self-updating; see desktop/README.md)
 ├─ deploy/               # LEGACY: self-host and device-runtime files for the three child repos
 ├─ context-rail/         # ARCHIVED Context Rail store (see AGENTS.md); kept, not in use
 ├─ archive/              # history: old stores, handoffs and design records
@@ -60,8 +60,9 @@ the LangGraph and (opt-in) deepagents runners. The API and the worker are compos
   They are separate Git repositories that are **not tracked in this repo**: the hub
   git-ignores them, so a fresh clone does not contain them, and nothing in the product
   imports them. New work does not go there.
-- `desktop/` is the Electron installer for those legacy child repos. It **is** tracked here,
-  but it bundles the legacy children and does not include the monolith agent work.
+- `desktop/` is the Windows desktop app for the monolith (see [`desktop/README.md`](desktop/README.md)):
+  it runs the monolith on this machine with its own ports and database, and updates itself from
+  the public releases feed. The old Electron build that bundled the legacy child repos was replaced.
 - `context-rail/` and the `rail` workflow are archived; work is tracked in Orca items and
   GitHub PRs. See [`AGENTS.md`](AGENTS.md).
 - `archive/` holds historical stores, handoffs and retired design records. Read-only.
