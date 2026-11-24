@@ -1,7 +1,7 @@
 # Lesson player focus layout — report
 
 - **PR:** https://github.com/nguyenhoanhson797/my-tutor-os/pull/121 (base `nguyenhoanhson797/gar` at `e733bd5`, stacked on #117; merge #117 first)
-- **Code head:** `34cc836` on the rebased base; the evidence report is docs-only on top
+- **Code head:** `7570be9` on the rebased base; the evidence report is docs-only on top
 - **Branch:** `nguyenhoanhson797/lesson-focus`
 - **Screenshots:** [`README.md`](./README.md), 11 images in this folder
 - **Not merged.** Owner approves the screenshots before the CTO merges.
@@ -17,9 +17,9 @@
 | Focus | `SHORTCUTS.lessonFocus` (`Ctrl+.` / `⌘+.`) added to the shared registry; `LessonLayoutProvider` toggles focus, `Esc` closes a drawer and leaves focus, and a popup keeps the shortcut out. Focus hides both panels; the bar stays. |
 | Width / scroll | The frame is a flex row: fixed panels, one `min-w-0 flex-1 overflow-y-auto` lesson column. Prose blocks cap at `max-w-reading` (760px), media/code use `max-w-content-feature`; the sheet itself is `max-w-content-feature w-full`. Toggling a panel does not remount the column, so scroll position is kept. |
 | Accessibility | Drawer panels become `role="dialog" aria-modal="true"` and use `useDrawerFocus`: focus moves in, Tab cycles, closing restores the toggle that opened it. Columns stay out of the trap. |
-| Guided face | `TutorTranscript` gains a back-to-course link because the route no longer draws the global header. |
+| Guided face | `TutorTranscript` gains a back-to-course link because the route no longer draws the global header; it is named "Back to course overview" so the closing card keeps the single "Back to course" link. |
 | Shared UI | `LessonOutline` exported from `shared/ui/index.ts`, registered in `shared/ui/registry.ts`, shown in the design gallery. |
-| i18n | 7 keys in all 7 locales: `Lesson outline`, `Show lesson outline`, `Hide lesson outline`, `Show tutor`, `Hide tutor`, `Tutor panel`, `The course outline is unavailable.` |
+| i18n | 8 keys in all 7 locales: `Lesson outline`, `Show lesson outline`, `Hide lesson outline`, `Show tutor`, `Hide tutor`, `Tutor panel`, `The course outline is unavailable.`, `Back to course overview`. |
 
 No studio files, `PreviewTab`, builder data path, backend, `/settings/agent`, Docker or the owner's database were touched.
 
@@ -28,6 +28,7 @@ No studio files, `PreviewTab`, builder data path, backend, `/settings/agent`, Do
 | Check | Result |
 | --- | --- |
 | `npm run typecheck` | ✅ |
+| `npx vitest run tests/learner-player tests/tutor` | ✅ **107 passed** in 9 files, including `thread-view` (the duplicate "Back to course" link case) |
 | `npx vitest run` learner player + shell specs | ✅ **55 passed** in 5 files (`lesson-layout`, `player`, `tutor-dock`, platform `shell`, `studio-header`); the new layout spec has 8 tests |
 | `npx eslint` on every changed file | ✅ |
 | `npm run i18n:parity` | ✅ |
