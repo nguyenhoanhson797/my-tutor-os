@@ -8,6 +8,10 @@ authlib==1.9.1
 # LangGraph owns the optional agent loop behind PLATFORM_AGENT_ENGINE=langgraph.
 # The model call still goes through the platform provider adapter.
 langgraph==1.2.20
+# deepagents (LangChain's deep agent harness: planning todos + sub-agents) is the third, opt-in
+# engine behind PLATFORM_AGENT_ENGINE=deepagents (agent/deepagents_runner.py). 0.7.40 is the
+# newest release that resolves against the locked langgraph 1.2.20 and langchain-core 1.8.4.
+deepagents==0.7.40
 # AES-256-GCM for provider keys stored by the BYOK settings (agent/keyvault.py). Already present
 # in the image through PyJWT[crypto] in some profiles; pinned here so the agent never depends on
 # another profile pulling it.
