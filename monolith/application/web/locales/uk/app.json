@@ -7726,5 +7726,8 @@
   "The course is no longer available": "Курс більше недоступний",
   "You can no longer edit this course": "Ви більше не можете редагувати цей курс",
   "Course built": "Курс створено",
-  "Course build cancelled": "Створення курсу скасовано"
+  "Course build cancelled": "Створення курсу скасовано",
+  "Course build": "Побудова курсу",
+  "Hide details": "Приховати подробиці",
+  "Show details": "Показати подробиці"
 }

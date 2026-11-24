@@ -238,9 +238,7 @@ def test_validate_profile_raises_without_leaking_values():
 
 
 def test_free_profile_without_google_keys_is_ready_and_warns(agent_env):
-    report = evaluate_profile(
-        free_settings(google_client_id=None, google_client_secret=None)
-    )
+    report = evaluate_profile(free_settings(google_client_id=None, google_client_secret=None))
     assert report.ok, report.problems
     assert any("Google sign-in is recommended" in warning for warning in report.warnings)
 

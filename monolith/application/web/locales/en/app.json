@@ -7718,5 +7718,8 @@
   "The course is no longer available": "The course is no longer available",
   "You can no longer edit this course": "You can no longer edit this course",
   "Course built": "Course built",
-  "Course build cancelled": "Course build cancelled"
+  "Course build cancelled": "Course build cancelled",
+  "Course build": "Course build",
+  "Hide details": "Hide details",
+  "Show details": "Show details"
 }

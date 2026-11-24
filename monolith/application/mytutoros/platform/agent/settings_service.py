@@ -714,9 +714,7 @@ def _rails_for_save(user_row, workspace_row, target_row, environ):
             environ=environ,
         )
         byok = resolved.key_source in (model_settings.USER, model_settings.WORKSPACE)
-        return run_limits.model_rails(
-            resolved.provider, resolved.model, byok=byok, environ=environ
-        )
+        return run_limits.model_rails(resolved.provider, resolved.model, byok=byok, environ=environ)
 
     return {USER: rails_for(user_row, workspace_row), TENANT: rails_for(None, workspace_row)}
 

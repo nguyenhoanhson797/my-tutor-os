@@ -107,9 +107,7 @@ def _actor(*roles):
 
 
 def _tools(recorder, access):
-    tools = build_agent_tools(
-        "home_chat", context={}, path_recorder=recorder, path_access=access
-    )
+    tools = build_agent_tools("home_chat", context={}, path_recorder=recorder, path_access=access)
     return {tool.name: tool for tool in tools}
 
 
@@ -142,7 +140,9 @@ def test_create_a_path_with_courses_stages_a_pending_proposal():
     assert _run(tools["propose.create_path"], creator, title="Python", release_ids=[A]).success
     assert _run(tools["propose.path_add_course"], creator, release_id=B, note=" next ").success
     # A model-supplied path_id cannot redirect a path this turn is creating.
-    assert not _run(tools["propose.path_add_course"], creator, path_id=str(uuid4()), release_id=B).success
+    assert not _run(
+        tools["propose.path_add_course"], creator, path_id=str(uuid4()), release_id=B
+    ).success
     snapshot = recorder.snapshot(proposal_id=uuid4())
     assert snapshot["kind"] == "path" and snapshot["path_id"] is None
     assert [op["op"] for op in snapshot["ops"]] == ["create_path", "add_course", "add_course"]
@@ -170,12 +170,22 @@ def test_one_proposal_per_turn_across_course_edits_and_paths():
     slot = creation.ProposalSlot()
     access = FakeAccess({A})
     recorder = PathRecorder(access, slot=slot)
-    course = ProposalRecorder(course_id=str(uuid4()), base_revision=1, base_content={"title": "T", "modules": []}, slot=slot)
+    course = ProposalRecorder(
+        course_id=str(uuid4()),
+        base_revision=1,
+        base_content={"title": "T", "modules": []},
+        slot=slot,
+    )
     course.propose({"op": "update_course", "patch": {"title": "New"}})
     tools = _tools(recorder, access)
     refused = _run(tools["propose.create_path"], _actor("creator"), title="P")
     assert not refused.success and "already open" in refused.content
-    other = ProposalRecorder(course_id=str(uuid4()), base_revision=1, base_content={"title": "T", "modules": []}, slot=creation.ProposalSlot())
+    other = ProposalRecorder(
+        course_id=str(uuid4()),
+        base_revision=1,
+        base_content={"title": "T", "modules": []},
+        slot=creation.ProposalSlot(),
+    )
     other.slot.claim("path")
     from mytutoros.platform.agent.proposals import ProposalRejected
 
@@ -315,9 +325,13 @@ def test_create_a_path_then_edit_it_from_chat(planner_db, pg_factory):
     follow = ScriptedClient(
         [
             tool_turn("mode_switch", {"mode": "build"}, "d1"),
-            tool_turn("propose_path_add_course", {"path_id": str(uuid4()), "release_id": three}, "d2"),
+            tool_turn(
+                "propose_path_add_course", {"path_id": str(uuid4()), "release_id": three}, "d2"
+            ),
             tool_turn("propose_path_add_course", {"path_id": path_id, "release_id": three}, "d3"),
-            tool_turn("propose_path_reorder", {"path_id": path_id, "release_id": three, "index": 0}, "d4"),
+            tool_turn(
+                "propose_path_reorder", {"path_id": path_id, "release_id": three, "index": 0}, "d4"
+            ),
             tool_turn("propose_path_remove_course", {"path_id": path_id, "release_id": one}, "d5"),
             FINAL_TURN,
         ]
@@ -349,13 +363,20 @@ def test_a_path_edited_in_between_makes_the_proposal_stale(planner_db, pg_factor
     session, actor, _ = _setup(planner_db)
     one, two = (_publish(session, actor, name) for name in ("One", "Two"))
     created = paths.create_path(
-        session, actor, "P", items=[{"release_id": UUID(one), "note": None}, {"release_id": UUID(two), "note": None}]
+        session,
+        actor,
+        "P",
+        items=[{"release_id": UUID(one), "note": None}, {"release_id": UUID(two), "note": None}],
     )
     gateway = ToolGateway(
         ScriptedClient(
             [
                 tool_turn("mode_switch", {"mode": "build"}, "c1"),
-                tool_turn("propose_path_remove_course", {"path_id": created["id"], "release_id": two}, "c2"),
+                tool_turn(
+                    "propose_path_remove_course",
+                    {"path_id": created["id"], "release_id": two},
+                    "c2",
+                ),
                 FINAL_TURN,
             ]
         )
@@ -365,7 +386,13 @@ def test_a_path_edited_in_between_makes_the_proposal_stale(planner_db, pg_factor
     # The creator removes the same course by hand before accepting.
     from mytutoros.platform.paths.schemas import PathItemInput, PathUpdate
 
-    paths.update_path(session, actor, UUID(created["id"]), 1, PathUpdate(items=[PathItemInput(release_id=UUID(one))]))
+    paths.update_path(
+        session,
+        actor,
+        UUID(created["id"]),
+        1,
+        PathUpdate(items=[PathItemInput(release_id=UUID(one))]),
+    )
 
     result = accept_proposal(session, actor, UUID(task["id"]), None, None)
     assert result["stale"] and result["code"] == "proposal_stale"
@@ -377,13 +404,20 @@ def test_any_change_to_the_path_since_staging_makes_the_proposal_stale(planner_d
     session, actor, _ = _setup(planner_db)
     one, two, three = (_publish(session, actor, name) for name in ("One", "Two", "Three"))
     created = paths.create_path(
-        session, actor, "P", items=[{"release_id": UUID(one), "note": None}, {"release_id": UUID(two), "note": None}]
+        session,
+        actor,
+        "P",
+        items=[{"release_id": UUID(one), "note": None}, {"release_id": UUID(two), "note": None}],
     )
     gateway = ToolGateway(
         ScriptedClient(
             [
                 tool_turn("mode_switch", {"mode": "build"}, "c1"),
-                tool_turn("propose_path_remove_course", {"path_id": created["id"], "release_id": two}, "c2"),
+                tool_turn(
+                    "propose_path_remove_course",
+                    {"path_id": created["id"], "release_id": two},
+                    "c2",
+                ),
                 FINAL_TURN,
             ]
         )
@@ -409,7 +443,10 @@ def test_any_change_to_the_path_since_staging_makes_the_proposal_stale(planner_d
 def test_an_invalid_op_does_not_claim_the_turn():
     slot = creation.ProposalSlot()
     course = ProposalRecorder(
-        course_id=str(uuid4()), base_revision=1, base_content={"title": "T", "modules": []}, slot=slot
+        course_id=str(uuid4()),
+        base_revision=1,
+        base_content={"title": "T", "modules": []},
+        slot=slot,
     )
     from mytutoros.platform.agent.proposals import ProposalRejected
 
@@ -439,7 +476,9 @@ def test_a_learner_cannot_stage_or_accept_a_path(planner_db, pg_factory):
     task = _home(session, actor, gateway)
     # Role withdrawn after the task started: the switch is refused, nothing is staged.
     session.execute(
-        Membership.__table__.update().where(Membership.user_id == actor.user_id).values(role="learner")
+        Membership.__table__.update()
+        .where(Membership.user_id == actor.user_id)
+        .values(role="learner")
     )
     _run_worker(session, pg_factory, gateway)
     assert "proposal" not in tasks.get_task(session, actor, UUID(task["id"]))["output"]
@@ -479,10 +518,34 @@ def test_update_course_module_and_lesson_are_staged_and_applied_on_accept(planne
     gateway = ToolGateway(
         ScriptedClient(
             [
-                tool_turn("propose_update_course", {"title": "Renamed", "description": "New blurb", "level": "advanced", "visibility": "public"}, "c1"),
-                tool_turn("propose_update_module", {"module_id": module["id"], "patch": {"title": "Mod 2", "id": str(uuid4())}}, "c2"),
-                tool_turn("propose_update_lesson", {"lesson_id": lesson["id"], "patch": {"title": "Lesson 2", "estimated_minutes": 12}}, "c3"),
-                tool_turn("propose_update_lesson", {"lesson_id": lesson["id"], "patch": {"position": 4}}, "c4"),
+                tool_turn(
+                    "propose_update_course",
+                    {
+                        "title": "Renamed",
+                        "description": "New blurb",
+                        "level": "advanced",
+                        "visibility": "public",
+                    },
+                    "c1",
+                ),
+                tool_turn(
+                    "propose_update_module",
+                    {"module_id": module["id"], "patch": {"title": "Mod 2", "id": str(uuid4())}},
+                    "c2",
+                ),
+                tool_turn(
+                    "propose_update_lesson",
+                    {
+                        "lesson_id": lesson["id"],
+                        "patch": {"title": "Lesson 2", "estimated_minutes": 12},
+                    },
+                    "c3",
+                ),
+                tool_turn(
+                    "propose_update_lesson",
+                    {"lesson_id": lesson["id"], "patch": {"position": 4}},
+                    "c4",
+                ),
                 FINAL_TURN,
             ]
         )
@@ -492,8 +555,16 @@ def test_update_course_module_and_lesson_are_staged_and_applied_on_accept(planne
 
     proposal = tasks.get_task(session, actor, UUID(task["id"]))["output"]["proposal"]
     # The disallowed keys (visibility, id, position) never reached an op.
-    assert [op["op"] for op in proposal["ops"]] == ["update_course", "update_module", "update_lesson"]
-    assert proposal["ops"][0]["patch"] == {"title": "Renamed", "description": "New blurb", "level": "advanced"}
+    assert [op["op"] for op in proposal["ops"]] == [
+        "update_course",
+        "update_module",
+        "update_lesson",
+    ]
+    assert proposal["ops"][0]["patch"] == {
+        "title": "Renamed",
+        "description": "New blurb",
+        "level": "advanced",
+    }
     assert proposal["ops"][1]["patch"] == {"title": "Mod 2"}
     assert session.get(CourseDraft, course.id).title == course.title  # not applied yet
 
@@ -509,13 +580,25 @@ def test_update_course_module_and_lesson_are_staged_and_applied_on_accept(planne
 
 
 def test_an_empty_or_unknown_metadata_patch_is_rejected_and_stages_nothing():
-    recorder = ProposalRecorder(course_id=str(uuid4()), base_revision=1, base_content={"title": "T", "modules": []})
+    recorder = ProposalRecorder(
+        course_id=str(uuid4()), base_revision=1, base_content={"title": "T", "modules": []}
+    )
     tools = {t.name: t for t in build_agent_tools("builder_chat", context={}, recorder=recorder)}
-    bad = asyncio.run(tools["propose.update_course"].execute(course_id=recorder.course_id, visibility="public"))
+    bad = asyncio.run(
+        tools["propose.update_course"].execute(course_id=recorder.course_id, visibility="public")
+    )
     assert not bad.success
-    bad = asyncio.run(tools["propose.update_module"].execute(course_id=recorder.course_id, module_id=str(uuid4()), patch={}))
+    bad = asyncio.run(
+        tools["propose.update_module"].execute(
+            course_id=recorder.course_id, module_id=str(uuid4()), patch={}
+        )
+    )
     assert not bad.success
-    missing = asyncio.run(tools["propose.update_module"].execute(course_id=recorder.course_id, module_id=str(uuid4()), patch={"title": "x"}))
+    missing = asyncio.run(
+        tools["propose.update_module"].execute(
+            course_id=recorder.course_id, module_id=str(uuid4()), patch={"title": "x"}
+        )
+    )
     assert not missing.success and "not_found" in missing.content
     assert recorder.ops == []
 
@@ -524,7 +607,9 @@ def test_the_update_course_op_changes_only_title_description_and_level():
     from mytutoros.platform.courses.ops import OpError, apply_ops
 
     base = {"title": "Algebra", "description": "d", "visibility": "private", "modules": []}
-    after = apply_ops(base, [{"op": "update_course", "patch": {"title": "Maths", "level": "advanced"}}])
+    after = apply_ops(
+        base, [{"op": "update_course", "patch": {"title": "Maths", "level": "advanced"}}]
+    )
     assert (after["title"], after["level"], after["description"]) == ("Maths", "advanced", "d")
     assert after["visibility"] == "private"
     for bad in (

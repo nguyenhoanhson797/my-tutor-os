@@ -779,9 +779,7 @@ class SDKGateway:
                             usage = {**(usage or {}), "billing": resolved.billing}
                         # The run's resolved policy, not the deployment default: this is where a
                         # saved per-task USD/token cap is enforced for the legacy host.
-                        policy.check_usage(
-                            usage or {}, own_key=bool(resolved and resolved.billing)
-                        )
+                        policy.check_usage(usage or {}, own_key=bool(resolved and resolved.billing))
                     if event["type"] == "done":
                         if event.get("metadata", {}).get("status") != "completed":
                             raise PlatformError("provider_unavailable")

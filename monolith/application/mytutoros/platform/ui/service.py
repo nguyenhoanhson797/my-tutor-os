@@ -34,7 +34,9 @@ def _modes(capabilities):
         learn.append(catalog.ORGANIZATION_SECTION)
     modes.append({"key": "learn", "label": "Learn", "sections": learn})
     if capabilities["create"]:
-        modes.append({"key": "create", "label": "Create", "sections": list(catalog.CREATE_SECTIONS)})
+        modes.append(
+            {"key": "create", "label": "Create", "sections": list(catalog.CREATE_SECTIONS)}
+        )
     modes.append(
         {"key": "discover", "label": "Discover", "sections": list(catalog.DISCOVER_SECTIONS)}
     )

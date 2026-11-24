@@ -131,9 +131,7 @@ def _actor(*roles):
 
 def test_the_tool_refuses_a_learner_plainly():
     recorder = creation.CourseCreationRecorder()
-    tool = build_agent_tools(
-        "home_chat", context={}, creation_recorder=recorder, recorder=None
-    )
+    tool = build_agent_tools("home_chat", context={}, creation_recorder=recorder, recorder=None)
     create = next(item for item in tool if item.name == "propose.create_course")
     refused = asyncio.run(create.execute(_actor=_actor("learner"), title="Nope", summary="s"))
     assert not refused.success and "permission" in refused.content
@@ -201,7 +199,10 @@ def test_chat_switches_to_build_without_a_course_creates_on_accept_and_keeps_bui
     assert proposal["status"] == "pending"
     assert proposal["course_id"] is None
     assert proposal["course"]["title"] == "Basic Python"
-    assert [m["title"] for m in proposal["course"]["modules"]] == ["Getting started", "Control flow"]
+    assert [m["title"] for m in proposal["course"]["modules"]] == [
+        "Getting started",
+        "Control flow",
+    ]
     assert [len(m["lessons"]) for m in proposal["course"]["modules"]] == [2, 2]
     assert proposal["ops"][0]["op"] == "create_course"
     # Staging wrote no course, and the model saw only provider-safe tool names after the switch.

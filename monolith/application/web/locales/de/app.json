@@ -7718,5 +7718,8 @@
   "The course is no longer available": "Der Kurs ist nicht mehr verfügbar",
   "You can no longer edit this course": "Du kannst diesen Kurs nicht mehr bearbeiten",
   "Course built": "Kurs erstellt",
-  "Course build cancelled": "Kursaufbau abgebrochen"
+  "Course build cancelled": "Kursaufbau abgebrochen",
+  "Course build": "Kursaufbau",
+  "Hide details": "Details ausblenden",
+  "Show details": "Details anzeigen"
 }

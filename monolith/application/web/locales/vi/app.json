@@ -7718,5 +7718,8 @@
   "The course is no longer available": "Khóa học không còn khả dụng",
   "You can no longer edit this course": "Bạn không còn quyền sửa khóa học này",
   "Course built": "Đã tạo xong khóa học",
-  "Course build cancelled": "Đã hủy tạo khóa học"
+  "Course build cancelled": "Đã hủy tạo khóa học",
+  "Course build": "Xây dựng khóa học",
+  "Hide details": "Ẩn chi tiết",
+  "Show details": "Hiện chi tiết"
 }
