@@ -297,6 +297,7 @@ const CHAT_CHILDREN: SettingsLeaf[] = [
       en: "How much history shapes the three lines under the composer.",
     },
     icon: Sparkles,
+    legacyOnly: true,
   },
   {
     key: "attachments",
@@ -545,6 +546,7 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     },
     icon: Info,
     href: "/settings#about",
+    legacyOnly: true,
   },
 ];
 

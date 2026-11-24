@@ -7651,5 +7651,11 @@
   "Proposed course change": "Proposed course change",
   "This proposal is out of date. Ask the agent to propose it again.": "This proposal is out of date. Ask the agent to propose it again.",
   "The proposal could not be saved. Please retry.": "The proposal could not be saved. Please retry.",
-  "Waiting for the agent to finish…": "Waiting for the agent to finish…"
+  "Waiting for the agent to finish…": "Waiting for the agent to finish…",
+  "Optional. Your saved key currently uses {{url}}.": "Optional. Your saved key currently uses {{url}}.",
+  "Saving with this field empty removes the workspace override.": "Saving with this field empty removes the workspace override.",
+  "Saved facts": "Saved facts",
+  "Review, correct or delete each item.": "Review, correct or delete each item.",
+  "Forget": "Forget",
+  "Showing the first {{count}}.": "Showing the first {{count}}."
 }

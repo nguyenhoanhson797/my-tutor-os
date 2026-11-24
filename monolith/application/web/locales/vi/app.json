@@ -7651,5 +7651,11 @@
   "Proposed course change": "Thay đổi khóa học được đề xuất",
   "This proposal is out of date. Ask the agent to propose it again.": "Đề xuất này đã cũ. Hãy nhờ trợ lý đề xuất lại.",
   "The proposal could not be saved. Please retry.": "Không thể lưu đề xuất. Vui lòng thử lại.",
-  "Waiting for the agent to finish…": "Đang chờ trợ lý hoàn tất…"
+  "Waiting for the agent to finish…": "Đang chờ trợ lý hoàn tất…",
+  "Optional. Your saved key currently uses {{url}}.": "Không bắt buộc. Khóa đã lưu của bạn hiện dùng {{url}}.",
+  "Saving with this field empty removes the workspace override.": "Lưu với ô trống sẽ xóa giá trị ghi đè của không gian làm việc.",
+  "Saved facts": "Thông tin đã lưu",
+  "Review, correct or delete each item.": "Xem lại, chỉnh sửa hoặc xóa từng mục.",
+  "Forget": "Quên",
+  "Showing the first {{count}}.": "Đang hiển thị {{count}} mục đầu tiên."
 }

@@ -55,8 +55,9 @@ const LEGACY_ONLY_KEYS = [
   "connections", "llm", "task-models", "embedding", "search", "voice",
   "multimodal", "tools", "capabilities", "knowledge", "network",
   "data-migration", "status", "attachments", "video-learning", "agent-claude-code",
+  "usage", "starters", "about",
 ];
-const KEPT_KEYS = ["general", "appearance", "usage", "starters", "progress", "memory", "about", "agent"];
+const KEPT_KEYS = ["general", "appearance", "progress", "memory", "agent"];
 
 let settings: SettingsContextValue;
 function Capture() {
@@ -117,6 +118,9 @@ it("Apply with no legacy service applies the preferences on this device and repo
   backend();
   await mount();
   expect(settings.legacyAvailable).toBe(false);
+  // The status snapshot belongs to the legacy service too: no request, no error.
+  expect(calls("GET", "/api/system/status")).toHaveLength(0);
+  expect(settings.settingsError).toBeNull();
 
   await act(async () => settings.updateTheme(otherTheme));
   await act(async () => settings.updateColorMode("dark"));
