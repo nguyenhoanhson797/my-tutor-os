@@ -32,7 +32,17 @@ def _type_constraint(bind):
     return None, ""
 
 
+def _quote(name):
+    return '"' + name.replace('"', '""') + '"'
+
+
 def _replace(types):
+    """Swap the ``type`` CHECK for one that allows exactly ``types``.
+
+    The name comes from the database, so it is used as it is, quoted, in plain SQL. Passing it to
+    ``op.drop_constraint`` would run it through the metadata naming convention a second time
+    (``ck_%(table_name)s_...``) and look for a constraint that does not exist.
+    """
     bind = op.get_bind()
     if not sa.inspect(bind).has_table(TABLE):
         return
@@ -40,9 +50,12 @@ def _replace(types):
     if name is not None and ("'thinking'" in text) == (len(types) > len(BASE_TYPES)):
         return  # Already the shape this step wants.
     if name is not None:
-        op.drop_constraint(name, TABLE, type_="check")
+        op.execute(f"ALTER TABLE {TABLE} DROP CONSTRAINT {_quote(name)}")
     quoted = ", ".join(f"'{kind}'" for kind in types)
-    op.create_check_constraint(name or FALLBACK_NAME, TABLE, f"type IN ({quoted})")
+    op.execute(
+        f"ALTER TABLE {TABLE} ADD CONSTRAINT {_quote(name or FALLBACK_NAME)} "
+        f"CHECK (type IN ({quoted}))"
+    )
 
 
 def upgrade():
