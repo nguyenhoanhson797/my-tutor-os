@@ -21,7 +21,7 @@ and several harness failures were discovered one run at a time:
 
 Rail freshness also added repeated work: ignored `__pycache__` and the generated
 `next-env.d.ts` (which flips between `.next/types` and `.next/dev/types`) made checks
-report `untracked` or `stale` after legitimate commands.
+report `untracked`, `stale`, or `passed: false` after legitimate commands.
 
 ## Root cause
 

@@ -11,7 +11,7 @@ owner after M1 so the current approvals stay valid.
 | Fail-fast provider-key validation before the suite | A full provider-on run was spent before the 401 was discovered | CTO |
 | Dedicated, reset E2E databases by default | Repeated runs exhausted the real listing limit on the shared dev database | CTO |
 | Warm first-use dev routes and bounded cold-compile/hydration retries | Cold Next compiles and one proxy reset caused avoidable reruns | CTO |
-| Exclude generated files (`next-env.d.ts`) and caches from check inputs | Legitimate commands flipped the generated file and made fresh checks report stale/untracked | CTO |
+| Exclude generated files (`next-env.d.ts`) and caches from check inputs | Legitimate commands flipped the generated file and made checks whose commands exited 0 produce a verdict with `passed: false`, or report stale/untracked | CTO |
 | Stop-and-triage rule after the first E2E failure; three-run cap; written hypothesis before a rerun | Four product failures and several harness failures were fixed one at a time | CTO |
 | One worktree per item | A shared checkout lets another item's uncommitted files fail a check for the wrong reason | CTO |
 | Run checks with `--worktree <item-branch>` | Keeps the check bound to the item's commit, not the shared HEAD | CTO |

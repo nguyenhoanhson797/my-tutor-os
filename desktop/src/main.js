@@ -74,7 +74,8 @@ function appendLog(line) {
   send("runtime:log", text);
   try {
     const logsDir = path.join(settings.home, "logs");
-    if (fs.existsSync(logsDir)) fs.appendFileSync(path.join(logsDir, "desktop.log"), `${text}\n`, "utf8");
+    const stamped = `${new Date().toISOString()} ${text}\n`;
+    if (fs.existsSync(logsDir)) fs.appendFileSync(path.join(logsDir, "desktop.log"), stamped, "utf8");
   } catch {
     // Logging must never stop the shell.
   }

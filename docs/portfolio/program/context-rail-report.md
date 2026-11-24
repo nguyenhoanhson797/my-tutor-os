@@ -7,7 +7,8 @@ three-repository cutover. This is the merged view: every NCR in
 
 - Engine: `rail --version` -> **context-rail 4.3.0**
 - Stores in use: hub (`context-rail/`), `mytutoros-web`, `mytutoros-api`, `mytutoros-agent`
-- Window: 2026-11-18 16:32 -> 2026-11-20 07:10
+- Work window: 2026-11-18 16:32Z -> 2026-11-20 07:10+07
+- Record snapshot: 2026-11-20 08:05+07
 - Generated: 2026-11-20, from the files above plus the store records and `git log`
 
 Nothing here was changed in the engine. This document is evidence, not a fix.
@@ -15,6 +16,11 @@ Nothing here was changed in the engine. This document is evidence, not a fix.
 Update 2026-11-20: the E2E retrospective added NCR-021 and two filed reports. Section 9
 records those actions and the corrective rules adopted; the counts in sections 1-8 include
 them.
+
+Audit correction 2026-11-20: record totals are the 08:05+07 store snapshot, not a window
+count; the rerun figure is 65 repeat passes (57%) or 78 post-pass verdicts (68%); the commit
+split is 137 bookkeeping + 41 product + 1 merge + 1 refactor; NCR-018 is a stat-cache false
+stale, not an `uncommitted` state; NCR-021 recorded `passed: false`.
 
 ---
 
@@ -24,33 +30,38 @@ them.
 |---|---|
 | NCRs logged | **21**, all in the summary table |
 | Filed as `rail loop report` records | **6 of 21** (29%) |
-| Report records that exist | 10 - 6 NCR-linked, 2 item reports, 2 E2E reports |
+| Report records that exist | 10 - 6 NCR-linked, 2 other reports (#7 human-wait, #8 environment), 2 E2E reports (item + human-wait) |
 | Closed NCRs | **0** |
 | S1 (blocks progress) | 2 - NCR-003, NCR-006 (NCR-006 still **Open**) |
 | S2 (repeated work / wrong gate) | 9 |
 | S3 (usability / docs) | 10 |
-| Checks declared / verdicts executed | 44 / **115** = **2.61 runs per check** |
-| Rail records written in the window | 349 |
-| Commits in the window (4 repos) | 180, of which **137 are bookkeeping** (76%) |
+| Check declarations / verdicts executed | 44 declaration records / **115** verdicts at 08:05; 32 checks actually ran (**3.59 verdicts each**) |
+| Rail records present at the 08:05 snapshot | 349 (250 after 16:32Z, 243 through 07:10+07; 99 earlier) |
+| Commits since 2026-11-19 00:00 (4 repos, 08:05 snapshot) | 180, of which **137 are bookkeeping** (76%) |
 | Explicitly timed rerun waste | **at least 1 h 12 m**, plus two untimed lost runs |
 
 **One line:** the engine is not broken, but its proof semantics force re-buying the same
 evidence, and the ceremony around that proof is now the dominant cost of the program.
-**62% of all verdicts executed (71 of 115) were re-runs** of a check that had already
-passed somewhere else.
+**68% of all verdicts executed (78 of 115) ran after that check had already passed**; 65 of
+those were repeat passes.
 
 ---
 
 ## 2. How the cost was measured, and what is estimated
 
-Measured:
+Measured at the 08:05+07 snapshot:
 
-- `check.verdict` records: **115**; `check.declared`: 44. Ratio 2.61.
+- `check.verdict` records: **115**; `check.declared` records: 44. That is 2.61 verdicts per
+  declaration record, not per check: **32 distinct checks ran** (3.59 verdicts each), and
+  the 44 records include 10 hub `store-*` declarations that never ran plus duplicate
+  declarations.
 - Records by kind across the four stores: verdict 115, status.changed 53, check.declared 44,
-  doc.created 43, candidate.recorded 39, action.executed 17, report.filed 10.
-- Commit prefixes since 2026-11-19 00:00: `chore` 96 + `chore(web)` 14 + `docs` 27 = **137
-  bookkeeping**; `feat` 19 + `fix` 15 + `test` 6 = **40 product change**; plus 1 merge and
-  1 refactor.
+  doc.created 43, candidate.recorded 39, action.executed 17, report.filed 10. These are
+  whole-store totals; 99 records predate the work window.
+- Commit prefixes since 2026-11-19 00:00, at the same snapshot: `chore` 96 + `chore(web)` 14
+  + `docs` 27 = **137 bookkeeping**; `feat` 19 + `fix` 15 + `test` 7 = **41 product change**;
+  plus 1 merge and 1 refactor = **180**. The four repos have 184 commits since the 16:32Z
+  window start, so 180 is a since-midnight count, not a window count.
 - Timed incidents in the efficiency log: 15 min (NCR-001), 7.5 min (NCR-012), 20 min
   (NCR-014, two runs), 20 min (worktree freshness, two runs), 10 min (NCR-015) = **72.5 min**
   floor, before the untimed lost runs in NCR-013 (one lost, one recurrence).
@@ -65,8 +76,8 @@ Estimated, not measured:
 
 | Bucket | Share of the slow hours | Evidence |
 |---|---|---|
-| Check / test design | 40% | 8 BE suites and 4 Agent suites pinned separately; one tree shift fans out to a full rerun set |
-| Context Rail | 35% | 2.61 runs per check; 19 of 21 NCRs are engine/pack/CLI defects |
+| Check / test design | 40% | the BE and Agent suites pinned separately; one tree shift fans out to a full rerun set |
+| Context Rail | 35% | 3.59 verdicts per check that ran (2.61 per declaration record); 19 of 21 NCRs are engine/pack/CLI defects |
 | Agent decisions | 25% | reran whole suites at a moving tree; treated `next-env.d.ts` as a check input; committed in 4-hour blocks |
 
 ---
@@ -117,7 +128,7 @@ The markdown table is therefore not a complete record - for 15 of its 21 rows it
 
 ## 4. Defects, grouped by root cause
 
-### 4.1 Proof is bound to a tree or HEAD, not to the item that earned it
+### 4.1 Proof follows the checkout, not the item that earned it
 
 This is the largest class and the source of most repeated runs.
 
@@ -129,20 +140,27 @@ closed proof to unrelated later code.
 Cost: a red gate on a legitimate close and a forced rerun.
 Report: `01M7RRZM94E1VABB7KEDWJYC9Y`.
 
-**NCR-007 (S2) - a check is bound to a commit, not to the code tree**
-The passing verdict was bound to store commit `1af73ae` while the result named merge
-`2761180`; the gate refused. A store-only commit invalidates a code verdict.
+**NCR-007 (S2) - the candidate, not the code tree, decides which proof counts**
+The passing verdict was bound to store commit `1af73ae`, whose application tree is identical
+to the merge `2761180`; the result body named the merge while its structured candidate was
+`1af73ae`. The gate refused until the candidate and result were recorded at the same store
+commit. A store-only commit becomes the latest candidate and can make an older result look
+stale even when the code tree is unchanged.
 Evidence: `01M7RS703ATB1V0SG2H42NJGMD` (fresh at `1af73ae`),
-`01M7RT8DV8GW26R6YN52Q18R6Z` (worktree failure at `2761180`).
+`01M7RT8DV8GW26R6YN52Q18R6Z` (worktree failure at `2761180`), result
+`01M7RTP8P84AMGGHY56B1PNY02` (`candidate_commit: 1af73ae`).
 
 **NCR-008 (S2) - `check run --worktree` records an environment failure as the verdict**
 A clean worktree at `2761180` failed for a missing local environment, and that failure
 became the latest verdict, hiding the good one. An environment probe is not a gate verdict.
 
-**NCR-018 (S3) - a passing verdict reads `stale` until its own record is committed**
+**NCR-018 (S3) - a passing verdict reads `stale` after the check touched its inputs**
 `check run` returned `passed: true, freshness: stale` (verdict `01M7SZT6C0K9QAMEP74VNQKD76`)
-purely because the verdict record was still untracked. Committing the record made the same
-verdict read fresh with no rerun. `stale` is the wrong word for `uncommitted`.
+after the check command touched its inputs with identical bytes but new mtimes. The verdict
+record was still untracked at that moment; committing the record refreshed the index stat
+cache and the same verdict read fresh with no rerun. The record's own commit status is not
+part of `freshness()`: this is the stat-cache false positive recorded in the efficiency log,
+not an `uncommitted` state.
 
 **NCR-001 (S2) - ignored caches count as untracked check inputs**
 A `cmd` check with `app/**`, `tests/**`, `migrations/**` inputs passed but reported
@@ -155,22 +173,23 @@ Report: `01M7RRTKSNF28SAHSCXKKP29BS`.
 **NCR-021 (S3) - generated files are unstable check inputs**
 `next-env.d.ts` is rewritten by Next on every build and typecheck, alternating between
 `import "./.next/types/..."` and `import "./.next/dev/types/..."`. Declared as an input, it
-made a passing `fe-agent-home-check-fast` verdict read `stale` with the reason "the declared
-inputs changed while the check ran: next-env.d.ts", although the command exited 0. Pinning
-the file to LF did not stop the content flip, and all five FE checks had declared it.
-Workaround in force: remove `next-env.d.ts` from the five FE check inputs.
-Evidence: verdict `01M7V00WEG3QG704D879F423KF`.
+made a `fe-agent-home-check-fast` run whose command exited 0 produce a verdict with
+`passed: false` and the reason "the declared inputs changed while the check ran:
+next-env.d.ts" (verdict `01M7V00WEG3QG704D879F423KF`). Pinning the file to LF did not stop
+the content flip, and all five FE checks had declared it. Workaround in force: remove
+`next-env.d.ts` from the five FE check inputs.
 Proposal: support `exclude` in the check spec, or keep generated paths out of the freshness
 scan by default.
 
-**Combined effect:** 2.61 verdicts per declared check. Every one of the above produces a
-verdict that is correct but unreadable, and the rail cannot distinguish "the code changed"
-from "the record is uncommitted" from "a cache appeared" from "a generator rewrote a file
-during the run".
+**Combined effect:** 115 verdicts for 32 checks that ran (3.59 each; 65 repeat passes). Every
+one of the above produces a verdict that is correct but unreadable, and the rail cannot
+distinguish "the code changed" from "the stat cache is cold" from "a cache appeared" from
+"a generator rewrote a file during the run".
 
 **Proposal (highest value):** bind a verdict to the tree hash it ran on and evaluate a
-closed item at its closing commit; expose `uncommitted` as a separate state; honour
-`.gitignore` or add `exclude` to the check spec.
+closed item at its closing commit; keep the candidate and result on the same commit; re-hash
+or refresh the index stat cache before reporting `stale`; honour `.gitignore` or add
+`exclude` to the check spec.
 
 ### 4.2 One validator, one namespace, three false rejections
 
@@ -205,11 +224,13 @@ human-readable stdout/stderr only and never rewrite `input_blobs`; allow-list
 
 **NCR-015 (S2, Open) - a failed verdict keeps no output**
 `fe-strip-check-fast` recorded `passed=false, exit=1, reason "the command exited 1"` at
-`83321e8` with no stdout/stderr. The identical command then passed twice at the same tree,
-once through the rail and once directly.
+`83321e8` with no stdout/stderr. The identical command then passed twice at the same tree:
+once as `fe-strip-check-fast` through the rail (`01M7SES0NYY43890XVM1C3KTNS`), and once
+under the sibling `fe-contract-check-fast` check (`01M7SDJCR3J9Z8285E5ZEPFKY2`). A manual
+`build` + `typecheck` + `check:fast` also passed.
 Cost: one unexplained red verdict on a required check and a 10-minute rerun.
-Evidence: failed `01M7SD1KVC2CCM1VD90ES9K2Z8`; passing
-`01M7SES0NYY43890XVM1C3KTNS`, `01M7SDJCR3J9Z8285E5ZEPFKY2`.
+Evidence: failed `01M7SD1KVC2CCM1VD90ES9K2Z8`; passing `01M7SES0NYY43890XVM1C3KTNS`
+(`fe-strip-check-fast`), `01M7SDJCR3J9Z8285E5ZEPFKY2` (`fe-contract-check-fast`).
 Report: `01M7SEWFGWGNN0DGNS7J9C066J`.
 Proposal: keep a bounded output tail (or a log path) on `cmd` verdicts and mark a verdict
 `unevidenced` when a non-zero exit has no captured output.
@@ -265,7 +286,7 @@ of the plan.**
 
 | NCR | Symptom | Cost |
 |---|---|---|
-| NCR-005 / NCR-010 | The brief advertises `--duration`/`--usage` on `loop result`; the CLI rejects both. `--set duration_s` is refused as engine-owned. The only documented path is a leading effort block in the result body, which the CLI help does not mention. | One failed command, a manual round trip, and effort recorded as `unknown` early on |
+| NCR-005 / NCR-010 | The brief puts `--duration`/`--usage` on `loop candidate`, but the worker tried them on `loop result`; the CLI rejects both there. `--set duration_s` is refused as engine-owned. The only documented path for a result is a leading effort block in the body, which the CLI help does not mention. | One failed command, a manual round trip, and effort recorded as `unknown` early on |
 | NCR-009 | `check declare` requires `--expect absent` although the help says `--expect` is optional on create | A failed declaration |
 | NCR-016 | The `effort_unreported` fix text accepts `usage: {tokens: unknown}`, but the doctor requires a numeric usage value, so a truthful result still warns | Two cosmetic warnings on completed results, and pressure to invent a token count |
 
@@ -337,8 +358,9 @@ Not engine defects, but they reduce the log's value as evidence:
 2. **Status vocabulary is unused.** Nothing is `Proposed` or `Closed`; the proposals live in
    prose inside each entry. There is no way to ask "which of these are fixed".
 3. **Filing rule not followed.** 15 of 21 have no report record, including the only Open S1.
-4. **No dates on NCRs.** Only the evidence lines carry a date, so severity-vs-time and
-   "how long has this been open" cannot be answered from the file.
+4. **Mostly no dates on NCRs.** The summary table has no date column and most entries carry
+   no date; a few mention one in prose or evidence, so severity-vs-time and "how long has
+   this been open" cannot be answered consistently from the file.
 5. **No cost field.** Cost lives in a separate efficiency log keyed by prose, so the two
    documents have to be joined by hand.
 
@@ -348,22 +370,23 @@ Not engine defects, but they reduce the log's value as evidence:
 
 | Rank | Change | Removes | Evidence |
 |---|---|---|---|
-| 1 | Evaluate a closed item's check at its closing commit; add `uncommitted` as a distinct freshness state | NCR-002, 007, 018 - the rerun fan-out and the unpassable gate | 2.61 runs/check |
-| 2 | Honour `.gitignore` and exclude generated paths in the freshness scan (or add `exclude` to the check spec) | NCR-001, NCR-021 - 3 runs per Python suite and a false `stale` on every FE build | 15 min per incident |
+| 1 | Evaluate a closed item's check at its closing commit; keep the candidate and result on the same commit; re-hash or refresh the index stat cache before reporting `stale` | NCR-002, 007, 018 - the rerun fan-out, the candidate binding and the stat-cache false stale | 3.59 verdicts per check that ran; 65 repeat passes |
+| 2 | Honour `.gitignore` and exclude generated paths in the freshness scan (or add `exclude` to the check spec) | NCR-001, NCR-021 - 3 runs per Python suite and a false failed FE check after a legitimate build | 15 min for NCR-001; NCR-021 had no rerun |
 | 3 | Accept exact index entries containing `[`/`]`, and never redact `input_blobs` | NCR-013, 014 - two 10-minute runs with no proof | 40 min across two items |
 | 4 | Keep a bounded output tail on failed `cmd` verdicts | NCR-015 - an unreviewable red gate | 10 min + an unexplained gate entry |
 | 5 | Make solo mode able to record a separated review, and let the owner issue a seat token without a terminal round trip | NCR-003, 006 - a human step per item and a dead master board | every item close |
 | 6 | Default check in the task preset; allow `todo -> blocked` | NCR-004, 019 - a blocked close and false start records | per seeded item |
 | 7 | Make brief, help, parser and doctor agree on effort | NCR-005, 010, 016 - failed commands and honest `unknown` flagged | 3 entries |
 
-Rank 1 and 2 alone account for roughly half of the measured rerun cost.
+Rank 1 and 2 target the largest rerun classes. The 72.5 min timed log understates them
+because NCR-007's two full-suite runs were not timed.
 
 ---
 
 ## 8. What this report does not claim
 
 - No engine change was made, so nothing here is verified fixed.
-- The percentages in section 2 are reconstructions. Until `check.verdict` carries
+- The percentages in sections 2 and 9 are reconstructions. Until `check.verdict` carries
   start/finish, no cost figure is instrumented.
 - The 5 h 06 m overnight gap is idle machine time and is excluded from all costs.
 - Report 7 (fe-agent-ui vs frozen contracts) is an open product-scope question for the
@@ -374,10 +397,10 @@ Rank 1 and 2 alone account for roughly half of the measured rerun cost.
 
 ## 9. 2026-11-20 E2E retrospective and corrective actions
 
-The three-service E2E eventually passed twice (4/4 each) on web `2b057e6`, api `2c24ef6`,
-agent `8e30f2a`, but the route exposed a sequencing failure: four product defects and several
-harness defects were discovered one run at a time, after the component slices were already
-"done".
+The three-service E2E eventually passed twice per check run (4/4 each; the check command
+runs the suite twice with `--runs 2`) on web `2b057e6`, api `2c24ef6`, agent `8e30f2a`, but
+the route exposed a sequencing failure: four product defects and several harness defects
+were discovered one run at a time, after the component slices were already "done".
 
 ### 9.1 Attribution
 
@@ -387,15 +410,17 @@ harness defects were discovered one run at a time, after the component slices we
 | Code / test design | 35% | missing `ui/context`, sign-in context lifecycle, cross-workspace listing enrollment; specs written against an imagined builder; no state reset; tight timeouts |
 | Context Rail | 20% | cache/generated-file freshness, per-slice rerun fan-out, NCR-002 gate semantics |
 
-The program-wide measured split in section 2 remains 40% check/test design, 35% Rail, 25%
-agent decisions. The difference is scope: section 2 covers all four stores over two days;
-this table covers the E2E loop only.
+The program-wide reconstructed split in section 2 remains 40% check/test design, 35% Rail,
+25% agent decisions; the 45/35/20 split above is also a reconstruction, not an instrumented
+measurement. The difference is scope: section 2 covers all four stores over two days; this
+table covers the E2E loop only.
 
 ### 9.2 New NCR and reports
 
 - **NCR-021 (S3)** - `next-env.d.ts` is generated and flips between `.next/types` and
-  `.next/dev/types`; declared as an input it made a passing `check:fast` read `stale`.
-  Workaround applied: removed from the five FE check inputs and pinned LF in
+  `.next/dev/types`; declared as an input it made a `check:fast` command that exited 0
+  produce a verdict with `passed: false` and "the declared inputs changed while the check
+  ran". Workaround applied: removed from the five FE check inputs and pinned LF in
   `.gitattributes`. Proposal: support `exclude` in the check spec or ignore generated paths
   in freshness.
 - Report `01M7V7J5KMBM3CNWJYAKJ49NSM` (item): the retrospective, root cause and applied
@@ -453,7 +478,7 @@ made; the Rail items above remain proposals for the owner.
 
 ```powershell
 rail --version
-git log --pretty='%s' --since='2026-11-19 00:00'            # 180 commits, 137 bookkeeping
+git log --pretty='%s' --since='2026-11-19 00:00'            # 180 commits, 137 bookkeeping, 41 product
 # records by kind, across the four stores
 Get-ChildItem */context-rail/records/2026-11 -File |
   ForEach-Object { (Get-Content $_ -Raw | ConvertFrom-Json).kind } |
@@ -464,5 +489,6 @@ Get-ChildItem */context-rail/records/2026-11 -File |
                    if ($j.kind -eq 'report.filed') { $j.id, $j.data.target_class } }
 ```
 
-Counts are of the store records present on disk at generation time; a record committed after
-this file was written is not included.
+Counts are of the store records present on disk at the 08:05+07 snapshot; a record committed
+after this file was written is not included. The work window starts at 16:32Z, so records
+before that point are counted in the store total but not in the window total.

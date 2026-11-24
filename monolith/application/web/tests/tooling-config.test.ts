@@ -79,10 +79,12 @@ test("the dev server restores Next's canonical environment declaration on exit",
   // Since Next 16, `next dev` writes .next/dev/types into next-env.d.ts. The
   // tracked file must return to the canonical .next imports when it stops, or
   // the next commit ships a dev path and the test above fails.
-  assert.match(
-    source,
-    /nextEnvContents\(process\.env\.MYTUTOROS_NEXT_DIST_DIR \|\| "\.next"\)/,
-  );
+  // Whatever dist directory the run uses (mtos uses .next-platform-dev), the
+  // tracked file goes back to the canonical .next imports, and tsconfig.json to
+  // the bytes it had at startup because Next adds its own type globs to it.
+  assert.match(source, /nextEnvContents\("\.next"\)/);
+  assert.doesNotMatch(source, /nextEnvContents\(process\.env/);
+  assert.match(source, /tsconfigAtStart/);
   assert.match(source, /child\.on\("exit",[\s\S]*restoreNextEnv\(\)/);
 });
 

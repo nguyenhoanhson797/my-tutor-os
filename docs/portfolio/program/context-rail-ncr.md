@@ -14,9 +14,9 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
 | NCR-002 | S2 | Gate | Open | A done item's check is evaluated against HEAD and goes stale after later work | `01M7RRZM94E1VABB7KEDWJYC9Y` |
 | NCR-003 | S1 | Solo review | Workaround | `cto` may not review, `reviewer` is not the lead; only `--actor human` can record a verdict | `01M7QR1PGE2G0HP0HKGZFF6NSH` |
 | NCR-004 | S2 | Pack seeding | Workaround | Seeded child tasks have no Check, but `item_done` refuses an empty required set | not filed; pack proposal |
-| NCR-005 | S3 | CLI docs | Workaround | Work brief advertises `--duration`/`--usage` on `loop result`; only `loop candidate` accepts them | not filed |
+| NCR-005 | S3 | CLI docs | Workaround | Work brief puts `--duration`/`--usage` on `loop candidate`; the result command rejects them, and the help omits the result-body effort block | not filed |
 | NCR-006 | S1 | Seat session | Open | A tokenless agent cannot open `portfolio-lead`; `rail seat open` itself requires a session | not filed |
-| NCR-007 | S2 | Check binding | Workaround | A check is bound to a commit, not the code tree; a store-only commit invalidates the verdict | related to NCR-002 |
+| NCR-007 | S2 | Check binding | Workaround | The candidate and result must name the same commit; a store-only commit can become the latest candidate and make an older result look stale even when the code tree is unchanged | related to NCR-002 |
 | NCR-008 | S2 | Check run | Workaround | `check run --worktree` uses the fresh worktree environment; an env failure is recorded as the latest verdict and can hide a good verdict | not filed |
 | NCR-009 | S3 | CLI UX | Workaround | `check declare` requires `--expect absent` even though the help says `--expect` is optional on create | not filed |
 | NCR-010 | S3 | Result effort | Workaround | `--set duration_s` is refused as engine-owned; the result body leading block is the only documented path, but the CLI help does not say so | related to NCR-005 |
@@ -27,10 +27,10 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
 | NCR-015 | S2 | Check output | Open | A failed `cmd` verdict keeps no output, so the failing step cannot be reviewed or reproduced; one FE run failed and then passed on the identical tree | report `01M7SEWFGWGNN0DGNS7J9C066J` |
 | NCR-016 | S3 | Doctor / effort | Workaround | The `effort_unreported` fix text accepts `usage: {tokens: unknown}`, but the doctor only accepts a numeric usage value, so a truthful "unknown" result still warns | not filed; docs/doctor mismatch |
 | NCR-017 | S3 | Budgets | Workaround | The profile attempt allowance (1) is compared with an item's attempt count, so a second partial slice warns `attempts 2 exceed the budget of 1` even when the item budget is 4; the owner split the remaining work into bounded items on 2026-11-19 | not filed; profile/item budget mismatch |
-| NCR-018 | S3 | Check freshness | Workaround | A just-run passing verdict reports `freshness: stale` until its own record is committed; after committing the record the same verdict reads fresh | not filed; freshness UX proposal |
+| NCR-018 | S3 | Check freshness | Workaround | A just-run passing verdict reports `freshness: stale` after the check touched its inputs with identical bytes but new mtimes; committing any record refreshes the index stat cache and the same verdict reads fresh | not filed; freshness UX proposal |
 | NCR-019 | S3 | Workflow | Workaround | The default workflow refuses `todo -> blocked` (`allowed: doing, dropped`), so a deferred item needs a false `doing` move and two status records | not filed; workflow/CLI proposal |
 | NCR-020 | S3 | Check naming | Workaround | A check cannot use its item's slug: declaring `fe-three-service-e2e` fails `CONFLICT: the slug matches 2 documents`, so the check must be renamed with a `-check` suffix | not filed; naming/CLI proposal |
-| NCR-021 | S3 | Check inputs | Workaround | `next-env.d.ts` is generated and flips between `.next/types` and `.next/dev/types`; declaring it as an input makes a passing `check:fast` report `stale` after a legitimate build/typecheck | not filed; exclude/generated-input proposal |
+| NCR-021 | S3 | Check inputs | Workaround | `next-env.d.ts` is generated and flips between `.next/types` and `.next/dev/types`; declaring it as an input makes a `check:fast` command that exited 0 produce a verdict with `passed: false` and "the declared inputs changed while the check ran" | not filed; exclude/generated-input proposal |
 
 ## NCR-001 - ignored caches counted as untracked check inputs
 
@@ -94,14 +94,15 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
 ## NCR-005 / NCR-010 - result effort flags and body block
 
 - Area: `loop result`, CLI help and work brief.
-- Observed: the brief advertises `--duration`/`--usage` on `loop result`; the CLI rejects
-  both. `--set duration_s=...` is refused as engine-owned. The gate warning says to put
-  `duration_s` and `usage` in the result body's leading block, but the CLI help does not.
+- Observed: the brief puts `--duration`/`--usage` on `loop candidate`; the worker tried the
+  same flags on `loop result`, and the CLI rejects both there. `--set duration_s=...` is
+  refused as engine-owned. The gate warning says to put `duration_s` and `usage` in the
+  result body's leading block, but the CLI help does not.
 - Expected: one documented way to record effort on a result.
 - Workaround: record effort on `loop candidate` (`--duration`, `--usage`) and add a leading
   effort block to the result body for new results.
-- Proposed: add the flags to `loop result`, or remove them from the brief and validate the
-  body block explicitly.
+- Proposed: add the flags to `loop result`, or document and validate the result-body effort
+  block explicitly in the CLI help.
 
 ## NCR-006 - tokenless agent cannot open the master seat
 
@@ -121,17 +122,21 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
 ## NCR-007 / NCR-008 - commit binding and worktree check
 
 - Area: check verdict binding, `check run --worktree`.
-- Observed: the passing verdict was bound to `1af73ae` while the result named the merge
-  `2761180`; the gate refused. A clean worktree at `2761180` failed for missing local
-  environment, and that failure became the latest verdict, hiding the good one.
-- Expected: the check binds to the code tree or to the exact final candidate; an environment
-  probe failure is separate from the gate verdict.
-- Workaround: run the check last on the exact final candidate; do not record environment
-  failures as check verdicts.
-- Proposed: add `check run --commit <sha>` using the current environment, or bind verdicts
-  to a tree hash; add a separate `environment` check mode.
+- Observed: NCR-007 - the passing verdict was bound to `1af73ae`, whose application tree is
+  identical to the merge `2761180`; the result body named the merge while its structured
+  candidate was `1af73ae`, and the gate refused until both were recorded at the same store
+  commit. NCR-008 - a clean worktree at `2761180` failed for missing local environment, and
+  that failure became the latest verdict, hiding the good one.
+- Expected: the candidate and result name the same commit, or both bind to a tree hash; an
+  environment probe failure is separate from the gate verdict.
+- Workaround: record the candidate and result at the same store commit; run the check last
+  on the exact final candidate; do not record environment failures as check verdicts.
+- Proposed: NCR-007 - keep the candidate and result on the same commit, or bind both to a
+  tree hash. NCR-008 - add a separate `environment` check mode and never let an environment
+  probe replace a code verdict.
 - Evidence: Agent P4 records `01M7RS703ATB1V0SG2H42NJGMD` (fresh at 1af73ae),
-  `01M7RT8DV8GW26R6YN52Q18R6Z` (worktree failure at 2761180).
+  `01M7RT8DV8GW26R6YN52Q18R6Z` (worktree failure at 2761180), result
+  `01M7RTP8P84AMGGHY56B1PNY02` (`candidate_commit: 1af73ae`).
 
 ## NCR-009 - create requires `--expect absent`
 
@@ -216,9 +221,10 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
 - Area: `check run`, verdict record.
 - Observed: `fe-strip-check-fast` recorded `passed=false, exit=1, reason "the command exited
   1"` at commit `83321e8`. The verdict keeps no stdout/stderr, so the failing step could not
-  be identified. The identical command then passed twice at the same tree, once through the
-  rail (`01M7SES0NYY43890XVM1C3KTNS`) and once directly, and a manual `build` + `typecheck`
-  + `check:fast` also passed.
+  be identified. The identical command then passed twice at the same tree: once as
+  `fe-strip-check-fast` through the rail (`01M7SES0NYY43890XVM1C3KTNS`) and once under the
+  sibling `fe-contract-check-fast` check (`01M7SDJCR3J9Z8285E5ZEPFKY2`). A manual `build` +
+  `typecheck` + `check:fast` also passed.
 - Expected: a failed required check is reviewable. Keep a bounded output tail (or a log
   path) on the verdict, and say in the reason when a failure carries no evidence.
 - Impact: one unexplained red verdict on a required check and one 10-minute rerun; the gate
@@ -227,8 +233,8 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
 - Proposed: store the last N KiB of stdout/stderr on `cmd` verdicts, and mark a verdict
   `unevidenced` when a non-zero exit has no captured output.
 - Evidence: failed record `01M7SD1KVC2CCM1VD90ES9K2Z8`; passing records
-  `01M7SES0NYY43890XVM1C3KTNS`, `01M7SDJCR3J9Z8285E5ZEPFKY2`; report
-  `01M7SEWFGWGNN0DGNS7J9C066J`.
+  `01M7SES0NYY43890XVM1C3KTNS` (`fe-strip-check-fast`), `01M7SDJCR3J9Z8285E5ZEPFKY2`
+  (`fe-contract-check-fast`); report `01M7SEWFGWGNN0DGNS7J9C066J`.
 
 ## NCR-016 - the effort rule accepts `unknown` in text, not in the doctor
 
@@ -271,26 +277,27 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
   `mytutoros-agent/context-rail/records/results/default/agent-parity-and-security-p5/01M7T1H7ZGX5EN9JGER2D0RPR5.md`
   (attempt 2, warning quote).
 
-## NCR-018 - a passing verdict reads stale until its record is committed
+## NCR-018 - a passing verdict reads stale after the check touched its inputs
 
-- Area: `check run` freshness, immediate output.
+- Area: `check run` freshness, index stat cache.
 - Observed: after committing the 59-path FE pin `dfefbce`,
   `rail check run fe-agent-check-fast` returned `passed: true, freshness: stale`
-  (verdict `01M7SZT6C0K9QAMEP74VNQKD76`). The verdict record was untracked at that moment.
-  After committing the record, `rail read status` showed the same verdict as fresh without
-  rerunning the check. The same pattern appeared earlier with
+  (verdict `01M7SZT6C0K9QAMEP74VNQKD76`). The check command touched its inputs with
+  identical bytes but new mtimes while the verdict record was untracked. Committing the
+  record refreshed the index stat cache and `rail read status` showed the same verdict as
+  fresh without rerunning the check. The same pattern appeared earlier with
   `01M7SV3BNWAQCFM79BJK0XBTS7`.
-- Expected: the command says the verdict is not yet committed (or treats the just-written
-  verdict as current), rather than `stale`, which reads as "the code changed".
+- Expected: a content-identical stat change does not read `stale`; re-hash the input or
+  refresh the index stat cache before reporting stale.
 - Impact: a misleading result that can trigger a repeat run or a refused gate read. This run
   cost a status re-read and a commit; earlier the same read was reported stale.
-- Workaround: commit the verdict record, then read `rail read status`; do not rerun the
-  check.
-- Proposed: distinguish `uncommitted` from `stale`, or compute freshness including the
-  verdict record just written; document "commit the record, then read".
+- Workaround: commit the record (which refreshes the index) or run
+  `git update-index --refresh`, then read `rail read status`; do not rerun the check.
+- Proposed: re-hash an input whose content still matches its index OID, or refresh the index
+  stat cache after a check command; do not add an `uncommitted` state for this case.
 - Evidence: commit `dfefbce`; verdict `01M7SZT6C0K9QAMEP74VNQKD76`; the later
   `chore: record the FE check at the 59-path contract pin` commit; earlier
-  `01M7SV3BNWAQCFM79BJK0XBTS7`.
+  `01M7SV3BNWAQCFM79BJK0XBTS7`; efficiency log stat-cache row.
 
 ## NCR-019 - a deferred item cannot move from todo to blocked
 
@@ -302,8 +309,8 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
   and two status records per item.
 - Expected: a `todo` item can be deferred to `blocked` (or the workflow offers a `defer`
   action) without claiming work started.
-- Impact: four extra status records and a misleading `doing` event in the history of two
-  deferred items; the rail overview briefly showed them as active.
+- Impact: four status records (two per item) and a misleading `doing` event in the history
+  of two deferred items; the rail overview briefly showed them as active.
 - Workaround: move `todo -> doing -> blocked` with the returned etag; record the owner's
   deferral reason in the resolution.
 - Proposed: allow `todo -> blocked`, or add a `rail change defer <item> --reason ...`
@@ -334,9 +341,9 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
 - Area: `check run`, declared inputs and freshness.
 - Observed: `next-env.d.ts` is rewritten by Next on every build/typecheck and alternates
   between `import "./.next/types/..."` and `import "./.next/dev/types/..."`. Declared as an
-  input, it made a passing `fe-agent-home-check-fast` verdict read `stale` with the reason
-  "the declared inputs changed while the check ran: next-env.d.ts", even though the command
-  exited 0. Pinning the file to LF did not stop the content flip.
+  input, it made a `fe-agent-home-check-fast` run whose command exited 0 produce a verdict
+  with `passed: false` and the reason "the declared inputs changed while the check ran:
+  next-env.d.ts". Pinning the file to LF did not stop the content flip.
 - Expected: a check can exclude generated files, or freshness uses content that generated
   commands do not rewrite (the imported `.next` target is not product source).
 - Impact: one false failed check and a near rerun loop; the five FE checks all declared the
@@ -347,4 +354,3 @@ usability/docs. Status: **Open**, **Workaround**, **Proposed**, **Closed**.
   freshness scan by default.
 - Evidence: `fe-agent-home-check-fast` verdict `01M7V00WEG3QG704D879F423KF`; check
   declarations `fe-agent-*-check-fast`, `fe-contract-check-fast`, `fe-strip-*`.
-

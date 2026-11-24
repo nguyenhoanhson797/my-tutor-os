@@ -149,7 +149,35 @@ async function stagePython() {
     requirements,
   ]);
   rmSync(requirements, { force: true });
+  prunePython(target, interpreter);
   log(`python ready at ${interpreter}`);
+}
+
+/**
+ * Remove what the app never imports at runtime. pip is a build tool only; the staged
+ * interpreter is never asked to install anything, and its ~850 files are a visible part
+ * of an install that already copies tens of thousands of files.
+ */
+function prunePython(target, interpreter) {
+  const lib = existsSync(path.join(target, "Lib", "site-packages"))
+    ? path.join(target, "Lib", "site-packages")
+    : path.join(target, "lib", `python${interpreterVersion(interpreter)}`, "site-packages");
+  if (!existsSync(lib)) return;
+  let removed = 0;
+  for (const name of readdirSync(lib)) {
+    if (name === "pip" || /^pip-\d/.test(name)) {
+      rmSync(path.join(lib, name), { recursive: true, force: true });
+      removed += 1;
+    }
+  }
+  if (removed) log(`python pruned: ${removed} pip entries`);
+}
+
+function interpreterVersion(interpreter) {
+  const result = spawnSync(interpreter, ["-c", "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')"], {
+    encoding: "utf8",
+  });
+  return String(result.stdout || "").trim() || "3.12";
 }
 
 function findInterpreter(root) {

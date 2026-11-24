@@ -75,11 +75,11 @@ script at a relocatable CPython 3.12 (python-build-standalone) one of these ways
 | `MYTUTOROS_NODE_HOME` / `MYTUTOROS_NODE_ARCHIVE(_URL)` | optional standalone Node |
 
 The script installs the union of the API and Agent declared dependencies into the staged
-interpreter. Without a Node source the app uses the Node embedded in Electron
-(`ELECTRON_RUN_AS_NODE=1`), so no host Node is required. The installer bundles the three
-repositories (without `.git`, virtualenvs, `node_modules` or test output), the compose file,
-`postgres-init` and the staged runtime. It is large (about 243 MB) because it carries the
-interpreters and the built web app.
+interpreter, then drops pip, which nothing imports at runtime. Without a Node source the app
+uses the Node embedded in Electron (`ELECTRON_RUN_AS_NODE=1`), so no host Node is required.
+The installer bundles the API and Agent sources, the compose file, `postgres-init` and the
+staged runtime; the web app ships only as its built standalone server. It is large (about
+243 MB) because it carries the interpreters and the built web app.
 
 The NSIS installer is per-user and lets the user choose the folder, then creates a Desktop and
 a Start Menu shortcut. The executable, the window, the installer and the shortcuts all use
