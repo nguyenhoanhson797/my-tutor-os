@@ -8,6 +8,7 @@ routes themselves need a database and are marked unverified in the PR until one 
 import base64
 from datetime import UTC, datetime
 import json
+import socket
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -672,6 +673,36 @@ def test_an_unresolvable_name_is_refused_not_waved_through():
 
     with pytest.raises(network_guard.UnsafeUrl) as refused:
         network_guard.check_url("https://api.example.com/v1", resolver=broken)
+    assert refused.value.reason == "unresolvable"
+
+
+def test_the_default_resolver_calls_getaddrinfo_with_a_port(monkeypatch):
+    def fake_getaddrinfo(host, port, *args, **kwargs):
+        return [(2, 1, 6, "", ("104.18.7.192", 0))]
+
+    monkeypatch.setattr(network_guard.socket, "getaddrinfo", fake_getaddrinfo)
+    url = "https://api.example.com/v1"
+    assert network_guard.check_url(url) == url
+
+
+def test_the_default_resolver_refuses_a_private_answer(monkeypatch):
+    monkeypatch.setattr(
+        network_guard.socket,
+        "getaddrinfo",
+        lambda host, port, *a, **k: [(2, 1, 6, "", ("127.0.0.1", 0))],
+    )
+    with pytest.raises(network_guard.UnsafeUrl) as refused:
+        network_guard.check_url("https://api.example.com/v1")
+    assert refused.value.reason == "private_address"
+
+
+def test_the_default_resolver_refuses_an_unresolvable_name(monkeypatch):
+    def failing(host, port, *args, **kwargs):
+        raise socket.gaierror("no such host")
+
+    monkeypatch.setattr(network_guard.socket, "getaddrinfo", failing)
+    with pytest.raises(network_guard.UnsafeUrl) as refused:
+        network_guard.check_url("https://api.example.com/v1")
     assert refused.value.reason == "unresolvable"
 
 
