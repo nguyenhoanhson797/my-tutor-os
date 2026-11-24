@@ -279,10 +279,11 @@ function TutorThread({
       <div className={styles.column}>
         <div className={styles.headerBar}>
           <header className={styles.header}>
-            {/* The route hides the global top bar, so the guided face keeps its own way back. */}
+            {/* The route hides the global top bar, so the guided face keeps its own way back.
+                The closing card already owns "Back to course", so this one says where it goes. */}
             <Link
               href={`/learn/courses/${encodeURIComponent(session.enrollmentId)}`}
-              aria-label={t("Back to course")}
+              aria-label={t("Back to course overview")}
               className={styles.backLink}
             >
               <ArrowLeft size={17} aria-hidden="true" />
