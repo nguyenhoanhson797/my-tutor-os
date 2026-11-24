@@ -230,6 +230,9 @@ _CREATE_KEYS = {
     "status",
     "created_at",
     "created_course_id",
+    # Set on an accepted proposal: the target it made, and the build an accept started for it.
+    "target",
+    "build_task_id",
 }
 _PATH_KEYS = {
     "id",
@@ -298,7 +301,9 @@ def accept_create_course(session, actor, task, proposal, sync_output):
     if status == "accepted":
         course_id = UUID(str(proposal["created_course_id"]))
         draft = get_draft(session, actor, course_id)
-        return _accept_result(proposal, draft)
+        # The build an earlier accept started, so a retried accept answers the same way.
+        build_id = proposal.get("build_task_id")
+        return _accept_result(proposal, draft, build={"task_id": str(build_id)} if build_id else None)
     if status != "pending":
         raise PlatformError(
             "conflict", "This proposal is no longer pending", details={"status": status}
@@ -318,6 +323,9 @@ def accept_create_course(session, actor, task, proposal, sync_output):
     from .course_build import start_build_for_accept
 
     build = start_build_for_accept(session, actor, UUID(str(draft["id"])), task.id)
+    if build.get("task_id"):
+        # Kept on the accepted proposal, so a reloaded chat card can still open the build.
+        sync_output({"build_task_id": build["task_id"]})
     return _accept_result({**proposal, **updated, **created}, draft, build=build)
 
 

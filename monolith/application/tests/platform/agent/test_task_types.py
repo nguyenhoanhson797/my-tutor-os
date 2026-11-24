@@ -48,6 +48,9 @@ def _agent_tables(request):
 
 
 EXPECTED_ALLOWLISTS = {
+    # The course build's lesson agents run through the same host as the chat agents. They are not
+    # chat tool task types (they never run the chat loop), so they are listed here on their own.
+    "course_build": {"build.stage_blocks", "build.read_lesson", "build.submit_review"},
     "builder_chat": {
         "outline.read",
         "lesson.read",
@@ -88,7 +91,7 @@ EXPECTED_ALLOWLISTS = {
 
 
 def test_every_tool_task_type_has_exactly_its_allowlist():
-    assert set(PLATFORM_TOOL_ALLOWLIST) == set(TOOL_TASK_TYPES)
+    assert set(PLATFORM_TOOL_ALLOWLIST) == set(TOOL_TASK_TYPES) | {"course_build"}
     for task_type, tools in EXPECTED_ALLOWLISTS.items():
         assert PLATFORM_TOOL_ALLOWLIST[task_type] == frozenset(tools)
         for tool in tools:
