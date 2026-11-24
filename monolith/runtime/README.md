@@ -2,6 +2,39 @@
 
 This folder owns developer tooling and local infrastructure, not MyTutorOS's private SQLite/files or product migrations. Product persistence uses real PostgreSQL. No cloud provisioning, paid models, external email or public deployment is configured.
 
+## Run everything with one command
+
+After the one-time setup below, start, inspect and stop the whole local product with:
+
+```powershell
+pwsh monolith/runtime/mtos.ps1 start    # add -NoBrowser to skip opening the browser
+pwsh monolith/runtime/mtos.ps1 status   # read-only: checks ports and platform.env variable names
+pwsh monolith/runtime/mtos.ps1 stop
+```
+
+`start` is idempotent: anything already listening or running is left alone. It first checks that `platform.env` exists and holds `PLATFORM_AGENT_ENABLED` and `PLATFORM_AGENT_KEY_ENCRYPTION_KEY` (it stops with the missing names if not, and notes any missing `LANGFUSE_ENABLED`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST`). Then:
+
+1. Docker: starts Docker Desktop if the engine is down and waits for it.
+2. `postgres`, `redis`, `mailpit` via Compose, waiting until healthy.
+3. Alembic migrations (`upgrade head`).
+4. API (`Start-PlatformApi.ps1`), waiting for port 58000.
+5. Worker (`Start-PlatformWorker.ps1`), the platform worker started with the agent gateway.
+6. Web (`Start-PlatformWeb.ps1`), waiting for port 53000, then opens the browser.
+
+| Service | Port |
+| --- | --- |
+| Web | 53000 |
+| API | 58000 |
+| Mailpit inbox | 58025 |
+| PostgreSQL | 55432 |
+| Redis | 56379 |
+
+Open `http://127.0.0.1:53000/settings/agent` (Settings -> AI agent) and save the provider key there; it is not read from `platform.env`. Logs go to ignored `monolith/runtime/logs/` (`mtos-api`, `mtos-worker`, `mtos-web`, each `.log` and `.err`). `status` and every message print variable names only, never values from `platform.env`.
+
+Why not start the pieces by hand: the worker must run with the agent gateway (`Run-PlatformWorker.py`), otherwise agent jobs are queued and never executed; the web dev server must run with `--webpack`, because the default Turbopack dev server crashes under Next 16. `Start-PlatformWeb.ps1` now passes it.
+
+`stop` ends only the node and python processes whose command line or executable is under this checkout, then runs Compose `stop` for this Compose project. Volumes, Docker Desktop and WSL are left alone.
+
 ## Windows setup
 
 Run PowerShell 7 commands from any directory using the absolute workspace path:
@@ -62,7 +95,7 @@ Scoped lint tooling is in `monolith/application/requirements/platform-dev.txt` (
 
 ## Product development entry points
 
-In two separate terminals, after product migrations have been applied by their owner:
+`mtos.ps1 start` runs these for you. To run them yourself, in two separate terminals, after product migrations have been applied by their owner:
 
 ```powershell
 & 'C:/Users/LENOVO/Desktop/my-tutor-os/monolith/runtime/Start-PlatformApi.ps1'

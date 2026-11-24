@@ -173,3 +173,8 @@ wheel environments also support `module install/uninstall`. Upgrading a legacy
 `mytutoros-cli` installation requires uninstalling it before installing the new
 packages, preserving the same `MYTUTOROS_HOME`; see the setup guide. Validate
 with `python -m pip check`, `mytutoros module list`, and the setup readiness checks.
+
+## Local product
+- To run the local product use `pwsh monolith/runtime/mtos.ps1 start` (`status` / `stop`).
+- Do not start the API, worker or web by hand: the worker needs the agent gateway and the web needs `--webpack`.
+- Never print values from `platform.env`.
