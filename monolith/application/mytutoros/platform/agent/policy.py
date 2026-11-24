@@ -94,7 +94,13 @@ class AgentPolicy:
             return None
         raise PlatformError("forbidden", "Agent tools are disabled")
 
-    def check_usage(self, usage, *, usd_exempt=False):
+    def check_usage(self, usage, *, own_key=False):
+        """Refuse a settled run that overspent the per-task platform budget.
+
+        A run on the caller's own key (BYOK) is paid by them, so neither the token nor the cost
+        ceiling applies; the loop's own per-run budget stays as the runaway guard. The usage
+        record must still be well formed.
+        """
         tokens, cost = usage.get("total_tokens"), usage.get("total_cost_usd")
         if (
             not isinstance(tokens, int)
@@ -105,7 +111,7 @@ class AgentPolicy:
             or cost < 0
         ):
             raise PlatformError("validation_error", "Invalid usage accounting")
-        if tokens > self.max_total_tokens or (not usd_exempt and cost > self.max_cost_usd):
+        if not own_key and (tokens > self.max_total_tokens or cost > self.max_cost_usd):
             raise PlatformError("rate_limited", "Agent budget exceeded")
 
 

@@ -13,7 +13,7 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 import pytest
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 
 from mytutoros.platform.agent import tasks
 from mytutoros.platform.agent.gateway import SDKGateway, restricted_capability
@@ -24,6 +24,7 @@ from mytutoros.platform.app import create_app
 from mytutoros.platform.config import PlatformSettings
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.models import User, utcnow
+from mytutoros.platform.jobs.models import Job
 from mytutoros.platform.ratelimit import RateDecision
 
 DAY_SECONDS = 86400
@@ -600,7 +601,6 @@ def test_platform_spend_still_counts_against_the_usd_ceilings(planner_db, monkey
         monkeypatch.setenv(name, value)
     monkeypatch.setenv("PLATFORM_AGENT_DAILY_USD", "0.50")
     session, actor, enrollment, lesson = _setup_tutor(planner_db)
-    _own_key(session, actor)
     _start(session, actor, enrollment, lesson, "first")
     _usage(session, total_cost_usd=5.00, billing="platform")
     with pytest.raises(PlatformError) as refused:
@@ -608,7 +608,8 @@ def test_platform_spend_still_counts_against_the_usd_ceilings(planner_db, monkey
     assert refused.value.code == "rate_limited"
 
 
-def test_byok_tokens_still_count_against_the_token_cap(planner_db, monkeypatch):
+def test_byok_tokens_do_not_count_against_the_token_cap(planner_db, monkeypatch):
+    # Owner decision: a member on their own key pays for it, so no platform quota stops them.
     for name, value in PRICES.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setenv("PLATFORM_AGENT_DAILY_TOKENS", "500")
@@ -616,8 +617,94 @@ def test_byok_tokens_still_count_against_the_token_cap(planner_db, monkeypatch):
     _own_key(session, actor)
     _start(session, actor, enrollment, lesson, "first")
     _usage(session, total_cost_usd=0.0, billing="byok")
+    _start(session, actor, enrollment, lesson, "second")
+    assert _task_count(session) == 2
+
+
+def test_a_byok_task_over_the_per_task_token_cap_completes_but_a_platform_task_fails():
+    policy = AgentPolicy(enabled=True)
+    usage = {"total_tokens": 50_000, "total_cost_usd": 9.0}
+    policy.check_usage(usage, own_key=True)
     with pytest.raises(PlatformError) as refused:
-        _start(session, actor, enrollment, lesson, "second")
+        policy.check_usage(usage)
+    assert refused.value.code == "rate_limited"
+    # A BYOK record must still be well formed.
+    with pytest.raises(PlatformError) as malformed:
+        policy.check_usage({"total_tokens": -1, "total_cost_usd": 0}, own_key=True)
+    assert malformed.value.code == "validation_error"
+
+
+def _start_capped(session, actor, enrollment, lesson, key, daily_tasks):
+    return tasks.start_task(
+        session,
+        actor,
+        "tutor",
+        {"prompt": "Help", "enrollment_id": str(enrollment), "lesson_id": str(lesson)},
+        key,
+        _gateway(policy=AgentPolicy(enabled=True, daily_tasks=daily_tasks)),
+    )
+
+
+def test_twenty_five_byok_tasks_in_a_day_all_start(planner_db, monkeypatch):
+    # The default platform cap is 20 tasks a day; a BYOK member passes it, with every ceiling low.
+    monkeypatch.setenv("PLATFORM_AGENT_DAILY_TOKENS", "500")
+    monkeypatch.setenv("PLATFORM_AGENT_DAILY_USD", "0.01")
+    monkeypatch.setenv("PLATFORM_AGENT_GLOBAL_DAILY_USD", "0.01")
+    monkeypatch.setenv("PLATFORM_AGENT_GLOBAL_MONTHLY_USD", "0.01")
+    session, actor, enrollment, lesson = _setup_tutor(planner_db)
+    _own_key(session, actor)
+    for index in range(25):
+        _start(session, actor, enrollment, lesson, f"byok-{index}")
+        _usage(session, total_cost_usd=1.0, total_tokens=9999, billing="byok")
+    assert _task_count(session) == 25
+
+
+def test_a_platform_key_user_is_still_refused_at_the_daily_task_cap(planner_db):
+    session, actor, enrollment, lesson = _setup_tutor(planner_db)
+    _start_capped(session, actor, enrollment, lesson, "first", 2)
+    _start_capped(session, actor, enrollment, lesson, "second", 2)
+    with pytest.raises(PlatformError) as refused:
+        _start_capped(session, actor, enrollment, lesson, "third", 2)
+    assert refused.value.code == "rate_limited"
+    assert _task_count(session) == 2
+
+
+def test_byok_tasks_are_not_counted_into_the_platform_sums(planner_db, monkeypatch):
+    # The member ran on their own key all day, then removed it. Those turns were not the
+    # platform's: not a task slot, not tokens, not dollars.
+    monkeypatch.setenv("PLATFORM_AGENT_DAILY_TOKENS", "500")
+    monkeypatch.setenv("PLATFORM_AGENT_DAILY_USD", "0.50")
+    session, actor, enrollment, lesson = _setup_tutor(planner_db)
+    _own_key(session, actor)
+    _start_capped(session, actor, enrollment, lesson, "first", 1)
+    _start_capped(session, actor, enrollment, lesson, "second", 1)
+    _usage(session, total_cost_usd=5.0, total_tokens=9999, billing="byok")
+    session.execute(delete(AgentModelSettings))
+    session.flush()
+    _start_capped(session, actor, enrollment, lesson, "on-platform", 1)
+    assert _task_count(session) == 3
+
+
+def _fail_jobs(session, code):
+    session.execute(update(Job).values(state="failed", error_code=code))
+    session.flush()
+
+
+@pytest.mark.parametrize("code", ["provider_unavailable", "provider_rejected_request"])
+def test_a_task_that_failed_on_the_provider_does_not_use_a_daily_slot(planner_db, code):
+    session, actor, enrollment, lesson = _setup_tutor(planner_db)
+    _start_capped(session, actor, enrollment, lesson, "first", 1)
+    _fail_jobs(session, code)
+    _start_capped(session, actor, enrollment, lesson, "second", 1)
+    assert _task_count(session) == 2
+
+
+def test_other_failures_still_use_a_daily_slot(planner_db):
+    session, actor, enrollment, lesson = _setup_tutor(planner_db)
+    _start_capped(session, actor, enrollment, lesson, "first", 1)
+    _fail_jobs(session, "worker_failed")
+    with pytest.raises(PlatformError) as refused:
+        _start_capped(session, actor, enrollment, lesson, "second", 1)
     assert refused.value.code == "rate_limited"
 
 
