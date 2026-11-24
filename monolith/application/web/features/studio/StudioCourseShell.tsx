@@ -122,6 +122,7 @@ function StudioDraftShell({
       selectLesson={selectLesson}
       selectBlock={selectBlock}
       reload={reload}
+      sync={draft.sync}
     >
       <StudioShell
         courseId={courseId}

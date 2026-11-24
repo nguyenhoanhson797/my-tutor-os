@@ -15,8 +15,11 @@ interface LatestBuild {
 
 export interface CourseBuildStripProps {
   courseId: string;
-  /** Called once when the build reaches done, so the draft shows the lessons it filled. */
-  onFinished?: () => void;
+  /**
+   * Called when the build commits a lesson, so the draft shows the blocks it filled.
+   * It must pull the draft in place: remounting the editor would drop local edits.
+   */
+  onLessonCommitted?: () => void;
 }
 
 /**
@@ -24,12 +27,14 @@ export interface CourseBuildStripProps {
  * into the full "Building your course" panel. It follows the course's latest build and renders
  * nothing when the course has never been built.
  */
-export function CourseBuildStrip({ courseId, onFinished }: CourseBuildStripProps) {
+export function CourseBuildStrip({ courseId, onLessonCommitted }: CourseBuildStripProps) {
   const { t } = useTranslation();
   const [taskId, setTaskId] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
   const [open, setOpen] = useState(false);
-  const notified = useRef<string | null>(null);
+  // How many lessons the log showed committed at the last read. The first read
+  // reconciles the draft once; after that only a new commit is a reason to pull.
+  const seenDone = useRef<number | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -56,13 +61,17 @@ export function CourseBuildStrip({ courseId, onFinished }: CourseBuildStripProps
 
   const controller = useCourseBuild(courseId, taskId, onTaskChange);
   const { state } = controller;
+  const doneCount = Object.values(state.lessons).filter(lesson => lesson.state === "done").length;
 
   useEffect(() => {
-    if (state.status !== "done" || !taskId) return;
-    if (notified.current === taskId) return;
-    notified.current = taskId;
-    onFinished?.();
-  }, [onFinished, state.status, taskId]);
+    if (!checked || !taskId || !controller.loaded) return;
+    const previous = seenDone.current;
+    seenDone.current = doneCount;
+    // Reconcile on the first read too: the draft was requested before this log
+    // was, so a lesson that committed in between would otherwise stay missing
+    // until the next one lands. Later reads only pull when the count grew.
+    if (previous === null || doneCount > previous) onLessonCommitted?.();
+  }, [checked, controller.loaded, doneCount, onLessonCommitted, taskId]);
 
   if (!checked || !taskId) return null;
 

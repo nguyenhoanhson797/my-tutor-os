@@ -291,6 +291,61 @@ describe("useCourseDraft", () => {
     expect(result.current.content).toStrictEqual(applyOps(fresh, [renameLesson]));
   });
 
+  it("sync pulls a revision another writer committed and replays unsent edits on it", async () => {
+    const committed: CourseContent = structuredClone(baseContent);
+    committed.modules[0].lessons[0].blocks.push({
+      id: "30000000-0000-4000-8000-000000000009",
+      type: "rich_text",
+      schemaVersion: 1,
+      data: { markdown: "Written by the course build." },
+      visibility: "learner",
+    });
+    let gets = 0;
+    let postedRevision: number | undefined;
+    fetchMock.mockImplementation(async (path: string, init?: { revision?: number; body?: { ops: DraftOp[] } }) => {
+      if (path === "/courses/course") {
+        gets += 1;
+        return gets === 1 ? draftAt(1) : draftAt(4, committed);
+      }
+      if (path === "/courses/course/ops") {
+        postedRevision = init?.revision;
+        return { revision: 5, content: applyOps(committed, init?.body?.ops ?? []) };
+      }
+      throw new Error(`Unexpected path ${path}`);
+    });
+
+    const { result } = await mount();
+    act(() => result.current.dispatch([renameLesson]));
+    await act(async () => {
+      await result.current.sync();
+    });
+
+    // The committed lesson blocks are here, and the unsent rename was replayed on top.
+    expect(result.current.revision).toBe(4);
+    expect(result.current.content?.modules[0].lessons[0].blocks).toHaveLength(2);
+    expect(result.current.content?.modules[0].lessons[0].title).toBe("Renamed");
+
+    // The queued edit goes out against the revision the pull just adopted.
+    await autosave();
+    expect(postedRevision).toBe(4);
+    expect(result.current.revision).toBe(5);
+    expect(result.current.status).toBe("saved");
+  });
+
+  it("sync drops nothing and reports nothing when the revision has not moved", async () => {
+    fetchMock.mockResolvedValue(draftAt(1));
+    const { result } = await mount();
+    const loaded = result.current.content;
+
+    await act(async () => {
+      await result.current.sync();
+    });
+
+    expect(result.current.content).toBe(loaded);
+    expect(result.current.revision).toBe(1);
+    expect(result.current.status).toBe("saved");
+  });
+
   it("preserves edits dispatched while a 412 refetch is in flight", async () => {
     const fresh: CourseContent = structuredClone(baseContent);
     let gets = 0;

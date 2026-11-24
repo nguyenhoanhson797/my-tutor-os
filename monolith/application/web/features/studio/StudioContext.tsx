@@ -15,6 +15,11 @@ export interface StudioWorkspace {
   selectBlock: (blockId: string | null) => void;
   /** Refetches the draft through the frozen T2.1 hook (remount boundary). */
   reload: () => void;
+  /**
+   * Pulls the committed course without remounting, so a writer that moved the
+   * revision (a course build finishing a lesson) shows up without losing edits.
+   */
+  sync: () => Promise<void>;
   selectedLesson: OutlineLesson | null;
   selectedBlock: ReturnType<typeof findBlock>;
 }
@@ -41,6 +46,7 @@ export function StudioProvider({
   selectLesson,
   selectBlock,
   reload,
+  sync,
   children,
 }: {
   courseId: string;
@@ -50,6 +56,7 @@ export function StudioProvider({
   selectLesson: (lessonId: string | null) => void;
   selectBlock: (blockId: string | null) => void;
   reload: () => void;
+  sync: () => Promise<void>;
   children: React.ReactNode;
 }) {
   const value = useMemo<StudioWorkspace>(
@@ -61,10 +68,11 @@ export function StudioProvider({
       selectLesson,
       selectBlock,
       reload,
+      sync,
       selectedLesson: findLesson(draft.content, lessonId),
       selectedBlock: findBlock(draft.content, blockId),
     }),
-    [blockId, courseId, draft, lessonId, reload, selectBlock, selectLesson],
+    [blockId, courseId, draft, lessonId, reload, selectBlock, selectLesson, sync],
   );
   return <StudioContext.Provider value={value}>{children}</StudioContext.Provider>;
 }

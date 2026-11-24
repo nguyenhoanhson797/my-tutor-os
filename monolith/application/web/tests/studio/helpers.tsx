@@ -84,6 +84,7 @@ export function makeDraft(content: CourseContent | null): CourseDraftController 
     canUndo: false,
     canRedo: false,
     flush: vi.fn().mockResolvedValue(undefined),
+    sync: vi.fn().mockResolvedValue(undefined),
     rejected: [],
     error: null,
     discardRejected: vi.fn(),
@@ -98,6 +99,7 @@ export interface WorkspaceOptions {
   selectLesson?: (id: string | null) => void;
   selectBlock?: (id: string | null) => void;
   reload?: () => void;
+  sync?: () => Promise<void>;
 }
 
 export function workspace(ui: React.ReactElement, options: WorkspaceOptions) {
@@ -112,6 +114,7 @@ export function workspace(ui: React.ReactElement, options: WorkspaceOptions) {
         selectLesson={options.selectLesson ?? vi.fn()}
         selectBlock={options.selectBlock ?? vi.fn()}
         reload={options.reload ?? vi.fn()}
+        sync={options.sync ?? vi.fn().mockResolvedValue(undefined)}
       >
         {ui}
       </StudioProvider>
@@ -129,6 +132,7 @@ export function renderWorkspace(
     selectLesson?: (id: string | null) => void;
     selectBlock?: (id: string | null) => void;
     reload?: () => void;
+    sync?: () => Promise<void>;
   },
 ) {
   const draft = options.draft ?? makeDraft(options.content);

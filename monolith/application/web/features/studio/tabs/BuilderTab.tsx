@@ -27,7 +27,7 @@ type LibraryTab = "library" | "structure";
 export function BuilderTab() {
   const { t } = useTranslation();
   const searchParams = useSearchParams();
-  const { draft, selectLesson, selectBlock, courseId, reload } = useStudio();
+  const { draft, selectLesson, selectBlock, courseId, sync } = useStudio();
   const { context: uiContext } = useUiContext();
   const [leftTab, setLeftTab] = useState<LibraryTab>("library");
   const requestedLesson = searchParams.get("lesson");
@@ -88,7 +88,7 @@ export function BuilderTab() {
           {t("The agent panel arrives with the AI builder. The query flag is already routed.")}
         </p>
       ) : null}
-      <CourseBuildStrip courseId={courseId} onFinished={reload} />
+      <CourseBuildStrip courseId={courseId} onLessonCommitted={sync} />
       <div className="flex shrink-0 items-center gap-2 border-b border-border bg-card px-4 py-2">
         <span className="shrink-0 text-xs font-strong uppercase tracking-wide text-muted-foreground">
           {t("Lesson")}

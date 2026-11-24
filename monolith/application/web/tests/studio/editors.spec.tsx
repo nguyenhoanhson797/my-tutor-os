@@ -343,6 +343,7 @@ function StatefulCanvas({
         selectLesson={vi.fn()}
         selectBlock={vi.fn()}
         reload={vi.fn()}
+        sync={vi.fn()}
       >
         <BlockCanvas rightRail={<InspectorPanel />} />
       </StudioProvider>

@@ -52,6 +52,13 @@ export interface CourseDraftController {
   canRedo: boolean;
   /** Sends the queued batch now instead of waiting for the idle debounce. */
   flush: () => Promise<void>;
+  /**
+   * Pulls the committed course after another writer (a course build finishing a
+   * lesson, the agent, another tab) moved the revision. A clean draft takes the
+   * new content and revision; a draft with unsent edits replays them on the
+   * fresh content, so no local edit is dropped. A failed read changes nothing.
+   */
+  sync: () => Promise<void>;
   /** Ops the server rejected with 422 op_invalid; saving is blocked while invalid. */
   rejected: DraftOp[];
   /** Details of the last 422 op_invalid response. */
@@ -261,6 +268,12 @@ export function useCourseDraft(courseId: string): CourseDraftController {
   // waits for its real outcome instead of reporting success on it.
   const flushPromiseRef = useRef<Promise<void> | null>(null);
   const scheduleRef = useRef<(() => void) | null>(null);
+  const syncRef = useRef<() => Promise<void>>(async () => {});
+  // One refresh at a time: a build commits lessons in parallel and each one is
+  // a reason to pull, not a separate request.
+  const syncPromiseRef = useRef<Promise<void> | null>(null);
+  // A pull asked for before the first load landed; it runs when the load does.
+  const pendingSyncRef = useRef(false);
 
   const setStatus = useCallback((next: CourseDraftStatus) => {
     statusRef.current = next;
@@ -330,6 +343,10 @@ export function useCourseDraft(courseId: string): CourseDraftController {
         } else {
           setStatus("saved");
         }
+        if (pendingSyncRef.current) {
+          pendingSyncRef.current = false;
+          void syncRef.current();
+        }
       } catch (caught) {
         if (cancelled || generationRef.current !== generation) return;
         setStatus(failureStatus(caught));
@@ -340,6 +357,7 @@ export function useCourseDraft(courseId: string): CourseDraftController {
     return () => {
       cancelled = true;
       mountedRef.current = false;
+      pendingSyncRef.current = false;
       if (timerRef.current !== null) {
         clearTimeout(timerRef.current);
         timerRef.current = null;
@@ -380,6 +398,18 @@ export function useCourseDraft(courseId: string): CourseDraftController {
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
+  }, []);
+
+  /**
+   * Coming back to the tab is the cheap moment to notice a revision another
+   * writer moved (a build that committed while the editor was in the
+   * background, the agent, a second tab). `sync` replays a dirty draft's
+   * queued edits, so this never costs unsaved work.
+   */
+  useEffect(() => {
+    const check = () => void syncRef.current();
+    window.addEventListener("focus", check);
+    return () => window.removeEventListener("focus", check);
   }, []);
 
   const runFlush = useCallback(async () => {
@@ -520,6 +550,65 @@ export function useCourseDraft(courseId: string): CourseDraftController {
     }
   }, [runFlush]);
 
+  /**
+   * Pulls the committed course so a lesson another writer filled shows up in
+   * the editor. Two rules keep it safe:
+   *
+   * - Local edits win. Anything still queued is replayed on the fresh content,
+   *   exactly as the 412 path rebases it, and stays queued for the next save.
+   * - A refresh never starts a save, never touches the status, and never runs
+   *   under a save in flight: that request owns the revision and rejects a
+   *   stale one through its own rebase.
+   */
+  const runSync = useCallback(async () => {
+    if (!mountedRef.current) return;
+    if (contentRef.current === null) {
+      // The first load has not landed yet. Pull again once it has, so a commit
+      // that happened beside the load is not missed.
+      pendingSyncRef.current = true;
+      return;
+    }
+    if (busyRef.current) return;
+    if (statusRef.current === "invalid" || statusRef.current === "conflict") return;
+    const generation = generationRef.current;
+    try {
+      const draft = await platformFetch<CourseDraftResponse>(coursePath(courseId));
+      if (!mountedRef.current || generationRef.current !== generation) return;
+      if (busyRef.current) return;
+      // Nothing moved, or the response is older than what we already hold.
+      if (draft.revision <= revisionRef.current) return;
+      const fresh = toContent(draft);
+      // Read the queue after the await: an edit made while the read was in
+      // flight is queued already and must survive the swap.
+      const pending = queueRef.current.slice();
+      let next = fresh;
+      if (pending.length > 0) {
+        try {
+          next = applyOps(fresh, pending);
+        } catch {
+          // The queued edits no longer fit the committed content. Leave the
+          // draft alone; the save path reports the conflict it really sees.
+          return;
+        }
+      }
+      serverContentRef.current = fresh;
+      revisionRef.current = draft.revision;
+      setRevisionState(draft.revision);
+      setContent(next);
+    } catch {
+      // Best effort: a refresh that fails leaves the loaded draft editable.
+    }
+  }, [courseId, setContent]);
+
+  const sync = useCallback((): Promise<void> => {
+    if (syncPromiseRef.current) return syncPromiseRef.current;
+    const promise = runSync().finally(() => {
+      if (syncPromiseRef.current === promise) syncPromiseRef.current = null;
+    });
+    syncPromiseRef.current = promise;
+    return promise;
+  }, [runSync]);
+
   const schedule = useCallback(() => {
     if (timerRef.current !== null) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => {
@@ -532,7 +621,8 @@ export function useCourseDraft(courseId: string): CourseDraftController {
   useEffect(() => {
     flushRef.current = flush;
     scheduleRef.current = schedule;
-  }, [flush, schedule]);
+    syncRef.current = sync;
+  }, [flush, schedule, sync]);
 
   const dispatch = useCallback(
     (ops: DraftOp[]) => {
@@ -617,6 +707,7 @@ export function useCourseDraft(courseId: string): CourseDraftController {
     canUndo,
     canRedo,
     flush,
+    sync,
     rejected,
     error,
     discardRejected,
