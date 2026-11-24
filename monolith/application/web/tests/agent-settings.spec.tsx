@@ -36,6 +36,59 @@ function settings(overrides: Partial<AgentSettings> = {}): AgentSettings {
       global: { daily_usd: 15, monthly_usd: 200, source: "env" },
       tenant: { daily_usd: 5, monthly_usd: null, source: "tenant" },
       user: { daily_usd: 1, daily_tokens: 100_000, source: "default" },
+      run: {
+        resolved: {
+          chat: {
+            values: {
+              max_output_tokens: 5000,
+              max_tool_calls: 40,
+              seconds: 180,
+              max_total_tokens: 60000,
+              message_max_chars: 8000,
+              context_max_chars: 12000,
+            },
+            sources: {
+              max_output_tokens: "default",
+              max_tool_calls: "default",
+              seconds: "default",
+              max_total_tokens: "default",
+              message_max_chars: "default",
+              context_max_chars: "default",
+            },
+          },
+          build: {
+            values: {
+              max_output_tokens: 16000,
+              max_tool_calls: 40,
+              seconds: 300,
+              max_total_tokens: 120000,
+              message_max_chars: 16000,
+              context_max_chars: 12000,
+            },
+            sources: {
+              max_output_tokens: "default",
+              max_tool_calls: "default",
+              seconds: "default",
+              max_total_tokens: "default",
+              message_max_chars: "default",
+              context_max_chars: "default",
+            },
+          },
+        },
+        kinds: { chat: ["home_chat"], build: ["builder_chat"] },
+        ceilings: {
+          max_output_tokens: 32000,
+          max_tool_calls: 100,
+          seconds: 600,
+          max_total_tokens: 200000,
+          message_max_chars: 32000,
+          context_max_chars: 200000,
+        },
+        tenant: {},
+        user: {},
+        user_applies: true,
+        daily_tasks: { value: 20, source: "default", ceiling: 200, tenant: null, user: null },
+      },
     },
     allow_platform_key: true,
     agent_enabled: false,
@@ -75,6 +128,23 @@ function fakeApi(overrides: Partial<AgentSettingsApi> = {}) {
     load: vi.fn(async () => state.settings),
     saveSettings: vi.fn(async (input) => {
       const hasBaseUrl = "base_url" in input;
+      const run = state.settings.limits.run;
+      let nextRun = run;
+      if (run && (input.limits?.run?.user || input.limits?.daily_tasks?.user !== undefined)) {
+        const user = { ...run.user };
+        const runUser = (input.limits?.run?.user ?? {}) as Record<string, number | null>;
+        for (const [name, value] of Object.entries(runUser)) {
+          if (value === null) delete user[name];
+          else user[name] = value;
+        }
+        const daily = input.limits?.daily_tasks?.user;
+        nextRun = {
+          ...run,
+          user,
+          daily_tasks:
+            daily === undefined ? run.daily_tasks : { ...run.daily_tasks, user: daily },
+        };
+      }
       state.settings = settings({
         ...state.settings,
         provider: input.provider,
@@ -89,6 +159,7 @@ function fakeApi(overrides: Partial<AgentSettingsApi> = {}) {
         limits: {
           ...state.settings.limits,
           ...(input.limits?.tenant ? { tenant: input.limits.tenant } : {}),
+          ...(nextRun ? { run: nextRun } : {}),
         },
       });
       return state.settings;
@@ -608,6 +679,89 @@ describe("agent settings page", () => {
       const body = (second.api.saveKey as unknown as { mock: { calls: unknown[][] } }).mock
         .calls[0][0] as Record<string, unknown>;
       expect(body).not.toHaveProperty("base_url");
+    });
+  });
+
+  describe("run limits", () => {
+    it("shows each effective value, its source and the ceiling", async () => {
+      const { api } = fakeApi();
+      renderPage(api);
+
+      expect(await screen.findByText("Run limits")).toBeVisible();
+      expect(screen.getByLabelText("Output tokens per call (tokens)")).toBeInTheDocument();
+      expect(
+        screen.getByText("Now chat 5,000 (Default), build 16,000 (Default). Max 32,000."),
+      ).toBeVisible();
+      expect(screen.getByLabelText("Daily tasks (tasks)")).toBeInTheDocument();
+      expect(screen.getByText("Now 20 (Default). Max 200.")).toBeVisible();
+    });
+
+    it("saves the changed limit and the daily cap, and nothing else", async () => {
+      const { api } = fakeApi();
+      renderPage(api);
+
+      fireEvent.change(await screen.findByLabelText("Tool calls per run (calls)"), {
+        target: { value: "25" },
+      });
+      fireEvent.change(screen.getByLabelText("Daily tasks (tasks)"), {
+        target: { value: "50" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Save limits" }));
+
+      await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(1));
+      expect(api.saveSettings).toHaveBeenCalledWith({
+        limits: { run: { user: { max_tool_calls: 25 } }, daily_tasks: { user: 50 } },
+      });
+    });
+
+    it("clears an override with null when it is reset", async () => {
+      const base = settings();
+      const run = base.limits.run!;
+      const { api } = fakeApi({
+        load: vi.fn(async () =>
+          settings({
+            limits: { ...base.limits, run: { ...run, user: { max_tool_calls: 30 } } },
+          }),
+        ),
+      });
+      renderPage(api);
+
+      const field = await screen.findByLabelText("Tool calls per run (calls)");
+      expect(field).toHaveValue(30);
+      fireEvent.click(screen.getByRole("button", { name: "Reset Tool calls per run" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save limits" }));
+
+      await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(1));
+      expect(api.saveSettings).toHaveBeenCalledWith({
+        limits: { run: { user: { max_tool_calls: null } } },
+      });
+    });
+
+    it("refuses a value above the ceiling before any request", async () => {
+      const { api } = fakeApi();
+      renderPage(api);
+
+      const field = await screen.findByLabelText("Tool calls per run (calls)");
+      fireEvent.change(field, { target: { value: "999" } });
+
+      expect(screen.getByText("Maximum is 100.")).toBeVisible();
+      expect(screen.getByRole("button", { name: "Save limits" })).toBeDisabled();
+      expect(api.saveSettings).not.toHaveBeenCalled();
+    });
+
+    it("says a billable limit applies only while the caller's key pays", async () => {
+      const base = settings();
+      const run = base.limits.run!;
+      const { api } = fakeApi({
+        load: vi.fn(async () =>
+          settings({ limits: { ...base.limits, run: { ...run, user_applies: false } } }),
+        ),
+      });
+      renderPage(api);
+
+      expect(
+        await screen.findByText(/apply only while your own key pays/),
+      ).toBeVisible();
     });
   });
 
