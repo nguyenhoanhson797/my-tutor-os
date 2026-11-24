@@ -30,7 +30,7 @@ type Load =
 /**
  * Memory settings on the product backend, which has no consolidator tuning
  * (`/api/memory/settings`). What it does have is the learner's own memory:
- * `/api/v1/memory` and its preferences. This page shows that, and the full
+ * its memory routes (`/memory`) and preferences. This page shows that, and the full
  * list stays on "What your agent knows".
  */
 export default function MemoryAccountSection() {
