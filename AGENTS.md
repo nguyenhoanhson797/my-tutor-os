@@ -1,3 +1,6 @@
+> **Context Rail is archived and not in use.** Work is tracked in Orca items and GitHub PRs. The `context-rail/` store and the `rail` instructions in the generated block below are kept for history only; do not run `rail` commands or write to the store. The block is generated, so this note lives outside its markers.
+> **The product is `monolith/application`.** `mytutoros-api/agent/web` and `desktop/` are legacy; see `README.md`.
+
 <!-- CONTEXT-RAIL-START -->
 <!-- digest: sha256:7d9854394a8f33e90edb8f694677b1a778a410b1d6d6aed4533d99d107bcdee8 -->
 # Context Rail

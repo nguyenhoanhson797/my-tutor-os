@@ -1,63 +1,78 @@
 # MyTutorOS
 
-Master hub for the MyTutorOS product. It coordinates three independent service
-repositories, the master Context Rail portfolio store, and the retired monolith that stays
-deployable until the `monolith-final` cutover.
+The product is `monolith/application/`: a FastAPI API, an AI agent, a background worker and
+a Next.js web app, run together on a developer machine with one command. Every change lands
+there. The other top-level folders are tooling, docs, legacy code and history.
 
-## Layout
+## What is what
 
 ```text
 my-tutor-os/
-├─ mytutoros-api/        # BE repository: own git history and context-rail store
-├─ mytutoros-agent/      # Agent repository: own git history and context-rail store
-├─ mytutoros-web/        # FE repository: own git history and context-rail store
-├─ context-rail/         # master portfolio store (active)
-├─ docs/                 # blueprint, contracts, portfolio, operations, implementation
-│  ├─ blueprint/         # product, UX, architecture and roadmap documents
-│  ├─ contracts/         # BE and Agent API contracts
-│  ├─ portfolio/         # master portfolio records and published BE OpenAPI
-│  ├─ operations/        # deployment and integration runbooks
-│  ├─ implementation/    # engineering contracts, ownership and validation records
-│  ├─ superpowers/       # dated design specs, plans and status records
-│  ├─ design/            # mockups and screenshots
-│  └─ reference/         # refs, schemas, examples, diagrams and templates
-├─ monolith/             # the retired product stack, kept deployable until cutover
-│  ├─ application/       # monolith source
-│  ├─ deploy/            # monolith Compose stack, Caddy and deploy scripts
-│  ├─ runtime/           # local dev tooling and service helpers
-│  └─ data/              # local monolith data (git-ignored)
-├─ archive/              # historical stores and retired design records
-│  ├─ context-rail-basic/
-│  ├─ domain-ui-plan/
-│  └─ handoffs/
-└─ .agents/ .github/     # project skills and hub CI
+├─ monolith/             # THE PRODUCT
+│  ├─ application/       # the code we build, test and demo
+│  │  ├─ mytutoros/      #   Python backend: API, worker, agent
+│  │  │  ├─ app/         #     composition root (platform_agent.py is the API/worker entry)
+│  │  │  └─ platform/    #     domain code: courses, paths, mastery, jobs, ...
+│  │  │     └─ agent/    #     the agent (see "Where the agent lives")
+│  │  ├─ web/            #   Next.js web app
+│  │  └─ platform_migrations/  # Alembic migrations (PostgreSQL)
+│  ├─ runtime/           # local run tooling: mtos.ps1 and the Start-*.ps1 helpers
+│  └─ deploy/            # Compose stack, Caddy and deploy scripts
+├─ docs/                 # blueprint, contracts, portfolio, operations, design
+├─ desktop/              # LEGACY desktop installer (tracked; see below)
+├─ deploy/               # LEGACY: self-host and device-runtime files for the three child repos
+├─ context-rail/         # ARCHIVED Context Rail store (see AGENTS.md); kept, not in use
+├─ archive/              # history: old stores, handoffs and design records
+├─ mytutoros-api/        # LEGACY child repo, NOT tracked here (git-ignored)
+├─ mytutoros-agent/      # LEGACY child repo, NOT tracked here (git-ignored)
+├─ mytutoros-web/        # LEGACY child repo, NOT tracked here (git-ignored)
+└─ .agents/ .github/     # project skills and CI
 ```
 
-## Start here
+## Run it
+
+```powershell
+pwsh monolith/runtime/mtos.ps1 start     # Docker deps, migrations, API, worker, web; opens the browser
+pwsh monolith/runtime/mtos.ps1 status    # read-only: ports and missing platform.env names
+pwsh monolith/runtime/mtos.ps1 restart   # reload only the API and worker on the checked-out code
+pwsh monolith/runtime/mtos.ps1 stop
+```
+
+Run `restart` after pulling backend changes: `start` leaves running processes alone and
+would keep serving the old code. Do not start the API, worker or web by hand. The worker
+needs the agent gateway and the web needs `--webpack`; `mtos` does both. First-time setup,
+ports, `platform.env` and logs are in [`monolith/runtime/README.md`](monolith/runtime/README.md).
+The app is at `http://127.0.0.1:53000`; the provider key for the agent is saved in
+Settings -> AI agent, not in `platform.env`.
+
+## Where the agent lives
+
+The agent is part of the monolith backend, in
+[`monolith/application/mytutoros/platform/agent/`](monolith/application/mytutoros/platform/agent/):
+the gateway, the turn loop, modes and policy, tools, run limits and provider settings, plus
+the LangGraph and (opt-in) deepagents runners. The API and the worker are composed in
+`monolith/application/mytutoros/app/platform_agent.py`. The web side of the agent is under
+`monolith/application/web/features/` (for example `tutor/` and `settings/`).
+
+## Legacy and history
+
+- `mytutoros-api/`, `mytutoros-agent/` and `mytutoros-web/` were the three-service split.
+  They are separate Git repositories that are **not tracked in this repo**: the hub
+  git-ignores them, so a fresh clone does not contain them, and nothing in the product
+  imports them. New work does not go there.
+- `desktop/` is the Electron installer for those legacy child repos. It **is** tracked here,
+  but it bundles the legacy children and does not include the monolith agent work.
+- `context-rail/` and the `rail` workflow are archived; work is tracked in Orca items and
+  GitHub PRs. See [`AGENTS.md`](AGENTS.md).
+- `archive/` holds historical stores, handoffs and retired design records. Read-only.
+
+## Docs
 
 - Release path: [`docs/blueprint/18_ROADMAP_TO_REAL_USERS.md`](docs/blueprint/18_ROADMAP_TO_REAL_USERS.md)
 - Product thesis: [`docs/blueprint/PROJECT_CHARTER.md`](docs/blueprint/PROJECT_CHARTER.md)
-- Portfolio state: [`docs/portfolio/README.md`](docs/portfolio/README.md)
-- Master store: `rail overview`
-- Child work: run `rail overview` inside each child repository.
-
-## Working rules
-
-- The three child repositories are separate Git repositories with their own branches,
-  tests and `context-rail/` stores. The hub ignores their working trees; inspect them from
-  inside each child.
-- Cross-repository truth lives in the child stores and the master `store` Checks, not in
-  chat.
-- The master store keeps the portfolio picture and the cutover release. The old basic store
-  is read-only at `archive/context-rail-basic/`.
-- Tagging, merging, pushing and deploying remain human-controlled.
-
-## Monolith
-
-`monolith/application/` is the original product implementation. It stays runnable and
-deployable until the owner creates the `monolith-final` tag and the three-service cutover
-passes. Its deploy stack is `monolith/deploy/`; local helpers and ignored state live in
-`monolith/runtime/` and `monolith/data/`.
+- Portfolio records (written during the three-service split): [`docs/portfolio/README.md`](docs/portfolio/README.md)
+- Tagging, merging, pushing and deploying remain human-controlled. CI is manual-only
+  (`workflow_dispatch`).
 
 The blueprint is not legal advice. Before distributing a commercial fork, pin the exact
 upstream commit you fork, preserve the upstream license and notices, and audit all
