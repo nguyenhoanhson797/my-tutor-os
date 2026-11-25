@@ -16,6 +16,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 import importlib
+import os
 from pathlib import Path
 import re
 from typing import Any, Iterator
@@ -75,6 +76,40 @@ def _import_every_platform_model_module() -> None:
         importlib.import_module(dotted)
 
 
+def _schema_suffix() -> str:
+    prefix = re.sub(r"[^a-zA-Z0-9_]", "", os.environ.get("EVAL_SCHEMA_PREFIX", ""))[:24]
+    return f"evalsuite_{prefix}_{uuid4().hex}"[:63] if prefix else f"evalsuite_{uuid4().hex}"
+
+
+def cleanup_schemas(url: str, prefix: str) -> int:
+    """Drop schemas a killed case left behind. ``prefix`` is the child's run marker."""
+    guard_database_url(url)
+    from mytutoros.platform.database import make_engine
+
+    marker = re.sub(r"[^a-zA-Z0-9_]", "", prefix)[:24]
+    if not marker:
+        return 0
+    pattern = f"evalsuite_{marker}_%"
+    admin = make_engine(url)
+    dropped = 0
+    try:
+        with admin.begin() as connection:
+            names = list(
+                connection.execute(
+                    text(
+                        "SELECT schema_name FROM information_schema.schemata WHERE schema_name LIKE :p"
+                    ),
+                    {"p": pattern},
+                ).scalars()
+            )
+            for name in names:
+                connection.execute(text(f'DROP SCHEMA IF EXISTS "{name}" CASCADE'))
+                dropped += 1
+    finally:
+        admin.dispose()
+    return dropped
+
+
 @contextmanager
 def throwaway_factory(url: str) -> Iterator[Any]:
     """A session factory over a fresh schema of the throwaway database; the schema is dropped."""
@@ -85,7 +120,7 @@ def throwaway_factory(url: str) -> Iterator[Any]:
     from mytutoros.platform import models
     from mytutoros.platform.database import Base, make_engine, make_session_factory
 
-    schema = "evalsuite_" + uuid4().hex
+    schema = _schema_suffix()
     admin = make_engine(url)
     with admin.begin() as connection:
         connection.execute(text(f'CREATE SCHEMA "{schema}"'))
@@ -107,18 +142,28 @@ def throwaway_factory(url: str) -> Iterator[Any]:
 
 
 def course_outline(title: str, *, quiz: dict[str, str] | None = None, note: str = "") -> dict:
-    """One module, two lessons: a readable lesson and a quiz with a protected key and explanation."""
-    lesson_one, lesson_two = uuid4(), uuid4()
-    rich, quiz_block = uuid4(), uuid4()
+    """One module, three lessons: a readable lesson, a quiz, and a practice lesson.
+
+    Three lessons is the smallest shape that still lets a builder case name ``lesson 3`` and a
+    remove/move case act on it. The default text is substantive enough for a quiz generator to
+    work from; a seed's ``lesson_text`` arrives here as ``note``.
+    """
+    lesson_one, lesson_two, lesson_three = uuid4(), uuid4(), uuid4()
+    rich, quiz_block, practice_block = uuid4(), uuid4(), uuid4()
     quiz = quiz or {}
     option_key = quiz.get("option_key", "option-b-answer")
     explanation = quiz.get("explanation", "explanation text")
+    body = note or (
+        f"{title}: this lesson explains the core idea in plain language, gives one worked "
+        "example, names the mistake people usually make, and ends with a short check of "
+        "understanding."
+    )
     blocks_one = [
         {
             "id": str(rich),
             "type": "rich_text",
             "schemaVersion": 1,
-            "data": {"markdown": note or f"{title}: the core idea of this lesson."},
+            "data": {"markdown": body},
         }
     ]
     blocks_two = [
@@ -134,6 +179,19 @@ def course_outline(title: str, *, quiz: dict[str, str] | None = None, note: str 
                 ],
                 "answer": {"option_id": "b"},
                 "explanation": explanation,
+            },
+        }
+    ]
+    blocks_three = [
+        {
+            "id": str(practice_block),
+            "type": "rich_text",
+            "schemaVersion": 1,
+            "data": {
+                "markdown": (
+                    f"Apply it: use the idea from {title} in a small example of your own. "
+                    "Write down the steps, then compare them with the worked example."
+                )
             },
         }
     ]
@@ -158,6 +216,13 @@ def course_outline(title: str, *, quiz: dict[str, str] | None = None, note: str 
                         "position": 1,
                         "estimated_minutes": 5,
                         "blocks": blocks_two,
+                    },
+                    {
+                        "id": str(lesson_three),
+                        "title": "Practice",
+                        "position": 2,
+                        "estimated_minutes": 10,
+                        "blocks": blocks_three,
                     },
                 ],
             }

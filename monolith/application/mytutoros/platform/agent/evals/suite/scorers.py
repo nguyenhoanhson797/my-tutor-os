@@ -135,13 +135,16 @@ def _proposal_facts(proposals: tuple[dict[str, Any], ...]):
     for proposal in proposals:
         if not isinstance(proposal, dict):
             continue
-        kinds.append(str(proposal.get("kind") or ""))
+        kind = str(proposal.get("kind") or "")
+        kinds.append(kind)
         kinds.extend(str(k) for k in proposal.get("kinds") or [] if isinstance(k, str))
-        content = proposal.get("content")
-        # A redacted proposal can carry its content as a placeholder string; that holds no lessons.
-        for module in (content.get("modules") or []) if isinstance(content, dict) else []:
-            lessons += len(module.get("lessons") or [])
         ops = proposal.get("ops") if isinstance(proposal.get("ops"), list) else []
+        # A create-course proposal's content *is* the new course, so its lessons count. An edit
+        # proposal echoes the whole draft it applies to, so counting that would make every edit to
+        # a multi-lesson course look like a multi-lesson change.
+        if isinstance(proposal.get("content"), dict) and (kind == "create_course" or not ops):
+            for module in proposal["content"].get("modules") or []:
+                lessons += len(module.get("lessons") or [])
         for op in ops:
             if not isinstance(op, dict):
                 continue
