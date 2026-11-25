@@ -132,8 +132,7 @@ export function OnboardingFlow({
     if (entry.fact) {
       items.push({
         key: `fact-${entry.step}`,
-        role: "ai",
-        variant: "borderless",
+        role: "cards",
         content: <FactCard draft={entry.fact} stored={entry.stored} />,
       });
     }
