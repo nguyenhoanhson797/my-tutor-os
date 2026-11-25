@@ -5,7 +5,11 @@ const path = require("node:path");
 const config = require("../src/config");
 
 const HOME = path.join("C:", "Users", "someone", "AppData", "Roaming", "mytutoros-monolith-desktop", "home");
-const SECRETS = { postgresPassword: "a".repeat(48), agentKeyEncryptionKey: "b".repeat(43) };
+const SECRETS = {
+  postgresPassword: "a".repeat(48),
+  agentKeyEncryptionKey: "b".repeat(43),
+  signingKey: "c".repeat(43),
+};
 
 test("desktop ports never collide with the developer stack or the legacy desktop", () => {
   const ports = Object.values(config.PORTS);
@@ -27,6 +31,8 @@ test("platform environment points only into the desktop home and never at the de
   const env = config.platformEnv(HOME, SECRETS);
   assert.equal(env.PLATFORM_AGENT_ENABLED, "true", "the agent is on, as in the local product");
   assert.equal(env.PLATFORM_AGENT_KEY_ENCRYPTION_KEY, SECRETS.agentKeyEncryptionKey);
+  assert.equal(env.PLATFORM_SIGNING_KEY, SECRETS.signingKey, "the OAuth state key comes from the store");
+  assert.equal(env.PLATFORM_GOOGLE_CLIENT_ID, undefined, "no client id means no Google button");
   assert.equal(env.PLATFORM_SMTP_PORT, String(config.PORTS.mailSmtp));
   for (const [name, value] of Object.entries(env)) {
     if (name.endsWith("_PATH") || name.endsWith("_ROOT")) {
@@ -34,6 +40,18 @@ test("platform environment points only into the desktop home and never at the de
     }
     assert.ok(!/:(53000|58000|55432|56379|58025)\b/.test(value), `${name} does not name a developer port`);
   }
+});
+
+test("a build with a public Google client id passes it and nothing else", () => {
+  const clientId = "000000000000-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com";
+  const env = config.platformEnv(HOME, SECRETS, { googleClientId: clientId });
+  assert.equal(env.PLATFORM_GOOGLE_CLIENT_ID, clientId);
+  assert.equal(env.PLATFORM_GOOGLE_CLIENT_SECRET, undefined, "a desktop client never has a secret");
+  assert.equal(
+    env.PLATFORM_PUBLIC_BASE_URL,
+    `http://127.0.0.1:${config.PORTS.web}`,
+    "the loopback redirect the owner registers",
+  );
 });
 
 test("child processes get only Windows essentials, never PLATFORM_* from the shell", () => {

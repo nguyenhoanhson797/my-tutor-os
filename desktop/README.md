@@ -82,6 +82,31 @@ schema, then opens the web app. A new account must be verified: the product send
 link to the local mail inbox. Use **Runtime -> Open local mail inbox**, open the message and follow
 the link. Nothing is sent to the internet.
 
+## Google sign-in
+
+Google sign-in uses one OAuth client of type **Desktop app**. That type is a public client: it has
+no usable secret, and the app proves itself with PKCE, which is already implemented in the product
+(`platform/identity/google.py`, covered by `tests/platform/test_google_login.py` and
+`tests/platform/test_google_public_client.py`).
+
+- The only value a build needs is the public client ID. Put it in `desktop/oauth.local.json`
+  (gitignored) or in `MYTUTOROS_GOOGLE_CLIENT_ID` when building:
+
+  ```json
+  { "google_client_id": "000000000000-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.apps.googleusercontent.com" }
+  ```
+
+  `prepare-runtime` records it in the runtime `manifest.json`; the app passes it to the API as
+  `PLATFORM_GOOGLE_CLIENT_ID`. A build without the file simply has no Google button.
+- The exact redirect URI the flow uses is
+  `http://127.0.0.1:47010/api/v1/auth/google/callback`. Google's desktop-client loopback rule
+  accepts any port, and a Desktop-app client has no redirect-URI field in the Cloud console, so
+  nothing has to be registered there. If Google ever refuses the path, the same flow works with
+  `http://127.0.0.1:47010/`; the API builds the URI from `PLATFORM_PUBLIC_BASE_URL`.
+- Scopes are `openid email profile`. No refresh token is stored: the app only needs the identity.
+- `PLATFORM_SIGNING_KEY`, which seals the state cookie, is generated per install into the
+  DPAPI-protected secret store on first start. It never ships and is never shared between installs.
+
 ## Updates
 
 The installed app checks the feed on start (about eight seconds after the window opens) and from

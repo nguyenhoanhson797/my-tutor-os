@@ -256,7 +256,9 @@ GOOGLE_COOKIE_PATH = "/api/v1/auth/google"
 
 def _google_settings(request):
     settings = request.app.state.settings
-    if not (settings.google_client_id and settings.google_client_secret and settings.signing_key):
+    # The secret is optional: a Desktop-app client is a public client and signs in with PKCE.
+    # Only the client ID and the key that seals the state cookie are required.
+    if not (settings.google_client_id and settings.signing_key):
         raise PlatformError("service_unavailable", "Google sign-in is not configured")
     return settings
 

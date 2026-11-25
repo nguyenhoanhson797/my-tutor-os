@@ -24,6 +24,8 @@ function generate() {
   return {
     postgresPassword: crypto.randomBytes(24).toString("hex"),
     agentKeyEncryptionKey: crypto.randomBytes(32).toString("base64url"),
+    // Seals the Google OAuth state cookie. Per install, never shipped.
+    signingKey: crypto.randomBytes(32).toString("base64url"),
   };
 }
 
@@ -37,16 +39,17 @@ function validate(value) {
   return value;
 }
 
+function hasSigningKey(secrets) {
+  return typeof secrets.signingKey === "string" && secrets.signingKey.length >= 32;
+}
+
 async function canEncrypt(box) {
   return Boolean(box && (await box.available()));
 }
 
-/** Create the secret store once; reuse it afterwards. */
-async function ensureSecrets(home, box) {
+/** Write the store atomically; the caller decides the secrets and whether the box can seal them. */
+async function writeSecrets(home, box, secrets, encrypted) {
   const file = secretsFile(home);
-  if (fs.existsSync(file)) return readSecrets(home, box);
-  const secrets = generate();
-  const encrypted = await canEncrypt(box);
   const payload = JSON.stringify(secrets);
   const record = encrypted
     ? { version: 1, encryption: "dpapi", data: await box.encrypt(payload) }
@@ -55,7 +58,23 @@ async function ensureSecrets(home, box) {
   const temporary = `${file}.tmp`;
   fs.writeFileSync(temporary, `${JSON.stringify(record, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
   fs.renameSync(temporary, file);
-  return { secrets, encrypted };
+}
+
+/** Create the secret store once; reuse it afterwards. */
+async function ensureSecrets(home, box) {
+  const file = secretsFile(home);
+  if (!fs.existsSync(file)) {
+    const secrets = generate();
+    const encrypted = await canEncrypt(box);
+    await writeSecrets(home, box, secrets, encrypted);
+    return { secrets, encrypted };
+  }
+  const stored = await readSecrets(home, box);
+  if (hasSigningKey(stored.secrets)) return stored;
+  // A store written before Google sign-in existed keeps its password and key and gains one.
+  const secrets = { ...stored.secrets, signingKey: crypto.randomBytes(32).toString("base64url") };
+  await writeSecrets(home, box, secrets, stored.encrypted);
+  return { secrets, encrypted: stored.encrypted };
 }
 
 async function readSecrets(home, box) {
