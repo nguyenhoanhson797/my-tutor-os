@@ -478,5 +478,36 @@ def test_delete_route_is_mounted_and_requires_a_session(learner_http):
         assert anonymous.delete(f"/api/v1/courses/{uuid4()}").status_code in {401, 403}
 
 
+def test_removal_over_http_is_owner_only_and_idempotent(learner_http):
+    """The route's own answers: 200 for the owner, 404 for another account, 404 on a repeat."""
+    app = learner_http.app()
+    with TestClient(app) as owner, TestClient(app) as stranger:
+        owner_headers = learner_http.account(owner, learner_http.email())
+        course = learner_http.course(owner, owner_headers)
+        plan = owner.get(f"/api/v1/courses/{course['id']}/removal", headers=owner_headers)
+        assert plan.status_code == 200, plan.text
+        assert plan.json()["mode"] == "deleted"
+        assert plan.json()["title"] == "Algebra"
+
+        stranger_headers = learner_http.account(stranger, learner_http.email())
+        for response in (
+            stranger.get(f"/api/v1/courses/{course['id']}/removal", headers=stranger_headers),
+            stranger.delete(f"/api/v1/courses/{course['id']}", headers=stranger_headers),
+        ):
+            assert response.status_code == 404, response.text
+            assert response.json()["code"] == "not_found"
+
+        removed = owner.delete(f"/api/v1/courses/{course['id']}", headers=owner_headers)
+        assert removed.status_code == 200, removed.text
+        assert removed.json()["mode"] == "deleted" and removed.json()["archived"] is False
+        assert (
+            owner.get(f"/api/v1/courses/{course['id']}", headers=owner_headers).status_code == 404
+        )
+        assert (
+            owner.delete(f"/api/v1/courses/{course['id']}", headers=owner_headers).status_code
+            == 404
+        )
+
+
 def _count(session, model, *where):
     return int(session.scalar(select(func.count()).select_from(model).where(*where)) or 0)
