@@ -34,7 +34,7 @@ the code and the fields, not the text.
 | `code` | Fields | When |
 | --- | --- | --- |
 | `course_build.started` | `course_id`, `lesson_count`, `concurrency`, `plan: [{module_id, lesson_id, module_title, title, needs}]` | Once, when the build starts. `needs` is a list of `writer`, `quiz`, `artifact`. |
-| `course_build.lesson` | `lesson_id`, `module_id`, `state`, plus `blocks` (on `done`), `reason` (on `failed`), `skipped` (on a lesson filled meanwhile), `reviewed: false` and `review_skipped_reason` (on a `done` lesson the budget cut short), `used`, `limit`, `unit` (on a budget failure or unreviewed `done`; `scope: "build"` when the build's total was spent) | Each lesson state change. The first event for every planned lesson is `state: "queued"`. |
+| `course_build.lesson` | `lesson_id`, `module_id`, `state`, plus `blocks` (on `done`), `reason` (on `failed`), `skipped` (on a lesson filled meanwhile), `tokens` (the lesson's own spend, on `done` and `failed`), `reviewed: false` and `review_skipped_reason` (on a `done` lesson the budget cut short), `used`, `limit`, `unit` (on a budget failure or unreviewed `done`; `scope: "build"` when the build's total was spent) | Each lesson state change. The first event for every planned lesson is `state: "queued"`. |
 | `course_build.agent` | `agent`, `lesson_id?`, `state: "working"` | A sub-agent starts on a lesson. `agent` is one of `orchestrator`, `lesson-writer`, `artifact-author`, `quiz-author`, `lesson-critic`. |
 | `course_build.usage` | `tokens`, `cost_usd`, `lessons_done`, `lessons_total` | After each lesson finishes. The totals cover finished lessons only. |
 | `course_build.done` | `lessons_done`, `lessons_failed`, `lessons_unreviewed` | The build finished, possibly with failed or unreviewed lessons. |
@@ -101,6 +101,15 @@ that are still empty, so a committed not-reviewed lesson is not run again.
 - Budgets come from the one defaults table in `run_limits.py`: `build_lesson_concurrency`
   (default 3), `build_lesson_max_tokens`, `build_lesson_max_tool_calls`, `build_lesson_seconds`,
   and `build_total_tokens`.
+- A lesson's token budget keeps a slice for the critic: a quarter, at least 12k and at most half.
+  The writers stop at the rest, then the critic runs on its slice, so a writer that writes too much
+  still gets reviewed. The critic is its own agent run after the writers, not a sub-agent of the
+  orchestrator, so it reads the staged lesson without re-sending the writers' conversation.
+- A provider failure (`provider_unavailable`) retries the lesson automatically twice, with a short
+  backoff, before the lesson is marked failed. The failed attempts' tokens still count.
+- The build's effective token total is the per-lesson cap times the planned lesson count plus a
+  200k reserve, under `build_total_tokens`. A BYOK build with no saved total uses that formula (up
+  to the field's ceiling); a platform-key build keeps the conservative resolved total.
 
 ## Not in PR 1
 

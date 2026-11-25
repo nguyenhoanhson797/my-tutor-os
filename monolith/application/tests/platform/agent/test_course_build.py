@@ -300,6 +300,60 @@ def test_cancel_stops_new_lessons_and_reports_it():
     assert "lesson-2" not in result.done and "lesson-3" not in result.done
 
 
+def test_a_lesson_retried_after_a_provider_failure_runs_again_and_counts_both_attempts():
+    plan = [work(1)]
+    attempts = []
+
+    async def author(item):
+        attempts.append(item.lesson_id)
+        if len(attempts) == 1:
+            raise cb.LessonFailed("provider_unavailable", tokens=5000, cost=0.01)
+        return cb.LessonDraft(ops=[{"op": "add_block"}], tokens=7000, cost=0.02)
+
+    result, _ = run_orchestrate(plan, author, lambda item, draft: "done")
+    assert attempts == ["lesson-1", "lesson-1"]
+    assert result.done == ["lesson-1"]
+    assert result.tokens == 12000, "the failed attempt's spend still counts"
+    assert round(result.cost, 6) == 0.03
+
+
+def test_a_provider_failure_is_retried_twice_then_fails_the_lesson():
+    plan = [work(1)]
+    attempts = []
+
+    async def author(item):
+        attempts.append(item.lesson_id)
+        raise cb.LessonFailed("provider_unavailable", tokens=1000, cost=0.001)
+
+    result, _ = run_orchestrate(plan, author, lambda item, draft: "done")
+    assert len(attempts) == cb.PROVIDER_RETRIES + 1
+    assert result.failed == [
+        {"lesson_id": "lesson-1", "reason": "provider_unavailable", "tokens": 1000}
+    ]
+    assert result.tokens == 1000 * (cb.PROVIDER_RETRIES + 1)
+
+
+def test_the_build_total_scales_with_the_lessons_only_for_byok():
+    limits = _limits()
+    per_lesson = int(limits.build_lesson_max_tokens)
+
+    byok_total = cb.build_token_total(limits, 15, byok=True)
+    assert byok_total == min(
+        run_limits.SPECS["build_total_tokens"].ceiling,
+        per_lesson * 15 + cb.BUILD_TOTAL_RESERVE,
+    )
+    # A platform-key build keeps the conservative resolved total (1.5M by default).
+    assert cb.build_token_total(limits, 15, byok=False) == int(limits.build_total_tokens)
+    # A saved total is the member's number, either way.
+    saved = run_limits.Limits(
+        {**limits.values, "build_total_tokens": 900000},
+        {**limits.sources, "build_total_tokens": "user"},
+        kind=limits.kind,
+        source="user",
+    )
+    assert cb.build_token_total(saved, 15, byok=True) == 900000
+
+
 def test_the_build_total_stops_new_lessons_with_a_budget_reason():
     plan = [work(1), work(2)]
 
@@ -434,7 +488,7 @@ def test_lesson_author_writes_quizzes_and_is_accepted_by_the_critic():
         act(delegate("quiz-author")),
         act(call("build_stage_blocks", {"blocks": [TRUE_FALSE]})),
         reply("quiz written"),
-        act(delegate("lesson-critic")),
+        reply("DONE"),
         act(call("build_read_lesson", {})),
         act(call("build_submit_review", {"verdict": "accept", "notes": ""})),
         reply("accepted"),
@@ -455,10 +509,9 @@ def test_critic_revision_clears_the_lesson_and_rebuilds_it_once():
         act(delegate("lesson-writer")),
         act(call("build_stage_blocks", {"blocks": [RICH]})),
         reply("written"),
-        act(delegate("lesson-critic")),
+        reply("DONE"),
         act(call("build_submit_review", {"verdict": "revise", "notes": "The example is wrong."})),
         reply("reviewed"),
-        reply("DONE"),
         # Revision: the writer rebuilds, the critic accepts.
         act(delegate("lesson-writer")),
         act(
@@ -468,7 +521,7 @@ def test_critic_revision_clears_the_lesson_and_rebuilds_it_once():
             )
         ),
         reply("rebuilt"),
-        act(delegate("lesson-critic")),
+        reply("DONE"),
         act(call("build_submit_review", {"verdict": "accept", "notes": ""})),
         reply("accepted"),
         reply("DONE"),
@@ -491,17 +544,15 @@ def test_a_second_revise_fails_the_lesson_and_commits_nothing():
         act(delegate("lesson-writer")),
         act(call("build_stage_blocks", {"blocks": [RICH]})),
         reply("written"),
-        act(delegate("lesson-critic")),
+        reply("DONE"),
         act(call("build_submit_review", {"verdict": "revise", "notes": "wrong"})),
         reply("reviewed"),
-        reply("DONE"),
         act(delegate("lesson-writer")),
         act(call("build_stage_blocks", {"blocks": [RICH]})),
         reply("rebuilt"),
-        act(delegate("lesson-critic")),
+        reply("DONE"),
         act(call("build_submit_review", {"verdict": "revise", "notes": "still wrong"})),
         reply("reviewed"),
-        reply("DONE"),
     ]
     failure, _, _ = author_once(script)
     assert isinstance(failure, cb.LessonFailed)
@@ -512,7 +563,7 @@ def test_a_lesson_with_no_blocks_fails_as_no_content():
     script = [
         act(delegate("lesson-writer")),
         reply("nothing to add"),
-        act(delegate("lesson-critic")),
+        reply("DONE"),
         act(call("build_submit_review", {"verdict": "accept", "notes": ""})),
         reply("accepted"),
         reply("DONE"),
@@ -641,7 +692,7 @@ def test_a_tool_the_writer_was_not_given_makes_no_change_and_the_lesson_still_fi
         act(call("propose_add_block", {"lesson_id": "x", "block": RICH})),
         act(call("build_stage_blocks", {"blocks": [RICH]})),
         reply("written"),
-        act(delegate("lesson-critic")),
+        reply("DONE"),
         act(call("build_submit_review", {"verdict": "accept", "notes": ""})),
         reply("accepted"),
         reply("DONE"),
@@ -657,7 +708,7 @@ def test_the_lesson_tool_calls_are_narrated_on_the_build_stream():
         act(delegate("lesson-writer")),
         act(call("build_stage_blocks", {"blocks": [RICH]})),
         reply("written"),
-        act(delegate("lesson-critic")),
+        reply("DONE"),
         act(call("build_submit_review", {"verdict": "accept", "notes": ""})),
         reply("accepted"),
         reply("DONE"),
@@ -696,7 +747,7 @@ def test_each_lesson_tool_call_opens_a_tool_span_under_the_build_trace():
         act(delegate("lesson-writer")),
         act(call("build_stage_blocks", {"blocks": [RICH]})),
         reply("written"),
-        act(delegate("lesson-critic")),
+        reply("DONE"),
         act(call("build_submit_review", {"verdict": "accept", "notes": ""})),
         reply("accepted"),
         reply("DONE"),
@@ -751,9 +802,12 @@ def test_tokens_exhausted_after_blocks_are_staged_keeps_them_marked_not_reviewed
     base = course(lessons=("Variables",))
     script = [
         spend(act(delegate("lesson-writer")), 1000),
-        spend(act(call("build_stage_blocks", {"blocks": [RICH]})), 20000),
-        spend(reply("written"), 20000),
+        # Staged inside the writer's slice of the budget (30k less the 12k review reserve).
+        spend(act(call("build_stage_blocks", {"blocks": [RICH]})), 16000),
+        spend(reply("written"), 1000),
         reply("DONE"),
+        # The review phase spends what is left, so the lesson as a whole runs out before a verdict.
+        spend(act(call("build_read_lesson", {})), 20000),
     ]
     draft, _, _ = author_once(script, base=base, limits=_limits(build_lesson_max_tokens=30000))
     assert isinstance(draft, cb.LessonDraft)
@@ -777,12 +831,29 @@ def test_tokens_exhausted_after_blocks_are_staged_keeps_them_marked_not_reviewed
     assert [block["type"] for block in blocks] == ["rich_text", "callout"]
 
 
+def test_the_writer_stops_at_its_slice_and_the_critic_still_reviews():
+    # 30k lesson budget, 12k reserved for review: the writer is stopped at 18k. The critic then
+    # runs on the reserve, so a writer that writes too much cannot starve the review.
+    script = [
+        spend(act(delegate("lesson-writer")), 1000),
+        spend(act(call("build_stage_blocks", {"blocks": [RICH]})), 18000),
+        spend(act(call("build_read_lesson", {})), 500),
+        spend(act(call("build_submit_review", {"verdict": "accept", "notes": ""})), 500),
+        spend(reply("accepted"), 500),
+        reply("DONE"),
+    ]
+    draft, _, _ = author_once(script, limits=_limits(build_lesson_max_tokens=30000))
+    assert isinstance(draft, cb.LessonDraft)
+    assert draft.reviewed is True
+    assert cb.review_reserve(30000) == 12000
+
+
 def test_a_lesson_accepted_before_the_budget_ran_out_is_reviewed_and_has_no_note():
     script = [
         spend(act(delegate("lesson-writer")), 1000),
         spend(act(call("build_stage_blocks", {"blocks": [RICH]})), 1000),
         spend(reply("written"), 1000),
-        spend(act(delegate("lesson-critic")), 1000),
+        reply("DONE"),
         spend(act(call("build_read_lesson", {})), 1000),
         spend(act(call("build_submit_review", {"verdict": "accept", "notes": ""})), 1000),
         spend(reply("accepted"), 40000),
@@ -967,7 +1038,7 @@ def test_no_agent_is_sent_the_planning_tool_or_its_instructions():
         act(delegate("lesson-writer")),
         act(call("build_stage_blocks", {"blocks": [RICH]})),
         reply("written"),
-        act(delegate("lesson-critic")),
+        reply("DONE"),
         act(call("build_read_lesson", {})),
         act(call("build_submit_review", {"verdict": "accept", "notes": ""})),
         reply("accepted"),
