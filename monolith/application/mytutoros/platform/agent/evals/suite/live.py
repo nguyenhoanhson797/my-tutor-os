@@ -249,6 +249,20 @@ def run_case(
             engine = ENGINE_BY_ADAPTER.get(adapter, engine)
             if read["state"] not in (None, "succeeded"):
                 error = read["error_code"] or read["state"]
+                if error == "worker_failed":
+                    # The dispatcher records every handler crash as worker_failed, but the task
+                    # stream names the real code (for example provider_unavailable). The eval reads
+                    # that name so a provider flake is not reported as an agent failure.
+                    named = next(
+                        (
+                            str(e["payload"].get("code"))
+                            for e in reversed(read["events"])
+                            if e["type"] == "error" and (e["payload"] or {}).get("code")
+                        ),
+                        None,
+                    )
+                    if named and named != "worker_failed":
+                        error = named
                 break
         if meter is not None:
             # The guard saw every provider call, including retries and repairs the task summary may

@@ -142,11 +142,13 @@ def throwaway_factory(url: str) -> Iterator[Any]:
 
 
 def course_outline(title: str, *, quiz: dict[str, str] | None = None, note: str = "") -> dict:
-    """One module, three lessons: a readable lesson, a quiz, and a practice lesson.
+    """One module, three lessons: the current lesson, a reading lesson, and a practice lesson.
 
-    Three lessons is the smallest shape that still lets a builder case name ``lesson 3`` and a
-    remove/move case act on it. The default text is substantive enough for a quiz generator to
-    work from; a seed's ``lesson_text`` arrives here as ``note``.
+    The current lesson (the one the enrollment is on) carries both the readable passage and the
+    quiz, because a teach-mode case asks about "this lesson": a quiz in a lesson the learner is not
+    on would make ``quiz.check`` and ``practice.next`` impossible and say nothing about the agent.
+    Three lessons is also the smallest shape that lets a builder case name ``lesson 3`` and a
+    remove/move case act on it. A seed's ``lesson_text`` arrives here as ``note``.
     """
     lesson_one, lesson_two, lesson_three = uuid4(), uuid4(), uuid4()
     rich, quiz_block, practice_block = uuid4(), uuid4(), uuid4()
@@ -164,9 +166,7 @@ def course_outline(title: str, *, quiz: dict[str, str] | None = None, note: str 
             "type": "rich_text",
             "schemaVersion": 1,
             "data": {"markdown": body},
-        }
-    ]
-    blocks_two = [
+        },
         {
             "id": str(quiz_block),
             "type": "quiz.single_choice",
@@ -179,6 +179,19 @@ def course_outline(title: str, *, quiz: dict[str, str] | None = None, note: str 
                 ],
                 "answer": {"option_id": "b"},
                 "explanation": explanation,
+            },
+        },
+    ]
+    blocks_two = [
+        {
+            "id": str(uuid4()),
+            "type": "rich_text",
+            "schemaVersion": 1,
+            "data": {
+                "markdown": (
+                    f"Reading: the second part of {title}, with another example and the detail "
+                    "the first lesson only names."
+                )
             },
         }
     ]
@@ -263,16 +276,33 @@ def _course_for(session, actor, title, *, quiz=None, note="") -> Course:
     outline = course_outline(title, quiz=quiz, note=note)
     draft = courses.create_course(session, actor, outline)
     release = courses.publish_course(session, actor, UUID(draft["id"]), 1)
+    # Publishing writes an outbox event; the worker cycle turns it into the search index. A case
+    # that asks a passage question needs that index, so run the consumer here (no worker in a case).
+    from mytutoros.platform.events.consumers.search import process_pending_release_indexes
+
+    process_pending_release_indexes(session)
     enrollment = learning.enroll(session, actor, release.id, f"enroll-{uuid4()}")
     lessons = [lesson for m in outline["modules"] for lesson in m["lessons"]]
+    quiz_lesson = next(
+        (
+            lesson
+            for lesson in lessons
+            for block in lesson["blocks"]
+            if str(block["type"]).startswith("quiz.")
+        ),
+        lessons[0],
+    )
+    quiz_block = next(
+        block for block in quiz_lesson["blocks"] if str(block["type"]).startswith("quiz.")
+    )
     return Course(
         course_id=UUID(draft["id"]),
         release_id=release.id,
         enrollment_id=UUID(enrollment["id"]),
         lesson_id=UUID(lessons[0]["id"]),
         rich_block_id=UUID(lessons[0]["blocks"][0]["id"]),
-        quiz_lesson_id=UUID(lessons[1]["id"]),
-        quiz_block_id=UUID(lessons[1]["blocks"][0]["id"]),
+        quiz_lesson_id=UUID(quiz_lesson["id"]),
+        quiz_block_id=UUID(quiz_block["id"]),
         title=title,
     )
 

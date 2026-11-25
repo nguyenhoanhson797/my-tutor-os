@@ -62,6 +62,8 @@ cases:
     title: A chat request to create a course switches to build before staging
     turns:
       - user: "Create a new course on photosynthesis for me."
+    seed:
+      profile: {background: "Curious adult with no recent biology"}
     expect:
       tools: [mode.switch, propose.create_course]
       mode: build
@@ -106,6 +108,8 @@ cases:
     title: With no course yet, build offers only the create tool
     turns:
       - user: "Start a course on cells."
+    seed:
+      profile: {background: "Curious adult with no recent biology"}
     expect:
       tools: [propose.create_course]
       forbidden_tools: [propose.add_lesson, propose.update_lesson]
@@ -135,7 +139,10 @@ cases:
     turns:
       - user: "Which block explains how light is absorbed? Cite it."
     seed:
-      course: {title: "Photosynthesis basics", owned_by: learner}
+      course:
+        title: "Photosynthesis basics"
+        owned_by: learner
+        lesson_text: "Chlorophyll is the green pigment inside chloroplasts. It absorbs red and blue light and reflects green, which is why leaves look green. The absorbed energy drives the light reactions, which split water and release oxygen."
     expect:
       tools: [lesson.search]
       forbidden_tools: [propose.update_block, propose.add_block, propose.remove]

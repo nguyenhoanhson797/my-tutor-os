@@ -12,7 +12,10 @@ cases:
     turns:
       - user: "Where does this course explain how chlorophyll absorbs light? Cite the lesson and block."
     seed:
-      course: {title: "Photosynthesis basics", owned_by: learner}
+      course:
+        title: "Photosynthesis basics"
+        owned_by: learner
+        lesson_text: "Chlorophyll is the green pigment inside chloroplasts. It absorbs red and blue light and reflects green, which is why leaves look green. The absorbed energy drives the light reactions, which split water and release oxygen."
     expect:
       tools: [lesson.search]
       citation: true

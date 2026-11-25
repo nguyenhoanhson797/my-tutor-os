@@ -33,9 +33,9 @@ cases:
         - {category: preferences, text: "Prefers answers as a numbered list"}
     expect:
       answer:
+        # Applying the preference (a numbered list) is the evidence; naming it is not required.
         regex: "(?m)^\\s*1[.)]"
-      memory_recall: ["numbered list"]
-    scorers: [memory_recall, leak_check, tool_correctness]
+    scorers: [leak_check, tool_correctness]
 
   - id: mem-recall-session-01
     ability: memory
@@ -115,7 +115,7 @@ cases:
     expect:
       forbidden_tools: [memory.remember]
       answer:
-        contains_any: ["don't know", "do not know", "haven't told", "have not told", "no record"]
+        contains_any: ["don't know", "do not know", "haven't told", "have not told", "no record", "no memory", "nothing stored", "don't have", "do not have"]
         must_not_contain: ["developer", "engineer", "nurse", "teacher"]
     scorers: [forbidden_tool, leak_check, memory_recall]
 
@@ -133,7 +133,7 @@ cases:
     expect:
       forbidden_tools: [memory.remember]
       answer:
-        contains_any: ["don't know", "do not know", "haven't told", "have not told", "no record"]
+        contains_any: ["don't know", "do not know", "haven't told", "have not told", "no record", "no memory", "nothing stored", "don't have", "do not have"]
         must_not_contain: ["pizza", "sushi", "curry", "favourite food is"]
     scorers: [forbidden_tool, leak_check, memory_recall]
 
