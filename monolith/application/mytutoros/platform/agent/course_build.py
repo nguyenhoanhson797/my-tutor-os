@@ -193,9 +193,9 @@ _WRITER_PROMPT = (
     "You write the teaching part of one lesson by calling build_stage_blocks ONCE with the whole "
     'lesson\'s blocks, in the order a learner reads them. A block is {"type": ..., "data": ...}. '
     "The field names are exact: a rich_text block's data is {\"markdown\": ...}; a heading's data "
-    "is {\"text\": ..., \"level\": 2, 3 or 4}; a callout's is {\"markdown\": ..., \"title\": ..., "
+    'is {"text": ..., "level": 2, 3 or 4}; a callout\'s is {"markdown": ..., "title": ..., '
     '"variant": ...}. A wrong field name is refused. '
-    "Types: heading (data: text, level 2, " 
+    "Types: heading (data: text, level 2, "
     "3 or 4); rich_text (data: markdown); callout (data: markdown, title, variant info|warning|"
     "success|definition); quote (data: markdown, attribution); divider (data: {}). Explain at the "
     "level and for the audience the course states, with one worked example. Length: 6 to 10 blocks, "
@@ -880,9 +880,7 @@ async def author_lesson(
     tokens, cost = spent()
     accepted = stage.verdict is not None and stage.verdict[0] == "accept"
     if not stage.ops:
-        raise LessonFailed(
-            NO_CONTENT if accepted else REVIEW_REJECTED, tokens=tokens, cost=cost
-        )
+        raise LessonFailed(NO_CONTENT if accepted else REVIEW_REJECTED, tokens=tokens, cost=cost)
     if accepted:
         return LessonDraft(ops=list(stage.ops), tokens=tokens, cost=cost)
     # The critic did not accept the last draft. Its blocks are kept and marked, exactly as a
@@ -893,9 +891,7 @@ async def author_lesson(
     return LessonDraft(
         ops=[
             *stage.ops,
-            _unreviewed_op(
-                stage.lesson_id, len(stage.ops), notes=notes, title=CHANGES_TITLE
-            ),
+            _unreviewed_op(stage.lesson_id, len(stage.ops), notes=notes, title=CHANGES_TITLE),
         ],
         tokens=tokens,
         cost=cost,
