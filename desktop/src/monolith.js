@@ -14,10 +14,14 @@ const path = require("node:path");
 const { spawn, spawnSync } = require("node:child_process");
 
 const config = require("./config");
+const dbinit = require("./dbinit");
 
 const { PORTS, DATABASE, READY, API_URL, WEB_URL, cleanBaseEnv, platformEnv, pythonEnv } = config;
 
 class RuntimeFailure extends Error {}
+
+// Enough for the API, the worker, migrations and a few spare slots; the PostgreSQL default is 100.
+const MAX_CONNECTIONS = 50;
 
 function portOpen(port, host = "127.0.0.1", timeoutMs = 600) {
   return new Promise(resolve => {
@@ -96,7 +100,7 @@ class MonolithRuntime {
    * @param {object} options.paths     from runtimes.resolveRuntime()
    * @param {function} [options.onLine] receives one short status line at a time (never secrets)
    */
-  constructor({ home, secrets, paths, ports = PORTS, onLine = () => {}, fetchImpl = globalThis.fetch, timeoutMs = 300000 }) {
+  constructor({ home, secrets, paths, ports = PORTS, onLine = () => {}, fetchImpl = globalThis.fetch, timeoutMs = 300000, runner = runCommand, sleep, dbTuning = {} }) {
     this.home = path.resolve(home);
     this.secrets = secrets;
     this.paths = paths;
@@ -105,6 +109,10 @@ class MonolithRuntime {
     this.onLine = onLine;
     this.fetchImpl = fetchImpl;
     this.timeoutMs = timeoutMs;
+    // Test seams: the command runner and the pause between database attempts.
+    this.runner = runner;
+    this.sleep = sleep;
+    this.dbTuning = dbTuning;
     this.children = new Map();
     this.exited = new Set();
     this.postgresStarted = false;
@@ -122,7 +130,7 @@ class MonolithRuntime {
 
   pgctl(args, options = {}) {
     const pgdata = path.join(this.home, "pgdata");
-    return runCommand(path.join(this.paths.postgresBin, "pg_ctl.exe"), ["-D", pgdata, ...args], {
+    return this.runner(path.join(this.paths.postgresBin, "pg_ctl.exe"), ["-D", pgdata, ...args], {
       env: cleanBaseEnv(),
       ...options,
     });
@@ -201,22 +209,27 @@ class MonolithRuntime {
   async startPostgres() {
     const pgdata = path.join(this.home, "pgdata");
     if (!fs.existsSync(path.join(pgdata, "PG_VERSION"))) await this.initCluster(pgdata);
-    const status = await this.pgctl(["status"]);
-    if (status.code !== 0) {
-      if (await portOpen(this.ports.postgres)) {
-        throw new RuntimeFailure(`Port ${this.ports.postgres} (PostgreSQL) is in use by another program.`);
-      }
-      this.onLine("starting PostgreSQL");
-      // pg_ctl writes the server log itself (-l). No Node stream may hold that file: on Windows a second
-      // writer makes the server refuse to start.
-      const started = await this.pgctl(
-        ["-l", this.logPath("postgres"), "-o", `-p ${this.ports.postgres} -c listen_addresses=127.0.0.1`, "-w", "-t", "90", "start"],
-        { timeoutMs: 150000 },
-      );
-      if (started.code !== 0) throw new RuntimeFailure("PostgreSQL did not start. See logs/postgres.log.");
-    }
+    await this.startServer();
     this.postgresStarted = true;
     await this.ensureDatabase();
+  }
+
+  /** Start PostgreSQL unless it already answers pg_ctl status. */
+  async startServer() {
+    const status = await this.pgctl(["status"]);
+    if (status.code === 0) return;
+    if (await portOpen(this.ports.postgres)) {
+      throw new RuntimeFailure(`Port ${this.ports.postgres} (PostgreSQL) is in use by another program.`);
+    }
+    this.onLine("starting PostgreSQL");
+    // pg_ctl writes the server log itself (-l). No Node stream may hold that file: on Windows a second
+    // writer makes the server refuse to start. max_connections is capped: the API, the worker and the
+    // migrations need a few dozen at most, and every slot costs memory on a small PC.
+    const options = `-p ${this.ports.postgres} -c listen_addresses=127.0.0.1 -c max_connections=${MAX_CONNECTIONS}`;
+    const started = await this.pgctl(["-l", this.logPath("postgres"), "-o", options, "-w", "-t", "90", "start"], {
+      timeoutMs: 150000,
+    });
+    if (started.code !== 0) throw new RuntimeFailure("PostgreSQL did not start. See logs/postgres.log.");
   }
 
   /** First start only: create the cluster with the generated password, then delete the password file. */
@@ -242,16 +255,39 @@ class MonolithRuntime {
   async ensureDatabase() {
     // Connect to the server's own `postgres` database with the desktop login, then create only
     // mytutoros_desktop if it is missing. The URL reaches the helper through its environment.
+    // One helper at a time; a busy PC (WSAEWOULDBLOCK, a backend that cannot fork) is retried, and
+    // PostgreSQL is left running between attempts. See dbinit.js.
     const adminUrl = `postgresql://${DATABASE.user}:${this.secrets.postgresPassword}@127.0.0.1:${this.ports.postgres}/postgres`;
     const stream = this.logStream("database");
-    const result = await runCommand(this.paths.python, ["-m", "mtos_desktop.database"], {
-      cwd: this.paths.appSrc,
-      env: this.pythonEnvironment({ MTOS_ADMIN_DATABASE_URL: adminUrl }),
-      timeoutMs: 60000,
-      logStream: stream,
+    const log = line => stream.write(`[${new Date().toISOString()}] ${line}
+`);
+    const attempt = async () => {
+      let lastLine = "";
+      const result = await this.runner(this.paths.python, ["-m", "mtos_desktop.database"], {
+        cwd: this.paths.appSrc,
+        env: this.pythonEnvironment({ MTOS_ADMIN_DATABASE_URL: adminUrl }),
+        timeoutMs: 60000,
+        logStream: stream,
+        onLine: line => {
+          lastLine = line;
+        },
+      });
+      if (result.code === 0) return { ok: true, reason: "database ready" };
+      // 75 is the helper's "try again"; no exit code (killed on timeout, could not spawn) is a busy machine too.
+      const retryable =
+        result.code === dbinit.RETRYABLE_EXIT || result.code == null || result.code === -1 || dbinit.isRetryableMessage(lastLine);
+      return { ok: false, retryable, reason: lastLine || `the helper stopped (exit ${result.code})` };
+    };
+    this.onLine("preparing the local database");
+    const outcome = await dbinit.createWithRetry({
+      attempt,
+      ensureServer: () => this.startServer(),
+      log,
+      sleep: this.sleep,
+      ...this.dbTuning,
     });
-    stream.end();
-    if (result.code !== 0) throw new RuntimeFailure("The desktop database could not be created. See logs/database.log.");
+    await new Promise(resolve => stream.end(resolve)); // flushed before anyone reads the log
+    if (!outcome.ok) throw new RuntimeFailure(dbinit.plainFailureMessage(this.logPath("database")));
   }
 
   async migrate() {
