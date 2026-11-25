@@ -22,6 +22,7 @@ import { useStudio } from "../StudioContext";
 import { draftBlocked } from "../draftStatus";
 import { BLOCK_TILE_ICONS } from "../builder/blockVisuals";
 import { RichTextBlockEditor } from "../editors/BlockEditor";
+import { useRichTextFormat } from "../toolbar/format-context";
 import { blockWidthClass } from "./blockWidth";
 
 const TONES = [
@@ -95,10 +96,14 @@ export function CanvasBlock({
 }: CanvasBlockProps) {
   const { t } = useTranslation();
   const { draft, selectBlock } = useStudio();
+  const { target: formatTarget } = useRichTextFormat();
   const blocked = draftBlocked(draft.status);
   const [grabbed, setGrabbed] = useState(false);
   const [hovered, setHovered] = useState(false);
-  const showBar = (selected || hovered) && !blocked;
+  // A focused text editor raises its floating format bar over the card's top
+  // edge, where this bar sits; the structural actions step aside until the
+  // editor lets go, so the two bars never overlap (and the text stays visible).
+  const showBar = (selected || hovered) && !blocked && formatTarget === null;
 
   const move = (offset: -1 | 1) => {
     const target = index + offset;

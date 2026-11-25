@@ -2,6 +2,7 @@ import "./setup";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { FloatingFormatBar } from "@/features/studio/toolbar/FloatingFormatBar";
+import { BlockCanvas } from "@/features/studio/canvas/BlockCanvas";
 import {
   RichTextFormatProvider,
   useRichTextFormat,
@@ -149,6 +150,26 @@ describe("FloatingFormatBar", () => {
     fireEvent.focus(screen.getByRole("button", { name: "Focused editor" }));
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole("toolbar", { name: "Text formatting" })).toBeNull();
+  });
+
+  // The failure this pins: on a phone the block's action bar and the format bar
+  // stack on top of each other at the top edge of the block being edited.
+  it("steps the block action bar aside while a text editor holds focus", () => {
+    renderWorkspace(
+      <RichTextFormatProvider>
+        <Editor target={targetWith()} />
+        <BlockCanvas />
+      </RichTextFormatProvider>,
+      { content: fixture(), lessonId: "l1", blockId: "b1" },
+    );
+    const addAfter = () => screen.queryByRole("button", { name: "Add block after" });
+    expect(addAfter()).not.toBeNull();
+
+    fireEvent.focus(screen.getByRole("button", { name: "Focused editor" }));
+    expect(addAfter()).toBeNull();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(addAfter()).not.toBeNull();
   });
 });
 
