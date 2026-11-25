@@ -50,8 +50,10 @@ function resolveRuntime(options = {}) {
   ];
   const missing = required.filter(([file]) => !fs.existsSync(file)).map(([, label]) => label);
   if (missing.length) {
+    // This string reaches the end user, so it names no build command; the README covers staging.
     throw new RuntimeError(
-      `The runtime at ${root} is incomplete (${missing.join(", ")}). Run "npm run prepare-runtime" in desktop/ first.`,
+      `MyTutorOS is missing part of its local runtime (${missing.join(", ")}). ` +
+        "Reinstall MyTutorOS to repair this copy, then open it again.",
     );
   }
   return paths;
@@ -83,6 +85,223 @@ function extractArchive(sevenZip, archive, target, onStatus) {
   });
 }
 
+/** The manifest a packaged build carries, or null for a loose development runtime. */
+function readManifest(bundled) {
+  const file = path.join(bundled, "manifest.json");
+  if (!fs.existsSync(file)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch (error) {
+    throw new RuntimeError(
+      `This copy of MyTutorOS has a damaged runtime manifest (${error.message}). ` +
+        "Reinstall MyTutorOS to repair it.",
+    );
+  }
+}
+
+const BUSY_CODES = new Set(["EPERM", "EACCES", "EBUSY", "ENOTEMPTY", "EEXIST"]);
+
+/** Windows refuses a filesystem step while antivirus or a just-killed process still holds a file. */
+function isBusy(error) {
+  return Boolean(error && BUSY_CODES.has(error.code));
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function withRetry(step, attempts = 5) {
+  let last;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      return await step();
+    } catch (error) {
+      last = error;
+      if (!isBusy(error) || attempt === attempts - 1) throw error;
+      await sleep(150 * 2 ** attempt);
+    }
+  }
+  throw last;
+}
+
+async function removeQuietly(target) {
+  try {
+    await withRetry(() => fs.rmSync(target, { recursive: true, force: true }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Move a folder out of the way. A rename succeeds where a delete can still be refused, so an
+ * interrupted extraction never blocks the next start.
+ */
+async function moveAside(target, suffix) {
+  const aside = `${target}.stale-${suffix}`;
+  try {
+    await withRetry(() => fs.renameSync(target, aside));
+    return aside;
+  } catch {
+    return null;
+  }
+}
+
+function busyRuntimeError() {
+  return new RuntimeError(
+    "MyTutorOS could not prepare its local runtime because Windows is still holding its files. " +
+      "Close any other MyTutorOS window, then open MyTutorOS again. " +
+      "If it keeps happening, use \"Open logs\" to see which file is stuck.",
+  );
+}
+
+/** Extract the runtime archive the installer carries into the cache, once per digest. */
+async function extractBundledRuntime({ bundled, archiveInfo, cacheRoot, onStatus }) {
+  const archive = path.join(bundled, archiveInfo.file);
+  const sevenZip = path.join(bundled, "7za.exe");
+  const digest = String(archiveInfo.sha256 || "").trim();
+  if (!/^[a-f0-9]{64}$/.test(digest)) {
+    throw new RuntimeError(
+      "This copy of MyTutorOS is missing its runtime archive digest. Reinstall MyTutorOS to repair it.",
+    );
+  }
+  if (!fs.existsSync(archive) || !fs.existsSync(sevenZip)) {
+    throw new RuntimeError(
+      "This copy of MyTutorOS is incomplete: its runtime archive is missing. " +
+        "Reinstall MyTutorOS to repair it.",
+    );
+  }
+  const base = path.resolve(cacheRoot || path.join(bundled, ".extracted"));
+  const runtimeDir = path.join(base, "runtime");
+  const target = path.join(runtimeDir, digest);
+  const stamp = `${process.pid}-${Date.now().toString(36)}`;
+
+  /** Drop temp and stale folders an earlier interrupted start left behind. */
+  const cleanStale = async () => {
+    const hour = 60 * 60 * 1000;
+    try {
+      for (const entry of fs.readdirSync(runtimeDir, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        const full = path.join(runtimeDir, entry.name);
+        const temporary = entry.name.startsWith(".tmp-") || entry.name.includes(".stale-");
+        if (!temporary) continue;
+        let age = 0;
+        try {
+          age = Date.now() - fs.statSync(full).mtimeMs;
+        } catch {
+          age = hour;
+        }
+        if (age >= hour) await removeQuietly(full);
+      }
+    } catch {
+      // Nothing to clean, or another start is doing it.
+    }
+  };
+
+  const isReady = dir => fs.existsSync(path.join(dir, ".ready"));
+
+  /** The complete folder for this digest: the canonical one, else the newest usable alternate. */
+  const readyRuntime = () => {
+    if (isReady(target)) return target;
+    try {
+      const alternates = fs
+        .readdirSync(runtimeDir, { withFileTypes: true })
+        .filter(entry => entry.isDirectory() && entry.name.startsWith(`${digest}-`))
+        .map(entry => path.join(runtimeDir, entry.name))
+        .filter(dir => isReady(dir))
+        .sort((left, right) => fs.statSync(right).mtimeMs - fs.statSync(left).mtimeMs);
+      return alternates[0] || null;
+    } catch {
+      return null;
+    }
+  };
+
+  /**
+   * Free the canonical folder if Windows lets us: rename it aside first, because a rename succeeds
+   * where a delete is refused. Returns false when it stays locked, so extraction can use a sibling
+   * instead of failing the start.
+   */
+  const prepareTarget = async () => {
+    fs.mkdirSync(runtimeDir, { recursive: true });
+    if (!fs.existsSync(target) || isReady(target)) return true;
+    const aside = await moveAside(target, stamp);
+    if (aside) {
+      await removeQuietly(aside);
+      return true;
+    }
+    return (await removeQuietly(target)) || isReady(target);
+  };
+
+  /** Extract into a private folder, mark it complete, then publish it with a single rename. */
+  const extractOnce = async publishDir => {
+    const staging = path.join(runtimeDir, `.tmp-${digest}-${stamp}`);
+    await removeQuietly(staging);
+    fs.mkdirSync(staging, { recursive: true });
+    onStatus("Preparing the local runtime. This happens once; later starts are faster.");
+    try {
+      await extractArchive(sevenZip, archive, staging, onStatus);
+      fs.writeFileSync(path.join(staging, ".ready"), `${new Date().toISOString()}\n`, "utf8");
+    } catch (error) {
+      await removeQuietly(staging);
+      throw error;
+    }
+    try {
+      await withRetry(() => fs.renameSync(staging, publishDir));
+    } catch (error) {
+      await removeQuietly(staging);
+      if (isReady(publishDir)) return; // another start published the same folder first
+      throw isBusy(error) ? busyRuntimeError() : error;
+    }
+    // Old versions' runtimes, stale temp folders and duplicate alternates are no longer needed.
+    // Best effort: a held file must not make a successful extraction look like a failure.
+    try {
+      for (const entry of fs.readdirSync(runtimeDir, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        const full = path.join(runtimeDir, entry.name);
+        if (full === publishDir) continue;
+        const otherDigest = /^[a-f0-9]{64}$/.test(entry.name) && entry.name !== digest;
+        const duplicate = entry.name.startsWith(`${digest}-`);
+        if (otherDigest || duplicate || entry.name.includes(".stale-") || entry.name.startsWith(".tmp-")) {
+          await removeQuietly(full);
+        }
+      }
+    } catch {
+      // The next start will try again.
+    }
+  };
+
+  try {
+    fs.mkdirSync(runtimeDir, { recursive: true });
+    await cleanStale();
+    let root = readyRuntime();
+    if (!root) {
+      const free = await prepareTarget();
+      // A folder Windows will not release (a killed 7za, antivirus, or another copy) is left alone:
+      // the same archive is extracted into a sibling folder and used from there.
+      const publishDir = free ? target : path.join(runtimeDir, `${digest}-${stamp}`);
+      await extractOnce(publishDir);
+      root = publishDir;
+    }
+    try {
+      return resolveRuntime({ root });
+    } catch (error) {
+      if (!isReady(root)) throw error;
+      // The folder claims to be complete but is not: rebuild it once from the archive.
+      await removeQuietly(root);
+      const fresh = path.join(runtimeDir, `${digest}-${stamp}-r`);
+      await extractOnce(fresh);
+      return resolveRuntime({ root: fresh });
+    }
+  } catch (error) {
+    if (error instanceof RuntimeError) throw error;
+    if (isBusy(error)) throw busyRuntimeError();
+    throw new RuntimeError(
+      `MyTutorOS could not prepare its local runtime (${error.message}). ` +
+        "Close MyTutorOS and open it again; if it keeps happening, reinstall MyTutorOS.",
+    );
+  }
+}
+
 /**
  * Resolve the runtime, extracting the bundled archive once into the user's data folder. A loose
  * runtime (a development checkout or MYTUTOROS_RUNTIME_DIR) is used as-is.
@@ -91,53 +310,13 @@ async function ensureRuntime({ resourcesPath = process.resourcesPath, here = __d
   const configured = String(process.env.MYTUTOROS_RUNTIME_DIR || "").trim();
   if (configured) return resolveRuntime({ root: configured });
   const bundled = runtimeRoot({ resourcesPath, here });
-  if (fs.existsSync(path.join(bundled, "python", "python.exe"))) return resolveRuntime({ root: bundled });
-  const manifestFile = path.join(bundled, "manifest.json");
-  if (!fs.existsSync(manifestFile)) return resolveRuntime({ root: bundled });
-  let manifest;
-  try {
-    manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
-  } catch (error) {
-    throw new RuntimeError(`The bundled runtime manifest is not valid JSON: ${error.message}`);
-  }
-  const archiveInfo = manifest.archive || {};
-  const archive = path.join(bundled, archiveInfo.file || "runtime.7z");
-  const sevenZip = path.join(bundled, "7za.exe");
-  const digest = String(archiveInfo.sha256 || "").trim();
-  if (!/^[a-f0-9]{64}$/.test(digest)) {
-    throw new RuntimeError("The bundled runtime manifest has no archive digest; rebuild the desktop runtime.");
-  }
-  if (!fs.existsSync(archive) || !fs.existsSync(sevenZip)) {
-    throw new RuntimeError("The bundled runtime archive is incomplete; reinstall MyTutorOS.");
-  }
-  const base = path.resolve(cacheRoot || path.join(bundled, ".extracted"));
-  const target = path.join(base, "runtime", digest);
-  const ready = path.join(target, ".ready");
-  if (!fs.existsSync(ready)) {
-    fs.rmSync(target, { recursive: true, force: true });
-    fs.mkdirSync(target, { recursive: true });
-    try {
-      onStatus("Preparing the local runtime. This happens once; later starts are faster.");
-      await extractArchive(sevenZip, archive, target, onStatus);
-      fs.writeFileSync(ready, `${new Date().toISOString()}\n`, "utf8");
-      // The previous version's extracted runtime is no longer needed. Keep only this digest;
-      // a held file in an old tree must not make a successful extraction look like a failure.
-      const parent = path.dirname(target);
-      try {
-        for (const entry of fs.readdirSync(parent, { withFileTypes: true })) {
-          if (entry.isDirectory() && entry.name !== digest) {
-            fs.rmSync(path.join(parent, entry.name), { recursive: true, force: true });
-          }
-        }
-      } catch {
-        // The next start will try again.
-      }
-    } catch (error) {
-      fs.rmSync(target, { recursive: true, force: true });
-      throw error;
-    }
-  }
-  return resolveRuntime({ root: target });
+  const manifest = readManifest(bundled);
+  const archiveInfo = manifest && manifest.archive;
+  if (!archiveInfo || !archiveInfo.file) return resolveRuntime({ root: bundled });
+  // The archive is authoritative. A folder that also holds a python/ tree - an older layout, a
+  // partial manual staging, or leftovers in a reused install folder - must not shadow it: that is
+  // what made a dirty install target report an incomplete runtime instead of extracting.
+  return extractBundledRuntime({ bundled, archiveInfo, cacheRoot, onStatus });
 }
 
 module.exports = { RuntimeError, ensureRuntime, extractArchive, resolveRuntime, runtimeRoot };

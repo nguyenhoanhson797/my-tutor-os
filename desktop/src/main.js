@@ -217,6 +217,7 @@ async function bootstrap() {
   }
   registerUpdater();
   Menu.setApplicationMenu(buildMenu());
+  appendLog(`runtime folder: ${paths.root}`);
   try {
     appendLog(`MyTutorOS ${app.getVersion()} starting; data folder ${homePath}`);
     await startMonolith();
