@@ -36,15 +36,54 @@ def _resolved(session, actor, record, kind):
         if kind == "course"
         else {"release.read", "release.export"}
     )
-    if actor.tenant_id == record.tenant_id and (
-        actor.user_id == record.owner_id or _organization_admin(session, actor, record.tenant_id)
-    ):
+    if kind == "course" and record.archived_at is not None:
+        # An archived course is closed: it is gone from every list, and no door - owner, editor,
+        # organization admin, grant or listing - reopens it. Learners keep their pinned releases,
+        # which the release branch below answers.
+        return ResolvedResource(ref, frozenset())
+    if kind == "release" and _archived_course(session, record.course_id) is not None:
+        # A published release of an archived course is readable only by an enrolled learner: the
+        # enrollment is the copy the owner's removal promises to keep. Everything else, including
+        # the creator's own view and a live grant, is closed with the course.
+        readable = frozenset({"release.read"}) if _enrolled(session, actor, record) else frozenset()
+        return ResolvedResource(ref, readable, readable)
+    if can_manage(session, actor, record):
         return ResolvedResource(ref, frozenset(actions))
     readable = {"course.read"} if kind == "course" else {"release.read", "release.export"}
     granted = frozenset(
         action for action in readable if _read_policy and _read_policy(session, actor, ref, action)
     )
     return ResolvedResource(ref, granted, granted)
+
+
+def can_manage(session, actor, record):
+    """The owner of a course in their own tenant, or an organization admin of that tenant.
+
+    One rule for every authoring door, so a new call site cannot pick a second, weaker one.
+    """
+    return actor.tenant_id == record.tenant_id and (
+        actor.user_id == record.owner_id or _organization_admin(session, actor, record.tenant_id)
+    )
+
+
+def _archived_course(session, course_id):
+    course = session.get(CourseDraft, course_id)
+    return course if course is not None and course.archived_at is not None else None
+
+
+def _enrolled(session, actor, release):
+    from mytutoros.platform.learning.models import Enrollment
+
+    return (
+        session.scalar(
+            select(Enrollment.id).where(
+                Enrollment.tenant_id == actor.tenant_id,
+                Enrollment.learner_id == actor.user_id,
+                Enrollment.release_id == release.id,
+            )
+        )
+        is not None
+    )
 
 
 def _organization_admin(session, actor, tenant_id):
@@ -196,7 +235,11 @@ def _cover_asset(session, actor, tenant_id, cover_asset_id, course=None, bind=Fa
 
 
 def _draft(session, actor, course_id, action="course.edit", lock=False):
-    statement = select(CourseDraft).where(CourseDraft.id == course_id)
+    # An archived course is not a draft any more: every authoring path answers not_found, exactly
+    # like an id that never existed. Removal itself reads the row directly (courses.removal).
+    statement = select(CourseDraft).where(
+        CourseDraft.id == course_id, CourseDraft.archived_at.is_(None)
+    )
     if lock:
         statement = statement.with_for_update()
     record = session.scalar(statement)
@@ -575,7 +618,7 @@ def list_courses(session, actor, limit=25, cursor=None):
         raise PlatformError("validation_error")
     statement = (
         select(CourseDraft)
-        .where(CourseDraft.tenant_id == actor.tenant_id)
+        .where(CourseDraft.tenant_id == actor.tenant_id, CourseDraft.archived_at.is_(None))
         .order_by(CourseDraft.id)
         .limit(limit + 1)
     )
@@ -597,6 +640,10 @@ def accessible_course_ids(session, actor):
     Readable is enrolled courses, courses under a live user-scoped read grant, and the viewer's
     own courses that have a published release. An own course is readable to its creator, so it
     is listed; a draft with no release is not, because there is nothing to start.
+
+    An archived course leaves the shared and owned sets - it is hidden from every list the owner
+    or a grantee opens - but an enrollment keeps it in the learner's set: that enrollment is the
+    copy the removal promises to keep, and its pinned release stays readable.
     """
     from mytutoros.platform.learning.models import Enrollment
     from mytutoros.platform.sharing.models import CourseGrant
@@ -622,9 +669,21 @@ def accessible_course_ids(session, actor):
         session.scalars(
             select(CourseDraft.id)
             .join(CourseRelease, CourseRelease.course_id == CourseDraft.id)
-            .where(CourseDraft.tenant_id == actor.tenant_id, CourseDraft.owner_id == actor.user_id)
+            .where(
+                CourseDraft.tenant_id == actor.tenant_id,
+                CourseDraft.owner_id == actor.user_id,
+                CourseDraft.archived_at.is_(None),
+            )
         ).all()
     )
+    if shared:
+        shared -= set(
+            session.scalars(
+                select(CourseDraft.id).where(
+                    CourseDraft.id.in_(shared), CourseDraft.archived_at.isnot(None)
+                )
+            ).all()
+        )
     return enrolled, enrolled | shared | owned
 
 

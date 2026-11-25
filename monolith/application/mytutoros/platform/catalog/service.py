@@ -406,11 +406,31 @@ def withdraw_listing(session, actor, listing_id):
 
 
 def approved_query():
+    """Public catalog rows: approved, by a live user, and not an archived course.
+
+    The archived exclusion lives here, next to the other two visibility rules, so browse, search,
+    featured collections and the public-release read policy cannot disagree. Withdrawal already
+    moves a listing to ``removed``; this rule is the standing guarantee, including when an
+    operator restores a listing whose course was archived afterwards.
+    """
+    from mytutoros.platform.courses.models import CourseDraft, CourseRelease
+
+    archived_course = (
+        select(CourseDraft.id)
+        .join(CourseRelease, CourseRelease.course_id == CourseDraft.id)
+        .where(
+            CourseRelease.id == CatalogListing.release_id,
+            CourseDraft.archived_at.isnot(None),
+        )
+    )
     return (
         select(CatalogListing)
         .join(User, User.id == CatalogListing.creator_id)
         .where(
-            CatalogListing.state == "approved", User.disabled.is_(False), User.deleted_at.is_(None)
+            CatalogListing.state == "approved",
+            User.disabled.is_(False),
+            User.deleted_at.is_(None),
+            ~archived_course.exists(),
         )
     )
 

@@ -132,7 +132,12 @@ class LearnerHttp:
             OrganizationProfile,
         )
         from mytutoros.platform.config import PlatformSettings
-        from mytutoros.platform.courses.models import CourseDraft, CourseRelease, ReleaseAnswer
+        from mytutoros.platform.courses.models import (
+            CourseAudit,
+            CourseDraft,
+            CourseRelease,
+            ReleaseAnswer,
+        )
         from mytutoros.platform.learning.models import (
             Attempt,
             Enrollment,
@@ -161,6 +166,7 @@ class LearnerHttp:
 
         models = (
             CourseDraft,
+            CourseAudit,
             CourseRelease,
             ReleaseAnswer,
             Enrollment,

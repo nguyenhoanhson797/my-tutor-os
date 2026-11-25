@@ -137,6 +137,30 @@ def list_releases(
     return service.list_releases(session, actor, course_id, limit, cursor)
 
 
+@router.get("/courses/{course_id}/removal")
+def removal_plan(course_id: UUID, session=Depends(get_session), actor=Depends(require_actor)):
+    """What removing this course would do: ``archived`` when a learner or release depends on it,
+    ``deleted`` when nothing does. Only the owner (or an organization admin) is answered; anyone
+    else gets ``not_found``."""
+    from mytutoros.platform.courses import removal
+
+    return removal.removal_plan(session, actor, course_id)
+
+
+@router.delete("/courses/{course_id}")
+def remove_course(course_id: UUID, session=Depends(get_session), actor=Depends(require_actor)):
+    """Remove one course. Owner-only: another user or tenant gets ``not_found``.
+
+    A course with a published release or an enrollment by another user is archived - it leaves
+    course lists, the catalog and search, and existing learners keep the release they pinned. An
+    unpublished draft with no other enrollees is deleted with its children. The mode comes back in
+    the body. A second call on an archived course answers the same way; a deleted course answers
+    ``not_found`` because there is no row left."""
+    from mytutoros.platform.courses import removal
+
+    return removal.remove_course(session, actor, course_id)
+
+
 @router.get("/courses/{course_id}/releases/diff")
 def release_diff(
     course_id: UUID,
