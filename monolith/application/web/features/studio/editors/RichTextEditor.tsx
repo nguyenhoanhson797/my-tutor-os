@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useCreateBlockNote, BlockNoteViewRaw } from "@blocknote/react";
 import "@blocknote/core/style.css";
 import { useTranslation } from "react-i18next";
@@ -13,17 +13,34 @@ export interface RichTextEditorProps {
   onChange: (markdown: string) => void;
 }
 
+/** The selection rect inside `container`, or the container's own box. */
+function anchorFor(container: HTMLElement | null): DOMRect | null {
+  if (!container) return null;
+  const selection = typeof window === "undefined" ? null : window.getSelection();
+  if (selection && selection.rangeCount > 0) {
+    const range = selection.getRangeAt(0);
+    if (container.contains(range.startContainer)) {
+      const rects = range.getClientRects();
+      const rect = rects.length > 0 ? rects[0] : range.getBoundingClientRect();
+      if (rect.width > 0 || rect.height > 0) return rect as DOMRect;
+    }
+  }
+  return container.getBoundingClientRect();
+}
+
 /**
  * BlockNote for rich_text blocks only (spec C5). Markdown goes in through
  * tryParseMarkdownToBlocks and comes back through blocksToMarkdownLossy, then
- * through the shared sanitizer. Formatting is registered only while focused so
- * the toolbar never edits a different block's editor.
+ * through the shared sanitizer. The editor registers its formatting actions
+ * (and where the floating bar should sit) only while focused, so the bar never
+ * edits a different block's editor.
  */
 export function RichTextEditor({ value, onChange }: RichTextEditorProps) {
   const { t } = useTranslation();
   const { register } = useRichTextFormat();
   const initial = markdownToBlocks(value) ?? [{ type: "paragraph", content: "" }];
   const editor = useCreateBlockNote({ initialContent: initial });
+  const box = useRef<HTMLDivElement>(null);
   const last = useRef(value);
   const focused = useRef(false);
   const syncing = useRef(false);
@@ -56,16 +73,22 @@ export function RichTextEditor({ value, onChange }: RichTextEditorProps) {
     link: url => editor.createLink(url),
   };
 
+  // Reads the live selection, so the bar can follow the caret without a
+  // registration on every keystroke.
+  const anchor = useCallback(() => anchorFor(box.current), []);
+
   return (
     <div
+      ref={box}
       className="rounded-control border border-border bg-card p-2"
       onFocus={() => {
         focused.current = true;
-        register(target);
+        register({ target, anchor });
       }}
       onBlur={() => {
+        // The bar dismisses itself when focus or the pointer leaves the text
+        // surface, so moving to the bar or its menus keeps this registration.
         focused.current = false;
-        register(null);
       }}
     >
       <p className="sr-only" role="status" aria-live="polite">

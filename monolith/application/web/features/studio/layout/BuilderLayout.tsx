@@ -27,6 +27,11 @@ export interface BuilderLayoutValue {
   settingsOpen: boolean;
   /** Focus mode hides both panels and the build strip; the bar and canvas stay. */
   focus: boolean;
+  /**
+   * True from 1024px, where the panels are columns. Below it they are drawers
+   * opened from the studio bar.
+   */
+  wide: boolean;
   toggleOutline: () => void;
   toggleSettings: () => void;
   toggleFocus: () => void;
@@ -65,6 +70,7 @@ const FALLBACK: BuilderLayoutValue = {
   outlineOpen: true,
   settingsOpen: true,
   focus: false,
+  wide: true,
   toggleOutline: NOOP,
   toggleSettings: NOOP,
   toggleFocus: NOOP,
@@ -154,6 +160,7 @@ export function BuilderLayoutProvider({
       outlineOpen: wide ? outlineColumn : drawer === "outline",
       settingsOpen: wide ? settingsColumn : drawer === "settings",
       focus,
+      wide,
       toggleOutline,
       toggleSettings,
       toggleFocus,

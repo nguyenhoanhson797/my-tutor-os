@@ -28,7 +28,7 @@ import { moveBlockOp } from "../dragIndex";
 import { CanvasBlock } from "./CanvasBlock";
 import { DropZone } from "./DropZone";
 import { LessonHero } from "../builder/LessonHero";
-import { BlockToolbar } from "../toolbar/BlockToolbar";
+import { FloatingFormatBar } from "../toolbar/FloatingFormatBar";
 import { useBuilderLayout } from "../layout/BuilderLayout";
 
 interface DragNode {
@@ -250,38 +250,6 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
         ) : null}
 
         <div className="flex min-w-0 flex-1 flex-col bg-card">
-          <div className="flex shrink-0 items-center gap-2 border-b border-border px-2 py-1.5 sm:px-3">
-              <div className="min-w-0 flex-1">
-                <BlockToolbar />
-              </div>
-              {(leftRail || rightRail) && !focus ? (
-                <div className="flex shrink-0 items-center gap-1 lg:hidden">
-                  {leftRail ? (
-                    <Button
-                      size="small"
-                      aria-expanded={outlineOpen}
-                      aria-controls={outlineOpen ? "builder-outline" : undefined}
-                      icon={<PanelLeftOpen className="h-4 w-4" aria-hidden="true" />}
-                      onClick={toggleOutline}
-                    >
-                      {t("Blocks")}
-                    </Button>
-                  ) : null}
-                  {rightRail ? (
-                    <Button
-                      size="small"
-                      aria-expanded={settingsOpen}
-                      aria-controls={settingsOpen ? "builder-inspector" : undefined}
-                      icon={<PanelRightOpen className="h-4 w-4" aria-hidden="true" />}
-                      onClick={toggleSettings}
-                    >
-                      {t("Inspector")}
-                    </Button>
-                  ) : null}
-                </div>
-              ) : null}
-          </div>
-
           <section
             aria-label={t("Block canvas")}
             className="min-h-0 flex-1 overflow-y-auto"
@@ -313,6 +281,13 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
                     >
                       {t("Add text block")}
                     </Button>
+                    <Button
+                      className="mt-3"
+                      disabled={blocked}
+                      onClick={() => addBlockAt("video", 0)}
+                    >
+                      {t("Insert video")}
+                    </Button>
                   </li>
                 ) : (
                   blocks.map((block, index) => (
@@ -335,17 +310,6 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
               </ol>
             </div>
           </section>
-
-          <footer className="shrink-0 border-t border-border px-5 py-2.5 text-xs text-muted-foreground">
-            <div className="mx-auto flex w-full max-w-content-feature items-center justify-between gap-3">
-              <span>{t("Lesson body")}</span>
-              <span>
-                {t(blocks.length === 1 ? "{{count}} block" : "{{count}} blocks", {
-                  count: blocks.length,
-                })}
-              </span>
-            </div>
-          </footer>
         </div>
 
         {rightRail && !focus ? (
@@ -375,6 +339,8 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
           )
         ) : null}
       </div>
+
+      <FloatingFormatBar />
 
       <Modal
         open={videoAt !== null}

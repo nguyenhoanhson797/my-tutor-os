@@ -12,6 +12,7 @@ import { BlockLibrary } from "../builder/BlockLibrary";
 import { OutlineTree } from "../outline/OutlineTree";
 import { useStudio } from "../StudioContext";
 import { RichTextFormatProvider } from "../toolbar/format-context";
+import { useDraftHistoryShortcuts } from "../draft/useDraftHistoryShortcuts";
 import { useBuilderLayout } from "../layout/BuilderLayout";
 import { useUiContext } from "@/features/platform/ui-context";
 
@@ -31,6 +32,7 @@ export function BuilderTab() {
   const { draft, selectLesson, selectBlock, courseId, sync } = useStudio();
   const { context: uiContext } = useUiContext();
   const { outlineOpen, focus, toggleOutline } = useBuilderLayout();
+  useDraftHistoryShortcuts();
   const [leftTab, setLeftTab] = useState<LibraryTab>("library");
   const requestedLesson = searchParams.get("lesson");
   const requestedBlock = searchParams.get("block");

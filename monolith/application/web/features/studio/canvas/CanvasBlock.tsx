@@ -130,7 +130,7 @@ export function CanvasBlock({
   const insertItems = useMemo<MenuProps["items"]>(
     () =>
       showBar
-        ? BLOCK_TYPES.filter(type => type !== "video").map(type => ({
+        ? BLOCK_TYPES.map(type => ({
             key: type,
             label: t(BLOCK_LABELS[type]),
             icon: <span className="[&>svg]:h-3.5 [&>svg]:w-3.5">{BLOCK_TILE_ICONS[type]}</span>,

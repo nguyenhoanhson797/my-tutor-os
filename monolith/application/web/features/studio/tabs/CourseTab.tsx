@@ -81,8 +81,12 @@ export function CourseTab() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 rounded-card border border-border bg-card p-panel">
+      {/*
+        The studio bar already names the surface. The card keeps one muted line
+        of context instead of its own title row.
+      */}
       <header>
-        <h2 className="text-lg font-strong text-foreground">{t("Course details")}</h2>
+        <h2 className="sr-only">{t("Course details")}</h2>
         <p className="text-sm text-muted-foreground">
           {t("These details appear on your course page and in the marketplace listing.")}
         </p>

@@ -126,16 +126,37 @@ describe("StudioShell", () => {
     expect(state.push).toHaveBeenCalledWith("/learn/courses?new=1");
   });
 
-  it("follows undo and redo availability", () => {
+  it("follows undo and redo availability from the overflow menu", async () => {
     const onUndo = vi.fn();
     const onRedo = vi.fn();
     render(shell({ canUndo: true, canRedo: false, onUndo, onRedo }));
-    expect(screen.getByRole("button", { name: "Undo" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Redo" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await openMenu();
+    const undo = screen.getByRole("menuitem", { name: "Undo" });
+    expect(undo).not.toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("menuitem", { name: "Redo" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    fireEvent.click(undo);
     expect(onUndo).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: "Redo" }));
+
+    await openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Redo" }));
     expect(onRedo).not.toHaveBeenCalled();
+  });
+
+  // The failure this pins: a second row of section tabs competing with the bar.
+  it("keeps the section switch and the actions in one header row", () => {
+    render(shell({ lessonTitle: "Vectors" }));
+    const header = screen.getByRole("banner");
+    expect(
+      within(header).getByRole("navigation", { name: "Course sections" }),
+    ).toBeInTheDocument();
+    expect(within(header).getByRole("navigation", { name: "Breadcrumb" })).toBeInTheDocument();
+    expect(within(header).getByRole("button", { name: "Publish" })).toBeInTheDocument();
+    expect(within(header).getByRole("button", { name: "More actions" })).toBeInTheDocument();
+    expect(screen.getAllByRole("banner")).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Publish" })).toHaveLength(1);
   });
 
   it("shows no save time until a save timestamp exists", () => {

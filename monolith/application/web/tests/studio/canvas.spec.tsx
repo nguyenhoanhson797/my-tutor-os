@@ -41,7 +41,8 @@ describe("BlockCanvas", () => {
       screen.getByRole("heading", { level: 1, name: "Lesson 1" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "How HTTP works" })).toBeInTheDocument();
-    expect(screen.getByText("3 blocks")).toBeInTheDocument();
+    // The old footer row ("Lesson body · 3 blocks") is gone: the canvas ends at its content.
+    expect(screen.queryByText("Lesson body")).toBeNull();
   });
 
   it("renders a quiz in the quiz panel and never adds a Check Answer button", () => {
@@ -152,8 +153,11 @@ describe("BlockCanvas", () => {
     expect(library?.className).toContain("lg:static");
     expect(inspector?.className).toContain("absolute");
     expect(inspector?.className).toContain("2xl:static");
-    expect(screen.getByRole("button", { name: "Blocks" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Inspector" })).toBeInTheDocument();
+    // The drawer openers belong to the one studio bar; the canvas keeps no bar of its own.
+    expect(screen.queryByRole("button", { name: "Blocks" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Inspector" })).toBeNull();
+    expect(screen.queryByRole("toolbar")).toBeNull();
+    expect(screen.queryByText("Lesson body")).toBeNull();
   });
 
   it("renders 150 blocks without super-linear cost", () => {
