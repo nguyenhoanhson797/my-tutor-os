@@ -294,14 +294,7 @@ class MonolithRuntime {
 
   /** The Alembic head the staged migrations ship, or "" when this build did not record one. */
   bundledMigrationHead() {
-    try {
-      const file = path.join(this.paths.root, "manifest.json");
-      if (!fs.existsSync(file)) return "";
-      const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
-      return String(manifest.migration_head || "").trim();
-    } catch {
-      return "";
-    }
+    return String(this.paths.manifest?.migration_head || "").trim();
   }
 
   /** True when alembic_version already holds the shipped head, i.e. the schema needs no work. */

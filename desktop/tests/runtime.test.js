@@ -58,7 +58,10 @@ function bundledArchive(root) {
   const digest = createHash("sha256").update(fs.readFileSync(archive)).digest("hex");
   fs.writeFileSync(
     path.join(bundled, "manifest.json"),
-    `${JSON.stringify({ archive: { file: "runtime.7z", sha256: digest, bytes: fs.statSync(archive).size } })}\n`,
+    `${JSON.stringify({
+      archive: { file: "runtime.7z", sha256: digest, bytes: fs.statSync(archive).size },
+      migration_head: "0029_agent_navigation_events",
+    })}\n`,
   );
   fs.rmSync(staging, { recursive: true, force: true });
   return { bundled, archive, digest };
@@ -72,6 +75,11 @@ test("a bundled runtime archive is extracted once and then reused", async () => 
   const first = await runtimes.ensureRuntime({ resourcesPath: path.join(root, "resources"), here: root, cacheRoot: cache });
   assert.ok(first.root.startsWith(cache));
   assert.equal(fs.readFileSync(first.webServer, "utf8"), "placeholder");
+  assert.equal(
+    first.manifest.migration_head,
+    "0029_agent_navigation_events",
+    "the build manifest is carried from resources into the extracted runtime",
+  );
   const ready = path.join(first.root, ".ready");
   const firstWrite = fs.statSync(ready).mtimeMs;
   const second = await runtimes.ensureRuntime({ resourcesPath: path.join(root, "resources"), here: root, cacheRoot: cache });
