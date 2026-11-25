@@ -10,20 +10,24 @@ course and lesson, so the before/after comparison is like for like.
 browser with a fixture session, enrollment, release and lesson, so no sign-in
 was needed, no session or learner data was read from the API, and nothing was
 written to the API or the owner's database. The page HTML itself is served by
-the server named on each line.
+the server named on each line. Only the Next.js dev overlay is hidden.
 
 ## After (branch `nguyenhoanhson797/lesson-focus`)
 
-Served by this branch's `next dev` on `127.0.0.1:3300` (`--webpack`, isolated
-`.next-capture`), fixture API routing as above.
+Served by this branch's `next dev` on `127.0.0.1:3302` (`--webpack`, isolated
+`.next-evidence`), fixture API routing as above. The bar is one 48px row at
+every width: back, course and lesson, the progress cluster, `Read`/`Guided`,
+and — from 1024px — previous/next, the outline and tutor toggles and focus.
+Below 1024px the lesson nav, the outline, the tutor and focus fold into the
+overflow menu, so a phone keeps the same single row the builder has.
 
 | File | One line |
 | --- | --- |
-| `after-lesson-1920.png` | 1920×1080, outline and tutor columns open. |
-| `after-lesson-1440.png` | 1440×900, outline and tutor columns open. |
-| `after-lesson-1024.png` | 1024×768, outline column open, tutor collapsed (drawer at this width). |
-| `after-lesson-390.png` | 390×844, both panels closed, compact bar wraps to two rows. |
-| `after-lesson-focus-1440.png` | 1440×900 after `Ctrl+.` (focus mode): both panels gone, lesson full width. |
+| `after-lesson-1920.png` | 1920×1080, outline and tutor columns open, every control inline in the bar. |
+| `after-lesson-1440.png` | 1440×900, outline and tutor columns open, same one-row bar. |
+| `after-lesson-1024.png` | 1024×768, outline column open, tutor collapsed (drawer at this width); toggles still inline. |
+| `after-lesson-390.png` | 390×844, both panels closed: one 48px row with back, lesson, `2/7`, `Read`/`Guided` and the overflow menu. |
+| `after-lesson-focus-1440.png` | 1440×900 after `Ctrl+.` (focus mode): both panels gone, lesson full width, bar unchanged. |
 | `after-guided-1440.png` | 1440×900 Guided face sanity check (route keeps its own back link; not part of the approval set). |
 
 ## Before (owner's running web)
