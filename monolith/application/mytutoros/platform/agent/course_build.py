@@ -421,6 +421,17 @@ def _block_problem(block: dict[str, Any]) -> dict[str, str]:
     return {}
 
 
+def _lease_seconds(limits: Any) -> int:
+    """How long one heartbeat covers: the longest single lesson step plus a minute, at most 900.
+
+    A build renews its lease only between model calls, and one call can outlive the 60-second
+    default (a 16k-token answer takes minutes). The lease then expires mid-call, and the completed
+    build is refused as a stale job: the lessons are committed, but the build never reports done.
+    900 seconds is the platform's own ceiling for a lease.
+    """
+    return min(900, max(60, int(limits.build_lesson_seconds) + 60))
+
+
 def review_reserve(lesson_tokens: int) -> int:
     """The critic's slice of one lesson's tokens: a quarter, at least 12k, at most half."""
     lesson_tokens = max(1, int(lesson_tokens))
@@ -1348,7 +1359,7 @@ class CourseBuildHandler(PhasedJobHandler):
             self._bind(current)
             tag(current, scope, heartbeat=True)
             try:
-                heartbeat_job(current, lease)
+                heartbeat_job(current, lease, lease_seconds=_lease_seconds(loaded.limits))
             except PlatformError as error:
                 if error.code == "conflict":
                     raise BuildCancelled() from None

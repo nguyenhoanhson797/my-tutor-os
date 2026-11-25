@@ -547,6 +547,14 @@ def test_critic_revision_clears_the_lesson_and_rebuilds_it_once():
     assert any("The example is wrong." in prompt for prompt in writer_prompts)
 
 
+def test_a_heartbeat_covers_the_longest_step_but_stays_under_the_platform_ceiling():
+    from types import SimpleNamespace
+
+    assert cb._lease_seconds(SimpleNamespace(build_lesson_seconds=600)) == 660
+    assert cb._lease_seconds(SimpleNamespace(build_lesson_seconds=900)) == 900
+    assert cb._lease_seconds(SimpleNamespace(build_lesson_seconds=30)) == 90
+
+
 def test_a_second_revise_keeps_the_lesson_marked_not_reviewed():
     script = [
         act(delegate("lesson-writer")),

@@ -373,7 +373,8 @@ def test_a_build_runs_its_lessons_through_the_host_and_is_traced_end_to_end(
         act(delegate("quiz-author")),
         act(call("build_stage_blocks", {"blocks": [TRUE_FALSE]})),
         reply("quiz written"),
-        act(delegate("lesson-critic")),
+        reply("DONE"),
+        # The critic is its own run now, after the orchestrator, so its verdict comes next.
         act(call("build_submit_review", {"verdict": "accept", "notes": ""})),
         reply("accepted"),
         reply("DONE"),
