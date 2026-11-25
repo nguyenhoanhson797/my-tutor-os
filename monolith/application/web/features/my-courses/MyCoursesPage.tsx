@@ -12,7 +12,8 @@ import { canAuthor } from "@/shared/contracts/ui-context";
 import { useUiContext } from "@/features/platform/ui-context";
 import type { AccessibleCourse } from "@/shared/contracts/access";
 import { CreateCourseDialog } from "@/features/studio/CreateCourseDialog";
-import { useAuthoredCourses } from "@/features/studio/useAuthoredCourses";
+import { useAuthoredCourses, type AuthoredCourse } from "@/features/studio/useAuthoredCourses";
+import { courseEditHref } from "@/features/studio/links";
 
 import {
   fetchAccessibleCourses,
@@ -30,9 +31,11 @@ import type {
 import { EditLink } from "@/features/studio/EditLink";
 import { useCatalogEnrollments } from "@/features/market/useCatalogEnrollments";
 
-import { CreatedCourseCard } from "./CreatedCourseCard";
+import { CreatedCourseCard, type OwnEnrollment } from "./CreatedCourseCard";
 import { StartCourseAction } from "./StartCourseAction";
 import { mergeCourseRows, type CourseRow } from "./mergeCourses";
+
+type EnrollmentRow = Extract<CourseRow, { kind: "enrollment" }>;
 
 const resumeClass = buttonClass({ variant: "ink", size: "sm" });
 const outlineButton = buttonClass({ variant: "secondary", size: "sm" }, "text-brand-text");
@@ -54,6 +57,13 @@ function ErrorLine({ message }: { message: string }) {
   );
 }
 
+/** Where a learner's enrollment picks up: the current lesson, else the course page. */
+function resumeHrefFor(enrollment: EnrollmentSummaryView): string {
+  return enrollment.current_lesson_id
+    ? `/learn/courses/${encodeURIComponent(enrollment.id)}/lessons/${encodeURIComponent(enrollment.current_lesson_id)}`
+    : `/learn/courses/${encodeURIComponent(enrollment.id)}`;
+}
+
 function EnrollmentCard({
   enrollment,
   editHref,
@@ -69,9 +79,7 @@ function EnrollmentCard({
 }) {
   const { t } = useTranslation();
   const title = courses.find(course => course.id === enrollment.course_id)?.title ?? t("Course");
-  const resumeHref = enrollment.current_lesson_id
-    ? `/learn/courses/${encodeURIComponent(enrollment.id)}/lessons/${encodeURIComponent(enrollment.current_lesson_id)}`
-    : `/learn/courses/${encodeURIComponent(enrollment.id)}`;
+  const resumeHref = resumeHrefFor(enrollment);
   return (
     <Card
       variant="outlined"
@@ -169,6 +177,14 @@ export function MyCoursesPage() {
     if (created) router.push(`/learn/courses/${encodeURIComponent(created.id)}`);
   }
 
+  // A course the user authored starts from its latest release, the same way a shared one does.
+  async function startCreated(item: AuthoredCourse) {
+    if (!item.latestRelease) return;
+    setAttempted(item.course.id);
+    const created = await enroll({ id: item.course.id, release_id: item.latestRelease.id });
+    if (created) router.push(`/learn/courses/${encodeURIComponent(created.id)}`);
+  }
+
   // The sidebar and the old Studio address land here with ?new=1. Open the dialog
   // once and drop the flag, so a reload does not reopen it.
   useEffect(() => {
@@ -198,35 +214,42 @@ export function MyCoursesPage() {
   }, []);
 
   const zone = useMemo(() => timeZoneOf(profile), [profile]);
-  const enrolled = enrollments.status === "ready" ? enrollments.data : [];
+  const enrolled = useMemo(
+    () => (enrollments.status === "ready" ? enrollments.data : []),
+    [enrollments],
+  );
+  const ownEnrollmentByCourse = useMemo(
+    () =>
+      new Map<string, OwnEnrollment>(
+        enrolled.map(enrollment => [
+          enrollment.course_id,
+          { href: resumeHrefFor(enrollment), completed: enrollment.status === "completed" },
+        ]),
+      ),
+    [enrolled],
+  );
   const rows = mergeCourseRows(enrolled, authored.items);
-  // All keeps the learning side; courses only authored live in Created.
-  const allRows = rows.filter(row => row.kind === "enrollment");
-  const createdRows = rows.filter(row => row.kind === "created");
+  // All keeps the learning side; Created lists every course the user authored, enrolled or not.
+  const isEnrollment = (row: CourseRow): row is EnrollmentRow => row.kind === "enrollment";
+  const allRows = rows.filter(isEnrollment);
   const completedRows = rows.filter(
-    row => row.kind === "enrollment" && row.enrollment.status === "completed",
+    (row): row is EnrollmentRow => isEnrollment(row) && row.enrollment.status === "completed",
   );
   const shared = courses.filter(course => !course.enrolled && course.grant_source === "shared");
 
-  const list = (items: CourseRow[]) => (
+  const list = (items: EnrollmentRow[]) => (
     <ul className="space-y-3">
-      {items.map(row =>
-        row.kind === "enrollment" ? (
-          <li key={row.enrollment.id}>
-            <EnrollmentCard
-              enrollment={row.enrollment}
-              editHref={row.editHref}
-              courses={courses}
-              zone={zone}
-              locale={i18n.language}
-            />
-          </li>
-        ) : (
-          <li key={"created-" + row.authored.course.id}>
-            <CreatedCourseCard item={row.authored} editHref={row.editHref} />
-          </li>
-        ),
-      )}
+      {items.map(row => (
+        <li key={row.enrollment.id}>
+          <EnrollmentCard
+            enrollment={row.enrollment}
+            editHref={row.editHref}
+            courses={courses}
+            zone={zone}
+            locale={i18n.language}
+          />
+        </li>
+      ))}
     </ul>
   );
 
@@ -254,10 +277,25 @@ export function MyCoursesPage() {
       {authored.status === "error" ? (
         <ErrorLine message={t("Your created courses could not be loaded.")} />
       ) : null}
-      {authored.status === "ready" && createdRows.length === 0 ? (
+      {authored.status === "ready" && authored.items.length === 0 ? (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("No created courses yet.")} />
       ) : null}
-      {createdRows.length > 0 ? list(createdRows) : null}
+      {authored.items.length > 0 ? (
+        <ul className="space-y-3">
+          {authored.items.map(item => (
+            <li key={"created-" + item.course.id}>
+              <CreatedCourseCard
+                item={item}
+                editHref={courseEditHref(item.course.id)}
+                enrollment={ownEnrollmentByCourse.get(item.course.id) ?? null}
+                busy={enrollingId === item.course.id}
+                error={attempted === item.course.id ? enrollError : ""}
+                onStart={() => void startCreated(item)}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 

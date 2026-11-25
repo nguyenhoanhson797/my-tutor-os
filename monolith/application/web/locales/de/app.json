@@ -1498,6 +1498,8 @@
   "guidedLearning.stage.review": "Wiederholung",
   "guidedLearning.stage.completed": "Abgeschlossen",
   "Start learning": "Lernen starten",
+  "Publish this course to start learning it.": "Veröffentliche diesen Kurs, um mit dem Lernen zu beginnen.",
+  "Your release is live. Start learning to see it the way learners do.": "Deine Veröffentlichung ist live. Starte das Lernen, um sie so zu sehen, wie Lernende sie sehen.",
   "guidedLearning.alreadyHasProgress": "Du hast bereits Lernfortschritt für dieses Buch. Es geht weiter...",
   "guidedLearning.tabManual": "Manuell",
   "guidedLearning.tabBook": "Aus Buch",

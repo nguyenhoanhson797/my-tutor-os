@@ -1648,6 +1648,8 @@
   "guidedLearning.stage.review": "复习",
   "guidedLearning.stage.completed": "已完成",
   "Start learning": "开始学习",
+  "Publish this course to start learning it.": "发布此课程后即可开始学习。",
+  "Your release is live. Start learning to see it the way learners do.": "您的版本已上线。开始学习，以学习者的视角查看内容。",
   "guidedLearning.alreadyHasProgress": "该书已有学习进度，将直接继续学习。",
   "guidedLearning.tabManual": "手动创建",
   "guidedLearning.tabBook": "从书籍导入",

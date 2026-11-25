@@ -7,14 +7,16 @@ import { issueHref } from "../publish";
 import { useStudio } from "../StudioContext";
 import { draftBlocked } from "../draftStatus";
 import { usePublish } from "../usePublish";
+import { StartLearningAfterPublish } from "../StartLearningAfterPublish";
 
 export function PublishAction() {
   const { t } = useTranslation();
   const { courseId, draft } = useStudio();
-  const { publish, issues, error, busy } = usePublish();
+  const { publish, issues, error, busy, published } = usePublish();
 
   return (
     <div className="space-y-3">
+      {published ? <StartLearningAfterPublish courseId={courseId} releaseId={published.id} /> : null}
       <Button
         type="primary"
         loading={busy}

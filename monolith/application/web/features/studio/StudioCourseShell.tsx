@@ -22,6 +22,7 @@ import { DraftSaveError, useCourseDraft } from "./draft/useCourseDraft";
 import { draftBlocked } from "./draftStatus";
 import { issueHref } from "./publish";
 import { usePublish } from "./usePublish";
+import { StartLearningAfterPublish } from "./StartLearningAfterPublish";
 
 export function tabFromPath(pathname: string | null): StudioTab {
   const candidate = (pathname ?? "").split("/").filter(Boolean).pop();
@@ -93,7 +94,7 @@ function StudioDraftShell({
   const verified = uiContext?.capabilities.publish ?? false;
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const blocked = draftBlocked(draft.status);
-  const { publish, issues, clearIssues } = usePublish({ courseId, draft, reload });
+  const { publish, issues, clearIssues, published } = usePublish({ courseId, draft, reload });
   const breadcrumb = findLesson(draft.content, lessonId);
   const activeTab = tabFromPath(pathname);
   // The builder owns the window: its panels, focus mode and lesson picker live in the bar.
@@ -203,6 +204,11 @@ function StudioDraftShell({
         onSave={save}
         onPublish={() => publish()}
       >
+        {published ? (
+          <div className="shrink-0 px-4 pt-3">
+            <StartLearningAfterPublish courseId={courseId} releaseId={published.id} />
+          </div>
+        ) : null}
         {building ? (
           <div className="shrink-0 px-4 pt-3 empty:hidden">
             <DraftStatusBanner />
