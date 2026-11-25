@@ -530,13 +530,21 @@ def test_critic_revision_clears_the_lesson_and_rebuilds_it_once():
     assert isinstance(draft, cb.LessonDraft)
     assert [op["block"]["data"]["markdown"] for op in draft.ops] == ["A corrected example."]
     assert any(p["state"] == "revising" for c, _, p in events if c == cb.EVENT_LESSON)
-    # The revision message carries the critic's notes to the orchestrator.
+    # The revision message carries the critic's notes to the orchestrator...
     notes_sent = [
         request
         for request in client.requests
         if "The example is wrong." in json.dumps(request["messages"])
     ]
     assert notes_sent
+    # ...and each writer's own prompt carries them too, so a rebuild cannot miss what was asked.
+    writer_prompts = [
+        json.dumps(request["messages"])
+        for request in client.requests
+        if "You write the teaching part of one lesson" in json.dumps(request["messages"])
+    ]
+    assert writer_prompts
+    assert any("The example is wrong." in prompt for prompt in writer_prompts)
 
 
 def test_a_second_revise_keeps_the_lesson_marked_not_reviewed():
@@ -555,14 +563,15 @@ def test_a_second_revise_keeps_the_lesson_marked_not_reviewed():
         reply("reviewed"),
     ]
     draft, events, _ = author_once(script)
-    # The blocks are staged and wanted: the lesson keeps them and says it was not accepted.
+    # The blocks are staged and wanted: the lesson keeps them and says the critic still objected.
     assert isinstance(draft, cb.LessonDraft)
-    assert draft.reviewed is False
+    assert draft.reviewed is True
+    assert draft.accepted is False
     assert draft.unreviewed.reason == cb.REVIEW_REJECTED
     assert len(draft.ops) == 2 and draft.blocks == 1
     note = draft.ops[-1]["block"]
     assert note["visibility"] == "instructor"
-    assert note["data"]["title"] == cb.UNREVIEWED_TITLE
+    assert note["data"]["title"] == cb.CHANGES_TITLE
     # The creator can see what the critic still objected to.
     assert "still wrong" in note["data"]["markdown"]
     assert "still wrong" not in json.dumps(events)

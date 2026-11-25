@@ -206,10 +206,14 @@ def test_a_lesson_the_critic_did_not_accept_is_committed_with_its_note(planner_d
         ops=[
             *stage.ops,
             cb._unreviewed_op(
-                work.lesson_id, len(stage.ops), notes="The example is wrong."
+                work.lesson_id,
+                len(stage.ops),
+                notes="The example is wrong.",
+                title=cb.CHANGES_TITLE,
             ),
         ],
-        reviewed=False,
+        reviewed=True,
+        accepted=False,
         unreviewed=cb.LessonFailed(cb.REVIEW_REJECTED, tokens=1200),
     )
     assert handler._commit(loaded, JobScope(), work, draft) == "done"
@@ -225,6 +229,7 @@ def test_a_lesson_the_critic_did_not_accept_is_committed_with_its_note(planner_d
     assert [block["type"] for block in lesson["blocks"]] == ["rich_text", "callout"]
     note = lesson["blocks"][-1]
     assert note["visibility"] == "instructor"
+    assert note["data"]["title"] == "Changes requested"
     assert "The example is wrong." in note["data"]["markdown"]
 
 

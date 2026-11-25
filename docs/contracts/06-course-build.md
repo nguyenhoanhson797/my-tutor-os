@@ -34,10 +34,10 @@ the code and the fields, not the text.
 | `code` | Fields | When |
 | --- | --- | --- |
 | `course_build.started` | `course_id`, `lesson_count`, `concurrency`, `plan: [{module_id, lesson_id, module_title, title, needs}]` | Once, when the build starts. `needs` is a list of `writer`, `quiz`, `artifact`. |
-| `course_build.lesson` | `lesson_id`, `module_id`, `state`, plus `blocks` (on `done`), `reason` (on `failed`), `skipped` (on a lesson filled meanwhile), `tokens` (the lesson's own spend, on `done` and `failed`), `reviewed: false` and `review_skipped_reason` (on a `done` lesson the critic did not accept), `used`, `limit`, `unit` (on a budget failure or unreviewed `done`; `scope: "build"` when the build's total was spent) | Each lesson state change. The first event for every planned lesson is `state: "queued"`. |
+| `course_build.lesson` | `lesson_id`, `module_id`, `state`, plus `blocks` (on `done`), `reason` (on `failed`), `skipped` (on a lesson filled meanwhile), `tokens` (the lesson's own spend, on `done` and `failed`), `reviewed: false` and `review_skipped_reason` (on a `done` lesson the critic never reached), `accepted: false` (on a `done` lesson the critic read but asked to change), `used`, `limit`, `unit` (on a budget failure or unreviewed `done`; `scope: "build"` when the build's total was spent) | Each lesson state change. The first event for every planned lesson is `state: "queued"`. |
 | `course_build.agent` | `agent`, `lesson_id?`, `state: "working"` | A sub-agent starts on a lesson. `agent` is one of `orchestrator`, `lesson-writer`, `artifact-author`, `quiz-author`, `lesson-critic`. |
 | `course_build.usage` | `tokens`, `cost_usd`, `lessons_done`, `lessons_total` | After each lesson finishes. The totals cover finished lessons only. |
-| `course_build.done` | `lessons_done`, `lessons_failed`, `lessons_unreviewed` | The build finished, possibly with failed or unreviewed lessons. |
+| `course_build.done` | `lessons_done`, `lessons_failed`, `lessons_unreviewed`, `lessons_changes_requested` | The build finished, possibly with failed, unreviewed or rejected lessons. |
 | `course_build.cancelled` | `lessons_done`, `lessons_failed` | The creator cancelled the build. |
 
 A job-level failure (for example, the model cannot be reached before any lesson starts) uses the
@@ -57,7 +57,7 @@ existing `error` event with `code`.
 
 | `reason` | Meaning |
 | --- | --- |
-| `review_rejected` | The critic rejected the lesson and nothing was staged (the second draft was empty). A rejected draft that has blocks is committed as `done` with `reviewed: false` (see below). |
+| `review_rejected` | The critic rejected the lesson and nothing was staged (the second draft was empty). A rejected draft that has blocks is committed as `done` with `accepted: false` (see below). |
 | `no_content` | The lesson was accepted but no block was staged. |
 | `tokens_exhausted` | The lesson used its token budget (`unit: tokens`, `used` of `limit`), or the build's total token cap was reached (`scope: build`). Nothing staged: the lesson fails. Blocks staged: the lesson is committed as `done` with `reviewed: false` (see below). |
 | `tool_calls_exhausted` | The lesson used its tool-call budget (`unit: tool_calls`), or its model-call guard (`unit: model_calls`). Same rule as `tokens_exhausted` for staged blocks. |
@@ -67,17 +67,24 @@ existing `error` event with `code`.
 | `provider_unavailable` | A model call failed. |
 | `not_found`, `forbidden` | The course or its permissions changed mid-build. |
 
-### Not reviewed (blocks were staged but no verdict accepted them)
+### Changes requested (the critic read the lesson and still said revise)
 
-If a lesson runs out of tokens, tool calls or time after its writers staged blocks, or its critic
-still says `revise` after the one allowed revision, the staged blocks are committed, not thrown
-away. The lesson ends `done` with `reviewed: false` and `review_skipped_reason` (the budget reason,
-or `review_rejected`), and the draft carries one instructor-only callout titled "Not reviewed" at
-the end of the lesson (learners never see it). A rejected draft's callout also quotes the critic's
-notes, so the creator knows what to fix. If the critic had already accepted the blocks before the
-budget ran out, the lesson is `done` and reviewed, with no note. A block that fails the commit's
-validation fails the lesson as before. Retry plans only the lessons that are still empty, so a
-committed not-reviewed lesson is not run again.
+The critics are advisory: a review that still asks for changes after the one allowed revision does
+not delete the lesson. The blocks are committed, and the lesson ends `done` with `reviewed: true`,
+`accepted: false`, and one instructor-only callout titled "Changes requested" that quotes the
+critic's notes (learners never see it). The rebuild itself carries those notes into every writer's
+prompt, so the second draft is written against them. `course_build.done` counts these lessons in
+`lessons_changes_requested`; they are `done`, so a retry does not run them again.
+
+### Not reviewed (a budget ran out after blocks were staged)
+
+If a lesson runs out of tokens, tool calls or time after its writers staged blocks, the staged
+blocks are committed, not thrown away. The critic is skipped, so the lesson ends `done` with
+`reviewed: false` and `review_skipped_reason`, and the draft carries one instructor-only callout
+titled "Not reviewed" at the end of the lesson (learners never see it). If the critic had already
+accepted the blocks before the budget ran out, the lesson is `done` and reviewed, with no note. A
+block that fails the commit's validation fails the lesson as before. Retry plans only the lessons
+that are still empty, so a committed not-reviewed lesson is not run again.
 
 ## Guarantees
 
