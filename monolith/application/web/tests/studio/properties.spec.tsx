@@ -88,20 +88,20 @@ describe("InspectorPanel lesson settings", () => {
 });
 
 describe("InspectorPanel block settings", () => {
-  it("edits the block content in the Content tab", () => {
+  it("keeps the block content on the canvas and points there", () => {
     const content = fixture();
     renderWorkspace(<InspectorPanel />, { content, lessonId: "l1", blockId: "b1" });
-    expect(screen.getByLabelText("Heading text")).toHaveValue("Heading text");
+    expect(screen.queryByLabelText("Heading text")).toBeNull();
+    expect(screen.getByText(/Block content is edited on the canvas/)).toBeInTheDocument();
   });
 
-  it("edits visibility, completion mode and required in Advanced", async () => {
+  it("edits visibility, completion mode and required in Settings", async () => {
     const content = fixture();
     const { draft } = renderWorkspace(<InspectorPanel />, {
       content,
       lessonId: "l1",
       blockId: "b1",
     });
-    fireEvent.click(screen.getByRole("tab", { name: "Advanced" }));
 
     fireEvent.mouseDown(screen.getByRole("combobox", { name: "Visibility" }));
     fireEvent.click(await screen.findByTitle("Instructor only"));

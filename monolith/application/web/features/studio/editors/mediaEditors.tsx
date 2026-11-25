@@ -7,17 +7,20 @@ import { FolderOpen } from "lucide-react";
 import type { AuthorBlock } from "@/shared/contracts/platform";
 import { AssetLibraryDialog } from "../assets/AssetLibraryDialog";
 import { UploadAssetButton } from "../assets/UploadAssetButton";
-import { TextField } from "./fields";
 import { useBlockCommit } from "./textEditors";
 import { useSyncedState } from "../useSyncedState";
+import { InlineField, InlineLabeled, InlineSurface } from "./inline";
+import styles from "./inline.module.css";
 
 export function ImageEditor({ block }: { block: Extract<AuthorBlock, { type: "image" }> }) {
   const { t } = useTranslation();
   const commit = useBlockCommit(block);
   const [library, setLibrary] = useState(false);
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
+    <InlineSurface>
+      <div
+        className={`${styles.toolbar} rounded-control border border-dashed border-border p-2`}
+      >
         <Button icon={<FolderOpen className="h-4 w-4" aria-hidden="true" />} onClick={() => setLibrary(true)}>
           {t("Choose image")}
         </Button>
@@ -26,36 +29,42 @@ export function ImageEditor({ block }: { block: Extract<AuthorBlock, { type: "im
           accept="image/"
           onApproved={asset => commit({ ...block.data, asset_id: asset.id })}
         />
-        <span className="text-xs text-muted-foreground">
+        <span className={styles.meta}>
           {block.data.asset_id ? t("Image selected") : t("No image selected")}
         </span>
       </div>
-      <TextField
-        label={t("Alternative text")}
-        value={block.data.alt}
-        allowEmpty
-        onChange={alt => commit({ ...block.data, alt })}
-      />
-      <label className="flex items-center gap-2 text-sm">
+      <InlineLabeled label={t("Caption")}>
+        <InlineField
+          label={t("Caption")}
+          value={block.data.caption ?? ""}
+          allowEmpty
+          placeholder={t("Caption")}
+          onChange={caption => commit({ ...block.data, caption })}
+        />
+      </InlineLabeled>
+      <InlineLabeled label={t("Alternative text")}>
+        <InlineField
+          label={t("Alternative text")}
+          value={block.data.alt}
+          allowEmpty
+          placeholder={t("Describe the image")}
+          onChange={alt => commit({ ...block.data, alt })}
+        />
+      </InlineLabeled>
+      <label className="flex min-h-10 items-center gap-2 text-sm">
         <Switch
           checked={block.data.decorative === true}
           onChange={decorative => commit({ ...block.data, decorative })}
         />
         {t("Decorative image (no description needed)")}
       </label>
-      <TextField
-        label={t("Caption")}
-        value={block.data.caption ?? ""}
-        allowEmpty
-        onChange={caption => commit({ ...block.data, caption })}
-      />
       <AssetLibraryDialog
         open={library}
         accept="image/"
         onCancel={() => setLibrary(false)}
         onSelect={asset => commit({ ...block.data, asset_id: asset.id })}
       />
-    </div>
+    </InlineSurface>
   );
 }
 
@@ -68,13 +77,14 @@ export function FileEmbedEditor({
   const commit = useBlockCommit(block);
   const [library, setLibrary] = useState(false);
   return (
-    <div className="space-y-3">
-      <TextField
+    <InlineSurface>
+      <InlineField
         label={t("File title")}
         value={block.data.title}
         onChange={title => commit({ ...block.data, title })}
+        scale="font-semibold"
       />
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={styles.toolbar}>
         <Button icon={<FolderOpen className="h-4 w-4" aria-hidden="true" />} onClick={() => setLibrary(true)}>
           {t("Choose file")}
         </Button>
@@ -82,7 +92,7 @@ export function FileEmbedEditor({
           label={t("Upload file")}
           onApproved={asset => commit({ ...block.data, asset_id: asset.id })}
         />
-        <span className="text-xs text-muted-foreground">
+        <span className={styles.meta}>
           {block.data.asset_id ? t("File selected") : t("No file selected")}
         </span>
       </div>
@@ -91,7 +101,7 @@ export function FileEmbedEditor({
         onCancel={() => setLibrary(false)}
         onSelect={asset => commit({ ...block.data, asset_id: asset.id })}
       />
-    </div>
+    </InlineSurface>
   );
 }
 
@@ -105,22 +115,29 @@ export function VideoEditor({ block }: { block: Extract<AuthorBlock, { type: "vi
   const [url, setUrl] = useSyncedState(block.data.url ?? "");
   const invalid = url !== "" && !SAFE_VIDEO.test(url);
   return (
-    <div className="space-y-3">
-      <TextField
+    <InlineSurface>
+      <InlineField
         label={t("Video title")}
         value={block.data.title}
         onChange={title => commit({ ...block.data, title })}
+        scale="font-semibold"
       />
-      <TextField
-        label={t("Embed URL")}
-        value={url}
-        allowEmpty
-        placeholder={t("https://www.youtube-nocookie.com/embed/…")}
-        onChange={next => {
-          setUrl(next);
-        }}
-      />
-      <div className="flex flex-wrap items-center gap-2">
+      <InlineLabeled label={t("Embed URL")}>
+        <div className={styles.codeBox}>
+          <InlineField
+            label={t("Embed URL")}
+          value={url}
+          allowEmpty
+            placeholder={t("https://www.youtube-nocookie.com/embed/.")}
+            onChange={setUrl}
+            ariaDescribedBy="video-url-hint"
+          />
+          <span id="video-url-hint" className={styles.meta}>
+            {t("Use a YouTube or Vimeo embed URL over HTTPS.")}
+          </span>
+        </div>
+      </InlineLabeled>
+      <div className={styles.toolbar}>
         <Button
           size="small"
           disabled={!SAFE_VIDEO.test(url)}
@@ -138,25 +155,30 @@ export function VideoEditor({ block }: { block: Extract<AuthorBlock, { type: "vi
         />
       </div>
       {invalid ? (
-        <p className="text-xs text-destructive">
+        <p className={`${styles.meta} text-destructive`} role="alert">
           {t("Use a YouTube or Vimeo embed URL over HTTPS.")}
         </p>
       ) : null}
-      <TextField
-        label={t("Transcript")}
-        value={block.data.transcript ?? ""}
-        multiline
-        allowEmpty
-        onChange={transcript => commit({ ...block.data, transcript })}
-      />
+      <InlineLabeled label={t("Transcript")}>
+        <InlineField
+          label={t("Transcript")}
+          value={block.data.transcript ?? ""}
+          multiline
+          rows={3}
+          allowEmpty
+          placeholder={t("Transcript")}
+          onChange={transcript => commit({ ...block.data, transcript })}
+          className={styles.meta}
+        />
+      </InlineLabeled>
       <AssetLibraryDialog
         open={library}
         accept="video/"
         onCancel={() => setLibrary(false)}
-        onSelect={asset =>
-          commit({ ...block.data, asset_id: asset.id, url: undefined })
-        }
+        onSelect={asset => commit({ ...block.data, asset_id: asset.id, url: undefined })}
       />
-    </div>
+    </InlineSurface>
   );
 }
+
+

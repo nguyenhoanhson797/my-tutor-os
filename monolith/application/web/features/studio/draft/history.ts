@@ -181,6 +181,22 @@ function inverseOf(working: WorkingCourse, op: DraftOp): DraftOp {
  * they must be sent to undo the whole batch.
  */
 export function invertOps(before: CourseContent, ops: ReadonlyArray<DraftOp>): DraftOp[] {
+  // The typing path: one update_block. The generic loop clones the whole course
+  // and re-applies the op through applyOps just to read one previous block;
+  // reading it directly is the same inverse and keeps a keystroke cheap.
+  if (ops.length === 1 && ops[0].op === "update_block") {
+    const { block } = findBlock(
+      before as unknown as WorkingCourse,
+      ops[0].id,
+    );
+    return [
+      {
+        op: "update_block",
+        id: ops[0].block.id,
+        block: structuredClone(block) as unknown as AuthorBlock,
+      },
+    ];
+  }
   let working = structuredClone(before) as unknown as WorkingCourse;
   const inverses: DraftOp[] = [];
   for (const op of ops) {

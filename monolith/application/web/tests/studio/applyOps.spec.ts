@@ -357,3 +357,59 @@ describe("authoring metadata defaults", () => {
     expect(lessonTopics.code).toBe("invalid_payload");
   });
 });
+
+describe("normalized single-block updates", () => {
+  const first = "30000000-0000-4000-8000-000000000001";
+  const second = "30000000-0000-4000-8000-000000000002";
+
+  it("match the generic path and keep untouched blocks identical", () => {
+    const base = run(emptyContent(), []);
+    const withHeading = run(base, [
+      {
+        op: "add_block",
+        lesson_id: lessonId,
+        index: 0,
+        block: { id: first, type: "heading", schemaVersion: 1, data: { text: "First", level: 2 } },
+      },
+    ]);
+    const withBlocks = run(withHeading, [
+      {
+        op: "add_block",
+        lesson_id: lessonId,
+        index: 1,
+        block: { id: second, type: "rich_text", schemaVersion: 1, data: { markdown: "Before" } },
+      },
+    ]);
+    const op = {
+      op: "update_block",
+      id: second,
+      block: { id: second, type: "rich_text", schemaVersion: 1, data: { markdown: "After" } },
+    } as unknown as DraftOp;
+    const fast = applyOps(withBlocks, [op], { assumeNormalized: true });
+    const generic = applyOps(withBlocks, [op]);
+    expect(fast).toEqual(generic);
+    expect(fast.modules[0].lessons[0].blocks[1].data).toEqual({ markdown: "After" });
+    // The sibling keeps its identity: this is what lets the canvas skip it.
+    expect(fast.modules[0].lessons[0].blocks[0]).toBe(withBlocks.modules[0].lessons[0].blocks[0]);
+    expect(fast.modules[0]).not.toBe(withBlocks.modules[0]);
+    expect(fast).not.toBe(withBlocks);
+  });
+
+  it("reports not_found like the generic path", () => {
+    const base = run(emptyContent(), []);
+    const op = {
+      op: "update_block",
+      id: blockId,
+      block: { id: blockId, type: "heading", schemaVersion: 1, data: { text: "x", level: 2 } },
+    } as unknown as DraftOp;
+    let caught: unknown;
+    try {
+      applyOps(base, [op], { assumeNormalized: true });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(OpError);
+    expect((caught as OpError).index).toBe(0);
+    expect((caught as OpError).code).toBe("not_found");
+  });
+});

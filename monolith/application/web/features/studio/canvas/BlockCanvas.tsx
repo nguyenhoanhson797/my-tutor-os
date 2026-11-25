@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useCallback, useState } from "react";
 import {
   DndContext,
   PointerSensor,
@@ -94,6 +94,7 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
   const { t } = useTranslation();
   const { draft, lessonId, blockId, selectBlock, selectedLesson } = useStudio();
   const blocked = draftBlocked(draft.status);
+  const dispatch = draft.dispatch;
   const { outlineOpen, settingsOpen, focus, toggleOutline, toggleSettings } = useBuilderLayout();
   const [dragging, setDragging] = useState(false);
   const [videoAt, setVideoAt] = useState<number | null>(null);
@@ -103,6 +104,33 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
   );
   const lesson = selectedLesson;
+
+  // Stable across draft content changes: the block cards are memoized, and a
+  // new callback identity per keystroke would re-render all of them.
+  const addBlockAt = useCallback(
+    (type: BlockType, index: number) => {
+      if (!lessonId || blocked) return;
+      if (type === "video") {
+        setVideoAt(index);
+        setVideoUrl("");
+        setVideoTitle("");
+        return;
+      }
+      dispatch([
+        {
+          op: "add_block",
+          lesson_id: lessonId,
+          block: createBlock(type),
+          index,
+        },
+      ]);
+    },
+    [blocked, dispatch, lessonId],
+  );
+  const insertAt = useCallback(
+    (index: number, type: BlockType) => addBlockAt(type, index),
+    [addBlockAt],
+  );
 
   if (!lesson || !lessonId) {
     if (draft.content && draft.content.modules.length === 0) {
@@ -171,24 +199,6 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
   const lessonTotal =
     draft.content?.modules.reduce((total, module) => total + module.lessons.length, 0) ?? 0;
 
-  function addBlockAt(type: BlockType, index: number) {
-    if (!lessonId || blocked) return;
-    if (type === "video") {
-      setVideoAt(index);
-      setVideoUrl("");
-      setVideoTitle("");
-      return;
-    }
-    draft.dispatch([
-      {
-        op: "add_block",
-        lesson_id: lessonId,
-        block: createBlock(type),
-        index,
-      },
-    ]);
-  }
-
   function handleDragEnd(event: DragEndEvent) {
     setDragging(false);
     if (!lesson || blocked) return;
@@ -252,7 +262,7 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
         <div className="flex min-w-0 flex-1 flex-col bg-card">
           <section
             aria-label={t("Block canvas")}
-            className="min-h-0 flex-1 overflow-y-auto"
+            className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
           >
             <div className="mx-auto w-full px-5 py-6 sm:px-8 sm:py-8">
               <div className="mx-auto w-full max-w-content-feature">
@@ -299,7 +309,7 @@ export function BlockCanvas({ leftRail, rightRail }: BlockCanvasProps) {
                         index={index}
                         total={blocks.length}
                         selected={block.id === blockId}
-                        onInsertAfter={type => addBlockAt(type, index + 1)}
+                        insertAt={insertAt}
                       />
                     </Fragment>
                   ))

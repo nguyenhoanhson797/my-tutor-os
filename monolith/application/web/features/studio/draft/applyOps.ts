@@ -16,6 +16,7 @@ import {
   type WorkingLesson,
   type WorkingModule,
 } from "./applyOpsTypes";
+import type { AuthorBlock } from "@/shared/contracts/platform";
 import {
   arrayAt,
   checkKeys,
@@ -408,10 +409,79 @@ function checkDraft(index: number, working: WorkingCourse) {
 }
 
 /**
+ * One `update_block`, shared structurally.
+ *
+ * Typing in a block dispatches this op on every change. The generic path
+ * clones the whole course, re-normalizes it once per op and once more at the
+ * end; on a 15-lesson course that is three full parses per keystroke, which is
+ * where the builder's typing lag came from. The op has already been parsed and
+ * its block validated by `parseOp`, all other blocks in the course came out of
+ * `normalizeCourse`, so only the path from the course root to the block needs a
+ * new object. Unedited blocks keep their identity, which is also how the
+ * canvas tells a sibling it has nothing to repaint.
+ */
+function applySingleBlockUpdate(content: CourseContent, raw: unknown): CourseContent {
+  const op = parseOp(raw, 0);
+  if (op.op !== "update_block") throw new Error("Expected update_block");
+  const modules = content.modules;
+  for (let moduleIndex = 0; moduleIndex < modules.length; moduleIndex += 1) {
+    const lessons = modules[moduleIndex].lessons;
+    for (let lessonIndex = 0; lessonIndex < lessons.length; lessonIndex += 1) {
+      const position = lessons[lessonIndex].blocks.findIndex(block => block.id === op.id);
+      if (position < 0) continue;
+      if (op.block.id !== op.id) {
+        // A re-keyed block must not collide with another block, exactly as
+        // requireFresh() decides it in the generic path.
+        for (const courseModule of modules) {
+          for (const lesson of courseModule.lessons) {
+            if (lesson.blocks.some(block => block.id === op.block.id)) {
+              throw new OpError(0, DUPLICATE_ID);
+            }
+          }
+        }
+      }
+      const blocks = lessons[lessonIndex].blocks.slice();
+      blocks[position] = op.block as unknown as AuthorBlock;
+      const lesson = { ...lessons[lessonIndex], blocks };
+      const nextLessons = lessons.slice();
+      nextLessons[lessonIndex] = lesson;
+      const courseModule = { ...modules[moduleIndex], lessons: nextLessons };
+      const nextModules = modules.slice();
+      nextModules[moduleIndex] = courseModule;
+      return { ...content, modules: nextModules };
+    }
+  }
+  throw new OpError(0, NOT_FOUND);
+}
+
+/**
+ * `assumeNormalized`: the caller guarantees `content` already came out of
+ * `normalizeCourse` (the draft controller's content does). That lets a single
+ * `update_block` take the structural-sharing path instead of cloning and
+ * re-validating the whole course for one keystroke. Plain callers keep the
+ * full path, including the normalization its callers rely on.
+ */
+export interface ApplyOpsOptions {
+  assumeNormalized?: boolean;
+}
+
+/**
  * Applies draft operations in order to a copy of content. Stops at the first
  * failing operation and throws OpError(index, code), mirroring courses/ops.py.
  */
-export function applyOps(content: CourseContent, ops: ReadonlyArray<DraftOp>): CourseContent {
+export function applyOps(
+  content: CourseContent,
+  ops: ReadonlyArray<DraftOp>,
+  options: ApplyOpsOptions = {},
+): CourseContent {
+  if (
+    options.assumeNormalized &&
+    ops.length === 1 &&
+    isRecord(ops[0] as unknown) &&
+    (ops[0] as { op?: unknown }).op === "update_block"
+  ) {
+    return applySingleBlockUpdate(content, ops[0]);
+  }
   const working = cloneContent(content);
   ops.forEach((raw, index) => {
     const op = parseOp(raw, index);
