@@ -11,8 +11,8 @@ from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB
 
-revision = "0030_agent_quiz"
-down_revision = "0029_agent_navigation_events"
+revision = "0031_agent_quiz"
+down_revision = "0030_course_removal"
 branch_labels = None
 depends_on = None
 
