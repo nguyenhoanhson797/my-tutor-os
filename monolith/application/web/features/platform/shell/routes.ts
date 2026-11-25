@@ -4,17 +4,9 @@ export function isPlatformPath(path: string | null): boolean {
   return !!path && PRODUCT_ROOTS.some(root => path === `/${root}` || path.startsWith(`/${root}/`));
 }
 
-/** Course-scoped studio pages (`/create/courses/<id>/…`): the studio header replaces the global top bar there. */
+/** Course-scoped studio pages (`/create/courses/<id>/…`): the studio bar replaces the global top bar there. */
 export function isStudioCourseRoute(path: string | null): boolean {
   return !!path && /^\/create\/courses\/[^/]+/.test(path);
-}
-
-/**
- * The course builder (`/create/courses/<id>/builder`) owns the whole window: the global
- * top bar is hidden there, and account and search move into the studio's overflow menu.
- */
-export function isBuilderRoute(path: string | null): boolean {
-  return !!path && /^\/create\/courses\/[^/]+\/builder(?:\/|$)/.test(path);
 }
 
 /**

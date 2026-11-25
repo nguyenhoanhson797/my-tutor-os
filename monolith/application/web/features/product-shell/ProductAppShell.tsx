@@ -13,7 +13,6 @@ import { SessionProvider, usePlatformSession } from "@/features/platform/identit
 import { UnverifiedEmailBanner } from "@/features/platform/identity/UnverifiedEmailBanner";
 import { invalidateUiContext, loadUiContext, useUiContext } from "@/features/platform/ui-context";
 import {
-  isBuilderRoute,
   isInvitePath,
   isLessonPlayerRoute,
   isStudioCourseRoute,
@@ -193,6 +192,8 @@ function ProductGate({ children }: { children: React.ReactNode }) {
     // The lesson player owns the window like the builder: its compact lesson bar
     // replaces the global top bar, and the page sizes its own panes.
     const lessonPlayer = isLessonPlayerRoute(pathname);
+    // Every studio surface draws the one studio bar and hides the product top
+    // bar, so search and account move into the studio bar's overflow menu.
     body = (
       <AppShell
         userName={session?.user?.display_name ?? ""}
@@ -205,7 +206,7 @@ function ProductGate({ children }: { children: React.ReactNode }) {
         fullBleed={isStudioCoursePath(pathname) || isSettingsPath(pathname) || lessonPlayer}
         edgeToEdge={isAgentHomePath(pathname)}
         ownHeader={isStudioCourseRoute(pathname) || lessonPlayer}
-        chromeless={isBuilderRoute(pathname) || lessonPlayer}
+        chromeless={isStudioCourseRoute(pathname) || lessonPlayer}
       >
         {/* Padded pages only: the studio, the agent home and the lesson player size
             themselves, so a standing banner above their content would push their own

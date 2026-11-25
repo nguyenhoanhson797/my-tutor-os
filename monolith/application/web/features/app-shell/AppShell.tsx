@@ -28,12 +28,12 @@ export interface AppShellProps {
    */
   edgeToEdge?: boolean;
   /**
-   * The page draws its own course header (the course studio) directly under
-   * the top bar, so the shell leaves out Learn's section menu.
+   * The page draws its own course header (the course studio), so the shell
+   * leaves out Learn's section menu.
    */
   ownHeader?: boolean;
   /**
-   * The page owns the whole window (the course builder): the global top bar is
+   * The page owns the whole window (the course studio): the global top bar is
    * not drawn, and its account and search actions live in the page's own menu.
    */
   chromeless?: boolean;
