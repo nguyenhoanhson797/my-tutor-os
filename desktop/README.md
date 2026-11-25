@@ -70,7 +70,10 @@ web build as one solid `runtime.7z` plus `7za.exe`, not as tens of thousands of 
 first start the app extracts it into `%LOCALAPPDATA%\MyTutorOS\runtime\<sha256>` (outside the
 install folder and out of the roaming profile) and writes a `.ready` marker. Later starts reuse
 that folder; after an update the new archive's digest gets its own folder and the previous one is
-removed.
+removed. Extraction happens in a private `.tmp-…` folder and is published with a single rename,
+retried briefly: an interrupted start, or a file Windows still holds, leaves a folder that the next
+start renames aside instead of failing. A stale `python/` or `web/` left in the install folder by an
+older layout is ignored, because the archive always wins.
 
 ## First run and sign-up
 

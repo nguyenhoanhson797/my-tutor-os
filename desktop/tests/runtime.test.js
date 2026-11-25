@@ -32,8 +32,8 @@ function portsFrom([web, api, mailSmtp, mailHttp, postgres]) {
   return { web, api, mailSmtp, mailHttp, postgres };
 }
 
-test("a bundled runtime archive is extracted once and then reused", async () => {
-  const root = tempDir("mtos-archive-");
+/** Build resources/runtime with a real 7z of the minimal layout the app checks for. */
+function bundledArchive(root) {
   const staging = path.join(root, "staging");
   for (const relative of [
     "python/python.exe",
@@ -61,6 +61,12 @@ test("a bundled runtime archive is extracted once and then reused", async () => 
     `${JSON.stringify({ archive: { file: "runtime.7z", sha256: digest, bytes: fs.statSync(archive).size } })}\n`,
   );
   fs.rmSync(staging, { recursive: true, force: true });
+  return { bundled, archive, digest };
+}
+
+test("a bundled runtime archive is extracted once and then reused", async () => {
+  const root = tempDir("mtos-archive-");
+  bundledArchive(root);
 
   const cache = path.join(root, "cache");
   const first = await runtimes.ensureRuntime({ resourcesPath: path.join(root, "resources"), here: root, cacheRoot: cache });
@@ -73,11 +79,85 @@ test("a bundled runtime archive is extracted once and then reused", async () => 
   assert.equal(fs.statSync(ready).mtimeMs, firstWrite);
 });
 
-test("an incomplete runtime is reported with what is missing and how to stage it", () => {
+test("a stale partial runtime next to the archive does not shadow it", async () => {
+  // The owner's report: an install folder reused from an older layout still held python/ and web/,
+  // so the old code treated it as a loose runtime and failed on app-src, postgres and mailpit
+  // instead of extracting the archive that was sitting right next to those folders.
+  const root = tempDir("mtos-stale-");
+  const { bundled } = bundledArchive(root);
+  fs.mkdirSync(path.join(bundled, "python"), { recursive: true });
+  fs.writeFileSync(path.join(bundled, "python", "python.exe"), "leftover");
+  fs.mkdirSync(path.join(bundled, "web"), { recursive: true });
+  fs.writeFileSync(path.join(bundled, "web", "server.js"), "leftover");
+
+  const cache = path.join(root, "cache");
+  const paths = await runtimes.ensureRuntime({ resourcesPath: path.join(root, "resources"), here: root, cacheRoot: cache });
+  assert.ok(paths.root.startsWith(cache), `expected the extracted archive, got ${paths.root}`);
+  assert.equal(fs.readFileSync(paths.python, "utf8"), "placeholder");
+  assert.equal(fs.readFileSync(paths.webServer, "utf8"), "placeholder");
+});
+
+test("a half-written runtime folder does not block the next start", async () => {
+  // The owner's second report: an interrupted extraction left <digest>/postgres behind, and the
+  // next start failed with EPERM while deleting it. A held file must not stop the app from
+  // preparing the runtime; the folder is renamed aside and the archive is extracted again.
+  const root = tempDir("mtos-eperm-");
+  const { digest } = bundledArchive(root);
+  const cache = path.join(root, "cache");
+  const target = path.join(cache, "runtime", digest);
+  fs.mkdirSync(path.join(target, "postgres"), { recursive: true });
+  const partial = path.join(target, "postgres", "postgres.exe");
+  fs.writeFileSync(partial, "partial");
+  const held = fs.openSync(partial, "r");
+  try {
+    const paths = await runtimes.ensureRuntime({
+      resourcesPath: path.join(root, "resources"),
+      here: root,
+      cacheRoot: cache,
+    });
+    assert.ok(paths.root.startsWith(cache));
+    assert.ok(fs.existsSync(path.join(paths.root, ".ready")));
+    assert.equal(fs.readFileSync(paths.webServer, "utf8"), "placeholder");
+  } finally {
+    fs.closeSync(held);
+  }
+});
+
+test("a complete alternate runtime is reused when the canonical folder is incomplete", async () => {
+  // If Windows will not release <digest>, a start that already extracted <digest>-<stamp> must keep
+  // using it instead of unpacking the 377 MB archive again.
+  const root = tempDir("mtos-alternate-");
+  const { digest } = bundledArchive(root);
+  const cache = path.join(root, "cache");
+  const runtimeDir = path.join(cache, "runtime");
+  const first = await runtimes.ensureRuntime({
+    resourcesPath: path.join(root, "resources"),
+    here: root,
+    cacheRoot: cache,
+  });
+  const alternate = path.join(runtimeDir, `${digest}-earlier`);
+  fs.renameSync(first.root, alternate);
+  fs.mkdirSync(path.join(runtimeDir, digest, "postgres"), { recursive: true });
+  fs.writeFileSync(path.join(runtimeDir, digest, "postgres", "postgres.exe"), "partial");
+
+  const second = await runtimes.ensureRuntime({
+    resourcesPath: path.join(root, "resources"),
+    here: root,
+    cacheRoot: cache,
+  });
+  assert.equal(second.root, alternate);
+  assert.equal(fs.readFileSync(second.webServer, "utf8"), "placeholder");
+});
+
+test("an incomplete runtime is reported in plain words, without a build command", () => {
   const root = tempDir("mtos-runtime-");
   assert.throws(
     () => runtimes.resolveRuntime({ resourcesPath: root, here: root, env: {} }),
-    error => error instanceof runtimes.RuntimeError && /prepare-runtime/.test(error.message),
+    error =>
+      error instanceof runtimes.RuntimeError &&
+      /missing part of its local runtime/.test(error.message) &&
+      /Reinstall MyTutorOS/.test(error.message) &&
+      !/npm|prepare-runtime|desktop\//.test(error.message),
   );
 });
 
