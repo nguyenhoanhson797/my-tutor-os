@@ -387,6 +387,9 @@ async function main() {
     pruneWeb(webTarget);
     log(`web reused and pruned -> ${webTarget}`);
   }
+  // Read the staged sources before stageArchive deletes them: the migration head is what lets the
+  // app skip `alembic upgrade head` on a start whose schema is already current.
+  const migrationHeadValue = migrationHead(path.join(runtimeRoot, "app-src"));
   const archive = stageArchive();
   const manifest = {
     staged_at: new Date().toISOString(),
@@ -397,7 +400,7 @@ async function main() {
     mailpit: MAILPIT.version,
     mailpit_sha256: MAILPIT.sha256,
     web_dist: WEB_DIST,
-    migration_head: migrationHead(path.join(runtimeRoot, "app-src")),
+    migration_head: migrationHeadValue,
     archive,
   };
   writeFileSync(path.join(runtimeRoot, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
