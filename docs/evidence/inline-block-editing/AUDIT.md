@@ -1,7 +1,10 @@
 # Inline block editing — audit of origin/main before this branch
 
 Head audited: `6537e5e` (origin/main after #117). Every line reference below is
-against that commit.
+against that commit. The branch was later rebased onto `ac67817`; that commit
+does not touch the audited files (`git diff 6537e5e ac67817` is desktop plus
+`PreviewTab`/`PreviewOutline`/`StudioCourseShell`), so the references still
+resolve.
 
 ## Method
 

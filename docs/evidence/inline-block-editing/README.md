@@ -1,9 +1,10 @@
 # Inline block editing - evidence
 
 Item 53: every lesson block's content is edited on the canvas, where the content
-is shown, and the inspector keeps settings. Branched from `6537e5e` (#117, the
-one studio bar and floating text bar). Screenshots are for the owner to approve
-before merge; PR link and captured head are at the end.
+is shown, and the inspector keeps settings. Based on `ac67817` (#119 preview
+outline, #127, #129; originally branched from `6537e5e`, the one studio bar and
+floating text bar, and rebased with no content change). Screenshots are for the
+owner to approve before merge; PR link and captured head are at the end.
 
 ## What changed
 
@@ -96,7 +97,7 @@ From `monolith/application/web` unless noted:
 | Command | Result |
 | --- | --- |
 | `node ./scripts/typecheck.mjs` | pass |
-| `node node_modules/vitest/vitest.mjs run tests/studio --pool=threads` | 23 files, 265 tests, pass |
+| `node node_modules/vitest/vitest.mjs run tests/studio --pool=threads` | 24 files, 270 tests, pass (re-run after the rebase, which brought #119's preview tests) |
 | `eslint` on every touched source and test file | pass (0 problems) |
 | `node ./scripts/build-tokens.mjs --check` | design tokens up to date |
 | `node ./scripts/i18n_parity.mjs` | OK |
@@ -105,6 +106,14 @@ From `monolith/application/web` unless noted:
 | `node ./scripts/file-size.mjs` | pass |
 | `depcruise --config .dependency-cruiser.cjs app features context contracts hooks lib shared` | no violations |
 | `node ./scripts/build.mjs` | production build succeeds |
+
+The first three rows were re-run on `177339e` after the rebase (they exercise
+the changed code). The rest were run on `12d45ac` before it, as the rebase
+instruction said not to re-run the full suite or the production build; #119,
+#127 and #129 touched desktop code, the preview tab and its outline, so those
+checks would still be expected to pass but were not re-run. The earlier
+production build and the browser evidence were produced from the same code
+(`12d45ac` = `177339e` patch).
 
 New regression test: `tests/studio/inline-editing-renders.spec.tsx` types into a
 selected card and asserts that no sibling `CanvasBlock` re-renders and that no
@@ -125,5 +134,16 @@ sibling's block object is replaced.
 
 ## PR
 
-_To be filled when the PR is opened; the captured head is
-`docs/evidence/inline-block-editing` in the PR's first commit._
+- PR: https://github.com/nguyenhoanhson797/my-tutor-os/pull/133
+- Base: `be5d1bc` (`origin/main` after #153 and #169).
+- PR head: this evidence commit, on top of `f615f67`. The code under test is
+  `f615f67`, the rebased form of `177339e` (the branch patch is byte-identical:
+  `git diff be5d1bc..f615f67` reports the same 87 files, 4032 insertions and
+  764 deletions as `git diff ac67817..177339e`). Only the seven locale files
+  conflicted in that rebase — both sides appended keys at the tail of the same
+  JSON object, so both sets were kept. Screenshots, latency and the checks ran
+  on `12d45ac`; typecheck, eslint on touched files, `i18n:parity`, `i18n:audit`
+  and `tests/studio` (116 tests) were re-run on `f615f67` after this rebase, and
+  only this evidence folder changed after that.
+- Not merged: the after screenshots in `shots/` are awaiting the owner's
+  approval.
