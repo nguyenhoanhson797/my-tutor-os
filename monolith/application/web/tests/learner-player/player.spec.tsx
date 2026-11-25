@@ -257,9 +257,7 @@ describe("lesson player", () => {
     render(<LessonPlayer enrollmentId="e1" lessonId="l1" />);
 
     await screen.findByText("Welcome to React.");
-    fireEvent.change(screen.getByRole("combobox", { name: "Lesson block" }), {
-      target: { value: "b1" },
-    });
+    fireEvent.click(screen.getByRole("button", { name: "Private note on Welcome to React." }));
 
     const note = await screen.findByLabelText("Note");
     fireEvent.change(note, { target: { value: "Remember JSX." } });

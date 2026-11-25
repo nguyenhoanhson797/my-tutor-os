@@ -7739,5 +7739,9 @@
   "Hide tutor": "Hide tutor",
   "Tutor panel": "Tutor panel",
   "The course outline is unavailable.": "The course outline is unavailable.",
-  "Back to course overview": "Back to course overview"
+  "Back to course overview": "Back to course overview",
+  "Private note on {{title}}": "Private note on {{title}}",
+  "Private note": "Private note",
+  "Close note": "Close note",
+  "Use the note button on a block to write a private note on it.": "Use the note button on a block to write a private note on it."
 }

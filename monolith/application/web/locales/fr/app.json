@@ -7743,5 +7743,9 @@
   "Hide tutor": "Masquer le tuteur",
   "Tutor panel": "Panneau du tuteur",
   "The course outline is unavailable.": "Le plan du cours n’est pas disponible.",
-  "Back to course overview": "Retour à l’aperçu du cours"
+  "Back to course overview": "Retour à l’aperçu du cours",
+  "Private note on {{title}}": "Note privée sur {{title}}",
+  "Private note": "Note privée",
+  "Close note": "Fermer la note",
+  "Use the note button on a block to write a private note on it.": "Utilisez le bouton de note sur un bloc pour y écrire une note privée."
 }

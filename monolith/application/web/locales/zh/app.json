@@ -7739,5 +7739,9 @@
   "Hide tutor": "隐藏导师",
   "Tutor panel": "导师面板",
   "The course outline is unavailable.": "课程大纲暂不可用。",
-  "Back to course overview": "返回课程概览"
+  "Back to course overview": "返回课程概览",
+  "Private note on {{title}}": "{{title}} 的私人笔记",
+  "Private note": "私人笔记",
+  "Close note": "关闭笔记",
+  "Use the note button on a block to write a private note on it.": "在任一内容块上使用笔记按钮，即可为其写私人笔记。"
 }

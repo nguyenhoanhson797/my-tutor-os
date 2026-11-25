@@ -7747,5 +7747,9 @@
   "Hide tutor": "Ukryj nauczyciela",
   "Tutor panel": "Panel nauczyciela",
   "The course outline is unavailable.": "Konspekt kursu jest niedostępny.",
-  "Back to course overview": "Wróć do przeglądu kursu"
+  "Back to course overview": "Wróć do przeglądu kursu",
+  "Private note on {{title}}": "Prywatna notatka: {{title}}",
+  "Private note": "Prywatna notatka",
+  "Close note": "Zamknij notatkę",
+  "Use the note button on a block to write a private note on it.": "Użyj przycisku notatki przy bloku, aby napisać prywatną notatkę."
 }

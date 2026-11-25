@@ -7739,5 +7739,9 @@
   "Hide tutor": "Tutor ausblenden",
   "Tutor panel": "Tutor-Bereich",
   "The course outline is unavailable.": "Die Kursübersicht ist nicht verfügbar.",
-  "Back to course overview": "Zurück zur Kursübersicht"
+  "Back to course overview": "Zurück zur Kursübersicht",
+  "Private note on {{title}}": "Private Notiz zu {{title}}",
+  "Private note": "Private Notiz",
+  "Close note": "Notiz schließen",
+  "Use the note button on a block to write a private note on it.": "Nutze die Notiz-Schaltfläche an einem Block, um dort eine private Notiz zu schreiben."
 }
