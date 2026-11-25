@@ -142,8 +142,10 @@ class MonolithRuntime {
     try {
       await this.checkPorts();
       await this.startPostgres();
+      // The mail inbox and the web build start while the database work happens: neither depends on
+      // the other, and the web server only calls the API when a request arrives.
+      const mailReady = this.startMailpit();
       await this.migrate();
-      await this.startMailpit();
       this.startChild("api", this.paths.python, [
         "-m",
         "uvicorn",
@@ -157,11 +159,6 @@ class MonolithRuntime {
         "1",
         "--no-access-log",
       ], { cwd: this.paths.appSrc, env: this.pythonEnvironment() });
-      await this.waitReady("api", READY.api, { acceptBelow: 500 });
-      this.startChild("worker", this.paths.python, ["-m", "mtos_desktop.worker"], {
-        cwd: this.paths.appSrc,
-        env: this.pythonEnvironment(),
-      });
       this.startChild("web", process.execPath, [this.paths.webServer], {
         cwd: this.paths.webDir,
         env: {
@@ -175,6 +172,11 @@ class MonolithRuntime {
           MYTUTOROS_AUTH_ENABLED: "false",
           MYTUTOROS_PRODUCT_ONLY: "1",
         },
+      });
+      await Promise.all([this.waitReady("api", READY.api, { acceptBelow: 500 }), mailReady]);
+      this.startChild("worker", this.paths.python, ["-m", "mtos_desktop.worker"], {
+        cwd: this.paths.appSrc,
+        env: this.pythonEnvironment(),
       });
       await this.waitReady("web", READY.web, { acceptBelow: 500 });
       this.running = true;
@@ -290,7 +292,42 @@ class MonolithRuntime {
     if (!outcome.ok) throw new RuntimeFailure(dbinit.plainFailureMessage(this.logPath("database")));
   }
 
+  /** The Alembic head the staged migrations ship, or "" when this build did not record one. */
+  bundledMigrationHead() {
+    try {
+      const file = path.join(this.paths.root, "manifest.json");
+      if (!fs.existsSync(file)) return "";
+      const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
+      return String(manifest.migration_head || "").trim();
+    } catch {
+      return "";
+    }
+  }
+
+  /** True when alembic_version already holds the shipped head, i.e. the schema needs no work. */
+  async schemaIsAt(head) {
+    const url = String(this.env.PLATFORM_DATABASE_URL || "").replace("postgresql+psycopg://", "postgresql://");
+    if (!url) return false;
+    let revision = "";
+    const result = await runCommand(this.paths.python, ["-m", "mtos_desktop.schema_revision"], {
+      cwd: this.paths.appSrc,
+      env: this.pythonEnvironment({ MTOS_SCHEMA_CHECK_URL: url }),
+      timeoutMs: 30000,
+      onLine: line => {
+        revision += line.trim();
+      },
+    });
+    return result.code === 0 && revision === head;
+  }
+
   async migrate() {
+    // Alembic runs a full environment setup even when there is nothing to apply. On every start but
+    // the first, the database already holds the shipped revision, so this saves the whole step.
+    const head = this.bundledMigrationHead();
+    if (head && (await this.schemaIsAt(head))) {
+      this.onLine("database schema is current; migrations skipped");
+      return;
+    }
     this.onLine("applying database migrations");
     const stream = this.logStream("migrate");
     const result = await runCommand(this.paths.python, ["-m", "alembic", "-c", "alembic.ini", "upgrade", "head"], {
