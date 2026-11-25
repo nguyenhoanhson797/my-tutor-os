@@ -12,7 +12,9 @@ import { NavigationButtons, RememberedNote } from "@/shared/chat/NavigationButto
 import { ProposalCard } from "@/shared/chat/ProposalCard";
 
 import { useLesson } from "./useLessonSession";
-import { NotesPanel } from "./NotesPanel";
+import { BlockNoteEditor } from "./NotesPanel";
+import { BlockTitle } from "./BlockNote";
+import { blockLabel } from "@/shared/blocks/blockLabel";
 
 import { InlineAlert, QuestionCard, cn } from "@/shared/ui";
 type Tab = "tutor" | "notes";
@@ -33,8 +35,16 @@ export function TutorDock({
 }) {
   const { t } = useTranslation();
   const session = useLesson();
-  const { chat, blocks, visibleBlockId, agentAvailable, blockTypeLabel, saveTutorNote, notice } =
-    session;
+  const {
+    chat,
+    blocks,
+    visibleBlockId,
+    selectedBlock,
+    agentAvailable,
+    blockTypeLabel,
+    saveTutorNote,
+    notice,
+  } = session;
   const [tab, setTab] = useState<Tab>("tutor");
   const [value, setValue] = useState("");
   const offline = agentAvailable === false;
@@ -52,11 +62,8 @@ export function TutorDock({
 
   const anchorIndex = blocks.findIndex(block => block.id === visibleBlockId);
   const anchor = anchorIndex >= 0 ? blocks[anchorIndex] : null;
-  const anchorLabel = anchor
-    ? anchor.type === "heading" && typeof anchor.data.text === "string" && anchor.data.text.trim()
-      ? anchor.data.text.trim()
-      : blockTypeLabel(anchor.type)
-    : "";
+  const anchorLabel = anchor ? blockLabel(anchor, blockTypeLabel) : "";
+  const noted = blocks.find(block => block.id === selectedBlock) ?? null;
 
   return (
     <div
@@ -99,7 +106,16 @@ export function TutorDock({
 
       {tab === "notes" ? (
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-          <NotesPanel />
+          {noted ? (
+            <div className="space-y-2">
+              <BlockTitle block={noted} typeLabel={blockTypeLabel} />
+              <BlockNoteEditor blockId={noted.id} />
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {t("Use the note button on a block to write a private note on it.")}
+            </p>
+          )}
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">

@@ -7739,5 +7739,9 @@
   "Hide tutor": "Ẩn gia sư",
   "Tutor panel": "Bảng gia sư",
   "The course outline is unavailable.": "Dàn ý khóa học chưa có sẵn.",
-  "Back to course overview": "Quay lại tổng quan khóa học"
+  "Back to course overview": "Quay lại tổng quan khóa học",
+  "Private note on {{title}}": "Ghi chú riêng cho: {{title}}",
+  "Private note": "Ghi chú riêng",
+  "Close note": "Đóng ghi chú",
+  "Use the note button on a block to write a private note on it.": "Dùng nút ghi chú trên một khối để viết ghi chú riêng cho khối đó."
 }

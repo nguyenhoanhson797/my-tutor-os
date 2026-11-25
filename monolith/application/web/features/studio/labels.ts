@@ -1,4 +1,4 @@
-import type { AuthorBlock } from "@/shared/contracts/platform";
+import { blockTitle, type BlockLike } from "@/shared/blocks/blockLabel";
 import type { GrantView } from "./api";
 import type { CourseContent } from "./draft/applyOps";
 import { BLOCK_LABELS, findBlock } from "./model";
@@ -58,13 +58,6 @@ export function draftReasonLabel(reason: string, t: Translate): string {
   }
 }
 
-const MAX_LABEL = 60;
-
-function shorten(value: string): string {
-  const text = value.replace(/\s+/g, " ").trim();
-  return text.length > MAX_LABEL ? `${text.slice(0, MAX_LABEL - 1)}…` : text;
-}
-
 /** A readable name for a diff row, never a raw block id. */
 export function blockLabel(
   content: CourseContent | null,
@@ -75,39 +68,5 @@ export function blockLabel(
   const found = findBlock(content, blockId);
   if (!found) return t("Block {{number}}", { number: fallbackIndex + 1 });
   const block = found.block;
-  const named = describeBlock(block);
-  return named ? shorten(named) : t(BLOCK_LABELS[block.type]);
-}
-
-function describeBlock(block: AuthorBlock): string {
-  switch (block.type) {
-    case "heading":
-      return block.data.text;
-    case "rich_text":
-      return block.data.markdown;
-    case "callout":
-      return block.data.title || block.data.markdown;
-    case "quote":
-      return block.data.markdown;
-    case "divider":
-      return "";
-    case "image":
-      return block.data.alt;
-    case "video":
-    case "file_embed":
-      return block.data.title;
-    case "code":
-      return block.data.language;
-    case "diagram":
-      return block.data.alt ?? "";
-    case "reflection":
-      return block.data.prompt;
-    case "flashcards":
-      return block.data.cards[0]?.front ?? "";
-    default:
-      if (block.type.startsWith("quiz.")) {
-        return "prompt" in block.data ? block.data.prompt : "";
-      }
-      return "";
-  }
+  return blockTitle(block as BlockLike) || t(BLOCK_LABELS[block.type]);
 }

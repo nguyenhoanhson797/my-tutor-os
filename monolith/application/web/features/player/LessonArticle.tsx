@@ -9,7 +9,7 @@ import { Button, buttonClass, InlineAlert } from "@/shared/ui";
 import { BlockView } from "@/shared/blocks/BlockView";
 
 import { LessonPractice } from "./LessonPractice";
-import { NotesPanel } from "./NotesPanel";
+import { BlockNote } from "./BlockNote";
 import { useLesson } from "./useLessonSession";
 import { lessonBlockWidthClass } from "./lessonBlockWidth";
 
@@ -128,8 +128,9 @@ export function LessonArticle() {
                 key={block.id}
                 id={`block-${block.id}`}
                 aria-label={t("Practice")}
-                className="mx-auto w-full max-w-reading scroll-mt-6 rounded-card border border-border bg-card p-panel"
+                className="relative mx-auto w-full max-w-reading scroll-mt-6 rounded-card border border-border bg-card p-panel"
               >
+                <BlockNote block={block} />
                 <LessonPractice blockId={block.id} />
               </section>
             );
@@ -138,8 +139,9 @@ export function LessonArticle() {
             <div
               key={block.id}
               id={`block-${block.id}`}
-              className={`mx-auto w-full scroll-mt-6 ${lessonBlockWidthClass(block.type)}`}
+              className={`relative mx-auto w-full scroll-mt-6 ${lessonBlockWidthClass(block.type)}`}
             >
+              <BlockNote block={block} />
               <BlockView
                 block={block}
                 mode="learner"
@@ -162,13 +164,6 @@ export function LessonArticle() {
           </p>
         ) : null}
       </div>
-
-      <section
-        aria-label={t("Lesson notes")}
-        className="mx-auto mt-8 max-w-reading border-t border-border pt-6"
-      >
-        <NotesPanel />
-      </section>
 
       <footer className="mt-8 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
         <Button type="primary" disabled={busy} onClick={() => void markRead()}>

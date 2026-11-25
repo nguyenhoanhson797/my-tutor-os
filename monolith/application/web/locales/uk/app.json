@@ -7747,5 +7747,9 @@
   "Hide tutor": "Приховати тьютора",
   "Tutor panel": "Панель тьютора",
   "The course outline is unavailable.": "План курсу недоступний.",
-  "Back to course overview": "Назад до огляду курсу"
+  "Back to course overview": "Назад до огляду курсу",
+  "Private note on {{title}}": "Приватна нотатка до: {{title}}",
+  "Private note": "Приватна нотатка",
+  "Close note": "Закрити нотатку",
+  "Use the note button on a block to write a private note on it.": "Натисніть кнопку нотатки біля блоку, щоб написати приватну нотатку."
 }
