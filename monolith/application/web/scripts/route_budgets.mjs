@@ -9,15 +9,20 @@ const NEXT_OUTPUT_DIR = path.join(WEB_ROOT, ".next");
 const BUILD_MANIFEST_PATH = path.join(NEXT_OUTPUT_DIR, "build-manifest.json");
 const NEXT_BIN = path.join(WEB_ROOT, "node_modules", "next", "dist", "bin", "next");
 
-// Product route budgets (2026-11-12). The old table measured upstream surfaces
+// Product route budgets (2026-11-25). The old table measured upstream surfaces
 // (/chat, /co-writer, /knowledge-bases, /learning/*) that next.config.js now
 // redirects to the product IA, so every target 307'd. Retargeted to the product
 // equivalents; baselines measured on the agentic-port production build, ~3%
-// headroom: today 151KB, lesson 236KB, settings 96KB, discover 42KB,
-// builder 1144KB, courses 31KB, progress 12KB, planner 60KB.
+// headroom: today 199KB, lesson 283KB, settings 97KB, discover 42KB,
+// builder 1161KB, courses 34KB, progress 13KB, planner 60KB.
+//
+// Today and the lesson both carry the agent chat surfaces (@ant-design/x Sender
+// and Bubble, the shared activity/proposal/navigation cards). Those are part of
+// the route's first paint, not deferrable, and the old 160/245KB baselines
+// predate them: the 2026-11-25 build measured 193KB and 275KB.
 const ROUTE_TARGETS = [
-  { route: "/learn/today", requestPath: "/learn/today", budgetKb: 160 },
-  { route: "/learn/courses/[enrollmentId]/lessons/[lessonId]", requestPath: "/learn/courses/perf-budget/lessons/perf-lesson", budgetKb: 245 },
+  { route: "/learn/today", requestPath: "/learn/today", budgetKb: 200 },
+  { route: "/learn/courses/[enrollmentId]/lessons/[lessonId]", requestPath: "/learn/courses/perf-budget/lessons/perf-lesson", budgetKb: 284 },
   { route: "/settings", requestPath: "/settings", budgetKb: 100 },
   { route: "/discover", requestPath: "/discover", budgetKb: 45 },
   { route: "/create/courses/[courseId]/[tab]", requestPath: "/create/courses/perf-budget/builder", budgetKb: 1_180 },

@@ -7718,5 +7718,8 @@
   "The course is no longer available": "课程已不可用",
   "You can no longer edit this course": "你已无法编辑此课程",
   "Course built": "课程已创建",
-  "Course build cancelled": "课程创建已取消"
+  "Course build cancelled": "课程创建已取消",
+  "Course build": "课程构建",
+  "Hide details": "隐藏详情",
+  "Show details": "显示详情"
 }

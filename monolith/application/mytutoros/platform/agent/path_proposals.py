@@ -64,7 +64,11 @@ def apply_path_ops(items, ops):
                 raise PathOpError(f"a path holds at most {MAX_ITEMS} courses")
             index = op.get("index")
             index = len(working) if index is None else index
-            if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index <= len(working):
+            if (
+                isinstance(index, bool)
+                or not isinstance(index, int)
+                or not 0 <= index <= len(working)
+            ):
                 raise PathOpError("index is outside the path")
             working.insert(index, {"release_id": release_id, "note": op.get("note")})
         elif kind == "remove_course":
@@ -75,7 +79,11 @@ def apply_path_ops(items, ops):
             if position is None:
                 raise PathOpError("that course is not in the path")
             index = op.get("index")
-            if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < len(working):
+            if (
+                isinstance(index, bool)
+                or not isinstance(index, int)
+                or not 0 <= index < len(working)
+            ):
                 raise PathOpError("index is outside the path")
             working.insert(index, working.pop(position))
         else:
@@ -326,7 +334,11 @@ def valid_path_proposal(proposal) -> bool:
         and isinstance(ops, list)
         and 1 <= len(ops) <= 200
         and all(isinstance(op, dict) and op.get("op") in _OPS for op in ops)
-        and (isinstance(meta, dict) and isinstance(meta.get("title"), str) if creating else meta is None)
+        and (
+            isinstance(meta, dict) and isinstance(meta.get("title"), str)
+            if creating
+            else meta is None
+        )
         and (ops[0].get("op") == "create_path") == creating
         and isinstance(proposal.get("base_revision"), int)
         and valid_preview(proposal.get("preview"))

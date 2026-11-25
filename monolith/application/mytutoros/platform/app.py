@@ -116,7 +116,9 @@ def create_app(
     if settings.signup_challenge == "turnstile" and not settings.turnstile_secret_key:
         raise ConfigError("Turnstile secret key is required when sign-up challenge is enabled")
     if settings.agent_engine not in {"tool_loop", "loop", "langgraph", "deepagents"}:
-        raise ConfigError("PLATFORM_AGENT_ENGINE must be tool_loop (or loop), langgraph or deepagents")
+        raise ConfigError(
+            "PLATFORM_AGENT_ENGINE must be tool_loop (or loop), langgraph or deepagents"
+        )
     provided = set()
     if session_factory is not None:
         provided.add(PROVIDED_DATABASE)
@@ -142,9 +144,7 @@ def create_app(
 
         # Bounded timeouts: a black-holed Redis must not hang the boot either.
         rate_limiter = RateLimiter(
-            redis.Redis.from_url(
-                settings.redis_url, socket_connect_timeout=2.0, socket_timeout=2.0
-            )
+            redis.Redis.from_url(settings.redis_url, socket_connect_timeout=2.0, socket_timeout=2.0)
         )
         if settings.profile in (PROFILE_FREE, PROFILE_SCALE):
             # The profile report proves the URL is configured; this proves Redis answers.

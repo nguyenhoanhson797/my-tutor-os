@@ -310,7 +310,9 @@ def test_a_chat_without_a_course_is_refused_plainly_when_the_person_cannot_creat
     _run(HOME_TASK, [RecordingTool("outline.read")], client)
 
     assert "You are in chat mode" in _system_prompt(client, 1)
-    assert any("permission to create courses" in str(m.get("content", "")) for m in client.messages[1])
+    assert any(
+        "permission to create courses" in str(m.get("content", "")) for m in client.messages[1]
+    )
 
 
 def test_build_mode_still_needs_a_course_where_no_task_can_create_one(monkeypatch):

@@ -98,7 +98,9 @@ def _lesson_title(context: dict[str, Any] | None, lesson_id: Any) -> str:
     for item in context.get("enrollments") or []:
         lessons.extend(item.get("lessons") or [])
         if item.get("current_lesson_id"):
-            lessons.append({"id": item["current_lesson_id"], "title": item.get("current_lesson_title")})
+            lessons.append(
+                {"id": item["current_lesson_id"], "title": item.get("current_lesson_title")}
+            )
     for lesson in lessons:
         if not isinstance(lesson, dict):
             continue

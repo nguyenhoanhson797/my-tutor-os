@@ -131,8 +131,7 @@ class ProfileReport:
         if not problems:
             return
         raise ConfigError(
-            f"Integration profile '{self.profile}' is not ready:\n- "
-            + "\n- ".join(problems)
+            f"Integration profile '{self.profile}' is not ready:\n- " + "\n- ".join(problems)
         )
 
 

@@ -52,7 +52,9 @@ def fake_session_factory():
 def bypass_authorization(monkeypatch):
     actor = SimpleNamespace(user_id=uuid4(), tenant_id=uuid4(), permissions=frozenset())
     monkeypatch.setattr(langgraph_runner, "task_actor", lambda session, task: actor)
-    monkeypatch.setattr(langgraph_runner, "resolve_course_id", lambda session, actor, task: (None, False))
+    monkeypatch.setattr(
+        langgraph_runner, "resolve_course_id", lambda session, actor, task: (None, False)
+    )
     monkeypatch.setattr(langgraph_runner, "authorize_task_scope", lambda *args, **kwargs: None)
 
 

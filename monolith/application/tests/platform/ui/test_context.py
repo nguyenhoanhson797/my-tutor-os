@@ -117,9 +117,7 @@ def test_conditional_get_returns_304(learner_http):
         first = _get(client)
         assert first.status_code == 200
         etag = first.headers["ETag"]
-        revalidated = client.get(
-            "/api/v1/ui/context", headers={"If-None-Match": etag}
-        )
+        revalidated = client.get("/api/v1/ui/context", headers={"If-None-Match": etag})
         assert revalidated.status_code == 304
         assert revalidated.headers["ETag"] == etag
         assert revalidated.text == ""
@@ -132,7 +130,9 @@ def test_unknown_tenant_header_falls_back(learner_http):
     with TestClient(learner_http.app()) as client:
         learner_http.account(client, learner_http.email())
         session_tenant = _get(client).json()["tenant"]["id"]
-        fallback = client.get("/api/v1/ui/context", headers={"X-Tenant-ID": "00000000-0000-0000-0000-000000000000"})
+        fallback = client.get(
+            "/api/v1/ui/context", headers={"X-Tenant-ID": "00000000-0000-0000-0000-000000000000"}
+        )
         assert fallback.status_code == 200
         assert fallback.json()["tenant"]["id"] == session_tenant
 
@@ -156,9 +156,7 @@ def test_organization_owner_sees_org_capabilities(learner_http):
     with TestClient(learner_http.app()) as client:
         email = learner_http.email()
         headers = learner_http.account(client, email)
-        created = client.post(
-            "/api/v1/workspaces", json={"name": "Northwind"}, headers=headers
-        )
+        created = client.post("/api/v1/workspaces", json={"name": "Northwind"}, headers=headers)
         assert created.status_code == 201, created.text
         org_id = created.json()["id"]
         switched = client.post(

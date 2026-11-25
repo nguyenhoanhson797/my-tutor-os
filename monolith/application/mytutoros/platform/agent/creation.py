@@ -169,8 +169,7 @@ class CourseCreationRecorder:
         modules = self.course["modules"]
         lessons = sum(len(module["lessons"]) for module in modules)
         return (
-            f"Create course {self.course['title']} "
-            f"({len(modules)} modules, {lessons} lessons)"
+            f"Create course {self.course['title']} ({len(modules)} modules, {lessons} lessons)"
         )[:2000]
 
     def snapshot(self, status="pending", proposal_id=None) -> dict | None:
@@ -303,7 +302,9 @@ def accept_create_course(session, actor, task, proposal, sync_output):
         draft = get_draft(session, actor, course_id)
         # The build an earlier accept started, so a retried accept answers the same way.
         build_id = proposal.get("build_task_id")
-        return _accept_result(proposal, draft, build={"task_id": str(build_id)} if build_id else None)
+        return _accept_result(
+            proposal, draft, build={"task_id": str(build_id)} if build_id else None
+        )
     if status != "pending":
         raise PlatformError(
             "conflict", "This proposal is no longer pending", details={"status": status}

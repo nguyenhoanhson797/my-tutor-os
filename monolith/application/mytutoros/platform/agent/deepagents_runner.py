@@ -819,7 +819,10 @@ async def run_deepagents_agent(
             agent.ainvoke(
                 {
                     "messages": [
-                        {"role": "user", "content": _user_message(task_type, inputs, context, limits)}
+                        {
+                            "role": "user",
+                            "content": _user_message(task_type, inputs, context, limits),
+                        }
                     ]
                 },
                 {"recursion_limit": max(25, budget.tool_calls * 4 + 12)},
