@@ -1,5 +1,5 @@
 import "./setup";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CoverUpload } from "@/features/studio/tabs/CourseTab";
 import { PreviewTab } from "@/features/studio/tabs/PreviewTab";
@@ -161,6 +161,62 @@ function fixture() {
   ]);
 }
 
+function richText(id: string, text: string) {
+  return {
+    id,
+    type: "rich_text",
+    schemaVersion: 1,
+    visibility: "learner",
+    data: { markdown: text },
+  };
+}
+
+function previewModules() {
+  return [
+    {
+      id: "m1",
+      title: "Getting started",
+      position: 0,
+      lessons: [
+        { id: "l1", title: "Lesson 1", position: 0, blocks: [richText("p1", "First lesson body")] },
+      ],
+    },
+    {
+      id: "m2",
+      title: "Going further",
+      position: 1,
+      lessons: [
+        { id: "l2", title: "Lesson 2", position: 0, blocks: [richText("p2", "Second lesson body")] },
+      ],
+    },
+  ];
+}
+
+/** The Preview tab reads its own frozen payload; keep the other routes as-is. */
+function servePreview(overrides: { description?: string; modules?: unknown[] } = {}) {
+  api.mockImplementation((path: string, options?: { method?: string; body?: unknown }) => {
+    if (path === "/courses/course/preview") {
+      return Promise.resolve({
+        ...course,
+        description: overrides.description ?? "",
+        modules: overrides.modules ?? routeModules(),
+      });
+    }
+    return route(path, options);
+  });
+}
+
+function routeModules() {
+  return [
+    {
+      id: "m1",
+      title: "Module 1",
+      position: 0,
+      lessons: [{ id: "l1", title: "Lesson 1", position: 0, blocks: previewBlocks }],
+    },
+  ];
+}
+
 describe("CourseTab cover upload", () => {
   it("shows Scanning until the cover is approved, then reports it", async () => {
     const onApproved = vi.fn();
@@ -220,6 +276,112 @@ describe("PreviewTab", () => {
       // The course id is not a cursor: sending it makes the backend reject the page.
       expect(path).not.toContain("cursor=");
     }
+  });
+
+  // The failures these pin: the preview opened with a pill plus its own full
+  // title/description header under the studio bar, and the description lived
+  // in a card that competed with that bar.
+  it("keeps the course description in a compact disclosure instead of a second header row", async () => {
+    servePreview({ description: "A course that maps Create React App onto Next.js." });
+    renderWorkspace(<PreviewTab />, { content: fixture() });
+
+    const toggle = await screen.findByRole("button", { name: "Show details" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    // The studio bar names the course already, so the surface repeats no title
+    // header; the only h2 is the outline's own label.
+    expect(screen.queryByRole("heading", { name: "Course title" })).toBeNull();
+    const description = screen.getByText("A course that maps Create React App onto Next.js.");
+    expect(description.closest("header")).toBeNull();
+    expect(description.className).toContain("line-clamp-1");
+    const card = screen.getByRole("heading", { level: 3, name: "Lesson 1" }).closest("article");
+    expect(card).not.toBeNull();
+    expect(
+      within(card as HTMLElement).queryByText(/maps Create React App onto Next.js/),
+    ).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(screen.getByRole("button", { name: "Hide details" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(
+      screen.getByText("A course that maps Create React App onto Next.js.").className,
+    ).not.toContain("line-clamp");
+  });
+
+  it("lists modules and lessons in the outline and switches the lesson on click", async () => {
+    servePreview({ modules: previewModules() });
+    const selectLesson = vi.fn();
+    renderWorkspace(<PreviewTab />, { content: fixture(), selectLesson });
+
+    const nav = await screen.findByRole("navigation", { name: "Course outline" });
+    expect(within(nav).getByText("Getting started")).toBeInTheDocument();
+    expect(within(nav).getByText("Going further")).toBeInTheDocument();
+    // The outline replaces the lesson dropdown; Preview has no second picker.
+    expect(screen.queryByRole("combobox", { name: "Lesson" })).toBeNull();
+    // The studio bar's breadcrumb follows the workspace selection.
+    expect(selectLesson).toHaveBeenCalledWith("l1");
+    const first = within(nav).getByRole("button", { name: "Lesson 1" });
+    expect(first).toHaveAttribute("aria-current", "true");
+    expect(screen.getByText("First lesson body")).toBeInTheDocument();
+
+    fireEvent.click(within(nav).getByRole("button", { name: "Lesson 2" }));
+
+    expect(
+      await screen.findByRole("heading", { level: 3, name: "Lesson 2" }),
+    ).toBeInTheDocument();
+    expect(selectLesson).toHaveBeenLastCalledWith("l2");
+    expect(screen.getByText("Second lesson body")).toBeInTheDocument();
+    expect(screen.queryByText("First lesson body")).toBeNull();
+    expect(within(nav).getByRole("button", { name: "Lesson 2" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    expect(within(nav).getByRole("button", { name: "Lesson 1" })).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
+
+  it("gives every outline row a 40px phone target", async () => {
+    servePreview({ modules: previewModules() });
+    renderWorkspace(<PreviewTab />, { content: fixture() });
+
+    const nav = await screen.findByRole("navigation", { name: "Course outline" });
+    for (const row of within(nav).getAllByRole("button")) {
+      expect(row.className).toContain("min-h-10");
+    }
+  });
+
+  it("collapses the outline into a drawer below lg and leaves the lesson the full width", async () => {
+    servePreview({ modules: previewModules() });
+    renderWorkspace(<PreviewTab />, { content: fixture() });
+
+    const nav = await screen.findByRole("navigation", { name: "Course outline" });
+    // The desktop outline column is hidden below lg; the toggle takes over there.
+    const outlineColumn = nav.parentElement;
+    expect(outlineColumn?.className).toContain("hidden");
+    expect(outlineColumn?.className).toContain("lg:block");
+    const toggle = screen.getByRole("button", { name: "Course outline" });
+    expect(toggle.className).toContain("min-h-10");
+    expect(toggle.parentElement?.className).toContain("lg:hidden");
+
+    fireEvent.click(toggle);
+    const drawer = await screen.findByRole("dialog", { name: "Course outline" });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Lesson 2" }));
+
+    expect(
+      await screen.findByRole("heading", { level: 3, name: "Lesson 2" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    // The lesson column is unconstrained; only lg turns on the outline column.
+    const card = screen.getByRole("heading", { level: 3, name: "Lesson 2" }).closest("article");
+    const column = card?.parentElement;
+    expect(column?.className).toContain("min-w-0");
+    const grid = column?.parentElement;
+    const classes = (grid?.className ?? "").split(/\s+/);
+    expect(classes).toContain("lg:grid-cols-[18rem_minmax(0,1fr)]");
+    expect(classes.some(name => name.startsWith("grid-cols-"))).toBe(false);
   });
 });
 
