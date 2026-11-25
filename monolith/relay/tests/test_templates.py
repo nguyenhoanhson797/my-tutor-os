@@ -1,6 +1,7 @@
 import logging
 
 import pytest
+
 from relay.audit import AuditLog
 from relay.templates import render
 

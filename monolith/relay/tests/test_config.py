@@ -1,4 +1,5 @@
 import pytest
+
 from relay.config import ConfigError, RelaySettings, load_settings
 from relay.providers import BrevoSmtpProvider, FakeProvider, build_provider
 

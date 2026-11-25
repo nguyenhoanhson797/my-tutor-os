@@ -1,4 +1,5 @@
 from fastapi.testclient import TestClient
+
 from relay.app import create_app
 from relay.canonical import SIGNATURE_HEADER, canonical_body, sign_body
 from relay.config import RelaySettings
