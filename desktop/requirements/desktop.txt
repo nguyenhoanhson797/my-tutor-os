@@ -1,0 +1,22 @@
+# The desktop app runs the product platform API and worker, not the upstream module surfaces.
+# Keep the module set to what the platform composition root imports at runtime.
+#
+# This deliberately does not include platform.txt's boto3: the desktop has no S3 endpoint, so
+# platform/app.py never imports the S3 storage adapter and botocore would be dead weight.
+-r ../../monolith/application/requirements/server.txt
+-r ../../monolith/application/requirements/modules/providers.txt
+
+SQLAlchemy==2.1.6
+alembic==1.18.4
+psycopg[binary]==3.3.3
+redis==6.4.0
+authlib==1.9.1
+# LangGraph owns the home-chat task path (PLATFORM_AGENT_LANGGRAPH_TASKS defaults to home_chat).
+langgraph==1.2.20
+# deepagents is an opt-in engine for task types the desktop does not set; omit it and its
+# Google GenAI dependency chain.
+# AES-256-GCM for the provider keys stored by the BYOK settings (agent/keyvault.py).
+cryptography==50.0.2
+# Langfuse tracing is imported lazily; the agent runs without it, but keep the image's
+# observability path available in the desktop build too.
+langfuse==5.2.0

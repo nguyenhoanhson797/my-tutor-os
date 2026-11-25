@@ -1,44 +1,58 @@
+const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const test = require("node:test");
 
 const settings = require("../src/settings");
 
-test("missing settings fall back to a home under the user data directory", () => {
-  const userData = fs.mkdtempSync(path.join(os.tmpdir(), "mytutoros-settings-"));
+function withTempDir(run) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mytutoros-settings-"));
   try {
-    const loaded = settings.loadSettings(userData);
-    assert.equal(loaded.home, path.join(userData, "home"));
-    assert.equal(loaded.runtime, "device");
-    assert.equal(loaded.updateUrl, "");
+    return run(dir);
   } finally {
-    fs.rmSync(userData, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true });
   }
+}
+
+function withEnv(name, value, run) {
+  const previous = process.env[name];
+  if (value === undefined) delete process.env[name];
+  else process.env[name] = value;
+  try {
+    return run();
+  } finally {
+    if (previous === undefined) delete process.env[name];
+    else process.env[name] = previous;
+  }
+}
+
+test("an environment feed override is saved so it survives an update restart", () => {
+  withTempDir(dir =>
+    withEnv("MYTUTOROS_UPDATE_FEED_URL", "http://127.0.0.1:47090", () => {
+      const first = settings.loadSettings(dir);
+      assert.equal(first.updateFeedUrl, "http://127.0.0.1:47090");
+      assert.equal(JSON.parse(fs.readFileSync(settings.settingsFile(dir), "utf8")).updateFeedUrl, "http://127.0.0.1:47090");
+    }),
+  );
+
+  withTempDir(dir => {
+    withEnv("MYTUTOROS_UPDATE_FEED_URL", "http://127.0.0.1:47090", () => settings.loadSettings(dir));
+    withEnv("MYTUTOROS_UPDATE_FEED_URL", undefined, () => {
+      assert.equal(settings.loadSettings(dir).updateFeedUrl, "http://127.0.0.1:47090");
+    });
+  });
 });
 
-test("the runtime choice survives a reload", () => {
-  const userData = fs.mkdtempSync(path.join(os.tmpdir(), "mytutoros-settings-"));
-  try {
-    settings.saveSettings(userData, { home: path.join(userData, "home"), runtime: "compose", updateUrl: "" });
-    assert.equal(settings.loadSettings(userData).runtime, "compose");
-    settings.saveSettings(userData, { home: path.join(userData, "home"), runtime: "unknown", updateUrl: "" });
-    assert.equal(settings.loadSettings(userData).runtime, "device");
-  } finally {
-    fs.rmSync(userData, { recursive: true, force: true });
-  }
-});
-
-test("saved settings survive a reload", () => {
-  const userData = fs.mkdtempSync(path.join(os.tmpdir(), "mytutoros-settings-"));
-  try {
-    const home = path.join(userData, "elsewhere");
-    settings.saveSettings(userData, { home, updateUrl: "https://updates.example.test/latest.json" });
-    const loaded = settings.loadSettings(userData);
-    assert.equal(loaded.home, home);
-    assert.equal(loaded.updateUrl, "https://updates.example.test/latest.json");
-  } finally {
-    fs.rmSync(userData, { recursive: true, force: true });
-  }
+test("a saved feed still wins when no environment override is present", () => {
+  withTempDir(dir => {
+    fs.writeFileSync(
+      settings.settingsFile(dir),
+      `${JSON.stringify({ home: path.join(dir, "home"), updateFeedUrl: "https://example.test/feed" })}\n`,
+      "utf8",
+    );
+    withEnv("MYTUTOROS_UPDATE_FEED_URL", undefined, () => {
+      assert.equal(settings.loadSettings(dir).updateFeedUrl, "https://example.test/feed");
+    });
+  });
 });

@@ -1,57 +1,48 @@
-appId: os.mytutoros.desktop
+appId: os.mytutoros.monolith.desktop
 productName: MyTutorOS
 copyright: MyTutorOS
 directories:
   output: dist
+  buildResources: assets
+# The runtime is one already-compressed 7z archive, so NSIS only has the Electron files to compress;
+# normal LZMA keeps the installer near 180 MB instead of ~290 MB with `store`. Only the English
+# Electron locale is needed by the app.
+compression: normal
+electronLanguages:
+  - en-US
 files:
   - src/**/*
+  - config/**/*
+  # The window/taskbar PNG and the Windows .ico are read at runtime from inside app.asar.
+  - assets/**/*
   - package.json
+  - "!**/*.map"
 extraResources:
-  - from: ../deploy/selfhost/compose.yaml
-    to: deploy/selfhost/compose.yaml
-  - from: ../deploy/selfhost/postgres-init
-    to: deploy/selfhost/postgres-init
-  # Staged by `npm run prepare-runtime`: a relocatable Python, the web standalone build
-  # and an optional Node. The directory always exists (with a .gitkeep) so a dev `pack`
-  # does not fail; `dist` prepares the real runtimes first.
+  # Staged by `npm run prepare-runtime`: Python with the locked dependencies, the monolith sources,
+  # PostgreSQL, mailpit and the production web build. The scratch cache is never shipped.
   - from: runtime
     to: runtime
     filter:
       - "**/*"
-  - from: ../mytutoros-api
-    to: mytutoros-api
-    filter:
-      - "**/*"
-      - "!**/.git/**"
-      - "!**/.venv/**"
+      - "!.cache/**"
       - "!**/__pycache__/**"
-      - "!**/.pytest_cache/**"
-      - "!**/.ruff_cache/**"
-      - "!**/.mypy_cache/**"
-      - "!**/.env"
-      - "!**/.env.*"
-      - "!**/*.pem"
-      - "!**/tests/**"
-  - from: ../mytutoros-agent
-    to: mytutoros-agent
-    filter:
-      - "**/*"
-      - "!**/.git/**"
-      - "!**/.venv/**"
-      - "!**/__pycache__/**"
-      - "!**/.pytest_cache/**"
-      - "!**/.ruff_cache/**"
-      - "!**/.mypy_cache/**"
-      - "!**/.env"
-      - "!**/.env.*"
-      - "!**/*.pem"
-      - "!**/tests/**"
-  # The web app ships only as the built runtime (runtime/web): the standalone server is
-  # what starts, and a second copy of the sources was 21 MB and 1,400 files in every
-  # install for a fallback the packaged app never resolves.
+      - "!**/*.pyc"
+      - "!**/*.map"
+publish:
+  # Where the installed app looks for updates. Public releases need no token, so none is stored.
+  # desktop/config/update.json holds the same default; the app's settings or
+  # MYTUTOROS_UPDATE_FEED_URL can point it elsewhere (for example a local test feed).
+  provider: generic
+  url: https://github.com/nguyenhoanhson797/my-tutor-os-releases/releases/latest/download/
+  channel: latest
 win:
   icon: assets/icon.ico
   executableName: MyTutorOS
+  # Editing the executable is what embeds assets/icon.ico and the product version into
+  # MyTutorOS.exe; with it turned off every shortcut, the taskbar and the window fall back to the
+  # stock Electron icon. No certificate is configured, so this only runs rcedit (no signature is
+  # added, and SmartScreen still warns on the unsigned installer).
+  signAndEditExecutable: true
   target:
     - target: nsis
       arch:
@@ -67,5 +58,6 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: MyTutorOS
+  deleteAppDataOnUninstall: false
 npmRebuild: false
 asar: true

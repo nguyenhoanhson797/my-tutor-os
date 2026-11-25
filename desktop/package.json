@@ -1,8 +1,9 @@
 {
-  "name": "mytutoros-desktop",
-  "version": "0.1.0",
+  "name": "mytutoros-monolith-desktop",
+  "productName": "MyTutorOS",
+  "version": "0.0.1",
   "private": true,
-  "description": "Desktop shell and installer for a local MyTutorOS data home",
+  "description": "Windows desktop app for the MyTutorOS monolith: a local API, worker and web app on this machine",
   "main": "src/main.js",
   "author": "MyTutorOS",
   "license": "UNLICENSED",
@@ -10,11 +11,18 @@
     "start": "electron .",
     "smoke": "electron . --smoke-test",
     "test": "node --test tests/*.test.js",
+    "test:python": "python -m unittest discover -s python/tests -t python",
     "prepare-runtime": "node scripts/prepare-runtime.mjs",
     "pack": "electron-builder --dir",
-    "dist": "npm run prepare-runtime && electron-builder --win nsis"
+    "dist": "npm run prepare-runtime && electron-builder --win nsis --publish never",
+    "feed": "node scripts/serve-feed.mjs"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
   },
   "devDependencies": {
+    "@embedded-postgres/windows-x64": "16.16.0-beta.19",
+    "7zip-bin": "^5.2.0",
     "electron": "45.4.1",
     "electron-builder": "26.18.0"
   }

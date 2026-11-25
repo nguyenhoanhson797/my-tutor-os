@@ -1,126 +1,143 @@
 /**
- * Where the device runtime finds Python, Node and the built web app.
+ * Where the bundled pieces of the monolith live.
  *
- * A packaged install ships everything under `<resources>/runtime`:
+ * A packaged install has them under `<resources>/runtime`, staged by scripts/prepare-runtime.mjs:
  *
- *   runtime/python/            # a relocatable Python + the API/Agent dependencies
- *   runtime/node/              # optional bundled Node (Electron's Node is the fallback)
- *   runtime/web/server.js      # the Next standalone build
+ *   runtime/python/python.exe     a relocatable CPython 3.13 with the product's locked dependencies
+ *   runtime/app-src/              the monolith's Python sources, alembic.ini, platform_migrations,
+ *                                 and mtos_desktop (the desktop entry points)
+ *   runtime/postgres/bin/         PostgreSQL 16 (initdb, pg_ctl, psql, postgres)
+ *   runtime/mailpit/mailpit.exe   the local mail inbox the product uses for verification mail
+ *   runtime/web/server.js         the Next.js production standalone server
  *
- * A development checkout falls back to `<hub>/desktop/runtime`, then to the repo
- * `.venv` and a host Python, so `npm start` keeps working without a prepared bundle.
- * Environment overrides win in every mode. Nothing here spawns a process, which keeps
- * the resolution testable.
+ * A development checkout uses `desktop/runtime`, the same layout. MYTUTOROS_RUNTIME_DIR overrides it.
  */
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { spawn } = require("node:child_process");
 
 class RuntimeError extends Error {}
 
-function resourcesRoot({ resourcesPath = process.resourcesPath, here = __dirname } = {}) {
-  return resourcesPath && fs.existsSync(path.join(resourcesPath, "mytutoros-api"))
-    ? resourcesPath
-    : null;
-}
-
-function hubRoot({ resourcesPath = process.resourcesPath, here = __dirname } = {}) {
-  const packaged = resourcesRoot({ resourcesPath });
-  return packaged || path.resolve(here, "..", "..");
-}
-
 function runtimeRoot({ resourcesPath = process.resourcesPath, here = __dirname } = {}) {
-  // MYTUTOROS_RUNTIME is the device/compose selector; the staged directory has its own name.
   const configured = String(process.env.MYTUTOROS_RUNTIME_DIR || "").trim();
   if (configured) return path.resolve(configured);
-  const packaged = resourcesRoot({ resourcesPath });
-  if (packaged) return path.join(packaged, "runtime");
+  if (resourcesPath && fs.existsSync(path.join(resourcesPath, "runtime"))) {
+    return path.join(resourcesPath, "runtime");
+  }
   return path.join(path.resolve(here, ".."), "runtime");
 }
 
-function firstFile(candidates) {
-  for (const candidate of candidates) {
-    if (candidate && fs.existsSync(candidate)) return candidate;
+/** Every path the monolith runtime needs, or a RuntimeError naming what is missing. */
+function resolveRuntime(options = {}) {
+  const root = options.root ? path.resolve(options.root) : runtimeRoot(options);
+  const paths = {
+    root,
+    python: path.join(root, "python", "python.exe"),
+    appSrc: path.join(root, "app-src"),
+    postgresBin: path.join(root, "postgres", "bin"),
+    mailpit: path.join(root, "mailpit", "mailpit.exe"),
+    webServer: path.join(root, "web", "server.js"),
+    webDir: path.join(root, "web"),
+  };
+  const required = [
+    [paths.python, "the Python runtime"],
+    [path.join(paths.appSrc, "mytutoros", "app", "platform_agent.py"), "the monolith sources"],
+    [path.join(paths.appSrc, "alembic.ini"), "the migration configuration"],
+    [path.join(paths.postgresBin, "initdb.exe"), "the PostgreSQL binaries"],
+    [paths.mailpit, "the local mail inbox (mailpit)"],
+    [paths.webServer, "the production web build"],
+  ];
+  const missing = required.filter(([file]) => !fs.existsSync(file)).map(([, label]) => label);
+  if (missing.length) {
+    throw new RuntimeError(
+      `The runtime at ${root} is incomplete (${missing.join(", ")}). Run "npm run prepare-runtime" in desktop/ first.`,
+    );
   }
-  return null;
+  return paths;
 }
 
-function pythonFor(repo, options = {}) {
-  const configured = String(process.env[`MYTUTOROS_${repo.toUpperCase()}_PYTHON`] || "").trim();
-  if (configured) return configured;
-  const root = options.runtimeRoot || runtimeRoot(options);
-  const hub = options.hub || hubRoot(options);
-  const bundled = firstFile([
-    process.platform === "win32" ? path.join(root, "python", "python.exe") : path.join(root, "python", "bin", "python3"),
-    process.platform === "win32" ? path.join(root, "python", "python.exe") : path.join(root, "python", "bin", "python"),
-  ]);
-  if (bundled) return bundled;
-  const venv =
-    process.platform === "win32"
-      ? path.join(hub, `mytutoros-${repo}`, ".venv", "Scripts", "python.exe")
-      : path.join(hub, `mytutoros-${repo}`, ".venv", "bin", "python");
-  return fs.existsSync(venv) ? venv : process.platform === "win32" ? "python.exe" : "python3";
-}
-
-function nodeFor({ execPath = process.execPath, electronNode = false, ...options } = {}) {
-  const configured = String(process.env.MYTUTOROS_NODE || "").trim();
-  if (configured) return { command: configured, electronNode: false };
-  const root = options.runtimeRoot || runtimeRoot(options);
-  const bundled = firstFile([
-    process.platform === "win32" ? path.join(root, "node", "node.exe") : path.join(root, "node", "bin", "node"),
-    process.platform === "win32" ? path.join(root, "node", "node.exe") : path.join(root, "node", "node"),
-  ]);
-  if (bundled) return { command: bundled, electronNode: false };
-  // Inside Electron the executable is the app itself (for example MyTutorOS.exe), not
-  // electron.exe. The caller passes electronNode from process.versions.electron.
-  if (electronNode && execPath) {
-    return { command: execPath, electronNode: true };
-  }
-  // Electron itself embeds Node; ELECTRON_RUN_AS_NODE makes it behave as `node`.
-  if (execPath && /electron(\.exe)?$/i.test(path.basename(execPath))) {
-    return { command: execPath, electronNode: true };
-  }
-  return { command: process.platform === "win32" ? "node.exe" : "node", electronNode: false };
-}
-
-function webCommand(options = {}) {
-  const configured = String(process.env.MYTUTOROS_WEB_COMMAND || "").trim();
-  if (configured) {
-    const [command, ...args] = configured.split(/\s+/);
-    return { command, args, cwd: options.hub || hubRoot(options), env: {} };
-  }
-  const root = options.runtimeRoot || runtimeRoot(options);
-  const hub = options.hub || hubRoot(options);
-  const node = nodeFor(options);
-  const bundled = path.join(root, "web", "server.js");
-  if (fs.existsSync(bundled)) {
-    return {
-      command: node.command,
-      args: [bundled],
-      cwd: path.dirname(bundled),
-      env: node.electronNode ? { ELECTRON_RUN_AS_NODE: "1" } : {},
+/** Run 7za and forward its percentage lines. Resolves only when every file was written. */
+function extractArchive(sevenZip, archive, target, onStatus) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(sevenZip, ["x", archive, `-o${target}`, "-y", "-bsp1"], {
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let output = "";
+    const progress = chunk => {
+      output = `${output}${String(chunk)}`.slice(-6000);
+      const matches = [...output.matchAll(/(\d{1,3})%/g)];
+      if (matches.length) {
+        const percent = Math.min(100, Number(matches[matches.length - 1][1]));
+        onStatus(`Preparing the local runtime. ${percent}%`);
+      }
     };
-  }
-  const standalone = path.join(hub, "mytutoros-web", ".next", "standalone", "server.js");
-  if (fs.existsSync(standalone)) {
-    return {
-      command: node.command,
-      args: [standalone],
-      cwd: path.dirname(standalone),
-      env: node.electronNode ? { ELECTRON_RUN_AS_NODE: "1" } : {},
-    };
-  }
-  throw new RuntimeError(
-    "the web app has no production build; run `npm run build` in mytutoros-web, run `npm run prepare-runtime`, or set MYTUTOROS_WEB_COMMAND",
-  );
+    child.stdout.on("data", progress);
+    child.stderr.on("data", progress);
+    child.once("error", error => reject(new RuntimeError(`The runtime archive could not be opened: ${error.message}`)));
+    child.once("exit", code => {
+      if (code === 0) resolve();
+      else reject(new RuntimeError(`The runtime archive could not be extracted (7za exited with ${code}).\n${output.slice(-2000)}`));
+    });
+  });
 }
 
-module.exports = {
-  RuntimeError,
-  hubRoot,
-  nodeFor,
-  pythonFor,
-  resourcesRoot,
-  runtimeRoot,
-  webCommand,
-};
+/**
+ * Resolve the runtime, extracting the bundled archive once into the user's data folder. A loose
+ * runtime (a development checkout or MYTUTOROS_RUNTIME_DIR) is used as-is.
+ */
+async function ensureRuntime({ resourcesPath = process.resourcesPath, here = __dirname, cacheRoot, onStatus = () => {} } = {}) {
+  const configured = String(process.env.MYTUTOROS_RUNTIME_DIR || "").trim();
+  if (configured) return resolveRuntime({ root: configured });
+  const bundled = runtimeRoot({ resourcesPath, here });
+  if (fs.existsSync(path.join(bundled, "python", "python.exe"))) return resolveRuntime({ root: bundled });
+  const manifestFile = path.join(bundled, "manifest.json");
+  if (!fs.existsSync(manifestFile)) return resolveRuntime({ root: bundled });
+  let manifest;
+  try {
+    manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+  } catch (error) {
+    throw new RuntimeError(`The bundled runtime manifest is not valid JSON: ${error.message}`);
+  }
+  const archiveInfo = manifest.archive || {};
+  const archive = path.join(bundled, archiveInfo.file || "runtime.7z");
+  const sevenZip = path.join(bundled, "7za.exe");
+  const digest = String(archiveInfo.sha256 || "").trim();
+  if (!/^[a-f0-9]{64}$/.test(digest)) {
+    throw new RuntimeError("The bundled runtime manifest has no archive digest; rebuild the desktop runtime.");
+  }
+  if (!fs.existsSync(archive) || !fs.existsSync(sevenZip)) {
+    throw new RuntimeError("The bundled runtime archive is incomplete; reinstall MyTutorOS.");
+  }
+  const base = path.resolve(cacheRoot || path.join(bundled, ".extracted"));
+  const target = path.join(base, "runtime", digest);
+  const ready = path.join(target, ".ready");
+  if (!fs.existsSync(ready)) {
+    fs.rmSync(target, { recursive: true, force: true });
+    fs.mkdirSync(target, { recursive: true });
+    try {
+      onStatus("Preparing the local runtime. This happens once; later starts are faster.");
+      await extractArchive(sevenZip, archive, target, onStatus);
+      fs.writeFileSync(ready, `${new Date().toISOString()}\n`, "utf8");
+      // The previous version's extracted runtime is no longer needed. Keep only this digest;
+      // a held file in an old tree must not make a successful extraction look like a failure.
+      const parent = path.dirname(target);
+      try {
+        for (const entry of fs.readdirSync(parent, { withFileTypes: true })) {
+          if (entry.isDirectory() && entry.name !== digest) {
+            fs.rmSync(path.join(parent, entry.name), { recursive: true, force: true });
+          }
+        }
+      } catch {
+        // The next start will try again.
+      }
+    } catch (error) {
+      fs.rmSync(target, { recursive: true, force: true });
+      throw error;
+    }
+  }
+  return resolveRuntime({ root: target });
+}
+
+module.exports = { RuntimeError, ensureRuntime, extractArchive, resolveRuntime, runtimeRoot };
