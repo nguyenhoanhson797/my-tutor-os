@@ -17,7 +17,7 @@ import { CoverArt } from "@/shared/ui";
 
 import { creatorPath } from "./links";
 import { countText } from "@/shared/i18n/count";
-import { formatCount, formatDuration, levelLabel } from "./market-model";
+import { formatDuration, levelLabel } from "./market-model";
 import type { ListingView } from "./types";
 
 export interface ListingCardProps {
@@ -35,9 +35,9 @@ export interface ListingCardProps {
 
 /**
  * The one marketplace card. Course and path cards share the cover, creator,
- * rating, title, description and review-count recipe; only the metadata rows
- * and the action differ, so those come from the caller. Pure: it derives no
- * enrollment or follow state.
+ * rating, title, description and metadata row; only the metadata items and the
+ * action differ, so those come from the caller. Pure: it derives no enrollment
+ * or follow state.
  */
 export function ListingCard({
   listing,
@@ -77,14 +77,14 @@ export function ListingCard({
         <div className="absolute left-2.5 top-2.5">{badge}</div>
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-card">
+      <div className="flex min-w-0 flex-1 flex-col gap-2.5 p-card-lg">
         <div className="flex min-w-0 items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+          <div className="flex min-w-0 items-center gap-2 text-size-compact text-muted-foreground">
             <Avatar
-              size={22}
+              size={24}
               src={listing.creator?.avatar_url ?? undefined}
               icon={
-                listing.creator?.avatar_url ? undefined : <UserRound size={12} />
+                listing.creator?.avatar_url ? undefined : <UserRound size={13} />
               }
               aria-hidden="true"
             />
@@ -97,15 +97,22 @@ export function ListingCard({
             )}
           </div>
           {hasRating ? (
-            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-label text-foreground">
+            <span className="inline-flex shrink-0 items-center gap-1 text-size-compact font-label text-foreground">
               <Star
-                size={13}
+                size={14}
                 aria-hidden="true"
                 className="fill-[color:var(--color-star)] text-[color:var(--color-star)]"
               />
               {listing.rating_avg!.toFixed(1)}
               <span className="font-normal text-muted-foreground">
-                ({formatCount(listing.rating_count)})
+                (
+                {countText(
+                  t,
+                  listing.rating_count,
+                  "{{count}} review",
+                  "{{count}} reviews",
+                )}
+                )
               </span>
             </span>
           ) : null}
@@ -121,72 +128,71 @@ export function ListingCard({
         </h2>
 
         {listing.description ? (
-          <p className="line-clamp-2 text-size-compact leading-5 text-muted-foreground">
+          <p className="line-clamp-3 text-size-sm leading-5 text-muted-foreground">
             {listing.description}
           </p>
         ) : null}
 
-        <dl className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-size-micro text-muted-foreground">
-          <div className="flex items-center gap-1">
-            {variant === "path" ? (
-              <Route size={13} aria-hidden="true" />
-            ) : (
-              <Layers size={13} aria-hidden="true" />
-            )}
-            <dt className="sr-only">
-              {t(variant === "path" ? "Courses" : "Modules")}
-            </dt>
-            <dd>
+        <dl className="flex flex-wrap items-center gap-x-4 gap-y-2 text-size-compact text-muted-foreground">
+          {variant === "course" && level ? (
+            <MetaItem icon={<GraduationCap size={14} aria-hidden="true" />} label={t("Level")}>
+              {t(level)}
+            </MetaItem>
+          ) : null}
+          {variant === "path" ? (
+            <MetaItem icon={<Route size={14} aria-hidden="true" />} label={t("Courses")}>
               {countText(
                 t,
                 listing.module_count,
-                variant === "path" ? "{{count}} course" : "{{count}} module",
-                variant === "path" ? "{{count}} courses" : "{{count}} modules",
+                "{{count}} course",
+                "{{count}} courses",
               )}
-            </dd>
-          </div>
-          <div className="flex items-center gap-1">
-            <BookOpen size={13} aria-hidden="true" />
-            <dt className="sr-only">{t("Lessons")}</dt>
-            <dd>
+            </MetaItem>
+          ) : null}
+          <MetaItem icon={<BookOpen size={14} aria-hidden="true" />} label={t("Lessons")}>
+            {countText(
+              t,
+              listing.lesson_count,
+              "{{count}} lesson",
+              "{{count}} lessons",
+            )}
+          </MetaItem>
+          {variant === "course" ? (
+            <MetaItem icon={<Layers size={14} aria-hidden="true" />} label={t("Modules")}>
               {countText(
                 t,
-                listing.lesson_count,
-                "{{count}} lesson",
-                "{{count}} lessons",
+                listing.module_count,
+                "{{count}} module",
+                "{{count}} modules",
               )}
-            </dd>
-          </div>
-          {duration ? (
-            <div className="flex items-center gap-1">
-              <Clock size={13} aria-hidden="true" />
-              <dt className="sr-only">{t("Duration")}</dt>
-              <dd>{duration}</dd>
-            </div>
+            </MetaItem>
           ) : null}
-          {variant === "course" && level ? (
-            <div className="flex items-center gap-1">
-              <GraduationCap size={13} aria-hidden="true" />
-              <dt className="sr-only">{t("Level")}</dt>
-              <dd>{t(level)}</dd>
-            </div>
+          {duration ? (
+            <MetaItem icon={<Clock size={14} aria-hidden="true" />} label={t("Duration")}>
+              {duration}
+            </MetaItem>
           ) : null}
         </dl>
 
-        <div className="mt-auto flex items-center justify-between gap-2 pt-2">
-          {hasRating ? (
-            <span className="text-size-micro text-muted-foreground">
-              {countText(
-                t,
-                listing.rating_count,
-                "{{count}} review",
-                "{{count}} reviews",
-              )}
-            </span>
-          ) : null}
-        </div>
-        <div className="pt-1.5">{action}</div>
+        <div className="mt-auto pt-2">{action}</div>
       </div>
     </article>
+  );
+}
+
+interface MetaItemProps {
+  icon?: React.ReactNode;
+  label: string;
+  children: React.ReactNode;
+}
+
+/** One metadata fact: a visible value, with its name kept for screen readers. */
+function MetaItem({ icon, label, children }: MetaItemProps) {
+  return (
+    <div className="flex items-center gap-1.5">
+      {icon ? <span className="inline-flex shrink-0">{icon}</span> : null}
+      <dt className="sr-only">{label}</dt>
+      <dd>{children}</dd>
+    </div>
   );
 }

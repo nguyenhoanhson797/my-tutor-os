@@ -165,9 +165,9 @@ describe("Discover home", () => {
     const card = await cardFor("Linear Algebra");
     expect(within(card).getByText("1 module")).toBeInTheDocument();
     expect(within(card).getByText("1 lesson")).toBeInTheDocument();
-    expect(within(card).getByText("1 review")).toBeInTheDocument();
+    expect(within(card).getByText("(1 review)")).toBeInTheDocument();
     expect(within(card).queryByText("1 lessons")).toBeNull();
-    expect(within(card).queryByText("1 reviews")).toBeNull();
+    expect(within(card).queryByText("(1 reviews)")).toBeNull();
   });
 
   it("sends an anonymous Enroll to sign-up and returns to the course", async () => {
@@ -239,16 +239,15 @@ describe("Discover home", () => {
     );
   });
 
-  it("lays out three columns with the rail at 1400, four at 3xl, two at 900 and one at 390", async () => {
+  it("lays out cards by width: one full-width card at 390, two beside the rail at 1440, never a thumbnail column", async () => {
     serve({ items: [course], next_cursor: null });
     render(<MarketDiscover />);
     await cardFor("Linear Algebra");
     const grid = screen.getByRole("region", { name: "Courses" });
-    expect(grid.className).toContain("grid-cols-1");
-    expect(grid.className).toContain("sm:grid-cols-2");
-    expect(grid.className).toContain("market:grid-cols-3");
-    expect(grid.className).toContain("3xl:grid-cols-4");
-    expect(grid.className).not.toContain("2xl:grid-cols-3");
+    // An 18 rem minimum track: the sidebar and the rail decide how many fit, so 1440 px gets two cards, not three.
+    expect(grid.className).toContain("grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))]");
+    expect(grid.className).not.toContain("market:grid-cols-3");
+    expect(grid.className).not.toContain("3xl:grid-cols-4");
   });
 
   it("orders the course grid before the filter sidebar below lg", async () => {
