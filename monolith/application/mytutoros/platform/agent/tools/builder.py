@@ -896,7 +896,11 @@ def build_agent_tools(
         elif name == "lesson.search":
             tools.append(factory(context, course_search=course_search))
         elif name in learner:
-            tools.append(factory(context, learner_access))
+            if name == "quiz.present":
+                # The card is an event on the task stream, like app.open's navigate.
+                tools.append(factory(context, learner_access, emit=emit))
+            else:
+                tools.append(factory(context, learner_access))
         else:
             tools.append(factory(context))
     return tools

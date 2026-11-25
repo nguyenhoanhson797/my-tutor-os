@@ -76,6 +76,30 @@ class Attempt(Base):
     submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class LearnerQuiz(Base):
+    """A quiz a learner was shown in chat: the card's questions and the server-side answer keys.
+
+    The card the client receives is derived from ``questions`` with the key removed; grading reads
+    the same row under the learner's own actor, so a quiz id can only name a quiz that actor was
+    given. ``questions`` holds one dict per question: id, kind, prompt, options (choice only),
+    source_block_id, and ``key`` (never sent to the client).
+    """
+
+    __tablename__ = "platform_learning_quizzes"
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(Uuid, index=True)
+    learner_id: Mapped[UUID] = mapped_column(Uuid, index=True)
+    enrollment_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("platform_learning_enrollments.id", ondelete="CASCADE"), index=True
+    )
+    release_id: Mapped[UUID] = mapped_column(Uuid)
+    lesson_id: Mapped[UUID] = mapped_column(Uuid)
+    lesson_title: Mapped[str] = mapped_column(String(400), default="")
+    questions: Mapped[list] = mapped_column(JSONB, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    graded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class PrivateNote(Base):
     __tablename__ = "platform_learning_notes"
     __table_args__ = (UniqueConstraint("enrollment_id", "release_id", "block_id"),)

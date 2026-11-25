@@ -105,12 +105,15 @@ def test_read_only_types_get_read_tools_only():
             "lesson.search",
             "memory.remember",
             "quiz.check",
+            "quiz.present",
+            "quiz.grade",
             "practice.next",
             "progress.mark",
         }
     )
-    # Home chat reads the learner's own record and today's plan; it grades nothing. Its one write
-    # is course.start, which only creates the learner's own enrollment, never a course edit.
+    # Home chat reads the learner's own record and today's plan. Its one write is course.start,
+    # which only creates the learner's own enrollment, never a course edit; the quiz card is the
+    # same one learner mode shows, since a learner asks for practice here too.
     assert PLATFORM_TOOL_ALLOWLIST["home_chat"] == frozenset(
         {
             "outline.read",
@@ -121,6 +124,8 @@ def test_read_only_types_get_read_tools_only():
             "courses.available",
             "course.start",
             "app.open",
+            "quiz.present",
+            "quiz.grade",
         }
     )
 

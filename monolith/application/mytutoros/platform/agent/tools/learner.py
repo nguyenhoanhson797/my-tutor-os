@@ -270,11 +270,111 @@ class CourseStartTool(_LearnerTool):
         return ToolResult(content=json.dumps(data, ensure_ascii=False, default=str))
 
 
+class QuizPresentTool(_LearnerTool):
+    """Show the learner a quiz card built from their own lesson, with no answer keys."""
+
+    def __init__(self, context, access=None, emit=None):
+        super().__init__(context, access)
+        self.emit = emit
+
+    def get_definition(self):
+        return _definition(
+            "quiz.present",
+            "Show a quiz card in the chat for this learner's own lesson. It reuses the lesson's "
+            "quiz blocks and fills the rest from its passages. The card has no answer keys; the "
+            "learner answers it in the card and quiz.grade marks it.",
+            {
+                "enrollment_id": _string("Optional enrollment id; leave empty for this thread's"),
+                "lesson_id": _string("Optional lesson id; defaults to the lesson in progress"),
+                "count": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8,
+                    "description": "How many questions, at most 8 (default 5)",
+                },
+                "kinds": {
+                    "type": "array",
+                    "items": {"type": "string", "enum": ["choice", "short"]},
+                    "description": "Question kinds to include; both by default",
+                },
+            },
+        )
+
+    async def execute(self, **kwargs):
+        enrollment_id = self._enrollment_id(kwargs)
+        if not enrollment_id:
+            return ToolResult(content=NOT_FOUND, success=False)
+        try:
+            data = self._call(
+                "present_quiz",
+                enrollment_id=enrollment_id,
+                lesson_id=kwargs.get("lesson_id") or self._lesson_id(),
+                count=kwargs.get("count") or 5,
+                kinds=kwargs.get("kinds"),
+            )
+        except PlatformError as error:
+            if error.code == "not_found":
+                return ToolResult(content=NOT_FOUND, success=False)
+            if error.code == "validation_error":
+                return ToolResult(content="That quiz could not be built.", success=False)
+            return ToolResult(content="A quiz is unavailable right now.", success=False)
+        if self.emit is not None and data.get("quiz_id"):
+            self.emit("quiz", data)
+        return ToolResult(content=json.dumps(data, ensure_ascii=False, default=str))
+
+
+class QuizGradeTool(_LearnerTool):
+    """Grade the learner's answers to a quiz this chat showed them."""
+
+    def get_definition(self):
+        return _definition(
+            "quiz.grade",
+            "Grade the learner's answers to a quiz from this chat. Send the quiz id and one entry "
+            "per question: choice_id for a choice question, text for a short one. Returns a verdict "
+            "and a pointer to the lesson passage for each question, and records answers that map to "
+            "a lesson quiz block.",
+            {
+                "quiz_id": _string("The quiz_id from the quiz card"),
+                "answers": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "question_id": _string("A question id from the card"),
+                            "choice_id": _string("The chosen option id, for a choice question"),
+                            "text": _string("The typed answer, for a short question"),
+                        },
+                        "required": ["question_id"],
+                        "additionalProperties": False,
+                    },
+                },
+            },
+            ["quiz_id", "answers"],
+        )
+
+    async def execute(self, **kwargs):
+        quiz_id = str(kwargs.get("quiz_id") or "").strip()
+        answers = kwargs.get("answers")
+        if not quiz_id or not isinstance(answers, list):
+            return ToolResult(content=INVALID_SUBMISSION, success=False)
+        try:
+            data = self._call("grade_quiz", quiz_id=quiz_id, answers=answers)
+        except PlatformError as error:
+            if error.code == "not_found":
+                return ToolResult(content=NOT_FOUND, success=False)
+            if error.code == "validation_error":
+                return ToolResult(content=INVALID_SUBMISSION, success=False)
+            return ToolResult(content=GRADING_UNAVAILABLE, success=False)
+        return ToolResult(content=json.dumps(data, ensure_ascii=False, default=str))
+
+
 LEARNER_TOOL_NAMES = frozenset(
     {
         "progress.read",
         "plan.today",
         "quiz.check",
+        "quiz.present",
+        "quiz.grade",
         "practice.next",
         "progress.mark",
         "courses.available",
@@ -291,4 +391,6 @@ __all__ = [
     "ProgressMarkTool",
     "ProgressReadTool",
     "QuizCheckTool",
+    "QuizGradeTool",
+    "QuizPresentTool",
 ]

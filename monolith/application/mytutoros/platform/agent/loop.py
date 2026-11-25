@@ -72,6 +72,9 @@ PLATFORM_TOOL_ALLOWLIST: dict[str, frozenset[str]] = {
             "quiz.check",
             "practice.next",
             "progress.mark",
+            # A quiz card in the chat, and the answers it sends back.
+            "quiz.present",
+            "quiz.grade",
         }
     ),
     # Recommend already reads the learner's own progress to pick a next lesson, so the read-only
@@ -91,6 +94,9 @@ PLATFORM_TOOL_ALLOWLIST: dict[str, frozenset[str]] = {
             "course.start",
             # Offers a button to a course or path the person owns; chat and build both carry it.
             "app.open",
+            # The same quiz card the learner mode shows, since a learner asks in the home chat too.
+            "quiz.present",
+            "quiz.grade",
         }
     ),
 }

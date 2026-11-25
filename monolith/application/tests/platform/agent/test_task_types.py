@@ -75,6 +75,8 @@ EXPECTED_ALLOWLISTS = {
         "lesson.search",
         "memory.remember",
         "quiz.check",
+        "quiz.present",
+        "quiz.grade",
         "practice.next",
         "progress.mark",
     },
@@ -88,6 +90,8 @@ EXPECTED_ALLOWLISTS = {
         "courses.available",
         "course.start",
         "app.open",
+        "quiz.present",
+        "quiz.grade",
     },
 }
 
