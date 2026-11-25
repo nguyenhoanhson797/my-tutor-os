@@ -18,6 +18,8 @@ repeated call returns the stored result instead of adding a second command.
 
 from __future__ import annotations
 
+from uuid import UUID
+
 from sqlalchemy import select
 
 from mytutoros.platform.errors import PlatformError
@@ -28,6 +30,8 @@ MAX_ENROLLMENTS = 20
 MAX_SCORES = 20
 MAX_STEPS = 5
 MAX_BLOCKS = 20
+MAX_COURSES = 10
+COURSE_SUMMARY_CHARS = 280
 
 FEEDBACK_CORRECT = "Correct"
 FEEDBACK_TRY_AGAIN = "Try again"
@@ -346,10 +350,115 @@ def mark_step(session, actor, enrollment_id, lesson_id, block_ids, resume_block_
     }
 
 
+def _latest_release(session, course):
+    """The newest release of a course, from the course's own tenant (as the accessible list does)."""
+    from mytutoros.platform.courses.models import CourseRelease
+
+    return session.scalar(
+        select(CourseRelease)
+        .where(CourseRelease.course_id == course.id, CourseRelease.tenant_id == course.tenant_id)
+        .order_by(CourseRelease.release_number.desc())
+        .limit(1)
+    )
+
+
+def _started_enrollment(session, actor, course_id):
+    from mytutoros.platform.learning.models import Enrollment
+
+    return session.scalar(
+        select(Enrollment).where(
+            Enrollment.tenant_id == actor.tenant_id,
+            Enrollment.learner_id == actor.user_id,
+            Enrollment.course_id == course_id,
+        )
+    )
+
+
+def available_courses(session, actor, limit=MAX_COURSES):
+    """Courses this learner can start: readable to them, published, and not enrolled in yet.
+
+    The candidates come from the accessible-course query the web list reads, so the rule for
+    what counts as accessible lives in one place. Each one is then checked with the release
+    read the enrollment service itself uses, so a course the enrollment would refuse is never
+    offered here.
+    """
+    from mytutoros.platform.courses import service as courses
+    from mytutoros.platform.courses.models import CourseDraft
+
+    limit = max(1, min(MAX_COURSES, int(limit or MAX_COURSES)))
+    items = []
+    for item in courses.list_accessible_courses(session, actor, limit=100)["items"]:
+        if item["enrolled"] or not item["release_id"]:
+            continue
+        try:
+            release = courses._release(session, actor, UUID(item["release_id"]))
+        except PlatformError:
+            continue
+        course = session.get(CourseDraft, UUID(item["id"]))
+        if course is None:
+            continue
+        modules = release.snapshot.get("modules") or []
+        items.append(
+            {
+                "course_id": item["id"],
+                "title": item["title"],
+                "summary": (course.description or "").strip()[:COURSE_SUMMARY_CHARS],
+                "module_count": len(modules),
+                "lesson_count": sum(len(module.get("lessons") or []) for module in modules),
+                "is_own": course.owner_id == actor.user_id,
+            }
+        )
+        if len(items) >= limit:
+            break
+    return {"courses": items}
+
+
+def start_course(session, actor, course_id):
+    """Enroll this learner in one course they can start, through the learning service.
+
+    The course must be one ``available_courses`` would offer: readable to the actor, with a
+    published release. The enrollment command is the one the learner UI sends, so the service
+    checks release access and records the command. Its idempotency key is a digest of the course
+    and release, so a repeated call returns the first result. A learner already enrolled in the
+    course gets their existing enrollment back, never a second one.
+    """
+    from mytutoros.platform.courses import service as courses
+    from mytutoros.platform.courses.models import CourseDraft
+    from mytutoros.platform.learning.service import enroll
+
+    try:
+        wanted = UUID(str(course_id))
+    except (TypeError, ValueError):
+        raise PlatformError("not_found") from None
+    _, readable = courses.accessible_course_ids(session, actor)
+    course = session.get(CourseDraft, wanted)
+    if course is None or wanted not in readable:
+        raise PlatformError("not_found")
+    release = _latest_release(session, course)
+    if release is None:
+        raise PlatformError("not_found")
+    existing = _started_enrollment(session, actor, wanted)
+    if existing is not None:
+        row_id, release_id, created = existing.id, existing.release_id, False
+    else:
+        key = f"agent.start:{wanted}:{release.id}"
+        result = enroll(session, actor, release.id, key[:200])
+        row_id, release_id, created = UUID(result["id"]), release.id, True
+    return {
+        "enrollment_id": str(row_id),
+        "course_id": str(wanted),
+        "release_id": str(release_id),
+        "created": created,
+        "route": f"/learn/courses/{row_id}",
+    }
+
+
 __all__ = [
+    "available_courses",
     "grade_one",
     "mark_step",
     "next_practice",
     "read_progress",
+    "start_course",
     "today_plan",
 ]

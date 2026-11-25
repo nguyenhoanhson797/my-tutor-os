@@ -109,7 +109,8 @@ def test_read_only_types_get_read_tools_only():
             "progress.mark",
         }
     )
-    # Home chat reads the learner's own record and today's plan; it grades and writes nothing.
+    # Home chat reads the learner's own record and today's plan; it grades nothing. Its one write
+    # is course.start, which only creates the learner's own enrollment, never a course edit.
     assert PLATFORM_TOOL_ALLOWLIST["home_chat"] == frozenset(
         {
             "outline.read",
@@ -117,6 +118,8 @@ def test_read_only_types_get_read_tools_only():
             "memory.remember",
             "progress.read",
             "plan.today",
+            "courses.available",
+            "course.start",
             "app.open",
         }
     )

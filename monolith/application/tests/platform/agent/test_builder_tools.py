@@ -296,6 +296,8 @@ def test_build_agent_tools_matches_each_allowlist_exactly():
             "memory.remember",
             "progress.read",
             "plan.today",
+            "courses.available",
+            "course.start",
             "app.open",
         }
         | CHAT_BUILD_TOOLS,

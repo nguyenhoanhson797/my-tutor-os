@@ -590,14 +590,17 @@ def list_courses(session, actor, limit=25, cursor=None):
     return _page(records, limit, draft_view)
 
 
-def list_accessible_courses(session, actor, limit=25, cursor=None):
-    """Courses the viewer is enrolled in or holds a user-scoped read grant for."""
-    from mytutoros.platform.identity.models import User
+def accessible_course_ids(session, actor):
+    """``(enrolled, readable)`` course ids for one viewer: the one access query the accessible
+    list and the agent's start list both read, so the two cannot drift apart.
+
+    Readable is enrolled courses, courses under a live user-scoped read grant, and the viewer's
+    own courses that have a published release. An own course is readable to its creator, so it
+    is listed; a draft with no release is not, because there is nothing to start.
+    """
     from mytutoros.platform.learning.models import Enrollment
     from mytutoros.platform.sharing.models import CourseGrant
 
-    if not 1 <= limit <= 100:
-        raise PlatformError("validation_error")
     enrolled = set(
         session.scalars(
             select(Enrollment.course_id).where(Enrollment.learner_id == actor.user_id)
@@ -615,7 +618,23 @@ def list_accessible_courses(session, actor, limit=25, cursor=None):
         )
         if "course.read" in grant.actions and (grant.expires_at is None or grant.expires_at > now)
     }
-    readable = enrolled | shared
+    owned = set(
+        session.scalars(
+            select(CourseDraft.id)
+            .join(CourseRelease, CourseRelease.course_id == CourseDraft.id)
+            .where(CourseDraft.tenant_id == actor.tenant_id, CourseDraft.owner_id == actor.user_id)
+        ).all()
+    )
+    return enrolled, enrolled | shared | owned
+
+
+def list_accessible_courses(session, actor, limit=25, cursor=None):
+    """Courses the viewer is enrolled in, holds a user-scoped read grant for, or owns published."""
+    from mytutoros.platform.identity.models import User
+
+    if not 1 <= limit <= 100:
+        raise PlatformError("validation_error")
+    enrolled, readable = accessible_course_ids(session, actor)
     if not readable:
         return {"items": [], "next_cursor": None}
     statement = (
