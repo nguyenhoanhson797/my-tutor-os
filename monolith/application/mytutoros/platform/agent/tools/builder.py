@@ -815,6 +815,8 @@ _TOOL_CLASSES = {
 def _learner_tool_classes():
     """The learner tools, imported here so the tools package does not load the services early."""
     from .learner import (
+        CoursesAvailableTool,
+        CourseStartTool,
         PlanTodayTool,
         PracticeNextTool,
         ProgressMarkTool,
@@ -828,6 +830,8 @@ def _learner_tool_classes():
         "quiz.check": QuizCheckTool,
         "practice.next": PracticeNextTool,
         "progress.mark": ProgressMarkTool,
+        "courses.available": CoursesAvailableTool,
+        "course.start": CourseStartTool,
     }
 
 

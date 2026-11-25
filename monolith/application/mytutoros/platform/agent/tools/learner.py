@@ -26,6 +26,7 @@ NOT_FOUND = "That is not available to this learner."
 INVALID_SUBMISSION = "That answer was not accepted. Send exactly one value for this question."
 GRADING_UNAVAILABLE = "That answer could not be checked right now."
 MARK_REFUSED = "That step was not recorded."
+START_REFUSED = "That course could not be started."
 
 
 def _definition(name, description, properties=None, required=None):
@@ -228,12 +229,63 @@ class ProgressMarkTool(_LearnerTool):
         return ToolResult(content=json.dumps(data, ensure_ascii=False, default=str))
 
 
+class CoursesAvailableTool(_LearnerTool):
+    def get_definition(self):
+        return _definition(
+            "courses.available",
+            "List courses this learner can start: ones they own with a published release, or were "
+            "shared, that they are not enrolled in yet. Read-only. An empty list means there is "
+            "nothing to start.",
+        )
+
+    async def execute(self, **kwargs):
+        try:
+            data = self._call("available_courses")
+        except PlatformError:
+            return ToolResult(content="Courses are unavailable right now.", success=False)
+        return ToolResult(content=json.dumps(data, ensure_ascii=False, default=str))
+
+
+class CourseStartTool(_LearnerTool):
+    def get_definition(self):
+        return _definition(
+            "course.start",
+            "Start learning one course from courses.available: enroll this learner in it. Only "
+            "call it after the learner agrees to start. Calling it again returns the same "
+            "enrollment, never a second one.",
+            {"course_id": _string("A course_id from courses.available")},
+            ["course_id"],
+        )
+
+    async def execute(self, **kwargs):
+        course_id = str(kwargs.get("course_id") or "").strip()
+        if not course_id:
+            return ToolResult(content=START_REFUSED, success=False)
+        try:
+            data = self._call("start_course", course_id=course_id)
+        except PlatformError as error:
+            if error.code == "not_found":
+                return ToolResult(content=NOT_FOUND, success=False)
+            return ToolResult(content=START_REFUSED, success=False)
+        return ToolResult(content=json.dumps(data, ensure_ascii=False, default=str))
+
+
 LEARNER_TOOL_NAMES = frozenset(
-    {"progress.read", "plan.today", "quiz.check", "practice.next", "progress.mark"}
+    {
+        "progress.read",
+        "plan.today",
+        "quiz.check",
+        "practice.next",
+        "progress.mark",
+        "courses.available",
+        "course.start",
+    }
 )
 
 __all__ = [
     "LEARNER_TOOL_NAMES",
+    "CourseStartTool",
+    "CoursesAvailableTool",
     "PlanTodayTool",
     "PracticeNextTool",
     "ProgressMarkTool",

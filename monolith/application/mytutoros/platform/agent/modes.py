@@ -114,10 +114,21 @@ _CHAT = AgentMode(
         "course, call mode.switch to build instead of refusing or describing the change as done. "
         "Read the learner profile before you advise what to learn: if it names a related "
         "background, say so and offer the path framed from it. If there is none, invent none; ask "
-        "at most one short question. When they state a fact about themselves, call memory.remember."
+        "at most one short question. When they state a fact about themselves, call memory.remember. "
+        "With no enrollment, when they ask what to learn, or name a course they published, call "
+        "courses.available and propose the best match, then offer to start it; call course.start "
+        "only after they agree, and give them the returned route to open it."
     ),
     tools=frozenset(
-        {"outline.read", "lesson.read", "memory.remember", "progress.read", "plan.today"}
+        {
+            "outline.read",
+            "lesson.read",
+            "memory.remember",
+            "progress.read",
+            "plan.today",
+            "courses.available",
+            "course.start",
+        }
     )
     | MODE_TOOL_NAMES
     | NAVIGATION_TOOL_NAMES,
