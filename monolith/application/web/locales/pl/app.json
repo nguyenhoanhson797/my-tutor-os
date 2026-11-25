@@ -7779,5 +7779,10 @@
   "Folders cannot be uploaded. Choose files instead.": "Nie można przesyłać folderów. Wybierz pliki.",
   "That drop did not include a file to upload.": "To upuszczenie nie zawierało pliku do przesłania.",
   "Using the first file; 1 other was not uploaded.": "Użyto pierwszego pliku; 1 inny nie został przesłany.",
-  "Using the first file; {{ignored}} others were not uploaded.": "Użyto pierwszego pliku; {{ignored}} innych nie zostało przesłanych."
+  "Using the first file; {{ignored}} others were not uploaded.": "Użyto pierwszego pliku; {{ignored}} innych nie zostało przesłanych.",
+  "Partly correct": "Częściowo poprawnie",
+  "Review in the lesson": "Powtórz w lekcji",
+  "Score: {{correct}} of {{total}} correct": "Wynik: {{correct}} z {{total}} poprawnych",
+  "We could not check these answers.": "Nie udało się sprawdzić tych odpowiedzi.",
+  "Answer every question to submit.": "Odpowiedz na wszystkie pytania, aby wysłać."
 }

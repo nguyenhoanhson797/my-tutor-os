@@ -7779,5 +7779,10 @@
   "Folders cannot be uploaded. Choose files instead.": "Папки не можна завантажити. Виберіть файли.",
   "That drop did not include a file to upload.": "Це перетягування не містило файлу для завантаження.",
   "Using the first file; 1 other was not uploaded.": "Використано перший файл; ще 1 не завантажено.",
-  "Using the first file; {{ignored}} others were not uploaded.": "Використано перший файл; ще {{ignored}} не завантажено."
+  "Using the first file; {{ignored}} others were not uploaded.": "Використано перший файл; ще {{ignored}} не завантажено.",
+  "Partly correct": "Частково правильно",
+  "Review in the lesson": "Переглянути в уроці",
+  "Score: {{correct}} of {{total}} correct": "Результат: {{correct}} з {{total}} правильних",
+  "We could not check these answers.": "Не вдалося перевірити ці відповіді.",
+  "Answer every question to submit.": "Дайте відповідь на кожне запитання, щоб надіслати."
 }

@@ -7771,5 +7771,10 @@
   "Folders cannot be uploaded. Choose files instead.": "无法上传文件夹。请改为选择文件。",
   "That drop did not include a file to upload.": "该次拖放没有可上传的文件。",
   "Using the first file; 1 other was not uploaded.": "已使用第一个文件；另有 1 个未上传。",
-  "Using the first file; {{ignored}} others were not uploaded.": "已使用第一个文件；另有 {{ignored}} 个未上传。"
+  "Using the first file; {{ignored}} others were not uploaded.": "已使用第一个文件；另有 {{ignored}} 个未上传。",
+  "Partly correct": "部分正确",
+  "Review in the lesson": "在课程中复习",
+  "Score: {{correct}} of {{total}} correct": "得分：答对 {{correct}} / {{total}} 题",
+  "We could not check these answers.": "无法批改这些答案。",
+  "Answer every question to submit.": "每道题都作答后才能提交。"
 }

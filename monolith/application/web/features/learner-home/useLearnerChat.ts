@@ -10,6 +10,8 @@ import { readProposal } from "@/shared/chat/proposal";
 import type { ChatProposal } from "@/shared/chat/proposal";
 import { readNavigation, readRemembered } from "@/shared/chat/navigation";
 import type { ChatNavigation, ChatRemembered } from "@/shared/chat/navigation";
+import { readQuizCard, readQuizResult } from "@/shared/chat/quiz";
+import type { ChatQuiz, QuizAnswer, QuizAnswersTurn, QuizResult } from "@/shared/chat/quiz";
 
 import { newId } from "./ids";
 import { readTaskEventStream } from "./taskEventStream";
@@ -45,6 +47,8 @@ export interface ChatMessage {
   navigations?: ChatNavigation[];
   /** Facts the learner's memory kept from this turn. */
   remembered?: ChatRemembered[];
+  /** A quiz the agent presented this turn; the learner answers it on the card. */
+  quiz?: ChatQuiz;
 }
 
 /** One agent question, rendered as a card. The learner's answer starts a new turn. */
@@ -91,6 +95,11 @@ export interface SendOptions {
   blockId?: string | null;
   /** Marks a turn the lesson flow started itself: `adapt` after a missed question, `start` to open a lesson. */
   turn?: "adapt" | "start";
+  /**
+   * A quiz submit. `draft` is the plain-text fallback for the turn's message; the
+   * structured turn rides in `inputs.user_turn` for a backend that reads it.
+   */
+  quizAnswers?: QuizAnswersTurn;
 }
 
 interface AgentEvent {
@@ -352,6 +361,55 @@ export function useLearnerChat(context: ChatContext = {}) {
     });
   }
 
+  /**
+   * Puts a quiz card on the turn: the card sits under the agent's text, like a
+   * proposal. The turn's message is created first when the turn has no text yet.
+   */
+  function attachQuiz(taskId: string, quiz: ChatQuiz) {
+    attachToTurn(taskId, message => ({ ...message, quiz }));
+  }
+
+  /** The verdicts belong to the card they grade, which may sit in an earlier turn. */
+  function attachQuizResult(result: QuizResult) {
+    setMessages(previous =>
+      previous.some(message => message.quiz?.card.quiz_id === result.quiz_id)
+        ? previous.map(message =>
+            message.quiz?.card.quiz_id === result.quiz_id
+              ? { ...message, quiz: { ...message.quiz, result, failed: false } }
+              : message,
+          )
+        : previous,
+    );
+  }
+
+  /** A submitted quiz whose turn ended without a verdict cannot be checked; the card says so. */
+  function failUngradedQuizzes() {
+    setMessages(previous =>
+      previous.some(message => message.quiz?.answers && !message.quiz.result && !message.quiz.failed)
+        ? previous.map(message =>
+            message.quiz?.answers && !message.quiz.result && !message.quiz.failed
+              ? { ...message, quiz: { ...message.quiz, failed: true } }
+              : message,
+          )
+        : previous,
+    );
+  }
+
+  /**
+   * The learner submits a quiz card: it locks at once, and the answers go out as the
+   * next turn. Only a card that is not already submitted is locked.
+   */
+  function submitQuiz(quizId: string, answers: QuizAnswer[], summary: string) {
+    setMessages(previous =>
+      previous.map(message =>
+        message.quiz?.card.quiz_id === quizId && !message.quiz.answers
+          ? { ...message, quiz: { ...message.quiz, answers } }
+          : message,
+      ),
+    );
+    void send(summary, { quizAnswers: { type: "quiz_answers", quiz_id: quizId, answers } });
+  }
+
   function fail(caught?: unknown) {
     const limitReached =
       caught instanceof PlatformApiError &&
@@ -394,6 +452,8 @@ export function useLearnerChat(context: ChatContext = {}) {
     let nextActivity: ChatActivity | null = null;
     let question: AskUserQuestion | null = null;
     let proposal: ChatProposal | null = null;
+    let quiz: ChatQuiz | null = null;
+    const quizResults: QuizResult[] = [];
     let timelineChanged = false;
     const navigations: ChatNavigation[] = [];
     let remembered: ChatRemembered[] | null = null;
@@ -435,6 +495,12 @@ export function useLearnerChat(context: ChatContext = {}) {
         question = readQuestion(event.payload) ?? question;
       } else if (event.type === "proposal") {
         proposal = readProposal(event.payload) ?? proposal;
+      } else if (event.type === "quiz") {
+        const card = readQuizCard(event.payload);
+        if (card) quiz = { card, enrollmentId: contextRef.current.enrollmentId ?? null };
+      } else if (event.type === "quiz_result") {
+        const result = readQuizResult(event.payload);
+        if (result) quizResults.push(result);
       } else if (event.type === "navigate") {
         const navigation = readNavigation(event.payload);
         if (navigation) navigations.push(navigation);
@@ -446,6 +512,8 @@ export function useLearnerChat(context: ChatContext = {}) {
     if (nextActivity) setActivity(nextActivity);
     if (timelineChanged) setTimeline(taskId, turnTimeline.current);
     if (proposal) setProposal(taskId, proposal);
+    if (quiz) attachQuiz(taskId, quiz);
+    for (const result of quizResults) attachQuizResult(result);
     if (navigations.length) {
       attachToTurn(taskId, message => ({
         ...message,
@@ -475,6 +543,8 @@ export function useLearnerChat(context: ChatContext = {}) {
 
   /** The turn is complete on the server: settle busy, error or answered. */
   async function finishTurn(taskId: string, text: string, turnGeneration: number) {
+    // A submitted quiz whose verdicts did not arrive by the time the turn ended is marked failed.
+    failUngradedQuizzes();
     if (turnQuestion.current) {
       // The question ended the turn. No stored output is read and the owner is not
       // told an answer arrived; the learner's answer starts the next task.
@@ -626,6 +696,7 @@ export function useLearnerChat(context: ChatContext = {}) {
     if (lessonId) inputs.lesson_id = lessonId;
     if (blockId) inputs.block_ids = [blockId];
     if (options.turn) inputs.turn = options.turn;
+    if (options.quizAnswers) inputs.user_turn = options.quizAnswers;
     if (thread) inputs.conversation_id = thread;
     try {
       const task = await platformFetch<{ id: string }>("/agent/tasks", {
@@ -656,5 +727,5 @@ export function useLearnerChat(context: ChatContext = {}) {
     setActivity(null);
   }
 
-  return { messages, busy, activity, error, send, reset };
+  return { messages, busy, activity, error, send, submitQuiz, reset };
 }
