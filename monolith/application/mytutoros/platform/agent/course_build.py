@@ -202,9 +202,10 @@ _WRITER_PROMPT = (
     "about 800 to 1,400 words in total, and no rich_text block over 250 words. Do not pad, repeat or "
     "summarise the same idea twice. Markdown only: no raw HTML, no images, no links to other sites. "
     "Keep each block focused on one idea and send at most 12 blocks. In rich_text, callout and quote, "
-    "write no angle brackets (<, >) and never the word 'data' followed by a colon (not even in a "
-    "heading like 'Data: ...'); write comparisons as words or put code in a code block. If a call "
-    "refuses some blocks, send only those blocks again, not the ones already accepted."
+    "prose (the text outside code fences and `inline code`) must contain no angle brackets (<, >) and "
+    "never the word 'data' followed by a colon (not even in a heading like 'Data: ...'); write "
+    "comparisons as words. Code samples belong in fenced code blocks, where angle brackets are fine. "
+    "If a call refuses some blocks, send only those blocks again, not the ones already accepted."
 )
 _QUIZ_PROMPT = (
     "You write the quiz for one lesson by calling build_stage_blocks ONCE. Each quiz block checks one "
