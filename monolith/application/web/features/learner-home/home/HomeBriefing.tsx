@@ -84,8 +84,8 @@ export function HomeBriefing({
     ) : null;
 
   // The agent presents itself once, then each summary / suggested action reads as
-  // one of its turns. Cards ride in borderless bubbles so they keep their own
-  // surface while staying inside the conversation.
+  // one of its turns. Cards ride in the `cards` role so they keep their own
+  // surface while staying inside the conversation, with no tinted box behind them.
   const agentAvatar = (
     <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand-soft-foreground">
       <Bot size={16} aria-hidden />
@@ -94,6 +94,7 @@ export function HomeBriefing({
   const roles = {
     ...bubbleRoles,
     ai: { ...bubbleRoles.ai, avatar: agentAvatar },
+    cards: { ...bubbleRoles.cards, avatar: agentAvatar },
   };
 
   const items: BubbleItems = [
@@ -122,12 +123,11 @@ export function HomeBriefing({
 
   if (!dashboard.firstRun) {
     if (continueModel) {
-      items.push({ key: "next", role: "ai", variant: "borderless", content: <NextMoveCard model={continueModel} /> });
+      items.push({ key: "next", role: "cards", content: <NextMoveCard model={continueModel} /> });
     }
     items.push({
       key: "plan",
-      role: "ai",
-      variant: "borderless",
+      role: "cards",
       content: (
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
           <TodayPlanCompact
@@ -140,11 +140,11 @@ export function HomeBriefing({
       ),
     });
     if (dashboard.mastery.status === "ready" && dashboard.mastery.data.length > 0) {
-      items.push({ key: "mastery", role: "ai", variant: "borderless", content: <MasteryPulse state={dashboard.mastery} /> });
+      items.push({ key: "mastery", role: "cards", content: <MasteryPulse state={dashboard.mastery} /> });
     }
   }
   if (chips) {
-    items.push({ key: "chips", role: "ai", variant: "borderless", content: chips });
+    items.push({ key: "chips", role: "cards", content: chips });
   }
 
   return (

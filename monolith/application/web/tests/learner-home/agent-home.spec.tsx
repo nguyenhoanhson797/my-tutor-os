@@ -383,6 +383,40 @@ describe("agent home", () => {
     expect(agent.closest(".ant-bubble-content")).toHaveClass("whitespace-pre-wrap");
   });
 
+  // The failure this pins: a card in an agent turn sitting in the neutral fill, so the card reads as one
+  // box inside a tinted one. A turn that is only text keeps the fill (the test above).
+  it("keeps a card in an agent turn on the chat surface, with no neutral fill behind it", async () => {
+    serve({
+      "/agent/home/conversations": { items: [todayItem] },
+      "/agent/conversations/c-today": {
+        id: "c-today",
+        course_id: null,
+        messages: [
+          { role: "user", content: "Quiz me on React" },
+          {
+            role: "assistant",
+            content: "Here is what I kept.",
+            remembered: [{ category: "goal", text: "Wants to finish React this month" }],
+          },
+        ],
+      },
+    });
+    render(<AgentHomePage />);
+
+    const card = await screen.findByText("Wants to finish React this month");
+    const content = card.closest(".ant-bubble-content");
+    expect(content).toHaveClass("ant-bubble-content-borderless");
+    expect(content).not.toHaveClass("bg-muted");
+  });
+
+  it("keeps the briefing's cards on the chat surface, with no neutral fill behind them", async () => {
+    render(<AgentHomePage />);
+
+    const plan = await screen.findByText("Your learning today");
+    expect(plan.closest(".ant-bubble-content")).toHaveClass("ant-bubble-content-borderless");
+    expect(plan.closest(".ant-bubble-content")).not.toHaveClass("bg-muted");
+  });
+
   // The failure this pins: the action row and the Today pill riding above the
   // thread and eating its height. They are slash commands and rail chrome now.
   it("offers the destinations as slash commands in the composer, not as a row above the chat", async () => {

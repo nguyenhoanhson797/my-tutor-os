@@ -69,11 +69,16 @@ export function HomeStage({
             <Bubble.List
               className="h-full"
               role={bubbleRoles}
-              items={messages.map(message => ({
-                key: message.key,
-                role: message.role,
-                content: messageContent(message, running, onAnswer),
-              }))}
+              items={messages.map(message => {
+                const role = bubbleRoleOf(message);
+                const content = messageContent(message, running, onAnswer);
+                return {
+                  key: message.key,
+                  role,
+                  // A card turn is borderless, so its text and cards get the inset a text bubble gives its text.
+                  content: role === "cards" ? <div className="px-4 py-3">{content}</div> : content,
+                };
+              })}
             />
           </div>
         </section>
@@ -130,6 +135,21 @@ export function HomeStage({
       </OverlayPanel>
     </div>
   );
+}
+
+/**
+ * The bubble role of one message. A learner turn keeps its role. An agent turn that
+ * carries a card (a question, a proposal, a navigation or a remembered note) takes the
+ * `cards` role, so its cards sit on the chat surface; a text-only turn keeps the fill.
+ */
+function bubbleRoleOf(message: ChatMessage): "user" | "ai" | "cards" {
+  if (message.role === "user") return "user";
+  const carriesCard =
+    Boolean(message.question) ||
+    Boolean(message.proposal) ||
+    Boolean(message.navigations?.length) ||
+    Boolean(message.remembered?.length);
+  return carriesCard ? "cards" : "ai";
 }
 
 /**
