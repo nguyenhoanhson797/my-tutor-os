@@ -539,7 +539,7 @@ def test_critic_revision_clears_the_lesson_and_rebuilds_it_once():
     assert notes_sent
 
 
-def test_a_second_revise_fails_the_lesson_and_commits_nothing():
+def test_a_second_revise_keeps_the_lesson_marked_not_reviewed():
     script = [
         act(delegate("lesson-writer")),
         act(call("build_stage_blocks", {"blocks": [RICH]})),
@@ -554,9 +554,18 @@ def test_a_second_revise_fails_the_lesson_and_commits_nothing():
         act(call("build_submit_review", {"verdict": "revise", "notes": "still wrong"})),
         reply("reviewed"),
     ]
-    failure, _, _ = author_once(script)
-    assert isinstance(failure, cb.LessonFailed)
-    assert failure.reason == cb.REVIEW_REJECTED
+    draft, events, _ = author_once(script)
+    # The blocks are staged and wanted: the lesson keeps them and says it was not accepted.
+    assert isinstance(draft, cb.LessonDraft)
+    assert draft.reviewed is False
+    assert draft.unreviewed.reason == cb.REVIEW_REJECTED
+    assert len(draft.ops) == 2 and draft.blocks == 1
+    note = draft.ops[-1]["block"]
+    assert note["visibility"] == "instructor"
+    assert note["data"]["title"] == cb.UNREVIEWED_TITLE
+    # The creator can see what the critic still objected to.
+    assert "still wrong" in note["data"]["markdown"]
+    assert "still wrong" not in json.dumps(events)
 
 
 def test_a_lesson_with_no_blocks_fails_as_no_content():

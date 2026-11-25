@@ -162,6 +162,10 @@ UNREVIEWED_MARKDOWN = (
     "The course build ran out of its budget for this lesson before the critic reviewed it. Read "
     "the lesson through before you publish it."
 )
+REJECTED_MARKDOWN = (
+    "The critic asked for changes to this lesson and the second draft still did not satisfy it. "
+    "The draft is kept so nothing is lost; read it through before you publish it."
+)
 
 #: Course subjects that get code and exercises from the artifact author. A keyword plan; the
 #: orchestrator still decides what each sub-agent writes.
@@ -396,8 +400,11 @@ def build_token_total(limits: Any, lesson_count: int, *, byok: bool) -> int:
     return min(run_limits.SPECS["build_total_tokens"].ceiling, wanted)
 
 
-def _unreviewed_op(lesson_id: str, index: int) -> dict[str, Any]:
+def _unreviewed_op(lesson_id: str, index: int, *, notes: str = "") -> dict[str, Any]:
     """The instructor-only note a not-reviewed lesson ends with. A callout, so the creator sees it."""
+    markdown = UNREVIEWED_MARKDOWN
+    if notes:
+        markdown = f"{REJECTED_MARKDOWN}\n\nThe critic's notes: {notes}"
     return {
         "op": "add_block",
         "lesson_id": lesson_id,
@@ -410,7 +417,7 @@ def _unreviewed_op(lesson_id: str, index: int) -> dict[str, Any]:
             "data": {
                 "variant": "warning",
                 "title": UNREVIEWED_TITLE,
-                "markdown": UNREVIEWED_MARKDOWN,
+                "markdown": markdown,
             },
         },
     }
@@ -816,11 +823,28 @@ async def author_lesson(
         raise LessonFailed(reason, tokens=tokens, cost=cost) from None
 
     tokens, cost = spent()
-    if stage.verdict is None or stage.verdict[0] != "accept":
-        raise LessonFailed(REVIEW_REJECTED, tokens=tokens, cost=cost)
+    accepted = stage.verdict is not None and stage.verdict[0] == "accept"
     if not stage.ops:
-        raise LessonFailed(NO_CONTENT, tokens=tokens, cost=cost)
-    return LessonDraft(ops=list(stage.ops), tokens=tokens, cost=cost)
+        raise LessonFailed(
+            NO_CONTENT if accepted else REVIEW_REJECTED, tokens=tokens, cost=cost
+        )
+    if accepted:
+        return LessonDraft(ops=list(stage.ops), tokens=tokens, cost=cost)
+    # The critic did not accept the last draft. Its blocks are kept and marked, exactly as a
+    # lesson whose budget ran out is: throwing away a whole lesson over a verdict the creator can
+    # read would cost them the work and leave a hole in the course. The note carries the notes.
+    notes = stage.verdict[1] if stage.verdict else ""
+    failure = LessonFailed(REVIEW_REJECTED, tokens=tokens, cost=cost)
+    return LessonDraft(
+        ops=[
+            *stage.ops,
+            _unreviewed_op(stage.lesson_id, len(stage.ops), notes=notes),
+        ],
+        tokens=tokens,
+        cost=cost,
+        reviewed=False,
+        unreviewed=failure,
+    )
 
 
 def _ran_out(
