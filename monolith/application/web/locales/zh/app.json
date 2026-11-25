@@ -7750,5 +7750,21 @@
   "Hide lesson map": "隐藏本课地图",
   "Lesson start": "本课开头",
   "Divider": "分隔线",
-  "Quote": "引用"
+  "Quote": "引用",
+  "Delete course": "删除课程",
+  "Archive course": "归档课程",
+  "Archive course: hidden from lists, search and the marketplace; {{count}} learners keep their progress": "归档课程：从列表、搜索和市场中隐藏；{{count}} 名学员保留学习进度",
+  "Archive course: hidden from lists, search and the marketplace; {{count}} learner keeps their progress": "归档课程：从列表、搜索和市场中隐藏；{{count}} 名学员保留学习进度",
+  "Delete permanently: this cannot be undone": "永久删除：此操作无法撤销",
+  "Learners": "学员",
+  "Enrollments": "报名人数",
+  "Marketplace listings": "市场上架",
+  "Type {{phrase}} to confirm": "输入 {{phrase}} 以确认",
+  "DELETE": "删除",
+  "We could not load what this removal affects. Try again.": "无法加载此操作的影响范围，请重试。",
+  "Something went wrong and the course may not have been removed. Try again.": "出现错误，课程可能未被删除，请重试。",
+  "Course archived": "课程已归档",
+  "Course deleted": "课程已删除",
+  "This course was already removed.": "该课程已被移除。",
+  "Courses learners have started are archived, not deleted. An unpublished course that nobody else has enrolled in is deleted permanently.": "学员已开始学习的课程会被归档而非删除。未发布且没有其他人报名的课程将被永久删除。"
 }

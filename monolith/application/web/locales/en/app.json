@@ -7750,5 +7750,21 @@
   "Hide lesson map": "Hide lesson map",
   "Lesson start": "Lesson start",
   "Divider": "Divider",
-  "Quote": "Quote"
+  "Quote": "Quote",
+  "Delete course": "Delete course",
+  "Archive course": "Archive course",
+  "Archive course: hidden from lists, search and the marketplace; {{count}} learners keep their progress": "Archive course: hidden from lists, search and the marketplace; {{count}} learners keep their progress",
+  "Archive course: hidden from lists, search and the marketplace; {{count}} learner keeps their progress": "Archive course: hidden from lists, search and the marketplace; {{count}} learner keeps their progress",
+  "Delete permanently: this cannot be undone": "Delete permanently: this cannot be undone",
+  "Learners": "Learners",
+  "Enrollments": "Enrollments",
+  "Marketplace listings": "Marketplace listings",
+  "Type {{phrase}} to confirm": "Type {{phrase}} to confirm",
+  "DELETE": "DELETE",
+  "We could not load what this removal affects. Try again.": "We could not load what this removal affects. Try again.",
+  "Something went wrong and the course may not have been removed. Try again.": "Something went wrong and the course may not have been removed. Try again.",
+  "Course archived": "Course archived",
+  "Course deleted": "Course deleted",
+  "This course was already removed.": "This course was already removed.",
+  "Courses learners have started are archived, not deleted. An unpublished course that nobody else has enrolled in is deleted permanently.": "Courses learners have started are archived, not deleted. An unpublished course that nobody else has enrolled in is deleted permanently."
 }

@@ -25,6 +25,11 @@ import { useStudio } from "../StudioContext";
 import { TextField } from "../editors/fields";
 import { LicensePicker } from "./LicensePicker";
 import { PublishAction } from "./PublishAction";
+import { DeleteCourseDialog } from "../DeleteCourseDialog";
+import type { RemovalOutcome } from "../courseRemoval";
+import { Button as KitButton } from "@/shared/ui";
+import { notify } from "@/shared/state/notifications";
+import { useRouter } from "next/navigation";
 
 function Section({
   title,
@@ -170,6 +175,7 @@ export function SettingsTab() {
       <Section title={t("Publish")}>
         <PublishAction />
       </Section>
+      <RemoveCourseSection />
     </div>
   );
 }
@@ -353,6 +359,57 @@ function ListingSection() {
           </Button>
         </div>
       )}
+    </Section>
+  );
+}
+
+/**
+ * Archive or delete this course from its settings. The dialog decides which one: a course learners
+ * have started is archived, an unpublished one nobody else has enrolled in is deleted. Either way the
+ * studio no longer has a course to show, so the owner goes back to My Courses.
+ */
+function RemoveCourseSection() {
+  const { t } = useTranslation();
+  const { courseId, draft } = useStudio();
+  const router = useRouter();
+  const [confirming, setConfirming] = useState(false);
+  const title = draft.content?.title ?? "";
+
+  const finish = useCallback(
+    (outcome: RemovalOutcome) => {
+      setConfirming(false);
+      if (outcome.kind === "gone") {
+        notify(t("This course was already removed."), { tone: "info" });
+      } else {
+        notify(outcome.result.archived ? t("Course archived") : t("Course deleted"), {
+          tone: "success",
+        });
+      }
+      router.push("/learn/courses");
+    },
+    [router, t],
+  );
+
+  return (
+    <Section title={t("Danger zone")}>
+      <p className="text-sm text-muted-foreground">
+        {t(
+          "Courses learners have started are archived, not deleted. An unpublished course that nobody else has enrolled in is deleted permanently.",
+        )}
+      </p>
+      <div>
+        <KitButton variant="danger-soft" onClick={() => setConfirming(true)}>
+          {t("Delete course")}
+        </KitButton>
+      </div>
+      {confirming ? (
+        <DeleteCourseDialog
+          courseId={courseId}
+          courseTitle={title}
+          onClose={() => setConfirming(false)}
+          onDone={finish}
+        />
+      ) : null}
     </Section>
   );
 }

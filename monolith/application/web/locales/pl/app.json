@@ -7758,5 +7758,21 @@
   "Hide lesson map": "Ukryj mapę lekcji",
   "Lesson start": "Początek lekcji",
   "Divider": "Separator",
-  "Quote": "Cytat"
+  "Quote": "Cytat",
+  "Delete course": "Usuń kurs",
+  "Archive course": "Archiwizuj kurs",
+  "Archive course: hidden from lists, search and the marketplace; {{count}} learners keep their progress": "Archiwizuj kurs: ukryty na listach, w wyszukiwarce i na rynku; {{count}} uczniów zachowuje postęp",
+  "Archive course: hidden from lists, search and the marketplace; {{count}} learner keeps their progress": "Archiwizuj kurs: ukryty na listach, w wyszukiwarce i na rynku; {{count}} uczeń zachowuje postęp",
+  "Delete permanently: this cannot be undone": "Usuń na stałe: tej operacji nie można cofnąć",
+  "Learners": "Uczniowie",
+  "Enrollments": "Zapisy",
+  "Marketplace listings": "Oferty na rynku",
+  "Type {{phrase}} to confirm": "Wpisz {{phrase}}, aby potwierdzić",
+  "DELETE": "USUŃ",
+  "We could not load what this removal affects. Try again.": "Nie udało się wczytać skutków tego usunięcia. Spróbuj ponownie.",
+  "Something went wrong and the course may not have been removed. Try again.": "Coś poszło nie tak i kurs mógł nie zostać usunięty. Spróbuj ponownie.",
+  "Course archived": "Kurs zarchiwizowany",
+  "Course deleted": "Kurs usunięty",
+  "This course was already removed.": "Ten kurs został już usunięty.",
+  "Courses learners have started are archived, not deleted. An unpublished course that nobody else has enrolled in is deleted permanently.": "Kursy, które uczniowie już rozpoczęli, są archiwizowane, a nie usuwane. Nieopublikowany kurs, na który nikt inny się nie zapisał, jest usuwany na stałe."
 }

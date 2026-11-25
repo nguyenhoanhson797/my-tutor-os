@@ -111,6 +111,45 @@ export function getCourse(courseId: string): Promise<StudioCourse> {
   return platformFetch<StudioCourse>(`/courses/${encodeURIComponent(courseId)}`);
 }
 
+/** What removing a course would touch. `archived` keeps learners' progress; `deleted` is permanent. */
+export type CourseRemovalMode = "archived" | "deleted";
+
+export interface CourseRemovalCounts {
+  releases: number;
+  learners: number;
+  enrollments: number;
+  listings: number;
+  grants: number;
+  invites: number;
+  search_documents: number;
+}
+
+export interface CourseRemovalPlan {
+  course_id: string;
+  title: string;
+  mode: CourseRemovalMode;
+  counts: CourseRemovalCounts;
+}
+
+export interface CourseRemovalResult {
+  course_id: string;
+  mode: CourseRemovalMode;
+  archived: boolean;
+  counts: CourseRemovalCounts;
+}
+
+/** The plan the confirm dialog shows before anything is removed. Owner or admin only. */
+export function getCourseRemoval(courseId: string): Promise<CourseRemovalPlan> {
+  return platformFetch<CourseRemovalPlan>(`/courses/${encodeURIComponent(courseId)}/removal`);
+}
+
+/** The server decides archive or delete; the client sends no mode. */
+export function deleteCourse(courseId: string): Promise<CourseRemovalResult> {
+  return platformFetch<CourseRemovalResult>(`/courses/${encodeURIComponent(courseId)}`, {
+    method: "DELETE",
+  });
+}
+
 export function createCourse(title: string): Promise<StudioCourse> {
   return platformFetch<StudioCourse>("/courses", {
     method: "POST",

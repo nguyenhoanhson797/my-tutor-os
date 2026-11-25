@@ -29,6 +29,7 @@ export function CreatedCourseCard({
   busy,
   error,
   onStart,
+  onDelete,
 }: {
   item: AuthoredCourse;
   editHref: string;
@@ -38,6 +39,8 @@ export function CreatedCourseCard({
   /** Failure of this card's own enrollment attempt. */
   error: string;
   onStart: () => void;
+  /** Opens the archive-or-delete confirmation. Every course on this card is one the user owns. */
+  onDelete?: () => void;
 }) {
   const { t } = useTranslation();
   const { course, latestRelease, listing } = item;
@@ -91,6 +94,11 @@ export function CreatedCourseCard({
           <div className="flex flex-wrap items-center gap-2">
             <EditLink href={editHref} title={course.title} />
             {action}
+            {onDelete ? (
+              <Button type="button" variant="danger-soft" size="sm" onClick={onDelete}>
+                {t("Delete course")}
+              </Button>
+            ) : null}
           </div>
           {!enrollment && !published ? (
             <p

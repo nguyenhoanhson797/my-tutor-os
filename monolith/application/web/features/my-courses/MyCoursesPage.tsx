@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BookOpen, Bookmark, Clock, GraduationCap, PenTool, Plus, Users } from "lucide-react";
@@ -14,6 +14,9 @@ import type { AccessibleCourse } from "@/shared/contracts/access";
 import { CreateCourseDialog } from "@/features/studio/CreateCourseDialog";
 import { useAuthoredCourses, type AuthoredCourse } from "@/features/studio/useAuthoredCourses";
 import { courseEditHref } from "@/features/studio/links";
+import { DeleteCourseDialog } from "@/features/studio/DeleteCourseDialog";
+import type { RemovalOutcome } from "@/features/studio/courseRemoval";
+import { notify } from "@/shared/state/notifications";
 
 import {
   fetchAccessibleCourses,
@@ -170,6 +173,10 @@ export function MyCoursesPage() {
   // Starting a shared course is an enrollment, then the course's own page.
   const { enroll, enrollingId, error: enrollError } = useCatalogEnrollments();
   const [attempted, setAttempted] = useState<string | null>(null);
+  // The created course whose archive-or-delete confirmation is open, and the ones removed this session.
+  const [removal, setRemoval] = useState<{ id: string; title: string } | null>(null);
+  const [removedIds, setRemovedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const reloadAuthored = authored.reload;
 
   async function startCourse(course: AccessibleCourse) {
     setAttempted(course.id);
@@ -195,23 +202,49 @@ export function MyCoursesPage() {
     window.history.replaceState(null, "", window.location.pathname);
   }, []);
 
-  useEffect(() => {
-    let active = true;
+  // Reloads the enrollment and accessible-course lists. Runs on mount and after a removal.
+  const refreshCourseLists = useCallback(() => {
     void settle(fetchEnrollmentSummaries()).then(result => {
-      if (active) setEnrollments(result.ok ? { status: "ready", data: result.value.items } : { status: "error" });
+      setEnrollments(result.ok ? { status: "ready", data: result.value.items } : { status: "error" });
     });
     void settle(fetchAccessibleCourses()).then(result => {
-      if (!active) return;
-      if (result.ok) setCourses(result.value.items);
-      else setCoursesFailed(true);
+      if (result.ok) {
+        setCourses(result.value.items);
+        setCoursesFailed(false);
+      } else {
+        setCoursesFailed(true);
+      }
     });
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    refreshCourseLists();
     void settle(fetchLearningProfile()).then(result => {
       if (active && result.ok) setProfile(result.value);
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshCourseLists]);
+
+  // Closes the dialog, hides the card at once, then refetches both course lists from the server.
+  const finishRemoval = useCallback(
+    (outcome: RemovalOutcome) => {
+      setRemoval(null);
+      setRemovedIds(previous => new Set(previous).add(outcome.courseId));
+      if (outcome.kind === "gone") {
+        notify(t("This course was already removed."), { tone: "info" });
+      } else {
+        notify(outcome.result.archived ? t("Course archived") : t("Course deleted"), {
+          tone: "success",
+        });
+      }
+      reloadAuthored();
+      refreshCourseLists();
+    },
+    [reloadAuthored, refreshCourseLists, t],
+  );
 
   const zone = useMemo(() => timeZoneOf(profile), [profile]);
   const enrolled = useMemo(
@@ -228,7 +261,8 @@ export function MyCoursesPage() {
       ),
     [enrolled],
   );
-  const rows = mergeCourseRows(enrolled, authored.items);
+  const visibleAuthored = authored.items.filter(item => !removedIds.has(item.course.id));
+  const rows = mergeCourseRows(enrolled, visibleAuthored);
   // All keeps the learning side; Created lists every course the user authored, enrolled or not.
   const isEnrollment = (row: CourseRow): row is EnrollmentRow => row.kind === "enrollment";
   const allRows = rows.filter(isEnrollment);
@@ -277,12 +311,12 @@ export function MyCoursesPage() {
       {authored.status === "error" ? (
         <ErrorLine message={t("Your created courses could not be loaded.")} />
       ) : null}
-      {authored.status === "ready" && authored.items.length === 0 ? (
+      {authored.status === "ready" && visibleAuthored.length === 0 ? (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("No created courses yet.")} />
       ) : null}
-      {authored.items.length > 0 ? (
+      {visibleAuthored.length > 0 ? (
         <ul className="space-y-3">
-          {authored.items.map(item => (
+          {visibleAuthored.map(item => (
             <li key={"created-" + item.course.id}>
               <CreatedCourseCard
                 item={item}
@@ -291,6 +325,7 @@ export function MyCoursesPage() {
                 busy={enrollingId === item.course.id}
                 error={attempted === item.course.id ? enrollError : ""}
                 onStart={() => void startCreated(item)}
+                onDelete={() => setRemoval({ id: item.course.id, title: item.course.title })}
               />
             </li>
           ))}
@@ -461,6 +496,15 @@ export function MyCoursesPage() {
           open={creating}
           agentAvailable={false}
           onCancel={() => setCreating(false)}
+        />
+      ) : null}
+      {removal ? (
+        <DeleteCourseDialog
+          key={removal.id}
+          courseId={removal.id}
+          courseTitle={removal.title}
+          onClose={() => setRemoval(null)}
+          onDone={finishRemoval}
         />
       ) : null}
     </PageContainer>
