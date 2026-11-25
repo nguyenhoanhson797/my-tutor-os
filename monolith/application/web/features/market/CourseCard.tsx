@@ -55,7 +55,7 @@ export function CourseCard({
     );
   } else {
     action = (
-      <Button block variant="secondary" href={coursePath(listing.id)}>
+      <Button block href={coursePath(listing.id)}>
         {t("View course")}
       </Button>
     );

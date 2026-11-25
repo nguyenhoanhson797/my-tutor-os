@@ -10,12 +10,13 @@ import { PathCard } from "./PathCard";
 import type { ListingView } from "./types";
 
 /**
- * Below `sm` a card takes the full width, so 390 px is one column and 900 px
- * is two. With the filters and the rail open at 1400 px, three columns keep
- * each card readable; the fourth only arrives at 3xl, where there is room.
+ * Columns follow the room the page leaves, not a fixed count per breakpoint. A
+ * card is never narrower than 18 rem (288 px), so the sidebar and the rail
+ * decide how many fit: 390 px is one full-width card, 1440 px with the filters
+ * and the rail is two roughly 400 px cards, and a page with no rail gets three.
+ * Four narrow cards read as thumbnails, which is what this grid replaces.
  */
-export const COURSE_GRID_COLUMNS =
-  "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 market:grid-cols-3 3xl:grid-cols-4";
+export const COURSE_GRID_COLUMNS = "grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))]";
 
 export interface CourseGridProps {
   items: ListingView[];

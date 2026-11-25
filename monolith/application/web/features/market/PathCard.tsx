@@ -30,7 +30,7 @@ export function PathCard({ listing }: PathCardProps) {
         </Badge>
       }
       action={
-        <Button block variant="secondary" href={pathPath(listing.id)}>
+        <Button block href={pathPath(listing.id)}>
           {t("View path")}
         </Button>
       }
