@@ -9,7 +9,7 @@ the same fixture course and lesson, so the comparison is like for like.
 after set was captured. The before set is the pre-fix tree at `a4f1f8c`, where
 the owner's screenshot came from; it was captured by putting this branch's
 tracked changes aside on the same server, then restoring them. **After:** this
-branch head `<HEAD_SHA>`.
+branch head `87fd780`.
 
 **Capture method.** Chromium (system Chrome via Playwright) at a 1× device
 scale, driven by [`capture.mjs`](./capture.mjs). The page HTML is served by this
