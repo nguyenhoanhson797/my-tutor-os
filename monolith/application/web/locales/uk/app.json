@@ -7751,5 +7751,11 @@
   "Private note on {{title}}": "Приватна нотатка до: {{title}}",
   "Private note": "Приватна нотатка",
   "Close note": "Закрити нотатку",
-  "Use the note button on a block to write a private note on it.": "Натисніть кнопку нотатки біля блоку, щоб написати приватну нотатку."
+  "Use the note button on a block to write a private note on it.": "Натисніть кнопку нотатки біля блоку, щоб написати приватну нотатку.",
+  "Lesson map": "Карта уроку",
+  "Show lesson map": "Показати карту уроку",
+  "Hide lesson map": "Сховати карту уроку",
+  "Lesson start": "Початок уроку",
+  "Divider": "Роздільник",
+  "Quote": "Цитата"
 }

@@ -7743,5 +7743,11 @@
   "Private note on {{title}}": "{{title}} 的私人笔记",
   "Private note": "私人笔记",
   "Close note": "关闭笔记",
-  "Use the note button on a block to write a private note on it.": "在任一内容块上使用笔记按钮，即可为其写私人笔记。"
+  "Use the note button on a block to write a private note on it.": "在任一内容块上使用笔记按钮，即可为其写私人笔记。",
+  "Lesson map": "本课地图",
+  "Show lesson map": "显示本课地图",
+  "Hide lesson map": "隐藏本课地图",
+  "Lesson start": "本课开头",
+  "Divider": "分隔线",
+  "Quote": "引用"
 }

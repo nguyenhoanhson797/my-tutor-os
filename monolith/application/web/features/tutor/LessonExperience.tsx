@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { PanelRight } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, PanelRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { LessonContextRail } from "@/features/player/LessonContextRail";
 import { LessonLayout } from "@/features/player/LessonPlayer";
+import { LessonMap } from "@/features/player/LessonMap";
+import { NotesPanel } from "@/features/player/NotesPanel";
 import { LessonSessionProvider, useLesson } from "@/features/player/useLessonSession";
-import { OverlayPanel } from "@/shared/ui";
+import { Button, OverlayPanel } from "@/shared/ui";
 import { TutorTranscript } from "./TutorTranscript";
 import styles from "./tutor.module.css";
 import { useLessonSettings, type LessonSettingsModel } from "./useLessonSettings";
@@ -15,10 +17,14 @@ import { useLessonSettings, type LessonSettingsModel } from "./useLessonSettings
 export type LessonMode = "lesson" | "tutor";
 
 /**
- * The agentic lesson stage (mockup S3): the transcript keeps the chat column,
- * and the lesson's context docks to a rail at lg+ — a bottom sheet below that.
- * One session store underneath, so the Read face, the rail and the transcript
- * always agree on answers and progress.
+ * The agentic lesson stage (mockup S3): the lesson map on the left, the
+ * transcript in the centre and the notes rail on the right where the window has
+ * room for all three. At 1024 the map and the transcript share the window and
+ * the context moves into the "Lesson context" sheet; on a phone the transcript
+ * is the page and both move into the sheet.
+ *
+ * The map is one component, `LessonMap`, used here and by the sheet, so the two
+ * never tell different stories about the lesson.
  */
 function AgenticLessonStage({
   onSwitchMode,
@@ -30,26 +36,91 @@ function AgenticLessonStage({
   const { t } = useTranslation();
   const { done, total } = useLesson();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(true);
 
   return (
-    <div className="mx-auto w-full max-w-[var(--layout-content-narrow)] lg:grid lg:grid-cols-with-rail lg:gap-6">
+    <div
+      className={`${styles.theme} flex h-full min-h-0 w-full overflow-hidden`}
+    >
+      {mapOpen ? (
+        <aside
+          id="guided-lesson-map"
+          aria-label={t("Lesson map")}
+          className="hidden min-h-0 w-studio-outline-width shrink-0 flex-col border-r border-border bg-card lg:flex"
+        >
+          <div className="flex shrink-0 items-center gap-2 border-b border-border pl-3 pr-2">
+            <h2 className="min-w-0 flex-1 truncate py-2.5 text-sm font-strong text-foreground">
+              {t("Lesson map")}
+            </h2>
+            <Button
+              type="text"
+              aria-label={t("Hide lesson map")}
+              aria-expanded
+              aria-controls="guided-lesson-map"
+              icon={<PanelLeftClose className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => setMapOpen(false)}
+            />
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-3">
+            <LessonMap />
+          </div>
+        </aside>
+      ) : (
+        <div className="hidden w-12 shrink-0 flex-col items-center gap-2 border-r border-border bg-card py-2 lg:flex">
+          <Button
+            type="text"
+            aria-label={t("Show lesson map")}
+            aria-expanded={false}
+            aria-controls="guided-lesson-map"
+            icon={<PanelLeftOpen className="h-4 w-4" aria-hidden="true" />}
+            onClick={() => setMapOpen(true)}
+          />
+        </div>
+      )}
+
       <TutorTranscript
         onSwitchMode={onSwitchMode}
         settings={settings}
+        mapToggle={
+          <div className="hidden lg:inline-flex">
+            <Button
+              type="text"
+              aria-label={mapOpen ? t("Hide lesson map") : t("Show lesson map")}
+              aria-expanded={mapOpen}
+              aria-controls={mapOpen ? "guided-lesson-map" : undefined}
+              className="min-h-10 min-w-10"
+              icon={
+                mapOpen ? (
+                  <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+                )
+              }
+              onClick={() => setMapOpen(open => !open)}
+            />
+          </div>
+        }
         contextTrigger={
-          <button
-            type="button"
-            onClick={() => setSheetOpen(true)}
-            className={`${styles.chip} lg:hidden`}
-          >
-            <PanelRight size={14} aria-hidden="true" />
-            {t("Lesson context")} · {done}/{total}
-          </button>
+          <span className="2xl:hidden">
+            <button
+              type="button"
+              onClick={() => setSheetOpen(true)}
+              className={styles.chip}
+            >
+              <PanelRight size={14} aria-hidden="true" />
+              {t("Lesson context")} · {done}/{total}
+            </button>
+          </span>
         }
       />
-      <aside aria-label={t("Lesson context")} className="hidden min-h-0 lg:block">
-        <LessonContextRail className="h-full" />
+
+      <aside
+        aria-label={t("Lesson context")}
+        className="hidden min-h-0 w-tutor-drawer shrink-0 flex-col overflow-y-auto border-l border-border bg-card p-3 2xl:flex"
+      >
+        <NotesPanel />
       </aside>
+
       <OverlayPanel
         open={sheetOpen}
         placement="bottom"

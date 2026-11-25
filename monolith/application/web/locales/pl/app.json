@@ -7751,5 +7751,11 @@
   "Private note on {{title}}": "Prywatna notatka: {{title}}",
   "Private note": "Prywatna notatka",
   "Close note": "Zamknij notatkę",
-  "Use the note button on a block to write a private note on it.": "Użyj przycisku notatki przy bloku, aby napisać prywatną notatkę."
+  "Use the note button on a block to write a private note on it.": "Użyj przycisku notatki przy bloku, aby napisać prywatną notatkę.",
+  "Lesson map": "Mapa lekcji",
+  "Show lesson map": "Pokaż mapę lekcji",
+  "Hide lesson map": "Ukryj mapę lekcji",
+  "Lesson start": "Początek lekcji",
+  "Divider": "Separator",
+  "Quote": "Cytat"
 }

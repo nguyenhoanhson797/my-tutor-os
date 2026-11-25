@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { platformFetch } from "@/shared/api/platform";
@@ -54,6 +54,57 @@ describe("tutor transcript shell", () => {
     expect(screen.getByRole("log", { name: "Tutor conversation" })).toBeInTheDocument();
   });
 
+  it("keeps the title, the secondary actions and the view switch in separate header groups", async () => {
+    mount({ lead: "only_when_asked" }, "tutor");
+    await screen.findByText("Today: Angles");
+
+    const title = screen.getByText("Geometry Start · Angles");
+    const identity = title.parentElement as HTMLElement;
+    const header = identity.parentElement as HTMLElement;
+    expect(header.tagName).toBe("HEADER");
+
+    // back, avatar, title block, secondary actions, primary actions.
+    const [back, avatar, identitySlot, secondary, primary] = Array.from(
+      header.children,
+    ) as HTMLElement[];
+    expect(back).toHaveAttribute("aria-label", "Back to course overview");
+    expect(avatar).toHaveAttribute("aria-hidden", "true");
+    expect(identitySlot).toBe(identity);
+
+    // Tutor style and the narrow-screen context trigger are one group…
+    expect(secondary).toContainElement(screen.getByText("Tutor style"));
+    expect(secondary).toContainElement(screen.getByRole("button", { name: /Lesson context ·/ }));
+    // …and the map toggle plus Read/Guided are the other, never inside it.
+    expect(within(primary).getByRole("button", { name: "Hide lesson map" })).toBeInTheDocument();
+    expect(within(primary).getByRole("radio", { name: "Guided" })).toBeInTheDocument();
+    expect(secondary.contains(primary)).toBe(false);
+    expect(primary.contains(secondary)).toBe(false);
+  });
+
+  it("gives the Guided face a lesson map column, the transcript, and a notes rail", async () => {
+    mount({ lead: "only_when_asked" }, "tutor");
+    await screen.findByText("Today: Angles");
+
+    const map = await screen.findByRole("complementary", { name: "Lesson map" });
+    expect(within(map).getByRole("heading", { name: "Lesson map" })).toBeInTheDocument();
+    expect(within(map).getByRole("navigation", { name: "Course outline" })).toBeInTheDocument();
+    // The map lists the course, the open lesson and its first group.
+    expect(within(map).getAllByText("Angles").length).toBeGreaterThan(0);
+    expect(within(map).getAllByText("Triangles").length).toBeGreaterThan(0);
+    expect(within(map).getByRole("button", { name: /Angles/ })).toBeInTheDocument();
+
+    // The centre keeps the conversation; the right rail is the notes context.
+    expect(screen.getByRole("log", { name: "Tutor conversation" })).toBeInTheDocument();
+    const context = screen.getByRole("complementary", { name: "Lesson context" });
+    expect(within(context).getByRole("heading", { name: "Private notes" })).toBeInTheDocument();
+
+    // The map collapses to a rail through its own control and the header toggle.
+    fireEvent.click(within(map).getByRole("button", { name: "Hide lesson map" }));
+    expect(screen.queryByRole("complementary", { name: "Lesson map" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Show lesson map" })[0]);
+    expect(await screen.findByRole("complementary", { name: "Lesson map" })).toBeInTheDocument();
+  });
+
   it("switches back to the thread from the lesson without reloading the lesson", async () => {
     const backend = mount({ lead: "only_when_asked" }, "lesson");
     await screen.findByText("Which pair is complementary?");
@@ -72,9 +123,10 @@ describe("tutor transcript shell", () => {
   it("shows the lesson's own questions only once the thread reaches them", async () => {
     mount({ lead: "only_when_asked" }, "tutor");
 
+    const log = await screen.findByRole("log", { name: "Tutor conversation" });
     expect(await screen.findByText("Today: Angles")).toBeInTheDocument();
-    expect(screen.queryByText("Which pair is complementary?")).not.toBeInTheDocument();
-    expect(screen.queryByText("Supplementary angles add to 180 degrees.")).not.toBeInTheDocument();
+    expect(within(log).queryByText("Which pair is complementary?")).not.toBeInTheDocument();
+    expect(within(log).queryByText("Supplementary angles add to 180 degrees.")).not.toBeInTheDocument();
   });
 
   it("says so when the lesson cannot be loaded", async () => {
@@ -84,22 +136,60 @@ describe("tutor transcript shell", () => {
     expect(screen.queryByRole("button", { name: "Start" })).not.toBeInTheDocument();
   });
 
-  it("docks the outline and notes beside the thread, and offers them as a mobile sheet", async () => {
-    mount({ lead: "only_when_asked" }, "tutor");
+  it("groups the lesson map under headings and opens only the group in view", async () => {
+    mount({ lead: "only_when_asked", completed: ["r1"] }, "tutor");
+    await screen.findByRole("log", { name: "Tutor conversation" });
 
-    const rail = await screen.findByRole("complementary", { name: "Lesson context" });
-    // The outline names this lesson's blocks by their real type and links the next lesson.
-    expect(within(rail).getByText("Single choice question")).toBeInTheDocument();
-    expect(within(rail).getByRole("link", { name: "Triangles" })).toHaveAttribute(
+    const map = await screen.findByRole("complementary", { name: "Lesson map" });
+
+    // The lesson opens on its first heading, so that group starts open.
+    expect(within(map).getByRole("button", { name: /Angles/ })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(within(map).getByText("Two angles add to 90 degrees.")).toBeInTheDocument();
+    expect(within(map).getByText("Which pair is complementary?")).toBeInTheDocument();
+
+    // Every other group starts collapsed.
+    const triangles = within(map).getByRole("button", { name: /Triangles/ });
+    expect(triangles).toHaveAttribute("aria-expanded", "false");
+    expect(within(map).queryByText("Triangles have three sides.")).not.toBeInTheDocument();
+
+    // The completion state is the real one: a done block, a pending one.
+    expect(within(map).getByText("Completed")).toBeInTheDocument();
+    expect(within(map).getAllByText("Not started").length).toBeGreaterThan(0);
+
+    // A learner can open another group without losing the one in view.
+    fireEvent.click(triangles);
+    expect(triangles).toHaveAttribute("aria-expanded", "true");
+    expect(within(map).getByText("Triangles have three sides.")).toBeInTheDocument();
+
+    // Stepping to a block marks its row current, and the row says so.
+    fireEvent.click(await screen.findByRole("button", { name: "Next" }));
+    const questionRow = within(map).getByText("Which pair is complementary?").closest("li");
+    await waitFor(() => expect(questionRow).toHaveAttribute("aria-current", "step"));
+    expect(within(questionRow as HTMLElement).getByText("In progress")).toBeInTheDocument();
+  });
+
+  it("docks the same lesson map in the context drawer with notes beside it", async () => {
+    mount({ lead: "only_when_asked" }, "tutor");
+    await screen.findByText("Today: Angles");
+
+    await screen.findByRole("complementary", { name: "Lesson map" });
+
+    // Below 1440 the same context opens as a sheet from the header trigger.
+    fireEvent.click(screen.getByRole("button", { name: /Lesson context ·/ }));
+    const sheet = await screen.findByRole("dialog", { name: "Lesson context" });
+    // The drawer body is the same map component, so the course and the open
+    // lesson's labelled blocks are there too.
+    expect(within(sheet).getByRole("navigation", { name: "Course outline" })).toBeInTheDocument();
+    expect(within(sheet).getByRole("link", { name: "Triangles" })).toHaveAttribute(
       "href",
       "/learn/courses/e1/lessons/l2",
     );
-    fireEvent.click(within(rail).getByRole("radio", { name: "Notes" }));
-    expect(within(rail).getByLabelText("Lesson block")).toBeInTheDocument();
+    expect(within(sheet).getByText("Two angles add to 90 degrees.")).toBeInTheDocument();
 
-    // Below lg the same context opens as a sheet from the header trigger.
-    fireEvent.click(screen.getByRole("button", { name: /Lesson context ·/ }));
-    const sheet = await screen.findByRole("dialog", { name: "Lesson context" });
-    expect(within(sheet).getByText("Single choice question")).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Notes" }));
+    expect(within(sheet).getByLabelText("Lesson block")).toBeInTheDocument();
   });
 });

@@ -58,16 +58,24 @@ function plain(markdown: string): string {
 }
 
 /**
- * The first {@link BLOCK_TITLE_WORDS} words of the block's text, with an
- * ellipsis when there is more. Empty when the block has no text of its own.
+ * The first {@link BLOCK_TITLE_WORDS} words of a text, with an ellipsis when
+ * there is more. Empty when there is no text.
  */
-export function blockTitle(block: BlockLike, words = BLOCK_TITLE_WORDS): string {
-  const full = plain(blockText(block));
+export function titleFromText(value: string, words = BLOCK_TITLE_WORDS): string {
+  const full = plain(value);
   if (!full) return "";
   const parts = full.split(" ");
   let title = parts.length > words ? parts.slice(0, words).join(" ") : full;
   if (title.length > MAX_TITLE_CHARS) title = title.slice(0, MAX_TITLE_CHARS).trimEnd();
   return title === full ? full : `${title}…`;
+}
+
+/**
+ * The first {@link BLOCK_TITLE_WORDS} words of the block's text, with an
+ * ellipsis when there is more. Empty when the block has no text of its own.
+ */
+export function blockTitle(block: BlockLike, words = BLOCK_TITLE_WORDS): string {
+  return titleFromText(blockText(block), words);
 }
 
 /** The label to show: the title when the block has text, else its type name. */

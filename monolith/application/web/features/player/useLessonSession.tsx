@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { platformFetch } from "@/shared/api/platform";
 import type { AssessmentResponse } from "@/shared/contracts/platform";
+import type { LessonOutlineModule } from "@/shared/ui";
 import { fetchAgentStatus, fetchRelease, settle } from "@/features/learner-home/api";
 import { newId } from "@/features/learner-home/ids";
 import { useLearnerChat } from "@/features/learner-home/useLearnerChat";
@@ -184,28 +185,50 @@ export function useLessonSession(enrollmentId: string, lessonId: string) {
         : [],
     [release],
   );
+  const outlineModules = useMemo<LessonOutlineModule[]>(
+    () =>
+      release.status === "ready"
+        ? release.data.modules.map(module => ({
+            id: module.id,
+            title: module.title,
+            lessons: module.lessons.map(lesson => ({
+              id: lesson.id,
+              title: lesson.title,
+              assessment:
+                lesson.blocks.length > 0 &&
+                lesson.blocks.every(block => block.type.startsWith("quiz.")),
+            })),
+          }))
+        : [],
+    [release],
+  );
   const currentIndex = flatLessons.findIndex(lesson => lesson.id === lessonId);
   const moduleTitle = flatLessons[currentIndex]?.moduleTitle;
 
-  function blockTypeLabel(type: string): string {
-    const labels: Record<string, string> = {
-      heading: t("Heading"),
-      rich_text: t("Text"),
-      callout: t("Callout"),
-      image: t("Image"),
-      file_embed: t("File"),
-      video: t("Video"),
-      code: t("Code"),
-      diagram: t("Diagram"),
-      "quiz.single_choice": t("Single choice question"),
-      "quiz.multiple_choice": t("Multiple choice question"),
-      "quiz.true_false": t("True or false question"),
-      "quiz.fill_blank": t("Fill in the blank question"),
-      flashcards: t("Flashcards"),
-      reflection: t("Reflection"),
-    };
-    return labels[type] ?? t("Content");
-  }
+  const blockTypeLabel = useCallback(
+    (type: string): string => {
+      const labels: Record<string, string> = {
+        heading: t("Heading"),
+        rich_text: t("Text"),
+        callout: t("Callout"),
+        divider: t("Divider"),
+        quote: t("Quote"),
+        image: t("Image"),
+        file_embed: t("File"),
+        video: t("Video"),
+        code: t("Code"),
+        diagram: t("Diagram"),
+        "quiz.single_choice": t("Single choice question"),
+        "quiz.multiple_choice": t("Multiple choice question"),
+        "quiz.true_false": t("True or false question"),
+        "quiz.fill_blank": t("Fill in the blank question"),
+        flashcards: t("Flashcards"),
+        reflection: t("Reflection"),
+      };
+      return labels[type] ?? t("Content");
+    },
+    [t],
+  );
 
   async function run(work: () => Promise<void>) {
     setBusy(true);
@@ -434,6 +457,7 @@ export function useLessonSession(enrollmentId: string, lessonId: string) {
     noteLoading,
     noteFailed,
     flatLessons,
+    outlineModules,
     currentIndex,
     moduleTitle,
     busy,
