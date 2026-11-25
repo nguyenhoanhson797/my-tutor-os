@@ -159,13 +159,10 @@ def create_app(
         from mytutoros.platform.assets.storage import S3Storage
 
         storage = S3Storage(settings)
-    if email_adapter is None and settings.smtp_host:
-        from mytutoros.platform.identity.email import LocalMailSink, SmtpIdentityMail
+    if email_adapter is None and (settings.mail_relay_url or settings.smtp_host):
+        from mytutoros.platform.identity.email import identity_mail_adapter
 
-        if settings.smtp_host in {"localhost", "127.0.0.1", "::1"}:
-            email_adapter = LocalMailSink(settings.smtp_host, settings.smtp_port)
-        else:
-            email_adapter = SmtpIdentityMail(settings)
+        email_adapter = identity_mail_adapter(settings)
     app.state.storage = storage
     app.state.email_adapter = email_adapter
     if scanner is None and settings.clamav_host and settings.clamav_port:

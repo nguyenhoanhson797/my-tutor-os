@@ -1,10 +1,22 @@
 from email.message import EmailMessage
+import hashlib
+import hmac
+import json
+import secrets
 import smtplib
 import ssl
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 
 from mytutoros.platform.errors import PlatformError
 
 LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+RELAY_SIGNATURE_HEADER = "X-Relay-Signature"
+DEFAULT_RELAY_INSTALL_ID = "monolith"
+# already_registered carries no token; the relay schema still wants the field.
+PLACEHOLDER_TOKEN = "-"
 
 
 def identity_message(purpose, token):
@@ -78,3 +90,76 @@ class SmtpIdentityMail:
 
     def send(self, address, purpose, token):
         self.sender.send(address, *identity_message(purpose, token))
+
+
+def relay_canonical_body(payload):
+    """The exact bytes the relay signs: sorted keys, compact JSON, UTF-8."""
+    return json.dumps(
+        payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    ).encode("utf-8")
+
+
+def relay_signature(body, secret):
+    digest = hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
+    return "sha256=" + digest
+
+
+class RelayIdentityMail:
+    """Identity mail through the signed HTTPS relay. The install secret never leaves here."""
+
+    def __init__(self, settings):
+        if not settings.mail_relay_url or not settings.mail_relay_token:
+            raise ValueError("Mail relay URL and token are both required")
+        parsed = urllib.parse.urlparse(settings.mail_relay_url)
+        if parsed.scheme != "https" and parsed.hostname not in LOOPBACK_HOSTS:
+            raise ValueError("Mail relay must use HTTPS except on loopback")
+        base = settings.mail_relay_url.rstrip("/")
+        self.endpoint = base if base.endswith("/v1/messages") else base + "/v1/messages"
+        self.install_id = settings.mail_relay_install_id or DEFAULT_RELAY_INSTALL_ID
+        self.secret = settings.mail_relay_token
+        self.timeout = settings.mail_relay_timeout_seconds
+
+    def send(self, address, purpose, token):
+        payload = {
+            "install_id": self.install_id,
+            "template": purpose,
+            "to": address,
+            "token": token or PLACEHOLDER_TOKEN,
+            "nonce": secrets.token_urlsafe(24),
+            "issued_at": int(time.time()),
+        }
+        body = relay_canonical_body(payload)
+        request = urllib.request.Request(
+            self.endpoint,
+            data=body,
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "User-Agent": "MyTutorOS-mail-relay/1.0",
+                RELAY_SIGNATURE_HEADER: relay_signature(body, self.secret),
+            },
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                status = response.status
+        except urllib.error.HTTPError as exc:
+            raise PlatformError("service_unavailable", "Mail relay refused the message") from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise PlatformError("service_unavailable", "Mail relay is unreachable") from exc
+        if status not in (200, 202):
+            raise PlatformError("service_unavailable", "Mail relay refused the message")
+
+
+def identity_mail_adapter(settings):
+    """Relay when configured, otherwise the unchanged SMTP or loopback adapter."""
+    if settings.mail_relay_url and settings.mail_relay_token:
+        return RelayIdentityMail(settings)
+    if not settings.smtp_host:
+        raise PlatformError("service_unavailable", "No mail transport is configured")
+    if settings.smtp_host in LOOPBACK_HOSTS:
+        return LocalMailSink(settings.smtp_host, settings.smtp_port)
+    return SmtpIdentityMail(settings)

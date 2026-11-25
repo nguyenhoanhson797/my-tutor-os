@@ -35,6 +35,10 @@ Shapes below are formats, not real credentials.
 | `PLATFORM_SMTP_USERNAME` | provider console | `smtp-login-name` | Often an account id or a generated key name. |
 | `PLATFORM_SMTP_PASSWORD` | provider console | provider-generated key | Treat as a secret: it can send mail as your domain. |
 | `PLATFORM_SMTP_FROM` | a sender address you verified | `no-reply@example.org` | The domain must have SPF and DKIM from the provider, or mail lands in spam. `deploy.sh` refuses an empty value. |
+| `PLATFORM_MAIL_RELAY_URL` | relay host | `https://mail-relay.example.org` | Base HTTPS URL of `monolith/relay`. Selected only when the token is also set; SMTP/Mailpit stays the fallback. |
+| `PLATFORM_MAIL_RELAY_TOKEN` | relay operator, per install | provider-generated secret | Per-install HMAC secret shared with `RELAY_INSTALLS`. Treat as a secret; never put it in the web build. |
+| `PLATFORM_MAIL_RELAY_INSTALL_ID` | relay operator | `monolith` | Install id the relay knows in `RELAY_INSTALLS`. Not secret. |
+| `PLATFORM_MAIL_RELAY_TIMEOUT_SECONDS` | template default | `10` | HTTP timeout for one relay request. |
 | `PLATFORM_SIGNUP_CHALLENGE` | template default, keep it | `turnstile` | `deploy.sh` refuses anything but `turnstile` for a public host. `off` is rehearsal-only. |
 | `PLATFORM_TURNSTILE_SECRET_KEY` | Cloudflare Turnstile, site settings | `0x4AAA...` | Server-side verification. Never put it in the web build. |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Cloudflare Turnstile, site settings | `0x4AAA...` | Public: it is inlined into the sign-up page at build time. Changing it needs a web rebuild, so set it before the first deploy. |
