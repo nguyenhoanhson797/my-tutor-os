@@ -85,10 +85,34 @@
           }
         }
       }
+    },
+    "QuizResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "quiz_id", "title", "results", "summary"],
+      "properties": {
+        "type": { "const": "quiz_result" },
+        "quiz_id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string" },
+        "results": { "type": "array", "items": { "$ref": "#/$defs/QuizVerdict" } },
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["total", "correct", "partial", "incorrect", "score"],
+          "properties": {
+            "total": { "type": "integer" },
+            "correct": { "type": "integer" },
+            "partial": { "type": "integer" },
+            "incorrect": { "type": "integer" },
+            "score": { "type": "number" }
+          }
+        }
+      }
     }
   },
   "oneOf": [
     { "$ref": "#/$defs/QuizCard" },
-    { "$ref": "#/$defs/QuizAnswers" }
+    { "$ref": "#/$defs/QuizAnswers" },
+    { "$ref": "#/$defs/QuizResult" }
   ]
 }

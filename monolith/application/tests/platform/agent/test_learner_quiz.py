@@ -105,14 +105,23 @@ def test_grading_returns_verdicts_and_pointers():
         "summary": {"total": 1, "correct": 1, "partial": 0, "incorrect": 0, "score": 1.0},
     }
     calls = []
+    events = []
     result = _run(
-        QuizGradeTool(CONTEXT, _access(graded, calls=calls)),
+        QuizGradeTool(
+            CONTEXT,
+            _access(graded, calls=calls),
+            emit=lambda kind, body: events.append((kind, body)),
+        ),
         quiz_id="quiz-1",
         answers=[{"question_id": "block-1", "choice_id": "a"}],
     )
     assert result.success is True
     assert json.loads(result.content)["summary"]["score"] == 1.0
     assert calls[0][0] == "grade_quiz"
+    # The card renders its verdicts from the event, not from the model's prose.
+    assert events and events[0][0] == "quiz_result"
+    assert events[0][1]["type"] == "quiz_result"
+    assert events[0][1]["summary"]["score"] == 1.0
 
 
 def test_an_empty_submission_is_refused_before_the_service():

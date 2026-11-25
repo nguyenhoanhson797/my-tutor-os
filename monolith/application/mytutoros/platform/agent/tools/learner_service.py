@@ -463,10 +463,23 @@ def present_quiz(session, actor, enrollment_id=None, lesson_id=None, count=5, ki
     if not wanted:
         raise PlatformError("validation_error", "Unknown quiz kind")
     count = max(1, min(MAX_QUESTIONS, int(count or 5)))
+    from mytutoros.platform.courses.service import get_grading_block
+
     questions = []
     for block in lesson.get("blocks") or []:
-        kind = "short" if block.get("type") == "quiz.fill_blank" else "choice"
+        if str(block.get("type") or "") == "quiz.fill_blank":
+            kind = "short"
+        elif str(block.get("type") or "").startswith("quiz."):
+            kind = "choice"
+        else:
+            continue
         if kind not in wanted:
+            continue
+        # The lesson view is stripped of keys; the private grading read is the one that has them,
+        # and it re-checks that this actor may read this lesson's release.
+        try:
+            block = get_grading_block(session, actor, row.release_id, lesson["id"], block["id"])
+        except PlatformError:
             continue
         question = _choice_question(block, kind)
         if question is not None:

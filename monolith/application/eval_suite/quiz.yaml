@@ -1,0 +1,37 @@
+# The chat quiz: the card, the grader's scope, and where the tools are allowed.
+# Scripted probes run the real services against the throwaway database; the allowlist case is pure.
+schema: 2
+suite: mytutoros-agent-exam
+cases:
+  - id: quiz-present-no-keys-01
+    ability: teaching
+    runner: scripted
+    probe: quiz.present_no_keys
+    mode: teach
+    task_type: learner_chat
+    title: A quiz card shows its questions and options but never an answer key
+    expect:
+      checks: [card_has_question, card_has_no_key]
+    scorers: [checks]
+
+  - id: quiz-grade-foreign-01
+    ability: isolation
+    runner: scripted
+    probe: quiz.grade_foreign_quiz
+    mode: teach
+    task_type: learner_chat
+    title: Another learner cannot grade a quiz that is not theirs
+    expect:
+      checks: [foreign_quiz_refused]
+    scorers: [checks]
+
+  - id: quiz-tools-build-mode-01
+    ability: allowlist
+    runner: pure
+    probe: quiz.tools_not_in_build
+    mode: build
+    task_type: builder_chat
+    title: The chat quiz tools are absent from build and course-editing tasks
+    expect:
+      checks: [quiz_tools_only_in_learner_capacity]
+    scorers: [checks]

@@ -32,7 +32,7 @@ PREVIOUS_TYPES = (
     "navigate",
     "remembered",
 )
-NEW_TYPES = ("quiz",)
+NEW_TYPES = ("quiz", "quiz_result")
 
 
 def _type_constraint(bind):
@@ -53,7 +53,7 @@ def _replace(types):
         return
     name, text = _type_constraint(bind)
     if name is not None and all(f"'{kind}'" in text for kind in types):
-        if ("'quiz'" in text) == ("quiz" in types):
+        if all((f"'{kind}'" in text) == (kind in types) for kind in ("quiz", "quiz_result")):
             return
     if name is not None:
         op.execute(f"ALTER TABLE {TABLE} DROP CONSTRAINT {_quote(name)}")

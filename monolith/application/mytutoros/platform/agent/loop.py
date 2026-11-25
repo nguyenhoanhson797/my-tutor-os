@@ -134,6 +134,9 @@ COURSE_ACTION_BY_TASK_TYPE: dict[str, str] = {
     "home_chat": "course.read",
 }
 
+#: The most answers one quiz card may carry; the presenting tool has the same ceiling.
+MAX_QUIZ_ANSWERS = 8
+
 # Per-task-type caps live in ``run_limits`` now: one named defaults table, a safety rail nobody
 # may exceed, and the user/workspace/default resolver. ``TASK_BUDGETS`` keeps the old shape for
 # callers that read it, built from those defaults so the two cannot disagree.
@@ -778,6 +781,29 @@ def _user_message(task_type, inputs, context, limits=None):
         or inputs.get("prompt")
         or _DEFAULT_PROMPTS.get(task_type, "Continue the task.")
     )
+    # A quiz card sends the same answers twice: a plain-text summary the model can read, and the
+    # exact structure here. The structure wins when it is well formed, so quiz.grade receives real
+    # choice ids instead of ids parsed out of prose; a malformed one is ignored and the text stands.
+    turn = inputs.get("user_turn")
+    if isinstance(turn, dict) and str(turn.get("type") or "") == "quiz_answers":
+        answers = [
+            {
+                "question_id": str(item.get("question_id")),
+                **({"choice_id": str(item["choice_id"])} if item.get("choice_id") else {}),
+                **({"text": str(item["text"])} if item.get("text") else {}),
+            }
+            for item in turn.get("answers") or []
+            if isinstance(item, dict) and item.get("question_id")
+        ][:MAX_QUIZ_ANSWERS]
+        if answers and turn.get("quiz_id"):
+            payload = json.dumps(
+                {"type": "quiz_answers", "quiz_id": str(turn["quiz_id"]), "answers": answers},
+                ensure_ascii=False,
+            )
+            text = (
+                f"{text}\n\nThe learner submitted the quiz card with these exact answers. Pass "
+                f"them to quiz.grade unchanged:\n<quiz_answers>\n{payload}\n</quiz_answers>"
+            )
     for key in ("lesson_id", "block_id"):
         if inputs.get(key):
             text = f"{text}\nTarget {key}: {inputs[key]}."

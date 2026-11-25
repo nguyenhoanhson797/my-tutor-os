@@ -326,6 +326,10 @@ class QuizPresentTool(_LearnerTool):
 class QuizGradeTool(_LearnerTool):
     """Grade the learner's answers to a quiz this chat showed them."""
 
+    def __init__(self, context, access=None, emit=None):
+        super().__init__(context, access)
+        self.emit = emit
+
     def get_definition(self):
         return _definition(
             "quiz.grade",
@@ -365,6 +369,9 @@ class QuizGradeTool(_LearnerTool):
             if error.code == "validation_error":
                 return ToolResult(content=INVALID_SUBMISSION, success=False)
             return ToolResult(content=GRADING_UNAVAILABLE, success=False)
+        if self.emit is not None:
+            # The card renders the verdicts from this event; the model's prose is not the card.
+            self.emit("quiz_result", {**data, "type": "quiz_result"})
         return ToolResult(content=json.dumps(data, ensure_ascii=False, default=str))
 
 
