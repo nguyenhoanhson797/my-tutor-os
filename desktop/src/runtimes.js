@@ -15,6 +15,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { spawn } = require("node:child_process");
 
 class RuntimeError extends Error {}
 
@@ -29,7 +30,7 @@ function runtimeRoot({ resourcesPath = process.resourcesPath, here = __dirname }
 
 /** Every path the monolith runtime needs, or a RuntimeError naming what is missing. */
 function resolveRuntime(options = {}) {
-  const root = runtimeRoot(options);
+  const root = options.root ? path.resolve(options.root) : runtimeRoot(options);
   const paths = {
     root,
     python: path.join(root, "python", "python.exe"),
@@ -56,4 +57,87 @@ function resolveRuntime(options = {}) {
   return paths;
 }
 
-module.exports = { RuntimeError, resolveRuntime, runtimeRoot };
+/** Run 7za and forward its percentage lines. Resolves only when every file was written. */
+function extractArchive(sevenZip, archive, target, onStatus) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(sevenZip, ["x", archive, `-o${target}`, "-y", "-bsp1"], {
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let output = "";
+    const progress = chunk => {
+      output = `${output}${String(chunk)}`.slice(-6000);
+      const matches = [...output.matchAll(/(\d{1,3})%/g)];
+      if (matches.length) {
+        const percent = Math.min(100, Number(matches[matches.length - 1][1]));
+        onStatus(`Preparing the local runtime. ${percent}%`);
+      }
+    };
+    child.stdout.on("data", progress);
+    child.stderr.on("data", progress);
+    child.once("error", error => reject(new RuntimeError(`The runtime archive could not be opened: ${error.message}`)));
+    child.once("exit", code => {
+      if (code === 0) resolve();
+      else reject(new RuntimeError(`The runtime archive could not be extracted (7za exited with ${code}).\n${output.slice(-2000)}`));
+    });
+  });
+}
+
+/**
+ * Resolve the runtime, extracting the bundled archive once into the user's data folder. A loose
+ * runtime (a development checkout or MYTUTOROS_RUNTIME_DIR) is used as-is.
+ */
+async function ensureRuntime({ resourcesPath = process.resourcesPath, here = __dirname, cacheRoot, onStatus = () => {} } = {}) {
+  const configured = String(process.env.MYTUTOROS_RUNTIME_DIR || "").trim();
+  if (configured) return resolveRuntime({ root: configured });
+  const bundled = runtimeRoot({ resourcesPath, here });
+  if (fs.existsSync(path.join(bundled, "python", "python.exe"))) return resolveRuntime({ root: bundled });
+  const manifestFile = path.join(bundled, "manifest.json");
+  if (!fs.existsSync(manifestFile)) return resolveRuntime({ root: bundled });
+  let manifest;
+  try {
+    manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+  } catch (error) {
+    throw new RuntimeError(`The bundled runtime manifest is not valid JSON: ${error.message}`);
+  }
+  const archiveInfo = manifest.archive || {};
+  const archive = path.join(bundled, archiveInfo.file || "runtime.7z");
+  const sevenZip = path.join(bundled, "7za.exe");
+  const digest = String(archiveInfo.sha256 || "").trim();
+  if (!/^[a-f0-9]{64}$/.test(digest)) {
+    throw new RuntimeError("The bundled runtime manifest has no archive digest; rebuild the desktop runtime.");
+  }
+  if (!fs.existsSync(archive) || !fs.existsSync(sevenZip)) {
+    throw new RuntimeError("The bundled runtime archive is incomplete; reinstall MyTutorOS.");
+  }
+  const base = path.resolve(cacheRoot || path.join(bundled, ".extracted"));
+  const target = path.join(base, "runtime", digest);
+  const ready = path.join(target, ".ready");
+  if (!fs.existsSync(ready)) {
+    fs.rmSync(target, { recursive: true, force: true });
+    fs.mkdirSync(target, { recursive: true });
+    try {
+      onStatus("Preparing the local runtime. This happens once; later starts are faster.");
+      await extractArchive(sevenZip, archive, target, onStatus);
+      fs.writeFileSync(ready, `${new Date().toISOString()}\n`, "utf8");
+      // The previous version's extracted runtime is no longer needed. Keep only this digest;
+      // a held file in an old tree must not make a successful extraction look like a failure.
+      const parent = path.dirname(target);
+      try {
+        for (const entry of fs.readdirSync(parent, { withFileTypes: true })) {
+          if (entry.isDirectory() && entry.name !== digest) {
+            fs.rmSync(path.join(parent, entry.name), { recursive: true, force: true });
+          }
+        }
+      } catch {
+        // The next start will try again.
+      }
+    } catch (error) {
+      fs.rmSync(target, { recursive: true, force: true });
+      throw error;
+    }
+  }
+  return resolveRuntime({ root: target });
+}
+
+module.exports = { RuntimeError, ensureRuntime, extractArchive, resolveRuntime, runtimeRoot };

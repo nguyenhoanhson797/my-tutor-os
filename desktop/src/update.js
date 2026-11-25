@@ -59,6 +59,38 @@ function resolveFeedUrl({ envValue = "", settingsValue = "", config = DEFAULT_FE
   return normalizeFeedUrl(envValue || settingsValue || config.feedUrl || "");
 }
 
+/**
+ * Turn an electron-updater failure into a message that fits the feed actually in use. A public
+ * feed with no release answers 404; electron-updater reports that as a missing authentication
+ * token, which sends the reader looking for a token that does not exist.
+ */
+function describeUpdateError(error) {
+  const status = Number(error?.statusCode || error?.status || 0);
+  const message = String(error?.message || error || "");
+  const code = String(error?.code || "");
+  if (
+    status === 404 ||
+    code.includes("CHANNEL_FILE_NOT_FOUND") ||
+    /\b404\b/.test(message) ||
+    /cannot find latest\.ya?ml/i.test(message)
+  ) {
+    return {
+      kind: "no-release",
+      message: "The release feed has no published release yet. Nothing is wrong with this copy of MyTutorOS.",
+    };
+  }
+  if (status === 401 || status === 403 || /authentication token|\b401\b|\b403\b/i.test(message)) {
+    return {
+      kind: "refused",
+      message: "The release feed refused the request. A public feed needs no token; check that the feed URL is correct.",
+    };
+  }
+  return {
+    kind: "failed",
+    message: "The release feed did not give a usable update. Your data and this version are unchanged.",
+  };
+}
+
 /** Point an electron-updater instance at a generic feed and turn off its automatic behaviour. */
 function configureUpdater(updater, feedUrl, logger) {
   updater.autoDownload = false;
@@ -76,6 +108,7 @@ module.exports = {
   UpdateError,
   compareVersions,
   configureUpdater,
+  describeUpdateError,
   normalizeFeedUrl,
   parseVersion,
   resolveFeedUrl,

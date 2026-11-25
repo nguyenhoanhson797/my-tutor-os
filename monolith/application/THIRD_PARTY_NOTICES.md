@@ -132,3 +132,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## 7-Zip
+
+- Project: [ip7z/7zip](https://github.com/ip7z/7zip)
+- License: GNU LGPL 2.1 or later, with the unRAR restriction
+- Use: `7za.exe` extracts the desktop runtime archive on first start. The binary is unmodified;
+  `desktop/assets/7zip-COPYING.txt` and `desktop/assets/7zip-LICENSE.txt` carry the upstream
+  licence and copying terms and are shipped beside it.

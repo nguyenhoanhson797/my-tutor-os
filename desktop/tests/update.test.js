@@ -46,6 +46,28 @@ test("a feed URL with a query or fragment is refused", () => {
   assert.throws(() => update.normalizeFeedUrl("not a url"), /not a valid URL/);
 });
 
+test("a 404 from a public feed reports no release, not a missing authentication token", () => {
+  const described = update.describeUpdateError({
+    statusCode: 404,
+    message: "Cannot find latest.yml in the latest release artifacts: HttpError: 404 authentication token",
+  });
+  assert.equal(described.kind, "no-release");
+  assert.match(described.message, /no published release/i);
+  assert.doesNotMatch(described.message, /token/i);
+});
+
+test("a real authentication failure is reported as a refused feed", () => {
+  const described = update.describeUpdateError({ statusCode: 401, message: "authentication token is required" });
+  assert.equal(described.kind, "refused");
+  assert.match(described.message, /public feed needs no token/i);
+});
+
+test("an unknown update failure keeps the data-safe message", () => {
+  const described = update.describeUpdateError(new Error("socket hang up"));
+  assert.equal(described.kind, "failed");
+  assert.match(described.message, /data and this version are unchanged/i);
+});
+
 test("configuring the updater points it at a generic feed and disables automatic install", () => {
   const calls = [];
   const fake = { setFeedURL: options => calls.push(options) };

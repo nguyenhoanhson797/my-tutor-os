@@ -4,9 +4,17 @@ copyright: MyTutorOS
 directories:
   output: dist
   buildResources: assets
+# The runtime is one already-compressed 7z archive, so NSIS only has the Electron files to compress;
+# normal LZMA keeps the installer near 180 MB instead of ~290 MB with `store`. Only the English
+# Electron locale is needed by the app.
+compression: normal
+electronLanguages:
+  - en-US
 files:
   - src/**/*
   - config/**/*
+  # The window/taskbar PNG and the Windows .ico are read at runtime from inside app.asar.
+  - assets/**/*
   - package.json
   - "!**/*.map"
 extraResources:
@@ -30,9 +38,11 @@ publish:
 win:
   icon: assets/icon.ico
   executableName: MyTutorOS
-  # No code-signing certificate yet: the build is unsigned, so SmartScreen warns. Turn this off
-  # explicitly, because electron-builder would otherwise fetch the signing toolchain.
-  signAndEditExecutable: false
+  # Editing the executable is what embeds assets/icon.ico and the product version into
+  # MyTutorOS.exe; with it turned off every shortcut, the taskbar and the window fall back to the
+  # stock Electron icon. No certificate is configured, so this only runs rcedit (no signature is
+  # added, and SmartScreen still warns on the unsigned installer).
+  signAndEditExecutable: true
   target:
     - target: nsis
       arch:

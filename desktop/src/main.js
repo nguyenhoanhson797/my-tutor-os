@@ -35,7 +35,10 @@ let stopping = null;
 let updateCheckManual = false;
 
 function iconPath() {
-  return path.join(__dirname, "assets", "icon.png");
+  // The window and taskbar use the PNG; Windows itself (exe, shortcuts) uses assets/icon.ico. Both
+  // are packaged through electron-builder's `files` list, so they exist inside app.asar.
+  const png = path.join(__dirname, "assets", "icon.png");
+  return fs.existsSync(png) ? png : path.join(__dirname, "assets", "icon.ico");
 }
 
 /** DPAPI-backed encryption for the per-home secrets (Electron's async safeStorage API). */
@@ -112,6 +115,23 @@ async function showSplash() {
   showWindow(window);
 }
 
+async function setSplashStatus(text) {
+  if (!appWindow || appWindow.isDestroyed()) return;
+  try {
+    await appWindow.webContents.executeJavaScript(
+      `document.querySelector("p").textContent = ${JSON.stringify(String(text))};`,
+    );
+  } catch {
+    // The splash is cosmetic; the runtime start must not depend on it.
+  }
+}
+
+/** The extracted runtime is local, regenerable and large; keep it out of the roaming profile. */
+function runtimeCacheRoot() {
+  const local = String(process.env.LOCALAPPDATA || "").trim();
+  return local ? path.join(local, "MyTutorOS") : app.getPath("userData");
+}
+
 async function openApp(url) {
   if (quitting) return;
   const window = ensureAppWindow();
@@ -177,18 +197,26 @@ async function bootstrap() {
   }
   if (!secretsEncrypted) appendLog("warning: Windows could not encrypt the secret store; it is stored as plain text under your user folder");
   try {
-    paths = runtimesModule.resolveRuntime({ resourcesPath: process.resourcesPath, here: __dirname });
+    await showSplash();
+  } catch (error) {
+    appendLog(`splash failed: ${error.message}`);
+  }
+  try {
+    paths = await runtimesModule.ensureRuntime({
+      resourcesPath: process.resourcesPath,
+      here: __dirname,
+      cacheRoot: runtimeCacheRoot(),
+      onStatus: text => {
+        appendLog(text);
+        void setSplashStatus(text);
+      },
+    });
   } catch (error) {
     await showFatal(error.message);
     return;
   }
   registerUpdater();
   Menu.setApplicationMenu(buildMenu());
-  try {
-    await showSplash();
-  } catch (error) {
-    appendLog(`splash failed: ${error.message}`);
-  }
   try {
     appendLog(`MyTutorOS ${app.getVersion()} starting; data folder ${homePath}`);
     await startMonolith();
@@ -257,13 +285,14 @@ function registerUpdater() {
     void promptInstall(info.version);
   });
   updater.on("error", error => {
-    appendLog(`update error: ${error.message}`);
+    const described = updateModule.describeUpdateError(error);
+    appendLog(`update error (${described.kind}): ${described.message}`);
     if (updateCheckManual) {
       void dialog.showMessageBox(appWindow || undefined, {
-        type: "error",
+        type: described.kind === "no-release" ? "info" : "error",
         title: APP_TITLE,
-        message: "The update could not be checked.",
-        detail: "The release feed did not give a usable update. Your data and this version are unchanged.",
+        message: described.kind === "no-release" ? "No update is available yet." : "The update could not be checked.",
+        detail: described.message,
         buttons: ["OK"],
       });
     }

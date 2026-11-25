@@ -11,12 +11,12 @@ desktop/
   src/config.js        the desktop's ports, database name and the environment each service gets
   src/home.js          the data home: layout, manifest, lifecycle files
   src/secrets.js       per-home secrets, encrypted with Windows (DPAPI) through safeStorage
-  src/runtimes.js      where the staged pieces live (packaged and development layouts)
+  src/runtimes.js      where the staged pieces live; extracts the bundled runtime archive once
   src/update.js        the feed: normalised URL, refused credentials, electron-updater setup
   src/settings.js      per-user settings (data folder, optional feed override)
   python/mtos_desktop/ desktop entry points: API, worker, in-process rate limits, database helper
-  scripts/             prepare-runtime (stage), release.ps1 (version, build, check, -Publish), serve-feed
-  requirements/        windows-x64.lock.txt: the product's Python dependencies, hashed
+  scripts/             prepare-runtime (stage and archive), release.ps1 (version, build, check, -Publish), serve-feed
+  requirements/        windows-x64-desktop.lock.txt: the desktop's Python dependencies, hashed
   config/update.json   the default update feed
   tests/ python/tests/ unit tests (node:test, unittest)
 ```
@@ -63,12 +63,21 @@ logs/              postgres.log, postgres-init.log, database.log, migrate.log, a
 The data folder is outside the install folder, so updates and uninstalls leave it alone (the
 uninstaller keeps it). Other folders, including the legacy desktop's data, are not touched.
 
+## Runtime archive
+
+The installer carries the Python environment, the monolith sources, PostgreSQL, mailpit and the
+web build as one solid `runtime.7z` plus `7za.exe`, not as tens of thousands of loose files. On
+first start the app extracts it into `%LOCALAPPDATA%\MyTutorOS\runtime\<sha256>` (outside the
+install folder and out of the roaming profile) and writes a `.ready` marker. Later starts reuse
+that folder; after an update the new archive's digest gets its own folder and the previous one is
+removed.
+
 ## First run and sign-up
 
-The first start creates the folder, the secrets, the cluster and the schema, then opens the web
-app. A new account must be verified: the product sends a verification link to the local mail
-inbox. Use **Runtime -> Open local mail inbox**, open the message and follow the link. Nothing is
-sent to the internet.
+The first start extracts the runtime, creates the data folder, the secrets, the cluster and the
+schema, then opens the web app. A new account must be verified: the product sends a verification
+link to the local mail inbox. Use **Runtime -> Open local mail inbox**, open the message and follow
+the link. Nothing is sent to the internet.
 
 ## Updates
 
@@ -86,10 +95,11 @@ The feed is a plain URL with no token. The default is the public releases reposi
 `nguyenhoanhson797/my-tutor-os-releases`
 (`https://github.com/nguyenhoanhson797/my-tutor-os-releases/releases/latest/download/`). Set
 `MYTUTOROS_UPDATE_FEED_URL` to point an install elsewhere, for example a local test feed
-(`http://127.0.0.1:47090/`). The settings file (`%APPDATA%\MyTutorOS\settings.json`, key
-`updateFeedUrl`) keeps that value across restarts; the environment variable does not survive the
-restart that an update makes. A feed URL that has credentials, a query, or is not `https` (except
-loopback for tests) is refused by the code.
+(`http://127.0.0.1:47090/`). The environment value is written into the settings file
+(`%APPDATA%\MyTutorOS\settings.json`, key `updateFeedUrl`) when it is first seen, so it also
+survives the restart that an update makes. A feed URL that has credentials, a query, or is not
+`https` (except loopback for tests) is refused by the code. A public feed with no release reports
+"No update is available yet" rather than electron-updater's authentication-token wording.
 
 No signing key pair is needed: electron-updater verifies the manifest's SHA-512. Code signing is
 not set up (see below).
@@ -104,8 +114,10 @@ pwsh scripts/release.ps1 -Version 0.0.2 -Publish   # only with explicit intent: 
 ```
 
 - `prepare-runtime` needs a portable CPython 3.13. `uv python install 3.13` provides one; or set
-  `MYTUTOROS_PYTHON_HOME`. Every Python package comes from `requirements/windows-x64.lock.txt`
-  with its hash.
+  `MYTUTOROS_PYTHON_HOME`. Every Python package comes from
+  `requirements/windows-x64-desktop.lock.txt` with its hash. The desktop lock keeps the platform
+  API and worker, the model providers and LangGraph, and leaves out the upstream module surfaces
+  (knowledge/RAG, partners, parsers, research) and the optional deepagents engine.
 - The web app is built with `npm ci --legacy-peer-deps` and `npm run build` in
   `monolith/application/web`. The first build takes several minutes.
 - `release.ps1` changes only the `version` field of `package.json`, builds the NSIS installer,

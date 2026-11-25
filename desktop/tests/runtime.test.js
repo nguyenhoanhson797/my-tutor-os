@@ -1,8 +1,11 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const { spawnSync } = require("node:child_process");
+const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const sevenZip = require("7zip-bin");
 
 const runtimes = require("../src/runtimes");
 const { MonolithRuntime, RuntimeFailure, waitFor } = require("../src/monolith");
@@ -28,6 +31,47 @@ async function freePorts(count) {
 function portsFrom([web, api, mailSmtp, mailHttp, postgres]) {
   return { web, api, mailSmtp, mailHttp, postgres };
 }
+
+test("a bundled runtime archive is extracted once and then reused", async () => {
+  const root = tempDir("mtos-archive-");
+  const staging = path.join(root, "staging");
+  for (const relative of [
+    "python/python.exe",
+    "app-src/mytutoros/app/platform_agent.py",
+    "app-src/alembic.ini",
+    "postgres/bin/initdb.exe",
+    "mailpit/mailpit.exe",
+    "web/server.js",
+  ]) {
+    fs.mkdirSync(path.dirname(path.join(staging, relative)), { recursive: true });
+    fs.writeFileSync(path.join(staging, relative), "placeholder");
+  }
+  const bundled = path.join(root, "resources", "runtime");
+  fs.mkdirSync(bundled, { recursive: true });
+  const archive = path.join(bundled, "runtime.7z");
+  const added = spawnSync(sevenZip.path7za, ["a", "-t7z", archive, "python", "app-src", "postgres", "mailpit", "web"], {
+    cwd: staging,
+    windowsHide: true,
+  });
+  assert.equal(added.status, 0, added.stderr?.toString());
+  fs.copyFileSync(sevenZip.path7za, path.join(bundled, "7za.exe"));
+  const digest = createHash("sha256").update(fs.readFileSync(archive)).digest("hex");
+  fs.writeFileSync(
+    path.join(bundled, "manifest.json"),
+    `${JSON.stringify({ archive: { file: "runtime.7z", sha256: digest, bytes: fs.statSync(archive).size } })}\n`,
+  );
+  fs.rmSync(staging, { recursive: true, force: true });
+
+  const cache = path.join(root, "cache");
+  const first = await runtimes.ensureRuntime({ resourcesPath: path.join(root, "resources"), here: root, cacheRoot: cache });
+  assert.ok(first.root.startsWith(cache));
+  assert.equal(fs.readFileSync(first.webServer, "utf8"), "placeholder");
+  const ready = path.join(first.root, ".ready");
+  const firstWrite = fs.statSync(ready).mtimeMs;
+  const second = await runtimes.ensureRuntime({ resourcesPath: path.join(root, "resources"), here: root, cacheRoot: cache });
+  assert.equal(second.root, first.root);
+  assert.equal(fs.statSync(ready).mtimeMs, firstWrite);
+});
 
 test("an incomplete runtime is reported with what is missing and how to stage it", () => {
   const root = tempDir("mtos-runtime-");

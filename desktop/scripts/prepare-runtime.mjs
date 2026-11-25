@@ -3,20 +3,23 @@
 /**
  * Stage everything the desktop app ships, from pinned and verified sources.
  *
- *   runtime/python/            CPython 3.13 (python-build-standalone, relocatable) with the product's
- *                              locked dependencies (desktop/requirements/windows-x64.lock.txt, hashed)
+ *   runtime/python/            CPython 3.13 (python-build-standalone, relocatable) with the desktop's
+ *                              locked dependencies (desktop/requirements/windows-x64-desktop.lock.txt,
+ *                              hashed)
  *   runtime/app-src/           the monolith's Python sources (the same paths the product image copies)
  *                              plus alembic.ini, platform_migrations and mtos_desktop
  *   runtime/postgres/          PostgreSQL 16 binaries from @embedded-postgres/windows-x64 (pinned)
  *   runtime/mailpit/           mailpit 1.22.3, verified by SHA-256 before it is extracted
  *   runtime/web/               the Next.js production build of monolith/application/web (standalone)
- *   runtime/manifest.json      what was staged, with versions and digests (no secrets)
+ *   runtime/runtime.7z         all of the above, in one solid archive, plus 7za.exe to extract it
+ *   runtime/manifest.json      versions, digests and the archive digest (no secrets)
  *
- * The monolith is read from the repository checkout, never written to, except that its web build
- * writes its own `.next-desktop` folder (ignored by git). Flags:
+ * The archive is what the installer carries; the app extracts it once into the user's local data
+ * folder. The monolith is read from the repository checkout, never written to, except that its web
+ * build writes its own `.next-desktop` folder (ignored by git). Flags:
  *   --clean       remove runtime/ first
  *   --skip-web    keep an existing runtime/web (the build takes several minutes)
- *   --skip-python keep an existing runtime/python and app-src
+ *   --skip-python keep an existing runtime/python and app-src (both must already be staged)
  */
 
 import { spawnSync } from "node:child_process";
@@ -32,8 +35,12 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+const sevenZipBin = require("7zip-bin");
 
 const desktopRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = path.resolve(desktopRoot, "..");
@@ -44,7 +51,7 @@ const cacheDir = path.join(runtimeRoot, ".cache");
 const args = new Set(process.argv.slice(2));
 
 const PYTHON_VERSION = "3.13";
-const LOCK_FILE = path.join(desktopRoot, "requirements", "windows-x64.lock.txt");
+const LOCK_FILE = path.join(desktopRoot, "requirements", "windows-x64-desktop.lock.txt");
 const MAILPIT = {
   version: "1.22.3",
   url: "https://github.com/axllent/mailpit/releases/download/v1.22.3/mailpit-windows-amd64.zip",
@@ -132,7 +139,41 @@ function stageWeb() {
   // The standalone bundle needs the static chunks and public assets next to it.
   cpSync(path.join(webDir, WEB_DIST, "static"), path.join(target, WEB_DIST, "static"), { recursive: true });
   cpSync(path.join(webDir, "public"), path.join(target, "public"), { recursive: true });
+  pruneWeb(target);
   log(`web -> ${target}`);
+}
+
+/** Remove build caches, source maps and type declarations the production server never reads. */
+function pruneWeb(target) {
+  const counters = { files: 0, bytes: 0 };
+  for (const relative of [
+    path.join(WEB_DIST, "cache"),
+    path.join(WEB_DIST, "server", "route-cache"),
+    path.join(WEB_DIST, "diagnostics"),
+    path.join(WEB_DIST, "trace"),
+    path.join(WEB_DIST, "types"),
+  ]) {
+    removeTree(path.join(target, relative), counters);
+  }
+  const walk = dir => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name === "__tests__" || entry.name === "test" || entry.name === "tests") {
+          removeTree(full, counters);
+        } else walk(full);
+      } else {
+        const extension = path.extname(entry.name).toLowerCase();
+        if (extension === ".map" || extension === ".d.ts" || extension === ".d.mts" || extension === ".d.cts") {
+          counters.files += 1;
+          counters.bytes += statSync(full).size;
+          rmSync(full, { force: true });
+        }
+      }
+    }
+  };
+  walk(target);
+  log(`web pruned: ${counters.files} files (${(counters.bytes / 1024 / 1024).toFixed(1)} MB)`);
 }
 
 /* ---------------------------------------------------------------- postgres */
@@ -146,6 +187,8 @@ function stagePostgres() {
   for (const tool of ["initdb.exe", "pg_ctl.exe", "postgres.exe"]) {
     requireFile(path.join(target, "bin", tool), "The PostgreSQL package is incomplete.");
   }
+  // initdb runs with --locale=C, so the translated message catalogs are never read.
+  removeTree(path.join(target, "share", "locale"), { files: 0, bytes: 0 });
   log(`postgres -> ${target}`);
 }
 
@@ -168,11 +211,8 @@ async function stageMailpit() {
   }
   const extract = path.join(cacheDir, "mailpit-extract");
   rmSync(extract, { recursive: true, force: true });
-  run("powershell", [
-    "-NoProfile",
-    "-Command",
-    `Expand-Archive -LiteralPath '${archive.replaceAll("'", "''")}' -DestinationPath '${extract.replaceAll("'", "''")}' -Force`,
-  ]);
+  // 7za unpacks the zip; Expand-Archive in PowerShell 7 throws for this archive's paths.
+  run(sevenZipBin.path7za, ["x", archive, `-o${extract}`, "-y"], { stdio: "ignore" });
   mkdirSync(target, { recursive: true });
   cpSync(path.join(extract, "mailpit.exe"), path.join(target, "mailpit.exe"));
   rmSync(extract, { recursive: true, force: true });
@@ -205,22 +245,68 @@ function stagePython() {
   const interpreter = path.join(target, "python.exe");
   log("installing the locked product dependencies into the staged Python (hashes required)");
   run("uv", ["pip", "install", "--python", interpreter, "--require-hashes", "--quiet", "-r", LOCK_FILE]);
-  pruneSitePackages(target);
+  prunePython(target);
   log(`python -> ${interpreter}`);
 }
 
-/** Drop what the app never imports at runtime: pip and the build helpers, and the test suites of packages. */
-function pruneSitePackages(pythonRoot) {
-  const site = path.join(pythonRoot, "Lib", "site-packages");
-  if (!existsSync(site)) return;
-  let removed = 0;
-  for (const name of readdirSync(site)) {
-    if (name === "pip" || /^pip-\d/.test(name) || name === "__pycache__") {
-      rmSync(path.join(site, name), { recursive: true, force: true });
-      removed += 1;
-    }
+const PRUNE_DIRS = new Set(["__pycache__", "tests", "test", "testing", "examples", "samples", "docs", "doc"]);
+const PRUNE_EXTENSIONS = new Set([".pyc", ".pyo", ".pyi", ".pyx", ".pxd", ".pxi", ".c", ".h", ".lib", ".a"]);
+
+/** Remove one tree, reporting how many files and bytes it held. */
+function removeTree(target, counters) {
+  if (!existsSync(target)) return;
+  const stats = statSync(target);
+  if (!stats.isDirectory()) {
+    counters.files += 1;
+    counters.bytes += stats.size;
+    rmSync(target, { force: true });
+    return;
   }
-  if (removed) log(`python pruned: ${removed} entries`);
+  for (const entry of readdirSync(target, { withFileTypes: true })) {
+    removeTree(path.join(target, entry.name), counters);
+  }
+  rmSync(target, { recursive: true, force: true });
+}
+
+/** Drop what the app never imports at runtime: caches, test suites, type stubs and build headers. */
+function prunePython(pythonRoot) {
+  const counters = { files: 0, bytes: 0 };
+  // The server never opens a GUI or compiles a package, so Tcl/Tk, the CPython test suite,
+  // headers and import libraries are not part of the runtime.
+  for (const relative of [
+    "Lib/test",
+    "Lib/idlelib",
+    "Lib/turtledemo",
+    "Lib/ensurepip",
+    "Lib/tkinter",
+    "tcl",
+    "include",
+    "libs",
+    "Scripts",
+    // pip is only needed while staging; the app never installs packages at runtime.
+    "Lib/site-packages/pip",
+    "DLLs/_tkinter.pyd",
+    "tcl86t.dll",
+    "tk86t.dll",
+  ]) {
+    removeTree(path.join(pythonRoot, relative), counters);
+  }
+  const site = path.join(pythonRoot, "Lib", "site-packages");
+  const walk = dir => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (PRUNE_DIRS.has(entry.name)) removeTree(full, counters);
+        else walk(full);
+      } else if (PRUNE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+        counters.files += 1;
+        counters.bytes += statSync(full).size;
+        rmSync(full, { force: true });
+      }
+    }
+  };
+  if (existsSync(site)) walk(site);
+  log(`python pruned: ${counters.files} files (${(counters.bytes / 1024 / 1024).toFixed(1)} MB)`);
 }
 
 function stageAppSource() {
@@ -236,6 +322,34 @@ function stageAppSource() {
   log(`monolith sources -> ${target}`);
 }
 
+/* ---------------------------------------------------------------- archive */
+/**
+ * Put the runtime in one solid archive. The NSIS payload then carries a handful of files instead
+ * of tens of thousands, and the app extracts the archive once into the user's data folder.
+ */
+function stageArchive() {
+  const items = ["app-src", "python", "postgres", "mailpit", "web"].filter(name =>
+    existsSync(path.join(runtimeRoot, name)),
+  );
+  for (const required of ["app-src", "python", "postgres", "mailpit", "web"]) {
+    if (!items.includes(required)) fail(`the staged runtime is missing ${required}; run prepare-runtime without --skip-*`);
+  }
+  const sevenZipTarget = path.join(runtimeRoot, "7za.exe");
+  cpSync(sevenZipBin.path7za, sevenZipTarget);
+  for (const license of ["7zip-COPYING.txt", "7zip-LICENSE.txt"]) {
+    cpSync(path.join(desktopRoot, "assets", license), path.join(runtimeRoot, license));
+  }
+  const archive = path.join(runtimeRoot, "runtime.7z");
+  rmSync(archive, { force: true });
+  log("archiving the staged runtime (7z, maximum compression; this takes a few minutes)");
+  run(sevenZipBin.path7za, ["a", "-t7z", "-mx=9", "-mmt=on", archive, ...items], { cwd: runtimeRoot });
+  const digest = sha256(archive);
+  const bytes = statSync(archive).size;
+  for (const item of items) rmSync(path.join(runtimeRoot, item), { recursive: true, force: true });
+  log(`runtime archive -> ${path.basename(archive)} (${(bytes / 1024 / 1024).toFixed(1)} MB)`);
+  return { file: path.basename(archive), format: "7z", sha256: digest, bytes };
+}
+
 /* ---------------------------------------------------------------- main */
 async function main() {
   if (args.has("--clean")) rmSync(runtimeRoot, { recursive: true, force: true });
@@ -246,7 +360,13 @@ async function main() {
   }
   stagePostgres();
   await stageMailpit();
-  if (!(args.has("--skip-web") && existsSync(path.join(runtimeRoot, "web", "server.js")))) stageWeb();
+  const webTarget = path.join(runtimeRoot, "web");
+  if (!(args.has("--skip-web") && existsSync(path.join(webTarget, "server.js")))) stageWeb();
+  else {
+    pruneWeb(webTarget);
+    log(`web reused and pruned -> ${webTarget}`);
+  }
+  const archive = stageArchive();
   const manifest = {
     staged_at: new Date().toISOString(),
     python: PYTHON_VERSION,
@@ -256,6 +376,7 @@ async function main() {
     mailpit: MAILPIT.version,
     mailpit_sha256: MAILPIT.sha256,
     web_dist: WEB_DIST,
+    archive,
   };
   writeFileSync(path.join(runtimeRoot, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
   log(`runtime ready at ${runtimeRoot} (${(dirSize(runtimeRoot) / 1024 / 1024).toFixed(1)} MB)`);

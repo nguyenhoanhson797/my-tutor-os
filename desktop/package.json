@@ -22,6 +22,7 @@
   },
   "devDependencies": {
     "@embedded-postgres/windows-x64": "16.16.0-beta.19",
+    "7zip-bin": "^5.2.0",
     "electron": "45.4.1",
     "electron-builder": "26.18.0"
   }
