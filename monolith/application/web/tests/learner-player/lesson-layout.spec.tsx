@@ -278,6 +278,46 @@ describe("lesson player at 1440 and above", () => {
 describe("lesson player below 1024", () => {
   beforeEach(() => stubViewport({ wide: false, xl: false }));
 
+  // The failure these pin: on a phone the bar wrapped to two rows, and the
+  // panel and lesson toggles crowded the title instead of folding away.
+  it("keeps one 48px bar and folds the secondary controls into the overflow menu", async () => {
+    await renderPlayer();
+
+    const crumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+    const bar = crumb.closest("header") as HTMLElement;
+    expect(bar).not.toBeNull();
+    const row = bar.querySelector("div");
+    expect(row?.className).toContain("h-12");
+    expect(row?.className).not.toContain("flex-wrap");
+
+    // Compact progress stays in the bar; the sentence is the wide form.
+    expect(within(bar).getByText("0/2")).toBeInTheDocument();
+
+    // The inline panel toggles are the wide form, hidden below lg.
+    let inline = screen.getByRole("button", { name: "Lesson outline" }).parentElement;
+    while (inline && !inline.className.includes("lg:flex")) inline = inline.parentElement;
+    expect(inline).not.toBeNull();
+    expect(inline?.className).toContain("hidden");
+    expect(inline?.className).toContain("lg:flex");
+
+    const menuButton = screen.getByRole("button", { name: "More actions" });
+    expect(menuButton.className).toContain("lg:hidden");
+
+    fireEvent.click(menuButton);
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Previous lesson" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(within(menu).getByRole("menuitem", { name: "Next lesson" })).toBeInTheDocument();
+    expect(within(menu).getByRole("menuitem", { name: "Show tutor" })).toBeInTheDocument();
+    expect(within(menu).getByRole("menuitem", { name: "Focus mode" })).toBeInTheDocument();
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Show lesson outline" }));
+
+    expect(outlinePanel()).not.toBeNull();
+    expect(outlinePanel()).toHaveAttribute("role", "dialog");
+  });
+
   it("starts with both panels closed and opens the outline as a focus-trapped drawer", async () => {
     await renderPlayer();
     expect(outlinePanel()).toBeNull();

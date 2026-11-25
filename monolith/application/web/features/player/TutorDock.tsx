@@ -14,7 +14,7 @@ import { ProposalCard } from "@/shared/chat/ProposalCard";
 import { useLesson } from "./useLessonSession";
 import { NotesPanel } from "./NotesPanel";
 
-import { InlineAlert, QuestionCard } from "@/shared/ui";
+import { InlineAlert, QuestionCard, cn } from "@/shared/ui";
 type Tab = "tutor" | "notes";
 
 /**
@@ -23,11 +23,9 @@ type Tab = "tutor" | "notes";
  * drawer shows, and "Save to notes" lands on the block the learner is reading.
  */
 export function TutorDock({
-  embedded = false,
   framed = true,
   onClose,
 }: {
-  embedded?: boolean;
   /** A player panel already owns the edge, so the dock drops its own card frame. */
   framed?: boolean;
   /** Renders a close control in the header when the dock is a drawer body. */
@@ -68,42 +66,36 @@ export function TutorDock({
           : "flex h-full min-h-0 flex-col"
       }
     >
-      {embedded ? null : (
-        <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-          <h2 className="flex items-center gap-2 text-sm font-strong text-foreground">
-            <MessageCircle size={16} aria-hidden="true" className="text-brand-text" />
-            {t("AI Tutor")}
-          </h2>
-          {onClose ? (
-            <Button
-              type="text"
-              size="small"
-              aria-label={t("Hide tutor")}
-              aria-expanded
-              aria-controls="lesson-chat"
-              icon={<X size={16} aria-hidden="true" />}
-              onClick={onClose}
-            />
-          ) : null}
-        </header>
-      )}
-
-      <div role="tablist" aria-label={t("Lesson panel")} className="flex gap-1 px-3 pt-2">
-        <DockTab
-          id="tutor"
-          active={tab === "tutor"}
-          onSelect={setTab}
-          icon={<MessageCircle size={14} aria-hidden="true" />}
-          label={t("Tutor")}
-        />
-        <DockTab
-          id="notes"
-          active={tab === "notes"}
-          onSelect={setTab}
-          icon={<StickyNote size={14} aria-hidden="true" />}
-          label={t("Notes")}
-        />
-      </div>
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border pl-3 pr-2">
+        {/* The tabs are the header: the panel already sits under the player bar,
+            so a separate "AI Tutor" title row was one row of nothing. */}
+        <div role="tablist" aria-label={t("Lesson panel")} className="flex gap-1">
+          <DockTab
+            id="tutor"
+            active={tab === "tutor"}
+            onSelect={setTab}
+            icon={<MessageCircle size={14} aria-hidden="true" />}
+            label={t("Tutor")}
+          />
+          <DockTab
+            id="notes"
+            active={tab === "notes"}
+            onSelect={setTab}
+            icon={<StickyNote size={14} aria-hidden="true" />}
+            label={t("Notes")}
+          />
+        </div>
+        {onClose ? (
+          <Button
+            type="text"
+            aria-label={t("Hide tutor")}
+            aria-expanded
+            aria-controls="lesson-chat"
+            icon={<X size={16} aria-hidden="true" />}
+            onClick={onClose}
+          />
+        ) : null}
+      </header>
 
       {tab === "notes" ? (
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
@@ -257,11 +249,14 @@ function DockTab({
       id={`dock-tab-${id}`}
       aria-selected={active}
       onClick={() => onSelect(id)}
-      className={`flex items-center gap-1.5 rounded-control px-2.5 py-1.5 text-xs font-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+      className={cn(
+        "flex items-center gap-1.5 rounded-control px-2.5 py-1.5 text-xs font-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        // A phone tab is a 40px target; the panel header stays compact from md.
+        "min-h-10 md:min-h-0",
         active
           ? "bg-accent text-accent-foreground"
-          : "text-muted-foreground hover:bg-muted hover:text-foreground"
-      }`}
+          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+      )}
     >
       {icon}
       {label}

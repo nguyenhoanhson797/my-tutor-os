@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { platformFetch } from "@/shared/api/platform";
@@ -142,6 +142,28 @@ afterEach(() => {
 });
 
 describe("tutor dock", () => {
+  // The failure this pins: the panel spent one row on a title and another on the
+  // tabs, so the tutor was two header rows deep under an already slim bar.
+  it("keeps one header row with the tabs and the close control", async () => {
+    render(
+      <LessonSessionProvider enrollmentId="e1" lessonId="l1">
+        <TutorDock onClose={vi.fn()} />
+      </LessonSessionProvider>,
+    );
+    const tabs = await screen.findByRole("tablist", { name: "Lesson panel" });
+    const header = tabs.closest("header");
+    expect(header).not.toBeNull();
+    expect(within(header as HTMLElement).getByRole("tab", { name: "Tutor" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(within(header as HTMLElement).getByRole("tab", { name: "Notes" })).toBeInTheDocument();
+    expect(
+      within(header as HTMLElement).getByRole("button", { name: "Hide tutor" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "AI Tutor" })).toBeNull();
+  });
+
   it("anchors the turn to the block the learner is reading", async () => {
     vi.mocked(platformFetch).mockImplementation(answerTask() as never);
     renderDock();

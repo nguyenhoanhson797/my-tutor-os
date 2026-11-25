@@ -86,6 +86,9 @@ export function LessonOutline({
                 );
                 const rowClass = cn(
                   "flex w-full items-center gap-2 rounded-control px-1 py-1.5 text-left text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  // A phone row is a real 40px touch target; the column keeps
+                  // the tighter outline rhythm from lg.
+                  "min-h-10 lg:min-h-0",
                   current
                     ? "bg-accent font-label text-brand-soft-foreground"
                     : "text-foreground hover:bg-surface-subtle",

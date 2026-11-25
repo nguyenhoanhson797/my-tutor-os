@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import {
@@ -8,6 +9,7 @@ import {
   Maximize2,
   MessageCircle,
   Minimize2,
+  MoreHorizontal,
   PanelLeft,
 } from "lucide-react";
 
@@ -18,6 +20,7 @@ import {
   SegmentedControl,
   Tooltip,
 } from "@/shared/ui";
+import { Dropdown, type MenuProps } from "@/shared/ui/antd";
 import { SHORTCUTS } from "@/shared/ui/shortcuts";
 
 import { useLessonLayout } from "./LessonLayoutContext";
@@ -32,9 +35,15 @@ function lessonHref(enrollmentId: string, lessonId: string): string {
  * lesson progress, previous/next, the Read/Guided switch and the panel and
  * focus toggles. The global top bar is not drawn on this route, so this bar is
  * the page's only chrome.
+ *
+ * It stays a single 48px row at every width. On a phone only the back link, the
+ * lesson and the compact progress sit beside Read/Guided; lesson navigation,
+ * the outline, the tutor and focus move into the overflow menu, the same
+ * pattern the studio bar uses for its drawers.
  */
 export function LessonChrome({ onSwitchMode }: { onSwitchMode?: () => void }) {
   const { t } = useTranslation();
+  const menuButton = useRef<HTMLButtonElement>(null);
   const {
     enrollmentId,
     data,
@@ -52,27 +61,83 @@ export function LessonChrome({ onSwitchMode }: { onSwitchMode?: () => void }) {
   const next = flatLessons[currentIndex + 1];
   const progress = total ? Math.round((done / total) * 100) : 0;
 
+  // A drawer returns focus to the control that opened it; from a menu that
+  // control unmounts first, so hand focus back to the bar button.
+  function openFromMenu(toggle: () => void) {
+    menuButton.current?.focus();
+    toggle();
+  }
+
+  const compactItems: MenuProps["items"] = [
+    {
+      key: "previous",
+      label: previous ? (
+        <Link href={lessonHref(enrollmentId, previous.id)}>{t("Previous lesson")}</Link>
+      ) : (
+        t("Previous lesson")
+      ),
+      icon: <ArrowLeft size={16} aria-hidden="true" />,
+      disabled: !previous,
+      className: "min-h-10",
+    },
+    {
+      key: "next",
+      label: next ? (
+        <Link href={lessonHref(enrollmentId, next.id)}>{t("Next lesson")}</Link>
+      ) : (
+        t("Next lesson")
+      ),
+      icon: <ArrowRight size={16} aria-hidden="true" />,
+      disabled: !next,
+      className: "min-h-10",
+    },
+    { type: "divider" },
+    {
+      key: "outline",
+      label: outlineOpen ? t("Hide lesson outline") : t("Show lesson outline"),
+      icon: <PanelLeft size={16} aria-hidden="true" />,
+      className: "min-h-10",
+      onClick: () => openFromMenu(toggleOutline),
+    },
+    {
+      key: "tutor",
+      label: chatOpen ? t("Hide tutor") : t("Show tutor"),
+      icon: <MessageCircle size={16} aria-hidden="true" />,
+      className: "min-h-10",
+      onClick: () => openFromMenu(toggleChat),
+    },
+    {
+      key: "focus",
+      label: focus ? t("Exit focus mode") : t("Focus mode"),
+      icon: focus ? (
+        <Minimize2 size={16} aria-hidden="true" />
+      ) : (
+        <Maximize2 size={16} aria-hidden="true" />
+      ),
+      className: "min-h-10",
+      onClick: () => openFromMenu(toggleFocus),
+    },
+  ];
+
   return (
     <header className="shrink-0 border-b border-border bg-card">
-      <div className="flex min-h-12 flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1.5 sm:px-3 md:h-12 md:flex-nowrap md:py-0">
+      <div className="flex h-12 items-center gap-1.5 px-2 sm:px-3">
         <Tooltip label={t("Back to course")}>
           <Link
             href={`/learn/courses/${encodeURIComponent(enrollmentId)}`}
             aria-label={t("Back to course")}
-            className={iconButtonClass()}
+            className={iconButtonClass("md", "min-h-10 min-w-10")}
           >
             <ArrowLeft size={18} aria-hidden="true" />
           </Link>
         </Tooltip>
 
         <nav aria-label={t("Breadcrumb")} className="min-w-0 flex-1">
-          <ol className="flex min-w-0 flex-col items-start text-sm sm:flex-row sm:items-center sm:gap-1.5">
+          <ol className="flex min-w-0 items-center gap-1.5 text-sm">
             {courseTitle ? (
-              <li className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground sm:text-sm">
+              <li className="hidden min-w-0 items-center gap-1.5 text-muted-foreground sm:flex">
                 <span className="truncate">{courseTitle}</span>
-                <span aria-hidden className="hidden sm:inline">
-                  /
-                </span>
+                <span aria-hidden>/</span>
               </li>
             ) : null}
             <li className="min-w-0">
@@ -83,18 +148,26 @@ export function LessonChrome({ onSwitchMode }: { onSwitchMode?: () => void }) {
           </ol>
         </nav>
 
-        <div className="hidden shrink-0 items-center gap-2 lg:flex">
-          <span className="whitespace-nowrap text-xs text-muted-foreground">
+        {/* Progress is one quiet cluster with Read/Guided: a compact count on a
+            phone and the sentence plus the bar where the room exists. */}
+        <p className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
+          <span className="tabular-nums lg:hidden">
+            {done}/{total}
+          </span>
+          <span className="hidden lg:inline">
             {t("{{done}} of {{total}} blocks completed", { done, total })}
           </span>
-          <ProgressBar className="w-20" value={progress} label={t("Lesson progress")} />
-        </div>
+        </p>
+        <ProgressBar
+          className="hidden w-20 shrink-0 lg:block"
+          value={progress}
+          label={t("Lesson progress")}
+        />
 
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="hidden shrink-0 items-center gap-1 lg:flex">
           <Tooltip label={t("Previous lesson")}>
             <Button
               type="text"
-              size="small"
               aria-label={t("Previous lesson")}
               href={previous ? lessonHref(enrollmentId, previous.id) : undefined}
               disabled={!previous}
@@ -104,18 +177,20 @@ export function LessonChrome({ onSwitchMode }: { onSwitchMode?: () => void }) {
           <Tooltip label={t("Next lesson")}>
             <Button
               type="text"
-              size="small"
               aria-label={t("Next lesson")}
               href={next ? lessonHref(enrollmentId, next.id) : undefined}
               disabled={!next}
               icon={<ArrowRight size={16} aria-hidden="true" />}
             />
           </Tooltip>
+        </div>
 
+        <div className="flex shrink-0 items-center gap-1">
           {onSwitchMode ? (
             <SegmentedControl<"lesson" | "tutor">
               label={t("Lesson view")}
               value="lesson"
+              className="min-h-10 [&_.ant-segmented-group]:h-10 [&_.ant-segmented-item]:h-10 [&_.ant-segmented-item-label]:h-10 [&_.ant-segmented-item-label]:leading-10"
               onChange={value => {
                 if (value === "tutor") onSwitchMode();
               }}
@@ -127,13 +202,12 @@ export function LessonChrome({ onSwitchMode }: { onSwitchMode?: () => void }) {
           ) : null}
 
           {focus ? null : (
-            <>
+            <div className="hidden items-center gap-1 lg:flex">
               <Tooltip
                 label={outlineOpen ? t("Hide lesson outline") : t("Show lesson outline")}
               >
                 <Button
                   type="text"
-                  size="small"
                   aria-label={t("Lesson outline")}
                   aria-expanded={outlineOpen}
                   aria-controls={outlineOpen ? "lesson-outline" : undefined}
@@ -149,7 +223,6 @@ export function LessonChrome({ onSwitchMode }: { onSwitchMode?: () => void }) {
               <Tooltip label={chatOpen ? t("Hide tutor") : t("Show tutor")}>
                 <Button
                   type="text"
-                  size="small"
                   aria-label={t("Tutor panel")}
                   aria-expanded={chatOpen}
                   aria-controls={chatOpen ? "lesson-chat" : undefined}
@@ -160,22 +233,37 @@ export function LessonChrome({ onSwitchMode }: { onSwitchMode?: () => void }) {
                   }}
                 />
               </Tooltip>
-            </>
+            </div>
           )}
 
-          <Tooltip
-            label={focus ? t("Exit focus mode") : t("Focus mode")}
-            shortcut={SHORTCUTS.lessonFocus}
+          <div className="hidden lg:inline-flex">
+            <Tooltip
+              label={focus ? t("Exit focus mode") : t("Focus mode")}
+              shortcut={SHORTCUTS.lessonFocus}
+            >
+              <Button
+                type="text"
+                aria-label={t("Focus mode")}
+                aria-pressed={focus}
+                icon={focus ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
+                onClick={toggleFocus}
+              />
+            </Tooltip>
+          </div>
+
+          <Dropdown
+            menu={{ items: compactItems }}
+            trigger={["click"]}
+            placement="bottomRight"
           >
             <Button
+              ref={menuButton}
               type="text"
-              size="small"
-              aria-label={t("Focus mode")}
-              aria-pressed={focus}
-              icon={focus ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
-              onClick={toggleFocus}
+              aria-label={t("More actions")}
+              className="min-h-10 min-w-10 lg:hidden"
+              icon={<MoreHorizontal size={18} aria-hidden="true" />}
             />
-          </Tooltip>
+          </Dropdown>
         </div>
       </div>
     </header>

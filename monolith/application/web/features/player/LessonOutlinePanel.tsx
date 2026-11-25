@@ -36,7 +36,6 @@ export function LessonOutlinePanel({ onClose }: { onClose: () => void }) {
         </h2>
         <Button
           type="text"
-          size="small"
           aria-label={t("Hide lesson outline")}
           aria-expanded
           aria-controls="lesson-outline"
