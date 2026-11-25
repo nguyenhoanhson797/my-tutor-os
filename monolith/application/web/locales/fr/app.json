@@ -7725,5 +7725,13 @@
   "Course build cancelled": "Création du cours annulée",
   "Course build": "Construction du cours",
   "Hide details": "Masquer les détails",
-  "Show details": "Afficher les détails"
+  "Show details": "Afficher les détails",
+  "Focus mode": "Mode concentration",
+  "Exit focus mode": "Quitter le mode concentration",
+  "Hide block library": "Masquer la bibliothèque de blocs",
+  "Show block library": "Afficher la bibliothèque de blocs",
+  "Hide inspector": "Masquer l'inspecteur",
+  "Show inspector": "Afficher l'inspecteur",
+  "Text formatting": "Mise en forme du texte",
+  "More formatting": "Plus de mise en forme"
 }

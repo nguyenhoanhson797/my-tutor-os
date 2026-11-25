@@ -9,6 +9,14 @@ export function isStudioCourseRoute(path: string | null): boolean {
   return !!path && /^\/create\/courses\/[^/]+/.test(path);
 }
 
+/**
+ * The course builder (`/create/courses/<id>/builder`) owns the whole window: the global
+ * top bar is hidden there, and account and search move into the studio's overflow menu.
+ */
+export function isBuilderRoute(path: string | null): boolean {
+  return !!path && /^\/create\/courses\/[^/]+\/builder(?:\/|$)/.test(path);
+}
+
 /** Invitation paths carry a one-time token in the path, so they never become a `next` target. */
 export function isInvitePath(path: string | null): boolean {
   return !!path && (path === "/invites" || path.startsWith("/invites/"));

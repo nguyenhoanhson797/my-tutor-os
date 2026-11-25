@@ -7721,5 +7721,13 @@
   "Course build cancelled": "Đã hủy tạo khóa học",
   "Course build": "Xây dựng khóa học",
   "Hide details": "Ẩn chi tiết",
-  "Show details": "Hiện chi tiết"
+  "Show details": "Hiện chi tiết",
+  "Focus mode": "Chế độ tập trung",
+  "Exit focus mode": "Thoát chế độ tập trung",
+  "Hide block library": "Ẩn thư viện khối",
+  "Show block library": "Hiện thư viện khối",
+  "Hide inspector": "Ẩn bảng thuộc tính",
+  "Show inspector": "Hiện bảng thuộc tính",
+  "Text formatting": "Định dạng văn bản",
+  "More formatting": "Thêm định dạng"
 }

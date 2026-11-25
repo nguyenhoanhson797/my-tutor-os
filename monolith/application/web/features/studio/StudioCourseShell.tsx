@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
-import { Modal } from "@/shared/ui/antd";
+import { Modal, type MenuProps } from "@/shared/ui/antd";
 import Link from "next/link";
 import {
   STUDIO_TABS,
@@ -11,7 +11,11 @@ import {
 } from "@/features/studio/tabs";
 import { StudioShell } from "@/features/product-shell/StudioShell";
 import { useUiContext } from "@/features/platform/ui-context";
+import { useOptionalPlatformSession } from "@/features/platform/identity/SessionProvider";
 import { DraftStatusBanner } from "./DraftStatusBanner";
+import { BuilderBarControls } from "./layout/BuilderBarControls";
+import { BuilderLayoutProvider, useBuilderLayout } from "./layout/BuilderLayout";
+import { LessonSwitcher } from "./builder/LessonSwitcher";
 import { firstLessonId, StudioProvider } from "./StudioContext";
 import { findLesson } from "./model";
 import { DraftSaveError, useCourseDraft } from "./draft/useCourseDraft";
@@ -37,23 +41,30 @@ export function StudioCourseShell({ courseId, children }: StudioCourseShellProps
   const [generation, setGeneration] = useState(0);
   const [lessonId, setLessonId] = useState<string | null>(null);
   const [blockId, setBlockId] = useState<string | null>(null);
+  const pathname = usePathname();
+  const platform = useOptionalPlatformSession();
+  const building = tabFromPath(pathname) === "builder";
   const reload = useCallback(() => {
     setBlockId(null);
     setGeneration(value => value + 1);
   }, []);
 
   return (
-    <StudioDraftShell
-      key={generation}
-      courseId={courseId}
-      lessonId={lessonId}
-      blockId={blockId}
-      selectLesson={setLessonId}
-      selectBlock={setBlockId}
-      reload={reload}
-    >
-      {children}
-    </StudioDraftShell>
+    // The panel state sits above the draft generation, so a reload keeps the
+    // panels and focus mode exactly where the author left them.
+    <BuilderLayoutProvider userId={platform?.session?.user?.id} active={building}>
+      <StudioDraftShell
+        key={generation}
+        courseId={courseId}
+        lessonId={lessonId}
+        blockId={blockId}
+        selectLesson={setLessonId}
+        selectBlock={setBlockId}
+        reload={reload}
+      >
+        {children}
+      </StudioDraftShell>
+    </BuilderLayoutProvider>
   );
 }
 
@@ -84,6 +95,12 @@ function StudioDraftShell({
   const blocked = draftBlocked(draft.status);
   const { publish, issues, clearIssues } = usePublish({ courseId, draft, reload });
   const breadcrumb = findLesson(draft.content, lessonId);
+  const activeTab = tabFromPath(pathname);
+  // The builder owns the window: its panels, focus mode and lesson picker live in the bar.
+  const building = activeTab === "builder";
+  const { wide, focus, outlineOpen, settingsOpen, toggleOutline, toggleSettings, toggleFocus } =
+    useBuilderLayout();
+  const hasLessons = draft.content?.modules.some(module => module.lessons.length > 0) ?? false;
 
   useEffect(() => {
     if (!draft.content) return;
@@ -113,6 +130,33 @@ function StudioDraftShell({
     setLastSavedAt(new Date().toISOString());
   };
 
+  // Below 1024px the panels are drawers with no permanent opener, so the bar's
+  // overflow carries them (and focus mode on a phone).
+  const builderMenu: MenuProps["items"] =
+    building && !wide
+      ? [
+          { type: "divider" },
+          {
+            key: "toggle-outline",
+            label: outlineOpen ? t("Hide block library") : t("Show block library"),
+          },
+          {
+            key: "toggle-settings",
+            label: settingsOpen ? t("Hide inspector") : t("Show inspector"),
+          },
+          { key: "toggle-focus", label: focus ? t("Exit focus mode") : t("Focus mode") },
+        ]
+      : [];
+
+  function onOverflowAction(key: string): boolean {
+    if (!building) return false;
+    if (key === "toggle-outline") toggleOutline();
+    else if (key === "toggle-settings") toggleSettings();
+    else if (key === "toggle-focus") toggleFocus();
+    else return false;
+    return true;
+  }
+
   return (
     <StudioProvider
       courseId={courseId}
@@ -129,7 +173,12 @@ function StudioDraftShell({
         courseTitle={draft.content?.title || t("Untitled course")}
         moduleTitle={breadcrumb?.module.title ?? null}
         lessonTitle={breadcrumb?.lesson.title ?? null}
-        activeTab={tabFromPath(pathname)}
+        breadcrumbSlot={building && hasLessons ? <LessonSwitcher /> : null}
+        barControls={building ? <BuilderBarControls /> : null}
+        overflowItems={builderMenu}
+        onOverflowAction={onOverflowAction}
+        globalHeaderHidden={building}
+        activeTab={activeTab}
         emailVerified={verified}
         savedAt={lastSavedAt}
         saveDisabled={blocked}
@@ -143,8 +192,8 @@ function StudioDraftShell({
         onSave={save}
         onPublish={() => publish()}
       >
-        {tabFromPath(pathname) === "builder" ? (
-          <div className="shrink-0 px-4 pt-3">
+        {building ? (
+          <div className="shrink-0 px-4 pt-3 empty:hidden">
             <DraftStatusBanner />
           </div>
         ) : (

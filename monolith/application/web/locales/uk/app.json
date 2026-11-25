@@ -7729,5 +7729,13 @@
   "Course build cancelled": "Створення курсу скасовано",
   "Course build": "Побудова курсу",
   "Hide details": "Приховати подробиці",
-  "Show details": "Показати подробиці"
+  "Show details": "Показати подробиці",
+  "Focus mode": "Режим фокусування",
+  "Exit focus mode": "Вийти з режиму фокусування",
+  "Hide block library": "Приховати бібліотеку блоків",
+  "Show block library": "Показати бібліотеку блоків",
+  "Hide inspector": "Приховати інспектор",
+  "Show inspector": "Показати інспектор",
+  "Text formatting": "Форматування тексту",
+  "More formatting": "Більше форматування"
 }

@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Select } from "@/shared/ui/antd";
-import { Settings2 } from "lucide-react";
+import { Button, Select } from "@/shared/ui/antd";
+import { PanelRightClose, Settings2 } from "lucide-react";
 import { IconChip } from "@/shared/ui";
 import { useStudio } from "../StudioContext";
 import { BlockEditor } from "../editors/BlockEditor";
 import { BlockSettings } from "../properties/BlockSettings";
 import { LessonSettings } from "../properties/LessonSettings";
+import { useBuilderLayout } from "../layout/BuilderLayout";
 import { BLOCK_SUMMARIES, BLOCK_TILE_ICONS, BLOCK_TILE_LABELS } from "./blockVisuals";
 
 const TONES = ["neutral", "muted", "accent"] as const;
@@ -45,11 +46,13 @@ function TabButton({
  * The right-hand inspector. A selected block gets Block Settings (its editor),
  * Style and Advanced tabs; with nothing selected it shows the lesson settings.
  * Rich text is the exception: its one editing surface is the canvas itself, so
- * the inspector only points there instead of opening a second editor.
+ * the inspector only points there instead of opening a second editor. The header
+ * row carries the collapse control in both states.
  */
 export function InspectorPanel() {
   const { t } = useTranslation();
   const { draft, selectedLesson, selectedBlock } = useStudio();
+  const { settingsOpen, toggleSettings } = useBuilderLayout();
   const [section, setSection] = useState<SectionTab>("settings");
   const block = selectedBlock?.block ?? null;
   const type = block?.type;
@@ -112,23 +115,32 @@ export function InspectorPanel() {
 
   return (
     <section aria-label={t("Block settings")} className="flex h-full min-h-0 flex-col">
-      {block ? (
-        <div
-          role="tablist"
-          aria-label={t("Inspector sections")}
-          className="flex shrink-0 gap-1 border-b border-border px-4"
-        >
-          <TabButton active={section === "settings"} onClick={() => setSection("settings")}>
-            {t("Block Settings")}
-          </TabButton>
-          <TabButton active={section === "style"} onClick={() => setSection("style")}>
-            {t("Style")}
-          </TabButton>
-          <TabButton active={section === "advanced"} onClick={() => setSection("advanced")}>
-            {t("Advanced")}
-          </TabButton>
-        </div>
-      ) : null}
+      <div className="flex shrink-0 items-center gap-1 border-b border-border pl-3 pr-2">
+        {block ? (
+          <div role="tablist" aria-label={t("Inspector sections")} className="flex min-w-0 flex-1 gap-1">
+            <TabButton active={section === "settings"} onClick={() => setSection("settings")}>
+              {t("Block Settings")}
+            </TabButton>
+            <TabButton active={section === "style"} onClick={() => setSection("style")}>
+              {t("Style")}
+            </TabButton>
+            <TabButton active={section === "advanced"} onClick={() => setSection("advanced")}>
+              {t("Advanced")}
+            </TabButton>
+          </div>
+        ) : (
+          <span className="min-w-0 flex-1" aria-hidden="true" />
+        )}
+        <Button
+          type="text"
+          size="small"
+          aria-label={t("Hide inspector")}
+          aria-expanded={settingsOpen}
+          aria-controls="builder-inspector"
+          icon={<PanelRightClose className="h-4 w-4" aria-hidden="true" />}
+          onClick={toggleSettings}
+        />
+      </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-4">
         {block && type ? (

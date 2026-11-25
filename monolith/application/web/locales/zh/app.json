@@ -7721,5 +7721,13 @@
   "Course build cancelled": "课程创建已取消",
   "Course build": "课程构建",
   "Hide details": "隐藏详情",
-  "Show details": "显示详情"
+  "Show details": "显示详情",
+  "Focus mode": "专注模式",
+  "Exit focus mode": "退出专注模式",
+  "Hide block library": "收起块库",
+  "Show block library": "展开块库",
+  "Hide inspector": "收起检查器",
+  "Show inspector": "展开检查器",
+  "Text formatting": "文本格式",
+  "More formatting": "更多格式"
 }

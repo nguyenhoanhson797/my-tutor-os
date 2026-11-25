@@ -12,7 +12,7 @@ import type { SessionView } from "@/shared/contracts/platform";
 import { SessionProvider, usePlatformSession } from "@/features/platform/identity/SessionProvider";
 import { UnverifiedEmailBanner } from "@/features/platform/identity/UnverifiedEmailBanner";
 import { invalidateUiContext, useUiContext } from "@/features/platform/ui-context";
-import { isInvitePath, isStudioCourseRoute, signInHref } from "@/features/platform/shell/routes";
+import { isBuilderRoute, isInvitePath, isStudioCourseRoute, signInHref } from "@/features/platform/shell/routes";
 import { anonymousNav, isPublicDiscoverPath, navFromContext } from "@/features/app-shell/nav";
 import { AppShell } from "@/features/app-shell/AppShell";
 import { Button, InlineAlert } from "@/shared/ui";
@@ -180,6 +180,7 @@ function ProductGate({ children }: { children: React.ReactNode }) {
         fullBleed={isStudioCoursePath(pathname) || isSettingsPath(pathname)}
         edgeToEdge={isAgentHomePath(pathname)}
         ownHeader={isStudioCourseRoute(pathname)}
+        chromeless={isBuilderRoute(pathname)}
       >
         {/* Padded pages only: the studio and the agent home size themselves, so a standing
             banner above their content would push their own viewport maths out. */}

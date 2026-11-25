@@ -257,7 +257,7 @@ describe("the builder while a course build commits lessons", () => {
     await advance(6000);
 
     // The duplicate is still on the canvas: the build finishing did not remount the editor.
-    expect(screen.getByText("3 blocks")).toBeInTheDocument();
+    expect(screen.getAllByLabelText(/^Canvas block \d+$/)).toHaveLength(3);
     // One load, one reconcile; a remount loop would keep reading.
     expect(courseReads).toBe(2);
     expect(posts).toBe(1);

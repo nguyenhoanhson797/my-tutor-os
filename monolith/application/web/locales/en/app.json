@@ -7721,5 +7721,13 @@
   "Course build cancelled": "Course build cancelled",
   "Course build": "Course build",
   "Hide details": "Hide details",
-  "Show details": "Show details"
+  "Show details": "Show details",
+  "Focus mode": "Focus mode",
+  "Exit focus mode": "Exit focus mode",
+  "Hide block library": "Hide block library",
+  "Show block library": "Show block library",
+  "Hide inspector": "Hide inspector",
+  "Show inspector": "Show inspector",
+  "Text formatting": "Text formatting",
+  "More formatting": "More formatting"
 }

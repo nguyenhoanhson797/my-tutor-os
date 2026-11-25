@@ -1,18 +1,12 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { App, Dropdown, Tooltip, type MenuProps } from "@/shared/ui/antd";
 import { Button, iconButtonClass } from "@/shared/ui";
-import {
-  ArrowLeft,
-  BookOpen,
-  MoreHorizontal,
-  Redo2,
-  Undo2,
-} from "lucide-react";
+import { ArrowLeft, MoreHorizontal } from "lucide-react";
 
 import { STUDIO_TABS, type StudioTab } from "@/features/studio/tabs";
 
@@ -39,6 +33,10 @@ export interface StudioShellProps {
   /** Module and lesson shown in the breadcrumb, when the builder has one selected. */
   moduleTitle?: string | null;
   lessonTitle?: string | null;
+  /** Replaces the module/lesson crumbs, e.g. the builder's lesson picker. */
+  breadcrumbSlot?: ReactNode;
+  /** Extra controls in the bar, e.g. the builder's panel and focus toggles. */
+  barControls?: ReactNode;
   activeTab: StudioTab;
   /** Pass the compiled `capabilities.publish` — never a role name. */
   emailVerified: boolean;
@@ -55,20 +53,71 @@ export interface StudioShellProps {
   onSave?: () => void | Promise<void>;
   onPublish?: () => void;
   overflowItems?: MenuProps["items"];
+  /**
+   * Handles a menu key the page owns (panel toggles, focus, …). Return true to
+   * stop the default navigation for that key.
+   */
+  onOverflowAction?: (key: string) => boolean;
+  /**
+   * The global top bar is not drawn on this page, so its account and search
+   * destinations are listed in the overflow menu instead.
+   */
+  globalHeaderHidden?: boolean;
   children: React.ReactNode;
 }
 
+/** The compact switch between the four course surfaces, inline in the bar. */
+function SectionTabs({
+  activeTab,
+  base,
+  label,
+  ariaLabel,
+}: {
+  activeTab: StudioTab;
+  base: string;
+  label: (key: string) => string;
+  ariaLabel: string;
+}) {
+  return (
+    <nav
+      aria-label={ariaLabel}
+      className="hidden shrink-0 items-center gap-0.5 rounded-control border border-border bg-muted p-0.5 lg:flex"
+    >
+      {STUDIO_TABS.map(tab => {
+        const active = tab.key === activeTab;
+        return (
+          <Link
+            key={tab.key}
+            href={`${base}/${tab.key}`}
+            aria-current={active ? "page" : undefined}
+            className={
+              active
+                ? "inline-flex h-7 items-center rounded-control bg-card px-2.5 text-xs font-strong text-foreground shadow-control"
+                : "inline-flex h-7 items-center rounded-control px-2.5 text-xs font-label text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+            }
+          >
+            {label(tab.label)}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
 /**
- * Course-scoped studio chrome inside the one product shell: back, title, draft
- * state, section tabs and publish actions above the three-pane workspace. This
- * is Learn's edit mode for a course you own; the top bar above it stays the
- * shell's.
+ * Course-scoped studio chrome inside the one product shell: a single line with
+ * back, the course and lesson, the compact section switch, the save state and
+ * one primary action. Everything that used to have its own row (history,
+ * panels, focus, navigation, account) folds into the overflow menu, so the
+ * builder, course, settings and preview screens share one header.
  */
 export function StudioShell({
   courseId,
   courseTitle,
   moduleTitle = null,
   lessonTitle = null,
+  breadcrumbSlot = null,
+  barControls = null,
   activeTab,
   emailVerified,
   validationError = null,
@@ -81,6 +130,8 @@ export function StudioShell({
   onSave,
   onPublish,
   overflowItems = [],
+  onOverflowAction,
+  globalHeaderHidden = false,
   children,
 }: StudioShellProps) {
   const { t } = useTranslation();
@@ -116,10 +167,37 @@ export function StudioShell({
     { key: "settings", label: t("Course settings") },
     { key: "preview", label: t("Preview lesson") },
     { type: "divider" },
+    ...(onUndo
+      ? [
+          {
+            key: "undo",
+            label: t("Undo"),
+            disabled: !canUndo || saveDisabled,
+          } as const,
+        ]
+      : []),
+    ...(onRedo
+      ? [
+          {
+            key: "redo",
+            label: t("Redo"),
+            disabled: !canRedo || saveDisabled,
+          } as const,
+        ]
+      : []),
     ...(onSave
       ? [{ key: "save", label: t("Save draft"), disabled: saveDisabled } as const]
       : []),
     ...overflowItems,
+    ...(globalHeaderHidden
+      ? [
+          { type: "divider" } as const,
+          { key: "search", label: t("Search the marketplace") },
+          { key: "account", label: t("Account") },
+          { key: "settings-app", label: t("Settings") },
+          { key: "notifications", label: t("Notifications") },
+        ]
+      : []),
     { type: "divider" },
     { key: "new-course", label: t("Create course") },
   ];
@@ -127,33 +205,45 @@ export function StudioShell({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="shrink-0 border-b border-border bg-card">
-        <div className="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-0 px-4 sm:px-6">
+        <div className="flex h-12 items-center gap-1.5 px-2 sm:px-3">
           <Tooltip title={t("Back to My Courses")}>
             <Link
               href="/learn/courses"
               aria-label={t("Back to My Courses")}
-              className={iconButtonClass()}
+              className={iconButtonClass("md", "min-h-10 min-w-10")}
             >
               <ArrowLeft size={18} aria-hidden />
             </Link>
           </Tooltip>
 
-          <span className="hidden h-control w-control shrink-0 items-center justify-center rounded-control bg-gradient-brand text-brand-foreground shadow-card sm:flex">
-            <BookOpen size={18} aria-hidden />
-          </span>
-
-          <div className="min-w-0 max-w-studio-header md:my-3 md:max-w-studio-header-md">
-            <nav aria-label={t("Breadcrumb")}>
-              <ol className="flex min-w-0 items-center gap-1.5 text-sm">
-                <li className="min-w-0 truncate">
-                  <Link
-                    href={`${base}/course`}
-                    className="text-size-base font-strong text-foreground hover:text-brand-text"
-                  >
-                    {courseTitle}
-                  </Link>
+          <nav
+            aria-label={t("Breadcrumb")}
+            className="flex min-w-0 flex-1 items-center gap-1.5"
+          >
+            <ol className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
+              <li
+                className={`min-w-0 max-w-lesson-switcher truncate ${
+                  breadcrumbSlot ? "hidden sm:block" : ""
+                }`}
+              >
+                <Link
+                  href={`${base}/course`}
+                  className="font-strong text-foreground hover:text-brand-text"
+                >
+                  {courseTitle}
+                </Link>
+              </li>
+              {breadcrumbSlot ? (
+                <li className="flex min-w-0 flex-1 items-center gap-1.5 text-muted-foreground">
+                  <span aria-hidden className="hidden sm:inline">
+                    /
+                  </span>
+                  <div className="min-w-0 flex-1 sm:max-w-lesson-switcher-wide">
+                    {breadcrumbSlot}
+                  </div>
                 </li>
-                {trail.map((title, index) => (
+              ) : (
+                trail.map((title, index) => (
                   <li
                     key={`${index}-${title}`}
                     className="flex min-w-0 items-center gap-1.5 text-muted-foreground"
@@ -166,87 +256,33 @@ export function StudioShell({
                       {title}
                     </span>
                   </li>
-                ))}
-              </ol>
-            </nav>
-            <span className="flex items-center gap-1 text-xs text-muted-foreground">
-              <span>{t("Draft")}</span>
-              {draftState ? (
-                <>
-                  <span aria-hidden>·</span>
-                  <span>{draftState}</span>
-                </>
-              ) : null}
-            </span>
-          </div>
-
-          <nav
-            aria-label={t("Course sections")}
-            className="order-last -mx-4 w-[calc(100%+var(--micro-page-inset))] overflow-x-auto border-t border-border px-4 sm:-mx-6 sm:w-[calc(100%+var(--micro-page-inset-sm))] sm:px-6"
-          >
-            <div className="flex h-10 items-stretch gap-1">
-              {STUDIO_TABS.map(tab => {
-                const active = tab.key === activeTab;
-                return (
-                  <Link
-                    key={tab.key}
-                    href={`${base}/${tab.key}`}
-                    aria-current={active ? "page" : undefined}
-                    className={
-                      active
-                        ? "inline-flex shrink-0 items-center border-b-2 border-brand-text px-3 text-sm font-strong text-brand-text"
-                        : "inline-flex shrink-0 items-center border-b-2 border-transparent px-3 text-sm font-label text-muted-foreground transition-colors hover:text-foreground"
-                    }
-                  >
-                    {t(tab.label)}
-                  </Link>
-                );
-              })}
-            </div>
+                ))
+              )}
+            </ol>
           </nav>
 
-          <div className="ml-auto flex shrink-0 items-center gap-1.5 md:my-3">
-            <span className="hidden items-center gap-1.5 sm:flex">
-              <Tooltip title={t("Undo")}>
-                <Button
-                  type="text"
-                  aria-label={t("Undo")}
-                  disabled={!canUndo || saveDisabled}
-                  icon={<Undo2 size={16} aria-hidden />}
-                  onClick={onUndo}
-                />
-              </Tooltip>
-              <Tooltip title={t("Redo")}>
-                <Button
-                  type="text"
-                  aria-label={t("Redo")}
-                  disabled={!canRedo || saveDisabled}
-                  icon={<Redo2 size={16} aria-hidden />}
-                  onClick={onRedo}
-                />
-              </Tooltip>
+          <SectionTabs
+            activeTab={activeTab}
+            base={base}
+            label={key => t(key)}
+            ariaLabel={t("Course sections")}
+          />
+
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
+            <span className="mr-1 hidden text-xs text-muted-foreground xl:inline">
+              {draftState ? draftState : t("Draft")}
             </span>
-            <span className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden />
-            {onSave ? (
-              <Button
-                variant="outline"
-                className="hidden md:inline-flex"
-                onClick={() => void save()}
-                disabled={saveDisabled}
-              >
-                {t("Save")}
-              </Button>
-            ) : null}
+            {barControls}
             {publishBlockedReason ? (
               <Tooltip title={publishBlockedReason}>
-                <span>
-                  <Button type="primary" disabled>
+                <span className="inline-flex">
+                  <Button type="primary" className="min-h-10 sm:min-h-0" disabled>
                     {t("Publish")}
                   </Button>
                 </span>
               </Tooltip>
             ) : (
-              <Button type="primary" onClick={onPublish}>
+              <Button type="primary" className="min-h-10 sm:min-h-0" onClick={onPublish}>
                 {t("Publish")}
               </Button>
             )}
@@ -254,14 +290,26 @@ export function StudioShell({
               menu={{
                 items: courseMenu,
                 onClick: ({ key }) => {
+                  if (onOverflowAction?.(key)) return;
                   if (key === "save") void save();
+                  else if (key === "undo") onUndo?.();
+                  else if (key === "redo") onRedo?.();
                   else if (key === "new-course") router.push("/learn/courses?new=1");
+                  else if (key === "search") router.push("/search");
+                  else if (key === "account") router.push("/account");
+                  else if (key === "settings-app") router.push("/settings");
+                  else if (key === "notifications") router.push("/notifications");
                   else router.push(`${base}/${key}`);
                 },
               }}
               trigger={["click"]}
             >
-              <Button type="text" aria-label={t("More actions")} icon={<MoreHorizontal size={16} />} />
+              <Button
+                type="text"
+                className="min-h-10 min-w-10"
+                aria-label={t("More actions")}
+                icon={<MoreHorizontal size={16} />}
+              />
             </Dropdown>
           </div>
         </div>

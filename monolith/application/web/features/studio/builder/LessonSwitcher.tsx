@@ -9,6 +9,7 @@ import { useStudio } from "../StudioContext";
  * course overview and the breadcrumb (`.domain-ui-plan/01-scope.md`), so the
  * canvas has this compact switch instead of a permanent outline tree.
  */
+/** The lesson picker takes the width it has; the bar is one line at every width. */
 export function LessonSwitcher() {
   const { t } = useTranslation();
   const { draft, lessonId, selectLesson, selectBlock } = useStudio();
@@ -29,7 +30,7 @@ export function LessonSwitcher() {
         selectBlock(null);
         selectLesson(next);
       }}
-      className="min-w-lesson-switcher max-w-lesson-switcher-wide flex-1"
+      className="w-full min-w-0"
       popupMatchSelectWidth={false}
     />
   );
