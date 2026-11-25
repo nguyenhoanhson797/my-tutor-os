@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { Folder, ListChecks } from "lucide-react";
@@ -26,6 +27,8 @@ export interface LessonOutlineProps {
   onSelectLesson?: (lessonId: string) => void;
   /** When set, every lesson row becomes a link instead of a button. */
   hrefForLesson?: (lessonId: string) => string;
+  /** Extra content under a lesson row (the learner map nests the open lesson's blocks). */
+  detailForLesson?: (lessonId: string) => ReactNode;
   /** A panel may title itself, so the outline can drop its own heading. */
   showHeading?: boolean;
   className?: string;
@@ -45,6 +48,7 @@ export function LessonOutline({
   selectedLessonId = null,
   onSelectLesson,
   hrefForLesson,
+  detailForLesson,
   showHeading = true,
   className,
 }: LessonOutlineProps) {
@@ -113,6 +117,7 @@ export function LessonOutline({
                         {body}
                       </button>
                     )}
+                    {detailForLesson?.(lesson.id)}
                   </li>
                 );
               })}

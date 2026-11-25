@@ -48,20 +48,21 @@ export function TutorTranscript({
   onSwitchMode,
   settings,
   contextTrigger,
+  mapToggle,
 }: {
   onSwitchMode: (mode: Mode, blockId?: string) => void;
   settings: LessonSettingsModel;
-  /** The mobile context-sheet trigger, shown in the header below lg. */
+  /** The mobile context-sheet trigger, shown in the header below 1440. */
   contextTrigger?: ReactNode;
+  /** The lesson-map toggle, shown in the header from 1024. */
+  mapToggle?: ReactNode;
 }) {
   const { t } = useTranslation();
   const session = useLesson();
 
   if (session.status !== "ready") {
     return (
-      <div
-        className={`${styles.theme} grid h-agent-home-viewport place-items-center md:h-[calc(100dvh-var(--layout-chrome-height)-var(--pad-page)*2)]`}
-      >
+      <div className={`${styles.theme} grid min-h-0 flex-1 place-items-center`}>
         <p role="status" className="text-sm text-muted-foreground">
           {session.status === "loading" ? t("Loading…") : t("Lesson could not be loaded.")}
         </p>
@@ -74,6 +75,7 @@ export function TutorTranscript({
       settings={settings}
       onSwitchMode={onSwitchMode}
       contextTrigger={contextTrigger}
+      mapToggle={mapToggle}
     />
   );
 }
@@ -83,11 +85,13 @@ function TutorThread({
   settings,
   onSwitchMode,
   contextTrigger,
+  mapToggle,
 }: {
   session: LessonSession;
   settings: LessonSettingsModel;
   onSwitchMode: (mode: Mode, blockId?: string) => void;
   contextTrigger?: ReactNode;
+  mapToggle?: ReactNode;
 }) {
   const { t } = useTranslation();
   const { enrollmentId, lessonId, data, release, blocks, flatLessons, chat, agentAvailable } = session;
@@ -273,9 +277,7 @@ function TutorThread({
   }
 
   return (
-    <div
-      className={`${styles.theme} ${styles.shell} h-agent-home-viewport md:h-[calc(100dvh-var(--layout-chrome-height)-var(--pad-page)*2)]`}
-    >
+    <div className={`${styles.theme} ${styles.shell} min-h-0 min-w-0 flex-1`}>
       <div className={styles.column}>
         <div className={styles.headerBar}>
           <header className={styles.header}>
@@ -286,28 +288,33 @@ function TutorThread({
               aria-label={t("Back to course overview")}
               className={styles.backLink}
             >
-              <ArrowLeft size={17} aria-hidden="true" />
+              <ArrowLeft size={18} aria-hidden="true" />
             </Link>
             <span className={styles.avatar} aria-hidden="true">
-              <Sparkles size={17} />
+              <Sparkles size={18} />
             </span>
-            <div className="min-w-0">
+            <div className={styles.identity}>
               <p className={styles.headerTitle}>{t("Tutor")}</p>
               <p className={styles.headerMeta}>
                 {courseTitle ? `${courseTitle} · ` : ""}
                 {lessonTitle}
               </p>
             </div>
-            <div className={styles.headerActions}>
+            {/* Secondary actions: inline on a wide window, their own line below 1280. */}
+            <div className={styles.headerSecondary}>
               <LeadSwitch
                 value={lead}
                 onChange={level => void settings.save({ lead: level })}
                 disabled={settings.status === "loading"}
               />
               {contextTrigger}
+            </div>
+            <div className={styles.headerPrimary}>
+              {mapToggle}
               <SegmentedControl<Mode>
                 label={t("Lesson view")}
                 value="tutor"
+                className="min-h-10 [&_.ant-segmented-group]:h-10 [&_.ant-segmented-item]:h-10 [&_.ant-segmented-item-label]:h-10 [&_.ant-segmented-item-label]:leading-10"
                 onChange={next => {
                   if (next === "lesson") onSwitchMode("lesson", lastBlock?.id);
                 }}

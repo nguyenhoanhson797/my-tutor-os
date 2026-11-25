@@ -7743,5 +7743,11 @@
   "Private note on {{title}}": "Private note on {{title}}",
   "Private note": "Private note",
   "Close note": "Close note",
-  "Use the note button on a block to write a private note on it.": "Use the note button on a block to write a private note on it."
+  "Use the note button on a block to write a private note on it.": "Use the note button on a block to write a private note on it.",
+  "Lesson map": "Lesson map",
+  "Show lesson map": "Show lesson map",
+  "Hide lesson map": "Hide lesson map",
+  "Lesson start": "Lesson start",
+  "Divider": "Divider",
+  "Quote": "Quote"
 }

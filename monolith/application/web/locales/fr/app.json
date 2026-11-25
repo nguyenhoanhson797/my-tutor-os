@@ -7747,5 +7747,11 @@
   "Private note on {{title}}": "Note privée sur {{title}}",
   "Private note": "Note privée",
   "Close note": "Fermer la note",
-  "Use the note button on a block to write a private note on it.": "Utilisez le bouton de note sur un bloc pour y écrire une note privée."
+  "Use the note button on a block to write a private note on it.": "Utilisez le bouton de note sur un bloc pour y écrire une note privée.",
+  "Lesson map": "Carte de la leçon",
+  "Show lesson map": "Afficher la carte de la leçon",
+  "Hide lesson map": "Masquer la carte de la leçon",
+  "Lesson start": "Début de la leçon",
+  "Divider": "Séparateur",
+  "Quote": "Citation"
 }

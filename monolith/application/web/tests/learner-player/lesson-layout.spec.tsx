@@ -132,7 +132,7 @@ function stubViewport({ wide, xl }: { wide: boolean; xl: boolean }) {
 
 async function renderPlayer() {
   render(<LessonPlayer enrollmentId="e1" lessonId="l1" />);
-  expect(await screen.findByText("Welcome to React.")).toBeInTheDocument();
+  expect(await screen.findByText("Welcome to React.", { selector: "p" })).toBeInTheDocument();
 }
 
 function outlinePanel() {
@@ -266,7 +266,7 @@ describe("lesson player at 1440 and above", () => {
     expect(article).not.toBeNull();
     expect(article).toHaveClass("w-full");
 
-    const prose = screen.getByText("Welcome to React.").closest(".max-w-reading");
+    const prose = screen.getByText("Welcome to React.", { selector: "p" }).closest(".max-w-reading");
     expect(prose).not.toBeNull();
 
     const media = screen.getByText("Front 1").closest(".max-w-content-feature");

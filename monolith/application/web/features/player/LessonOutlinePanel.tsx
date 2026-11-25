@@ -1,32 +1,17 @@
 "use client";
 
-import { useMemo } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { Map as MapIcon, PanelLeftClose } from "lucide-react";
 
-import { Button, LessonOutline, type LessonOutlineModule } from "@/shared/ui";
+import { Button, LessonOutline } from "@/shared/ui";
 
 import { useLesson } from "./useLessonSession";
 
 /** The player's left panel: the course's modules and lessons, current one marked. */
 export function LessonOutlinePanel({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
-  const { enrollmentId, lessonId, release } = useLesson();
-
-  const modules = useMemo<LessonOutlineModule[]>(() => {
-    if (release.status !== "ready") return [];
-    return release.data.modules.map(module => ({
-      id: module.id,
-      title: module.title,
-      lessons: module.lessons.map(lesson => ({
-        id: lesson.id,
-        title: lesson.title,
-        assessment:
-          lesson.blocks.length > 0 && lesson.blocks.every(block => block.type.startsWith("quiz.")),
-      })),
-    }));
-  }, [release]);
+  const { enrollmentId, lessonId, outlineModules } = useLesson();
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -45,9 +30,9 @@ export function LessonOutlinePanel({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        {modules.length > 0 ? (
+        {outlineModules.length > 0 ? (
           <LessonOutline
-            modules={modules}
+            modules={outlineModules}
             selectedLessonId={lessonId}
             hrefForLesson={id =>
               `/learn/courses/${encodeURIComponent(enrollmentId)}/lessons/${encodeURIComponent(id)}`

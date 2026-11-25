@@ -7743,5 +7743,11 @@
   "Private note on {{title}}": "Ghi chú riêng cho: {{title}}",
   "Private note": "Ghi chú riêng",
   "Close note": "Đóng ghi chú",
-  "Use the note button on a block to write a private note on it.": "Dùng nút ghi chú trên một khối để viết ghi chú riêng cho khối đó."
+  "Use the note button on a block to write a private note on it.": "Dùng nút ghi chú trên một khối để viết ghi chú riêng cho khối đó.",
+  "Lesson map": "Bản đồ bài học",
+  "Show lesson map": "Hiện bản đồ bài học",
+  "Hide lesson map": "Ẩn bản đồ bài học",
+  "Lesson start": "Bắt đầu bài học",
+  "Divider": "Đường phân cách",
+  "Quote": "Trích dẫn"
 }

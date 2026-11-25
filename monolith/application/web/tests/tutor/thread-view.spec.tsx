@@ -42,12 +42,15 @@ async function open(options: BackendOptions = {}) {
 
 const chip = (name: string) => screen.findByRole("button", { name });
 const click = async (name: string) => fireEvent.click(await chip(name));
+/** The map repeats a block's first words, so thread content is asserted inside the log. */
+const thread = () => screen.getByRole("log");
+const inThread = () => within(thread());
 
 /** Start, then Next, until the first question is on screen. */
 async function reachFirstQuestion() {
   await click("Start");
   await click("Next");
-  await screen.findByText("Which pair is complementary?");
+  await inThread().findByText("Which pair is complementary?");
 }
 
 async function answerFirstQuestion() {
@@ -73,7 +76,7 @@ describe("the lesson thread", () => {
     expect(await screen.findByText("Today: Angles")).toBeInTheDocument();
     expect(screen.getByText("Sections: 2 · Questions: 2")).toBeInTheDocument();
     expect(await chip("Start")).toBeInTheDocument();
-    expect(screen.queryByText("Two angles add to 90 degrees.")).not.toBeInTheDocument();
+    expect(inThread().queryByText("Two angles add to 90 degrees.")).not.toBeInTheDocument();
     expect(backend.tasks()).toHaveLength(0);
   });
 
@@ -81,16 +84,16 @@ describe("the lesson thread", () => {
     const backend = await open({ lead: "only_when_asked" });
 
     await click("Start");
-    expect(await screen.findByText("Two angles add to 90 degrees.")).toBeInTheDocument();
+    expect(await inThread().findByText("Two angles add to 90 degrees.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Angles" })).toBeInTheDocument();
     // Stepping forward does not turn the opener into a resume line.
     expect(screen.getByText("Today: Angles")).toBeInTheDocument();
     await waitFor(() => expect(backend.progressWrites()).toHaveLength(1));
 
     await click("Next");
-    expect(await screen.findByText("Which pair is complementary?")).toBeInTheDocument();
+    expect(await inThread().findByText("Which pair is complementary?")).toBeInTheDocument();
     await waitFor(() => expect(backend.progressWrites()).toHaveLength(2));
-    expect(screen.queryByText("Triangles have three sides.")).not.toBeInTheDocument();
+    expect(inThread().queryByText("Triangles have three sides.")).not.toBeInTheDocument();
     expect(backend.tasks()).toHaveLength(0);
   });
 
@@ -102,7 +105,7 @@ describe("the lesson thread", () => {
     const backend = await open({ lead: "only_when_asked", progressGate: gate });
 
     await click("Start");
-    await screen.findByText("Two angles add to 90 degrees.");
+    await inThread().findByText("Two angles add to 90 degrees.");
     expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
     expect(backend.progressWrites()).toHaveLength(1);
 
@@ -119,7 +122,7 @@ describe("the lesson thread", () => {
 
     const anchors = document.querySelectorAll('[id="block-q1"]');
     expect(anchors).toHaveLength(1);
-    expect(anchors[0]).toContainElement(screen.getByText("Which pair is complementary?"));
+    expect(anchors[0]).toContainElement(within(anchors[0] as HTMLElement).getByText("Which pair is complementary?"));
   });
 
   it("answers a question in the thread through the same attempt path as the lesson", async () => {
@@ -160,7 +163,7 @@ describe("the lesson thread", () => {
       expect(screen.queryByText("Please introduce this lesson.")).not.toBeInTheDocument();
 
       await click("Next");
-      await screen.findByText("Which pair is complementary?");
+      await inThread().findByText("Which pair is complementary?");
       expect(backend.tasks()).toHaveLength(1);
     });
 
@@ -171,7 +174,7 @@ describe("the lesson thread", () => {
       });
 
       await click("Start");
-      await screen.findByText("Two angles add to 90 degrees.");
+      await inThread().findByText("Two angles add to 90 degrees.");
       await waitFor(() => expect(backend.progressWrites()).toHaveLength(1));
       expect(backend.tasks()).toHaveLength(0);
     });
@@ -274,10 +277,10 @@ describe("the lesson thread", () => {
       });
 
       expect(await screen.findByText("Welcome back. Pick up where you left off.")).toBeInTheDocument();
-      const read = screen.getByText("Two angles add to 90 degrees.");
-      const question = await screen.findByText("Which pair is complementary?");
-      const reply = screen.getByText("Because the angles are complementary.");
-      expect(screen.getByText("Why does it add to 90?")).toBeInTheDocument();
+      const read = inThread().getByText("Two angles add to 90 degrees.");
+      const question = await inThread().findByText("Which pair is complementary?");
+      const reply = inThread().getByText("Because the angles are complementary.");
+      expect(inThread().getByText("Why does it add to 90?")).toBeInTheDocument();
       expect(screen.getByText("Remembered: Likes worked examples")).toBeInTheDocument();
       expect(read.compareDocumentPosition(reply) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(reply.compareDocumentPosition(question) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -326,7 +329,7 @@ describe("the lesson thread", () => {
 
       await click("Start");
       await click("Next");
-      await screen.findByText("Which pair is complementary?");
+      await inThread().findByText("Which pair is complementary?");
       expect(screen.queryByRole("button", { name: "Explain differently" })).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Show an example" })).not.toBeInTheDocument();
       expect(backend.tasks()).toHaveLength(0);
@@ -378,9 +381,9 @@ describe("the lesson thread", () => {
 
       expect(await screen.findByText("Sections: 1 · Questions: 1")).toBeInTheDocument();
       await click("Start");
-      expect(await screen.findByText("Two angles add to 90 degrees.")).toBeInTheDocument();
+      expect(await inThread().findByText("Two angles add to 90 degrees.")).toBeInTheDocument();
       await click("Next");
-      expect(await screen.findByText("Which pair is complementary?")).toBeInTheDocument();
+      expect(await inThread().findByText("Which pair is complementary?")).toBeInTheDocument();
       expect(screen.getByText("You have reached the end of this lesson.")).toBeInTheDocument();
     });
   });
@@ -388,7 +391,7 @@ describe("the lesson thread", () => {
   it("switches to the lesson at the block the learner reached", async () => {
     await open({ lead: "only_when_asked" });
     await click("Start");
-    await screen.findByText("Two angles add to 90 degrees.");
+    await inThread().findByText("Two angles add to 90 degrees.");
 
     fireEvent.click(screen.getByRole("radio", { name: "Read" }));
 

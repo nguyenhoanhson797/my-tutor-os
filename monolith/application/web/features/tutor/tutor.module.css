@@ -23,12 +23,11 @@
 
 .header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 10px 12px;
   width: 100%;
-  max-width: 760px;
-  margin: 0 auto;
-  padding: 14px 20px;
+  padding: 10px 20px;
 }
 .headerBar {
   border-bottom: 1px solid var(--color-border);
@@ -37,8 +36,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   flex: none;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
@@ -57,13 +56,19 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   flex: none;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
   color: var(--color-brand-text);
   background: var(--color-surface);
+}
+.identity {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 120px;
+  flex-direction: column;
 }
 .headerTitle {
   font-size: 15px;
@@ -72,26 +77,41 @@
   color: var(--color-text);
 }
 .headerMeta {
+  overflow: hidden;
   font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--color-text-muted);
 }
-.headerActions {
+/* The actions are two groups so the secondary ones can take their own line
+   instead of crowding the title or each other. */
+.headerSecondary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: none;
+  order: 1;
+}
+.headerPrimary {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-width: 0;
-  margin-left: auto;
+  flex: none;
+  order: 2;
 }
 .chip {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  height: 34px;
-  padding: 0 12px;
+  min-height: 40px;
+  padding: 0 14px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
   color: var(--color-text);
   background: transparent;
 }
@@ -128,9 +148,10 @@
   color: var(--color-text-muted);
 }
 .leadSelect {
-  height: 34px;
+  height: 40px;
+  width: 150px;
   min-width: 0;
-  max-width: 230px;
+  max-width: 150px;
   padding: 0 10px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
@@ -242,7 +263,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 34px;
+  min-height: 40px;
   padding: 0 13px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
@@ -289,8 +310,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   margin: 0 auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
@@ -380,6 +401,16 @@
   color: var(--color-text-muted);
 }
 
+/* Below 1280 the secondary actions take their own line: the title and the
+   view switch keep the first row, and nothing overlaps. */
+@media (max-width: 1279px) {
+  .headerSecondary {
+    order: 3;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+}
+
 @media (max-width: 640px) {
   .threadInner {
     padding: 16px 14px 22px;
@@ -388,16 +419,14 @@
     max-width: 92%;
   }
   .header {
-    flex-wrap: wrap;
-    padding: 12px 14px;
+    gap: 8px 10px;
+    padding: 10px 14px;
   }
-  .headerActions {
-    width: 100%;
-    margin-left: 0;
-    flex-wrap: wrap;
+  .identity {
+    flex-basis: 96px;
   }
   .leadSwitch {
-    flex: 1;
+    flex: 1 1 180px;
   }
   .leadSelect {
     flex: 1;
@@ -414,11 +443,5 @@
   }
   .offline {
     padding: 8px 14px 10px;
-  }
-  .headerMeta {
-    max-width: 160px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 }
