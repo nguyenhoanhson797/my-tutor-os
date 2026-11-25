@@ -31,6 +31,7 @@
   "features/settings/components/EmbeddingModelUsage.tsx -> knowledge",
   "features/settings/components/SettingsStatusPanel.tsx -> runtime-status",
   "features/settings/sections/NetworkSettingsSection.tsx -> runtime-status",
+  "features/studio/StartLearningAfterPublish.tsx -> market",
   "features/studio/StudioCourseShell.tsx -> platform",
   "features/studio/StudioCourseShell.tsx -> product-shell",
   "features/studio/tabs/BuilderTab.tsx -> platform",

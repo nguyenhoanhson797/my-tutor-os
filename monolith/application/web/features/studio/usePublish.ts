@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { App } from "@/shared/ui/antd";
-import type { ValidationIssue } from "@/shared/contracts/platform";
+import type { ReleaseSummary, ValidationIssue } from "@/shared/contracts/platform";
 import { PlatformApiError } from "@/shared/api/platform";
 import { DraftSaveError } from "./draft/useCourseDraft";
 import { getCourse, publishCourse, validateCourse } from "./api";
@@ -36,6 +36,8 @@ export function usePublish(input?: PublishInput) {
   const [issues, setIssues] = useState<ValidationIssue[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // The release this session just published, so the caller can offer to start it.
+  const [published, setPublished] = useState<ReleaseSummary | null>(null);
 
   const publish = useCallback(() => {
     if (busy || !draft) return;
@@ -55,6 +57,7 @@ export function usePublish(input?: PublishInput) {
         setBusy(true);
         setError("");
         setIssues([]);
+        setPublished(null);
         try {
           await draft.flush();
           const report = await validateCourse(courseId);
@@ -63,7 +66,8 @@ export function usePublish(input?: PublishInput) {
             return;
           }
           const fresh = await getCourse(courseId);
-          await publishCourse(courseId, fresh.revision);
+          const release = await publishCourse(courseId, fresh.revision);
+          setPublished(release);
           message.success(t("Release published"));
           reload();
         } catch (caught) {
@@ -86,5 +90,12 @@ export function usePublish(input?: PublishInput) {
     });
   }, [busy, courseId, draft, message, modal, reload, t]);
 
-  return { publish, issues, clearIssues: () => setIssues([]), error, busy };
+  return {
+    publish,
+    issues,
+    clearIssues: () => setIssues([]),
+    error,
+    busy,
+    published,
+  };
 }
