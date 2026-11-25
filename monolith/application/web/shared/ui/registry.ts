@@ -111,6 +111,17 @@ export const COMPONENT_REGISTRY: Record<string, ComponentContract> = {
     tokens: ["surface", "*-soft", "*-soft-foreground"],
     status: "stable",
   },
+  LessonOutline: {
+    id: "LessonOutline",
+    category: "pattern",
+    version: 1,
+    description:
+      "Read-only course outline in a labelled navigation landmark: modules with their lessons, the open lesson marked and either links or picker buttons.",
+    slots: ["module", "lesson"],
+    tokens: ["surface", "accent", "border", "text.muted", "teal"],
+    a11y: "A nav landmark named Course outline; the current lesson carries aria-current and rows keep a visible focus ring.",
+    status: "stable",
+  },
   ProgressBar: {
     id: "ProgressBar",
     category: "atom",

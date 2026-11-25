@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { AppShell } from "@/features/app-shell/AppShell";
 import { activeTabFor, navFromContext } from "@/features/app-shell/nav";
-import { isStudioCourseRoute } from "@/features/platform/shell/routes";
+import { isLessonPlayerRoute, isStudioCourseRoute } from "@/features/platform/shell/routes";
 import { uiContext } from "@/tests/ui-context/fixtures";
 
 vi.mock("next/navigation", () => ({
@@ -48,6 +48,20 @@ describe("isStudioCourseRoute", () => {
     [null, false],
   ])("%s -> %s", (pathname, expected) => {
     expect(isStudioCourseRoute(pathname)).toBe(expected);
+  });
+});
+
+describe("isLessonPlayerRoute", () => {
+  it.each([
+    ["/learn/courses/e1/lessons/l1", true],
+    ["/learn/courses/e1/lessons/l1/", true],
+    ["/learn/courses/e1/lessons", false],
+    ["/learn/courses/e1", false],
+    ["/learn/today", false],
+    ["/create/courses/c1/builder", false],
+    [null, false],
+  ])("%s -> %s", (pathname, expected) => {
+    expect(isLessonPlayerRoute(pathname)).toBe(expected);
   });
 });
 

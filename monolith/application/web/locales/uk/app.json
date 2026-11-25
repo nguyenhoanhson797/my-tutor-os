@@ -7737,5 +7737,13 @@
   "Hide inspector": "Приховати інспектор",
   "Show inspector": "Показати інспектор",
   "Text formatting": "Форматування тексту",
-  "More formatting": "Більше форматування"
+  "More formatting": "Більше форматування",
+  "Lesson outline": "План уроку",
+  "Show lesson outline": "Показати план уроку",
+  "Hide lesson outline": "Приховати план уроку",
+  "Show tutor": "Показати тьютора",
+  "Hide tutor": "Приховати тьютора",
+  "Tutor panel": "Панель тьютора",
+  "The course outline is unavailable.": "План курсу недоступний.",
+  "Back to course overview": "Назад до огляду курсу"
 }

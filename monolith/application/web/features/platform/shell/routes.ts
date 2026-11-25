@@ -17,6 +17,14 @@ export function isBuilderRoute(path: string | null): boolean {
   return !!path && /^\/create\/courses\/[^/]+\/builder(?:\/|$)/.test(path);
 }
 
+/**
+ * The learner lesson player (`/learn/courses/<enrollment>/lessons/<lesson>`) owns the
+ * whole window like the builder: its compact lesson bar replaces the global top bar.
+ */
+export function isLessonPlayerRoute(path: string | null): boolean {
+  return !!path && /^\/learn\/courses\/[^/]+\/lessons\/[^/]+\/?$/.test(path);
+}
+
 /** Invitation paths carry a one-time token in the path, so they never become a `next` target. */
 export function isInvitePath(path: string | null): boolean {
   return !!path && (path === "/invites" || path.startsWith("/invites/"));

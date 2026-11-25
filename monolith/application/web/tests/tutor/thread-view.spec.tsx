@@ -358,6 +358,10 @@ describe("the lesson thread", () => {
       expect(await screen.findByText("Today: Triangles")).toBeInTheDocument();
       expect(screen.queryByText(/Sections:/)).not.toBeInTheDocument();
       expect(screen.getByText("You have reached the end of this lesson.")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Back to course overview" })).toHaveAttribute(
+        "href",
+        "/learn/courses/e1",
+      );
       expect(screen.getByRole("link", { name: "Back to course" })).toHaveAttribute(
         "href",
         "/learn/courses/e1",
