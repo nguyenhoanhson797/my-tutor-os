@@ -5,6 +5,10 @@ from sqlalchemy import MetaData, create_engine
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
+# psycopg's own default is 130 s per connection attempt, which is far longer than a local
+# request may block. Five seconds still absorbs a Postgres that is still starting.
+DEFAULT_CONNECT_TIMEOUT_SECONDS = 5
+
 
 class Base(DeclarativeBase):
     metadata = MetaData(
@@ -18,10 +22,14 @@ class Base(DeclarativeBase):
     )
 
 
-def make_engine(url: str, **kwargs):
+def make_engine(url: str, *, connect_args=None, **kwargs):
     if make_url(url).get_backend_name() != "postgresql":
         raise ValueError("Product storage requires PostgreSQL")
-    return create_engine(url, pool_pre_ping=True, **kwargs)
+    # psycopg waits 130 s for one connection attempt by default. A request that touches a
+    # database which is restarting must fail in seconds, or each such request parks an anyio
+    # worker thread for two minutes. Explicit connect_args still win.
+    connect = {"connect_timeout": DEFAULT_CONNECT_TIMEOUT_SECONDS, **(connect_args or {})}
+    return create_engine(url, pool_pre_ping=True, connect_args=connect, **kwargs)
 
 
 @contextmanager
