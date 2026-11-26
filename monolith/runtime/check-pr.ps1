@@ -673,10 +673,11 @@ try {
         $scope = Get-ScopeDecision -Paths @() -ForceAll
     }
 
-    # The tier decides the step list; these two decisions decide its inputs. Both are pure and
-    # tested in check-pr-decisions.tests.ps1.
+    # The tier decides the step list; these two decisions decide its inputs. Both are pure, apart
+    # from the existence check that keeps deleted files out of the ESLint command line, and tested
+    # in check-pr-decisions.tests.ps1.
     $postgresDecision = Get-PostgresDecision -Tier $resolvedTier -Paths $changedPaths -Force:$Postgres
-    $eslintPaths = @(Get-EslintPaths -Paths $changedPaths)
+    $eslintPaths = @(Get-EslintPaths -Paths $changedPaths -Root $web)
 
     # --- run folder -------------------------------------------------------------------------------
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -1045,7 +1046,7 @@ try {
                 }
             }
             if ($eslintPaths.Count -eq 0) {
-                Add-SkippedStep -Group 'Web' -Name 'lint (eslint, changed files only)' -Reason 'SKIPPED (fast tier: the diff has no changed lintable web file)'
+                Add-SkippedStep -Group 'Web' -Name 'lint (eslint, changed files only)' -Reason 'SKIPPED (fast tier: the diff has no changed web file that still exists in the worktree)'
             }
 
             foreach ($step in @($webSteps | Where-Object { $fastLightNames -notcontains $_.Name -and -not (& $isFastHeavyStep $_.Name) })) {

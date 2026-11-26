@@ -171,10 +171,15 @@ function Get-PostgresDecision {
 # The changed web files ESLint should check. Only the Next app is covered by its config; the
 # legacy desktop trees and the web lockfile are not source. Generated and vendored directories are
 # excluded because ESLint ignores them and naming them explicitly only prints warnings.
+#
+# With -Root (the worktree's web directory) a path is kept only if the file is still there. A diff
+# lists deletions too, and ESLint exits 2 with "No files matching the pattern" when it is handed a
+# path that no longer exists, so the deleted files must never reach the command line.
 function Get-EslintPaths {
     param(
         [string[]]$Paths = @(),
-        [string]$WebPrefix = 'monolith/application/web/'
+        [string]$WebPrefix = 'monolith/application/web/',
+        [string]$Root = ''
     )
     $found = [System.Collections.Generic.List[string]]::new()
     foreach ($path in $Paths) {
@@ -184,6 +189,7 @@ function Get-EslintPaths {
         $relative = $p.Substring($WebPrefix.Length)
         if ($relative -match '(^|/)(node_modules|\.next[^/]*|coverage|playwright-report|test-results)/') { continue }
         if ($relative -notmatch '\.(ts|tsx|js|jsx|mjs|cjs)$') { continue }
+        if ($Root -and -not (Test-Path -LiteralPath (Join-Path $Root $relative) -PathType Leaf)) { continue }
         if (-not $found.Contains($relative)) { $found.Add($relative) }
     }
     return [string[]]$found
