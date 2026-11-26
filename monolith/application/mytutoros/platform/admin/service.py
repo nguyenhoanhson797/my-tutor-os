@@ -34,13 +34,15 @@ def listings(session, actor, limit=25, cursor=None, state=None):
 
 
 def audit_page(session, actor, limit=25, cursor=None):
-    """Operator audit trail across listing moderation and catalog curation.
+    """Operator audit trail across listing moderation, catalog curation and course removal.
 
-    Both sources use UUID primary keys, so one ``id > cursor`` skyline merges them into a
+    All three sources use UUID primary keys, so one ``id > cursor`` skyline merges them into a
     stable stream without a second cursor position.
     """
     from mytutoros.platform.catalog.curation import audit_view as curation_audit_view
     from mytutoros.platform.catalog.models import CatalogCurationAudit
+    from mytutoros.platform.courses.models import CourseAudit
+    from mytutoros.platform.courses.removal import audit_view as course_audit_view
     from mytutoros.platform.moderation.models import ModerationAudit
     from mytutoros.platform.moderation.service import audit_view as moderation_audit_view
 
@@ -52,6 +54,7 @@ def audit_page(session, actor, limit=25, cursor=None):
     sources = (
         (ModerationAudit, moderation_audit_view),
         (CatalogCurationAudit, curation_audit_view),
+        (CourseAudit, course_audit_view),
     )
     for model, view in sources:
         statement = select(model).order_by(model.id).limit(limit + 1)

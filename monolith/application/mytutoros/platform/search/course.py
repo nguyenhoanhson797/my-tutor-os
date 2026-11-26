@@ -98,6 +98,14 @@ def index_release(session, *, tenant_id, course_id, release_id, snapshot) -> int
     return len(rows)
 
 
+def drop_course_documents(session, course_id) -> int:
+    """Delete every index row of one course. Called by course removal, in its transaction."""
+    result = session.execute(
+        delete(CourseSearchDocument).where(CourseSearchDocument.course_id == UUID(str(course_id)))
+    )
+    return result.rowcount or 0
+
+
 def readable_release_ids(session, actor, course_id) -> list[UUID]:
     """The releases in this course the actor may read, pinned to one release per learner."""
     from mytutoros.platform.courses import service as courses
@@ -149,8 +157,11 @@ def index_missing_releases(session, limit=20) -> int:
     release published before this consumer existed still replays its event. This sweep is the
     safety net for the case where an event is gone anyway (a manual delete, a future retention
     policy): it reads the release snapshot directly, exactly like the consumer.
+
+    A release of an archived course is skipped: removal deletes the course's index rows, and this
+    sweep must not put them back - an archived course is out of search by design.
     """
-    from mytutoros.platform.courses.models import CourseRelease
+    from mytutoros.platform.courses.models import CourseDraft, CourseRelease
     from mytutoros.platform.courses.service import reader_outline
 
     rows = session.execute(
@@ -159,10 +170,12 @@ def index_missing_releases(session, limit=20) -> int:
             CourseRelease.tenant_id,
             CourseRelease.course_id,
         )
+        .join(CourseDraft, CourseDraft.id == CourseRelease.course_id)
         .where(
+            CourseDraft.archived_at.is_(None),
             ~select(CourseSearchDocument.id)
             .where(CourseSearchDocument.release_id == CourseRelease.id)
-            .exists()
+            .exists(),
         )
         .order_by(CourseRelease.published_at)
         .limit(limit)
