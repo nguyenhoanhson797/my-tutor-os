@@ -1,0 +1,333 @@
+{
+  "surface": "lab",
+  "ui": "next",
+  "base": "http://127.0.0.1:3313",
+  "path": "/lab/chat-parity",
+  "checkedAt": "2026-11-26T12:02:01.342Z",
+  "checks": [
+    {
+      "id": 1,
+      "name": "Home turn persists and restores",
+      "status": "skip",
+      "detail": "Not exercised: no migrated Home surface in PR 1."
+    },
+    {
+      "id": 2,
+      "name": "Lesson dock shares one session with the drawer",
+      "status": "skip",
+      "detail": "Not exercised: no migrated lesson surface in PR 1."
+    },
+    {
+      "id": 3,
+      "name": "Guided face unchanged",
+      "status": "skip",
+      "detail": "Not exercised: no migrated Guided surface in PR 1."
+    },
+    {
+      "id": 4,
+      "name": "Builder chat turn and cards",
+      "status": "skip",
+      "detail": "Not exercised: no migrated builder surface in PR 1."
+    },
+    {
+      "id": 5,
+      "name": "Cards round-trip end to end",
+      "status": "pass",
+      "detail": "approve=true deny=true navigate=true remembered=true quiz=true wire=true. wire keys: context, forwardedProps, messages, protocolVersion, runId, state, threadId, tools Contract control (bare RUN_FINISHED): a follow-up run started even without the pending-tool-call outcome.",
+      "artefacts": "lab-next\\cards-light-1440.png"
+    },
+    {
+      "id": 6,
+      "name": "Session auth on the endpoint",
+      "status": "partial",
+      "detail": "Authorization headers: 0 (must be 0). Session cookie present on no turn. The 401/logged-out case needs a guarded product route, so it is not exercised here."
+    },
+    {
+      "id": 7,
+      "name": "Per-user key, UI holds nothing",
+      "status": "partial",
+      "detail": "Key-shaped material in 0 browser request(s) (must be 0). The fail-closed \"no key configured\" case needs the backend path, so it is not exercised here."
+    },
+    {
+      "id": 8,
+      "name": "Thread and history from our store",
+      "status": "partial",
+      "detail": "localStorage keys: 1; sessionStorage keys: 1; IndexedDB: 0. No transcript in browser storage after a turn. Same-thread-in-a-second-tab needs the store-backed route."
+    },
+    {
+      "id": 9,
+      "name": "Design system and dark mode",
+      "status": "pass",
+      "detail": "Screenshots at 1440 and 390, light and dark. Computed: {\"htmlMode\":\"dark\",\"bodyBg\":\"color(srgb 0.0862745 0.0784314 0.101961)\",\"cardBg\":\"color(srgb 0.164706 0.14902 0.196078)\",\"cardColor\":\"color(srgb 0.960784 0.952941 0.968627)\"}. Token lint is a separate eslint run recorded on the PR.",
+      "artefacts": "lab-next\\cards-dark-1440.png"
+    },
+    {
+      "id": 10,
+      "name": "Offline and bundle",
+      "status": "partial",
+      "detail": "Non-loopback browser requests blocked or attempted: 0 (must be 0). First-load gzip on /lab/chat-parity: 3740 KB over 5 scripts. The net-delta gate needs the migrated route's before/after number."
+    }
+  ],
+  "metrics": {
+    "clicksToFirstAnswer": 1,
+    "fixturePosts": 11,
+    "blockedRequests": 0,
+    "gzipKb": 3740,
+    "rawKb": 16034,
+    "contractGap": {
+      "rendered": true,
+      "followUpRun": true,
+      "detail": "a follow-up run started even without the pending-tool-call outcome"
+    }
+  },
+  "captured": {
+    "fixturePosts": [
+      {
+        "run": "run-1",
+        "method": "POST",
+        "url": "http://127.0.0.1:3313/lab/agui-fixture",
+        "bodyKeys": [
+          "context",
+          "forwardedProps",
+          "messages",
+          "protocolVersion",
+          "runId",
+          "state",
+          "threadId",
+          "tools"
+        ],
+        "toolMessages": [],
+        "authorization": false,
+        "cookie": false
+      },
+      {
+        "run": "run-1",
+        "method": "POST",
+        "url": "http://127.0.0.1:3313/lab/agui-fixture",
+        "bodyKeys": [
+          "context",
+          "forwardedProps",
+          "messages",
+          "protocolVersion",
+          "runId",
+          "state",
+          "threadId",
+          "tools"
+        ],
+        "toolMessages": [
+          {
+            "toolCallId": "proposal-1",
+            "content": "{\"decision\":\"approved\"}"
+          }
+        ],
+        "authorization": false,
+        "cookie": false
+      },
+      {
+        "run": "run-1",
+        "method": "POST",
+        "url": "http://127.0.0.1:3313/lab/agui-fixture",
+        "bodyKeys": [
+          "context",
+          "forwardedProps",
+          "messages",
+          "protocolVersion",
+          "runId",
+          "state",
+          "threadId",
+          "tools"
+        ],
+        "toolMessages": [
+          {
+            "toolCallId": "proposal-1",
+            "content": "{\"decision\":\"approved\"}"
+          },
+          {
+            "toolCallId": "navigate-1",
+            "content": "ok"
+          },
+          {
+            "toolCallId": "remembered-1",
+            "content": "ok"
+          },
+          {
+            "toolCallId": "quiz-1",
+            "content": "{\"answer\":\"Practice\"}"
+          }
+        ],
+        "authorization": false,
+        "cookie": false
+      },
+      {
+        "run": "run-2",
+        "method": "POST",
+        "url": "http://127.0.0.1:3313/lab/agui-fixture",
+        "bodyKeys": [
+          "context",
+          "forwardedProps",
+          "messages",
+          "protocolVersion",
+          "runId",
+          "state",
+          "threadId",
+          "tools"
+        ],
+        "toolMessages": [],
+        "authorization": false,
+        "cookie": false
+      },
+      {
+        "run": "run-2",
+        "method": "POST",
+        "url": "http://127.0.0.1:3313/lab/agui-fixture",
+        "bodyKeys": [
+          "context",
+          "forwardedProps",
+          "messages",
+          "protocolVersion",
+          "runId",
+          "state",
+          "threadId",
+          "tools"
+        ],
+        "toolMessages": [
+          {
+            "toolCallId": "proposal-1",
+            "content": "{\"decision\":\"approved\"}"
+          }
+        ],
+        "authorization": false,
+        "cookie": false
+      },
+      {
+        "run": "run-3",
+        "method": "POST",
+        "url": "http://127.0.0.1:3313/lab/agui-fixture",
+        "bodyKeys": [
+          "context",
+          "forwardedProps",
+          "messages",
+          "protocolVersion",
+          "runId",
+          "state",
+          "threadId",
+          "tools"
+        ],
+        "toolMessages": [],
+        "authorization": false,
+        "cookie": false
+      },
+      {
+        "run": "run-3",
+        "method": "POST",
+        "url": "http://127.0.0.1:3313/lab/agui-fixture",
+        "bodyKeys": [
+          "context",
+          "forwardedProps",
+          "messages",
+          "protocolVersion",
+          "runId",
+          "state",
+          "threadId",
+          "tools"
+        ],
+        "toolMessages": [
+          {
+            "toolCallId": "proposal-1",
+            "content": "{\"decision\":\"approved\"}"
+          }
+        ],
+        "authorization": false,
+        "cookie": false
+      },
+      {
+        "run": "run-4",
+        "method": "POST",
+        "url": "http://127.0.0.1:3313/lab/agui-fixture",
+        "bodyKeys": [
+          "context",
+          "forwardedProps",
+          "messages",
+          "protocolVersion",
+          "runId",
+          "state",
+          "threadId",
+          "tools"
+        ],
+        "toolMessages": [],
+        "authorization": false,
+        "cookie": false
+      },
+      {
+        "run": "run-4",
+        "method": "POST",
+        "url": "http://127.0.0.1:3313/lab/agui-fixture",
+        "bodyKeys": [
+          "context",
+          "forwardedProps",
+          "messages",
+          "protocolVersion",
+          "runId",
+          "state",
+          "threadId",
+          "tools"
+        ],
+        "toolMessages": [
+          {
+            "toolCallId": "proposal-1",
+            "content": "{\"decision\":\"denied\"}"
+          }
+        ],
+        "authorization": false,
+        "cookie": false
+      },
+      {
+        "run": "control",
+        "method": "POST",
+        "url": "http://127.0.0.1:3313/lab/agui-fixture?outcome=bare",
+        "bodyKeys": [
+          "context",
+          "forwardedProps",
+          "messages",
+          "protocolVersion",
+          "runId",
+          "state",
+          "threadId",
+          "tools"
+        ],
+        "toolMessages": [],
+        "authorization": false,
+        "cookie": false
+      },
+      {
+        "run": "control",
+        "method": "POST",
+        "url": "http://127.0.0.1:3313/lab/agui-fixture?outcome=bare",
+        "bodyKeys": [
+          "context",
+          "forwardedProps",
+          "messages",
+          "protocolVersion",
+          "runId",
+          "state",
+          "threadId",
+          "tools"
+        ],
+        "toolMessages": [
+          {
+            "toolCallId": "proposal-1",
+            "content": "{\"decision\":\"approved\"}"
+          }
+        ],
+        "authorization": false,
+        "cookie": false
+      }
+    ],
+    "blockedRequests": [],
+    "consoleErrors": [],
+    "pageErrors": [],
+    "storage": [
+      "mytutoros-theme"
+    ]
+  }
+}

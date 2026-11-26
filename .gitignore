@@ -63,6 +63,8 @@ staging/
 /.ui-audit/
 /.ui-audit-plan/
 /.ui-audit-redesign/
+/.parity/
+.parity/
 /.zcode/
 /.droid/
 # A bot's persona file written to the repo root by mistake (never part of the product)
