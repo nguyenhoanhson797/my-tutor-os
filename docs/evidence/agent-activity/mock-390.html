@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Item 79 — agent activity drawer, 390</title>
+<style>
+  :root {
+    --canvas: #f7f6f9;
+    --surface: #ffffff;
+    --raised: #fbfafc;
+    --muted: #f1eff5;
+    --border: #e3e0ea;
+    --text: #201d26;
+    --text-muted: #6b6579;
+    --brand: #6d28d9;
+    --brand-soft: #efe7ff;
+    --teal: #0f766e;
+    --success: #15803d;
+    --danger: #b91c1c;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font: 13px/1.45 "Segoe UI", system-ui, sans-serif;
+    color: var(--text);
+    background: var(--canvas);
+    display: flex;
+    gap: 26px;
+    padding: 26px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .phone {
+    width: 390px;
+    height: 780px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 18px 40px rgba(24, 20, 30, .12);
+  }
+  /* screen 1: the sheet */
+  .sheet { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  .head { padding: 12px 14px 0; border-bottom: 1px solid var(--border); }
+  .row1 { display: flex; align-items: center; gap: 8px; }
+  .title { font-size: 15px; font-weight: 700; }
+  .badge { font-size: 10px; padding: 2px 6px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); border: 1px solid #e3d5ff; }
+  .grow { flex: 1; }
+  .live { font-size: 11px; color: var(--success); }
+  .iconbtn { width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); display: grid; place-items: center; }
+  .crumb { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-muted); margin: 8px 0 10px; overflow: hidden; white-space: nowrap; }
+  .crumb b { color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+  .picker { margin-left: auto; border: 1px solid var(--border); border-radius: 8px; padding: 3px 7px; background: var(--raised); flex: none; }
+  .filters { display: flex; gap: 6px; padding: 9px 0 10px; overflow-x: auto; }
+  .chip { flex: none; font-size: 12px; border: 1px solid var(--border); border-radius: 999px; padding: 3px 9px; color: var(--text-muted); background: var(--surface); }
+  .chip.on { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+  .chip.search { color: var(--text-muted); }
+  .tree { flex: 1; overflow: auto; padding: 8px 10px 14px; }
+  .group { display: flex; align-items: center; gap: 6px; padding: 6px; font-size: 12px; font-weight: 600; }
+  .group .n { margin-left: auto; font-weight: 400; color: var(--text-muted); }
+  .rows { margin-left: 12px; border-left: 1px solid var(--border); padding-left: 5px; }
+  .r { display: grid; grid-template-columns: 14px 46px 1fr; gap: 6px; align-items: center; min-height: 42px; padding: 4px 5px; border-radius: 8px; font-size: 12px; }
+  .r.sel { background: var(--brand-soft); }
+  .r .t { color: var(--text-muted); font-variant-numeric: tabular-nums; font-size: 11px; }
+  .r .k { font-size: 9px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
+  .r .k.tool { color: var(--teal); }
+  .r .k.input { color: var(--brand); }
+  .r .line { display: flex; gap: 6px; align-items: center; min-width: 0; }
+  .r .line span.txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .r .sub2 { color: var(--text-muted); font-size: 11px; }
+  .nest { margin-left: 14px; border-left: 1px dashed var(--border); padding-left: 5px; }
+  .jump { position: sticky; bottom: 4px; margin: 8px auto 0; width: fit-content; background: var(--brand); color: #fff; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 7px 14px; box-shadow: 0 8px 20px rgba(109, 40, 217, .3); }
+  .detail { position: absolute; inset: 0; background: var(--surface); display: none; }
+  .phone.detail-open .sheet { display: none; }
+  .phone.detail-open .detail { display: flex; flex-direction: column; }
+  .dhead { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--border); font-size: 13px; font-weight: 600; }
+  .dbody { padding: 12px 14px; overflow: auto; }
+  .kv { margin-bottom: 12px; }
+  .kv .lbl { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); margin-bottom: 3px; }
+  .kv pre { margin: 0; background: var(--raised); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font: 11px/1.5 Consolas, monospace; white-space: pre-wrap; }
+  .redacted { display: inline-block; font-size: 10px; border: 1px dashed var(--border); border-radius: 6px; padding: 2px 6px; color: var(--text-muted); }
+  .btn { width: 100%; font-size: 13px; border-radius: 10px; padding: 10px; border: 1px solid var(--border); background: var(--surface); margin-top: 8px; }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+  .cap { font-size: 11px; color: var(--text-muted); margin-top: 8px; }
+
+  /* pill mock, second frame */
+  .pillwrap { width: 390px; }
+  .builder { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; }
+  .bhead { display: flex; align-items: center; gap: 8px; }
+  .bhead .h { font-weight: 700; font-size: 13px; }
+  .pill { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--raised); font-size: 12px; font-weight: 600; }
+  .pill .bar { width: 46px; height: 4px; border-radius: 999px; background: var(--muted); overflow: hidden; }
+  .pill .bar i { display: block; width: 42%; height: 100%; background: var(--brand); }
+  .pill.run { border-color: #ddd0ff; background: var(--brand-soft); color: var(--brand); }
+  .pill.fail { border-color: #f3c9c9; background: #fdeeee; color: var(--danger); }
+  .pill.done { border-color: #c8e8d2; background: #eefaf1; color: var(--success); }
+  .pillrow { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .lesson { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font-size: 12px; margin-top: 8px; }
+  .lesson .st { color: var(--text-muted); font-size: 11px; }
+  .lesson.failed { border-color: #f3c9c9; background: #fdf6f6; }
+</style>
+</head>
+<body>
+  <!-- frame 1: the sheet, tree -->
+  <div class="phone">
+    <div class="sheet">
+      <div class="head">
+        <div class="row1">
+          <span class="title">Agent activity</span>
+          <span class="badge">chat</span>
+          <span class="grow"></span>
+          <span class="live">● live</span>
+          <button class="iconbtn" aria-label="Close">✕</button>
+        </div>
+        <div class="crumb">
+          <span>Home chat</span><span>›</span><b>Session 21 Nov 14:02</b>
+          <span class="picker">History ▾</span>
+        </div>
+        <div class="filters">
+          <span class="chip on">chat</span>
+          <span class="chip">build</span>
+          <span class="chip">teach</span>
+          <span class="chip">kinds ▾</span>
+          <span class="chip search">🔍 Search</span>
+        </div>
+      </div>
+      <div class="tree">
+        <div class="group">▾ Run · tutor-agent <span class="n">2,418</span></div>
+        <div class="rows">
+          <div class="r"><span>▾</span><span class="t">14:02:11</span><span class="line"><span class="k">run</span><span class="txt">started</span></span></div>
+          <div class="r sel" aria-current="true"><span>▾</span><span class="t">14:02:11</span><span><span class="line"><span class="k input">input</span><span class="txt">chat turn · “Move practice before…”</span></span></span></div>
+          <div class="r"><span>▾</span><span class="t">14:02:11</span><span><span class="line"><span class="k input">input</span><span class="txt">memory · 4 facts, 2 prefs</span></span></span></div>
+          <div class="r"><span>▾</span><span class="t">14:02:13</span><span><span class="line"><span class="k tool">tool</span><span class="txt">read_plan · week 2</span></span><span class="sub2">412 ms · ok</span></span></div>
+          <div class="r"><span>▾</span><span class="t">14:02:15</span><span><span class="line"><span class="k">proposal</span><span class="txt">Reorder Week 2 · approved</span></span></span></div>
+          <div class="r"><span>▾</span><span class="t">14:02:20</span><span><span class="line"><span class="k">sub-agent</span><span class="txt">planner · 6 events</span></span></span></div>
+          <div class="nest">
+            <div class="r"><span>•</span><span class="t">14:02:21</span><span><span class="line"><span class="k tool">tool</span><span class="txt">memory_search</span></span><span class="sub2">96 ms · ok</span></span></div>
+            <div class="r"><span>•</span><span class="t">14:02:22</span><span><span class="line"><span class="k tool">tool</span><span class="txt">write_plan_block</span></span><span class="sub2">1.1 s · failed</span></span></div>
+            <div class="r"><span>•</span><span class="t">14:02:24</span><span><span class="line"><span class="k">run</span><span class="txt">finished · planner</span></span></span></div>
+          </div>
+          <div class="r"><span>▸</span><span class="t">14:03:03</span><span><span class="line"><span class="k">message</span><span class="txt">agent · “Here is the plan…”</span></span></span></div>
+        </div>
+        <div class="jump">Jump to live · 12 new</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- frame 2: the detail drill-in -->
+  <div class="phone detail-open">
+    <div class="sheet"></div>
+    <div class="detail">
+      <div class="dhead"><button class="iconbtn" aria-label="Back">‹</button> tool · read_plan</div>
+      <div class="dbody">
+        <div class="kv"><div class="lbl">When</div><pre>14:02:13.204 · 412 ms · ok</pre></div>
+        <div class="kv"><div class="lbl">Arguments</div><pre>{ "week": 2, "include_blocks": true }</pre></div>
+        <div class="kv"><div class="lbl">Result</div><pre>{ "lessons": 3, "blocks": 14 }</pre></div>
+        <div class="kv"><div class="lbl">Triggered by</div><pre>input · chat turn #2</pre></div>
+        <div class="kv"><div class="lbl">Secrets</div><span class="redacted">model key redacted</span></div>
+        <button class="btn primary">Copy JSON</button>
+        <button class="btn">Open the plan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- frame 3: the build pill that opens the drawer -->
+  <div class="pillwrap">
+    <div class="builder">
+      <div class="bhead">
+        <span class="h">Course builder</span>
+        <span class="pill run" role="button" aria-expanded="false">Building 42% <span class="bar"><i></i></span></span>
+      </div>
+      <div class="pillrow">
+        <span class="pill">Queued</span>
+        <span class="pill fail">2 lessons failed</span>
+        <span class="pill done">Built ✓</span>
+      </div>
+      <div class="lesson"><div>Week 2 · Practice</div><div class="st">writing · lesson-writer</div></div>
+      <div class="lesson failed"><div>Week 2 · Review</div><div class="st">review_rejected · retry available in the drawer</div></div>
+      <div class="lesson done"><div>Week 1 · Reading</div><div class="st">done</div></div>
+    </div>
+    <p class="cap">The pill replaces the strip's status line and its expansion. Tapping opens the drawer with
+      scope = that build task and the build filter already on.</p>
+  </div>
+</body>
+</html>
