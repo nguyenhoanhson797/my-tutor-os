@@ -4,15 +4,18 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ListTree } from "lucide-react";
 import { Alert, Skeleton } from "@/shared/ui/antd";
-import { Button, EmptyState, OverlayPanel, cn } from "@/shared/ui";
+import {
+  Button,
+  EmptyState,
+  LessonOutline,
+  OverlayPanel,
+  cn,
+  type LessonOutlineModule,
+} from "@/shared/ui";
 import { BlockView } from "@/shared/blocks/BlockView";
 import { projectLearnerBlocks, type AssetView, type LearnerBlock } from "@/shared/contracts/platform";
 import { errorMessage, listMyAssets, previewDraft, type StudioPreview } from "../api";
 import { isQuiz } from "../model";
-import {
-  PreviewOutline,
-  type PreviewOutlineModule,
-} from "../outline/PreviewOutline";
 import { useStudio } from "../StudioContext";
 
 /**
@@ -109,7 +112,7 @@ export function PreviewTab() {
   const lesson = lessons.find(item => item.id === lessonId) ?? lessons[0] ?? null;
   const blocks = lesson ? (projectLearnerBlocks(lesson.blocks) as LearnerBlock[]) : [];
 
-  const outline = useMemo<PreviewOutlineModule[]>(
+  const outline = useMemo<LessonOutlineModule[]>(
     () =>
       (preview?.modules ?? []).map(module => ({
         id: module.id,
@@ -149,7 +152,7 @@ export function PreviewTab() {
           {hasLessons ? (
             <>
               <div className="hidden rounded-card border border-border bg-card p-panel lg:block">
-                <PreviewOutline
+                <LessonOutline
                   modules={outline}
                   selectedLessonId={lesson?.id ?? null}
                   onSelectLesson={selectLesson}
@@ -201,7 +204,7 @@ export function PreviewTab() {
           title={t("Course outline")}
           placement="bottom"
         >
-          <PreviewOutline
+          <LessonOutline
             modules={outline}
             selectedLessonId={lesson?.id ?? null}
             onSelectLesson={selectLesson}

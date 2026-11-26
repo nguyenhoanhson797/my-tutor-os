@@ -40,8 +40,8 @@ export interface LessonOutlineProps {
  * drawer body, a preview picker or the learner player's left panel.
  *
  * Lifted from the studio preview outline (`features/studio/outline`) so the
- * player and the preview do not import each other; the studio copy can switch
- * to this component when the two branches meet.
+ * player and the preview do not import each other; both now render this
+ * component.
  */
 export function LessonOutline({
   modules,
@@ -110,7 +110,7 @@ export function LessonOutline({
                     ) : (
                       <button
                         type="button"
-                        aria-current={current ? "page" : undefined}
+                        aria-current={current ? "true" : undefined}
                         onClick={() => onSelectLesson?.(lesson.id)}
                         className={rowClass}
                       >
