@@ -245,7 +245,7 @@ describe("Discover home", () => {
     await cardFor("Linear Algebra");
     const grid = screen.getByRole("region", { name: "Courses" });
     // An 18 rem minimum track: the sidebar and the rail decide how many fit, so 1440 px gets two cards, not three.
-    expect(grid.className).toContain("grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))]");
+    expect(grid.className).toContain("grid-cols-course-cards");
     expect(grid.className).not.toContain("market:grid-cols-3");
     expect(grid.className).not.toContain("3xl:grid-cols-4");
   });

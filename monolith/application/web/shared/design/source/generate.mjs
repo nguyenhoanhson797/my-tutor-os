@@ -529,6 +529,7 @@ export function buildTailwindTheme() {
       market: "var(--layout-market-filters-width) minmax(0, 1fr)",
       "market-wide": "var(--layout-market-filters-width) minmax(0, 1fr) var(--layout-market-rail-width)",
       "provider-cards": "repeat(auto-fill, minmax(min(100%, var(--dimension-provider-card)), 1fr))",
+      "course-cards": "repeat(auto-fill, minmax(min(100%, var(--dimension-course-card)), 1fr))",
     },
     boxShadow: {
       control: "var(--shadow-control)",
