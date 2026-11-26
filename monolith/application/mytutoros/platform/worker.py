@@ -17,6 +17,14 @@ logger = logging.getLogger(__name__)
 
 # The consolidation scan reads every learner's recent evidence, so it runs at most this often.
 CONSOLIDATION_QUEUE_SECONDS = 60
+# A failed cycle is retried with a capped backoff: long enough that a database coming back is
+# noticed, short enough that a local stack recovers without a restart.
+RETRY_MAX_SECONDS = 30.0
+
+
+def retry_delay(failures):
+    """Seconds to wait before the next cycle after ``failures`` consecutive failures."""
+    return min(RETRY_MAX_SECONDS, float(2 ** (failures - 1)))
 
 
 def _queue_consolidations(app, ledger):
@@ -72,6 +80,35 @@ def run_cycle(app, scope):
     )
 
 
+def serve_forever(app, scope, *, once=False, cycle=None, sleep=time.sleep):
+    """Run job cycles until interrupted, surviving a cycle that raises.
+
+    Nothing supervises a local worker: when a cycle raised, the process ended and every
+    queued job waited for a human to run `mtos restart`. A database that is restarting,
+    a full disk or a consumer bug is transient, so the loop logs the exception class and
+    retries with a capped backoff instead of exiting. Only the class name is logged: a
+    database error message can echo a DSN or learner rows.
+    """
+    cycle = cycle or run_cycle
+    failures = 0
+    while True:
+        try:
+            worked = cycle(app, scope)
+            failures = 0
+        except Exception as error:
+            failures += 1
+            if once:
+                raise
+            delay = retry_delay(failures)
+            logger.error("Worker cycle failed (%s); retrying in %.0fs", type(error).__name__, delay)
+            sleep(delay)
+            continue
+        if once:
+            return
+        if not worked:
+            sleep(1)
+
+
 def main(agent_gateway=None):
     parser = argparse.ArgumentParser(description="Run authorized platform jobs")
     parser.add_argument("--once", action="store_true")
@@ -93,12 +130,7 @@ def main(agent_gateway=None):
         )
     scope = WorkerScope("platform-" + uuid4().hex, frozenset(app.state.registry.job_handlers))
     try:
-        while True:
-            worked = run_cycle(app, scope)
-            if args.once:
-                break
-            if not worked:
-                time.sleep(1)
+        serve_forever(app, scope, once=args.once)
     except KeyboardInterrupt:
         pass
     finally:
