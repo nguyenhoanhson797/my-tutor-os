@@ -16,10 +16,11 @@ The gitignored portable Node under monolith/runtime/tools is read from the main 
 git reports first in `git worktree list`. It is never copied into the worktree or printed.
 
 Each run decides which half of the gate the PR diff needs (see check-pr-decisions.ps1). A diff
-with no web path skips the web steps, and a diff that is only web or docs skips the backend steps;
-every skipped step prints `SKIPPED (no changes in <area>)`. A deliberate scope skip does not
-fail the run. The Python venv and the web node_modules live under -EnvRoot, keyed by their
-requirements/package-lock hashes, and the pre-run clean never removes them.
+with no web path skips the web steps, and a diff that is only web or static (the docs tree, any
+Markdown file, or the top-level landing/ site) skips the backend steps; every skipped step prints
+`SKIPPED (no changes in <area>)`. A deliberate scope skip does not fail the run. The Python venv
+and the web node_modules live under -EnvRoot, keyed by their requirements/package-lock hashes, and
+the pre-run clean never removes them.
 
 -Tier fast|full selects how much of the gate runs. -Tier auto (the default) is fast for -Number
 and full for -Ref, so a pull request gets the quick gate and a train branch or main gets the whole

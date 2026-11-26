@@ -98,8 +98,11 @@ try {
     Check-Equal 'web lockfile' 'web' (Get-PathArea 'monolith/application/web/package-lock.json')
     Check-Equal 'monolith desktop path' 'web' (Get-PathArea 'monolith/desktop/main.js')
     Check-Equal 'legacy desktop path' 'web' (Get-PathArea 'desktop/src/config.js')
-    Check-Equal 'docs tree' 'docs' (Get-PathArea 'docs/evidence/lesson/after.png')
-    Check-Equal 'root Markdown file' 'docs' (Get-PathArea 'README.md')
+    Check-Equal 'docs tree' 'static' (Get-PathArea 'docs/evidence/lesson/after.png')
+    Check-Equal 'root Markdown file' 'static' (Get-PathArea 'README.md')
+    Check-Equal 'landing HTML' 'static' (Get-PathArea 'landing/index.html')
+    Check-Equal 'landing CSS' 'static' (Get-PathArea 'landing/styles.css')
+    Check-Equal 'landing README' 'static' (Get-PathArea 'landing/README.md')
     Check-Equal 'backend source' 'backend' (Get-PathArea 'monolith/application/mytutoros/platform/app.py')
     Check-Equal 'backend test' 'backend' (Get-PathArea 'monolith/application/tests/platform/test_app.py')
     Check-Equal 'blank path has no area' '' (Get-PathArea '   ')
@@ -108,7 +111,7 @@ try {
     $backendOnly = Get-ScopeDecision -Paths @('monolith/application/mytutoros/platform/app.py', 'monolith/application/tests/platform/test_app.py')
     Check 'backend-only diff runs backend' $backendOnly.RunBackend
     Check 'backend-only diff skips web' (-not $backendOnly.RunWeb)
-    Check-Equal 'backend-only diff counts' '2 backend, 0 web, 0 docs' "$($backendOnly.BackendCount) backend, $($backendOnly.WebCount) web, $($backendOnly.DocsCount) docs"
+    Check-Equal 'backend-only diff counts' '2 backend, 0 web, 0 static' "$($backendOnly.BackendCount) backend, $($backendOnly.WebCount) web, $($backendOnly.StaticCount) static"
 
     $webOnly = Get-ScopeDecision -Paths @('monolith/application/web/features/tutor/LessonMap.tsx')
     Check 'web-only diff runs web' $webOnly.RunWeb
@@ -125,6 +128,39 @@ try {
     $webAndDocs = Get-ScopeDecision -Paths @('monolith/application/web/app/page.tsx', 'docs/a.md')
     Check 'web+docs diff runs web' $webAndDocs.RunWeb
     Check 'web+docs diff skips backend' (-not $webAndDocs.RunBackend)
+
+    $landingOnly = Get-ScopeDecision -Paths @('landing/index.html', 'landing/styles.css')
+    Check 'landing-only diff skips web' (-not $landingOnly.RunWeb)
+    Check 'landing-only diff skips backend' (-not $landingOnly.RunBackend)
+
+    $landingAndDocs = Get-ScopeDecision -Paths @('landing/index.html', 'docs/landing/screenshots/index-1440-light.png')
+    Check 'landing+docs diff skips web' (-not $landingAndDocs.RunWeb)
+    Check 'landing+docs diff skips backend' (-not $landingAndDocs.RunBackend)
+
+    $landingAndBackend = Get-ScopeDecision -Paths @('landing/index.html', 'monolith/application/mytutoros/api.py')
+    Check 'landing+backend diff runs backend' $landingAndBackend.RunBackend
+    Check 'landing+backend diff skips web' (-not $landingAndBackend.RunWeb)
+
+    $landingAndWeb = Get-ScopeDecision -Paths @('landing/index.html', 'monolith/application/web/app/page.tsx')
+    Check 'landing+web diff runs web' $landingAndWeb.RunWeb
+    Check 'landing+web diff skips backend' (-not $landingAndWeb.RunBackend)
+
+    # The exact changed paths of PR #154: a docs+landing change must run no steps at all.
+    $pr154 = Get-ScopeDecision -Paths @(
+        'docs/landing/screenshots/focus-github-button.png'
+        'docs/landing/screenshots/index-1440-dark.png'
+        'docs/landing/screenshots/index-1440-light.png'
+        'docs/landing/screenshots/index-390-dark.png'
+        'docs/landing/screenshots/index-390-light.png'
+        'landing/README.md'
+        'landing/index.html'
+        'landing/privacy.html'
+        'landing/styles.css'
+        'landing/terms.html'
+    )
+    Check 'PR #154 file list skips web' (-not $pr154.RunWeb)
+    Check 'PR #154 file list skips backend' (-not $pr154.RunBackend)
+    Check-Equal 'PR #154 file list has no backend path' 0 $pr154.BackendCount
 
     $noDiff = Get-ScopeDecision -Paths @()
     Check 'empty diff runs web (never greener by accident)' $noDiff.RunWeb

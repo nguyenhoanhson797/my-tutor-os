@@ -262,30 +262,34 @@ function Test-WebPath {
     return $false
 }
 
-# True when the path is documentation: the docs tree or a Markdown file anywhere.
-function Test-DocsPath {
+# True when the path is static: no gate step builds or tests it. That is the docs tree, any
+# Markdown file, and the top-level landing/ site (plain HTML/CSS for mytutoros.com). landing/
+# is static today; if it ever becomes part of a build, re-classify it (for example into
+# Test-WebPath) instead of widening this no-step class.
+function Test-StaticPath {
     param([Parameter(Mandatory)][string]$Path)
     $p = $Path.Replace('\', '/')
     if ($p.StartsWith('docs/', [StringComparison]::OrdinalIgnoreCase)) { return $true }
+    if ($p.StartsWith('landing/', [StringComparison]::OrdinalIgnoreCase)) { return $true }
     return $p.EndsWith('.md', [StringComparison]::OrdinalIgnoreCase)
 }
 
-# One of web, docs, backend. Anything that is neither web nor docs is backend.
+# One of web, static, backend. Anything that is neither web nor static is backend.
 function Get-PathArea {
     param([Parameter(Mandatory)][string]$Path)
     if ([string]::IsNullOrWhiteSpace($Path)) { return $null }
     $p = $Path.Trim()
     if (Test-WebPath -Path $p) { return 'web' }
-    if (Test-DocsPath -Path $p) { return 'docs' }
+    if (Test-StaticPath -Path $p) { return 'static' }
     return 'backend'
 }
 
 # Decides the two halves from the paths a PR changes against its base.
 #
 #   web steps run when any path is web/desktop/lockfile;
-#   backend steps run when any path is neither web nor docs (so a web-only or docs-only diff
-#   skips them). An empty diff (or -ForceAll) runs everything, because the gate must not go
-#   green merely because the base could not be read.
+#   backend steps run when any path is neither web nor static (so a web-only, docs-only or
+#   landing-only diff skips them). An empty diff (or -ForceAll) runs everything, because the
+#   gate must not go green merely because the base could not be read.
 function Get-ScopeDecision {
     [CmdletBinding()]
     param(
@@ -298,7 +302,7 @@ function Get-ScopeDecision {
             ChangedCount  = $paths.Count
             WebCount      = 0
             BackendCount  = 0
-            DocsCount     = 0
+            StaticCount   = 0
             RunWeb        = $true
             RunBackend    = $true
             WebReason     = 'no diff against the base; every step runs'
@@ -308,11 +312,11 @@ function Get-ScopeDecision {
 
     $web = [System.Collections.Generic.List[string]]::new()
     $backend = [System.Collections.Generic.List[string]]::new()
-    $docs = [System.Collections.Generic.List[string]]::new()
+    $static = [System.Collections.Generic.List[string]]::new()
     foreach ($path in $paths) {
         $area = Get-PathArea -Path $path
         if ($area -eq 'web') { $web.Add($path) }
-        elseif ($area -eq 'docs') { $docs.Add($path) }
+        elseif ($area -eq 'static') { $static.Add($path) }
         else { $backend.Add($path) }
     }
 
@@ -322,7 +326,7 @@ function Get-ScopeDecision {
         ChangedCount  = $paths.Count
         WebCount      = $web.Count
         BackendCount  = $backend.Count
-        DocsCount     = $docs.Count
+        StaticCount   = $static.Count
         RunWeb        = $runWeb
         RunBackend    = $runBackend
         WebReason     = if ($runWeb) { "$($web.Count) web path(s) changed" } else { 'no changes in web' }
