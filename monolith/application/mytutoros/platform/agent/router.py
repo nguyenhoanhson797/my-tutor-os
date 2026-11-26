@@ -7,14 +7,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from mytutoros.platform.courses.service import parse_revision
 from mytutoros.platform.database import session_scope
-from mytutoros.platform.dependencies import get_session, require_actor
+from mytutoros.platform.dependencies import check_csrf, get_session, require_actor
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.service import resolve_actor
 from mytutoros.platform.identity.verification import require_verified_actor
 from mytutoros.platform.jobs.service import JobHandler
 from mytutoros.platform.ratelimit import enforce
 
-from . import consolidation_job, course_build, tasks
+from . import agui, consolidation_job, course_build, tasks
 from . import proposals as proposal_service
 from .conversations import get_conversation, lesson_thread, list_home_conversations
 from .events import list_events, stream_frames
@@ -31,6 +31,9 @@ HOUR_SECONDS = 3600
 # query per second, so the bound is about not letting one tab farm connections.
 # It is not a cluster-wide limit: each process counts its own streams.
 STREAMS_PER_USER = 4
+# AG-UI attaches are cheap to repeat (a reconnect re-reads the log), so the bound is churn, not
+# concurrency: the stream slots below still cap how many run at once.
+AGUI_ATTACHES_PER_HOUR = 120
 _stream_slots = {}
 _stream_slots_lock = threading.Lock()
 
@@ -57,14 +60,19 @@ def _stream_actor(request, session):
     """The `require_actor` checks, run in a session the stream owns and closes.
 
     The streaming dependency cannot be `Depends(require_actor)`: that session would
-    stay open (and its transaction with it) for the life of the stream.
+    stay open (and its transaction with it) for the life of the stream. The order is the
+    platform's: who is asking first, so a signed-out POST is 401 even when its CSRF header is
+    missing; then the CSRF rule every unsafe method inherits. GET is exempt, so the existing
+    event stream is unaffected.
     """
     tenant = request.headers.get("x-tenant-id")
     try:
         tenant = UUID(tenant) if tenant else None
     except ValueError as exc:
         raise PlatformError("validation_error") from exc
-    return resolve_actor(session, request.cookies.get("mt_session"), tenant)
+    actor = resolve_actor(session, request.cookies.get("mt_session"), tenant)
+    check_csrf(request, session)
+    return actor
 
 
 def _resume_cursor(after_seq, last_event_id):
@@ -101,6 +109,22 @@ class StartTask(BaseModel):
 class AcceptProposal(BaseModel):
     model_config = ConfigDict(extra="forbid")
     op_indexes: list[int] | None = Field(default=None, max_length=200)
+
+
+class AguiAttachment(BaseModel):
+    """The part of AG-UI's ``RunAgentInput`` this transport reads (attach-only, item 75).
+
+    Everything else the protocol allows (``messages``, ``tools``, ``context``, ``state``) is
+    accepted and ignored: the run already happened or is running, and this endpoint reports it.
+    The task to attach to travels in ``forwardedProps.taskId``; ``threadId`` is the server's
+    (the task's conversation), so a client value cannot relabel another person's thread.
+    ``runId`` is accepted and ignored: the task id is the run id, so a replay keeps it.
+    """
+
+    model_config = ConfigDict(extra="allow", populate_by_name=True)
+    thread_id: str | None = Field(default=None, alias="threadId")
+    run_id: str | None = Field(default=None, alias="runId")
+    forwarded_props: dict | None = Field(default=None, alias="forwardedProps")
 
 
 @router.get("/agent/status")
@@ -214,6 +238,77 @@ def stream(
         media_type="text/event-stream",
         headers={
             # Proxies must not cache or buffer a stream; Next only rewrites the path.
+            "Cache-Control": "no-cache, no-transform",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@router.post("/agent/agui")
+def agui_attach(body: AguiAttachment, request: Request):
+    """Stream one task's log as AG-UI events, for a client that speaks that protocol.
+
+    Attach-only: the run is started through ``POST /agent/tasks`` exactly as today, and this
+    route is a second read of the same log. It therefore keeps the same ownership check, the
+    same stream slots and the same events; it adds one per-user attach rate limit and one flag.
+    A run that is still going tails to its end or to the wall-clock cap; the cap closes with
+    ``RUN_ERROR stream_timeout`` so the client attaches again instead of believing it finished.
+    """
+    settings = request.app.state.settings
+    if not settings.agent_agui_enabled:
+        # Hidden, not forbidden: a deployment that has not adopted AG-UI should not advertise it.
+        raise PlatformError("not_found")
+    limiter = request.app.state.rate_limiter
+    if limiter is None:
+        raise PlatformError(
+            "service_unavailable",
+            "Rate limit store is not configured",
+            details={"reason": "rate_limit_store_missing"},
+        )
+    session_factory = request.app.state.session_factory
+    registry = request.app.state.registry
+    with session_scope(session_factory) as session:
+        session.info["platform_registry"] = registry
+        # Who is asking comes before what they are asking for: a signed-out POST is 401 whether
+        # or not its body is well formed.
+        actor = _stream_actor(request, session)
+        props = body.forwarded_props or {}
+        raw_task_id = props.get("taskId")
+        if not isinstance(raw_task_id, str) or not raw_task_id.strip():
+            raise PlatformError(
+                "validation_error",
+                "forwardedProps.taskId is required",
+                details={"field": "taskId"},
+            )
+        try:
+            task_id = UUID(raw_task_id)
+        except ValueError as exc:
+            raise PlatformError(
+                "validation_error",
+                "forwardedProps.taskId is not an id",
+                details={"field": "taskId"},
+            ) from exc
+        row = tasks.owned(session, actor, task_id)
+        thread_id = str(row.conversation_id or row.id)
+        enforce(limiter, f"agent-agui:{actor.user_id}", AGUI_ATTACHES_PER_HOUR, HOUR_SECONDS)
+    if not _open_stream_slot(actor.user_id):
+        raise PlatformError("rate_limited", "Too many open task streams")
+
+    def read_page(from_seq):
+        with session_scope(session_factory) as tick:
+            tick.info["platform_registry"] = registry
+            return list_events(tick, actor, task_id, from_seq)
+
+    def frames():
+        try:
+            yield from agui.frames(read_page, task_id, thread_id=thread_id)
+        finally:
+            _close_stream_slot(actor.user_id)
+
+    return StreamingResponse(
+        frames(),
+        media_type="text/event-stream",
+        headers={
             "Cache-Control": "no-cache, no-transform",
             "X-Accel-Buffering": "no",
         },
