@@ -196,6 +196,36 @@ function toolResultValue(posts, key) {
 
 const metrics = { clicksToFirstAnswer: 1, fixturePosts: 0, blockedRequests: 0, gzipKb: null };
 
+/* ------------------------------------------------------------------ legacy */
+// The legacy shell has no parity markers, so the only honest thing a legacy run
+// can say before a surface opts in is "not wired". A real legacy measurement
+// needs `--path <product route>` and lands with the first migrated surface.
+if (ui === "legacy" && !flag("path")) {
+  const names = [
+    [1, "Home turn persists and restores"],
+    [2, "Lesson dock shares one session with the drawer"],
+    [3, "Guided face unchanged"],
+    [4, "Builder chat turn and cards"],
+    [5, "Cards round-trip end to end"],
+    [6, "Session auth on the endpoint"],
+    [7, "Per-user key, UI holds nothing"],
+    [8, "Thread and history from our store"],
+    [9, "Design system and dark mode"],
+    [10, "Offline and bundle"],
+  ];
+  for (const [id, name] of names) {
+    record(id, name, "skip", "No legacy shell for this surface yet: pass --path <product route>.");
+  }
+  fs.mkdirSync(artefactDir, { recursive: true });
+  fs.writeFileSync(
+    outPath,
+    JSON.stringify({ surface, ui, base, path: surfacePath, checkedAt: new Date().toISOString(), checks }, null, 2),
+  );
+  for (const check of checks) console.log(`SKIP    ${check.id}. ${check.name} — ${check.detail}`);
+  console.log(`Result: ${outPath}`);
+  process.exit(0);
+}
+
 /* ---------------------------------------------------------------- checks 1-4 */
 for (const [id, name, why] of [
   [1, "Home turn persists and restores", "no migrated Home surface in PR 1"],

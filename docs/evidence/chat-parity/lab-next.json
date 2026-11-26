@@ -3,7 +3,7 @@
   "ui": "next",
   "base": "http://127.0.0.1:3313",
   "path": "/lab/chat-parity",
-  "checkedAt": "2026-11-26T12:02:01.342Z",
+  "checkedAt": "2026-11-26T12:24:45.780Z",
   "checks": [
     {
       "id": 1,
@@ -65,15 +65,15 @@
       "id": 10,
       "name": "Offline and bundle",
       "status": "partial",
-      "detail": "Non-loopback browser requests blocked or attempted: 0 (must be 0). First-load gzip on /lab/chat-parity: 3740 KB over 5 scripts. The net-delta gate needs the migrated route's before/after number."
+      "detail": "Non-loopback browser requests blocked or attempted: 0 (must be 0). First-load gzip on /lab/chat-parity: 809 KB over 17 scripts. The net-delta gate needs the migrated route's before/after number."
     }
   ],
   "metrics": {
     "clicksToFirstAnswer": 1,
     "fixturePosts": 11,
     "blockedRequests": 0,
-    "gzipKb": 3740,
-    "rawKb": 16034,
+    "gzipKb": 809,
+    "rawKb": 2724,
     "contractGap": {
       "rendered": true,
       "followUpRun": true,

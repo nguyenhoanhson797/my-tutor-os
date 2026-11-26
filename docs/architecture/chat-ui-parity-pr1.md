@@ -20,7 +20,9 @@ Item 75, phase 1, PR 1. Branch `feat/chat-ui-parity`. Nothing is migrated: the f
 
 ## Harness result (`--surface lab --ui next`)
 
-Run on a dev server, one machine, 2026-11-26. Evidence: `docs/evidence/chat-parity/`.
+Run against a production build (`next start`, `.next-parity`, Next 16.4.6), one machine, 2026-11-26. The build
+compiled in 9.1 min and ran **TypeScript for 6.5 min — this branch does not skip it**, 35 routes. Evidence:
+`docs/evidence/chat-parity/`.
 
 | # | Check | Status | What was proved |
 |---|---|---|---|
@@ -33,7 +35,12 @@ Run on a dev server, one machine, 2026-11-26. Evidence: `docs/evidence/chat-pari
 | 7 | Per-user key | partial | 0 key-shaped values in any browser request; fail-closed needs the backend |
 | 8 | Thread from our store | partial | no transcript in localStorage/sessionStorage/IndexedDB after a turn; second-tab check needs a store-backed route |
 | 9 | Design system and dark | **pass** | screenshots 1440/390 light and dark; dark is measured, not asserted (`bodyBg ≈ rgb(22,20,26)`, card `rgb(42,38,50)`); eslint clean |
-| 10 | Offline and bundle | partial | 0 non-loopback browser requests, with every non-loopback route aborted; first-load number is a dev build, so it is not a gate number |
+| 10 | Offline and bundle | partial | 0 non-loopback browser requests, with every non-loopback route aborted; first-load **809 KB gzip** on the lab (17 scripts) vs **636 KB** on `/learn/today` in the same build |
+
+The lab costs **+173 KB gzip** over the lesson route on the same build. That is the shell plus the four cards
+(a single 794 KB raw chunk carries assistant-ui and `@ag-ui/client`); the lab also drops three chunks the lesson
+route needs, so the number is not a straight addition. It is the ceiling for the shell, not a migration delta,
+and the migration's own before/after still has to be measured on the first migrated route.
 
 ## The finding that changes a previous conclusion
 
@@ -61,5 +68,6 @@ Two fixture bugs found while getting the round-trip green, both worth knowing fo
 
 - Checks 6, 7 and 8 need a migrated product route (session guard, backend key path, store-backed thread).
   They get their real run in PR 2 when the builder route opts into the flag.
-- The bundle gate needs a production build of a migrated route; the number above is a dev build.
+- Check 10's gate is "net delta ≤ 0 on each migrated route"; the lab is not a migrated route, so no route is
+  at or below today's number yet. The +173 KB above is what the shell would add before anything is removed.
 - `--ui legacy` has no shell in the lab. The legacy column is a product-route run, wired in PR 2.
