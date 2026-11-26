@@ -21,6 +21,15 @@ every skipped step prints `SKIPPED (no changes in <area>)`. A deliberate scope s
 fail the run. The Python venv and the web node_modules live under -EnvRoot, keyed by their
 requirements/package-lock hashes, and the pre-run clean never removes them.
 
+-Tier fast|full selects how much of the gate runs. -Tier auto (the default) is fast for -Number
+and full for -Ref, so a pull request gets the quick gate and a train branch or main gets the whole
+one. Fast runs the cheap structural checks, an incremental typecheck, ESLint on the changed files
+only, and vitest only for the specs the diff can reach; it never builds Next, never runs
+perf:check and never runs the full suite. The PostgreSQL step runs in the fast tier only when the
+diff touches migrations, models, repositories or db/session code (see the classifier list in
+check-pr-decisions.ps1), and always in the full tier. The full tier still runs on a train branch,
+on main after each merge, and before a release tag.
+
 Exit codes: 0 = no step failed (a deliberate scope skip is not a failure). 1 = a step failed, or
 was skipped because a step it needs failed. 2 = the check could not run (bad arguments, PR not
 found, head moved, worktree refused, another run holds the lock).
@@ -34,20 +43,28 @@ Optional head commit (full or short). The check refuses to run if the PR head is
 .PARAMETER Ref
 Check a branch instead of a PR (for example `main`). Nothing is posted anywhere.
 
+.PARAMETER Tier
+fast, full or auto. auto (the default) is fast for -Number and full for -Ref. fast is the
+~10-minute pull-request gate; full is the whole gate for a train branch, main and release checks.
+
 .PARAMETER Postgres
 Also run the PostgreSQL-marked tests against a throwaway PostgreSQL container and Redis
 container, each on a random loopback port and removed afterwards. platform.env is not used.
+In the fast tier this is also chosen automatically when the diff touches the database paths.
 
 .PARAMETER Comment
 Post the summary on the PR with gh pr comment. Needs -Number.
 
 .PARAMETER PytestPath
-Backend test path, under monolith/application/tests. Default: the whole tree. CI runs only
-monolith/application/tests/platform; use that path to match CI's scope or to finish sooner.
+Backend test path, under monolith/application/tests. Default: the whole tree, except in the
+fast tier, where an unnamed path means monolith/application/tests/platform (CI's backend scope).
+Naming a path always wins. CI runs only monolith/application/tests/platform; use that path to
+match CI's scope or to finish sooner.
 
 .EXAMPLE
 pwsh monolith/runtime/check-pr.ps1 -Number 107
 pwsh monolith/runtime/check-pr.ps1 -Number 107 -ExpectSha 3c235cd -Postgres -Comment
+pwsh monolith/runtime/check-pr.ps1 -Number 107 -Tier full
 pwsh monolith/runtime/check-pr.ps1 -Ref main
 #>
 [CmdletBinding(PositionalBinding = $false, DefaultParameterSetName = 'Pr')]
@@ -65,6 +82,10 @@ param(
     [string]$Ref,
 
     [switch]$Postgres,
+
+    # fast|full|auto. auto = fast for -Number, full for -Ref.
+    [ValidateSet('auto', 'fast', 'full')]
+    [string]$Tier = 'auto',
 
     [Parameter(ParameterSetName = 'Pr')]
     [switch]$Comment,
@@ -87,6 +108,13 @@ if ($PytestPath -match '(^|/)\.\.(/|$)') { Write-Host "check-pr could not run: -
 # Scope, cache-key, Docker and verdict decisions live in their own file so they can be tested
 # without running a check: see check-pr-decisions.tests.ps1.
 . (Join-Path $PSScriptRoot 'check-pr-decisions.ps1')
+
+# The parameter set is known here, so auto resolves once and every later decision uses the
+# resolved value. -Ref is the full gate unless -Tier fast is explicit.
+$resolvedTier = Resolve-GateTier -Tier $Tier -ParameterSet $PSCmdlet.ParameterSetName
+# A fast PR run must not spend hours in the whole offline tree on this host; CI's backend scope
+# is the default there. A caller that names -PytestPath always wins, in either tier.
+$PytestPath = Resolve-PytestPath -PytestPath $PytestPath -Explicit $PSBoundParameters.ContainsKey('PytestPath') -Tier $resolvedTier
 
 # Workflow steps this check does not run, and why. Printed in every summary.
 $NotRun = @(
@@ -256,8 +284,117 @@ function Invoke-Step {
     return $record
 }
 
-function Add-SkippedStep([string]$Group, [string]$Name, [string]$Reason) {
-    $record = [pscustomobject]@{ Group = $Group; Name = $Name; Status = 'SKIP'; Seconds = 0; Log = ''; Note = $Reason; Failing = @() }
+# A step record, shared by the sequential and the parallel runner so the summary, the verdict and
+# the printed line cannot drift between them.
+function New-StepRecord([string]$Group, [string]$Name, [string]$Status, [double]$Seconds, [string]$LogName, [string]$Note) {
+    return [pscustomobject]@{
+        Group   = $Group
+        Name    = $Name
+        Status  = $Status
+        Seconds = [math]::Round($Seconds, 1)
+        Log     = $LogName
+        Note    = $Note
+        Failing = @()
+    }
+}
+
+# One npm step in a background job. Jobs get their own process, so the environment is set inside
+# the job rather than around the call. The portable Node and npm-cli paths are passed in because
+# a job does not inherit this script's variables.
+function Start-WebStepJob {
+    param(
+        [Parameter(Mandatory)][string]$Group,
+        [Parameter(Mandatory)][object]$Step,
+        [Parameter(Mandatory)][string]$Directory,
+        [hashtable]$Environment = @{},
+        [Parameter(Mandatory)][string]$Node,
+        [Parameter(Mandatory)][string]$NpmCli,
+        [Parameter(Mandatory)][string]$EslintBin,
+        [Parameter(Mandatory)][string]$NodeDirectory,
+        [int]$Index = 0
+    )
+    $logPath = Join-Path $script:RunDir $Step.Log
+    $job = Start-Job -ScriptBlock {
+        param($NodePath, $NpmCliPath, $EslintPath, $NodeDir, $WorkingDirectory, $LogPath, $Arguments, $EnvironmentPairs, $Kind)
+        foreach ($key in $EnvironmentPairs.Keys) {
+            [Environment]::SetEnvironmentVariable($key, "$($EnvironmentPairs[$key])", 'Process')
+        }
+        $env:PATH = "$NodeDir;$env:PATH"
+        Push-Location -LiteralPath $WorkingDirectory
+        try {
+            if ($Kind -eq 'eslint') { & $NodePath $EslintPath @Arguments *> $LogPath }
+            else { & $NodePath $NpmCliPath @Arguments *> $LogPath }
+            $code = $LASTEXITCODE
+        }
+        finally { Pop-Location }
+        if ($null -eq $code) { $code = 1 }
+        [pscustomobject]@{ Code = [int]$code }
+    } -ArgumentList $Node, $NpmCli, $EslintBin, $NodeDirectory, $Directory, $logPath, $Step.Args, $Environment, $Step.Kind
+    return [pscustomobject]@{
+        Group   = $Group
+        Step    = $Step
+        Index   = $Index
+        LogName = $Step.Log
+        Job     = $job
+        Started = [Diagnostics.Stopwatch]::StartNew()
+    }
+}
+
+# Waits for one job, records it, and returns the record. The step's own exit code is the status;
+# the log file holds the diagnostics, exactly as for a sequential step.
+function Complete-WebStepJob {
+    param([Parameter(Mandatory)][object]$Entry)
+    Wait-Job -Job $Entry.Job | Out-Null
+    $output = @(Receive-Job -Job $Entry.Job -ErrorAction SilentlyContinue)
+    Remove-Job -Job $Entry.Job -Force
+    $code = ($output | Where-Object { $_ -and $_.PSObject.Properties['Code'] } | Select-Object -Last 1).Code
+    if ($null -eq $code) { $code = 1 }
+    $status = if ([int]$code -eq 0) { 'PASS' } else { 'FAIL' }
+    $note = if ($status -eq 'FAIL') { "exit $code; see $($Entry.LogName)" } else { '' }
+    $record = New-StepRecord -Group $Entry.Group -Name $Entry.Step.Name -Status $status -Seconds $Entry.Started.Elapsed.TotalSeconds -LogName $Entry.LogName -Note $note
+    Write-StepLine $record
+    return $record
+}
+
+# Runs memory-light npm steps with at most $Width in flight. The records are returned in the
+# declaration order, not the completion order, so the summary reads the same as a sequential run.
+function Invoke-WebStepGroup {
+    param(
+        [Parameter(Mandatory)][string]$Group,
+        [Parameter(Mandatory)][object[]]$Steps,
+        [Parameter(Mandatory)][string]$Directory,
+        [hashtable]$Environment = @{},
+        [Parameter(Mandatory)][string]$Node,
+        [Parameter(Mandatory)][string]$NpmCli,
+        [Parameter(Mandatory)][string]$EslintBin,
+        [Parameter(Mandatory)][string]$NodeDirectory,
+        [int]$Width = 2
+    )
+    if ($Width -lt 1) { $Width = 1 }
+    $queue = [System.Collections.Generic.Queue[object]]::new()
+    for ($i = 0; $i -lt $Steps.Count; $i++) { $queue.Enqueue([pscustomobject]@{ Step = $Steps[$i]; Index = $i }) }
+    $active = [System.Collections.Generic.List[object]]::new()
+    $completed = [System.Collections.Generic.List[object]]::new()
+    while ($queue.Count -gt 0 -or $active.Count -gt 0) {
+        while ($active.Count -lt $Width -and $queue.Count -gt 0) {
+            $next = $queue.Dequeue()
+            $active.Add((Start-WebStepJob -Group $Group -Step $next.Step -Directory $Directory -Environment $Environment -Node $Node -NpmCli $NpmCli -EslintBin $EslintBin -NodeDirectory $NodeDirectory -Index $next.Index))
+        }
+        $finished = Wait-Job -Job @($active | ForEach-Object { $_.Job }) -Any
+        foreach ($job in @($finished)) {
+            $entry = $active | Where-Object { $_.Job.Id -eq $job.Id } | Select-Object -First 1
+            if ($entry) {
+                $completed.Add([pscustomobject]@{ Index = $entry.Index; Record = (Complete-WebStepJob -Entry $entry) })
+                [void]$active.Remove($entry)
+            }
+        }
+    }
+    $ordered = @($completed | Sort-Object Index | ForEach-Object { $_.Record })
+    foreach ($record in $ordered) { $script:Steps.Add($record) }
+    return $ordered
+}
+
+function Add-SkippedStep([string]$Group, [string]$Name, [string]$Reason) {    $record = [pscustomobject]@{ Group = $Group; Name = $Name; Status = 'SKIP'; Seconds = 0; Log = ''; Note = $Reason; Failing = @() }
     $script:Steps.Add($record)
     Write-StepLine $record
 }
@@ -271,8 +408,8 @@ function Write-Summary([string]$Path, [string]$Title, [string]$Verdict, [string]
     $lines = [System.Collections.Generic.List[string]]::new()
     $passed = @($script:Steps | Where-Object Status -eq 'PASS').Count
     $total = $script:Steps.Count
-    $scopeSkipped = @($script:Steps | Where-Object { $_.Status -eq 'SKIP' -and (Test-ScopeSkip -Note "$($_.Note)") }).Count
-    $verdictDetail = "$passed of $total steps passed" + $(if ($scopeSkipped) { ", $scopeSkipped skipped by scope" } else { '' })
+    $deliberateSkipped = @($script:Steps | Where-Object { $_.Status -eq 'SKIP' -and (Test-DeliberateSkip -Note "$($_.Note)") }).Count
+    $verdictDetail = "$passed of $total steps passed" + $(if ($deliberateSkipped) { ", $deliberateSkipped skipped by scope or tier" } else { '' })
     $lines.Add("## Pre-merge check: $Title")
     $lines.Add('')
     $lines.Add("**Verdict: $Verdict** ($verdictDetail)")
@@ -339,6 +476,18 @@ try {
     Set-Content -LiteralPath $lockFile -Value (@{ pid = $PID; started = (Get-Date).ToString('o') } | ConvertTo-Json -Compress) -Encoding utf8
     $lockOwned = $true
 
+    # Free RAM at the moment this run owns the machine. Vitest forks and the parallel web steps are
+    # sized from it, so a loaded host runs fewer workers instead of thrashing on the page file.
+    $freeMemoryMB = 2048
+    try {
+        $osInfo = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
+        $freeMemoryMB = [int]($osInfo.FreePhysicalMemory / 1024)
+    }
+    catch { }
+    $logicalProcessors = [Environment]::ProcessorCount
+    $vitestWorkers = Get-VitestWorkerCount -FreeMemoryMB $freeMemoryMB -LogicalProcessors $logicalProcessors
+    $parallelWidth = Get-ParallelWidth -FreeMemoryMB $freeMemoryMB -LogicalProcessors $logicalProcessors
+
     # --- what to check --------------------------------------------------------------------------
     if ($PSCmdlet.ParameterSetName -eq 'Pr') {
         $prJson = & gh pr view $Number --json 'number,title,state,isDraft,baseRefName,headRefName,headRefOid,url' 2>$null
@@ -388,6 +537,10 @@ try {
     $nodeModulesKey = Get-NodeModulesKey -LockPath (Join-Path $web 'package-lock.json')
     $nodeModulesCacheRoot = Get-NodeModulesCacheRoot -EnvRoot $EnvRoot -Key $nodeModulesKey
     $legacyNodeModulesCache = Get-LegacyNodeModulesCachePath -EnvRoot $EnvRoot -Key $nodeModulesKey
+    $nextCacheRoot = Get-NextCacheRoot -EnvRoot $EnvRoot -Key $nodeModulesKey
+    $nextCacheLink = Join-Path $web '.next/cache'
+    $typecheckCacheDir = Join-Path $EnvRoot ("typecheck-" + (Get-TypecheckCacheKey -LockPath (Join-Path $web 'package-lock.json') -TsconfigPath (Join-Path $web 'tsconfig.json')))
+    $typecheckCacheFile = Join-Path $typecheckCacheDir 'tsconfig.tsbuildinfo'
 
     # A node process from an earlier run can still hold a .node binding in the worktree or the
     # cache; unlinking it later fails with EPERM. Fail here, naming the process, instead.
@@ -398,6 +551,9 @@ try {
     # Drop the link before the clean so the clean cannot walk into the cache; -e keeps a
     # leftover real tree from being deleted one file at a time (npm ci replaces it on a miss).
     [void](Remove-DirectoryLink -Path $webNodeModules)
+    # The Next filesystem cache is a junction the full-tier build creates; remove it before the
+    # clean for the same reason (the clean must not walk into the cache).
+    [void](Remove-DirectoryLink -Path $nextCacheLink)
     Invoke-Git -Directory $worktree -Arguments @('clean', '-ffdx', '--quiet', '-e', 'monolith/application/web/node_modules') | Out-Null
     $checkedOut = Invoke-Git -Directory $worktree -Arguments @('rev-parse', 'HEAD')
     if ($checkedOut -ne $sha) { throw "The worktree is at $checkedOut, not $sha." }
@@ -418,6 +574,11 @@ try {
         Write-Host "  note: the diff against $baseRef could not be read, so every step runs: $($_.Exception.Message)" -ForegroundColor Yellow
         $scope = Get-ScopeDecision -Paths @() -ForceAll
     }
+
+    # The tier decides the step list; these two decisions decide its inputs. Both are pure and
+    # tested in check-pr-decisions.tests.ps1.
+    $postgresDecision = Get-PostgresDecision -Tier $resolvedTier -Paths $changedPaths -Force:$Postgres
+    $eslintPaths = @(Get-EslintPaths -Paths $changedPaths)
 
     # --- run folder -------------------------------------------------------------------------------
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -603,9 +764,9 @@ try {
         }
     }
 
-    if ($Postgres) {
+    if ($postgresDecision.Run) {
         $dbJUnit = Join-Path $script:RunDir 'junit-backend-postgres.xml'
-        $pgStepName = 'PostgreSQL tests (-Postgres: throwaway PostgreSQL and Redis containers)'
+        $pgStepName = 'PostgreSQL tests (throwaway PostgreSQL and Redis containers)'
         if (-not $scope.RunBackend) {
             Add-SkippedStep -Group 'Backend' -Name $pgStepName -Reason (Get-ScopeSkipReason 'backend')
         }
@@ -613,7 +774,17 @@ try {
             Add-SkippedStep -Group 'Backend' -Name $pgStepName -Reason 'skipped: Python dependencies did not install'
         }
         else {
-            Invoke-Step -Group 'Backend' -Name $pgStepName -Directory $worktree -LogName 'backend-pytest-postgres.log' -JUnitPath $dbJUnit -Environment $backendEnv -Command $postgresCommand -Arguments (New-PytestArguments -PytestPath $PytestPath -JUnitPath $dbJUnit -MarkerExpression 'integration and not redis_integration') | Out-Null
+            $postgresStep = Invoke-Step -Group 'Backend' -Name $pgStepName -Directory $worktree -LogName 'backend-pytest-postgres.log' -JUnitPath $dbJUnit -Environment $backendEnv -Command $postgresCommand -Arguments (New-PytestArguments -PytestPath $PytestPath -JUnitPath $dbJUnit -MarkerExpression 'integration and not redis_integration')
+            if ($postgresStep.Note) { $postgresStep.Note = "$($postgresStep.Note); $($postgresDecision.Reason)" }
+            else { $postgresStep.Note = $postgresDecision.Reason }
+        }
+    }
+    else {
+        if (-not $scope.RunBackend) {
+            Add-SkippedStep -Group 'Backend' -Name 'PostgreSQL tests (throwaway PostgreSQL and Redis containers)' -Reason (Get-ScopeSkipReason 'backend')
+        }
+        else {
+            Add-SkippedStep -Group 'Backend' -Name 'PostgreSQL tests (throwaway PostgreSQL and Redis containers)' -Reason "SKIPPED ($($postgresDecision.Reason))"
         }
     }
 
@@ -621,7 +792,24 @@ try {
     $webEnv = @{ CI = 'true'; NEXT_TELEMETRY_DISABLED = '1' }
     $vitestJUnit = Join-Path $script:RunDir 'junit-web-vitest.xml'
     $webDir = $web
-    $webSteps = @(
+    $nodeDirectory = Split-Path -Parent $nodeExe
+    $npmCli = Join-Path $nodeDirectory 'node_modules/npm/bin/npm-cli.js'
+    # ESLint is run directly, not through an npm script: the gate checks out the PR head, which
+    # does not contain this change, so it cannot rely on a new package.json script existing there.
+    $eslintBin = Join-Path $web 'node_modules/eslint/bin/eslint.js'
+    $eslintCommand = {
+        param($Log, $Arguments)
+        & $nodeExe $eslintBin @Arguments *> $Log
+        return $LASTEXITCODE
+    }
+    # The incremental typecheck needs scripts/typecheck.mjs to honour MYTUTOROS_TYPECHECK_CACHE.
+    # A PR cut before that change lands still runs the same check, just without the cache; the
+    # step name says which one it is instead of claiming a cache that is not there.
+    $typecheckScript = Join-Path $web 'scripts/typecheck.mjs'
+    $typecheckCacheSupported = (Test-Path -LiteralPath $typecheckScript) -and [bool](Select-String -Path $typecheckScript -Pattern 'MYTUTOROS_TYPECHECK_CACHE' -Quiet)
+    $typecheckStepName = if ($typecheckCacheSupported) { 'typecheck (incremental, cached)' } else { 'typecheck (no cache in this tree yet)' }
+    $vitestWorkersText = "$vitestWorkers worker(s) from $freeMemoryMB MB free"
+    $fullWebSteps = @(
         @{ Name = 'tokens:check'; Args = @('run', 'tokens:check'); Log = 'web-tokens.log' },
         @{ Name = 'contracts:check'; Args = @('run', 'contracts:check'); Log = 'web-contracts.log' },
         @{ Name = 'architecture:check (dependency-cruiser)'; Args = @('run', 'architecture:check'); Log = 'web-architecture.log' },
@@ -630,15 +818,54 @@ try {
         @{ Name = 'typecheck'; Args = @('run', 'typecheck'); Log = 'web-typecheck.log' },
         @{ Name = 'test:node'; Args = @('run', 'test:node'); Log = 'web-test-node.log' },
         @{
-            Name = 'test:unit (vitest, memory-safe: 2 workers)'; Log = 'web-vitest.log'; JUnit = $vitestJUnit
-            Args = @('run', 'test:unit', '--', '--maxWorkers=2', '--reporter=default', '--reporter=junit', "--outputFile.junit=$vitestJUnit")
+            Name = "test:unit (vitest, $vitestWorkersText)"; Log = 'web-vitest.log'; JUnit = $vitestJUnit
+            Args = @('run', 'test:unit', '--', "--maxWorkers=$vitestWorkers", '--reporter=default', '--reporter=junit', "--outputFile.junit=$vitestJUnit")
         },
         @{ Name = 'lint (eslint)'; Args = @('run', 'lint'); Log = 'web-lint.log' },
         @{ Name = 'i18n:parity'; Args = @('run', 'i18n:parity'); Log = 'web-i18n-parity.log' },
         @{ Name = 'i18n:audit'; Args = @('run', 'i18n:audit'); Log = 'web-i18n-audit.log' },
-        @{ Name = 'build (next build)'; Args = @('run', 'build'); Log = 'web-build.log' },
+        @{ Name = 'build (next build, .next/cache keyed by lockfile)'; Args = @('run', 'build'); Log = 'web-build.log' },
         @{ Name = 'perf:check (route budgets, after build)'; Args = @('run', 'perf:check'); Log = 'web-perf.log' }
     )
+    $fastWebSteps = @(
+        @{ Name = 'tokens:check'; Args = @('run', 'tokens:check'); Log = 'web-tokens.log' },
+        @{ Name = 'contracts:check'; Args = @('run', 'contracts:check'); Log = 'web-contracts.log' },
+        @{ Name = 'architecture:check (dependency-cruiser)'; Args = @('run', 'architecture:check'); Log = 'web-architecture.log' },
+        @{ Name = 'boundaries:check (feature boundaries)'; Args = @('run', 'boundaries:check'); Log = 'web-boundaries.log' },
+        @{ Name = 'size:check (file size budget)'; Args = @('run', 'size:check'); Log = 'web-size.log' },
+        @{ Name = 'test:node'; Args = @('run', 'test:node'); Log = 'web-test-node.log' },
+        @{ Name = $typecheckStepName; Args = @('run', 'typecheck'); Log = 'web-typecheck.log' },
+        @{ Name = 'i18n:parity'; Args = @('run', 'i18n:parity'); Log = 'web-i18n-parity.log' },
+        @{ Name = 'i18n:audit'; Args = @('run', 'i18n:audit'); Log = 'web-i18n-audit.log' },
+        @{
+            Name = "test:unit (vitest --changed vs $baseRef, $vitestWorkersText)"; Log = 'web-vitest.log'; JUnit = $vitestJUnit
+            Args = @('run', 'test:unit', '--', "--maxWorkers=$vitestWorkers", '--reporter=default', '--reporter=junit', "--outputFile.junit=$vitestJUnit") +
+                $(if ($baseSha) { @("--changed=$baseSha") } else { @() })
+        }
+    )
+    if ($resolvedTier -eq 'fast' -and $eslintPaths.Count -gt 0) {
+        $fastWebSteps = @($fastWebSteps | ForEach-Object { $_ }) + @(
+            @{ Name = "lint (eslint, $($eslintPaths.Count) changed file(s))"; Args = $eslintPaths; Log = 'web-lint.log'; Kind = 'eslint' }
+        )
+    }
+    $webSteps = if ($resolvedTier -eq 'full') { $fullWebSteps } else { $fastWebSteps }
+    # Fast-tier execution order: the memory-light checks share one wave, typecheck and the changed
+    # lint share the next, vitest runs alone last. Full tier keeps today's sequential order.
+    $fastLightNames = @('tokens:check', 'contracts:check', 'architecture:check (dependency-cruiser)', 'boundaries:check (feature boundaries)', 'size:check (file size budget)', 'test:node', 'i18n:parity', 'i18n:audit')
+    # typecheck and the changed-file lint are the two heavy steps; they share the second wave.
+    $isFastHeavyStep = { param($stepName) $stepName -like 'typecheck*' -or $stepName -like 'lint*' }
+    # The build step uses the lockfile-keyed Next cache; every other step uses the plain npm command.
+    $buildCommand = {
+        param($Log, $Arguments)
+        New-Item -ItemType Directory -Force -Path $nextCacheRoot | Out-Null
+        $nextDir = Split-Path -Parent $nextCacheLink
+        New-Item -ItemType Directory -Force -Path $nextDir | Out-Null
+        [void](Remove-DirectoryLink -Path $nextCacheLink)
+        if (Test-Path -LiteralPath $nextCacheLink) { Remove-Item -LiteralPath $nextCacheLink -Recurse -Force }
+        New-Item -ItemType Junction -Path $nextCacheLink -Target $nextCacheRoot | Out-Null
+        & $invokeNpm -WorkingDirectory $web -NpmArguments $Arguments *> $Log
+        return $LASTEXITCODE
+    }
     if (-not $scope.RunWeb) {
         $webSkip = Get-ScopeSkipReason 'web'
         Write-Host "  $webSkip`: $($webSteps.Count + 1) web step(s)" -ForegroundColor Yellow
@@ -674,13 +901,57 @@ try {
         } -Arguments @('ci', '--legacy-peer-deps')
         $webReady = $npmInstall.Status -eq 'PASS'
         $buildOk = $false
-        foreach ($step in $webSteps) {
-            if (-not $webReady) { Add-SkippedStep -Group 'Web' -Name $step.Name -Reason 'skipped: npm ci did not finish'; continue }
-            if ($step.Name -like 'perf:check*' -and -not $buildOk) { Add-SkippedStep -Group 'Web' -Name $step.Name -Reason 'skipped: build failed'; continue }
-            $params = @{ Group = 'Web'; Name = $step.Name; Directory = $webDir; LogName = $step.Log; Command = $npmCommand; Arguments = $step.Args; Environment = $webEnv }
-            if ($step.JUnit) { $params.JUnitPath = $step.JUnit }
-            $record = Invoke-Step @params
-            if ($step.Name -eq 'build (next build)') { $buildOk = $record.Status -eq 'PASS' }
+        if (-not $webReady) {
+            foreach ($step in $webSteps) { Add-SkippedStep -Group 'Web' -Name $step.Name -Reason 'skipped: npm ci did not finish' }
+        }
+        elseif ($resolvedTier -eq 'full') {
+            foreach ($step in $webSteps) {
+                if ($step.Name -like 'perf:check*' -and -not $buildOk) { Add-SkippedStep -Group 'Web' -Name $step.Name -Reason 'skipped: build failed'; continue }
+                $params = @{ Group = 'Web'; Name = $step.Name; Directory = $webDir; LogName = $step.Log; Command = $(if ($step.Name -like 'build (next build*') { $buildCommand } else { $npmCommand }); Arguments = $step.Args; Environment = $webEnv }
+                if ($step.JUnit) { $params.JUnitPath = $step.JUnit }
+                $record = Invoke-Step @params
+                if ($step.Name -like 'build (next build*') { $buildOk = $record.Status -eq 'PASS' }
+            }
+        }
+        else {
+            # Fast tier: the incremental typecheck reads its buildinfo from the lockfile+tsconfig
+            # keyed cache. Create the folder once; the step itself only writes the file.
+            New-Item -ItemType Directory -Force -Path $typecheckCacheDir | Out-Null
+            $typecheckEnv = $webEnv.Clone()
+            $typecheckEnv['MYTUTOROS_TYPECHECK_CACHE'] = $typecheckCacheFile
+
+            $lightSteps = @($webSteps | Where-Object { $fastLightNames -contains $_.Name })
+            if ($parallelWidth -gt 1 -and $lightSteps.Count -gt 1) {
+                Invoke-WebStepGroup -Group 'Web' -Steps $lightSteps -Directory $webDir -Environment $webEnv -Node $nodeExe -NpmCli $npmCli -EslintBin $eslintBin -NodeDirectory $nodeDirectory -Width $parallelWidth | Out-Null
+            }
+            else {
+                foreach ($step in $lightSteps) { Invoke-Step -Group 'Web' -Name $step.Name -Directory $webDir -LogName $step.Log -Command $npmCommand -Arguments $step.Args -Environment $webEnv | Out-Null }
+            }
+
+            $heavySteps = @($webSteps | Where-Object { & $isFastHeavyStep $_.Name })
+            $heavyWidth = [math]::Min(2, $parallelWidth)
+            if ($heavyWidth -gt 1 -and $heavySteps.Count -gt 1) {
+                Invoke-WebStepGroup -Group 'Web' -Steps $heavySteps -Directory $webDir -Environment $typecheckEnv -Node $nodeExe -NpmCli $npmCli -EslintBin $eslintBin -NodeDirectory $nodeDirectory -Width $heavyWidth | Out-Null
+            }
+            else {
+                foreach ($step in $heavySteps) {
+                    $stepCommand = if ($step.Kind -eq 'eslint') { $eslintCommand } else { $npmCommand }
+                    Invoke-Step -Group 'Web' -Name $step.Name -Directory $webDir -LogName $step.Log -Command $stepCommand -Arguments $step.Args -Environment $(if ($step.Name -like 'typecheck*') { $typecheckEnv } else { $webEnv }) | Out-Null
+                }
+            }
+            if ($eslintPaths.Count -eq 0) {
+                Add-SkippedStep -Group 'Web' -Name 'lint (eslint, changed files only)' -Reason 'SKIPPED (fast tier: the diff has no changed lintable web file)'
+            }
+
+            foreach ($step in @($webSteps | Where-Object { $fastLightNames -notcontains $_.Name -and -not (& $isFastHeavyStep $_.Name) })) {
+                $params = @{ Group = 'Web'; Name = $step.Name; Directory = $webDir; LogName = $step.Log; Command = $npmCommand; Arguments = $step.Args; Environment = $webEnv }
+                if ($step.JUnit) { $params.JUnitPath = $step.JUnit }
+                Invoke-Step @params | Out-Null
+            }
+            # Say what the fast tier leaves to the full gate, so the summary is not silent about it.
+            Add-SkippedStep -Group 'Web' -Name 'build (next build)' -Reason 'SKIPPED (fast tier: no Next build; the full tier runs it)'
+            Add-SkippedStep -Group 'Web' -Name 'perf:check (route budgets)' -Reason 'SKIPPED (fast tier: needs the Next build; the full tier runs it)'
+            Add-SkippedStep -Group 'Web' -Name 'test:unit (full suite)' -Reason 'SKIPPED (fast tier: vitest --changed only; the full tier runs the suite)'
         }
     }
 
@@ -691,13 +962,14 @@ try {
     $verdict = if ($failures) { 'FAIL' } else { 'PASS' }
     $exitCode = if ($failures) { 1 } else { 0 }
     $scopeText = "changed $($changedPaths.Count) path(s) vs $baseRef; web $(if ($scope.RunWeb) { 'run' } else { 'skipped (no changes in web)' }); backend $(if ($scope.RunBackend) { 'run' } else { 'skipped (no changes in backend)' })"
-    $mode = "$scopeText; pytest scope $PytestPath; " + $(if ($Postgres) { 'offline, plus PostgreSQL tests on a throwaway database (-Postgres)' } else { 'offline; PostgreSQL tests not run (add -Postgres to run them)' })
-    $header = "$header`nNode $("$nodeVersion".Trim()); Python 3.13 venv (key $pyKey); $(Format-Seconds $watch.Elapsed.TotalSeconds) total"
+    $postgresText = "PostgreSQL $(if ($postgresDecision.Run) { 'run' } else { 'skipped' }): $($postgresDecision.Reason)"
+    $mode = "tier $resolvedTier; $scopeText; pytest scope $PytestPath; $postgresText"
+    $header = "$header`nNode $("$nodeVersion".Trim()); Python 3.13 venv (key $pyKey); $freeMemoryMB MB free at start, vitest $vitestWorkers worker(s), parallel width $parallelWidth; $(Format-Seconds $watch.Elapsed.TotalSeconds) total"
     $summaryPath = Join-Path $script:RunDir 'summary.md'
     Write-Summary -Path $summaryPath -Title $title -Verdict $verdict -Header $header -Mode $mode
     Write-Host ''
-    $scopeSkipped = @($script:Steps | Where-Object { $_.Status -eq 'SKIP' -and (Test-ScopeSkip -Note "$($_.Note)") }).Count
-    $verdictDetail = "$(@($script:Steps | Where-Object Status -eq 'PASS').Count) of $($script:Steps.Count) steps passed" + $(if ($scopeSkipped) { ", $scopeSkipped skipped by scope" } else { '' })
+    $deliberateSkipped = @($script:Steps | Where-Object { $_.Status -eq 'SKIP' -and (Test-DeliberateSkip -Note "$($_.Note)") }).Count
+    $verdictDetail = "$(@($script:Steps | Where-Object Status -eq 'PASS').Count) of $($script:Steps.Count) steps passed" + $(if ($deliberateSkipped) { ", $deliberateSkipped skipped by scope or tier" } else { '' })
     Write-Host "Verdict: $verdict ($verdictDetail, $(Format-Seconds $watch.Elapsed.TotalSeconds) total)" -ForegroundColor $(if ($failures) { 'Red' } else { 'Green' })
     Write-Host "Summary: $summaryPath"
 
