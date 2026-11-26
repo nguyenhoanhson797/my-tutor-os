@@ -121,6 +121,7 @@ class LearnerHttp:
         self.mail = None
 
     def app(self):
+        from mytutoros.platform.agent.models import DraftProposal
         from mytutoros.platform.app import create_app
         from mytutoros.platform.catalog.models import (
             CatalogCollection,
@@ -198,6 +199,7 @@ class LearnerHttp:
             ModerationAudit,
             Notification,
             CourseSearchDocument,
+            DraftProposal,
         )
         with self.pg_factory() as session:
             for model in models:

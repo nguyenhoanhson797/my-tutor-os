@@ -522,8 +522,7 @@ def test_course_migration_blocks_direct_sql_release_updates(pg_session):
     # metadata in 0012: the migration under test builds the original table, and the later step
     # brings it up to the shape the ORM expects.
     removal_path = (
-        Path(__file__).resolve().parents[3]
-        / "platform_migrations/versions/0030_course_removal.py"
+        Path(__file__).resolve().parents[3] / "platform_migrations/versions/0030_course_removal.py"
     )
     removal_spec = importlib.util.spec_from_file_location("course_removal_migration", removal_path)
     removal_module = importlib.util.module_from_spec(removal_spec)
