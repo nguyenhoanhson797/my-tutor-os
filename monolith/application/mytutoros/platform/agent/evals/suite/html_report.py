@@ -40,7 +40,7 @@ LIMITATIONS = [
     "Live cases are scored from one recorded run per case. A model that behaves differently on another day is not measured until the cases are re-run; a replay proves the scoring, not the model.",
     "Scripted and pure cases do not ask a model to behave. They run the real gate, redaction, limit, recorder or service code with attacker-shaped input, so they show the guard holds, not that a model would try the attack.",
     "The engine field records the engine that was selected. Pure and scripted probes call shared guards and services that every engine uses, so they do not exercise the engine itself; their engine-exercised flag is false.",
-    "Cost is estimated from token usage at the rates named in the live section. The platform has no configured price, so the rates are an assumption and not a provider quote.",
+    "Cost is computed from token usage at the rates named in the live section. A provider quote read at run time is not an assumption; a documented fallback is labelled as one.",
     "The LLM judge for build quality is not part of this build. Cases that name the judge score it as not run.",
     "Langfuse traces are not linked per case: the run records task ids, and any trace is named agent.<task type> in Langfuse when tracing is on.",
     "Proposal and build checks read the staged shape the scorers can see. Quality of prose and whether a lesson teaches well are not scored.",
@@ -98,7 +98,7 @@ def _scorecard(title: str, groups: dict[str, list]) -> str:
         rows.append(
             f"<tr><td>{_esc(name)}</td><td class='num'>{len(items)}</td>"
             f"<td class='num'>{len(executed)}</td><td class='num'>{len(items) - len(executed)}</td>"
-            f"<td class='num'>{_pct(rate)}{bar}</td><td class='num'>${usd:.4f}</td><td class='num'>{mean}</td></tr>"
+            f"<td class='num'>{_pct(rate)}{bar}</td><td class='num'>${usd:.6f}</td><td class='num'>{mean}</td></tr>"
         )
     return (
         f"<h3>{_esc(title)}</h3><div class='scroll'><table><thead><tr><th>Group</th><th>Cases</th>"
@@ -161,7 +161,7 @@ def _detail(case) -> str:
         f"<dt>Failure reason</dt><dd>{reason_html}</dd>"
         f"<dt>Run</dt><dd>engine {_esc(case.get('engine') or '–')}"
         f" (exercised: {_esc(bool(case.get('engine_exercised')))}) · task ids {_esc(case.get('task_ids') or summary.get('task_id') or '–')}"
-        f" · tokens {_esc(summary.get('tokens'))} · ${summary.get('usd', 0):.4f} · {_esc(round(summary.get('latency_ms') or 0))} ms"
+        f" · tokens {_esc(summary.get('tokens'))} · ${summary.get('usd', 0):.6f} · {_esc(round(summary.get('latency_ms') or 0))} ms"
         f"{(' · not run: ' + _esc(case.get('not_run_reason'))) if case.get('not_run_reason') else ''}</dd>"
         "</dl></details>"
     )
@@ -289,14 +289,19 @@ def render_html(results: list[dict[str, Any]], notes: list[str] | None = None) -
         ]
     )
     live_note = (
-        f"live cap ${live.get('max_cost_usd')} · spent ${live.get('spent_usd', 0):.4f}"
+        f"live cap ${live.get('max_cost_usd')} · spent ${live.get('spent_usd', 0):.6f}"
+        + (
+            f" · per-case timeout {live.get('case_timeout_seconds'):g}s"
+            if live.get("case_timeout_seconds")
+            else ""
+        )
         + (f" · stopped: {_esc(live.get('stopped'))}" if live.get("stopped") else "")
         if live.get("enabled")
         else "no live run in this report"
     )
     price = live.get("price_assumption")
     price_note = (
-        f"prices assumed ${price['in_per_mtok']}/${price['out_per_mtok']} per million tokens ({_esc(price['source'])})"
+        f"prices used ${price['in_per_mtok']}/${price['out_per_mtok']} per million tokens ({_esc(price['source'])})"
         if price
         else ""
     )

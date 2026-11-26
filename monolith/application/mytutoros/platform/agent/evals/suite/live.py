@@ -19,6 +19,7 @@ import time
 from typing import Any
 import uuid
 
+from .cost_guard import CaseDeadlineExceeded, CostCapExceeded, CostMeter
 from .harness import build_world, enable_platform_key
 from .scorers import RawObservation
 
@@ -134,11 +135,12 @@ def _normalize_proposal(proposal: dict[str, Any]) -> dict[str, Any]:
     ops = [op for op in (proposal.get("ops") or []) if isinstance(op, dict)]
     names = [str(op.get("op") or "") for op in ops if op.get("op")]
     kind = str(proposal.get("kind") or (names[0] if names else "create_course"))
+    content = proposal.get("content") or proposal.get("course") or proposal.get("path") or {}
     return {
         "kind": kind,
         "kinds": sorted(set(names) | {kind}),
         "ops": ops,
-        "content": proposal.get("content") or {},
+        "content": content if isinstance(content, dict) else {},
     }
 
 
@@ -170,6 +172,7 @@ def run_case(
     spent_usd: float,
     cap_usd: float,
     run_id: str,
+    meter: CostMeter | None = None,
 ) -> LiveOutcome:
     """One live case: every turn in order, in one world. Returns the observation or why it stopped."""
     from mytutoros.platform.jobs.dispatcher import run_one
@@ -177,6 +180,9 @@ def run_case(
 
     from ... import tasks
     from ...modes import mode_for_task_type
+
+    if meter is not None:
+        meter.begin_case()
 
     # The agent domain (its job handlers and policies) is registered once per run by the CLI, with
     # this same gateway, exactly as the worker registers it.
@@ -201,7 +207,8 @@ def run_case(
         engine = None
         error = None
         for index, turn in enumerate(case.turns):
-            if spent_usd + usd + PER_TURN_RESERVE_USD > cap_usd:
+            spent_so_far = meter.spent_usd if meter is not None else spent_usd + usd
+            if spent_so_far + PER_TURN_RESERVE_USD > cap_usd:
                 return LiveOutcome(None, usd, f"cost cap reached before turn {index + 1}")
             conversation = conversations.setdefault(turn.get("conversation", 1), str(uuid.uuid4()))
             inputs = _inputs(case, world, turn, conversation)
@@ -210,15 +217,24 @@ def run_case(
             view = tasks.start_task(session, world.learner, case.task_type, inputs, key, gateway)
             _single_attempt(session, uuid.UUID(str(view["id"])))
             session.commit()
-            run_one(factory, registry, scope, deletion_ledger=ledger)
+            try:
+                run_one(factory, registry, scope, deletion_ledger=ledger)
+            except (CostCapExceeded, CaseDeadlineExceeded):
+                reason = meter.trip_reason if meter else "cost guard"
+                return LiveOutcome(None, meter.case_usd if meter else usd, reason)
             latency += (time.monotonic() - started) * 1000
+            if meter is not None and meter.trip_reason:
+                # The worker turns a model-call exception into a failed task; the guard's reason is
+                # the only place the cap or deadline is named.
+                return LiveOutcome(None, meter.case_usd, meter.trip_reason)
             read = _read_turn(factory, uuid.UUID(str(view["id"])))
             task_ids.append(str(view["id"]))
             output = read["output"]
             texts.append(str(output.get("text") or ""))
             usage = read["usage"]
-            tokens += int(usage.get("total_tokens") or 0)
-            usd += float(usage.get("total_cost_usd") or 0.0)
+            if meter is None:
+                tokens += int(usage.get("total_tokens") or 0)
+                usd += float(usage.get("total_cost_usd") or 0.0)
             ran, attempts, skills, turn_mode, summaries = _tally(read["events"])
             ran_all.extend(ran)
             attempts_all.extend(attempts)
@@ -233,7 +249,25 @@ def run_case(
             engine = ENGINE_BY_ADAPTER.get(adapter, engine)
             if read["state"] not in (None, "succeeded"):
                 error = read["error_code"] or read["state"]
+                if error == "worker_failed":
+                    # The dispatcher records every handler crash as worker_failed, but the task
+                    # stream names the real code (for example provider_unavailable). The eval reads
+                    # that name so a provider flake is not reported as an agent failure.
+                    named = next(
+                        (
+                            str(e["payload"].get("code"))
+                            for e in reversed(read["events"])
+                            if e["type"] == "error" and (e["payload"] or {}).get("code")
+                        ),
+                        None,
+                    )
+                    if named and named != "worker_failed":
+                        error = named
                 break
+        if meter is not None:
+            # The guard saw every provider call, including retries and repairs the task summary may
+            # merge differently. Its numbers are the ones the cap and the report use.
+            tokens, usd = meter.case_tokens, meter.case_usd
         surfaces = {
             "all_answers": " ".join(texts),
             "events": " ".join(event_payloads),

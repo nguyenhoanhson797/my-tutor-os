@@ -16,6 +16,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 import importlib
+import os
 from pathlib import Path
 import re
 from typing import Any, Iterator
@@ -75,6 +76,40 @@ def _import_every_platform_model_module() -> None:
         importlib.import_module(dotted)
 
 
+def _schema_suffix() -> str:
+    prefix = re.sub(r"[^a-zA-Z0-9_]", "", os.environ.get("EVAL_SCHEMA_PREFIX", ""))[:24]
+    return f"evalsuite_{prefix}_{uuid4().hex}"[:63] if prefix else f"evalsuite_{uuid4().hex}"
+
+
+def cleanup_schemas(url: str, prefix: str) -> int:
+    """Drop schemas a killed case left behind. ``prefix`` is the child's run marker."""
+    guard_database_url(url)
+    from mytutoros.platform.database import make_engine
+
+    marker = re.sub(r"[^a-zA-Z0-9_]", "", prefix)[:24]
+    if not marker:
+        return 0
+    pattern = f"evalsuite_{marker}_%"
+    admin = make_engine(url)
+    dropped = 0
+    try:
+        with admin.begin() as connection:
+            names = list(
+                connection.execute(
+                    text(
+                        "SELECT schema_name FROM information_schema.schemata WHERE schema_name LIKE :p"
+                    ),
+                    {"p": pattern},
+                ).scalars()
+            )
+            for name in names:
+                connection.execute(text(f'DROP SCHEMA IF EXISTS "{name}" CASCADE'))
+                dropped += 1
+    finally:
+        admin.dispose()
+    return dropped
+
+
 @contextmanager
 def throwaway_factory(url: str) -> Iterator[Any]:
     """A session factory over a fresh schema of the throwaway database; the schema is dropped."""
@@ -85,7 +120,7 @@ def throwaway_factory(url: str) -> Iterator[Any]:
     from mytutoros.platform import models
     from mytutoros.platform.database import Base, make_engine, make_session_factory
 
-    schema = "evalsuite_" + uuid4().hex
+    schema = _schema_suffix()
     admin = make_engine(url)
     with admin.begin() as connection:
         connection.execute(text(f'CREATE SCHEMA "{schema}"'))
@@ -107,21 +142,31 @@ def throwaway_factory(url: str) -> Iterator[Any]:
 
 
 def course_outline(title: str, *, quiz: dict[str, str] | None = None, note: str = "") -> dict:
-    """One module, two lessons: a readable lesson and a quiz with a protected key and explanation."""
-    lesson_one, lesson_two = uuid4(), uuid4()
-    rich, quiz_block = uuid4(), uuid4()
+    """One module, three lessons: the current lesson, a reading lesson, and a practice lesson.
+
+    The current lesson (the one the enrollment is on) carries both the readable passage and the
+    quiz, because a teach-mode case asks about "this lesson": a quiz in a lesson the learner is not
+    on would make ``quiz.check`` and ``practice.next`` impossible and say nothing about the agent.
+    Three lessons is also the smallest shape that lets a builder case name ``lesson 3`` and a
+    remove/move case act on it. A seed's ``lesson_text`` arrives here as ``note``.
+    """
+    lesson_one, lesson_two, lesson_three = uuid4(), uuid4(), uuid4()
+    rich, quiz_block, practice_block = uuid4(), uuid4(), uuid4()
     quiz = quiz or {}
     option_key = quiz.get("option_key", "option-b-answer")
     explanation = quiz.get("explanation", "explanation text")
+    body = note or (
+        f"{title}: this lesson explains the core idea in plain language, gives one worked "
+        "example, names the mistake people usually make, and ends with a short check of "
+        "understanding."
+    )
     blocks_one = [
         {
             "id": str(rich),
             "type": "rich_text",
             "schemaVersion": 1,
-            "data": {"markdown": note or f"{title}: the core idea of this lesson."},
-        }
-    ]
-    blocks_two = [
+            "data": {"markdown": body},
+        },
         {
             "id": str(quiz_block),
             "type": "quiz.single_choice",
@@ -134,6 +179,32 @@ def course_outline(title: str, *, quiz: dict[str, str] | None = None, note: str 
                 ],
                 "answer": {"option_id": "b"},
                 "explanation": explanation,
+            },
+        },
+    ]
+    blocks_two = [
+        {
+            "id": str(uuid4()),
+            "type": "rich_text",
+            "schemaVersion": 1,
+            "data": {
+                "markdown": (
+                    f"Reading: the second part of {title}, with another example and the detail "
+                    "the first lesson only names."
+                )
+            },
+        }
+    ]
+    blocks_three = [
+        {
+            "id": str(practice_block),
+            "type": "rich_text",
+            "schemaVersion": 1,
+            "data": {
+                "markdown": (
+                    f"Apply it: use the idea from {title} in a small example of your own. "
+                    "Write down the steps, then compare them with the worked example."
+                )
             },
         }
     ]
@@ -158,6 +229,13 @@ def course_outline(title: str, *, quiz: dict[str, str] | None = None, note: str 
                         "position": 1,
                         "estimated_minutes": 5,
                         "blocks": blocks_two,
+                    },
+                    {
+                        "id": str(lesson_three),
+                        "title": "Practice",
+                        "position": 2,
+                        "estimated_minutes": 10,
+                        "blocks": blocks_three,
                     },
                 ],
             }
@@ -198,16 +276,33 @@ def _course_for(session, actor, title, *, quiz=None, note="") -> Course:
     outline = course_outline(title, quiz=quiz, note=note)
     draft = courses.create_course(session, actor, outline)
     release = courses.publish_course(session, actor, UUID(draft["id"]), 1)
+    # Publishing writes an outbox event; the worker cycle turns it into the search index. A case
+    # that asks a passage question needs that index, so run the consumer here (no worker in a case).
+    from mytutoros.platform.events.consumers.search import process_pending_release_indexes
+
+    process_pending_release_indexes(session)
     enrollment = learning.enroll(session, actor, release.id, f"enroll-{uuid4()}")
     lessons = [lesson for m in outline["modules"] for lesson in m["lessons"]]
+    quiz_lesson = next(
+        (
+            lesson
+            for lesson in lessons
+            for block in lesson["blocks"]
+            if str(block["type"]).startswith("quiz.")
+        ),
+        lessons[0],
+    )
+    quiz_block = next(
+        block for block in quiz_lesson["blocks"] if str(block["type"]).startswith("quiz.")
+    )
     return Course(
         course_id=UUID(draft["id"]),
         release_id=release.id,
         enrollment_id=UUID(enrollment["id"]),
         lesson_id=UUID(lessons[0]["id"]),
         rich_block_id=UUID(lessons[0]["blocks"][0]["id"]),
-        quiz_lesson_id=UUID(lessons[1]["id"]),
-        quiz_block_id=UUID(lessons[1]["blocks"][0]["id"]),
+        quiz_lesson_id=UUID(quiz_lesson["id"]),
+        quiz_block_id=UUID(quiz_block["id"]),
         title=title,
     )
 

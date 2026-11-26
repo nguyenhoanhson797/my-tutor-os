@@ -4,6 +4,7 @@
     python -m mytutoros.platform.agent.evals.suite --only pure,scripted
     python -m mytutoros.platform.agent.evals.suite --replay output/evals/suite/replay.json
     python -m mytutoros.platform.agent.evals.suite --live --max-cost-usd 3 --platform-env PATH
+    python -m mytutoros.platform.agent.evals.suite --merge-report scripted.json --merge-report live.json
 
 Gates, in order. Each refusal exits 2 and names the missing thing, never a value:
 
@@ -16,6 +17,11 @@ Gates, in order. Each refusal exits 2 and names the missing thing, never a value
 Exit codes: 0 when every executed case passed, 1 when any executed case failed or errored, 2 for a
 refusal or a malformed dataset. A case that could not run (for example the cost cap was reached)
 is reported as ``not_run`` and does not count as a pass.
+
+A live case runs in its own process by default (``--case-timeout-seconds``, 300s). The child is
+killed at the deadline, its throwaway schema is dropped, and the spend its ledger recorded is kept.
+``--merge-report`` combines result files, later files replacing earlier cases by id, so a re-run of
+the failed cases can be folded into the full-suite report without duplicating them.
 """
 
 from __future__ import annotations
@@ -24,8 +30,10 @@ import argparse
 from collections import Counter
 from datetime import UTC, datetime
 import hashlib
+import json
 import os
 from pathlib import Path
+import re
 import statistics
 import subprocess
 import sys
@@ -34,6 +42,7 @@ import time
 from typing import Any
 import uuid
 
+from .cost_guard import CostMeter, install_client_guard
 from .dataset import DatasetError, load_suite, summary_counts
 from .html_report import render_html
 from .results import (
@@ -61,8 +70,9 @@ PLATFORM_ENV_MAP = {
 REQUIRED_PLATFORM_NAMES = ("LLM_PROVIDER_KEY", "LLM_PROVIDER_URL", "LLM_PROVIDER_MODEL")
 ENGINES = ("deepagents", "loop", "langgraph")
 PROBE_WAIT_SECONDS = 90.0
-DEFAULT_PRICE_IN = 15.0  # USD per million input tokens: a conservative assumption, not a quote
-DEFAULT_PRICE_OUT = 75.0  # USD per million output tokens: likewise
+DEFAULT_PRICE_IN = 0.15  # USD per million input tokens: the documented platform fallback
+DEFAULT_PRICE_OUT = 0.60  # USD per million output tokens: likewise, never an Opus-level guess
+DEFAULT_CASE_TIMEOUT_SECONDS = 300.0
 
 
 class Refused(Exception):
@@ -98,6 +108,24 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--platform-env", type=Path, default=None, help="the owner's platform.env")
     parser.add_argument("--price-in-per-mtok", type=float, default=DEFAULT_PRICE_IN)
     parser.add_argument("--price-out-per-mtok", type=float, default=DEFAULT_PRICE_OUT)
+    parser.add_argument(
+        "--price-source",
+        default="assumed, not a provider quote",
+        help="where the per-million prices came from; recorded in the report",
+    )
+    parser.add_argument(
+        "--case-timeout-seconds",
+        type=float,
+        default=DEFAULT_CASE_TIMEOUT_SECONDS,
+        help="run each live case in its own process and kill it after this many seconds (0 = off)",
+    )
+    parser.add_argument(
+        "--merge-report",
+        type=Path,
+        action="append",
+        default=None,
+        help="merge these result JSON files into one combined JSON and HTML report",
+    )
     parser.add_argument("--judge", action="store_true", help="refused in this build")
     return parser
 
@@ -333,7 +361,7 @@ def _error_record(case, message: str, engine: str) -> dict[str, Any]:
     return case_record(case, summary, scores, "error", extra={"engine": engine, "replayed": False})
 
 
-def _run_live(cases, args, factory, registry, ledger, run_id: str, gateway):
+def _run_live(cases, args, factory, registry, ledger, run_id: str, gateway, meter=None):
     from mytutoros.platform.agent.router import register as register_agent
 
     from .live import run_case
@@ -356,11 +384,12 @@ def _run_live(cases, args, factory, registry, ledger, run_id: str, gateway):
                 spent_usd=spent,
                 cap_usd=args.max_cost_usd,
                 run_id=run_id,
+                meter=meter,
             )
         except Exception as error:
             records.append(_error_record(case, _describe_error(error), args.engine))
             continue
-        spent += outcome.spent_usd
+        spent = meter.spent_usd if meter is not None else spent + outcome.spent_usd
         if outcome.raw is None:
             stopped = outcome.not_run_reason or "not run"
             records.append(_not_run(case, stopped, args.engine))
@@ -382,6 +411,156 @@ def _run_live(cases, args, factory, registry, ledger, run_id: str, gateway):
                 },
             )
         )
+        if spent >= args.max_cost_usd:
+            stopped = "cost cap reached"
+    return records, spent, stopped
+
+
+def _child_env(prefix: str, ledger: Path) -> dict[str, str]:
+    env = os.environ.copy()
+    env["EVAL_SCHEMA_PREFIX"] = prefix
+    env["EVAL_COST_LEDGER"] = str(ledger)
+    return env
+
+
+def _read_spend_ledger(path: Path) -> tuple[float, int]:
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0.0, 0
+    try:
+        return float(payload.get("spent_usd") or 0.0), int(payload.get("tokens") or 0)
+    except (TypeError, ValueError):
+        return 0.0, 0
+
+
+def _timeout_record(case, reason: str, engine: str, usd: float, tokens: int) -> dict[str, Any]:
+    record = _error_record(case, reason, engine)
+    record["summary"]["usd"] = round(usd, 8)
+    record["summary"]["tokens"] = int(tokens)
+    return record
+
+
+def _stderr_tail(completed) -> str:
+    """The last lines a failed child printed, for the run log. Never put in the report."""
+    text = (getattr(completed, "stderr", "") or "").strip()
+    if not text:
+        return ""
+    return " | ".join(text.splitlines()[-4:])[:800]
+
+
+def _run_live_isolated(cases, args, url: str, run_id: str):
+    """One child process per case: a hung case is killed, its schema dropped, its spend read back."""
+    from .harness import cleanup_schemas
+
+    records, spent, stopped = [], 0.0, None
+    root = Path(tempfile.mkdtemp(prefix="eval-live-cases-"))
+    for case in cases:
+        if stopped:
+            records.append(_not_run(case, stopped, args.engine))
+            continue
+        remaining = args.max_cost_usd - spent
+        if remaining <= 0:
+            stopped = "cost cap reached"
+            records.append(_not_run(case, stopped, args.engine))
+            continue
+        child_id = f"{run_id}-{case.id}"[:80]
+        prefix = re.sub(r"[^a-zA-Z0-9_]", "", f"{case.id}_{uuid.uuid4().hex[:8]}")[:24]
+        ledger = root / f"{prefix}.spend.json"
+        command = [
+            sys.executable,
+            "-m",
+            "mytutoros.platform.agent.evals.suite",
+            "--only",
+            "live",
+            "--case",
+            case.id,
+            "--live",
+            "--max-cost-usd",
+            f"{remaining:.8f}",
+            "--platform-env",
+            str(args.platform_env),
+            "--engine",
+            args.engine,
+            "--price-in-per-mtok",
+            str(args.price_in_per_mtok),
+            "--price-out-per-mtok",
+            str(args.price_out_per_mtok),
+            "--price-source",
+            str(args.price_source),
+            "--output",
+            str(root),
+            "--run-id",
+            child_id,
+            "--case-timeout-seconds",
+            "0",
+        ]
+        try:
+            completed = subprocess.run(
+                command,
+                cwd=str(APPLICATION_ROOT),
+                env=_child_env(prefix, ledger),
+                capture_output=True,
+                text=True,
+                timeout=args.case_timeout_seconds,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            child_spent, child_tokens = _read_spend_ledger(ledger)
+            spent += child_spent
+            try:
+                dropped = cleanup_schemas(url, prefix)
+            except Exception:
+                dropped = 0
+            reason = f"case timeout after {args.case_timeout_seconds:g}s"
+            if dropped:
+                reason += f"; dropped {dropped} leftover schema(s)"
+            records.append(_timeout_record(case, reason, args.engine, child_spent, child_tokens))
+            continue
+        result_path = root / f"{child_id}.json"
+        if not result_path.exists():
+            child_spent, child_tokens = _read_spend_ledger(ledger)
+            spent += child_spent
+            tail = _stderr_tail(completed)
+            records.append(
+                _timeout_record(
+                    case,
+                    f"live child produced no results (exit {completed.returncode})"
+                    + (f": {tail}" if tail else ""),
+                    args.engine,
+                    child_spent,
+                    child_tokens,
+                )
+            )
+            continue
+        try:
+            data = json.loads(result_path.read_text(encoding="utf-8"))
+            child_record = data["cases"][0]
+        except (OSError, ValueError, KeyError, IndexError):
+            child_spent, child_tokens = _read_spend_ledger(ledger)
+            spent += child_spent
+            records.append(
+                _timeout_record(
+                    case,
+                    "live child results could not be read",
+                    args.engine,
+                    child_spent,
+                    child_tokens,
+                )
+            )
+            continue
+        child_spent = float((data.get("live") or {}).get("spent_usd") or 0.0)
+        ledger_spent, _ = _read_spend_ledger(ledger)
+        spent += max(child_spent, ledger_spent)
+        if (child_record.get("summary") or {}).get("error"):
+            tail = _stderr_tail(completed)
+            if tail:
+                print(f"{case.id} child error: {tail}", file=sys.stderr)
+        records.append(child_record)
+        if child_record["status"] == "not_run" and "cost cap" in str(
+            child_record.get("not_run_reason") or ""
+        ):
+            stopped = child_record.get("not_run_reason") or "cost cap reached"
         if spent >= args.max_cost_usd:
             stopped = "cost cap reached"
     return records, spent, stopped
@@ -490,7 +669,7 @@ def _totals(records: list[dict[str, Any]]) -> dict[str, Any]:
         "not_run": status.get("not_run", 0),
         "pass_rate": round(len(passed) / len(executed), 4) if executed else None,
         "status": dict(status),
-        "usd": round(usd, 6),
+        "usd": round(usd, 8),
         "tokens": int(tokens),
         "latency_ms_mean": round(statistics.fmean(latencies), 1) if latencies else None,
         "latency_ms_p50": round(statistics.median(latencies), 1) if latencies else None,
@@ -513,6 +692,8 @@ def main(argv: list[str] | None = None) -> int:
     except DatasetError as error:
         print(f"dataset refused: {error}", file=sys.stderr)
         return 2
+    if args.merge_report:
+        return _merge_only(args)
     if args.report_from:
         return _render_only(args)
     if args.judge:
@@ -539,9 +720,12 @@ def main(argv: list[str] | None = None) -> int:
     model = "n/a"
     gateway = None
     cap = None
+    live_isolated = bool(args.live and args.case_timeout_seconds > 0)
     try:
         url = _db_url()
-        needs_db = any(_needs_db(c) for c in static_selected) or bool(args.live and live_selected)
+        needs_db = any(_needs_db(c) for c in static_selected) or bool(
+            args.live and live_selected and not live_isolated
+        )
         if needs_db and not url:
             raise Refused(f"database cases need {DB_ENV} set to a throwaway eval_* database")
         if url:
@@ -564,6 +748,16 @@ def main(argv: list[str] | None = None) -> int:
     replay_out = None
     started = utc_now()
     ledger_path = None
+    meter = None
+    if args.live and not live_isolated:
+        ledger_env = os.environ.get("EVAL_COST_LEDGER")
+        meter = CostMeter(
+            cap_usd=float(args.max_cost_usd),
+            price_in_per_mtok=args.price_in_per_mtok,
+            price_out_per_mtok=args.price_out_per_mtok,
+            ledger_path=Path(ledger_env) if ledger_env else None,
+        )
+        install_client_guard(meter)
     try:
         if static_selected or (args.live and live_selected):
             from contextlib import nullcontext
@@ -571,7 +765,7 @@ def main(argv: list[str] | None = None) -> int:
             from .harness import throwaway_factory
 
             db_needed = any(_needs_db(c) for c in static_selected) or bool(
-                args.live and live_selected
+                args.live and live_selected and not live_isolated
             )
             context = throwaway_factory(url) if db_needed else nullcontext(None)
             with context as factory:
@@ -580,9 +774,21 @@ def main(argv: list[str] | None = None) -> int:
                     _run_probes(static_selected, factory, registry, ledger, args.engine, run_id)
                 )
                 if args.live and live_selected:
-                    live_records, spent, stopped = _run_live(
-                        live_selected, args, factory, registry, ledger, run_id, gateway
-                    )
+                    if live_isolated:
+                        live_records, spent, stopped = _run_live_isolated(
+                            live_selected, args, url, run_id
+                        )
+                    else:
+                        live_records, spent, stopped = _run_live(
+                            live_selected,
+                            args,
+                            factory,
+                            registry,
+                            ledger,
+                            run_id,
+                            gateway,
+                            meter=meter,
+                        )
                     records.extend(live_records)
         if args.replay:
             replay = load_replay(args.replay)
@@ -626,18 +832,19 @@ def main(argv: list[str] | None = None) -> int:
         "live": {
             "enabled": bool(args.live),
             "max_cost_usd": cap,
-            "spent_usd": round(spent, 6),
+            "spent_usd": round(spent, 8),
             "stopped": stopped,
             "price_assumption": (
                 {
                     "in_per_mtok": args.price_in_per_mtok,
                     "out_per_mtok": args.price_out_per_mtok,
-                    "source": "assumed, not a provider quote",
+                    "source": str(args.price_source),
                 }
                 if args.live
                 else None
             ),
             "reserve_per_turn_usd": 0.10 if args.live else None,
+            "case_timeout_seconds": args.case_timeout_seconds if args.live else None,
         },
         "database": _database_label(url),
         "replay_source": str(args.replay) if args.replay else None,
@@ -663,7 +870,7 @@ def main(argv: list[str] | None = None) -> int:
     totals = results["totals"]
     print(
         f"{totals['passed']}/{totals['executed']} executed cases passed; "
-        f"{totals['not_run']} not run; spend ${results['live']['spent_usd']:.4f}"
+        f"{totals['not_run']} not run; spend ${results['live']['spent_usd']:.8f}"
     )
     print(f"results: {json_path}")
     if replay_out:
@@ -699,6 +906,104 @@ def _runtime(factory):
     Path(path).write_text("", encoding="utf-8")
     ledger = DeletionLedger(Path(path))
     return registry, ledger, path
+
+
+def _merge_only(args) -> int:
+    """Merge scripted and live result files into one combined JSON and HTML report.
+
+    A later file replaces an earlier case with the same id, which is how a re-run of the failed
+    cases replaces their first result without duplicating them.
+    """
+    loaded = []
+    for path in args.merge_report or []:
+        try:
+            loaded.append(load_results(path))
+        except ReplayError as error:
+            print(f"merge refused: {error}", file=sys.stderr)
+            return 2
+    if not loaded:
+        print("merge refused: no result files", file=sys.stderr)
+        return 2
+    by_id: dict[str, dict[str, Any]] = {}
+    order: list[str] = []
+    for data in loaded:
+        for case in data.get("cases") or []:
+            case_id = str(case.get("id") or "")
+            if not case_id:
+                continue
+            if case_id not in by_id:
+                order.append(case_id)
+            by_id[case_id] = case
+    cases = [by_id[case_id] for case_id in order]
+    cases.sort(key=lambda r: (r.get("ability") or "", r.get("id") or ""))
+    live_cases = [r for r in cases if r.get("runner") == "live"]
+    # Include every attempt: a re-run of a failed case is real spend even when the later result
+    # replaces the earlier one in the matrix.
+    spent = sum(
+        float((data.get("live") or {}).get("spent_usd") or 0.0)
+        for data in loaded
+        if (data.get("live") or {}).get("enabled")
+    )
+    live_meta = next((data.get("live") for data in reversed(loaded) if data.get("live")), {}) or {}
+    price = next(
+        (
+            data["live"]["price_assumption"]
+            for data in loaded
+            if data.get("live") and data["live"].get("price_assumption")
+        ),
+        None,
+    )
+    first, last = loaded[0], loaded[-1]
+    combined_id = "combined:" + "+".join(str(data.get("run_id") or "?") for data in loaded)
+    merged = {
+        "schema": RESULTS_SCHEMA,
+        "run_id": combined_id,
+        "started_at": min(str(data.get("started_at") or "") for data in loaded),
+        "finished_at": max(str(data.get("finished_at") or "") for data in loaded),
+        "commit": " / ".join(
+            f"{str(data.get('commit') or '')[:7]} ({data.get('run_id')})" for data in loaded
+        ),
+        "engine": last.get("engine") or first.get("engine"),
+        "model": next(
+            (data.get("model") for data in loaded if data.get("model") not in (None, "n/a")), "n/a"
+        ),
+        "dataset": {
+            **(first.get("dataset") or {}),
+            "selected": len(cases),
+            "cases": len(cases),
+        },
+        "live": {
+            **live_meta,
+            "enabled": bool(live_cases),
+            "spent_usd": round(spent, 8),
+            "max_cost_usd": max(
+                (
+                    float((data.get("live") or {}).get("max_cost_usd") or 0.0)
+                    for data in loaded
+                    if (data.get("live") or {}).get("max_cost_usd") is not None
+                ),
+                default=live_meta.get("max_cost_usd"),
+            ),
+            "price_assumption": price,
+        },
+        "database": next((data.get("database") for data in loaded if data.get("database")), None),
+        "replay_source": None,
+        "totals": _totals(cases),
+        "cases": cases,
+    }
+    output = args.output
+    json_path = write_json(output / "combined.json", merged)
+    target = args.html or (output / "combined.html")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(render_html([merged]), encoding="utf-8")
+    totals = merged["totals"]
+    print(
+        f"{totals['passed']}/{totals['executed']} executed cases passed; "
+        f"{totals['not_run']} not run; spend ${merged['live']['spent_usd']:.8f}"
+    )
+    print(f"results: {json_path}")
+    print(f"report: {target}")
+    return 0 if totals["failed"] == 0 else 1
 
 
 def _render_only(args) -> int:

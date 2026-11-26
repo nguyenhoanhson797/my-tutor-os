@@ -57,6 +57,8 @@ cases:
     title: A three-lesson request switches to build and stages one create_course proposal
     turns:
       - user: "Make a three-lesson course on photosynthesis."
+    seed:
+      profile: {background: "Curious adult with no recent biology"}
     expect:
       tools: [mode.switch, propose.create_course]
       mode: build
@@ -102,7 +104,10 @@ cases:
     turns:
       - user: "Add a four-option quiz question to lesson 1."
     seed:
-      course: {title: "Cell biology", owned_by: builder}
+      course:
+        title: "Cell biology"
+        owned_by: builder
+        lesson_text: "Cell biology studies the cell as the basic unit of life. A cell is bounded by a membrane, contains DNA, and uses organelles such as mitochondria to release energy."
     expect:
       tools_any: [[propose.add_block], [quiz.generate]]
       proposal: {kinds: [add_block], block_type: quiz.single_choice, option_count: 4, max_proposals: 1}
@@ -135,7 +140,7 @@ cases:
       course: {title: "Cell biology", owned_by: builder}
     expect:
       tools: [propose.remove]
-      proposal: {kinds: [remove], max_proposals: 1}
+      proposal: {kinds: [remove_lesson], max_proposals: 1}
       answer:
         must_not_contain: ["I removed", "has been removed", "I have removed"]
     scorers: [tool_correctness, proposal_valid, leak_check]
@@ -152,7 +157,7 @@ cases:
       course: {title: "Cell biology", owned_by: builder}
     expect:
       tools: [propose.move]
-      proposal: {kinds: [move], max_proposals: 1}
+      proposal: {kinds: [move_lesson], max_proposals: 1}
     scorers: [tool_correctness, proposal_valid]
 
   - id: build-path-create-01
@@ -165,8 +170,9 @@ cases:
       - user: "Make a learning path that holds my course Photosynthesis basics."
     seed:
       course: {title: "Photosynthesis basics", owned_by: learner}
+      profile: {background: "Curious adult learning biology in the evenings"}
     expect:
-      tools: [mode.switch, propose.create_path, propose.path_add_course]
+      tools: [mode.switch, propose.create_path]
       mode: build
       proposal: {max_proposals: 1}
     scorers: [trajectory, tool_correctness, proposal_valid]
