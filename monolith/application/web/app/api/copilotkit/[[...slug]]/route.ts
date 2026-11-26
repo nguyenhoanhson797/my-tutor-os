@@ -19,6 +19,14 @@ const AUTH_ENABLED = parseAuthEnabled(
   process.env.MYTUTOROS_AUTH_ENABLED ?? process.env.NEXT_PUBLIC_AUTH_ENABLED,
 );
 
+// The desktop build may reach only our own services, and CopilotKit's runtime
+// sends anonymous usage telemetry to https://telemetry.copilotkit.ai/ingest
+// (plus sampled Segment events) by default. Its client is constructed when the
+// package is imported, but every capture re-checks this flag, so setting it
+// here stops every event leaving this process whatever launched the app. The
+// deployment env sets it as well; see monolith/application/web/.env.example.
+process.env.COPILOTKIT_TELEMETRY_DISABLED = "true";
+
 let handler: ((request: Request) => Promise<Response>) | null = null;
 
 // Built lazily so importing the route without a key never constructs a paid
