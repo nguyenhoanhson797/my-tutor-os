@@ -21,6 +21,64 @@ function Resolve-PytestPath {
     return $PytestPath
 }
 
+# --- vitest selection counting ----------------------------------------------------------------
+
+# A spec path in one form for comparison. `vitest list --json` reports an absolute path under the
+# worktree, while the JUnit report names suites relative to the web root (`tests/...`). Both reduce
+# to the same `tests/...` key, on either slash style.
+function ConvertTo-SpecKey {
+    param([string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path)) { return '' }
+    $p = $Path.Replace('\', '/').Trim()
+    $marker = $p.IndexOf('/tests/')
+    if ($marker -ge 0) { return $p.Substring($marker + 1) }
+    if ($p.StartsWith('tests/', [StringComparison]::OrdinalIgnoreCase)) { return $p }
+    return $p.TrimStart('.', '/')
+}
+
+# Selected (what vitest said it would run) vs ran (the suites in the JUnit report). Missing is the
+# set that matters: a spec that was selected but produced no suite was dropped silently. Extra is
+# reported for the log only, because it usually means a filter ran something unexpected.
+function Compare-SpecSelection {
+    param([string[]]$Selected = @(), [string[]]$Ran = @())
+    $selectedKeys = @($Selected | ForEach-Object { ConvertTo-SpecKey $_ } | Where-Object { $_ } | Sort-Object -Unique)
+    $ranKeys = @($Ran | ForEach-Object { ConvertTo-SpecKey $_ } | Where-Object { $_ } | Sort-Object -Unique)
+    $missing = @($selectedKeys | Where-Object { $ranKeys -notcontains $_ })
+    $extra = @($ranKeys | Where-Object { $selectedKeys -notcontains $_ })
+    return [pscustomobject]@{
+        SelectedCount = $selectedKeys.Count
+        RanCount      = $ranKeys.Count
+        Missing       = $missing
+        Extra         = $extra
+        Complete      = ($missing.Count -eq 0)
+    }
+}
+
+# The two failure signals the count check has to distinguish. A worker start-up timeout can be
+# retried with only the files that did not start; any other unhandled error cannot and fails the
+# step outright.
+function Get-VitestFailureSignals {
+    param([string]$Text)
+    if (-not $Text) { $Text = '' }
+    return [pscustomobject]@{
+        UnhandledErrors    = [bool]($Text -match '(?im)^\s*Unhandled Errors?\b|Vitest caught \d+ unhandled error')
+        WorkerStartTimeout = [bool]($Text -match '(?i)Failed to start (?:forks|threads) worker|Timeout waiting for worker to respond|failed to start (?:a )?worker')
+    }
+}
+
+# Every spec file under the tests tree, as `tests/...` keys. Used by the decision tests and as a
+# cross-check to the list output; the gate itself trusts `vitest list`.
+function Get-SpecFiles {
+    param([Parameter(Mandatory)][string]$TestsRoot)
+    if (-not (Test-Path -LiteralPath $TestsRoot)) { return @() }
+    $root = (Resolve-Path -LiteralPath $TestsRoot).Path.TrimEnd('\', '/')
+    $web = Split-Path -Parent $root
+    return @(Get-ChildItem -LiteralPath $root -Recurse -File |
+            Where-Object { $_.Name -match '\.spec\.tsx?$' } |
+            ForEach-Object { $_.FullName.Substring($web.Length).Replace('\', '/').TrimStart('/') } |
+            Sort-Object -Unique)
+}
+
 # --- tier: how much of the gate a run needs ----------------------------------------------------
 
 # The pre-merge gate has two tiers. FAST is the default for a pull request: the cheap structural

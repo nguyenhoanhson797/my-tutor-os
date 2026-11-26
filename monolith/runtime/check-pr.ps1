@@ -195,6 +195,103 @@ function Read-JUnit([string]$Path) {
     }
 }
 
+# The suite names in a JUnit report: one per test file that actually ran. This is what the
+# selected-vs-run count compares against.
+function Get-JUnitSuiteNames([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path)) { return @() }
+    [xml]$report = Get-Content -LiteralPath $Path -Raw
+    return @($report.SelectNodes('//testsuite') | ForEach-Object { [string]$_.name } | Where-Object { $_ })
+}
+
+# Runs vitest with a selection count around it: what was selected, what actually produced a JUnit
+# suite, and why anything is missing. A selected spec with no suite, or any unhandled error, fails
+# the step; a worker start-up timeout retries once with only the files that did not start.
+function Invoke-VitestGate {
+    param(
+        [Parameter(Mandatory)][string]$Log,
+        [Parameter(Mandatory)][string]$Node,
+        [Parameter(Mandatory)][string]$VitestBin,
+        [Parameter(Mandatory)][string]$JUnitPath,
+        [string]$Changed,
+        [Parameter(Mandatory)][int]$Workers
+    )
+    $listJson = Join-Path $script:RunDir 'vitest-selected.json'
+    $retryJUnit = Join-Path $script:RunDir 'junit-web-vitest-retry.xml'
+    $workerArg = "--maxWorkers=$Workers"
+
+    # Selection first, from vitest itself, so the same graph decides both calls.
+    Remove-Item -LiteralPath $listJson -Force -ErrorAction SilentlyContinue
+    $listArgs = @('list', '--filesOnly', '--json', $listJson)
+    if ($Changed) { $listArgs += "--changed=$Changed" }
+    "`$ vitest $($listArgs -join ' ')" | Set-Content -LiteralPath $Log
+    $listOutput = & $Node $VitestBin @listArgs 2>&1
+    $listCode = $LASTEXITCODE
+    $listOutput | Add-Content -LiteralPath $Log
+    if ($listCode -ne 0) { $script:StepNote = "vitest list exited $listCode"; return $listCode }
+    if (-not (Test-Path -LiteralPath $listJson)) { $script:StepNote = 'vitest list wrote no JSON file'; return 1 }
+    $selected = @((Get-Content -LiteralPath $listJson -Raw | ConvertFrom-Json) | ForEach-Object { "$($_.file)" } | Where-Object { $_ })
+    "selected $($selected.Count) spec file(s)" | Add-Content -LiteralPath $Log
+    $selected | ForEach-Object { "  $_" } | Add-Content -LiteralPath $Log
+
+    $runArgs = @('run', $workerArg, '--reporter=default', '--reporter=junit', "--outputFile.junit=$JUnitPath")
+    if ($Changed) { $runArgs += "--changed=$Changed" }
+    "`$ vitest $($runArgs -join ' ')" | Add-Content -LiteralPath $Log
+    $runOutput = & $Node $VitestBin @runArgs 2>&1
+    $code = $LASTEXITCODE
+    $runOutput | Add-Content -LiteralPath $Log
+
+    $ran = @(Get-JUnitSuiteNames -Path $JUnitPath)
+    $comparison = Compare-SpecSelection -Selected $selected -Ran $ran
+    "ran $($comparison.RanCount) of $($comparison.SelectedCount) selected spec file(s)" | Add-Content -LiteralPath $Log
+
+    $signals = Get-VitestFailureSignals -Text (($runOutput | Out-String))
+    $missing = @($comparison.Missing)
+    $missingAtFirst = $missing.Count
+    $retried = $false
+    $retrySignals = [pscustomobject]@{ UnhandledErrors = $false; WorkerStartTimeout = $false }
+    if ($missing.Count -gt 0 -and $signals.WorkerStartTimeout) {
+        $retried = $true
+        "worker start-up timeout; retrying $($missing.Count) file(s) that did not start" | Add-Content -LiteralPath $Log
+        Remove-Item -LiteralPath $retryJUnit -Force -ErrorAction SilentlyContinue
+        $retryArgs = @('run', $workerArg, '--reporter=default', '--reporter=junit', "--outputFile.junit=$retryJUnit") + $missing
+        "`$ vitest $($retryArgs -join ' ')" | Add-Content -LiteralPath $Log
+        $retryOutput = & $Node $VitestBin @retryArgs 2>&1
+        $retryCode = $LASTEXITCODE
+        $retryOutput | Add-Content -LiteralPath $Log
+        $retryRan = @(Get-JUnitSuiteNames -Path $retryJUnit)
+        $retryComparison = Compare-SpecSelection -Selected $missing -Ran $retryRan
+        $missing = @($retryComparison.Missing)
+        "retry ran $($retryComparison.RanCount) of $($retryComparison.SelectedCount) file(s) that did not start" | Add-Content -LiteralPath $Log
+        $retrySignals = Get-VitestFailureSignals -Text (($retryOutput | Out-String))
+        if ($retryCode -ne 0) { $code = $retryCode }
+    }
+
+    $problems = [System.Collections.Generic.List[string]]::new()
+    if ($missing.Count -gt 0) {
+        $shown = ($missing | Select-Object -First 8) -join ', '
+        if ($missing.Count -gt 8) { $shown += ", and $($missing.Count - 8) more" }
+        $problems.Add("selected $($comparison.SelectedCount) spec file(s), ran $($comparison.RanCount); missing $($missing.Count): $shown")
+    }
+    # An unhandled error from the timed-out worker is forgiven only when the retry covered every
+    # missing file and logged none. Anything else is a real unhandled error.
+    if ($signals.UnhandledErrors -and -not ($retried -and $missing.Count -eq 0 -and -not $retrySignals.UnhandledErrors)) {
+        $problems.Add('vitest reported Unhandled Errors')
+    }
+    if ($signals.WorkerStartTimeout -and -not $retried) {
+        $problems.Add('vitest printed a worker start-up timeout')
+    }
+    elseif ($retrySignals.WorkerStartTimeout) {
+        $problems.Add('the retry also hit a worker start-up timeout')
+    }
+    if ($problems.Count -gt 0) {
+        $script:StepNote = "ran $($comparison.RanCount) of $($comparison.SelectedCount) selected spec file(s); " + (@($problems) -join '; ')
+        return 1
+    }
+    $script:StepNote = "ran $($comparison.RanCount) of $($comparison.SelectedCount) selected spec file(s)"
+    if ($retried) { $script:StepNote += "; worker start-up timeout; retried $missingAtFirst file(s) that did not start, all ran" }
+    return $code
+}
+
 # Environment for backend steps: the CI block from .github/workflows/ci.yml, minus the database
 # and Redis URLs (the offline run has none, so tests that need them skip). Inherited PLATFORM_*,
 # MYTUTOROS_*, LANGFUSE_* and TEST_DATABASE_URL values are cleared so nothing points at a live service.
@@ -802,6 +899,16 @@ try {
         & $nodeExe $eslintBin @Arguments *> $Log
         return $LASTEXITCODE
     }
+    $vitestBin = Join-Path $web 'node_modules/vitest/vitest.mjs'
+    # Both tiers count selection against the JUnit suites; only the fast one filters by --changed.
+    $vitestFastCommand = {
+        param($Log, $Arguments)
+        Invoke-VitestGate -Log $Log -Node $nodeExe -VitestBin $vitestBin -JUnitPath $vitestJUnit -Changed $baseSha -Workers $vitestWorkers
+    }
+    $vitestFullCommand = {
+        param($Log, $Arguments)
+        Invoke-VitestGate -Log $Log -Node $nodeExe -VitestBin $vitestBin -JUnitPath $vitestJUnit -Workers $vitestWorkers
+    }
     # The incremental typecheck needs scripts/typecheck.mjs to honour MYTUTOROS_TYPECHECK_CACHE.
     # A PR cut before that change lands still runs the same check, just without the cache; the
     # step name says which one it is instead of claiming a cache that is not there.
@@ -809,6 +916,7 @@ try {
     $typecheckCacheSupported = (Test-Path -LiteralPath $typecheckScript) -and [bool](Select-String -Path $typecheckScript -Pattern 'MYTUTOROS_TYPECHECK_CACHE' -Quiet)
     $typecheckStepName = if ($typecheckCacheSupported) { 'typecheck (incremental, cached)' } else { 'typecheck (no cache in this tree yet)' }
     $vitestWorkersText = "$vitestWorkers worker(s) from $freeMemoryMB MB free"
+    $vitestFastName = if ($baseSha) { "test:unit (vitest --changed vs $baseRef, $vitestWorkersText)" } else { "test:unit (vitest, no base diff: full selection, $vitestWorkersText)" }
     $fullWebSteps = @(
         @{ Name = 'tokens:check'; Args = @('run', 'tokens:check'); Log = 'web-tokens.log' },
         @{ Name = 'contracts:check'; Args = @('run', 'contracts:check'); Log = 'web-contracts.log' },
@@ -817,10 +925,7 @@ try {
         @{ Name = 'size:check (file size budget)'; Args = @('run', 'size:check'); Log = 'web-size.log' },
         @{ Name = 'typecheck'; Args = @('run', 'typecheck'); Log = 'web-typecheck.log' },
         @{ Name = 'test:node'; Args = @('run', 'test:node'); Log = 'web-test-node.log' },
-        @{
-            Name = "test:unit (vitest, $vitestWorkersText)"; Log = 'web-vitest.log'; JUnit = $vitestJUnit
-            Args = @('run', 'test:unit', '--', "--maxWorkers=$vitestWorkers", '--reporter=default', '--reporter=junit', "--outputFile.junit=$vitestJUnit")
-        },
+        @{ Name = "test:unit (vitest, $vitestWorkersText)"; Log = 'web-vitest.log'; JUnit = $vitestJUnit; Kind = 'vitest'; Args = @() },
         @{ Name = 'lint (eslint)'; Args = @('run', 'lint'); Log = 'web-lint.log' },
         @{ Name = 'i18n:parity'; Args = @('run', 'i18n:parity'); Log = 'web-i18n-parity.log' },
         @{ Name = 'i18n:audit'; Args = @('run', 'i18n:audit'); Log = 'web-i18n-audit.log' },
@@ -838,9 +943,7 @@ try {
         @{ Name = 'i18n:parity'; Args = @('run', 'i18n:parity'); Log = 'web-i18n-parity.log' },
         @{ Name = 'i18n:audit'; Args = @('run', 'i18n:audit'); Log = 'web-i18n-audit.log' },
         @{
-            Name = "test:unit (vitest --changed vs $baseRef, $vitestWorkersText)"; Log = 'web-vitest.log'; JUnit = $vitestJUnit
-            Args = @('run', 'test:unit', '--', "--maxWorkers=$vitestWorkers", '--reporter=default', '--reporter=junit', "--outputFile.junit=$vitestJUnit") +
-                $(if ($baseSha) { @("--changed=$baseSha") } else { @() })
+            Name = $vitestFastName; Log = 'web-vitest.log'; JUnit = $vitestJUnit; Kind = 'vitest'; Args = @()
         }
     )
     if ($resolvedTier -eq 'fast' -and $eslintPaths.Count -gt 0) {
@@ -907,7 +1010,8 @@ try {
         elseif ($resolvedTier -eq 'full') {
             foreach ($step in $webSteps) {
                 if ($step.Name -like 'perf:check*' -and -not $buildOk) { Add-SkippedStep -Group 'Web' -Name $step.Name -Reason 'skipped: build failed'; continue }
-                $params = @{ Group = 'Web'; Name = $step.Name; Directory = $webDir; LogName = $step.Log; Command = $(if ($step.Name -like 'build (next build*') { $buildCommand } else { $npmCommand }); Arguments = $step.Args; Environment = $webEnv }
+                $stepCommand = if ($step.Kind -eq 'vitest') { $vitestFullCommand } elseif ($step.Name -like 'build (next build*') { $buildCommand } else { $npmCommand }
+                $params = @{ Group = 'Web'; Name = $step.Name; Directory = $webDir; LogName = $step.Log; Command = $stepCommand; Arguments = $step.Args; Environment = $webEnv }
                 if ($step.JUnit) { $params.JUnitPath = $step.JUnit }
                 $record = Invoke-Step @params
                 if ($step.Name -like 'build (next build*') { $buildOk = $record.Status -eq 'PASS' }
@@ -944,7 +1048,8 @@ try {
             }
 
             foreach ($step in @($webSteps | Where-Object { $fastLightNames -notcontains $_.Name -and -not (& $isFastHeavyStep $_.Name) })) {
-                $params = @{ Group = 'Web'; Name = $step.Name; Directory = $webDir; LogName = $step.Log; Command = $npmCommand; Arguments = $step.Args; Environment = $webEnv }
+                $stepCommand = if ($step.Kind -eq 'vitest') { $vitestFastCommand } else { $npmCommand }
+                $params = @{ Group = 'Web'; Name = $step.Name; Directory = $webDir; LogName = $step.Log; Command = $stepCommand; Arguments = $step.Args; Environment = $webEnv }
                 if ($step.JUnit) { $params.JUnitPath = $step.JUnit }
                 Invoke-Step @params | Out-Null
             }
