@@ -16,9 +16,15 @@ The gitignored assets (the portable Node under monolith/runtime/tools, and platf
 are read from the main checkout, which git reports first in `git worktree list`. They are never
 copied into the worktree or printed.
 
-Exit codes: 0 = every step passed. 1 = a step failed, or was skipped because a step it needs
-failed. 2 = the check could not run (bad arguments, PR not found, head moved, worktree refused,
-another run holds the lock).
+Each run decides which half of the gate the PR diff needs (see check-pr-decisions.ps1). A diff
+with no web path skips the web steps, and a diff that is only web or docs skips the backend steps;
+every skipped step prints `SKIPPED (no changes in <area>)`. A deliberate scope skip does not
+fail the run. The Python venv and the web node_modules live under -EnvRoot, keyed by their
+requirements/package-lock hashes, and the pre-run clean never removes them.
+
+Exit codes: 0 = no step failed (a deliberate scope skip is not a failure). 1 = a step failed, or
+was skipped because a step it needs failed. 2 = the check could not run (bad arguments, PR not
+found, head moved, worktree refused, another run holds the lock).
 
 .PARAMETER Number
 Pull request number. The check fetches refs/pull/<n>/head, so forks work.
@@ -77,6 +83,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 if ($PytestPath -match '(^|/)\.\.(/|$)') { Write-Host "check-pr could not run: -PytestPath must not contain '..'." -ForegroundColor Red; exit 2 }
+
+# Scope, cache-key, Docker and verdict decisions live in their own file so they can be tested
+# without running a check: see check-pr-decisions.tests.ps1.
+. (Join-Path $PSScriptRoot 'check-pr-decisions.ps1')
 
 # Workflow steps this check does not run, and why. Printed in every summary.
 $NotRun = @(
@@ -261,9 +271,11 @@ function Write-Summary([string]$Path, [string]$Title, [string]$Verdict, [string]
     $lines = [System.Collections.Generic.List[string]]::new()
     $passed = @($script:Steps | Where-Object Status -eq 'PASS').Count
     $total = $script:Steps.Count
+    $scopeSkipped = @($script:Steps | Where-Object { $_.Status -eq 'SKIP' -and (Test-ScopeSkip -Note "$($_.Note)") }).Count
+    $verdictDetail = "$passed of $total steps passed" + $(if ($scopeSkipped) { ", $scopeSkipped skipped by scope" } else { '' })
     $lines.Add("## Pre-merge check: $Title")
     $lines.Add('')
-    $lines.Add("**Verdict: $Verdict** ($passed of $total steps passed)")
+    $lines.Add("**Verdict: $Verdict** ($verdictDetail)")
     $lines.Add('')
     foreach ($row in $Header -split "`n") { $lines.Add("- $row") }
     $lines.Add("- Mode: $Mode")
@@ -368,14 +380,38 @@ try {
     else {
         Invoke-Git -Directory $repoRoot -Arguments @('worktree', 'add', '--quiet', '--detach', $worktree, $sha) | Out-Null
     }
-    # Ignored files from an earlier run (node_modules, .next, caches) must not leak into this one.
-    Invoke-Git -Directory $worktree -Arguments @('clean', '-ffdx', '--quiet') | Out-Null
-    $checkedOut = Invoke-Git -Directory $worktree -Arguments @('rev-parse', 'HEAD')
-    if ($checkedOut -ne $sha) { throw "The worktree is at $checkedOut, not $sha." }
 
     $app = Join-Path $worktree 'monolith/application'
     $web = Join-Path $app 'web'
     $req = Join-Path $app 'requirements'
+    $webNodeModules = Join-Path $web 'node_modules'
+    $nodeModulesKey = Get-NodeModulesKey -LockPath (Join-Path $web 'package-lock.json')
+    $nodeModulesCache = Get-NodeModulesCachePath -EnvRoot $EnvRoot -Key $nodeModulesKey
+
+    # The web node_modules lives in the cache under $EnvRoot and is linked into the worktree.
+    # Drop the link before the clean so the clean cannot walk into the cache; -e keeps a
+    # leftover real tree from being deleted one file at a time (npm ci replaces it on a miss).
+    [void](Remove-DirectoryLink -Path $webNodeModules)
+    Invoke-Git -Directory $worktree -Arguments @('clean', '-ffdx', '--quiet', '-e', 'monolith/application/web/node_modules') | Out-Null
+    $checkedOut = Invoke-Git -Directory $worktree -Arguments @('rev-parse', 'HEAD')
+    if ($checkedOut -ne $sha) { throw "The worktree is at $checkedOut, not $sha." }
+
+    # --- scope: which half of the gate this diff needs -------------------------------------------
+    # The PR diff against its base decides what changed; an empty or unreadable diff runs every
+    # step, so a bad base can never make the gate greener than it was.
+    $baseRef = if ($PSCmdlet.ParameterSetName -eq 'Pr') { $pr.baseRefName } else { 'main' }
+    $changedPaths = @()
+    try {
+        Invoke-Git -Directory $repoRoot -Arguments @('fetch', '--quiet', '--no-tags', 'origin', "+refs/heads/$baseRef`:refs/pr-check/base/$baseRef") | Out-Null
+        $baseSha = Invoke-Git -Directory $repoRoot -Arguments @('rev-parse', "refs/pr-check/base/$baseRef")
+        $diffText = Invoke-Git -Directory $repoRoot -Arguments @('diff', '--name-only', '--no-renames', "$baseSha...$sha")
+        if ($diffText) { $changedPaths = @($diffText -split "`r?`n" | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() }) }
+        $scope = Get-ScopeDecision -Paths $changedPaths
+    }
+    catch {
+        Write-Host "  note: the diff against $baseRef could not be read, so every step runs: $($_.Exception.Message)" -ForegroundColor Yellow
+        $scope = Get-ScopeDecision -Paths @() -ForceAll
+    }
 
     # --- run folder -------------------------------------------------------------------------------
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -393,6 +429,7 @@ try {
     Write-Host "check-pr: $title" -ForegroundColor Cyan
     Write-Host "  head $sha"
     Write-Host "  worktree $worktree   run folder $($script:RunDir)"
+    Write-Host "  changed $($changedPaths.Count) path(s) vs $baseRef; web $(if ($scope.RunWeb) { 'run' } else { 'skipped (no changes in web)' }); backend $(if ($scope.RunBackend) { 'run' } else { 'skipped (no changes in backend)' })"
     Write-Host ''
 
     # --- commands shared by the steps -------------------------------------------------------------
@@ -403,6 +440,13 @@ try {
     # the finally block. The owner's Redis is never used.
     $postgresCommand = {
         param($Log, $Arguments)
+        $dockerProblem = Get-DockerBlockReason
+        if ($dockerProblem) {
+            $script:StepNote = $dockerProblem
+            "$dockerProblem. Start Docker Desktop, then re-run. No PostgreSQL tests ran." | Add-Content -LiteralPath $Log
+            Write-Host "  $dockerProblem" -ForegroundColor Red
+            return 2
+        }
         $redis = 'mtos-pr-check-redis-' + [guid]::NewGuid().ToString('N').Substring(0, 12)
         $previousRedisUrl = $env:PLATFORM_REDIS_URL
         try {
@@ -434,27 +478,6 @@ try {
     $venvPy = Join-Path $venv 'Scripts/python.exe'
     $venvReady = Join-Path $venv '.check-pr-ready'
     $basePython = Find-Python313
-
-    # uv installs the same pins several times faster than pip on this machine; pip is the fallback.
-    # A venv without the ready marker is completed in place, so an earlier failed install is reconciled.
-    $uvExe = (Get-Command uv -ErrorAction SilentlyContinue).Source
-    $install = Invoke-Step -Group 'Backend' -Name 'Python dependencies (venv per requirements hash)' -Directory $req -LogName 'backend-install.log' -Command {
-        param($Log, $Arguments)
-        if (Test-Path -LiteralPath $venvReady) { $script:StepNote = "cached, key $pyKey"; 'cached' | Set-Content -LiteralPath $Log; return 0 }
-        if (-not $basePython) { $script:StepNote = 'Python 3.13 not found (py -3.13, or python on PATH)'; 'no Python 3.13' | Set-Content -LiteralPath $Log; return 1 }
-        if (-not (Test-Path -LiteralPath $venvPy)) {
-            & $basePython -m venv $venv *> $Log
-            if ($LASTEXITCODE -ne 0) { return $LASTEXITCODE }
-        }
-        $pins = @('-r', 'full.txt', '-r', 'platform.txt', '-r', 'platform-dev.txt', 'pytest', 'pytest-asyncio')
-        if ($uvExe) { & $uvExe pip install --python $venvPy @pins *>> $Log }
-        else { & $venvPy -m pip install --disable-pip-version-check @pins *>> $Log }
-        if ($LASTEXITCODE -ne 0) { return $LASTEXITCODE }
-        New-Item -ItemType File -Path $venvReady | Out-Null
-        $script:StepNote = "installed with $(if ($uvExe) { 'uv' } else { 'pip' }), key $pyKey"
-        return 0
-    }
-    $pythonReady = $install.Status -eq 'PASS'
     $backendEnv = Get-BackendEnvironment -App $app -StateDir $stateDir
 
     $backendSteps = @(
@@ -503,18 +526,50 @@ try {
             Arguments = @('-m', 'pytest', '-q', '-p', 'no:cacheprovider', '-m', 'not integration and not redis_integration', "--junitxml=$(Join-Path $script:RunDir 'junit-backend-offline.xml')", $PytestPath)
         }
     )
-    foreach ($step in $backendSteps) {
-        if (-not $pythonReady) { Add-SkippedStep -Group 'Backend' -Name $step.Name -Reason 'skipped: Python dependencies did not install'; continue }
-        $params = @{ Group = 'Backend'; Name = $step.Name; Directory = $step.Directory; LogName = $step.LogName; Command = $step.Command; Arguments = $step.Arguments; Environment = $backendEnv }
-        if ($step.JUnitPath) { $params.JUnitPath = $step.JUnitPath }
-        Invoke-Step @params | Out-Null
+    $pythonReady = $false
+    if (-not $scope.RunBackend) {
+        $backendSkip = Get-ScopeSkipReason 'backend'
+        Write-Host "  $backendSkip`: $($backendSteps.Count + 1) backend step(s)" -ForegroundColor Yellow
+        Add-SkippedStep -Group 'Backend' -Name 'Python dependencies (venv per requirements hash)' -Reason $backendSkip
+        foreach ($step in $backendSteps) { Add-SkippedStep -Group 'Backend' -Name $step.Name -Reason $backendSkip }
+    }
+    else {
+        # uv installs the same pins several times faster than pip on this machine; pip is the fallback.
+        # A venv without the ready marker is completed in place, so an earlier failed install is reconciled.
+        $uvExe = (Get-Command uv -ErrorAction SilentlyContinue).Source
+        $install = Invoke-Step -Group 'Backend' -Name 'Python dependencies (venv per requirements hash)' -Directory $req -LogName 'backend-install.log' -Command {
+            param($Log, $Arguments)
+            if (Test-Path -LiteralPath $venvReady) { $script:StepNote = "cached, key $pyKey"; 'cached' | Set-Content -LiteralPath $Log; return 0 }
+            if (-not $basePython) { $script:StepNote = 'Python 3.13 not found (py -3.13, or python on PATH)'; 'no Python 3.13' | Set-Content -LiteralPath $Log; return 1 }
+            if (-not (Test-Path -LiteralPath $venvPy)) {
+                & $basePython -m venv $venv *> $Log
+                if ($LASTEXITCODE -ne 0) { return $LASTEXITCODE }
+            }
+            $pins = @('-r', 'full.txt', '-r', 'platform.txt', '-r', 'platform-dev.txt', 'pytest', 'pytest-asyncio')
+            if ($uvExe) { & $uvExe pip install --python $venvPy @pins *>> $Log }
+            else { & $venvPy -m pip install --disable-pip-version-check @pins *>> $Log }
+            if ($LASTEXITCODE -ne 0) { return $LASTEXITCODE }
+            New-Item -ItemType File -Path $venvReady | Out-Null
+            $script:StepNote = "installed with $(if ($uvExe) { 'uv' } else { 'pip' }), key $pyKey"
+            return 0
+        }
+        $pythonReady = $install.Status -eq 'PASS'
+        foreach ($step in $backendSteps) {
+            if (-not $pythonReady) { Add-SkippedStep -Group 'Backend' -Name $step.Name -Reason 'skipped: Python dependencies did not install'; continue }
+            $params = @{ Group = 'Backend'; Name = $step.Name; Directory = $step.Directory; LogName = $step.LogName; Command = $step.Command; Arguments = $step.Arguments; Environment = $backendEnv }
+            if ($step.JUnitPath) { $params.JUnitPath = $step.JUnitPath }
+            Invoke-Step @params | Out-Null
+        }
     }
 
     if ($Postgres) {
         $platformEnv = Join-Path $assetsRuntime 'platform.env'
         $helper = Join-Path $here 'Check-PrDatabase.py'
         $dbJUnit = Join-Path $script:RunDir 'junit-backend-postgres.xml'
-        if (-not $pythonReady) {
+        if (-not $scope.RunBackend) {
+            Add-SkippedStep -Group 'Backend' -Name 'PostgreSQL tests (-Postgres, throwaway database)' -Reason (Get-ScopeSkipReason 'backend')
+        }
+        elseif (-not $pythonReady) {
             Add-SkippedStep -Group 'Backend' -Name 'PostgreSQL tests (-Postgres, throwaway database)' -Reason 'skipped: Python dependencies did not install'
         }
         elseif (-not (Test-Path -LiteralPath $platformEnv)) {
@@ -550,28 +605,56 @@ try {
         @{ Name = 'build (next build)'; Args = @('run', 'build'); Log = 'web-build.log' },
         @{ Name = 'perf:check (route budgets, after build)'; Args = @('run', 'perf:check'); Log = 'web-perf.log' }
     )
-    $npmInstall = Invoke-Step -Group 'Web' -Name 'npm ci --legacy-peer-deps (from package-lock.json)' -Directory $web -LogName 'web-npm-ci.log' -Environment $webEnv -Command $npmCommand -Arguments @('ci', '--legacy-peer-deps')
-    $webReady = $npmInstall.Status -eq 'PASS'
-    $buildOk = $false
-    foreach ($step in $webSteps) {
-        if (-not $webReady) { Add-SkippedStep -Group 'Web' -Name $step.Name -Reason 'skipped: npm ci did not finish'; continue }
-        if ($step.Name -like 'perf:check*' -and -not $buildOk) { Add-SkippedStep -Group 'Web' -Name $step.Name -Reason 'skipped: build failed'; continue }
-        $params = @{ Group = 'Web'; Name = $step.Name; Directory = $webDir; LogName = $step.Log; Command = $npmCommand; Arguments = $step.Args; Environment = $webEnv }
-        if ($step.JUnit) { $params.JUnitPath = $step.JUnit }
-        $record = Invoke-Step @params
-        if ($step.Name -eq 'build (next build)') { $buildOk = $record.Status -eq 'PASS' }
+    if (-not $scope.RunWeb) {
+        $webSkip = Get-ScopeSkipReason 'web'
+        Write-Host "  $webSkip`: $($webSteps.Count + 1) web step(s)" -ForegroundColor Yellow
+        Add-SkippedStep -Group 'Web' -Name 'npm ci --legacy-peer-deps (from package-lock.json)' -Reason $webSkip
+        foreach ($step in $webSteps) { Add-SkippedStep -Group 'Web' -Name $step.Name -Reason $webSkip }
+    }
+    else {
+        # node_modules is cached per package-lock hash under $EnvRoot and linked into the
+        # worktree, the way the Python venv is cached per requirements hash. On a miss, npm ci
+        # runs in the worktree exactly as before and its node_modules is moved into the cache.
+        $npmInstall = Invoke-Step -Group 'Web' -Name 'npm ci --legacy-peer-deps (from package-lock.json)' -Directory $web -LogName 'web-npm-ci.log' -Environment $webEnv -Command {
+            param($Log, $Arguments)
+            $result = Enable-NodeModulesCache -WebDir $web -CacheDir $nodeModulesCache -Install {
+                & $invokeNpm -WorkingDirectory $web -NpmArguments $Arguments *> $Log
+                return $LASTEXITCODE
+            }
+            switch ($result) {
+                'cached' { $script:StepNote = "cached, key $nodeModulesKey"; "cached node_modules (key $nodeModulesKey)" | Set-Content -LiteralPath $Log; return 0 }
+                'installed' { $script:StepNote = "installed and cached, key $nodeModulesKey"; return 0 }
+                'failed' { return 1 }
+                default { $script:StepNote = 'npm ci passed but produced no node_modules'; 'npm ci produced no node_modules' | Add-Content -LiteralPath $Log; return 1 }
+            }
+        } -Arguments @('ci', '--legacy-peer-deps')
+        $webReady = $npmInstall.Status -eq 'PASS'
+        $buildOk = $false
+        foreach ($step in $webSteps) {
+            if (-not $webReady) { Add-SkippedStep -Group 'Web' -Name $step.Name -Reason 'skipped: npm ci did not finish'; continue }
+            if ($step.Name -like 'perf:check*' -and -not $buildOk) { Add-SkippedStep -Group 'Web' -Name $step.Name -Reason 'skipped: build failed'; continue }
+            $params = @{ Group = 'Web'; Name = $step.Name; Directory = $webDir; LogName = $step.Log; Command = $npmCommand; Arguments = $step.Args; Environment = $webEnv }
+            if ($step.JUnit) { $params.JUnitPath = $step.JUnit }
+            $record = Invoke-Step @params
+            if ($step.Name -eq 'build (next build)') { $buildOk = $record.Status -eq 'PASS' }
+        }
     }
 
     # --- verdict and summary ----------------------------------------------------------------------
-    $failures = @($script:Steps | Where-Object Status -ne 'PASS').Count
+    # Deliberate scope skips are reported as SKIP but do not fail the run; a SKIP caused by a
+    # failed prerequisite still does. Every other status keeps its existing meaning.
+    $failures = Get-GateFailureCount -Steps $script:Steps
     $verdict = if ($failures) { 'FAIL' } else { 'PASS' }
     $exitCode = if ($failures) { 1 } else { 0 }
-    $mode = "pytest scope $PytestPath; " + $(if ($Postgres) { 'offline, plus PostgreSQL tests on a throwaway database (-Postgres)' } else { 'offline; PostgreSQL tests not run (add -Postgres to run them)' })
+    $scopeText = "changed $($changedPaths.Count) path(s) vs $baseRef; web $(if ($scope.RunWeb) { 'run' } else { 'skipped (no changes in web)' }); backend $(if ($scope.RunBackend) { 'run' } else { 'skipped (no changes in backend)' })"
+    $mode = "$scopeText; pytest scope $PytestPath; " + $(if ($Postgres) { 'offline, plus PostgreSQL tests on a throwaway database (-Postgres)' } else { 'offline; PostgreSQL tests not run (add -Postgres to run them)' })
     $header = "$header`nNode $("$nodeVersion".Trim()); Python 3.13 venv (key $pyKey); $(Format-Seconds $watch.Elapsed.TotalSeconds) total"
     $summaryPath = Join-Path $script:RunDir 'summary.md'
     Write-Summary -Path $summaryPath -Title $title -Verdict $verdict -Header $header -Mode $mode
     Write-Host ''
-    Write-Host "Verdict: $verdict ($(@($script:Steps | Where-Object Status -eq 'PASS').Count) of $($script:Steps.Count) steps passed, $(Format-Seconds $watch.Elapsed.TotalSeconds) total)" -ForegroundColor $(if ($failures) { 'Red' } else { 'Green' })
+    $scopeSkipped = @($script:Steps | Where-Object { $_.Status -eq 'SKIP' -and (Test-ScopeSkip -Note "$($_.Note)") }).Count
+    $verdictDetail = "$(@($script:Steps | Where-Object Status -eq 'PASS').Count) of $($script:Steps.Count) steps passed" + $(if ($scopeSkipped) { ", $scopeSkipped skipped by scope" } else { '' })
+    Write-Host "Verdict: $verdict ($verdictDetail, $(Format-Seconds $watch.Elapsed.TotalSeconds) total)" -ForegroundColor $(if ($failures) { 'Red' } else { 'Green' })
     Write-Host "Summary: $summaryPath"
 
     if ($Comment) {
