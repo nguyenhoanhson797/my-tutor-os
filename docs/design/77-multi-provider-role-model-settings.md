@@ -64,6 +64,7 @@ Constraints: unique `(tenant_id, user_id, lower(name))`; `kind` must be in
 | `model` | text(200) | the wire name, e.g. `gpt-4.1` |
 | `display_name` | text(120) null | |
 | `enabled` | bool default true | disabled models stay bound but refuse runs |
+| `params` | jsonb `{}` | per-model override on top of the provider defaults, §3 |
 | `context_window`, `max_output_tokens` | int null | only used when the catalog has no entry (custom endpoints); validated 1..2,000,000 / 1..200,000 |
 | `created_at` | timestamptz | |
 
@@ -80,10 +81,17 @@ claiming a bigger window.
 | `role` | text(20) | one of the allowlist in §2, including `default` |
 | `provider_id` | uuid FK restrict | delete is refused while a role uses it |
 | `model` | text(200) | must exist and be enabled on that provider |
-| `params` | jsonb `{}` | role-level overrides on top of the provider's params |
+| `params` | jsonb `{}` | role-level overrides on top of the model's params, §3 |
 | `updated_at` | timestamptz | |
 
 Unique `(tenant_id, user_id, role)`.
+
+**Role vocabulary.** `role` is text, not a database enum and not a check constraint: the
+allowlist lives in one code constant (`ROLES` in `model_policy.py`) and is validated at the API
+and resolver. Adding a role is a code change with **no migration**; removing one is also a code
+change, and existing rows for a removed role are ignored by the resolver (not deleted) so a
+downgrade cannot lose a user's choice. Unknown roles in a write are `422`; unknown roles in a
+stored row are simply not resolved.
 
 **Why `model` is text, not a FK to `provider_models.id`:** the model list is display metadata; the
 wire name is what the provider needs. Binding to `(provider_id, model)` keeps the row readable
@@ -136,11 +144,18 @@ task type + mode exactly as today.
 
 ## 3. Params: typed, validated, and honest about what is sent
 
-Params live at the provider (defaults) and optionally on the role binding (overrides). Precedence:
+Params live at three levels, most specific first. Precedence:
 
 ```
-role params  >  provider params  >  (nothing; empty means "send only what the platform always sends")
+role params  >  model params  >  provider params  >  (nothing: send only what the platform always sends)
 ```
+
+Provider (credential) params are the endpoint's defaults; a model row may correct them for what
+that model actually accepts; a role may set the temperament for one job (for example a critic at
+temperature 0). Each level merges key by key, so a role that sets only `temperature` keeps the
+model's `max_output_tokens`. This supersedes the earlier "provider + role only" recommendation:
+`max_output_tokens` and `reasoning_effort` are properties of the model, not of the key, and
+tutor-ui's "credential, overridable per model" default is the better shape.
 
 Then the model-specific corrections in `provider_registry.model_overrides_for` (Claude effort
 families and Kimi models reject or force `temperature`) are applied **last** and always win. A
@@ -172,9 +187,9 @@ Two rails matter:
 Params are validated when saved against `(kind, model)` where the model is known, and again at run
 time against the catalog (the catalog can change under a saved row). Saving an unknown or
 out-of-range value is `422`; a value the model cannot accept is `422` with
-`details.fields.temperature = "unsupported_by_model"`. There is deliberately **no model-level
-param table** in v1: the owner asked for per-provider params, and role overrides cover the
-per-task cases.
+`details.fields.temperature = "unsupported_by_model"`. A model row's params are validated against
+that model; a provider's defaults are validated against the kind, and may be narrowed, never
+widened, by a model override.
 
 `GET /api/v1/agent/provider-kinds` returns the per-kind schema (name, type, range, enum, default,
 help) so the settings screen renders fields from the server instead of hardcoding a form.
@@ -308,8 +323,8 @@ POST   /api/v1/agent/providers               -> 201, {name, kind, base_url?, par
 PATCH  /api/v1/agent/providers/{id}          -> {name?, base_url?, params?, enabled?}
 PUT    /api/v1/agent/providers/{id}/key      -> {api_key}; answers last4 + updated_at
 DELETE /api/v1/agent/providers/{id}          -> 409 if a role uses it, details.roles
-POST   /api/v1/agent/providers/{id}/models   -> {model, display_name?, context_window?, max_output_tokens?}
-PATCH  /api/v1/agent/providers/{id}/models/{model}
+POST   /api/v1/agent/providers/{id}/models   -> {model, display_name?, params?, context_window?, max_output_tokens?}
+PATCH  /api/v1/agent/providers/{id}/models/{model} -> {enabled?, display_name?, params?, context_window?, max_output_tokens?}
 DELETE /api/v1/agent/providers/{id}/models/{model}
 GET    /api/v1/agent/roles                   -> role list with binding + effective
 PUT    /api/v1/agent/roles/{role}            -> {provider_id, model, params?}
@@ -328,7 +343,8 @@ Key shapes:
   "params": {"temperature": 0.2},
   "key": {"last4": "ab12", "updated_at": "2026-11-26T09:00:00Z"},
   "models": [
-    {"id": "…", "model": "gpt-4.1", "display_name": "GPT-4.1", "enabled": true}
+    {"id": "…", "model": "gpt-4.1", "display_name": "GPT-4.1", "enabled": true,
+     "params": {"max_output_tokens": 8000}}
   ]
 }
 
@@ -366,6 +382,7 @@ Unit, per provider kind, for params:
 - unknown key, `api_key`, `base_url`, `extra_headers` → `422 unknown_param`;
 - a model whose registry override drops `temperature` → save refused with
   `unsupported_by_model`;
+- precedence is role > model > provider, merged key by key;
 - `max_output_tokens` above the run limit is clamped, not refused.
 
 Resolution:
@@ -419,12 +436,85 @@ only slice that can change spend, so it stays behind the flag until the owner re
    set, or is every key personal by design? Recommendation: personal only; revisit after launch.
 3. **Caps** — 10 providers per user, 50 models per provider, 20 roles. Confirm or change.
 4. **Fallback** — only `default`, as proposed, or an explicit per-role chain?
-5. **Params** — provider-level defaults + role overrides is the whole surface; per-model params
-   are out of scope. Confirm.
-6. **`max_output_tokens` param** — allow users to lower the ceiling per role, but never raise it?
-   (Current proposal: yes.)
+5. **Params** — provider defaults, per-model overrides and per-role overrides, as answered in §11;
+   confirm the three levels.
+6. **`max_output_tokens`** — allow users to lower the ceiling at any level, but never raise the
+   run's limit? (Current proposal: yes.)
 7. **Legacy path** — when is the workspace/platform fallback retired? The new path never reads it,
    but the old table and the old screen block stay until E.
+8. **Role vocabulary** — closed per release, extensible by a code change without a migration
+   (§11.1). Confirm that is acceptable, or ask for a DB-backed role table instead.
+
+---
+
+## 11. Answers to tutor-ui's five data-model questions
+
+These are the answers to `docs/architecture/settings-agent-multi-provider.md` (draft, no code).
+They are now reflected in §1–§3 and §7 above.
+
+### 11.1 Is a role a closed enum, or can one be added later without a migration?
+
+**Closed per release, extensible by a code change, no migration.** `role` is `text`, not a
+Postgres enum and not a check constraint; the allowlist is one constant in `model_policy.py`.
+Adding a role means adding the constant and wiring it to a task type or sub-agent — that is a code
+change, not a schema change. Writes naming an unknown role are `422`; a stored row for a role a
+later release drops is ignored by the resolver, not deleted, so a downgrade does not lose the
+user's choice. The screen reads the list from `GET /agent/roles`, never from a hardcoded list.
+
+### 11.2 Are params at credential, model, or both?
+
+**Both, plus the role override the owner already asked for.** Precedence:
+
+```
+role params  >  model params  >  provider (credential) params  >  none
+```
+
+Provider params are the endpoint's defaults; a model row corrects what that model accepts
+(`max_output_tokens`, `reasoning_effort`); a role sets the temperament for one job (a critic at
+temperature 0). Merge is key by key, so a role setting only `temperature` keeps the model's
+`max_output_tokens`. Unknown keys, `api_key`, `base_url` and `extra_headers` are always `422`.
+This adopts tutor-ui's "credential, overridable per model" default and keeps the role level.
+
+### 11.3 May a role pin a provider with no usable key for this user?
+
+**No — fail closed, and the save is refused.** A binding is accepted only when the provider has a
+stored key (`last4` present) and the chosen model is enabled on it; otherwise `422`/`409` with
+`key_missing` or `model_disabled`. After save, `GET /agent/roles` re-checks and reports
+`effective: null` with a state such as `key_missing`, `key_unreadable`, `provider_disabled` or
+`model_disabled`, so the screen can show the broken state before a run. A run that needs that role
+fails **before the first model call**: `provider_unavailable` with
+`details.reason = "key_missing"` (or the matching reason) and no spend. A provider or model cannot
+be deleted while a role uses it; the API returns `409` naming the roles, so the UI can offer
+"reassign first".
+
+### 11.4 What happens when a role has no choice?
+
+**`binding(role) → binding("default") → fail closed`**, resolved server-side at run start. No
+cross-role chain. `GET /agent/roles` returns the resolved `effective` object with
+`source: "role" | "default"`, or `null` and `role_unconfigured` when neither is set, so the screen
+shows "same as default" as a real state rather than an empty picker. A task that needs several
+roles (a course build needs plan/build/quiz/critic) resolves all of them up front: one missing
+role refuses the whole run before any call.
+
+### 11.5 How is today's single provider/model and BYOK key represented after the change?
+
+The legacy **user-scope** row becomes exactly one provider, one model and the `default` binding:
+
+- provider: name from the catalog label, `kind = canonical_provider_name(row.provider)` (or
+  `openai-compatible` when the row had a custom base URL), copied `base_url`, the **same sealed
+  ciphertext**, `key_last4`, `aad_version = 1`;
+- model: the legacy `model`, enabled;
+- `role_models` row: `role = "default"`, that provider and model, `params = {}`.
+
+With empty params and the existing BYOK rule (no temperature sent), the next run resolves to the
+same provider, model, base URL and key and sends the same request body. Workspace and platform
+rows are **not** migrated: they are shared keys and the new path has none; they stay readable in
+the legacy settings response for display only, labelled legacy. The backfill is idempotent and
+`roles_backfill --check` must report zero unmigrated user rows before
+`PLATFORM_AGENT_ROLES_ENABLED` is turned on. New writes use AAD v2 (including the provider row
+id), migrated rows keep v1.
+
+No change to PR 2: #158 stays as pushed on the #156 line (`e34e368c5d95e9bea8b99fb0c2a72007731a6ec3`).
 
 ---
 
