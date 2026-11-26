@@ -118,3 +118,29 @@ def builtin_agents_for(root):
         return tuple(agent_files.parse_agent_file(path, safe_tools=safe_tools) for path in paths)
 
     return load
+
+
+#: What the master pays on every model call for the delegation catalogue: the fixed `task`
+#: description plus one line per built-in. Measured at 244 tokens / 1,219 chars for the two
+#: built-ins; the ceilings leave a little room but make a growth in purpose text a deliberate
+#: edit, not a silent cost increase. Adding a built-in means measuring and bumping deliberately.
+TASK_DESCRIPTION_CHAR_CEILING = 1_400
+TASK_DESCRIPTION_TOKEN_CEILING = 300
+
+
+@pytest.mark.requires_package("deepagents")
+def test_the_delegation_catalogue_stays_within_the_pinned_budget():
+    from deepagents.middleware.subagents import TASK_TOOL_DESCRIPTION, _describe_subagent_for_tool
+    import tiktoken
+
+    lines = [
+        _describe_subagent_for_tool(item.name, item.description, forked=False)
+        for item in builtin_agents(SUBAGENT_SAFE_TOOLS)
+    ]
+    text = TASK_TOOL_DESCRIPTION.format(available_agents="\n".join(lines))
+    tokens = len(tiktoken.get_encoding("o200k_base").encode(text))
+
+    assert len(text) <= TASK_DESCRIPTION_CHAR_CEILING, len(text)
+    assert tokens <= TASK_DESCRIPTION_TOKEN_CEILING, tokens
+    # The description is one line the master reads to choose; the validator caps it at 200.
+    assert all(len(item.description) <= 200 for item in builtin_agents(SUBAGENT_SAFE_TOOLS))
