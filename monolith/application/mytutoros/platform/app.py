@@ -68,13 +68,18 @@ class RequestBodyLimit:
             if not message.get("more_body", False):
                 break
         consumed = False
+        upstream = receive
 
         async def replay_receive():
             nonlocal consumed
             if not consumed:
                 consumed = True
                 return {"type": "http.request", "body": bytes(body), "more_body": False}
-            return {"type": "http.disconnect"}
+            # The body was delivered. Keep listening upstream instead of reporting a
+            # disconnect: Starlette's StreamingResponse treats a disconnect as the client
+            # leaving and cancels the stream, so a POST that answers with SSE (AG-UI's
+            # attach) would start and then send nothing.
+            return await upstream()
 
         await self.app(scope, replay_receive, send)
 

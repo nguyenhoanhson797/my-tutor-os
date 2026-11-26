@@ -131,6 +131,11 @@ class PlatformSettings:
     agent_enabled: bool = field(
         default_factory=lambda: os.environ.get("PLATFORM_AGENT_ENABLED", "").lower() == "true"
     )
+    # AG-UI is a second read of the same task log, not a second agent. Off by default: while it
+    # is off the route answers not_found, the same as an unknown path.
+    agent_agui_enabled: bool = field(
+        default_factory=lambda: os.environ.get("PLATFORM_AGENT_AGUI_ENABLED", "").lower() == "true"
+    )
     # "tool_loop" is the existing engine. "langgraph" routes only the task types
     # named by PLATFORM_AGENT_LANGGRAPH_TASKS through the LangGraph adapter, and "deepagents"
     # those named by PLATFORM_AGENT_DEEPAGENTS_TASKS through the deepagents adapter.
