@@ -7754,5 +7754,21 @@
   "Hide lesson map": "Masquer la carte de la leçon",
   "Lesson start": "Début de la leçon",
   "Divider": "Séparateur",
-  "Quote": "Citation"
+  "Quote": "Citation",
+  "Delete course": "Supprimer le cours",
+  "Archive course": "Archiver le cours",
+  "Hidden from your lists, search and the marketplace; {{count}} learners keep their copy and their progress": "Masqué de vos listes, de la recherche et de la place de marché ; {{count}} apprenants conservent leur copie et leur progression",
+  "Hidden from your lists, search and the marketplace; {{count}} learner keeps their copy and their progress": "Masqué de vos listes, de la recherche et de la place de marché ; {{count}} apprenant conserve sa copie et sa progression",
+  "Permanently deleted: the course, its lessons, releases and enrollments are erased, and this cannot be undone": "Supprimé définitivement : le cours, ses leçons, ses versions publiées et ses inscriptions sont effacés, sans retour possible",
+  "Learners": "Apprenants",
+  "Enrollments": "Inscriptions",
+  "Marketplace listings": "Fiches sur la place de marché",
+  "Type {{phrase}} to confirm": "Saisissez {{phrase}} pour confirmer",
+  "DELETE": "SUPPRIMER",
+  "We could not load what this removal affects. Try again.": "Impossible de charger les effets de cette suppression. Réessayez.",
+  "Something went wrong and the course may not have been removed. Try again.": "Une erreur s'est produite et le cours n'a peut-être pas été supprimé. Réessayez.",
+  "Course archived": "Cours archivé",
+  "Course deleted": "Cours supprimé",
+  "This course was already removed.": "Ce cours a déjà été supprimé.",
+  "Courses learners have started are archived, not deleted. An unpublished course that nobody else has enrolled in is deleted permanently.": "Les cours commencés par des apprenants sont archivés, pas supprimés. Un cours non publié dans lequel personne d'autre ne s'est inscrit est supprimé définitivement."
 }

@@ -7750,5 +7750,21 @@
   "Hide lesson map": "Ẩn bản đồ bài học",
   "Lesson start": "Bắt đầu bài học",
   "Divider": "Đường phân cách",
-  "Quote": "Trích dẫn"
+  "Quote": "Trích dẫn",
+  "Delete course": "Xóa khóa học",
+  "Archive course": "Lưu trữ khóa học",
+  "Hidden from your lists, search and the marketplace; {{count}} learners keep their copy and their progress": "Ẩn khỏi danh sách, tìm kiếm và chợ khóa học của bạn; {{count}} học viên vẫn giữ bản sao và tiến độ của họ",
+  "Hidden from your lists, search and the marketplace; {{count}} learner keeps their copy and their progress": "Ẩn khỏi danh sách, tìm kiếm và chợ khóa học của bạn; {{count}} học viên vẫn giữ bản sao và tiến độ của họ",
+  "Permanently deleted: the course, its lessons, releases and enrollments are erased, and this cannot be undone": "Xóa vĩnh viễn: khóa học cùng bài học, bản phát hành và lượt ghi danh sẽ bị xóa, không thể hoàn tác",
+  "Learners": "Học viên",
+  "Enrollments": "Ghi danh",
+  "Marketplace listings": "Niêm yết trên chợ",
+  "Type {{phrase}} to confirm": "Nhập {{phrase}} để xác nhận",
+  "DELETE": "XÓA",
+  "We could not load what this removal affects. Try again.": "Không thể tải phạm vi ảnh hưởng của thao tác này. Vui lòng thử lại.",
+  "Something went wrong and the course may not have been removed. Try again.": "Đã xảy ra lỗi và khóa học có thể chưa được xóa. Vui lòng thử lại.",
+  "Course archived": "Đã lưu trữ khóa học",
+  "Course deleted": "Đã xóa khóa học",
+  "This course was already removed.": "Khóa học này đã được xóa trước đó.",
+  "Courses learners have started are archived, not deleted. An unpublished course that nobody else has enrolled in is deleted permanently.": "Khóa học đã có học viên bắt đầu sẽ được lưu trữ, không bị xóa. Khóa học chưa xuất bản mà không ai khác ghi danh sẽ bị xóa vĩnh viễn."
 }
