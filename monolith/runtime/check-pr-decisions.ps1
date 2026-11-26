@@ -111,6 +111,33 @@ function Get-GateFailureCount {
         }).Count
 }
 
+# --- pytest step arguments ---------------------------------------------------------------------
+
+# Both Python test steps run through `& $venvPy @Arguments`, so the interpreter must NOT appear
+# in the list. Sharing one builder keeps the offline and -Postgres steps in the same shape; the
+# e0e9d7f defect was `python.exe python.exe -m pytest`, which read the interpreter as a script.
+function New-PytestArguments {
+    param(
+        [Parameter(Mandatory)][string]$PytestPath,
+        [Parameter(Mandatory)][string]$JUnitPath,
+        [Parameter(Mandatory)][string]$MarkerExpression
+    )
+    return @('-m', 'pytest', '-q', '-p', 'no:cacheprovider', '-m', $MarkerExpression, "--junitxml=$JUnitPath", $PytestPath)
+}
+
+# Returns null when the list is safe to hand to `& $venvPy @Arguments`, otherwise the reason.
+function Test-PytestArguments {
+    param([string[]]$Arguments = @())
+    if (-not $Arguments -or $Arguments.Count -eq 0) { return 'the argument list is empty' }
+    if ($Arguments[0] -ne '-m') { return "the first argument is '$($Arguments[0])', not '-m'" }
+    foreach ($argument in $Arguments) {
+        if ($argument -match '(?i)(^|[\\/])(python|py)(\.exe)?$' -or $argument -match '(?i)scripts[\\/]python') {
+            return "the argument list contains a Python interpreter: $argument"
+        }
+    }
+    return $null
+}
+
 # --- web node_modules cache -------------------------------------------------------------------
 
 # SHA-256 over package-lock.json, shortened the way the requirements key is. The lockfile pins

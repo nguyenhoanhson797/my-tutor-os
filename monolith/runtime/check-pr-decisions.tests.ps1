@@ -178,6 +178,18 @@ try {
     Check 'holder message names the path' ($holderText -like '*D:\temp\pr-check\x.node*')
     Check 'holder message names the command line' ($holderText -like '*node worker.js*')
 
+    # --- pytest step arguments: the interpreter must not be in the list -----------------------
+    $offlineArgs = New-PytestArguments -PytestPath 'monolith/application/tests/platform' -JUnitPath 'D:\x\offline.xml' -MarkerExpression 'not integration and not redis_integration'
+    $postgresArgs = New-PytestArguments -PytestPath 'monolith/application/tests/platform' -JUnitPath 'D:\x\postgres.xml' -MarkerExpression 'integration and not redis_integration'
+    Check-Equal 'offline pytest arguments start with -m' '-m' $offlineArgs[0]
+    Check 'offline pytest arguments pass the interpreter check' ($null -eq (Test-PytestArguments -Arguments $offlineArgs))
+    Check-Equal 'postgres pytest arguments start with -m' '-m' $postgresArgs[0]
+    Check 'postgres pytest arguments pass the interpreter check' ($null -eq (Test-PytestArguments -Arguments $postgresArgs))
+    Check-Equal 'postgres arguments keep the integration marker' 'integration and not redis_integration' $postgresArgs[6]
+    Check 'offline arguments name the JUnit file' ($offlineArgs -contains '--junitxml=D:\x\offline.xml')
+    Check 'the old python.exe python.exe shape is rejected' ((Test-PytestArguments -Arguments @('C:\venv\Scripts\python.exe', '-m', 'pytest')) -like 'the first argument*')
+    Check 'a later interpreter argument is rejected too' ((Test-PytestArguments -Arguments @('-m', 'pytest', 'C:\venv\Scripts\python.exe')) -like 'the argument list contains*')
+
     # --- node_modules cache: new layout, migration, real resolution ---------------------------
     if ([IO.Path]::DirectorySeparatorChar -eq '\') {
         New-Item -ItemType Directory -Force -Path $webDir | Out-Null

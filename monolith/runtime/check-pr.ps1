@@ -564,7 +564,7 @@ try {
             Directory = $worktree; LogName = 'backend-pytest-offline.log'
             JUnitPath = (Join-Path $script:RunDir 'junit-backend-offline.xml')
             Command = $pyCommand
-            Arguments = @('-m', 'pytest', '-q', '-p', 'no:cacheprovider', '-m', 'not integration and not redis_integration', "--junitxml=$(Join-Path $script:RunDir 'junit-backend-offline.xml')", $PytestPath)
+            Arguments = (New-PytestArguments -PytestPath $PytestPath -JUnitPath (Join-Path $script:RunDir 'junit-backend-offline.xml') -MarkerExpression 'not integration and not redis_integration')
         }
     )
     $pythonReady = $false
@@ -613,9 +613,7 @@ try {
             Add-SkippedStep -Group 'Backend' -Name $pgStepName -Reason 'skipped: Python dependencies did not install'
         }
         else {
-            Invoke-Step -Group 'Backend' -Name $pgStepName -Directory $worktree -LogName 'backend-pytest-postgres.log' -JUnitPath $dbJUnit -Environment $backendEnv -Command $postgresCommand -Arguments @(
-                $venvPy, '-m', 'pytest', '-q', '-p', 'no:cacheprovider', '-m', 'integration and not redis_integration', "--junitxml=$dbJUnit", $PytestPath
-            ) | Out-Null
+            Invoke-Step -Group 'Backend' -Name $pgStepName -Directory $worktree -LogName 'backend-pytest-postgres.log' -JUnitPath $dbJUnit -Environment $backendEnv -Command $postgresCommand -Arguments (New-PytestArguments -PytestPath $PytestPath -JUnitPath $dbJUnit -MarkerExpression 'integration and not redis_integration') | Out-Null
         }
     }
 
