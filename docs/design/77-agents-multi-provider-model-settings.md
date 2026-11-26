@@ -177,7 +177,9 @@ and an imported agent is valid but unavailable until bound to one of the importe
 
 **Storage choice.** DB text for v1, not the product file library: the platform's own per-user store
 is the skill source, and the document format is deliberately identical. A bridge to the legacy
-`services/skill` runtime is a separate slice only if the owner asks for it.
+`services/skill` runtime is a separate slice only if the owner asks for it. On desktop, a folder
+mirror of the same documents is the recommended later slice (§2.9); the DB stays canonical on both
+cloud and desktop.
 
 ### 2.7 `platform_agent_skills`
 
@@ -235,6 +237,54 @@ bound through the API, but the settings screen does not offer them; they inherit
 mode unless an advanced binding exists. Internal stages (`plan`, `quiz.generate`, `eval`) never
 get a key; they run on the model of the agent that owns them (`main:build` or the sub-agent).
 
+### 2.9 Desktop folder mirror (storage shape)
+
+The canonical unit is the document text everywhere. Cloud and desktop both run the same embedded
+PostgreSQL and the same validator, so the DB row stays the source of truth; the desktop folder is
+a second view, never a second backend.
+
+| where | what |
+| - | - |
+| cloud | DB only; export/import of the same AGENT.md / SKILL.md text |
+| desktop | DB plus a visible folder: `<home>/agents/<slug>/AGENT.md`, `<home>/skills/<name>/SKILL.md` |
+| both | the document carries no provider id, key or compiled field; only names it may request |
+
+Mirror rules for the later slice:
+
+- written on save, byte-for-byte the stored `source_text`, atomic (temp file, then rename), never
+  re-serialized from the parsed model;
+- read at app start and on **Reload from folder**; v1 does not watch the folder;
+- a per-item **last-synced hash** decides what changed. `source_sha` alone cannot say which side
+  changed: compare each side with the hash from the last successful sync, held in a manifest beside
+  the mirror or in one small column;
+- both sides changed → conflict; the screen shows both documents, the user picks, "keep both"
+  creates a new slug, and nothing is auto-merged;
+- a file that fails the validator is listed with its error and the DB row is kept; it never
+  deletes, disables or replaces a good agent at startup;
+- a missing file is **not** a delete. Only an explicit delete in the UI removes the row and the
+  file, so a half-copied folder or `git clean` cannot wipe the library;
+- built-in slugs (`researcher`, `lesson-critic`, …) are refused in the folder, so a file cannot
+  shadow a fixed agent;
+- the folder is capped at 10 stored / 6 enabled and checked before import; extra folders are
+  reported, not imported;
+- a folder whose name disagrees with the document's `name` is refused. Renaming the folder renames
+  the slug, so it is refused while a `sub:<slug>` binding exists, and the screen offers an explicit
+  rebind instead.
+
+**Security.** Every file is untrusted text through the same validator: it cannot add a tool, a
+middleware, an `interrupt_on` or a key. Reads are UTF-8, capped at 16,000 characters before
+parsing, and hash the exact bytes that were parsed (one read, no hash-then-reopen). Paths are built
+only from a validated slug; symlinks, junctions and reparse points resolving outside the folder,
+non-regular files, case-insensitive slug collisions on Windows and traversal are refused. The
+folder is plaintext on the user's disk, so backup and sync tools will see it — which is the point.
+
+**Not recommended:** a pure folder backend on desktop. It would mean a second implementation of
+every API, a second validator path, no row locks and no per-user key boundary. The mirror gives the
+same editor, git and backup story while keeping one store and one validator.
+
+**Cost:** the sync manifest (or one `last_synced_sha` column), a conflict screen, Windows path
+handling, and one writer — the app. No other schema change.
+
 ---
 
 ## 3. Guideline and config per mode
@@ -269,12 +319,12 @@ Typed JSONB, same key for every mode, unknown keys rejected:
 | key | type | default | meaning |
 | - | - | - | - |
 | `allow_subagents` | bool | true | whether `task` is offered in this mode |
-| `max_delegations` | int 0–10 | 0 | 0 = parent budget only; 1–10 = an explicit cap |
+| `max_delegations` | int 0–10 | 4 | 0 = parent budget only; 1–10 = an explicit cap |
 
-Defaults preserve today's behaviour: delegation is on and the parent budget is the only cap.
-The settings screen can suggest 4 without making it the server default. A non-zero cap is
-enforced by a small middleware that counts `task` calls and refuses the extra one with a clear
+The owner chose a default cap of **4**, with every config value editable per mode. A non-zero cap
+is enforced by a small middleware that counts `task` calls and refuses the extra one with a clear
 tool result; `allow_subagents: false` removes `task` from the mode's tool list, so its description
+cost disappears too.
 cost disappears too.
 
 ### 3.3 Per-mode model
@@ -499,7 +549,7 @@ one.
 | bindings | 3 main + 1 default + 1 per sub (≤ 10 subs) | unique key |
 | stored / enabled sub-agents | 10 / 6 | save |
 | delegation depth | 1 | no `task` in a sub-agent |
-| delegations per run | 0 = parent budget; 1–10 when set | mode config |
+| delegations per run | 4 default; 0 = parent budget; 1–10 configurable | mode config |
 | model calls per delegation | 8 default, 1–12 | sub budget |
 | wall clock per delegation | min(remaining, 180 s) | shared deadline |
 | tokens per delegation | 25% of the run default, 1–50% | child tracker |
@@ -710,34 +760,35 @@ Secrets, migration, cost:
    config middleware, sub bindings/inheritance, scoped skills per sub-agent, provenance.
 4. **D — settings UI** (tutor-settings-ui).
 5. **E — retire the legacy row** and the workspace/platform fallback after one release.
+6. **F — desktop folder mirror** (optional, desktop only): manifest, conflict screen, explicit
+   reload (§2.9). No schema change.
 
 C is the only slice that changes spend; it stays behind the flag until the owner reviews a real
 run.
 
 ---
 
-## 14. Decisions for the owner
+## 14. Owner answers and open decisions
 
-Four, each with a recommendation. The storage choice (platform per-user skill store, DB text for
-sub-agents) is settled inside the approved design and is not on this list; a bridge to the legacy
-`services/skill` runtime is a separate slice only if the owner asks for it.
+**Answered by the owner:**
 
-1. **Mid-run mode switch and the model.** Should a `mode.switch` change the model on the next
-   call, or should the run keep the model it started with and apply the new mode's model next
-   turn? **Recommend: change it immediately.** The existing mode middleware already runs per call,
-   and `ModelRequest.override(model=...)` is supported, so the work is small and a chat that
-   switches to build is doing build work. The alternative is simpler but surprising.
-2. **Built-in sub-agents in the settings screen.** Should they be editable cards, or hidden and
-   inheriting the current main mode? **Recommend: hidden.** They are part of the fixed structure;
-   an advanced "built-in agents" section can still bind a model for debugging, but the owner-facing
-   choices stay the three modes and their own sub-agents.
-3. **Delegation cap default.** `max_delegations: 0` (parent budget only, today's behaviour) or 4?
-   **Recommend: 0 as the server default**, with the UI suggesting 4 and a hard max of 10. A new
-   default should not silently reduce what the agent can do.
-4. **Settings surface and ownership.** Three mode cards + user sub-agents only; built-ins and
-   stages hidden; settings screens by tutor-settings-ui (pending creation), chat by tutor-ui.
-   **Recommend: yes.** This memo's API is the input to tutor-settings-ui; tutor-ui keeps the chat
-   surfaces and should not build a second settings screen.
+| issue | answer | where it lands |
+| - | - | - |
+| mid-run mode switch | change the model on the next call | §3.3, `request.override(model=...)` |
+| built-in sub-agents in the screen | hidden, advanced binding only | §2.8, §10 |
+| delegation cap | default **4**, user-configurable | §3.2, §7 |
+
+**Open — storage shape (desktop).** The owner asked whether the desktop build should keep agents
+and skills as text files in a folder, like coding tools, while cloud keeps the DB. Recommendation:
+the document is canonical everywhere; the DB stays the store on both cloud and desktop; desktop
+adds a **folder mirror** written on save and read on start/reload, with a last-synced hash and a
+conflict screen (§2.9). A pure folder backend is not recommended: it means a second API and a
+second validator path, no row locks and no per-user key boundary. Cloud gets export/import only.
+This is the one decision left before the memo is final.
+
+Settings surface and ownership are settled: three mode cards and the user's own sub-agents only;
+built-ins and stages hidden; settings screens by **tutor-settings-ui** (pending creation), chat by
+**tutor-ui**. The legacy `services/skill` bridge stays out unless the owner asks.
 
 ---
 
