@@ -1,7 +1,7 @@
 # Per-mode and per-agent models — design memo (item 77)
 
-Status: **amended proposal, no code**. This revision reconciles the earlier roles memo with the
-owner's later decisions and the AGENT.md proving step (draft PR #162):
+Status: **final design, no code** (all decisions settled, §14). This memo reconciles the earlier
+roles memo with the owner's later decisions and the AGENT.md proving step (draft PR #162):
 
 - the main agent has **three modes** — `chat`, `build`, `teach` — each with its own **model,
   guideline and config**;
@@ -752,7 +752,8 @@ Secrets, migration, cost:
 
 ## 13. PR split
 
-0. **Done:** #162, AGENT.md compile for the two built-in chat sub-agents, golden tests.
+0. **Done:** #162, AGENT.md compile for the two built-in chat sub-agents, golden tests; #164, the
+   seam test.
 1. **A — schema + resolution**: bindings, mode settings, user sub-agents, skills, Alembic,
    `run_models.py`, backfill, tests, flag off.
 2. **B — API**: providers/models/modes/bindings/agents/skills, default, live test.
@@ -761,34 +762,35 @@ Secrets, migration, cost:
 4. **D — settings UI** (tutor-settings-ui).
 5. **E — retire the legacy row** and the workspace/platform fallback after one release.
 6. **F — desktop folder mirror** (optional, desktop only): manifest, conflict screen, explicit
-   reload (§2.9). No schema change.
+   reload (§2.9). No schema change; ships as its own PR **after** the runtime slices.
 
 C is the only slice that changes spend; it stays behind the flag until the owner reviews a real
 run.
 
 ---
 
-## 14. Owner answers and open decisions
+## 14. Decisions (final)
 
-**Answered by the owner:**
+All item 77 decisions are settled. Storage was the last one.
 
-| issue | answer | where it lands |
+| issue | decision | where it lands |
 | - | - | - |
 | mid-run mode switch | change the model on the next call | §3.3, `request.override(model=...)` |
 | built-in sub-agents in the screen | hidden, advanced binding only | §2.8, §10 |
 | delegation cap | default **4**, user-configurable | §3.2, §7 |
+| storage | DB on cloud and desktop, plus a desktop **folder mirror** (§2.9) | §2.6, §2.9 |
+| settings ownership | tutor-settings-ui owns settings, tutor-ui owns chat | §10 |
 
-**Open — storage shape (desktop).** The owner asked whether the desktop build should keep agents
-and skills as text files in a folder, like coding tools, while cloud keeps the DB. Recommendation:
-the document is canonical everywhere; the DB stays the store on both cloud and desktop; desktop
-adds a **folder mirror** written on save and read on start/reload, with a last-synced hash and a
-conflict screen (§2.9). A pure folder backend is not recommended: it means a second API and a
-second validator path, no row locks and no per-user key boundary. Cloud gets export/import only.
-This is the one decision left before the memo is final.
+The mirror's six rules in §2.9 are the accepted spec: the document is canonical; the DB is the
+store on both surfaces; saves write the folder and start/reload reads it; a last-synced hash
+decides what changed and both sides changed is a conflict the user resolves; a missing file is not
+a delete; files are untrusted text through the same validator. A pure folder backend is not
+adopted. Cloud keeps export/import of the same documents.
 
-Settings surface and ownership are settled: three mode cards and the user's own sub-agents only;
-built-ins and stages hidden; settings screens by **tutor-settings-ui** (pending creation), chat by
-**tutor-ui**. The legacy `services/skill` bridge stays out unless the owner asks.
+Work order: the proving slices ship first (#162 built-in AGENT.md, validator and compile path,
+#164 the seam test), then the runtime slices A–C and settings D. The folder mirror is a later,
+separate PR after the runtime slices; nothing in §2.9 is built yet. The legacy `services/skill`
+bridge stays out unless the owner asks.
 
 ---
 
