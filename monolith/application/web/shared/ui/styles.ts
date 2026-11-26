@@ -39,6 +39,7 @@ const THEME_UTILITIES = {
     "control-lg",
     "control-sm",
     "course",
+    "course-card",
     "dialog-cap-height",
     "dialog-height",
     "field",
