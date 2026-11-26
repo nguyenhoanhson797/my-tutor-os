@@ -56,8 +56,11 @@ the screen.
 
 ## 3. Tree, rows, detail
 
-Group key, in order: **mode > session > course > block**. Each level is a sticky group row with a count and a
-collapse chevron; the block level is absent when the run has no block (build runs).
+Group key, in order: **mode > session > turn (task) > course > block**. Each level is a sticky group row with a
+count and a collapse chevron. A session is a conversation (or a build task when there is no conversation), so its
+turns are the tasks under it, not separate sessions. The block level is absent when the run has no block (build
+runs), and the turn level collapses to nothing for a single-turn session so the tree does not add a click for a
+one-turn chat.
 
 | Row kind | Content | Source |
 |---|---|---|
@@ -112,7 +115,7 @@ adapter is written against them.
 
 | Question | Answer | What the UI does with it |
 |---|---|---|
-| One store or two | one store, one envelope: `platform_agent_events` holds `{task_id, seq, type, payload}` for chat and build alike. A task's session key is `coalesce(conversation_id, id)`: a chat session is its conversation, a build session is its build task. Mode is not stored per event; the session row carries `mode` and `surface`, derived from `MODE_BY_TASK_TYPE` (`course_build`/`builder_chat`/`assist_*` → build, `learner_chat` → teach, `home_chat`/`recommend` → chat). Only `last_mode` after a `mode.switch` needs a column. | One session list, one row envelope. `reduceCourseBuild`/`buildEvents.ts` stays the build-specific fold; the drawer's generic tree reads the envelope. |
+| One store or two | one store, one envelope: `platform_agent_events` holds `{task_id, seq, type, payload}` for chat and build alike. A session is `coalesce(conversation_id, id)`: every turn of a conversation carries the same `conversation_id`, so **one conversation is one session with N task rows**, not N sessions; a build task has no conversation, so a build session is its task. Mode is not stored per event; the session row carries `mode` and `surface`, derived from `MODE_BY_TASK_TYPE` (`course_build`/`builder_chat`/`assist_*` → build, `learner_chat` → teach, `home_chat`/`recommend` → chat). Only `last_mode` after a `mode.switch` needs a column. | One session list, one row envelope. Turn/task is the **child** of session: turns are nested under the session row (grouped by `task_id`), never promoted to sessions. `reduceCourseBuild`/`buildEvents.ts` stays the build-specific fold; the drawer's generic tree reads the envelope. |
 | Nesting | `parentEventId` + `actor` is not enough: two delegations to the same agent would merge. Every event carries `span_id` (master span = the task id, a fresh span per delegation) and `parent_span_id` (null for master), closed by `agent.started {agent_key, span_id}` … `agent.finished {span_id, status, tokens, cost}`. | Depth and parentage are a walk over `parent_span_id`; the indent, the collapsed `sub-agent · <key> · n events` row and the duration all come from the span pair. No child task, no run id, no spawn join. |
 | Cursor | `seq` is allocated per **task**, not per session, so there is no session-monotonic counter in v1. Paging uses the opaque `cursor` encoding `(created_at, task_id, seq)`; `task_id` + `seq` makes same-millisecond duplicates impossible. `after_seq` is accepted only together with `task_id` (single-task replay). | Upward paging is `beforeCursor`; live tail is `after {task_id, seq}`. The model never synthesises its own cursor. |
 | Search | server-side: repeatable `kinds`, plus `q` over payload text; the sessions call takes `q` over title/first message. `q` starts as `payload::text ILIKE`, GIN only after a measurement. | Search and kind filters are query parameters, not in-memory filters. The client-side filter stays only for the rows already loaded (instant feedback on the page), and the counter shows the server total. |
@@ -124,15 +127,15 @@ Adapter shape the UI codes to (types unchanged from the design; this is the call
 ```ts
 type ActivityMode = "chat" | "build" | "teach" | "background";
 interface ActivitySession {
-  id: string;                 // coalesce(conversation_id, task_id)
+  id: string;                 // coalesce(conversation_id, id): constant across a conversation's turns; a build session is its task
   mode: ActivityMode;         // from MODE_BY_TASK_TYPE; last_mode after a switch
   surface?: string;           // "home" | "builder" | "learner" | …
   title: string | null;
   courseId?: string; lessonId?: string; taskId?: string;
   startedAt: string; endedAt?: string;
   status: "running" | "done" | "failed" | "cancelled";
-  eventCount?: number;
-  pruned?: boolean;           // min(seq) > 1 for the task
+  counts?: { events: number; turns: number };  // turns = distinct task_id in the session
+  pruned?: boolean;           // min(seq) > 1 in any task
   lastMode?: ActivityMode;
 }
 interface ActivityEvent {
@@ -150,17 +153,23 @@ interface ActivityEvent {
 }
 
 listSessions({ mode?, courseId?, lessonId?, q?, limit, cursor }): Promise<{ items: ActivitySession[]; next?: string; truncated?: boolean }>
-loadEvents({ taskId, cursor?, after?: { taskId: string; seq: number }, limit,
-             kinds?: string[], q? }): Promise<{ items: ActivityEvent[]; next?: string; truncated?: boolean }>
-subscribe({ taskId, after: { seq } }, onEvent): () => void   // live tail of the current task
+loadEvents({ sessionId, taskId?, cursor?, after?: { taskId: string; seq: number }, limit,
+             kinds?: string[], q? }): Promise<{ items: ActivityEvent[]; next?: string;
+                                            truncated?: boolean; total: number | `${number}+` }>
+subscribe({ sessionId, taskId?, after: { seq } }, onEvent): () => void   // live tail of the current task
 getRunSummary({ taskId }): Promise<{ status: string; total: number; done: number; failed: number }>
 ```
 
-Two consequences for the UI code, recorded here so they are not rediscovered in PR A:
+`total` on the events page is the count matching `kinds`/`q` on the same predicate, capped and reported as
+`"5000+"` rather than run unbounded. That is the M in the header's "N of M"; unfiltered, the session row's
+`counts.events` already is that total, so the drawer never asks twice.
 
-- The grouping key is `mode > session > course > block`, and the session is a task id, **not** a conversation
-  id. A conversation with three turns is three sessions in the tree under one conversation heading, because
-  each turn is its own task.
+Three consequences for the UI code, recorded here so they are not rediscovered in PR A:
+
+- **A conversation is one session, and its turns are tasks under it.** The grouping key is
+  `mode > session > course > block`, with a turn (task) level inside a chat session where a run has no block.
+  Three turns means one session row with three expandable turn rows — promoting them to sessions would triple
+  the picker and make `counts.turns` meaningless.
 - `parent_span_id` walk needs a guard: a page boundary can cut a span open. The model treats a child whose
   `agent.started` is outside the loaded window as a depth-1 row with no collapse, instead of faking the parent.
 
