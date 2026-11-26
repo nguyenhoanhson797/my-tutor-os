@@ -346,7 +346,21 @@ def create_app(
 
     @app.get("/api/v1/health")
     def health():
-        return {"status": "ok"}
+        # Cheap but not blind: one pooled SELECT 1 behind a 1 s deadline, cached for 5 s.
+        # The shape stays {"status": ...} because every caller reads it (compose healthchecks
+        # run it with timeout 2, deploy/local/home.py waits for a 200, the route sweep pins
+        # the one key); a failure is a 503 so a probe that only reads the status code is not
+        # blind either.
+        from mytutoros.platform.liveness import database_ready
+
+        ok, _detail = database_ready(app)
+        if ok:
+            return {"status": "ok"}
+        return JSONResponse(
+            status_code=503,
+            content={"status": "unavailable"},
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.get("/api/v1/health/integrations")
     def integrations_health(request: Request):
