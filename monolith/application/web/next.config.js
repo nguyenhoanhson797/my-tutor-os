@@ -259,6 +259,14 @@ const nextConfig = {
       type: "javascript/auto",
       use: path.resolve(__dirname, "scripts/compact-locale-loader.cjs"),
     });
+    // CopilotKit v2 ships a Tailwind v4 stylesheet; the app's Tailwind v3
+    // PostCSS plugin rejects its `@layer base` blocks. Move those layers into
+    // CopilotKit-owned names before PostCSS sees them.
+    config.module.rules.push({
+      test: /@copilotkit[/\\].*\.css$/,
+      enforce: "pre",
+      use: path.resolve(__dirname, "scripts/copilotkit-css-layers.cjs"),
+    });
     return config;
   },
 };

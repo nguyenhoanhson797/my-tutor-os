@@ -33,7 +33,8 @@
     "test:e2e:critical": "playwright test --project=critical-turns",
     "test:e2e:multi-worker": "playwright test --project=multi-worker-turns-desktop --project=multi-worker-turns-mobile",
     "build:brand-icons": "tsx ./scripts/build-brand-icons.mts",
-    "sync:logo": "node ./scripts/sync-logo-assets.mjs"
+    "sync:logo": "node ./scripts/sync-logo-assets.mjs",
+    "a2ui:catalog": "node ./scripts/export-a2ui-catalog.mjs"
   },
   "dependencies": {
     "@ant-design/cssinjs": "^2.1.2",
@@ -41,6 +42,8 @@
     "@ant-design/x": "^2.10.0",
     "@blocknote/core": "0.56.0",
     "@blocknote/react": "0.56.0",
+    "@copilotkit/react-core": "1.85.0",
+    "@copilotkit/runtime": "1.85.0",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
@@ -51,6 +54,7 @@
     "framer-motion": "^12.24.0",
     "i18next": "^25.8.0",
     "lucide-react": "^0.562.0",
+    "maplibre-gl": "5.24.1",
     "next": "16.4.6",
     "react": "^19.0.0",
     "react-chartjs-2": "^5.3.1",
@@ -58,7 +62,8 @@
     "react-i18next": "^16.5.3",
     "react-markdown": "^10.1.0",
     "react-syntax-highlighter": "^16.1.1",
-    "tailwind-merge": "^3.4.0"
+    "tailwind-merge": "^3.4.0",
+    "zod": "3.25.76"
   },
   "overrides": {
     "katex": "0.18.2",

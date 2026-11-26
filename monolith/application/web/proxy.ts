@@ -113,7 +113,12 @@ export const config = {
   // the browser's /_next/image optimizer requests are excluded here, while the
   // optimizer's loopback fetch for the source image (e.g. /logo.png) is let
   // through the auth gate by isAuthExempt.
+  //
+  // /api/copilotkit is the optional A2UI lab runtime. It is a Next.js route
+  // handler, not a backend rewrite, and it does its own key and session gate:
+  // the generic `/api/*` rewrite below would otherwise swallow it before the
+  // handler runs.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|api/knowledge-bases(?:$|/[^/]+/upload(?:/|$))).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/copilotkit(?:$|/)|api/knowledge-bases(?:$|/[^/]+/upload(?:/|$))).*)",
   ],
 };
