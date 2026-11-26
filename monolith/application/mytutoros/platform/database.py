@@ -1,9 +1,13 @@
 from contextlib import contextmanager
+import time
 
 from fastapi import Request
-from sqlalchemy import MetaData, create_engine
+from sqlalchemy import MetaData, create_engine, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
+
+from mytutoros.platform.config import ConfigError
 
 # psycopg's own default is 130 s per connection attempt, which is far longer than a local
 # request may block. Five seconds still absorbs a Postgres that is still starting.
@@ -40,6 +44,30 @@ def session_scope(factory):
 
 def make_session_factory(engine):
     return sessionmaker(engine, expire_on_commit=False)
+
+
+def require_database_ready(factory, *, attempts=3, delay_seconds=1.0):
+    """Raise ConfigError unless PostgreSQL answers one SELECT 1.
+
+    The profile report only proves a URL is configured. Without this, a start printed
+    "Application startup complete" and served failing requests while Postgres was still
+    coming up, so a start that looked successful could do nothing. Three short attempts
+    absorb a Postgres that is a second away; an absent database fails the boot once, with
+    one clear line, instead of a stream of failed requests.
+    """
+    last_error = None
+    for _ in range(max(1, attempts)):
+        try:
+            with factory() as session:
+                session.execute(text("SELECT 1"))
+            return
+        except SQLAlchemyError as error:
+            last_error = error
+            if delay_seconds:
+                time.sleep(delay_seconds)
+    raise ConfigError(
+        "PLATFORM_DATABASE_URL is set but PostgreSQL does not answer; refusing to start"
+    ) from last_error
 
 
 def get_session(request: Request):
