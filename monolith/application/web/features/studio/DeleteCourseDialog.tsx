@@ -50,7 +50,6 @@ export function DeleteCourseDialog({
   const [typed, setTyped] = useState("");
   const [removing, setRemoving] = useState(false);
   const [removeFailed, setRemoveFailed] = useState(false);
-  const phrase = confirmationPhrase(courseTitle, t("DELETE"));
 
   useEffect(() => {
     let active = true;
@@ -71,6 +70,10 @@ export function DeleteCourseDialog({
 
   const ready = plan.status === "ready" ? plan.plan : null;
   const archived = ready?.mode === "archived";
+  // The plan's title is what the server will remove, so the name on screen and the word to type
+  // both come from it; the caller's title is only a fallback while the plan loads.
+  const displayTitle = ready?.title || courseTitle;
+  const phrase = confirmationPhrase(displayTitle, t("DELETE"));
   const confirmed = ready !== null && !removing && phraseMatches(typed, phrase);
 
   async function remove() {
@@ -142,16 +145,21 @@ export function DeleteCourseDialog({
 
       {ready ? (
         <div className="grid gap-4">
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {archived
-              ? t(
-                  ready.counts.learners === 1
-                    ? "Archive course: hidden from lists, search and the marketplace; {{count}} learner keeps their progress"
-                    : "Archive course: hidden from lists, search and the marketplace; {{count}} learners keep their progress",
-                  { count: ready.counts.learners },
-                )
-              : t("Delete permanently: this cannot be undone")}
-          </p>
+          <div className="grid gap-1">
+            <p className="text-base font-strong leading-6 text-foreground">{displayTitle}</p>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {archived
+                ? t(
+                    ready.counts.learners === 1
+                      ? "Hidden from your lists, search and the marketplace; {{count}} learner keeps their copy and their progress"
+                      : "Hidden from your lists, search and the marketplace; {{count}} learners keep their copy and their progress",
+                    { count: ready.counts.learners },
+                  )
+                : t(
+                    "Permanently deleted: the course, its lessons, releases and enrollments are erased, and this cannot be undone",
+                  )}
+            </p>
+          </div>
 
           <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <CountStat label={t("Learners")} value={ready.counts.learners} />

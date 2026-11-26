@@ -74,11 +74,15 @@ describe("DeleteCourseDialog", () => {
     renderDialog();
     expect(
       await screen.findByText(
-        "Archive course: hidden from lists, search and the marketplace; 2 learners keep their progress",
+        "Hidden from your lists, search and the marketplace; 2 learners keep their copy and their progress",
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Archive course" })).toBeInTheDocument();
-    expect(screen.queryByText("Delete permanently: this cannot be undone")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        "Permanently deleted: the course, its lessons, releases and enrollments are erased, and this cannot be undone",
+      ),
+    ).not.toBeInTheDocument();
   });
 
   it("uses the singular archive copy for one learner", async () => {
@@ -88,18 +92,29 @@ describe("DeleteCourseDialog", () => {
     renderDialog();
     expect(
       await screen.findByText(
-        "Archive course: hidden from lists, search and the marketplace; 1 learner keeps their progress",
+        "Hidden from your lists, search and the marketplace; 1 learner keeps their copy and their progress",
       ),
     ).toBeInTheDocument();
   });
 
   it("uses the permanent-delete copy and counts for a deleted plan", async () => {
     renderDialog();
-    expect(await screen.findByText("Delete permanently: this cannot be undone")).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "Permanently deleted: the course, its lessons, releases and enrollments are erased, and this cannot be undone",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Foundations")).toBeInTheDocument();
     expect(screen.getByText("Learners")).toBeInTheDocument();
     expect(screen.getByText("Enrollments")).toBeInTheDocument();
     expect(screen.getByText("Marketplace listings")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Delete permanently" })).toBeInTheDocument();
+  });
+
+  it("names the course the server will remove, not the caller's title", async () => {
+    renderDialog("A stale title");
+    expect(await screen.findByText("Foundations")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Type Foundations to confirm" })).toBeInTheDocument();
   });
 
   it("keeps the destructive button disabled until the typed title matches", async () => {
@@ -116,7 +131,9 @@ describe("DeleteCourseDialog", () => {
   });
 
   it("asks for the word DELETE instead of a long title", async () => {
-    renderDialog("A very long course title that goes well past the forty character limit");
+    const longTitle = "A very long course title that goes well past the forty character limit";
+    vi.mocked(getCourseRemoval).mockResolvedValue(plan({ title: longTitle }));
+    renderDialog(longTitle);
     const confirm = await screen.findByRole("button", { name: "Delete permanently" });
     const input = screen.getByRole("textbox", { name: "Type DELETE to confirm" });
     fireEvent.change(input, { target: { value: "A very long course title" } });
@@ -127,7 +144,7 @@ describe("DeleteCourseDialog", () => {
 
   it("focuses Cancel by default and closes on Escape", async () => {
     const { onClose } = renderDialog();
-    await screen.findByText("Delete permanently: this cannot be undone");
+    await screen.findByText("Permanently deleted: the course, its lessons, releases and enrollments are erased, and this cannot be undone");
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus(),
     );
@@ -185,7 +202,7 @@ describe("DeleteCourseDialog", () => {
       await screen.findByText("We could not load what this removal affects. Try again."),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("Delete permanently: this cannot be undone")).toBeInTheDocument();
+    expect(await screen.findByText("Permanently deleted: the course, its lessons, releases and enrollments are erased, and this cannot be undone")).toBeInTheDocument();
   });
 });
 
