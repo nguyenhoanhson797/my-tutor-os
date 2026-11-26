@@ -1,7 +1,8 @@
 # 79 — Agent activity drawer (UI memo)
 
 Status: design only, no code. Item 79. Owner: tutor-ui. Backend counterpart: tutor-ai-agent, who owns the
-event model, nesting, scope keys and API; every backend statement in this memo is marked **ask**, not fact.
+event model, nesting, scope keys and API. Their answers (memo `docs/design/79-agent-activity-drawer.md`, PR #167)
+are folded in and §5 is now the agreed contract; anything still unverified is marked **ask**.
 
 What the owner asked for: one reusable drawer, like a Langfuse trace, openable from any view; streams the
 current run live and shows the log of every agent event; history across chat, build and teach; grouped,
@@ -60,25 +61,27 @@ collapse chevron; the block level is absent when the run has no block (build run
 
 | Row kind | Content | Source |
 |---|---|---|
-| `run` | run started/finished, model, duration, status | fixture |
+| `run` | run started/finished, model, duration, status | `agent.started` / `agent.finished`, `course_build.started` / `.done` |
 | `message` | user or agent text, truncated to 3 lines | `shared/chat/activity.ts` thinking/status shapes |
 | `input` | chat turn, context entries, memory reads/writes, attachments | new; filtered by input kind |
 | `tool` | name, argument summary ≤ 240 chars, result ≤ 200 chars, duration, ok/failed | existing `ToolActivity` |
 | `proposal` | proposal card summary and decision | existing `shared/chat/proposal.ts` |
-| `build.lesson` | lesson title, state, reason code | `shared/course-build/buildEvents.ts` states |
-| `subagent` | nesting row, same children as the master | fixture; **ask** for the wire field |
+| `build.lesson` | lesson title, state (writing, authoring_quiz, reviewing, revising, done, failed + reason) | `course_build.lesson` rows, folded by `buildEvents.ts` |
+| `subagent` | span boundary row; children are the same components | `agent.started` / `agent.finished` with `span_id` |
 
 Sub-agent calls render **exactly** like the master: same row components, same detail pane, no separate
 "sub-agent" card. Distinction is indentation (16 px per depth, cap at 4 then a hairline) plus one collapsed
-group row `sub-agent · planner · 6 events` that expands in place. This is the rule that keeps the tree
-readable at depth.
+group row `sub-agent · planner · 6 events` that expands in place. Depth is a walk over `parent_span_id`; the
+group row's duration and cost are the difference between the span's `agent.started` and `agent.finished`, so a
+delegation to the same agent twice in one turn stays two trees.
 
 Detail pane: kind, timestamps, duration, full arguments, full result, the input that triggered the event, and
-a **Copy JSON** action. Anything the backend marks secret is redacted at the adapter, and the pane shows
-`redacted` rather than an empty box — the UI never receives a key it must hide itself.
+a **Copy JSON** action. Text arrives already redacted (`<redacted>`, `<email>`, `<truncated>`); the pane shows
+it as received and never hides a field itself.
 
-States: skeleton rows (3) on load; empty ("nothing recorded for this session yet"); error with retry;
-`pruned` when the backend says the log was trimmed, shown once at the top of the group and never as a failure.
+States: skeleton rows (3) on load; empty ("nothing recorded for this task yet"); error with retry;
+`pruned` (the task's events start above `seq` 1) shown once at the top of the group and never as a failure;
+`truncated` (a page cut by limit or bytes) handled by "load more".
 
 ## 4. Behaviours
 
@@ -88,8 +91,9 @@ States: skeleton rows (3) on load; empty ("nothing recorded for this session yet
 - **Pause** holds the visible list still while events keep arriving (counted in the pill), so a row can be read.
 - **Filter** by mode (chat/build/teach), by kind, and by input kind (chat, context, memory, attachments).
   Filters are a preset on open: the build pill opens with `mode=build`, a lesson opener with `mode=teach`.
-- **Search** is client-side over the loaded page; when the adapter supports it, the same query goes to the
-  server so history search is not limited to what is in memory.
+- **Search** is server-side: the query becomes `q` on the events call (payload text) or on the sessions call
+  (title/first message). The rows already loaded are filtered locally too, so typing feels instant, but the
+  count in the header is the server total — the local filter is a viewer, not the search.
 - **Keyboard**: `↑`/`↓` move through visible rows, `→`/`←` expand/collapse a group or open/close the detail,
   `Escape` closes the detail first and the drawer second, `Cmd/Ctrl+C` on a focused row copies its JSON.
 - **A11y**: `role="dialog"` + `aria-modal`, label from the scope breadcrumb, focus moves to the header on open
@@ -100,59 +104,78 @@ States: skeleton rows (3) on load; empty ("nothing recorded for this session yet
   and navigates in a new tab from the drawer. A drawer can also be opened from a URL (`?activity=<scope>:<id>`)
   so a trace can be shared inside the team.
 
-## 5. Data contract I need from tutor-ai-agent
+## 5. Data contract
 
-**ask.** The UI is written against this adapter; nothing below is claimed as an existing endpoint.
+**Answered by tutor-ai-agent (memo `docs/design/79-agent-activity-drawer.md`, backend PR #167) on 2026-11-26.**
+What was asked as *ask* is now settled; the six points below are their answers, restated in UI terms, and the
+adapter is written against them.
+
+| Question | Answer | What the UI does with it |
+|---|---|---|
+| One store or two | one store, one envelope: `platform_agent_events` holds `{task_id, seq, type, payload}` for chat and build alike. A task's session key is `coalesce(conversation_id, id)`: a chat session is its conversation, a build session is its build task. Mode is not stored per event; the session row carries `mode` and `surface`, derived from `MODE_BY_TASK_TYPE` (`course_build`/`builder_chat`/`assist_*` → build, `learner_chat` → teach, `home_chat`/`recommend` → chat). Only `last_mode` after a `mode.switch` needs a column. | One session list, one row envelope. `reduceCourseBuild`/`buildEvents.ts` stays the build-specific fold; the drawer's generic tree reads the envelope. |
+| Nesting | `parentEventId` + `actor` is not enough: two delegations to the same agent would merge. Every event carries `span_id` (master span = the task id, a fresh span per delegation) and `parent_span_id` (null for master), closed by `agent.started {agent_key, span_id}` … `agent.finished {span_id, status, tokens, cost}`. | Depth and parentage are a walk over `parent_span_id`; the indent, the collapsed `sub-agent · <key> · n events` row and the duration all come from the span pair. No child task, no run id, no spawn join. |
+| Cursor | `seq` is allocated per **task**, not per session, so there is no session-monotonic counter in v1. Paging uses the opaque `cursor` encoding `(created_at, task_id, seq)`; `task_id` + `seq` makes same-millisecond duplicates impossible. `after_seq` is accepted only together with `task_id` (single-task replay). | Upward paging is `beforeCursor`; live tail is `after {task_id, seq}`. The model never synthesises its own cursor. |
+| Search | server-side: repeatable `kinds`, plus `q` over payload text; the sessions call takes `q` over title/first message. `q` starts as `payload::text ILIKE`, GIN only after a measurement. | Search and kind filters are query parameters, not in-memory filters. The client-side filter stays only for the rows already loaded (instant feedback on the page), and the counter shows the server total. |
+| Retention | per task the signal is `min(seq) > 1` (prune deletes old rows, keeps the newest); the session aggregates it into one `pruned: true`. A page cut by limit/bytes is `truncated: true` — a different thing. | One banner per group for `pruned`; "load more" handles `truncated` silently. Neither is an error state. |
+| Redaction | explicit placeholders, never silent absence: `append_event` refuses payloads with a known secret, and at read `redact_text` returns `<redacted>` / `<email>` / `<truncated>`; a cut payload sets `truncated: true`. | The drawer renders text as received and adds **no** hiding of its own. The detail pane's "Secrets" line says `redacted` only because the string says `<redacted>`, never because the UI judged a key sensitive. |
+
+Adapter shape the UI codes to (types unchanged from the design; this is the call surface the answers pin down):
 
 ```ts
 type ActivityMode = "chat" | "build" | "teach" | "background";
 interface ActivitySession {
-  id: string; mode: ActivityMode; title: string | null;
+  id: string;                 // coalesce(conversation_id, task_id)
+  mode: ActivityMode;         // from MODE_BY_TASK_TYPE; last_mode after a switch
+  surface?: string;           // "home" | "builder" | "learner" | …
+  title: string | null;
   courseId?: string; lessonId?: string; taskId?: string;
-  startedAt: string; endedAt?: string; status: "running" | "done" | "failed" | "cancelled";
+  startedAt: string; endedAt?: string;
+  status: "running" | "done" | "failed" | "cancelled";
   eventCount?: number;
+  pruned?: boolean;           // min(seq) > 1 for the task
+  lastMode?: ActivityMode;
 }
 interface ActivityEvent {
-  seq: number; at: string; type: string;
-  sessionId: string; mode: ActivityMode;
-  courseId?: string; lessonId?: string; blockId?: string; taskId?: string;
-  parentEventId?: string;        // nesting; a sub-agent's events point at its spawn event
-  actor?: string;                // agent name, "tutor", "orchestrator", "lesson-writer"
-  input?: { kind: "chat"|"context"|"memory"|"attachment"; ref?: string };
+  taskId: string;             // the store's task_id
+  seq: number;                // per task
+  at: string;                 // created_at
+  type: string;               // course_build.*, agent.*, tool.*, …
+  spanId: string;             // master span = taskId
+  parentSpanId?: string | null;
+  actor?: string;             // agent key, "tutor", "orchestrator", "lesson-writer"
+  input?: { kind: "chat" | "context" | "memory" | "attachment"; ref?: string };
   tool?: { name: string; args?: unknown; result?: unknown; ok?: boolean; ms?: number };
   payload?: Record<string, unknown>;
-  redacted?: boolean; pruned?: boolean;
+  truncated?: boolean;
 }
 
-listSessions({ mode?, courseId?, lessonId?, limit, cursor }): Promise<{ items: ActivitySession[]; next?: string }>
-loadEvents({ sessionId, afterSeq?, beforeSeq?, limit, kinds?, search? }): Promise<{ items: ActivityEvent[]; next?: string }>
-subscribe({ sessionId | taskId }, onEvent): () => void      // live tail of the current run
-getRunSummary({ scope, id }): Promise<{ status, total, done, failed }>   // the build pill
+listSessions({ mode?, courseId?, lessonId?, q?, limit, cursor }): Promise<{ items: ActivitySession[]; next?: string; truncated?: boolean }>
+loadEvents({ taskId, cursor?, after?: { taskId: string; seq: number }, limit,
+             kinds?: string[], q? }): Promise<{ items: ActivityEvent[]; next?: string; truncated?: boolean }>
+subscribe({ taskId, after: { seq } }, onEvent): () => void   // live tail of the current task
+getRunSummary({ taskId }): Promise<{ status: string; total: number; done: number; failed: number }>
 ```
 
-Questions the memo cannot answer and the UI needs:
+Two consequences for the UI code, recorded here so they are not rediscovered in PR A:
 
-1. One store or two: does a build run's event stream already carry `sessionId` and `mode`, or is it only the
-   lesson/task state we read today through `buildEvents.ts`?
-2. Nesting: is `parentEventId` enough, or do sub-agent events need a separate `runId` plus a spawn reference?
-3. Ordering and cursor: monotonic `seq` per session, or timestamp + id? The drawer needs a stable cursor for
-   `beforeSeq` paging when scrolling up.
-4. Search: server-side or client-only? Over 5,000 events the difference is between a filter and a spinner.
-5. Retention: when a log is pruned, does the API say so per session (`pruned: true`) or per event range?
-6. Redaction: which fields arrive redacted, and is the redaction marker explicit or inferred from missing keys?
+- The grouping key is `mode > session > course > block`, and the session is a task id, **not** a conversation
+  id. A conversation with three turns is three sessions in the tree under one conversation heading, because
+  each turn is its own task.
+- `parent_span_id` walk needs a guard: a page boundary can cut a span open. The model treats a child whose
+  `agent.started` is outside the loaded window as a depth-1 row with no collapse, instead of faking the parent.
 
 ## 6. Modes, and what this replaces
 
 The mode is a filter, a group key and a badge in the session picker. A build run and a teach run open the
 same tree as a chat run; only their row kinds differ.
 
-| Run | Writes events today (to confirm) | UI reads it here today | Missing for one history |
+| Run | Writes events (per tutor-ai-agent) | UI reads it here today | What the drawer adds |
 |---|---|---|---|
-| Chat turn | **ask** | `shared/chat/activity.ts` from the conversation transcript | mode/session id on the event; cursor paging |
-| Build run | **ask** (your note: `course_build.*` on `platform_agent_events`) | `shared/course-build/buildEvents.ts` → `useCourseBuild` | the same event shape as chat; session id |
-| Teach run (lesson) | **ask** | `features/tutor/LessonThread.tsx` transcript | mode/session id; tool and memory rows |
-| Background / eval | **ask** | nothing | listing at all |
-| Sub-agent call | **ask** | the build panel's agent line | nesting fields |
+| Chat turn | `platform_agent_events`, type `home_chat` / `builder_chat` / `learner_chat`, session key = the conversation | `shared/chat/activity.ts` from the conversation transcript | the same envelope plus cursor paging and `q` |
+| Build run | type `course_build`, codes `course_build.started/.lesson/.agent/.usage/.done/.cancelled`, session key = the build **task** | `shared/course-build/buildEvents.ts` → `useCourseBuild` | the same rows as chat; task id as the session; retry as a new task |
+| Teach run (lesson) | `learner_chat` | `features/tutor/LessonThread.tsx` transcript | tool, memory and span rows |
+| Background / eval | `assist_*`, `recommend` → mode build/chat by `MODE_BY_TASK_TYPE` | nothing | listing at all |
+| Sub-agent call | `agent.started` / `agent.finished` with `span_id` + `parent_span_id` | the build panel's agent line | the indent, the span duration and cost |
 
 Today's chat history is `features/learner-home/HomeHistory.tsx` over
 `GET /agent/home/conversations?limit=20` and `GET /agent/conversations/{id}`: chat only, no mode, no tools, no
@@ -185,12 +208,15 @@ dialog for resuming a conversation — the drawer is not a conversation switcher
 At 390 the pill keeps the percent and drops the word (`42%`), 44 px minimum touch height including padding.
 It is a button, `aria-label` "Open build activity", `aria-expanded` false.
 
-- Running percent is `buildProgressPercent` (already in `buildEvents.ts`) when the events are in hand, and
-  `getRunSummary` otherwise. One source: the same event stream feeds the pill and the drawer, so the pill's
-  percent and the drawer's tree cannot disagree.
+- Running percent is `buildProgressPercent` — `(done + failed) / lessonCount` over the same `course_build.lesson`
+  rows the drawer draws, **not** `usage.lessons_done`, which counts `done + skipped` and would drift. That
+  function already matches the formula; when the events are in hand it reads them directly, and
+  `getRunSummary` gives the same numbers to a cold pill. One source: the pill's percent and the drawer's tree
+  cannot disagree.
 - Opener: `openActivity({ scope: "task", id: taskId, mode: "build", preset: "build" })`.
-- Retry-failed-lessons (item 54) appears as events in the same run, so a retry shows in the tree and moves the
-  pill, rather than being a separate dialog.
+- Retry-failed-lessons (item 54) starts a **new** task: the tree shows the new run with its own percent from 0,
+  and the pill follows the newest task. The old run stays readable in history, which is the whole point of
+  having the drawer; nothing is rewritten in place.
 
 **Removal plan.** Never before the drawer works for build runs.
 
@@ -219,7 +245,7 @@ It is a button, `aria-label` "Open build activity", `aria-expanded` false.
 | PR | Content | Gate |
 |---|---|---|
 | A | `shared/ui` drawer shell on `OverlayPanel` + `shared/agent-activity` with the fixture adapter, rows, filters, search, detail, keyboard/a11y, `activity.json`, the lab opener, and the 5,000-event perf test | design review against the mocks; no product surface uses it yet |
-| B | One real opener: Home chat's turn view, replacing nothing yet (a "Trace" action), against the adapter tutor-ai-agent builds | the session/event contract from §5 |
-| C | The build pill + opener, then the removal of the bar and expansion in the PR after that | one real build run inspected |
+| B | One real opener: Home chat's turn view, replacing nothing yet (a "Trace" action), against the adapter in §5 | the events/sessions calls land behind the contract in §5 |
+| C | The build pill + opener, then the removal of the bar and expansion in the PR after that | one real build run traced in the drawer, including a retry as a new task |
 
 Nothing merges without the CTO. No surface changes in this memo.
