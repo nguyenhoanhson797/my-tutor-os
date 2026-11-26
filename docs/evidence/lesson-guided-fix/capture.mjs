@@ -18,14 +18,9 @@ const WEB = path.resolve(HERE, "../../../monolith/application/web");
 const requireFromWeb = createRequire(path.join(WEB, "package.json"));
 const { chromium } = requireFromWeb("playwright");
 
-const [set = "after", base = "http://127.0.0.1:3313"] = process.argv.slice(2);
-if (!["before", "after"].includes(set)) {
-  throw new Error(`set must be "before" or "after", got ${set}`);
-}
-
 const ENROLLMENT = "e1";
 const LESSON = "l1";
-const ROUTE = `/learn/courses/${ENROLLMENT}/lessons/${LESSON}`;
+export const ROUTE = `/learn/courses/${ENROLLMENT}/lessons/${LESSON}`;
 
 const session = {
   user: { id: "u1", email: "learner@example.test", display_name: "Learner" },
@@ -268,7 +263,7 @@ const note = blockId => ({
   updated_at: null,
 });
 
-function answer(pathname, search) {
+export function answer(pathname, search, notes = {}) {
   if (pathname === "/api/v1/auth/session") return session;
   if (pathname === "/api/v1/ui/context") return uiContext;
   if (pathname === `/api/v1/enrollments/${ENROLLMENT}`) {
@@ -287,7 +282,10 @@ function answer(pathname, search) {
   if (pathname === `/api/v1/enrollments/${ENROLLMENT}/lessons/${LESSON}`) return reader;
   if (pathname === `/api/v1/enrollments/${ENROLLMENT}/attempts`) return { items: [], next_cursor: null };
   const noteMatch = pathname.match(new RegExp(`^/api/v1/enrollments/${ENROLLMENT}/notes/(.+)$`));
-  if (noteMatch) return note(decodeURIComponent(noteMatch[1]));
+  if (noteMatch) {
+    const blockId = decodeURIComponent(noteMatch[1]);
+    return { ...note(blockId), text: notes[blockId] ?? "" };
+  }
   if (pathname === "/api/v1/agent/status") return { available: true, reason: null, model: "fixture" };
   if (pathname === "/api/v1/lesson-settings") return { view: "tutor", lead: "kick_off_each_lesson" };
   if (pathname === `/api/v1/agent/lesson-threads/${ENROLLMENT}/${LESSON}`) {
@@ -298,93 +296,104 @@ function answer(pathname, search) {
   return {};
 }
 
-const VIEWPORTS = [
+export const VIEWPORTS = [
   { width: 1440, height: 900 },
   { width: 1024, height: 768 },
   { width: 390, height: 844 },
 ];
 
-async function shot(page, name) {
+export async function shot(page, name) {
   await page.waitForTimeout(150);
   await page.screenshot({ path: path.join(HERE, name), animations: "disabled" });
   console.log(`  ${name}`);
 }
 
-const browser = await chromium.launch({ channel: "chrome" });
-try {
-  for (const viewport of VIEWPORTS) {
-    const width = viewport.width;
-    const context = await browser.newContext({
-      viewport,
-      deviceScaleFactor: 1,
-      reducedMotion: "reduce",
-    });
-    const page = await context.newPage();
-    await page.route("**/api/v1/**", route => {
-      const url = new URL(route.request().url());
-      const body = JSON.stringify(answer(url.pathname, url.search));
-      return route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        headers: { ETag: '"fixture"', "Cache-Control": "no-store" },
-        body,
+async function main() {
+  const [set = "after", base = "http://127.0.0.1:3313"] = process.argv.slice(2);
+  if (!["before", "after"].includes(set)) {
+    throw new Error(`set must be "before" or "after", got ${set}`);
+  }
+
+  const browser = await chromium.launch({ channel: "chrome" });
+  try {
+    for (const viewport of VIEWPORTS) {
+      const width = viewport.width;
+      const context = await browser.newContext({
+        viewport,
+        deviceScaleFactor: 1,
+        reducedMotion: "reduce",
       });
-    });
+      const page = await context.newPage();
+      await page.route("**/api/v1/**", route => {
+        const url = new URL(route.request().url());
+        const body = JSON.stringify(answer(url.pathname, url.search));
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          headers: { ETag: '"fixture"', "Cache-Control": "no-store" },
+          body,
+        });
+      });
 
-    // The dev server keeps an HMR socket open, so "networkidle" never fires; a
-    // cold route compile on a loaded machine can take minutes.
-    await page.goto(`${base}${ROUTE}?mode=tutor`, {
-      waitUntil: "domcontentloaded",
-      timeout: 600_000,
-    });
-    await page.getByRole("log", { name: "Tutor conversation" }).waitFor({ timeout: 60_000 });
-    // Hide the dev overlay badge so it cannot cover a control in the capture.
-    await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
-    // The thread opens at the resume block; show the lesson from its opener.
-    await page.getByRole("log", { name: "Tutor conversation" }).evaluate(node => {
-      node.scrollTop = 0;
-    });
+      // The dev server keeps an HMR socket open, so "networkidle" never fires; a
+      // cold route compile on a loaded machine can take minutes.
+      await page.goto(`${base}${ROUTE}?mode=tutor`, {
+        waitUntil: "domcontentloaded",
+        timeout: 600_000,
+      });
+      await page.getByRole("log", { name: "Tutor conversation" }).waitFor({ timeout: 60_000 });
+      // Hide the dev overlay badge so it cannot cover a control in the capture.
+      await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+      // The thread opens at the resume block; show the lesson from its opener.
+      await page.getByRole("log", { name: "Tutor conversation" }).evaluate(node => {
+        node.scrollTop = 0;
+      });
 
-    async function expandGroups(scope) {
-      const collapsed = scope.locator('button[aria-expanded="false"]');
-      // Re-resolve each time: opening a group re-renders the list.
-      while ((await collapsed.count()) > 0) await collapsed.first().click();
-    }
+      async function expandGroups(scope) {
+        const collapsed = scope.locator('button[aria-expanded="false"]');
+        // Re-resolve each time: opening a group re-renders the list.
+        while ((await collapsed.count()) > 0) await collapsed.first().click();
+      }
 
-    console.log(`${set} ${width}x${viewport.height}`);
-    await shot(page, `${set}-guided-${width}.png`);
-    await page.locator("header").first().screenshot({
-      path: path.join(HERE, `${set}-header-${width}.png`),
-      animations: "disabled",
-    });
-    console.log(`  ${set}-header-${width}.png`);
+      console.log(`${set} ${width}x${viewport.height}`);
+      await shot(page, `${set}-guided-${width}.png`);
+      await page.locator("header").first().screenshot({
+        path: path.join(HERE, `${set}-header-${width}.png`),
+        animations: "disabled",
+      });
+      console.log(`  ${set}-header-${width}.png`);
 
-    // The outline map: open/expanded. Wide layouts own a column; a phone opens
-    // the context sheet from the header trigger.
-    if (width < 1024) {
-      await page.getByRole("button", { name: /Lesson context/ }).click();
-      const sheet = page.getByRole("dialog", { name: "Lesson context" });
-      await sheet.waitFor();
-      await shot(page, `${set}-outline-open-${width}.png`);
-      await page.keyboard.press("Escape");
-      await sheet.waitFor({ state: "detached" });
-      await shot(page, `${set}-outline-closed-${width}.png`);
-    } else {
-      const map = page.getByRole("complementary", { name: /Lesson map/ });
-      if ((await map.count()) > 0) await expandGroups(map);
-      await shot(page, `${set}-outline-open-${width}.png`);
-      const collapse = page.getByRole("button", { name: /Hide lesson map|Hide lesson outline/ });
-      if ((await collapse.count()) > 0) {
-        await collapse.first().click();
+      // The outline map: open/expanded. Wide layouts own a column; a phone opens
+      // the context sheet from the header trigger.
+      if (width < 1024) {
+        await page.getByRole("button", { name: /Lesson context/ }).click();
+        const sheet = page.getByRole("dialog", { name: "Lesson context" });
+        await sheet.waitFor();
+        await shot(page, `${set}-outline-open-${width}.png`);
+        await page.keyboard.press("Escape");
+        await sheet.waitFor({ state: "detached" });
         await shot(page, `${set}-outline-closed-${width}.png`);
       } else {
-        // Before the fix the rail had no collapse control; say so in the file name.
-        await shot(page, `${set}-outline-closed-${width}.png`);
+        const map = page.getByRole("complementary", { name: /Lesson map/ });
+        if ((await map.count()) > 0) await expandGroups(map);
+        await shot(page, `${set}-outline-open-${width}.png`);
+        const collapse = page.getByRole("button", { name: /Hide lesson map|Hide lesson outline/ });
+        if ((await collapse.count()) > 0) {
+          await collapse.first().click();
+          await shot(page, `${set}-outline-closed-${width}.png`);
+        } else {
+          // Before the fix the rail had no collapse control; say so in the file name.
+          await shot(page, `${set}-outline-closed-${width}.png`);
+        }
       }
-    }
 
-    await context.close();
+      await context.close();
+    }
+  } finally {
+    await browser.close();
   }
-} finally {
-  await browser.close();
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main();
 }

@@ -45,6 +45,9 @@ const click = async (name: string) => fireEvent.click(await chip(name));
 /** The map repeats a block's first words, so thread content is asserted inside the log. */
 const thread = () => screen.getByRole("log");
 const inThread = () => within(thread());
+/** The notes rail writes its own text areas, so the composer is asked for by name. */
+const composer = () =>
+  screen.getByRole("textbox", { name: "Ask the AI Companion about this lesson…" });
 
 /** Start, then Next, until the first question is on screen. */
 async function reachFirstQuestion() {
@@ -189,7 +192,7 @@ describe("the lesson thread", () => {
       expect(screen.queryByRole("button", { name: "Explain differently" })).not.toBeInTheDocument();
       expect(backend.tasks()).toHaveLength(0);
 
-      fireEvent.change(screen.getByRole("textbox"), { target: { value: "What is complementary?" } });
+      fireEvent.change(composer(), { target: { value: "What is complementary?" } });
       fireEvent.click(screen.getByRole("button", { name: "Send" }));
       expect(await screen.findByText("Tutor reply.")).toBeInTheDocument();
       expect(backend.tasks()).toHaveLength(1);
@@ -325,7 +328,9 @@ describe("the lesson thread", () => {
       expect(
         await screen.findByText("Reading and practice still work without the AI Companion."),
       ).toBeInTheDocument();
-      expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("textbox", { name: "Ask the AI Companion about this lesson…" }),
+      ).not.toBeInTheDocument();
 
       await click("Start");
       await click("Next");

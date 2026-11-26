@@ -4107,6 +4107,7 @@
   "Only the first {{count}} available sections were selected.": "Seules les {{count}} premières sections disponibles ont été sélectionnées.",
   "Open a session and the tutor will read your materials, ask what you already know and how much time you have, then design the outline with you.": "Ouvrez une session et le tuteur lira vos documents, vous demandera ce que vous savez déjà et le temps dont vous disposez, puis concevra le plan avec vous.",
   "Open book": "Ouvrir le livre",
+  "Open a block to add a note": "Ouvrez un bloc pour ajouter une note",
   "Open in Co-Writer": "Ouvrir dans Carnet",
   "Open the original file": "Ouvrir le fichier original",
   "OpenAI Chat Completions": "OpenAI Chat Completions",

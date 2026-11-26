@@ -96,6 +96,7 @@ export function createBackend(options: BackendOptions = {}) {
   const lessonId = options.lessonId ?? "l1";
   const lessonBlocks = options.lessonBlocks ?? blocks;
   const calls: Call[] = [];
+  const noteTexts: Record<string, string> = {};
   const state = {
     lead: options.lead ?? "kick_off_each_lesson",
     view: options.view ?? "lesson",
@@ -167,6 +168,22 @@ export function createBackend(options: BackendOptions = {}) {
     }
     if (base === "/agent/status") {
       return { available: options.available ?? true, reason: null, model: "test-model" };
+    }
+    const noteMatch = /^\/enrollments\/e1\/notes\/(.+)$/.exec(base);
+    if (noteMatch) {
+      const blockId = decodeURIComponent(noteMatch[1]);
+      if (method === "PUT") {
+        const body = init?.body as { text?: string } | undefined;
+        noteTexts[blockId] = body?.text ?? "";
+      }
+      return {
+        enrollment_id: "e1",
+        block_id: blockId,
+        text: noteTexts[blockId] ?? `Private note on ${blockId}`,
+        reflection: "",
+        bookmarked: false,
+        updated_at: "2026-11-07T10:00:00Z",
+      };
     }
     if (base === "/lesson-settings" && method === "GET") {
       if (options.settingsFail) throw new Error("settings down");

@@ -6,21 +6,40 @@ import { useTranslation } from "react-i18next";
 
 import { Button, Input } from "@/shared/ui/antd";
 import { InlineAlert } from "@/shared/ui";
-import { blockLabel } from "@/shared/blocks/blockLabel";
+import { blockTitle, type BlockLike } from "@/shared/blocks/blockLabel";
 
 import { useLesson } from "./useLessonSession";
 
+/** A block's type as a small tag, then its first words as the name. */
+export function BlockTitle({
+  block,
+  typeLabel,
+}: {
+  block: BlockLike;
+  typeLabel: (type: string) => string;
+}) {
+  const title = blockTitle(block);
+  return (
+    <p className="flex min-w-0 items-center gap-2 text-sm font-strong text-foreground">
+      <span className="shrink-0 rounded-control bg-muted px-1.5 py-0.5 text-size-micro font-label text-muted-foreground">
+        {typeLabel(block.type)}
+      </span>
+      {title ? <span className="min-w-0 truncate">{title}</span> : null}
+    </p>
+  );
+}
+
 /**
- * The private note for one block: text, reflection, bookmark and save. It shows
- * only for the block the session has selected, which is the block whose note
- * card was opened, so one block's note never appears under another's name.
+ * The private note for one block: text, reflection, bookmark and save. It reads
+ * the note of the block it is named for, so one block's note never appears
+ * under another's name.
  */
 export function BlockNoteEditor({ blockId }: { blockId: string }) {
   const { t } = useTranslation();
   const ids = useId();
-  const { selectedBlock, note, noteLoading, noteFailed, busy, run, saveNote, editDraft } =
-    useLesson();
-  if (!blockId || selectedBlock !== blockId) return null;
+  const { noteFor, busy, run, saveNoteFor, editDraft } = useLesson();
+  const { note, noteLoading, noteFailed } = noteFor(blockId);
+  if (!blockId) return null;
 
   return (
     <div>
@@ -81,7 +100,7 @@ export function BlockNoteEditor({ blockId }: { blockId: string }) {
             type="primary"
             block
             disabled={busy}
-            onClick={() => void run(() => saveNote(note.text, note.reflection, note.bookmarked))}
+            onClick={() => void run(() => saveNoteFor(blockId, note.text, note.reflection, note.bookmarked))}
           >
             {t("Save private note")}
           </Button>
@@ -92,13 +111,14 @@ export function BlockNoteEditor({ blockId }: { blockId: string }) {
 }
 
 /**
- * The Notes tab's picker for the Guided rail (`LessonContextRail`), which still
- * uses it. The reading face and the dock write notes per block instead, from
- * the block's own note card, so they never ask the reader to pick one.
+ * The Guided rail's notes: the note of the block the learner has in view, named
+ * by that block's first words. It follows the reader's block, so there is no
+ * block picker and no way to write a note on a block that is not on screen.
  */
 export function NotesPanel() {
   const { t } = useTranslation();
-  const { blocks, selectedBlock, selectBlock, blockTypeLabel } = useLesson();
+  const { blocks, visibleBlockId, blockTypeLabel } = useLesson();
+  const block = blocks.find(candidate => candidate.id === visibleBlockId) ?? null;
 
   return (
     <div>
@@ -109,27 +129,14 @@ export function NotesPanel() {
       <p className="mt-1 text-xs text-muted-foreground">
         {t("Only you can view your notes and reflections.")}
       </p>
-      <label
-        htmlFor="lesson-block-picker"
-        className="mt-3 block text-xs font-label text-foreground"
-      >
-        {t("Lesson block")}
-      </label>
-      <select
-        id="lesson-block-picker"
-        aria-label={t("Lesson block")}
-        value={selectedBlock}
-        onChange={event => selectBlock(event.target.value)}
-        className="mt-1 w-full rounded-control border border-border bg-card p-2 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <option value="">{t("Choose a block")}</option>
-        {blocks.map((block, index) => (
-          <option key={block.id} value={block.id}>
-            {`${index + 1}. ${blockLabel(block, blockTypeLabel)}`}
-          </option>
-        ))}
-      </select>
-      <BlockNoteEditor blockId={selectedBlock} />
+      {block ? (
+        <div className="mt-3 space-y-2">
+          <BlockTitle block={block} typeLabel={blockTypeLabel} />
+          <BlockNoteEditor blockId={block.id} />
+        </div>
+      ) : (
+        <p className="mt-3 text-sm text-muted-foreground">{t("Open a block to add a note")}</p>
+      )}
     </div>
   );
 }
