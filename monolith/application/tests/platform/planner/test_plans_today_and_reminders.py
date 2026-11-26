@@ -1,6 +1,9 @@
+from contextlib import contextmanager
 from datetime import timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
+
+from sqlalchemy import event
 
 from mytutoros.platform.identity.models import utcnow
 from mytutoros.platform.notifications import service as notifications
@@ -75,3 +78,36 @@ def test_plan_reminder_is_skipped_when_nothing_is_due(planner_db):
     quiet_day = utcnow().date() - timedelta(days=30)
     assert service.remind_plan_day(session, actor.tenant_id, actor.user_id, quiet_day) is None
     assert notifications.list_notifications(session, actor)["items"] == []
+
+
+@contextmanager
+def statements_on(session):
+    """Every SQL statement the session's engine executes inside the block."""
+    seen = []
+    engine = session.get_bind().engine
+
+    def record(_conn, _cursor, statement, _parameters, _context, _executemany):
+        seen.append(" ".join(statement.split()))
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        yield seen
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+
+
+def test_plans_today_reads_goals_and_enrollments_for_the_page(planner_db):
+    """The goal and enrollment behind accepted plans are fetched once, not once per plan.
+
+    On the N+1 shape every plan ran its own goal lookup (``owned``) and its own enrollment
+    lookup (``_enrollment``), and re-authorized the same release each time.
+    """
+    session, actor, *_rest = planner_db
+    _accepted_today(planner_db)
+    with statements_on(session) as seen:
+        items = service.plans_today(session, actor)
+    assert items
+    goal_reads = [item for item in seen if "FROM platform_goals" in item]
+    enrollment_reads = [item for item in seen if "FROM platform_learning_enrollments" in item]
+    assert len(goal_reads) == 1 and "IN (" in goal_reads[0], goal_reads
+    assert len(enrollment_reads) == 1 and "IN (" in enrollment_reads[0], enrollment_reads

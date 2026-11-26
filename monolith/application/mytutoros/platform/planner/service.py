@@ -291,7 +291,17 @@ def edit_plan(session, actor, plan_id, expected, update):
 
 
 def _accepted_items(session, actor):
-    """Yield (plan, item) for accepted plans whose course the caller can still read."""
+    """Yield (plan, item) for accepted plans whose course the caller can still read.
+
+    One read for the plans, their goals, their enrollments and the releases: the per-plan
+    goal and enrollment lookups were the N+1 behind /plans/today and /recommendations. Each
+    release is still authorized individually; an unreadable one skips its plan as before.
+    """
+    from mytutoros.platform.courses import service as courses
+    from mytutoros.platform.learning.models import Enrollment
+    from mytutoros.platform.learning.service import check_owner
+
+    current(session, actor)
     plans = session.scalars(
         select(LearningPlan).where(
             LearningPlan.tenant_id == actor.tenant_id,
@@ -299,14 +309,45 @@ def _accepted_items(session, actor):
             LearningPlan.state == "accepted",
         )
     ).all()
+    if not plans:
+        return
+    goals = {
+        goal.id: goal
+        for goal in session.scalars(
+            select(Goal).where(
+                Goal.id.in_({plan.goal_id for plan in plans}),
+                Goal.tenant_id == actor.tenant_id,
+                Goal.user_id == actor.user_id,
+            )
+        )
+    }
+    enrollments = {}
+    if goals:
+        enrollments = {
+            enrollment.id: enrollment
+            for enrollment in session.scalars(
+                select(Enrollment).where(
+                    Enrollment.id.in_({goal.enrollment_id for goal in goals.values()})
+                )
+            )
+        }
+    outlines, unreadable = courses.reader_releases(
+        session, actor, {enrollment.release_id for enrollment in enrollments.values()}
+    )
     for plan in plans:
-        goal = owned(session, actor, Goal, plan.goal_id)
+        goal = goals.get(plan.goal_id)
+        if goal is None:
+            # Same answer as owned(): the plan points at a goal this actor does not have.
+            raise PlatformError("not_found")
+        enrollment = enrollments.get(goal.enrollment_id)
         try:
-            _enrollment(session, actor, goal.enrollment_id)
+            check_owner(actor, enrollment)
         except PlatformError as error:
             if error.code in {"not_found", "forbidden"}:
                 continue
             raise
+        if enrollment.release_id in unreadable or enrollment.release_id not in outlines:
+            continue
         for item in plan.schedule["items"]:
             yield plan, item
 
