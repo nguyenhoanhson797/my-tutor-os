@@ -1,4 +1,24 @@
+from contextlib import contextmanager
+
+from sqlalchemy import event
+
 from mytutoros.platform.learning import service as learning
+
+
+@contextmanager
+def statements_on(session):
+    """Every SQL statement the session's engine executes inside the block."""
+    seen = []
+    engine = session.get_bind().engine
+
+    def record(_conn, _cursor, statement, _parameters, _context, _executemany):
+        seen.append(" ".join(statement.split()))
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        yield seen
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
 
 
 def _complete(db):
@@ -39,3 +59,31 @@ def test_summary_tracks_progress_and_last_activity(learner_db):
 def test_summary_is_empty_of_activity_for_another_learner(learner_db):
     session, _, outsider, *_rest = learner_db
     assert learning.list_enrollments(session, outsider, summary=True)["items"] == []
+
+
+def test_summary_reads_last_activity_once_for_the_page(learner_db):
+    """The page reads last activity in one grouped statement, not one max() per enrollment.
+
+    On the N+1 shape each row asked for its own max(occurred_at). The release outline is also
+    read once per row for the whole page; that part is covered by the harness count in the
+    measurement report because an identity-mapped release hides the duplicate statement.
+    """
+    session, actor, *_rest = learner_db
+    with statements_on(session) as seen:
+        rows = learning.list_enrollments(session, actor, summary=True)["items"]
+    assert len(rows) == 1
+    activity_reads = [
+        item for item in seen if "max(platform_learning_activity.occurred_at)" in item
+    ]
+    per_row = [
+        item
+        for item in activity_reads
+        if "GROUP BY platform_learning_activity.enrollment_id" not in item
+    ]
+    grouped = [
+        item
+        for item in activity_reads
+        if "GROUP BY platform_learning_activity.enrollment_id" in item
+    ]
+    assert per_row == [], seen
+    assert len(grouped) == 1, seen

@@ -162,9 +162,17 @@ def get_enrollment(session, actor, enrollment_id):
     return enrollment_view(_enrollment(session, actor, enrollment_id))
 
 
-def _summary(session, actor, row):
-    """Dashboard fields for one enrollment. Uses the pinned release outline only."""
-    release = _json(_release(session, actor, row.release_id))
+_UNSET = object()
+
+
+def _summary(session, actor, row, release=None, last_activity_at=_UNSET):
+    """Dashboard fields for one enrollment. Uses the pinned release outline only.
+
+    A list endpoint already holds both facts for the whole page: the release it authorized to
+    build the row and a grouped last-activity read. Passing them in keeps the per-row query
+    count at zero instead of re-reading the release (and losing its authorization) per row.
+    """
+    release = _json(release if release is not None else _release(session, actor, row.release_id))
     lessons = [(module, lesson) for module in release["modules"] for lesson in module["lessons"]]
     by_id = {str(lesson["id"]): (module, lesson) for module, lesson in lessons}
     completed = set(row.completed_lesson_ids)
@@ -175,17 +183,18 @@ def _summary(session, actor, row):
             str(lessons[-1][1]["id"]) if lessons else None,
         )
     module, lesson = by_id.get(current, (None, None))
-    last = session.scalar(
-        select(func.max(LearningActivity.occurred_at)).where(
-            LearningActivity.enrollment_id == row.id
+    if last_activity_at is _UNSET:
+        last_activity_at = session.scalar(
+            select(func.max(LearningActivity.occurred_at)).where(
+                LearningActivity.enrollment_id == row.id
+            )
         )
-    )
     return {
         "current_lesson_id": str(lesson["id"]) if lesson else None,
         "current_lesson_title": lesson["title"] if lesson else None,
         "module_title": module["title"] if module else None,
         "percent": row.progress_percent,
-        "last_activity_at": last.isoformat() if last else None,
+        "last_activity_at": last_activity_at.isoformat() if last_activity_at else None,
         "counts": {
             "modules": len(release["modules"]),
             "lessons": len(lessons),
@@ -221,15 +230,29 @@ def list_enrollments(session, actor, limit=25, cursor=None, summary=False):
             raise PlatformError("validation_error", "Invalid cursor") from None
         query = query.where(Enrollment.id > after)
     rows = list(session.scalars(query))
+    page = rows[:limit]
+    last_seen = {}
+    if summary and page:
+        # One grouped read for the page instead of one max() per enrollment.
+        last_seen = dict(
+            session.execute(
+                select(LearningActivity.enrollment_id, func.max(LearningActivity.occurred_at))
+                .where(LearningActivity.enrollment_id.in_([row.id for row in page]))
+                .group_by(LearningActivity.enrollment_id)
+            ).all()
+        )
     items = []
-    for row in rows[:limit]:
+    for row in page:
         try:
-            _release(session, actor, row.release_id)
+            release = _release(session, actor, row.release_id)
         except PlatformError as error:
             if error.code in {"not_found", "forbidden"}:
                 continue
             raise
-        items.append(enrollment_view(row) | (_summary(session, actor, row) if summary else {}))
+        items.append(
+            enrollment_view(row)
+            | (_summary(session, actor, row, release, last_seen.get(row.id)) if summary else {})
+        )
     import base64
 
     next_cursor = (
