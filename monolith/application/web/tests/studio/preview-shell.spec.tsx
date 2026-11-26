@@ -111,5 +111,14 @@ describe("the preview inside the studio shell", () => {
     expect(
       screen.getByRole("button", { name: "Show details" }),
     ).toBeInTheDocument();
+    // The preview column outlines the module and its lessons, and marks the
+    // lesson being read as the current one.
+    const outline = await screen.findByRole("navigation", { name: "Course outline" });
+    expect(within(outline).getByText("Getting started")).toBeInTheDocument();
+    expect(within(outline).getByText("First steps")).toBeInTheDocument();
+    expect(within(outline).getByRole("button", { name: "First steps" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
   });
 });
