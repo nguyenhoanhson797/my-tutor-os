@@ -11,7 +11,7 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from starlette.datastructures import Headers
 
 from mytutoros.platform.config import ConfigError, PlatformSettings
-from mytutoros.platform.database import make_engine, make_session_factory
+from mytutoros.platform.database import make_engine, make_session_factory, require_database_ready
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.integrations import evaluate_profile
 from mytutoros.platform.integrations.health import integration_health as collect_integration_health
@@ -164,6 +164,10 @@ def create_app(
     app.state.session_factory = session_factory or make_session_factory(
         make_engine(settings.database_url)
     )
+    if session_factory is None:
+        # This engine is ours, so this is the one place that may prove it answers. An injected
+        # factory belongs to the caller and is never probed.
+        require_database_ready(app.state.session_factory)
     if storage is None and settings.s3_endpoint_url:
         from mytutoros.platform.assets.storage import S3Storage
 
@@ -347,7 +351,21 @@ def create_app(
 
     @app.get("/api/v1/health")
     def health():
-        return {"status": "ok"}
+        # Cheap but not blind: one pooled SELECT 1 behind a 1 s deadline, cached for 5 s.
+        # The shape stays {"status": ...} because every caller reads it (compose healthchecks
+        # run it with timeout 2, deploy/local/home.py waits for a 200, the route sweep pins
+        # the one key); a failure is a 503 so a probe that only reads the status code is not
+        # blind either.
+        from mytutoros.platform.liveness import database_ready
+
+        ok, _detail = database_ready(app)
+        if ok:
+            return {"status": "ok"}
+        return JSONResponse(
+            status_code=503,
+            content={"status": "unavailable"},
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.get("/api/v1/health/integrations")
     def integrations_health(request: Request):
