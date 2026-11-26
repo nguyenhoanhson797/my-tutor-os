@@ -1,11 +1,13 @@
 import json
+import logging
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, InterfaceError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from starlette.datastructures import Headers
 
 from mytutoros.platform.config import ConfigError, PlatformSettings
@@ -31,6 +33,8 @@ MAX_JSON_BODY_BYTES = 2 * 1024 * 1024
 BODY_METHODS = {"POST", "PUT", "PATCH"}
 # The asset upload route streams its body and enforces its own max_asset_bytes cap.
 ASSET_UPLOAD_PATH = "/api/v1/assets"
+
+logger = logging.getLogger(__name__)
 
 
 class RequestBodyLimit:
@@ -317,6 +321,24 @@ def create_app(
     @app.exception_handler(IntegrityError)
     async def conflict(request: Request, exc):
         return await platform_error(request, PlatformError("conflict"))
+
+    @app.exception_handler(OperationalError)
+    @app.exception_handler(InterfaceError)
+    @app.exception_handler(PoolTimeoutError)
+    async def database_unavailable(request: Request, exc):
+        # A database that is down, restarting or out of pooled connections is retryable: the
+        # caller gets a 503 in the standard envelope instead of a bare 500, and can retry.
+        # Only the class name is logged - a psycopg message can echo the DSN or learner rows.
+        logger.warning("%s: database unavailable", type(exc).__name__)
+        return JSONResponse(
+            status_code=503,
+            content=dict(
+                code="service_unavailable",
+                message="Database unavailable",
+                details={},
+                request_id=request.state.request_id,
+            ),
+        )
 
     @app.get("/api/v1/health")
     def health():
