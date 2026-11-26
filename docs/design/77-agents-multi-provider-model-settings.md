@@ -20,12 +20,13 @@ this memo still stand. The five tutor-ui answers are updated in §11.
 - One main agent per user, fixed structure: system prompt, tools, safety rules and delegation
   are ours. Per **mode**, the user may edit the **model**, the **guideline** and the **config**;
   the mode's tool allowlist stays ours.
-- Users may add sub-agents: name, purpose, prompt/workflow, model, params, tools within our
-  allowlist, skills within their library.
+- Users may add sub-agents: name, description (what the master reads to choose), prompt/workflow,
+  model, params, tools within our allowlist, skills within their library.
 - Built-in sub-agents (`lesson-critic`, `researcher`, `lesson-writer`, `artifact-author`,
   `quiz-author`) use the same AGENT.md form, so built-in and user agents take one compile path.
 - The user guides the master on when and which sub-agent to use through the mode guideline and
-  each sub-agent's purpose; there is no separate "soul" store.
+  each sub-agent's description; there is no separate "soul" store. A mode's guideline is the
+  user's editable block, not a stored persona.
 - Every agent's run uses that user's key; a missing key fails closed.
 - Settings screens belong to **tutor-settings-ui** (new bot, pending creation); the chat surfaces
   stay with **tutor-ui**.
@@ -140,46 +141,70 @@ across devices; it is not a provider setting (a binding can fall back to `defaul
 guideline belongs to one mode), and it is not an AGENT.md file (modes are code-defined, not
 user-defined agents). Three small rows per user is the least surprising place.
 
-### 2.6 `platform_agent_subagents` (user-defined)
+### 2.6 `platform_agent_subagents` (user-defined; built-ins are files, same schema)
 
-Built-ins are files in the package; user agents are rows holding the validated AGENT.md source.
+One schema for built-ins and user agents: the **AGENT.md document is canonical**. A built-in is a
+file in the package; a user agent is a row holding the same document text. The row also keeps the
+validated projection and the sealed provider reference, which are the only things a document
+cannot carry.
 
 | column | type | notes |
 | - | - | - |
 | `id` | uuid PK | |
 | `tenant_id`, `user_id` | uuid | |
-| `slug` | text(40) | immutable; `sub:<slug>` |
-| `name` | text(60) | display |
-| `purpose` | text(200) | what the master reads to choose |
-| `source_text` | text(16,000) | the AGENT.md (frontmatter + body) |
-| `source_sha` | text(64) | hash of `source_text`; cache/invalidations and provenance |
+| `source_text` | text(16,000) | **canonical** AGENT.md (frontmatter + body) |
+| `source_sha` | text(64) | hash of `source_text`; cache key and provenance |
+| `name` | text(40) | projection of frontmatter `name`; also the `sub:<slug>` |
+| `description` | text(200) | projection; what the master reads to choose |
+| `tools`, `skills`, `modes` | text[] | projections, for listing and filters |
+| `budget` | jsonb | projection |
+| `provider_id` | uuid FK restrict, null | sealed provider reference; never in the document |
 | `enabled` | bool default true | |
 | `created_at`, `updated_at` | timestamptz | |
 
-Unique `(tenant_id, user_id, lower(slug))`; at most **10 stored**, **6 enabled**. The compiled
-fields (tools, skills, modes, budget) live in the source and are validated on every save; they
-are not duplicated in columns, so an edit cannot leave the record and the file disagreeing. The
-model is a binding row (`sub:<slug>`), not a column.
+Unique `(tenant_id, user_id, lower(name))`; at most **10 stored**, **6 enabled**.
 
-**Storage choice.** DB text for v1: the platform app has no file library wired, backups and
-multi-device work, and export is just the text. The product already has a `SKILL.md` library
-(`services/skill`) that the platform agent does **not** use; unifying on that library is a
-separate slice (§14, decision 3).
+**One source of truth, two views.** The projection columns are written from the parsed document in
+the same transaction as the save and are never edited directly, so an edit cannot leave the row and
+the document disagreeing. Running always re-parses `source_text` (cached by `source_sha`); listing
+and filtering read the columns. A consistency check — same parse, compare projections, report
+`source_sha` drift — runs in `ops doctor` and as a startup assertion when the flag is on.
+
+**What the document carries.** `name`, `description`, `model`, `params`, `tools`, `skills`,
+`modes`, `budget` and the body (§5.1), so export/import and sharing carry everything meaningful.
+The provider (`provider_id` + sealed key) is the one non-portable part: it is stripped on export,
+and an imported agent is valid but unavailable until bound to one of the importer's providers.
+
+**Storage choice.** DB text for v1, not the product file library. The platform app has no file
+library wired, backups and multi-device work, and export is the document text. The product's
+`SKILL.md` library (`services/skill`) is not used by the platform agent today; unifying is a
+separate slice (§14, decision 3), and the document format is deliberately identical.
 
 ### 2.7 `platform_agent_skills`
 
 | column | type | notes |
 | - | - | - |
 | `id` | uuid PK; `tenant_id`, `user_id` | |
-| `name` | text(40) | `skill.read` name |
-| `summary` | text(120) | prompt index line |
-| `body` | text(4000) | procedure |
+| `name` | text(40) | `skill.read` name; frontmatter `name` |
+| `description` | text(120) | prompt index line; frontmatter `description` |
+| `body` | text(4000) | procedure; SKILL.md body |
 | `enabled` | bool default true | |
 | `created_at`, `updated_at` | timestamptz | |
 
 Unique `(tenant_id, user_id, lower(name))`; 20 per user. Names cannot shadow a built-in mode
-card. The master sees the user's enabled skills; a sub-agent sees only the skills listed in its
-AGENT.md, through a scoped `skill.read` instance. Skills are text, never code.
+card. Skills are text, never code.
+
+**SKILL.md-compatible.** `name`, `description` and `body` map one to one onto the product's
+`SKILL.md` frontmatter and body, so the same editor, preview and export work for both, and a
+`SKILL.md` file imports without translation. Storage stays in this table for v1; the compatibility
+is in the format, not the location.
+
+**Who reads skills.** The master sees the user's enabled skills in its mode block and resolves
+them with `skill.read`. v1 sub-agents do **not** get a `skill.read`: a sub-agent's `skills:`
+list is parsed, validated against the user's library and stored, and the screen shows it
+read-only, but it grants nothing until the runtime slice (§13 C) compiles a scoped `ReadSkillTool`
+per sub-agent. That change needs no migration, because the field is already in the schema. Until
+then a sub-agent cannot see any skill, the master's or its own — the narrower default.
 
 ### 2.8 Roles → keys
 
@@ -269,6 +294,30 @@ Preflight resolves all three modes at start (at most three distinct provider dec
 A broken **non-start** mode does not block the run; a switch to it is refused with a clear reason
 and the run stays in its current mode. A broken **start** mode refuses the run before spend.
 
+**Shape of the per-mode master.** One master per user, represented by three binding rows
+(`main:chat`, `main:build`, `main:teach`) plus one `platform_agent_mode_settings` row per mode,
+rather than three master rows or one row with a JSON map. Reasons: the unique `(user, key)` rule
+and the fallback matrix already work per key; a missing mode binding falls back to `default`
+without a nested merge; and a binding edit cannot corrupt a sibling mode. The master row itself
+is not stored — modes are code-defined, so there is nothing to keep.
+
+Fixed and editable, per mode:
+
+| per mode | fixed (ours) | editable (user) |
+| - | - | - |
+| system prompt | platform preamble, safety rules | — |
+| guideline | platform mode block, 1,400 chars | user guideline block, 1,400 chars |
+| tools | task-type allowlist and mode filter | — |
+| model | — | `main:<mode>` binding, else `default` |
+| params | allowed keys and ranges | values inside them |
+| config | key set, types and ranges | `allow_subagents`, `max_delegations` |
+
+**Mid-run switches.** A `mode.switch` changes the model on the next model call, along with the
+guideline and the tool filter (§14, decision 1). If the owner prefers the run to keep its start
+model and apply the new mode's model next turn, that is one flag in the middleware: the resolver
+keeps the start model and only the guideline/tools/config change. Either way, the mode a call ran
+under is recorded, so the usage split stays correct.
+
 ---
 
 ## 4. Bindings, params and the per-user key
@@ -314,8 +363,12 @@ Failure reasons: `mode_model_unconfigured`, `default_model_unconfigured`,
 Precedence, most specific first:
 
 ```
-binding params  >  model params  >  provider params  >  nothing
+binding params  >  AGENT.md params  >  model params  >  provider params  >  nothing
 ```
+
+The document's `params` only apply to a `sub:<slug>` agent; main modes have no document, so their
+chain starts at the binding. `AGENT.md params` beats the model/provider defaults because they are
+the agent author's explicit intent, while a binding is the current user's override and wins.
 
 Allowed keys and ranges are unchanged: `temperature` 0–2, `top_p` 0–1, `max_output_tokens`
 1–200,000 (may lower, never raise, the run limit), `reasoning_effort` in
@@ -347,18 +400,39 @@ No key, base URL or guideline text is recorded; only lengths and metadata.
 Built-in and user agents share one path:
 
 1. load the AGENT.md text (package file or `source_text` row);
-2. validate frontmatter: `name`, `description`, `tools`, `skills`, `modes`, `budget`; reject
-   unknown fields, unknown tools, unknown modes, name/directory mismatch for built-ins, and
-   out-of-range budget;
+2. validate frontmatter: `name`, `description`, `model`, `params`, `tools`, `skills`, `modes`,
+   `budget`; reject unknown fields, unknown tools, unknown modes, name/directory mismatch for
+   built-ins, a model/params shape that is not allowed, and out-of-range budget;
 3. compile to a `SubAgent` dict: `name`, `description`, `system_prompt` (body), `tools`
    (requested ∩ `SUBAGENT_SAFE_TOOLS` ∩ task-type authorization), `model` (the binding's
    `PlatformChatModel`, or the start mode's).
 
-The proving step (#162) already does this for `lesson-critic` and `researcher`, with golden tests
-showing identical prompts, descriptions and per-task tool sets. The runtime slice adds the
-binding's model and the mode filter; the compile path does not change.
+The proving step (#162) already does this for `lesson-critic` and `researcher` — minus `model`
+and `params`, which are additive — with golden tests pinning prompts, descriptions and per-task
+tool sets. The runtime slice adds the binding's model and the mode filter; the compile path does
+not change.
 
-`model` and `output` stay out of the v1 frontmatter until the user-agent slice; built-ins inherit.
+**Where the model lives.** The document may declare
+
+```yaml
+model: inherit            # default; or a wire model name such as gpt-4.1
+params: {temperature: 0.2}
+```
+
+- `inherit` (or no `model`) means the model of the mode the run starts in, exactly today's
+  behaviour for the built-ins.
+- A wire model name must be served by the agent's provider binding (`sub:<slug>`); if no enabled
+  provider serves it, the agent is omitted and recorded. When the binding names a model too, the
+  binding wins over the document; when the binding names only a provider, the document's model is
+  used if that provider serves it. No binding at all falls back to the start mode's provider and
+  model, as today.
+- `params` is the same typed map and ranges as §4.2, at most 8 keys; unknown keys are refused.
+  Precedence stays binding > document `params` > model params > provider params, so a binding can
+  override a document value without editing the document.
+- The provider and its key are never in the document; they are the row's `provider_id` and the
+  binding's sealed key. This is what makes export safe.
+- `output` stays out of the schema; built-ins inherit.
+
 No user-supplied `middleware`/`interrupt_on` is ever accepted, because a middleware could
 re-introduce `task`.
 
@@ -378,9 +452,15 @@ re-introduce `task`.
 
 ### 5.3 Skills inside a sub-agent
 
-A sub-agent that lists skills gets a scoped `ReadSkillTool` built from its own validated list;
-the master's set is unreachable. This is the only way it reads skills. Built-ins list none in
-v1. The skill source is the storage decision in §14.
+v1 is **master-only**. The master sees the user's enabled skills and resolves them with
+`skill.read`; a sub-agent has no skill tool at all, so it cannot reach the master's set or its
+own list.
+
+A sub-agent's `skills:` field is still part of the schema: it is parsed, checked against the
+user's library (unknown name = save refused) and stored, and the screen shows it read-only with
+"available in a later release". Slice C compiles a scoped `ReadSkillTool` from that validated
+list — sub-agent reads its own skills only, the master's set stays unreachable — and no schema or
+data change is needed then. Built-ins list no skills in v1.
 
 ---
 
@@ -415,6 +495,7 @@ one.
 | mode guideline (user block) | 1,400 chars | save |
 | platform mode block | 1,400 chars (unchanged) | `MODE_PROMPT_LIMIT_CHARS` |
 | AGENT.md body / description / tools / skills | 8,000 / 200 / 8 / 8 | validator |
+| AGENT.md model / params | wire name ≤ 200; 8 keys | validator |
 | skills per user | 20 | save |
 | source_text | 16,000 chars | save |
 
@@ -426,8 +507,9 @@ The run budget (`max_tool_calls`, tokens, seconds, USD) is unchanged; delegation
 
 - A chat run resolves the start mode and preflights the other two. The start mode must resolve;
   a broken non-start mode only makes a switch to it unavailable.
-- A sub-agent with an explicit broken binding is omitted and recorded. An inherited sub uses the
-  start mode; if the start mode is fine, it is offered.
+- A sub-agent with an explicit broken binding, or a document model no bound provider serves, is
+  omitted and recorded. An inherited sub uses the start mode; if the start mode is fine, it is
+  offered.
 - A delegation that fails (provider error, timeout, tool refusal) returns a failed tool result;
   the master answers without it. No retry on another key or agent.
 - `allow_subagents: false` or a reached `max_delegations` removes/refuses `task` for that mode.
@@ -486,6 +568,7 @@ GET    /api/v1/agent/agents                -> built-ins first, then user subs
 POST   /api/v1/agent/agents                -> {source_text} (validated AGENT.md)
 PATCH  /api/v1/agent/agents/{slug}         -> {source_text?, enabled?}
 DELETE /api/v1/agent/agents/{slug}
+GET    /api/v1/agent/agents/{slug}/export  -> portable AGENT.md (no provider id)
 PUT    /api/v1/agent/agents/{slug}/model   -> {provider_id, model, params?}
 DELETE /api/v1/agent/agents/{slug}/model   -> inherit
 
@@ -519,21 +602,24 @@ Agent card:
 
 ```json
 {
-  "key": "sub:fact-check", "slug": "fact-check", "name": "Fact checker",
-  "purpose": "Checks numeric claims against the lesson",
+  "key": "sub:fact-check", "name": "fact-check",
+  "description": "Checks numeric claims against the lesson",
   "builtin": false, "enabled": true, "available": true,
-  "source_sha": "…",
+  "source_sha": "…", "source_text": "---\nname: fact-check\n…",
   "binding": {"provider_id": "…", "model": "gpt-4.1", "params": {}},
-  "effective": {"model": "gpt-4.1", "source": "agent"},
+  "effective": {"model": "gpt-4.1", "source": "document"},
   "tools": ["lesson.search", "lesson.read"],
+  "skills": [],
   "modes": ["chat", "build"]
 }
 ```
 
-- `effective.source` is `mode`, `default`, `main:<mode>`, or `agent`; the screen shows the
-  fallback truth without recomputing.
+- `effective.source` is `mode`, `default`, `main:<mode>`, `document` or `agent`; the screen shows
+  the fallback truth without recomputing.
 - A built-in card is `builtin: true, fixed: true`; it has no `source_text` edit and is hidden
   from the main list behind "built-in agents".
+- `source_text` is returned for export and the editor; the provider id inside a binding is the
+  only non-portable field and is dropped by `GET /agent/agents/{slug}/export`.
 - Deleting a provider/model in use is `409` naming the keys. An unknown key shape is `422`; a
   `sub:` key with no agent is `404`.
 - `GET /agent/settings` keeps its current shape for the existing screen; the new screen reads
@@ -557,6 +643,14 @@ Agent card:
 5. **Migration?** The legacy user row becomes one `default` binding; `main:*` and `sub:*` stay
    unset, so every mode resolves through default with an empty guideline and default config. Same
    request body as today.
+6. **Where does a sub-agent's model live?** In its AGENT.md frontmatter: optional `model`
+   (`inherit` or a wire name) and `params`, so export and sharing carry them. The provider and
+   key live in the DB binding (`sub:<slug>`) and are stripped on export; an imported agent is
+   valid but unavailable until bound. Absent `model` = inherit the run's start mode, today's
+   behaviour.
+7. **Skills for sub-agents?** v1 is master-only; a sub-agent's `skills:` list is validated and
+   stored but grants nothing until slice C compiles a scoped `skill.read` per sub-agent. The
+   format is `SKILL.md`-compatible, so the editor and export are shared from v1.
 
 ---
 
@@ -577,8 +671,15 @@ Sub-agents and files:
 
 - #162's validator/golden tests stay; user source_text compiles to the same definition; a bad
   file is `422` with the field named; built-in and user compile paths are identical;
-- sub model explicit vs inherited; explicit broken binding omitted; depth 1; scoped skills;
-- params precedence at all three levels.
+- the projection columns equal a fresh parse of `source_text` after every save, and a hand-edited
+  row is reported by `ops doctor` via `source_sha` drift;
+- export contains no provider id or key and re-imports to an unavailable-but-valid agent; binding
+  it makes it available;
+- `model: inherit` vs an explicit wire name; a name no enabled provider serves omits the agent and
+  records it; document `params` are overridden by binding params;
+- sub model explicit vs inherited; explicit broken binding omitted; depth 1; skills master-only in
+  v1 (no `skill.read` reachable from a sub-agent); scoped skills in C;
+- params precedence at all four levels.
 
 Secrets, migration, cost:
 
@@ -595,7 +696,7 @@ Secrets, migration, cost:
    `run_models.py`, backfill, tests, flag off.
 2. **B — API**: providers/models/modes/bindings/agents/skills, default, live test.
 3. **C — runtime**: per-mode model swap via `request.override(model=...)`, user guideline block,
-   config middleware, sub bindings/inheritance, provenance.
+   config middleware, sub bindings/inheritance, scoped skills per sub-agent, provenance.
 4. **D — settings UI** (tutor-settings-ui).
 5. **E — retire the legacy row** and the workspace/platform fallback after one release.
 
