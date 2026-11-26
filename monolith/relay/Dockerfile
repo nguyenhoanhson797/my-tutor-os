@@ -13,7 +13,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY relay ./relay
 
 # Configuration is environment only; never bake a value into the image. Names:
-#   core      RELAY_PROVIDER, RELAY_INSTALLS, RELAY_LOG_SALT, RELAY_TRUST_PROXY
+#   core      RELAY_PROVIDER, RELAY_INSTALLS (optional with registration),
+#             RELAY_LOG_SALT, RELAY_TRUST_PROXY
 #   provider  RELAY_BREVO_HOST, RELAY_BREVO_PORT, RELAY_BREVO_LOGIN,
 #             RELAY_BREVO_KEY, RELAY_BREVO_FROM, RELAY_BREVO_FROM_NAME
 #   limits    RELAY_INSTALL_HOURLY, RELAY_INSTALL_DAILY, RELAY_RECIPIENT_HOURLY,
@@ -24,7 +25,8 @@ COPY relay ./relay
 #             RELAY_REGISTRATION_GAP_SECONDS, RELAY_REGISTRATION_GLOBAL_DAILY,
 #             RELAY_REGISTRY_MAX_INSTALLS
 # RELAY_STATE_PATH must point into a volume writable by uid 10001 for
-# registration; without it the relay only accepts RELAY_INSTALLS.
+# registration; without it the relay only accepts RELAY_INSTALLS. With it,
+# RELAY_INSTALLS may be empty: a public relay needs no static install.
 
 RUN useradd --create-home --uid 10001 relay
 USER relay

@@ -60,6 +60,12 @@ exception repr.
 register a new install on its next send; the old registry entry stays until an
 operator removes it or it is revoked.
 
+**Source IP.** The registration per-IP limits use the peer address; only with
+`RELAY_TRUST_PROXY=true` does the relay take the **last** `X-Forwarded-For`
+entry (the one a single trusted proxy appends). Earlier entries are
+client-supplied and never used, and the send path resolves the address the same
+way.
+
 ## Relay state file and revocations
 
 The relay keeps `install_id -> sealed secret` in `RELAY_STATE_PATH`:
@@ -78,6 +84,10 @@ The relay keeps `install_id -> sealed secret` in `RELAY_STATE_PATH`:
   relay logs one `mail_relay registry:` error line naming the file and the
   reason (never its contents) and refuses to start. It never starts with an
   empty registry.
+- **A missing file is a fresh registry.** The relay starts with nothing
+  registered: installs that were registered re-register on their next send
+  (within the per-IP registration cap) and any id it does not know is refused,
+  never trusted.
 - **Rotation.** Changing `RELAY_REGISTRY_KEY` alone leaves the file
   undecryptable and the relay fails closed at startup. Remove the state file
   (or restore the old key) to continue: with a fresh file, every install
@@ -103,11 +113,12 @@ from the state file; delete or re-key the file if that matters.
    rewritten to Brevo's domain and fail DMARC.
 3. One relay host or serverless service with a public HTTPS URL, outbound TCP
    587 and a single instance (nonces and counters are in memory).
-4. Relay environment secrets: `RELAY_INSTALLS` (keep at least one dev/ops
-   install; still required), `RELAY_BREVO_LOGIN`, `RELAY_BREVO_KEY`,
-   `RELAY_BREVO_FROM`. For self-registration also `RELAY_STATE_PATH` and
-   `RELAY_REGISTRY_KEY`, plus a durable writable volume for the state file.
-   On the monolith: `PLATFORM_MAIL_RELAY_URL` alone (registration) **or**
+4. Relay environment: `RELAY_BREVO_LOGIN`, `RELAY_BREVO_KEY`,
+   `RELAY_BREVO_FROM`, and at least one of `RELAY_INSTALLS` (a static dev/ops
+   install) or `RELAY_STATE_PATH` + `RELAY_REGISTRY_KEY` (self-registration).
+   A public relay normally runs registration only, with **no** static install,
+   plus a durable writable volume for the state file. On the monolith:
+   `PLATFORM_MAIL_RELAY_URL` alone (registration) **or**
    `PLATFORM_MAIL_RELAY_URL` + `PLATFORM_MAIL_RELAY_TOKEN` (static install),
    and optionally `PLATFORM_MAIL_RELAY_INSTALL_STATE`. Names only; values never
    go in git.

@@ -140,6 +140,38 @@ def test_state_path_and_key_must_be_set_together():
         brevo_settings(state_path="/var/lib/relay/state.json", registry_key="short")
 
 
+def test_registration_without_static_installs_is_valid():
+    settings = brevo_settings(
+        installs={},
+        state_path="/var/lib/relay/state.json",
+        registry_key="a-registry-key-0123456789",
+    )
+    assert settings.installs == {}
+    assert settings.registration_enabled is True
+    # A relay with neither a static install nor registration still refuses.
+    with pytest.raises(ConfigError, match="RELAY_INSTALLS"):
+        brevo_settings(installs={})
+
+
+def test_load_settings_allows_registration_without_static_installs():
+    settings = load_settings(
+        {
+            "RELAY_PROVIDER": "fake",
+            "RELAY_STATE_PATH": "/var/lib/relay/state.json",
+            "RELAY_REGISTRY_KEY": "a-registry-key-0123456789",
+        }
+    )
+    assert settings.installs == {}
+    assert settings.registration_enabled is True
+
+
+def test_load_settings_refuses_a_relay_with_neither_installs_nor_registration():
+    with pytest.raises(ConfigError, match="RELAY_INSTALLS"):
+        load_settings({"RELAY_PROVIDER": "fake"})
+    with pytest.raises(ConfigError, match="RELAY_INSTALLS"):
+        load_settings({"RELAY_PROVIDER": "fake", "RELAY_INSTALLS": "{}"})
+
+
 def test_load_settings_reads_registration_and_global_names():
     settings = load_settings(
         {

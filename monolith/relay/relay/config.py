@@ -88,8 +88,6 @@ class RelaySettings:
     def __post_init__(self) -> None:
         if self.provider not in PROVIDERS:
             raise ConfigError(f"RELAY_PROVIDER must be one of {', '.join(PROVIDERS)}")
-        if not self.installs:
-            raise ConfigError("RELAY_INSTALLS must name at least one install")
         if self.state_path and not self.registry_key:
             raise ConfigError(
                 "RELAY_REGISTRY_KEY is required when RELAY_STATE_PATH is set"
@@ -100,6 +98,13 @@ class RelaySettings:
             )
         if self.registry_key and len(self.registry_key) < 16:
             raise ConfigError("RELAY_REGISTRY_KEY must be at least 16 characters")
+        if not self.installs and not self.state_path:
+            # A relay with neither a static install nor registration accepts
+            # nothing, so refuse to start instead of serving a dead service.
+            raise ConfigError(
+                "RELAY_INSTALLS must name at least one install unless "
+                "RELAY_STATE_PATH enables registration"
+            )
         for install_id, secret in self.installs.items():
             if not install_id or len(install_id) > 100:
                 raise ConfigError("RELAY_INSTALLS contains an invalid install id")
@@ -133,16 +138,16 @@ def load_settings(environ: Mapping[str, str] | None = None) -> RelaySettings:
     """Build settings from env. Raises ConfigError rather than starting half-configured."""
     environ = os.environ if environ is None else environ
     raw_installs = (environ.get("RELAY_INSTALLS") or "").strip()
-    if not raw_installs:
-        raise ConfigError(
-            "RELAY_INSTALLS is required (JSON object of install id to secret)"
-        )
-    try:
-        parsed = json.loads(raw_installs)
-    except json.JSONDecodeError as exc:
-        raise ConfigError("RELAY_INSTALLS must be a JSON object") from exc
-    if not isinstance(parsed, dict):
-        raise ConfigError("RELAY_INSTALLS must be a JSON object")
+    parsed: dict = {}
+    if raw_installs:
+        # A public relay may run with registration only and no static install;
+        # RelaySettings refuses a relay with neither.
+        try:
+            parsed = json.loads(raw_installs)
+        except json.JSONDecodeError as exc:
+            raise ConfigError("RELAY_INSTALLS must be a JSON object") from exc
+        if not isinstance(parsed, dict):
+            raise ConfigError("RELAY_INSTALLS must be a JSON object")
 
     provider = (environ.get("RELAY_PROVIDER") or "brevo").strip().lower()
     brevo_key = environ.get("RELAY_BREVO_KEY") or ""

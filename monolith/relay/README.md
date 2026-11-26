@@ -196,7 +196,7 @@ All configuration is env-only. Secret names: never commit values.
 
 | Name | Required | Purpose |
 | --- | --- | --- |
-| `RELAY_INSTALLS` | yes | JSON object `{"install-id": "secret"}`; secrets ≥16 chars. Still required, and still wins over the registry for the same id. |
+| `RELAY_INSTALLS` | when registration is off | JSON object `{"install-id": "secret"}`; secrets ≥16 chars. Optional when `RELAY_STATE_PATH` is set, and still wins over the registry for the same id. |
 | `RELAY_PROVIDER` | no (`brevo`) | `brevo` or `fake` (tests only) |
 | `RELAY_BREVO_KEY` | when `brevo` | Brevo SMTP key; startup fails closed without it |
 | `RELAY_BREVO_LOGIN` | when `brevo` | Brevo SMTP login |
@@ -218,7 +218,9 @@ All configuration is env-only. Secret names: never commit values.
 
 `RELAY_INSTALLS`, `RELAY_REGISTRY_KEY`, the Brevo key and the log salt are
 excluded from the settings dataclass representation. `RELAY_STATE_PATH` and
-`RELAY_REGISTRY_KEY` must be set together, or neither.
+`RELAY_REGISTRY_KEY` must be set together, or neither. At least one of
+`RELAY_INSTALLS` and `RELAY_STATE_PATH` must be set; with registration on,
+an empty `RELAY_INSTALLS` is valid and no static install is needed.
 
 ## Logs
 
@@ -239,13 +241,21 @@ record.
 ## Run and test
 
 ```sh
-# local, fake provider, no network
+# local, fake provider, no network, static installs only
 RELAY_PROVIDER=fake \
 RELAY_INSTALLS='{"dev":"dev-secret-0123456789"}' \
 RELAY_LOG_SALT=dev-salt \
 python -m uvicorn relay.app:create_default_app --factory --port 8080
 
-# the same, plus first-run registration (dev key only; use a real one in prod)
+# a public relay: registration only, no static install
+# (dev key only; use a real one in prod, on a durable volume)
+RELAY_PROVIDER=fake \
+RELAY_LOG_SALT=dev-salt \
+RELAY_STATE_PATH=./relay-state.json \
+RELAY_REGISTRY_KEY=dev-registry-key-0123456789 \
+python -m uvicorn relay.app:create_default_app --factory --port 8080
+
+# both: static dev/ops installs plus registration
 RELAY_PROVIDER=fake \
 RELAY_INSTALLS='{"dev":"dev-secret-0123456789"}' \
 RELAY_LOG_SALT=dev-salt \

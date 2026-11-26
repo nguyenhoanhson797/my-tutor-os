@@ -441,6 +441,83 @@ def test_corrupt_state_file_refuses_to_start(tmp_path, caplog):
     assert REGISTERED_SECRET not in lines[0]
 
 
+def test_a_registration_only_relay_serves_registered_installs(tmp_path):
+    app, provider, _clock = _registrations_app(tmp_path / "state.json", installs={})
+    with TestClient(app) as client:
+        assert (
+            register(client, REGISTERED_INSTALL, REGISTERED_SECRET).status_code == 201
+        )
+        sent = post(
+            client,
+            make_payload(install_id=REGISTERED_INSTALL),
+            secret=REGISTERED_SECRET,
+        )
+        unknown = post(
+            client,
+            make_payload(install_id="install-not-registered"),
+            secret=SECRET,
+        )
+    assert sent.status_code == 202
+    assert unknown.status_code == 401
+    assert unknown.json() == {"error": "unknown_install"}
+    assert len(provider.messages) == 1
+
+
+def test_a_deleted_state_file_is_a_fresh_registry(tmp_path):
+    state_file = tmp_path / "state.json"
+    app, _provider, _clock = _registrations_app(state_file)
+    with TestClient(app) as client:
+        assert (
+            register(client, REGISTERED_INSTALL, REGISTERED_SECRET).status_code == 201
+        )
+        first = post(
+            client,
+            make_payload(install_id=REGISTERED_INSTALL),
+            secret=REGISTERED_SECRET,
+        )
+    assert first.status_code == 202
+
+    state_file.unlink()
+
+    restarted, provider, _clock = _registrations_app(state_file)
+    with TestClient(restarted) as client:
+        # (a) a missing file is not an error: the relay starts with nothing.
+        assert len(restarted.state.relay.registry) == 0
+        # (b) the pair that was registered before the deletion is now unknown.
+        forgotten = post(
+            client,
+            make_payload(install_id=REGISTERED_INSTALL),
+            secret=REGISTERED_SECRET,
+        )
+        # (c) the same pair can register again, and then send.
+        again = register(client, REGISTERED_INSTALL, REGISTERED_SECRET)
+        unsigned = post(
+            client,
+            make_payload(install_id=REGISTERED_INSTALL, nonce="unsigned-1"),
+            signed=False,
+        )
+        wrong = post(
+            client,
+            make_payload(install_id=REGISTERED_INSTALL, nonce="wrong-1"),
+            secret="a-wrong-secret-0123456789abcdef",
+        )
+        retried = post(
+            client,
+            make_payload(install_id=REGISTERED_INSTALL, nonce="after-register"),
+            secret=REGISTERED_SECRET,
+        )
+    assert forgotten.status_code == 401
+    assert forgotten.json() == {"error": "unknown_install"}
+    assert again.status_code == 201
+    # (d) nothing is accepted without a verified signature.
+    assert unsigned.status_code == 401
+    assert unsigned.json() == {"error": "bad_signature"}
+    assert wrong.status_code == 401
+    assert wrong.json() == {"error": "bad_signature"}
+    assert retried.status_code == 202
+    assert len(provider.messages) == 1
+
+
 def test_a_raised_registry_cap_is_honoured_through_the_environment(tmp_path):
     state_file = tmp_path / "state.json"
     clock = MutableClock()
