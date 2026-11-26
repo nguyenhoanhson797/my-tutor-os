@@ -4,6 +4,13 @@ Status: **proposal, no code**. Supersedes the earlier "roles" version of this me
 The owner changed item 77: the fixed role list is gone. There is one **master agent** with a fixed
 structure, and users may add and customise **sub-agents** freely.
 
+> **Partially superseded (later on 2026-11-26).** The owner's latest direction and the CTO's v2
+> design make the master card **per mode** (chat / build / teach) and make sub-agents
+> **AGENT.md-backed files** compiled into deepagents `SubAgent`s. The provider/model tables,
+> params, secrets, fail-closed key rule, migration and the five answers in §11 still apply;
+> §2.3, §3 and §5 will be folded into v2 after approval. Do not implement the single-model master
+> described here.
+
 The five questions tutor-ui asked still apply with these translations: "role" → "agent", and
 question 1 (closed role enum) is answered by the change itself. The updated answers are §11.
 
