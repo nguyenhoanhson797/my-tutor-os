@@ -165,9 +165,7 @@ def test_start_uses_the_loopback_callback_uri_the_desktop_serves(pg_factory, tmp
         response = client.get("/api/v1/auth/google/start", follow_redirects=False)
         assert response.status_code == 302
         query = parse_qs(urlparse(response.headers["location"]).query)
-        assert query["redirect_uri"] == [
-            "http://127.0.0.1:47010/api/v1/auth/google/callback"
-        ]
+        assert query["redirect_uri"] == ["http://127.0.0.1:47010/api/v1/auth/google/callback"]
         assert query["scope"] == ["openid email profile"]
 
 
