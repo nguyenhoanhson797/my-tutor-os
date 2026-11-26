@@ -61,16 +61,45 @@ class RelaySettings:
     install_daily: int = 20
     recipient_hourly: int = 3
     ip_hourly: int = 20
+    # Ceiling over every install together. The default stays under the Brevo
+    # Free allowance of 300 messages a day, so one relay cannot drain the plan.
+    global_hourly: int = 100
+    global_daily: int = 250
+    # First-run self-registration. Both names are set, or neither: with neither
+    # the relay only accepts the static RELAY_INSTALLS list.
+    state_path: str = ""
+    registry_key: str = field(default="", repr=False)
+    registration_per_ip_daily: int = 3
+    registration_per_ip_monthly: int = 10
+    registration_gap_seconds: int = 60
+    registration_global_daily: int = 50
+    registry_max_installs: int = 1000
+    # A revoked install answers exactly like an unknown one on every path.
+    revoked_installs: frozenset[str] = frozenset()
     request_timeout_seconds: int = 15
     # Only enable behind a proxy that overwrites X-Forwarded-For. With it off,
     # every request behind a PaaS proxy shares one per-IP bucket.
     trust_proxy: bool = False
+
+    @property
+    def registration_enabled(self) -> bool:
+        return bool(self.state_path)
 
     def __post_init__(self) -> None:
         if self.provider not in PROVIDERS:
             raise ConfigError(f"RELAY_PROVIDER must be one of {', '.join(PROVIDERS)}")
         if not self.installs:
             raise ConfigError("RELAY_INSTALLS must name at least one install")
+        if self.state_path and not self.registry_key:
+            raise ConfigError(
+                "RELAY_REGISTRY_KEY is required when RELAY_STATE_PATH is set"
+            )
+        if self.registry_key and not self.state_path:
+            raise ConfigError(
+                "RELAY_STATE_PATH is required when RELAY_REGISTRY_KEY is set"
+            )
+        if self.registry_key and len(self.registry_key) < 16:
+            raise ConfigError("RELAY_REGISTRY_KEY must be at least 16 characters")
         for install_id, secret in self.installs.items():
             if not install_id or len(install_id) > 100:
                 raise ConfigError("RELAY_INSTALLS contains an invalid install id")
@@ -122,6 +151,12 @@ def load_settings(environ: Mapping[str, str] | None = None) -> RelaySettings:
         raise ConfigError("RELAY_BREVO_KEY is required when RELAY_PROVIDER=brevo")
     log_salt = environ.get("RELAY_LOG_SALT") or secrets.token_hex(16)
 
+    revoked = frozenset(
+        item.strip()
+        for item in (environ.get("RELAY_REVOKED_INSTALLS") or "").split(",")
+        if item.strip()
+    )
+
     return RelaySettings(
         installs=parsed,
         provider=provider,
@@ -139,6 +174,18 @@ def load_settings(environ: Mapping[str, str] | None = None) -> RelaySettings:
         install_daily=_int(environ, "RELAY_INSTALL_DAILY", 20),
         recipient_hourly=_int(environ, "RELAY_RECIPIENT_HOURLY", 3),
         ip_hourly=_int(environ, "RELAY_IP_HOURLY", 20),
+        global_hourly=_int(environ, "RELAY_GLOBAL_HOURLY", 100),
+        global_daily=_int(environ, "RELAY_GLOBAL_DAILY", 250),
+        state_path=(environ.get("RELAY_STATE_PATH") or "").strip(),
+        registry_key=(environ.get("RELAY_REGISTRY_KEY") or "").strip(),
+        registration_per_ip_daily=_int(environ, "RELAY_REGISTRATION_PER_IP_DAILY", 3),
+        registration_per_ip_monthly=_int(
+            environ, "RELAY_REGISTRATION_PER_IP_MONTHLY", 10
+        ),
+        registration_gap_seconds=_int(environ, "RELAY_REGISTRATION_GAP_SECONDS", 60),
+        registration_global_daily=_int(environ, "RELAY_REGISTRATION_GLOBAL_DAILY", 50),
+        registry_max_installs=_int(environ, "RELAY_REGISTRY_MAX_INSTALLS", 1000),
+        revoked_installs=revoked,
         request_timeout_seconds=_int(environ, "RELAY_REQUEST_TIMEOUT_SECONDS", 15),
         trust_proxy=_bool(environ, "RELAY_TRUST_PROXY", False),
     )

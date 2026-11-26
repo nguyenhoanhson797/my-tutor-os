@@ -36,6 +36,22 @@ class AuditLog:
         normalised = address.strip().casefold().encode("utf-8")
         return hmac.new(self._salt, normalised, hashlib.sha256).hexdigest()[:16]
 
+    def install_hash(self, install_id: str | None) -> str:
+        """The same salted hash for a registration line, which holds no clear id."""
+        if not install_id:
+            return "-"
+        return hmac.new(
+            self._salt, str(install_id).encode("utf-8"), hashlib.sha256
+        ).hexdigest()[:16]
+
+    def record_registration(self, *, install_id: str | None, result: str) -> None:
+        """A registration line: result plus a salted install hash, never the id."""
+        self._logger.info(
+            "mail_relay_register install_hash=%s result=%s",
+            self.install_hash(install_id),
+            _safe_label(result, limit=40),
+        )
+
     def record(
         self,
         *,

@@ -1,22 +1,35 @@
+import base64
 from email.message import EmailMessage
 import hashlib
 import hmac
 import json
+import os
+from pathlib import Path
+import re
 import secrets
 import smtplib
 import ssl
+import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
 from mytutoros.platform.errors import PlatformError
+from mytutoros.utils.secret_files import ensure_private_directory
 
 LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 RELAY_SIGNATURE_HEADER = "X-Relay-Signature"
 DEFAULT_RELAY_INSTALL_ID = "monolith"
 # already_registered carries no token; the relay schema still wants the field.
 PLACEHOLDER_TOKEN = "-"
+# Mirrors relay/registry.py: a generated pair must pass the relay's own checks.
+RELAY_INSTALL_ID_PATTERN = re.compile(r"[A-Za-z0-9._-]{8,100}\Z")
+RELAY_INSTALL_SECRET_PATTERN = re.compile(r"[A-Za-z0-9_-]{32,256}\Z")
+RELAY_REGISTER_PATH = "/v1/installs/register"
+INSTALL_STATE_FILENAME = "mail_relay_install.json"
+SECRET_FILE_MODE = 0o600
 
 
 def identity_message(purpose, token):
@@ -108,24 +121,141 @@ def relay_signature(body, secret):
     return "sha256=" + digest
 
 
+def default_relay_install_state_path():
+    """Follow the app's data-dir convention: ``<runtime>/data/user``."""
+    # Imported lazily: the path service is heavy and this module is imported by
+    # the platform app before any storage is touched.
+    from mytutoros.services.path_service import PathService
+
+    return PathService.get_instance().user_data_dir / INSTALL_STATE_FILENAME
+
+
+def write_private_json(path, payload):
+    """Atomically write owner-only JSON: temp file, fsync, replace, mode 0600."""
+    path = Path(path)
+    ensure_private_directory(path.parent)
+    descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=".mail-relay-", suffix=".tmp")
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle, sort_keys=True)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(temporary, SECRET_FILE_MODE)
+        os.replace(temporary, path)
+    except BaseException:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+
+
 class RelayIdentityMail:
-    """Identity mail through the signed HTTPS relay. The install secret never leaves here."""
+    """Identity mail through the signed HTTPS relay. The install secret never leaves here.
+
+    With ``PLATFORM_MAIL_RELAY_TOKEN`` the install id and secret are static.
+    Without it the first send registers this install once, stores the pair in
+    ``PLATFORM_MAIL_RELAY_INSTALL_STATE`` and reuses it for every later send.
+    ``PLATFORM_MAIL_RELAY_INSTALL_ID`` is only used with a token; a registered
+    install always uses the generated id.
+    """
 
     def __init__(self, settings):
-        if not settings.mail_relay_url or not settings.mail_relay_token:
-            raise ValueError("Mail relay URL and token are both required")
-        parsed = urllib.parse.urlparse(settings.mail_relay_url)
+        url = settings.mail_relay_url
+        if not url:
+            raise ValueError("PLATFORM_MAIL_RELAY_URL is required")
+        parsed = urllib.parse.urlparse(url)
         if parsed.scheme != "https" and parsed.hostname not in LOOPBACK_HOSTS:
             raise ValueError("Mail relay must use HTTPS except on loopback")
-        base = settings.mail_relay_url.rstrip("/")
-        self.endpoint = base if base.endswith("/v1/messages") else base + "/v1/messages"
-        self.install_id = settings.mail_relay_install_id or DEFAULT_RELAY_INSTALL_ID
-        self.secret = settings.mail_relay_token
+        base = url.rstrip("/")
+        if base.endswith("/v1/messages"):
+            base = base[: -len("/v1/messages")]
+        self.base_url = base
+        self.endpoint = base + "/v1/messages"
+        self.registration_endpoint = base + RELAY_REGISTER_PATH
         self.timeout = settings.mail_relay_timeout_seconds
+        self._lock = threading.Lock()
+        self._static = bool(settings.mail_relay_token)
+        if self._static:
+            self.install_id = settings.mail_relay_install_id or DEFAULT_RELAY_INSTALL_ID
+            self._state_path = None
+            self._credentials = (self.install_id, settings.mail_relay_token)
+        else:
+            self.install_id = None
+            configured = settings.mail_relay_install_state
+            self._state_path = (
+                Path(configured) if configured else default_relay_install_state_path()
+            )
+            self._credentials = None
 
     def send(self, address, purpose, token):
+        install_id, secret = self._credentials_for_send()
+        status = self._post_message(install_id, secret, address, purpose, token)
+        if status in (200, 202):
+            return
+        if status == 401 and not self._static:
+            # The relay forgot this install (its state file was wiped or it was
+            # restarted with a fresh one): register the same pair once, retry
+            # once. A second refusal is final.
+            install_id, secret = self._reregister(install_id, secret)
+            status = self._post_message(install_id, secret, address, purpose, token)
+            if status in (200, 202):
+                return
+        raise PlatformError("service_unavailable", "Mail relay refused the message")
+
+    def _credentials_for_send(self):
+        with self._lock:
+            if self._credentials is not None:
+                return self._credentials
+            stored = self._load_state()
+            if stored is None:
+                stored = self._register_new()
+            self._credentials = stored
+            return stored
+
+    def _register_new(self):
+        # 16 random bytes as lowercase base32: 26 characters the relay accepts.
+        install_id = base64.b32encode(os.urandom(16)).decode("ascii").lower().rstrip("=")
+        secret = secrets.token_urlsafe(32)
+        self._register(install_id, secret)
+        self._persist_state(install_id, secret)
+        return install_id, secret
+
+    def _reregister(self, install_id, secret):
+        with self._lock:
+            self._register(install_id, secret)
+        return install_id, secret
+
+    def _register(self, install_id, secret):
+        body = json.dumps(
+            {"install_id": install_id, "install_secret": secret},
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+        request = urllib.request.Request(
+            self.registration_endpoint,
+            data=body,
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "User-Agent": "MyTutorOS-mail-relay/1.0",
+            },
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                status = response.status
+        except urllib.error.HTTPError as exc:
+            raise PlatformError(
+                "service_unavailable", "Mail relay registration was refused"
+            ) from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise PlatformError("service_unavailable", "Mail relay is unreachable") from exc
+        if status not in (200, 201):
+            raise PlatformError("service_unavailable", "Mail relay registration was refused")
+
+    def _post_message(self, install_id, secret, address, purpose, token):
         payload = {
-            "install_id": self.install_id,
+            "install_id": install_id,
             "template": purpose,
             "to": address,
             "token": token or PLACEHOLDER_TOKEN,
@@ -140,23 +270,65 @@ class RelayIdentityMail:
             headers={
                 "Content-Type": "application/json",
                 "User-Agent": "MyTutorOS-mail-relay/1.0",
-                RELAY_SIGNATURE_HEADER: relay_signature(body, self.secret),
+                RELAY_SIGNATURE_HEADER: relay_signature(body, secret),
             },
         )
         try:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                status = response.status
+                return response.status
         except urllib.error.HTTPError as exc:
-            raise PlatformError("service_unavailable", "Mail relay refused the message") from exc
+            return exc.code
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             raise PlatformError("service_unavailable", "Mail relay is unreachable") from exc
-        if status not in (200, 202):
-            raise PlatformError("service_unavailable", "Mail relay refused the message")
+
+    def _load_state(self):
+        if self._state_path is None:
+            return None
+        try:
+            raw = self._state_path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return None
+        except OSError as exc:
+            raise PlatformError(
+                "service_unavailable", "Mail relay install state is unreadable"
+            ) from exc
+        try:
+            data = json.loads(raw)
+        except (ValueError, UnicodeDecodeError) as exc:
+            raise PlatformError(
+                "service_unavailable", "Mail relay install state is corrupt"
+            ) from exc
+        if not isinstance(data, dict):
+            raise PlatformError("service_unavailable", "Mail relay install state is corrupt")
+        install_id = data.get("install_id")
+        secret = data.get("install_secret")
+        if (
+            not isinstance(install_id, str)
+            or not RELAY_INSTALL_ID_PATTERN.match(install_id)
+            or not isinstance(secret, str)
+            or not RELAY_INSTALL_SECRET_PATTERN.match(secret)
+        ):
+            raise PlatformError("service_unavailable", "Mail relay install state is corrupt")
+        return install_id, secret
+
+    def _persist_state(self, install_id, secret):
+        payload = {
+            "install_id": install_id,
+            "install_secret": secret,
+            "relay_url": self.base_url,
+            "created_at": int(time.time()),
+        }
+        try:
+            write_private_json(self._state_path, payload)
+        except OSError as exc:
+            raise PlatformError(
+                "service_unavailable", "Mail relay install state could not be saved"
+            ) from exc
 
 
 def identity_mail_adapter(settings):
-    """Relay when configured, otherwise the unchanged SMTP or loopback adapter."""
-    if settings.mail_relay_url and settings.mail_relay_token:
+    """Relay when a relay URL is configured, otherwise the unchanged SMTP or loopback adapter."""
+    if settings.mail_relay_url:
         return RelayIdentityMail(settings)
     if not settings.smtp_host:
         raise PlatformError("service_unavailable", "No mail transport is configured")

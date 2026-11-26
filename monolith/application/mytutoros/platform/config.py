@@ -87,8 +87,9 @@ class PlatformSettings:
     smtp_port: int = field(
         default_factory=lambda: int(os.environ.get("PLATFORM_SMTP_PORT", "1025"))
     )
-    # Signed HTTPS relay for identity mail. Both must be set to select it;
-    # otherwise SMTP/Mailpit stays in charge (the development default).
+    # Signed HTTPS relay for identity mail. A URL alone selects it and the
+    # client registers itself on first run; with a token the install id and
+    # secret are static. Without a URL, SMTP/Mailpit stays in charge.
     mail_relay_url: str | None = field(
         default_factory=lambda: os.environ.get("PLATFORM_MAIL_RELAY_URL")
     )
@@ -97,6 +98,11 @@ class PlatformSettings:
     )
     mail_relay_install_id: str = field(
         default_factory=lambda: os.environ.get("PLATFORM_MAIL_RELAY_INSTALL_ID", "monolith")
+    )
+    # Where a self-registered install id and secret are kept. Empty follows the
+    # runtime data dir (<MYTUTOROS_HOME>/data/user/mail_relay_install.json).
+    mail_relay_install_state: str | None = field(
+        default_factory=lambda: os.environ.get("PLATFORM_MAIL_RELAY_INSTALL_STATE")
     )
     mail_relay_timeout_seconds: int = field(
         default_factory=lambda: int(os.environ.get("PLATFORM_MAIL_RELAY_TIMEOUT_SECONDS", "10"))
@@ -211,7 +217,7 @@ class PlatformSettings:
             for origin in self.frontend_origins
         ):
             raise ValueError("Insecure cookies require loopback-only frontend origins")
-        if bool(self.mail_relay_url) != bool(self.mail_relay_token):
+        if self.mail_relay_token and not self.mail_relay_url:
             raise ValueError(
-                "PLATFORM_MAIL_RELAY_URL and PLATFORM_MAIL_RELAY_TOKEN must be set together"
+                "PLATFORM_MAIL_RELAY_URL is required when PLATFORM_MAIL_RELAY_TOKEN is set"
             )

@@ -25,8 +25,18 @@ from .canonical import (
     signature_matches,
 )
 from .config import RelaySettings, load_settings
-from .limits import NonceCache, RateLimiter
+from .limits import NonceCache, RateLimiter, RegistrationLimiter
 from .providers import FakeProvider, MailProvider, OutgoingMessage, build_provider
+from .registry import (
+    CONFLICT,
+    CREATED,
+    DUPLICATE,
+    FULL,
+    InstallRegistry,
+    InvalidRegistration,
+    RegistryError,
+    parse_registration,
+)
 from .templates import PURPOSES, render
 
 MAX_ADDRESS_LENGTH = 254
@@ -52,6 +62,8 @@ class RelayState:
     clock: Callable[[], float]
     nonces: NonceCache
     limiter: RateLimiter
+    registry: InstallRegistry | None
+    registrations: RegistrationLimiter
 
 
 def is_valid_recipient(value: str) -> bool:
@@ -67,6 +79,14 @@ def is_valid_recipient(value: str) -> bool:
 
 
 def _client_ip(request: Request, trust_proxy: bool) -> str:
+    """The address used for the per-IP send and registration buckets.
+
+    With ``RELAY_TRUST_PROXY`` the **last** ``X-Forwarded-For`` entry is used:
+    a single trusted proxy appends the peer address it saw, while earlier
+    entries are client-supplied and must never be trusted. Both the send and
+    the registration path share this one resolution so a caller cannot pick a
+    different convention to dodge either per-IP limit.
+    """
     if trust_proxy:
         forwarded = request.headers.get("x-forwarded-for")
         if forwarded:
@@ -105,16 +125,45 @@ def _error(refusal: Refusal) -> JSONResponse:
     )
 
 
+def _send_limits(settings: RelaySettings) -> dict[str, int]:
+    """The limits a freshly registered install shares with every other install."""
+    return {
+        "install_hourly": settings.install_hourly,
+        "install_daily": settings.install_daily,
+        "recipient_hourly": settings.recipient_hourly,
+        "ip_hourly": settings.ip_hourly,
+        "global_hourly": settings.global_hourly,
+        "global_daily": settings.global_daily,
+    }
+
+
+def _lookup_secret(settings: RelaySettings, registry, install_id: str) -> str | None:
+    """RELAY_INSTALLS wins, then the registration registry. Revoked is unknown."""
+    if install_id in settings.revoked_installs:
+        return None
+    secret = settings.installs.get(install_id)
+    if secret is not None:
+        return secret
+    if registry is None:
+        return None
+    return registry.get(install_id)
+
+
 def create_app(
     settings: RelaySettings | None = None,
     provider: MailProvider | None = None,
     clock: Callable[[], float] | None = None,
     audit: AuditLog | None = None,
+    registry: InstallRegistry | None = None,
 ) -> FastAPI:
     settings = settings or load_settings()
     provider = provider or build_provider(settings)
     clock = clock or time.time
     audit = audit or AuditLog(settings.log_salt)
+    if registry is None:
+        # Loads (and validates) the state file now, so a corrupt file or a
+        # rotated RELAY_REGISTRY_KEY refuses to start instead of failing later.
+        registry = InstallRegistry.from_settings(settings)
 
     state = RelayState(
         settings=settings,
@@ -128,6 +177,16 @@ def create_app(
             install_daily=settings.install_daily,
             recipient_hourly=settings.recipient_hourly,
             ip_hourly=settings.ip_hourly,
+            global_hourly=settings.global_hourly,
+            global_daily=settings.global_daily,
+        ),
+        registry=registry,
+        registrations=RegistrationLimiter(
+            clock=clock,
+            per_ip_daily=settings.registration_per_ip_daily,
+            per_ip_monthly=settings.registration_per_ip_monthly,
+            gap_seconds=settings.registration_gap_seconds,
+            global_daily=settings.registration_global_daily,
         ),
     )
 
@@ -154,7 +213,7 @@ def create_app(
                 raise Refusal(400, "invalid_request") from exc
 
             install_id = str(fields["install_id"])
-            secret = settings.installs.get(install_id)
+            secret = _lookup_secret(settings, state.registry, install_id)
             if secret is None:
                 raise Refusal(401, "unknown_install")
             if not signature_matches(
@@ -212,6 +271,77 @@ def create_app(
                 result=refusal.code,
                 recipient=str(fields.get("to") or "") or None,
             )
+            return _error(refusal)
+
+    @app.post("/v1/installs/register")
+    async def register_install(request: Request) -> JSONResponse:
+        """First-run self-registration. Never sends mail, never echoes a secret."""
+        if state.registry is None:
+            return JSONResponse(
+                status_code=404,
+                content={"error": "not_found"},
+                headers={"Cache-Control": "no-store"},
+            )
+        install_id: str | None = None
+        try:
+            raw = await _read_capped(request, settings.max_body_bytes)
+            try:
+                install_id, secret = parse_registration(raw)
+            except InvalidRegistration as exc:
+                raise Refusal(422, "invalid_registration") from exc
+
+            # A revoked install must look exactly like a refused unknown one:
+            # same generic body and same 429 shape, no hint that the id existed.
+            if install_id in settings.revoked_installs:
+                raise Refusal(429, "registration_refused", retry_after=86400)
+
+            ip = _client_ip(request, settings.trust_proxy)
+            outcome = state.registry.classify(install_id, secret)
+            if outcome == CONFLICT:
+                # A property of the pair, not a registration attempt: answer it
+                # the same way regardless of this address's allowance.
+                raise Refusal(409, "registration_refused")
+            if outcome == DUPLICATE:
+                # A retry of a registration whose response was lost. It stays
+                # 200 even when this address is already over its allowance;
+                # otherwise an app could never recover from one dropped reply.
+                state.registrations.note_duplicate(ip)
+                audit.record_registration(install_id=install_id, result="duplicate")
+                return JSONResponse(
+                    status_code=200,
+                    content={
+                        "install_id": install_id,
+                        "limits": _send_limits(settings),
+                    },
+                    headers={"Cache-Control": "no-store"},
+                )
+
+            refusal = state.registrations.try_register(ip)
+            if refusal is not None:
+                raise Refusal(
+                    429,
+                    "registration_refused",
+                    retry_after=refusal.retry_after_seconds,
+                )
+
+            try:
+                outcome = state.registry.add(install_id, secret)
+            except RegistryError as exc:
+                raise Refusal(503, "registry_unavailable") from exc
+            if outcome == CONFLICT:
+                raise Refusal(409, "registration_refused")
+            if outcome == FULL:
+                raise Refusal(429, "registration_refused", retry_after=86400)
+
+            result = "registered" if outcome == CREATED else "duplicate"
+            audit.record_registration(install_id=install_id, result=result)
+            return JSONResponse(
+                status_code=201 if outcome == CREATED else 200,
+                content={"install_id": install_id, "limits": _send_limits(settings)},
+                headers={"Cache-Control": "no-store"},
+            )
+        except Refusal as refusal:
+            audit.record_registration(install_id=install_id, result=refusal.code)
             return _error(refusal)
 
     return app

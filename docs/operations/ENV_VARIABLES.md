@@ -35,9 +35,10 @@ Shapes below are formats, not real credentials.
 | `PLATFORM_SMTP_USERNAME` | provider console | `smtp-login-name` | Often an account id or a generated key name. |
 | `PLATFORM_SMTP_PASSWORD` | provider console | provider-generated key | Treat as a secret: it can send mail as your domain. |
 | `PLATFORM_SMTP_FROM` | a sender address you verified | `no-reply@example.org` | The domain must have SPF and DKIM from the provider, or mail lands in spam. `deploy.sh` refuses an empty value. |
-| `PLATFORM_MAIL_RELAY_URL` | relay host | `https://mail-relay.example.org` | Base HTTPS URL of `monolith/relay`. Selected only when the token is also set; SMTP/Mailpit stays the fallback. |
-| `PLATFORM_MAIL_RELAY_TOKEN` | relay operator, per install | provider-generated secret | Per-install HMAC secret shared with `RELAY_INSTALLS`. Treat as a secret; never put it in the web build. |
-| `PLATFORM_MAIL_RELAY_INSTALL_ID` | relay operator | `monolith` | Install id the relay knows in `RELAY_INSTALLS`. Not secret. |
+| `PLATFORM_MAIL_RELAY_URL` | relay host | `https://mail-relay.example.org` | Base HTTPS URL of `monolith/relay`. Setting it selects the relay; without a token the app self-registers on first run. |
+| `PLATFORM_MAIL_RELAY_TOKEN` | optional | provider-generated secret | Static per-install HMAC secret. When unset, the app generates its own pair and registers with the relay. Treat as a secret; never put it in the web build. |
+| `PLATFORM_MAIL_RELAY_INSTALL_ID` | optional | `monolith` | Install id used with a static token. Ignored when the app self-registers. Not secret. |
+| `PLATFORM_MAIL_RELAY_INSTALL_STATE` | optional | `<runtime>/data/user/mail_relay_install.json` | Where a self-registered install id and secret are stored, owner-only. Deleting it re-registers on the next send. |
 | `PLATFORM_MAIL_RELAY_TIMEOUT_SECONDS` | template default | `10` | HTTP timeout for one relay request. |
 | `PLATFORM_SIGNUP_CHALLENGE` | template default, keep it | `turnstile` | `deploy.sh` refuses anything but `turnstile` for a public host. `off` is rehearsal-only. |
 | `PLATFORM_TURNSTILE_SECRET_KEY` | Cloudflare Turnstile, site settings | `0x4AAA...` | Server-side verification. Never put it in the web build. |

@@ -115,3 +115,73 @@ def test_brevo_provider_never_exposes_the_key_in_its_representation():
     assert BREVO_KEY not in repr(provider)
     assert provider.host == "smtp-relay.brevo.com"
     assert provider.port == 587
+
+
+def test_registration_defaults_and_global_send_limits():
+    settings = brevo_settings()
+    assert settings.state_path == ""
+    assert settings.registry_key == ""
+    assert settings.registration_per_ip_daily == 3
+    assert settings.registration_per_ip_monthly == 10
+    assert settings.registration_gap_seconds == 60
+    assert settings.registration_global_daily == 50
+    assert settings.registry_max_installs == 1000
+    assert settings.global_hourly == 100
+    assert settings.global_daily == 250
+    assert settings.revoked_installs == frozenset()
+
+
+def test_state_path_and_key_must_be_set_together():
+    with pytest.raises(ConfigError, match="RELAY_REGISTRY_KEY"):
+        brevo_settings(state_path="/var/lib/relay/state.json")
+    with pytest.raises(ConfigError, match="RELAY_STATE_PATH"):
+        brevo_settings(registry_key="a-registry-key-0123456789")
+    with pytest.raises(ConfigError, match="RELAY_REGISTRY_KEY"):
+        brevo_settings(state_path="/var/lib/relay/state.json", registry_key="short")
+
+
+def test_load_settings_reads_registration_and_global_names():
+    settings = load_settings(
+        {
+            "RELAY_INSTALLS": '{"install-a":"a-secret-0123456789"}',
+            "RELAY_PROVIDER": "fake",
+            "RELAY_STATE_PATH": "/var/lib/relay/state.json",
+            "RELAY_REGISTRY_KEY": "a-registry-key-0123456789",
+            "RELAY_REGISTRATION_PER_IP_DAILY": "4",
+            "RELAY_REGISTRATION_PER_IP_MONTHLY": "11",
+            "RELAY_REGISTRATION_GAP_SECONDS": "30",
+            "RELAY_REGISTRATION_GLOBAL_DAILY": "40",
+            "RELAY_REGISTRY_MAX_INSTALLS": "500",
+            "RELAY_REVOKED_INSTALLS": "old-install, retired-install,",
+            "RELAY_GLOBAL_HOURLY": "80",
+            "RELAY_GLOBAL_DAILY": "200",
+        }
+    )
+    assert settings.state_path == "/var/lib/relay/state.json"
+    assert settings.registry_key == "a-registry-key-0123456789"
+    assert settings.registration_per_ip_daily == 4
+    assert settings.registration_per_ip_monthly == 11
+    assert settings.registration_gap_seconds == 30
+    assert settings.registration_global_daily == 40
+    assert settings.registry_max_installs == 500
+    assert settings.revoked_installs == frozenset({"old-install", "retired-install"})
+    assert settings.global_hourly == 80
+    assert settings.global_daily == 200
+
+
+def test_load_settings_refuses_half_a_registry_configuration():
+    base = {
+        "RELAY_INSTALLS": '{"install-a":"a-secret-0123456789"}',
+        "RELAY_PROVIDER": "fake",
+    }
+    with pytest.raises(ConfigError, match="RELAY_REGISTRY_KEY"):
+        load_settings({**base, "RELAY_STATE_PATH": "/tmp/state.json"})
+    with pytest.raises(ConfigError, match="RELAY_STATE_PATH"):
+        load_settings({**base, "RELAY_REGISTRY_KEY": "a-registry-key-0123456789"})
+
+
+def test_settings_repr_never_carries_the_registry_key():
+    settings = brevo_settings(
+        state_path="/tmp/state.json", registry_key="a-registry-key-0123456789"
+    )
+    assert "a-registry-key-0123456789" not in repr(settings)

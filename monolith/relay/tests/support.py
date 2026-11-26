@@ -9,6 +9,10 @@ INSTALL = "test-install"
 SECRET = "test-secret-0123456789abcdef"
 NOW = 1_700_000_000.0
 
+REGISTRY_KEY = "relay-registry-test-key-0123456789"
+REGISTERED_INSTALL = "install-registered-0001"
+REGISTERED_SECRET = "registered-secret-0123456789abcdef"
+
 
 class MutableClock:
     def __init__(self, value: float = NOW):
@@ -66,3 +70,39 @@ def build_app(**overrides):
     clock = overrides.pop("clock", MutableClock())
     app = create_app(make_settings(**overrides), provider=provider, clock=clock)
     return app, provider, clock
+
+
+def registration_settings(state_file, **overrides) -> RelaySettings:
+    values = {
+        "state_path": str(state_file),
+        "registry_key": REGISTRY_KEY,
+    }
+    values.update(overrides)
+    return make_settings(**values)
+
+
+def build_registry_app(state_file, **overrides):
+    """An app with first-run registration enabled and a throwaway state file."""
+    provider = overrides.pop("provider", FakeProvider())
+    clock = overrides.pop("clock", MutableClock())
+    app = create_app(
+        registration_settings(state_file, **overrides),
+        provider=provider,
+        clock=clock,
+    )
+    return app, provider, clock
+
+
+def register(
+    client: TestClient, install_id: str, secret: str, headers: dict | None = None
+):
+    return client.post(
+        "/v1/installs/register",
+        json={"install_id": install_id, "install_secret": secret},
+        headers=headers,
+    )
+
+
+def forwarded_for(ip: str) -> dict:
+    """Only the trusted-proxy setting reads this; it takes the last entry."""
+    return {"X-Forwarded-For": "203.0.113.250, " + ip}

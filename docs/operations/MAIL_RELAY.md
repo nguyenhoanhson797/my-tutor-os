@@ -12,13 +12,81 @@ desktop / monolith ── HTTPS + HMAC ──▶ monolith/relay ── SMTP 587 
 
 The relay is not an open relay. It renders three fixed templates; the only
 variable is the opaque single-use token. The caller cannot set a subject, body,
-sender or arbitrary destination. Per-install, per-recipient and per-IP limits
-bound abuse, and logs hold a salted recipient hash instead of the address.
-The full contract is in [`monolith/relay/README.md`](../../monolith/relay/README.md).
+sender or arbitrary destination. Per-install, per-recipient, per-IP and global
+limits bound abuse, and logs hold a salted recipient hash instead of the
+address. An installed app no longer needs a secret baked into it: on first run
+it registers itself with the relay and stores the returned pair locally (see
+[First-run registration](#first-run-registration)). The full contract is in
+[`monolith/relay/README.md`](../../monolith/relay/README.md).
 
 This document covers deployment choices and the DNS work Brevo needs. It does
 not create a Brevo account, a domain, DNS records or any cloud resource, and
 nothing here has been deployed.
+
+## First-run registration
+
+**What the app does.** With `PLATFORM_MAIL_RELAY_URL` set and no
+`PLATFORM_MAIL_RELAY_TOKEN`, the monolith does not need a pre-shared secret:
+
+1. On the first send only (lazy, behind a lock, so two threads never register
+   twice) it looks for its install state file.
+2. If there is no file, it generates `install_id` = 16 random bytes as lowercase
+   base32 (26 characters) and `install_secret` = 32 random bytes, URL-safe
+   base64. It POSTs both to `<relay>/v1/installs/register`.
+3. It writes `{install_id, install_secret, relay_url, created_at}` to
+   `PLATFORM_MAIL_RELAY_INSTALL_STATE`, default
+   `<runtime home>/data/user/mail_relay_install.json`, atomically (temp file in
+   the same directory, `fsync`, replace) with mode `0600` and a parent directory
+   at `0700`.
+4. Every later send reuses that pair and signs exactly as before (HMAC-SHA256
+   over the canonical body, unique nonce, ±300 s clock window).
+
+`PLATFORM_MAIL_RELAY_INSTALL_ID` is ignored in this mode; it is only used with a
+static token. With `PLATFORM_MAIL_RELAY_TOKEN` set the behaviour is unchanged:
+the token is the secret and no file is read or written.
+
+**Recovery.** If a send answers `401` (the relay's state file was wiped, or it
+restarted with a fresh one), the client re-registers the **same** stored id and
+secret once and retries the send once. If that also fails it raises the existing
+`PlatformError("service_unavailable")`; there is no unbounded retry.
+
+**Failure.** A failed registration, an unreadable or corrupt state file, or a
+state file that cannot be written raises `service_unavailable` and **no message
+is sent**. The secret never appears in a log line, an error message or an
+exception repr.
+
+**What is stored where.** The install id and secret live only in that file
+(owner-only) and, sealed, on the relay. Deleting the file makes the app
+register a new install on its next send; the old registry entry stays until an
+operator removes it or it is revoked.
+
+## Relay state file and revocations
+
+The relay keeps `install_id -> sealed secret` in `RELAY_STATE_PATH`:
+
+- each secret is sealed with AES-GCM under a 32-byte key derived from
+  `RELAY_REGISTRY_KEY` by HKDF-SHA256 (info `relay-install-secret-v1`); the
+  per-file random salt sits beside the entries and the install id is the
+  associated data, so **no usable secret is stored at rest**;
+- the file is written atomically (`0600`), loaded at startup, and must live on
+  a volume writable by uid 10001 in the Docker image;
+- **backup means file + key.** Restoring the file without the same
+  `RELAY_REGISTRY_KEY` cannot work; the relay refuses to start rather than
+  silently dropping installs.
+- **Rotation.** Changing `RELAY_REGISTRY_KEY` alone leaves the file
+  undecryptable and the relay fails closed at startup. Remove the state file
+  (or restore the old key) to continue: with a fresh file, every install
+  re-registers on its next send. Deleting the state file has the same effect.
+- A relay restart keeps the registry but clears the in-memory nonce cache and
+  the send/registration counters.
+
+**Revocation.** Add the install id to `RELAY_REVOKED_INSTALLS`
+(comma-separated) and restart the relay. This is the only revocation mechanism:
+there is no admin endpoint. A revoked id answers exactly like an unknown one:
+`401 {"error":"unknown_install"}` on send and
+`429 {"error":"registration_refused"}` on registration — so a revoked client
+learns nothing beyond "refused". Revocation does not remove the sealed secret
+from the state file; delete or re-key the file if that matters.
 
 ## What the owner must provide
 
@@ -30,10 +98,31 @@ nothing here has been deployed.
    rewritten to Brevo's domain and fail DMARC.
 3. One relay host or serverless service with a public HTTPS URL, outbound TCP
    587 and a single instance (nonces and counters are in memory).
-4. Four environment secrets on the relay: `RELAY_INSTALLS`,
-   `RELAY_BREVO_LOGIN`, `RELAY_BREVO_KEY`, `RELAY_BREVO_FROM`. On the monolith:
-   `PLATFORM_MAIL_RELAY_URL`, `PLATFORM_MAIL_RELAY_TOKEN`,
-   `PLATFORM_MAIL_RELAY_INSTALL_ID`. Names only; values never go in git.
+4. Relay environment secrets: `RELAY_INSTALLS` (keep at least one dev/ops
+   install; still required), `RELAY_BREVO_LOGIN`, `RELAY_BREVO_KEY`,
+   `RELAY_BREVO_FROM`. For self-registration also `RELAY_STATE_PATH` and
+   `RELAY_REGISTRY_KEY`, plus a durable writable volume for the state file.
+   On the monolith: `PLATFORM_MAIL_RELAY_URL` alone (registration) **or**
+   `PLATFORM_MAIL_RELAY_URL` + `PLATFORM_MAIL_RELAY_TOKEN` (static install),
+   and optionally `PLATFORM_MAIL_RELAY_INSTALL_STATE`. Names only; values never
+   go in git.
+
+### Limits to decide
+
+| Limit | Default | Env |
+| --- | --- | --- |
+| Sends per install | 5/hour, 20/day | `RELAY_INSTALL_HOURLY`, `RELAY_INSTALL_DAILY` |
+| Sends per recipient | 3/hour | `RELAY_RECIPIENT_HOURLY` |
+| Sends per source IP | 20/hour | `RELAY_IP_HOURLY` |
+| Sends over all installs | 100/hour, 250/day | `RELAY_GLOBAL_HOURLY`, `RELAY_GLOBAL_DAILY` |
+| Registrations per IP | 3/day, 10/month | `RELAY_REGISTRATION_PER_IP_DAILY`, `RELAY_REGISTRATION_PER_IP_MONTHLY` |
+| Gap between registrations from one IP | 60 s | `RELAY_REGISTRATION_GAP_SECONDS` |
+| Registrations over all IPs | 50/day | `RELAY_REGISTRATION_GLOBAL_DAILY` |
+| Installed ids ever | 1000 | `RELAY_REGISTRY_MAX_INSTALLS` |
+
+The global daily default is below Brevo Free's 300/day on purpose. The hard
+install cap is the persisted registry size; clearing the state file resets it,
+which is also how an operator would recover from a mistaken cap.
 
 ## Hosting options at 50 users
 
@@ -140,29 +229,62 @@ passes through the DKIM signature, which is why domain authentication matters.
    `RELAY_BREVO_KEY`. The key is shown once; store it in the relay host's
    secret manager, never in git or a screenshot.
 6. Start the relay with `RELAY_PROVIDER=brevo`; it fails closed if the key,
-   login or sender is missing. Send one test through the monolith or a signed
-   `curl` and inspect the receiving mailbox's `Authentication-Results`:
-   `spf=pass` or `dkim=pass` for your domain, and `dmarc=pass`.
-7. Keep DMARC at `p=none` while reading reports. Once DKIM passes consistently,
+   login or sender is missing. For self-registration also set
+   `RELAY_STATE_PATH` (a durable directory, not `/tmp`) and a long random
+   `RELAY_REGISTRY_KEY`, then start and confirm `/healthz` answers. Send one
+   test through the monolith or a signed `curl` and inspect the receiving
+   mailbox's `Authentication-Results`: `spf=pass` or `dkim=pass` for your
+   domain, and `dmarc=pass`.
+7. First-run check: with only `PLATFORM_MAIL_RELAY_URL` on the monolith (no
+   token), send one verification. Expect one `mail_relay_register … result=registered`
+   line, one `mail_relay … result=delivered` line, and a
+   `mail_relay_install.json` that is owner-only. A second send must not log a
+   second registration.
+8. Keep DMARC at `p=none` while reading reports. Once DKIM passes consistently,
    move to `p=quarantine`, then `p=reject`. Do not jump to reject on day one.
 
 ## Operational notes
 
-- **One instance only.** Replay protection and rate limits are in process
-  memory. Do not scale the relay to two replicas or two uvicorn workers without
+- **One instance only.** Replay protection and every counter (send and
+  registration) are in process memory. The registry itself is on disk, but a
+  second replica would not see the first one's nonces or counters, and two
+  replicas must never share one `RELAY_STATE_PATH`. Do not scale out without
   moving nonces and counters to shared storage (out of scope).
 - **Proxy header.** On Fly/Render/Cloud Run, set `RELAY_TRUST_PROXY=true` only
   if the platform appends the real peer address to `X-Forwarded-For`; the relay
-  trusts the **last** entry, so a client-supplied first value cannot win. If in
-  doubt leave it off; otherwise the per-IP limit becomes one global bucket.
-- **Logs.** Keep the relay's audit line and ship it somewhere durable. It holds
-  install id, template, result and a salted recipient hash, never the address,
-  token or key. Set a stable `RELAY_LOG_SALT` or hashes change on restart.
-- **Rotation.** Rotate a per-install secret by adding the new value to
+  trusts the **last** entry, so a client-supplied first value cannot win. The
+  same resolution feeds both the send and the registration per-IP buckets. If
+  in doubt leave it off; otherwise the per-IP limit becomes one global bucket.
+- **Logs.** Keep the relay's audit lines and ship them somewhere durable. A send
+  line holds install id, template, result and a salted recipient hash; a
+  registration line holds a salted install hash and result, never the id or the
+  secret. Neither holds the address, token or key. Set a stable
+  `RELAY_LOG_SALT` or hashes change on restart.
+- **Rotation.** Rotate a static per-install secret by adding the new value to
   `RELAY_INSTALLS` under a new install id, shipping it to the client, then
-  removing the old id. Rotate the Brevo SMTP key in the relay env and restart.
+  removing the old id. Registered installs have no shared secret to rotate:
+  revoke the id and let the client re-register. Rotate the Brevo SMTP key in
+  the relay env and restart. Rotating `RELAY_REGISTRY_KEY` requires removing or
+  re-sealing the state file (see above).
 - **No invites.** Course invites go to a third party and carry a link; they are
   deliberately out of scope for this relay until the owner approves a template.
 - **Bounces and complaints.** Brevo owns the return path on shared IPs; monitor
   its dashboard for bounces. Do not raise the per-recipient limit to work
   around a bounce loop.
+
+## What is still single-instance, and what was not tested
+
+- **Single instance.** Nonces, send counters and registration counters live in
+  one process's memory. The registry is a single JSON file and is not safe to
+  share between replicas. There is no Redis path yet.
+- **Storage.** The state file is atomic and owner-only on POSIX; on Windows
+  `0600` is best-effort and not asserted by the tests. Backups are the operator's
+  job; there is no scheduled export or re-seal tool.
+- **Not tested here:** a real Brevo send, any DNS propagation, TLS termination,
+  a real proxy's `X-Forwarded-For` behaviour, Fly/Cloud Run/Hetzner deployment,
+  multi-replica behaviour, disk-full handling, and a long-running key rotation.
+- **Registration is unauthenticated by design.** It is bounded by the per-IP,
+  global and total limits, but a determined caller with many addresses can
+  still fill the 1000-install cap. An operator can raise the cap, delete the
+  state file, or put the relay behind a WAF/turnstile terminator; none of that
+  is implemented in the relay.
