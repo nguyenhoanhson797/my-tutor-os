@@ -426,6 +426,7 @@ def test_a_subagent_has_only_read_tools_and_spends_the_parents_budget():
     assert budget.used_tool_calls == 1
     critic = client.tool_names(role="lesson critic")
     assert critic == {"lesson_read", "outline_read"} | (critic & {"write_todos"})
+    assert "task" not in critic
     for forbidden in ("propose_add_block", "memory_remember", "mode_switch", "lesson_search"):
         assert forbidden not in critic
 
