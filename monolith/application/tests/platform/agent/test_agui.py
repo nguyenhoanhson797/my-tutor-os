@@ -388,7 +388,7 @@ def test_route_does_not_reveal_another_persons_task(planner_db, pg_factory, tmp_
     assert response.json()["code"] == "not_found"
 
 
-def test_route_requires_the_task_id(planner_db, pg_factory, tmp_path):
+def test_route_refuses_a_post_with_neither_a_task_nor_a_surface(planner_db, pg_factory, tmp_path):
     app, task_id, owner_email, _ = _app(planner_db, pg_factory, tmp_path)
     with TestClient(app) as owner:
         auth = _auth(owner, owner_email)
@@ -400,6 +400,7 @@ def test_route_requires_the_task_id(planner_db, pg_factory, tmp_path):
 
     assert response.status_code == 422
     assert response.json()["code"] == "validation_error"
+    assert response.json()["details"]["field"] == "taskType"
 
 
 def test_route_uses_the_same_stream_slots_as_the_sse_route(
