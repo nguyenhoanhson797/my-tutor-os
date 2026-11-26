@@ -102,7 +102,16 @@ Registration limits (in memory, separate from the send limits):
 
 A refusal is `429 {"error":"registration_refused"}` with `Retry-After`. A
 `409`/`429` body never says whether an id exists. The hard total is the size of
-the persisted registry; the month window is a rolling 30 days.
+the persisted registry; the month window is a rolling 30 days. Every number in
+this table is an env setting: raising `RELAY_REGISTRY_MAX_INSTALLS`, for example,
+takes effect on the next start with the same state file, no code change.
+
+**Accepted trade-off.** The global registration limit is shared, so a flood of
+bogus registrations can exhaust the 50/day allowance and refuse **new** installs
+for the rest of that day. Already-registered installs keep sending within their
+own limits, because registration and send counters are separate. This is
+accepted and documented rather than hidden; raise the env limits to trade abuse
+headroom for availability.
 
 The source IP is resolved exactly like the send path: the peer address, or with
 `RELAY_TRUST_PROXY=true` the **last** `X-Forwarded-For` entry (the one a single
@@ -117,9 +126,11 @@ install id is the associated data. **No usable secret is stored at rest**, and
 the file is written atomically (temp file in the same directory, `fsync`,
 `os.replace`, mode `0600`).
 
-- The file is loaded at startup. If it is unreadable, corrupt, or cannot be
-  opened with the current `RELAY_REGISTRY_KEY`, the relay refuses to start
-  (fail closed) and names the variable only.
+- The file is loaded at startup. If it is unreadable, not valid JSON, has an
+  unsupported version, or cannot be opened with the current
+  `RELAY_REGISTRY_KEY`, the relay logs one `mail_relay registry:` line naming
+  the file and the reason (never its contents) and refuses to start. It never
+  starts with an empty registry.
 - Back it up with the registry key: the file alone cannot be restored without
   the same key.
 - Changing `RELAY_REGISTRY_KEY` without the matching state file fails closed;

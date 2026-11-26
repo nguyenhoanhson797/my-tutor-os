@@ -10,10 +10,12 @@ from fastapi.testclient import TestClient
 
 from relay.app import create_app
 from relay.canonical import canonical_body, sign_body
-from relay.config import ConfigError
+from relay.config import ConfigError, load_settings
+from relay.providers import FakeProvider
 from tests.support import (
     REGISTERED_INSTALL,
     REGISTERED_SECRET,
+    REGISTRY_KEY,
     SECRET,
     MutableClock,
     build_app,
@@ -419,11 +421,106 @@ def test_state_file_is_owner_only(tmp_path):
     assert stat.S_IMODE(state_file.stat().st_mode) == 0o600
 
 
-def test_corrupt_state_file_refuses_to_start(tmp_path):
+def test_corrupt_state_file_refuses_to_start(tmp_path, caplog):
     state_file = tmp_path / "state.json"
-    state_file.write_text("{not json", encoding="utf-8")
+    state_file.write_text(
+        '{"version":1,"installs":{"a":"SEALED-CONTENT"', encoding="utf-8"
+    )
+    caplog.set_level(logging.ERROR, logger="relay.registry")
     with pytest.raises(ConfigError, match="RELAY_STATE_PATH"):
         _registrations_app(state_file)
+    lines = [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "relay.registry"
+    ]
+    assert len(lines) == 1
+    assert str(state_file) in lines[0]
+    assert "not valid JSON" in lines[0]
+    assert "SEALED-CONTENT" not in lines[0]
+    assert REGISTERED_SECRET not in lines[0]
+
+
+def test_a_raised_registry_cap_is_honoured_through_the_environment(tmp_path):
+    state_file = tmp_path / "state.json"
+    clock = MutableClock()
+
+    def app_with_cap(cap):
+        settings = load_settings(
+            {
+                "RELAY_INSTALLS": '{"test-install":"test-secret-0123456789abcdef"}',
+                "RELAY_PROVIDER": "fake",
+                "RELAY_LOG_SALT": "test-log-salt",
+                "RELAY_TRUST_PROXY": "true",
+                "RELAY_STATE_PATH": str(state_file),
+                "RELAY_REGISTRY_KEY": REGISTRY_KEY,
+                "RELAY_REGISTRY_MAX_INSTALLS": str(cap),
+            }
+        )
+        assert settings.registry_max_installs == cap
+        return create_app(settings, provider=FakeProvider(), clock=clock)
+
+    low = app_with_cap(2)
+    with TestClient(low) as client:
+        assert (
+            register(
+                client,
+                "install-capped-0001",
+                REGISTERED_SECRET,
+                forwarded_for("198.51.100.1"),
+            ).status_code
+            == 201
+        )
+        assert (
+            register(
+                client,
+                "install-capped-0002",
+                REGISTERED_SECRET,
+                forwarded_for("198.51.100.2"),
+            ).status_code
+            == 201
+        )
+        assert (
+            register(
+                client,
+                "install-capped-0003",
+                REGISTERED_SECRET,
+                forwarded_for("198.51.100.3"),
+            ).status_code
+            == 429
+        )
+    assert len(low.state.relay.registry) == 2
+
+    raised = app_with_cap(4)
+    with TestClient(raised) as client:
+        assert (
+            register(
+                client,
+                "install-capped-0003",
+                REGISTERED_SECRET,
+                forwarded_for("198.51.100.3"),
+            ).status_code
+            == 201
+        )
+        assert (
+            register(
+                client,
+                "install-capped-0004",
+                REGISTERED_SECRET,
+                forwarded_for("198.51.100.4"),
+            ).status_code
+            == 201
+        )
+        assert (
+            register(
+                client,
+                "install-capped-0005",
+                REGISTERED_SECRET,
+                forwarded_for("198.51.100.5"),
+            ).status_code
+            == 429
+        )
+    assert len(raised.state.relay.registry) == 4
 
 
 def test_another_registry_key_refuses_to_start(tmp_path):

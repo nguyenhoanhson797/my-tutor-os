@@ -26,6 +26,7 @@ from __future__ import annotations
 import base64
 import hmac
 import json
+import logging
 import os
 import re
 import secrets
@@ -56,6 +57,7 @@ CREATED = "created"
 DUPLICATE = "duplicate"
 CONFLICT = "conflict"
 FULL = "full"
+LOGGER_NAME = "relay.registry"
 
 
 class InvalidRegistration(ValueError):
@@ -128,6 +130,7 @@ class InstallRegistry:
         self.max_installs = max_installs
         self._key_material = registry_key.encode("utf-8")
         self._lock = threading.Lock()
+        self._log = logging.getLogger(LOGGER_NAME)
         self._entries: dict[str, str] = {}
         self._salt = secrets.token_bytes(SALT_BYTES)
         self._key = self._derive_key()
@@ -165,34 +168,47 @@ class InstallRegistry:
         )
         return plaintext.decode("utf-8")
 
+    def _fail(self, reason: str) -> None:
+        """One operational line, then refuse to start. Never the file contents."""
+        self._log.error(
+            "mail_relay registry: state file %s %s; refusing to start",
+            self.path,
+            reason,
+        )
+        raise ConfigError(
+            f"RELAY_STATE_PATH cannot be used: {reason} (see the log)"
+        ) from None
+
     def _load(self) -> None:
         if not self.path.exists():
             return
         try:
             raw = self.path.read_bytes()
-        except OSError as exc:
-            raise ConfigError("RELAY_STATE_PATH is unreadable") from exc
+        except OSError:
+            self._fail("is unreadable")
         try:
             data = json.loads(raw.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise ConfigError("RELAY_STATE_PATH is corrupt") from exc
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            # Deliberately not chained: a parser exception can carry document
+            # text, and the file holds sealed secrets.
+            self._fail("is not valid JSON")
         if not isinstance(data, dict):
-            raise ConfigError("RELAY_STATE_PATH is corrupt")
+            self._fail("is not a JSON object")
         if data.get("version") != STATE_VERSION:
-            raise ConfigError("RELAY_STATE_PATH has an unsupported version")
+            self._fail("has an unsupported version")
         try:
             salt = _b64decode(data.get("salt"))
-        except (ValueError, UnicodeDecodeError) as exc:
-            raise ConfigError("RELAY_STATE_PATH is corrupt") from exc
+        except (ValueError, UnicodeDecodeError):
+            self._fail("has a missing or invalid salt")
         if len(salt) < 8:
-            raise ConfigError("RELAY_STATE_PATH is corrupt")
+            self._fail("has a missing or invalid salt")
         installs = data.get("installs")
         if not isinstance(installs, dict):
-            raise ConfigError("RELAY_STATE_PATH is corrupt")
+            self._fail("has a missing or invalid installs map")
         entries: dict[str, str] = {}
         for install_id, sealed in installs.items():
             if not isinstance(install_id, str) or not isinstance(sealed, str):
-                raise ConfigError("RELAY_STATE_PATH is corrupt")
+                self._fail("has an install entry that is not text")
             entries[install_id] = sealed
 
         self._salt = salt
@@ -202,10 +218,9 @@ class InstallRegistry:
         for install_id, sealed in entries.items():
             try:
                 self._open(install_id, sealed)
-            except (InvalidTag, ValueError, UnicodeDecodeError) as exc:
-                raise ConfigError(
-                    "RELAY_STATE_PATH cannot be opened with RELAY_REGISTRY_KEY"
-                ) from exc
+            except (InvalidTag, ValueError, UnicodeDecodeError):
+                # The id is not secret, but it is never logged in clear either.
+                self._fail("cannot be opened with RELAY_REGISTRY_KEY")
         self._entries = entries
 
     def _write(self) -> None:

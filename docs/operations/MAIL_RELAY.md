@@ -73,6 +73,11 @@ The relay keeps `install_id -> sealed secret` in `RELAY_STATE_PATH`:
 - **backup means file + key.** Restoring the file without the same
   `RELAY_REGISTRY_KEY` cannot work; the relay refuses to start rather than
   silently dropping installs.
+- **A bad file fails loudly.** If the file is unreadable, not valid JSON, has
+  an unsupported version, or cannot be decrypted with `RELAY_REGISTRY_KEY`, the
+  relay logs one `mail_relay registry:` error line naming the file and the
+  reason (never its contents) and refuses to start. It never starts with an
+  empty registry.
 - **Rotation.** Changing `RELAY_REGISTRY_KEY` alone leaves the file
   undecryptable and the relay fails closed at startup. Remove the state file
   (or restore the old key) to continue: with a fresh file, every install
@@ -123,6 +128,17 @@ from the state file; delete or re-key the file if that matters.
 The global daily default is below Brevo Free's 300/day on purpose. The hard
 install cap is the persisted registry size; clearing the state file resets it,
 which is also how an operator would recover from a mistaken cap.
+
+**Accepted trade-off: a registration flood can block new installs.** The 50/day
+global registration limit is shared by every source address, so a burst can
+exhaust it and refuse **new** installs for the rest of that day (`429` with
+`Retry-After`). Installs that are already registered keep sending within their
+own limits, because registration counters and send counters are separate. This
+is accepted and stated plainly: without a global cap, one caller could grow the
+registry to the 1000-install limit and lock out new installs anyway. An owner
+who wants more headroom raises `RELAY_REGISTRATION_GLOBAL_DAILY` (plus the
+per-IP limits) and accepts the added abuse surface; the numbers are settings,
+not code.
 
 ## Hosting options at 50 users
 
