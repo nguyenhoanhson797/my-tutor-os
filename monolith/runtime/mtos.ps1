@@ -109,8 +109,37 @@ function Show-Status {
     Write-Host ''
 }
 function Start-Hidden([string]$Script, [string]$LogName) {
+    # -PassThru: the caller keeps the child so it can tell "still starting" from "already dead".
     Start-Process pwsh -ArgumentList '-NoProfile', '-File', (Join-Path $rt $Script) -WindowStyle Hidden `
-        -RedirectStandardOutput (Join-Path $logs "$LogName.log") -RedirectStandardError (Join-Path $logs "$LogName.err")
+        -RedirectStandardOutput (Join-Path $logs "$LogName.log") -RedirectStandardError (Join-Path $logs "$LogName.err") -PassThru
+}
+
+# The last lines of one log file, indented under the message that points at it. A failed
+# start says why in here (a ConfigError, a missing module, a bound port); the user should not
+# have to find the file.
+function Show-LogTail([string]$Name, [int]$Lines = 12) {
+    $file = Join-Path $logs $Name
+    if (-not (Test-Path -LiteralPath $file)) { return }
+    Get-Content -LiteralPath $file -Tail $Lines | ForEach-Object { Write-Host "    $_" -ForegroundColor DarkGray }
+}
+
+# Wait for OUR API, not for "something on port $api": Get-Api matches this repo's command
+# line, so a stray uvicorn from another checkout is never reported as ours. A child that
+# exits ends the wait at once, with its own last log lines, instead of after the full timeout.
+function Wait-Api([int]$Seconds, $Child) {
+    $end = (Get-Date).AddSeconds($Seconds)
+    while ((Get-Date) -lt $end) {
+        if ($Child -and $Child.HasExited) {
+            Write-Host "  ! the API process exited (code $($Child.ExitCode)) before it listened on port $api. Last lines of $(Join-Path $logs 'mtos-api.err'):" -ForegroundColor Red
+            Show-LogTail 'mtos-api.err'
+            return $false
+        }
+        if ((Get-Api) -and (Test-Port $api)) { return $true }
+        Start-Sleep 1
+    }
+    Write-Host "  ! the API did not come up on port $api in $Seconds s. Logs: $logs" -ForegroundColor Red
+    Show-LogTail 'mtos-api.err'
+    $false
 }
 
 # `stop` kills the web dev server hard, so scripts/dev.mjs never gets to put back the
@@ -187,19 +216,23 @@ if ($Action -eq 'restart') {
     }
 
     New-Item -ItemType Directory -Force -Path $logs | Out-Null
-    Start-Hidden 'Start-PlatformApi.ps1' 'mtos-api'
-    $apiOk = Wait-Port $api 90 'API'
-    Start-Hidden 'Start-PlatformWorker.ps1' 'mtos-worker'
+    $apiChild = Start-Hidden 'Start-PlatformApi.ps1' 'mtos-api'
+    $apiOk = Wait-Api 90 $apiChild
+
+    # The status check comes before the worker. Starting the worker first means a failed
+    # restart leaves it retrying against a stack with no API, which is work nobody asked for.
+    $code = $null
+    if ($apiOk) { $code = Wait-AgentStatus 45 }
+    if (-not $apiOk -or -not $code -or $code -ge 500) {
+        Write-Host "  ! the new API did not answer /api/v1/agent/status (code: $(if ($code) { $code } else { 'none' })). The worker was NOT started. Logs: $logs" -ForegroundColor Red
+        return
+    }
+
+    Start-Hidden 'Start-PlatformWorker.ps1' 'mtos-worker' | Out-Null
     $workerOk = $false
     $end = (Get-Date).AddSeconds(20)
     do { Start-Sleep 2; $workerOk = [bool](Get-Worker) } while (-not $workerOk -and (Get-Date) -lt $end)
 
-    $code = $null
-    if ($apiOk) { $code = Wait-AgentStatus 45 }
-    if (-not $apiOk -or -not $code -or $code -ge 500) {
-        Write-Host "  ! the new API did not answer /api/v1/agent/status (code: $(if ($code) { $code } else { 'none' })). Logs: $logs" -ForegroundColor Red
-        return
-    }
     if ($workerOk) { Write-Host '  worker: running' -ForegroundColor Green }
     else { Write-Host "  ! worker did not come up. Logs: $logs" -ForegroundColor Red }
     Write-Host "  API answered /api/v1/agent/status: $code (401 means up and asking for a sign-in)" -ForegroundColor Green
@@ -272,14 +305,27 @@ if (-not $migrated) {
 }
 
 Write-Host '4/6 API...'
-if (-not (Test-Port $api)) { Start-Hidden 'Start-PlatformApi.ps1' 'mtos-api' }
-$apiOk = Wait-Port $api 90 'API'
+$apiChild = $null
+if (Test-Port $api) {
+    # A listener is not proof: another checkout's uvicorn, or any process, can hold the port.
+    if (-not (Get-Api)) {
+        Write-Host "  ! port $api is held by a process that is not this repo's API. Nothing was started; stop that process, then run start again." -ForegroundColor Red
+        return
+    }
+}
+else {
+    $apiChild = Start-Hidden 'Start-PlatformApi.ps1' 'mtos-api'
+}
+$apiOk = Wait-Api 90 $apiChild
 
 Write-Host '5/6 Worker (with the agent gateway)...'
-if (-not (Get-Worker)) { Start-Hidden 'Start-PlatformWorker.ps1' 'mtos-worker'; Start-Sleep 8 }
+if (-not $apiOk) {
+    Write-Host '  ! the API is not up, so the worker was not started (it would only retry against nothing).' -ForegroundColor Yellow
+}
+elseif (-not (Get-Worker)) { Start-Hidden 'Start-PlatformWorker.ps1' 'mtos-worker' | Out-Null; Start-Sleep 8 }
 
 Write-Host '6/6 Web (webpack dev server; the first start compiles, ~1 min)...'
-if (-not (Test-Port $web)) { Start-Hidden 'Start-PlatformWeb.ps1' 'mtos-web' }
+if (-not (Test-Port $web)) { Start-Hidden 'Start-PlatformWeb.ps1' 'mtos-web' | Out-Null }
 $webOk = Wait-Port $web 150 'Web'
 
 Show-Status
