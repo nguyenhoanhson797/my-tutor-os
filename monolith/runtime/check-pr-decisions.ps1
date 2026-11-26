@@ -6,19 +6,19 @@
 # Nothing here starts a service, reads platform.env, or touches the network. The functions are
 # pure except Enable-NodeModulesCache, which only creates the cache directory it is given.
 
-# Which backend tests a run uses. The script's -PytestPath default stays the whole tree (what the
-# script has always done), but the FAST tier must finish in about ten minutes: unless the caller
-# named a path, it uses CI's backend scope, monolith/application/tests/platform. The FULL tier
-# keeps the caller/default path, so main and releases still run the whole tree.
+# Which backend tests a run uses. CI's backend scope, monolith/application/tests/platform, is the
+# default in BOTH tiers. The whole offline tree (monolith/application/tests) is I/O-bound on this
+# host: its SQLite fixtures fsync, the observed rate extrapolates to about eight hours, and a
+# default nobody meant to start cost an hour twice in one day. So it is opt-in: name it.
+# The tier deliberately does not decide this any more, which is why this function takes no -Tier.
 function Resolve-PytestPath {
     param(
-        [string]$PytestPath = 'monolith/application/tests',
+        [string]$PytestPath = 'monolith/application/tests/platform',
         [bool]$Explicit = $false,
-        [ValidateSet('fast', 'full')][string]$Tier = 'fast',
-        [string]$FastDefault = 'monolith/application/tests/platform'
+        [string]$Default = 'monolith/application/tests/platform'
     )
-    if (-not $Explicit -and $Tier -eq 'fast') { return $FastDefault }
-    return $PytestPath
+    if ($Explicit) { return $PytestPath }
+    return $Default
 }
 
 # --- vitest selection counting ----------------------------------------------------------------

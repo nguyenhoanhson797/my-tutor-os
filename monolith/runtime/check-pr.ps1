@@ -57,10 +57,9 @@ In the fast tier this is also chosen automatically when the diff touches the dat
 Post the summary on the PR with gh pr comment. Needs -Number.
 
 .PARAMETER PytestPath
-Backend test path, under monolith/application/tests. Default: the whole tree, except in the
-fast tier, where an unnamed path means monolith/application/tests/platform (CI's backend scope).
-Naming a path always wins. CI runs only monolith/application/tests/platform; use that path to
-match CI's scope or to finish sooner.
+Backend test path, under monolith/application/tests. Default: monolith/application/tests/platform,
+CI's backend scope, in both tiers. The whole tree, monolith/application/tests, is hours on this host
+and runs only when named. Naming any path always wins.
 
 .EXAMPLE
 pwsh monolith/runtime/check-pr.ps1 -Number 107
@@ -91,11 +90,12 @@ param(
     [Parameter(ParameterSetName = 'Pr')]
     [switch]$Comment,
 
-    # Which backend tests to run. The default is the whole tree; CI's backend job runs only
-    # monolith/application/tests/platform. On the check host the whole tree is I/O-bound (about
-    # 8 hours), so a narrower path is a deliberate choice that the summary reports.
+    # Which backend tests to run. The default is CI's backend scope,
+    # monolith/application/tests/platform. The whole tree is opt-in (-PytestPath
+    # monolith/application/tests) because on this host it is I/O-bound at about eight hours, and
+    # starting it by accident costs an hour before anyone notices.
     [ValidatePattern('^monolith/application/tests(/[A-Za-z0-9_./-]+)?$')]
-    [string]$PytestPath = 'monolith/application/tests',
+    [string]$PytestPath = 'monolith/application/tests/platform',
 
     [string]$WorktreePath = 'D:/temp/pr-check',
     [string]$ReportRoot = 'D:/temp/pr-check-reports',
@@ -113,9 +113,9 @@ if ($PytestPath -match '(^|/)\.\.(/|$)') { Write-Host "check-pr could not run: -
 # The parameter set is known here, so auto resolves once and every later decision uses the
 # resolved value. -Ref is the full gate unless -Tier fast is explicit.
 $resolvedTier = Resolve-GateTier -Tier $Tier -ParameterSet $PSCmdlet.ParameterSetName
-# A fast PR run must not spend hours in the whole offline tree on this host; CI's backend scope
-# is the default there. A caller that names -PytestPath always wins, in either tier.
-$PytestPath = Resolve-PytestPath -PytestPath $PytestPath -Explicit $PSBoundParameters.ContainsKey('PytestPath') -Tier $resolvedTier
+# CI's backend scope is the default in both tiers: a run that quietly starts the whole offline tree
+# costs hours on this host. A caller that names -PytestPath always wins, in either tier.
+$PytestPath = Resolve-PytestPath -PytestPath $PytestPath -Explicit $PSBoundParameters.ContainsKey('PytestPath')
 
 # Workflow steps this check does not run, and why. Printed in every summary.
 $NotRun = @(

@@ -190,10 +190,12 @@ try {
     Check-Equal 'auto on a ref is full' 'full' (Resolve-GateTier -Tier auto -ParameterSet Ref)
     Check-Equal 'explicit fast on a ref is honoured' 'fast' (Resolve-GateTier -Tier fast -ParameterSet Ref)
     Check-Equal 'explicit full on a PR is honoured' 'full' (Resolve-GateTier -Tier full -ParameterSet Pr)
-    Check-Equal 'fast tier uses CI backend scope when no path is named' 'monolith/application/tests/platform' (Resolve-PytestPath -Tier fast -Explicit $false)
-    Check-Equal 'full tier keeps the whole tree by default' 'monolith/application/tests' (Resolve-PytestPath -Tier full -Explicit $false)
-    Check-Equal 'a named path wins in the fast tier' 'monolith/application/tests/courses' (Resolve-PytestPath -PytestPath 'monolith/application/tests/courses' -Tier fast -Explicit $true)
-    Check-Equal 'a named path wins in the full tier' 'monolith/application/tests/platform' (Resolve-PytestPath -PytestPath 'monolith/application/tests/platform' -Tier full -Explicit $true)
+    # --- backend scope: CI's scope by default, the whole tree only when named ------------------
+    Check-Equal 'an unnamed backend path is CI scope' 'monolith/application/tests/platform' (Resolve-PytestPath -Explicit $false)
+    Check-Equal 'the function default is CI scope' 'monolith/application/tests/platform' (Resolve-PytestPath)
+    Check-Equal 'a named path wins' 'monolith/application/tests/courses' (Resolve-PytestPath -PytestPath 'monolith/application/tests/courses' -Explicit $true)
+    Check-Equal 'the whole tree runs only when it is named' 'monolith/application/tests' (Resolve-PytestPath -PytestPath 'monolith/application/tests' -Explicit $true)
+    Check-Equal 'naming CI scope explicitly is the same scope' 'monolith/application/tests/platform' (Resolve-PytestPath -PytestPath 'monolith/application/tests/platform' -Explicit $true)
 
     # --- PostgreSQL classifier ----------------------------------------------------------------
     Check 'a migration is a database path' (Test-DatabasePath 'monolith/application/platform_migrations/versions/abc.py')
