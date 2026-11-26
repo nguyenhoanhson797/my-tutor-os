@@ -129,28 +129,46 @@ export function useLessonSession(enrollmentId: string, lessonId: string) {
     };
   }, [enrollmentId, lessonId]);
 
+  // A note belongs to one block. Two surfaces read it: the inline note card asks
+  // for the block it opened, and the Guided rail asks for the block in view, so
+  // the rail follows the reader without a picker of its own.
+  const noteTargets = useMemo(
+    () => [...new Set([selectedBlock, visibleBlockId].filter(Boolean))],
+    [selectedBlock, visibleBlockId],
+  );
+
   useEffect(() => {
-    if (!selectedBlock || notes[selectedBlock] || noteFailures[selectedBlock]) return;
+    const missing = noteTargets.filter(blockId => !notes[blockId] && !noteFailures[blockId]);
+    if (!missing.length) return;
     let active = true;
-    const blockId = selectedBlock;
-    void settle(
-      platformFetch<PrivateNoteView>(
-        `/enrollments/${encodeURIComponent(enrollmentId)}/notes/${encodeURIComponent(blockId)}`,
-      ),
-    ).then(result => {
-      if (!active) return;
-      if (result.ok) setNotes(previous => ({ ...previous, [blockId]: result.value }));
-      else setNoteFailures(previous => ({ ...previous, [blockId]: true }));
-    });
+    for (const blockId of missing) {
+      void settle(
+        platformFetch<PrivateNoteView>(
+          `/enrollments/${encodeURIComponent(enrollmentId)}/notes/${encodeURIComponent(blockId)}`,
+        ),
+      ).then(result => {
+        if (!active) return;
+        if (result.ok) setNotes(previous => ({ ...previous, [blockId]: result.value }));
+        else setNoteFailures(previous => ({ ...previous, [blockId]: true }));
+      });
+    }
     return () => {
       active = false;
     };
-  }, [selectedBlock, enrollmentId, notes, noteFailures]);
+  }, [noteTargets, enrollmentId, notes, noteFailures]);
 
-  const fetchedNote = selectedBlock ? (notes[selectedBlock] ?? null) : null;
-  const note = draft && draft.blockId === selectedBlock ? draft.note : fetchedNote;
-  const noteFailed = selectedBlock ? !!noteFailures[selectedBlock] : false;
-  const noteLoading = !!selectedBlock && !fetchedNote && !noteFailed;
+  /** One block's note, its draft if the learner is typing, and its load state. */
+  const noteFor = useCallback(
+    (blockId: string) => {
+      const fetched = blockId ? (notes[blockId] ?? null) : null;
+      return {
+        note: draft && draft.blockId === blockId ? draft.note : fetched,
+        noteLoading: !!blockId && !fetched && !noteFailures[blockId],
+        noteFailed: !!blockId && !!noteFailures[blockId],
+      };
+    },
+    [notes, draft, noteFailures],
+  );
 
   const data = reader.status === "ready" ? reader.data : null;
   const completedIds = useMemo(
@@ -320,14 +338,20 @@ export function useLessonSession(enrollmentId: string, lessonId: string) {
     });
   }
 
-  async function saveNote(text: string, reflection: string, bookmarked: boolean) {
-    if (!note || !selectedBlock) return;
+  /** Saves the edited note for one block, whichever surface is showing it. */
+  async function saveNoteFor(
+    blockId: string,
+    text: string,
+    reflection: string,
+    bookmarked: boolean,
+  ) {
+    if (!blockId) return;
     const saved = await platformFetch<PrivateNoteView>(
-      `/enrollments/${encodeURIComponent(enrollmentId)}/notes/${encodeURIComponent(selectedBlock)}`,
+      `/enrollments/${encodeURIComponent(enrollmentId)}/notes/${encodeURIComponent(blockId)}`,
       { method: "PUT", body: { text, reflection, bookmarked } },
     );
-    setNotes(previous => ({ ...previous, [selectedBlock]: saved }));
-    setDraft(null);
+    setNotes(previous => ({ ...previous, [blockId]: saved }));
+    setDraft(current => (current && current.blockId === blockId ? null : current));
     setNotice(t("Private note saved."));
   }
 
@@ -363,7 +387,7 @@ export function useLessonSession(enrollmentId: string, lessonId: string) {
       },
     );
     setNotes(previous => ({ ...previous, [blockId]: saved }));
-    if (selectedBlock === blockId) setDraft(null);
+    setDraft(current => (current && current.blockId === blockId ? null : current));
     if (options.complete && !completedIds.includes(blockId)) {
       await updateProgress([...completedIds, blockId], blockId);
     }
@@ -381,10 +405,8 @@ export function useLessonSession(enrollmentId: string, lessonId: string) {
           body: { text: current.text, reflection, bookmarked: current.bookmarked },
         },
       );
-      if (selectedBlock === blockId) {
-        setNotes(previous => ({ ...previous, [blockId]: saved }));
-        setDraft(null);
-      }
+      setNotes(previous => ({ ...previous, [blockId]: saved }));
+      setDraft(current => (current && current.blockId === blockId ? null : current));
       if (!completedIds.includes(blockId)) {
         await updateProgress([...completedIds, blockId], blockId);
       }
@@ -453,9 +475,7 @@ export function useLessonSession(enrollmentId: string, lessonId: string) {
     notes,
     draft,
     selectedBlock,
-    note,
-    noteLoading,
-    noteFailed,
+    noteFor,
     flatLessons,
     outlineModules,
     currentIndex,
@@ -470,7 +490,7 @@ export function useLessonSession(enrollmentId: string, lessonId: string) {
     answer,
     submitAttempt,
     rate,
-    saveNote,
+    saveNoteFor,
     saveReflection,
     saveTutorNote,
     markRead,

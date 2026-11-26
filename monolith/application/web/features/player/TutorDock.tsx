@@ -12,8 +12,7 @@ import { NavigationButtons, RememberedNote } from "@/shared/chat/NavigationButto
 import { ProposalCard } from "@/shared/chat/ProposalCard";
 
 import { useLesson } from "./useLessonSession";
-import { BlockNoteEditor } from "./NotesPanel";
-import { BlockTitle } from "./BlockNote";
+import { BlockNoteEditor, BlockTitle } from "./NotesPanel";
 import { blockLabel } from "@/shared/blocks/blockLabel";
 
 import { InlineAlert, QuestionCard, cn } from "@/shared/ui";

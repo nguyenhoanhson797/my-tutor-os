@@ -190,6 +190,56 @@ describe("tutor transcript shell", () => {
     expect(within(sheet).getByText("Two angles add to 90 degrees.")).toBeInTheDocument();
 
     fireEvent.click(within(sheet).getByRole("radio", { name: "Notes" }));
-    expect(within(sheet).getByLabelText("Lesson block")).toBeInTheDocument();
+    // The drawer's notes follow the block in view; there is no block picker.
+    expect(await within(sheet).findByDisplayValue("Private note on h1")).toBeInTheDocument();
+    expect(within(sheet).queryByRole("combobox")).not.toBeInTheDocument();
+  });
+
+  it("shows the in-view block's note, named by its first words, with no block picker", async () => {
+    mount({ lead: "only_when_asked" }, "tutor");
+    await screen.findByText("Today: Angles");
+
+    const context = screen.getByRole("complementary", { name: "Lesson context" });
+    // The lesson opens on its first block, so the rail shows that block's note.
+    expect(await within(context).findByDisplayValue("Private note on h1")).toBeInTheDocument();
+    expect(within(context).getByText("Angles")).toBeInTheDocument();
+    expect(within(context).getByText("Heading")).toBeInTheDocument();
+    expect(within(context).queryByRole("combobox")).not.toBeInTheDocument();
+    expect(within(context).queryByText("Choose a block")).not.toBeInTheDocument();
+    expect(within(context).queryByLabelText("Lesson block")).not.toBeInTheDocument();
+  });
+
+  it("follows the block in view and saves its note through the notes API", async () => {
+    const backend = mount({ lead: "only_when_asked" }, "tutor");
+    await screen.findByText("Today: Angles");
+    const context = screen.getByRole("complementary", { name: "Lesson context" });
+    await within(context).findByDisplayValue("Private note on h1");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Start" }));
+
+    // The rail follows the reader to the next block and its own note.
+    expect(await within(context).findByText("Two angles add to 90 degrees.")).toBeInTheDocument();
+    const note = await within(context).findByDisplayValue("Private note on r1");
+    expect(within(context).queryByDisplayValue("Private note on h1")).not.toBeInTheDocument();
+
+    fireEvent.change(note, { target: { value: "Complementary means 90." } });
+    fireEvent.click(within(context).getByRole("button", { name: "Save private note" }));
+
+    await waitFor(() => expect(backend.callsTo("/enrollments/e1/notes/r1", "PUT").length).toBe(1));
+    expect(backend.callsTo("/enrollments/e1/notes/r1", "PUT")[0].init?.body).toMatchObject({
+      text: "Complementary means 90.",
+    });
+    expect(await within(context).findByDisplayValue("Complementary means 90.")).toBeInTheDocument();
+    // A note write never touches the lesson's blocks.
+    expect(backend.callsTo("/enrollments/e1/lessons/l1", "PUT")).toHaveLength(0);
+  });
+
+  it("asks the reader to open a block instead of offering a picker when none is in view", async () => {
+    mount({ lead: "only_when_asked", lessonBlocks: [] }, "tutor");
+    await screen.findByText("Today: Angles");
+
+    const context = screen.getByRole("complementary", { name: "Lesson context" });
+    expect(within(context).getByText("Open a block to add a note")).toBeInTheDocument();
+    expect(within(context).queryByRole("combobox")).not.toBeInTheDocument();
   });
 });

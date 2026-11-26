@@ -6,27 +6,8 @@ import { useTranslation } from "react-i18next";
 
 import { blockTitle, type BlockLike } from "@/shared/blocks/blockLabel";
 
-import { BlockNoteEditor } from "./NotesPanel";
+import { BlockNoteEditor, BlockTitle } from "./NotesPanel";
 import { useLesson } from "./useLessonSession";
-
-/** A block's type as a small tag, then its first words as the name. */
-export function BlockTitle({
-  block,
-  typeLabel,
-}: {
-  block: BlockLike;
-  typeLabel: (type: string) => string;
-}) {
-  const title = blockTitle(block);
-  return (
-    <p className="flex min-w-0 items-center gap-2 text-sm font-strong text-foreground">
-      <span className="shrink-0 rounded-control bg-muted px-1.5 py-0.5 text-size-micro font-label text-muted-foreground">
-        {typeLabel(block.type)}
-      </span>
-      {title ? <span className="min-w-0 truncate">{title}</span> : null}
-    </p>
-  );
-}
 
 /**
  * The private-note affordance for one lesson block. The button sits on the

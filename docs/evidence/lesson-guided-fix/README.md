@@ -65,3 +65,30 @@ node docs/evidence/lesson-guided-fix/capture.mjs after http://127.0.0.1:3317
 
 No owner data was touched. None of this reaches the owner's running product
 until the CTO gates and deploys the branch.
+
+## Notes rail — the in-view block's note
+
+The Guided face's right rail used to ask the reader to choose a lesson block in
+a dropdown. It now shows the note of the block that is in view, titled by that
+block's first words (with its type as the small tag), and follows the lesson
+session as the learner steps. With no block in view it says "Open a block to
+add a note" instead of offering a picker.
+
+| File | One line |
+| --- | --- |
+| `after-notes-block-1440.png` | 1440×900: the rail shows `Heading · Probe heading` and that block's private note; there is no block picker. |
+| `after-notes-next-block-1440.png` | The same window after **Start**: the rail has followed to `Callout · Kick-off` and its own note; the previous title and note are gone. |
+| `after-notes-block-390.png` | 390×844: the same rail opened as the "Lesson context" sheet on its Notes tab, showing the in-view block's note. |
+
+Captured with [`capture-notes-rail.mjs`](./capture-notes-rail.mjs), which imports
+the fixture and route mocks from `capture.mjs` and differs only in giving the
+first two blocks a note and holding the tutor lead at `only_when_asked` so
+stepping starts no model turn:
+
+```bash
+node docs/evidence/lesson-guided-fix/capture-notes-rail.mjs http://127.0.0.1:3341
+```
+
+The dev server was `next dev --webpack` on `127.0.0.1:3341` with
+`MYTUTOROS_NEXT_DIST_DIR=.next-evidence`, then stopped; `tsconfig.json` and
+`next-env.d.ts` were restored to their committed bytes.
