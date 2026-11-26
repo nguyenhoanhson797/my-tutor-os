@@ -11,9 +11,16 @@ import { DraftSaveError } from "@/features/studio/draft/useCourseDraft";
 import { block, contentOf, lesson, module, renderWorkspace, makeDraft } from "./helpers";
 
 const api = vi.hoisted(() => vi.fn());
+const nav = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock("@/shared/api/platform", async importOriginal => ({
   ...(await importOriginal<typeof import("@/shared/api/platform")>()),
   platformFetch: api,
+}));
+// The publish card renders StartLearningAfterPublish, which navigates after enrolling.
+vi.mock("next/navigation", () => ({
+  useRouter: () => nav,
+  usePathname: () => "/create/courses/course",
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 const course = {
