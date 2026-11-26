@@ -51,9 +51,7 @@ def test_present_then_grade_records_the_attempt_and_keeps_the_key_server_side(pl
     assert graded["summary"]["correct"] == 1
     assert graded["results"][0]["recorded"] is True
     assert graded["results"][0]["pointer"]["block_id"] == str(course["quiz_block_id"])
-    attempt = session.scalar(
-        select(Attempt).where(Attempt.block_id == UUID(question["id"]))
-    )
+    attempt = session.scalar(select(Attempt).where(Attempt.block_id == UUID(question["id"])))
     assert attempt is not None and attempt.passed is True
 
     # The stored row is what grading reads: it holds the key the card did not.
