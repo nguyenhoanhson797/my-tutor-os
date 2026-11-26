@@ -47,6 +47,7 @@ class _Reject(Exception):
 def apply_ops(content, ops):
     """Apply ops in order to a copy of content. Stops at the first op that fails."""
     working = deepcopy(content)
+    validated = None
     for index, raw in enumerate(ops):
         op = _parse(index, raw)
         try:
@@ -54,8 +55,8 @@ def apply_ops(content, ops):
         except _Reject as reject:
             raise OpError(index, reject.code) from None
         _renumber(working)
-        _check_draft(index, working)
-    return _normal(working)
+        validated = _check_draft(index, working)
+    return _normal(validated if validated is not None else CourseInput.model_validate(working))
 
 
 def _in_block_content(loc, op):
@@ -82,15 +83,16 @@ def _parse(index, raw):
 
 
 def _check_draft(index, working):
+    """Validate the draft after an op and keep the result: the final save needs that dump."""
     try:
-        CourseInput.model_validate(working)
+        return CourseInput.model_validate(working)
     except ValidationError as error:
         in_blocks = any("blocks" in item["loc"] for item in error.errors())
         raise OpError(index, INVALID_BLOCK if in_blocks else INVALID_PAYLOAD) from None
 
 
-def _normal(content):
-    value = CourseInput.model_validate(content).model_dump(mode="json", exclude_none=True)
+def _normal(validated):
+    value = validated.model_dump(mode="json", exclude_none=True)
     value["modules"].sort(key=lambda module: module["position"])
     for module in value["modules"]:
         module["lessons"].sort(key=lambda lesson: lesson["position"])

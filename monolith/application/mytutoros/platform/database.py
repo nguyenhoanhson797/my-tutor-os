@@ -1,9 +1,25 @@
 from contextlib import contextmanager
 
 from fastapi import Request
-from sqlalchemy import MetaData, create_engine
+from sqlalchemy import MetaData, create_engine, event
 from sqlalchemy.engine import make_url
-from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+
+# Session-scoped memo keys for reads that must not be repeated inside one transaction.
+ACTOR_CACHE = "actor_cache"
+RELEASE_VIEW_CACHE = "release_view_cache"
+RELEASE_GUARD_CACHE = "release_guard_cache"
+_READ_CACHES = (ACTOR_CACHE, RELEASE_VIEW_CACHE, RELEASE_GUARD_CACHE)
+
+
+def _drop_read_caches(session, *_args):
+    """A memoized read is only valid until this session writes or its transaction ends."""
+    for key in _READ_CACHES:
+        session.info.pop(key, None)
+
+
+for _event_name in ("before_flush", "after_commit", "after_rollback"):
+    event.listen(Session, _event_name, _drop_read_caches)
 
 # psycopg's own default is 130 s per connection attempt, which is far longer than a local
 # request may block. Five seconds still absorbs a Postgres that is still starting.

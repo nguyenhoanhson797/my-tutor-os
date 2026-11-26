@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy import select, update
 
 from mytutoros.platform.context import ActorContext
+from mytutoros.platform.database import ACTOR_CACHE
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.models import (
     AuthSession,
@@ -105,6 +106,16 @@ def resolve_actor(session, session_token, active_tenant=None):
 
 
 def actor_for_user(session, user_id, tenant_id, session_id):
+    # One request resolves the same actor dozens of times: once per authorized resource, plus
+    # every service that re-checks the caller. Reading the user and membership again for each
+    # of those costs two statements per call for an answer that cannot change inside the
+    # transaction. Cache it per session; `database.py` clears the cache on any flush, so a
+    # request that writes a user or membership still re-reads after the write.
+    cache = session.info.get(ACTOR_CACHE)
+    if cache is not None:
+        cached = cache.get((user_id, tenant_id))
+        if cached is not None and cached.session_id == session_id:
+            return cached
     ledger = session.info.get("deletion_ledger")
     if ledger is not None:
         try:
@@ -129,9 +140,11 @@ def actor_for_user(session, user_id, tenant_id, session_id):
     permissions = role_permissions(membership.role)
     if user.is_operator:
         permissions |= OPERATOR_PERMISSIONS
-    return ActorContext(
+    actor = ActorContext(
         user.id, tenant_id, session_id, frozenset({membership.role}), frozenset(permissions)
     )
+    session.info.setdefault(ACTOR_CACHE, {})[(user_id, tenant_id)] = actor
+    return actor
 
 
 def authenticate(session, email, password):

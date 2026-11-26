@@ -561,7 +561,19 @@ def release_view(record):
 
 
 def get_reader_release(session, actor, release_id):
-    return release_view(_release(session, actor, release_id))
+    # One request reads the same published release several times: the enrollment check, the
+    # lesson lookup and the summary each ask for it, and every read re-authorized and rebuilt
+    # the whole reader outline from jsonb. Releases are immutable, so the authorized view is
+    # safe to reuse for the rest of the transaction; database.py clears the memo on any write,
+    # and every caller treats the view as read-only.
+    from mytutoros.platform.database import RELEASE_VIEW_CACHE
+
+    cache = session.info.get(RELEASE_VIEW_CACHE)
+    if cache is not None and release_id in cache:
+        return cache[release_id]
+    view = release_view(_release(session, actor, release_id))
+    session.info.setdefault(RELEASE_VIEW_CACHE, {})[release_id] = view
+    return view
 
 
 def get_reader_lesson(session, actor, release_id, lesson_id):
@@ -706,8 +718,13 @@ def list_accessible_courses(session, actor, limit=25, cursor=None):
     if after:
         statement = statement.where(CourseDraft.id > after)
     records = session.scalars(statement).all()
-    page = _page(records, limit, lambda record: record)
+    more = len(records) > limit
     records = records[:limit]
+    next_cursor = (
+        base64.urlsafe_b64encode(str(records[-1].id).encode()).decode().rstrip("=")
+        if more
+        else None
+    )
     owner_names = dict(
         session.execute(
             select(User.id, User.display_name).where(
@@ -716,31 +733,40 @@ def list_accessible_courses(session, actor, limit=25, cursor=None):
         ).all()
     )
     tenant_of = {record.id: record.tenant_id for record in records}
+    # Only the latest release per course is listed, and only its module count is needed. Reading
+    # the whole snapshot to count modules moved hundreds of kilobytes of jsonb per page; counting
+    # it in the database keeps the transfer to a handful of small rows.
     latest = {}
-    for release in session.scalars(
-        select(CourseRelease)
-        .where(CourseRelease.course_id.in_(set(tenant_of)))
-        .order_by(CourseRelease.release_number)
-    ):
+    for release_id, course_id, release_tenant_id, number, module_count in session.execute(
+        select(
+            CourseRelease.id,
+            CourseRelease.course_id,
+            CourseRelease.tenant_id,
+            CourseRelease.release_number,
+            func.jsonb_array_length(CourseRelease.snapshot["modules"]),
+        ).where(CourseRelease.course_id.in_(set(tenant_of)))
+    ).all():
         # Only releases from the course's own tenant; drafts have no release row at all.
-        if release.tenant_id == tenant_of[release.course_id]:
-            latest[release.course_id] = release
+        if release_tenant_id != tenant_of[course_id]:
+            continue
+        current = latest.get(course_id)
+        if current is None or number > current[1]:
+            latest[course_id] = (release_id, number, module_count)
     items = []
     for record in records:
         release = latest.get(record.id)
-        modules = release.snapshot["modules"] if release else record.content["modules"]
         items.append(
             {
                 "id": str(record.id),
                 "title": record.title,
                 "creator_display_name": owner_names.get(record.owner_id),
-                "module_count": len(modules),
+                "module_count": release[2] if release else len(record.content["modules"]),
                 "enrolled": record.id in enrolled,
                 "grant_source": "enrolled" if record.id in enrolled else "shared",
-                "release_id": str(release.id) if release else None,
+                "release_id": str(release[0]) if release else None,
             }
         )
-    return {"items": items, "next_cursor": page["next_cursor"]}
+    return {"items": items, "next_cursor": next_cursor}
 
 
 def list_releases(session, actor, course_id, limit=25, cursor=None):
