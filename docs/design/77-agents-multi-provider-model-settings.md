@@ -11,7 +11,7 @@ owner's later decisions and the AGENT.md proving step (draft PR #162):
 - every run uses the user's own provider key. No workspace, platform or environment fallback.
 
 The provider/model tables, sealed keys, fail-closed rules, recorded provenance and migration in
-this memo still stand. The five tutor-ui answers are updated in §11.
+this memo still stand. The answers carried over are updated in §11.
 
 ---
 
@@ -175,10 +175,9 @@ and filtering read the columns. A consistency check — same parse, compare proj
 The provider (`provider_id` + sealed key) is the one non-portable part: it is stripped on export,
 and an imported agent is valid but unavailable until bound to one of the importer's providers.
 
-**Storage choice.** DB text for v1, not the product file library. The platform app has no file
-library wired, backups and multi-device work, and export is the document text. The product's
-`SKILL.md` library (`services/skill`) is not used by the platform agent today; unifying is a
-separate slice (§14, decision 3), and the document format is deliberately identical.
+**Storage choice.** DB text for v1, not the product file library: the platform's own per-user store
+is the skill source, and the document format is deliberately identical. A bridge to the legacy
+`services/skill` runtime is a separate slice only if the owner asks for it.
 
 ### 2.7 `platform_agent_skills`
 
@@ -205,6 +204,11 @@ list is parsed, validated against the user's library and stored, and the screen 
 read-only, but it grants nothing until the runtime slice (§13 C) compiles a scoped `ReadSkillTool`
 per sub-agent. That change needs no migration, because the field is already in the schema. Until
 then a sub-agent cannot see any skill, the master's or its own — the narrower default.
+
+The scoped tool is the only route, deliberately: a sub-agent's `skills` is **never** passed to
+deepagents' `SubAgent.skills`, which expects filesystem source paths and would route around our
+authorization. Skills stay text in the platform store; deepagents only ever sees the compiled
+`BaseTool`.
 
 ### 2.8 Roles → keys
 
@@ -298,8 +302,10 @@ and the run stays in its current mode. A broken **start** mode refuses the run b
 (`main:chat`, `main:build`, `main:teach`) plus one `platform_agent_mode_settings` row per mode,
 rather than three master rows or one row with a JSON map. Reasons: the unique `(user, key)` rule
 and the fallback matrix already work per key; a missing mode binding falls back to `default`
-without a nested merge; and a binding edit cannot corrupt a sibling mode. The master row itself
-is not stored — modes are code-defined, so there is nothing to keep.
+without a nested merge; and a binding edit cannot corrupt a sibling mode. The record is therefore
+**per (agent, mode)**, one row per pair, with the mode carried in the key — not a typed per-mode
+map inside one row. The master row itself is not stored — modes are code-defined, so there is
+nothing to keep.
 
 Fixed and editable, per mode:
 
@@ -434,7 +440,12 @@ params: {temperature: 0.2}
 - `output` stays out of the schema; built-ins inherit.
 
 No user-supplied `middleware`/`interrupt_on` is ever accepted, because a middleware could
-re-introduce `task`.
+re-introduce `task`. The server compiles those from the spec it builds. `response_format` is
+accepted only when it validates against the platform's structured-output strategy for that agent;
+anything else is refused with the field named.
+
+`model: inherit` is a valid value, and so is the absence of `model`; both mean the start mode's
+model. A wire model name must be a string, at most 200 characters.
 
 ### 5.2 Delegation
 
@@ -628,7 +639,7 @@ Agent card:
 
 ---
 
-## 11. Answers to tutor-ui's five questions (updated again)
+## 11. Answers carried over (tutor-ui and the CTO)
 
 1. **Closed role enum?** No. Bindings are open keys with a checked shape:
    `main:chat|build|teach`, `sub:<slug>`, `default`. Adding a sub-agent needs no migration;
@@ -707,7 +718,9 @@ run.
 
 ## 14. Decisions for the owner
 
-Five, each with a recommendation.
+Four, each with a recommendation. The storage choice (platform per-user skill store, DB text for
+sub-agents) is settled inside the approved design and is not on this list; a bridge to the legacy
+`services/skill` runtime is a separate slice only if the owner asks for it.
 
 1. **Mid-run mode switch and the model.** Should a `mode.switch` change the model on the next
    call, or should the run keep the model it started with and apply the new mode's model next
@@ -718,15 +731,10 @@ Five, each with a recommendation.
    inheriting the current main mode? **Recommend: hidden.** They are part of the fixed structure;
    an advanced "built-in agents" section can still bind a model for debugging, but the owner-facing
    choices stay the three modes and their own sub-agents.
-3. **Storage for user sub-agents and skills.** DB text for v1, or bridge the platform agent to the
-   existing `SKILL.md` library (`services/skill`) now? **Recommend: DB text for v1**, because the
-   platform app has no file library wired, backups/export are trivial, and the AGENT.md proving
-   step already works from text. Unifying on the product skill library later is a clean migration
-   with the same format.
-4. **Delegation cap default.** `max_delegations: 0` (parent budget only, today's behaviour) or 4?
+3. **Delegation cap default.** `max_delegations: 0` (parent budget only, today's behaviour) or 4?
    **Recommend: 0 as the server default**, with the UI suggesting 4 and a hard max of 10. A new
    default should not silently reduce what the agent can do.
-5. **Settings surface and ownership.** Three mode cards + user sub-agents only; built-ins and
+4. **Settings surface and ownership.** Three mode cards + user sub-agents only; built-ins and
    stages hidden; settings screens by tutor-settings-ui (pending creation), chat by tutor-ui.
    **Recommend: yes.** This memo's API is the input to tutor-settings-ui; tutor-ui keeps the chat
    surfaces and should not build a second settings screen.
@@ -741,3 +749,4 @@ Five, each with a recommendation.
 - The quiz/evals/exam stack; this memo only fixes how models resolve.
 - Course-build's internal stages: they keep their pipeline; `plan`/`eval`/`quiz.generate` are not
   binding keys.
+
