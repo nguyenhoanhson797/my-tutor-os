@@ -21,7 +21,17 @@ $rt = $PSScriptRoot
 $repo = (Resolve-Path -LiteralPath (Join-Path $rt '..')).Path
 $app = Join-Path $repo 'application'
 $logs = Join-Path $rt 'logs'
-$web = 53000; $api = 58000; $mail = 58025; $pg = 55432; $redis = 56379
+$state = Join-Path $rt 'state'
+$portStatePath = Join-Path $state 'ports.json'
+
+# The ports everything was written against (compose .env, platform.env, this script). Each is
+# used when it can really be bound; when Windows excludes it, Resolve-StackPorts picks a fallback
+# for this run and state/ports.json remembers it. Plain variables so the rest of the script reads
+# the same names it always did; they are replaced with the effective ports below.
+$web = 53000; $api = 58000; $mail = 58025; $mailSmtp = 51025; $pg = 55432; $redis = 56379
+$configuredPorts = [ordered]@{ pg = 55432; redis = 56379; mail = 58025; mailSmtp = 51025; api = 58000; web = 53000 }
+# Running ports of the desktop app (desktop/src/config.js). A fallback never lands on one.
+$desktopPorts = @(47010, 47011, 47432, 47025, 47026)
 
 # Agent settings the worker/API need, and the observability names we check for.
 $requiredEnv = @('PLATFORM_AGENT_ENABLED', 'PLATFORM_AGENT_KEY_ENCRYPTION_KEY')
@@ -45,6 +55,159 @@ function Get-RepoProcess([string]$Name, [string]$CommandLike = '*') {
 function Get-Worker { Get-RepoProcess 'python.exe' '*Run-PlatformWorker.py*' }
 # The API is identified by its command, never by "some python under the repo".
 function Get-Api { Get-RepoProcess 'python.exe' '*uvicorn*mytutoros.app.platform_agent*' }
+
+# ---- host ports ----
+# Windows can exclude TCP ranges for itself (Hyper-V and WSL reserve them, sometimes right after a
+# reboot). A bind inside one fails with "An attempt was made to access a socket in a way forbidden
+# by its access permissions", which is not "port in use", so the table cannot be trusted alone:
+# every candidate is proven with a real loopback bind. A port this stack already holds counts too,
+# so "start" on a running stack keeps its ports instead of moving them.
+function Get-ExcludedRanges {
+    $ranges = @()
+    foreach ($line in @(& netsh int ipv4 show excludedportrange protocol=tcp 2>$null)) {
+        if ("$line" -match '^\s*(\d{2,5})\s+(\d{2,5})\s*\*?\s*$') {
+            $ranges += , @([int]$Matches[1], [int]$Matches[2])
+        }
+    }
+    , $ranges
+}
+function Test-PortExcluded([int]$Port, $Ranges) {
+    foreach ($r in $Ranges) { if ($Port -ge $r[0] -and $Port -le $r[1]) { return $true } }
+    $false
+}
+function Test-PortBindable([int]$Port) {
+    try {
+        $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, $Port)
+        $listener.Start(); $listener.Stop(); $true
+    }
+    catch { $false }
+}
+# Names of this Compose project's running containers, one docker call per run. A port held by our
+# own Postgres is ours; a port held by anything else is a squatter and gets a fallback.
+function Get-ComposeProjectName {
+    if (-not $script:composeProject) {
+        $script:composeProject = 'my-tutor-os-local'
+        $file = Join-Path $rt 'compose.yaml'
+        if (Test-Path -LiteralPath $file) {
+            foreach ($line in [IO.File]::ReadAllLines($file)) { if ($line -match '^name:\s*(\S+)\s*$') { $script:composeProject = $Matches[1] } }
+        }
+    }
+    $script:composeProject
+}
+function Get-ComposeContainers {
+    if ($null -eq $script:composeContainers) {
+        try { $script:composeContainers = @(& docker ps --format '{{.Names}}' 2>$null) } catch { $script:composeContainers = @() }
+    }
+    $script:composeContainers
+}
+# True when this stack's own process/container already listens on the port.
+function Test-PortOurs([string]$Kind, [int]$Port) {
+    switch ($Kind) {
+        'api' { return [bool](Get-Api) -and (Test-Port $Port) }
+        'web' { return [bool](Get-RepoProcess 'node.exe' "*$Port*") -and (Test-Port $Port) }
+        default { return ((Get-ComposeContainers) -contains "$(Get-ComposeProjectName)-$Kind-1") -and (Test-Port $Port) }
+    }
+}
+function Test-PortUsable([string]$Kind, [int]$Port, $Ranges) {
+    if (Test-PortOurs $Kind $Port) { return $true }
+    if (Test-PortExcluded $Port $Ranges) { return $false }
+    Test-PortBindable $Port
+}
+function Get-PortCaveat([string]$Kind, [int]$Port, $Ranges) {
+    if (Test-PortExcluded $Port $Ranges) {
+        foreach ($r in $Ranges) { if ($Port -ge $r[0] -and $Port -le $r[1]) { return "in Windows excluded range $($r[0])-$($r[1])" } }
+        return 'in a Windows excluded range'
+    }
+    if (Test-PortOurs $Kind $Port) { return 'held by this stack' }
+    'held by another process'
+}
+# The port a service gets: the configured port when it is usable, else the port the last run chose,
+# else the next bindable port above the configured one that is outside every excluded range, outside
+# every port already chosen in this run, and never one the desktop app uses.
+function Resolve-Port([string]$Kind, [string]$Key, [int]$Configured, [int]$Previous, $Ranges, [int[]]$Never) {
+    $candidates = @($Configured)
+    if ($Previous -gt 0 -and $Previous -ne $Configured) { $candidates += $Previous }
+    foreach ($candidate in $candidates) {
+        if ($script:chosenPorts -contains $candidate) { continue }
+        if (Test-PortUsable $Kind $candidate $Ranges) {
+            $source = if ($candidate -eq $Configured) { 'configured' } else { 'fallback' }
+            $caveat = if ($source -eq 'fallback') { Get-PortCaveat $Kind $Configured $Ranges } else { '' }
+            return [pscustomobject]@{ Key = $Key; Kind = $Kind; Port = $candidate; Configured = $Configured; Source = $source; Note = $caveat }
+        }
+    }
+    # Upward first (a fallback stays near the number everyone knows), then downward. Windows can
+    # exclude a band several hundred ports wide, so the window has to beat the widest band.
+    foreach ($step in @(1, -1)) {
+        for ($offset = 1; $offset -le 4000; $offset++) {
+            $candidate = $Configured + ($step * $offset)
+            if ($candidate -lt 1024 -or $candidate -gt 65535) { break }
+            if (Test-PortExcluded $candidate $Ranges) { continue }
+            if ($script:chosenPorts -contains $candidate) { continue }
+            if ($Never -contains $candidate) { continue }
+            if (-not (Test-PortBindable $candidate)) { continue }
+            return [pscustomobject]@{ Key = $Key; Kind = $Kind; Port = $candidate; Configured = $Configured; Source = 'fallback'; Note = (Get-PortCaveat $Kind $Configured $Ranges) }
+        }
+    }
+    throw "no bindable port for $Key near $Configured"
+}
+function Resolve-StackPorts($Configured) {
+    $ranges = Get-ExcludedRanges
+    $script:chosenPorts = @()
+    $previous = Get-PortState
+    $never = @($Configured.Values) + $desktopPorts
+    $choices = [ordered]@{}
+    foreach ($item in @(
+            @('postgres', 'pg'), @('redis', 'redis'), @('mailpit', 'mail'),
+            @('mailpit', 'mailSmtp'), @('api', 'api'), @('web', 'web')
+        )) {
+        $choice = Resolve-Port $item[0] $item[1] $Configured[$item[1]] ([int]$previous[$item[1]]) $ranges $never
+        $script:chosenPorts += $choice.Port
+        $choices[$item[1]] = $choice
+    }
+    $choices
+}
+# The chosen fallbacks of the last run, so a reboot does not move the stack again until the
+# configured port is free.
+function Get-PortState {
+    $previous = @{}
+    if (Test-Path -LiteralPath $portStatePath) {
+        try {
+            foreach ($property in (Get-Content -LiteralPath $portStatePath -Raw | ConvertFrom-Json).PSObject.Properties) {
+                if ("$($property.Value)" -match '^\d+$') { $previous[$property.Name] = [int]$property.Value }
+            }
+        }
+        catch { }
+    }
+    $previous
+}
+function Save-PortState($Choices) {
+    New-Item -ItemType Directory -Force -Path $state | Out-Null
+    $map = [ordered]@{}
+    foreach ($choice in $Choices.Values) { $map[$choice.Key] = $choice.Port }
+    ($map | ConvertTo-Json) | Set-Content -LiteralPath $portStatePath -Encoding utf8NoBOM
+}
+# Hand the chosen ports to compose (host mapping), to the API/web children (bind ports) and to the
+# environment loader (PLATFORM_DATABASE_URL / PLATFORM_REDIS_URL port). No platform.env value is
+# printed, and platform.env itself is never edited.
+function Set-PortEnvironment($Choices) {
+    $env:POSTGRES_PORT = "$($Choices.pg.Port)"
+    $env:REDIS_PORT = "$($Choices.redis.Port)"
+    $env:MAIL_HTTP_PORT = "$($Choices.mail.Port)"
+    $env:MAIL_SMTP_PORT = "$($Choices.mailSmtp.Port)"
+    $env:MTOS_DATABASE_PORT = "$($Choices.pg.Port)"
+    $env:MTOS_REDIS_PORT = "$($Choices.redis.Port)"
+    $env:MTOS_WEB_PORT = "$($Choices.web.Port)"
+}
+# The configured port from compose .env (numbers only), so an owner who moved Postgres with
+# POSTGRES_PORT keeps that as the first choice.
+function Get-DotEnvPort([string]$Name, [int]$Default) {
+    $file = Join-Path $rt '.env'
+    if (-not (Test-Path -LiteralPath $file)) { return $Default }
+    foreach ($line in [IO.File]::ReadAllLines($file)) {
+        if ($line -match "^$Name=(\d+)\s*$") { return [int]$Matches[1] }
+    }
+    $Default
+}
 
 # The newest commit time on this checkout, in epoch seconds; $null when git cannot say.
 function Get-CommitEpoch {
@@ -106,11 +269,28 @@ function Show-Status {
     Write-Host "  Agent:   http://127.0.0.1:$web/settings/agent   (save the provider key here)"
     Write-Host "  Emails:  http://127.0.0.1:$mail"
     Write-Host "  Logs:    $logs"
+    # Host ports actually chosen, and why one moved. The owner needs this after a reboot: Windows
+    # can exclude a range and the stack comes back on a fallback without anyone editing a file.
+    Write-Host ''
+    Write-Host '  Ports (host:port, source):'
+    foreach ($choice in $script:portChoices.Values) {
+        $name = if ($choice.Key -eq 'mailSmtp') { 'mail smtp' } elseif ($choice.Key -eq 'mail') { 'mail http' } else { $choice.Key }
+        if ($choice.Source -eq 'configured') {
+            Write-Host ("    {0,-11} 127.0.0.1:{1,-6} configured" -f $name, $choice.Port) -ForegroundColor DarkGray
+        }
+        else {
+            Write-Host ("    {0,-11} 127.0.0.1:{1,-6} fallback ({2} {3})" -f $name, $choice.Port, $choice.Configured, $choice.Note) -ForegroundColor Yellow
+        }
+    }
+    if ($pg -ne $script:configuredPorts.pg) {
+        Write-Host "  note: platform.env still names database port $($script:configuredPorts.pg); mtos gives the API, worker and migrations $pg for the processes it starts." -ForegroundColor Yellow
+    }
     Write-Host ''
 }
-function Start-Hidden([string]$Script, [string]$LogName) {
+function Start-Hidden([string]$Script, [string]$LogName, [string[]]$ScriptArguments = @()) {
     # -PassThru: the caller keeps the child so it can tell "still starting" from "already dead".
-    Start-Process pwsh -ArgumentList '-NoProfile', '-File', (Join-Path $rt $Script) -WindowStyle Hidden `
+    $arguments = @('-NoProfile', '-File', (Join-Path $rt $Script)) + $ScriptArguments
+    Start-Process pwsh -ArgumentList $arguments -WindowStyle Hidden `
         -RedirectStandardOutput (Join-Path $logs "$LogName.log") -RedirectStandardError (Join-Path $logs "$LogName.err") -PassThru
 }
 
@@ -168,6 +348,26 @@ if ($Action -eq 'check-pr') {
     & (Join-Path $rt 'check-pr.ps1') @checkArgs
     exit $LASTEXITCODE
 }
+# ---- host ports ----
+# compose's .env may carry the owner's configured ports; use them as the first choice. Then take
+# last run's fallbacks so a reboot does not move a stack that is already on a working port.
+$configuredPorts.pg = Get-DotEnvPort 'POSTGRES_PORT' $configuredPorts.pg
+$configuredPorts.redis = Get-DotEnvPort 'REDIS_PORT' $configuredPorts.redis
+$configuredPorts.mail = Get-DotEnvPort 'MAIL_HTTP_PORT' $configuredPorts.mail
+$configuredPorts.mailSmtp = Get-DotEnvPort 'MAIL_SMTP_PORT' $configuredPorts.mailSmtp
+$script:configuredPorts = $configuredPorts
+$script:portChoices = Resolve-StackPorts $configuredPorts
+$pg = $script:portChoices.pg.Port
+$redis = $script:portChoices.redis.Port
+$mail = $script:portChoices.mail.Port
+$mailSmtp = $script:portChoices.mailSmtp.Port
+$api = $script:portChoices.api.Port
+$web = $script:portChoices.web.Port
+# compose reads these before its .env, the children inherit them, and the environment loader
+# rewrites the database/redis URL port with them. Nothing is written back to platform.env.
+Set-PortEnvironment $script:portChoices
+if ($Action -eq 'start' -or $Action -eq 'restart') { Save-PortState $script:portChoices }
+
 if ($Action -eq 'status') { Show-Status; return }
 
 if ($Action -eq 'stop') {
@@ -177,7 +377,7 @@ if ($Action -eq 'stop') {
     $targets = @(
         @('API', (Get-Api)),
         @('Worker', (Get-Worker)),
-        @('Web', (Get-RepoProcess 'node.exe' '*53000*'))
+        @('Web', (Get-RepoProcess 'node.exe' "*$web*"))
     )
     foreach ($target in $targets) {
         $procs = @($target[1] | Where-Object { $_ })
@@ -216,7 +416,7 @@ if ($Action -eq 'restart') {
     }
 
     New-Item -ItemType Directory -Force -Path $logs | Out-Null
-    $apiChild = Start-Hidden 'Start-PlatformApi.ps1' 'mtos-api'
+    $apiChild = Start-Hidden 'Start-PlatformApi.ps1' 'mtos-api' @('-Port', "$api")
     $apiOk = Wait-Api 90 $apiChild
 
     # The status check comes before the worker. Starting the worker first means a failed
@@ -314,7 +514,7 @@ if (Test-Port $api) {
     }
 }
 else {
-    $apiChild = Start-Hidden 'Start-PlatformApi.ps1' 'mtos-api'
+    $apiChild = Start-Hidden 'Start-PlatformApi.ps1' 'mtos-api' @('-Port', "$api")
 }
 $apiOk = Wait-Api 90 $apiChild
 
@@ -325,7 +525,7 @@ if (-not $apiOk) {
 elseif (-not (Get-Worker)) { Start-Hidden 'Start-PlatformWorker.ps1' 'mtos-worker' | Out-Null; Start-Sleep 8 }
 
 Write-Host '6/6 Web (webpack dev server; the first start compiles, ~1 min)...'
-if (-not (Test-Port $web)) { Start-Hidden 'Start-PlatformWeb.ps1' 'mtos-web' | Out-Null }
+if (-not (Test-Port $web)) { Start-Hidden 'Start-PlatformWeb.ps1' 'mtos-web' @('-Port', "$web", '-ApiPort', "$api") | Out-Null }
 $webOk = Wait-Port $web 150 'Web'
 
 Show-Status

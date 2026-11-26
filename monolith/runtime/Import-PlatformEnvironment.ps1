@@ -16,3 +16,14 @@ foreach ($line in [IO.File]::ReadAllLines((Join-Path $PSScriptRoot 'platform.env
     }
 }
 if ($TestDatabase) { $env:PLATFORM_DATABASE_URL = $env:PLATFORM_TEST_DATABASE_URL }
+else {
+    # mtos chooses the host ports. When Windows excluded the configured one, the fallback is passed
+    # as MTOS_DATABASE_PORT / MTOS_REDIS_PORT, so the URL the owner wrote in platform.env keeps
+    # working without editing that file. Only the port changes; credentials stay as they are.
+    function Set-UrlPort([string]$Url, [string]$Port) {
+        if (-not $Url) { return $Url }
+        [regex]::Replace($Url, '^(?<head>[^:]+://(?:[^/]*@)?[^/:]+:)\d+(?<tail>/.*)$', '${head}' + $Port + '${tail}')
+    }
+    if ($env:MTOS_DATABASE_PORT) { $env:PLATFORM_DATABASE_URL = Set-UrlPort $env:PLATFORM_DATABASE_URL $env:MTOS_DATABASE_PORT }
+    if ($env:MTOS_REDIS_PORT) { $env:PLATFORM_REDIS_URL = Set-UrlPort $env:PLATFORM_REDIS_URL $env:MTOS_REDIS_PORT }
+}
