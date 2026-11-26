@@ -28,14 +28,15 @@ _CACHE_TTL_SECONDS = 10.0
 
 
 def _database(app):
-    from sqlalchemy import text
-
     factory = getattr(app.state, "session_factory", None)
     if factory is None:
         return "ok", "configured"
-    with factory() as session:
-        session.execute(text("SELECT 1"))
-    return "ok", "reachable"
+    # The same bounded, cached probe /api/v1/health uses. This module promises a short
+    # timeout for every probe and used to have none here: a dead database took 157 s.
+    from mytutoros.platform.liveness import database_ready
+
+    ok, detail = database_ready(app)
+    return ("ok", "reachable") if ok else ("failed", detail)
 
 
 def _cache(settings):
