@@ -564,6 +564,37 @@ def get_reader_release(session, actor, release_id):
     return release_view(_release(session, actor, release_id))
 
 
+def reader_releases(session, actor, release_ids):
+    """Authorized reader views for many releases at once: one fetch, one authorization each.
+
+    A release the caller may not read is reported in ``unreadable`` instead of aborting the
+    batch, so a list endpoint keeps skipping that row exactly as it did per release. The views
+    are the same dicts :func:`get_reader_release` builds.
+    """
+    ids = {UUID(str(release_id)) for release_id in release_ids}
+    views, unreadable = {}, set()
+    if not ids:
+        return views, unreadable
+    records = {
+        record.id: record
+        for record in session.scalars(select(CourseRelease).where(CourseRelease.id.in_(ids)))
+    }
+    for release_id in ids:
+        record = records.get(release_id)
+        if record is None:
+            unreadable.add(release_id)
+            continue
+        try:
+            _authorize(session, actor, "release.read", record, "release")
+        except PlatformError as error:
+            if error.code not in {"not_found", "forbidden"}:
+                raise
+            unreadable.add(release_id)
+            continue
+        views[release_id] = release_view(record)
+    return views, unreadable
+
+
 def get_reader_lesson(session, actor, release_id, lesson_id):
     release = get_reader_release(session, actor, release_id)
     for module in release["modules"]:

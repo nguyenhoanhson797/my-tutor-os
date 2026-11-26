@@ -2,10 +2,9 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.models import utcnow
 from mytutoros.platform.learning.models import Attempt, Enrollment
-from mytutoros.platform.learning.service import _enrollment, _json, _release
+from mytutoros.platform.learning.service import _enrollment
 from mytutoros.platform.planner.service import current, view
 
 from .models import Evidence
@@ -18,6 +17,8 @@ def topics(session, actor):
 
     A topic is the module title until lessons carry their own tags.
     """
+    from mytutoros.platform.courses import service as courses
+
     current(session, actor)
     known, fractions = set(), {}
     enrollments = session.scalars(
@@ -25,24 +26,32 @@ def topics(session, actor):
             Enrollment.tenant_id == actor.tenant_id, Enrollment.learner_id == actor.user_id
         )
     ).all()
+    if not enrollments:
+        return []
+    # One release fetch and one attempts read for the page; each release is still authorized
+    # on its own, and an unreadable one skips its enrollment exactly as before.
+    outlines, unreadable = courses.reader_releases(
+        session, actor, {enrollment.release_id for enrollment in enrollments}
+    )
+    graded_by_enrollment = {}
+    for attempt in session.scalars(
+        select(Attempt).where(
+            Attempt.enrollment_id.in_([enrollment.id for enrollment in enrollments])
+        )
+    ):
+        graded_by_enrollment.setdefault((attempt.enrollment_id, attempt.release_id), []).append(
+            attempt
+        )
     for enrollment in enrollments:
-        try:
-            outline = _json(_release(session, actor, enrollment.release_id))
-        except PlatformError as error:
-            if error.code in {"not_found", "forbidden"}:
-                continue
-            raise
+        if enrollment.release_id in unreadable:
+            continue
+        outline = outlines[enrollment.release_id]
         lesson_topic = {}
         for module in outline["modules"]:
             known.add(module["title"])
             for lesson in module["lessons"]:
                 lesson_topic[str(lesson["id"])] = module["title"]
-        graded = session.scalars(
-            select(Attempt).where(
-                Attempt.enrollment_id == enrollment.id, Attempt.release_id == enrollment.release_id
-            )
-        )
-        for attempt in graded:
+        for attempt in graded_by_enrollment.get((enrollment.id, enrollment.release_id), ()):
             if attempt.max_score and str(attempt.lesson_id) in lesson_topic:
                 fractions.setdefault(lesson_topic[str(attempt.lesson_id)], []).append(
                     attempt.score / attempt.max_score
