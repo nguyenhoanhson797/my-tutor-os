@@ -11,7 +11,7 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from starlette.datastructures import Headers
 
 from mytutoros.platform.config import ConfigError, PlatformSettings
-from mytutoros.platform.database import make_engine, make_session_factory
+from mytutoros.platform.database import make_engine, make_session_factory, require_database_ready
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.integrations import evaluate_profile
 from mytutoros.platform.integrations.health import integration_health as collect_integration_health
@@ -159,6 +159,10 @@ def create_app(
     app.state.session_factory = session_factory or make_session_factory(
         make_engine(settings.database_url)
     )
+    if session_factory is None:
+        # This engine is ours, so this is the one place that may prove it answers. An injected
+        # factory belongs to the caller and is never probed.
+        require_database_ready(app.state.session_factory)
     if storage is None and settings.s3_endpoint_url:
         from mytutoros.platform.assets.storage import S3Storage
 
