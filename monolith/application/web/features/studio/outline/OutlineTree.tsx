@@ -12,6 +12,7 @@ import {
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/shared/ui/antd";
+import { OutlineList } from "@/shared/ui";
 import { Plus } from "lucide-react";
 import type { DraftOp } from "../draft/applyOps";
 import { useStudio } from "../StudioContext";
@@ -19,7 +20,8 @@ import { createLesson, createModule } from "../model";
 import { draftBlocked } from "../draftStatus";
 import { crossListIndex, insertIndex } from "../dragIndex";
 import type { CourseContent } from "../draft/applyOps";
-import { OutlineItem } from "./OutlineItem";
+import type { DraftLessonContent, DraftModuleContent } from "../draft/applyOps";
+import { OutlineLessonRow, OutlineModuleRow } from "./OutlineRows";
 
 interface DragNode {
   id: string;
@@ -151,19 +153,32 @@ export function OutlineTree() {
       </h2>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
         <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-          <ol className="flex-1 space-y-2 overflow-auto pb-3">
-            {content.modules.map(module => (
-              <OutlineItem
-                key={module.id}
-                module={module}
-                collapsed={collapsed.has(module.id)}
-                selectedLessonId={lessonId}
-                onToggle={() => toggle(module.id)}
-                onSelectLesson={selectLesson}
-                onAddLesson={() => addLesson(module.id)}
-              />
-            ))}
-          </ol>
+          <div className="flex-1 overflow-auto pb-3">
+            <OutlineList<DraftLessonContent, DraftModuleContent>
+              ariaLabel={t("Course outline")}
+              modules={content.modules}
+              selectedLessonId={lessonId}
+              inset="wide"
+              isModuleOpen={module => !collapsed.has(module.id)}
+              renderModule={(module, { open }) => (
+                <OutlineModuleRow
+                  module={module}
+                  collapsed={!open}
+                  onToggle={() => toggle(module.id)}
+                  onAddLesson={() => addLesson(module.id)}
+                />
+              )}
+              renderLesson={(lesson, { module, index, current }) => (
+                <OutlineLessonRow
+                  lesson={lesson}
+                  moduleId={module.id}
+                  index={index}
+                  selected={current}
+                  onSelect={() => selectLesson(lesson.id)}
+                />
+              )}
+            />
+          </div>
         </SortableContext>
       </DndContext>
       <Button
