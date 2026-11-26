@@ -1,7 +1,7 @@
 "use client";
 
 import "@/features/platform/shell/theme.css";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
@@ -11,7 +11,7 @@ import { platformFetch, setSession } from "@/shared/api/platform";
 import type { SessionView } from "@/shared/contracts/platform";
 import { SessionProvider, usePlatformSession } from "@/features/platform/identity/SessionProvider";
 import { UnverifiedEmailBanner } from "@/features/platform/identity/UnverifiedEmailBanner";
-import { invalidateUiContext, useUiContext } from "@/features/platform/ui-context";
+import { invalidateUiContext, loadUiContext, useUiContext } from "@/features/platform/ui-context";
 import {
   isBuilderRoute,
   isInvitePath,
@@ -84,6 +84,22 @@ function ProductGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (signedOut && !publicPage && !publicMarket) router.replace(signInHref(pathname));
   }, [signedOut, publicPage, publicMarket, pathname, router]);
+
+  // The context is fetched on /signin while signed out, so it is cached as a
+  // signed-out error. Sign-in moves with router.replace and the shell never
+  // remounts: without this one re-read the destination keeps "Your session has
+  // ended" until a full reload. Retried once per sign-in, so a session that really
+  // did end still fails closed.
+  const retriedSignedOutContext = useRef(false);
+  useEffect(() => {
+    if (!signedIn) {
+      retriedSignedOutContext.current = false;
+      return;
+    }
+    if (contextError?.kind !== "signed-out" || retriedSignedOutContext.current) return;
+    retriedSignedOutContext.current = true;
+    void loadUiContext(true).catch(() => undefined);
+  }, [signedIn, contextError]);
 
   async function signOut() {
     setActionError(null);

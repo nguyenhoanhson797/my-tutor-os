@@ -27,6 +27,8 @@ const session = (email_verified: boolean): SessionView => ({
 let currentSession: SessionView = session(true);
 let currentContext: ReturnType<typeof uiContext> | null = null;
 let contextStatus = 200;
+// One-shot statuses for the next /ui/context calls, consumed in order.
+let contextStatuses: number[] = [];
 
 beforeEach(() => {
   state.pathname = "/learn/today";
@@ -34,6 +36,7 @@ beforeEach(() => {
   currentSession = session(true);
   currentContext = uiContext();
   contextStatus = 200;
+  contextStatuses = [];
   invalidateSession();
   invalidateUiContext();
   vi.stubGlobal(
@@ -41,7 +44,8 @@ beforeEach(() => {
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes("/ui/context")) {
-        if (contextStatus !== 200) return new Response("{}", { status: contextStatus });
+        const status = contextStatuses.length ? contextStatuses.shift()! : contextStatus;
+        if (status !== 200) return new Response("{}", { status });
         return new Response(JSON.stringify(currentContext), { status: 200, headers: { "Content-Type": "application/json" } });
       }
       if (url.includes("/auth/session")) {
@@ -144,6 +148,16 @@ describe("MyTutorOS product shell — one shell, three destinations", () => {
     );
     expect(hrefs).not.toContain("/companion");
   });
+  it("re-reads the context once after sign-in instead of keeping the signed-out error", async () => {
+    // The shell fetched /ui/context while signed out and got a 401; signing in
+    // navigates client-side, so the shell stays mounted with that stale error.
+    contextStatuses = [401, 200];
+    render(<ProductAppShell><h1>Home</h1></ProductAppShell>);
+    expect(await screen.findByText("Home", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByText("The workspace could not be loaded")).toBeNull();
+    expect(screen.queryByText("Your session has ended. Sign in again to continue.")).toBeNull();
+  });
+
   it("fails closed when the context cannot be read: error with retry, no nav", async () => {
     contextStatus = 503;
     render(<ProductAppShell><h1>Home</h1></ProductAppShell>);

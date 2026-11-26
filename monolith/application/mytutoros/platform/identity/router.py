@@ -131,6 +131,19 @@ def set_cookie(response, request, token):
     response.headers["Cache-Control"] = "no-store"
 
 
+def issue_session_cookie(response, request, session, token):
+    """Hand the browser a token only once the row it names is committed.
+
+    The next request may arrive the moment this response lands: the shell reads
+    /ui/context right after sign-in, and the sign-in page posts /auth/login with the
+    cookie it just got from /auth/session. While the insert is still open in this
+    request's transaction those reads answer 401 for a session that already exists,
+    so the commit has to happen before the bytes leave.
+    """
+    session.commit()
+    set_cookie(response, request, token)
+
+
 @router.get("/auth/session")
 def current_session(request: Request, response: Response, session=Depends(get_session)):
     try:
@@ -146,7 +159,7 @@ def current_session(request: Request, response: Response, session=Depends(get_se
             ),
         )
         record, token = create_session(session)
-        set_cookie(response, request, token)
+        issue_session_cookie(response, request, session, token)
     response.headers["Cache-Control"] = "no-store"
     if record.user_id and request.headers.get("x-tenant-id"):
         from mytutoros.platform.identity.service import actor_for_user
@@ -169,8 +182,9 @@ def establish(request, response, session, user, tenant):
     old = load_session(session, request.cookies.get("mt_session"))
     old.revoked_at = utcnow()
     record, token = create_session(session, user, tenant)
-    set_cookie(response, request, token)
-    return session_view(session, record)
+    view = session_view(session, record)
+    issue_session_cookie(response, request, session, token)
+    return view
 
 
 @router.post("/auth/signup", status_code=201)
@@ -319,7 +333,7 @@ def google_callback(
         except PlatformError:
             pass
     record, token = create_session(session, user, tenant)
-    set_cookie(response, request, token)
+    issue_session_cookie(response, request, session, token)
     response.delete_cookie(GOOGLE_COOKIE, path=GOOGLE_COOKIE_PATH)
     return response
 
