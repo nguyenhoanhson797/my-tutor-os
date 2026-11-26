@@ -58,6 +58,24 @@ function New-FakeTree([string]$Directory) {
     Set-Content -LiteralPath (Join-Path $Directory 'pkg/index.js') -Value 'module.exports = 1;' -NoNewline
 }
 
+# The portable Node the gate uses, from the main checkout (git worktree list reports it first).
+# Only the real-resolution check needs it; without it that check is skipped with a message.
+function Find-PortableNode {
+    try {
+        $first = (& git -C $PSScriptRoot worktree list --porcelain 2>$null | Where-Object { $_ -like 'worktree *' } | Select-Object -First 1)
+        if (-not $first) { return $null }
+        $main = [IO.Path]::GetFullPath((($first -replace '^worktree ', '').Trim()))
+        $dir = Join-Path $main 'monolith/runtime/tools/node-v22.23.4-win-x64'
+        $node = Join-Path $dir 'node.exe'
+        $npm = Join-Path $dir 'node_modules/npm/bin/npm-cli.js'
+        if ((Test-Path -LiteralPath $node) -and (Test-Path -LiteralPath $npm)) {
+            return [pscustomobject]@{ Node = $node; Npm = $npm }
+        }
+    }
+    catch { }
+    return $null
+}
+
 $oldPath = $env:PATH
 $webDir = Join-Path $root 'web'
 try {
@@ -145,7 +163,22 @@ try {
     Check-Equal 'missing CLI is named' 'Docker is not installed or not on PATH' (Get-DockerBlockReason -DockerCommand 'mtos-test-no-such-docker-command')
     $env:PATH = $oldPath
 
-    # --- node_modules cache: populate, reuse, new key ----------------------------------------
+    # --- node process holder matcher (the EPERM case) -----------------------------------------
+    $wt = 'D:\temp\pr-check'
+    $cacheRoot = 'D:\temp\pr-check-env\web-abc123'
+    Check-Equal 'command line under the worktree matches' "command line names $wt" (Get-ProcessHolderMatch -CommandLine 'node "D:\temp\pr-check\monolith\application\web\node_modules\vitest\vitest.mjs"' -Roots @($wt))
+    Check-Equal 'loaded module under the worktree matches' 'loaded module D:\temp\pr-check\monolith\application\web\node_modules\@rolldown\binding-win32-x64-msvc\rolldown-binding.win32-x64-msvc.node' (Get-ProcessHolderMatch -CommandLine 'node worker.js' -ModulePaths @('D:\temp\pr-check\monolith\application\web\node_modules\@rolldown\binding-win32-x64-msvc\rolldown-binding.win32-x64-msvc.node') -Roots @($wt))
+    Check-Equal 'loaded module under the cache root matches' 'loaded module D:\temp\pr-check-env\web-abc123\node_modules\x\x.node' (Get-ProcessHolderMatch -CommandLine 'node worker.js' -ModulePaths @('D:\temp\pr-check-env\web-abc123\node_modules\x\x.node') -Roots @($cacheRoot))
+    Check-Equal 'command line match is case-insensitive' "command line names $wt" (Get-ProcessHolderMatch -CommandLine 'NODE D:\TEMP\PR-CHECK\X.JS' -Roots @($wt))
+    Check-Equal 'a sibling path like pr-check-other does not match' '' (Get-ProcessHolderMatch -CommandLine 'node D:\temp\pr-check-other\x.js' -Roots @($wt))
+    Check-Equal 'unrelated node process does not match' '' (Get-ProcessHolderMatch -CommandLine 'node C:\other\app.js' -ModulePaths @('C:\other\x.node') -Roots @($wt, $cacheRoot))
+    $holder = [pscustomobject]@{ Id = 1234; MatchedPath = 'D:\temp\pr-check\x.node'; CommandLine = 'node worker.js' }
+    $holderText = Format-NodeModulesHolder -Holders @($holder)
+    Check 'holder message names the pid' ($holderText -like 'pid 1234 *')
+    Check 'holder message names the path' ($holderText -like '*D:\temp\pr-check\x.node*')
+    Check 'holder message names the command line' ($holderText -like '*node worker.js*')
+
+    # --- node_modules cache: new layout, migration, real resolution ---------------------------
     if ([IO.Path]::DirectorySeparatorChar -eq '\') {
         New-Item -ItemType Directory -Force -Path $webDir | Out-Null
         Set-Content -LiteralPath (Join-Path $webDir 'package.json') -Value '{"name":"scratch"}' -NoNewline
@@ -153,7 +186,11 @@ try {
         Set-Content -LiteralPath $webLock -Value '{"lockfileVersion":3,"v":1}' -NoNewline
 
         $key1 = Get-NodeModulesKey -LockPath $webLock
-        $cache1 = Get-NodeModulesCachePath -EnvRoot $root -Key $key1
+        $cacheRoot1 = Get-NodeModulesCacheRoot -EnvRoot $root -Key $key1
+        $cacheTarget1 = Get-NodeModulesCacheTarget -CacheRoot $cacheRoot1
+        Check-Equal 'cache root is web-<key>' "web-$key1" (Split-Path $cacheRoot1 -Leaf)
+        Check-Equal 'cache target is the inner node_modules' 'node_modules' (Split-Path $cacheTarget1 -Leaf)
+
         $script:installCount = 0
         $install = {
             $script:installCount++
@@ -161,35 +198,117 @@ try {
             return 0
         }
 
-        $first = Enable-NodeModulesCache -WebDir $webDir -CacheDir $cache1 -Install $install
+        $first = Enable-NodeModulesCache -WebDir $webDir -CacheRoot $cacheRoot1 -Install $install
         Check-Equal 'first run installs' 'installed' $first
-        Check 'cache has the ready marker' (Test-NodeModulesCache -CacheDir $cache1)
-        Check 'cache holds the installed tree' (Test-Path -LiteralPath (Join-Path $cache1 'pkg/index.js'))
-        Check 'worktree node_modules is a link' ([bool]((Get-Item -LiteralPath (Join-Path $webDir 'node_modules') -Force).Attributes -band [IO.FileAttributes]::ReparsePoint))
+        Check 'cache has the ready marker' (Test-NodeModulesCache -CacheRoot $cacheRoot1)
+        Check 'cache holds the installed tree under the inner node_modules' (Test-Path -LiteralPath (Join-Path $cacheTarget1 'pkg/index.js'))
+        $link1 = Get-Item -LiteralPath (Join-Path $webDir 'node_modules') -Force
+        Check 'worktree node_modules is a link' ([bool]($link1.Attributes -band [IO.FileAttributes]::ReparsePoint))
+        Check-Equal 'the link target is the inner node_modules' $cacheTarget1 (@($link1.Target)[0])
         Check-Equal 'install ran once' 1 $script:installCount
 
-        $second = Enable-NodeModulesCache -WebDir $webDir -CacheDir $cache1 -Install { throw 'install must not run on a cache hit' }
+        $second = Enable-NodeModulesCache -WebDir $webDir -CacheRoot $cacheRoot1 -Install { throw 'install must not run on a cache hit' }
         Check-Equal 'second run with the same lockfile is cached' 'cached' $second
         Check-Equal 'second run does not install' 1 $script:installCount
-        Check 'cache still intact after reuse' (Test-Path -LiteralPath (Join-Path $cache1 'pkg/index.js'))
+
+        $staleLegacy = Get-LegacyNodeModulesCachePath -EnvRoot $root -Key $key1
+        New-Item -ItemType Directory -Force -Path $staleLegacy | Out-Null
+        New-Item -ItemType File -Force -Path (Join-Path $staleLegacy '.check-pr-ready') | Out-Null
+        $stale = Enable-NodeModulesCache -WebDir $webDir -CacheRoot $cacheRoot1 -LegacyCacheDir $staleLegacy -Install { throw 'install must not run' }
+        Check-Equal 'a ready new cache wins over a stale flat cache' 'cached' $stale
+        Check 'the stale flat cache is removed' (-not (Test-Path -LiteralPath $staleLegacy))
+
+        $removed = Remove-DirectoryLink -Path (Join-Path $webDir 'node_modules')
+        Check 'unlinking node_modules removes the link' $removed
+        Check 'the cache survives unlinking' (Test-Path -LiteralPath (Join-Path $cacheTarget1 'pkg/index.js'))
+
+        # Migration from the first flat layout: rename entries, do not reinstall.
+        $migKey = 'legacy' + $key1.Substring(0, 6)
+        $migRoot = Get-NodeModulesCacheRoot -EnvRoot $root -Key $migKey
+        $legacy = Get-LegacyNodeModulesCachePath -EnvRoot $root -Key $migKey
+        New-FakeTree -Directory $legacy
+        New-Item -ItemType File -Force -Path (Join-Path $legacy '.check-pr-ready') | Out-Null
+        $migrated = Enable-NodeModulesCache -WebDir $webDir -CacheRoot $migRoot -LegacyCacheDir $legacy -Install { throw 'install must not run during migration' }
+        Check-Equal 'old flat cache migrates without installing' 'migrated' $migrated
+        Check 'the flat cache path is gone' (-not (Test-Path -LiteralPath $legacy))
+        Check 'the migrated tree is under web-<key>/node_modules' (Test-Path -LiteralPath (Join-Path (Get-NodeModulesCacheTarget -CacheRoot $migRoot) 'pkg/index.js'))
+        Check 'the migrated cache has the ready marker' (Test-NodeModulesCache -CacheRoot $migRoot)
+        $migLink = Get-Item -LiteralPath (Join-Path $webDir 'node_modules') -Force
+        Check-Equal 'the migrated cache links to the inner node_modules' (Get-NodeModulesCacheTarget -CacheRoot $migRoot) (@($migLink.Target)[0])
 
         Set-Content -LiteralPath $webLock -Value '{"lockfileVersion":3,"v":2}' -NoNewline
         $key2 = Get-NodeModulesKey -LockPath $webLock
         Check 'changed lockfile produces a new cache key' ($key1 -ne $key2)
-        $cache2 = Get-NodeModulesCachePath -EnvRoot $root -Key $key2
-        $third = Enable-NodeModulesCache -WebDir $webDir -CacheDir $cache2 -Install $install
+        $cacheRoot2 = Get-NodeModulesCacheRoot -EnvRoot $root -Key $key2
+        $third = Enable-NodeModulesCache -WebDir $webDir -CacheRoot $cacheRoot2 -Install $install
         Check-Equal 'changed lockfile installs again' 'installed' $third
         Check-Equal 'install ran twice after the lockfile changed' 2 $script:installCount
-        Check 'the new cache has the ready marker' (Test-NodeModulesCache -CacheDir $cache2)
 
-        $removed = Remove-DirectoryLink -Path (Join-Path $webDir 'node_modules')
-        Check 'unlinking node_modules removes the link' $removed
-        Check 'the cache survives unlinking' (Test-Path -LiteralPath (Join-Path $cache2 'pkg/index.js'))
-
-        $failedInstall = Enable-NodeModulesCache -WebDir $webDir -CacheDir (Join-Path $root 'cache-failed') -Install { return 3 }
+        $failedInstall = Enable-NodeModulesCache -WebDir $webDir -CacheRoot (Join-Path $root 'web-failed') -Install { return 3 }
         Check-Equal 'non-zero install is reported as failed' 'failed' $failedInstall
-        $emptyInstall = Enable-NodeModulesCache -WebDir $webDir -CacheDir (Join-Path $root 'cache-empty') -Install { return 0 }
+        $emptyInstall = Enable-NodeModulesCache -WebDir $webDir -CacheRoot (Join-Path $root 'web-empty') -Install { return 0 }
         Check-Equal 'install with no node_modules is reported' 'no-node-modules' $emptyInstall
+
+        # Real module resolution through the junction: is-odd requires the hoisted is-number
+        # sibling. Under the old flat layout this is ERR_MODULE_NOT_FOUND, the b330b60 regression.
+        $tool = Find-PortableNode
+        if (-not $tool) {
+            Write-Host 'skip real resolution check: portable Node not found'
+        }
+        else {
+            $resRoot = Join-Path $root 'resolution'
+            $resWeb = Join-Path $resRoot 'web'
+            New-Item -ItemType Directory -Force -Path $resWeb | Out-Null
+            Set-Content -LiteralPath (Join-Path $resWeb 'package.json') -Value '{"name":"mtos-resolution-proof","version":"1.0.0","private":true,"dependencies":{"is-odd":"3.0.1"}}' -NoNewline
+            $resLock = Join-Path $resWeb 'package-lock.json'
+            $lockLog = Join-Path $resRoot 'lock.log'
+            Push-Location $resWeb
+            & $tool.Node $tool.Npm install --package-lock-only --ignore-scripts --no-audit --no-fund --prefer-offline *> $lockLog
+            $lockCode = $LASTEXITCODE
+            Pop-Location
+            if ($lockCode -ne 0) {
+                Write-Host 'skip real resolution check: npm could not create a lockfile (offline?)'
+            }
+            else {
+                $resKey = Get-NodeModulesKey -LockPath $resLock
+                $resCache = Get-NodeModulesCacheRoot -EnvRoot $resRoot -Key $resKey
+                $resLog = Join-Path $resRoot 'ci.log'
+                $realInstall = {
+                    Push-Location $resWeb
+                    & $tool.Node $tool.Npm ci --legacy-peer-deps --ignore-scripts --no-audit --no-fund --prefer-offline *> $resLog
+                    $code = $LASTEXITCODE
+                    Pop-Location
+                    return $code
+                }
+                $realResult = Enable-NodeModulesCache -WebDir $resWeb -CacheRoot $resCache -Install $realInstall
+                Check-Equal 'real npm ci populates the new cache' 'installed' $realResult
+                $probe = Join-Path $resWeb 'probe.cjs'
+                @'
+const { createRequire } = require('module');
+const { realpathSync } = require('fs');
+const oddEntry = require.resolve('is-odd');
+const oddRequire = createRequire(oddEntry);
+const numberEntry = oddRequire.resolve('is-number');
+console.log(JSON.stringify({
+  odd: realpathSync(oddEntry),
+  number: realpathSync(numberEntry),
+  answer: require('is-odd')(3),
+}));
+'@ | Set-Content -LiteralPath $probe -NoNewline
+                $probeOut = & $tool.Node $probe 2>&1
+                $probeCode = $LASTEXITCODE
+                Check-Equal 'real resolution probe exits 0' 0 $probeCode
+                if ($probeCode -eq 0) {
+                    $resolved = (@($probeOut) | Select-Object -Last 1) | ConvertFrom-Json
+                    $resTarget = Get-NodeModulesCacheTarget -CacheRoot $resCache
+                    Check 'hoisted sibling resolves through the junction (is-odd -> is-number)' ($resolved.answer -eq $true)
+                    Check 'is-odd real path contains \node_modules\' ($resolved.odd -like '*\node_modules\is-odd\*')
+                    Check 'is-number real path contains \node_modules\' ($resolved.number -like '*\node_modules\is-number\*')
+                    Check 'is-odd real path is the cache inner node_modules' ($resolved.odd.StartsWith($resTarget, [StringComparison]::OrdinalIgnoreCase))
+                    Check-Equal 'is-number is the hoisted sibling in the cache' (Join-Path $resTarget 'is-number') (Split-Path $resolved.number -Parent)
+                }
+            }
+        }
     }
     else {
         Write-Host 'skip junction/cache checks: they need Windows'

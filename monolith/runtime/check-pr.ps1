@@ -8,13 +8,12 @@ the commands .github/workflows/ci.yml runs for the backend and the web gate, one
 with PASS/FAIL and the duration of each. It writes a markdown summary (no machine paths, no
 secrets) and prints its path. Nothing is merged, pushed, started or stopped: the owner's checkout,
 the running API/worker/web and their data are not touched. With -Postgres the PostgreSQL-marked
-tests run against a throwaway database on the local server, which is created and dropped by
-Check-PrDatabase.py. (The switch cannot be called -Db: PowerShell reserves -db as the alias of
-the common -Debug parameter.)
+tests run against throwaway PostgreSQL and Redis containers on random loopback ports, removed
+afterwards; platform.env is not read. (The switch cannot be called -Db: PowerShell reserves -db
+as the alias of the common -Debug parameter.)
 
-The gitignored assets (the portable Node under monolith/runtime/tools, and platform.env for -Postgres)
-are read from the main checkout, which git reports first in `git worktree list`. They are never
-copied into the worktree or printed.
+The gitignored portable Node under monolith/runtime/tools is read from the main checkout, which
+git reports first in `git worktree list`. It is never copied into the worktree or printed.
 
 Each run decides which half of the gate the PR diff needs (see check-pr-decisions.ps1). A diff
 with no web path skips the web steps, and a diff that is only web or docs skips the backend steps;
@@ -36,7 +35,8 @@ Optional head commit (full or short). The check refuses to run if the PR head is
 Check a branch instead of a PR (for example `main`). Nothing is posted anywhere.
 
 .PARAMETER Postgres
-Also run the PostgreSQL-marked tests against a throwaway database on the local server.
+Also run the PostgreSQL-marked tests against a throwaway PostgreSQL container and Redis
+container, each on a random loopback port and removed afterwards. platform.env is not used.
 
 .PARAMETER Comment
 Post the summary on the PR with gh pr comment. Needs -Number.
@@ -317,8 +317,8 @@ try {
     if (-not $mainRootLine) { throw 'git worktree list did not name the main checkout.' }
     $mainRoot = [IO.Path]::GetFullPath(($mainRootLine -replace '^worktree ', '').Trim())
 
-    # Gitignored assets come from the main checkout first, so the portable Node and platform.env
-    # are the owner's copies; the script's own folder is the fallback.
+    # The gitignored portable Node comes from the main checkout first (the owner's copy); the
+    # script's own folder is the fallback.
     $assetsRuntime = @((Join-Path $mainRoot 'monolith/runtime'), $here) |
         Where-Object { Test-Path -LiteralPath (Join-Path $_ 'tools/node-v22.23.4-win-x64/node.exe') } |
         Select-Object -First 1
@@ -386,7 +386,13 @@ try {
     $req = Join-Path $app 'requirements'
     $webNodeModules = Join-Path $web 'node_modules'
     $nodeModulesKey = Get-NodeModulesKey -LockPath (Join-Path $web 'package-lock.json')
-    $nodeModulesCache = Get-NodeModulesCachePath -EnvRoot $EnvRoot -Key $nodeModulesKey
+    $nodeModulesCacheRoot = Get-NodeModulesCacheRoot -EnvRoot $EnvRoot -Key $nodeModulesKey
+    $legacyNodeModulesCache = Get-LegacyNodeModulesCachePath -EnvRoot $EnvRoot -Key $nodeModulesKey
+
+    # A node process from an earlier run can still hold a .node binding in the worktree or the
+    # cache; unlinking it later fails with EPERM. Fail here, naming the process, instead.
+    $nodeModulesRoots = @($worktree, $nodeModulesCacheRoot, $legacyNodeModulesCache)
+    Assert-NoNodeModulesHolder -Roots $nodeModulesRoots
 
     # The web node_modules lives in the cache under $EnvRoot and is linked into the worktree.
     # Drop the link before the clean so the clean cannot walk into the cache; -e keeps a
@@ -435,9 +441,9 @@ try {
     # --- commands shared by the steps -------------------------------------------------------------
     $pyCommand = { param($Log, $Arguments) & $venvPy @Arguments *> $Log; $LASTEXITCODE }
     $npmCommand = { param($Log, $Arguments) & $invokeNpm -WorkingDirectory $web -NpmArguments $Arguments *> $Log; $LASTEXITCODE }
-    # -Postgres runs with a throwaway Redis, the same image ci.yml uses, because the app needs Redis
-    # for its HTTP tests. It binds a random loopback port, serves only this step, and is removed in
-    # the finally block. The owner's Redis is never used.
+    # -Postgres runs against throwaway PostgreSQL and Redis containers on random loopback
+    # ports, so the step does not depend on the owner's stack or on platform.env. Both are
+    # removed in the finally block. Image versions match compose.yaml / ci.yml.
     $postgresCommand = {
         param($Log, $Arguments)
         $dockerProblem = Get-DockerBlockReason
@@ -447,8 +453,16 @@ try {
             Write-Host "  $dockerProblem" -ForegroundColor Red
             return 2
         }
-        $redis = 'mtos-pr-check-redis-' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+        $suffix = [guid]::NewGuid().ToString('N').Substring(0, 12)
+        $redis = "mtos-pr-check-redis-$suffix"
+        $postgres = "mtos-pr-check-postgres-$suffix"
+        $pgUser = 'mtos_pr'
+        $pgPassword = [guid]::NewGuid().ToString('N')
+        $pgDb = 'mtos_pr_test'
         $previousRedisUrl = $env:PLATFORM_REDIS_URL
+        $previousDbUrl = $env:PLATFORM_DATABASE_URL
+        $previousTestDbUrl = $env:PLATFORM_TEST_DATABASE_URL
+        $previousPlainTestDbUrl = $env:TEST_DATABASE_URL
         try {
             & docker run -d --rm --name $redis -p '127.0.0.1::6379' redis:7.4-alpine *> $Log
             if ($LASTEXITCODE -ne 0) { return $LASTEXITCODE }
@@ -460,14 +474,41 @@ try {
                 if ("$(& docker exec $redis redis-cli ping 2>$null | Select-Object -Last 1)".Trim() -eq 'PONG') { $answered = $true } else { Start-Sleep -Seconds 1 }
             }
             if (-not $answered) { 'the throwaway Redis did not answer PING' | Add-Content -LiteralPath $Log; return 1 }
+
+            & docker run -d --rm --name $postgres -e "POSTGRES_USER=$pgUser" -e "POSTGRES_PASSWORD=$pgPassword" -e "POSTGRES_DB=$pgDb" -p '127.0.0.1::5432' postgres:16.6-bookworm *> $Log
+            if ($LASTEXITCODE -ne 0) { 'could not start the throwaway PostgreSQL container' | Add-Content -LiteralPath $Log; return 1 }
+            $pgMapping = "$(& docker port $postgres 5432 2>$null | Select-Object -First 1)"
+            if ($pgMapping -notmatch ':(\d+)\s*$') { 'could not read the throwaway PostgreSQL port' | Add-Content -LiteralPath $Log; return 1 }
+            $pgPort = $Matches[1]
+            # pg_isready also answers from the entrypoint's temporary init server, before the
+            # target database exists; a real query against the database is the readiness check.
+            $pgReady = $false
+            for ($attempt = 0; $attempt -lt 240 -and -not $pgReady; $attempt++) {
+                $answer = "$(& docker exec $postgres psql -U $pgUser -d $pgDb -tAc 'select 1' 2>$null | Select-Object -Last 1)".Trim()
+                if ($answer -eq '1') { $pgReady = $true } else { Start-Sleep -Seconds 1 }
+            }
+            if (-not $pgReady) { 'the throwaway PostgreSQL did not answer a query' | Add-Content -LiteralPath $Log; return 1 }
+
+            # Container names, image and port are useful evidence; the generated password is not
+            # written anywhere.
+            "throwaway PostgreSQL: image postgres:16.6-bookworm, container $postgres, 127.0.0.1:$pgPort, database $pgDb" | Add-Content -LiteralPath $Log
+            "throwaway Redis: image redis:7.4-alpine, container $redis, 127.0.0.1:$redisPort" | Add-Content -LiteralPath $Log
+            $dbUrl = "postgresql+psycopg://${pgUser}:${pgPassword}@127.0.0.1:${pgPort}/${pgDb}"
             $env:PLATFORM_REDIS_URL = "redis://127.0.0.1:$redisPort/0"
-            $script:StepNote = 'throwaway Redis (redis:7.4-alpine), as ci.yml'
+            $env:PLATFORM_DATABASE_URL = $dbUrl
+            $env:PLATFORM_TEST_DATABASE_URL = $dbUrl
+            $env:TEST_DATABASE_URL = $dbUrl
+            $script:StepNote = 'throwaway PostgreSQL and Redis containers'
             & $venvPy @Arguments *>> $Log
             return $LASTEXITCODE
         }
         finally {
             & docker rm -f $redis *>> $Log
+            & docker rm -f $postgres *>> $Log
             $env:PLATFORM_REDIS_URL = $previousRedisUrl
+            $env:PLATFORM_DATABASE_URL = $previousDbUrl
+            $env:PLATFORM_TEST_DATABASE_URL = $previousTestDbUrl
+            $env:TEST_DATABASE_URL = $previousPlainTestDbUrl
         }
     }
     $lintPaths = @('monolith/application/mytutoros', 'monolith/application/mytutoros_cli', 'monolith/application/tests/platform')
@@ -563,21 +604,16 @@ try {
     }
 
     if ($Postgres) {
-        $platformEnv = Join-Path $assetsRuntime 'platform.env'
-        $helper = Join-Path $here 'Check-PrDatabase.py'
         $dbJUnit = Join-Path $script:RunDir 'junit-backend-postgres.xml'
+        $pgStepName = 'PostgreSQL tests (-Postgres: throwaway PostgreSQL and Redis containers)'
         if (-not $scope.RunBackend) {
-            Add-SkippedStep -Group 'Backend' -Name 'PostgreSQL tests (-Postgres, throwaway database)' -Reason (Get-ScopeSkipReason 'backend')
+            Add-SkippedStep -Group 'Backend' -Name $pgStepName -Reason (Get-ScopeSkipReason 'backend')
         }
         elseif (-not $pythonReady) {
-            Add-SkippedStep -Group 'Backend' -Name 'PostgreSQL tests (-Postgres, throwaway database)' -Reason 'skipped: Python dependencies did not install'
-        }
-        elseif (-not (Test-Path -LiteralPath $platformEnv)) {
-            Add-SkippedStep -Group 'Backend' -Name 'PostgreSQL tests (-Postgres, throwaway database)' -Reason 'platform.env is missing in the main checkout; run the local setup first'
+            Add-SkippedStep -Group 'Backend' -Name $pgStepName -Reason 'skipped: Python dependencies did not install'
         }
         else {
-            Invoke-Step -Group 'Backend' -Name 'PostgreSQL tests (-Postgres: throwaway database and Redis, dropped after)' -Directory $worktree -LogName 'backend-pytest-postgres.log' -JUnitPath $dbJUnit -Environment $backendEnv -Command $postgresCommand -Arguments @(
-                $helper, '--env-file', $platformEnv, '--',
+            Invoke-Step -Group 'Backend' -Name $pgStepName -Directory $worktree -LogName 'backend-pytest-postgres.log' -JUnitPath $dbJUnit -Environment $backendEnv -Command $postgresCommand -Arguments @(
                 $venvPy, '-m', 'pytest', '-q', '-p', 'no:cacheprovider', '-m', 'integration and not redis_integration', "--junitxml=$dbJUnit", $PytestPath
             ) | Out-Null
         }
@@ -613,16 +649,26 @@ try {
     }
     else {
         # node_modules is cached per package-lock hash under $EnvRoot and linked into the
-        # worktree, the way the Python venv is cached per requirements hash. On a miss, npm ci
-        # runs in the worktree exactly as before and its node_modules is moved into the cache.
+        # worktree, the way the Python venv is cached per requirements hash. The cache holds
+        # <EnvRoot>/web-<key>/node_modules so Node's walk-up always meets a real directory
+        # literally named node_modules. On a miss, npm ci runs in the worktree as before.
         $npmInstall = Invoke-Step -Group 'Web' -Name 'npm ci --legacy-peer-deps (from package-lock.json)' -Directory $web -LogName 'web-npm-ci.log' -Environment $webEnv -Command {
             param($Log, $Arguments)
-            $result = Enable-NodeModulesCache -WebDir $web -CacheDir $nodeModulesCache -Install {
+            $holders = @(Get-NodeModulesHolder -Roots @($web, $nodeModulesCacheRoot, $legacyNodeModulesCache))
+            if ($holders.Count -gt 0) {
+                $message = "A node process still holds node_modules: $(Format-NodeModulesHolder -Holders $holders). Stop it and re-run; nothing was killed."
+                $script:StepNote = 'a node process still holds node_modules'
+                $message | Add-Content -LiteralPath $Log
+                Write-Host "  $message" -ForegroundColor Red
+                return 1
+            }
+            $result = Enable-NodeModulesCache -WebDir $web -CacheRoot $nodeModulesCacheRoot -LegacyCacheDir $legacyNodeModulesCache -Install {
                 & $invokeNpm -WorkingDirectory $web -NpmArguments $Arguments *> $Log
                 return $LASTEXITCODE
             }
             switch ($result) {
                 'cached' { $script:StepNote = "cached, key $nodeModulesKey"; "cached node_modules (key $nodeModulesKey)" | Set-Content -LiteralPath $Log; return 0 }
+                'migrated' { $script:StepNote = "migrated the old cache layout, key $nodeModulesKey"; "migrated web-node_modules-$nodeModulesKey into web-$nodeModulesKey/node_modules" | Set-Content -LiteralPath $Log; return 0 }
                 'installed' { $script:StepNote = "installed and cached, key $nodeModulesKey"; return 0 }
                 'failed' { return 1 }
                 default { $script:StepNote = 'npm ci passed but produced no node_modules'; 'npm ci produced no node_modules' | Add-Content -LiteralPath $Log; return 1 }
