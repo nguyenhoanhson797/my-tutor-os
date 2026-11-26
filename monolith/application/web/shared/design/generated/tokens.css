@@ -116,6 +116,7 @@
   --dimension-provider-card: 22rem;
   --dimension-provider-list: min(28rem, 50dvh);
   --dimension-course: 160px;
+  --dimension-course-card: 18rem;
   --dimension-carousel: 220px;
   --dimension-carousel-md: 240px;
   --dimension-lesson-switcher: 220px;

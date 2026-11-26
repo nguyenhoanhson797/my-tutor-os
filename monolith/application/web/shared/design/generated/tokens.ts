@@ -3500,6 +3500,7 @@ export const SHARED_TOKENS = {
     "providerCard": "22rem",
     "providerList": "min(28rem, 50dvh)",
     "course": "160px",
+    "courseCard": "18rem",
     "carousel": "220px",
     "carouselMd": "240px",
     "lessonSwitcher": "220px",

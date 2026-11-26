@@ -10,13 +10,14 @@ import { PathCard } from "./PathCard";
 import type { ListingView } from "./types";
 
 /**
- * Columns follow the room the page leaves, not a fixed count per breakpoint. A
- * card is never narrower than 18 rem (288 px), so the sidebar and the rail
- * decide how many fit: 390 px is one full-width card, 1440 px with the filters
- * and the rail is two roughly 400 px cards, and a page with no rail gets three.
- * Four narrow cards read as thumbnails, which is what this grid replaces.
+ * Columns follow the room the page leaves, not a fixed count per breakpoint. The
+ * card track keeps its 18 rem minimum (`--dimension-course-card`), so the
+ * sidebar and the rail decide how many fit: 390 px is one full-width card,
+ * 1440 px with the filters and the rail is two roughly 400 px cards, and a page
+ * with no rail gets three. Four narrow cards read as thumbnails, which is what
+ * this grid replaces.
  */
-export const COURSE_GRID_COLUMNS = "grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))]";
+export const COURSE_GRID_COLUMNS = "grid-cols-course-cards";
 
 export interface CourseGridProps {
   items: ListingView[];
