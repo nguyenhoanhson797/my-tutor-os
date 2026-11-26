@@ -17,6 +17,7 @@ UI can send the learner to the key settings instead of retrying.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from hashlib import sha256
 from uuid import UUID, uuid5
 
 from sqlalchemy import select, text
@@ -117,6 +118,28 @@ def _conversation_from_thread(actor, thread_id, task_type: str) -> UUID | None:
         return uuid5(_THREAD_NAMESPACE, name)
 
 
+def _turn_key(run_id: str, messages) -> str:
+    """The run id plus the last message's id: a retry dedupes, a resume starts a new run.
+
+    AG-UI names a run with ``runId`` and the platform uses it as the idempotency key, so a retry
+    of the same request must reuse the same key. A resumed turn must not: the client answers a
+    tool call by posting the history again, often under the same ``runId``; reusing the key would
+    return the interrupted task, replay its assistant message id and make the client merge the new
+    turn into the old message. The last message id changes with the turn, so the resume starts its
+    own task with its own run id and message ids, while an identical retry still dedupes.
+    """
+
+    tail = messages[-1] if isinstance(messages, list) and messages else None
+    if not isinstance(tail, dict):
+        return run_id
+    marker = str(tail.get("id") or "").strip()
+    if not marker:
+        return run_id
+    role = str(tail.get("role") or "").strip()
+    digest = sha256(f"{role}:{marker}".encode("utf-8")).hexdigest()[:12]
+    return f"{run_id[: MAX_RUN_ID_CHARS - len(digest) - 1]}:{digest}"
+
+
 def start_spec(*, actor, messages, forwarded_props, thread_id=None, run_id=None) -> StartSpec:
     """Resolve the allowlisted request fields; refuse anything the transport may not choose."""
     props = forwarded_props or {}
@@ -168,13 +191,14 @@ def start_spec(*, actor, messages, forwarded_props, thread_id=None, run_id=None)
     if conversation is not None:
         inputs["conversation_id"] = str(conversation)
 
-    idempotency_key = str(run_id or props.get("idempotencyKey") or "").strip()
-    if not idempotency_key:
+    raw_key = str(run_id or props.get("idempotencyKey") or "").strip()
+    if not raw_key:
         raise PlatformError(
             "validation_error", "runId is required to start a run", details={"field": "runId"}
         )
-    if len(idempotency_key) > MAX_RUN_ID_CHARS:
+    if len(raw_key) > MAX_RUN_ID_CHARS:
         raise PlatformError("validation_error", "runId is too long", details={"field": "runId"})
+    idempotency_key = _turn_key(raw_key, messages)
     return StartSpec(task_type, inputs, conversation, idempotency_key)
 
 

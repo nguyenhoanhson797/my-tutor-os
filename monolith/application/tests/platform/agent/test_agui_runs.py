@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from base64 import urlsafe_b64encode
 from types import SimpleNamespace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 import pytest
@@ -147,6 +147,40 @@ def test_a_start_needs_a_run_id_as_its_idempotency_key():
     assert refused.value.details == {"field": "runId"}
 
 
+def _spec(messages, run_id="run-1"):
+    return start_spec(
+        actor=_actor(),
+        messages=messages,
+        forwarded_props={"taskType": "home_chat"},
+        thread_id=str(uuid4()),
+        run_id=run_id,
+    )
+
+
+def test_a_retry_of_the_same_turn_keeps_the_idempotency_key():
+    messages = [{"id": "m1", "role": "user", "content": "Hi"}]
+
+    assert _spec(messages).idempotency_key == _spec(messages).idempotency_key
+
+
+def test_a_resumed_turn_gets_its_own_key_so_it_starts_its_own_run():
+    first = [{"id": "m1", "role": "user", "content": "Practice"}]
+    resumed = [
+        *first,
+        {"id": "a1", "role": "assistant", "content": ""},
+        {"id": "t1", "role": "tool", "toolCallId": "quiz-1", "content": '{"answer":"Practice"}'},
+    ]
+
+    first_spec = _spec(first)
+    resumed_spec = _spec(resumed)
+
+    # The interrupted run and the resumed turn are different platform runs, so the second has
+    # its own run id and its assistant message ids cannot collide with the first.
+    assert resumed_spec.idempotency_key != first_spec.idempotency_key
+    assert len(resumed_spec.idempotency_key) <= agui_runs.MAX_RUN_ID_CHARS
+    assert resumed_spec.idempotency_key.startswith("run-1:")
+
+
 def test_a_lesson_thread_is_server_owned_and_not_taken_from_an_opaque_client_id():
     spec = start_spec(
         actor=_actor(),
@@ -272,6 +306,71 @@ def test_a_second_post_for_a_live_thread_attaches_and_does_not_start_twice(
     assert len(rows) == 1
     assert str(rows[0].id) == first_run
     assert second_frames[0]["runId"] == first_run
+
+
+def _finish(pg_factory, task_id):
+    """Move the queued task's job out of flight, as a worker would on success."""
+    from mytutoros.platform.jobs.models import Job
+
+    with pg_factory() as session:
+        job = session.scalar(select(Job).where(Job.resource_id == task_id))
+        job.state = "succeeded"
+        session.commit()
+
+
+def test_a_resumed_turn_starts_its_own_run_with_fresh_message_ids(
+    planner_db, pg_factory, tmp_path, monkeypatch
+):
+    _short_stream(monkeypatch)
+    app, email, _ = _app(planner_db, pg_factory, tmp_path)
+    thread = uuid4()
+    with TestClient(app) as owner:
+        auth = _auth(owner, email)
+        with owner.stream(
+            "POST",
+            "/api/v1/agent/agui",
+            json=_payload(thread_id=str(thread), run_id="run-1"),
+            headers=auth,
+        ) as first:
+            first_run = _frames("".join(first.iter_text()))[0]["runId"]
+
+        # The run that asked the quiz question is over; the client answers the tool call and
+        # posts the history again under the same runId.
+        _finish(pg_factory, UUID(first_run))
+        resumed = _payload(thread_id=str(thread), run_id="run-1")
+        resumed["messages"] = [
+            {"id": "m1", "role": "user", "content": "Help me today"},
+            {"id": "a1", "role": "assistant", "content": ""},
+            {
+                "id": "t1",
+                "role": "tool",
+                "toolCallId": "quiz-1",
+                "content": '{"answer":"Practice"}',
+            },
+        ]
+        with owner.stream("POST", "/api/v1/agent/agui", json=resumed, headers=auth) as second:
+            second_frames = _frames("".join(second.iter_text()))
+
+    rows = _task_rows(pg_factory, thread)
+    assert len(rows) == 2
+    second_run = second_frames[0]["runId"]
+    assert second_run != first_run
+
+    # Message ids are scoped to the run, so the same log under the two runs cannot share one:
+    # the client sees the resumed turn as a new message instead of merging it into the old one.
+    log = [{"seq": 1, "type": "content", "payload": {"text": "same text"}}]
+    first_ids = {
+        event["messageId"]
+        for event in agui_module.translate(first_run, log)
+        if "messageId" in event
+    }
+    second_ids = {
+        event["messageId"]
+        for event in agui_module.translate(second_run, log)
+        if "messageId" in event
+    }
+    assert first_ids and second_ids
+    assert first_ids.isdisjoint(second_ids)
 
 
 def test_a_start_without_a_user_key_is_refused_before_any_task(planner_db, pg_factory, tmp_path):
