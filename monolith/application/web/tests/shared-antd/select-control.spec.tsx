@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Select } from "@/shared/ui";
+import { Select } from "@/shared/ui/Select";
 
 const theme = vi.hoisted(() => ({ themeId: "pop", resolvedMode: "light" as "light" | "dark" }));
 vi.mock("@/shared/design", () => ({ useTheme: () => theme }));

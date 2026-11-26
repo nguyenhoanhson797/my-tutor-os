@@ -3,7 +3,7 @@
 import { useState, type MouseEventHandler, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { SegmentedControl } from "@/shared/ui";
+import { SegmentedControl } from "@/shared/ui/controls";
 
 import { ContinueLearningCard } from "../ContinueLearningCard";
 import { KnowledgeSnapshot } from "../KnowledgeSnapshot";

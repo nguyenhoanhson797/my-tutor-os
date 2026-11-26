@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { InlineAlert, SearchField, Stack } from "@/shared/ui";
+import { InlineAlert, Stack } from "@/shared/ui";
+import { SearchField } from "@/shared/ui/controls";
 
 import { enrollmentForCourse, searchLearner } from "./api";
 import type { EnrollmentSummaryView, LearnerSearchView } from "./types";

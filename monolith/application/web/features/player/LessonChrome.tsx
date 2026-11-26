@@ -17,10 +17,10 @@ import {
   Button,
   iconButtonClass,
   ProgressBar,
-  SegmentedControl,
   Tooltip,
 } from "@/shared/ui";
 import { Dropdown, type MenuProps } from "@/shared/ui/antd";
+import { SegmentedControl } from "@/shared/ui/controls";
 import { SHORTCUTS } from "@/shared/ui/shortcuts";
 
 import { useLessonLayout } from "./LessonLayoutContext";
