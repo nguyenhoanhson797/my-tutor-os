@@ -14,7 +14,7 @@ from mytutoros.platform.identity.verification import require_verified_actor
 from mytutoros.platform.jobs.service import JobHandler
 from mytutoros.platform.ratelimit import enforce
 
-from . import agui, consolidation_job, course_build, tasks
+from . import agui, agui_runs, consolidation_job, course_build, tasks
 from . import proposals as proposal_service
 from .conversations import get_conversation, lesson_thread, list_home_conversations
 from .events import list_events, stream_frames
@@ -112,16 +112,19 @@ class AcceptProposal(BaseModel):
 
 
 class AguiAttachment(BaseModel):
-    """The part of AG-UI's ``RunAgentInput`` this transport reads (attach-only, item 75).
+    """The part of AG-UI's ``RunAgentInput`` this transport reads (item 75).
 
-    Everything else the protocol allows (``messages``, ``tools``, ``context``, ``state``) is
-    accepted and ignored: the run already happened or is running, and this endpoint reports it.
-    The task to attach to travels in ``forwardedProps.taskId``; ``threadId`` is the server's
-    (the task's conversation), so a client value cannot relabel another person's thread.
-    ``runId`` is accepted and ignored: the task id is the run id, so a replay keeps it.
+    Two modes, one endpoint. With ``forwardedProps.taskId`` it attaches to that recorded task;
+    without it, it starts a chat run from the last user message and the allowlisted
+    ``forwardedProps`` fields (see ``agui_runs``). ``tools``, ``state`` and ``context`` are
+    accepted and ignored: the agent's tools and context come from the platform, never from the
+    browser. ``threadId`` names the conversation for a start; on attach it is the server's (the
+    task's conversation), so a client value cannot relabel another person's thread.
     """
 
     model_config = ConfigDict(extra="allow", populate_by_name=True)
+    #: A cap that matches the rest of the transport; parsing only reads the newest user message.
+    messages: list[dict] | None = Field(default=None, max_length=200)
     thread_id: str | None = Field(default=None, alias="threadId")
     run_id: str | None = Field(default=None, alias="runId")
     forwarded_props: dict | None = Field(default=None, alias="forwardedProps")
@@ -246,12 +249,13 @@ def stream(
 
 @router.post("/agent/agui")
 def agui_attach(body: AguiAttachment, request: Request):
-    """Stream one task's log as AG-UI events, for a client that speaks that protocol.
+    """Start or attach to a chat run and stream it as AG-UI events.
 
-    Attach-only: the run is started through ``POST /agent/tasks`` exactly as today, and this
-    route is a second read of the same log. It therefore keeps the same ownership check, the
-    same stream slots and the same events; it adds one per-user attach rate limit and one flag.
-    A run that is still going tails to its end or to the wall-clock cap; the cap closes with
+    With ``forwardedProps.taskId`` this is the PR 1 attach path: a second read of that task's
+    log, with the same ownership check, stream slots and events as the SSE route. Without it,
+    the run input starts a normal platform chat task (``agui_runs``): a thread that is still
+    queued or running is attached instead of started twice, and a start is BYOK-only, paid by
+    the signed-in user's own key. In both modes the wall-clock cap closes with
     ``RUN_ERROR stream_timeout`` so the client attaches again instead of believing it finished.
     """
     settings = request.app.state.settings
@@ -267,6 +271,7 @@ def agui_attach(body: AguiAttachment, request: Request):
         )
     session_factory = request.app.state.session_factory
     registry = request.app.state.registry
+    gateway = getattr(request.app.state, "agent_gateway", SDKGateway())
     with session_scope(session_factory) as session:
         session.info["platform_registry"] = registry
         # Who is asking comes before what they are asking for: a signed-out POST is 401 whether
@@ -274,23 +279,43 @@ def agui_attach(body: AguiAttachment, request: Request):
         actor = _stream_actor(request, session)
         props = body.forwarded_props or {}
         raw_task_id = props.get("taskId")
-        if not isinstance(raw_task_id, str) or not raw_task_id.strip():
-            raise PlatformError(
-                "validation_error",
-                "forwardedProps.taskId is required",
-                details={"field": "taskId"},
+        if raw_task_id is not None:
+            task_id = _agui_task_id(raw_task_id)
+            row = tasks.owned(session, actor, task_id)
+            thread_id = str(row.conversation_id or row.id)
+            enforce(limiter, f"agent-agui:{actor.user_id}", AGUI_ATTACHES_PER_HOUR, HOUR_SECONDS)
+        else:
+            gateway.policy.require_available()
+            spec = agui_runs.start_spec(
+                actor=actor,
+                messages=body.messages,
+                forwarded_props=body.forwarded_props,
+                thread_id=body.thread_id,
+                run_id=body.run_id,
             )
-        try:
-            task_id = UUID(raw_task_id)
-        except ValueError as exc:
-            raise PlatformError(
-                "validation_error",
-                "forwardedProps.taskId is not an id",
-                details={"field": "taskId"},
-            ) from exc
-        row = tasks.owned(session, actor, task_id)
-        thread_id = str(row.conversation_id or row.id)
-        enforce(limiter, f"agent-agui:{actor.user_id}", AGUI_ATTACHES_PER_HOUR, HOUR_SECONDS)
+            conversation_id = agui_runs.conversation_for(actor, spec)
+            agui_runs.lock_user(session, actor)
+            active = agui_runs.active_task(session, actor, conversation_id)
+            if active is not None:
+                # A reload, retry or second tab must not spend twice on the same thread.
+                task_id = active.id
+                thread_id = str(active.conversation_id or active.id)
+                enforce(
+                    limiter, f"agent-agui:{actor.user_id}", AGUI_ATTACHES_PER_HOUR, HOUR_SECONDS
+                )
+            else:
+                agui_runs.require_user_key(session, actor, gateway)
+                enforce(limiter, f"agent-task:{actor.user_id}", TASKS_PER_HOUR, HOUR_SECONDS)
+                view = tasks.start_task(
+                    session,
+                    actor,
+                    spec.task_type,
+                    spec.inputs,
+                    spec.idempotency_key,
+                    gateway,
+                )
+                task_id = UUID(view["id"])
+                thread_id = view.get("conversation_id") or str(task_id)
     if not _open_stream_slot(actor.user_id):
         raise PlatformError("rate_limited", "Too many open task streams")
 
@@ -313,6 +338,23 @@ def agui_attach(body: AguiAttachment, request: Request):
             "X-Accel-Buffering": "no",
         },
     )
+
+
+def _agui_task_id(raw) -> UUID:
+    if not isinstance(raw, str) or not raw.strip():
+        raise PlatformError(
+            "validation_error",
+            "forwardedProps.taskId is not an id",
+            details={"field": "taskId"},
+        )
+    try:
+        return UUID(raw)
+    except ValueError as exc:
+        raise PlatformError(
+            "validation_error",
+            "forwardedProps.taskId is not an id",
+            details={"field": "taskId"},
+        ) from exc
 
 
 @router.post("/agent/tasks/{task_id}/cancel")
