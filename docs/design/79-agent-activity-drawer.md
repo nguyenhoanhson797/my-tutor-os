@@ -197,6 +197,13 @@ One query with grouped aggregates, no per-session N+1. A build session is its bu
 session is its conversation; a lesson session is the lesson conversation. The drawer does not care
 which surface produced a row.
 
+Cardinality, stated once because it is easy to misread: **one conversation is one session, however
+many turns.** Every chat turn's task carries the same `conversation_id` (the column, with the
+`inputs["conversation_id"]` fallback for rows the migration has not backfilled), so `coalesce`
+collapses all turns into one session row. Tasks are turns, not sessions: a three-turn conversation
+is one session with three task ids, and the drawer groups events by task inside it. Three session
+rows under one conversation heading would be a bug.
+
 **What the current chat history endpoint does not return:** it lists only `AgentConversation` rows
 of kind `home` (builder and lesson threads are excluded), newest 20 with no cursor, title from the
 first message, and `turns` count; `GET /agent/conversations/{id}` returns the latest 20 turns of
@@ -259,7 +266,10 @@ GET /api/v1/agent/activity/sessions/{id}/events
 Rows are `{task_id, seq, type, payload, span_id, parent_span_id, created_at}` ordered by
 `(task.created_at, seq)`. A session spans several tasks, so the page cursor is
 `(created_at, task_id, seq)` — `after_seq` alone is only meaningful inside one task and is accepted
-only with `task_id`. The response carries `next_cursor` and `truncated` (both limit- and bytes-based).
+only with `task_id`. The response carries `next_cursor`, `truncated` (limit- or bytes-based) and
+`total`: the count of events in the session matching `kinds`/`q`, on the same predicate, so a filter
+header can say "N of M" without a second call. Unfiltered, the session row's `counts.events` already
+is that total; `total` may be capped and reported as `"5000+"` rather than run an unbounded count.
 Owner-only, same tenant and user filter as `list_events`. Filtering by kind is a btree on
 `(task_id, type, seq)` only if measured; text search uses `payload::text ILIKE` first and a GIN index
 only when a measurement justifies it.
@@ -310,7 +320,7 @@ behind the same actor dependency. Behind `PLATFORM_AGENT_ACTIVITY_ENABLED` (off)
 | - | - |
 | page size | sessions 20 (max 50); events 200 (max 500, bytes-capped) |
 | payload | text clipped at write (already) and at read; page byte cap 512 KB, `truncated` flag |
-| queries | list = one grouped query over tasks + one aggregate over events for the page, no N+1 |
+| queries | list = one grouped query over tasks + one aggregate over events for the page; one count only when a filtered `total` is asked for, and capped |
 | indexes | existing `(tenant_id,user_id,created_at)` on tasks and the `(task_id,seq)` PK cover v1; add generated `session_id` index and `(task_id,type,seq)` only after a measured slow page |
 | live | the drawer subscribes to one task at a time, 1 event-poll per second, same as today's chat; an idle drawer costs heartbeats |
 | per-run cost | zero model calls; one page read per open session plus the stream the chat already opens |
