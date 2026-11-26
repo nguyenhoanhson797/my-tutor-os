@@ -6,6 +6,248 @@
 # Nothing here starts a service, reads platform.env, or touches the network. The functions are
 # pure except Enable-NodeModulesCache, which only creates the cache directory it is given.
 
+# Which backend tests a run uses. The script's -PytestPath default stays the whole tree (what the
+# script has always done), but the FAST tier must finish in about ten minutes: unless the caller
+# named a path, it uses CI's backend scope, monolith/application/tests/platform. The FULL tier
+# keeps the caller/default path, so main and releases still run the whole tree.
+function Resolve-PytestPath {
+    param(
+        [string]$PytestPath = 'monolith/application/tests',
+        [bool]$Explicit = $false,
+        [ValidateSet('fast', 'full')][string]$Tier = 'fast',
+        [string]$FastDefault = 'monolith/application/tests/platform'
+    )
+    if (-not $Explicit -and $Tier -eq 'fast') { return $FastDefault }
+    return $PytestPath
+}
+
+# --- vitest selection counting ----------------------------------------------------------------
+
+# A spec path in one form for comparison. `vitest list --json` reports an absolute path under the
+# worktree, while the JUnit report names suites relative to the web root (`tests/...`). Both reduce
+# to the same `tests/...` key, on either slash style.
+function ConvertTo-SpecKey {
+    param([string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path)) { return '' }
+    $p = $Path.Replace('\', '/').Trim()
+    $marker = $p.IndexOf('/tests/')
+    if ($marker -ge 0) { return $p.Substring($marker + 1) }
+    if ($p.StartsWith('tests/', [StringComparison]::OrdinalIgnoreCase)) { return $p }
+    return $p.TrimStart('.', '/')
+}
+
+# Selected (what vitest said it would run) vs ran (the suites in the JUnit report). Missing is the
+# set that matters: a spec that was selected but produced no suite was dropped silently. Extra is
+# reported for the log only, because it usually means a filter ran something unexpected.
+function Compare-SpecSelection {
+    param([string[]]$Selected = @(), [string[]]$Ran = @())
+    $selectedKeys = @($Selected | ForEach-Object { ConvertTo-SpecKey $_ } | Where-Object { $_ } | Sort-Object -Unique)
+    $ranKeys = @($Ran | ForEach-Object { ConvertTo-SpecKey $_ } | Where-Object { $_ } | Sort-Object -Unique)
+    $missing = @($selectedKeys | Where-Object { $ranKeys -notcontains $_ })
+    $extra = @($ranKeys | Where-Object { $selectedKeys -notcontains $_ })
+    return [pscustomobject]@{
+        SelectedCount = $selectedKeys.Count
+        RanCount      = $ranKeys.Count
+        Missing       = $missing
+        Extra         = $extra
+        Complete      = ($missing.Count -eq 0)
+    }
+}
+
+# The two failure signals the count check has to distinguish. A worker start-up timeout can be
+# retried with only the files that did not start; any other unhandled error cannot and fails the
+# step outright.
+function Get-VitestFailureSignals {
+    param([string]$Text)
+    if (-not $Text) { $Text = '' }
+    return [pscustomobject]@{
+        UnhandledErrors    = [bool]($Text -match '(?im)^\s*Unhandled Errors?\b|Vitest caught \d+ unhandled error')
+        WorkerStartTimeout = [bool]($Text -match '(?i)Failed to start (?:forks|threads) worker|Timeout waiting for worker to respond|failed to start (?:a )?worker')
+    }
+}
+
+# Every spec file under the tests tree, as `tests/...` keys. Used by the decision tests and as a
+# cross-check to the list output; the gate itself trusts `vitest list`.
+function Get-SpecFiles {
+    param([Parameter(Mandatory)][string]$TestsRoot)
+    if (-not (Test-Path -LiteralPath $TestsRoot)) { return @() }
+    $root = (Resolve-Path -LiteralPath $TestsRoot).Path.TrimEnd('\', '/')
+    $web = Split-Path -Parent $root
+    return @(Get-ChildItem -LiteralPath $root -Recurse -File |
+            Where-Object { $_.Name -match '\.spec\.tsx?$' } |
+            ForEach-Object { $_.FullName.Substring($web.Length).Replace('\', '/').TrimStart('/') } |
+            Sort-Object -Unique)
+}
+
+# --- tier: how much of the gate a run needs ----------------------------------------------------
+
+# The pre-merge gate has two tiers. FAST is the default for a pull request: the cheap structural
+# checks, an incremental typecheck, ESLint on the changed files, and vitest only for the specs the
+# diff can reach. FULL is today's gate and runs on a train branch, on main after each merge, and
+# before a release tag, where a change far from the touched files must still be caught.
+#
+# -Tier auto (the default) picks fast for -Number and full for -Ref, so nobody has to remember
+# the rule for the places that need the full gate.
+function Resolve-GateTier {
+    param(
+        [ValidateSet('auto', 'fast', 'full')][string]$Tier = 'auto',
+        [ValidateSet('Pr', 'Ref')][string]$ParameterSet = 'Pr'
+    )
+    if ($Tier -eq 'fast' -or $Tier -eq 'full') { return $Tier }
+    if ($ParameterSet -eq 'Ref') { return 'full' }
+    return 'fast'
+}
+
+# --- PostgreSQL tests: only when the fast-tier diff can reach the database ---------------------
+
+# The paths that decide whether the PostgreSQL-marked tests run in the fast tier. The list is
+# deliberately literal so a reader can audit it; over-matching costs time, under-matching would
+# let a schema or session change through untested.
+#
+#   platform_migrations/            Alembic revisions: the schema itself.
+#   platform/database.py            the engine, session factory and URL handling.
+#   platform/models.py              the platform ORM base and shared tables.
+#   **/models.py, **/models/        ORM models in every area.
+#   **/repositories/, **/repository.py  the query layer.
+#   **/session.py, **/db/, **/database.py, **/persistence  session/connection code.
+#   tests/platform/conftest.py      the fixtures that create and truncate the test database.
+$DatabasePathRules = @(
+    'monolith/application/platform_migrations/'
+    'monolith/application/mytutoros/platform/database.py'
+    'monolith/application/mytutoros/platform/models.py'
+    '/models.py'
+    '/models/'
+    '/repositories/'
+    '/repository.py'
+    '/session.py'
+    '/db/'
+    '/database.py'
+    '/persistence'
+    '/storage/database'
+    'monolith/application/tests/platform/conftest.py'
+)
+
+function Test-DatabasePath {
+    param([Parameter(Mandatory)][string]$Path)
+    $p = $Path.Replace('\', '/').Trim()
+    if (-not $p) { return $false }
+    foreach ($rule in $DatabasePathRules) {
+        if ($p.Contains($rule, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+    }
+    return $false
+}
+
+# Run / Reason for the PostgreSQL step. Full tier always runs it. The fast tier runs it only when
+# -Postgres was passed or a changed path matches Test-DatabasePath; the reason names the paths so
+# a reader of the summary knows why 15-25 minutes were spent or skipped.
+function Get-PostgresDecision {
+    param(
+        [ValidateSet('fast', 'full')][string]$Tier = 'fast',
+        [string[]]$Paths = @(),
+        [switch]$Force
+    )
+    $matches = @($Paths | Where-Object { $_ -and (Test-DatabasePath -Path $_) })
+    if ($Force) {
+        return [pscustomobject]@{ Run = $true; Matches = $matches; Reason = 'PostgreSQL tests requested (-Postgres)' }
+    }
+    if ($Tier -eq 'full') {
+        return [pscustomobject]@{ Run = $true; Matches = $matches; Reason = 'full tier: PostgreSQL tests always run' }
+    }
+    if ($Paths.Count -eq 0) {
+        # An unreadable or empty diff already forces every step; the database step must not be the
+        # one exception, or a broken base could hide a schema change.
+        return [pscustomobject]@{ Run = $true; Matches = @(); Reason = 'fast tier: no diff to classify, so PostgreSQL runs' }
+    }
+    if ($matches.Count -gt 0) {
+        $shown = ($matches | Select-Object -First 3) -join ', '
+        if ($matches.Count -gt 3) { $shown += ", and $($matches.Count - 3) more" }
+        return [pscustomobject]@{ Run = $true; Matches = $matches; Reason = "diff touches the database: $shown" }
+    }
+    return [pscustomobject]@{ Run = $false; Matches = @(); Reason = 'fast tier: no migration, model, repository or db/session path in the diff' }
+}
+
+# --- fast-tier web inputs: changed files, worker counts, cache keys ---------------------------
+
+# The changed web files ESLint should check. Only the Next app is covered by its config; the
+# legacy desktop trees and the web lockfile are not source. Generated and vendored directories are
+# excluded because ESLint ignores them and naming them explicitly only prints warnings.
+function Get-EslintPaths {
+    param(
+        [string[]]$Paths = @(),
+        [string]$WebPrefix = 'monolith/application/web/'
+    )
+    $found = [System.Collections.Generic.List[string]]::new()
+    foreach ($path in $Paths) {
+        if (-not $path) { continue }
+        $p = $path.Replace('\', '/').Trim()
+        if (-not $p.StartsWith($WebPrefix, [StringComparison]::OrdinalIgnoreCase)) { continue }
+        $relative = $p.Substring($WebPrefix.Length)
+        if ($relative -match '(^|/)(node_modules|\.next[^/]*|coverage|playwright-report|test-results)/') { continue }
+        if ($relative -notmatch '\.(ts|tsx|js|jsx|mjs|cjs)$') { continue }
+        if (-not $found.Contains($relative)) { $found.Add($relative) }
+    }
+    return [string[]]$found
+}
+
+# How many vitest fork workers the free RAM allows. Suites here cost about 1.4 GB per fork; the
+# reserve keeps the OS and the owner's running stack alive. The machine is also limited to half its
+# logical processors, because a test fork is not the only CPU user. The result is never below 1.
+function Get-VitestWorkerCount {
+    param(
+        [Parameter(Mandatory)][int]$FreeMemoryMB,
+        [int]$LogicalProcessors = 8,
+        [int]$PerWorkerMB = 1400,
+        [int]$ReserveMB = 1024,
+        [int]$MaxWorkers = 4
+    )
+    if ($PerWorkerMB -lt 1) { $PerWorkerMB = 1 }
+    $byMemory = [math]::Floor(($FreeMemoryMB - $ReserveMB) / $PerWorkerMB)
+    $cpuCap = [math]::Max(1, [math]::Floor($LogicalProcessors / 2))
+    $cap = [math]::Max(1, [math]::Min($MaxWorkers, $cpuCap))
+    return [int][math]::Max(1, [math]::Min($byMemory, $cap))
+}
+
+# How many independent, memory-light web steps may run at once. Each npm/next/depcruise process
+# costs about 700 MB; below the reserve the answer is 1, which is exactly today's sequential run.
+function Get-ParallelWidth {
+    param(
+        [Parameter(Mandatory)][int]$FreeMemoryMB,
+        [int]$LogicalProcessors = 8,
+        [int]$PerStepMB = 700,
+        [int]$ReserveMB = 1024,
+        [int]$MaxWidth = 4
+    )
+    if ($PerStepMB -lt 1) { $PerStepMB = 1 }
+    $byMemory = [math]::Floor(($FreeMemoryMB - $ReserveMB) / $PerStepMB)
+    $cpuCap = [math]::Max(1, [math]::Floor($LogicalProcessors / 2))
+    $cap = [math]::Max(1, [math]::Min($MaxWidth, $cpuCap))
+    return [int][math]::Max(1, [math]::Min($byMemory, $cap))
+}
+
+# A stable key for any file the cache layout depends on. Used for the lockfile (node_modules) and
+# for tsconfig.json, which decides the typecheck cache contents.
+function Get-FileCacheKey {
+    param([Parameter(Mandatory)][string]$Path)
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "file not found: $Path" }
+    $full = (Resolve-Path -LiteralPath $Path).Path
+    $hash = [Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($full))
+    return -join ($hash[0..5] | ForEach-Object { $_.ToString('x2') })
+}
+
+# <EnvRoot>/typecheck-<lock key>-<tsconfig key>: one incremental tsc buildinfo per dependency set
+# and tsconfig. The lock key covers TypeScript and Next; the config key covers the include list.
+function Get-TypecheckCacheKey {
+    param([Parameter(Mandatory)][string]$LockPath, [Parameter(Mandatory)][string]$TsconfigPath)
+    return "$(Get-FileCacheKey -Path $LockPath)-$(Get-FileCacheKey -Path $TsconfigPath)"
+}
+
+# <EnvRoot>/next-<lock key>: the webpack filesystem cache for `next build`, kept per lockfile so
+# an unchanged dependency tree reuses it and a Next upgrade does not.
+function Get-NextCacheRoot {
+    param([Parameter(Mandatory)][string]$EnvRoot, [Parameter(Mandatory)][string]$Key)
+    return (Join-Path $EnvRoot "next-$Key")
+}
+
 # --- scope: which half of the gate a diff needs -----------------------------------------------
 
 # True when the path belongs to the web gate: the Next app, the desktop shell, or a lockfile
@@ -102,12 +344,20 @@ function Test-ScopeSkip {
     return "$Note".StartsWith('SKIPPED (no changes in ', [StringComparison]::OrdinalIgnoreCase)
 }
 
-# Number of steps that make the verdict FAIL. Kept next to Test-ScopeSkip so the summary and
+# A skip the tier or scope decided on purpose: "no changes in <area>", "fast tier: ..." or
+# "full tier: ...". These say the step was not needed, not that something broke, so they must not
+# fail the run. Prerequisite skips ("skipped: npm ci did not finish") do not match and still fail.
+function Test-DeliberateSkip {
+    param([string]$Note)
+    return "$Note" -match '^SKIPPED \((no changes in |fast tier:|full tier:)'
+}
+
+# Number of steps that make the verdict FAIL. Kept next to Test-DeliberateSkip so the summary and
 # the exit code cannot disagree.
 function Get-GateFailureCount {
     param([object[]]$Steps = @())
     return @($Steps | Where-Object {
-            $_.Status -ne 'PASS' -and -not (Test-ScopeSkip -Note "$($_.Note)")
+            $_.Status -ne 'PASS' -and -not (Test-DeliberateSkip -Note "$($_.Note)")
         }).Count
 }
 

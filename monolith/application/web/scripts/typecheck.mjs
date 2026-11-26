@@ -86,8 +86,13 @@ try {
         "-p",
         isolatedTsconfigPath,
         "--noEmit",
-        "--incremental",
-        "false",
+        ...(process.env.MYTUTOROS_TYPECHECK_CACHE
+          ? [
+              "--incremental",
+              "--tsBuildInfoFile",
+              process.env.MYTUTOROS_TYPECHECK_CACHE,
+            ]
+          : ["--incremental", "false"]),
       ],
       { cwd: webRoot, stdio: "inherit" },
     );

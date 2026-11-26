@@ -149,6 +149,125 @@ try {
     Check-Equal 'a prerequisite SKIP still fails' 1 (Get-GateFailureCount -Steps @($pass, $needSkip))
     Check-Equal 'a scope skip does not hide a FAIL' 1 (Get-GateFailureCount -Steps @($pass, $scopeSkip, $fail))
 
+    # --- tier: fast for a PR, full for a ref ---------------------------------------------------
+    Check-Equal 'auto on a PR is fast' 'fast' (Resolve-GateTier -Tier auto -ParameterSet Pr)
+    Check-Equal 'auto on a ref is full' 'full' (Resolve-GateTier -Tier auto -ParameterSet Ref)
+    Check-Equal 'explicit fast on a ref is honoured' 'fast' (Resolve-GateTier -Tier fast -ParameterSet Ref)
+    Check-Equal 'explicit full on a PR is honoured' 'full' (Resolve-GateTier -Tier full -ParameterSet Pr)
+    Check-Equal 'fast tier uses CI backend scope when no path is named' 'monolith/application/tests/platform' (Resolve-PytestPath -Tier fast -Explicit $false)
+    Check-Equal 'full tier keeps the whole tree by default' 'monolith/application/tests' (Resolve-PytestPath -Tier full -Explicit $false)
+    Check-Equal 'a named path wins in the fast tier' 'monolith/application/tests/courses' (Resolve-PytestPath -PytestPath 'monolith/application/tests/courses' -Tier fast -Explicit $true)
+    Check-Equal 'a named path wins in the full tier' 'monolith/application/tests/platform' (Resolve-PytestPath -PytestPath 'monolith/application/tests/platform' -Tier full -Explicit $true)
+
+    # --- PostgreSQL classifier ----------------------------------------------------------------
+    Check 'a migration is a database path' (Test-DatabasePath 'monolith/application/platform_migrations/versions/abc.py')
+    Check 'the database module is a database path' (Test-DatabasePath 'monolith/application/mytutoros/platform/database.py')
+    Check 'a platform model is a database path' (Test-DatabasePath 'monolith/application/mytutoros/platform/courses/models.py')
+    Check 'a model with backslashes is a database path' (Test-DatabasePath 'monolith\application\mytutoros\platform\identity\models.py')
+    Check 'a repository module is a database path' (Test-DatabasePath 'monolith/application/mytutoros/platform/operations/repositories/courses.py')
+    Check 'a session module is a database path' (Test-DatabasePath 'monolith/application/mytutoros/platform/identity/session.py')
+    Check 'the PostgreSQL test fixtures are a database path' (Test-DatabasePath 'monolith/application/tests/platform/conftest.py')
+    Check 'a service module is not a database path' (-not (Test-DatabasePath 'monolith/application/mytutoros/platform/courses/service.py'))
+    Check 'a schema module is not a database path' (-not (Test-DatabasePath 'monolith/application/mytutoros/platform/courses/schemas.py'))
+    Check 'web code is not a database path' (-not (Test-DatabasePath 'monolith/application/web/app/page.tsx'))
+    Check 'docs are not a database path' (-not (Test-DatabasePath 'docs/README.md'))
+    Check 'a blank path is not a database path' (-not (Test-DatabasePath '   '))
+
+    $dbFast = Get-PostgresDecision -Tier fast -Paths @('monolith/application/mytutoros/platform/courses/service.py')
+    Check 'fast tier without a database path skips PostgreSQL' (-not $dbFast.Run)
+    Check 'the fast-tier skip says why' ("$($dbFast.Reason)" -like 'fast tier: no migration*')
+    $dbHit = Get-PostgresDecision -Tier fast -Paths @('monolith/application/mytutoros/platform/courses/models.py')
+    Check 'fast tier with a database path runs PostgreSQL' $dbHit.Run
+    Check 'the database-path reason names the file' ("$($dbHit.Reason)" -like '*courses/models.py*')
+    $dbFull = Get-PostgresDecision -Tier full -Paths @()
+    Check 'full tier always runs PostgreSQL' $dbFull.Run
+    $dbEmpty = Get-PostgresDecision -Tier fast -Paths @()
+    Check 'fast tier with no diff runs PostgreSQL (never greener by accident)' $dbEmpty.Run
+    $dbForced = Get-PostgresDecision -Tier fast -Paths @() -Force
+    Check 'a forced PostgreSQL run is honoured' $dbForced.Run
+
+    # --- changed-file ESLint paths ------------------------------------------------------------
+    $eslint = @(Get-EslintPaths -Paths @(
+            'monolith/application/web/features/tutor/Thread.tsx'
+            'monolith/application/web/features/tutor/thread.test.ts'
+            'monolith/application/web/app/globals.css'
+            'monolith/application/web/.next/types/routes.d.ts'
+            'monolith/application/web/node_modules/pkg/index.ts'
+            'docs/README.md'
+            'desktop/main.js'
+        ))
+    Check-Equal 'only changed web source files are linted' 2 $eslint.Count
+    Check 'a changed web component is linted' ($eslint -contains 'features/tutor/Thread.tsx')
+    Check 'a changed web test is linted' ($eslint -contains 'features/tutor/thread.test.ts')
+    Check 'generated and vendored web paths are not linted' (-not ($eslint -contains '.next/types/routes.d.ts'))
+    Check 'web paths keep their app-relative form' (-not ($eslint | Where-Object { $_ -like 'monolith/*' }))
+
+    # --- worker and parallel counts from free RAM ---------------------------------------------
+    Check-Equal '790 MB free gives one worker' 1 (Get-VitestWorkerCount -FreeMemoryMB 790 -LogicalProcessors 8)
+    Check-Equal '4 GB free gives two workers' 2 (Get-VitestWorkerCount -FreeMemoryMB 4096 -LogicalProcessors 8)
+    Check-Equal '16 GB free is capped at four workers' 4 (Get-VitestWorkerCount -FreeMemoryMB 16384 -LogicalProcessors 8)
+    Check-Equal 'two logical processors cap at one worker' 1 (Get-VitestWorkerCount -FreeMemoryMB 16384 -LogicalProcessors 2)
+    Check 'the worker count is never below one' ((Get-VitestWorkerCount -FreeMemoryMB 0 -LogicalProcessors 8) -ge 1)
+    Check-Equal '790 MB free gives a width of one' 1 (Get-ParallelWidth -FreeMemoryMB 790 -LogicalProcessors 8)
+    Check-Equal '4 GB free gives a width of four' 4 (Get-ParallelWidth -FreeMemoryMB 4096 -LogicalProcessors 8)
+    Check 'the parallel width is never below one' ((Get-ParallelWidth -FreeMemoryMB 0 -LogicalProcessors 8) -ge 1)
+
+    # --- tier skips do not fail the run, prerequisite skips still do ---------------------------
+    Check 'a fast-tier skip is deliberate' (Test-DeliberateSkip -Note 'SKIPPED (fast tier: no database path)')
+    Check 'a full-tier skip is deliberate' (Test-DeliberateSkip -Note 'SKIPPED (full tier: nothing)')
+    Check 'a scope skip is deliberate' (Test-DeliberateSkip -Note 'SKIPPED (no changes in web)')
+    Check 'a prerequisite skip is not deliberate' (-not (Test-DeliberateSkip -Note 'skipped: npm ci did not finish'))
+    $tierSkip = New-Step 'SKIP' 'SKIPPED (fast tier: no migration, model, repository or db/session path in the diff)'
+    Check-Equal 'a tier skip is not a failure' 0 (Get-GateFailureCount -Steps @($pass, $tierSkip))
+
+    # --- cache keys ---------------------------------------------------------------------------
+    $tsconfigA = Join-Path $root 'tsconfig-a.json'
+    $tsconfigB = Join-Path $root 'tsconfig-b.json'
+    Set-Content -LiteralPath $tsconfigA -Value '{"include":["app"]}' -NoNewline
+    Set-Content -LiteralPath $tsconfigB -Value '{"include":["app","tests"]}' -NoNewline
+    $fileKeyA = Get-FileCacheKey -Path $tsconfigA
+    Check 'a file cache key is 12 lowercase hex characters' ($fileKeyA -match '^[0-9a-f]{12}$')
+    Check 'the same file gives the same key' ($fileKeyA -eq (Get-FileCacheKey -Path $tsconfigA))
+    Check 'a changed file gives a new key' ($fileKeyA -ne (Get-FileCacheKey -Path $tsconfigB))
+    $typeKey = Get-TypecheckCacheKey -LockPath $lockA -TsconfigPath $tsconfigA
+    Check-Equal 'the typecheck key combines lockfile and tsconfig' "$(Get-FileCacheKey -Path $lockA)-$fileKeyA" $typeKey
+    Check 'the Next cache lives under EnvRoot per lockfile' ((Get-NextCacheRoot -EnvRoot $root -Key $keyA) -eq (Join-Path $root "next-$keyA"))
+
+    # --- selected vs run spec count -----------------------------------------------------------
+    Check-Equal 'absolute list path reduces to tests/...' 'tests/studio/tabs.spec.tsx' (ConvertTo-SpecKey 'D:/temp/pr-check/monolith/application/web/tests/studio/tabs.spec.tsx')
+    Check-Equal 'backslash list path reduces to tests/...' 'tests/studio/tabs.spec.tsx' (ConvertTo-SpecKey 'D:\temp\pr-check\monolith\application\web\tests\studio\tabs.spec.tsx')
+    Check-Equal 'an already relative path is unchanged' 'tests/a.spec.ts' (ConvertTo-SpecKey 'tests/a.spec.ts')
+    Check-Equal 'a leading ./ is removed' 'tests/a.spec.ts' (ConvertTo-SpecKey './tests/a.spec.ts')
+
+    $complete = Compare-SpecSelection -Selected @('D:/w/tests/a.spec.ts', 'D:/w/tests/b.spec.ts') -Ran @('tests/a.spec.ts', 'tests/b.spec.ts')
+    Check 'a fully run selection is complete' $complete.Complete
+    Check-Equal 'selected count is reported' 2 $complete.SelectedCount
+    Check-Equal 'ran count is reported' 2 $complete.RanCount
+    $dropped = Compare-SpecSelection -Selected @('D:/w/tests/a.spec.ts', 'D:/w/tests/b.spec.ts') -Ran @('tests/a.spec.ts')
+    Check 'a dropped spec makes the run incomplete' (-not $dropped.Complete)
+    Check-Equal 'the dropped spec is named' 'tests/b.spec.ts' ($dropped.Missing -join ',')
+    $extra = Compare-SpecSelection -Selected @('D:/w/tests/a.spec.ts') -Ran @('tests/a.spec.ts', 'tests/other.spec.ts')
+    Check-Equal 'an unexpected suite is extra, not missing' 'tests/other.spec.ts' ($extra.Extra -join ',')
+    Check 'an extra suite does not make the selection incomplete' $extra.Complete
+
+    $timeout = Get-VitestFailureSignals -Text "Error: [vitest-pool]: Failed to start forks worker for test files tests/x.spec.ts.`nCaused by: Error: Timeout waiting for worker to respond"
+    Check 'a worker start-up timeout is recognised' $timeout.WorkerStartTimeout
+    Check 'a worker start-up timeout alone is not an unhandled error' (-not $timeout.UnhandledErrors)
+    $unhandled = Get-VitestFailureSignals -Text 'Vitest caught 1 unhandled error during the test run.'
+    Check 'unhandled errors are recognised' $unhandled.UnhandledErrors
+    $cleanLog = Get-VitestFailureSignals -Text 'Test Files 34 passed (34)'
+    Check 'a clean run has no drop signals' (-not $cleanLog.UnhandledErrors -and -not $cleanLog.WorkerStartTimeout)
+
+    $specRoot = Join-Path $root 'web/tests'
+    New-Item -ItemType Directory -Force -Path (Join-Path $specRoot 'studio') | Out-Null
+    Set-Content -LiteralPath (Join-Path $specRoot 'a.spec.ts') -Value ''
+    Set-Content -LiteralPath (Join-Path $specRoot 'studio/b.spec.tsx') -Value ''
+    Set-Content -LiteralPath (Join-Path $specRoot 'helper.ts') -Value ''
+    $specs = @(Get-SpecFiles -TestsRoot $specRoot)
+    Check-Equal 'spec enumeration sees both spec files' 2 $specs.Count
+    Check 'spec enumeration keeps the tests/ prefix' ($specs -contains 'tests/studio/b.spec.tsx')
+    Check 'spec enumeration ignores a helper file' (-not ($specs -contains 'tests/helper.ts'))
+
     # --- Docker check -------------------------------------------------------------------------
     $downDir = Join-Path $root 'docker-down'
     $upDir = Join-Path $root 'docker-up'
