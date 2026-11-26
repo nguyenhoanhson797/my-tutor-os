@@ -102,6 +102,8 @@ Unique `(provider_id, model)`; at most **50 models per provider**.
 | `model` | text(200) null | master: required; sub: null means "inherit the master's model" |
 | `params` | jsonb `{}` | agent-level override |
 | `tools` | jsonb `[]` | sub only; subset of the sub-agent allowlist |
+| `skills` | jsonb `[]` | sub only; validated names it may load, cap 8 |
+| `budget` | jsonb `{}` | sub only; `{max_model_calls, tokens, seconds}`, defaults in §7 |
 | `config` | jsonb `{}` | master only; typed, §2.5 |
 | `enabled` | bool default true | |
 | `created_at`, `updated_at` | timestamptz | |
@@ -113,7 +115,10 @@ Constraints:
 - unique `(tenant_id, user_id, lower(slug))` for subs;
 - at most **10 sub-agents stored**, **6 enabled** (a 7th enabled is `422`);
 - `slug` matches `^[a-z][a-z0-9-]{1,39}$`, is not a reserved name (`master`, `lesson-critic`,
-  `researcher`, `task`, `default`), and is derived once from the display name.
+  `researcher`, `task`, `default`), and is derived once from the display name;
+- `skills` entries must be the user's own skill rows (built-in mode cards are not grantable) and
+  at most 8; `budget` is `{max_model_calls 1–12, tokens ≥ 1000, seconds 30–300}` and is clamped to
+  the run's remaining budget at start.
 
 Master `config` (typed, unknown keys rejected):
 
@@ -139,9 +144,14 @@ built-in sub-agents are code, not rows.
 
 Unique `(tenant_id, user_id, lower(name))`; at most **20 skills per user**. Names may not collide
 with a built-in card name in any mode (`grounded-answer`, `study-plan`, …); the check reads the
-mode table, so a future built-in cannot be shadowed by an old user skill. Skills are **master-only**
-in v1: `skill.read` is in `PARENT_ONLY_TOOLS`, so shipping them to sub-agents would need a separate
-decision.
+mode table, so a future built-in cannot be shadowed by an old user skill.
+
+**Who may load what.** The master sees an index of the user's enabled skills and can load any of
+them. A sub-agent sees only the skills listed in its `skills` column (≤ 8), also as an index plus
+on-demand reads. Both use the same `skill.read` tool shape; the sub-agent's instance is
+constructed with its own frozen map, so it cannot reach the master's set or an unlisted skill.
+This is a scoped tool, not a broader allowlist: `skill.read` is still never handed to a sub-agent
+as unrestricted access.
 
 ### 2.5 Why the master is a row at all
 
@@ -187,6 +197,12 @@ and structure are server-owned; `PATCH` refuses attempts to change them with `42
 
 - `skill.read` is extended with the frozen map: it looks up the built-in cards first (they cannot
   be shadowed), then the user's. The trace records the skill name only.
+- A sub-agent gets the same treatment with its own scoped map: a short index in its system prompt
+  and a `ReadSkillTool` that resolves only its listed skills. Naming another skill is a normal
+  failed lookup, not a permission error the master sees.
+- Workflow steps in a soul or a skill body are text the model follows; they never become code,
+  tool calls or control flow. A step that says "call propose.update_block" is refused unless the
+  agent's enforced tool list contains it.
 - Skills never execute: they are text returned to the model. No filesystem, no code, no new tool.
 
 ### 3.3 What the master sees about its sub-agents
@@ -271,10 +287,12 @@ This is the concrete path, with the code it touches.
    - `system_prompt`: platform sub-agent preamble + `soul`;
    - `tools`: `scoped_langchain_tools(tools, allowed=set(agent.tools) & SUBAGENT_ALLOWLIST &
      authorized, ...)`, so the declared list is intersected with the task type, exactly as
-     built-ins are, and the host's per-call gate then re-checks the live mode;
+     built-ins are, and the host's per-call gate then re-checks the live mode; plus a
+     `ReadSkillTool` constructed with the agent's own `skills` map and its own short index;
    - `model`: a `BaseChatModel` from `build_chat_model(...)` built with the sub-agent's resolved
-     client, model, params, `max_model_calls=8` and the shared deadline. `SubAgent.model` accepts
-     it in deepagents 0.7.40, so the sub-agent runs on **its own** model and key.
+     client, model, params, its `budget.max_model_calls` (8 by default) and the shared deadline.
+     `SubAgent.model` accepts it in deepagents 0.7.40, so the sub-agent runs on **its own** model
+     and key.
 3. **The master sees the catalogue.** `create_deep_agent(..., subagents=[built-ins..., *user])`
    installs `SubAgentMiddleware`; the `task` tool description lists every name and purpose.
 4. **The master calls `task`.** `task(subagent_type="fact-check", description="…")`. The
@@ -283,14 +301,16 @@ This is the concrete path, with the code it touches.
    live mode on every call, and the budget/token checks are unchanged.
 5. **The result returns** as the tool result; the master answers in its own voice. The narrator
    already emits `subagent_started`; add `subagent_finished` with `agent`, status and usage.
-6. **Depth is one.** A sub-agent's tool list is explicit; it never contains `task`, so it cannot
-   delegate again. A test asserts no user spec gets `task`, `mode.switch`, `skill.read` or
-   `memory.remember`.
+6. **Depth is one.** A sub-agent's tool list is explicit and never contains `task`, so it cannot
+   delegate again. It may contain a scoped `skill.read` only when the agent's record lists skills.
+   A test asserts no user spec gets `task`, `mode.switch`, `memory.remember`, or a `skill.read`
+   that resolves beyond its own list.
 
-Per-agent usage is a child `UsageTracker` with a parent pointer: each response adds to the agent's
-bucket and to the run total, so `build_chat_model`'s budget checks still see the whole run.
-Delegations share the run's wall clock, tool-call budget and token budget. A sub-agent is not a
-second run and creates no task row.
+Per-agent usage is a child `UsageTracker` with a parent pointer and its own token ceiling
+(`budget.tokens`, default 25% of the run): each response adds to the agent's bucket and to the run
+total, so `build_chat_model`'s checks see both the local and the whole-run limits. Delegations
+share the run's wall clock, tool-call budget and token budget. A sub-agent is not a second run and
+creates no task row.
 
 **Engine availability.** `task` exists only on the deepagents engine. With
 `PLATFORM_AGENT_ENGINE=loop` or a deepagents fallback, the run emits one `status`
@@ -312,10 +332,12 @@ Sub-agents never get free tool access. Three filters apply, in order:
 3. what the task type and the current mode authorize.
 
 `propose.*` (staged writes), `course.start`, `quiz.generate`, `memory.remember`,
-`mode.switch`, `skill.read` and `app.open` are deliberately **parent-only** in v1. A sub-agent
-cannot change the course, spend on a quiz, ask the user, read the user's skills or open a page.
-`GET /agent/tools` returns this list with labels and descriptions so the picker is honest, and
-the UI can say "read-only" next to it.
+`mode.switch`, `app.open` and unrestricted `skill.read` are deliberately **parent-only** in v1. A
+sub-agent cannot change the course, spend on a quiz, ask the user or open a page. It may hold a
+**scoped** `skill.read` built from its own validated `skills` list (§3.2); that is the only way it
+reads skills, and it cannot read the master's set or an unlisted skill. `GET /agent/tools` returns
+the allowlist with labels and descriptions so the picker is honest, and the UI can say "read-only"
+next to it.
 
 The master's own tools are unchanged and fixed by task type and mode; nothing a user writes in a
 soul or a sub-agent adds a tool to the master.
@@ -330,13 +352,15 @@ soul or a sub-agent adds a tool to the master.
 | sub-agents enabled | 6 | enable |
 | delegation depth | 1 | sub-agent tool list has no `task` |
 | delegations per run | 4 default, 0–10 config | master `config.max_delegations` |
-| model calls per delegation | 8 | `build_chat_model(max_model_calls=8)` |
+| model calls per delegation | 8 default, 1–12 per agent | `build_chat_model(max_model_calls=…)` |
 | wall clock per delegation | min(remaining run time, 180 s) | shared deadline |
-| tokens / tool calls | the run's existing budget | shared `budget` |
+| tokens per delegation | 25% of the run by default, 1–50% per agent | child tracker ceiling |
+| tokens / tool calls overall | the run's existing budget | shared `budget` |
 | soul | 4,000 chars | save |
 | skill body / summary | 4,000 / 120 chars | save |
-| user skill index in prompt | 800 chars | prompt assembly (pinned by a test) |
+| user skill index in prompt | 800 chars master, 400 per sub-agent | prompt assembly (pinned by a test) |
 | skills per user | 20 | create |
+| skills per sub-agent | 8 | save |
 | purpose / name / slug | 200 / 40 / 40 chars | save |
 | tools per sub-agent | 8 | save |
 
@@ -407,9 +431,10 @@ GET    /api/v1/agent/agents                 -> master first, then built-ins, the
 GET    /api/v1/agent/agents/{id}
 PATCH  /api/v1/agent/agents/master          -> {provider_id?, model?, params?, soul?, config?}
 PATCH  /api/v1/agent/agents/{id}            -> sub: {name?, purpose?, soul?, provider_id?,
-                                                model?, params?, tools?, enabled?}
+                                                model?, params?, tools?, skills?, budget?,
+                                                enabled?}
 POST   /api/v1/agent/agents                 -> {name, purpose, soul, provider_id?, model?,
-                                                params?, tools?}
+                                                params?, tools?, skills?, budget?}
 DELETE /api/v1/agent/agents/{id}
 POST   /api/v1/agent/agents/{id}/test       -> live check, owner-gated
 
@@ -429,6 +454,8 @@ Agent shape:
   "model": {"provider_id": "…", "model": "gpt-4.1", "params": {},
             "source": "agent", "effective_model": "gpt-4.1"},
   "tools": ["lesson.search", "lesson.read"],
+  "skills": ["fact-check"],
+  "budget": {"max_model_calls": 8, "tokens": 15000, "seconds": 180},
   "enabled": true, "available": true, "builtin": false,
   "fixed": false
 }
@@ -485,8 +512,10 @@ Unit:
 - soul and skill size caps, reserved and duplicate names, built-in skill collision, 6-enabled cap;
 - slug pattern and reserved sub-agent names;
 - tool selection intersected with the allowlist and with task type/mode; `task`, `propose.*`,
-  `quiz.generate`, `memory.remember`, `mode.switch`, `skill.read` never reach a sub-agent;
-- params precedence at all three levels; unknown keys rejected; `params_without_model` rejected.
+  `quiz.generate`, `memory.remember`, `mode.switch` never reach a sub-agent; `skill.read` reaches
+  it only as a scoped instance;
+- params precedence at all three levels; unknown keys rejected; `params_without_model` rejected;
+- skills list names must exist, belong to the user, and be ≤ 8; `budget` bounds enforced.
 
 Delegation, on a scripted model:
 
@@ -496,12 +525,14 @@ Delegation, on a scripted model:
 - over `max_delegations` refuses the extra call; `max_delegations: 0` removes `task`;
 - a broken sub-agent is omitted and recorded, the master still answers;
 - a broken master refuses the run before any task row or model call;
-- per-agent usage sums to the run total.
+- per-agent usage sums to the run total, and the per-agent token ceiling stops that agent without
+  stopping the master.
 
 Skills and soul:
 
 - the user skill index appears within its 800-char budget; `skill.read` returns the body; a
-  built-in name cannot be overwritten; a sub-agent cannot call `skill.read`;
+  built-in name cannot be overwritten;
+- a sub-agent's `skill.read` returns only its listed skills and never the master's set;
 - the soul block is below the platform rules and changes no tool authorization.
 
 Migration and secrets:
@@ -537,9 +568,10 @@ delegated run.
    `course.start` remain parent-only.)
 2. **Built-in sub-agents** (`lesson-critic`, `researcher`): fixed to the master's model, or may
    the user override their model? (Proposal: fixed in v1; the user can create their own instead.)
-3. **Caps**: 10 stored / 6 enabled sub-agents, 4 delegations by default (0–10), 8 model calls and
-   180 s per delegation. Confirm or change.
-4. **Skills are master-only** in v1. Confirm, or ask for sub-agent skills.
+3. **Caps**: 10 stored / 6 enabled sub-agents, 4 delegations by default (0–10), 8 model calls,
+   25% of run tokens and 180 s per delegation. Confirm or change.
+4. **Sub-agent skills**: each agent may list up to 8 skills it can load through a scoped
+   `skill.read`. Confirm, or keep skills master-only.
 5. **Master config** is just `allow_subagents` and `max_delegations`. Anything else the owner
    wants configurable without changing structure?
 6. **Sub-agent model unset = inherit the master** (visible as `source: "master"`), rather than
@@ -548,6 +580,8 @@ delegated run.
    mode; structured pipelines keep their fixed agents. Confirm.
 8. **Soul size** 4,000 chars and skill body 4,000 chars — enough to be useful, small enough to
    bound the prompt. Confirm.
+9. **Per-agent token share** (25% of the run by default) so one sub-agent cannot consume the whole
+   chat budget. Confirm, or make it a flat number.
 
 ---
 
