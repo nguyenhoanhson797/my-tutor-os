@@ -20,12 +20,9 @@ my-tutor-os/
 │  └─ deploy/            # Compose stack, Caddy and deploy scripts
 ├─ docs/                 # blueprint, contracts, portfolio, operations, design
 ├─ desktop/              # Windows desktop app for the monolith (self-updating; see desktop/README.md)
-├─ deploy/               # LEGACY: self-host and device-runtime files for the three child repos
+├─ deploy/               # LEGACY: self-host and device-runtime files for the three child repos that left this checkout; nothing here is used by the monolith
 ├─ context-rail/         # ARCHIVED Context Rail store (see AGENTS.md); kept, not in use
 ├─ archive/              # history: old stores, handoffs and design records
-├─ mytutoros-api/        # LEGACY child repo, NOT tracked here (git-ignored)
-├─ mytutoros-agent/      # LEGACY child repo, NOT tracked here (git-ignored)
-├─ mytutoros-web/        # LEGACY child repo, NOT tracked here (git-ignored)
 └─ .agents/ .github/     # project skills and CI
 ```
 
@@ -57,9 +54,11 @@ the LangGraph and (opt-in) deepagents runners. The API and the worker are compos
 ## Legacy and history
 
 - `mytutoros-api/`, `mytutoros-agent/` and `mytutoros-web/` were the three-service split.
-  They are separate Git repositories that are **not tracked in this repo**: the hub
-  git-ignores them, so a fresh clone does not contain them, and nothing in the product
-  imports them. New work does not go there.
+  They are **deleted from this checkout**; their separate GitHub repositories remain. Nothing in
+  the product imports them, and the hub `.gitignore` still lists them so a stray copy from an old
+  clone can never be committed here. New work does not go there.
+- `deploy/` is legacy for the same reason: self-host and device-runtime files for those three
+  child repos. The monolith deploys from `monolith/deploy/`; nothing in `deploy/` is used.
 - `desktop/` is the Windows desktop app for the monolith (see [`desktop/README.md`](desktop/README.md)):
   it runs the monolith on this machine with its own ports and database, and updates itself from
   the public releases feed. The old Electron build that bundled the legacy child repos was replaced.

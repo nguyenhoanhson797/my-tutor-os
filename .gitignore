@@ -1,9 +1,10 @@
 # Root .gitignore for the my-tutor-os hub.
 # Layout: monolith/application is the product (FastAPI API, agent, worker, Next web), run
 # with monolith/runtime/mtos.ps1; docs/ and archive/ hold documents and history.
-# mytutoros-api/, mytutoros-agent/ and mytutoros-web/ are the LEGACY three-service child
-# repositories: separate git repos that are ignored here and not tracked. context-rail/ is
-# an archived store (see AGENTS.md).
+# mytutoros-api/, mytutoros-agent/ and mytutoros-web/ were the LEGACY three-service child
+# repositories: separate git repos, deleted from this checkout while their GitHub repos remain.
+# They stay ignored so a stray copy from an old clone can never be committed here.
+# context-rail/ is an archived store (see AGENTS.md).
 
 # Secrets: env files stay out, example files stay in
 .env
@@ -72,7 +73,8 @@ staging/
 /deploy/local/.home/
 /deploy/local/home/
 
-# Legacy child repositories (not tracked here; the monolith replaced the three-service split)
+# Legacy child repositories: deleted from this checkout (their GitHub repos remain); ignored so a
+# stray copy from an old clone is never committed here.
 /mytutoros-api/
 /mytutoros-agent/
 /mytutoros-web/
