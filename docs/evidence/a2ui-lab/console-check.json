@@ -1,0 +1,22 @@
+{
+  "url": "http://127.0.0.1:3117/lab/generative-ui",
+  "checkedAt": "2026-11-27T04:25:58.916Z",
+  "rendered": true,
+  "surface": {
+    "chatTitle": 1,
+    "lessonTitle": 1,
+    "chart": 1,
+    "table": 1,
+    "note": 1
+  },
+  "consoleErrors": [],
+  "consoleWarnings": [
+    {
+      "type": "warning",
+      "text": "Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information."
+    }
+  ],
+  "pageErrors": [],
+  "blockedRequests": [],
+  "consoleMessageCount": 3
+}

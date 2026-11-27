@@ -22,6 +22,29 @@ export function isRetiredPagePath(pathname: string): boolean {
   return RETIRED_PAGE_PATHS.has(pathname);
 }
 
+/**
+ * The A2UI lab (`/lab/*`) is a design-review surface, not a product page.
+ *
+ * A production build compiles it only when MYTUTOROS_UI_LAB is set at build time
+ * (next.config.js swaps the component for a stub otherwise), but a prerendered
+ * page that calls notFound() still answers HTTP 200 in Next 16: the 404 only
+ * exists in the flight payload. So the status has to be decided here, before
+ * the page runs. Dev always serves the lab so it stays reviewable when
+ * MYTUTOROS_UI_LAB is off.
+ */
+export function isUiLabPath(pathname: string): boolean {
+  return pathname === "/lab" || pathname.startsWith("/lab/");
+}
+
+export function shouldBlockUiLab(
+  pathname: string,
+  env: { NODE_ENV?: string; MYTUTOROS_UI_LAB?: string } = process.env,
+): boolean {
+  if (env.NODE_ENV !== "production") return false;
+  if (parseFlag(env.MYTUTOROS_UI_LAB)) return false;
+  return isUiLabPath(pathname);
+}
+
 // Top-level pages of the cloud MVP product. When MYTUTOROS_PRODUCT_ONLY is on,
 // every other page is hidden: upstream screens call /api routes that the
 // product API does not serve. See docs/implementation/UPSTREAM_CALLS.md.

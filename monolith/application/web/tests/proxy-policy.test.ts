@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
-import { config as proxyConfig } from "../proxy";
+import { NextRequest } from "next/server";
+import { config as proxyConfig, proxy } from "../proxy";
 
 // Unit tests for the pure middleware routing policy (web/lib/proxy-policy.ts).
 // The policy is deliberately decoupled from `next/server`, so it can be
@@ -21,6 +22,7 @@ import {
   isProductOnlyAllowed,
   isRetiredPagePath,
   isWebSocketPath,
+  shouldBlockUiLab,
 } from "../lib/proxy-policy";
 import { prepareBackendForwardHeaders } from "../lib/backend-forward";
 
@@ -83,6 +85,71 @@ test("retired pages cannot fall through to colliding dynamic routes", () => {
   assert.equal(isRetiredPagePath("/partners/groups/new"), false);
   assert.equal(isRetiredPagePath("/partners/groups/group-1"), false);
   assert.equal(isRetiredPagePath("/partners/group-1"), false);
+});
+
+// The lab page calls notFound(), but a prerendered page still answers 200 in
+// Next 16: the 404 lives in the flight payload, not the status line. The proxy
+// is what answers 404, and this is the decision it delegates to. Pinned here
+// because the page-level tests only prove notFound() was called.
+test("a production build without the lab flag 404s the A2UI lab in the proxy", () => {
+  const production = { NODE_ENV: "production" };
+  assert.equal(shouldBlockUiLab("/lab/generative-ui", production), true);
+  assert.equal(shouldBlockUiLab("/lab", production), true);
+  assert.equal(shouldBlockUiLab("/lab/anything/else", production), true);
+
+  // Opting in at build time is what lets a review build serve it.
+  assert.equal(
+    shouldBlockUiLab("/lab/generative-ui", {
+      NODE_ENV: "production",
+      MYTUTOROS_UI_LAB: "1",
+    }),
+    false,
+  );
+
+  // The dev server (and the test runner) always serve the lab so it can be
+  // reviewed without a production build.
+  assert.equal(shouldBlockUiLab("/lab/generative-ui", { NODE_ENV: "development" }), false);
+
+  // Nothing else is affected.
+  for (const pathname of [
+    "/learn/today",
+    "/labelled",
+    "/labs/x",
+    "/",
+  ]) {
+    assert.equal(shouldBlockUiLab(pathname, production), false, pathname);
+  }
+});
+
+// The status line itself, through the adapter the app actually serves with.
+// The lab page's notFound() runs at build and the flight payload carries
+// NEXT_HTTP_ERROR_FALLBACK;404, but Next 16 still writes and serves the
+// prerendered shell with status 200 — which is how the route slipped through
+// review once. This asserts what a client sees.
+test("the proxy answers 404 for the lab and 200 once the lab is opted in", () => {
+  const previousNodeEnv = process.env.NODE_ENV;
+  const previousFlag = process.env.MYTUTOROS_UI_LAB;
+  const status = (pathname: string) =>
+    proxy(new NextRequest(new URL(`http://127.0.0.1${pathname}`))).status;
+
+  try {
+    Object.assign(process.env, { NODE_ENV: "production" });
+    delete process.env.MYTUTOROS_UI_LAB;
+    assert.equal(status("/lab/generative-ui"), 404);
+    assert.equal(status("/lab"), 404);
+    assert.equal(status("/learn/today"), 200);
+
+    Object.assign(process.env, { MYTUTOROS_UI_LAB: "1" });
+    assert.equal(status("/lab/generative-ui"), 200);
+
+    delete process.env.MYTUTOROS_UI_LAB;
+    Object.assign(process.env, { NODE_ENV: "development" });
+    assert.equal(status("/lab/generative-ui"), 200);
+  } finally {
+    Object.assign(process.env, { NODE_ENV: previousNodeEnv });
+    if (previousFlag === undefined) delete process.env.MYTUTOROS_UI_LAB;
+    else Object.assign(process.env, { MYTUTOROS_UI_LAB: previousFlag });
+  }
 });
 
 test("proxy rewrites the exact callback before backend routing and auth gating", () => {
