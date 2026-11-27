@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Alert, Button, Skeleton, Select, Tag } from "@/shared/ui/antd";
 import { UploadCloud } from "lucide-react";
 import { LANGUAGE_NATIVE_NAMES, PRODUCT_LANGUAGES, isAppLanguage } from "@/i18n/languages";
+import { useAssetDrop } from "@/shared/upload/useAssetDrop";
 import { useAssetUpload } from "../assets/useAssetUpload";
 import { useStudio } from "../StudioContext";
 import { useCourseMetadata } from "../useCourseMetadata";
@@ -24,9 +25,19 @@ export function CoverUpload({
     pollDelayMs,
   });
   const inputRef = useRef<HTMLInputElement>(null);
+  const busy = state === "uploading" || state === "scanning";
+  const { dragging, notice, dropProps } = useAssetDrop({
+    disabled: busy,
+    onFiles: files => void upload(files[0]),
+  });
 
   return (
-    <div className="space-y-2">
+    <div
+      {...dropProps}
+      className={`space-y-2 rounded-control ${
+        dragging ? "ring-2 ring-primary" : ""
+      }`}
+    >
       <span className="block text-sm font-label text-foreground">{t("Cover image")}</span>
       <Button
         icon={<UploadCloud className="h-4 w-4" aria-hidden="true" />}
@@ -46,7 +57,9 @@ export function CoverUpload({
           event.target.value = "";
         }}
       />
-      {state === "uploading" || state === "scanning" ? <Tag color="gold">{t("Scanning")}</Tag> : null}
+      {dragging ? <p className="text-xs text-muted-foreground">{t("Drop to upload")}</p> : null}
+      {notice ? <p className="text-xs text-destructive">{notice}</p> : null}
+      {busy ? <Tag color="gold">{t("Scanning")}</Tag> : null}
       {state === "approved" && asset?.url ? (
         <div>
           <Tag color="green">{t("Approved")}</Tag>

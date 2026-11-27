@@ -7766,5 +7766,10 @@
   "Course archived": "Đã lưu trữ khóa học",
   "Course deleted": "Đã xóa khóa học",
   "This course was already removed.": "Khóa học này đã được xóa trước đó.",
-  "Courses learners have started are archived, not deleted. An unpublished course that nobody else has enrolled in is deleted permanently.": "Khóa học đã có học viên bắt đầu sẽ được lưu trữ, không bị xóa. Khóa học chưa xuất bản mà không ai khác ghi danh sẽ bị xóa vĩnh viễn."
+  "Courses learners have started are archived, not deleted. An unpublished course that nobody else has enrolled in is deleted permanently.": "Khóa học đã có học viên bắt đầu sẽ được lưu trữ, không bị xóa. Khóa học chưa xuất bản mà không ai khác ghi danh sẽ bị xóa vĩnh viễn.",
+  "Drop to upload": "Thả để tải lên",
+  "Folders cannot be uploaded. Choose files instead.": "Không thể tải thư mục lên. Hãy chọn tệp thay thế.",
+  "That drop did not include a file to upload.": "Lần thả này không có tệp nào để tải lên.",
+  "Using the first file; 1 other was not uploaded.": "Đang dùng tệp đầu tiên; 1 tệp khác chưa được tải lên.",
+  "Using the first file; {{ignored}} others were not uploaded.": "Đang dùng tệp đầu tiên; {{ignored}} tệp khác chưa được tải lên."
 }

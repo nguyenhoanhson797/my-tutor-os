@@ -7770,5 +7770,10 @@
   "Course archived": "Cours archivé",
   "Course deleted": "Cours supprimé",
   "This course was already removed.": "Ce cours a déjà été supprimé.",
-  "Courses learners have started are archived, not deleted. An unpublished course that nobody else has enrolled in is deleted permanently.": "Les cours commencés par des apprenants sont archivés, pas supprimés. Un cours non publié dans lequel personne d'autre ne s'est inscrit est supprimé définitivement."
+  "Courses learners have started are archived, not deleted. An unpublished course that nobody else has enrolled in is deleted permanently.": "Les cours commencés par des apprenants sont archivés, pas supprimés. Un cours non publié dans lequel personne d'autre ne s'est inscrit est supprimé définitivement.",
+  "Drop to upload": "Déposez pour téléverser",
+  "Folders cannot be uploaded. Choose files instead.": "Les dossiers ne peuvent pas être téléversés. Choisissez plutôt des fichiers.",
+  "That drop did not include a file to upload.": "Ce dépôt ne contenait aucun fichier à téléverser.",
+  "Using the first file; 1 other was not uploaded.": "Le premier fichier est utilisé ; 1 autre n'a pas été téléversé.",
+  "Using the first file; {{ignored}} others were not uploaded.": "Le premier fichier est utilisé ; {{ignored}} autres n'ont pas été téléversés."
 }
