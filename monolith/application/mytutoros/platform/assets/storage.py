@@ -161,11 +161,16 @@ class LocalStorage:
 
     @staticmethod
     def _fsync_directory(directory):
-        descriptor = os.open(directory, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+        # Directory fsync is a durability nicety; some FUSE/network mounts reject it with
+        # EINVAL and that must not turn an already stored object into a failed request.
         try:
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
+            descriptor = os.open(directory, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                os.fsync(descriptor)
+            finally:
+                os.close(descriptor)
+        except OSError:
+            pass
 
     def _ensure_parent(self, parent):
         # Creation starts at the configured root, so this never creates or chmods an

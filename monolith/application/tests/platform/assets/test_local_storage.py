@@ -172,6 +172,18 @@ def test_put_fsyncs_the_file_and_its_directory(tmp_path, monkeypatch):
     assert synced == [False, True]
 
 
+def test_a_directory_fsync_error_is_ignored(monkeypatch):
+    monkeypatch.setattr("mytutoros.platform.assets.storage.os.open", lambda *args: 1)
+    monkeypatch.setattr("mytutoros.platform.assets.storage.os.close", lambda descriptor: None)
+
+    def fail(descriptor):
+        raise OSError("directory fsync is not supported")
+
+    monkeypatch.setattr("mytutoros.platform.assets.storage.os.fsync", fail)
+    # Some FUSE/network mounts reject directory fsync; the object is already stored.
+    LocalStorage._fsync_directory("ignored")
+
+
 @pytest.mark.skipif(os.name != "posix", reason="POSIX mode bits are not meaningful on Windows")
 def test_object_is_0600_and_created_directories_are_0700(tmp_path):
     storage = storage_for(tmp_path)

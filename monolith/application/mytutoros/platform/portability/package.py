@@ -11,6 +11,7 @@ import zipfile
 from pydantic import ValidationError
 
 from mytutoros.platform.courses.schemas import CourseInput
+from mytutoros.platform.zip_bounds import MAX_CENTRAL_DIRECTORY_BYTES, entry_budget_ok
 
 
 class PackageError(ValueError):
@@ -169,6 +170,12 @@ def inspect_package(
     """Validate the full archive in memory before any storage or draft writes."""
     if len(payload) > max_archive_bytes:
         raise PackageError("Archive size limit exceeded")
+    if not entry_budget_ok(
+        payload,
+        max_entries=max_entries,
+        max_central_directory_bytes=MAX_CENTRAL_DIRECTORY_BYTES,
+    ):
+        raise PackageError("Archive expansion limit exceeded")
     try:
         with zipfile.ZipFile(io.BytesIO(payload)) as archive:
             infos = archive.infolist()

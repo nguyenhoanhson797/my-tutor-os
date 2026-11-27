@@ -108,6 +108,44 @@ def test_coursepkg_entry_count_is_bounded():
     assert scanner().scan(BytesIO(refused), "application/zip", len(refused)) is False
 
 
+def test_entry_budget_is_checked_before_the_zip_is_opened(monkeypatch):
+    payload = coursepkg(extra_entries=[f"assets/{index}" for index in range(999)])
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("ZipFile must not be constructed for an over-budget archive")
+
+    monkeypatch.setattr("mytutoros.platform.assets.coursepkg.zipfile.ZipFile", refuse)
+    assert scanner().scan(BytesIO(payload), "application/zip", len(payload)) is False
+
+
+def test_coursepkg_central_directory_size_is_bounded(monkeypatch):
+    # 902 entries (under the count cap) but long names push the central directory past 1 MB.
+    extra = [f"assets/{index:04d}-" + "a" * 1200 for index in range(900)]
+    payload = coursepkg(extra_entries=extra)
+    assert 1_000_000 < len(payload) < 4_000_000
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("ZipFile must not be constructed for an over-budget archive")
+
+    monkeypatch.setattr("mytutoros.platform.assets.coursepkg.zipfile.ZipFile", refuse)
+    assert (
+        scanner(max_bytes=4_000_000).scan(BytesIO(payload), "application/zip", len(payload))
+        is False
+    )
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        b"PK\x03\x04",
+        COURSEPKG[:-10],
+        COURSEPKG + b"trailing",
+    ],
+)
+def test_a_truncated_or_trailing_eocd_is_refused(payload):
+    assert scanner().scan(BytesIO(payload), "application/zip", len(payload)) is False
+
+
 def test_coursepkg_manifest_expansion_is_bounded():
     payload = coursepkg(padding="a" * 1_100_000)
     # The crafted archive is small; only its manifest entry claims to expand past 1 MB.

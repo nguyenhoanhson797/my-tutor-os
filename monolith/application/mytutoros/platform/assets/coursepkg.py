@@ -10,6 +10,8 @@ import io
 import json
 import zipfile
 
+from mytutoros.platform.zip_bounds import MAX_CENTRAL_DIRECTORY_BYTES, entry_budget_ok
+
 _MANIFEST = "manifest.json"
 _MAX_ENTRIES = 1000
 _MAX_MANIFEST_BYTES = 1_000_000
@@ -27,6 +29,12 @@ def is_course_package(data):
     foreign manifest is refused.
     """
     if not data.startswith(b"PK\x03\x04"):
+        return False
+    if not entry_budget_ok(
+        data,
+        max_entries=_MAX_ENTRIES,
+        max_central_directory_bytes=MAX_CENTRAL_DIRECTORY_BYTES,
+    ):
         return False
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
