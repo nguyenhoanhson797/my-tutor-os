@@ -214,28 +214,59 @@ function Invoke-VitestGate {
         [Parameter(Mandatory)][string]$VitestBin,
         [Parameter(Mandatory)][string]$JUnitPath,
         [string]$Changed,
+        [switch]$ChangedMode,
+        [string[]]$ChangedSources = @(),
         [Parameter(Mandatory)][int]$Workers
     )
     $listJson = Join-Path $script:RunDir 'vitest-selected.json'
     $retryJUnit = Join-Path $script:RunDir 'junit-web-vitest-retry.xml'
     $workerArg = "--maxWorkers=$Workers"
+    $selected = @()
+    $fallback = $false
+    $fallbackNote = ''
 
-    # Selection first, from vitest itself, so the same graph decides both calls.
-    Remove-Item -LiteralPath $listJson -Force -ErrorAction SilentlyContinue
-    $listArgs = @('list', '--filesOnly', '--json', $listJson)
-    if ($Changed) { $listArgs += "--changed=$Changed" }
-    "`$ vitest $($listArgs -join ' ')" | Set-Content -LiteralPath $Log
-    $listOutput = & $Node $VitestBin @listArgs 2>&1
-    $listCode = $LASTEXITCODE
-    $listOutput | Add-Content -LiteralPath $Log
-    if ($listCode -ne 0) { $script:StepNote = "vitest list exited $listCode"; return $listCode }
-    if (-not (Test-Path -LiteralPath $listJson)) { $script:StepNote = 'vitest list wrote no JSON file'; return 1 }
-    $selected = @((Get-Content -LiteralPath $listJson -Raw | ConvertFrom-Json) | ForEach-Object { "$($_.file)" } | Where-Object { $_ })
-    "selected $($selected.Count) spec file(s)" | Add-Content -LiteralPath $Log
-    $selected | ForEach-Object { "  $_" } | Add-Content -LiteralPath $Log
+    # Selection first, from vitest itself, so the same graph decides both calls. In the fast tier a
+    # base commit that is no longer in the repository cannot be diffed at all, and vitest would
+    # report that as an empty selection, so say it here rather than passing a zero off as "clean".
+    if ($ChangedMode -and -not $Changed) {
+        "no base commit is available, so the changed-file selection could not be computed" | Set-Content -LiteralPath $Log
+    }
+    else {
+        Remove-Item -LiteralPath $listJson -Force -ErrorAction SilentlyContinue
+        $listArgs = @('list', '--filesOnly', '--json', $listJson)
+        if ($Changed) { $listArgs += "--changed=$Changed" }
+        "`$ vitest $($listArgs -join ' ')" | Set-Content -LiteralPath $Log
+        $listOutput = & $Node $VitestBin @listArgs 2>&1
+        $listCode = $LASTEXITCODE
+        $listOutput | Add-Content -LiteralPath $Log
+        if ($listCode -ne 0) { $script:StepNote = "vitest list exited $listCode"; return $listCode }
+        if (-not (Test-Path -LiteralPath $listJson)) { $script:StepNote = 'vitest list wrote no JSON file'; return 1 }
+        $selected = @((Get-Content -LiteralPath $listJson -Raw | ConvertFrom-Json) | ForEach-Object { "$($_.file)" } | Where-Object { $_ })
+        "selected $($selected.Count) spec file(s)" | Add-Content -LiteralPath $Log
+        $selected | ForEach-Object { "  $_" } | Add-Content -LiteralPath $Log
+    }
+
+    if ($ChangedMode) {
+        $selection = Get-VitestSelectionVerdict -Selected $selected.Count -ChangedSources $ChangedSources
+        "changed-file selection: $($selection.Action)" | Add-Content -LiteralPath $Log
+        if ($selection.Reason) { $selection.Reason | Add-Content -LiteralPath $Log }
+        if ($selection.Action -eq 'fail') { $script:StepNote = $selection.Reason; return 1 }
+        if ($selection.Action -eq 'skip') {
+            "nothing to run: $($selection.Reason)" | Add-Content -LiteralPath $Log
+            $script:StepNote = $selection.Reason
+            return 0
+        }
+        if ($selection.Action -eq 'fallback') {
+            $selected = @($selection.Specs)
+            $fallback = $true
+            $fallbackNote = $selection.Reason
+            "falling back to the $($selected.Count) spec file(s) the diff names" | Add-Content -LiteralPath $Log
+        }
+    }
 
     $runArgs = @('run', $workerArg, '--reporter=default', '--reporter=junit', "--outputFile.junit=$JUnitPath")
     if ($Changed) { $runArgs += "--changed=$Changed" }
+    if ($fallback) { $runArgs += $selected }
     "`$ vitest $($runArgs -join ' ')" | Add-Content -LiteralPath $Log
     $runOutput = & $Node $VitestBin @runArgs 2>&1
     $code = $LASTEXITCODE
@@ -286,9 +317,11 @@ function Invoke-VitestGate {
     }
     if ($problems.Count -gt 0) {
         $script:StepNote = "ran $($comparison.RanCount) of $($comparison.SelectedCount) selected spec file(s); " + (@($problems) -join '; ')
+        if ($fallbackNote) { $script:StepNote += "; $fallbackNote" }
         return 1
     }
     $script:StepNote = "ran $($comparison.RanCount) of $($comparison.SelectedCount) selected spec file(s)"
+    if ($fallbackNote) { $script:StepNote += "; $fallbackNote" }
     if ($retried) { $script:StepNote += "; worker start-up timeout; retried $missingAtFirst file(s) that did not start, all ran" }
     return $code
 }
@@ -903,9 +936,19 @@ try {
     }
     $vitestBin = Join-Path $web 'node_modules/vitest/vitest.mjs'
     # Both tiers count selection against the JUnit suites; only the fast one filters by --changed.
+    # The base commit is a fetch from minutes earlier and main is rewritten here often enough that
+    # the commit can be gone from this repository when vitest asks for it. Check it first, because
+    # vitest treats a base it cannot diff as "nothing changed" and would hand back an empty
+    # selection as a success (see Get-VitestSelectionVerdict).
+    $vitestChangedBase = ''
+    if ($resolvedTier -eq 'fast' -and $baseSha) {
+        & git -C $worktree rev-parse --verify --quiet "$baseSha^{commit}" *> $null
+        if ($LASTEXITCODE -eq 0) { $vitestChangedBase = $baseSha }
+        else { Write-Host "  note: base $($baseSha.Substring(0, 12)) cannot be resolved in the worktree; the changed-file selection cannot be computed." -ForegroundColor Yellow }
+    }
     $vitestFastCommand = {
         param($Log, $Arguments)
-        Invoke-VitestGate -Log $Log -Node $nodeExe -VitestBin $vitestBin -JUnitPath $vitestJUnit -Changed $baseSha -Workers $vitestWorkers
+        Invoke-VitestGate -Log $Log -Node $nodeExe -VitestBin $vitestBin -JUnitPath $vitestJUnit -Changed $vitestChangedBase -ChangedMode -ChangedSources $eslintPaths -Workers $vitestWorkers
     }
     $vitestFullCommand = {
         param($Log, $Arguments)

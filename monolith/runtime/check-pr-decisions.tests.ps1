@@ -308,6 +308,20 @@ try {
     Check-Equal 'an unexpected suite is extra, not missing' 'tests/other.spec.ts' ($extra.Extra -join ',')
     Check 'an extra suite does not make the selection incomplete' $extra.Complete
 
+    # --- a zero selection is not a pass -------------------------------------------------------
+    Check-Equal 'a non-empty selection runs as selected' 'run' (Get-VitestSelectionVerdict -Selected 3 -ChangedSources @('tests/a.spec.ts')).Action
+    Check-Equal 'an empty selection with no changed web source is a skip' 'skip' (Get-VitestSelectionVerdict -Selected 0 -ChangedSources @()).Action
+    $evidence168 = @('tests/tutor/outline-rows.spec.tsx', 'shared/ui/index.ts', 'shared/ui/OutlineRow.tsx')
+    $fallbackVerdict = Get-VitestSelectionVerdict -Selected 0 -ChangedSources $evidence168
+    Check-Equal 'a zero selection with a changed spec falls back' 'fallback' $fallbackVerdict.Action
+    Check-Equal 'the fallback runs exactly the spec the diff names' 'tests/tutor/outline-rows.spec.tsx' (@($fallbackVerdict.Specs) -join ',')
+    Check 'the fallback reason names the case' ($fallbackVerdict.Reason -like 'vitest selected 0 spec file*')
+    $sourceOnly = Get-VitestSelectionVerdict -Selected 0 -ChangedSources @('shared/ui/Button.tsx')
+    Check-Equal 'a zero selection with source but no spec fails' 'fail' $sourceOnly.Action
+    Check 'the failure names the changed file' ($sourceOnly.Reason -like '*shared/ui/Button.tsx*')
+    Check 'the failure says the selection is broken, not empty' ($sourceOnly.Reason -like '*broken, not empty*')
+    Check-Equal 'a changed test helper is not a spec to run' 'fail' (Get-VitestSelectionVerdict -Selected 0 -ChangedSources @('tests/helpers/setup.ts')).Action
+
     $timeout = Get-VitestFailureSignals -Text "Error: [vitest-pool]: Failed to start forks worker for test files tests/x.spec.ts.`nCaused by: Error: Timeout waiting for worker to respond"
     Check 'a worker start-up timeout is recognised' $timeout.WorkerStartTimeout
     Check 'a worker start-up timeout alone is not an unhandled error' (-not $timeout.UnhandledErrors)

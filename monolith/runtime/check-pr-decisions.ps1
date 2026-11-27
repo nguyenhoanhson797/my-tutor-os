@@ -54,6 +54,49 @@ function Compare-SpecSelection {
     }
 }
 
+# What a zero spec selection means in the fast tier.
+#
+# vitest builds `--changed` from `git diff <base>...HEAD` and keeps the tests whose module graph
+# contains one of those files. An empty selection is a legitimate answer when the diff has no web
+# source at all. It is a silent skip when the diff does change web source and the selection is
+# still empty, because vitest reports that case as success: its git helper runs without
+# throwOnError, so a base it cannot diff comes back as "nothing changed", and the changed-file
+# match is by absolute module id, so a base that resolves to a different tree matches nothing.
+# PR #168 showed it: 87 specs against one base, 0 against the next, both runs green in 13 s.
+#
+# The verdict is pure, so the caller passes the count vitest reported and the changed web files its
+# own diff already knows. `fallback` runs the specs the diff names, which is the smallest honest
+# selection; `fail` refuses to pass a zero that the diff says cannot be zero.
+function Get-VitestSelectionVerdict {
+    param(
+        [int]$Selected = 0,
+        [string[]]$ChangedSources = @(),
+        [string]$SpecPattern = '\.spec\.[cm]?[jt]sx?$'
+    )
+    $sources = @($ChangedSources | Where-Object { $_ })
+    if ($Selected -gt 0) {
+        return [pscustomobject]@{ Action = 'run'; Specs = @(); Reason = '' }
+    }
+    if ($sources.Count -eq 0) {
+        return [pscustomobject]@{ Action = 'skip'; Specs = @(); Reason = 'the diff has no changed web source file, so there is nothing to run' }
+    }
+    $specs = @($sources | Where-Object { $_ -match $SpecPattern } | Sort-Object -Unique)
+    if ($specs.Count -gt 0) {
+        return [pscustomobject]@{
+            Action = 'fallback'
+            Specs  = $specs
+            Reason = "vitest selected 0 spec file(s) although the diff changes $($sources.Count) web source file(s); running the $($specs.Count) spec file(s) the diff names instead"
+        }
+    }
+    $shown = ($sources | Select-Object -First 6) -join ', '
+    if ($sources.Count -gt 6) { $shown += ", and $($sources.Count - 6) more" }
+    return [pscustomobject]@{
+        Action = 'fail'
+        Specs  = @()
+        Reason = "vitest selected 0 spec file(s) although the diff changes $($sources.Count) web source file(s) and names no spec: $shown. The selection is broken, not empty: run the full tier, or fix the base and re-run."
+    }
+}
+
 # The two failure signals the count check has to distinguish. A worker start-up timeout can be
 # retried with only the files that did not start; any other unhandled error cannot and fails the
 # step outright.
