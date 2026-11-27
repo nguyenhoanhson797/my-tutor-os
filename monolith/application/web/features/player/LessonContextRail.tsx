@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { SegmentedControl } from "@/shared/ui";
+import { SegmentedControl } from "@/shared/ui/controls";
 
 import { LessonMap } from "./LessonMap";
 import { NotesPanel } from "./NotesPanel";

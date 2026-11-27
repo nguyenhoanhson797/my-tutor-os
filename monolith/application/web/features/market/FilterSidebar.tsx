@@ -5,7 +5,8 @@ import { useTranslation } from "react-i18next";
 import { Checkbox, Radio } from "@/shared/ui/antd";
 import { Star } from "lucide-react";
 
-import { Button, SearchField } from "@/shared/ui";
+import { Button } from "@/shared/ui";
+import { SearchField } from "@/shared/ui/controls";
 
 import {
   DURATION_BUCKETS,

@@ -9,7 +9,7 @@ import { CODE_BLOCK_THEME_OPTIONS } from "@/features/settings/model/code-block-t
 import { Toggle } from "@/features/settings/components/Toggle";
 import { useUiSettings } from "@/features/settings/store";
 import { ThemePreviewCard } from "@/features/settings/components/ThemePreviewCard";
-import { SegmentedControl } from "@/shared/ui";
+import { SegmentedControl } from "@/shared/ui/controls";
 import { Select } from "@/shared/ui/antd";
 import { THEMES, themeHasDark } from "@/shared/design";
 import {

@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import type { AttemptView } from "@/features/learner-home/types";
 import type { SendOptions } from "@/features/learner-home/useLearnerChat";
 import { useLesson, type LessonSession } from "@/features/player/useLessonSession";
-import { SegmentedControl } from "@/shared/ui";
+import { SegmentedControl } from "@/shared/ui/controls";
 import { lessonStep } from "./intents";
 import { LeadSwitch } from "./LeadSwitch";
 import { LessonThread } from "./LessonThread";

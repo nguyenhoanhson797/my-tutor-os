@@ -19,13 +19,12 @@ import {
   LessonOutline,
   OverlayPanel,
   ProgressBar,
-  SearchField,
-  SegmentedControl,
-  Select,
   StatTile,
   StatusChip,
 } from "@/shared/ui";
 import { ConfigProvider, Input } from "@/shared/ui/antd";
+import { SearchField, SegmentedControl } from "@/shared/ui/controls";
+import { Select } from "@/shared/ui/Select";
 import { antdThemeFor } from "@/shared/antd/theme";
 import { COMPONENT_REGISTRY } from "@/shared/ui/registry";
 import { themeLabel } from "@/features/design/theme-label";
