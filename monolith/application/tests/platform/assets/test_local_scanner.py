@@ -1,4 +1,8 @@
+import io
 from io import BytesIO
+import json
+from pathlib import Path
+import zipfile
 
 import pytest
 
@@ -7,14 +11,16 @@ from mytutoros.platform.assets.scanner import ALLOWED_MIME_TYPES, LocalScanner
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 8
 JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 8
 PDF = b"%PDF-1.7\n" + b"\x00" * 8
-ZIP = b"PK\x03\x04" + b"\x00" * 12
+COURSEPKG = (
+    Path(__file__).resolve().parents[2] / "fixtures" / "coursepkg" / "teaching-basics.coursepkg"
+).read_bytes()
 MP4 = b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 8
 TEXT = b"hello world\n"
 VTT = b"WEBVTT\n\n00:00.000 --> 00:01.000\nHi\n"
 
 
 def scanner(**overrides):
-    values = {"max_bytes": 1024}
+    values = {"max_bytes": 1024 * 1024}
     values.update(overrides)
     return LocalScanner(**values)
 
@@ -25,7 +31,7 @@ def scanner(**overrides):
         ("image/png", PNG),
         ("image/jpeg", JPEG),
         ("application/pdf", PDF),
-        ("application/zip", ZIP),
+        ("application/zip", COURSEPKG),
         ("video/mp4", MP4),
         ("text/plain", TEXT),
         ("text/vtt", VTT),
@@ -53,7 +59,41 @@ def test_body_that_does_not_match_the_declared_type_is_refused(mime_type):
     ],
 )
 def test_types_outside_the_allowlist_are_refused(mime_type):
-    assert scanner().scan(BytesIO(ZIP), mime_type, len(ZIP)) is False
+    assert scanner().scan(BytesIO(COURSEPKG), mime_type, len(COURSEPKG)) is False
+
+
+def test_application_zip_is_not_a_blanket_archive_allow():
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as archive:
+        archive.writestr("notes.txt", b"an ordinary archive")
+    payload = output.getvalue()
+    assert payload.startswith(b"PK\x03\x04")
+    assert scanner().scan(BytesIO(payload), "application/zip", len(payload)) is False
+
+
+def test_application_zip_with_a_foreign_manifest_is_refused():
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as archive:
+        archive.writestr(
+            "manifest.json",
+            json.dumps({"format": "backup", "version": 1, "course_path": "course.json"}),
+        )
+        archive.writestr("course.json", b"{}")
+    payload = output.getvalue()
+    assert scanner().scan(BytesIO(payload), "application/zip", len(payload)) is False
+
+
+def test_application_zip_without_course_json_is_refused():
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as archive:
+        archive.writestr(
+            "manifest.json",
+            json.dumps(
+                {"format": "coursepkg", "version": 1, "course_path": "course.json", "files": {}}
+            ),
+        )
+    payload = output.getvalue()
+    assert scanner().scan(BytesIO(payload), "application/zip", len(payload)) is False
 
 
 def test_oversize_and_undersize_are_refused():
