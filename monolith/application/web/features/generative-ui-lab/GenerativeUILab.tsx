@@ -10,6 +10,7 @@ import {
   useGenerativeUIRuntime,
 } from "@copilotkit/react-core/v2/generative-ui";
 import { getMarkdownSurfaceSource } from "@copilotkit/core/generative-ui";
+import { HttpAgent } from "@ag-ui/client";
 import type { ComponentProps } from "react";
 import { useLayoutEffect } from "react";
 
@@ -24,17 +25,20 @@ import {
 type ProviderProps = ComponentProps<typeof CopilotKitProvider>;
 
 /**
- * The provider needs at least one agent or a runtime URL, and this lab has
+ * The provider requires at least one agent or a runtime URL, and this lab has
  * neither by design: no route, no model, no key. `agents__unsafe_dev_only` is
  * the provider's own local-agent slot: it is not the licensed
  * `selfManagedAgents` registry (so no licence warning), and without a
- * `runtimeUrl` the provider never probes `/info` or opens a socket. Nothing
- * ever resolves the stub, because the page renders fixed messages and mounts
- * no chat.
+ * `runtimeUrl` the provider never probes `/info` or opens a socket.
+ *
+ * The agent is a plain `HttpAgent` aimed at a closed loopback port. Nothing
+ * resolves it: the page mounts no chat and only ingests fixed messages, so it
+ * never runs, and if a future edit did start a run it would fail against the
+ * closed port instead of reaching a model.
  */
-const LAB_AGENTS = { lab: {} } as unknown as NonNullable<
-  ProviderProps["agents__unsafe_dev_only"]
->;
+const LAB_AGENTS = {
+  lab: new HttpAgent({ url: "http://127.0.0.1:1/lab-never-runs" }),
+} as unknown as NonNullable<ProviderProps["agents__unsafe_dev_only"]>;
 
 const LAB_THREAD_ID = "lab-generative-ui";
 
@@ -83,23 +87,11 @@ function SampleSurfaces() {
         >
           In a chat message
         </h2>
-        <div className="flex items-start gap-3">
-          <span
-            aria-hidden="true"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-size-2xs font-strong text-brand-soft-foreground"
-          >
-            AI
-          </span>
-          <div className="min-w-0 max-w-content rounded-panel border border-border bg-surface p-4">
-            <p className="mb-1 text-size-2xs font-label uppercase tracking-wide text-muted-foreground">
-              Tutor
-            </p>
-            <p className="mb-3 text-size-sm text-foreground">
-              Here is your week at a glance. Three of nine lessons are done and
-              practice is up on last week.
-            </p>
-            <FixedSurface content={SAMPLE_CONTENT} messageId={SAMPLE_MESSAGE_ID} />
-          </div>
+        <div className="max-w-content rounded-panel border border-border bg-surface p-4">
+          <p className="mb-2 text-size-2xs font-label uppercase tracking-wide text-muted-foreground">
+            Tutor · fixed sample
+          </p>
+          <FixedSurface content={SAMPLE_CONTENT} messageId={SAMPLE_MESSAGE_ID} />
         </div>
       </section>
 
@@ -111,14 +103,8 @@ function SampleSurfaces() {
           In a lesson block
         </h2>
         <article className="rounded-card border border-border bg-card p-panel">
-          <p className="text-size-2xs font-label uppercase tracking-wide text-muted-foreground">
+          <p className="mb-2 text-size-2xs font-label uppercase tracking-wide text-muted-foreground">
             Progress block
-          </p>
-          <h3 className="mt-1 text-lg font-strong text-foreground">Your week</h3>
-          <p className="mb-3 text-size-sm text-muted-foreground">
-            A lesson block can carry the same surface: the dashboard is one A2UI
-            message, so the block renderer draws it with the same catalog and
-            theme.
           </p>
           <FixedSurface
             content={SAMPLE_LESSON_CONTENT}
@@ -155,6 +141,7 @@ export function GenerativeUILab() {
             theme: A2UI_LAB_THEME,
           }}
           agents__unsafe_dev_only={LAB_AGENTS}
+          enableInspector={false}
         >
           <SampleSurfaces />
         </CopilotKitProvider>
