@@ -82,6 +82,22 @@ def test_unsafe_keys_are_refused_before_any_filesystem_work(tmp_path, key):
     assert refused.value.status_code == 404
 
 
+@pytest.mark.parametrize(
+    "key",
+    [
+        "quarantine/asset:stream",
+        "quarantine/COM1.txt",
+        "quarantine/asset ",
+        "quarantine/asset.",
+    ],
+)
+def test_windows_hostile_names_are_refused(tmp_path, key):
+    storage = storage_for(tmp_path)
+    with pytest.raises(PlatformError) as refused:
+        storage._resolve(key)
+    assert refused.value.code == "not_found"
+
+
 def test_traversal_put_writes_nothing_outside_the_root(tmp_path):
     storage = storage_for(tmp_path)
     for key in ("../escape", "a/../../escape", "quarantine/../../escape"):
@@ -139,6 +155,21 @@ def test_failed_replace_removes_the_temporary_file(tmp_path, monkeypatch):
 
     directory = Path(storage.root) / "quarantine" / "tenant"
     assert list(directory.iterdir()) == []
+
+
+@pytest.mark.skipif(os.name != "posix", reason="directory fsync is a POSIX durability step")
+def test_put_fsyncs_the_file_and_its_directory(tmp_path, monkeypatch):
+    storage = storage_for(tmp_path)
+    synced = []
+    real_fsync = os.fsync
+
+    def record(descriptor):
+        synced.append(stat.S_ISDIR(os.fstat(descriptor).st_mode))
+        return real_fsync(descriptor)
+
+    monkeypatch.setattr("mytutoros.platform.assets.storage.os.fsync", record)
+    storage.put("quarantine/tenant/asset", b"payload", "text/plain")
+    assert synced == [False, True]
 
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX mode bits are not meaningful on Windows")

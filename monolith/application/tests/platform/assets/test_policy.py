@@ -1,13 +1,26 @@
+import io
+from pathlib import Path
+from types import SimpleNamespace
 from uuid import uuid4
+import zipfile
 
 from fastapi import APIRouter
 import pytest
 
 from mytutoros.platform.assets.models import Asset
-from mytutoros.platform.assets.service import get_asset, resolve_asset, validate_upload
+from mytutoros.platform.assets.service import (
+    get_asset,
+    resolve_asset,
+    upload_asset,
+    validate_upload,
+)
 from mytutoros.platform.context import ResolvedResource, ResourceRef
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.service import create_session, resolve_actor, signup
+
+COURSEPKG = (
+    Path(__file__).resolve().parents[2] / "fixtures" / "coursepkg" / "teaching-basics.coursepkg"
+).read_bytes()
 
 
 def test_mime_mismatch_and_script_upload_rejected():
@@ -15,6 +28,40 @@ def test_mime_mismatch_and_script_upload_rejected():
         validate_upload(b"<script>alert(1)</script>", "image/png", 1000)
     with pytest.raises(PlatformError):
         validate_upload(b"<svg></svg>", "image/svg+xml", 1000)
+
+
+def test_generic_zip_is_refused_before_storage_in_every_deployment():
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as archive:
+        archive.writestr("notes.txt", b"an ordinary archive")
+    payload = output.getvalue()
+
+    class Storage:
+        def __init__(self):
+            self.puts = []
+
+        def put(self, key, data, mime_type):
+            self.puts.append((key, data, mime_type))
+
+    storage = Storage()
+    actor = SimpleNamespace(permissions={"asset.write"}, tenant_id=uuid4(), user_id=uuid4())
+    with pytest.raises(PlatformError) as refused:
+        upload_asset(
+            SimpleNamespace(info={}),
+            actor,
+            "notes.zip",
+            "application/zip",
+            payload,
+            storage,
+            1024 * 1024,
+        )
+    assert refused.value.code == "validation_error"
+    assert refused.value.message == "Asset MIME mismatch"
+    assert storage.puts == []
+
+
+def test_validate_upload_accepts_a_real_course_package():
+    validate_upload(COURSEPKG, "application/zip", 1024 * 1024)
 
 
 @pytest.mark.integration

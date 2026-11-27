@@ -25,6 +25,23 @@ def scanner(**overrides):
     return LocalScanner(**values)
 
 
+def coursepkg(*, version=1, extra_entries=(), padding=""):
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
+        manifest = {
+            "format": "coursepkg",
+            "version": version,
+            "course_path": "course.json",
+            "files": {"course.json": {"sha256": "0" * 64, "size_bytes": 2}},
+            "padding": padding,
+        }
+        archive.writestr("manifest.json", json.dumps(manifest))
+        archive.writestr("course.json", b"{}")
+        for name in extra_entries:
+            archive.writestr(name, b"")
+    return output.getvalue()
+
+
 @pytest.mark.parametrize(
     ("mime_type", "payload"),
     [
@@ -83,6 +100,29 @@ def test_application_zip_with_a_foreign_manifest_is_refused():
     assert scanner().scan(BytesIO(payload), "application/zip", len(payload)) is False
 
 
+def test_coursepkg_entry_count_is_bounded():
+    accepted = coursepkg(extra_entries=[f"assets/{index}" for index in range(998)])
+    assert scanner().scan(BytesIO(accepted), "application/zip", len(accepted)) is True
+
+    refused = coursepkg(extra_entries=[f"assets/{index}" for index in range(999)])
+    assert scanner().scan(BytesIO(refused), "application/zip", len(refused)) is False
+
+
+def test_coursepkg_manifest_expansion_is_bounded():
+    payload = coursepkg(padding="a" * 1_100_000)
+    # The crafted archive is small; only its manifest entry claims to expand past 1 MB.
+    assert len(payload) < 1_000_000
+    assert scanner().scan(BytesIO(payload), "application/zip", len(payload)) is False
+
+
+def test_coursepkg_version_must_be_an_integer_not_a_boolean():
+    refused = coursepkg(version=True)
+    assert scanner().scan(BytesIO(refused), "application/zip", len(refused)) is False
+
+    accepted = coursepkg(version=1)
+    assert scanner().scan(BytesIO(accepted), "application/zip", len(accepted)) is True
+
+
 def test_application_zip_without_course_json_is_refused():
     output = io.BytesIO()
     with zipfile.ZipFile(output, "w") as archive:
@@ -110,6 +150,22 @@ def test_declared_size_must_match_the_stream_length():
     assert scanner().scan(BytesIO(b"hello!"), "text/plain", 5) is False
     # A truncated object is rejected too.
     assert scanner().scan(BytesIO(b"hell"), "text/plain", 5) is False
+
+
+def test_a_short_read_stream_is_read_to_the_declared_size():
+    class ShortReads:
+        def __init__(self, data):
+            self.data = data
+            self.offset = 0
+
+        def read(self, size):
+            chunk = self.data[self.offset : self.offset + min(size, 3)]
+            self.offset += len(chunk)
+            return chunk
+
+    assert scanner().scan(ShortReads(TEXT), "text/plain", len(TEXT)) is True
+    # The extra-byte check still sees an object longer than its declaration.
+    assert scanner().scan(ShortReads(TEXT + b"!"), "text/plain", len(TEXT)) is False
 
 
 def test_declared_size_must_be_an_integer():

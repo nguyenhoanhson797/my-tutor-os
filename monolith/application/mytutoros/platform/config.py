@@ -16,12 +16,24 @@ def _csv(name, default=""):
     return tuple(item.strip() for item in os.environ.get(name, default).split(",") if item.strip())
 
 
-def _bounded_int(name, default, low, high):
-    """An integer setting, clamped to its range; a missing or malformed value is the default."""
-    try:
-        value = int(os.environ.get(name, "").strip() or default)
-    except ValueError:
+def _bounded_int(name, default, low, high, *, strict=False):
+    """An integer setting bounded to its range; a missing value is the default.
+
+    A malformed or out-of-range value is the default/clamped by default. With ``strict``
+    it raises ``ConfigError`` naming the variable instead, so a bad value cannot silently
+    disable a bound.
+    """
+    raw = os.environ.get(name, "").strip()
+    if not raw:
         return default
+    try:
+        value = int(raw)
+    except ValueError:
+        if strict:
+            raise ConfigError(f"{name} must be an integer") from None
+        return default
+    if strict and not low <= value <= high:
+        raise ConfigError(f"{name} must be between {low} and {high}")
     return max(low, min(high, value))
 
 
@@ -92,9 +104,17 @@ class PlatformSettings:
     )
     # Per-user (personal tenant) or per-workspace (organization tenant) storage ceiling.
     # 200 MiB holds the course material one author needs without letting a single verified
-    # account fill the volume. 0 disables the quota (not recommended in production).
+    # account fill the volume. 0 disables the quota (not recommended in production). A
+    # negative or non-numeric value refuses startup with this variable named, instead of
+    # failing every upload as "quota exceeded" or raising a bare ValueError at import.
     max_user_asset_bytes: int = field(
-        default_factory=lambda: int(os.environ.get("PLATFORM_MAX_USER_ASSET_BYTES", "209715200"))
+        default_factory=lambda: _bounded_int(
+            "PLATFORM_MAX_USER_ASSET_BYTES",
+            200 * 1024 * 1024,
+            0,
+            1024 * 1024 * 1024 * 1024,
+            strict=True,
+        )
     )
     # Uploads a single account may start per minute. Caddy also caps each body at 32 MB.
     uploads_per_minute: int = field(
