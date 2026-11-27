@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { platformFetch } from "@/shared/api/platform";
+import { useAssetDrop } from "@/shared/upload/useAssetDrop";
 import { usePlatformSession } from "../identity/SessionProvider";
 import { isEmailVerified, VERIFICATION_REASON } from "../identity/verification";
 import { Button, Card, Field, InlineAlert, PageContainer, PageHeader, buttonClass } from "@/shared/ui";
@@ -30,6 +31,11 @@ export function PackageWorkspace() {
   const [retryKey, setRetryKey] = useState<{ operation: string; key: string } | null>(null);
   const [token, setToken] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
+  // An import takes one package; a multi-file drop keeps the first and says so.
+  const { dragging, notice, dropProps } = useAssetDrop({
+    disabled: busy || locked,
+    onFiles: files => void upload(files[0]),
+  });
   async function action(work: () => Promise<void>) {
     setBusy(true); setError(""); setMessage("");
     try { await work(); } catch (cause) { setError(cause instanceof Error ? cause.message : "Request failed."); } finally { setBusy(false); }
@@ -103,7 +109,12 @@ export function PackageWorkspace() {
         <Card className="space-y-4 p-card-lg">
           <h2 className="text-xl font-heading text-foreground">Import a course package</h2>
           <p className="text-sm leading-6 text-muted-foreground">Assets pass through quarantine and scanning. Imports never publish automatically. Source licenses may prevent editing or remixing.</p>
-          <div className="flex flex-col items-start gap-4">
+          <div
+            {...dropProps}
+            className={`flex flex-col items-start gap-4 rounded-card ${
+              dragging ? "ring-2 ring-primary" : ""
+            }`}
+          >
             <input
               ref={fileInput}
               type="file"
@@ -116,6 +127,7 @@ export function PackageWorkspace() {
             <Button variant="secondary" disabled={busy || locked} onClick={() => fileInput.current?.click()}>
               {t("Choose .coursepkg file")}
             </Button>
+            {notice && <p className="text-sm text-destructive">{notice}</p>}
             {locked && <p className="text-sm text-muted-foreground">{VERIFICATION_REASON.upload}</p>}
             <form className="flex w-full flex-col items-start gap-4" onSubmit={event => { event.preventDefault(); void start("import"); }}>
               <Field label="Upload ID" className="w-full">

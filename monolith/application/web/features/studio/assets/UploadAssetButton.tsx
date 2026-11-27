@@ -1,9 +1,9 @@
 "use client";
 
-import { useTranslation } from "react-i18next";
-import { Tag } from "@/shared/ui/antd";
-import { UploadCloud } from "lucide-react";
+import { useCallback } from "react";
 import type { StudioAsset } from "../api";
+import { AssetUploadControl } from "./AssetUploadControl";
+import { useAssetDrop } from "@/shared/upload/useAssetDrop";
 import { useAssetUpload } from "./useAssetUpload";
 
 export function UploadAssetButton({
@@ -11,36 +11,47 @@ export function UploadAssetButton({
   accept,
   onApproved,
   pollDelayMs,
+  multiple = false,
 }: {
   label: string;
   accept?: string;
   onApproved: (asset: StudioAsset) => void;
   pollDelayMs?: number;
+  /** Set only where the caller can take more than one approved asset. */
+  multiple?: boolean;
 }) {
-  const { t } = useTranslation();
   const { state, upload, error } = useAssetUpload({ onApproved, pollDelayMs });
-  const inputAccept = accept ? (accept.endsWith("/") ? `${accept}*` : accept) : undefined;
+  const busy = state === "uploading" || state === "scanning";
+
+  const uploadAll = useCallback(
+    async (files: File[]) => {
+      // One at a time: the hook tracks a single upload and its scan poll.
+      for (const file of files) await upload(file);
+    },
+    [upload],
+  );
+  const { dragging, notice, dropProps } = useAssetDrop({
+    multiple,
+    disabled: busy,
+    onFiles: files => void uploadAll(files),
+  });
 
   return (
-    <div className="space-y-1">
-      <label className="inline-flex cursor-pointer items-center gap-2 rounded-control border border-border px-3 py-2 text-sm hover:border-primary">
-        <UploadCloud className="h-4 w-4" aria-hidden="true" />
-        {label}
-        <input
-          type="file"
-          accept={inputAccept}
-          className="sr-only"
-          aria-label={label}
-          onChange={event => {
-            const file = event.target.files?.[0];
-            if (file) void upload(file);
-            event.target.value = "";
-          }}
-        />
-      </label>
-      {state === "uploading" || state === "scanning" ? <Tag color="gold">{t("Scanning")}</Tag> : null}
-      {state === "rejected" ? <Tag color="red">{t("Rejected")}</Tag> : null}
-      {error ? <p className="text-xs text-destructive">{error}</p> : null}
+    <div
+      {...dropProps}
+      className={`rounded-control ${dragging ? "ring-2 ring-primary" : ""}`}
+    >
+      <AssetUploadControl
+        label={label}
+        accept={accept}
+        multiple={multiple}
+        dragging={dragging}
+        notice={notice}
+        state={state}
+        error={error}
+        disabled={busy}
+        onPick={files => void uploadAll(files)}
+      />
     </div>
   );
 }

@@ -7766,5 +7766,10 @@
   "Course archived": "Course archived",
   "Course deleted": "Course deleted",
   "This course was already removed.": "This course was already removed.",
-  "Courses learners have started are archived, not deleted. An unpublished course that nobody else has enrolled in is deleted permanently.": "Courses learners have started are archived, not deleted. An unpublished course that nobody else has enrolled in is deleted permanently."
+  "Courses learners have started are archived, not deleted. An unpublished course that nobody else has enrolled in is deleted permanently.": "Courses learners have started are archived, not deleted. An unpublished course that nobody else has enrolled in is deleted permanently.",
+  "Drop to upload": "Drop to upload",
+  "Folders cannot be uploaded. Choose files instead.": "Folders cannot be uploaded. Choose files instead.",
+  "That drop did not include a file to upload.": "That drop did not include a file to upload.",
+  "Using the first file; 1 other was not uploaded.": "Using the first file; 1 other was not uploaded.",
+  "Using the first file; {{ignored}} others were not uploaded.": "Using the first file; {{ignored}} others were not uploaded."
 }

@@ -10,6 +10,7 @@ import {
 import "./globals.css";
 import ThemeScript from "@/shared/app/ThemeScript";
 import ToastViewport from "@/shared/app/ToastViewport";
+import ExternalDropGuard from "@/shared/app/ExternalDropGuard";
 import MotionProvider from "@/shared/app/MotionProvider";
 import SettingsReturnTracker from "@/features/settings/components/SettingsReturnTracker";
 import { AppShellProvider } from "@/context/AppShellContext";
@@ -121,6 +122,7 @@ export default function RootLayout({
             </MotionProvider>
           </ThemeProvider>
           <ToastViewport />
+          <ExternalDropGuard />
         </AppShellProvider>
       </body>
     </html>

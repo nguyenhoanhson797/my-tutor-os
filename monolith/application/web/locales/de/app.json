@@ -7766,5 +7766,10 @@
   "Course archived": "Kurs archiviert",
   "Course deleted": "Kurs gelöscht",
   "This course was already removed.": "Dieser Kurs wurde bereits entfernt.",
-  "Courses learners have started are archived, not deleted. An unpublished course that nobody else has enrolled in is deleted permanently.": "Kurse, die Lernende begonnen haben, werden archiviert, nicht gelöscht. Ein unveröffentlichter Kurs, in den sich sonst niemand eingeschrieben hat, wird endgültig gelöscht."
+  "Courses learners have started are archived, not deleted. An unpublished course that nobody else has enrolled in is deleted permanently.": "Kurse, die Lernende begonnen haben, werden archiviert, nicht gelöscht. Ein unveröffentlichter Kurs, in den sich sonst niemand eingeschrieben hat, wird endgültig gelöscht.",
+  "Drop to upload": "Zum Hochladen ablegen",
+  "Folders cannot be uploaded. Choose files instead.": "Ordner können nicht hochgeladen werden. Wähle stattdessen Dateien.",
+  "That drop did not include a file to upload.": "Dieser Vorgang enthielt keine Datei zum Hochladen.",
+  "Using the first file; 1 other was not uploaded.": "Es wird die erste Datei verwendet; 1 weitere wurde nicht hochgeladen.",
+  "Using the first file; {{ignored}} others were not uploaded.": "Es wird die erste Datei verwendet; {{ignored}} weitere wurden nicht hochgeladen."
 }

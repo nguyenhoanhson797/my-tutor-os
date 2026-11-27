@@ -7774,5 +7774,10 @@
   "Course archived": "Курс архівовано",
   "Course deleted": "Курс видалено",
   "This course was already removed.": "Цей курс уже видалено.",
-  "Courses learners have started are archived, not deleted. An unpublished course that nobody else has enrolled in is deleted permanently.": "Курси, які учні вже почали, архівуються, а не видаляються. Неопублікований курс, на який ніхто інший не записався, видаляється назавжди."
+  "Courses learners have started are archived, not deleted. An unpublished course that nobody else has enrolled in is deleted permanently.": "Курси, які учні вже почали, архівуються, а не видаляються. Неопублікований курс, на який ніхто інший не записався, видаляється назавжди.",
+  "Drop to upload": "Перетягніть, щоб завантажити",
+  "Folders cannot be uploaded. Choose files instead.": "Папки не можна завантажити. Виберіть файли.",
+  "That drop did not include a file to upload.": "Це перетягування не містило файлу для завантаження.",
+  "Using the first file; 1 other was not uploaded.": "Використано перший файл; ще 1 не завантажено.",
+  "Using the first file; {{ignored}} others were not uploaded.": "Використано перший файл; ще {{ignored}} не завантажено."
 }

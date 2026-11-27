@@ -7766,5 +7766,10 @@
   "Course archived": "课程已归档",
   "Course deleted": "课程已删除",
   "This course was already removed.": "该课程已被移除。",
-  "Courses learners have started are archived, not deleted. An unpublished course that nobody else has enrolled in is deleted permanently.": "学员已开始学习的课程会被归档而非删除。未发布且没有其他人报名的课程将被永久删除。"
+  "Courses learners have started are archived, not deleted. An unpublished course that nobody else has enrolled in is deleted permanently.": "学员已开始学习的课程会被归档而非删除。未发布且没有其他人报名的课程将被永久删除。",
+  "Drop to upload": "拖放以上传",
+  "Folders cannot be uploaded. Choose files instead.": "无法上传文件夹。请改为选择文件。",
+  "That drop did not include a file to upload.": "该次拖放没有可上传的文件。",
+  "Using the first file; 1 other was not uploaded.": "已使用第一个文件；另有 1 个未上传。",
+  "Using the first file; {{ignored}} others were not uploaded.": "已使用第一个文件；另有 {{ignored}} 个未上传。"
 }
