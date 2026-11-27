@@ -1,0 +1,148 @@
+import io
+from io import BytesIO
+import json
+from pathlib import Path
+import zipfile
+
+import pytest
+
+from mytutoros.platform.assets.scanner import ALLOWED_MIME_TYPES, LocalScanner
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 8
+JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 8
+PDF = b"%PDF-1.7\n" + b"\x00" * 8
+COURSEPKG = (
+    Path(__file__).resolve().parents[2] / "fixtures" / "coursepkg" / "teaching-basics.coursepkg"
+).read_bytes()
+MP4 = b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 8
+TEXT = b"hello world\n"
+VTT = b"WEBVTT\n\n00:00.000 --> 00:01.000\nHi\n"
+
+
+def scanner(**overrides):
+    values = {"max_bytes": 1024 * 1024}
+    values.update(overrides)
+    return LocalScanner(**values)
+
+
+@pytest.mark.parametrize(
+    ("mime_type", "payload"),
+    [
+        ("image/png", PNG),
+        ("image/jpeg", JPEG),
+        ("application/pdf", PDF),
+        ("application/zip", COURSEPKG),
+        ("video/mp4", MP4),
+        ("text/plain", TEXT),
+        ("text/vtt", VTT),
+    ],
+)
+def test_allowed_type_with_matching_content_is_accepted(mime_type, payload):
+    assert scanner().scan(BytesIO(payload), mime_type, len(payload)) is True
+
+
+@pytest.mark.parametrize("mime_type", sorted(ALLOWED_MIME_TYPES))
+def test_body_that_does_not_match_the_declared_type_is_refused(mime_type):
+    # Invalid UTF-8 and no binary signature: no allowed type can justify it.
+    payload = b"\xff\xfe\x00\x00"
+    assert scanner().scan(BytesIO(payload), mime_type, len(payload)) is False
+
+
+@pytest.mark.parametrize(
+    "mime_type",
+    [
+        "",
+        "application/octet-stream",
+        "image/svg+xml",
+        "text/html",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ],
+)
+def test_types_outside_the_allowlist_are_refused(mime_type):
+    assert scanner().scan(BytesIO(COURSEPKG), mime_type, len(COURSEPKG)) is False
+
+
+def test_application_zip_is_not_a_blanket_archive_allow():
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as archive:
+        archive.writestr("notes.txt", b"an ordinary archive")
+    payload = output.getvalue()
+    assert payload.startswith(b"PK\x03\x04")
+    assert scanner().scan(BytesIO(payload), "application/zip", len(payload)) is False
+
+
+def test_application_zip_with_a_foreign_manifest_is_refused():
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as archive:
+        archive.writestr(
+            "manifest.json",
+            json.dumps({"format": "backup", "version": 1, "course_path": "course.json"}),
+        )
+        archive.writestr("course.json", b"{}")
+    payload = output.getvalue()
+    assert scanner().scan(BytesIO(payload), "application/zip", len(payload)) is False
+
+
+def test_application_zip_without_course_json_is_refused():
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as archive:
+        archive.writestr(
+            "manifest.json",
+            json.dumps(
+                {"format": "coursepkg", "version": 1, "course_path": "course.json", "files": {}}
+            ),
+        )
+    payload = output.getvalue()
+    assert scanner().scan(BytesIO(payload), "application/zip", len(payload)) is False
+
+
+def test_oversize_and_undersize_are_refused():
+    limited = scanner(max_bytes=4)
+    assert limited.scan(BytesIO(b"hello"), "text/plain", 5) is False
+    assert limited.scan(BytesIO(b"hell"), "text/plain", 4) is True
+    assert limited.scan(BytesIO(b""), "text/plain", 0) is False
+    assert limited.scan(BytesIO(b""), "text/plain", -1) is False
+
+
+def test_declared_size_must_match_the_stream_length():
+    # A larger object must not be approved on the strength of its first bytes: the extra
+    # byte read exposes the mismatch and the asset is rejected.
+    assert scanner().scan(BytesIO(b"hello!"), "text/plain", 5) is False
+    # A truncated object is rejected too.
+    assert scanner().scan(BytesIO(b"hell"), "text/plain", 5) is False
+
+
+def test_declared_size_must_be_an_integer():
+    assert scanner().scan(BytesIO(TEXT), "text/plain", None) is False
+    assert scanner().scan(BytesIO(TEXT), "text/plain", "13") is False
+
+
+def test_invalid_utf8_text_is_refused():
+    assert scanner().scan(BytesIO(b"\xff\xfe"), "text/plain", 2) is False
+
+
+def test_vtt_needs_its_header_and_accepts_a_utf8_bom():
+    assert scanner().scan(BytesIO(b"not captions"), "text/vtt", 12) is False
+    assert scanner().scan(BytesIO(b"\xef\xbb\xbf" + VTT), "text/vtt", len(VTT) + 3) is True
+
+
+def test_a_stream_error_is_refused_rather_than_raised():
+    class Broken:
+        def read(self, size):
+            raise OSError("read failed")
+
+    assert scanner().scan(Broken(), "text/plain", 1) is False
+
+
+def test_allowed_list_matches_the_product_upload_policy():
+    # assets/service.py validate_upload accepts exactly these types. Keep the two gates in
+    # step: widening the product policy means adding the type here and its check above.
+    assert set(ALLOWED_MIME_TYPES) == {
+        "image/png",
+        "image/jpeg",
+        "application/pdf",
+        "application/zip",
+        "text/plain",
+        "text/vtt",
+        "video/mp4",
+    }
