@@ -295,7 +295,10 @@ function Invoke-VitestGate {
         $missing = @($retryComparison.Missing)
         "retry ran $($retryComparison.RanCount) of $($retryComparison.SelectedCount) file(s) that did not start" | Add-Content -LiteralPath $Log
         $retrySignals = Get-VitestFailureSignals -Text (($retryOutput | Out-String))
-        if ($retryCode -ne 0) { $code = $retryCode }
+        # The retry is the last word on the files it covers. The first run exits nonzero when a
+        # worker never starts, so keeping that code would fail the step even after the retry ran
+        # every missing file; the problems below still fail it when anything is still wrong.
+        $code = $retryCode
     }
 
     $problems = [System.Collections.Generic.List[string]]::new()
