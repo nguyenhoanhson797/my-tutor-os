@@ -1,3 +1,9 @@
+// Manual audit, run by no suite: vitest only includes tests/**/*.spec.ts(x),
+// check:fast never invokes Playwright, and check-pr runs neither. This file
+// documents a real-browser check; the regression tests for the drop guard live
+// in tests/studio/asset-drop.spec.tsx, which does run.
+//
+//   WEB_BASE_URL=http://127.0.0.1:47010 npx playwright test --project=ui-audit tests/e2e/external-drop.audit.ts
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
