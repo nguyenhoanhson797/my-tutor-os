@@ -57,6 +57,16 @@ class LocalStorage:
     or ``..`` segment, or contains anything outside the portable file-name alphabet. The
     resolved path must stay inside the root after ``realpath``, so an existing symlinked
     parent or object that points out of the root is refused too.
+
+    Containment is stronger on POSIX than on Windows: ``O_NOFOLLOW`` is absent there and
+    ``os.replace``/``mkdir`` follow reparse points, so a local process with write access to
+    the asset directory could redirect a read or write between ``resolve`` and ``open``. On
+    the desktop that process is the same user, so this is accepted; opening the final
+    component with ``FILE_FLAG_OPEN_REPARSE_POINT`` would be the parity fix if ever needed.
+
+    This class is not tenant-aware: isolation comes from the key built as
+    ``quarantine/{tenant_id}/{asset_id}`` plus ``resolve_asset`` authorization, so no route
+    may ever pass a client-supplied key to these methods.
     """
 
     def __init__(self, root):
@@ -65,21 +75,13 @@ class LocalStorage:
                 "PLATFORM_ASSET_LOCAL_DIR is required when PLATFORM_ASSET_STORAGE=local"
             )
         path = os.path.abspath(os.path.expanduser(os.fspath(root)))
-        created = []
-        probe = path
-        while not os.path.exists(probe):
-            created.append(probe)
-            parent = os.path.dirname(probe)
-            if parent == probe:
-                break
-            probe = parent
         try:
             os.makedirs(path, mode=0o700, exist_ok=True)
             if not os.path.isdir(path):
                 raise NotADirectoryError(path)
+            # Only the configured root is chmodded: missing ancestors created on the way
+            # keep the umask's modes rather than having a directory above the root changed.
             if os.name == "posix":
-                for directory in created:
-                    os.chmod(directory, 0o700)
                 os.chmod(path, 0o700)
         except OSError as exc:
             raise ConfigError("PLATFORM_ASSET_LOCAL_DIR must name a writable directory") from exc
@@ -103,6 +105,8 @@ class LocalStorage:
             if os.name == "posix":
                 os.chmod(temporary, 0o600)
             os.replace(temporary, target)
+            if os.name == "posix":
+                self._fsync_directory(parent)
         except BaseException:
             try:
                 os.unlink(temporary)
@@ -155,12 +159,29 @@ class LocalStorage:
             raise PlatformError("not_found")
         return target
 
+    @staticmethod
+    def _fsync_directory(directory):
+        # Directory fsync is a durability nicety; some FUSE/network mounts reject it with
+        # EINVAL and that must not turn an already stored object into a failed request.
+        try:
+            descriptor = os.open(directory, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                os.fsync(descriptor)
+            finally:
+                os.close(descriptor)
+        except OSError:
+            pass
+
     def _ensure_parent(self, parent):
+        # Creation starts at the configured root, so this never creates or chmods an
+        # ancestor above it.
         relative = os.path.relpath(parent, self.root)
         if relative == ".":
             return
         current = self.root
         for segment in relative.split(os.sep):
+            if segment in {"", ".", ".."}:
+                raise PlatformError("not_found")
             current = os.path.join(current, segment)
             try:
                 os.mkdir(current, mode=0o700)

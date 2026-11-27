@@ -119,6 +119,25 @@ def test_unknown_storage_mode_refuses_startup(tmp_path):
     assert "PLATFORM_ASSET_STORAGE" in str(refused.value)
 
 
+@pytest.mark.parametrize("value", ["-1", "not-a-number", "1.5", str(1024**4 + 1)])
+def test_invalid_user_asset_quota_fails_closed_and_names_the_variable(monkeypatch, value):
+    monkeypatch.setenv("PLATFORM_MAX_USER_ASSET_BYTES", value)
+    with pytest.raises(ConfigError) as refused:
+        PlatformSettings()
+    assert "PLATFORM_MAX_USER_ASSET_BYTES" in str(refused.value)
+
+
+@pytest.mark.parametrize(("value", "expected"), [("0", 0), ("1048576", 1048576)])
+def test_user_asset_quota_accepts_zero_and_positive_values(monkeypatch, value, expected):
+    monkeypatch.setenv("PLATFORM_MAX_USER_ASSET_BYTES", value)
+    assert PlatformSettings().max_user_asset_bytes == expected
+
+
+def test_user_asset_quota_defaults_when_unset(monkeypatch):
+    monkeypatch.delenv("PLATFORM_MAX_USER_ASSET_BYTES", raising=False)
+    assert PlatformSettings().max_user_asset_bytes == 200 * 1024 * 1024
+
+
 def test_injected_adapters_win_and_no_local_directory_is_created(tmp_path):
     storage = object()
     scanner = object()

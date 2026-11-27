@@ -1,10 +1,8 @@
-import io
-import json
 import socket
 import struct
 import time
-import zipfile
 
+from mytutoros.platform.assets.coursepkg import is_course_package
 from mytutoros.platform.errors import PlatformError
 
 # The types assets/service.py accepts today. The local scanner mirrors that list so the
@@ -92,8 +90,11 @@ class LocalScanner:
 
     ``application/zip`` is only the course-package container, so it is not a blanket ZIP
     allow: the archive must contain a ``manifest.json`` whose format marker is
-    ``coursepkg`` (see ``_coursepkg``). The import job still runs the full package
-    validator, including checksums, paths and expansion limits, before a draft is made.
+    ``coursepkg`` (see ``assets.coursepkg``). That rule is deployment-independent because
+    ``validate_upload`` calls the same helper on the S3/ClamAV path; ClamAV is a malware
+    policy only and never changes the type decision. The import job still runs the full
+    package validator, including checksums, paths and expansion limits, before a draft is
+    made.
 
     Any doubt returns False, so the service marks the asset rejected. It never raises:
     a scanner outage must not turn into an approved asset.
@@ -114,12 +115,24 @@ class LocalScanner:
             return False
         if not isinstance(size_bytes, int) or not 0 < size_bytes <= self.max_bytes:
             return False
+        # A stream may return fewer bytes than requested even when more remain (short
+        # reads), so read until the object ends or size_bytes + 1 bytes are seen. The extra
+        # byte keeps the "declared size must equal the object size" verdict.
+        data = bytearray()
+        remaining = size_bytes + 1
         try:
-            data = stream.read(size_bytes + 1)
+            while remaining > 0:
+                chunk = stream.read(remaining)
+                if not isinstance(chunk, (bytes, bytearray)):
+                    return False
+                if not chunk:
+                    break
+                data.extend(chunk)
+                remaining -= len(chunk)
         except Exception:
             # Fail closed: a stream the scanner cannot read is never approved.
             return False
-        if not isinstance(data, (bytes, bytearray)) or len(data) != size_bytes:
+        if len(data) != size_bytes:
             return False
         return _matches(bytes(data), mime_type)
 
@@ -139,7 +152,7 @@ def _matches(data, mime_type):
     if mime_type == "application/pdf":
         return data.startswith(b"%PDF-")
     if mime_type == "application/zip":
-        return _coursepkg(data)
+        return is_course_package(data)
     if mime_type == "video/mp4":
         return len(data) >= 12 and data[4:8] == b"ftyp"
     # Not accepted by the upload policy today; see the class docstring.
@@ -162,36 +175,3 @@ def _utf8(data):
     except UnicodeDecodeError:
         return False
     return True
-
-
-def _coursepkg(data):
-    """Accept ``application/zip`` only when it is a course package, not any archive.
-
-    A real package starts with the ZIP local header and carries ``manifest.json`` with
-    ``format=coursepkg``, ``version=1`` and ``course_path=course.json``; the first entry
-    written by the product's builder is the manifest. Only that manifest is read here
-    (bounded), so a package with large assets is not expanded by the scanner. Any bad
-    ZIP, missing key or foreign manifest is refused.
-    """
-    if not data.startswith(b"PK\x03\x04"):
-        return False
-    try:
-        with zipfile.ZipFile(io.BytesIO(data)) as archive:
-            if archive.namelist().count("manifest.json") != 1:
-                return False
-            info = archive.getinfo("manifest.json")
-            if info.file_size > 1_000_000:
-                return False
-            manifest = json.loads(archive.read(info))
-    except Exception:
-        return False
-    if not isinstance(manifest, dict):
-        return False
-    files = manifest.get("files")
-    return (
-        manifest.get("format") == "coursepkg"
-        and manifest.get("version") == 1
-        and manifest.get("course_path") == "course.json"
-        and isinstance(files, dict)
-        and "course.json" in files
-    )

@@ -25,6 +25,23 @@ def scanner(**overrides):
     return LocalScanner(**values)
 
 
+def coursepkg(*, version=1, extra_entries=(), padding=""):
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
+        manifest = {
+            "format": "coursepkg",
+            "version": version,
+            "course_path": "course.json",
+            "files": {"course.json": {"sha256": "0" * 64, "size_bytes": 2}},
+            "padding": padding,
+        }
+        archive.writestr("manifest.json", json.dumps(manifest))
+        archive.writestr("course.json", b"{}")
+        for name in extra_entries:
+            archive.writestr(name, b"")
+    return output.getvalue()
+
+
 @pytest.mark.parametrize(
     ("mime_type", "payload"),
     [
@@ -83,6 +100,114 @@ def test_application_zip_with_a_foreign_manifest_is_refused():
     assert scanner().scan(BytesIO(payload), "application/zip", len(payload)) is False
 
 
+def test_coursepkg_entry_count_is_bounded():
+    accepted = coursepkg(extra_entries=[f"assets/{index}" for index in range(998)])
+    assert scanner().scan(BytesIO(accepted), "application/zip", len(accepted)) is True
+
+    refused = coursepkg(extra_entries=[f"assets/{index}" for index in range(999)])
+    assert scanner().scan(BytesIO(refused), "application/zip", len(refused)) is False
+
+
+def test_entry_budget_is_checked_before_the_zip_is_opened(monkeypatch):
+    payload = coursepkg(extra_entries=[f"assets/{index}" for index in range(999)])
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("ZipFile must not be constructed for an over-budget archive")
+
+    monkeypatch.setattr("mytutoros.platform.assets.coursepkg.zipfile.ZipFile", refuse)
+    assert scanner().scan(BytesIO(payload), "application/zip", len(payload)) is False
+
+
+def end_of_central_directory(*, entries=1, cd_size=100, cd_offset=0, comment=b""):
+    return (
+        b"PK\x05\x06"
+        + b"\x00\x00"
+        + b"\x00\x00"
+        + entries.to_bytes(2, "little")
+        + entries.to_bytes(2, "little")
+        + cd_size.to_bytes(4, "little")
+        + cd_offset.to_bytes(4, "little")
+        + len(comment).to_bytes(2, "little")
+        + comment
+    )
+
+
+def test_a_zip64_locator_is_refused_before_the_zip_is_opened(monkeypatch):
+    prefix = b"PK\x03\x04" + b"\x00" * 100
+    eocd_offset = len(prefix) + 20
+    # The plain EOCD is internally consistent (24 + 100 == 124) so only the ZIP64
+    # locator check can refuse it; without that check zipfile follows the locator.
+    payload = (
+        prefix
+        + b"PK\x06\x07"
+        + b"\x00" * 16
+        + end_of_central_directory(entries=1, cd_size=100, cd_offset=eocd_offset - 100)
+    )
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("ZipFile must not be constructed for a ZIP64 archive")
+
+    monkeypatch.setattr("mytutoros.platform.assets.coursepkg.zipfile.ZipFile", refuse)
+    assert scanner().scan(BytesIO(payload), "application/zip", len(payload)) is False
+
+
+def test_an_inconsistent_central_directory_pointer_is_refused_before_the_zip_is_opened(
+    monkeypatch,
+):
+    prefix = b"PK\x03\x04" + b"\x00" * 100
+    # The EOCD is at 104 but claims its 100-byte directory starts at 0.
+    payload = prefix + end_of_central_directory(entries=1, cd_size=100, cd_offset=0)
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("ZipFile must not be constructed for an inconsistent archive")
+
+    monkeypatch.setattr("mytutoros.platform.assets.coursepkg.zipfile.ZipFile", refuse)
+    assert scanner().scan(BytesIO(payload), "application/zip", len(payload)) is False
+
+
+def test_coursepkg_central_directory_size_is_bounded(monkeypatch):
+    # 902 entries (under the count cap) but long names push the central directory past 1 MB.
+    extra = [f"assets/{index:04d}-" + "a" * 1200 for index in range(900)]
+    payload = coursepkg(extra_entries=extra)
+    assert 1_000_000 < len(payload) < 4_000_000
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("ZipFile must not be constructed for an over-budget archive")
+
+    monkeypatch.setattr("mytutoros.platform.assets.coursepkg.zipfile.ZipFile", refuse)
+    assert (
+        scanner(max_bytes=4_000_000).scan(BytesIO(payload), "application/zip", len(payload))
+        is False
+    )
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        b"PK\x03\x04",
+        COURSEPKG[:-10],
+        COURSEPKG + b"trailing",
+    ],
+)
+def test_a_truncated_or_trailing_eocd_is_refused(payload):
+    assert scanner().scan(BytesIO(payload), "application/zip", len(payload)) is False
+
+
+def test_coursepkg_manifest_expansion_is_bounded():
+    payload = coursepkg(padding="a" * 1_100_000)
+    # The crafted archive is small; only its manifest entry claims to expand past 1 MB.
+    assert len(payload) < 1_000_000
+    assert scanner().scan(BytesIO(payload), "application/zip", len(payload)) is False
+
+
+def test_coursepkg_version_must_be_an_integer_not_a_boolean():
+    refused = coursepkg(version=True)
+    assert scanner().scan(BytesIO(refused), "application/zip", len(refused)) is False
+
+    accepted = coursepkg(version=1)
+    assert scanner().scan(BytesIO(accepted), "application/zip", len(accepted)) is True
+
+
 def test_application_zip_without_course_json_is_refused():
     output = io.BytesIO()
     with zipfile.ZipFile(output, "w") as archive:
@@ -110,6 +235,22 @@ def test_declared_size_must_match_the_stream_length():
     assert scanner().scan(BytesIO(b"hello!"), "text/plain", 5) is False
     # A truncated object is rejected too.
     assert scanner().scan(BytesIO(b"hell"), "text/plain", 5) is False
+
+
+def test_a_short_read_stream_is_read_to_the_declared_size():
+    class ShortReads:
+        def __init__(self, data):
+            self.data = data
+            self.offset = 0
+
+        def read(self, size):
+            chunk = self.data[self.offset : self.offset + min(size, 3)]
+            self.offset += len(chunk)
+            return chunk
+
+    assert scanner().scan(ShortReads(TEXT), "text/plain", len(TEXT)) is True
+    # The extra-byte check still sees an object longer than its declaration.
+    assert scanner().scan(ShortReads(TEXT + b"!"), "text/plain", len(TEXT)) is False
 
 
 def test_declared_size_must_be_an_integer():

@@ -3,6 +3,7 @@ from uuid import uuid4
 
 from sqlalchemy import func, select
 
+from mytutoros.platform.assets.coursepkg import is_course_package
 from mytutoros.platform.assets.models import Asset
 from mytutoros.platform.context import ResolvedResource, ResourceRef
 from mytutoros.platform.errors import PlatformError
@@ -15,6 +16,13 @@ LISTABLE_STATUSES = {"quarantined": "pending", "approved": "approved"}
 
 
 def validate_upload(data, mime_type, limit):
+    """The upload type gate for every deployment, local or S3+ClamAV.
+
+    ``application/zip`` is accepted only when the shared course-package helper accepts it;
+    a generic ZIP is refused here, before any storage call, in every deployment. ClamAV is
+    a malware policy only and never changes the type decision, so the cloud path must not
+    be made more permissive again.
+    """
     if not data or len(data) > limit:
         raise PlatformError("validation_error", "Invalid asset size")
     signatures = {
@@ -25,6 +33,8 @@ def validate_upload(data, mime_type, limit):
     }
     if mime_type in signatures:
         if not data.startswith(signatures[mime_type]):
+            raise PlatformError("validation_error", "Asset MIME mismatch")
+        if mime_type == "application/zip" and not is_course_package(data):
             raise PlatformError("validation_error", "Asset MIME mismatch")
     elif mime_type in {"text/plain", "text/vtt"}:
         try:

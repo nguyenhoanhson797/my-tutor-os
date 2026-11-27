@@ -70,6 +70,20 @@ def test_round_trip_preserves_content_and_license():
     assert result.assets == {}
 
 
+def test_entry_budget_is_checked_before_the_archive_is_opened(monkeypatch):
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as archive:
+        for index in range(1001):
+            archive.writestr(f"entry-{index}", b"")
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("ZipFile must not be constructed for an over-budget archive")
+
+    monkeypatch.setattr("mytutoros.platform.portability.package.zipfile.ZipFile", refuse)
+    with pytest.raises(PackageError, match="expansion"):
+        inspect_package(output.getvalue())
+
+
 @pytest.mark.parametrize(
     "name",
     [
