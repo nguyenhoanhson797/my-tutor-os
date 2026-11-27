@@ -118,6 +118,53 @@ def test_entry_budget_is_checked_before_the_zip_is_opened(monkeypatch):
     assert scanner().scan(BytesIO(payload), "application/zip", len(payload)) is False
 
 
+def end_of_central_directory(*, entries=1, cd_size=100, cd_offset=0, comment=b""):
+    return (
+        b"PK\x05\x06"
+        + b"\x00\x00"
+        + b"\x00\x00"
+        + entries.to_bytes(2, "little")
+        + entries.to_bytes(2, "little")
+        + cd_size.to_bytes(4, "little")
+        + cd_offset.to_bytes(4, "little")
+        + len(comment).to_bytes(2, "little")
+        + comment
+    )
+
+
+def test_a_zip64_locator_is_refused_before_the_zip_is_opened(monkeypatch):
+    prefix = b"PK\x03\x04" + b"\x00" * 100
+    eocd_offset = len(prefix) + 20
+    # The plain EOCD is internally consistent (24 + 100 == 124) so only the ZIP64
+    # locator check can refuse it; without that check zipfile follows the locator.
+    payload = (
+        prefix
+        + b"PK\x06\x07"
+        + b"\x00" * 16
+        + end_of_central_directory(entries=1, cd_size=100, cd_offset=eocd_offset - 100)
+    )
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("ZipFile must not be constructed for a ZIP64 archive")
+
+    monkeypatch.setattr("mytutoros.platform.assets.coursepkg.zipfile.ZipFile", refuse)
+    assert scanner().scan(BytesIO(payload), "application/zip", len(payload)) is False
+
+
+def test_an_inconsistent_central_directory_pointer_is_refused_before_the_zip_is_opened(
+    monkeypatch,
+):
+    prefix = b"PK\x03\x04" + b"\x00" * 100
+    # The EOCD is at 104 but claims its 100-byte directory starts at 0.
+    payload = prefix + end_of_central_directory(entries=1, cd_size=100, cd_offset=0)
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("ZipFile must not be constructed for an inconsistent archive")
+
+    monkeypatch.setattr("mytutoros.platform.assets.coursepkg.zipfile.ZipFile", refuse)
+    assert scanner().scan(BytesIO(payload), "application/zip", len(payload)) is False
+
+
 def test_coursepkg_central_directory_size_is_bounded(monkeypatch):
     # 902 entries (under the count cap) but long names push the central directory past 1 MB.
     extra = [f"assets/{index:04d}-" + "a" * 1200 for index in range(900)]
