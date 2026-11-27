@@ -31,8 +31,12 @@ function runtimeRoot({ resourcesPath = process.resourcesPath, here = __dirname }
 /** Every path the monolith runtime needs, or a RuntimeError naming what is missing. */
 function resolveRuntime(options = {}) {
   const root = options.root ? path.resolve(options.root) : runtimeRoot(options);
+  // The build manifest sits next to the archive in the installed resources folder; it is not part
+  // of the extracted tree, so it is carried over explicitly.
+  const manifest = options.manifest !== undefined ? options.manifest : readManifestOrNull(root);
   const paths = {
     root,
+    manifest,
     python: path.join(root, "python", "python.exe"),
     appSrc: path.join(root, "app-src"),
     postgresBin: path.join(root, "postgres", "bin"),
@@ -99,6 +103,18 @@ function readManifest(bundled) {
   }
 }
 
+/**
+ * The same manifest, never throwing: a loose runtime may carry none or a stale one, and that must
+ * not stop a start. The build metadata is optional there.
+ */
+function readManifestOrNull(root) {
+  try {
+    return readManifest(root);
+  } catch {
+    return null;
+  }
+}
+
 const BUSY_CODES = new Set(["EPERM", "EACCES", "EBUSY", "ENOTEMPTY", "EEXIST"]);
 
 /** Windows refuses a filesystem step while antivirus or a just-killed process still holds a file. */
@@ -156,7 +172,7 @@ function busyRuntimeError() {
 }
 
 /** Extract the runtime archive the installer carries into the cache, once per digest. */
-async function extractBundledRuntime({ bundled, archiveInfo, cacheRoot, onStatus }) {
+async function extractBundledRuntime({ bundled, manifest, archiveInfo, cacheRoot, onStatus }) {
   const archive = path.join(bundled, archiveInfo.file);
   const sevenZip = path.join(bundled, "7za.exe");
   const digest = String(archiveInfo.sha256 || "").trim();
@@ -283,14 +299,14 @@ async function extractBundledRuntime({ bundled, archiveInfo, cacheRoot, onStatus
       root = publishDir;
     }
     try {
-      return resolveRuntime({ root });
+      return resolveRuntime({ root, manifest });
     } catch (error) {
       if (!isReady(root)) throw error;
       // The folder claims to be complete but is not: rebuild it once from the archive.
       await removeQuietly(root);
       const fresh = path.join(runtimeDir, `${digest}-${stamp}-r`);
       await extractOnce(fresh);
-      return resolveRuntime({ root: fresh });
+      return resolveRuntime({ root: fresh, manifest });
     }
   } catch (error) {
     if (error instanceof RuntimeError) throw error;
@@ -316,7 +332,7 @@ async function ensureRuntime({ resourcesPath = process.resourcesPath, here = __d
   // The archive is authoritative. A folder that also holds a python/ tree - an older layout, a
   // partial manual staging, or leftovers in a reused install folder - must not shadow it: that is
   // what made a dirty install target report an incomplete runtime instead of extracting.
-  return extractBundledRuntime({ bundled, archiveInfo, cacheRoot, onStatus });
+  return extractBundledRuntime({ bundled, manifest, archiveInfo, cacheRoot, onStatus });
 }
 
 module.exports = { RuntimeError, ensureRuntime, extractArchive, resolveRuntime, runtimeRoot };

@@ -322,6 +322,27 @@ function stageAppSource() {
   log(`monolith sources -> ${target}`);
 }
 
+/**
+ * The single Alembic head of the staged migrations, or null when it cannot be read. The desktop
+ * compares it with alembic_version on start and skips `alembic upgrade head` when they match.
+ */
+function migrationHead(appSource) {
+  const versions = path.join(appSource, "platform_migrations", "versions");
+  if (!existsSync(versions)) return null;
+  const revisions = new Set();
+  const parents = new Set();
+  for (const name of readdirSync(versions)) {
+    if (!name.endsWith(".py")) continue;
+    const text = readFileSync(path.join(versions, name), "utf8");
+    const revision = /^\s*revision(?::\s*str)?\s*=\s*["']([^"']+)["']/m.exec(text);
+    if (revision) revisions.add(revision[1]);
+    const down = /^\s*down_revision[^=]*=\s*([^\n]+)/m.exec(text);
+    if (down) for (const match of down[1].matchAll(/["']([^"']+)["']/g)) parents.add(match[1]);
+  }
+  const heads = [...revisions].filter(revision => !parents.has(revision));
+  return heads.length === 1 ? heads[0] : null;
+}
+
 /* ---------------------------------------------------------------- archive */
 /**
  * Put the runtime in one solid archive. The NSIS payload then carries a handful of files instead
@@ -366,6 +387,9 @@ async function main() {
     pruneWeb(webTarget);
     log(`web reused and pruned -> ${webTarget}`);
   }
+  // Read the staged sources before stageArchive deletes them: the migration head is what lets the
+  // app skip `alembic upgrade head` on a start whose schema is already current.
+  const migrationHeadValue = migrationHead(path.join(runtimeRoot, "app-src"));
   const archive = stageArchive();
   const manifest = {
     staged_at: new Date().toISOString(),
@@ -376,6 +400,7 @@ async function main() {
     mailpit: MAILPIT.version,
     mailpit_sha256: MAILPIT.sha256,
     web_dist: WEB_DIST,
+    migration_head: migrationHeadValue,
     archive,
   };
   writeFileSync(path.join(runtimeRoot, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
