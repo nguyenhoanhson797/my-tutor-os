@@ -190,10 +190,12 @@ try {
     Check-Equal 'auto on a ref is full' 'full' (Resolve-GateTier -Tier auto -ParameterSet Ref)
     Check-Equal 'explicit fast on a ref is honoured' 'fast' (Resolve-GateTier -Tier fast -ParameterSet Ref)
     Check-Equal 'explicit full on a PR is honoured' 'full' (Resolve-GateTier -Tier full -ParameterSet Pr)
-    Check-Equal 'fast tier uses CI backend scope when no path is named' 'monolith/application/tests/platform' (Resolve-PytestPath -Tier fast -Explicit $false)
-    Check-Equal 'full tier keeps the whole tree by default' 'monolith/application/tests' (Resolve-PytestPath -Tier full -Explicit $false)
-    Check-Equal 'a named path wins in the fast tier' 'monolith/application/tests/courses' (Resolve-PytestPath -PytestPath 'monolith/application/tests/courses' -Tier fast -Explicit $true)
-    Check-Equal 'a named path wins in the full tier' 'monolith/application/tests/platform' (Resolve-PytestPath -PytestPath 'monolith/application/tests/platform' -Tier full -Explicit $true)
+    # --- backend scope: CI's scope by default, the whole tree only when named ------------------
+    Check-Equal 'an unnamed backend path is CI scope' 'monolith/application/tests/platform' (Resolve-PytestPath -Explicit $false)
+    Check-Equal 'the function default is CI scope' 'monolith/application/tests/platform' (Resolve-PytestPath)
+    Check-Equal 'a named path wins' 'monolith/application/tests/courses' (Resolve-PytestPath -PytestPath 'monolith/application/tests/courses' -Explicit $true)
+    Check-Equal 'the whole tree runs only when it is named' 'monolith/application/tests' (Resolve-PytestPath -PytestPath 'monolith/application/tests' -Explicit $true)
+    Check-Equal 'naming CI scope explicitly is the same scope' 'monolith/application/tests/platform' (Resolve-PytestPath -PytestPath 'monolith/application/tests/platform' -Explicit $true)
 
     # --- PostgreSQL classifier ----------------------------------------------------------------
     Check 'a migration is a database path' (Test-DatabasePath 'monolith/application/platform_migrations/versions/abc.py')
@@ -237,6 +239,26 @@ try {
     Check 'a changed web test is linted' ($eslint -contains 'features/tutor/thread.test.ts')
     Check 'generated and vendored web paths are not linted' (-not ($eslint -contains '.next/types/routes.d.ts'))
     Check 'web paths keep their app-relative form' (-not ($eslint | Where-Object { $_ -like 'monolith/*' }))
+
+    # A diff lists deletions too, and ESLint exits 2 with "No files matching the pattern" when it is
+    # handed a path that is gone (PR #168 deleted features/studio/outline/OutlineItem.tsx and the
+    # fast tier's lint step failed for exactly that). With -Root, only files still in the worktree
+    # are named, so a deleted file can never reach the command line.
+    $eslintTree = Join-Path $root 'eslint-web'
+    New-Item -ItemType Directory -Force -Path (Join-Path $eslintTree 'features/studio/outline') | Out-Null
+    Set-Content -LiteralPath (Join-Path $eslintTree 'features/studio/outline/OutlineRows.tsx') -Value 'export const rows = 1;' -NoNewline
+    $existing = @(Get-EslintPaths -Root $eslintTree -Paths @(
+            'monolith/application/web/features/studio/outline/OutlineRows.tsx'
+            'monolith/application/web/features/studio/outline/OutlineItem.tsx'
+        ))
+    Check-Equal 'a deleted changed file is not handed to eslint' 1 $existing.Count
+    Check 'the changed file that still exists is linted' ($existing -contains 'features/studio/outline/OutlineRows.tsx')
+    $deletedOnly = @(Get-EslintPaths -Root $eslintTree -Paths @('monolith/application/web/features/studio/outline/OutlineItem.tsx'))
+    Check-Equal 'a diff that only deletes web files lints nothing' 0 $deletedOnly.Count
+    Check-Equal 'without a root the list is unchanged' 2 (@(Get-EslintPaths -Paths @(
+                'monolith/application/web/features/tutor/Thread.tsx'
+                'monolith/application/web/features/tutor/thread.test.ts'
+            ))).Count
 
     # --- worker and parallel counts from free RAM ---------------------------------------------
     Check-Equal '790 MB free gives one worker' 1 (Get-VitestWorkerCount -FreeMemoryMB 790 -LogicalProcessors 8)

@@ -6,19 +6,19 @@
 # Nothing here starts a service, reads platform.env, or touches the network. The functions are
 # pure except Enable-NodeModulesCache, which only creates the cache directory it is given.
 
-# Which backend tests a run uses. The script's -PytestPath default stays the whole tree (what the
-# script has always done), but the FAST tier must finish in about ten minutes: unless the caller
-# named a path, it uses CI's backend scope, monolith/application/tests/platform. The FULL tier
-# keeps the caller/default path, so main and releases still run the whole tree.
+# Which backend tests a run uses. CI's backend scope, monolith/application/tests/platform, is the
+# default in BOTH tiers. The whole offline tree (monolith/application/tests) is I/O-bound on this
+# host: its SQLite fixtures fsync, the observed rate extrapolates to about eight hours, and a
+# default nobody meant to start cost an hour twice in one day. So it is opt-in: name it.
+# The tier deliberately does not decide this any more, which is why this function takes no -Tier.
 function Resolve-PytestPath {
     param(
-        [string]$PytestPath = 'monolith/application/tests',
+        [string]$PytestPath = 'monolith/application/tests/platform',
         [bool]$Explicit = $false,
-        [ValidateSet('fast', 'full')][string]$Tier = 'fast',
-        [string]$FastDefault = 'monolith/application/tests/platform'
+        [string]$Default = 'monolith/application/tests/platform'
     )
-    if (-not $Explicit -and $Tier -eq 'fast') { return $FastDefault }
-    return $PytestPath
+    if ($Explicit) { return $PytestPath }
+    return $Default
 }
 
 # --- vitest selection counting ----------------------------------------------------------------
@@ -171,10 +171,15 @@ function Get-PostgresDecision {
 # The changed web files ESLint should check. Only the Next app is covered by its config; the
 # legacy desktop trees and the web lockfile are not source. Generated and vendored directories are
 # excluded because ESLint ignores them and naming them explicitly only prints warnings.
+#
+# With -Root (the worktree's web directory) a path is kept only if the file is still there. A diff
+# lists deletions too, and ESLint exits 2 with "No files matching the pattern" when it is handed a
+# path that no longer exists, so the deleted files must never reach the command line.
 function Get-EslintPaths {
     param(
         [string[]]$Paths = @(),
-        [string]$WebPrefix = 'monolith/application/web/'
+        [string]$WebPrefix = 'monolith/application/web/',
+        [string]$Root = ''
     )
     $found = [System.Collections.Generic.List[string]]::new()
     foreach ($path in $Paths) {
@@ -184,6 +189,7 @@ function Get-EslintPaths {
         $relative = $p.Substring($WebPrefix.Length)
         if ($relative -match '(^|/)(node_modules|\.next[^/]*|coverage|playwright-report|test-results)/') { continue }
         if ($relative -notmatch '\.(ts|tsx|js|jsx|mjs|cjs)$') { continue }
+        if ($Root -and -not (Test-Path -LiteralPath (Join-Path $Root $relative) -PathType Leaf)) { continue }
         if (-not $found.Contains($relative)) { $found.Add($relative) }
     }
     return [string[]]$found
