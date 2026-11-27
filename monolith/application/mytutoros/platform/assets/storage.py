@@ -3,8 +3,6 @@ import os
 import re
 import tempfile
 
-import boto3
-
 from mytutoros.platform.config import ConfigError
 from mytutoros.platform.errors import PlatformError
 
@@ -25,6 +23,10 @@ _WINDOWS_RESERVED = {
 
 class S3Storage:
     def __init__(self, settings):
+        # Imported here, not at module scope: the desktop runs the local store and ships no
+        # S3 client, and importing the module must not require one.
+        import boto3
+
         self.bucket = settings.s3_bucket
         self.client = boto3.client(
             "s3",

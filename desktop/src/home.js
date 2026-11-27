@@ -6,6 +6,7 @@
  *     secrets/             desktop-secrets.json (encrypted; see secrets.js)
  *     pgdata/              the local PostgreSQL cluster, created by initdb on first start
  *     state/               deletion ledger, staged-object register, agent state, mailpit.db
+ *     assets/              PLATFORM_ASSET_LOCAL_DIR: uploaded course files
  *     backups/             PLATFORM_BACKUP_ROOT
  *     logs/                one .log per service, plus desktop.log
  *
@@ -17,7 +18,7 @@ const path = require("node:path");
 
 const KIND = "mytutoros-monolith-desktop-home";
 const SCHEMA = 1;
-const LAYOUT = ["secrets", "state", "state/upstream", "backups", "logs"];
+const LAYOUT = ["secrets", "state", "state/upstream", "assets", "backups", "logs"];
 const LIFECYCLE_FILES = ["state/deletion-ledger.jsonl", "state/staged-objects.jsonl"];
 
 class HomeError extends Error {}

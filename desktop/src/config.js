@@ -93,6 +93,10 @@ function platformEnv(home, secrets, { googleClientId = "" } = {}) {
     PLATFORM_STAGED_OBJECTS_PATH: path.join(state, "staged-objects.jsonl"),
     PLATFORM_AGENT_STATE_ROOT: path.join(state, "upstream"),
     PLATFORM_BACKUP_ROOT: path.join(home, "backups"),
+    // Uploads land in the home, not an object store: the local profile has none, and the API
+    // refuses to boot when storage is local without the directory below.
+    PLATFORM_ASSET_STORAGE: "local",
+    PLATFORM_ASSET_LOCAL_DIR: path.join(home, "assets"),
     PLATFORM_MAINTENANCE: "false",
     PLATFORM_AGENT_ENABLED: "true",
     PLATFORM_AGENT_KEY_ENCRYPTION_KEY: secrets.agentKeyEncryptionKey,

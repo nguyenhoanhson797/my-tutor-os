@@ -1,11 +1,32 @@
 import os
 from pathlib import Path
 import stat
+import subprocess
+import sys
 
 import pytest
 
 from mytutoros.platform.assets.storage import LocalStorage
 from mytutoros.platform.errors import PlatformError
+
+
+def test_local_storage_imports_and_runs_without_the_s3_client():
+    """The desktop ships no boto3. A local store must not need the S3 client at all."""
+    script = "\n".join(
+        [
+            "import sys",
+            "sys.modules['boto3'] = None",
+            "from mytutoros.platform.assets.storage import LocalStorage",
+            "import tempfile",
+            "store = LocalStorage(tempfile.mkdtemp())",
+            "store.put('quarantine/tenant/asset', b'payload', 'text/plain')",
+            "stream = store.read('quarantine/tenant/asset')",
+            "assert stream.read() == b'payload'",
+            "stream.close()",
+        ]
+    )
+    result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
 
 
 def storage_for(tmp_path):

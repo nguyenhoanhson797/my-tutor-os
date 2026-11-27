@@ -34,6 +34,8 @@ test("platform environment points only into the desktop home and never at the de
   assert.equal(env.PLATFORM_SIGNING_KEY, SECRETS.signingKey, "the OAuth state key comes from the store");
   assert.equal(env.PLATFORM_GOOGLE_CLIENT_ID, undefined, "no client id means no Google button");
   assert.equal(env.PLATFORM_SMTP_PORT, String(config.PORTS.mailSmtp));
+  assert.equal(env.PLATFORM_ASSET_STORAGE, "local", "uploads use the local store, not an object store");
+  assert.equal(env.PLATFORM_ASSET_LOCAL_DIR, path.join(HOME, "assets"), "uploads stay inside the desktop home");
   for (const [name, value] of Object.entries(env)) {
     if (name.endsWith("_PATH") || name.endsWith("_ROOT")) {
       assert.ok(value.startsWith(HOME), `${name} stays inside the desktop home`);
