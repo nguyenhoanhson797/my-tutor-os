@@ -29,6 +29,7 @@ test("a new home gets its layout, manifest and empty lifecycle authorities", () 
   assert.equal(manifest.kind, homeModule.KIND);
   assert.equal(manifest.created_with, "0.0.1");
   assert.deepEqual(homeModule.problems(root), []);
+  assert.ok(fs.statSync(path.join(root, "assets")).isDirectory(), "the asset directory exists before first start");
   for (const relative of homeModule.LIFECYCLE_FILES) {
     assert.equal(fs.statSync(path.join(root, relative)).size, 0);
   }
