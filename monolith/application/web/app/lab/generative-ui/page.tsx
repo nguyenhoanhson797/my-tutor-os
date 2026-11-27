@@ -10,9 +10,13 @@ export const metadata: Metadata = {
 };
 
 /**
- * The lab never ships to users: in a production build this route is a 404
- * unless the build sets MYTUTOROS_UI_LAB (see lab-access.ts). It is also a
- * design-review surface, so it stays out of the product navigation.
+ * The lab never ships to users: a production build that does not set
+ * MYTUTOROS_UI_LAB compiles a stub instead of the CopilotKit surface (see
+ * next.config.js) and the proxy answers 404 for the path (see
+ * shouldBlockUiLab). This guard is what makes the page itself render nothing if
+ * it is ever reached some other way — `notFound()` here does not set the status,
+ * because a prerendered page answers 200. It is also a design-review surface,
+ * so it stays out of the product navigation.
  */
 export default function GenerativeUILabRoute() {
   if (!labRouteEnabled()) notFound();

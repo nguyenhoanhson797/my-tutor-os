@@ -14,6 +14,7 @@ import {
   isRetiredPagePath,
   isWebSocketPath,
   parseFlag,
+  shouldBlockUiLab,
 } from "./lib/proxy-policy";
 
 // Backend base URL for `/api/*` and `/ws/*` rewrites. The container entrypoint
@@ -63,6 +64,14 @@ export function proxy(req: NextRequest): NextResponse {
   }
 
   if (isRetiredPagePath(pathname)) {
+    return new NextResponse(null, { status: 404 });
+  }
+
+  // The A2UI lab is a design-review surface: a production build neither
+  // compiles it nor serves it unless MYTUTOROS_UI_LAB asked for it. The page's
+  // own notFound() guard cannot produce the status (a prerendered page still
+  // answers 200), so the 404 is decided here.
+  if (shouldBlockUiLab(pathname)) {
     return new NextResponse(null, { status: 404 });
   }
 
