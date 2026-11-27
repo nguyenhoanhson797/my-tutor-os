@@ -31,6 +31,19 @@ function firstNonEmpty(...values) {
   return "";
 }
 
+// The A2UI lab (app/lab/generative-ui) compiles CopilotKit's standard catalog.
+// That graph carries the lucide icons it shares with the product routes, so
+// webpack splits those icons into a chunk every route using them downloads:
+// +4KB on the lesson route's 303KB budget for a page that 404s in production.
+// Only a production build that opts in with MYTUTOROS_UI_LAB compiles the lab
+// UI; every other production build resolves the component to a stub. Dev
+// always compiles it, so the lab stays reviewable. Same flag, same regex as
+// features/generative-ui-lab/lab-access.ts.
+function labCompiled(env = process.env) {
+  if (env.NODE_ENV !== "production") return true;
+  return /^(1|true|yes|on)$/i.test((env.MYTUTOROS_UI_LAB ?? "").trim());
+}
+
 function normalizeBoolean(value) {
   if (value === "__NEXT_PUBLIC_AUTH_ENABLED_PLACEHOLDER__") {
     return value;
@@ -267,6 +280,17 @@ const nextConfig = {
       enforce: "pre",
       use: path.resolve(__dirname, "scripts/copilotkit-css-layers.cjs"),
     });
+    // Keep the lab out of the product bundle unless this build asked for it.
+    // The loader replaces GenerativeUILab.tsx with an empty component: an alias
+    // would lose to the `@/*` path mapping, and the lab's CopilotKit graph adds
+    // 3KB of shared lucide icons to routes that never render it.
+    if (!labCompiled()) {
+      config.module.rules.push({
+        test: /features[/\\]generative-ui-lab[/\\]GenerativeUILab\.tsx$/,
+        enforce: "pre",
+        use: path.resolve(__dirname, "scripts/generative-ui-lab-off.cjs"),
+      });
+    }
     return config;
   },
 };
