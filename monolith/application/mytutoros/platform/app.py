@@ -120,6 +120,8 @@ def create_app(
     rate_limiter=None,
 ):
     settings = settings or PlatformSettings()
+    if settings.asset_storage not in {"", "local"}:
+        raise ConfigError("PLATFORM_ASSET_STORAGE must be empty or local")
     if settings.signup_challenge not in {"off", "turnstile"}:
         raise ConfigError("Sign-up challenge must be off or turnstile")
     if settings.signup_challenge == "turnstile" and not settings.turnstile_secret_key:
@@ -141,6 +143,11 @@ def create_app(
         provided.add(PROVIDED_SCANNER)
     if agent_gateway is not None:
         provided.add(PROVIDED_AGENT)
+    if settings.asset_storage == "local" and storage is None and not settings.asset_local_dir:
+        # Selecting local storage without a directory is a configuration mistake. It must
+        # not quietly fall back to S3 (which would have no endpoint anyway) and start an
+        # app whose uploads fail later.
+        raise ConfigError("PLATFORM_ASSET_LOCAL_DIR is required when PLATFORM_ASSET_STORAGE=local")
     app = FastAPI(title="My Tutor OS", version="1.0.0")
     app.state.settings = settings
     app.state.integration_report = evaluate_profile(settings, provided=provided)
@@ -168,6 +175,15 @@ def create_app(
         # This engine is ours, so this is the one place that may prove it answers. An injected
         # factory belongs to the caller and is never probed.
         require_database_ready(app.state.session_factory)
+    if storage is None and settings.asset_storage == "local":
+        from mytutoros.platform.assets.storage import LocalStorage
+
+        # Construction creates the directory or raises ConfigError naming the variable, so
+        # a local install fails at startup rather than on its first upload.
+        storage = LocalStorage(settings.asset_local_dir)
+        local_assets = True
+    else:
+        local_assets = False
     if storage is None and settings.s3_endpoint_url:
         from mytutoros.platform.assets.storage import S3Storage
 
@@ -184,6 +200,12 @@ def create_app(
         scanner = ClamAVScanner(
             settings.clamav_host, settings.clamav_port, max_bytes=settings.max_asset_bytes
         )
+    elif scanner is None and local_assets:
+        from mytutoros.platform.assets.scanner import LocalScanner
+
+        # The desktop has no clamd. This gate checks size and the declared format only;
+        # it is not an antivirus, and the PR/README say so.
+        scanner = LocalScanner(max_bytes=settings.max_asset_bytes)
     app.state.scanner = scanner
     from mytutoros.platform.operations.ledger import DeletionLedger
     from mytutoros.platform.operations.service import LifecycleCoordinator

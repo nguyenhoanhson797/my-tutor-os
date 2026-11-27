@@ -1,0 +1,152 @@
+import os
+from pathlib import Path
+import stat
+
+import pytest
+
+from mytutoros.platform.assets.storage import LocalStorage
+from mytutoros.platform.errors import PlatformError
+
+
+def storage_for(tmp_path):
+    return LocalStorage(tmp_path / "objects")
+
+
+def test_put_read_delete_round_trip(tmp_path):
+    storage = storage_for(tmp_path)
+    storage.put("quarantine/tenant/asset", b"first payload", "text/plain")
+
+    stream = storage.read("quarantine/tenant/asset")
+    try:
+        assert stream.read(5) == b"first"
+        assert stream.read() == b" payload"
+    finally:
+        stream.close()
+
+    storage.delete("quarantine/tenant/asset")
+    with pytest.raises(PlatformError):
+        storage.read("quarantine/tenant/asset")
+
+
+def test_overwrite_replaces_content_without_a_second_file(tmp_path):
+    storage = storage_for(tmp_path)
+    storage.put("quarantine/tenant/asset", b"old", "text/plain")
+    storage.put("quarantine/tenant/asset", b"new", "text/plain")
+
+    stream = storage.read("quarantine/tenant/asset")
+    try:
+        assert stream.read() == b"new"
+    finally:
+        stream.close()
+    directory = Path(storage.root) / "quarantine" / "tenant"
+    assert [entry.name for entry in directory.iterdir()] == ["asset"]
+
+
+def test_missing_read_and_delete_behave_like_an_absent_object(tmp_path):
+    storage = storage_for(tmp_path)
+    with pytest.raises(PlatformError) as missing:
+        storage.read("quarantine/tenant/missing")
+    assert missing.value.code == "not_found"
+    assert missing.value.status_code == 404
+    # S3 delete of a missing key is a no-op, so a retried cleanup must not fail.
+    storage.delete("quarantine/tenant/missing")
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "",
+        "/etc/passwd",
+        "../x",
+        "a/../../x",
+        "quarantine/../../x",
+        "quarantine/./asset",
+        "quarantine//asset",
+        "quarantine/..",
+        "quarantine/asset\x00name",
+        "C:/windows/asset",
+        r"C:\windows\asset",
+        r"\\server\share\asset",
+        "quarantine/a b",
+        "quarantine/.hidden",
+        "quarantine/asset.",
+        "quarantine/CON",
+        "quarantine/NUL.txt",
+    ],
+)
+def test_unsafe_keys_are_refused_before_any_filesystem_work(tmp_path, key):
+    storage = storage_for(tmp_path)
+    with pytest.raises(PlatformError) as refused:
+        storage._resolve(key)
+    assert refused.value.code == "not_found"
+    assert refused.value.status_code == 404
+
+
+def test_traversal_put_writes_nothing_outside_the_root(tmp_path):
+    storage = storage_for(tmp_path)
+    for key in ("../escape", "a/../../escape", "quarantine/../../escape"):
+        with pytest.raises(PlatformError):
+            storage.put(key, b"payload", "text/plain")
+    assert sorted(entry.name for entry in tmp_path.iterdir()) == ["objects"]
+    assert list((tmp_path / "objects").rglob("*")) == []
+
+
+def test_symlinked_parent_out_of_the_root_is_refused(tmp_path):
+    storage = storage_for(tmp_path)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    link = Path(storage.root) / "link"
+    try:
+        link.symlink_to(outside, target_is_directory=True)
+    except (NotImplementedError, OSError):
+        pytest.skip("this platform does not permit creating symlinks")
+
+    with pytest.raises(PlatformError):
+        storage.put("link/asset", b"payload", "text/plain")
+    assert list(outside.iterdir()) == []
+
+
+def test_symlinked_object_out_of_the_root_is_refused(tmp_path):
+    storage = storage_for(tmp_path)
+    outside = tmp_path / "secret.txt"
+    outside.write_bytes(b"not for the asset store")
+    link = Path(storage.root) / "leak"
+    try:
+        link.symlink_to(outside)
+    except (NotImplementedError, OSError):
+        pytest.skip("this platform does not permit creating symlinks")
+
+    with pytest.raises(PlatformError):
+        storage.read("leak")
+
+
+def test_successful_atomic_write_leaves_only_the_object(tmp_path):
+    storage = storage_for(tmp_path)
+    storage.put("quarantine/tenant/asset", b"payload", "text/plain")
+    directory = Path(storage.root) / "quarantine" / "tenant"
+    assert [entry.name for entry in directory.iterdir()] == ["asset"]
+
+
+def test_failed_replace_removes_the_temporary_file(tmp_path, monkeypatch):
+    storage = storage_for(tmp_path)
+
+    def fail(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr("mytutoros.platform.assets.storage.os.replace", fail)
+    with pytest.raises(OSError):
+        storage.put("quarantine/tenant/asset", b"payload", "text/plain")
+
+    directory = Path(storage.root) / "quarantine" / "tenant"
+    assert list(directory.iterdir()) == []
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX mode bits are not meaningful on Windows")
+def test_object_is_0600_and_created_directories_are_0700(tmp_path):
+    storage = storage_for(tmp_path)
+    storage.put("quarantine/tenant/asset", b"payload", "text/plain")
+
+    target = Path(storage.root) / "quarantine" / "tenant" / "asset"
+    assert stat.S_IMODE(target.stat().st_mode) == 0o600
+    for directory in (target.parent.parent, target.parent, Path(storage.root)):
+        assert stat.S_IMODE(directory.stat().st_mode) == 0o700

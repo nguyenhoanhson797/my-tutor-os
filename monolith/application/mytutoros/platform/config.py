@@ -72,7 +72,24 @@ class PlatformSettings:
     s3_region: str = field(
         default_factory=lambda: os.environ.get("PLATFORM_S3_REGION", "us-east-1")
     )
-    max_asset_bytes: int = 25 * 1024 * 1024
+    # "" keeps the existing rule: S3 is used when PLATFORM_S3_ENDPOINT_URL is set, and
+    # asset uploads stay unavailable when it is absent. "local" stores objects under
+    # PLATFORM_ASSET_LOCAL_DIR and runs the format/size scanner instead of ClamAV; it is
+    # for the desktop install, where neither S3 nor clamd exists. Any other value is
+    # refused at startup, never treated as a silent fallback to S3.
+    asset_storage: str = field(
+        default_factory=lambda: os.environ.get("PLATFORM_ASSET_STORAGE", "").strip().lower()
+    )
+    asset_local_dir: str = field(
+        default_factory=lambda: os.environ.get("PLATFORM_ASSET_LOCAL_DIR", "").strip()
+    )
+    # Upload body cap and the local scanner's ceiling. 25 MiB keeps the desktop's single
+    # author workflow inside the same bound the cloud path uses; Caddy caps bodies at 32 MB.
+    max_asset_bytes: int = field(
+        default_factory=lambda: _bounded_int(
+            "PLATFORM_MAX_ASSET_BYTES", 25 * 1024 * 1024, 1, 1024 * 1024 * 1024
+        )
+    )
     # Per-user (personal tenant) or per-workspace (organization tenant) storage ceiling.
     # 200 MiB holds the course material one author needs without letting a single verified
     # account fill the volume. 0 disables the quota (not recommended in production).

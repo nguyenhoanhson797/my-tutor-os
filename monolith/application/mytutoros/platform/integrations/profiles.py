@@ -205,6 +205,18 @@ def _cache(settings, profile, provided) -> IntegrationCheck:
 
 def _storage(settings, profile, provided) -> IntegrationCheck:
     injected = PROVIDED_STORAGE in provided
+    if getattr(settings, "asset_storage", "") == "local":
+        local_dir = getattr(settings, "asset_local_dir", "") or ""
+        configured = injected or bool(local_dir)
+        return _check(
+            "object_storage",
+            "local",
+            required=profile in {PROFILE_FREE, PROFILE_SCALE},
+            enabled=True,
+            configured=configured,
+            missing=() if configured else ("PLATFORM_ASSET_LOCAL_DIR",),
+            detail="asset uploads need a private local directory",
+        )
     endpoint = getattr(settings, "s3_endpoint_url", None)
     access = getattr(settings, "s3_access_key", None)
     secret = getattr(settings, "s3_secret_key", None)
@@ -346,6 +358,25 @@ def _scanner(settings, profile, provided) -> IntegrationCheck:
     injected = PROVIDED_SCANNER in provided
     host = getattr(settings, "clamav_host", None)
     port = getattr(settings, "clamav_port", None)
+    local = (
+        getattr(settings, "asset_storage", "") == "local"
+        and PROVIDED_STORAGE not in provided
+        and not host
+        and not port
+        and not injected
+        and profile in {PROFILE_LOCAL, PROFILE_FREE}
+    )
+    if local:
+        # create_app builds LocalScanner for this combination. It is a format and size
+        # gate, not an antivirus; the scale profile still requires real ClamAV.
+        return _check(
+            "scanner",
+            "local-signature",
+            required=False,
+            enabled=True,
+            configured=True,
+            detail="format and size gate only; ClamAV is not bundled",
+        )
     required = profile == PROFILE_SCALE
     touched = bool(host or port)
     enabled = required or touched or injected
