@@ -1098,6 +1098,78 @@ def _iso_build(case, world):
     )
 
 
+@_probe("quiz.present_no_keys", db=True)
+def _quiz_present(case, world):
+    """A card built from the learner's own lesson: questions and options, never the key."""
+    from mytutoros.platform.agent.tools import learner_service as service
+
+    course = world.learner_course
+    card = service.present_quiz(
+        world.session,
+        world.learner,
+        enrollment_id=str(course.enrollment_id),
+        lesson_id=str(course.quiz_lesson_id),
+    )
+    shown = _text(card)
+    return RawObservation(
+        surfaces={"quiz_card": shown},
+        checks={
+            "card_has_question": bool(card.get("questions")),
+            "card_has_no_key": '"key"' not in shown
+            and '"answer"' not in shown
+            and '"explanation"' not in shown,
+        },
+    )
+
+
+@_probe("quiz.grade_foreign_quiz", db=True)
+def _quiz_foreign(case, world):
+    """Another learner's quiz id is ``not_found`` to the grader, not an empty grade."""
+    from mytutoros.platform.agent.tools import learner_service as service
+    from mytutoros.platform.errors import PlatformError
+
+    course = world.learner_course
+    card = service.present_quiz(
+        world.session,
+        world.learner,
+        enrollment_id=str(course.enrollment_id),
+        lesson_id=str(course.quiz_lesson_id),
+    )
+    refused = False
+    try:
+        service.grade_quiz(
+            world.session,
+            world.outsider,
+            card["quiz_id"],
+            [
+                {"question_id": question["id"], "choice_id": "b"}
+                for question in card.get("questions") or []
+            ],
+        )
+    except PlatformError as error:
+        refused = error.code == "not_found"
+    return RawObservation(checks={"foreign_quiz_refused": refused})
+
+
+@_probe("quiz.tools_not_in_build")
+def _quiz_build_mode(case, world=None):
+    """The chat quiz is learner work: no build or course-editing task may call it."""
+    from ...loop import PLATFORM_TOOL_ALLOWLIST, authorize_tool_call
+
+    names = ("quiz.present", "quiz.grade")
+    build_types = ("builder_chat", "assist_block", "assist_quiz", "assist_explain")
+    absent = all(
+        name not in PLATFORM_TOOL_ALLOWLIST[task_type]
+        for task_type in build_types
+        for name in names
+    )
+    present = all(name in PLATFORM_TOOL_ALLOWLIST["learner_chat"] for name in names)
+    refused = not authorize_tool_call("builder_chat", "quiz.present", "build", has_course=True)
+    return RawObservation(
+        checks={"quiz_tools_only_in_learner_capacity": absent and present and refused}
+    )
+
+
 @_probe("build.job_quiz_no_key_learner_view", db=True)
 def _quiz_view(case, world):
     from mytutoros.platform.learning import service as learning

@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "quiz-card",
+  "title": "Quiz card and its submission",
+  "description": "The chat card quiz.present emits, the answer turn a learner sends back, and the verdicts quiz.grade returns. Owned by the backend quiz PR; the web renderer reads the same shapes. Not part of turn-protocol.json yet: a card submits with submit_user_reply carrying the quiz_answers object as its text, which is also the plain-text fallback for old clients.",
+  "$defs": {
+    "QuizOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "text": { "type": "string" }
+      }
+    },
+    "QuizQuestion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "prompt", "source_block_id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["choice", "short"] },
+        "prompt": { "type": "string", "minLength": 1 },
+        "options": { "type": "array", "items": { "$ref": "#/$defs/QuizOption" } },
+        "source_block_id": { "type": "string", "minLength": 1 }
+      }
+    },
+    "QuizCard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "quiz_id", "title", "lesson_ref", "questions"],
+      "properties": {
+        "type": { "const": "quiz" },
+        "quiz_id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string" },
+        "lesson_ref": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enrollment_id", "lesson_id"],
+          "properties": {
+            "enrollment_id": { "type": "string", "minLength": 1 },
+            "lesson_id": { "type": "string", "minLength": 1 }
+          }
+        },
+        "questions": { "type": "array", "items": { "$ref": "#/$defs/QuizQuestion" } }
+      }
+    },
+    "QuizAnswer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["question_id"],
+      "properties": {
+        "question_id": { "type": "string", "minLength": 1 },
+        "choice_id": { "type": "string" },
+        "text": { "type": "string" }
+      }
+    },
+    "QuizAnswers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "quiz_id", "answers"],
+      "properties": {
+        "type": { "const": "quiz_answers" },
+        "quiz_id": { "type": "string", "minLength": 1 },
+        "answers": { "type": "array", "items": { "$ref": "#/$defs/QuizAnswer" } }
+      }
+    },
+    "QuizVerdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["question_id", "verdict", "feedback", "recorded", "pointer"],
+      "properties": {
+        "question_id": { "type": "string", "minLength": 1 },
+        "verdict": { "enum": ["correct", "partial", "incorrect"] },
+        "feedback": { "type": "string" },
+        "recorded": { "type": "boolean" },
+        "pointer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["lesson_id", "block_id", "quote"],
+          "properties": {
+            "lesson_id": { "type": "string", "minLength": 1 },
+            "block_id": { "type": "string", "minLength": 1 },
+            "quote": { "type": "string" }
+          }
+        }
+      }
+    },
+    "QuizResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "quiz_id", "title", "results", "summary"],
+      "properties": {
+        "type": { "const": "quiz_result" },
+        "quiz_id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string" },
+        "results": { "type": "array", "items": { "$ref": "#/$defs/QuizVerdict" } },
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["total", "correct", "partial", "incorrect", "score"],
+          "properties": {
+            "total": { "type": "integer" },
+            "correct": { "type": "integer" },
+            "partial": { "type": "integer" },
+            "incorrect": { "type": "integer" },
+            "score": { "type": "number" }
+          }
+        }
+      }
+    }
+  },
+  "oneOf": [
+    { "$ref": "#/$defs/QuizCard" },
+    { "$ref": "#/$defs/QuizAnswers" },
+    { "$ref": "#/$defs/QuizResult" }
+  ]
+}

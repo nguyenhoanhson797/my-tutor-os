@@ -18,6 +18,7 @@ repeated call returns the stored result instead of adding a second command.
 
 from __future__ import annotations
 
+import re
 from uuid import UUID
 
 from sqlalchemy import select
@@ -350,6 +351,299 @@ def mark_step(session, actor, enrollment_id, lesson_id, block_ids, resume_block_
     }
 
 
+#: The most questions one chat quiz may hold, and the kinds the card can render.
+MAX_QUESTIONS = 8
+QUIZ_KINDS = ("choice", "short")
+QUIZ_FEEDBACK = {"correct": "Correct", "partial": "Partly right", "incorrect": "Not quite"}
+
+
+def _lesson_of(session, actor, enrollment_id, lesson_id):
+    """The named lesson of the actor's own enrollment, or the one they are on."""
+    from mytutoros.platform.learning.service import _enrollment, _lesson, _summary
+
+    row = _enrollment(session, actor, enrollment_id)
+    wanted = str(lesson_id) if lesson_id else None
+    if not wanted:
+        wanted = _summary(session, actor, row)["current_lesson_id"]
+    if not wanted:
+        raise PlatformError("not_found")
+    return row, _lesson(session, actor, row, wanted)
+
+
+def _choice_question(block, kind):
+    """One card question from a real quiz block, with the key held back."""
+    data = block.get("data") or {}
+    prompt = str(data.get("prompt") or "").strip()
+    if not prompt:
+        return None
+    block_type = str(block.get("type"))
+    question = {
+        "id": str(block["id"]),
+        "kind": kind,
+        "prompt": prompt[:600],
+        "source_block_id": str(block["id"]),
+        "block_type": block_type,
+        "quote": prompt[:240],
+    }
+    if block_type == "quiz.true_false":
+        question["options"] = [{"id": "true", "text": "True"}, {"id": "false", "text": "False"}]
+        question["key"] = {"choice_id": "true" if data.get("answer", {}).get("value") else "false"}
+    elif block_type == "quiz.single_choice":
+        options = [
+            {"id": str(option["id"]), "text": str(option.get("text") or "")[:200]}
+            for option in data.get("options") or []
+        ]
+        if len(options) < 2:
+            return None
+        question["options"] = options
+        question["key"] = {"choice_id": str((data.get("answer") or {}).get("option_id") or "")}
+    elif block_type == "quiz.fill_blank":
+        accepted = [str(value) for value in (data.get("answer") or {}).get("accepted") or []]
+        if not accepted:
+            return None
+        question["key"] = {"accepted": accepted}
+    else:
+        # Multiple choice needs a multi-select card, which this contract does not carry yet.
+        return None
+    return question
+
+
+_CLOZE_WORD = re.compile(r"[A-Za-z][A-Za-z-]{4,}")
+
+
+def _generated_question(block, index):
+    """A short-answer question made from a lesson passage, with the passage as its source."""
+    data = block.get("data") or {}
+    text = str(data.get("markdown") or "")
+    text = re.sub(r"```.*?(?:```|\Z)", " ", text, flags=re.S)
+    text = re.sub(r"`[^`\n]*`", " ", text)
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        sentence = " ".join(sentence.split())
+        if len(sentence) < 40 or len(sentence) > 400:
+            continue
+        bold = re.search(r"\*\*([^*]{3,60})\*\*", sentence)
+        word = bold.group(1) if bold else None
+        if word is None:
+            words = [value for value in _CLOZE_WORD.findall(sentence) if value.lower() not in _STOP]
+            word = max(words, key=len) if words else None
+        if not word or sentence.count(word) != 1:
+            continue
+        return {
+            "id": str(block["id"]),
+            "kind": "short",
+            "prompt": f"Fill in the blank: {sentence.replace(word, '____')}",
+            "source_block_id": str(block["id"]),
+            "block_type": None,
+            "quote": sentence[:240],
+            "key": {"accepted": [word]},
+        }
+    return None
+
+
+_STOP = frozenset(
+    "about above after again against because before being below between could doing during "
+    "every from further having herself himself itself myself should their theirs them then "
+    "there these they this those through under until where which while with would your".split()
+)
+
+
+def present_quiz(session, actor, enrollment_id=None, lesson_id=None, count=5, kinds=None):
+    """Build a quiz card from the learner's own lesson, storing the keys server-side.
+
+    A real quiz block is reused when the lesson has one; the rest come from its passages as
+    fill-in-the-blank questions that name the passage they came from. The returned card never
+    carries a key: grading reads the stored row under the same actor.
+    """
+    from mytutoros.platform.learning.models import LearnerQuiz
+
+    if not enrollment_id:
+        raise PlatformError("not_found")
+    row, lesson = _lesson_of(session, actor, enrollment_id, lesson_id)
+    wanted = [kind for kind in (kinds or QUIZ_KINDS) if kind in QUIZ_KINDS]
+    if not wanted:
+        raise PlatformError("validation_error", "Unknown quiz kind")
+    count = max(1, min(MAX_QUESTIONS, int(count or 5)))
+    from mytutoros.platform.courses.service import get_grading_block
+
+    questions = []
+    for block in lesson.get("blocks") or []:
+        if str(block.get("type") or "") == "quiz.fill_blank":
+            kind = "short"
+        elif str(block.get("type") or "").startswith("quiz."):
+            kind = "choice"
+        else:
+            continue
+        if kind not in wanted:
+            continue
+        # The lesson view is stripped of keys; the private grading read is the one that has them,
+        # and it re-checks that this actor may read this lesson's release.
+        try:
+            block = get_grading_block(session, actor, row.release_id, lesson["id"], block["id"])
+        except PlatformError:
+            continue
+        question = _choice_question(block, kind)
+        if question is not None:
+            questions.append(question)
+        if len(questions) >= count:
+            break
+    if len(questions) < count and "short" in wanted:
+        for block in lesson.get("blocks") or []:
+            if len(questions) >= count:
+                break
+            if block.get("type") != "rich_text" or any(
+                item["id"] == str(block["id"]) for item in questions
+            ):
+                continue
+            question = _generated_question(block, len(questions))
+            if question is not None:
+                questions.append(question)
+    if not questions:
+        return {
+            "type": "quiz",
+            "quiz_id": None,
+            "title": lesson["title"],
+            "lesson_ref": {"enrollment_id": str(row.id), "lesson_id": str(lesson["id"])},
+            "questions": [],
+            "note": "This lesson has no quiz yet; ask for a lesson with quiz blocks or passages.",
+        }
+    record = LearnerQuiz(
+        tenant_id=actor.tenant_id,
+        learner_id=actor.user_id,
+        enrollment_id=row.id,
+        release_id=row.release_id,
+        lesson_id=UUID(str(lesson["id"])),
+        lesson_title=str(lesson["title"])[:400],
+        questions=questions,
+    )
+    session.add(record)
+    session.flush()
+    return {
+        "type": "quiz",
+        "quiz_id": str(record.id),
+        "title": f"Quick check: {lesson['title']}",
+        "lesson_ref": {"enrollment_id": str(row.id), "lesson_id": str(lesson["id"])},
+        "questions": [_card_question(question) for question in questions],
+    }
+
+
+def _card_question(question):
+    card = {
+        "id": question["id"],
+        "kind": question["kind"],
+        "prompt": question["prompt"],
+        "source_block_id": question["source_block_id"],
+    }
+    if question.get("options"):
+        card["options"] = question["options"]
+    return card
+
+
+def _verdict(question, answer):
+    """One answer against the stored key: correct, partial or incorrect, with fixed feedback."""
+    kind = question["kind"]
+    if kind == "choice":
+        chosen = str((answer or {}).get("choice_id") or "")
+        state = "correct" if chosen and chosen == question["key"]["choice_id"] else "incorrect"
+        return state
+    text = " ".join(str((answer or {}).get("text") or "").split()).casefold()
+    if not text:
+        return "incorrect"
+    accepted = [" ".join(value.split()).casefold() for value in question["key"]["accepted"]]
+    if text in accepted:
+        return "correct"
+    if any(text in value or value in text for value in accepted):
+        return "partial"
+    return "incorrect"
+
+
+def grade_quiz(session, actor, quiz_id, answers):
+    """Grade one presented quiz under the learner's own actor, and record block-backed answers.
+
+    The key never leaves this function. A choice is graded against the stored key; a short answer
+    against the accepted spellings. An answer that maps to a lesson quiz block is also submitted
+    through the learning service, so the attempt appears in the learner's record exactly as one
+    from the lesson page would.
+    """
+    from mytutoros.platform.learning.models import LearnerQuiz, utcnow
+    from mytutoros.platform.learning.service import submit_attempt
+
+    try:
+        wanted = UUID(str(quiz_id))
+    except (TypeError, ValueError):
+        raise PlatformError("not_found") from None
+    record = session.scalar(
+        select(LearnerQuiz).where(
+            LearnerQuiz.id == wanted,
+            LearnerQuiz.tenant_id == actor.tenant_id,
+            LearnerQuiz.learner_id == actor.user_id,
+        )
+    )
+    if record is None:
+        raise PlatformError("not_found")
+    given = {}
+    for entry in answers if isinstance(answers, list) else []:
+        if isinstance(entry, dict) and entry.get("question_id"):
+            given[str(entry["question_id"])] = entry
+    results = []
+    counts = {"correct": 0, "partial": 0, "incorrect": 0}
+    for question in record.questions or []:
+        answer = given.get(question["id"]) or {}
+        state = _verdict(question, answer)
+        counts[state] += 1
+        recorded = False
+        block_type = question.get("block_type")
+        if block_type and question["kind"] == "choice":
+            response = (
+                {"option_id": str(answer.get("choice_id") or "")}
+                if block_type == "quiz.single_choice"
+                else {"value": str(answer.get("choice_id") or "") == "true"}
+            )
+        elif block_type == "quiz.fill_blank":
+            response = {"text": str(answer.get("text") or "")}
+        else:
+            response = None
+        if response is not None and answer:
+            try:
+                submit_attempt(
+                    session,
+                    actor,
+                    str(record.enrollment_id),
+                    str(record.lesson_id),
+                    question["source_block_id"],
+                    response,
+                    f"agent.quiz:{record.id}:{question['id']}"[:200],
+                )
+                recorded = True
+            except PlatformError:
+                # A closed attempt window or a refused shape must not hide the verdict.
+                recorded = False
+        results.append(
+            {
+                "question_id": question["id"],
+                "verdict": state,
+                "feedback": QUIZ_FEEDBACK[state],
+                "recorded": recorded,
+                "pointer": {
+                    "lesson_id": str(record.lesson_id),
+                    "block_id": question["source_block_id"],
+                    "quote": question.get("quote") or question["prompt"][:240],
+                },
+            }
+        )
+    record.graded_at = utcnow()
+    total = len(results) or 1
+    return {
+        "quiz_id": str(record.id),
+        "title": f"Quick check: {record.lesson_title}",
+        "results": results,
+        "summary": {
+            "total": len(results),
+            **counts,
+            "score": round((counts["correct"] + 0.5 * counts["partial"]) / total, 3),
+        },
+    }
+
+
 def _latest_release(session, course):
     """The newest release of a course, from the course's own tenant (as the accessible list does)."""
     from mytutoros.platform.courses.models import CourseRelease
@@ -456,8 +750,10 @@ def start_course(session, actor, course_id):
 __all__ = [
     "available_courses",
     "grade_one",
+    "grade_quiz",
     "mark_step",
     "next_practice",
+    "present_quiz",
     "read_progress",
     "start_course",
     "today_plan",
