@@ -138,7 +138,9 @@ class MonolithRuntime {
 
   async up() {
     if (this.running) return { webUrl: WEB_URL };
-    this.env = platformEnv(this.home, this.secrets);
+    this.env = platformEnv(this.home, this.secrets, {
+      googleClientId: String(this.paths.manifest?.google_client_id || "").trim(),
+    });
     try {
       await this.checkPorts();
       await this.startPostgres();

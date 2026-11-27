@@ -59,8 +59,31 @@ test("secrets are created once and reused, and are never stored in clear when th
   assert.equal(first.encrypted, true);
   assert.equal(first.secrets.postgresPassword, second.secrets.postgresPassword);
   assert.equal(first.secrets.postgresPassword.length, 48);
+  assert.ok(first.secrets.signingKey.length >= 32, "the OAuth state key is generated with the store");
   const onDisk = fs.readFileSync(secretsModule.secretsFile(root), "utf8");
   assert.ok(!onDisk.includes(first.secrets.postgresPassword), "the password is not stored in clear");
+});
+
+test("a store written before Google sign-in gains a signing key and keeps its old secrets", async () => {
+  const root = path.join(tempDir("mtos-secrets-"), "home");
+  homeModule.initHome(root);
+  const file = secretsModule.secretsFile(root);
+  const box = sealingBox();
+  const legacy = { postgresPassword: "d".repeat(48), agentKeyEncryptionKey: "e".repeat(43) };
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(
+    file,
+    JSON.stringify({ version: 1, encryption: "dpapi", data: await box.encrypt(JSON.stringify(legacy)) }),
+    "utf8",
+  );
+
+  const upgraded = await secretsModule.ensureSecrets(root, box);
+  assert.equal(upgraded.encrypted, true);
+  assert.equal(upgraded.secrets.postgresPassword, legacy.postgresPassword);
+  assert.ok(upgraded.secrets.signingKey.length >= 32);
+
+  const reopened = await secretsModule.ensureSecrets(root, box);
+  assert.equal(reopened.secrets.signingKey, upgraded.secrets.signingKey, "the key is stable");
 });
 
 test("when Windows cannot encrypt, the secret store is marked plain rather than failing silently", async () => {

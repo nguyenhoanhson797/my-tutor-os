@@ -69,8 +69,11 @@ function databaseUrl(password) {
 /**
  * The PLATFORM_* values the API and the worker read. Paths point into the desktop home; the
  * secrets come from the home's encrypted secret store, never from the repository.
+ *
+ * `googleClientId` is public and comes from the build's runtime manifest (see prepare-runtime),
+ * so a build without one simply has no Google sign-in.
  */
-function platformEnv(home, secrets) {
+function platformEnv(home, secrets, { googleClientId = "" } = {}) {
   const state = path.join(home, "state");
   return {
     PLATFORM_PROFILE: "local",
@@ -80,6 +83,9 @@ function platformEnv(home, secrets) {
     PLATFORM_INSECURE_LOOPBACK_COOKIES: "true",
     PLATFORM_PUBLIC_BASE_URL: WEB_URL,
     PLATFORM_SIGNUP_CHALLENGE: "off",
+    // Seals the Google OAuth state cookie; generated per install, never shipped.
+    PLATFORM_SIGNING_KEY: secrets.signingKey,
+    ...(googleClientId ? { PLATFORM_GOOGLE_CLIENT_ID: googleClientId } : {}),
     PLATFORM_SMTP_HOST: "127.0.0.1",
     PLATFORM_SMTP_PORT: String(PORTS.mailSmtp),
     PLATFORM_SMTP_FROM: "no-reply@localhost",

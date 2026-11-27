@@ -32,7 +32,15 @@ class RecordingMail:
         self.tokens[(address, purpose)] = token
 
 
-def _app(pg_factory, tmp_path, *, google_enabled=True, mail=None):
+def _app(
+    pg_factory,
+    tmp_path,
+    *,
+    google_enabled=True,
+    mail=None,
+    client_secret="test-google-secret",
+    public_base_url="http://localhost:3000",
+):
     with pg_factory() as session:
         ExternalIdentity.__table__.create(session.get_bind(), checkfirst=True)
         session.commit()
@@ -42,9 +50,9 @@ def _app(pg_factory, tmp_path, *, google_enabled=True, mail=None):
         insecure_loopback_cookies=True,
         deletion_ledger_path=str(ledger),
         google_client_id=CLIENT_ID if google_enabled else None,
-        google_client_secret="test-google-secret" if google_enabled else None,
+        google_client_secret=client_secret if google_enabled else None,
         signing_key=SIGNING_KEY,
-        public_base_url="http://localhost:3000",
+        public_base_url=public_base_url,
     )
     return create_app(settings, session_factory=pg_factory, email_adapter=mail)
 
@@ -138,6 +146,27 @@ def test_start_is_unavailable_when_google_is_not_configured(pg_factory, tmp_path
         response = client.get("/api/v1/auth/google/start", follow_redirects=False)
         assert response.status_code == 503
         assert response.json()["code"] == "service_unavailable"
+
+
+def test_desktop_public_client_needs_no_secret(pg_factory, tmp_path, fake_google):
+    """The installed app uses a Desktop-app client: PKCE only, no client secret anywhere."""
+    email = f"{uuid.uuid4().hex}@example.test"
+    app = _app(pg_factory, tmp_path, client_secret=None)
+    with TestClient(app) as client:
+        state, nonce = _start(client)
+        done = _callback(client, state, fake_google, nonce=nonce, email=email)
+        assert done.status_code == 302
+        assert client.get("/api/v1/auth/session").json()["user"]["email"] == email
+
+
+def test_start_uses_the_loopback_callback_uri_the_desktop_serves(pg_factory, tmp_path):
+    app = _app(pg_factory, tmp_path, client_secret=None, public_base_url="http://127.0.0.1:47010")
+    with TestClient(app) as client:
+        response = client.get("/api/v1/auth/google/start", follow_redirects=False)
+        assert response.status_code == 302
+        query = parse_qs(urlparse(response.headers["location"]).query)
+        assert query["redirect_uri"] == ["http://127.0.0.1:47010/api/v1/auth/google/callback"]
+        assert query["scope"] == ["openid email profile"]
 
 
 def test_new_google_account_is_created_verified_and_signed_in(pg_factory, tmp_path, fake_google):

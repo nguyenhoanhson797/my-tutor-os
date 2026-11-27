@@ -1,3 +1,5 @@
 dist/
 dist-*/
 node_modules/
+# Owner-supplied values for a local build (public Google client ID, mail relay URL). Never committed.
+oauth.local.json

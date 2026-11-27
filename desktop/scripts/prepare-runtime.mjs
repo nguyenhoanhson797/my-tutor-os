@@ -372,6 +372,32 @@ function stageArchive() {
 }
 
 /* ---------------------------------------------------------------- main */
+/**
+ * The public Google OAuth client ID for this build, or "".
+ *
+ * A Desktop-app client is a public client, so this value is not a secret; it is still kept out of
+ * git. The owner supplies it in `desktop/oauth.local.json` (gitignored) or in
+ * MYTUTOROS_GOOGLE_CLIENT_ID. A build without one simply has no Google sign-in.
+ */
+function googleClientId() {
+  const local = path.join(desktopRoot, "oauth.local.json");
+  const fromFile = () => {
+    try {
+      const value = JSON.parse(readFileSync(local, "utf8")).google_client_id;
+      return typeof value === "string" ? value.trim() : "";
+    } catch {
+      return "";
+    }
+  };
+  const id = (process.env.MYTUTOROS_GOOGLE_CLIENT_ID || fromFile()).trim();
+  if (id && !id.endsWith(".apps.googleusercontent.com")) {
+    fail("MYTUTOROS_GOOGLE_CLIENT_ID does not look like a Google client ID");
+  }
+  if (id) log(`google client id -> ${id.slice(0, 12)}… (public)`);
+  else log("no google client id; Google sign-in stays off in this build");
+  return id;
+}
+
 async function main() {
   if (args.has("--clean")) rmSync(runtimeRoot, { recursive: true, force: true });
   mkdirSync(runtimeRoot, { recursive: true });
@@ -401,6 +427,7 @@ async function main() {
     mailpit_sha256: MAILPIT.sha256,
     web_dist: WEB_DIST,
     migration_head: migrationHeadValue,
+    google_client_id: googleClientId(),
     archive,
   };
   writeFileSync(path.join(runtimeRoot, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");

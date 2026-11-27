@@ -47,19 +47,19 @@ def fetch_jwks(discovery):
 
 
 def exchange_code(discovery, settings, code, verifier, redirect_uri):
+    # A Desktop-app client is a public client: PKCE proves possession, and Google rejects a
+    # client_secret that was never issued to it. A web client keeps sending its secret.
+    payload = {
+        "code": code,
+        "client_id": settings.google_client_id,
+        "code_verifier": verifier,
+        "grant_type": "authorization_code",
+        "redirect_uri": redirect_uri,
+    }
+    if settings.google_client_secret:
+        payload["client_secret"] = settings.google_client_secret
     try:
-        response = httpx.post(
-            discovery["token_endpoint"],
-            data={
-                "code": code,
-                "client_id": settings.google_client_id,
-                "client_secret": settings.google_client_secret,
-                "code_verifier": verifier,
-                "grant_type": "authorization_code",
-                "redirect_uri": redirect_uri,
-            },
-            timeout=10,
-        )
+        response = httpx.post(discovery["token_endpoint"], data=payload, timeout=10)
     except httpx.HTTPError as exc:
         raise PlatformError("provider_unavailable", "Google sign-in is unavailable") from exc
     if response.status_code != 200:
