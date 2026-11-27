@@ -180,6 +180,59 @@ def test_a_lesson_is_committed_once_as_a_draft_revision_and_never_twice(planner_
     assert again == after
 
 
+def test_a_lesson_the_critic_did_not_accept_is_committed_with_its_note(planner_db, pg_factory):
+    session, actor, _, _, _ = prepare(planner_db)
+    course = _course(session, actor, lessons=("Variables",))
+    course_id = UUID(course["id"])
+    view = cb.start_build(session, actor, course_id, f"build-{uuid4()}")
+    task = session.get(AgentTask, UUID(view["id"]))
+    session.commit()
+
+    handler = cb.CourseBuildHandler(
+        None,
+        pg_factory,
+        session.info["platform_registry"],
+        None,
+        None,
+        session.info["deletion_ledger"],
+    )
+    loaded = handler.load(session, _lease(task))
+    work = loaded.plan[0]
+    stage = cb.LessonStage(work.lesson_id, loaded.base)
+    assert stage.stage([RICH])["accepted"] == 1
+    # What author_lesson returns when the critic still says "revise": the blocks, then the
+    # instructor-only note. The course operations must accept that note as a commit.
+    draft = cb.LessonDraft(
+        ops=[
+            *stage.ops,
+            cb._unreviewed_op(
+                work.lesson_id,
+                len(stage.ops),
+                notes="The example is wrong.",
+                title=cb.CHANGES_TITLE,
+            ),
+        ],
+        reviewed=True,
+        accepted=False,
+        unreviewed=cb.LessonFailed(cb.REVIEW_REJECTED, tokens=1200),
+    )
+    assert handler._commit(loaded, JobScope(), work, draft) == "done"
+
+    session.expire_all()
+    record = session.scalar(select(CourseDraft).where(CourseDraft.id == course_id))
+    lesson = next(
+        item
+        for module in record.content["modules"]
+        for item in module["lessons"]
+        if item["id"] == work.lesson_id
+    )
+    assert [block["type"] for block in lesson["blocks"]] == ["rich_text", "callout"]
+    note = lesson["blocks"][-1]
+    assert note["visibility"] == "instructor"
+    assert note["data"]["title"] == "Changes requested"
+    assert "The example is wrong." in note["data"]["markdown"]
+
+
 def test_the_build_respects_the_course_it_names_and_no_other(planner_db, pg_factory):
     session, actor, _, _, _ = prepare(planner_db)
     mine = _course(session, actor, lessons=("Variables",))
@@ -320,7 +373,8 @@ def test_a_build_runs_its_lessons_through_the_host_and_is_traced_end_to_end(
         act(delegate("quiz-author")),
         act(call("build_stage_blocks", {"blocks": [TRUE_FALSE]})),
         reply("quiz written"),
-        act(delegate("lesson-critic")),
+        reply("DONE"),
+        # The critic is its own run now, after the orchestrator, so its verdict comes next.
         act(call("build_submit_review", {"verdict": "accept", "notes": ""})),
         reply("accepted"),
         reply("DONE"),

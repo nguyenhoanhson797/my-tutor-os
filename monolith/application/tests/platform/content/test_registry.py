@@ -64,6 +64,41 @@ def test_unknown_types_and_extra_keys_fail_closed():
 
 
 @pytest.mark.parametrize(
+    "markdown",
+    [
+        # A programming lesson must be able to show JSX and generics in a code fence.
+        "```jsx\nexport default function Page() { return <div>Hi</div>; }\n```",
+        "Use `List<string>` here.",
+        "```ts\nconst url = 'data:image/png;base64,abc';\n```",
+        "An unclosed fence is still code:\n```html\n<script>alert(1)</script>",
+    ],
+)
+def test_markdown_code_is_not_prose(markdown):
+    from mytutoros.platform.content.registry import validate_block
+
+    validate_block(block("rich_text", {"markdown": markdown}))
+
+
+@pytest.mark.parametrize(
+    "markdown",
+    [
+        # The same shapes outside code are still refused.
+        "A raw <img src=x onerror=alert(1)> tag.",
+        "Escaped: &lt;script&gt;alert(1)&lt;/script&gt;",
+        "A link to [x](javascript:alert(1)).",
+        "An image ![x](https://evil.test/a.png).",
+        # Escaped backticks are not a fence to the renderer, so they must not hide markup either.
+        "&#96;&#96;&#96;<script>alert(1)</script>",
+    ],
+)
+def test_markup_outside_code_is_refused(markdown):
+    from mytutoros.platform.content.registry import validate_block
+
+    with pytest.raises(ValueError):
+        validate_block(block("rich_text", {"markdown": markdown}))
+
+
+@pytest.mark.parametrize(
     "kind,data",
     [
         ("heading", {"text": "HTTP", "level": 2}),

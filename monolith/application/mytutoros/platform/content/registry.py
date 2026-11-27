@@ -12,8 +12,24 @@ class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+_FENCED_CODE = re.compile(r"```.*?(?:```|\Z)", re.S)
+_INLINE_CODE = re.compile(r"`[^`\n]*`")
+
+
+def _prose(value: str) -> str:
+    """The markdown with code taken out.
+
+    A fence or an inline span is rendered as code by the markdown renderer, so angle brackets and
+    ``data:`` inside it are text, not markup. Scanning them as prose refused every code sample that
+    showed JSX, generics or a data URL — which is most of a programming course. The raw value is
+    stripped before unescaping, because that is what the renderer sees: an escaped backtick is not
+    a fence to it.
+    """
+    return _INLINE_CODE.sub("", _FENCED_CODE.sub("", value))
+
+
 def safe_markdown(value: str) -> str:
-    decoded = html.unescape(value)
+    decoded = html.unescape(_prose(value))
     if re.search(r"<\s*/?\s*[a-z!]|(?:javascript|vbscript|data)\s*:", decoded, re.I):
         raise ValueError("Unsafe markdown")
     if re.search(r"\]\(\s*(?:https?:)?//", decoded, re.I):
