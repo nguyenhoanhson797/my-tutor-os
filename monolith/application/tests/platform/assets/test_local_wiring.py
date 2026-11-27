@@ -119,7 +119,7 @@ def test_unknown_storage_mode_refuses_startup(tmp_path):
     assert "PLATFORM_ASSET_STORAGE" in str(refused.value)
 
 
-@pytest.mark.parametrize("value", ["-1", "not-a-number", "1.5"])
+@pytest.mark.parametrize("value", ["-1", "not-a-number", "1.5", str(1024**4 + 1)])
 def test_invalid_user_asset_quota_fails_closed_and_names_the_variable(monkeypatch, value):
     monkeypatch.setenv("PLATFORM_MAX_USER_ASSET_BYTES", value)
     with pytest.raises(ConfigError) as refused:
