@@ -17,11 +17,19 @@ import { THEME_IDS, getStoredTheme } from "@/shared/design/theme";
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
   router: { push: vi.fn() },
+  loadUiPreferences: vi.fn(),
+  saveUiPreferences: vi.fn(),
 }));
 
 vi.mock("@/lib/api", () => ({
   apiUrl: (url: string) => url,
   apiFetch: (...args: unknown[]) => mocks.fetch(...args),
+}));
+// The account copy of the UI preferences is its own module; the loader and the
+// Apply path each ask it. Mocking it keeps this spec about the legacy service.
+vi.mock("@/lib/ui-preferences", () => ({
+  loadUiPreferences: () => mocks.loadUiPreferences(),
+  saveUiPreferences: (...args: unknown[]) => mocks.saveUiPreferences(...args),
 }));
 vi.mock("@/lib/auth", () => ({
   fetchAuthStatus: async () => ({ enabled: false, authenticated: false }),
@@ -110,8 +118,47 @@ const otherTheme = THEME_IDS.find((id) => id !== DEFAULT_THEME_ID)!;
 
 beforeEach(() => {
   mocks.fetch.mockReset();
+  mocks.loadUiPreferences.mockReset();
+  mocks.loadUiPreferences.mockResolvedValue(null);
+  mocks.saveUiPreferences.mockReset();
+  mocks.saveUiPreferences.mockResolvedValue("absent");
   localStorage.clear();
   vi.spyOn(console, "error").mockImplementation(() => undefined);
+});
+
+it("a signed-in account's preferences are what the pickers start from", async () => {
+  mocks.loadUiPreferences.mockResolvedValue({
+    theme: otherTheme,
+    color_mode: "dark",
+    language: "vi",
+    response_language: "ja",
+    code_block_theme: "github",
+    code_block_show_line_numbers: false,
+    code_block_wrap_long_lines: true,
+  });
+  backend();
+  await mount();
+
+  expect(settings.legacyAvailable).toBe(false);
+  expect(settings.theme).toBe(otherTheme);
+  expect(settings.colorMode).toBe("dark");
+  expect(settings.language).toBe("vi");
+  expect(settings.responseLanguage).toBe("ja");
+  // The account copy also becomes the local pre-paint cache.
+  expect(getStoredTheme()).toBe(otherTheme);
+  expect(localStorage.getItem("mytutoros-color-mode")).toBe("dark");
+});
+
+it("a preference saved to the account says Applied, not device-only", async () => {
+  mocks.saveUiPreferences.mockResolvedValue("server");
+  backend();
+  await mount();
+
+  await act(async () => settings.updateTheme(otherTheme));
+  await act(async () => settings.applyCatalog());
+
+  expect(settings.toast).toBe("Applied");
+  expect(settings.theme).toBe(otherTheme);
 });
 
 it("Apply with no legacy service applies the preferences on this device and reports no error", async () => {

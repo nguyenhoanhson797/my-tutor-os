@@ -386,10 +386,12 @@ export function useSettingsPersistence({
       // Park the current state server-side first so Apply promotes exactly
       // what is on screen, and so credentials typed into a draft never have
       // to round-trip through the browser as placeholders. A deployment without
-      // the legacy settings service has no draft store (404): the preferences
-      // below are then kept on this device only.
+      // the legacy settings service has no draft store (404), but its UI
+      // preferences may still have an account home (/ui/preferences), so a
+      // successful extension save is a real server save and the toast says so.
       let legacyMissing = legacyAvailable === false;
-      let deviceOnly = legacyMissing;
+      let wroteServer = !legacyMissing;
+      let wroteLocal = false;
       if (!legacyMissing) {
         const draftResponse = await apiFetch(apiUrl("/api/settings/draft"), {
           method: "PUT",
@@ -398,7 +400,7 @@ export function useSettingsPersistence({
         });
         if (draftResponse.status === 404 && !catalogEditable) {
           legacyMissing = true;
-          deviceOnly = true;
+          wroteServer = false;
           setLegacyAvailable(false);
         } else {
           await asJsonOrThrow(draftResponse);
@@ -410,7 +412,8 @@ export function useSettingsPersistence({
       // written straight to the endpoint that owns it.
       for (const { key, payload, save } of applyingExtensions) {
         const mode = save ? await save() : await applyExtensionPayload(key, payload);
-        if (mode === "local") deviceOnly = true;
+        if (mode === "local") wroteLocal = true;
+        else wroteServer = true;
         // A ui save closure already applies the theme and mode; apply here
         // only when there is no closure (a restored draft payload).
         if (key === "ui" && !save) applyUi(payload as UiSettings);
@@ -447,6 +450,7 @@ export function useSettingsPersistence({
       setSavedSignature(null);
       setDraftRevision((value) => value + 1);
       // Never claim a server save that did not happen.
+      const deviceOnly = wroteLocal || !wroteServer;
       setToast(deviceOnly ? t("Saved on this device") : t("Applied"));
     } catch (err) {
       setToast(

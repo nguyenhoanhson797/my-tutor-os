@@ -14,11 +14,14 @@ import {
   setTheme as applyThemePreference,
 } from "@/shared/design/theme";
 import {
+  isResponseLanguage,
+  normalizeLanguage,
   readStoredLanguage,
   readStoredResponseLanguage,
   writeStoredLanguage,
   writeStoredResponseLanguage,
 } from "@/context/app-shell-storage";
+import { loadUiPreferences } from "@/lib/ui-preferences";
 import type {
   Catalog,
   ConnectionTarget,
@@ -198,15 +201,48 @@ export function useSettingsLoader({
       if (err instanceof LegacySettingsMissing) {
         legacyMissing = true;
         setLegacyAvailable(false);
-        // No server copy of the preferences: the device already holds them
-        // (the boot script applied them), so the pickers start from that.
-        const storedTheme = getStoredTheme() ?? DEFAULT_THEME_ID;
+        // The product backend keeps these choices on the account
+        // (/ui/preferences). Read that copy first; a deployment without the
+        // route answers null and the device values the boot script applied
+        // stand, which is the documented fallback.
+        const account = await loadUiPreferences();
+        const storedTheme =
+          account?.theme ? normalizeTheme(account.theme) : getStoredTheme() ?? DEFAULT_THEME_ID;
         appliedThemeRef.current = storedTheme;
         setTheme(storedTheme);
-        setColorMode(readStoredColorMode() ?? "light");
-        const storedLanguage = readStoredLanguage();
+        const storedMode = account?.color_mode
+          ? normalizeColorMode(account.color_mode)
+          : readStoredColorMode() ?? "light";
+        setColorMode(storedMode);
+        if (account?.theme) {
+          // The account wins over whatever this browser had. Paint it before
+          // the next frame and keep it as the local pre-paint cache.
+          applyThemePreference(storedTheme);
+          applyColorModePreference(storedMode);
+        }
+        const storedLanguage = account?.language
+          ? normalizeLanguage(account.language)
+          : readStoredLanguage();
         setLanguage(storedLanguage);
-        setResponseLanguage(readStoredResponseLanguage());
+        const storedResponseLanguage = isResponseLanguage(account?.response_language)
+          ? account.response_language
+          : readStoredResponseLanguage();
+        setResponseLanguage(storedResponseLanguage);
+        if (account) {
+          writeStoredLanguage(storedLanguage);
+          writeStoredResponseLanguage(storedResponseLanguage);
+          if (
+            account.code_block_theme &&
+            typeof account.code_block_show_line_numbers === "boolean" &&
+            typeof account.code_block_wrap_long_lines === "boolean"
+          ) {
+            syncLoadedCodeBlockSettingsToAppShell({
+              code_block_theme: account.code_block_theme,
+              code_block_show_line_numbers: account.code_block_show_line_numbers,
+              code_block_wrap_long_lines: account.code_block_wrap_long_lines,
+            });
+          }
+        }
       } else {
         // A network failure or 5xx is a broken service, not an absent one.
         setLegacyAvailable(true);

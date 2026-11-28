@@ -164,6 +164,7 @@ class LearnerHttp:
         )
         from mytutoros.platform.search.models import CourseSearchDocument
         from mytutoros.platform.sharing.models import CourseGrant, CourseInvite
+        from mytutoros.platform.ui.models import UiPreference
 
         models = (
             CourseDraft,
@@ -200,6 +201,7 @@ class LearnerHttp:
             Notification,
             CourseSearchDocument,
             DraftProposal,
+            UiPreference,
         )
         with self.pg_factory() as session:
             for model in models:
