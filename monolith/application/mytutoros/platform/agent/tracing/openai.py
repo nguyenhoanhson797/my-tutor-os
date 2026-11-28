@@ -15,18 +15,27 @@ drained, and the generation's output, tool-call names and usage come from the ch
 ``cost`` is optional: a function from one call's usage counters to its USD cost. When it is given,
 each generation carries its own cost, so the generations add up to the run's total. Langfuse
 prices nothing for a model it does not know, so the platform's own rate is the cost of record.
+
+``on_call`` is optional and independent of tracing: it receives one dict per finished call - the
+model, the provider's counters, the same cost the generation carried, the wall time and whether
+the call was streamed. It is how the activity log gets a ``model.call`` without a second usage
+accounting path; the callback is called after the generation closes and its failures are ignored,
+so a broken log write cannot fail a turn.
 """
 
+import time
 from typing import Any
 
 GENERATION_NAME = "generate-response"
 
 
-def traced_chat_client(client, run, model=None, cost=None):
+def traced_chat_client(client, run, model=None, cost=None, on_call=None):
     """The same client, opening a generation per ``chat.completions.create`` call."""
-    if client is None or run is None:
+    if client is None:
         return client
-    return _TracedClient(client, run, model, cost)
+    if run is None and on_call is None:
+        return client
+    return _TracedClient(client, run, model, cost, on_call)
 
 
 def _priced(cost, counts):
@@ -37,6 +46,16 @@ def _priced(cost, counts):
         return float(cost(counts))
     except Exception:  # pragma: no cover - a failing rate must not break the turn
         return None
+
+
+def _notify(on_call, call):
+    """Hand one finished call to the activity log. Never raises."""
+    if on_call is None:
+        return
+    try:
+        on_call(call)
+    except Exception:  # pragma: no cover - the log must not fail the turn
+        return
 
 
 def traced_completion(complete, run, model=None):
@@ -61,50 +80,97 @@ def traced_completion(complete, run, model=None):
 
 
 class _TracedClient:
-    def __init__(self, inner, run, model, cost=None):
+    def __init__(self, inner, run, model, cost=None, on_call=None):
         self._inner = inner
-        self.chat = _TracedChat(inner.chat, run, model, cost)
+        self.chat = _TracedChat(inner.chat, run, model, cost, on_call)
 
     def __getattr__(self, name):  # anything else the loop may touch
         return getattr(self._inner, name)
 
 
 class _TracedChat:
-    def __init__(self, inner, run, model, cost=None):
-        self.completions = _TracedCompletions(inner.completions, run, model, cost)
+    def __init__(self, inner, run, model, cost=None, on_call=None):
+        self.completions = _TracedCompletions(inner.completions, run, model, cost, on_call)
+
+
+class _NullGeneration:
+    """Stands in for a generation when tracing is off but the activity log is on."""
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        return False
+
+    def update(self, **_kwargs):
+        return None
+
+    def end(self):
+        return None
+
+
+def _ms(started):
+    return int(round((time.monotonic() - started) * 1000))
+
+
+def _generation(run, **kwargs):
+    if run is None:
+        return _NullGeneration()
+    return run.generation(**kwargs)
+
+
+def _open_generation(run, **kwargs):
+    if run is None:
+        return _NullGeneration()
+    return run.open_generation(**kwargs)
 
 
 class _TracedCompletions:
-    def __init__(self, inner, run, model, cost=None):
+    def __init__(self, inner, run, model, cost=None, on_call=None):
         self._inner = inner
         self._run = run
         self._model = model
         self._cost = cost
+        self._on_call = on_call
 
     async def create(self, **kwargs):
         model = kwargs.get("model") or self._model
+        started = time.monotonic()
         if kwargs.get("stream"):
-            return await self._create_stream(kwargs, model)
-        with self._run.generation(
+            return await self._create_stream(kwargs, model, started)
+        with _generation(
+            self._run,
             name=GENERATION_NAME,
             model=model,
             input=kwargs.get("messages"),
         ) as generation:
             response = await self._inner.create(**kwargs)
             counts = _usage(response)
+            cost_usd = _priced(self._cost, counts)
             generation.update(
                 output=_output_text(response),
                 usage=counts,
-                cost_usd=_priced(self._cost, counts),
+                cost_usd=cost_usd,
                 metadata={"tools": len(kwargs.get("tools") or [])},
+            )
+            _notify(
+                self._on_call,
+                {
+                    "model": model,
+                    "usage": counts,
+                    "cost_usd": cost_usd,
+                    "duration_ms": _ms(started),
+                    "streamed": False,
+                },
             )
             return response
 
-    async def _create_stream(self, kwargs, model):
+    async def _create_stream(self, kwargs, model, started):
         # Opened detached: the stream is read on a later task (the loop's idle-timeout wrapper
         # awaits each chunk in its own task), so the generation must not become the current span
         # here. It is ended by the stream wrapper once the stream is drained.
-        generation = self._run.open_generation(
+        generation = _open_generation(
+            self._run,
             name=GENERATION_NAME,
             model=model,
             input=kwargs.get("messages"),
@@ -114,12 +180,26 @@ class _TracedCompletions:
         except BaseException as exc:
             generation.update(level="ERROR", status_message=type(exc).__name__)
             generation.end()
+            _notify(
+                self._on_call,
+                {
+                    "model": model,
+                    "usage": None,
+                    "cost_usd": None,
+                    "duration_ms": _ms(started),
+                    "streamed": True,
+                    "error": type(exc).__name__,
+                },
+            )
             raise
         return _TracedStream(
             stream,
             generation,
+            model=model,
+            started=started,
             tools=len(kwargs.get("tools") or []),
             cost=self._cost,
+            on_call=self._on_call,
         )
 
 
@@ -130,11 +210,16 @@ class _TracedStream:
     arguments, which can carry the learner's words) and the usage from the final chunk.
     """
 
-    def __init__(self, stream, generation, *, tools: int, cost=None):
+    def __init__(
+        self, stream, generation, *, model=None, started=None, tools: int, cost=None, on_call=None
+    ):
         self._stream = stream
         self._generation = generation
+        self._model = model
+        self._started = started if started is not None else time.monotonic()
         self._tools = tools
         self._cost = cost
+        self._on_call = on_call
         self._text: list[str] = []
         self._tool_names: dict[int, str] = {}
         self._usage: dict[str, Any] | None = None
@@ -205,6 +290,17 @@ class _TracedStream:
             status_message=type(exc).__name__ if exc is not None else None,
         )
         self._generation.end()
+        call = {
+            "model": self._model,
+            "usage": self._usage,
+            "cost_usd": _priced(self._cost, self._usage),
+            "duration_ms": _ms(self._started),
+            "streamed": True,
+            "tool_calls": metadata["tool_calls"],
+        }
+        if exc is not None:
+            call["error"] = type(exc).__name__
+        _notify(self._on_call, call)
 
 
 def _output_text(response) -> str | None:

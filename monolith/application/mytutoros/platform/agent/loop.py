@@ -897,6 +897,7 @@ async def run_platform_agent(
     context: dict[str, Any] | None = None,
     pulse: Any = None,
     emit: Any = None,
+    record: Any = None,
     usage: UsageTracker | None = None,
     tracer_run: Any = None,
     limits: run_limits.Limits | None = None,
@@ -971,8 +972,32 @@ async def run_platform_agent(
         client.set_notice_sink(lambda code, text: emit("status", {"code": code, "text": text}))
 
     # One generation per model call, under the same run the tool spans go to. With no traced run
-    # (tests, tracing off) the client comes back untouched and nothing is recorded.
-    traced_client = traced_chat_client(client, tracer_run, model)
+    # (tests, tracing off) the client comes back untouched and nothing is recorded. The call is
+    # also one ``model.call`` event, carrying the same counters the generation carries; this path
+    # is given no cost function, so ``cost_usd`` stays null here instead of being computed twice.
+    def on_model_call(call):
+        if record is None:
+            return
+        from .events import model_call_payload
+
+        record("model.call", model_call_payload(call, provider=binding))
+
+    traced_client = traced_chat_client(client, tracer_run, model, on_call=on_model_call)
+
+    if record is not None:
+        # The run envelope opens here, after the model and the credential are resolved: a task
+        # refused before that point publishes its error and nothing else, which is the client
+        # contract these tests pin. `record` is the telemetry sink, never the turn's narration.
+        record(
+            "run.started",
+            {
+                "mode": modes.mode_for_task_type(task_type),
+                "task_type": task_type,
+                "model": model,
+                "engine": "tool-loop",
+                "provider": binding,
+            },
+        )
 
     narrator = Narrator(emit, context=context)
     run_mode = {"current": modes.mode_for_task_type(task_type)}

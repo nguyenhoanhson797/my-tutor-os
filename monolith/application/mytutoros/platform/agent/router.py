@@ -17,7 +17,7 @@ from mytutoros.platform.ratelimit import enforce
 from . import consolidation_job, course_build, tasks
 from . import proposals as proposal_service
 from .conversations import get_conversation, lesson_thread, list_home_conversations
-from .events import list_events, stream_frames
+from .events import list_events, run_summary, stream_frames
 from .gateway import SDKGateway
 from .policy import TaskInputs, TaskType
 
@@ -166,6 +166,12 @@ def events(
     actor=Depends(require_actor),
 ):
     return list_events(session, actor, task_id, after_seq, limit)
+
+
+@router.get("/agent/tasks/{task_id}/summary")
+def summary(task_id: UUID, session=Depends(get_session), actor=Depends(require_actor)):
+    """The run's cold-start numbers: status, lessons (or one turn), tokens and cost."""
+    return run_summary(session, actor, task_id)
 
 
 @router.get("/agent/tasks/{task_id}/stream")

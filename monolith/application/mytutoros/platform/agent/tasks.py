@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
 import logging
+import time
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 from sqlalchemy import func, or_, select, text
@@ -962,7 +963,7 @@ class AgentTaskHandler(PhasedJobHandler):
             logger.warning("Run limits could not be read; the defaults apply for this task")
             return run_limits.defaults_for(loaded.task_type)
 
-    def _run_tool_task(self, loaded, lease):
+    def _run_tool_task(self, loaded, lease, envelope=None):
         from mytutoros.platform.agent.loop import run_platform_agent
         from mytutoros.platform.agent.navigation import NavigationRecorder
         from mytutoros.platform.agent.proposals import ProposalRecorder
@@ -996,6 +997,7 @@ class AgentTaskHandler(PhasedJobHandler):
 
         usage = UsageTracker()
         limits = self._run_limits(loaded, lease)
+        record = self._envelope_record(loaded, envelope)
         recorder = None
         if loaded.task_type in WRITE_TASK_TYPES:
             course = loaded.context.get("course") or {}
@@ -1137,6 +1139,7 @@ class AgentTaskHandler(PhasedJobHandler):
                             context=context,
                             pulse=pulse,
                             emit=emit,
+                            record=record,
                             usage=usage,
                             model=getattr(self.gateway, "model", None),
                             limits=limits,
@@ -1171,6 +1174,7 @@ class AgentTaskHandler(PhasedJobHandler):
                             context=context,
                             pulse=pulse,
                             emit=emit,
+                            record=record,
                             usage=usage,
                             tracer_run=traced,
                             limits=limits,
@@ -1270,8 +1274,97 @@ class AgentTaskHandler(PhasedJobHandler):
         return output, usage_out, provenance
 
     def run(self, loaded, lease):
-        if loaded.task_type in TOOL_TASK_TYPES:
-            return self._run_tool_task(loaded, lease)
+        """One task attempt, wrapped in the run envelope the activity drawer reads.
+
+        The envelope opens where the engine actually starts - after the credential and the model
+        are resolved - so a task refused before that point publishes its error and nothing else,
+        which is the client contract the turn tests pin. Both telemetry events go through
+        ``_store_event`` and are excluded from the chat stream by ``list_events``: they are the
+        drawer's rows, not narration. The finished event carries the measured usage.
+        """
+        envelope = {"started": False}
+        started = time.monotonic()
+        try:
+            if loaded.task_type in TOOL_TASK_TYPES:
+                result = self._run_tool_task(loaded, lease, envelope=envelope)
+            else:
+                result = self._run_turn_task(loaded, lease, envelope=envelope)
+        except PlatformError as error:
+            if envelope["started"]:
+                self._emit_run_finished(loaded, started, code=error.code)
+            raise
+        except BaseException:
+            if envelope["started"]:
+                # A crash is still a finished run; the code stays generic on purpose.
+                self._emit_run_finished(loaded, started, code="internal_error")
+            raise
+        if envelope["started"]:
+            self._emit_run_finished(loaded, started, usage=result[1], provenance=result[2])
+        return result
+
+    def _emit_input(self, loaded):
+        """The user's own message, once, for the drawer. Never called for an empty prompt."""
+        text = (loaded.prompt or "").strip()
+        if not text:
+            return
+        # The learner's, or the author's, own words; they are already on the task row, so this
+        # is a pointer for the drawer, not a second copy of something private.
+        self._store_event(loaded.task_id, "input", {"kind": "message", "text": text}, loaded.scope)
+
+    def _open_envelope(self, loaded, envelope, payload=None):
+        """Write ``run.started`` (and the message) once, and mark the envelope open."""
+        if envelope is not None and envelope.get("started"):
+            return
+        if payload is None:
+            from . import modes
+
+            payload = {
+                "mode": modes.mode_for_task_type(loaded.task_type),
+                "task_type": loaded.task_type,
+            }
+            model = getattr(self.gateway, "model", None)
+            if model:
+                payload["model"] = model
+            engine = getattr(self.gateway, "engine", None)
+            if engine:
+                payload["engine"] = engine
+        self._store_event(loaded.task_id, "run.started", payload, loaded.scope)
+        self._emit_input(loaded)
+        if envelope is not None:
+            envelope["started"] = True
+
+    def _envelope_record(self, loaded, envelope):
+        """The telemetry sink a runner writes through: envelope rows, never turn narration."""
+
+        def record(event_type, payload):
+            if event_type == "run.started":
+                self._open_envelope(loaded, envelope, payload)
+                return
+            self._store_event(loaded.task_id, event_type, payload, loaded.scope)
+
+        return record
+
+    def _emit_run_finished(self, loaded, started, usage=None, provenance=None, code=None):
+        """Close the envelope with the measured usage, never an estimate."""
+        numeric = usage if isinstance(usage, dict) else {}
+        payload = {
+            "status": "failed" if code else "ok",
+            "duration_ms": int(round((time.monotonic() - started) * 1000)),
+        }
+        if code:
+            payload["code"] = code
+        if numeric.get("total_tokens") is not None:
+            payload["tokens"] = numeric["total_tokens"]
+        if numeric.get("total_cost_usd") is not None:
+            payload["cost_usd"] = numeric["total_cost_usd"]
+        if isinstance(provenance, dict):
+            if provenance.get("tool_calls") is not None:
+                payload["tool_calls"] = provenance["tool_calls"]
+            if provenance.get("engine_fallback"):
+                payload["engine_fallback"] = provenance["engine_fallback"]
+        self._store_event(loaded.task_id, "run.finished", payload, loaded.scope)
+
+    def _run_turn_task(self, loaded, lease, envelope=None):
 
         limits = self._run_limits(loaded, lease)
 
@@ -1299,6 +1392,8 @@ class AgentTaskHandler(PhasedJobHandler):
                     payload["reason"] = reason
                 emit("error", payload)
                 raise
+        # The credential resolved, so a run is really starting: the drawer's envelope opens here.
+        self._open_envelope(loaded, envelope)
         kwargs = {"resolved": resolved} if supports_resolved else {}
         # The legacy host reads a policy for its input cap, deadline and usage check; give it this
         # run's resolved numbers instead of the deployment-wide defaults.
@@ -1322,7 +1417,9 @@ class AgentTaskHandler(PhasedJobHandler):
         policy.check_usage(usage, own_key=bool(resolved is not None and resolved.billing))
         return output, usage, provenance
 
-    def _store_event(self, task_id, event_type, payload, scope=None):
+    def _store_event(
+        self, task_id, event_type, payload, scope=None, span_id=None, parent_span_id=None
+    ):
         """Store one event in its own short transaction. A failed write is logged and
         skipped; it never fails the job."""
         from .events import append_event
@@ -1337,6 +1434,8 @@ class AgentTaskHandler(PhasedJobHandler):
                     event_type,
                     payload,
                     secrets=getattr(self.gateway, "secrets", ()),
+                    span_id=span_id,
+                    parent_span_id=parent_span_id,
                 )
         except Exception as error:
             # The class name only: a database error message can echo the payload.

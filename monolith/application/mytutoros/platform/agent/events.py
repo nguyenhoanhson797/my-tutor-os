@@ -40,8 +40,40 @@ EVENT_TYPES = (
     "remembered",
     "error",
     "done",
+    # The run envelope, one event per model call, the inputs a run was given, and the
+    # sub-agent span pair. Migration 0033 widens the table's CHECK to exactly this set.
+    "run.started",
+    "run.finished",
+    "model.call",
+    "input",
+    "agent.started",
+    "agent.finished",
+)
+# Types a reader may ask for by name; kept beside EVENT_TYPES so a new type is one edit.
+RUN_EVENT_TYPES = frozenset({"run.started", "run.finished"})
+SPAN_EVENT_TYPES = frozenset({"agent.started", "agent.finished"})
+#: Telemetry the activity drawer reads, which the turn's chat stream must not carry: a turn's
+#: narration is what the client renders, and a per-call event is not narration. These rows are
+#: stored like any other and excluded from ``list_events`` unless a reader asks for them.
+INTERNAL_EVENT_TYPES = frozenset(
+    {
+        "run.started",
+        "run.finished",
+        "model.call",
+        "input",
+        "agent.started",
+        "agent.finished",
+    }
 )
 TERMINAL_JOB_STATES = frozenset({"succeeded", "failed", "cancelled"})
+#: Job state -> the drawer's run status. A queued job has not started, so it reads as running.
+_RUN_STATUS = {
+    "succeeded": "done",
+    "failed": "failed",
+    "cancelled": "cancelled",
+}
+#: The lesson progress rows are ``status`` events carrying this code and a ``state``.
+_LESSON_CODE = "course_build.lesson"
 PAGE_SIZE = 200
 RETENTION = timedelta(days=7)
 # Stream pacing. The page read is a cursor query, not a wait: the stream holds no
@@ -65,6 +97,12 @@ class AgentEvent(Base):
     seq: Mapped[int] = mapped_column(Integer, primary_key=True)
     type: Mapped[str] = mapped_column(String(20))
     payload: Mapped[dict] = mapped_column(JSONB)
+    # The span this event belongs to. Null on rows written before 0033 and on events that
+    # are not part of a decorated span; the master span of a task is the task id itself, so
+    # a reader that finds null can still place the event under the run.
+    span_id: Mapped[UUID | None] = mapped_column(nullable=True)
+    # Set only for events inside a sub-agent delegation; null means the master span.
+    parent_span_id: Mapped[UUID | None] = mapped_column(nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, index=True
     )
@@ -82,14 +120,29 @@ def _string_values(value):
             yield from _string_values(item)
 
 
-def append_event(session, task_id, event_type, payload, secrets=()):
+def append_event(
+    session,
+    task_id,
+    event_type,
+    payload,
+    secrets=(),
+    *,
+    span_id=None,
+    parent_span_id=None,
+):
     """Append one event with the next seq. Refuses payloads that carry a secret.
 
     ``secrets`` lists literal values, such as the provider key and the system
     prompt, that must never reach a client. A match rejects the whole event.
+
+    ``span_id`` and ``parent_span_id`` place the event in the run's span tree: the master
+    span of a task is the task id, and a sub-agent delegation opens a child span. A child
+    span without a parent is refused, because it would be unplaceable for a reader.
     """
     if event_type not in EVENT_TYPES:
         raise PlatformError("validation_error", "Unknown agent event type")
+    if parent_span_id is not None and span_id is None:
+        raise PlatformError("validation_error", "Span parent requires a span")
     text = json.dumps(payload, sort_keys=True, default=str, ensure_ascii=False)
     # JSON escapes quotes and backslashes, so the encoded text alone can miss a secret
     # that the payload carries. The decoded string values are checked too.
@@ -100,22 +153,113 @@ def append_event(session, task_id, event_type, payload, secrets=()):
     session.scalar(select(AgentTask.id).where(AgentTask.id == task_id).with_for_update())
     current = session.scalar(select(func.max(AgentEvent.seq)).where(AgentEvent.task_id == task_id))
     seq = (current or 0) + 1
-    session.add(AgentEvent(task_id=task_id, seq=seq, type=event_type, payload=payload))
+    session.add(
+        AgentEvent(
+            task_id=task_id,
+            seq=seq,
+            type=event_type,
+            payload=payload,
+            span_id=span_id,
+            parent_span_id=parent_span_id,
+        )
+    )
     session.flush()
     return seq
 
 
-def list_events(session, actor, task_id, after_seq=0, limit=PAGE_SIZE):
-    """Return events after ``after_seq``, ordered by seq, for the task's owner only."""
+def model_call_payload(call, *, provider=None, step=None):
+    """One traced model call as a ``model.call`` payload.
+
+    The numbers are the ones the tracing client already parsed and priced; nothing here
+    recomputes a token count or a rate. ``call`` is what ``traced_chat_client(on_call=...)``
+    hands over, so the event and the trace cannot disagree about a generation.
+    """
+    counts = call.get("usage") or {}
+    payload = {
+        "model": call.get("model"),
+        "tokens_in": int(counts.get("prompt_tokens") or 0),
+        "tokens_out": int(counts.get("completion_tokens") or 0),
+        "tokens_cache_read": int(counts.get("cached_tokens") or 0),
+        "tokens_cache_creation": int(counts.get("cache_creation_input_tokens") or 0),
+        "tokens_total": int(counts.get("total_tokens") or 0),
+        "cost_usd": call.get("cost_usd"),
+        "duration_ms": call.get("duration_ms"),
+        "streamed": bool(call.get("streamed")),
+    }
+    if provider:
+        payload["provider"] = provider
+    if step is not None:
+        payload["step"] = step
+    if call.get("tool_calls"):
+        payload["tool_calls"] = list(call["tool_calls"])
+    if call.get("error"):
+        payload["error"] = call["error"]
+    return payload
+
+
+def run_summary(session, actor, task_id):
+    """The drawer's cold-start numbers for one run: status, lessons, tokens and cost.
+
+    A build run counts its lessons by their latest ``course_build.lesson`` state; a chat or
+    teach run is one turn, so its total is one. The usage comes from the ``run.finished`` row the
+    handler already wrote, so this is a read over stored rows and not a second accounting path,
+    and it agrees with the events the drawer loads beside it.
+    """
+    row = owned(session, actor, task_id)
+    job = get_job(session, actor, row.job_id)
+    status = _RUN_STATUS.get(job.state, "running")
+    rows = session.scalars(
+        select(AgentEvent)
+        .where(
+            AgentEvent.task_id == row.id,
+            AgentEvent.type.in_(("status", "run.finished")),
+        )
+        .order_by(AgentEvent.seq)
+    ).all()
+    lessons: dict[str, str] = {}
+    tokens = None
+    cost = None
+    for event in rows:
+        payload = event.payload or {}
+        if event.type == "run.finished":
+            tokens = payload.get("tokens", tokens)
+            cost = payload.get("cost_usd", cost)
+            continue
+        if payload.get("code") == _LESSON_CODE and payload.get("lesson_id") is not None:
+            lessons[str(payload["lesson_id"])] = payload.get("state")
+    if lessons:
+        total = len(lessons)
+        done = sum(1 for state in lessons.values() if state == "done")
+        failed = sum(1 for state in lessons.values() if state == "failed")
+    else:
+        total = 1
+        done = 1 if status == "done" else 0
+        failed = 1 if status == "failed" else 0
+    return {
+        "status": status,
+        "total": total,
+        "done": done,
+        "failed": failed,
+        "tokens": tokens,
+        "cost_usd": cost,
+    }
+
+
+def list_events(session, actor, task_id, after_seq=0, limit=PAGE_SIZE, include_internal=False):
+    """Return events after ``after_seq``, ordered by seq, for the task's owner only.
+
+    ``include_internal`` decides whether the run's telemetry (``run.*``, ``model.call``,
+    ``input``, ``agent.*``) is returned. The chat stream leaves it off so the timeline keeps
+    the shape the client renders; the activity drawer asks for it on, because a generation and a
+    sub-agent span are exactly what it is for. Both read the same rows, so they cannot disagree.
+    """
     if after_seq < 0 or not 1 <= limit <= PAGE_SIZE:
         raise PlatformError("validation_error", "Invalid event cursor")
     row = owned(session, actor, task_id)
-    rows = session.scalars(
-        select(AgentEvent)
-        .where(AgentEvent.task_id == row.id, AgentEvent.seq > after_seq)
-        .order_by(AgentEvent.seq)
-        .limit(limit + 1)
-    ).all()
+    query = select(AgentEvent).where(AgentEvent.task_id == row.id, AgentEvent.seq > after_seq)
+    if not include_internal:
+        query = query.where(AgentEvent.type.notin_(tuple(INTERNAL_EVENT_TYPES)))
+    rows = session.scalars(query.order_by(AgentEvent.seq).limit(limit + 1)).all()
     truncated = len(rows) > limit
     rows = rows[:limit]
     job = get_job(session, actor, row.job_id)
@@ -125,6 +269,8 @@ def list_events(session, actor, task_id, after_seq=0, limit=PAGE_SIZE):
                 "seq": event.seq,
                 "type": event.type,
                 "payload": event.payload,
+                "span_id": str(event.span_id) if event.span_id else None,
+                "parent_span_id": str(event.parent_span_id) if event.parent_span_id else None,
                 "created_at": event.created_at.isoformat(),
             }
             for event in rows
