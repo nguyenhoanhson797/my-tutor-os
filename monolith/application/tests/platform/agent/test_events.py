@@ -726,3 +726,26 @@ def test_database_check_rejects_an_unknown_type(planner_db):
     assert (
         "ck_platform_agent_events_type" in str(raised.value) or "check" in str(raised.value).lower()
     )
+
+
+def test_internal_events_are_stored_but_not_streamed(planner_db):
+    session, actor, _, task_id, _ = _task(planner_db, key="events-internal")
+    append_event(session, task_id, "content", {"text": "visible"})
+    append_event(session, task_id, "run.started", {"mode": "chat"})
+    append_event(session, task_id, "model.call", {"model": "m", "tokens_total": 3})
+    append_event(session, task_id, "input", {"kind": "message", "text": "hi"})
+    append_event(session, task_id, "done", {})
+
+    streamed = list_events(session, actor, task_id)["events"]
+    assert [event["type"] for event in streamed] == ["content", "done"], (
+        "telemetry stays out of the chat stream"
+    )
+
+    drawer = list_events(session, actor, task_id, include_internal=True)["events"]
+    assert [event["type"] for event in drawer] == [
+        "content",
+        "run.started",
+        "model.call",
+        "input",
+        "done",
+    ], "the drawer reads the same rows with telemetry included"

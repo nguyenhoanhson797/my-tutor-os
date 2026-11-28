@@ -636,6 +636,7 @@ async def run_deepagents_agent(
     context: dict[str, Any] | None = None,
     pulse=None,
     emit=None,
+    record=None,
     usage: UsageTracker | None = None,
     model: str | None = None,
     limits: run_limits.Limits | None = None,
@@ -710,15 +711,30 @@ async def run_deepagents_agent(
     # The same per-call numbers go to the activity log as one ``model.call``: one accounting path,
     # read twice, not a second place that computes a price.
     def on_model_call(call):
-        if emit is None:
+        if record is None:
             return
         from .events import model_call_payload
 
-        emit("model.call", model_call_payload(call, provider=binding))
+        record("model.call", model_call_payload(call, provider=binding))
 
     client = traced_chat_client(
         client, tracer_run, model, cost=_call_cost(usage), on_call=on_model_call
     )
+    if record is not None:
+        # Opened after the credential and the model are resolved: a task refused before this
+        # point publishes its error alone. `record` is telemetry, not the turn's narration, so
+        # the chat timeline is unchanged by it.
+        record(
+            "run.started",
+            {
+                "mode": modes.mode_for_task_type(task_type),
+                "task_type": task_type,
+                "model": model,
+                "engine": "deepagents",
+                "provider": binding,
+                "billing": billing,
+            },
+        )
     if emit is not None and hasattr(client, "set_notice_sink"):
         client.set_notice_sink(lambda code, text: emit("status", {"code": code, "text": text}))
 

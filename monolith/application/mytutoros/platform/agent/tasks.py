@@ -963,7 +963,7 @@ class AgentTaskHandler(PhasedJobHandler):
             logger.warning("Run limits could not be read; the defaults apply for this task")
             return run_limits.defaults_for(loaded.task_type)
 
-    def _run_tool_task(self, loaded, lease, limits=None):
+    def _run_tool_task(self, loaded, lease, envelope=None):
         from mytutoros.platform.agent.loop import run_platform_agent
         from mytutoros.platform.agent.navigation import NavigationRecorder
         from mytutoros.platform.agent.proposals import ProposalRecorder
@@ -996,7 +996,8 @@ class AgentTaskHandler(PhasedJobHandler):
             self._pulse(loaded, lease)
 
         usage = UsageTracker()
-        limits = limits or self._run_limits(loaded, lease)
+        limits = self._run_limits(loaded, lease)
+        record = self._envelope_record(loaded, envelope)
         recorder = None
         if loaded.task_type in WRITE_TASK_TYPES:
             course = loaded.context.get("course") or {}
@@ -1138,6 +1139,7 @@ class AgentTaskHandler(PhasedJobHandler):
                             context=context,
                             pulse=pulse,
                             emit=emit,
+                            record=record,
                             usage=usage,
                             model=getattr(self.gateway, "model", None),
                             limits=limits,
@@ -1172,6 +1174,7 @@ class AgentTaskHandler(PhasedJobHandler):
                             context=context,
                             pulse=pulse,
                             emit=emit,
+                            record=record,
                             usage=usage,
                             tracer_run=traced,
                             limits=limits,
@@ -1273,56 +1276,73 @@ class AgentTaskHandler(PhasedJobHandler):
     def run(self, loaded, lease):
         """One task attempt, wrapped in the run envelope the activity drawer reads.
 
-        ``run.started`` goes out before any model call and ``run.finished`` on every exit path,
-        including a failure: a run row that exists but never closes would leave a drawer showing
-        a turn as live forever. The envelope carries what the handler knows at that moment; a
-        field it cannot know (the provider a per-turn credential resolves to, for instance) is
-        absent rather than guessed, and the finished event carries the measured usage.
+        The envelope opens where the engine actually starts - after the credential and the model
+        are resolved - so a task refused before that point publishes its error and nothing else,
+        which is the client contract the turn tests pin. Both telemetry events go through
+        ``_store_event`` and are excluded from the chat stream by ``list_events``: they are the
+        drawer's rows, not narration. The finished event carries the measured usage.
         """
-        limits = self._run_limits(loaded, lease)
+        envelope = {"started": False}
         started = time.monotonic()
-        self._emit_run_started(loaded, limits)
         try:
             if loaded.task_type in TOOL_TASK_TYPES:
-                result = self._run_tool_task(loaded, lease, limits=limits)
+                result = self._run_tool_task(loaded, lease, envelope=envelope)
             else:
-                result = self._run_turn_task(loaded, lease, limits=limits)
+                result = self._run_turn_task(loaded, lease, envelope=envelope)
         except PlatformError as error:
-            self._emit_run_finished(loaded, started, code=error.code)
+            if envelope["started"]:
+                self._emit_run_finished(loaded, started, code=error.code)
             raise
         except BaseException:
-            # A crash is still a finished run; the error code stays generic on purpose.
-            self._emit_run_finished(loaded, started, code="internal_error")
+            if envelope["started"]:
+                # A crash is still a finished run; the code stays generic on purpose.
+                self._emit_run_finished(loaded, started, code="internal_error")
             raise
-        self._emit_run_finished(loaded, started, usage=result[1], provenance=result[2])
+        if envelope["started"]:
+            self._emit_run_finished(loaded, started, usage=result[1], provenance=result[2])
         return result
 
-    def _emit_run_started(self, loaded, limits):
-        """The run envelope opens, and the user's own message comes with it."""
-        from . import modes
-
-        payload = {
-            "mode": modes.mode_for_task_type(loaded.task_type),
-            "task_type": loaded.task_type,
-        }
-        model = getattr(self.gateway, "model", None)
-        if model:
-            payload["model"] = model
-        engine = getattr(self.gateway, "engine", None)
-        if engine:
-            payload["engine"] = engine
-        try:
-            payload["limits"] = limits.as_view()
-        except Exception:  # pragma: no cover - a view that cannot be built is not fatal
-            pass
-        self._store_event(loaded.task_id, "run.started", payload, loaded.scope)
+    def _emit_input(self, loaded):
+        """The user's own message, once, for the drawer. Never called for an empty prompt."""
         text = (loaded.prompt or "").strip()
-        if text:
-            # The learner's, or the author's, own words. They are already on the task row, so
-            # this is a pointer for the drawer, not a new copy of something private.
-            self._store_event(
-                loaded.task_id, "input", {"kind": "message", "text": text}, loaded.scope
-            )
+        if not text:
+            return
+        # The learner's, or the author's, own words; they are already on the task row, so this
+        # is a pointer for the drawer, not a second copy of something private.
+        self._store_event(loaded.task_id, "input", {"kind": "message", "text": text}, loaded.scope)
+
+    def _open_envelope(self, loaded, envelope, payload=None):
+        """Write ``run.started`` (and the message) once, and mark the envelope open."""
+        if envelope is not None and envelope.get("started"):
+            return
+        if payload is None:
+            from . import modes
+
+            payload = {
+                "mode": modes.mode_for_task_type(loaded.task_type),
+                "task_type": loaded.task_type,
+            }
+            model = getattr(self.gateway, "model", None)
+            if model:
+                payload["model"] = model
+            engine = getattr(self.gateway, "engine", None)
+            if engine:
+                payload["engine"] = engine
+        self._store_event(loaded.task_id, "run.started", payload, loaded.scope)
+        self._emit_input(loaded)
+        if envelope is not None:
+            envelope["started"] = True
+
+    def _envelope_record(self, loaded, envelope):
+        """The telemetry sink a runner writes through: envelope rows, never turn narration."""
+
+        def record(event_type, payload):
+            if event_type == "run.started":
+                self._open_envelope(loaded, envelope, payload)
+                return
+            self._store_event(loaded.task_id, event_type, payload, loaded.scope)
+
+        return record
 
     def _emit_run_finished(self, loaded, started, usage=None, provenance=None, code=None):
         """Close the envelope with the measured usage, never an estimate."""
@@ -1344,7 +1364,9 @@ class AgentTaskHandler(PhasedJobHandler):
                 payload["engine_fallback"] = provenance["engine_fallback"]
         self._store_event(loaded.task_id, "run.finished", payload, loaded.scope)
 
-    def _run_turn_task(self, loaded, lease, limits):
+    def _run_turn_task(self, loaded, lease, envelope=None):
+
+        limits = self._run_limits(loaded, lease)
 
         def pulse():
             self._pulse(loaded, lease)
@@ -1370,6 +1392,8 @@ class AgentTaskHandler(PhasedJobHandler):
                     payload["reason"] = reason
                 emit("error", payload)
                 raise
+        # The credential resolved, so a run is really starting: the drawer's envelope opens here.
+        self._open_envelope(loaded, envelope)
         kwargs = {"resolved": resolved} if supports_resolved else {}
         # The legacy host reads a policy for its input cap, deadline and usage check; give it this
         # run's resolved numbers instead of the deployment-wide defaults.

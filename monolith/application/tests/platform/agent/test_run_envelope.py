@@ -1,8 +1,10 @@
-"""The run envelope: ``run.started`` opens, ``run.finished`` closes on every exit path.
+"""The run envelope opens where the engine starts and closes on every exit path after that.
 
-Offline: the handler's store is replaced with a recorder, so the order and the payloads are what
-is asserted, and no database is involved. The numbers a finished event carries are the measured
-usage the engine returned, never an estimate.
+Offline: the handler's store is a recorder and the engine is replaced, so the assertions are about
+the handler's bookkeeping - an envelope that never opened must not produce a close, and a run that
+did open must close with the measured usage. The engine-side open is covered by the turn tests
+that pin the stream (`test_turn_credentials.py`, `test_narration.py`), which is the point: the
+client's timeline does not change because the drawer has an envelope.
 """
 
 from types import SimpleNamespace
@@ -15,8 +17,6 @@ from mytutoros.platform.errors import PlatformError
 
 
 class _Recorder(tasks.AgentTaskHandler):
-    """The real handler with the engine and the store swapped for recorders."""
-
     def __init__(self, *, result=None, error=None):
         self.gateway = SimpleNamespace(model="offline-model", engine="deepagents")
         self.events = []
@@ -26,14 +26,10 @@ class _Recorder(tasks.AgentTaskHandler):
     def _run_limits(self, loaded, lease):
         return SimpleNamespace(as_view=lambda: {"max_total_tokens": 40000})
 
-    def _run_tool_task(self, loaded, lease, limits=None):
+    def _run_turn_task(self, loaded, lease, envelope=None):
         if self._error is not None:
             raise self._error
-        return self._result
-
-    def _run_turn_task(self, loaded, lease, limits):
-        if self._error is not None:
-            raise self._error
+        self._open_envelope(loaded, envelope)
         return self._result
 
     def _store_event(
@@ -45,60 +41,61 @@ class _Recorder(tasks.AgentTaskHandler):
         return [kind for kind, _payload in self.events]
 
 
-def _loaded(task_type="tutor", prompt="Explain photosynthesis", scope=None):
-    return SimpleNamespace(task_id=uuid4(), task_type=task_type, prompt=prompt, scope=scope)
+def _loaded(task_type="tutor", prompt="Explain photosynthesis"):
+    return SimpleNamespace(task_id=uuid4(), task_type=task_type, prompt=prompt, scope=None)
 
 
-def test_a_successful_run_opens_with_started_and_input_then_closes():
+def test_an_opened_envelope_closes_with_the_measured_usage():
     usage = {"total_tokens": 1200, "total_cost_usd": 0.0042}
     handler = _Recorder(result=("out", usage, {"tool_calls": 3}))
-    loaded = _loaded()
-    handler.run(loaded, lease=None)
-    assert handler.kinds()[:2] == ["run.started", "input"], "the envelope opens before anything"
-    assert handler.kinds()[-1] == "run.finished"
-    started, message = handler.events[0][1], handler.events[1][1]
+    handler.run(_loaded(), lease=None)
+    assert handler.kinds() == ["run.started", "input", "run.finished"]
+    started, message, finished = (payload for _kind, payload in handler.events)
     assert started["task_type"] == "tutor"
-    assert started["model"] == "offline-model"
-    assert started["engine"] == "deepagents"
-    assert started["limits"] == {"max_total_tokens": 40000}
+    assert "limits" not in started, "the envelope stays small: no per-run limits block"
     assert message == {"kind": "message", "text": "Explain photosynthesis"}
-    finished = handler.events[-1][1]
     assert finished["status"] == "ok"
     assert finished["tokens"] == 1200
     assert finished["cost_usd"] == 0.0042
     assert finished["tool_calls"] == 3
-    assert finished["duration_ms"] >= 0
 
 
-def test_a_failed_run_still_closes_the_envelope():
+def test_an_envelope_that_never_opened_produces_no_close():
+    # A credential refusal happens before the engine starts; the client sees only the error,
+    # which is what test_turn_credentials.py pins. The envelope must not invent a run row.
     handler = _Recorder(error=PlatformError("provider_unavailable"))
-    loaded = _loaded()
     with pytest.raises(PlatformError):
-        handler.run(loaded, lease=None)
-    finished = handler.events[-1]
-    assert finished[0] == "run.finished"
-    assert finished[1]["status"] == "failed"
-    assert finished[1]["code"] == "provider_unavailable"
-    assert "tokens" not in finished[1], "a failed run may have no usage to report"
+        handler.run(_loaded(), lease=None)
+    assert handler.events == []
 
 
-def test_a_crash_is_recorded_as_a_finished_run():
-    handler = _Recorder(error=RuntimeError("boom"))
+def test_a_crash_after_the_envelope_opened_still_closes_it():
+    class _Crashing(_Recorder):
+        def _run_turn_task(self, loaded, lease, envelope=None):
+            self._open_envelope(loaded, envelope)
+            raise RuntimeError("boom")
+
+    handler = _Crashing()
     with pytest.raises(RuntimeError):
         handler.run(_loaded(), lease=None)
-    finished = handler.events[-1]
-    assert finished[0] == "run.finished"
-    assert finished[1]["code"] == "internal_error"
+    assert handler.kinds() == ["run.started", "input", "run.finished"]
+    assert handler.events[-1][1]["code"] == "internal_error"
 
 
-def test_the_learner_message_is_not_sent_twice_and_blank_prompts_are_skipped():
+def test_a_blank_prompt_writes_no_input_row():
     handler = _Recorder(result=("out", {}, {}))
     handler.run(_loaded(prompt="   "), lease=None)
     assert handler.kinds() == ["run.started", "run.finished"]
 
 
-def test_a_tool_task_takes_the_tool_path_but_the_same_envelope():
-    handler = _Recorder(result=("out", {"total_tokens": 5}, {"tool_calls": 0}))
-    handler.run(_loaded(task_type="course_build"), lease=None)
+def test_the_envelope_is_written_once_even_if_the_engine_repeats_it():
+    class _Repeating(_Recorder):
+        def _run_turn_task(self, loaded, lease, envelope=None):
+            self._open_envelope(loaded, envelope, {"model": "engine-model"})
+            self._open_envelope(loaded, envelope, {"model": "engine-model"})
+            return self._result
+
+    handler = _Repeating(result=("out", {}, {}))
+    handler.run(_loaded(), lease=None)
     assert handler.kinds() == ["run.started", "input", "run.finished"]
-    assert handler.events[-1][1]["tokens"] == 5
+    assert handler.events[0][1] == {"model": "engine-model"}, "the engine's own payload wins"

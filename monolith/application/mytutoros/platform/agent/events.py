@@ -52,6 +52,19 @@ EVENT_TYPES = (
 # Types a reader may ask for by name; kept beside EVENT_TYPES so a new type is one edit.
 RUN_EVENT_TYPES = frozenset({"run.started", "run.finished"})
 SPAN_EVENT_TYPES = frozenset({"agent.started", "agent.finished"})
+#: Telemetry the activity drawer reads, which the turn's chat stream must not carry: a turn's
+#: narration is what the client renders, and a per-call event is not narration. These rows are
+#: stored like any other and excluded from ``list_events`` unless a reader asks for them.
+INTERNAL_EVENT_TYPES = frozenset(
+    {
+        "run.started",
+        "run.finished",
+        "model.call",
+        "input",
+        "agent.started",
+        "agent.finished",
+    }
+)
 TERMINAL_JOB_STATES = frozenset({"succeeded", "failed", "cancelled"})
 #: Job state -> the drawer's run status. A queued job has not started, so it reads as running.
 _RUN_STATUS = {
@@ -232,17 +245,21 @@ def run_summary(session, actor, task_id):
     }
 
 
-def list_events(session, actor, task_id, after_seq=0, limit=PAGE_SIZE):
-    """Return events after ``after_seq``, ordered by seq, for the task's owner only."""
+def list_events(session, actor, task_id, after_seq=0, limit=PAGE_SIZE, include_internal=False):
+    """Return events after ``after_seq``, ordered by seq, for the task's owner only.
+
+    ``include_internal`` decides whether the run's telemetry (``run.*``, ``model.call``,
+    ``input``, ``agent.*``) is returned. The chat stream leaves it off so the timeline keeps
+    the shape the client renders; the activity drawer asks for it on, because a generation and a
+    sub-agent span are exactly what it is for. Both read the same rows, so they cannot disagree.
+    """
     if after_seq < 0 or not 1 <= limit <= PAGE_SIZE:
         raise PlatformError("validation_error", "Invalid event cursor")
     row = owned(session, actor, task_id)
-    rows = session.scalars(
-        select(AgentEvent)
-        .where(AgentEvent.task_id == row.id, AgentEvent.seq > after_seq)
-        .order_by(AgentEvent.seq)
-        .limit(limit + 1)
-    ).all()
+    query = select(AgentEvent).where(AgentEvent.task_id == row.id, AgentEvent.seq > after_seq)
+    if not include_internal:
+        query = query.where(AgentEvent.type.notin_(tuple(INTERNAL_EVENT_TYPES)))
+    rows = session.scalars(query.order_by(AgentEvent.seq).limit(limit + 1)).all()
     truncated = len(rows) > limit
     rows = rows[:limit]
     job = get_job(session, actor, row.job_id)
