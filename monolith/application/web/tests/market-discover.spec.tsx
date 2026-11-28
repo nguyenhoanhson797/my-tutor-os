@@ -330,8 +330,9 @@ describe("Discover home", () => {
     serve({ items: [course], next_cursor: null });
     render(<MarketDiscover />);
     await cardFor("Linear Algebra");
-    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Sort courses" }));
-    fireEvent.click(await screen.findByTitle("Highest rated"));
+    fireEvent.change(screen.getByRole("combobox", { name: "Sort courses" }), {
+      target: { value: "rating" },
+    });
     await waitFor(() => expect(nav.replace).toHaveBeenLastCalledWith("/discover?sort=rating", expect.anything()));
   });
 

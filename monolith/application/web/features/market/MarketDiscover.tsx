@@ -3,11 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
-import { Drawer, Select } from "@/shared/ui/antd";
 import { SlidersHorizontal } from "lucide-react";
 
 import { platformFetch } from "@/shared/api/platform";
-import { Button, EmptyState, InlineAlert } from "@/shared/ui";
+import { Button, Drawer, EmptyState, InlineAlert, NativeSelect } from "@/shared/ui";
 
 import { CourseGrid } from "./CourseGrid";
 import { FeaturedCarousel } from "./FeaturedCarousel";
@@ -180,10 +179,10 @@ export function MarketDiscover() {
                 >
                   {t("Filters")}
                 </Button>
-                <Select
+                <NativeSelect<SortOption>
                   aria-label={t("Sort courses")}
                   value={filters.sort ?? "popular"}
-                  onChange={value => applyFilters({ sort: value as SortOption })}
+                  onChange={value => applyFilters({ sort: value })}
                   options={SORT_OPTIONS.map(value => ({ value, label: t(SORT_LABELS[value]) }))}
                   className="min-w-course"
                 />
@@ -259,12 +258,10 @@ export function MarketDiscover() {
       />
 
       <Drawer
-        placement="left"
+        placement="start"
         open={filtersOpen}
         onClose={() => setFiltersOpen(false)}
-        size={320}
         title={t("Filters")}
-        styles={{ body: { padding: 16, overflowY: "auto" } }}
       >
         <FilterSidebar
           filters={filters}
