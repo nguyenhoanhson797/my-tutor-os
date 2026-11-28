@@ -30,6 +30,24 @@ export type {
   LessonOutlineModule,
   LessonOutlineProps,
 } from "./LessonOutline";
+export { OutlineList } from "./OutlineList";
+export type {
+  OutlineListLesson,
+  OutlineListLessonContext,
+  OutlineListModule,
+  OutlineListProps,
+} from "./OutlineList";
+export {
+  OutlineMarker,
+  OutlineModuleMarker,
+  OutlineProgressMarker,
+  OutlineRow,
+} from "./OutlineRow";
+export type {
+  OutlineProgressState,
+  OutlineRowDensity,
+  OutlineRowProps,
+} from "./OutlineRow";
 export { OverlayPanel } from "./OverlayPanel";
 export type { OverlayPanelProps } from "./OverlayPanel";
 export { Divider, Grid, Heading, Inline, Stack, Surface, Text, VisuallyHidden } from "./layout";

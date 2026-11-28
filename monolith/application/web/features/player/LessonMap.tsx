@@ -3,9 +3,9 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
-import { Check, ChevronDown, Circle, Map as MapIcon } from "lucide-react";
+import { ChevronDown, Map as MapIcon } from "lucide-react";
 
-import { LessonOutline } from "@/shared/ui";
+import { LessonOutline, OutlineProgressMarker } from "@/shared/ui";
 import { cn } from "@/shared/ui/styles";
 
 import { activeGroupKey, buildLessonMap, type LessonMapGroup } from "./lessonMapModel";
@@ -107,14 +107,11 @@ export function LessonMap({ className = "" }: { className?: string }) {
                               )}
                             >
                               {done ? (
-                                <Check size={12} aria-hidden className="shrink-0 text-success" />
+                                <OutlineProgressMarker state="done" />
                               ) : current ? (
-                                <span
-                                  aria-hidden
-                                  className="size-1.5 shrink-0 rounded-full bg-brand"
-                                />
+                                <OutlineProgressMarker state="current" />
                               ) : (
-                                <Circle size={10} aria-hidden className="shrink-0" />
+                                <OutlineProgressMarker state="todo" />
                               )}
                               <span className="min-w-0 truncate" title={row.label}>
                                 {row.label}
