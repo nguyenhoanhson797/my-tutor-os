@@ -36,7 +36,9 @@ class _Recorder(tasks.AgentTaskHandler):
             raise self._error
         return self._result
 
-    def _store_event(self, task_id, event_type, payload, scope=None, span_id=None, parent_span_id=None):
+    def _store_event(
+        self, task_id, event_type, payload, scope=None, span_id=None, parent_span_id=None
+    ):
         self.events.append((event_type, payload))
 
     def kinds(self):
@@ -44,9 +46,7 @@ class _Recorder(tasks.AgentTaskHandler):
 
 
 def _loaded(task_type="tutor", prompt="Explain photosynthesis", scope=None):
-    return SimpleNamespace(
-        task_id=uuid4(), task_type=task_type, prompt=prompt, scope=scope
-    )
+    return SimpleNamespace(task_id=uuid4(), task_type=task_type, prompt=prompt, scope=scope)
 
 
 def test_a_successful_run_opens_with_started_and_input_then_closes():

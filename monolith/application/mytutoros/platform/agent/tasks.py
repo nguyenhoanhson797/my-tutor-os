@@ -1294,9 +1294,7 @@ class AgentTaskHandler(PhasedJobHandler):
             # A crash is still a finished run; the error code stays generic on purpose.
             self._emit_run_finished(loaded, started, code="internal_error")
             raise
-        self._emit_run_finished(
-            loaded, started, usage=result[1], provenance=result[2]
-        )
+        self._emit_run_finished(loaded, started, usage=result[1], provenance=result[2])
         return result
 
     def _emit_run_started(self, loaded, limits):
@@ -1395,7 +1393,9 @@ class AgentTaskHandler(PhasedJobHandler):
         policy.check_usage(usage, own_key=bool(resolved is not None and resolved.billing))
         return output, usage, provenance
 
-    def _store_event(self, task_id, event_type, payload, scope=None, span_id=None, parent_span_id=None):
+    def _store_event(
+        self, task_id, event_type, payload, scope=None, span_id=None, parent_span_id=None
+    ):
         """Store one event in its own short transaction. A failed write is logged and
         skipped; it never fails the job."""
         from .events import append_event

@@ -674,10 +674,16 @@ def test_run_summary_counts_lessons_and_reads_finished_usage(planner_db):
             {"code": "course_build.lesson", "lesson_id": lesson, "state": "writing"},
         )
     append_event(
-        session, task_id, "status", {"code": "course_build.lesson", "lesson_id": "a", "state": "done"}
+        session,
+        task_id,
+        "status",
+        {"code": "course_build.lesson", "lesson_id": "a", "state": "done"},
     )
     append_event(
-        session, task_id, "status", {"code": "course_build.lesson", "lesson_id": "b", "state": "done"}
+        session,
+        task_id,
+        "status",
+        {"code": "course_build.lesson", "lesson_id": "b", "state": "done"},
     )
     append_event(
         session,
@@ -717,4 +723,6 @@ def test_database_check_rejects_an_unknown_type(planner_db):
         )
         session.flush()
     session.rollback()
-    assert "ck_platform_agent_events_type" in str(raised.value) or "check" in str(raised.value).lower()
+    assert (
+        "ck_platform_agent_events_type" in str(raised.value) or "check" in str(raised.value).lower()
+    )

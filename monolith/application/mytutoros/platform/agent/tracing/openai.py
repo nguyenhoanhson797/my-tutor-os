@@ -210,7 +210,9 @@ class _TracedStream:
     arguments, which can carry the learner's words) and the usage from the final chunk.
     """
 
-    def __init__(self, stream, generation, *, model=None, started=None, tools: int, cost=None, on_call=None):
+    def __init__(
+        self, stream, generation, *, model=None, started=None, tools: int, cost=None, on_call=None
+    ):
         self._stream = stream
         self._generation = generation
         self._model = model
