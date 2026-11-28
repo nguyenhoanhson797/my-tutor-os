@@ -82,7 +82,7 @@ test("German UI keeps one term per concept", () => {
 // the grammatical shape of formal address instead.
 //
 // The pronoun "Sie" meaning "they" is correct and must not be flagged, so a
-// bare capital "Sie" proves nothing. Two shapes carry formal address:
+// bare capital "Sie" proves nothing. Three shapes carry formal address:
 //
 //   1. Verb + "Sie"  — the polite imperative and the inverted question/consent
 //      form: "Installieren Sie", "stimmen Sie", "akzeptieren Sie". Separating
@@ -92,10 +92,11 @@ test("German UI keeps one term per concept", () => {
 //      This form is needed because the verb-after-Sie wording can open a
 //      sentence ("... nicht bestätigt. Sie können weiterhin ..."), where a rule
 //      requiring a preceding word would miss it.
+//   3. Capitalised "Ihr*" mid-sentence — "Ihres Sprachanbieters", "Ihrer Suche".
 //
-// Both shapes require the formal capital "Sie": the "they" pronoun in these
+// Rules 1 and 2 require the formal capital "Sie": the "they" pronoun in these
 // catalogs is sentence-initial and never takes this inversion, so it is out of
-// reach of rule 1 and rule 2 by construction.
+// their reach by construction.
 
 /** A German verb-ish word: infinitive/imperative plural (-en), imperative
  *  singular (-e), or a third-person/imperative singular (-t). */
@@ -107,12 +108,41 @@ const VERB_BEFORE_SIE = new RegExp(String.raw`\b${GERMAN_VERB}\s+Sie\b`, "gu");
 /** Rule 2: "Sie" followed by a modal or auxiliary ("Sie können"). */
 const SIE_BEFORE_MODAL = /\bSie\s+(?:können|müssen|sollten|haben)\b/gu;
 
+/** Rule 3, step 1: every capitalised "Ihr*" form, neutral about position. */
+const CAPITAL_IHR = /\bIhr(?:e|en|em|er|es|nen)?\b/gu;
+
+/** Is this position the start of a sentence or clause? German capitalises the
+ *  pronoun "their" only there ("... bei Bedarf. Ihre Schemas kosten nichts"),
+ *  so a boundary hit says nothing about politeness. */
+function isClauseStart(text: string, index: number): boolean {
+  let i = index - 1;
+  while (i >= 0 && /\s/.test(text[i])) i--;
+  if (i < 0) return true; // start of the string
+  // Sentence and clause punctuation, including the catalog's "·" and dashes.
+  if (/[.!?:;·•—–]/.test(text[i])) return true;
+  // An opening quote or bracket starts a new capitalised unit.
+  return /[("„‚«'»]/.test(text[i]);
+}
+
+/** Rule 3, step 2: the formal possessive. Mid-sentence, German writes "ihre"
+ *  for "their" and reserves the capital for the polite possessive address —
+ *  so a capitalised "Ihr*" that is NOT at a clause start is formal by
+ *  construction, not by heuristic. This is what keeps "Ihre Unterseiten" and
+ *  "Ihre Schemas" (both sentence-initial) legal. */
+function formalPossessiveMatches(text: string): string[] {
+  return [...text.matchAll(CAPITAL_IHR)]
+    .filter(match => !isClauseStart(text, match.index))
+    .map(match => match[0]);
+}
+
 /** Every formal-address match in one string, for assertions and messages. */
 function formalAddressMatches(text: string): string[] {
   return [
     ...text.matchAll(VERB_BEFORE_SIE),
     ...text.matchAll(SIE_BEFORE_MODAL),
-  ].map(match => match[0].replace(/\s+/g, " "));
+  ]
+    .map(match => match[0].replace(/\s+/g, " "))
+    .concat(formalPossessiveMatches(text));
 }
 
 /** Offending catalog entries as "key => value" lines. */
@@ -126,17 +156,20 @@ function formalAddressFindings(entries: Record<string, string>): string[] {
 }
 
 test("German UI uses the informal second person consistently", () => {
-  // Positive control. Without this, deleting a regex above would leave the
-  // catalog check below passing on everything — green because it checks
-  // nothing. Each case is a known formal shape, including the two forms a
-  // verb-list blocklist used to miss.
+  // One positive control per rule, so deleting or breaking any single rule
+  // fails here instead of leaving the catalog check green because it checked
+  // nothing. Cases 4-6 are shapes the old verb blocklist missed.
   const control: Record<string, string> = {
-    "imperative (verb + Sie)": "Installieren Sie die Abhängigkeiten.",
-    "lowercase verb + Sie": "Warten Sie einige Minuten und versuchen Sie es erneut.",
-    "inverted consent": "Mit der Erstellung eines Kontos stimmen Sie unseren",
-    "Sie + modal": "Sie können weiterhin private Entwurfskurse erstellen.",
-    "Sie + modal after a full stop":
+    "rule 1: imperative (verb + Sie)": "Installieren Sie die Abhängigkeiten.",
+    "rule 1: lowercase verb + Sie":
+      "Warten Sie einige Minuten und versuchen Sie es erneut.",
+    "rule 1: inverted consent":
+      "Mit der Erstellung eines Kontos stimmen Sie unseren",
+    "rule 2: Sie + modal": "Sie können weiterhin private Entwurfskurse erstellen.",
+    "rule 2: Sie + modal after a full stop":
       "Ihre E-Mail-Adresse ist nicht bestätigt. Sie können weiterhin arbeiten.",
+    "rule 3: possessive mid-sentence": "Stimmen-ID Ihres Sprachanbieters",
+    "rule 3: possessive after a verb": "Keine Blöcke entsprechen Ihrer Suche.",
   };
   for (const [shape, sample] of Object.entries(control)) {
     assert.notEqual(
@@ -146,17 +179,22 @@ test("German UI uses the informal second person consistently", () => {
     );
   }
 
-  // Negative control: the pronoun "they" is correct German and must survive.
+  // Negative control: correct German that must survive. The first four are the
+  // "they" pronoun; the last three are capitalised "Ihr*" that German writes
+  // that way only because a sentence or clause begins there.
   for (const allowed of [
     "Sie sind in deinem Space bereit: Öffne eine, um weiterzuchatten.",
     "Sie teilen sich die Unterhaltung, ziehen ihre Schlüsse aber eigenständig.",
     "Langsamer: Sie warten aufeinander",
+    "Sie verlieren den Zugriff auf den Admin-Bereich.",
     "Diese Seite löschen? Ihre Unterseiten rücken eine Ebene nach oben.",
+    "{{count}} erweiterte Tools laden bei Bedarf. Ihre Schemas kosten nichts, solange sie nicht genutzt werden.",
+    "Verbinde gehostete MCP-Dienste mit deinem Konto: Ihre Tools werden für den Chat-Agent verfügbar.",
   ]) {
     assert.deepEqual(
       formalAddressMatches(allowed),
       [],
-      `Detector flagged the "they" pronoun: ${allowed}`,
+      `Detector flagged correct German: ${allowed}`,
     );
   }
 
