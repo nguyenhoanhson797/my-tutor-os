@@ -69,9 +69,12 @@ export function Drawer({
     <dialog
       ref={dialog}
       aria-labelledby={titleId}
+      // The UA centres a modal dialog with `margin: auto`; a side panel is edge-anchored, and the
+      // inline value is the one declaration the platform does not let a utility override.
+      style={{ margin: 0 }}
       className={cn(
-        "m-0 h-dvh max-h-none w-[320px] max-w-[85vw] border-0 bg-transparent p-0",
-        placement === "end" ? "ml-auto mr-0" : "ml-0 mr-auto",
+        "fixed inset-y-0 h-dvh w-[320px] max-w-[85vw] max-h-none border-0 bg-transparent p-0",
+        placement === "end" ? "right-0" : "left-0",
         "backdrop:bg-overlay",
       )}
     >
@@ -81,7 +84,7 @@ export function Drawer({
         <div
           className={cn(
             panelChrome,
-            "surface-raised flex h-full flex-col overflow-hidden text-foreground",
+            "surface-raised flex h-full flex-col overflow-hidden rounded-none text-foreground",
             className,
           )}
         >
