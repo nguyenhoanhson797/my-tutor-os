@@ -14,7 +14,12 @@ import { readQuizCard, readQuizResult } from "@/shared/chat/quiz";
 import type { ChatQuiz, QuizAnswer, QuizAnswersTurn, QuizResult } from "@/shared/chat/quiz";
 
 import { newId } from "./ids";
+import { closeQuestions, readQuestion } from "./question";
+import type { AskUserQuestion } from "./question";
+import { withQuizAnswers, withQuizResult, withUngradedQuizzesFailed } from "./quizTurns";
 import { readTaskEventStream } from "./taskEventStream";
+
+export type { AskUserQuestion } from "./question";
 
 /**
  * The learner's chat transport, shared by every surface that talks to the tutor
@@ -49,13 +54,6 @@ export interface ChatMessage {
   remembered?: ChatRemembered[];
   /** A quiz the agent presented this turn; the learner answers it on the card. */
   quiz?: ChatQuiz;
-}
-
-/** One agent question, rendered as a card. The learner's answer starts a new turn. */
-export interface AskUserQuestion {
-  text: string;
-  /** Short answers offered as buttons; empty is a free-text question. */
-  options: string[];
 }
 
 /**
@@ -127,31 +125,6 @@ const POLL_INTERVAL = 300;
 // 202 has been sent, so the first poll can arrive before the row is readable. Retrying a
 // 404 for a bounded window hides that gap instead of failing a turn the agent is running.
 const TASK_VISIBILITY_RETRIES = 8;
-
-/** The `ask_user` payload as a card. Empty or unknown options are dropped. */
-function readQuestion(payload: AgentEvent["payload"]): AskUserQuestion | null {
-  const text = typeof payload.question === "string" ? payload.question.trim() : "";
-  if (!text) return null;
-  const options = Array.isArray(payload.options)
-    ? payload.options
-        .filter((option): option is string => typeof option === "string" && !!option.trim())
-        .map(option => option.trim())
-        .slice(0, 5)
-    : [];
-  return { text, options };
-}
-
-/**
- * A card is answerable only while it is the newest message. Anything after it —
- * the learner's answer, a later turn, or a restored thread — closes it, so a
- * stale card cannot send a second answer.
- */
-function closeQuestions(messages: ChatMessage[]): ChatMessage[] {
-  const last = messages.length - 1;
-  return messages.map((message, index) =>
-    message.question && index < last ? { ...message, answered: true } : message,
-  );
-}
 
 export function useLearnerChat(context: ChatContext = {}) {
   const { t } = useTranslation();
@@ -371,42 +344,20 @@ export function useLearnerChat(context: ChatContext = {}) {
 
   /** The verdicts belong to the card they grade, which may sit in an earlier turn. */
   function attachQuizResult(result: QuizResult) {
-    setMessages(previous =>
-      previous.some(message => message.quiz?.card.quiz_id === result.quiz_id)
-        ? previous.map(message =>
-            message.quiz?.card.quiz_id === result.quiz_id
-              ? { ...message, quiz: { ...message.quiz, result, failed: false } }
-              : message,
-          )
-        : previous,
-    );
+    setMessages(withQuizResult(result));
   }
 
   /** A submitted quiz whose turn ended without a verdict cannot be checked; the card says so. */
   function failUngradedQuizzes() {
-    setMessages(previous =>
-      previous.some(message => message.quiz?.answers && !message.quiz.result && !message.quiz.failed)
-        ? previous.map(message =>
-            message.quiz?.answers && !message.quiz.result && !message.quiz.failed
-              ? { ...message, quiz: { ...message.quiz, failed: true } }
-              : message,
-          )
-        : previous,
-    );
+    setMessages(withUngradedQuizzesFailed());
   }
 
   /**
    * The learner submits a quiz card: it locks at once, and the answers go out as the
-   * next turn. Only a card that is not already submitted is locked.
+   * next turn.
    */
   function submitQuiz(quizId: string, answers: QuizAnswer[], summary: string) {
-    setMessages(previous =>
-      previous.map(message =>
-        message.quiz?.card.quiz_id === quizId && !message.quiz.answers
-          ? { ...message, quiz: { ...message.quiz, answers } }
-          : message,
-      ),
-    );
+    setMessages(withQuizAnswers(quizId, answers));
     void send(summary, { quizAnswers: { type: "quiz_answers", quiz_id: quizId, answers } });
   }
 
