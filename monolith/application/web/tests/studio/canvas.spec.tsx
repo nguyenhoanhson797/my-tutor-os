@@ -36,7 +36,7 @@ function manyBlocks(count: number): AuthorBlock[] {
 describe("BlockCanvas", () => {
   it("renders the lesson hero and the learner look", () => {
     const content = fixture();
-    renderWorkspace(<BlockCanvas />, { content, lessonId: "l1", blockId: "b1" });
+    renderWorkspace(<BlockCanvas />, { content, lessonId: "l1", blockId: null });
     expect(
       screen.getByRole("heading", { level: 1, name: "Lesson 1" }),
     ).toBeInTheDocument();

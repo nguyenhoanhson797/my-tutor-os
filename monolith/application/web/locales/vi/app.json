@@ -7776,5 +7776,8 @@
   "Review in the lesson": "Xem lại trong bài học",
   "Score: {{correct}} of {{total}} correct": "Điểm: {{correct}} / {{total}} câu đúng",
   "We could not check these answers.": "Không thể chấm các câu trả lời này.",
-  "Answer every question to submit.": "Trả lời mọi câu hỏi để gửi."
+  "Answer every question to submit.": "Trả lời mọi câu hỏi để gửi.",
+  "Block content is edited on the canvas. Select the block and type.": "Nội dung khối được chỉnh sửa trên khung vẽ. Chọn khối và nhập.",
+  "Describe the image": "Mô tả hình ảnh",
+  "https://www.youtube-nocookie.com/embed/.": "https://www.youtube-nocookie.com/embed/."
 }

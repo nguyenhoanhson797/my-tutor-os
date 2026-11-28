@@ -550,7 +550,7 @@ export function useCourseDraft(courseId: string): CourseDraftController {
       if (statusRef.current === "invalid") return;
       const before = contentRef.current;
       if (!before) return;
-      const after = applyOps(before, ops);
+      const after = applyOps(before, ops, { assumeNormalized: true });
       const inverse = invertOps(before, ops);
       undoRef.current.push({ inverse, forward: ops.slice(), before, after });
       redoRef.current = [];

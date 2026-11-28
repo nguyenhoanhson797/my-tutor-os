@@ -140,8 +140,9 @@ describe("inline editors", () => {
       lessonId: "l1",
       blockId: "b3",
     });
-    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Callout style" }));
-    fireEvent.click(await screen.findByTitle("Warning"));
+    fireEvent.change(screen.getByRole("combobox", { name: "Callout style" }), {
+      target: { value: "warning" },
+    });
     await waitFor(() =>
       expect(draft.dispatch).toHaveBeenLastCalledWith([
         expect.objectContaining({
@@ -191,14 +192,16 @@ describe("all block editors", () => {
 });
 
 describe("one editing surface per block", () => {
-  it("edits the block exactly once, in the inspector", () => {
+  it("edits the block exactly once, on the canvas", () => {
     const content = fixture();
     renderWorkspace(
       <BlockCanvas rightRail={<InspectorPanel />} />,
       { content, lessonId: "l1", blockId: "b1" },
     );
-    // b1 is a quiz; its Question field exists once, in the inspector.
-    expect(screen.getAllByLabelText("Question")).toHaveLength(1);
+    // b1 is a quiz; its Question field exists once, in its card.
+    const fields = screen.getAllByLabelText("Question");
+    expect(fields).toHaveLength(1);
+    expect(fields[0].closest("[data-canvas-block]")).not.toBeNull();
     expect(screen.getByRole("region", { name: "Block settings" })).toBeInTheDocument();
   });
 
@@ -356,7 +359,7 @@ const L = "20000000-0000-4000-8000-000000000001";
 const B = "30000000-0000-4000-8000-000000000001";
 
 describe("inline editing and the rendered block agree", () => {
-  it("types in the canvas, dispatches one op, and the learner view shows it", () => {
+  it("types in the canvas, dispatches one op, and the block keeps the value", () => {
     const ops: DraftOp[][] = [];
     const initial = contentOf([
       module(M, "Module 1", 0, [lesson(L, "Lesson 1", 0, [block(B, "heading", { text: "Old heading", level: 2 })])]),
@@ -373,7 +376,7 @@ describe("inline editing and the rendered block agree", () => {
         data: expect.objectContaining({ text: "Updated heading" }),
       }),
     });
-    expect(screen.getByRole("heading", { name: "Updated heading" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Old heading" })).toBeNull();
+    expect(screen.getByLabelText("Heading text")).toHaveValue("Updated heading");
+    expect(screen.queryByDisplayValue("Old heading")).toBeNull();
   });
 });

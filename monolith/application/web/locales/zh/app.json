@@ -7776,5 +7776,8 @@
   "Review in the lesson": "在课程中复习",
   "Score: {{correct}} of {{total}} correct": "得分：答对 {{correct}} / {{total}} 题",
   "We could not check these answers.": "无法批改这些答案。",
-  "Answer every question to submit.": "每道题都作答后才能提交。"
+  "Answer every question to submit.": "每道题都作答后才能提交。",
+  "Block content is edited on the canvas. Select the block and type.": "区块内容在画布上编辑。选择该区块并输入。",
+  "Describe the image": "描述图片",
+  "https://www.youtube-nocookie.com/embed/.": "https://www.youtube-nocookie.com/embed/."
 }

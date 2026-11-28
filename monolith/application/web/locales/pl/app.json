@@ -7784,5 +7784,8 @@
   "Review in the lesson": "Powtórz w lekcji",
   "Score: {{correct}} of {{total}} correct": "Wynik: {{correct}} z {{total}} poprawnych",
   "We could not check these answers.": "Nie udało się sprawdzić tych odpowiedzi.",
-  "Answer every question to submit.": "Odpowiedz na wszystkie pytania, aby wysłać."
+  "Answer every question to submit.": "Odpowiedz na wszystkie pytania, aby wysłać.",
+  "Block content is edited on the canvas. Select the block and type.": "Treść bloku edytuje się na kanwie. Wybierz blok i pisz.",
+  "Describe the image": "Opisz obraz",
+  "https://www.youtube-nocookie.com/embed/.": "https://www.youtube-nocookie.com/embed/."
 }

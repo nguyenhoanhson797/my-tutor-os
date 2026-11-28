@@ -7780,5 +7780,8 @@
   "Review in the lesson": "Revoir dans la leçon",
   "Score: {{correct}} of {{total}} correct": "Score : {{correct}} réponse(s) correcte(s) sur {{total}}",
   "We could not check these answers.": "Nous n’avons pas pu corriger ces réponses.",
-  "Answer every question to submit.": "Répondez à toutes les questions pour envoyer."
+  "Answer every question to submit.": "Répondez à toutes les questions pour envoyer.",
+  "Block content is edited on the canvas. Select the block and type.": "Le contenu du bloc se modifie sur le canevas. Sélectionnez le bloc et saisissez.",
+  "Describe the image": "Décrivez l'image",
+  "https://www.youtube-nocookie.com/embed/.": "https://www.youtube-nocookie.com/embed/."
 }

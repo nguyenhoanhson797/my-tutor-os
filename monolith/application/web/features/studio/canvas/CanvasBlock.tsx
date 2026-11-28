@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { useDraggable } from "@dnd-kit/core";
 import { useTranslation } from "react-i18next";
 import { Dropdown, Tooltip, type MenuProps } from "@/shared/ui/antd";
@@ -14,14 +14,13 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import { BlockView } from "@/shared/blocks/BlockView";
 import styles from "@/shared/blocks/blocks.module.css";
+import { BlockView } from "@/shared/blocks/BlockView";
 import type { AuthorBlock, BlockType, LearnerBlock } from "@/shared/contracts/platform";
 import { BLOCK_LABELS, BLOCK_TYPES, duplicateBlock } from "../model";
-import { useStudio } from "../StudioContext";
-import { draftBlocked } from "../draftStatus";
+import { useStudioActions } from "../StudioContext";
 import { BLOCK_TILE_ICONS } from "../builder/blockVisuals";
-import { RichTextBlockEditor } from "../editors/BlockEditor";
+import { BlockEditor } from "../editors/BlockEditor";
 import { useRichTextFormat } from "../toolbar/format-context";
 import { blockWidthClass } from "./blockWidth";
 
@@ -39,7 +38,7 @@ export interface CanvasBlockProps {
   total: number;
   selected: boolean;
   /** Insert a block right after this one, from the in-card action bar. */
-  onInsertAfter?: (type: BlockType) => void;
+  insertAt?: (index: number, type: BlockType) => void;
 }
 
 function BlockDragHandle({
@@ -81,34 +80,56 @@ function BlockDragHandle({
 }
 
 /**
- * One block on the builder canvas. The card renders the learner view; a dark
- * floating bar carries move / add / style / duplicate / delete. The selected
- * rich_text block edits inline — one editing surface per block — while every
- * other block keeps the cheap read-only view, so a 150-block lesson stays fast.
+ * A focused text editor raises its floating format bar over the card's top
+ * edge, where the structural bar sits; this slot steps the bar aside until the
+ * editor lets go. Only the slot subscribes to the format context, so focus and
+ * caret changes never re-render the block list.
  */
-export function CanvasBlock({
+function BlockBarSlot({
+  visible,
+  children,
+}: {
+  visible: boolean;
+  children: React.ReactNode;
+}) {
+  const { target } = useRichTextFormat();
+  if (!visible || target !== null) return null;
+  return <>{children}</>;
+}
+
+/**
+ * The selected block's content, edited in place. It receives the block as a
+ * prop and commits through the stable actions context, so the editing surface
+ * never subscribes to the draft content: one keystroke replaces one block's
+ * data and nothing else re-renders.
+ */
+function CanvasBlockEditor({ block }: { block: AuthorBlock }) {
+  return (
+    // Typing here must not re-run selection or start a drag: the editor owns its events.
+    <div onClick={event => event.stopPropagation()} onFocus={event => event.stopPropagation()}>
+      <BlockEditor block={block} />
+    </div>
+  );
+}
+
+function CanvasBlockView({
   block,
   lessonId,
   index,
   total,
   selected,
-  onInsertAfter,
+  insertAt,
 }: CanvasBlockProps) {
   const { t } = useTranslation();
-  const { draft, selectBlock } = useStudio();
-  const { target: formatTarget } = useRichTextFormat();
-  const blocked = draftBlocked(draft.status);
+  const { dispatch, selectBlock, blocked } = useStudioActions();
   const [grabbed, setGrabbed] = useState(false);
   const [hovered, setHovered] = useState(false);
-  // A focused text editor raises its floating format bar over the card's top
-  // edge, where this bar sits; the structural actions step aside until the
-  // editor lets go, so the two bars never overlap (and the text stays visible).
-  const showBar = (selected || hovered) && !blocked && formatTarget === null;
+  const showBar = selected || hovered;
 
   const move = (offset: -1 | 1) => {
     const target = index + offset;
     if (target < 0 || target >= total) return;
-    draft.dispatch([{ op: "move_block", id: block.id, lesson_id: lessonId, index: target }]);
+    dispatch([{ op: "move_block", id: block.id, lesson_id: lessonId, index: target }]);
   };
 
   function onHandleKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
@@ -160,10 +181,10 @@ export function CanvasBlock({
       // Drop the key rather than writing `presentation: undefined`; the draft
       // parser rejects a present-but-empty presentation envelope.
       const { presentation: _dropped, ...rest } = block;
-      draft.dispatch([{ op: "update_block", id: block.id, block: rest as typeof block }]);
+      dispatch([{ op: "update_block", id: block.id, block: rest as typeof block }]);
       return;
     }
-    draft.dispatch([
+    dispatch([
       {
         op: "update_block",
         id: block.id,
@@ -186,7 +207,7 @@ export function CanvasBlock({
       onMouseLeave={() => setHovered(false)}
       aria-label={t("Canvas block {{index}}", { index: index + 1 })}
     >
-      {showBar ? (
+      <BlockBarSlot visible={showBar && !blocked}>
         <div
           className="absolute -top-4 right-3 z-20 flex items-center gap-0.5 rounded-control bg-ink px-1 py-1 text-ink-foreground shadow-raised"
           onClick={event => event.stopPropagation()}
@@ -203,11 +224,11 @@ export function CanvasBlock({
               />
             </span>
           </Tooltip>
-          {onInsertAfter ? (
+          {insertAt ? (
             <Dropdown
               menu={{
                 items: insertItems,
-                onClick: ({ key }) => onInsertAfter(key as BlockType),
+                onClick: ({ key }) => insertAt(index + 1, key as BlockType),
               }}
               trigger={["click"]}
             >
@@ -242,7 +263,7 @@ export function CanvasBlock({
               disabled={blocked}
               onClick={event => {
                 event.stopPropagation();
-                draft.dispatch([
+                dispatch([
                   {
                     op: "add_block",
                     lesson_id: lessonId,
@@ -263,7 +284,7 @@ export function CanvasBlock({
               disabled={blocked}
               onClick={event => {
                 event.stopPropagation();
-                draft.dispatch([{ op: "remove_block", id: block.id }]);
+                dispatch([{ op: "remove_block", id: block.id }]);
               }}
               className="flex size-avatar-sm items-center justify-center rounded-control text-ink-foreground/70 hover:bg-destructive hover:text-destructive-foreground disabled:opacity-40"
             >
@@ -299,7 +320,7 @@ export function CanvasBlock({
             </button>
           </Dropdown>
         </div>
-      ) : null}
+      </BlockBarSlot>
 
       {selected ? (
         <>
@@ -314,19 +335,64 @@ export function CanvasBlock({
         </>
       ) : null}
 
-      <div className={`${styles.blocks} ${styles.canvas} px-1 py-1`} data-canvas-block="">
-        {selected && block.type === "rich_text" && !blocked ? (
-          // Typing here must not re-run selection or start a drag: the editor owns its events.
-          <div
-            onClick={event => event.stopPropagation()}
-            onFocus={event => event.stopPropagation()}
-          >
-            <RichTextBlockEditor block={block} />
-          </div>
+      <div
+        className={`${styles.blocks} ${styles.canvas} px-1 ${
+          selected && !blocked ? "pb-1 pt-10" : "py-1"
+        }`}
+        data-canvas-block=""
+      >
+        {selected && !blocked ? (
+          <CanvasBlockEditor block={block} />
         ) : (
-          <BlockView block={block as LearnerBlock} mode="canvas" />
+          <CanvasLearnerView block={block} />
         )}
       </div>
     </li>
   );
 }
+
+/**
+ * The read-only learner look, kept as its own component so a test can count how
+ * many blocks repaint when one block changes.
+ */
+function CanvasLearnerView({ block }: { block: AuthorBlock }) {
+  return <BlockView block={block as LearnerBlock} mode="canvas" />;
+}
+
+function sameJson(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
+}
+
+function blockEqual(a: AuthorBlock, b: AuthorBlock): boolean {
+  if (a === b) return true;
+  const aKeys = Object.keys(a) as (keyof AuthorBlock)[];
+  const bKeys = Object.keys(b) as (keyof AuthorBlock)[];
+  if (aKeys.length !== bKeys.length) return false;
+  return aKeys.every(key => key in b && sameJson(a[key], b[key]));
+}
+
+/**
+ * The draft hands over a new block object for the edited block and keeps the
+ * others by reference (the single-block fast path in `applyOps`). Reference
+ * equality therefore settles a sibling in one comparison; the JSON fallback
+ * covers the generic path, where the whole course is cloned. Either way the
+ * check is far cheaper than one learner render, and it keeps every sibling out
+ * of the keystroke path.
+ */
+export function canvasBlockPropsEqual(prev: CanvasBlockProps, next: CanvasBlockProps): boolean {
+  return (
+    prev.index === next.index &&
+    prev.total === next.total &&
+    prev.selected === next.selected &&
+    prev.lessonId === next.lessonId &&
+    prev.insertAt === next.insertAt &&
+    blockEqual(prev.block, next.block)
+  );
+}
+
+export const CanvasBlock = memo(CanvasBlockView, canvasBlockPropsEqual);

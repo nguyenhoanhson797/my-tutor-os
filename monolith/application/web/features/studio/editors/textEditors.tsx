@@ -1,81 +1,101 @@
 "use client";
 
+import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { Select } from "@/shared/ui/antd";
 import type { AuthorBlock } from "@/shared/contracts/platform";
-import { useStudio } from "../StudioContext";
-import { TextField } from "./fields";
+import blocks from "@/shared/blocks/blocks.module.css";
+import { useStudioActions } from "../StudioContext";
+import { InlineField, InlineLabeled, InlineSelect, InlineSurface } from "./inline";
+import styles from "./inline.module.css";
 
 export function useBlockCommit<T extends AuthorBlock>(block: T) {
-  const { draft } = useStudio();
-  return (data: T["data"]) => {
-    draft.dispatch([
-      { op: "update_block", id: block.id, block: { ...block, data } as AuthorBlock },
-    ]);
-  };
+  const { dispatch } = useStudioActions();
+  return useCallback(
+    (data: T["data"]) => {
+      dispatch([
+        { op: "update_block", id: block.id, block: { ...block, data } as AuthorBlock },
+      ]);
+    },
+    [block, dispatch],
+  );
 }
+
+const HEADING_SCALE = {
+  2: styles.h2,
+  3: styles.h3,
+  4: styles.h4,
+} as const;
 
 export function HeadingEditor({ block }: { block: Extract<AuthorBlock, { type: "heading" }> }) {
   const { t } = useTranslation();
   const commit = useBlockCommit(block);
   return (
-    <div className="space-y-3">
-      <TextField
+    <InlineSurface>
+      <InlineField
         label={t("Heading text")}
         value={block.data.text}
+        scale={HEADING_SCALE[block.data.level] ?? styles.h4}
         onChange={text => commit({ ...block.data, text })}
       />
-      <label className="block text-sm">
-        <span className="mb-1 block font-label">{t("Heading level")}</span>
-        <Select
-          value={block.data.level}
-          onChange={level => commit({ ...block.data, level })}
-          className="w-40"
+      <div className="mt-1 flex justify-end">
+        <InlineSelect
+          label={t("Heading level")}
+          value={String(block.data.level)}
+          onChange={level => commit({ ...block.data, level: Number(level) as 2 | 3 | 4 })}
           options={[
-            { value: 2, label: t("Heading 2") },
-            { value: 3, label: t("Heading 3") },
-            { value: 4, label: t("Heading 4") },
+            { value: "2", label: t("Heading 2") },
+            { value: "3", label: t("Heading 3") },
+            { value: "4", label: t("Heading 4") },
           ]}
         />
-      </label>
-    </div>
+      </div>
+    </InlineSurface>
   );
 }
+
+const VARIANTS = ["info", "warning", "success", "definition"] as const;
+const VARIANT_LABELS: Record<(typeof VARIANTS)[number], string> = {
+  info: "Info",
+  warning: "Warning",
+  success: "Success",
+  definition: "Definition",
+};
 
 export function CalloutEditor({ block }: { block: Extract<AuthorBlock, { type: "callout" }> }) {
   const { t } = useTranslation();
   const commit = useBlockCommit(block);
   return (
-    <div className="space-y-3">
-      <TextField
-        label={t("Callout title")}
-        value={block.data.title ?? ""}
-        allowEmpty
-        onChange={title => commit({ ...block.data, title })}
-      />
-      <TextField
-        label={t("Callout text")}
-        value={block.data.markdown}
-        multiline
-        allowEmpty
-        onChange={markdown => commit({ ...block.data, markdown })}
-      />
-      <label className="block text-sm">
-        <span className="mb-1 block font-label">{t("Callout style")}</span>
-        <Select
-          aria-label={t("Callout style")}
-          value={block.data.variant}
-          onChange={variant => commit({ ...block.data, variant })}
-          className="w-48"
-          options={[
-            { value: "info", label: t("Info") },
-            { value: "warning", label: t("Warning") },
-            { value: "success", label: t("Success") },
-            { value: "definition", label: t("Definition") },
-          ]}
+    <InlineSurface>
+      <aside className={blocks.callout} data-variant={block.data.variant}>
+        <div className={blocks.calloutHeader}>
+          <InlineField
+            label={t("Callout title")}
+            value={block.data.title ?? ""}
+            allowEmpty
+            placeholder={t("Callout title")}
+            scale="font-semibold"
+            onChange={title => commit({ ...block.data, title })}
+          />
+        </div>
+        <InlineField
+          label={t("Callout text")}
+          value={block.data.markdown}
+          multiline
+          allowEmpty
+          rows={3}
+          placeholder={t("Callout text")}
+          onChange={markdown => commit({ ...block.data, markdown })}
         />
-      </label>
-    </div>
+        <div className={styles.toolbar}>
+          <InlineSelect
+            label={t("Callout style")}
+            value={block.data.variant}
+            onChange={variant => commit({ ...block.data, variant })}
+            options={VARIANTS.map(value => ({ value, label: t(VARIANT_LABELS[value]) }))}
+          />
+        </div>
+      </aside>
+    </InlineSurface>
   );
 }
 
@@ -83,95 +103,127 @@ export function QuoteEditor({ block }: { block: Extract<AuthorBlock, { type: "qu
   const { t } = useTranslation();
   const commit = useBlockCommit(block);
   return (
-    <div className="space-y-3">
-      <TextField
-        label={t("Quote text")}
-        value={block.data.markdown}
-        multiline
-        onChange={markdown => commit({ ...block.data, markdown })}
-      />
-      <TextField
-        label={t("Attribution")}
-        value={block.data.attribution ?? ""}
-        allowEmpty
-        placeholder={t("Who said it (optional)")}
-        onChange={attribution => commit({ ...block.data, attribution })}
-      />
-    </div>
+    <InlineSurface>
+      <figure className={blocks.quote}>
+        <InlineField
+          label={t("Quote text")}
+          value={block.data.markdown}
+          multiline
+          rows={2}
+          placeholder={t("Quote text")}
+          onChange={markdown => commit({ ...block.data, markdown })}
+        />
+        <InlineField
+          label={t("Attribution")}
+          value={block.data.attribution ?? ""}
+          allowEmpty
+          placeholder={t("Who said it (optional)")}
+          className={styles.meta}
+          onChange={attribution => commit({ ...block.data, attribution })}
+        />
+      </figure>
+    </InlineSurface>
   );
 }
 
 export function DividerEditor() {
   const { t } = useTranslation();
   return (
-    <p className="text-sm text-muted-foreground">
-      {t("A divider adds a visual break between sections. It has no content to edit.")}
-    </p>
+    <InlineSurface>
+      <hr className={blocks.divider} />
+      <p className={styles.meta}>
+        {t("A divider adds a visual break between sections. It has no content to edit.")}
+      </p>
+    </InlineSurface>
   );
 }
 
 const LANGUAGE_PATTERN = /^[a-zA-Z0-9_+#.-]+$/;
+
 export function CodeEditor({ block }: { block: Extract<AuthorBlock, { type: "code" }> }) {
   const { t } = useTranslation();
   const commit = useBlockCommit(block);
   return (
-    <div className="space-y-3">
-      <TextField
-        label={t("Language")}
-        value={block.data.language}
-        onChange={language => {
-          if (LANGUAGE_PATTERN.test(language) && language.length <= 64) {
-            commit({ ...block.data, language });
-          }
-        }}
-      />
-      <TextField
-        label={t("Code")}
-        value={block.data.code}
-        multiline
-        rows={6}
-        allowEmpty
-        onChange={code => commit({ ...block.data, code })}
-      />
-      <TextField
-        label={t("Caption")}
-        value={block.data.caption ?? ""}
-        allowEmpty
-        onChange={caption => commit({ ...block.data, caption })}
-      />
-    </div>
+    <InlineSurface>
+      <div className={styles.toolbar}>
+        <InlineLabeled label={t("Language")}>
+          <div className="w-32">
+            <InlineField
+              label={t("Language")}
+              value={block.data.language}
+              maxLength={64}
+              onChange={language => {
+                if (LANGUAGE_PATTERN.test(language) && language.length <= 64) {
+                  commit({ ...block.data, language });
+                }
+              }}
+            />
+          </div>
+        </InlineLabeled>
+        <div className="min-w-0 flex-1">
+          <InlineLabeled label={t("Caption")}>
+            <InlineField
+              label={t("Caption")}
+              value={block.data.caption ?? ""}
+              allowEmpty
+              placeholder={t("Caption")}
+              className={styles.meta}
+              onChange={caption => commit({ ...block.data, caption })}
+            />
+          </InlineLabeled>
+        </div>
+      </div>
+      <div className={styles.codeBox}>
+        <InlineField
+          label={t("Code")}
+          value={block.data.code}
+          multiline
+          rows={8}
+          allowEmpty
+          spellCheck={false}
+          placeholder={t("Code")}
+          onChange={code => commit({ ...block.data, code })}
+        />
+      </div>
+    </InlineSurface>
   );
 }
 
-const UNSAFE_DIAGRAM = /\b(?:click|href|callback|call|classDef|style|linkStyle)\b|%%\s*\{|<|>|javascript:|https?:\/\//i;
+const UNSAFE_DIAGRAM =
+  /\b(?:click|href|callback|call|classDef|style|linkStyle)\b|%%\s*\{|<|>|javascript:|https?:\/\//i;
 
 export function DiagramEditor({ block }: { block: Extract<AuthorBlock, { type: "diagram" }> }) {
   const { t } = useTranslation();
   const commit = useBlockCommit(block);
   const unsafe = UNSAFE_DIAGRAM.test(block.data.source);
   return (
-    <div className="space-y-3">
-      <TextField
-        label={t("Diagram source")}
-        value={block.data.source}
-        multiline
-        rows={6}
-        allowEmpty
-        onChange={source => {
-          if (!UNSAFE_DIAGRAM.test(source)) commit({ ...block.data, source });
-        }}
-      />
+    <InlineSurface>
+      <div className={styles.codeBox}>
+        <InlineField
+          label={t("Diagram source")}
+          value={block.data.source}
+          multiline
+          rows={6}
+          allowEmpty
+          spellCheck={false}
+          onChange={source => {
+            if (!UNSAFE_DIAGRAM.test(source)) commit({ ...block.data, source });
+          }}
+        />
+      </div>
       {unsafe ? (
-        <p className="text-xs text-destructive">
+        <p className={`${styles.meta} text-destructive`} role="alert">
           {t("Mermaid directives, links and HTML are not allowed.")}
         </p>
       ) : null}
-      <TextField
-        label={t("Diagram description")}
-        value={block.data.alt}
-        onChange={alt => commit({ ...block.data, alt })}
-      />
-    </div>
+      <InlineLabeled label={t("Diagram description")}>
+        <InlineField
+          label={t("Diagram description")}
+          value={block.data.alt}
+          onChange={alt => commit({ ...block.data, alt })}
+        />
+      </InlineLabeled>
+    </InlineSurface>
   );
 }
 
@@ -183,20 +235,27 @@ export function ReflectionEditor({
   const { t } = useTranslation();
   const commit = useBlockCommit(block);
   return (
-    <div className="space-y-3">
-      <TextField
+    <InlineSurface>
+      <InlineField
         label={t("Reflection prompt")}
         value={block.data.prompt}
         multiline
-        allowEmpty={false}
+        rows={2}
+        scale={styles.prompt}
         onChange={prompt => commit({ ...block.data, prompt })}
       />
-      <TextField
-        label={t("Answer placeholder")}
-        value={block.data.placeholder ?? ""}
-        allowEmpty
-        onChange={placeholder => commit({ ...block.data, placeholder })}
-      />
-    </div>
+      <InlineLabeled label={t("Answer placeholder")}>
+        <InlineField
+          label={t("Answer placeholder")}
+          value={block.data.placeholder ?? ""}
+          allowEmpty
+          placeholder={t("Private to you. Not shared with the course creator.")}
+          onChange={placeholder => commit({ ...block.data, placeholder })}
+        />
+      </InlineLabeled>
+    </InlineSurface>
   );
 }
+
+
+

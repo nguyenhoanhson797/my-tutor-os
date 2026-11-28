@@ -6,7 +6,6 @@ import { Button, Select } from "@/shared/ui/antd";
 import { PanelRightClose, Settings2 } from "lucide-react";
 import { IconChip } from "@/shared/ui";
 import { useStudio } from "../StudioContext";
-import { BlockEditor } from "../editors/BlockEditor";
 import { BlockSettings } from "../properties/BlockSettings";
 import { LessonSettings } from "../properties/LessonSettings";
 import { useBuilderLayout } from "../layout/BuilderLayout";
@@ -14,7 +13,7 @@ import { BLOCK_SUMMARIES, BLOCK_TILE_ICONS, BLOCK_TILE_LABELS } from "./blockVis
 
 const TONES = ["neutral", "muted", "accent"] as const;
 type Tone = (typeof TONES)[number];
-type SectionTab = "settings" | "style" | "advanced";
+type SectionTab = "settings" | "style";
 
 function TabButton({
   active,
@@ -43,11 +42,10 @@ function TabButton({
 }
 
 /**
- * The right-hand inspector. A selected block gets Block Settings (its editor),
- * Style and Advanced tabs; with nothing selected it shows the lesson settings.
- * Rich text is the exception: its one editing surface is the canvas itself, so
- * the inspector only points there instead of opening a second editor. The header
- * row carries the collapse control in both states.
+ * The right-hand inspector: settings, never content. Every block edits its
+ * content on the canvas, so a selected block gets its visibility and completion
+ * settings and its presentation (tone) here; with nothing selected it shows the
+ * lesson settings. The header row carries the collapse control in both states.
  */
 export function InspectorPanel() {
   const { t } = useTranslation();
@@ -76,15 +74,14 @@ export function InspectorPanel() {
     ]);
   }
 
-  const blockContent =
+  const settings =
     block && section === "settings" ? (
-      block.type === "rich_text" ? (
+      <div className="space-y-3">
+        <BlockSettings block={block} />
         <p className="rounded-control border border-dashed border-border px-3 py-2.5 text-sm text-muted-foreground">
-          {t("Rich text is edited on the canvas. Select the block and type.")}
+          {t("Block content is edited on the canvas. Select the block and type.")}
         </p>
-      ) : (
-        <BlockEditor block={block} />
-      )
+      </div>
     ) : null;
 
   const style =
@@ -111,21 +108,16 @@ export function InspectorPanel() {
       </div>
     ) : null;
 
-  const advanced = block && section === "advanced" ? <BlockSettings block={block} /> : null;
-
   return (
     <section aria-label={t("Block settings")} className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center gap-1 border-b border-border pl-3 pr-2">
         {block ? (
           <div role="tablist" aria-label={t("Inspector sections")} className="flex min-w-0 flex-1 gap-1">
             <TabButton active={section === "settings"} onClick={() => setSection("settings")}>
-              {t("Block Settings")}
+              {t("Settings")}
             </TabButton>
             <TabButton active={section === "style"} onClick={() => setSection("style")}>
               {t("Style")}
-            </TabButton>
-            <TabButton active={section === "advanced"} onClick={() => setSection("advanced")}>
-              {t("Advanced")}
             </TabButton>
           </div>
         ) : (
@@ -158,9 +150,8 @@ export function InspectorPanel() {
                 </p>
               </div>
             </div>
-            {blockContent}
+            {settings}
             {style}
-            {advanced}
           </>
         ) : selectedLesson ? (
           draft.content ? (
