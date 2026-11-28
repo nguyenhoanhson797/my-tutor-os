@@ -158,6 +158,8 @@ function StudioDraftShell({
     return true;
   }
 
+  // The studio bar is the only bar on every surface: the product top bar is
+  // hidden, so its search and account destinations move into the overflow menu.
   return (
     <StudioProvider
       courseId={courseId}
@@ -189,7 +191,7 @@ function StudioDraftShell({
         barControls={building ? <BuilderBarControls /> : null}
         overflowItems={builderMenu}
         onOverflowAction={onOverflowAction}
-        globalHeaderHidden={building}
+        globalHeaderHidden
         activeTab={activeTab}
         emailVerified={verified}
         savedAt={lastSavedAt}
