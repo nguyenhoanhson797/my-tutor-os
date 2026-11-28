@@ -261,11 +261,22 @@ try {
             ))).Count
 
     # --- worker and parallel counts from free RAM ---------------------------------------------
-    Check-Equal '790 MB free gives one worker' 1 (Get-VitestWorkerCount -FreeMemoryMB 790 -LogicalProcessors 8)
+    # Get-VitestWorkerCount never returns 1: a full-suite run at one worker has not produced a
+    # verdict on this host (a full-tier gate sat in the step for 36+ minutes on 173 selected files
+    # with a static log and ~0.004 CPU-seconds per second), while the same suite at 2+ workers runs
+    # to completion. The old floor of 1 came from the free RAM a gate normally sees on this 16 GB
+    # machine (~3.7 GB, which the formula turns into exactly 1), so the case below pins that exact
+    # reading, and the rest pin the 2 floor as well as the caps.
+    Check-Equal 'the about 3.7 GB free a gate sees gives two workers, not the one that stalls' 2 (Get-VitestWorkerCount -FreeMemoryMB 3700 -LogicalProcessors 8)
+    Check-Equal '790 MB free gives two workers, the floor, not one' 2 (Get-VitestWorkerCount -FreeMemoryMB 790 -LogicalProcessors 8)
+    Check-Equal 'zero free RAM still gives two workers, never one' 2 (Get-VitestWorkerCount -FreeMemoryMB 0 -LogicalProcessors 8)
     Check-Equal '4 GB free gives two workers' 2 (Get-VitestWorkerCount -FreeMemoryMB 4096 -LogicalProcessors 8)
     Check-Equal '16 GB free is capped at four workers' 4 (Get-VitestWorkerCount -FreeMemoryMB 16384 -LogicalProcessors 8)
-    Check-Equal 'two logical processors cap at one worker' 1 (Get-VitestWorkerCount -FreeMemoryMB 16384 -LogicalProcessors 2)
-    Check 'the worker count is never below one' ((Get-VitestWorkerCount -FreeMemoryMB 0 -LogicalProcessors 8) -ge 1)
+    Check-Equal 'two logical processors cap at two workers, never one' 2 (Get-VitestWorkerCount -FreeMemoryMB 16384 -LogicalProcessors 2)
+    Check ('the worker count is never one, at any free RAM') ((@(0, 790, 1024, 2048, 2439, 3839, 4096, 8192, 16384, 65536) | Where-Object { (Get-VitestWorkerCount -FreeMemoryMB $_ -LogicalProcessors 8) -le 1 }).Count -eq 0)
+    Check ('the worker count stays at least two for every processor count') ((@(1, 2, 3, 4, 8, 16, 64) | Where-Object { (Get-VitestWorkerCount -FreeMemoryMB 16384 -LogicalProcessors $_) -lt 2 }).Count -eq 0)
+    Check ('the worker count never exceeds its caps') ((@(0, 2048, 4096, 16384) | Where-Object { (Get-VitestWorkerCount -FreeMemoryMB $_ -LogicalProcessors 8) -gt 4 }).Count -eq 0)
+    Check 'four workers are still reachable on a large machine' ((Get-VitestWorkerCount -FreeMemoryMB 16384 -LogicalProcessors 16) -eq 4)
     Check-Equal '790 MB free gives a width of one' 1 (Get-ParallelWidth -FreeMemoryMB 790 -LogicalProcessors 8)
     Check-Equal '4 GB free gives a width of four' 4 (Get-ParallelWidth -FreeMemoryMB 4096 -LogicalProcessors 8)
     Check 'the parallel width is never below one' ((Get-ParallelWidth -FreeMemoryMB 0 -LogicalProcessors 8) -ge 1)
