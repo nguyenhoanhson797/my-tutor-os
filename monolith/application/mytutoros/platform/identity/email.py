@@ -16,7 +16,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from mytutoros.platform.config import DEFAULT_PUBLIC_BASE_URL
 from mytutoros.platform.errors import PlatformError
+from mytutoros.platform.identity.links import sign_in_link, verification_link
 from mytutoros.utils.secret_files import ensure_private_directory
 
 LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
@@ -32,7 +34,13 @@ INSTALL_STATE_FILENAME = "mail_relay_install.json"
 SECRET_FILE_MODE = 0o600
 
 
-def identity_message(purpose, token):
+def set_reply_to(message, reply_to):
+    """Set Reply-To only when an address is configured; never invent one."""
+    if reply_to and reply_to.strip():
+        message["Reply-To"] = reply_to.strip()
+
+
+def identity_message(purpose, token, public_base_url):
     """Subject and body for an identity mail. Only verification and recovery carry a token."""
     if purpose == "already_registered":
         return (
@@ -40,25 +48,44 @@ def identity_message(purpose, token):
             "An account already exists for this address. Sign in, or use password "
             "recovery if you forgot your password. No action is needed otherwise.",
         )
+    if purpose == "verification":
+        return (
+            "My Tutor OS verification",
+            "Open this link within 30 minutes to verify your email address. "
+            "It works once:\n" + verification_link(public_base_url, token),
+        )
+    # Recovery has no link that carries the token: the web app takes it in a form on the sign-in
+    # page. The mail gives that page and the token, with the steps to use them.
     return (
         "My Tutor OS " + purpose,
-        "Use this single-use token within 30 minutes:\n" + token,
+        "To reset your password within 30 minutes, open "
+        + sign_in_link(public_base_url)
+        + ', choose "Forgot password?", then "I have a recovery token", and enter this '
+        "single-use token:\n" + token,
     )
 
 
 class LocalMailSink:
     """Explicit loopback SMTP sink. No implicit real delivery."""
 
-    def __init__(self, host="127.0.0.1", port=1025):
+    def __init__(
+        self,
+        host="127.0.0.1",
+        port=1025,
+        public_base_url=DEFAULT_PUBLIC_BASE_URL,
+        reply_to=None,
+    ):
         if host not in {"localhost", "127.0.0.1", "::1"}:
             raise ValueError("Local mail sink must use loopback")
         self.host, self.port = host, port
+        self.public_base_url, self.reply_to = public_base_url, reply_to
 
     def send(self, address, purpose, token):
-        subject, body = identity_message(purpose, token)
+        subject, body = identity_message(purpose, token, self.public_base_url)
         message = EmailMessage()
         message["From"] = "no-reply@localhost"
         message["To"] = address
+        set_reply_to(message, self.reply_to)
         message["Subject"] = subject
         message.set_content(body)
         with smtplib.SMTP(self.host, self.port, timeout=5) as connection:
@@ -77,6 +104,7 @@ class SmtpMailSender:
         message = EmailMessage()
         message["From"] = self.settings.smtp_from
         message["To"] = recipient
+        set_reply_to(message, self.settings.smtp_reply_to)
         message["Subject"] = subject
         message.set_content(body)
         with smtplib.SMTP(
@@ -100,9 +128,10 @@ class SmtpIdentityMail:
 
     def __init__(self, settings):
         self.sender = SmtpMailSender(settings)
+        self.public_base_url = settings.public_base_url
 
     def send(self, address, purpose, token):
-        self.sender.send(address, *identity_message(purpose, token))
+        self.sender.send(address, *identity_message(purpose, token, self.public_base_url))
 
 
 def relay_canonical_body(payload):
@@ -333,5 +362,10 @@ def identity_mail_adapter(settings):
     if not settings.smtp_host:
         raise PlatformError("service_unavailable", "No mail transport is configured")
     if settings.smtp_host in LOOPBACK_HOSTS:
-        return LocalMailSink(settings.smtp_host, settings.smtp_port)
+        return LocalMailSink(
+            settings.smtp_host,
+            settings.smtp_port,
+            public_base_url=settings.public_base_url,
+            reply_to=settings.smtp_reply_to,
+        )
     return SmtpIdentityMail(settings)
