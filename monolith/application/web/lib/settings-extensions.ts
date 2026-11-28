@@ -1,4 +1,5 @@
 import { apiFetch, apiUrl } from "@/lib/api";
+import { saveUiPreferences, type UiPreferencesWire } from "@/lib/ui-preferences";
 
 /**
  * Settings pages that keep state outside the model catalog.
@@ -70,7 +71,13 @@ export async function applyExtensionPayload(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (key === "ui" && response.status === 404) return "local";
+  if (key === "ui" && response.status === 404) {
+    // No legacy settings service. The product API keeps the same choices on the
+    // account; when that route is absent too (an older backend), the device
+    // keeps them and the caller reports "local".
+    const mode = await saveUiPreferences(payload as UiPreferencesWire);
+    return mode === "server" ? "server" : "local";
+  }
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
     throw new Error(`${key}: ${typeof error.detail === "string" ? error.detail : `HTTP ${response.status}`}`);
