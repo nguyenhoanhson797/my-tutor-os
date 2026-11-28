@@ -11,7 +11,7 @@ import type { ChatProposal } from "@/shared/chat/proposal";
 import { readNavigation, readRemembered } from "@/shared/chat/navigation";
 import type { ChatNavigation, ChatRemembered } from "@/shared/chat/navigation";
 import { readQuizCard, readQuizResult } from "@/shared/chat/quiz";
-import type { ChatQuiz, QuizAnswer, QuizAnswersTurn, QuizResult } from "@/shared/chat/quiz";
+import type { ChatQuiz, QuizAnswer, QuizAnswers, QuizResult } from "@/shared/chat/quiz";
 
 import { newId } from "./ids";
 import { closeQuestions, readQuestion } from "./question";
@@ -97,7 +97,7 @@ export interface SendOptions {
    * A quiz submit. `draft` is the plain-text fallback for the turn's message; the
    * structured turn rides in `inputs.user_turn` for a backend that reads it.
    */
-  quizAnswers?: QuizAnswersTurn;
+  quizAnswers?: QuizAnswers;
 }
 
 interface AgentEvent {
@@ -448,7 +448,7 @@ export function useLearnerChat(context: ChatContext = {}) {
         proposal = readProposal(event.payload) ?? proposal;
       } else if (event.type === "quiz") {
         const card = readQuizCard(event.payload);
-        if (card) quiz = { card, enrollmentId: contextRef.current.enrollmentId ?? null };
+        if (card) quiz = { card };
       } else if (event.type === "quiz_result") {
         const result = readQuizResult(event.payload);
         if (result) quizResults.push(result);
