@@ -683,11 +683,12 @@ async def run_deepagents_agent(
             raise PlatformError("not_found") from error
 
     billing: str | None = None
+    binding: str | None = None
     try:
         if client is None:
             with auth_session() as current:
                 resolved = resolve_turn(current, actor)
-            client, model, _binding, completion_kwargs = _production_llm(resolved, limits=limits)
+            client, model, binding, completion_kwargs = _production_llm(resolved, limits=limits)
             billing = resolved.billing
         else:
             model, completion_kwargs = model or "scripted", {"max_tokens": limits.max_output_tokens}
@@ -706,7 +707,18 @@ async def run_deepagents_agent(
 
     # One generation per model call under the run's trace (a no-op when tracing is off). Each one
     # carries its own cost at the run's rate, so the generations add up to the run's total.
-    client = traced_chat_client(client, tracer_run, model, cost=_call_cost(usage))
+    # The same per-call numbers go to the activity log as one ``model.call``: one accounting path,
+    # read twice, not a second place that computes a price.
+    def on_model_call(call):
+        if emit is None:
+            return
+        from .events import model_call_payload
+
+        emit("model.call", model_call_payload(call, provider=binding))
+
+    client = traced_chat_client(
+        client, tracer_run, model, cost=_call_cost(usage), on_call=on_model_call
+    )
     if emit is not None and hasattr(client, "set_notice_sink"):
         client.set_notice_sink(lambda code, text: emit("status", {"code": code, "text": text}))
 

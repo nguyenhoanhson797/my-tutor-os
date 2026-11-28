@@ -15,6 +15,7 @@ from mytutoros.platform.agent.events import (
     format_sse_event,
     list_events,
     prune_events,
+    run_summary,
     stream_frames,
 )
 from mytutoros.platform.agent.gateway import SDKGateway
@@ -632,3 +633,88 @@ def test_stream_slots_bound_one_user_and_are_released():
     for _ in range(agent_router.STREAMS_PER_USER):
         agent_router._close_stream_slot(user_id)
     assert user_id not in agent_router._stream_slots
+
+
+def test_append_event_refuses_a_span_parent_without_a_span():
+    with pytest.raises(PlatformError):
+        append_event(None, uuid4(), "agent.started", {}, parent_span_id=uuid4())
+
+
+def test_append_event_refuses_an_unknown_type():
+    with pytest.raises(PlatformError):
+        append_event(None, uuid4(), "agent.nope", {})
+
+
+def test_span_columns_round_trip(planner_db):
+    session, actor, _, task_id, _ = _task(planner_db, key="events-span")
+    span = uuid4()
+    parent = uuid4()
+    append_event(session, task_id, "agent.started", {"agent_key": "planner"}, span_id=span)
+    append_event(
+        session,
+        task_id,
+        "model.call",
+        {"model": "m"},
+        span_id=span,
+        parent_span_id=parent,
+    )
+    events = list_events(session, actor, task_id)["events"]
+    assert events[0]["span_id"] == str(span)
+    assert events[0]["parent_span_id"] is None
+    assert events[1]["parent_span_id"] == str(parent)
+
+
+def test_run_summary_counts_lessons_and_reads_finished_usage(planner_db):
+    session, actor, _, task_id, _ = _task(planner_db, key="events-summary")
+    for lesson in ("a", "b", "c"):
+        append_event(
+            session,
+            task_id,
+            "status",
+            {"code": "course_build.lesson", "lesson_id": lesson, "state": "writing"},
+        )
+    append_event(
+        session, task_id, "status", {"code": "course_build.lesson", "lesson_id": "a", "state": "done"}
+    )
+    append_event(
+        session, task_id, "status", {"code": "course_build.lesson", "lesson_id": "b", "state": "done"}
+    )
+    append_event(
+        session,
+        task_id,
+        "status",
+        {"code": "course_build.lesson", "lesson_id": "c", "state": "failed"},
+    )
+    append_event(
+        session, task_id, "run.finished", {"status": "ok", "tokens": 900, "cost_usd": 0.004}
+    )
+    summary = run_summary(session, actor, task_id)
+    assert summary["total"] == 3
+    assert summary["done"] == 2
+    assert summary["failed"] == 1
+    assert summary["tokens"] == 900
+    assert summary["cost_usd"] == 0.004
+    assert summary["status"] == "running"
+
+
+def test_run_summary_counts_one_turn_when_there_are_no_lessons(planner_db):
+    session, actor, _, task_id, _ = _task(planner_db, key="events-summary-chat")
+    append_event(session, task_id, "run.finished", {"status": "ok", "tokens": 10})
+    summary = run_summary(session, actor, task_id)
+    assert summary["total"] == 1
+    assert summary["status"] == "running"
+
+
+def test_database_check_rejects_an_unknown_type(planner_db):
+    session, actor, _, task_id, _ = _task(planner_db, key="events-check")
+    with pytest.raises(Exception) as raised:
+        session.execute(
+            text(
+                "INSERT INTO platform_agent_events (task_id, seq, type, payload) "
+                "VALUES (:task, :seq, :kind, '{}'::jsonb)"
+            ),
+            {"task": str(task_id), "seq": 999, "kind": "agent.nope"},
+        )
+        session.flush()
+    session.rollback()
+    assert "ck_platform_agent_events_type" in str(raised.value) or "check" in str(raised.value).lower()

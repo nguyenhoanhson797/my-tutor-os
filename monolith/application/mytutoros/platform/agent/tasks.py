@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
 import logging
+import time
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 from sqlalchemy import func, or_, select, text
@@ -962,7 +963,7 @@ class AgentTaskHandler(PhasedJobHandler):
             logger.warning("Run limits could not be read; the defaults apply for this task")
             return run_limits.defaults_for(loaded.task_type)
 
-    def _run_tool_task(self, loaded, lease):
+    def _run_tool_task(self, loaded, lease, limits=None):
         from mytutoros.platform.agent.loop import run_platform_agent
         from mytutoros.platform.agent.navigation import NavigationRecorder
         from mytutoros.platform.agent.proposals import ProposalRecorder
@@ -995,7 +996,7 @@ class AgentTaskHandler(PhasedJobHandler):
             self._pulse(loaded, lease)
 
         usage = UsageTracker()
-        limits = self._run_limits(loaded, lease)
+        limits = limits or self._run_limits(loaded, lease)
         recorder = None
         if loaded.task_type in WRITE_TASK_TYPES:
             course = loaded.context.get("course") or {}
@@ -1270,10 +1271,82 @@ class AgentTaskHandler(PhasedJobHandler):
         return output, usage_out, provenance
 
     def run(self, loaded, lease):
-        if loaded.task_type in TOOL_TASK_TYPES:
-            return self._run_tool_task(loaded, lease)
+        """One task attempt, wrapped in the run envelope the activity drawer reads.
 
+        ``run.started`` goes out before any model call and ``run.finished`` on every exit path,
+        including a failure: a run row that exists but never closes would leave a drawer showing
+        a turn as live forever. The envelope carries what the handler knows at that moment; a
+        field it cannot know (the provider a per-turn credential resolves to, for instance) is
+        absent rather than guessed, and the finished event carries the measured usage.
+        """
         limits = self._run_limits(loaded, lease)
+        started = time.monotonic()
+        self._emit_run_started(loaded, limits)
+        try:
+            if loaded.task_type in TOOL_TASK_TYPES:
+                result = self._run_tool_task(loaded, lease, limits=limits)
+            else:
+                result = self._run_turn_task(loaded, lease, limits=limits)
+        except PlatformError as error:
+            self._emit_run_finished(loaded, started, code=error.code)
+            raise
+        except BaseException:
+            # A crash is still a finished run; the error code stays generic on purpose.
+            self._emit_run_finished(loaded, started, code="internal_error")
+            raise
+        self._emit_run_finished(
+            loaded, started, usage=result[1], provenance=result[2]
+        )
+        return result
+
+    def _emit_run_started(self, loaded, limits):
+        """The run envelope opens, and the user's own message comes with it."""
+        from . import modes
+
+        payload = {
+            "mode": modes.mode_for_task_type(loaded.task_type),
+            "task_type": loaded.task_type,
+        }
+        model = getattr(self.gateway, "model", None)
+        if model:
+            payload["model"] = model
+        engine = getattr(self.gateway, "engine", None)
+        if engine:
+            payload["engine"] = engine
+        try:
+            payload["limits"] = limits.as_view()
+        except Exception:  # pragma: no cover - a view that cannot be built is not fatal
+            pass
+        self._store_event(loaded.task_id, "run.started", payload, loaded.scope)
+        text = (loaded.prompt or "").strip()
+        if text:
+            # The learner's, or the author's, own words. They are already on the task row, so
+            # this is a pointer for the drawer, not a new copy of something private.
+            self._store_event(
+                loaded.task_id, "input", {"kind": "message", "text": text}, loaded.scope
+            )
+
+    def _emit_run_finished(self, loaded, started, usage=None, provenance=None, code=None):
+        """Close the envelope with the measured usage, never an estimate."""
+        numeric = usage if isinstance(usage, dict) else {}
+        payload = {
+            "status": "failed" if code else "ok",
+            "duration_ms": int(round((time.monotonic() - started) * 1000)),
+        }
+        if code:
+            payload["code"] = code
+        if numeric.get("total_tokens") is not None:
+            payload["tokens"] = numeric["total_tokens"]
+        if numeric.get("total_cost_usd") is not None:
+            payload["cost_usd"] = numeric["total_cost_usd"]
+        if isinstance(provenance, dict):
+            if provenance.get("tool_calls") is not None:
+                payload["tool_calls"] = provenance["tool_calls"]
+            if provenance.get("engine_fallback"):
+                payload["engine_fallback"] = provenance["engine_fallback"]
+        self._store_event(loaded.task_id, "run.finished", payload, loaded.scope)
+
+    def _run_turn_task(self, loaded, lease, limits):
 
         def pulse():
             self._pulse(loaded, lease)
@@ -1322,7 +1395,7 @@ class AgentTaskHandler(PhasedJobHandler):
         policy.check_usage(usage, own_key=bool(resolved is not None and resolved.billing))
         return output, usage, provenance
 
-    def _store_event(self, task_id, event_type, payload, scope=None):
+    def _store_event(self, task_id, event_type, payload, scope=None, span_id=None, parent_span_id=None):
         """Store one event in its own short transaction. A failed write is logged and
         skipped; it never fails the job."""
         from .events import append_event
@@ -1337,6 +1410,8 @@ class AgentTaskHandler(PhasedJobHandler):
                     event_type,
                     payload,
                     secrets=getattr(self.gateway, "secrets", ()),
+                    span_id=span_id,
+                    parent_span_id=parent_span_id,
                 )
         except Exception as error:
             # The class name only: a database error message can echo the payload.
