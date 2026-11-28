@@ -7,6 +7,8 @@ import { useTranslation } from "react-i18next";
 import { Button, InlineAlert, OverlayPanel, QuestionCard } from "@/shared/ui";
 import { ChatTimeline } from "@/shared/chat/ChatTimeline";
 import { ProposalCard } from "@/shared/chat/ProposalCard";
+import { QuizCard } from "@/shared/chat/QuizCard";
+import type { QuizAnswer } from "@/shared/chat/quiz";
 import { Bubble } from "@/shared/ui/x";
 import { NavigationButtons, RememberedNote } from "@/shared/chat/NavigationButtons";
 
@@ -32,6 +34,7 @@ export function HomeStage({
   composer,
   header,
   onAnswer,
+  onSubmitQuiz,
   onOpenBriefing,
 }: {
   dashboard: HomeDashboard;
@@ -44,6 +47,8 @@ export function HomeStage({
   header?: ReactNode;
   /** Sends a question card's option as the next turn. */
   onAnswer: (answer: string) => void;
+  /** Sends a quiz card's answers as the next turn. */
+  onSubmitQuiz: (quizId: string, answers: QuizAnswer[], summary: string) => void;
   onOpenBriefing: () => void;
 }) {
   const { t } = useTranslation();
@@ -71,7 +76,7 @@ export function HomeStage({
               role={bubbleRoles}
               items={messages.map(message => {
                 const role = bubbleRoleOf(message);
-                const content = messageContent(message, running, onAnswer);
+                const content = messageContent(message, running, onAnswer, onSubmitQuiz);
                 return {
                   key: message.key,
                   role,
@@ -146,6 +151,7 @@ function bubbleRoleOf(message: ChatMessage): "user" | "ai" | "cards" {
   if (message.role === "user") return "user";
   const carriesCard =
     Boolean(message.question) ||
+    Boolean(message.quiz) ||
     Boolean(message.proposal) ||
     Boolean(message.navigations?.length) ||
     Boolean(message.remembered?.length);
@@ -162,6 +168,7 @@ function messageContent(
   message: ChatMessage,
   running: boolean,
   onAnswer: (answer: string) => void,
+  onSubmitQuiz: (quizId: string, answers: QuizAnswer[], summary: string) => void,
 ): ReactNode {
   const body = message.question ? (
     <QuestionCard question={message.question} onAnswer={onAnswer} disabled={message.answered} />
@@ -175,6 +182,11 @@ function messageContent(
     message.content
   );
   const extras: ReactNode[] = [];
+  if (message.quiz) {
+    extras.push(
+      <QuizCard key="quiz" quiz={message.quiz} running={running} onSubmit={onSubmitQuiz} />,
+    );
+  }
   if (message.proposal) {
     extras.push(
       <ProposalCard

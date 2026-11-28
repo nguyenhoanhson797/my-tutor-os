@@ -364,6 +364,7 @@ export function AgentHomePage() {
       composer={composer}
       header={header}
       onAnswer={answer => void chat.send(answer)}
+      onSubmitQuiz={chat.submitQuiz}
       onOpenBriefing={() => setBriefingOpen(true)}
     />,
   );
