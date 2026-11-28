@@ -2,11 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Checkbox, Radio } from "@/shared/ui/antd";
 import { Star } from "lucide-react";
 
-import { Button } from "@/shared/ui";
-import { SearchField } from "@/shared/ui/controls";
+import { Button, Checkbox, CheckboxGroup, RadioGroup, SearchInput } from "@/shared/ui";
 
 import {
   DURATION_BUCKETS,
@@ -42,9 +40,11 @@ export interface FilterSidebarProps {
 }
 
 /**
- * Filter panel from mockup 03. antd's Checkbox, Radio, Input and Button cover
- * every control here; no filter primitive is hand-built. Each group is a
- * `fieldset` with a `legend`, so the visible heading is also its accessible name.
+ * Filter panel from mockup 03. Every control is the design system's own: the radio and checkbox
+ * groups are native inputs, the topic search is a native search field, and the buttons come from the
+ * kit — so this route never pulls `@/shared/ui/antd` (and antd's whole component bridge) into the
+ * bundle. Each group is a `fieldset` with a `legend`, so the visible heading is also its accessible
+ * name.
  */
 export function FilterSidebar({ filters, topics, onChange, onReset, className = "" }: FilterSidebarProps) {
   const { t } = useTranslation();
@@ -72,13 +72,9 @@ export function FilterSidebar({ filters, topics, onChange, onReset, className = 
       <fieldset className="min-w-0 space-y-2 border-0 p-0">
         <legend className="text-sm font-strong text-foreground">{t("Type")}</legend>
         {/* The catalog takes one `kind` value (`catalog/router.py`), so this group is single-select. */}
-        <Radio.Group
+        <RadioGroup<ListingKind | "">
           value={filters.kind ?? ""}
-          onChange={event => {
-            const value = String(event.target.value);
-            onChange({ kind: value ? (value as ListingKind) : null });
-          }}
-          className="!flex !flex-col !gap-1"
+          onChange={value => onChange({ kind: value ? value : null })}
           options={[
             { label: t("All types"), value: "" },
             { label: t("Courses"), value: "course" },
@@ -89,20 +85,15 @@ export function FilterSidebar({ filters, topics, onChange, onReset, className = 
 
       <fieldset className="min-w-0 space-y-2 border-0 p-0">
         <legend className="text-sm font-strong text-foreground">{t("Topic")}</legend>
-        <SearchField
+        <SearchInput
           label={t("Search topics")}
-          placeholder={t("Search topics")}
           value={topicQuery}
           onChange={setTopicQuery}
-          className="h-control"
         />
         {availableTopics.length ? (
-          <Checkbox.Group
+          <CheckboxGroup<string>
             value={filters.topics}
-            onChange={values =>
-              onChange({ topics: values.map(String) })
-            }
-            className="!flex !flex-col !gap-1"
+            onChange={values => onChange({ topics: values })}
             options={availableTopics.map(topic => ({ label: topic, value: topic }))}
           />
         ) : (
@@ -112,10 +103,9 @@ export function FilterSidebar({ filters, topics, onChange, onReset, className = 
 
       <fieldset className="min-w-0 space-y-2 border-0 p-0">
         <legend className="text-sm font-strong text-foreground">{t("Level")}</legend>
-        <Checkbox.Group
+        <CheckboxGroup<Level>
           value={filters.levels}
-          onChange={values => onChange({ levels: values.filter((value): value is Level => LEVELS.includes(value as Level)) })}
-          className="!flex !flex-col !gap-1"
+          onChange={values => onChange({ levels: values })}
           options={LEVELS.map(value => ({ label: t(LEVEL_LABELS[value]), value }))}
         />
       </fieldset>
@@ -123,13 +113,9 @@ export function FilterSidebar({ filters, topics, onChange, onReset, className = 
       <fieldset className="min-w-0 space-y-2 border-0 p-0">
         <legend className="text-sm font-strong text-foreground">{t("Duration")}</legend>
         {/* The catalog accepts one duration bucket (`duration=...`), so this group is single-select. */}
-        <Radio.Group
+        <RadioGroup<DurationBucket | "">
           value={filters.duration ?? ""}
-          onChange={event => {
-            const value = String(event.target.value);
-            onChange({ duration: value ? (value as DurationBucket) : null });
-          }}
-          className="!flex !flex-col !gap-1"
+          onChange={value => onChange({ duration: value ? value : null })}
           options={[
             { label: t("Any duration"), value: "" },
             ...DURATION_BUCKETS.map(value => ({ label: t(DURATION_LABELS[value]), value })),
@@ -148,7 +134,7 @@ export function FilterSidebar({ filters, topics, onChange, onReset, className = 
         <legend className="text-sm font-strong text-foreground">{t("Rating")}</legend>
         <Checkbox
           checked={filters.minRating !== null && filters.minRating >= MIN_RATING_THRESHOLD}
-          onChange={event => onChange({ minRating: event.target.checked ? MIN_RATING_THRESHOLD : null })}
+          onChange={checked => onChange({ minRating: checked ? MIN_RATING_THRESHOLD : null })}
         >
           <span className="inline-flex items-center gap-1">
             {Array.from({ length: 5 }).map((_, index) => (

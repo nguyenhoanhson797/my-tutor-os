@@ -1,9 +1,8 @@
 "use client";
 
-import { Button } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
 
-import { EmptyState } from "@/shared/ui";
+import { Button, EmptyState } from "@/shared/ui";
 
 import { CourseCard } from "./CourseCard";
 import { PathCard } from "./PathCard";

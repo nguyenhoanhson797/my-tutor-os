@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
-import { Avatar } from "@/shared/ui/antd";
+import { Avatar } from "@/shared/ui";
 import {
   ChevronRight,
   Code2,
@@ -99,13 +99,12 @@ export function MarketRail({ items }: { items: ListingView[] }) {
                   const row = (
                     <>
                       <Avatar
-                        size={30}
+                        name={creator.name}
+                        size="sm"
                         src={creator.avatarUrl ?? undefined}
                         aria-hidden="true"
-                        className="shrink-0 bg-accent text-xs font-strong text-brand-soft-foreground"
-                      >
-                        {creator.name.slice(0, 1).toUpperCase()}
-                      </Avatar>
+                        className="shrink-0"
+                      />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-label text-foreground">
                           {creator.name}

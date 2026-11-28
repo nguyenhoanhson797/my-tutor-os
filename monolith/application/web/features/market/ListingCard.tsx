@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
-import { Avatar } from "@/shared/ui/antd";
+import { Avatar } from "@/shared/ui";
 import {
   BookOpen,
   Clock,
@@ -81,7 +81,8 @@ export function ListingCard({
         <div className="flex min-w-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2 text-size-compact text-muted-foreground">
             <Avatar
-              size={24}
+              name={creatorName}
+              size="sm"
               src={listing.creator?.avatar_url ?? undefined}
               icon={
                 listing.creator?.avatar_url ? undefined : <UserRound size={13} />
