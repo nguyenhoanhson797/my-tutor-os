@@ -238,9 +238,21 @@ function Get-EslintPaths {
     return [string[]]$found
 }
 
-# How many vitest fork workers the free RAM allows. Suites here cost about 1.4 GB per fork; the
+# How many vitest workers the free RAM allows. Suites here cost about 1.4 GB per worker; the
 # reserve keeps the OS and the owner's running stack alive. The machine is also limited to half its
-# logical processors, because a test fork is not the only CPU user. The result is never below 1.
+# logical processors, because a test worker is not the only CPU user.
+#
+# The result is never 1. A full-suite run at one worker is the one count that has not produced a
+# verdict on this host: a full-tier gate sat in the vitest step for 36+ minutes on 173 selected
+# files with a static log, an unchanged handle count and about 0.004 CPU-seconds per second - not
+# slow, stuck - while the same suite at 3 workers finished 173 files and 2026 tests in 514 s, and a
+# single spec at one worker still passes in a few seconds, so the pool itself starts fine. The
+# formula reached exactly 1 from the free RAM a gate normally sees: about 3.7 GB free on this 16 GB
+# machine is floor((3700 - 1024) / 1400) = 1. Two workers is the smallest count that runs the whole
+# suite to a verdict here and costs about 2.8 GB, which is inside what the formula already charged
+# for two. So the floor rises to 2 and the memory bound is otherwise unchanged: a host with less
+# free RAM than two workers want still gets 2, because no verdict is the failure being fixed, and
+# the caller already prints the free RAM the count was chosen from.
 function Get-VitestWorkerCount {
     param(
         [Parameter(Mandatory)][int]$FreeMemoryMB,
@@ -253,7 +265,7 @@ function Get-VitestWorkerCount {
     $byMemory = [math]::Floor(($FreeMemoryMB - $ReserveMB) / $PerWorkerMB)
     $cpuCap = [math]::Max(1, [math]::Floor($LogicalProcessors / 2))
     $cap = [math]::Max(1, [math]::Min($MaxWorkers, $cpuCap))
-    return [int][math]::Max(1, [math]::Min($byMemory, $cap))
+    return [int][math]::Max(2, [math]::Min($byMemory, $cap))
 }
 
 # How many independent, memory-light web steps may run at once. Each npm/next/depcruise process
