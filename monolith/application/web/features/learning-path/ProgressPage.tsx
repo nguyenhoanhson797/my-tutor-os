@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { BookOpen, Brain, Flame, Info, ListChecks, TrendingUp } from "lucide-react";
-import { Skeleton } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
 
 import type { AccessibleCourse } from "@/shared/contracts/access";
@@ -16,6 +15,7 @@ import {
   PageContainer,
   PageHeader,
   ProgressBar,
+  Skeleton,
   StatTile,
   buttonClass,
   type ProgressTone,
@@ -46,6 +46,22 @@ function topicTone(level: MasteryTopicView["level"]): ProgressTone {
   if (level === "strong") return "success";
   if (level === "developing") return "warning";
   return "primary";
+}
+
+/**
+ * Loading placeholder for a panel. The design-system skeleton is a single bar,
+ * so a panel draws one bar per line it is about to fill — the antd `Skeleton`
+ * this replaces pulled the whole `@/shared/ui/antd` bridge into the route for
+ * the same effect (see the route budget in scripts/route_budgets.mjs).
+ */
+function PanelSkeleton({ rows }: { rows: number }) {
+  return (
+    <div className="space-y-2">
+      {Array.from({ length: rows }, (_, index) => (
+        <Skeleton key={index} className={index === rows - 1 ? "h-3 w-2/3" : "h-3"} />
+      ))}
+    </div>
+  );
 }
 
 export function ProgressPage() {
@@ -171,7 +187,7 @@ export function ProgressPage() {
           />
           {streak.status === "loading" ? (
             <div role="status" aria-label={t("Loading…")}>
-              <Skeleton active paragraph={{ rows: 2 }} />
+              <PanelSkeleton rows={2} />
             </div>
           ) : null}
           {streak.status === "ready" ? (
@@ -225,7 +241,7 @@ export function ProgressPage() {
           />
           {topics.status === "loading" ? (
             <div role="status" aria-label={t("Loading…")} className="mt-3">
-              <Skeleton active paragraph={{ rows: 3 }} />
+              <PanelSkeleton rows={3} />
             </div>
           ) : null}
           {topics.status === "ready" && topics.data.length === 0 ? (
