@@ -54,10 +54,7 @@ export function RadioGroup<T extends string>({
             disabled={option.disabled}
             onChange={() => onChange(option.value)}
             className={cn(
-              "relative mt-0.5 h-4 w-4 shrink-0 appearance-none rounded-full border border-[color:var(--color-border-control)] bg-background",
-              "checked:border-primary",
-              "after:absolute after:inset-[3px] after:hidden after:content-[''] after:rounded-full after:bg-primary",
-              "checked:after:block",
+              "mt-0.5 h-4 w-4 shrink-0 accent-brand-text",
               focusRing,
             )}
           />
