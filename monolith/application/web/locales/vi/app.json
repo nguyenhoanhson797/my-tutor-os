@@ -7771,5 +7771,10 @@
   "Folders cannot be uploaded. Choose files instead.": "Không thể tải thư mục lên. Hãy chọn tệp thay thế.",
   "That drop did not include a file to upload.": "Lần thả này không có tệp nào để tải lên.",
   "Using the first file; 1 other was not uploaded.": "Đang dùng tệp đầu tiên; 1 tệp khác chưa được tải lên.",
-  "Using the first file; {{ignored}} others were not uploaded.": "Đang dùng tệp đầu tiên; {{ignored}} tệp khác chưa được tải lên."
+  "Using the first file; {{ignored}} others were not uploaded.": "Đang dùng tệp đầu tiên; {{ignored}} tệp khác chưa được tải lên.",
+  "Partly correct": "Đúng một phần",
+  "Review in the lesson": "Xem lại trong bài học",
+  "Score: {{correct}} of {{total}} correct": "Điểm: {{correct}} / {{total}} câu đúng",
+  "We could not check these answers.": "Không thể chấm các câu trả lời này.",
+  "Answer every question to submit.": "Trả lời mọi câu hỏi để gửi."
 }

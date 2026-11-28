@@ -7775,5 +7775,10 @@
   "Folders cannot be uploaded. Choose files instead.": "Les dossiers ne peuvent pas être téléversés. Choisissez plutôt des fichiers.",
   "That drop did not include a file to upload.": "Ce dépôt ne contenait aucun fichier à téléverser.",
   "Using the first file; 1 other was not uploaded.": "Le premier fichier est utilisé ; 1 autre n'a pas été téléversé.",
-  "Using the first file; {{ignored}} others were not uploaded.": "Le premier fichier est utilisé ; {{ignored}} autres n'ont pas été téléversés."
+  "Using the first file; {{ignored}} others were not uploaded.": "Le premier fichier est utilisé ; {{ignored}} autres n'ont pas été téléversés.",
+  "Partly correct": "Partiellement correct",
+  "Review in the lesson": "Revoir dans la leçon",
+  "Score: {{correct}} of {{total}} correct": "Score : {{correct}} réponse(s) correcte(s) sur {{total}}",
+  "We could not check these answers.": "Nous n’avons pas pu corriger ces réponses.",
+  "Answer every question to submit.": "Répondez à toutes les questions pour envoyer."
 }
