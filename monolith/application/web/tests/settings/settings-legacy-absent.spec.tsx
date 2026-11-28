@@ -57,7 +57,7 @@ const LEGACY_ONLY_KEYS = [
   "data-migration", "status", "attachments", "video-learning", "agent-claude-code",
   "usage", "starters", "about",
 ];
-const KEPT_KEYS = ["general", "appearance", "progress", "memory", "agent"];
+const KEPT_KEYS = ["general", "appearance", "memory", "agent"];
 
 let settings: SettingsContextValue;
 function Capture() {
@@ -178,7 +178,7 @@ it("a 500 from a present legacy service stays an error", async () => {
   expect(getStoredTheme()).not.toBe(otherTheme);
 });
 
-it("navigation hides the legacy-only pages when the service is absent and keeps the rest", async () => {
+it("navigation hides the legacy-only pages when the service is absent and keeps the four", async () => {
   backend();
   await mount(<Pages />);
   const keys = (await screen.findByTestId("pages")).textContent!.split(",");
@@ -187,21 +187,23 @@ it("navigation hides the legacy-only pages when the service is absent and keeps 
   for (const key of LEGACY_ONLY_KEYS) expect(keys).not.toContain(key);
 });
 
-it("navigation is the full legacy list when the service exists", async () => {
+it("navigation stays the four pages when the legacy service exists", async () => {
   backend({
     "GET /api/settings": answer(200, { catalog: null, ui: {} }),
   });
   await mount(<Pages />);
   const keys = (await screen.findByTestId("pages")).textContent!.split(",");
 
-  for (const key of [...KEPT_KEYS, ...LEGACY_ONLY_KEYS]) expect(keys).toContain(key);
+  for (const key of KEPT_KEYS) expect(keys).toContain(key);
+  for (const key of LEGACY_ONLY_KEYS) expect(keys).not.toContain(key);
 });
 
-it("a failing legacy service keeps its pages so the Retry banner still has somewhere to lead", async () => {
+it("a failing legacy service keeps the four pages so the Retry banner still has somewhere to lead", async () => {
   backend({ "GET /api/settings": answer(500) });
   await mount(<Pages />);
   const keys = (await screen.findByTestId("pages")).textContent!.split(",");
-  for (const key of LEGACY_ONLY_KEYS) expect(keys).toContain(key);
+  for (const key of KEPT_KEYS) expect(keys).toContain(key);
+  expect(keys).not.toContain("connections");
 });
 
 it("the access rule is a pure function of the account and the legacy detection", () => {
