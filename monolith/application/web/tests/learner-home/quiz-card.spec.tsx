@@ -2,12 +2,12 @@ import { act, cleanup, render, renderHook, screen, waitFor, within } from "@test
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { QuizAnswer, QuizCard as QuizCardData } from "@/contracts/generated/quiz-card";
 import { useLearnerChat } from "@/features/learner-home/useLearnerChat";
 import { platformFetch } from "@/shared/api/platform";
 import type { PlatformFetchOptions } from "@/shared/api/platform";
 import { QuizCard } from "@/shared/chat/QuizCard";
-import { readQuizCard, readQuizResult } from "@/shared/chat/quiz";
-import type { ChatQuiz, QuizAnswer, QuizCard as QuizCardData, QuizResult } from "@/shared/chat/quiz";
+import type { ChatQuiz, QuizResult } from "@/shared/chat/quiz";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -28,9 +28,10 @@ const fetchMock = vi.mocked(platformFetch);
 
 /** The card as the `quiz` event carries it: no answer keys anywhere. */
 const CARD: QuizCardData = {
+  type: "quiz",
   quiz_id: "q1",
   title: "Photosynthesis check",
-  lesson_ref: { lesson_id: "lesson-1" },
+  lesson_ref: { enrollment_id: "enr-1", lesson_id: "lesson-1" },
   questions: [
     {
       id: "qa",
@@ -46,65 +47,40 @@ const CARD: QuizCardData = {
   ],
 };
 
+/** The grade as the `quiz_result` event carries it. */
 const RESULT: QuizResult = {
+  type: "quiz_result",
   quiz_id: "q1",
-  verdicts: [
+  title: "Photosynthesis check",
+  results: [
     {
       question_id: "qa",
       verdict: "correct",
       feedback: "Plants take in carbon dioxide.",
+      recorded: true,
       pointer: { lesson_id: "lesson-1", block_id: "b1", quote: "Plants absorb carbon dioxide." },
     },
     {
       question_id: "qb",
       verdict: "partial",
       feedback: "Sunlight is right, but say where it is captured.",
-      pointer: null,
+      recorded: false,
+      pointer: { lesson_id: "lesson-1", block_id: "b2", quote: "Chlorophyll captures sunlight." },
     },
   ],
-  summary: { correct: 1, total: 2 },
+  summary: { total: 2, correct: 1, partial: 1, incorrect: 0, score: 0.75 },
 };
 
+/** The hook reads events as untyped payloads; the typed fixtures are passed through as those. */
+function payload(value: unknown): Record<string, unknown> {
+  return value as Record<string, unknown>;
+}
+
 function quizOf(overrides: Partial<ChatQuiz> = {}): ChatQuiz {
-  return { card: CARD, enrollmentId: "enr-1", ...overrides };
+  return { card: CARD, ...overrides };
 }
 
 afterEach(cleanup);
-
-describe("quiz wire reading", () => {
-  it("reads a card and drops answer keys and unknown fields", () => {
-    const card = readQuizCard({
-      ...CARD,
-      answer_key: "o2",
-      questions: [
-        ...CARD.questions,
-        { id: "bad", kind: "choice", prompt: "No options" },
-        { id: "", kind: "short", prompt: "No id" },
-      ],
-    });
-    expect(card).not.toBeNull();
-    expect(card?.questions.map(question => question.id)).toEqual(["qa", "qb"]);
-    expect(JSON.stringify(card)).not.toContain("answer_key");
-  });
-
-  it("refuses a card with no usable question", () => {
-    expect(readQuizCard({ quiz_id: "q1", questions: [] })).toBeNull();
-    expect(readQuizCard({ questions: CARD.questions })).toBeNull();
-  });
-
-  it("reads verdicts and drops an unknown label", () => {
-    const result = readQuizResult({
-      quiz_id: "q1",
-      verdicts: [
-        { question_id: "qa", verdict: "correct", feedback: "ok" },
-        { question_id: "qb", verdict: "maybe", feedback: "?" },
-      ],
-      summary: { correct: 1, total: 2 },
-    });
-    expect(result?.verdicts.map(verdict => verdict.question_id)).toEqual(["qa"]);
-    expect(result?.summary).toEqual({ correct: 1, total: 2 });
-  });
-});
 
 describe("QuizCard", () => {
   it("renders numbered questions, radios for choice and a textarea for short", () => {
@@ -167,7 +143,7 @@ describe("QuizCard", () => {
     expect(screen.getByRole("status").textContent).toBe("Checking...");
   });
 
-  it("shows each verdict, its feedback, a lesson link and the score", () => {
+  it("shows each verdict, its feedback, a lesson link for its pointer, and the score", () => {
     render(<QuizCard quiz={quizOf({ answers: [], result: RESULT })} running={false} onSubmit={vi.fn()} />);
     expect(screen.getByText("Correct")).toBeTruthy();
     expect(screen.getByText("Partly correct")).toBeTruthy();
@@ -176,10 +152,10 @@ describe("QuizCard", () => {
     expect(screen.getByText("Score: 1 of 2 correct")).toBeTruthy();
     expect(screen.queryByRole("status")).toBeNull();
 
-    const link = screen.getByRole("link", { name: "Review in the lesson" });
-    expect(link.getAttribute("href")).toBe("/learn/courses/enr-1/lessons/lesson-1");
-    // Only the question with a pointer gets a link.
-    expect(screen.getAllByRole("link")).toHaveLength(1);
+    // Each verdict links to the lesson block it came from, under the card's own enrollment.
+    const links = screen.getAllByRole("link", { name: "Review in the lesson" });
+    expect(links).toHaveLength(2);
+    expect(links[0].getAttribute("href")).toBe("/learn/courses/enr-1/lessons/lesson-1");
   });
 
   it("renders model text as plain text, never as markup", () => {
@@ -190,7 +166,15 @@ describe("QuizCard", () => {
           answers: [],
           result: {
             ...RESULT,
-            verdicts: [{ question_id: "qa", verdict: "incorrect", feedback: hostile, pointer: null }],
+            results: [
+              {
+                question_id: "qa",
+                verdict: "incorrect",
+                feedback: hostile,
+                recorded: false,
+                pointer: { lesson_id: "lesson-1", block_id: "b1", quote: "" },
+              },
+            ],
           },
         })}
         running={false}
@@ -206,6 +190,12 @@ describe("QuizCard", () => {
     render(<QuizCard quiz={quizOf({ answers: [], failed: true })} running={false} onSubmit={vi.fn()} />);
     expect(screen.getByRole("alert").textContent).toBe("We could not check these answers.");
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("names its section by the quiz title", () => {
+    render(<QuizCard quiz={quizOf()} running={false} onSubmit={vi.fn()} />);
+    const section = screen.getByRole("region", { name: "Photosynthesis check" });
+    expect(within(section).getAllByRole("radio")).toHaveLength(2);
   });
 });
 
@@ -225,10 +215,10 @@ describe("useLearnerChat quiz turns", () => {
     fetchMock.mockReset();
   });
 
-  it("attaches the quiz card to the agent turn and never sends answers as a card", async () => {
+  it("attaches the quiz card to the agent turn and never carries an answer key", async () => {
     turn([
       { seq: 1, type: "content", payload: { text: "Here is a check." } },
-      { seq: 2, type: "quiz", payload: { ...CARD, answer_key: "o2" } },
+      { seq: 2, type: "quiz", payload: payload({ ...CARD, answer_key: "o2" }) },
     ]);
     const { result } = renderHook(() => useLearnerChat({ enrollmentId: "enr-1", taskType: "home_chat" }));
     await act(async () => {
@@ -237,19 +227,19 @@ describe("useLearnerChat quiz turns", () => {
     const agent = result.current.messages.find(message => message.role === "ai");
     expect(agent?.content).toBe("Here is a check.");
     expect(agent?.quiz?.card.quiz_id).toBe("q1");
-    expect(agent?.quiz?.enrollmentId).toBe("enr-1");
+    expect(agent?.quiz?.card.lesson_ref.enrollment_id).toBe("enr-1");
     expect(JSON.stringify(agent?.quiz)).not.toContain("answer_key");
   });
 
-  it("sends the structured turn with a plain-text fallback, then attaches the verdicts", async () => {
-    turn([{ seq: 1, type: "quiz", payload: CARD as unknown as Record<string, unknown> }]);
+  it("sends the structured turn with a plain-text fallback, then attaches the grade", async () => {
+    turn([{ seq: 1, type: "quiz", payload: payload(CARD) }]);
     const { result } = renderHook(() => useLearnerChat({ enrollmentId: "enr-1", taskType: "home_chat" }));
     await act(async () => {
       await result.current.send("Quiz me");
     });
 
-    // The second turn answers the card; its events carry the verdicts.
-    turn([{ seq: 1, type: "quiz_result", payload: RESULT as unknown as Record<string, unknown> }], "t2");
+    // The second turn answers the card; its events carry the grade.
+    turn([{ seq: 1, type: "quiz_result", payload: payload(RESULT) }], "t2");
     await act(async () => {
       result.current.submitQuiz(
         "q1",
@@ -262,8 +252,7 @@ describe("useLearnerChat quiz turns", () => {
     });
 
     const posts = fetchMock.mock.calls.filter(([, request]) => request?.method === "POST" && request.body);
-    const post = posts.at(-1);
-    const body = (post?.[1] as { body: { inputs: Record<string, unknown> } }).body;
+    const body = (posts.at(-1)?.[1] as { body: { inputs: Record<string, unknown> } }).body;
     expect(body.inputs.message).toBe("1. Carbon dioxide\n2. sunlight");
     expect(body.inputs.user_turn).toEqual({
       type: "quiz_answers",
@@ -275,15 +264,15 @@ describe("useLearnerChat quiz turns", () => {
     });
 
     await waitFor(() => {
-      const card = result.current.messages.find(message => message.quiz)?.quiz;
-      expect(card?.answers).toHaveLength(2);
-      expect(card?.result?.summary).toEqual({ correct: 1, total: 2 });
-      expect(card?.failed).toBeFalsy();
+      const quiz = result.current.messages.find(message => message.quiz)?.quiz;
+      expect(quiz?.answers).toHaveLength(2);
+      expect(quiz?.result?.summary).toEqual({ total: 2, correct: 1, partial: 1, incorrect: 0, score: 0.75 });
+      expect(quiz?.failed).toBeFalsy();
     });
   });
 
-  it("marks a submitted quiz failed when its turn ends with no verdict", async () => {
-    turn([{ seq: 1, type: "quiz", payload: CARD as unknown as Record<string, unknown> }]);
+  it("marks a submitted quiz failed when its turn ends with no grade", async () => {
+    turn([{ seq: 1, type: "quiz", payload: payload(CARD) }]);
     const { result } = renderHook(() => useLearnerChat({ enrollmentId: "enr-1", taskType: "home_chat" }));
     await act(async () => {
       await result.current.send("Quiz me");
@@ -299,6 +288,26 @@ describe("useLearnerChat quiz turns", () => {
     });
   });
 
+  it("drops a grade that fails the contract, so the card never shows an unverified verdict", async () => {
+    turn([{ seq: 1, type: "quiz", payload: payload(CARD) }]);
+    const { result } = renderHook(() => useLearnerChat({ enrollmentId: "enr-1", taskType: "home_chat" }));
+    await act(async () => {
+      await result.current.send("Quiz me");
+    });
+
+    const broken = { ...RESULT, results: [{ ...RESULT.results[0], verdict: "maybe" }] };
+    turn([{ seq: 1, type: "quiz_result", payload: payload(broken) }], "t2");
+    await act(async () => {
+      result.current.submitQuiz("q1", [{ question_id: "qa", choice_id: "o2" }, { question_id: "qb", text: "x" }], "1. Carbon dioxide\n2. x");
+    });
+
+    await waitFor(() => {
+      const quiz = result.current.messages.find(message => message.quiz)?.quiz;
+      expect(quiz?.result).toBeUndefined();
+      expect(quiz?.failed).toBe(true);
+    });
+  });
+
   it("keeps a plain-text agent answer rendering with no card", async () => {
     turn([{ seq: 1, type: "content", payload: { text: "Plain answer." } }]);
     const { result } = renderHook(() => useLearnerChat({ taskType: "home_chat" }));
@@ -308,13 +317,5 @@ describe("useLearnerChat quiz turns", () => {
     const agent = result.current.messages.find(message => message.role === "ai");
     expect(agent?.content).toBe("Plain answer.");
     expect(agent?.quiz).toBeUndefined();
-  });
-});
-
-describe("QuizCard layout hooks", () => {
-  it("names its section by the quiz title", () => {
-    render(<QuizCard quiz={quizOf()} running={false} onSubmit={vi.fn()} />);
-    const section = screen.getByRole("region", { name: "Photosynthesis check" });
-    expect(within(section).getAllByRole("radio")).toHaveLength(2);
   });
 });

@@ -41,7 +41,9 @@ export function QuizCard({
   onSubmit: (quizId: string, answers: QuizAnswer[], summary: string) => void;
 }) {
   const { t } = useTranslation();
-  const { card, answers: submitted, result, failed, enrollmentId } = quiz;
+  const { card, answers: submitted, result, failed } = quiz;
+  // The card names its own enrollment, so a pointer resolves to the course the quiz came from.
+  const enrollmentId = card.lesson_ref.enrollment_id;
   const titleId = useId();
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [texts, setTexts] = useState<Record<string, string>>({});
@@ -84,7 +86,7 @@ export function QuizCard({
       </h3>
       <ol className="list-none space-y-4 p-0">
         {card.questions.map((question, index) => {
-          const verdict = result?.verdicts.find(item => item.question_id === question.id);
+          const verdict = result?.results.find(item => item.question_id === question.id);
           const name = `${titleId}-${question.id}`;
           return (
             <li key={question.id} className="min-w-0">
@@ -137,24 +139,20 @@ export function QuizCard({
                 <div className="mt-2 min-w-0 space-y-1.5 rounded-control bg-muted p-2.5">
                   <Badge tone={VERDICT_TONE[verdict.verdict]}>{verdictLabel(verdict.verdict, t)}</Badge>
                   {verdict.feedback ? <p className="break-words">{verdict.feedback}</p> : null}
-                  {verdict.pointer ? (
-                    <div className="min-w-0 space-y-1.5">
-                      {verdict.pointer.quote ? (
-                        <blockquote className="break-words border-l-2 border-border pl-2 text-muted-foreground">
-                          {verdict.pointer.quote}
-                        </blockquote>
-                      ) : null}
-                      {enrollmentId ? (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          href={`/learn/courses/${encodeURIComponent(enrollmentId)}/lessons/${encodeURIComponent(verdict.pointer.lesson_id)}`}
-                        >
-                          {t("Review in the lesson")}
-                        </Button>
-                      ) : null}
-                    </div>
+                  {verdict.pointer.quote ? (
+                    <blockquote className="break-words border-l-2 border-border pl-2 text-muted-foreground">
+                      {verdict.pointer.quote}
+                    </blockquote>
                   ) : null}
+                  <div className="min-w-0">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      href={`/learn/courses/${encodeURIComponent(enrollmentId)}/lessons/${encodeURIComponent(verdict.pointer.lesson_id)}`}
+                    >
+                      {t("Review in the lesson")}
+                    </Button>
+                  </div>
                 </div>
               ) : null}
             </li>

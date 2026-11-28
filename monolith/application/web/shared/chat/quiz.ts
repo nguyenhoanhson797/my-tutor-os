@@ -1,47 +1,36 @@
 /**
- * The quiz card and turn types, shared by the learner chat transport and the card.
+ * The quiz wire types and their readers, shared by the learner chat transport and the card.
  *
- * These mirror the shared contract (quiz.present / quiz.grade) field for field. Keep the
- * names identical to the backend: `quiz` and `quiz_result` events, `quiz_answers` turn.
- * A card never carries answer keys; verdicts arrive only after grading.
+ * The card, its questions and options, the answers turn, each verdict and the grade result are
+ * the types `contracts/generated/quiz-card.ts` generates from `contracts/schema/quiz-card.json`;
+ * they are not declared again here. The schema is the single definition, so a field added on the
+ * backend reaches this file by regenerating, never by editing it.
+ *
+ * A card never carries answer keys, and a malformed card or verdict is dropped whole rather than
+ * rendered with missing fields.
  */
+import type {
+  QuizAnswer,
+  QuizCard,
+  QuizOption,
+  QuizQuestion,
+  QuizResult,
+  QuizVerdict,
+} from "@/contracts/generated/quiz-card";
 
-export type QuizQuestionKind = "choice" | "short";
-
-export interface QuizOption {
-  id: string;
-  text: string;
-}
-
-export interface QuizQuestion {
-  id: string;
-  kind: QuizQuestionKind;
-  prompt: string;
-  /** Present for `choice` questions only. */
-  options?: QuizOption[];
-  source_block_id: string;
-}
-
-/** The `quiz` chat event: the card the learner answers. */
-export interface QuizCard {
-  quiz_id: string;
-  title: string;
-  lesson_ref?: { lesson_id: string } | null;
-  questions: QuizQuestion[];
-}
-
-/** One answer. A `choice` question carries `choice_id`; a `short` question carries `text`. */
-export interface QuizAnswer {
-  question_id: string;
-  choice_id?: string;
-  text?: string;
-}
+export type {
+  QuizAnswer,
+  QuizAnswers,
+  QuizCard,
+  QuizOption,
+  QuizQuestion,
+  QuizResult,
+  QuizVerdict,
+} from "@/contracts/generated/quiz-card";
 
 /** One quiz card in the chat, from its `quiz` event until its verdicts arrive. */
 export interface ChatQuiz {
   card: QuizCard;
-  /** Lesson pointers resolve against this enrollment; null when the thread has none. */
-  enrollmentId: string | null;
   /** Set once the learner submits: the card locks and shows the checking state. */
   answers?: QuizAnswer[];
   /** Set by the `quiz_result` event for this quiz. */
@@ -50,110 +39,128 @@ export interface ChatQuiz {
   failed?: boolean;
 }
 
-/** The structured user turn a submit sends. */
-export interface QuizAnswersTurn {
-  type: "quiz_answers";
-  quiz_id: string;
-  answers: QuizAnswer[];
-}
-
-export type QuizVerdictLabel = "correct" | "partial" | "incorrect";
-
-export interface QuizPointer {
-  lesson_id: string;
-  block_id: string;
-  quote: string;
-}
-
-export interface QuizVerdict {
-  question_id: string;
-  verdict: QuizVerdictLabel;
-  feedback: string;
-  pointer?: QuizPointer | null;
-}
-
-/** The `quiz_result` chat event: per-question verdicts and the summary score. */
-export interface QuizResult {
-  quiz_id: string;
-  verdicts: QuizVerdict[];
-  summary: { correct: number; total: number };
-}
-
-const VERDICTS: readonly QuizVerdictLabel[] = ["correct", "partial", "incorrect"];
+const VERDICTS: readonly QuizVerdict["verdict"][] = ["correct", "partial", "incorrect"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function text(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
+/** A string as sent, or null when the field is not a string. */
+function text(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
+/** A string that is not blank, or null. Identifiers and required text go through this. */
+function filled(value: unknown): string | null {
+  const raw = text(value);
+  return raw && raw.trim() ? raw : null;
+}
+
+function count(value: unknown): number | null {
+  return typeof value === "number" ? value : null;
+}
+
+function readOption(raw: unknown): QuizOption | null {
+  if (!isRecord(raw)) return null;
+  const id = filled(raw.id);
+  const label = text(raw.text);
+  return id && label !== null ? { id, text: label } : null;
+}
+
+function readQuestion(raw: unknown): QuizQuestion | null {
+  if (!isRecord(raw)) return null;
+  const id = filled(raw.id);
+  const prompt = filled(raw.prompt);
+  const sourceBlockId = filled(raw.source_block_id);
+  if (!id || !prompt || !sourceBlockId) return null;
+  if (raw.kind === "short") return { id, kind: "short", prompt, source_block_id: sourceBlockId };
+  if (raw.kind !== "choice" || !Array.isArray(raw.options) || !raw.options.length) return null;
+  const options: QuizOption[] = [];
+  for (const entry of raw.options) {
+    const option = readOption(entry);
+    if (!option) return null;
+    options.push(option);
+  }
+  return { id, kind: "choice", prompt, options, source_block_id: sourceBlockId };
 }
 
 /**
- * Reads a `quiz` event payload. A malformed card is dropped rather than rendered with
- * missing fields; a choice question with no options is also dropped.
+ * Reads a `quiz` event payload. A card with any malformed question, or without its lesson
+ * reference, is refused: rendering part of a quiz would hide what the learner was asked.
  */
 export function readQuizCard(payload: unknown): QuizCard | null {
-  if (!isRecord(payload)) return null;
-  const quizId = text(payload.quiz_id);
-  if (!quizId || !Array.isArray(payload.questions)) return null;
+  if (!isRecord(payload) || payload.type !== "quiz" || !Array.isArray(payload.questions)) return null;
+  const ref = isRecord(payload.lesson_ref) ? payload.lesson_ref : null;
+  const quizId = filled(payload.quiz_id);
+  const title = text(payload.title);
+  const enrollmentId = filled(ref?.enrollment_id);
+  const lessonId = filled(ref?.lesson_id);
+  if (!quizId || title === null || !enrollmentId || !lessonId || !payload.questions.length) return null;
   const questions: QuizQuestion[] = [];
   for (const raw of payload.questions) {
-    if (!isRecord(raw)) continue;
-    const id = text(raw.id);
-    const prompt = text(raw.prompt);
-    const sourceBlockId = text(raw.source_block_id);
-    if (!id || !prompt) continue;
-    if (raw.kind === "short") {
-      questions.push({ id, kind: "short", prompt, source_block_id: sourceBlockId });
-      continue;
-    }
-    if (raw.kind !== "choice" || !Array.isArray(raw.options)) continue;
-    const options = raw.options
-      .map(option =>
-        isRecord(option) ? { id: text(option.id), text: text(option.text) } : { id: "", text: "" },
-      )
-      .filter(option => option.id && option.text);
-    if (!options.length) continue;
-    questions.push({ id, kind: "choice", prompt, options, source_block_id: sourceBlockId });
+    const question = readQuestion(raw);
+    if (!question) return null;
+    questions.push(question);
   }
-  if (!questions.length) return null;
-  const lessonId = isRecord(payload.lesson_ref) ? text(payload.lesson_ref.lesson_id) : "";
   return {
+    type: "quiz",
     quiz_id: quizId,
-    title: text(payload.title),
-    lesson_ref: lessonId ? { lesson_id: lessonId } : null,
+    title,
+    lesson_ref: { enrollment_id: enrollmentId, lesson_id: lessonId },
     questions,
   };
 }
 
-/** Reads a `quiz_result` event payload. Verdicts with an unknown label are dropped. */
+function readVerdict(raw: unknown): QuizVerdict | null {
+  if (!isRecord(raw) || !isRecord(raw.pointer)) return null;
+  const questionId = filled(raw.question_id);
+  const verdict = VERDICTS.find(label => label === raw.verdict);
+  const feedback = text(raw.feedback);
+  const recorded = typeof raw.recorded === "boolean" ? raw.recorded : null;
+  const lessonId = filled(raw.pointer.lesson_id);
+  const blockId = filled(raw.pointer.block_id);
+  const quote = text(raw.pointer.quote);
+  if (!questionId || !verdict || feedback === null || recorded === null) return null;
+  if (!lessonId || !blockId || quote === null) return null;
+  return {
+    question_id: questionId,
+    verdict,
+    feedback,
+    recorded,
+    pointer: { lesson_id: lessonId, block_id: blockId, quote },
+  };
+}
+
+/**
+ * Reads a `quiz_result` event payload. A grade with any malformed verdict is refused, so the card
+ * never shows a verdict it cannot stand behind; it then reads as not checked.
+ */
 export function readQuizResult(payload: unknown): QuizResult | null {
-  if (!isRecord(payload)) return null;
-  const quizId = text(payload.quiz_id);
-  if (!quizId || !Array.isArray(payload.verdicts)) return null;
-  const verdicts: QuizVerdict[] = [];
-  for (const raw of payload.verdicts) {
-    if (!isRecord(raw)) continue;
-    const questionId = text(raw.question_id);
-    const verdict = VERDICTS.find(label => label === raw.verdict);
-    if (!questionId || !verdict) continue;
-    const pointer = isRecord(raw.pointer)
-      ? {
-          lesson_id: text(raw.pointer.lesson_id),
-          block_id: text(raw.pointer.block_id),
-          quote: text(raw.pointer.quote),
-        }
-      : null;
-    verdicts.push({
-      question_id: questionId,
-      verdict,
-      feedback: text(raw.feedback),
-      pointer: pointer?.lesson_id && pointer.block_id ? pointer : null,
-    });
+  if (!isRecord(payload) || payload.type !== "quiz_result") return null;
+  if (!Array.isArray(payload.results) || !isRecord(payload.summary)) return null;
+  const summary = payload.summary;
+  const quizId = filled(payload.quiz_id);
+  const title = text(payload.title);
+  const total = count(summary.total);
+  const correct = count(summary.correct);
+  const partial = count(summary.partial);
+  const incorrect = count(summary.incorrect);
+  const score = count(summary.score);
+  if (!quizId || title === null) return null;
+  if (total === null || correct === null || partial === null || incorrect === null || score === null) {
+    return null;
   }
-  const summary = isRecord(payload.summary) ? payload.summary : {};
-  const correct = typeof summary.correct === "number" ? summary.correct : 0;
-  const total = typeof summary.total === "number" ? summary.total : verdicts.length;
-  return { quiz_id: quizId, verdicts, summary: { correct, total } };
+  const results: QuizVerdict[] = [];
+  for (const raw of payload.results) {
+    const verdict = readVerdict(raw);
+    if (!verdict) return null;
+    results.push(verdict);
+  }
+  return {
+    type: "quiz_result",
+    quiz_id: quizId,
+    title,
+    results,
+    summary: { total, correct, partial, incorrect, score },
+  };
 }
