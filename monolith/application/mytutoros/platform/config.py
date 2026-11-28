@@ -2,6 +2,8 @@ from dataclasses import dataclass, field
 import os
 from urllib.parse import urlparse
 
+DEFAULT_PUBLIC_BASE_URL = "http://localhost:3000"
+
 
 class ConfigError(RuntimeError):
     """Startup configuration is missing or inconsistent. The app must not start."""
@@ -183,7 +185,7 @@ class PlatformSettings:
     )
     signing_key: str | None = field(default_factory=lambda: os.environ.get("PLATFORM_SIGNING_KEY"))
     public_base_url: str = field(
-        default_factory=lambda: os.environ.get("PLATFORM_PUBLIC_BASE_URL", "http://localhost:3000")
+        default_factory=lambda: os.environ.get("PLATFORM_PUBLIC_BASE_URL", DEFAULT_PUBLIC_BASE_URL)
     )
     google_client_id: str | None = field(
         default_factory=lambda: os.environ.get("PLATFORM_GOOGLE_CLIENT_ID")
@@ -205,6 +207,10 @@ class PlatformSettings:
     )
     smtp_from: str = field(
         default_factory=lambda: os.environ.get("PLATFORM_SMTP_FROM", "no-reply@localhost")
+    )
+    # Optional Reply-To for identity and invite mail. Unset means no header.
+    smtp_reply_to: str | None = field(
+        default_factory=lambda: os.environ.get("PLATFORM_SMTP_REPLY_TO") or None
     )
     anonymous_sessions_per_hour: int = field(
         default_factory=lambda: int(os.environ.get("PLATFORM_ANONYMOUS_SESSIONS_PER_HOUR", "600"))

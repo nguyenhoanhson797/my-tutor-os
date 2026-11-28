@@ -9,12 +9,13 @@ import pytest
 from mytutoros.platform.app import create_app
 from mytutoros.platform.config import PlatformSettings
 from mytutoros.platform.courses.models import CourseDraft, CourseRelease, ReleaseAnswer
-from mytutoros.platform.identity.email import LocalMailSink
+from mytutoros.platform.identity.email import LocalMailSink, identity_message
 
 pytestmark = pytest.mark.integration
 
 ORIGIN = {"Origin": "http://localhost:3000"}
 PASSWORD = "a valid long password"
+PUBLIC_URL = "https://app.example.test"
 MAILPIT_API = "http://127.0.0.1:58025"
 MAILPIT_SMTP_PORT = 51025
 
@@ -29,12 +30,14 @@ def _mailpit_running():
 class RecordingMail:
     def __init__(self):
         self.tokens = {}
+        self.messages = {}
 
     def send(self, address, purpose, token):
         self.tokens[(address, purpose)] = token
+        self.messages[(address, purpose)] = identity_message(purpose, token, PUBLIC_URL)
 
 
-def _client(pg_factory, tmp_path, mail):
+def _client(pg_factory, tmp_path, mail, public_base_url=PUBLIC_URL):
     with pg_factory() as session:
         for model in (CourseDraft, CourseRelease, ReleaseAnswer):
             model.__table__.create(session.get_bind(), checkfirst=True)
@@ -42,7 +45,11 @@ def _client(pg_factory, tmp_path, mail):
     ledger = tmp_path / "deletions.jsonl"
     ledger.write_text("")
     app = create_app(
-        PlatformSettings(insecure_loopback_cookies=True, deletion_ledger_path=str(ledger)),
+        PlatformSettings(
+            insecure_loopback_cookies=True,
+            deletion_ledger_path=str(ledger),
+            public_base_url=public_base_url,
+        ),
         session_factory=pg_factory,
         email_adapter=mail,
     )
@@ -84,9 +91,11 @@ def test_unverified_account_can_create_private_draft_but_not_publish(pg_factory,
 class CountingMail:
     def __init__(self):
         self.sent = []
+        self.messages = []
 
     def send(self, address, purpose, token):
         self.sent.append((address, purpose, token))
+        self.messages.append(identity_message(purpose, token, PUBLIC_URL))
 
 
 def test_signup_sends_one_verification_email_and_logs_no_token(pg_factory, tmp_path, caplog):
@@ -96,6 +105,19 @@ def test_signup_sends_one_verification_email_and_logs_no_token(pg_factory, tmp_p
         email, headers = _signed_up(client)
     assert [(address, purpose) for address, purpose, _ in mail.sent] == [(email, "verification")]
     assert mail.sent[0][2] not in caplog.text
+
+
+def test_signup_mail_carries_the_absolute_verification_link_for_the_configured_base(
+    pg_factory, tmp_path
+):
+    mail = CountingMail()
+    with _client(pg_factory, tmp_path, mail) as client:
+        _signed_up(client)
+    _, body = mail.messages[0]
+    token = mail.sent[0][2]
+    # The exact link the web page reads: public base, verify path, encoded token. No bare token.
+    assert f"https://app.example.test/verify-email?token={token}" in body
+    assert body.endswith(f"?token={token}")
 
 
 def test_verification_request_works_after_sign_in_and_is_limited(pg_factory, tmp_path):
@@ -116,7 +138,8 @@ def test_verification_request_works_after_sign_in_and_is_limited(pg_factory, tmp
 def test_mailpit_receives_one_verification_email_with_no_logged_token(pg_factory, tmp_path, caplog):
     caplog.set_level(logging.DEBUG)
     email = f"{uuid.uuid4().hex}@example.test"
-    with _client(pg_factory, tmp_path, LocalMailSink(port=MAILPIT_SMTP_PORT)) as client:
+    sink = LocalMailSink(port=MAILPIT_SMTP_PORT, public_base_url="https://app.example.test")
+    with _client(pg_factory, tmp_path, sink) as client:
         csrf = client.get("/api/v1/auth/session").json()["csrf_token"]
         headers = {**ORIGIN, "X-CSRF-Token": csrf}
         created = client.post(
@@ -133,8 +156,29 @@ def test_mailpit_receives_one_verification_email_with_no_logged_token(pg_factory
         finally:
             for message in messages:
                 api.request("DELETE", "/api/v1/messages", json={"IDs": [message["ID"]]})
-    token = body.split("\n", 1)[1].strip()
+    # The last line is the whole link; the token is inside it and nowhere in the log.
+    link = body.strip().splitlines()[-1]
+    assert link.startswith("https://app.example.test/verify-email?token=")
+    token = link.split("token=", 1)[1]
     assert token and token not in caplog.text
+
+
+def test_recovery_mail_names_the_sign_in_page_the_reset_form_lives_on(pg_factory, tmp_path):
+    mail = CountingMail()
+    with _client(pg_factory, tmp_path, mail) as client:
+        email, _ = _signed_up(client)
+        csrf = client.get("/api/v1/auth/session").json()["csrf_token"]
+        requested = client.post(
+            "/api/v1/auth/recovery/request",
+            json={"email": email},
+            headers={**ORIGIN, "X-CSRF-Token": csrf},
+        )
+        assert requested.status_code == 202, requested.text
+    purpose = mail.sent[-1][1]
+    assert purpose == "recovery"
+    _, body = mail.messages[-1]
+    assert "https://app.example.test/signin" in body
+    assert body.rstrip().endswith(mail.sent[-1][2])
 
 
 def test_unverified_account_cannot_accept_an_invite(pg_factory, tmp_path):
