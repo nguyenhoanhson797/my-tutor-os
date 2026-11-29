@@ -4,7 +4,7 @@ import path from "node:path";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import AppearanceSettingsSection from "@/features/settings/sections/AppearanceSettingsSection";
+import GeneralSettingsPage from "@/features/settings/sections/GeneralSettingsPage";
 import { UiSettingsProvider } from "@/features/settings/store";
 import {
   SettingsProvider,
@@ -71,7 +71,7 @@ async function mount() {
     <SettingsProvider>
       <UiSettingsProvider>
         <Capture />
-        <AppearanceSettingsSection />
+        <GeneralSettingsPage />
       </UiSettingsProvider>
     </SettingsProvider>,
   );

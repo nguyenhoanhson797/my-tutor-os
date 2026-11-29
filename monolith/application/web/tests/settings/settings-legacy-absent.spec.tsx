@@ -36,7 +36,7 @@ vi.mock("@/lib/auth", () => ({
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => mocks.router,
-  usePathname: () => "/settings/appearance",
+  usePathname: () => "/settings/general",
 }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -63,9 +63,10 @@ const LEGACY_ONLY_KEYS = [
   "connections", "llm", "task-models", "embedding", "search", "voice",
   "multimodal", "tools", "capabilities", "knowledge", "network",
   "data-migration", "status", "attachments", "video-learning", "agent-claude-code",
-  "usage", "starters", "about",
+  "usage", "starters", "about", "appearance",
 ];
-const KEPT_KEYS = ["general", "appearance", "memory", "agent"];
+// Appearance was absorbed by General; the rail is the pages that are built.
+const KEPT_KEYS = ["general", "memory", "agent"];
 
 let settings: SettingsContextValue;
 function Capture() {
@@ -225,7 +226,7 @@ it("a 500 from a present legacy service stays an error", async () => {
   expect(getStoredTheme()).not.toBe(otherTheme);
 });
 
-it("navigation hides the legacy-only pages when the service is absent and keeps the four", async () => {
+it("navigation hides the legacy-only pages when the service is absent and keeps the rebuilt rail", async () => {
   backend();
   await mount(<Pages />);
   const keys = (await screen.findByTestId("pages")).textContent!.split(",");
@@ -234,7 +235,7 @@ it("navigation hides the legacy-only pages when the service is absent and keeps 
   for (const key of LEGACY_ONLY_KEYS) expect(keys).not.toContain(key);
 });
 
-it("navigation stays the four pages when the legacy service exists", async () => {
+it("navigation stays the rebuilt rail when the legacy service exists", async () => {
   backend({
     "GET /api/settings": answer(200, { catalog: null, ui: {} }),
   });
@@ -245,7 +246,7 @@ it("navigation stays the four pages when the legacy service exists", async () =>
   for (const key of LEGACY_ONLY_KEYS) expect(keys).not.toContain(key);
 });
 
-it("a failing legacy service keeps the four pages so the Retry banner still has somewhere to lead", async () => {
+it("a failing legacy service keeps the rail so the Retry banner still has somewhere to lead", async () => {
   backend({ "GET /api/settings": answer(500) });
   await mount(<Pages />);
   const keys = (await screen.findByTestId("pages")).textContent!.split(",");

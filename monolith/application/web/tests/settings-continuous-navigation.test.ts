@@ -8,7 +8,6 @@ import {
 import {
   legacySettingsDestination,
   visibleSettingsPages,
-  settingsPageFamily,
   SETTINGS_PAGE_GROUPS,
 } from "../features/settings/navigation/settings-pages";
 
@@ -19,7 +18,7 @@ const admin = {
   showGuardianOnly: false,
 };
 
-test("legacy settings bookmarks resolve to one of the four pages, preserving profile links", () => {
+test("legacy settings bookmarks resolve to a real page, preserving profile links", () => {
   assert.equal(legacySettingsDestination("", ""), "/settings/general");
   assert.equal(legacySettingsDestination("#overview", ""), "/settings/general");
   assert.equal(
@@ -47,29 +46,23 @@ test("legacy settings bookmarks resolve to one of the four pages, preserving pro
   }
 });
 
-test("the navigation is exactly the four pages, each a visible page", () => {
-  assert.deepEqual(
-    SETTINGS_PAGE_GROUPS.flatMap(group => group.keys).sort(),
-    ["agent", "appearance", "general", "memory"],
-  );
+test("every page the rail lists is a page served under its own name", () => {
+  const rail = SETTINGS_PAGE_GROUPS.flatMap(group => group.keys).sort();
   // A nav key that resolved elsewhere would send the rail to a different page.
   for (const group of SETTINGS_PAGE_GROUPS) {
-    for (const key of group.keys.flatMap(settingsPageFamily)) {
+    for (const key of group.keys) {
       assert.equal(settingsAnchorHref(key), `/settings/${key}`);
     }
   }
   const pages = new Set(
     visibleSettingsPages({
       ...admin,
-      showLearnerOnly: true,
-      showGuardianOnly: true,
+      hideLegacyOnly: true,
+      showLearnerOnly: false,
+      showGuardianOnly: false,
     }).map(page => page.key),
   );
-  for (const key of SETTINGS_PAGE_GROUPS.flatMap(group =>
-    group.keys.flatMap(settingsPageFamily),
-  )) {
-    assert.ok(pages.has(key), key);
-  }
+  assert.deepEqual([...pages].sort(), rail);
 });
 
 test("restricted pages stay hidden, including when searched or linked directly", () => {
@@ -93,7 +86,7 @@ test("the kept pages expose their configuration storage destinations", () => {
     storagePathFor("/settings", "memory"),
     "data/user/settings/main.yaml",
   );
-  // Retired routes redirect into the four, so they inherit the target page's answer.
+  // Retired routes redirect into those pages, so they inherit the target page's answer.
   assert.equal(storagePathFor("/settings/llm"), null);
   assert.equal(storagePathFor("/settings/about"), "data/user/settings/interface.json");
 });

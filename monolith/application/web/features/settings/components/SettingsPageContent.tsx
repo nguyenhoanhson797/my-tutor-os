@@ -23,22 +23,10 @@ const loading = () => (
     aria-busy="true"
   />
 );
-const General = dynamic(() => import("./SettingsOverview"), { loading });
+const General = dynamic(() => import("@/features/settings/sections/GeneralSettingsPage"), { loading });
 const Usage = dynamic(() => import("@/features/settings/sections/UsageSettingsSection"), { loading });
 const DataMigration = dynamic(() => import("@/features/settings/sections/DataMigrationSettingsSection"), { loading });
 const Status = dynamic(() => import("./SettingsRuntimePage"), { loading });
-const Appearance = dynamic(
-  () => import("@/features/settings/sections/AppearanceSettingsSection"),
-  {
-    loading,
-  },
-);
-const Network = dynamic(
-  () => import("@/features/settings/sections/NetworkSettingsSection"),
-  {
-    loading,
-  },
-);
 const Knowledge = dynamic(
   () => import("@/features/settings/sections/DocumentParsingSettingsSection"),
   { loading },
@@ -173,12 +161,6 @@ const Capabilities = dynamic(
   () => import("@/features/settings/sections/CapabilitiesSettingsSection"),
   { loading },
 );
-const Starters = dynamic(
-  () => import("@/features/settings/sections/StartersSettingsSection"),
-  {
-    loading,
-  },
-);
 const Attachments = dynamic(
   () => import("@/features/settings/sections/AttachmentsSettingsSection"),
   { loading },
@@ -200,8 +182,6 @@ const PAGES: Record<string, React.ComponentType> = {
   general: General,
   status: Status,
   usage: Usage,
-  appearance: Appearance,
-  network: Network,
   knowledge: Knowledge,
   memory: Memory,
   about: About,
@@ -210,7 +190,6 @@ const PAGES: Record<string, React.ComponentType> = {
   "video-learning": VideoLearning,
   tools: Tools,
   capabilities: Capabilities,
-  starters: Starters,
   attachments: Attachments,
   agent: AgentSettings,
 };

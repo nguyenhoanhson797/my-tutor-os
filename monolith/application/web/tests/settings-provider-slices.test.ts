@@ -25,12 +25,17 @@ test("settings layout installs independently memoized provider slices", () => {
   }
 });
 
-test("appearance consumes only the UI preference slice", () => {
-  const appearance = read(
-    "features/settings/sections/AppearanceSettingsSection.tsx",
+test("General reads preferences from the UI slice and gates from the catalog slice", () => {
+  const general = read(
+    "features/settings/sections/GeneralSettingsPage.tsx",
   );
-  assert.match(appearance, /useUiSettings\(\)/);
-  assert.doesNotMatch(appearance, /useSettings\(\)/);
+  assert.match(general, /useUiSettings\(\)/);
+  // The catalog slice is only consulted for availability gates, never for a
+  // preference value: preferences have the account-scoped UI slice as owner.
+  assert.match(
+    general,
+    /const \{ catalogEditable, legacyAvailable \} = useSettings\(\)/,
+  );
 });
 
 test("settings mounts one feature section on demand, never route modules", () => {

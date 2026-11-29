@@ -894,5 +894,7 @@
   "Review, correct or delete each item.": "Review, correct or delete each item.",
   "Forget": "Forget",
   "Showing the first {{count}}.": "Showing the first {{count}}.",
-  "Loading.": "Loading."
+  "Loading.": "Loading.",
+  "How the app looks and talks.": "How the app looks and talks.",
+  "Code blocks, conversation starters, network, and proxy": "Code blocks, conversation starters, network, and proxy"
 }

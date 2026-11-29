@@ -99,7 +99,12 @@ function DetailTile({
   );
 }
 
-export default function NetworkSettingsPage() {
+export default function NetworkSettingsPage({
+  embedded = false,
+}: {
+  /** Rendered inside another page's Advanced layer, so it owns no page heading. */
+  embedded?: boolean;
+}) {
   const { t } = useTranslation();
   const runtime = useRuntimeStatus();
   const { registerExtension, pendingExtensionPayload, draftRevision } =
@@ -215,12 +220,14 @@ export default function NetworkSettingsPage() {
 
   return (
     <div data-tour="tour-network">
-      <SettingsPageHeader
-        title={t("Network")}
-        description={t(
-          "Control the browser-facing API URL and CORS origins used by Docker, LAN, and reverse-proxy deployments.",
-        )}
-      />
+      {!embedded && (
+        <SettingsPageHeader
+          title={t("Network")}
+          description={t(
+            "Control the browser-facing API URL and CORS origins used by Docker, LAN, and reverse-proxy deployments.",
+          )}
+        />
+      )}
 
       <p className="mb-7 text-size-xs text-muted-foreground">
         {t("Network changes take effect after restart.")}
