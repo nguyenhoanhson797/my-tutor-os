@@ -264,6 +264,16 @@ shows *Windows protected your PC* the first time the installer runs. Choose *Mor
 anyway*, or verify the installer first with `SHA256SUMS.txt` from the release. Signing needs a
 code-signing certificate, which is not bought yet.
 
+## Links out of the app
+
+`window.open` and `<a target="_blank">` are denied inside the window. The product calls
+`window.mytutorosDesktop.openExternal(url)`, exposed by `src/preload.js` through `contextBridge`;
+the main process accepts only `http:`, `https:` and `mailto:` addresses and hands them to the OS
+browser. `file:`, `javascript:`, `data:`, other schemes and non-string input are refused on both
+sides of the bridge. The window keeps `contextIsolation: true`, `sandbox: true` and
+`nodeIntegration: false`; `tests/external-links.test.js` covers the allow/deny matrix and checks
+that the bridge exposes nothing besides `openExternal`.
+
 ## Tests
 
 ```powershell

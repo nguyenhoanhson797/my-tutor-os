@@ -9,7 +9,7 @@
  * second, never as the normal path.
  */
 
-const { app, BrowserWindow, dialog, Menu, safeStorage, session, shell } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, session, shell } = require("electron");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -22,6 +22,7 @@ const settingsModule = require("./settings");
 const runtimesModule = require("./runtimes");
 const updateModule = require("./update");
 const warmstack = require("./warmstack");
+const { registerExternalLinks } = require("./external-links");
 const { StartupTrace } = require("./startup");
 const { MonolithRuntime } = require("./monolith");
 
@@ -54,6 +55,9 @@ let shellInFlight = false;
 let sawFirstData = false;
 
 let trace = new StartupTrace({ log: line => appendLog(line) });
+
+// Registered before the first window exists; the handler repeats the preload's protocol rule.
+registerExternalLinks({ ipcMain, shell, log: line => appendLog(line) });
 
 
 function iconPath() {
@@ -111,6 +115,9 @@ function ensureAppWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // The only bridge: window.mytutorosDesktop.openExternal(url). The window still denies
+      // window.open, so this is the single way an address leaves the app.
+      preload: path.join(__dirname, "preload.js"),
       // A hidden window is the normal case for the first second. Chromium otherwise throttles its
       // renderer and the product can take seconds longer to paint once shown.
       backgroundThrottling: false,
