@@ -1,6 +1,6 @@
 # 81 — A2UI threat review: what a learner surface may never do
 
-**Status:** review, no code. **Base:** `origin/main` at `7a13f10d`. **Reviewer:** Trust & Safety.
+**Status:** review, no code. **Base:** `origin/main` at `7a13f10d`. **PR:** #218. **Reviewer:** Trust & Safety.
 **Scope:** the plan in `docs/design/80-a2ui-catalog-and-overrides.md` and the catalog it ships
 (`docs/contracts/a2ui-standard-catalog.json`), plus the code paths that would carry a surface.
 
