@@ -822,6 +822,8 @@ def _learner_tool_classes():
         ProgressMarkTool,
         ProgressReadTool,
         QuizCheckTool,
+        QuizGradeTool,
+        QuizPresentTool,
     )
 
     return {
@@ -832,6 +834,10 @@ def _learner_tool_classes():
         "progress.mark": ProgressMarkTool,
         "courses.available": CoursesAvailableTool,
         "course.start": CourseStartTool,
+        # The chat quiz card and the answers it sends back. Both emit their card on the task
+        # stream, which is why the constructor branch in ``build_agent_tools`` passes ``emit``.
+        "quiz.present": QuizPresentTool,
+        "quiz.grade": QuizGradeTool,
     }
 
 

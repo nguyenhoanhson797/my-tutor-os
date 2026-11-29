@@ -208,4 +208,13 @@ def test_learner_tool_names_match_the_built_tools():
     from mytutoros.platform.agent.tools.learner import LEARNER_TOOL_NAMES
 
     built = {tool.name for tool in build_agent_tools("learner_chat", context=CONTEXT)}
-    assert LEARNER_TOOL_NAMES & built == {"quiz.check", "practice.next", "progress.mark"}
+    # The three read/grade tools and the card pair. The manual list beside it is no longer the
+    # guard against a grant with no factory: test_tool_allowlist_parity.py asserts that against
+    # PLATFORM_TOOL_ALLOWLIST itself, which is where quiz.present/quiz.grade were being dropped.
+    assert LEARNER_TOOL_NAMES & built == {
+        "quiz.check",
+        "quiz.present",
+        "quiz.grade",
+        "practice.next",
+        "progress.mark",
+    }

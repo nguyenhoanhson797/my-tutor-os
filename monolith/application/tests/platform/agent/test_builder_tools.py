@@ -286,6 +286,8 @@ def test_build_agent_tools_matches_each_allowlist_exactly():
             "quiz.check",
             "practice.next",
             "progress.mark",
+            "quiz.present",
+            "quiz.grade",
         },
         # Chats also build the tools build mode adds; the mode gate, not the builder, keeps them
         # out of chat mode (see test_course_creation.py).
@@ -299,6 +301,8 @@ def test_build_agent_tools_matches_each_allowlist_exactly():
             "courses.available",
             "course.start",
             "app.open",
+            "quiz.present",
+            "quiz.grade",
         }
         | CHAT_BUILD_TOOLS,
     }
