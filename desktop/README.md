@@ -122,8 +122,9 @@ startup run=budget-231113-2 stage=ready ms=1197
 When the window closes, the app exits but leaves PostgreSQL, the API, the worker, the web server and
 the mail inbox running (they write to their own log files and are detached). The next launch
 health-checks each one and adopts it. The trade-off is memory: about **411 MB** resident for the
-five idle services on this machine, and the services keep running until the machine is restarted or
-you stop them. Closing MyTutorOS is therefore not the same as stopping its local server.
+five idle services on this machine, with idle CPU effectively zero; the services keep running until
+the machine is restarted or you stop them. Closing MyTutorOS is therefore not the same as stopping
+its local server.
 
 Settings:
 
