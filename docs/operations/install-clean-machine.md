@@ -19,7 +19,7 @@ Write what you actually saw in the record below. A step you skipped is not a pas
 | Version | `0.0.5` |
 | Installer | `MyTutorOS-Setup-0.0.5.exe`, 193,280,649 bytes (184.3 MiB) |
 | SHA-256 | `5a4b440debc412c0ed097218040f22928f0691188559d90fc887290b75028038` |
-| Built from commit | the head of PR "chore(desktop): release 0.0.5 installer artifacts and the clean-machine runbook" |
+| Built from commit | `188e8957` (the release commit on this branch; the commits after it change only this document) |
 | Artifact folder and `SHA256SUMS.txt` | fill in: where the installer was copied from |
 | Test machine, Windows build, RAM, free disk | fill in |
 | Started / finished | fill in |
