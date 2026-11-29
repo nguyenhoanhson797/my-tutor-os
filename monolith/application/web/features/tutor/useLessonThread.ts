@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { readStoredQuestion } from "@/features/learner-home/question";
 import type { LessonThreadView } from "@/features/learner-home/types";
 import { platformFetch } from "@/shared/api/platform";
 import { activityFrom } from "@/shared/chat/storedActivity";
@@ -15,18 +16,26 @@ export interface LessonThreadModel {
   refresh: () => Promise<boolean>;
 }
 
-function toStoredTurns(view: LessonThreadView): StoredTurn[] {
-  return (Array.isArray(view?.turns) ? view.turns : []).map(turn => ({
-    taskId: turn.task_id,
-    anchorBlockId: turn.anchor_block_id ?? null,
-    message: turn.message,
-    reply: turn.reply,
-    remembered: Array.isArray(turn.remembered) ? turn.remembered : [],
-    turn: turn.turn === "adapt" || turn.turn === "start" ? turn.turn : "chat",
-    createdAt: turn.created_at,
-    // The view does not send this today; when it does, the same rows render.
-    activity: activityFrom((turn as { activity?: unknown }).activity),
-  }));
+export function toStoredTurns(view: LessonThreadView): StoredTurn[] {
+  return (Array.isArray(view?.turns) ? view.turns : []).map(turn => {
+    // A question came back with the turn, so a reloaded thread draws its card;
+    // the server's `closed` flag closes a card a later turn followed.
+    const storedQuestion = readStoredQuestion(turn.ask_user);
+    return {
+      taskId: turn.task_id,
+      anchorBlockId: turn.anchor_block_id ?? null,
+      message: turn.message,
+      reply: turn.reply,
+      remembered: Array.isArray(turn.remembered) ? turn.remembered : [],
+      turn: turn.turn === "adapt" || turn.turn === "start" ? turn.turn : "chat",
+      createdAt: turn.created_at,
+      // The view does not send this today; when it does, the same rows render.
+      activity: activityFrom((turn as { activity?: unknown }).activity),
+      ...(storedQuestion
+        ? { question: storedQuestion.question, answered: storedQuestion.answered }
+        : {}),
+    };
+  });
 }
 
 async function fetchTurns(enrollmentId: string, lessonId: string): Promise<StoredTurn[]> {

@@ -291,6 +291,52 @@ describe("the lesson thread", () => {
       expect(await chip("Next")).toBeInTheDocument();
     });
 
+    // A reloaded turn used to draw only its reply, so an ask_user card vanished;
+    // the stored question must draw again and its options must still answer.
+    it("draws the question a stored turn asked and sends an answer as the next turn", async () => {
+      const backend = await open({
+        lead: "only_when_asked",
+        resumeBlockId: "q1",
+        turns: [
+          storedTurn({
+            task_id: "ask1",
+            message: "",
+            reply: "",
+            ask_user: {
+              question: "Which level should it start at?",
+              options: ["Beginner"],
+              closed: false,
+            },
+          }),
+        ],
+      });
+
+      expect(await inThread().findByText("Which level should it start at?")).toBeInTheDocument();
+      fireEvent.click(await inThread().findByRole("button", { name: "Beginner" }));
+
+      await waitFor(() => expect(backend.taskInputs(0)).toMatchObject({ message: "Beginner" }));
+    });
+
+    // The server closes every stored question but the newest turn's. A closed card
+    // must render disabled, or a reload would let the learner answer it a second time.
+    it("draws a stored question a later turn closed without a way to answer it", async () => {
+      await open({
+        lead: "only_when_asked",
+        resumeBlockId: "q1",
+        turns: [
+          storedTurn({
+            task_id: "ask1",
+            message: "",
+            reply: "",
+            ask_user: { question: "Which level?", options: ["Beginner"], closed: true },
+          }),
+        ],
+      });
+
+      expect(await inThread().findByText("Which level?")).toBeInTheDocument();
+      expect(inThread().getByRole("button", { name: "Beginner" })).toBeDisabled();
+    });
+
     it("keeps a failed turn visible with the error and sends it again with Try again", async () => {
       const backend = await open({ lead: "lead_every_section" });
       backend.state.tasksFail = true;

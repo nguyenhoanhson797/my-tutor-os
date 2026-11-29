@@ -70,6 +70,7 @@ export interface StoredTurnView {
   remembered: { category: string; text: string }[];
   turn: "chat" | "adapt" | "start";
   created_at: string;
+  ask_user?: { question: string; options: string[]; closed?: boolean };
 }
 
 export interface BackendOptions {

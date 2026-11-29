@@ -8,6 +8,7 @@ import {
   toChatMessages,
 } from "@/features/learner-home/homeThreads";
 import type { EnrollmentSummaryView, HomeConversationView } from "@/features/learner-home/types";
+import { toStoredTurns } from "@/features/tutor/useLessonThread";
 
 const t = ((key: string, values?: Record<string, unknown>) =>
   values
@@ -89,6 +90,109 @@ describe("toChatMessages", () => {
       { key: "c1:0", role: "user", content: "hi" },
       { key: "c1:1", role: "ai", content: "hello" },
     ]);
+  });
+
+  // A reload used to rebuild the turn from its text alone, so an ask_user card
+  // disappeared; the question it asked must come back with it.
+  it("keeps the question and options a stored home turn asked", () => {
+    const [message] = toChatMessages({
+      id: "c1",
+      course_id: null,
+      messages: [
+        {
+          role: "assistant",
+          content: "",
+          ask_user: {
+            question: "Which level should it start at?",
+            options: ["Beginner", "Advanced"],
+            closed: false,
+          },
+        },
+      ],
+    });
+
+    expect(message.question).toEqual({
+      text: "Which level should it start at?",
+      options: ["Beginner", "Advanced"],
+    });
+    expect(message.answered).toBe(false);
+  });
+
+  // The server closes every question but the newest turn's; a reloaded card must
+  // stay closed or it would send a second answer.
+  it("closes a stored home question that a later turn followed", () => {
+    const [message] = toChatMessages({
+      id: "c2",
+      course_id: null,
+      messages: [
+        {
+          role: "assistant",
+          content: "",
+          ask_user: { question: "Which level?", options: ["Beginner"], closed: true },
+        },
+        { role: "user", content: "Beginner" },
+      ],
+    });
+
+    expect(message.question).toEqual({ text: "Which level?", options: ["Beginner"] });
+    expect(message.answered).toBe(true);
+  });
+});
+
+describe("toStoredTurns", () => {
+  // The lesson thread draws a stored turn's question only if the mapper keeps it,
+  // and must keep the server's closed state so an old card cannot answer again.
+  it("keeps the question and the closed state a stored lesson turn carries", () => {
+    const [closed, open] = toStoredTurns({
+      conversation_id: "thread-1",
+      turns: [
+        {
+          task_id: "t1",
+          anchor_block_id: null,
+          message: "",
+          reply: "",
+          remembered: [],
+          turn: "chat",
+          created_at: "2026-11-06T09:00:00Z",
+          ask_user: { question: "Which level?", options: ["Beginner"], closed: true },
+        },
+        {
+          task_id: "t2",
+          anchor_block_id: null,
+          message: "",
+          reply: "",
+          remembered: [],
+          turn: "chat",
+          created_at: "2026-11-06T09:01:00Z",
+          ask_user: { question: "What should it cover?", options: [], closed: false },
+        },
+      ],
+    });
+
+    expect(closed.question).toEqual({ text: "Which level?", options: ["Beginner"] });
+    expect(closed.answered).toBe(true);
+    expect(open.question).toEqual({ text: "What should it cover?", options: [] });
+    expect(open.answered).toBe(false);
+  });
+
+  it("leaves a turn without a question unchanged", () => {
+    const [turn] = toStoredTurns({
+      conversation_id: "thread-1",
+      turns: [
+        {
+          task_id: "t1",
+          anchor_block_id: null,
+          message: "Why?",
+          reply: "Because.",
+          remembered: [],
+          turn: "chat",
+          created_at: "2026-11-06T09:00:00Z",
+        },
+      ],
+    });
+
+    expect(turn).not.toHaveProperty("question");
+    expect(turn).not.toHaveProperty("answered");
   });
 });
 

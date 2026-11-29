@@ -17,7 +17,7 @@ import { QuestionCard } from "@/shared/ui";
 import type { StoredTurn, ThreadItem } from "./thread";
 import styles from "./tutor.module.css";
 
-function TurnView({ turn }: { turn: StoredTurn }) {
+function TurnView({ turn, onAnswer }: { turn: StoredTurn; onAnswer: (answer: string) => void }) {
   const { t } = useTranslation();
   // A stored turn replays its own event log; a view that carried a persisted
   // payload already has its rows.
@@ -30,7 +30,9 @@ function TurnView({ turn }: { turn: StoredTurn }) {
         <div className={`${styles.bubble} ${styles.learner}`}>{turn.message}</div>
       ) : null}
       <div className={`${styles.bubble} ${styles.tutor}`}>
-        {activity?.length ? (
+        {turn.question ? (
+          <QuestionCard question={turn.question} onAnswer={onAnswer} disabled={turn.answered} />
+        ) : activity?.length ? (
           <ChatTimeline items={activity} running={false} answer={turn.reply} />
         ) : (
           turn.reply
@@ -150,7 +152,7 @@ export function LessonThread({
               </div>
             );
           case "turn":
-            return <TurnView key={item.key} turn={item.turn} />;
+            return <TurnView key={item.key} turn={item.turn} onAnswer={onAnswer} />;
           case "closing":
             return (
               <section key={item.key} className={styles.blockCard} aria-label={t("Navigate")}>

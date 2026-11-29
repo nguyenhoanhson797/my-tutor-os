@@ -5,6 +5,7 @@ import { readNavigations, readRemembered } from "@/shared/chat/navigation";
 import { readProposal } from "@/shared/chat/proposal";
 
 import { newId } from "./ids";
+import { readStoredQuestion } from "./question";
 import type { ChatMessage } from "./useLearnerChat";
 import { dateKeyInZone } from "./time";
 import type {
@@ -50,6 +51,9 @@ export function toChatMessages(view: ConversationView): ChatMessage[] {
     const proposal = readProposal(message.proposal);
     const remembered = readRemembered(message.remembered);
     const navigations = readNavigations(message.navigations);
+    // A question came back with the turn, so the reloaded thread draws its card;
+    // the server's `closed` flag closes a card a later turn followed.
+    const storedQuestion = readStoredQuestion(message.ask_user);
     return {
       key: `${view.id}:${index}`,
       role: message.role === "user" ? "user" : "ai",
@@ -58,6 +62,9 @@ export function toChatMessages(view: ConversationView): ChatMessage[] {
       ...(proposal ? { proposal, proposalReady: true } : {}),
       ...(remembered.length ? { remembered } : {}),
       ...(navigations.length ? { navigations } : {}),
+      ...(storedQuestion
+        ? { question: storedQuestion.question, answered: storedQuestion.answered }
+        : {}),
     };
   });
 }
