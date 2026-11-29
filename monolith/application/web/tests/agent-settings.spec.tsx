@@ -348,6 +348,26 @@ describe("agent settings page", () => {
     expect(screen.getByLabelText(/Paste your OpenAI key/)).toBeInTheDocument();
   });
 
+  it("keeps a member's own key and run limits open while workspace controls stay gated", async () => {
+    // The server allows a member's key (scope=user) and their own limits
+    // (limits.run.user); gating these on can_edit_settings would remove BYOK.
+    // This pins the split so a future security fix cannot quietly take it away.
+    renderPage(readOnly().api);
+    await screen.findByLabelText("Provider");
+
+    expect(screen.getByLabelText(/Paste your OpenAI key/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save key" })).toBeInTheDocument();
+    const outputTokens = screen.getByLabelText(/Output tokens per call/);
+    expect(outputTokens).not.toHaveAttribute("readonly");
+    expect(outputTokens).not.toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save limits" })).toBeInTheDocument();
+
+    // Workspace-scoped: endpoint and caps stay behind can_edit_settings.
+    expect(screen.getByLabelText("Provider")).toBeDisabled();
+    expect(screen.getByLabelText("Daily spend (USD)")).toHaveAttribute("readonly");
+    expect(screen.queryByRole("button", { name: "Save caps" })).toBeNull();
+  });
+
   it("lets an admin change the workspace daily cap", async () => {
     const { api } = fakeApi();
     renderPage(api);
