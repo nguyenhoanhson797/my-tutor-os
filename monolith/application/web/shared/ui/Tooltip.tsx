@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
   type ReactElement,
+  type ReactNode,
 } from "react";
 import type { TooltipSide } from "./tooltip-position";
 import type { Shortcut } from "@/shared/ui/shortcuts";
@@ -26,6 +27,8 @@ function isNestedControl(target: EventTarget): boolean {
 export interface TooltipProps {
   label: string;
   description?: string;
+  /** Rich content for the layer; when set it replaces the label/description text while `label` stays the accessible name. */
+  content?: ReactNode;
   children: ReactElement<{ "aria-describedby"?: string }>;
   /** Choose a semantic wrapper when a span cannot contain the trigger. */
   as?: "span" | "div" | "li";
@@ -41,6 +44,7 @@ export interface TooltipProps {
 export function Tooltip({
   label,
   description,
+  content,
   children,
   as: Wrapper = "span",
   className,
@@ -183,6 +187,7 @@ export function Tooltip({
                 id={id}
                 label={label}
                 description={description}
+                content={content}
                 shortcut={shortcut}
                 side={side}
                 onMount={markLayerMounted}

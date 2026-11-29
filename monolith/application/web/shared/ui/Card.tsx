@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
+import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { cn, panelChrome } from "./styles";
 
@@ -12,9 +12,13 @@ export type CardProps = HTMLAttributes<HTMLDivElement> & {
   interactive?: boolean;
 };
 
-export function Card({ className, interactive = false, ...props }: CardProps) {
+export const Card = forwardRef<HTMLDivElement, CardProps>(function Card(
+  { className, interactive = false, ...props },
+  ref,
+) {
   return (
     <div
+      ref={ref}
       className={cn(
         panelChrome,
         "bg-card shadow-card",
@@ -25,7 +29,7 @@ export function Card({ className, interactive = false, ...props }: CardProps) {
       {...props}
     />
   );
-}
+});
 
 export type CardHeaderProps = HTMLAttributes<HTMLDivElement> & {
   /** Optional tinted icon chip rendered before the title. */

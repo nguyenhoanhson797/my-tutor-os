@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ReactNode,
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
@@ -19,6 +20,7 @@ export default function TooltipLayer({
   id,
   label,
   description,
+  content,
   shortcut,
   side,
   onMount,
@@ -27,11 +29,12 @@ export default function TooltipLayer({
   id: string;
   label: string;
   description?: string;
+  content?: ReactNode;
   shortcut?: Shortcut;
   side: TooltipSide;
   onMount: () => void;
 }) {
-  const tooltipRef = useRef<HTMLSpanElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<TooltipPosition | null>(null);
 
   useLayoutEffect(() => {
@@ -58,7 +61,7 @@ export default function TooltipLayer({
   }, [anchorRef, onMount, side]);
 
   return createPortal(
-    <span
+    <div
       ref={tooltipRef}
       id={id}
       role="tooltip"
@@ -70,7 +73,9 @@ export default function TooltipLayer({
       }
       className={`pointer-events-none fixed z-[1000] max-w-72 rounded-control bg-[var(--foreground)] px-2.5 py-1.5 text-left text-size-micro font-label leading-snug text-[var(--background)] shadow-lg [overflow-wrap:anywhere] ${position ? "opacity-100" : "opacity-0"}`}
     >
-      {shortcut ? (
+      {content !== undefined ? (
+        <span className="block">{content}</span>
+      ) : shortcut ? (
         <span className="flex items-center gap-2">
           <span>{label}</span>
           <kbd className="inline-flex items-center gap-0.5 font-sans text-size-micro font-normal tracking-wide opacity-60">
@@ -87,7 +92,7 @@ export default function TooltipLayer({
           {description}
         </span>
       ) : null}
-    </span>,
+    </div>,
     document.body,
   );
 }

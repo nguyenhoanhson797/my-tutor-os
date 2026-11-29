@@ -15,6 +15,7 @@ export type {
   ThemeId,
 } from "./generated/tokens";
 export { ANTD_THEMES } from "./generated/antd-themes";
+export { A2UI_THEME } from "./a2ui-theme";
 export { ThemeProvider, useTheme } from "./ThemeProvider";
 export {
   applyRuntimeThemeStyles,

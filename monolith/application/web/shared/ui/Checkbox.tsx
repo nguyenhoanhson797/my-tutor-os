@@ -9,6 +9,9 @@ export interface CheckboxProps {
   onChange: (checked: boolean) => void;
   children: ReactNode;
   disabled?: boolean;
+  /** Form field name, for a native form post. */
+  name?: string;
+  required?: boolean;
   /** The visible label is the child; pass a description for the accessible name when it is not text. */
   "aria-label"?: string;
   className?: string;
