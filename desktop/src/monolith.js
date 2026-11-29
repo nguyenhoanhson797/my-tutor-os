@@ -156,6 +156,9 @@ class MonolithRuntime {
     this.exited = new Set();
     this.postgresStarted = false;
     this.postgresStartAttempted = false;
+    // Where the log segment for the current start begins, and whether a start is still recovering.
+    this.postgresStartLogOffset = 0;
+    this.postgresRecoveryInProgress = false;
     this.running = false;
     this.env = null;
   }
@@ -265,7 +268,10 @@ class MonolithRuntime {
   /** Start PostgreSQL unless it already answers pg_ctl status. */
   async startServer() {
     // Only lines written from here on describe this start; an earlier run's "ready" must not count.
-    this.postgresStartLogOffset = this.postgresLogOffset();
+    // A recovery round keeps the point it started at: once the postmaster is alive, the next
+    // ensureServer() finds nothing new to append, and a fresh point would cut the recovery markers
+    // out of the tail for every round after the first.
+    if (!this.postgresRecoveryInProgress) this.postgresStartLogOffset = this.postgresLogOffset();
     const status = await this.pgctl(["status"]);
     if (status.code === 0) {
       // A previous attempt, or the user's "keep waiting", left it running; this app owns it now.
@@ -289,6 +295,7 @@ class MonolithRuntime {
     );
     if (started.code === 0) {
       this.postgresStarted = true;
+      this.postgresRecoveryInProgress = false;
       return;
     }
     // pg_ctl's own wait can end while the postmaster is still replaying crash recovery. That is
@@ -298,13 +305,20 @@ class MonolithRuntime {
     if (after.code === 0) {
       if (this.postgresLogSaysReady()) {
         this.postgresStarted = true;
+        this.postgresRecoveryInProgress = false;
         return;
       }
       // A fatal error after the last recovery start means it will not become ready.
       if (this.postgresLogFailed()) throw new RuntimeFailure("PostgreSQL did not start. See logs/postgres.log.");
-      throw new PostgresRecovering(recoveryMessage());
+      throw this.recoveringError();
     }
     throw new RuntimeFailure("PostgreSQL did not start. See logs/postgres.log.");
+  }
+
+  /** The "still recovering" error, and the note that this start's log segment must stay in view. */
+  recoveringError() {
+    this.postgresRecoveryInProgress = true;
+    return new PostgresRecovering(recoveryMessage());
   }
 
   /** Size of the server log now; lines before it belong to earlier starts. */
@@ -319,9 +333,12 @@ class MonolithRuntime {
   /** The server log written since `from`; old runs stay in the same append-only file. */
   postgresLogTail(from = 0) {
     try {
-      const text = fs.readFileSync(this.logPath("postgres"), "utf8");
-      const start = from > 0 && from <= text.length ? from : 0;
-      return text.slice(start).slice(-262144);
+      // `from` is a byte offset, since it comes from statSync().size, so it must be applied to the
+      // bytes. A decoded string counts UTF-16 units instead: once the log holds a non-ASCII line the
+      // two differ, and the offset lands in the wrong place or past the end and reads the whole log.
+      const log = fs.readFileSync(this.logPath("postgres"));
+      const start = from > 0 && from <= log.length ? from : 0;
+      return log.subarray(start).toString("utf8").slice(-262144);
     } catch {
       return "";
     }
@@ -446,7 +463,7 @@ class MonolithRuntime {
       // That is not the same as a database that cannot be prepared.
       const status = await this.pgctl(["status"]);
       if (status.code === 0 && (this.postgresLogIsRecovering() || dbinit.isRecoveryMessage(outcome.reason))) {
-        throw new PostgresRecovering(recoveryMessage());
+        throw this.recoveringError();
       }
       throw new RuntimeFailure(dbinit.plainFailureMessage(this.logPath("database")));
     }
@@ -587,6 +604,7 @@ class MonolithRuntime {
       }
       this.postgresStarted = false;
       this.postgresStartAttempted = false;
+      this.postgresRecoveryInProgress = false;
     }
   }
 }

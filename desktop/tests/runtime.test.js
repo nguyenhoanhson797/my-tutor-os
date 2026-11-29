@@ -238,9 +238,10 @@ test("Python children resolve runtime data from the desktop home, not the replac
 
 /**
  * A fake pg_ctl: status starts "not running", a start appends the supplied log and reports
- * pg_ctl's timeout (1), and stop returns `stopCode`.
+ * pg_ctl's timeout (1), and stop returns `stopCode`. Every other command is the database helper,
+ * answered by `helper` (one print and an exit code) or, when none is given, exiting 0.
  */
-function recoveryRuntime({ log = "", stopCode = 0 } = {}) {
+function recoveryRuntime({ log = "", stopCode = 0, helper, dbTuning = {} } = {}) {
   const root = tempDir("mtos-recovery-");
   const home = path.join(root, "home");
   fs.mkdirSync(path.join(home, "logs"), { recursive: true });
@@ -248,8 +249,13 @@ function recoveryRuntime({ log = "", stopCode = 0 } = {}) {
   fs.writeFileSync(postgresLog, "2026-01-01 00:00:00 +00 LOG: database system is ready to accept connections\n");
   const calls = [];
   let running = false;
-  const runner = async (file, args) => {
+  const runner = async (file, args, options = {}) => {
     calls.push(args.join(" "));
+    if (!/pg_ctl/.test(file)) {
+      const outcome = helper ? helper() : { code: 0 };
+      if (outcome.line) options.onLine?.(outcome.line);
+      return { code: outcome.code };
+    }
     if (args.includes("status")) return { code: running ? 0 : 3 };
     if (args.includes("start")) {
       running = true;
@@ -268,6 +274,8 @@ function recoveryRuntime({ log = "", stopCode = 0 } = {}) {
     paths: { python: "python.exe", appSrc: root, postgresBin: path.join(root, "pg"), mailpit: "x", webServer: "x", webDir: root },
     ports: portsFrom([1, 2, 3, 4, 5]),
     runner,
+    sleep: async () => {},
+    dbTuning,
   });
   return { runtime, calls, postgresLog };
 }
@@ -368,4 +376,42 @@ test("a live postmaster that is not ready is reported as still starting, never a
     runtime.startServer(),
     error => error instanceof PostgresRecovering && error.recovering === true,
   );
+});
+
+test("a recovery round that is still replaying stays recovery on the next round", async () => {
+  // Round one: pg_ctl's wait ends during crash recovery, so the markers land in the log after the
+  // round's start point, and every database attempt is refused meanwhile. Round two finds the same
+  // postmaster alive (pg_ctl status is 0) and appends nothing new: the start point from round one
+  // must stay, or the markers fall outside the tail and the fatal dialog comes back.
+  const { runtime, calls } = recoveryRuntime({
+    log: [
+      "2026-01-01 00:00:01 +00 LOG: database system was interrupted; last known up at 2026-01-01 00:00:00",
+      "2026-01-01 00:00:12 +00 LOG: database system was not properly shut down; automatic recovery in progress",
+      "2026-01-01 00:00:22 +00 LOG: syncing data directory (fsync), elapsed time: 10.04 s",
+    ].join("\n") + "\n",
+    helper: () => ({ code: 75, line: "retryable: socket busy (WSAEWOULDBLOCK)" }),
+    dbTuning: { attemptsPerRound: 3, freshRounds: 0 },
+  });
+  await assert.rejects(
+    runtime.ensureDatabase(),
+    error => error instanceof PostgresRecovering && error.recovering === true,
+  );
+  assert.equal(
+    calls.filter(call => call.split(" ").includes("start")).length,
+    1,
+    "the later round finds the postmaster alive instead of starting it again",
+  );
+});
+
+test("the log tail starts at a byte offset even when the log holds non-ASCII text", () => {
+  const { runtime, postgresLog } = recoveryRuntime();
+  // The offset comes from statSync().size, in bytes, so it must be applied to the bytes. Slicing
+  // the decoded string counts UTF-16 units instead: with Japanese above the offset the two differ,
+  // and a start that has written nothing yet reads the whole log, including an earlier "ready".
+  fs.writeFileSync(postgresLog, "2026-01-01 00:00:00 +00 LOG: データベースを復旧しています\n");
+  const offset = runtime.postgresLogOffset();
+  assert.equal(runtime.postgresLogTail(offset), "", "nothing has been written since the offset yet");
+  const added = "2026-01-01 00:00:01 +00 LOG: database system is ready to accept connections\n";
+  fs.appendFileSync(postgresLog, added);
+  assert.equal(runtime.postgresLogTail(offset), added);
 });

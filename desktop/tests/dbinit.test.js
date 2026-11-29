@@ -174,8 +174,11 @@ test("the embedded server is started with a capped max_connections", async () =>
   assert.match(options, /-c max_connections=50\b/);
 });
 
-test("a starting-up message is recovery, not a broken database", () => {
-  assert.equal(dbinit.isRecoveryMessage("the database system is starting up"), true);
-  assert.equal(dbinit.isRecoveryMessage("the database system is not yet accepting connections"), true);
-  assert.equal(dbinit.isRecoveryMessage("FATAL: password authentication failed"), false);
+test("the helper's own recovery labels are recovery, not a broken database", () => {
+  // These are exactly what database.py prints (see classify there); the driver's text never gets here.
+  assert.equal(dbinit.isRecoveryMessage("retryable: server busy (SQLSTATE 57P03)"), true);
+  assert.equal(dbinit.isRecoveryMessage("retryable: server is starting up"), true);
+  assert.equal(dbinit.isRecoveryMessage("retryable: socket busy (WSAEWOULDBLOCK)"), false);
+  assert.equal(dbinit.isRecoveryMessage("failed: database refused (SQLSTATE 28P01)"), false);
+  assert.equal(dbinit.isRecoveryMessage("retryable: server busy (SQLSTATE 53300)"), false, "too many connections is not recovery");
 });
