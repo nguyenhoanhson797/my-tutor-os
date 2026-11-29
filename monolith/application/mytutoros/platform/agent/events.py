@@ -40,6 +40,10 @@ EVENT_TYPES = (
     "remembered",
     "error",
     "done",
+    # The chat quiz card and the answers it grades. Migration 0031 widened the table's CHECK to
+    # these two; without them here, ``append_event`` refuses what the database would accept.
+    "quiz",
+    "quiz_result",
     # The run envelope, one event per model call, the inputs a run was given, and the
     # sub-agent span pair. Migration 0033 widens the table's CHECK to exactly this set.
     "run.started",

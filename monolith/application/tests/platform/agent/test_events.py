@@ -749,3 +749,13 @@ def test_internal_events_are_stored_but_not_streamed(planner_db):
         "input",
         "done",
     ], "the drawer reads the same rows with telemetry included"
+
+
+def test_quiz_events_are_accepted_and_stored(planner_db):
+    # Migration 0031 widened the table's CHECK for these two types; the app must accept them too,
+    # or a registered quiz tool would present a card and then fail on its own event.
+    session, actor, _, task_id, _ = _task(planner_db, key="events-quiz")
+    append_event(session, task_id, "quiz", {"type": "quiz", "questions": []})
+    append_event(session, task_id, "quiz_result", {"type": "quiz_result", "verdicts": []})
+    page = list_events(session, actor, task_id)
+    assert [event["type"] for event in page["events"]] == ["quiz", "quiz_result"]
