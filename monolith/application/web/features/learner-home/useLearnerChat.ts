@@ -15,11 +15,11 @@ import type { ChatQuiz, QuizAnswer, QuizAnswers, QuizResult } from "@/shared/cha
 
 import { newId } from "./ids";
 import { closeQuestions, readQuestion } from "./question";
-import type { AskUserQuestion } from "./question";
 import { withQuizAnswers, withQuizResult, withUngradedQuizzesFailed } from "./quizTurns";
 import { readTaskEventStream } from "./taskEventStream";
+import type { AskUserQuestion, ChatMessage } from "./chatTypes";
 
-export type { AskUserQuestion } from "./question";
+export type { AskUserQuestion, ChatMessage } from "./chatTypes";
 
 /**
  * The learner's chat transport, shared by every surface that talks to the tutor
@@ -30,31 +30,6 @@ export type { AskUserQuestion } from "./question";
  * events; if a task finishes without them we read the stored output instead, so
  * a transport that only writes the task row still reaches the learner.
  */
-
-export interface ChatMessage {
-  key: string;
-  role: "user" | "ai";
-  content: string;
-  /**
-   * What the agent did for this turn — tools, reasoning, status lines — in the
-   * order the task log published it. Rebuilt from the same events on a replay.
-   */
-  timeline?: ChatActivityItem[];
-  /** Set for an `ask_user` event. The turn ends with the question. */
-  question?: AskUserQuestion;
-  /** The learner has answered, or a later message closed the card. */
-  answered?: boolean;
-  /** A change the agent staged this turn. Drawn under the answer; nothing is applied until it is accepted. */
-  proposal?: ChatProposal;
-  /** False while the turn runs: the proposal is stored with the task's result, so it cannot be decided yet. */
-  proposalReady?: boolean;
-  /** Courses or paths the agent offered a button to this turn (`app.open`). */
-  navigations?: ChatNavigation[];
-  /** Facts the learner's memory kept from this turn. */
-  remembered?: ChatRemembered[];
-  /** A quiz the agent presented this turn; the learner answers it on the card. */
-  quiz?: ChatQuiz;
-}
 
 /**
  * What the agent is doing in the current turn, for the composer's status line.
