@@ -1,11 +1,4 @@
-import type { ChatMessage } from "./useLearnerChat";
-
-/** One agent question, rendered as a card. The learner's answer starts a new turn. */
-export interface AskUserQuestion {
-  text: string;
-  /** Short answers offered as buttons; empty is a free-text question. */
-  options: string[];
-}
+import type { AskUserQuestion, ChatMessage } from "./chatTypes";
 
 /** The `ask_user` payload as a card. Empty or unknown options are dropped. */
 export function readQuestion(payload: Record<string, unknown>): AskUserQuestion | null {

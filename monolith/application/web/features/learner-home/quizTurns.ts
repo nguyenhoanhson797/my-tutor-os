@@ -1,6 +1,6 @@
 import type { QuizAnswer, QuizResult } from "@/shared/chat/quiz";
 
-import type { ChatMessage } from "./useLearnerChat";
+import type { ChatMessage } from "./chatTypes";
 
 /**
  * The quiz card's state rides on the turn that presented it: a `quiz` event
