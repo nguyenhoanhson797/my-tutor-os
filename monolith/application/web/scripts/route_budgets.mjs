@@ -25,12 +25,38 @@ const NEXT_BIN = path.join(WEB_ROOT, "node_modules", "next", "dist", "bin", "nex
 // merged on main in 08982b8). #123 and #132 measured the same 294KB on that
 // base without touching the route, so the 303KB budget carries the ~3% headroom
 // over the current number rather than the pre-#140 284KB.
+//
+// Raised 2026-11-29 on the owner's decision, each row stating the rule that
+// produced it rather than one rule applied to everything:
+//
+//   builder 1180 -> 1230   measured + 3% over 1195KB (1195 x 1.03 = 1231).
+//                          The route is 593.9KB of BlockNote + ProseMirror +
+//                          Tiptap, the editor the page exists to run, and the
+//                          one candidate optimisation (entities/decode) was
+//                          measured on a production build as a 0.0KB no-op:
+//                          the encode table it would drop is absent from every
+//                          chunk in the client build.
+//   settings 100 -> 107    measured + 3% over 104KB. The 97KB baseline was
+//                          already stale (97 on 11/25, 100 on 11/28, 104 on
+//                          11/29). The bytes are settings *feature* code
+//                          (#190 account UI preferences, #188 four-page nav):
+//                          that chunk went 46 -> 50KB while the settings
+//                          layout shrank 24 -> 23KB. Ruled out by measurement,
+//                          not argument: the settings strings live in a shell
+//                          chunk excluded from every route row, both before and
+//                          after the #202 locale split.
+//   lesson 303 -> 306      NOT the 3% rule. 3% would be 312, but this route's
+//                          problem is not growth, it is having exactly zero
+//                          slack (303 measured against a 303 budget, which
+//                          passes only because the check is sizeKb > budgetKb).
+//                          +1% buys room for the next KB without pretending to
+//                          be a measured headroom figure.
 const ROUTE_TARGETS = [
   { route: "/learn/today", requestPath: "/learn/today", budgetKb: 200 },
-  { route: "/learn/courses/[enrollmentId]/lessons/[lessonId]", requestPath: "/learn/courses/perf-budget/lessons/perf-lesson", budgetKb: 303 },
-  { route: "/settings", requestPath: "/settings", budgetKb: 100 },
+  { route: "/learn/courses/[enrollmentId]/lessons/[lessonId]", requestPath: "/learn/courses/perf-budget/lessons/perf-lesson", budgetKb: 306 },
+  { route: "/settings", requestPath: "/settings", budgetKb: 107 },
   { route: "/discover", requestPath: "/discover", budgetKb: 45 },
-  { route: "/create/courses/[courseId]/[tab]", requestPath: "/create/courses/perf-budget/builder", budgetKb: 1_180 },
+  { route: "/create/courses/[courseId]/[tab]", requestPath: "/create/courses/perf-budget/builder", budgetKb: 1_230 },
   { route: "/learn/courses", requestPath: "/learn/courses", budgetKb: 35 },
   { route: "/learn/progress", requestPath: "/learn/progress", budgetKb: 15 },
   { route: "/learn/planner", requestPath: "/learn/planner", budgetKb: 65 },
