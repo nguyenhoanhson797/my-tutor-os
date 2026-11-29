@@ -198,6 +198,18 @@ export default function AboutSettingsPage() {
   }, [i18n.language, checkedAtValue]);
 
   const installMode = status?.installation.mode ?? "unknown";
+  const buildCommit = (process.env.NEXT_PUBLIC_BUILD_COMMIT ?? "").trim();
+  const buildTime = (process.env.NEXT_PUBLIC_BUILD_TIME ?? "").trim();
+  const builtAt = useMemo(() => {
+    if (!buildTime) return "";
+    const parsed = new Date(buildTime);
+    if (Number.isNaN(parsed.getTime())) return "";
+    return parsed.toLocaleString(
+      i18n.language?.toLowerCase().startsWith("zh") ? "zh-CN" : "en-US",
+      { dateStyle: "medium", timeStyle: "short" },
+    );
+  }, [i18n.language, buildTime]);
+  const buildStamp = `${currentVersion} · ${buildCommit || "—"}`;
   const canUpdate = Boolean(
     status?.is_admin &&
     status.check_enabled &&
@@ -278,6 +290,19 @@ export default function AboutSettingsPage() {
         <SettingRow
           title={t("Current version")}
           control={<CodeValue value={currentVersion} />}
+        />
+        <SettingRow
+          title={t("Build")}
+          description={t("The web build running in this window")}
+          control={
+            <span data-testid="web-build-stamp" data-build-commit={buildCommit}>
+              <CodeValue value={buildStamp} />
+            </span>
+          }
+        />
+        <SettingRow
+          title={t("Built")}
+          control={<CodeValue value={builtAt || "—"} />}
         />
         <SettingRow
           title={t("Installation")}

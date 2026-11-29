@@ -29,11 +29,12 @@ export function I18nProvider({
   children: React.ReactNode;
 }) {
   const nextLang = normalizeLanguage(language);
+  // The English bundle is loaded by initI18n() before render, so the first HTML
+  // can show the app in English. A stored non-English choice swaps in after
+  // mount, and the old bundle stays painted until the new one is ready.
   const [readyLanguage, setReadyLanguage] = useState<AppLanguage | null>(() =>
-    enabled &&
-    i18n.language === nextLang &&
-    i18n.hasResourceBundle(nextLang, "app")
-      ? nextLang
+    enabled && i18n.hasResourceBundle(normalizeLanguage(i18n.language), "app")
+      ? normalizeLanguage(i18n.language)
       : null,
   );
 
@@ -55,7 +56,7 @@ export function I18nProvider({
     };
   }, [enabled, nextLang]);
 
-  if (!enabled || readyLanguage !== nextLang) {
+  if (!enabled || readyLanguage === null) {
     return (
       <div
         aria-busy="true"

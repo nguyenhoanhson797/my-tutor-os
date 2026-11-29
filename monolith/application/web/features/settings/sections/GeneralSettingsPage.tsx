@@ -91,6 +91,12 @@ function LanguageSelect({
  */
 export default function GeneralSettingsPage() {
   const { t } = useTranslation();
+  // Inlined by next.config.js at build time, so a desktop window can always
+  // prove which web bundle it is showing.
+  const appVersion =
+    (process.env.NEXT_PUBLIC_APP_VERSION ?? "").trim() || "unknown";
+  const buildCommit = (process.env.NEXT_PUBLIC_BUILD_COMMIT ?? "").trim();
+  const buildStamp = `${appVersion} · ${buildCommit || "unknown"}`;
   const {
     language,
     responseLanguage,
@@ -387,6 +393,31 @@ export default function GeneralSettingsPage() {
           </>
         )}
       </SettingsAdvanced>
+
+      {/*
+        Settings > About is folded into General by the six-page plan
+        (`about: "general"` in settings-nav), so the build stamp lives here:
+        the Settings > About link still lands on a page that names the exact
+        version and commit the running window was built from.
+      */}
+      <SettingSection
+        title={t("About this build")}
+        description={t(
+          "The version and commit of the web bundle running in this window.",
+        )}
+      >
+        <SettingRow
+          title={t("Version and build")}
+          description={t("Injected when this bundle was built.")}
+          control={
+            <span data-testid="web-build-stamp" data-build-commit={buildCommit}>
+              <code className="rounded-control bg-muted px-2 py-1 text-size-xs text-foreground">
+                {buildStamp}
+              </code>
+            </span>
+          }
+        />
+      </SettingSection>
     </div>
   );
 }

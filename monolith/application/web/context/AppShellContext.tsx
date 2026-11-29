@@ -91,9 +91,11 @@ export function AppShellProvider({ children }: { children: React.ReactNode }) {
     getStoredColorMode,
     () => "light" as const,
   );
-  // Always start with "en" to match SSR; hydrate from localStorage after mount
+  // Always start with "en" to match SSR; hydrate from localStorage after mount.
+  // English is a complete bundle at module load, so the shell can paint from the
+  // first HTML instead of waiting for a client effect.
   const [language, setLanguageState] = useState<AppLanguage>("en");
-  const [languageReady, setLanguageReady] = useState(false);
+  const [languageReady, setLanguageReady] = useState(true);
   const [activeSessionId, setActiveSessionIdState] = useState<string | null>(
     () => readStoredActiveSessionId(),
   );

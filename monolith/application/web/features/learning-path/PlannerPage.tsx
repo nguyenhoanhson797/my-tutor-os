@@ -317,6 +317,9 @@ export function PlannerPage() {
             <Link href="/learn/paths" className={quiet}>
               {t("Learning path")}
             </Link>
+            <Link href="/goals" className={quiet}>
+              {t("Goals & plans")}
+            </Link>
             <Button type="primary" icon={<Plus size={16} aria-hidden="true" />} onClick={openGoal}>
               {t("New goal")}
             </Button>

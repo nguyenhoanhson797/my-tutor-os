@@ -92,6 +92,46 @@ describe("ProductAppShell", () => {
     expect(screen.getAllByRole("navigation", { name: "Section navigation" }).length).toBeGreaterThan(0);
   });
 
+  it("paints the shell frame before the session answers", () => {
+    // The desktop window must show the frame it is about to use, not a
+    // centred spinner. The request stays unresolved for this assertion.
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));
+    render(
+      <ProductAppShell>
+        <p>Page content</p>
+      </ProductAppShell>,
+    );
+    expect(screen.getByText("Loading your workspace…")).toBeInTheDocument();
+    expect(document.querySelector("header")).not.toBeNull();
+    expect(document.querySelector("main#platform-main")).not.toBeNull();
+    expect(screen.queryByText("Checking your session…")).toBeNull();
+  });
+
+  it("keeps the gate and offers retry when the API is down, never bouncing to sign-in", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("Failed to fetch");
+      }),
+    );
+    renderShell();
+    expect(await screen.findByText("Unable to connect")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry connection" })).toBeInTheDocument();
+    expect(fixture.replace).not.toHaveBeenCalled();
+  });
+
+  it("renders a legal page without waiting for the session", () => {
+    fixture.pathname = "/privacy";
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));
+    render(
+      <ProductAppShell>
+        <h1>Privacy policy</h1>
+      </ProductAppShell>,
+    );
+    expect(screen.getByText("Privacy policy")).toBeInTheDocument();
+    expect(screen.queryByText("Loading your workspace…")).toBeNull();
+  });
+
   it("opens the notification list from the Account menu and links to all notifications", async () => {
     respond = url => {
       if (url.endsWith("/auth/session")) return json(session);

@@ -21,6 +21,7 @@ import {
   startCodeBuddyLogin,
   type CodeBuddyAuthStatus,
 } from "@/lib/codebuddy-auth";
+import { openExternal } from "@/shared/app/external-links";
 
 export function CodeBuddyAuthCard() {
   const { t } = useTranslation();
@@ -66,6 +67,7 @@ export function CodeBuddyAuthCard() {
       setStatus(next);
       if (next.authorize_url) {
         if (popup) popup.location.href = next.authorize_url;
+        else openExternal(next.authorize_url);
       } else {
         popup?.close();
       }

@@ -21,6 +21,7 @@ import {
 import { anonymousNav, isPublicDiscoverPath, navFromContext } from "@/features/app-shell/nav";
 import { AppShell } from "@/features/app-shell/AppShell";
 import { Button, InlineAlert } from "@/shared/ui";
+import { ShellSkeleton } from "./ShellSkeleton";
 
 // Sign-in, sign-up, email verification and the legal pages render without the
 // shell's chrome: the legal pages must be readable before an account exists.
@@ -54,12 +55,7 @@ function GateNotice({ title, children }: { title?: string; children: React.React
 }
 
 function CheckingSession() {
-  const { t } = useTranslation();
-  return (
-    <div role="status" className="flex min-h-dvh items-center justify-center text-sm text-muted-foreground">
-      {t("Checking your session…")}
-    </div>
-  );
+  return <ShellSkeleton />;
 }
 
 function ProductGate({ children }: { children: React.ReactNode }) {
@@ -129,7 +125,12 @@ function ProductGate({ children }: { children: React.ReactNode }) {
   }
 
   let body: React.ReactNode;
-  if (loading) {
+  if (publicPage) {
+    // Sign-in, legal, verification and invitation pages must render even when
+    // the local API is still starting: nothing about them needs a session, and
+    // a privacy policy that waits on the API is a blank legal page.
+    body = children;
+  } else if (loading) {
     body = <CheckingSession />;
   } else if (error) {
     // "Unable to connect" is for network and 5xx failures. Other errors show their own message.
@@ -156,7 +157,9 @@ function ProductGate({ children }: { children: React.ReactNode }) {
       </AppShell>
     );
   } else if (signedOut && !publicPage) {
-    body = null;
+    // The redirect effect is about to send this visitor to sign-in; keep the
+    // shell frame painted instead of flashing an empty window.
+    body = <CheckingSession />;
   } else if (signedIn && !publicPage && pathname !== "/workspaces" && !session?.tenant) {
     body = (
       <GateNotice title={t("Choose your workspace")}>
