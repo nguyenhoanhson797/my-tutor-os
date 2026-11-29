@@ -7,8 +7,11 @@
  */
 export {
   SETTINGS_CATEGORIES,
+  SETTINGS_PAGE_TEXT,
   isSettingsCategoryVisible,
   isSettingsLeafVisible,
+  settingsBlurb,
+  settingsLabel,
   visibleSettingsChildren,
 } from "./settings-registry";
 export type {

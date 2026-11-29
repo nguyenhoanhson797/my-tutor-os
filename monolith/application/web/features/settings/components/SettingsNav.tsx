@@ -8,12 +8,11 @@ import { useTranslation } from 'react-i18next'
 import Tooltip from '@/shared/ui/Tooltip'
 import { browserStorage } from '@/shared/storage'
 import { useSettingsAccess } from '@/features/settings/navigation/SettingsAccessProvider'
-import { settingsAnchorHref, type Lang } from '@/features/settings/navigation/settings-nav'
+import { settingsAnchorHref, settingsBlurb, settingsLabel } from '@/features/settings/navigation/settings-nav'
 import {
   SETTINGS_PAGE_GROUPS,
   settingsPageFamily,
   settingsPageIcon,
-  settingsPageLabel,
   visibleSettingsPages,
 } from '@/features/settings/navigation/settings-pages'
 
@@ -22,8 +21,6 @@ const ENGINE_GROUP_KEY = 'mytutoros:settings-engine-open'
 
 export default function SettingsNav({ onNavigate }: { onNavigate?: () => void }) {
   const { t, i18n } = useTranslation()
-  const zh = i18n.language?.toLowerCase().startsWith('zh')
-  const tr = (label: Lang) => (zh ? label.zh : label.en)
   const pathname = usePathname()
   const access = useSettingsAccess()
   const pages = visibleSettingsPages(access)
@@ -51,20 +48,21 @@ export default function SettingsNav({ onNavigate }: { onNavigate?: () => void })
   const currentFamily = settingsPageFamily(currentKey)
   const matches = pages.filter(page =>
     [
-      page.label.en,
-      page.label.zh,
-      page.blurb.en,
-      page.blurb.zh,
+      settingsLabel(page, t, i18n.language),
+      settingsBlurb(page, t, i18n.language),
+      page.label?.en ?? '',
+      page.label?.zh ?? '',
+      page.blurb?.en ?? '',
+      page.blurb?.zh ?? '',
       page.key,
       page.key === 'connections' ? 'API Key token base url 密钥 凭据 地址 供应商' : '',
-      ...Object.values(settingsPageLabel(page.key, page.label)),
     ]
       .join(' ')
       .toLocaleLowerCase()
       .includes(needle)
   )
   const groups = needle
-    ? [{ label: { en: 'Search results', zh: '搜索结果' }, keys: [] as string[], collapsible: false, pages: matches }]
+    ? [{ labelKey: 'Search results', keys: [] as string[], collapsible: false, pages: matches }]
     : SETTINGS_PAGE_GROUPS.map(group => ({
         ...group,
         pages: group.keys.flatMap(key => {
@@ -113,7 +111,7 @@ export default function SettingsNav({ onNavigate }: { onNavigate?: () => void })
               engineOpen ||
               group.keys.some(key => currentFamily.includes(key))
             return (
-              <div key={group.label.en} className="mb-0.5">
+              <div key={group.labelKey} className="mb-0.5">
                 {group.collapsible ? (
                   <button
                     type="button"
@@ -121,7 +119,7 @@ export default function SettingsNav({ onNavigate }: { onNavigate?: () => void })
                     onClick={toggleEngineGroup}
                     className="flex w-full items-center justify-between gap-2 rounded-control px-2.5 pb-1.5 pt-5 text-size-xs font-label text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    {tr(group.label)}
+                    {t(group.labelKey)}
                     <ChevronDown
                       size={14}
                       strokeWidth={1.8}
@@ -130,7 +128,7 @@ export default function SettingsNav({ onNavigate }: { onNavigate?: () => void })
                   </button>
                 ) : (
                   <p className="px-2.5 pb-1.5 pt-5 text-size-xs font-label text-muted-foreground">
-                    {tr(group.label)}
+                    {t(group.labelKey)}
                   </p>
                 )}
                 {expanded && (
@@ -139,7 +137,7 @@ export default function SettingsNav({ onNavigate }: { onNavigate?: () => void })
                       const Icon = needle ? page.icon : settingsPageIcon(page.key, page.icon)
                       const active = needle ? page.key === currentKey : currentFamily.includes(page.key)
                       return (
-                        <Tooltip key={page.key} label={tr(page.blurb)} as="div" side="right">
+                        <Tooltip key={page.key} label={settingsBlurb(page, t, i18n.language)} as="div" side="right">
                           <Link
                             href={settingsAnchorHref(page.key)}
                             scroll={false}
@@ -150,7 +148,7 @@ export default function SettingsNav({ onNavigate }: { onNavigate?: () => void })
                           >
                             <Icon size={15} strokeWidth={1.8} className="shrink-0" />
                             <span>
-                              {tr(needle ? page.label : settingsPageLabel(page.key, page.label))}
+                              {settingsLabel(page, t, i18n.language)}
                             </span>
                           </Link>
                         </Tooltip>
