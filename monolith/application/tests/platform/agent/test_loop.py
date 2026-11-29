@@ -109,6 +109,10 @@ def test_read_only_types_get_read_tools_only():
             "quiz.grade",
             "practice.next",
             "progress.mark",
+            # A2UI surfaces: the tool validates an operation list against the shipped catalog
+            # and returns a payload. It writes, calls and stores nothing (replay is Lin's,
+            # later), so it is a read tool; the flag above decides whether it is mounted.
+            "ui.render",
         }
     )
     # Home chat reads the learner's own record and today's plan. Its one write is course.start,
@@ -126,6 +130,8 @@ def test_read_only_types_get_read_tools_only():
             "app.open",
             "quiz.present",
             "quiz.grade",
+            # Same read-only A2UI surface tool as the lesson chat: validated output, no write.
+            "ui.render",
         }
     )
 

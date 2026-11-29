@@ -79,6 +79,7 @@ EXPECTED_ALLOWLISTS = {
         "quiz.grade",
         "practice.next",
         "progress.mark",
+        "ui.render",
     },
     "recommend": {"outline.read", "lesson.read", "plan.today"},
     "home_chat": {
@@ -92,6 +93,7 @@ EXPECTED_ALLOWLISTS = {
         "app.open",
         "quiz.present",
         "quiz.grade",
+        "ui.render",
     },
 }
 

@@ -1090,6 +1090,7 @@ class AgentTaskHandler(PhasedJobHandler):
             app_access=self._app_access(task),
             navigations=navigations,
             max_quiz_blocks=int(limits.max_quiz_blocks),
+            a2ui_enabled=PlatformSettings().agent_a2ui_enabled,
         )
         budget = limits.as_budget()
         from .deepagents_runner import (
