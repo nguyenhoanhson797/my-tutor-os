@@ -8,10 +8,11 @@ const readWebFile = (...parts: string[]) =>
 
 test("runtime RAM and long-term memory use distinct Chinese labels", () => {
   const usage = readWebFile("features", "settings", "components", "MemoryUsageItem.tsx");
-  const zh = JSON.parse(readWebFile("locales", "zh", "app.json")) as Record<
-    string,
-    string
-  >;
+  // The settings catalog lives in settings.json; the runtime merges it into app.
+  const zh = {
+    ...(JSON.parse(readWebFile("locales", "zh", "app.json")) as Record<string, string>),
+    ...(JSON.parse(readWebFile("locales", "zh", "settings.json")) as Record<string, string>),
+  };
 
   assert.match(usage, /t\("System memory"\)/);
   assert.doesNotMatch(usage, /t\("Memory"\)/);
