@@ -592,6 +592,71 @@ def test_home_history_reads_only_home_turns(planner_db):
     assert "BUILDER-DRAFT-ANSWER" not in json.dumps(context, ensure_ascii=False)
 
 
+def test_a_question_only_turn_reaches_the_next_turns_history(planner_db, monkeypatch):
+    """The turn says nothing but its question; the answer turn must still see what was asked."""
+    session, actor, *_ = _setup(planner_db)
+    conversation = uuid4()
+    started = tasks.start_task(
+        session,
+        actor,
+        "home_chat",
+        {"message": "Teach me to code", "conversation_id": str(conversation)},
+        "question-history",
+        _Gateway(),
+    )
+    handler = tasks.AgentTaskHandler(_Gateway(), None, None, None, None, None)
+    monkeypatch.setattr(handler, "_store_event", lambda *args, **kwargs: None)
+
+    async def fake_run(*args, **kwargs):
+        # The tool asks; the loop emits it on the task stream and the turn carries no answer text.
+        kwargs["emit"](
+            "ask_user", {"question": "Which language first?", "options": ["Python", "Rust"]}
+        )
+        return SimpleNamespace(status="ok", proposal={"text": ""}, usage=None, events=[])
+
+    monkeypatch.setattr("mytutoros.platform.agent.loop.run_platform_agent", fake_run)
+    monkeypatch.setattr("mytutoros.platform.agent.tools.build_agent_tools", lambda *a, **k: [])
+    monkeypatch.setattr("mytutoros.platform.agent.gateway.platform_priced", lambda usage: None)
+    monkeypatch.setenv("PLATFORM_AGENT_ENGINE", "loop")
+
+    row = session.get(AgentTask, UUID(started["id"]))
+    loaded = SimpleNamespace(
+        task_id=row.id,
+        task_type="home_chat",
+        user_id=actor.user_id,
+        tenant_id=actor.tenant_id,
+        inputs=row.inputs,
+        prompt="",
+        context={},
+        scope=None,
+    )
+    output, _usage, _provenance = handler._run_tool_task(loaded, None)
+    row.output = output
+    row.created_at = T0
+    session.flush()
+    _answered_turn(
+        session,
+        actor,
+        "home_chat",
+        {"message": "Python", "conversation_id": str(conversation)},
+        "Python it is. Start with variables.",
+        T0 + timedelta(minutes=1),
+    )
+
+    context = adapters._home_context(
+        session,
+        actor,
+        TaskInputs.model_validate({"message": "What next?", "conversation_id": str(conversation)}),
+    )
+
+    assert context["history"] == [
+        {"role": "user", "content": "Teach me to code"},
+        {"role": "assistant", "content": "Which language first?"},
+        {"role": "user", "content": "Python"},
+        {"role": "assistant", "content": "Python it is. Start with variables."},
+    ]
+
+
 def test_conversation_messages_keeps_every_turn_without_a_filter(planner_db):
     session, actor, _, enrollment, *_ = _setup(planner_db)
     conversation = _builder_and_home_conversation(session, actor, enrollment)
@@ -702,6 +767,7 @@ def test_a_turn_that_asks_a_question_stores_the_card_with_the_turn(monkeypatch):
         "question": "Which language first?",
         "options": ["Python", "Rust"],
     }, "the stored turn must carry the card, not only the live event"
+    assert output["text"] == "Which language first?", "the history read needs the question"
     assert (
         "ask_user",
         {"question": "Which language first?", "options": ["Python", "Rust"]},
