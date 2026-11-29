@@ -271,6 +271,9 @@ function Show-Status {
     if ($names['PLATFORM_S3_ENDPOINT_URL']) {
         $rows += , @('MinIO (uploads)', $script:portChoices.minio.Port, (Test-Port $script:portChoices.minio.Port))
     }
+    if ($names['PLATFORM_CLAMAV_HOST']) {
+        $rows += , @('ClamAV (scans)', 0, [bool]((Get-ComposeContainers) -contains "$(Get-ComposeProjectName)-clamav-1"))
+    }
     Write-Host ''
     foreach ($r in $rows) {
         $mark = if ($r[2]) { 'UP  ' } else { 'DOWN' }; $color = if ($r[2]) { 'Green' } else { 'Red' }
@@ -419,10 +422,23 @@ function Invoke-MtosStart {
                 $true
             }
             compose = {
-                Write-Host '2/6 Database, Redis, Mailpit...'
-                & (Join-Path $rt 'Invoke-Compose.ps1') up -d --wait --wait-timeout 300 postgres redis mailpit 2>&1 | Select-Object -Last 3
+                # MinIO is started only when platform.env configures an object store, because that
+                # is where uploads go; without it the API boots with no storage and every upload
+                # fails. Its host port comes from Resolve-StackPorts like every other service.
+                $names = Get-EnvNames
+                $wantsObjectStore = [bool]$names['PLATFORM_S3_ENDPOINT_URL']
+                $services = @('postgres', 'redis', 'mailpit')
+                if ($wantsObjectStore) { $services += 'minio' }
+                $serviceLabel = if ($wantsObjectStore) { 'Database, Redis, Mailpit, MinIO...' } else { 'Database, Redis, Mailpit...' }
+                Write-Host "2/6 $serviceLabel"
+                & (Join-Path $rt 'Invoke-Compose.ps1') up -d --wait --wait-timeout 300 @services 2>&1 | Select-Object -Last 3
                 if ($LASTEXITCODE -ne 0) {
-                    throw "Docker Compose could not bring up postgres, redis and mailpit (compose exit $LASTEXITCODE). Nothing else was started. Read the output above, then run: pwsh $PSCommandPath status"
+                    $hint = if ($wantsObjectStore) { " MinIO is a local image: build it once with $(Join-Path $rt 'Invoke-Compose.ps1') build minio." } else { '' }
+                    throw "Docker Compose could not bring up $($serviceLabel.TrimEnd('.')) (compose exit $LASTEXITCODE). Nothing else was started.$hint Read the output above, then run: pwsh $PSCommandPath status"
+                }
+                if ($names['PLATFORM_CLAMAV_HOST'] -and -not ((Get-ComposeContainers) -contains "$(Get-ComposeProjectName)-clamav-1")) {
+                    Write-Host '  note: uploads stay quarantined until ClamAV approves them. It is not started here (about 4 GiB RAM); start it with:' -ForegroundColor Yellow
+                    Write-Host "        & '$(Join-Path $rt 'Invoke-Compose.ps1')' up -d --wait --wait-timeout 420 clamav" -ForegroundColor Yellow
                 }
                 $true
             }
