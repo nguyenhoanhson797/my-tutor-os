@@ -13,6 +13,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const config = require("./config");
+const backupModule = require("./backup");
 const homeModule = require("./home");
 const secretsModule = require("./secrets");
 const settingsModule = require("./settings");
@@ -33,6 +34,8 @@ let appWindow = null;
 let quitting = false;
 let stopping = null;
 let updateCheckManual = false;
+let backupBusy = false;
+let stackBusy = false;
 
 function iconPath() {
   // The window and taskbar use the PNG; Windows itself (exe, shortcuts) uses assets/icon.ico. Both
@@ -160,7 +163,11 @@ function stopRuntime() {
   if (!runtime) return Promise.resolve();
   if (!stopping) {
     appendLog("stopping MyTutorOS services");
+    stackBusy = true;
+    setServiceMenuEnabled();
     stopping = runtime.down().catch(error => appendLog(`stop failed: ${error.message}`)).finally(() => {
+      stackBusy = false;
+      setServiceMenuEnabled();
       stopping = null;
     });
   }
@@ -168,14 +175,168 @@ function stopRuntime() {
 }
 
 async function startMonolith() {
+  stackBusy = true;
+  setServiceMenuEnabled();
   runtime = new MonolithRuntime({
     home: homePath,
     secrets,
     paths,
     onLine: appendLog,
   });
-  await runtime.up();
-  await openApp(config.WEB_URL);
+  try {
+    await runtime.up();
+    await openApp(config.WEB_URL);
+  } finally {
+    stackBusy = false;
+    setServiceMenuEnabled();
+  }
+}
+
+function isStackUp() {
+  return Boolean(runtime && (runtime.running || runtime.postgresStarted || runtime.children.size > 0));
+}
+
+/** Both data actions are refused while one runs or while the local stack is starting or stopping. */
+function setServiceMenuEnabled() {
+  const menu = Menu.getApplicationMenu();
+  const enabled = !backupBusy && !stackBusy;
+  for (const id of ["backup-now", "restore-backup"]) {
+    const item = menu && menu.getMenuItemById(id);
+    if (item) item.enabled = enabled;
+  }
+}
+
+/** Stop the stack for the file work, then start it again only if it was running. */
+async function withStackStopped(work) {
+  const wasRunning = isStackUp();
+  await stopRuntime();
+  try {
+    return await work();
+  } finally {
+    if (wasRunning) {
+      try {
+        await startMonolith();
+      } catch (error) {
+        appendLog(`restart after backup work failed: ${error.message}`);
+        await showFatal(error.message);
+      }
+    }
+  }
+}
+
+async function backupNow() {
+  if (backupBusy || stackBusy) return;
+  const running = isStackUp();
+  const prompt = await dialog.showMessageBox(appWindow || undefined, {
+    type: "question",
+    title: APP_TITLE,
+    message: "Back up MyTutorOS data now?",
+    detail: running
+      ? "MyTutorOS will close its local services for a few seconds while it copies the database, your files and the agent state."
+      : "The local services are already stopped; the database, your files and the agent state will be copied.",
+    buttons: ["Back up", "Cancel"],
+    defaultId: 0,
+    cancelId: 1,
+    noLink: true,
+  });
+  if (prompt.response !== 0) return;
+
+  backupBusy = true;
+  setServiceMenuEnabled();
+  appendLog("backup started");
+  try {
+    const result = await withStackStopped(() => backupModule.createSnapshot({ home: homePath }));
+    appendLog(`backup written: ${result.path} (${backupModule.formatBytes(result.bytes)})`);
+    await dialog.showMessageBox(appWindow || undefined, {
+      type: "info",
+      title: APP_TITLE,
+      message: "Backup complete",
+      detail: `${result.path}\n${backupModule.formatBytes(result.bytes)}. The last ${backupModule.RETENTION} backups are kept; older ones are removed.`,
+      buttons: ["OK"],
+    });
+  } catch (error) {
+    appendLog(`backup failed: ${error.message}`);
+    await dialog.showMessageBox(appWindow || undefined, {
+      type: "error",
+      title: APP_TITLE,
+      message: "The backup could not be written.",
+      detail: error.message,
+      buttons: ["OK"],
+    });
+  } finally {
+    backupBusy = false;
+    setServiceMenuEnabled();
+  }
+}
+
+async function restoreBackup() {
+  if (backupBusy || stackBusy) return;
+  const snapshots = backupModule.listSnapshots(homePath);
+  if (snapshots.length === 0) {
+    await dialog.showMessageBox(appWindow || undefined, {
+      type: "info",
+      title: APP_TITLE,
+      message: "There are no backups to restore yet.",
+      detail: "Use Runtime > Back up data now first.",
+      buttons: ["OK"],
+    });
+    return;
+  }
+  const buttons = snapshots.map(snapshot => `${snapshot.name}  ${backupModule.formatBytes(snapshot.bytes)}`);
+  const chosen = await dialog.showMessageBox(appWindow || undefined, {
+    type: "question",
+    title: APP_TITLE,
+    message: "Restore a backup",
+    detail: "The whole data set is replaced: the database, uploaded files and the agent state. The current database folder is kept beside the new one.",
+    buttons: [...buttons, "Cancel"],
+    defaultId: 0,
+    cancelId: buttons.length,
+    noLink: true,
+  });
+  if (chosen.response >= buttons.length) return;
+
+  const snapshot = snapshots[chosen.response];
+  const confirm = await dialog.showMessageBox(appWindow || undefined, {
+    type: "warning",
+    title: APP_TITLE,
+    message: `Restore ${snapshot.name}?`,
+    detail:
+      "MyTutorOS will close its local services for a few seconds, check every file in the backup, then replace the data. " +
+      "The current database folder is moved aside as pgdata.before-restore-<time>, so a bad restore can be undone.",
+    buttons: ["Restore", "Cancel"],
+    defaultId: 0,
+    cancelId: 1,
+    noLink: true,
+  });
+  if (confirm.response !== 0) return;
+
+  backupBusy = true;
+  setServiceMenuEnabled();
+  appendLog(`restore started from ${snapshot.path}`);
+  try {
+    const result = await withStackStopped(() => backupModule.restoreSnapshot({ home: homePath, source: snapshot.path }));
+    const aside = result.movedAside.map(moved => moved.to).join(", ");
+    appendLog(`restore finished from ${snapshot.path}; kept aside: ${aside || "nothing"}`);
+    await dialog.showMessageBox(appWindow || undefined, {
+      type: "info",
+      title: APP_TITLE,
+      message: "Restore complete",
+      detail: `Restored ${result.restored.length} data folders from ${snapshot.name}.${aside ? `\nThe previous data is kept at:\n${aside}` : ""}`,
+      buttons: ["OK"],
+    });
+  } catch (error) {
+    appendLog(`restore failed: ${error.message}`);
+    await dialog.showMessageBox(appWindow || undefined, {
+      type: "error",
+      title: APP_TITLE,
+      message: "The backup could not be restored.",
+      detail: error.message,
+      buttons: ["OK"],
+    });
+  } finally {
+    backupBusy = false;
+    setServiceMenuEnabled();
+  }
 }
 
 async function bootstrap() {
@@ -390,6 +551,8 @@ function buildMenu() {
     {
       label: "Runtime",
       submenu: [
+        { id: "backup-now", label: "Back up data now", click: () => void backupNow() },
+        { id: "restore-backup", label: "Restore from backup...", click: () => void restoreBackup() },
         { label: "Open data folder", click: () => shell.openPath(homePath) },
         { label: "Open logs", click: () => shell.openPath(logsDir()) },
         { label: "Open local mail inbox", click: () => shell.openExternal(config.MAIL_URL) },
