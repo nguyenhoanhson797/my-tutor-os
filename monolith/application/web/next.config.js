@@ -3,6 +3,7 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { execFileSync } = require("child_process");
 
 // Deployments created before the DeepTutor -> MyTutorOS rename still export
 // DEEPTUTOR_* variables. Mirror them under the new names (an explicit
@@ -119,6 +120,32 @@ const APP_VERSION = (() => {
   return "";
 })();
 
+// The commit this web build was made from. A packaged desktop runtime has no
+// .git folder, so the release pipeline may pass MYTUTOROS_BUILD_COMMIT (or the
+// common CI names) and the About page still proves which build the window runs.
+// A checkout falls back to git; anything else is an honest "no commit".
+const BUILD_COMMIT = (() => {
+  const supplied = firstNonEmpty(
+    process.env.MYTUTOROS_BUILD_COMMIT,
+    process.env.GIT_COMMIT,
+    process.env.SOURCE_VERSION,
+  );
+  if (supplied) return supplied.slice(0, 12);
+  try {
+    return execFileSync("git", ["rev-parse", "--short=12", "HEAD"], {
+      cwd: __dirname,
+      encoding: "utf8",
+      timeout: 2000,
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return "";
+  }
+})();
+
+// One timestamp per build, so the About page can say when this bundle was made.
+const BUILD_TIME = new Date().toISOString();
+
 const nextConfig = {
   // Keep the production build used by `mytutoros start` separate from the
   // `.next` development cache used by the explicit `mytutoros start --dev`.
@@ -136,6 +163,8 @@ const nextConfig = {
   // can compare it against GitHub's latest release.
   env: {
     NEXT_PUBLIC_APP_VERSION: APP_VERSION,
+    NEXT_PUBLIC_BUILD_COMMIT: BUILD_COMMIT,
+    NEXT_PUBLIC_BUILD_TIME: BUILD_TIME,
     NEXT_PUBLIC_API_BASE,
     NEXT_PUBLIC_AUTH_ENABLED,
     // Browser-visible product switch; the MyTutorOS theme is the default when set.

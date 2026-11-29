@@ -103,6 +103,10 @@ export function AccountMenu({
       children: [
         ...workspaceItems,
         { key: "manage-workspaces", label: <Link href="/workspaces">{t("Switch workspace")}</Link> },
+        {
+          key: "sharing",
+          label: <Link href="/organizations">{t("Sharing & course packages")}</Link>,
+        },
       ],
     },
     ...(onLanguageChange ? [{ type: "divider" as const }, languageSubmenu(t("Language"), language)] : []),

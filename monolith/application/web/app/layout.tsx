@@ -11,6 +11,7 @@ import "./globals.css";
 import ThemeScript from "@/shared/app/ThemeScript";
 import ToastViewport from "@/shared/app/ToastViewport";
 import ExternalDropGuard from "@/shared/app/ExternalDropGuard";
+import { ExternalLinks } from "@/shared/app/ExternalLinks";
 import MotionProvider from "@/shared/app/MotionProvider";
 import SettingsReturnTracker from "@/features/settings/components/SettingsReturnTracker";
 import { AppShellProvider } from "@/context/AppShellContext";
@@ -118,7 +119,10 @@ export default function RootLayout({
           <ThemeProvider>
             <SettingsReturnTracker />
             <MotionProvider>
-              <I18nClientBridge>{children}</I18nClientBridge>
+              <I18nClientBridge>
+                {children}
+                <ExternalLinks />
+              </I18nClientBridge>
             </MotionProvider>
           </ThemeProvider>
           <ToastViewport />

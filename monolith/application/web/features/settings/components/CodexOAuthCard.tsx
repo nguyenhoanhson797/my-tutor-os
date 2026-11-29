@@ -7,6 +7,7 @@ import { ExternalLink, RefreshCw, ShieldCheck, Unplug } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import Button from "@/shared/ui/Button";
+import { openExternal } from "@/shared/app/external-links";
 import { invalidateLLMOptionsCache } from "@/lib/llm-options";
 import { reasoningEffortOptionsFromSupportedLevels } from "@/lib/reasoning-effort";
 import {
@@ -171,7 +172,9 @@ export function CodexOAuthCard() {
       const started = await startCodexLogin();
       if (authWindow) {
         authWindow.location.replace(started.authorize_url);
-      } else {
+      } else if (!openExternal(started.authorize_url)) {
+        // No popup and no desktop bridge: leave the page through the sign-in
+        // URL so the flow can still finish server-side.
         window.location.assign(started.authorize_url);
       }
       await loadStatus();
@@ -229,7 +232,9 @@ export function CodexOAuthCard() {
 
   const openAuthorization = () => {
     if (!remoteGuidance) return;
-    window.open(remoteGuidance.authorize_url, "_blank", "noopener");
+    if (!openExternal(remoteGuidance.authorize_url)) {
+      window.open(remoteGuidance.authorize_url, "_blank", "noopener");
+    }
   };
 
   const cancel = async () => {
