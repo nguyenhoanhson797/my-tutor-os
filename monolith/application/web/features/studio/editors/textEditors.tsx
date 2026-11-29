@@ -73,7 +73,7 @@ export function CalloutEditor({ block }: { block: Extract<AuthorBlock, { type: "
             value={block.data.title ?? ""}
             allowEmpty
             placeholder={t("Callout title")}
-            scale="font-semibold"
+            scale="font-strong"
             onChange={title => commit({ ...block.data, title })}
           />
         </div>

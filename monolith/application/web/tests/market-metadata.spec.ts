@@ -16,9 +16,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// A cold dynamic import of the page module; on this 4-core box it can exceed
-// the 15 s default whenever another suite owns the CPU.
-it("renders the course title and description into server metadata", { timeout: 60_000 }, async () => {
+// A cold dynamic import of the page module; on this 4-core box it asks for 50 s
+// alone and 85 s when two workers share the CPU, so a loaded machine must not
+// fail a correct test on the 60 s mark.
+it("renders the course title and description into server metadata", { timeout: 120_000 }, async () => {
   const { generateMetadata } = await import("@/app/(market)/courses/[listingId]/page");
   const metadata = await generateMetadata({ params: Promise.resolve({ listingId: "l1" }) });
   expect(metadata.title).toBe("Linear Algebra | MyTutorOS");
