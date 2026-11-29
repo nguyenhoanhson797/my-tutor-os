@@ -1,10 +1,10 @@
 import { Activity, Archive, BarChart3, Bot, Settings2 } from 'lucide-react'
 import {
   SETTINGS_CATEGORIES,
+  SETTINGS_PAGE_TEXT,
   isSettingsCategoryVisible,
   isSettingsLeafVisible,
   resolveSettingsKey,
-  type Lang,
   type SettingsLeaf,
 } from './settings-nav'
 import type { LucideIcon } from 'lucide-react'
@@ -20,17 +20,17 @@ import type { SettingsAccess } from './settings-access'
  * Agent becomes AI & Models, and Agents, Skills & Tools and Usage & Status
  * arrive with their own pages.
  */
-export const SETTINGS_PAGE_GROUPS: { label: Lang; keys: string[]; collapsible?: boolean }[] = [
+export const SETTINGS_PAGE_GROUPS: { labelKey: string; keys: string[]; collapsible?: boolean }[] = [
   {
-    label: { en: 'Preferences', zh: '偏好' },
+    labelKey: 'settings.nav.group.preferences.label',
     keys: ['general'],
   },
   {
-    label: { en: 'AI Runtime & Models', zh: 'AI 运行与模型' },
+    labelKey: 'settings.nav.group.ai-runtime-models.label',
     keys: ['agent'],
   },
   {
-    label: { en: 'Me & Privacy', zh: '我与隐私' },
+    labelKey: 'settings.nav.group.me-privacy.label',
     keys: ['memory'],
   },
 ]
@@ -82,11 +82,7 @@ const extraPages: SettingsLeaf[] = [
   },
   {
     key: 'general',
-    label: { en: 'General', zh: '常规' },
-    blurb: {
-      en: 'Interface language, response language, and setup help',
-      zh: '界面语言、回复语言与配置帮助',
-    },
+    ...SETTINGS_PAGE_TEXT.general,
     icon: Settings2,
     href: '/settings/general',
   },
@@ -116,24 +112,20 @@ export function visibleSettingsPages(access: SettingsAccess): SettingsLeaf[] {
   ]
 }
 
-export function settingsPageLabel(key: string, fallback: Lang): Lang {
-  if (key === 'llm') return { en: 'Language models', zh: '语言模型' }
-  if (key === 'agent-claude-code') return { en: 'Partners & agents', zh: '伙伴与智能体' }
-  if (key === 'starters') return { en: 'Conversation', zh: '对话' }
-  if (key === 'connections') return { en: 'Providers', zh: '提供方' }
-  if (key === 'knowledge') return { en: 'Knowledge & documents', zh: '知识与文档' }
-  return fallback
-}
-
 /**
  * Icon for a page as the navigation shows it.
  *
- * The counterpart to ``settingsPageLabel``: where a row stands for a whole
- * family it is titled for the family, so it cannot also wear one member's
- * brand mark. "Partners & agents" carried Claude Code's orange glyph — the one
- * saturated mark in a column of neutral line icons, and wrong about the page,
- * which configures every partner. Search results address the leaf itself and
- * keep the vendor glyph, matching the label they show.
+ * Where a row stands for a whole family it is titled for the family, so it
+ * cannot also wear one member's brand mark: the partner row carried Claude
+ * Code's orange glyph — the one saturated mark in a column of neutral line
+ * icons, and wrong about the page, which configures every partner. Search
+ * results address the leaf itself and keep the vendor glyph, matching the
+ * label they show.
+ *
+ * The guard below cannot fire today: `agent-claude-code` resolves to `agents`,
+ * and `visibleSettingsPages` drops leaves whose key is an alias. It is kept as
+ * the family-row rule for the Agents page, and that page must re-key it if the
+ * partner row returns under a different id — it will not fire by accident.
  */
 export function settingsPageIcon(key: string, fallback: LucideIcon): LucideIcon {
   if (key === 'agent-claude-code') return Bot

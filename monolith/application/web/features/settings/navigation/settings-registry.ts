@@ -54,8 +54,12 @@ export type Lang = { zh: string; en: string };
 export interface SettingsLeaf {
   key: string;
   href: string;
-  label: Lang;
-  blurb: Lang;
+  /** Bilingual fallback for legacy leaves that never reach the rail. */
+  label?: Lang;
+  blurb?: Lang;
+  /** Catalog key for a rail page; preferred over `label`/`blurb`. */
+  labelKey?: string;
+  blurbKey?: string;
   icon: LucideIcon;
   /** Model-service leaves carry a configured/not chip from the catalog. */
   service?: ServiceName;
@@ -67,9 +71,12 @@ export interface SettingsLeaf {
 
 export interface SettingsCategory {
   key: string;
-  label: Lang;
-  /** One-line descriptor shown on the hub block. */
-  blurb: Lang;
+  /** Bilingual fallback for legacy categories that never reach the rail. */
+  label?: Lang;
+  blurb?: Lang;
+  /** Catalog key for a rail page; preferred over `label`/`blurb`. */
+  labelKey?: string;
+  blurbKey?: string;
   icon: LucideIcon;
   /** Canonical in-document category anchor. */
   href: string;
@@ -81,6 +88,90 @@ export interface SettingsCategory {
   guardianOnly?: boolean;
   /** Edits the legacy settings service; hidden where that service is absent. */
   legacyOnly?: boolean;
+}
+
+/**
+ * Rail text for every page that can appear in the settings rail, keyed by the
+ * stable page id. The catalog keys are the source of truth; `labelKey` and
+ * `blurbKey` are read by `settingsLabel`/`settingsBlurb` and collected by
+ * `scripts/i18n_audit.mjs`, which treats those two field names as used keys.
+ *
+ * The five `ai-models`, `agents`, `skills-tools`, `me-privacy` and
+ * `usage-status` entries name destinations the six-page plan has not built yet;
+ * `learner-profile` and `guardian` are conditional leaves the access check
+ * hides in the shipped runtime. All are listed now so their strings exist
+ * before the pages and are covered by the seven-locale test from the start.
+ */
+export const SETTINGS_PAGE_TEXT = {
+  general: {
+    labelKey: "settings.nav.general.label",
+    blurbKey: "settings.nav.general.blurb",
+  },
+  agent: {
+    labelKey: "settings.nav.agent.label",
+    blurbKey: "settings.nav.agent.blurb",
+  },
+  memory: {
+    labelKey: "settings.nav.memory.label",
+    blurbKey: "settings.nav.memory.blurb",
+  },
+  "learner-profile": {
+    labelKey: "settings.nav.learner-profile.label",
+    blurbKey: "settings.nav.learner-profile.blurb",
+  },
+  guardian: {
+    labelKey: "settings.nav.guardian.label",
+    blurbKey: "settings.nav.guardian.blurb",
+  },
+  "ai-models": {
+    labelKey: "settings.nav.ai-models.label",
+    blurbKey: "settings.nav.ai-models.blurb",
+  },
+  agents: {
+    labelKey: "settings.nav.agents.label",
+    blurbKey: "settings.nav.agents.blurb",
+  },
+  "skills-tools": {
+    labelKey: "settings.nav.skills-tools.label",
+    blurbKey: "settings.nav.skills-tools.blurb",
+  },
+  "me-privacy": {
+    labelKey: "settings.nav.me-privacy.label",
+    blurbKey: "settings.nav.me-privacy.blurb",
+  },
+  "usage-status": {
+    labelKey: "settings.nav.usage-status.label",
+    blurbKey: "settings.nav.usage-status.blurb",
+  },
+} as const;
+
+type SettingsTextEntry = {
+  label?: Lang;
+  blurb?: Lang;
+  labelKey?: string;
+  blurbKey?: string;
+};
+
+/** Rail label, translated from the catalog when a key is present. */
+export function settingsLabel(
+  entry: SettingsTextEntry,
+  t: (key: string) => string,
+  language: string,
+): string {
+  if (entry.labelKey) return t(entry.labelKey);
+  if (!entry.label) return "";
+  return language.toLowerCase().startsWith("zh") ? entry.label.zh : entry.label.en;
+}
+
+/** Rail tooltip text, translated from the catalog when a key is present. */
+export function settingsBlurb(
+  entry: SettingsTextEntry,
+  t: (key: string) => string,
+  language: string,
+): string {
+  if (entry.blurbKey) return t(entry.blurbKey);
+  if (!entry.blurb) return "";
+  return language.toLowerCase().startsWith("zh") ? entry.blurb.zh : entry.blurb.en;
 }
 
 export function isSettingsLeafVisible(
@@ -118,11 +209,7 @@ const MODEL_CHILDREN: SettingsLeaf[] = [
   {
     key: "agent",
     href: "/settings/agent",
-    label: { zh: "AI 智能体", en: "AI agent" },
-    blurb: {
-      zh: "为导师智能体选择提供方、模型、自有 API 密钥和消费上限。",
-      en: "Provider, model, your own API key, and spend caps for the tutor agent.",
-    },
+    ...SETTINGS_PAGE_TEXT.agent,
     icon: Bot,
   },
   {
@@ -500,32 +587,20 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
   {
     key: "learner-profile",
     learnerOnly: true,
-    label: { zh: "学习档案", en: "Learner profile" },
-    blurb: {
-      zh: "调整年龄、年级与讲解偏好。",
-      en: "Adjust age, grade, and explanation preferences.",
-    },
+    ...SETTINGS_PAGE_TEXT["learner-profile"],
     icon: UserRound,
     href: "/settings#learner-profile",
   },
   {
     key: "guardian",
     guardianOnly: true,
-    label: { zh: "监护管理", en: "Guardian" },
-    blurb: {
-      zh: "查看已授权学习者与学习材料。",
-      en: "Review authorized learners and learning materials.",
-    },
+    ...SETTINGS_PAGE_TEXT.guardian,
     icon: ShieldCheck,
     href: "/settings#guardian",
   },
   {
     key: "memory",
-    label: { zh: "记忆", en: "Memory" },
-    blurb: {
-      zh: "分块、预算、去重与引用策略",
-      en: "Chunking, budget, dedup, and reference policies",
-    },
+    ...SETTINGS_PAGE_TEXT.memory,
     icon: BrainCircuit,
     href: "/settings#memory",
   },

@@ -72,9 +72,18 @@ function literalKeys(expression) {
   return [];
 }
 
+/**
+ * Rail text is passed to `t()` through the nav registry's `labelKey`/`blurbKey`
+ * fields rather than a literal call. Those two property names, in these two
+ * modules only, are treated as used keys. A computed key is still invisible:
+ * this is a documented convention, not a catch-all.
+ */
+const NAV_TEXT_FILE = /features[\\/]settings[\\/]navigation[\\/]settings-(registry|pages)\.ts$/;
+
 function translationKeys(file, content) {
   const source = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true);
   const keys = new Set();
+  const navTextFile = NAV_TEXT_FILE.test(file);
   function visit(node) {
     if (ts.isCallExpression(node)) {
       const callee = node.expression;
@@ -83,6 +92,12 @@ function translationKeys(file, content) {
         (ts.isPropertyAccessExpression(callee) && callee.name.text === "t");
       if (isTranslation) {
         for (const key of literalKeys(node.arguments[0])) keys.add(key);
+      }
+    }
+    if (navTextFile && ts.isPropertyAssignment(node)) {
+      const name = node.name.getText(source);
+      if (name === "labelKey" || name === "blurbKey") {
+        for (const key of literalKeys(node.initializer)) keys.add(key);
       }
     }
     ts.forEachChild(node, visit);
@@ -185,7 +200,7 @@ function reportUntranslatedKeys() {
     if (floor === undefined) {
       console.log(`[i18n:audit] ${locale}: ${translated}/${usedKeys.size} used keys (${formatPercent(usedCoverage)}), strict`);
       if (missing.length) {
-        console.error(`[i18n:audit] ${locale}: ${missing.length} t() literals lack a locale entry`);
+        console.error(`[i18n:audit] ${locale}: ${missing.length} used keys lack a locale entry`);
         process.exitCode = 1;
       }
     } else {

@@ -11,6 +11,7 @@ import { useSettingsAccess } from "@/features/settings/navigation/SettingsAccess
 import {
   resolveSettingsKey,
   settingsAnchorHref,
+  settingsLabel,
 } from "@/features/settings/navigation/settings-nav";
 import {
   settingsPageFamily,
@@ -217,7 +218,6 @@ export default function SettingsPageContent({ section }: { section: string }) {
   const family = settingsPageFamily(key).flatMap((member) =>
     pages.filter((item) => item.key === member),
   );
-  const zh = i18n.language?.toLowerCase().startsWith("zh");
   useEffect(() => {
     if (key !== section)
       router.replace(settingsAnchorHref(key) + window.location.search, {
@@ -284,7 +284,7 @@ export default function SettingsPageContent({ section }: { section: string }) {
               aria-current={item.key === key ? "page" : undefined}
               className={`rounded-control px-3 py-2 text-size-compact outline-none focus-visible:ring-2 focus-visible:ring-ring ${item.key === key ? "bg-accent font-label" : "text-muted-foreground hover:bg-accent/50"}`}
             >
-              {zh ? item.label.zh : item.label.en}
+              {settingsLabel(item, t, i18n.language)}
             </Link>
           ))}
         </nav>
