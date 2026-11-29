@@ -180,8 +180,11 @@ npm run smoke            # starts Electron, checks the same contracts, exits
 
 - The app runs on Windows x64 only.
 - Redis is replaced by an in-process rate-limit store (see above).
-- S3 object storage and ClamAV are not configured, so asset uploads stay unavailable. Google
-  sign-in is not configured.
+- Uploads are kept on disk in the desktop home, not in S3: there is no object store here, so
+  `PLATFORM_ASSET_STORAGE=local` writes them under `PLATFORM_ASSET_LOCAL_DIR` (the home's
+  `assets/`) and the format/size scanner runs instead of ClamAV, which is not configured. Uploads
+  are capped at 25 MiB each with a 200 MiB per-account quota unless those variables are set.
+  Google sign-in is not configured.
 - The mail inbox is local: verification goes to the desktop's inbox, not to a real address.
 - The legacy desktop and this app both use the shortcut name *MyTutorOS*. Installing this app
   overwrites the legacy build's Start menu and desktop shortcuts, and the legacy shortcuts are not
