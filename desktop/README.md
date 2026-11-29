@@ -6,16 +6,18 @@ production web app. It updates itself from the release feed. Nothing in it is a 
 
 ```text
 desktop/
-  src/main.js          Electron main: splash, window, menu, update prompts, quit
-  src/monolith.js      starts and stops the stack in order; readiness; never logs secrets
+  src/main.js          Electron main: window first, splash only on a slow start, menu, updates, quit
+  src/monolith.js      starts and stops the stack; web first in parallel, adopts a warm stack
+  src/warmstack.js     the saved pids/build of the last stack; health-checked before adoption
+  src/startup.js       monotonic stage marks, one `startup ... stage=...` line in desktop.log
   src/config.js        the desktop's ports, database name and the environment each service gets
   src/home.js          the data home: layout, manifest, lifecycle files
   src/secrets.js       per-home secrets, encrypted with Windows (DPAPI) through safeStorage
   src/runtimes.js      where the staged pieces live; extracts the bundled runtime archive once
   src/update.js        the feed: normalised URL, refused credentials, electron-updater setup
-  src/settings.js      per-user settings (data folder, optional feed override)
+  src/settings.js      per-user settings (data folder, feed override, keep the stack warm)
   python/mtos_desktop/ desktop entry points: API, worker, in-process rate limits, database helper
-  scripts/             prepare-runtime (stage and archive), release.ps1 (version, build, check, -Publish), serve-feed
+  scripts/             prepare-runtime, release.ps1, startup-budget.ps1, serve-feed
   requirements/        windows-x64-desktop.lock.txt: the desktop's Python dependencies, hashed
   config/update.json   the default update feed
   tests/ python/tests/ unit tests (node:test, unittest)
@@ -44,6 +46,98 @@ made with `memory://`. Limits last for the life of the running app and reset whe
 **Agent.** `PLATFORM_AGENT_ENABLED=true`, as in the local product. Provider keys are entered by the
 user in Settings -> AI agent and are sealed with a key generated on this machine. No key, token
 or `platform.env` value is in the installer.
+
+## Startup
+
+The window is created before any service starts, and the web server is the first thing the stack
+launches. PostgreSQL, the database check, migrations, the API and the worker run in parallel with
+it; the window loads the product as soon as the web server answers, not when the API is ready. On a
+later launch the app adopts the services the previous launch left running, so the database chain is
+not repeated at all.
+
+Two numbers are measured, both from the start of the Electron process:
+
+- **T_shell** — the product UI has painted (`shell-painted` for the signed-in nav shell,
+  `auth-painted` for the signed-out sign-in screen; neither is the splash).
+- **T_ready** — the web server, PostgreSQL, migrations, API and worker are all ready.
+
+### Measured on this machine
+
+Windows 11 Pro (10.0.22631), x64, 8 logical cores, 16,264 MB RAM. The runs below used the unpacked
+`dist/win-unpacked` build of 0.0.4 with a warm stack, and were taken while other builds on the
+machine kept the CPU busy. Five runs after one warm-up:
+
+| Run | Web | DB | API | Product UI | Ready |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 432 ms | 448 ms | 449 ms | 1,267 ms | 1,288 ms |
+| 2 | 384 ms | 399 ms | 401 ms | 1,158 ms | 1,184 ms |
+| 3 | 332 ms | 347 ms | 349 ms | 1,063 ms | 1,083 ms |
+| 4 | 438 ms | 460 ms | 461 ms | 1,224 ms | 1,250 ms |
+| 5 | 463 ms | 478 ms | 481 ms | 1,143 ms | 1,170 ms |
+
+Median T_shell **1.16 s**, p95 **1.27 s**; median T_ready **1.18 s**, p95 **1.29 s**. The profile on
+this machine is signed out, so all five runs painted the sign-in screen. A separate five-run set on
+`/discover`, which renders the anonymous nav shell without an account, measured the signed-in-style
+shell at 894, 1,166, 1,016, 892 and 1,077 ms: median **1.02 s**, p95 **1.17 s** (ready median
+1.04 s, p95 1.20 s). Run that check with `-StartUrl http://127.0.0.1:47010/discover`; the default
+launch path stays the product root.
+
+The cold path is still honest and still slow: a warm-up start with the services stopped but the
+database already created took **21 s**, **45 s** and **58 s** on different runs (disk and machine
+load dominate), and a first start that creates the cluster and migrates can take minutes. That is
+the one-time setup, and it is shown as the splash with the current stage, not counted as a warm
+start. PostgreSQL crash recovery is also exempt; it asks whether to keep waiting.
+
+### Run the measurement
+
+```powershell
+pwsh desktop/scripts/startup-budget.ps1                     # installed app, 5 runs
+pwsh desktop/scripts/startup-budget.ps1 -App desktop/dist/win-unpacked/MyTutorOS.exe
+pwsh desktop/scripts/startup-budget.ps1 -Runs 5 -KeepWarm  # leave services running afterwards
+```
+
+The script starts the app, waits for the `ready` stage, stops only the Electron main process, and
+repeats. The detached services stay up between runs. It prints every run and fails (exit 1) when
+the median shell is over 5 s, the p95 over 6 s, or the median ready is over 8 s. The first run is a
+warm-up and is not counted. Unless `-KeepWarm` is passed, it stops the local services at the end.
+
+The app writes one line per stage to `<home>\logs\desktop.log`:
+
+```text
+startup run=budget-231113-2 stage=web-ready ms=465 adopted=1
+startup run=budget-231113-2 stage=db-ready ms=489 adopted=1
+startup run=budget-231113-2 stage=migrations ms=490 skipped=1 warm=1
+startup run=budget-231113-2 stage=api-ready ms=492 adopted=1
+startup run=budget-231113-2 stage=worker-ready ms=493 adopted=1
+startup run=budget-231113-2 stage=web-loaded ms=881 url=http://127.0.0.1:47010/discover
+startup run=budget-231113-2 stage=first-data-response ms=994 status=200
+startup run=budget-231113-2 stage=first-paint ms=1165 kind=shell
+startup run=budget-231113-2 stage=shell-painted ms=1166
+startup run=budget-231113-2 stage=window-shown ms=1196
+startup run=budget-231113-2 stage=ready ms=1197
+```
+
+### The warm stack
+
+When the window closes, the app exits but leaves PostgreSQL, the API, the worker, the web server and
+the mail inbox running (they write to their own log files and are detached). The next launch
+health-checks each one and adopts it. The trade-off is memory: about **411 MB** resident for the
+five idle services on this machine, and the services keep running until the machine is restarted or
+you stop them. Closing MyTutorOS is therefore not the same as stopping its local server.
+
+Settings:
+
+- `%APPDATA%\MyTutorOS\settings.json`, key `keepStackWarm` (default `true`). Turn it off to make
+  every close stop the stack; every launch is then a cold start.
+- **Runtime -> Keep local services running after this window closes** toggles the same setting.
+- **Runtime -> Stop local services now** stops them and leaves the window open.
+- **Runtime -> Start local services** starts them again.
+- **Runtime -> Stop local services and quit** is the clean stop.
+- `MyTutorOS.exe --stop-services` stops a recorded warm stack and exits (used by the script).
+
+A stack recorded by another build (after an update) is never adopted: the web app, API and worker
+are replaced so new code is never served by old processes. PostgreSQL and the mail inbox are data
+services and may be kept, with migrations run when the bundled schema head differs.
 
 ## Data folder
 
@@ -138,6 +232,7 @@ not set up (see below).
 cd desktop
 npm install                                   # Electron, electron-builder, electron-updater, PostgreSQL binaries
 pwsh scripts/release.ps1 -Version 0.0.2       # stage, build, check, write SHA256SUMS.txt
+pwsh scripts/release.ps1 -Version 0.0.2 -CheckStartup   # also gate on the 5-run startup budget
 pwsh scripts/release.ps1 -Version 0.0.2 -Publish   # only with explicit intent: creates the GitHub release
 ```
 
@@ -171,9 +266,11 @@ code-signing certificate, which is not bought yet.
 ## Tests
 
 ```powershell
-npm test                 # node:test: config, home, secrets, update feed, runtime start failures
+npm test                 # node:test: config, home, secrets, update feed, runtime start failures,
+                         # warm-stack state, startup stage parsing and statistics
 npm run test:python      # unittest: the in-process rate limits and the database name guard
 npm run smoke            # starts Electron, checks the same contracts, exits
+pwsh scripts/startup-budget.ps1   # 5 warm launches against the real budget (see Startup)
 ```
 
 ## Limits
@@ -193,7 +290,8 @@ npm run smoke            # starts Electron, checks the same contracts, exits
   1,029 MB in about 48,000 files; the Python environment alone is 785 MB in 41,848 files. The first
   silent install took about 50 minutes; an update over an installed version took about 11 minutes.
   A first start with a new data folder (PostgreSQL initialisation and migrations) took about 3
-  minutes; a later start took 30 to 70 seconds.
+  minutes. Before the warm-stack work a later start took 30 to 70 seconds serial; it now adopts the
+  running services and measures 1.6 s median to the product UI (see **Startup** above).
 - After an unclean shutdown (power loss, force-quit, a killed process) PostgreSQL replays its crash
   recovery on the next start. Recovery time follows the size of the data directory and the speed of
   the disk (it is mostly fsync), so it has no small upper bound. Measured on this machine's D: HDD:
