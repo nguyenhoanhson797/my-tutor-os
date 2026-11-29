@@ -95,8 +95,9 @@ means the product-only proxy answers 404 by policy (`lib/proxy-policy.ts` and
 
 No route in `app/` is unaccounted for. Every learner and creator route above is `yes`; the four
 `not served` rows are upstream, review, handoff or retired surfaces that the product-only build
-removes on purpose. The only non-page route is `app/api/knowledge-bases/[kbName]/upload/route.ts`,
-the streaming upload handler used by the library; it is covered under uploads below.
+removes on purpose. None of them is blocked by Electron: the same 404 is what a browser gets from
+the same build. The only non-page route is `app/api/knowledge-bases/[kbName]/upload/route.ts`, the
+streaming upload handler used by the library; it is covered under uploads below.
 
 ## Browser features Electron restricts
 
@@ -118,7 +119,9 @@ Procedure: the installed app's `web` folder was replaced with the standalone bui
 (`b02d7a5f305a`), and the app was opened against a scratch data home with a fresh account
 ("Parity Check"). Each route was opened in the real window, and the window's renderer was read
 back (URL, `<h1>`, `<main>` text, console errors) after the page settled. Controls were clicked,
-not simulated: the course and path below were created through the product dialogs.
+not simulated: the course and path below were created through the product dialogs. The build
+under test was `b02d7a5f305a`; the commits after it only add this record and a German copy fix, so
+a fresh build names its own HEAD in the same row.
 
 ### Shell first, and when the API is down
 
