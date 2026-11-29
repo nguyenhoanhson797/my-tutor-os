@@ -121,6 +121,11 @@ export function visibleSettingsPages(access: SettingsAccess): SettingsLeaf[] {
  * icons, and wrong about the page, which configures every partner. Search
  * results address the leaf itself and keep the vendor glyph, matching the
  * label they show.
+ *
+ * The guard below cannot fire today: `agent-claude-code` resolves to `agents`,
+ * and `visibleSettingsPages` drops leaves whose key is an alias. It is kept as
+ * the family-row rule for the Agents page, and that page must re-key it if the
+ * partner row returns under a different id — it will not fire by accident.
  */
 export function settingsPageIcon(key: string, fallback: LucideIcon): LucideIcon {
   if (key === 'agent-claude-code') return Bot
