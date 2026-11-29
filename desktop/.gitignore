@@ -1,5 +1,8 @@
 dist/
 dist-*/
 node_modules/
+# Written by scripts/release.ps1 while a release builds. A killed build leaves it behind on
+# purpose, as the signal that the tree needs cleaning before a retry.
+.release.lock
 # Owner-supplied values for a local build (public Google client ID, mail relay URL). Never committed.
 oauth.local.json
