@@ -76,6 +76,9 @@ function databaseUrl(password) {
 function platformEnv(home, secrets, { googleClientId = "" } = {}) {
   const state = path.join(home, "state");
   return {
+    // The Python children resolve runtime data from this, not from their working directory. Their
+    // cwd is the staged app-src, which a runtime update replaces; the home is what must survive it.
+    MYTUTOROS_HOME: home,
     PLATFORM_PROFILE: "local",
     PLATFORM_ENVIRONMENT: "local",
     PLATFORM_DATABASE_URL: databaseUrl(secrets.postgresPassword),
