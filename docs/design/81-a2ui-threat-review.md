@@ -156,6 +156,15 @@ and no learner text.
 
 ## 4. Rules persistence must hold (Lin)
 
+**The isolation this reuses, not replaces.** Every platform row carries `tenant_id` and, where a
+person owns it, `user_id` (`platform/assets/models.py:11-15`; `platform/agent/models.py:25-33`).
+A request becomes an `ActorContext(user_id, tenant_id, …)` only after a live membership check
+(`platform/identity/service.py:100-134`), and the tenant header is resolved through that check
+(`platform/dependencies.py:25-32`). `can_manage` is the single authoring door for courses
+(`platform/courses/service.py:60-66`). A surface must be built and read through these same checks.
+This review adds one rule — a surface carries no tenant, user, course or asset id the model wrote —
+not a second isolation mechanism.
+
 **P1 — validate before storage.** In `validate_output` (`policy.py:218-306`), add exactly one new
 allowed key, `ui`, and require it to be the validator's output. The `text` that is stored keeps
 the prose with the fence removed; the ops live in `output.ui`. This is the `ask_user` shape: one
