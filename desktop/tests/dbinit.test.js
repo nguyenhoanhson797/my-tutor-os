@@ -6,7 +6,7 @@ const path = require("node:path");
 
 const dbinit = require("../src/dbinit");
 const config = require("../src/config");
-const { MonolithRuntime, RuntimeFailure } = require("../src/monolith");
+const { MonolithRuntime, PostgresRecovering, RuntimeFailure } = require("../src/monolith");
 
 const WOULDBLOCK = "retryable: socket busy (WSAEWOULDBLOCK)";
 const PASSWORD = "p".repeat(48);
@@ -172,4 +172,27 @@ test("the embedded server is started with a capped max_connections", async () =>
   const start = seen.find(args => args.includes("start"));
   const options = start[start.indexOf("-o") + 1];
   assert.match(options, /-c max_connections=50\b/);
+});
+
+test("a later round against a still-recovering server is recovery, not a fatal failure", async () => {
+  // Each "Keep waiting" round builds a new runtime, so its log point starts after the markers the
+  // earlier round wrote and there is nothing new in the tail: the helper's own SQLSTATE label is
+  // what still says "recovering" instead of the fatal "could not prepare its local database".
+  const { runtime } = makeRuntime({
+    helper: () => ({ code: dbinit.RETRYABLE_EXIT, line: "retryable: server busy (SQLSTATE 57P03)" }),
+    dbTuning: { attemptsPerRound: 2, freshRounds: 0 },
+  });
+  await assert.rejects(
+    runtime.ensureDatabase(),
+    error => error instanceof PostgresRecovering && error.recovering === true,
+  );
+});
+
+test("the helper's own recovery labels are recovery, not a broken database", () => {
+  // These are exactly what database.py prints (see classify there); the driver's text never gets here.
+  assert.equal(dbinit.isRecoveryMessage("retryable: server busy (SQLSTATE 57P03)"), true);
+  assert.equal(dbinit.isRecoveryMessage("retryable: server is starting up"), true);
+  assert.equal(dbinit.isRecoveryMessage("retryable: socket busy (WSAEWOULDBLOCK)"), false);
+  assert.equal(dbinit.isRecoveryMessage("failed: database refused (SQLSTATE 28P01)"), false);
+  assert.equal(dbinit.isRecoveryMessage("retryable: server busy (SQLSTATE 53300)"), false, "too many connections is not recovery");
 });

@@ -196,6 +196,49 @@ function isStackUp() {
   return Boolean(runtime && (runtime.running || runtime.postgresStarted || runtime.children.size > 0));
 }
 
+/**
+ * Start the stack, but treat crash recovery as progress rather than failure. A real failure still
+ * propagates to the fatal dialog. "Quit" reaps PostgreSQL before the app exits.
+ */
+async function startMonolithWithRecovery() {
+  for (;;) {
+    try {
+      await startMonolith();
+      return true;
+    } catch (error) {
+      if (!error.recovering) throw error;
+      appendLog(`PostgreSQL is still recovering: ${error.message}`);
+      const keepWaiting = await showRecoveryPrompt(error.message);
+      if (!keepWaiting) {
+        appendLog("quitting while PostgreSQL is still recovering");
+        await stopRuntime();
+        quitting = true;
+        app.quit();
+        return false;
+      }
+      appendLog("still waiting for PostgreSQL recovery");
+    }
+  }
+}
+
+async function showRecoveryPrompt(detail) {
+  const options = {
+    type: "info",
+    title: APP_TITLE,
+    message: "MyTutorOS is still starting",
+    detail: `${detail}\n\nThe database has not failed. On a slow disk recovery can take several minutes. Keep waiting?`,
+    buttons: ["Keep waiting", "Quit"],
+    defaultId: 0,
+    cancelId: 1,
+    noLink: true,
+  };
+  // During startup there may be no window to parent the dialog to.
+  const result = appWindow
+    ? await dialog.showMessageBox(appWindow, options)
+    : await dialog.showMessageBox(options);
+  return result.response === 0;
+}
+
 /** Both data actions are refused while one runs or while the local stack is starting or stopping. */
 function setServiceMenuEnabled() {
   const menu = Menu.getApplicationMenu();
@@ -381,7 +424,7 @@ async function bootstrap() {
   appendLog(`runtime folder: ${paths.root}`);
   try {
     appendLog(`MyTutorOS ${app.getVersion()} starting; data folder ${homePath}`);
-    await startMonolith();
+    if (!(await startMonolithWithRecovery())) return;
     if (app.isPackaged) setTimeout(() => checkForUpdates({ manual: false }), UPDATE_CHECK_DELAY_MS).unref?.();
   } catch (error) {
     appendLog(`start failed: ${error.message}`);

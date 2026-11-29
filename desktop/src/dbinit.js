@@ -34,6 +34,19 @@ function isRetryableMessage(text) {
   return RETRYABLE_PATTERNS.some(pattern => pattern.test(String(text || "")));
 }
 
+/**
+ * True when the reason is crash recovery, which is progress rather than a broken database.
+ *
+ * These are the labels database.py prints, never the driver's own text: "server busy (SQLSTATE
+ * 57P03)" is what PostgreSQL answers while it is still starting up, and "server is starting up" is
+ * the message pattern behind it. Anything else the helper reports is a real failure.
+ */
+const RECOVERY_PATTERNS = [/SQLSTATE 57P03\b/i, /\bserver is starting up\b/i];
+
+function isRecoveryMessage(text) {
+  return RECOVERY_PATTERNS.some(pattern => pattern.test(String(text || "")));
+}
+
 const DEFAULTS = Object.freeze({
   totalTimeoutMs: 240000, // overall deadline for the whole create step
   attemptsPerRound: 8,
@@ -108,4 +121,12 @@ function plainFailureMessage(logPath) {
   );
 }
 
-module.exports = { RETRYABLE_EXIT, DEFAULTS, createWithRetry, isRetryableMessage, plainFailureMessage, backoffDelay };
+module.exports = {
+  RETRYABLE_EXIT,
+  DEFAULTS,
+  createWithRetry,
+  isRecoveryMessage,
+  isRetryableMessage,
+  plainFailureMessage,
+  backoffDelay,
+};

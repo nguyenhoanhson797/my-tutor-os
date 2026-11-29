@@ -20,6 +20,45 @@ const { PORTS, DATABASE, READY, API_URL, WEB_URL, cleanBaseEnv, platformEnv, pyt
 
 class RuntimeFailure extends Error {}
 
+/**
+ * PostgreSQL is alive and replaying its crash recovery, not broken. The desktop asks the user
+ * whether to keep waiting instead of showing the fatal "could not start" dialog.
+ */
+class PostgresRecovering extends RuntimeFailure {
+  constructor(message) {
+    super(message);
+    this.recovering = true;
+  }
+}
+
+// Crash recovery is dominated by fsync of the whole data directory, so its length follows the size
+// of that directory and the speed of the disk: there is no small upper bound. Measured on this
+// machine's D: HDD: a 66.5 MB cluster holding 200 courses took 79.8 s of recovery by itself and
+// 157 s from "starting PostgreSQL" to "preparing the local database" (176.5 s launch to running);
+// 116.1 s was observed on a nearly empty cluster under heavier disk sync, and a 21,600-file data
+// directory took 320 s. 600 s is three times the worst content-filled start, and past it the app
+// says the database is still recovering and offers to keep waiting instead of calling it a
+// failure. Because recovery grows with the data, the timeout gates a question, not a verdict.
+const POSTGRES_START_TIMEOUT_MS = 600000;
+const POSTGRES_START_GRACE_MS = 60000;
+
+/**
+ * The wait for pg_ctl. An owner with an unusually large data folder can raise it with
+ * MYTUTOROS_POSTGRES_START_TIMEOUT_MS; a value below one second is ignored so a typo cannot make
+ * every start ask about recovery.
+ */
+function postgresStartTimeoutMs() {
+  const configured = Number.parseInt(process.env.MYTUTOROS_POSTGRES_START_TIMEOUT_MS || "", 10);
+  return Number.isFinite(configured) && configured >= 1000 ? configured : POSTGRES_START_TIMEOUT_MS;
+}
+
+function recoveryMessage() {
+  return (
+    "PostgreSQL is still recovering from an unclean shutdown. It has not failed: it is replaying " +
+    "its recovery log and syncing its data directory, which can take several minutes on a slow disk."
+  );
+}
+
 // Enough for the API, the worker, migrations and a few spare slots; the PostgreSQL default is 100.
 const MAX_CONNECTIONS = 50;
 
@@ -116,6 +155,10 @@ class MonolithRuntime {
     this.children = new Map();
     this.exited = new Set();
     this.postgresStarted = false;
+    this.postgresStartAttempted = false;
+    // Where the log segment for the current start begins, and whether a start is still recovering.
+    this.postgresStartLogOffset = 0;
+    this.postgresRecoveryInProgress = false;
     this.running = false;
     this.env = null;
   }
@@ -185,7 +228,11 @@ class MonolithRuntime {
       this.onLine(`MyTutorOS is running at ${WEB_URL}`);
       return { webUrl: WEB_URL };
     } catch (error) {
-      await this.down();
+      // While it is still recovering, PostgreSQL keeps replaying its recovery for the next attempt,
+      // but every other child is stopped so the retry starts from a clean set of ports. A real
+      // failure reaps PostgreSQL too, so it cannot outlive the UI.
+      if (error.recovering) await this.stopChildren();
+      else await this.down();
       throw error;
     }
   }
@@ -220,20 +267,140 @@ class MonolithRuntime {
 
   /** Start PostgreSQL unless it already answers pg_ctl status. */
   async startServer() {
+    // Only lines written from here on describe this start; an earlier run's "ready" must not count.
+    // A recovery round keeps the point it started at: once the postmaster is alive, the next
+    // ensureServer() finds nothing new to append, and a fresh point would cut the recovery markers
+    // out of the tail for every round after the first.
+    if (!this.postgresRecoveryInProgress) this.postgresStartLogOffset = this.postgresLogOffset();
     const status = await this.pgctl(["status"]);
-    if (status.code === 0) return;
+    if (status.code === 0) {
+      // A previous attempt, or the user's "keep waiting", left it running; this app owns it now.
+      this.postgresStarted = true;
+      this.postgresStartAttempted = true;
+      return;
+    }
     if (await portOpen(this.ports.postgres)) {
       throw new RuntimeFailure(`Port ${this.ports.postgres} (PostgreSQL) is in use by another program.`);
     }
     this.onLine("starting PostgreSQL");
+    this.postgresStartAttempted = true;
     // pg_ctl writes the server log itself (-l). No Node stream may hold that file: on Windows a second
     // writer makes the server refuse to start. max_connections is capped: the API, the worker and the
     // migrations need a few dozen at most, and every slot costs memory on a small PC.
     const options = `-p ${this.ports.postgres} -c listen_addresses=127.0.0.1 -c max_connections=${MAX_CONNECTIONS}`;
-    const started = await this.pgctl(["-l", this.logPath("postgres"), "-o", options, "-w", "-t", "90", "start"], {
-      timeoutMs: 150000,
-    });
-    if (started.code !== 0) throw new RuntimeFailure("PostgreSQL did not start. See logs/postgres.log.");
+    const timeoutMs = postgresStartTimeoutMs();
+    const started = await this.pgctl(
+      ["-l", this.logPath("postgres"), "-o", options, "-w", "-t", String(timeoutMs / 1000), "start"],
+      { timeoutMs: timeoutMs + POSTGRES_START_GRACE_MS },
+    );
+    if (started.code === 0) {
+      this.postgresStarted = true;
+      this.postgresRecoveryInProgress = false;
+      return;
+    }
+    // pg_ctl's own wait can end while the postmaster is still replaying crash recovery. That is
+    // not a failure: while the postmaster is alive, PostgreSQL has not given up, so the app says
+    // "still starting/recovering" and lets the user decide. Only a dead postmaster is a failure.
+    const after = await this.pgctl(["status"]);
+    if (after.code === 0) {
+      if (this.postgresLogSaysReady()) {
+        this.postgresStarted = true;
+        this.postgresRecoveryInProgress = false;
+        return;
+      }
+      // A fatal error after the last recovery start means it will not become ready.
+      if (this.postgresLogFailed()) throw new RuntimeFailure("PostgreSQL did not start. See logs/postgres.log.");
+      throw this.recoveringError();
+    }
+    throw new RuntimeFailure("PostgreSQL did not start. See logs/postgres.log.");
+  }
+
+  /** The "still recovering" error, and the note that this start's log segment must stay in view. */
+  recoveringError() {
+    this.postgresRecoveryInProgress = true;
+    return new PostgresRecovering(recoveryMessage());
+  }
+
+  /** Size of the server log now; lines before it belong to earlier starts. */
+  postgresLogOffset() {
+    try {
+      return fs.statSync(this.logPath("postgres")).size;
+    } catch {
+      return 0;
+    }
+  }
+
+  /** The server log written since `from`; old runs stay in the same append-only file. */
+  postgresLogTail(from = 0) {
+    try {
+      // `from` is a byte offset, since it comes from statSync().size, so it must be applied to the
+      // bytes. A decoded string counts UTF-16 units instead: once the log holds a non-ASCII line the
+      // two differ, and the offset lands in the wrong place or past the end and reads the whole log.
+      const log = fs.readFileSync(this.logPath("postgres"));
+      const start = from > 0 && from <= log.length ? from : 0;
+      return log.subarray(start).toString("utf8").slice(-262144);
+    } catch {
+      return "";
+    }
+  }
+
+  /** Where the tail last said "ready", last started recovery, and last reported a real fatal. */
+  postgresLogState(from = this.postgresStartLogOffset) {
+    const tail = this.postgresLogTail(from || 0);
+    const readyAt = tail.lastIndexOf("database system is ready to accept connections");
+    const recoveryAt = Math.max(
+      tail.lastIndexOf("automatic recovery in progress"),
+      tail.lastIndexOf("database system was not properly shut down"),
+      tail.lastIndexOf("database system was interrupted"),
+      tail.lastIndexOf("database system is in recovery"),
+      tail.lastIndexOf("syncing data directory (fsync)"),
+    );
+    let fatalAt = -1;
+    for (const match of tail.matchAll(/(?:FATAL|PANIC):[^\r\n]*/gi)) {
+      // The server answers client probes with this while it is still recovering. It is not a fault.
+      if (!/database system is starting up/i.test(match[0])) fatalAt = match.index;
+    }
+    return { tail, readyAt, recoveryAt, fatalAt };
+  }
+
+  postgresLogSaysReady() {
+    const { readyAt, recoveryAt, fatalAt } = this.postgresLogState();
+    return readyAt > recoveryAt && readyAt > fatalAt;
+  }
+
+  /** True when the last non-recovery FATAL/PANIC is newer than both "ready" and the last recovery. */
+  postgresLogFailed() {
+    const { readyAt, recoveryAt, fatalAt } = this.postgresLogState();
+    return fatalAt >= 0 && fatalAt > readyAt && fatalAt > recoveryAt;
+  }
+
+  /** True only when the last thing the log says is that recovery is under way. */
+  postgresLogIsRecovering() {
+    const { tail, readyAt, recoveryAt } = this.postgresLogState();
+    if (recoveryAt < 0 || recoveryAt <= readyAt) return false;
+    // "the database system is starting up" is the server rejecting client probes during recovery;
+    // any other FATAL/PANIC after the recovery start means it gave up.
+    const after = tail.slice(recoveryAt);
+    const fatal = after
+      .split(/\r?\n/)
+      .filter(line => /(?:FATAL|PANIC):/i.test(line) && !/database system is starting up/i.test(line));
+    return fatal.length === 0;
+  }
+
+  /** Kill the postmaster by its pid file when pg_ctl's stop commands cannot. */
+  killPostmaster() {
+    try {
+      const pidFile = path.join(this.home, "pgdata", "postmaster.pid");
+      const pid = Number.parseInt(fs.readFileSync(pidFile, "utf8").split(/\r?\n/)[0], 10);
+      if (!Number.isInteger(pid) || pid <= 0) return;
+      if (process.platform === "win32") {
+        spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
+      } else {
+        process.kill(pid, "SIGKILL");
+      }
+    } catch {
+      // No pid file or no permission: the stop commands already did what they could.
+    }
   }
 
   /** First start only: create the cluster with the generated password, then delete the password file. */
@@ -291,7 +458,15 @@ class MonolithRuntime {
       ...this.dbTuning,
     });
     await new Promise(resolve => stream.end(resolve)); // flushed before anyone reads the log
-    if (!outcome.ok) throw new RuntimeFailure(dbinit.plainFailureMessage(this.logPath("database")));
+    if (!outcome.ok) {
+      // A still-recovering server refuses connections with "the database system is starting up".
+      // That is not the same as a database that cannot be prepared.
+      const status = await this.pgctl(["status"]);
+      if (status.code === 0 && (this.postgresLogIsRecovering() || dbinit.isRecoveryMessage(outcome.reason))) {
+        throw this.recoveringError();
+      }
+      throw new RuntimeFailure(dbinit.plainFailureMessage(this.logPath("database")));
+    }
   }
 
   /** The Alembic head the staged migrations ship, or "" when this build did not record one. */
@@ -401,18 +576,37 @@ class MonolithRuntime {
   }
 
 
-  /** Stop the children first, then PostgreSQL. Safe to call more than once. */
-  async down() {
+  /** Stop every child process this runtime started; safe to call more than once. */
+  async stopChildren() {
     this.running = false;
     const children = [...this.children.values()];
     this.children.clear();
     await Promise.all(children.map(child => killTree(child)));
-    if (this.postgresStarted) {
+  }
+
+  /** Stop the children first, then PostgreSQL. Safe to call more than once. */
+  async down() {
+    await this.stopChildren();
+    if (this.postgresStarted || this.postgresStartAttempted) {
       this.onLine("stopping PostgreSQL");
-      await this.pgctl(["-m", "fast", "-w", "-t", "60", "stop"], { timeoutMs: 90000 });
+      // A start that never reached ready (crash recovery, a failed startup) ignores a fast stop
+      // until recovery finishes, so waiting a minute for it only delays the app's exit.
+      let stopped;
+      if (this.postgresStarted) {
+        stopped = await this.pgctl(["-m", "fast", "-w", "-t", "15", "stop"], { timeoutMs: 30000 });
+      } else {
+        stopped = { code: 1 };
+      }
+      if (stopped.code !== 0) {
+        // A server that cannot stop cleanly must not outlive the app.
+        await this.pgctl(["-m", "immediate", "-w", "-t", "15", "stop"], { timeoutMs: 30000 });
+        this.killPostmaster();
+      }
       this.postgresStarted = false;
+      this.postgresStartAttempted = false;
+      this.postgresRecoveryInProgress = false;
     }
   }
 }
 
-module.exports = { MonolithRuntime, RuntimeFailure, killTree, portOpen, runCommand, waitFor };
+module.exports = { MonolithRuntime, PostgresRecovering, RuntimeFailure, killTree, portOpen, runCommand, waitFor };
