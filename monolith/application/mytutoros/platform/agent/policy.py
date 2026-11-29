@@ -194,6 +194,27 @@ def _valid_remembered(items, max_remembered=run_limits.SPECS["max_remembered"].d
     )
 
 
+def _valid_ask_user(question):
+    """A stored question card: one question and at most five short options.
+
+    The shape is what ``AskUserTool`` emits, kept narrow so a turn cannot store markup or an
+    unbounded list under a key the thread read will hand straight back to a client.
+    """
+    return (
+        isinstance(question, dict)
+        and set(question) == {"question", "options"}
+        and isinstance(question["question"], str)
+        and 0 < len(question["question"]) <= 2000
+        and "<" not in question["question"]
+        and isinstance(question["options"], list)
+        and len(question["options"]) <= 5
+        and all(
+            isinstance(option, str) and 0 < len(option) <= 200 and "<" not in option
+            for option in question["options"]
+        )
+    )
+
+
 def validate_output(
     task_type,
     output,
@@ -252,6 +273,10 @@ def validate_output(
         allowed = {"text", "proposal"} | (
             {"remembered"} if task_type in {"home_chat", "learner_chat"} else set()
         )
+        # ``ask_user`` belongs to the build mode, which a chat can switch into, so any tool task
+        # may hold the question it asked: the turn stores what the tool emitted, and a reload
+        # draws the card from it.
+        allowed |= {"ask_user"}
         if task_type == "home_chat":
             allowed |= {"navigations"}
         valid = (
@@ -265,12 +290,15 @@ def validate_output(
                 or _valid_remembered(output["remembered"], max_remembered)
             )
             and ("navigations" not in output or valid_navigations(output["navigations"]))
+            and ("ask_user" not in output or _valid_ask_user(output["ask_user"]))
         )
         # A write task may return an empty message when it staged a proposal.
         if valid and task_type in WRITE_TASK_TYPES:
-            valid = bool(text) or proposal is not None
+            valid = bool(text) or proposal is not None or "ask_user" in output
         elif valid:
-            valid = 0 < len(text)
+            # A turn that asks a question may have no answer text of its own; the card is the
+            # turn's content.
+            valid = 0 < len(text) or "ask_user" in output
     else:
         valid = False
     if not valid:

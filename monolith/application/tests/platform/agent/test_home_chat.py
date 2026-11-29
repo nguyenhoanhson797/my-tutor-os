@@ -663,3 +663,46 @@ def test_task_type_filter_applies_before_the_latest_window(planner_db):
 def _label_loop_engine(monkeypatch):
     """These tests script the label protocol, so they test the label loop on purpose."""
     monkeypatch.setenv("PLATFORM_AGENT_ENGINE", "loop")
+
+
+def test_a_turn_that_asks_a_question_stores_the_card_with_the_turn(monkeypatch):
+    recorded = []
+    handler = tasks.AgentTaskHandler(_Gateway(), None, None, None, None, None)
+    monkeypatch.setattr(
+        handler,
+        "_store_event",
+        lambda task_id, kind, payload, scope=None: recorded.append((kind, payload)),
+    )
+
+    async def fake_run(*args, **kwargs):
+        # The tool asks; the loop emits it on the task stream and the turn carries no answer text.
+        kwargs["emit"](
+            "ask_user", {"question": "Which language first?", "options": ["Python", "Rust"]}
+        )
+        return SimpleNamespace(status="ok", proposal={"text": ""}, usage=None, events=[])
+
+    monkeypatch.setattr("mytutoros.platform.agent.loop.run_platform_agent", fake_run)
+    monkeypatch.setattr("mytutoros.platform.agent.tools.build_agent_tools", lambda *a, **k: [])
+    monkeypatch.setattr("mytutoros.platform.agent.gateway.platform_priced", lambda usage: None)
+    monkeypatch.setenv("PLATFORM_AGENT_ENGINE", "loop")
+
+    loaded = SimpleNamespace(
+        task_id=uuid4(),
+        task_type="home_chat",
+        user_id=uuid4(),
+        tenant_id=uuid4(),
+        inputs={},
+        prompt="",
+        context={},
+        scope=None,
+    )
+    output, _usage, _provenance = handler._run_tool_task(loaded, None)
+
+    assert output["ask_user"] == {
+        "question": "Which language first?",
+        "options": ["Python", "Rust"],
+    }, "the stored turn must carry the card, not only the live event"
+    assert (
+        "ask_user",
+        {"question": "Which language first?", "options": ["Python", "Rust"]},
+    ) in recorded
