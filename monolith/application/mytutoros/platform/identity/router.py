@@ -361,6 +361,10 @@ def verify_request(request: Request, session=Depends(get_session), actor=Depends
 def verify_confirm(body: TokenRequest, request: Request, session=Depends(get_session)):
     check_csrf(request, session)
     consume_identity_token(session, body.token, "verification")
+    # The app reads the session and can upload next. Commit before the response is sent;
+    # otherwise that read can still see email_verified=False for about 0.3 s (measured),
+    # because the session dependency commits after the response, not before it.
+    session.commit()
     return {"status": "verified"}
 
 
@@ -388,6 +392,8 @@ def recovery_request(body: EmailRequest, request: Request, session=Depends(get_s
 def recovery_confirm(body: Recovery, request: Request, session=Depends(get_session)):
     check_csrf(request, session)
     consume_identity_token(session, body.token, "recovery", body.password)
+    # The sign-in that follows this response must see the new password hash.
+    session.commit()
     return {"status": "accepted"}
 
 

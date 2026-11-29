@@ -59,6 +59,10 @@ async def upload(
         limit,
         quota,
     )
+    # The studio posts /assets/{id}/scan the moment this response lands. Commit before the
+    # bytes leave; otherwise that read can answer 404 for a row that already exists (the
+    # session dependency commits after the response, not before it).
+    session.commit()
     return {"id": str(asset.id), "status": asset.status}
 
 
@@ -126,4 +130,8 @@ def request_scan(
 ):
     from mytutoros.platform.jobs.router import job_view
 
-    return job_view(request_asset_scan(session, actor, asset_id, idempotency_key))
+    job = request_asset_scan(session, actor, asset_id, idempotency_key)
+    # The client polls /jobs/{id} as soon as this response lands; the job row must be visible
+    # to that read, so commit before the response instead of after it.
+    session.commit()
+    return job_view(job)

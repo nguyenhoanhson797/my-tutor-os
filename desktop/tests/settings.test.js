@@ -56,3 +56,13 @@ test("a saved feed still wins when no environment override is present", () => {
     });
   });
 });
+
+test("the warm stack setting defaults on, persists off, and is written by saveSettings", () => {
+  withTempDir(dir => {
+    assert.equal(settings.loadSettings(dir).keepStackWarm, true);
+    settings.saveSettings(dir, { home: path.join(dir, "home"), updateFeedUrl: "", keepStackWarm: false });
+    assert.equal(settings.loadSettings(dir).keepStackWarm, false);
+    const saved = JSON.parse(fs.readFileSync(settings.settingsFile(dir), "utf8"));
+    assert.equal(saved.keepStackWarm, false);
+  });
+});

@@ -368,19 +368,22 @@ def create_app(
 
     @app.get("/api/v1/health")
     def health():
-        # Cheap but not blind: one pooled SELECT 1 behind a 1 s deadline, cached for 5 s.
-        # The shape stays {"status": ...} because every caller reads it (compose healthchecks
-        # run it with timeout 2, deploy/local/home.py waits for a 200, the route sweep pins
-        # the one key); a failure is a 503 so a probe that only reads the status code is not
-        # blind either.
-        from mytutoros.platform.liveness import database_ready
+        # Liveness only: no dependency is touched, so an orchestrator never restarts this
+        # process because PostgreSQL or Redis blipped. The shape stays {"status": "ok"}
+        # because compose healthchecks, deploy/local/home.py and the route sweep read it.
+        # "Can this deployment serve traffic right now?" is /api/v1/ready.
+        return {"status": "ok"}
 
-        ok, _detail = database_ready(app)
-        if ok:
-            return {"status": "ok"}
+    @app.get("/api/v1/ready")
+    def ready():
+        # Dependency-aware readiness. The required set comes from the startup profile
+        # report; every probe is bounded and cached, and no provider text is returned.
+        from mytutoros.platform.readiness import readiness
+
+        payload, status_code = readiness(app)
         return JSONResponse(
-            status_code=503,
-            content={"status": "unavailable"},
+            status_code=status_code,
+            content=payload,
             headers={"Cache-Control": "no-store"},
         )
 

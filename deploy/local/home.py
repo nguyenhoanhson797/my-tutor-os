@@ -52,7 +52,7 @@ POSTGRES_INIT = HUB / "deploy" / "selfhost" / "postgres-init"
 GENERATOR = HUB / "deploy" / "selfhost" / "generate-secrets.py"
 
 READY_URLS = (
-    "http://127.0.0.1:8011/api/v1/health",
+    "http://127.0.0.1:8011/api/v1/ready",
     "http://127.0.0.1:8002/agent/health",
     "http://127.0.0.1:3010/signin",
 )

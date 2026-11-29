@@ -22,7 +22,12 @@ worker is older than the newest commit, `start` prints a warning with the comman
 use. It first checks that `platform.env` exists and holds `PLATFORM_AGENT_ENABLED` and `PLATFORM_AGENT_KEY_ENCRYPTION_KEY` (it stops with the missing names if not, and notes any missing `LANGFUSE_ENABLED`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST`). Then:
 
 1. Docker: starts Docker Desktop if the engine is down and waits for it.
-2. `postgres`, `redis`, `mailpit` via Compose, waiting until healthy.
+2. `postgres`, `redis`, `mailpit` via Compose, waiting until healthy; `minio` too when
+   `platform.env` configures an S3 endpoint, because that is where uploads are stored. Every
+   Compose host port mtos starts (MinIO included) falls back to a bindable one when Windows
+   excludes the configured port, and the API and worker receive that port without editing
+   `platform.env`. `status` shows MinIO and ClamAV, and `start` prints the ClamAV command when
+   scans would otherwise wait forever.
 3. Alembic migrations (`upgrade head`).
 4. API (`Start-PlatformApi.ps1`), waiting for port 58000.
 5. Worker (`Start-PlatformWorker.ps1`), the platform worker started with the agent gateway.
@@ -35,6 +40,7 @@ use. It first checks that `platform.env` exists and holds `PLATFORM_AGENT_ENABLE
 | Mailpit inbox | 58025 |
 | PostgreSQL | 55432 |
 | Redis | 56379 |
+| MinIO (uploads, when configured) | 59300, or the fallback `status` prints |
 
 Open `http://127.0.0.1:53000/settings/agent` (Settings -> AI agent) and save the provider key there; it is not read from `platform.env`. Logs go to ignored `monolith/runtime/logs/` (`mtos-api`, `mtos-worker`, `mtos-web`, each `.log` and `.err`). `status` and every message print variable names only, never values from `platform.env`.
 

@@ -124,6 +124,75 @@ feature.
   it.
 - Dark mode is a screenshot, not a claim.
 
+## Server-side validation (step 4, first half)
+
+The validator is `mytutoros/platform/agent/a2ui.py`; the tool the model calls is `ui.render`
+(`platform/agent/tools/a2ui_tools.py`). It reads `docs/contracts/a2ui-standard-catalog.json` on
+every call (cached only while the file is byte-identical), so Pixel's regenerated export is
+picked up without a restart and no copy of the catalog lives in code.
+
+**Off by default:** `PLATFORM_AGENT_A2UI_ENABLED` (default `false`, read into
+`PlatformSettings.agent_a2ui_enabled`). While it is off the tool is still on the chat
+allowlists but `build_agent_tools` never mounts it, so a learner turn is byte-for-byte what it
+was. The renderer (Pixel) and stored replay (Lin) land separately; until they do, turning the
+flag on offers the tool and draws nothing.
+
+**The validated payload** — the shape a stored turn replays, and what the tool returns:
+
+```json
+{
+  "version": "1.0",
+  "surfaceId": "task-<uuid>-1",
+  "catalogId": "<the catalog file's catalogId>",
+  "operations": [{ "version": "1.0", "createSurface": { "...": "..." } }],
+  "components": [{ "id": "root", "component": "Column", "children": ["title"] }],
+  "operationCount": 6,
+  "componentCount": 13,
+  "byteCount": 4210
+}
+```
+
+`operations` are the model's operations, in order, with `version` first and every `surfaceId`
+set to the server's. `components` is the final state, one entry per id. `byteCount` is the
+UTF-8 length of `operations` as JSONL. `catalogId` is read from the file that was checked, never
+a literal, so a regenerated export moves the payload with it.
+
+Rejections are a normal failed tool result with a code (`unknown_component`, `unknown_property`,
+`invalid_parameter`, `missing_parameter`, `malformed_json`, `unsupported_inline_component`,
+`surface_refused`, `url_refused`, `markup`, `collection`, `action_refused`, `out_of_bounds`,
+`payload_too_large`, `too_many_operations`, `too_many_components`, `catalog_invalid`,
+`catalog_unavailable`, ...) and a message naming the component, property or line. One bad
+operation drops the whole surface, and a counter keyed by the code increments with no op text
+in it (V12).
+
+**Hard limits:** 24 operations, 80 components per surface, 16 KiB of operations per call, 50
+child ids, 10 action args, 200 characters for a `calc`/`series`/`formatString` expression. A
+surface bigger than that is a page, and a page belongs in a lesson.
+
+**The threat review's validator rules** (`docs/design/81-a2ui-threat-review.md`):
+
+| Rule | In the validator |
+|---|---|
+| V5 | `surface_id` is required from the caller and replaces any model-written id; no id, no surface. The validator never mints one. |
+| V6 | One URL policy mirroring `safeUrl`: same-origin paths, or `https` to a host in the turn's `source_hosts`, with no userinfo, IP, `localhost`/`.local`/single-label host, or non-443 port. Empty `source_hosts` means no external link. |
+| V7 | Every string is scanned: `Text`/`Caption`/`Blockquote` markdown destinations and bare `scheme://` tokens face V6, as does the data model's strings. |
+| V8 | A URL property must be a literal string (no binding or call); image and media properties must be a this-turn asset-proxy path with an id in `asset_ids`. |
+| V9 | No `<` or `>` in any operation string. |
+| V10 | `Form` is refused; `submit`/`mask`/`type`/`autoComplete`/`name` with credential or payment vocabulary is refused; `Button.copy` is refused. |
+| V11 | Only `Button.onClick` and `FollowUp.onFollowUp` may carry an action; the action is `ask` / `open_lesson` / `reveal_hint` with ≤10 scalar args, no URLs, and `open_lesson` needs an id in the turn's `lesson_ids`. `openUrl` is refused. |
+| V12 | Fail closed, one counter per reason, no op content. |
+
+The turn facts (`surface_id`, `source_hosts`, `asset_ids`, `lesson_ids`) come from the task
+context (`build_agent_tools` passes them); until Lin's persistence layer supplies them, an
+enabled tool refuses every surface with `surface_refused`, which is the intended dark state.
+
+**Deliberately narrower than the full protocol,** because the shipped catalog does not say and
+the budget cannot count it: a `children`/`child` list must name component ids (no inline
+component objects), a `DataBinding` is exactly `{"path": "..."}` or `{"@path": "..."}`, and
+`deleteSurface` is not accepted. The exported catalog also refers to `common_types.json`, which
+is not shipped; the nine definitions that file would hold are implemented in the validator, and
+any other name fails closed as `catalog_invalid`.
+
 ## Out of scope
 
 - An A2UI **course block**. Lessons take A2UI only through the chat/lesson thread

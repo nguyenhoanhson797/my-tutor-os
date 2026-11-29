@@ -203,7 +203,7 @@ RESTORE_KEEPER_EMAIL=...  RESTORE_KEEPER_PASSWORD=... \
 
 Pass criteria (all seven, exit 0): `SHA256SUMS` verifies; `pg_restore --exit-on-error`
 succeeds; object and state volumes restore; the restored API answers
-`GET /api/v1/health` 200 inside the scratch network; the deleted account row is back
+`GET /api/v1/ready` 200 inside the scratch network; the deleted account row is back
 in the restored database; the live ledger still records that account as deleted; and
 the restored API refuses that account's correct password while accepting the keeper's.
 
@@ -225,12 +225,16 @@ with the first backup, Sentry when the code lands.
 
 | Monitor | URL | Expect | Catches |
 | --- | --- | --- | --- |
-| API | `https://<host>/api/v1/auth/session` | 200 | Caddy down, API down, **Redis down** (that route answers 503 when the rate-limit store is missing) |
+| API | `https://<host>/api/v1/ready` | 200 | Caddy down, API down, **PostgreSQL down**, **Redis down when rate limiting is enabled** |
 | Web | `https://<host>/learn` | 200 | Next.js down, bad deploy |
 
-`/api/v1/health` is a static `{"status":"ok"}` liveness probe; it cannot detect a dead
-Redis or database, so it is not a good alert target on its own. A dependency-aware
-readiness endpoint is a follow-up, not a blocker for 50 users.
+`/api/v1/health` is liveness only: a static `{"status":"ok"}` that never touches a
+dependency and exists for container restarts. `/api/v1/ready` is the alert target: it
+answers 200 only when PostgreSQL, and Redis when rate limiting is enabled, pass a bounded
+probe; otherwise it answers 503 `{"status":"not_ready","checks":{...}}` and names the failed
+seam without provider text. Object storage, email and the agent stay in
+`/api/v1/health/integrations`: losing them degrades features but does not stop the core
+learning path, so they must not pull the whole API out of service.
 
 Enable the SSL-expiry notification on both monitors: certificate trouble is the most
 common silent outage on a single VM. Alert to an address the owner actually reads.
