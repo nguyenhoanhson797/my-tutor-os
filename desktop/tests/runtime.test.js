@@ -8,6 +8,7 @@ const path = require("node:path");
 const sevenZip = require("7zip-bin");
 
 const runtimes = require("../src/runtimes");
+const config = require("../src/config");
 const { MonolithRuntime, RuntimeFailure, waitFor } = require("../src/monolith");
 
 function tempDir(prefix) {
@@ -217,4 +218,20 @@ test("waitFor returns true once a check passes and false when the deadline ends"
   let calls = 0;
   assert.equal(await waitFor(() => ++calls >= 2, { timeoutMs: 3000, intervalMs: 10 }), true);
   assert.equal(await waitFor(() => false, { timeoutMs: 50, intervalMs: 10 }), false);
+});
+
+test("Python children resolve runtime data from the desktop home, not the replaceable app-src", () => {
+  const root = tempDir("mtos-python-env-");
+  const home = path.join(root, "home");
+  fs.mkdirSync(home, { recursive: true });
+  const runtime = new MonolithRuntime({
+    home,
+    secrets: { postgresPassword: "c".repeat(48), agentKeyEncryptionKey: "d".repeat(43) },
+    paths: { python: "python.exe", appSrc: path.join(root, "app-src"), postgresBin: root, mailpit: "x", webServer: "x", webDir: root },
+  });
+  runtime.env = config.platformEnv(runtime.home, runtime.secrets);
+  const env = runtime.pythonEnvironment();
+  assert.equal(env.MYTUTOROS_HOME, runtime.home, "runtime data is owned by the home, not the staged source");
+  assert.equal(env.PYTHONPATH, runtime.paths.appSrc, "the staged source is only the import path");
+  assert.equal(env.PYTHONNOUSERSITE, "1");
 });
