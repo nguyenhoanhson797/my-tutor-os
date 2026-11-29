@@ -82,7 +82,7 @@ export function FileEmbedEditor({
         label={t("File title")}
         value={block.data.title}
         onChange={title => commit({ ...block.data, title })}
-        scale="font-semibold"
+        scale="font-strong"
       />
       <div className={styles.toolbar}>
         <Button icon={<FolderOpen className="h-4 w-4" aria-hidden="true" />} onClick={() => setLibrary(true)}>
@@ -120,7 +120,7 @@ export function VideoEditor({ block }: { block: Extract<AuthorBlock, { type: "vi
         label={t("Video title")}
         value={block.data.title}
         onChange={title => commit({ ...block.data, title })}
-        scale="font-semibold"
+        scale="font-strong"
       />
       <InlineLabeled label={t("Embed URL")}>
         <div className={styles.codeBox}>
