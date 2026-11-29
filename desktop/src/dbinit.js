@@ -34,6 +34,17 @@ function isRetryableMessage(text) {
   return RETRYABLE_PATTERNS.some(pattern => pattern.test(String(text || "")));
 }
 
+/** True when the reason is crash recovery, which is progress rather than a broken database. */
+const RECOVERY_PATTERNS = [
+  /the database system is starting up/i,
+  /database system is (?:not yet accepting|in recovery)/i,
+  /automatic recovery/i,
+];
+
+function isRecoveryMessage(text) {
+  return RECOVERY_PATTERNS.some(pattern => pattern.test(String(text || "")));
+}
+
 const DEFAULTS = Object.freeze({
   totalTimeoutMs: 240000, // overall deadline for the whole create step
   attemptsPerRound: 8,
@@ -108,4 +119,12 @@ function plainFailureMessage(logPath) {
   );
 }
 
-module.exports = { RETRYABLE_EXIT, DEFAULTS, createWithRetry, isRetryableMessage, plainFailureMessage, backoffDelay };
+module.exports = {
+  RETRYABLE_EXIT,
+  DEFAULTS,
+  createWithRetry,
+  isRecoveryMessage,
+  isRetryableMessage,
+  plainFailureMessage,
+  backoffDelay,
+};

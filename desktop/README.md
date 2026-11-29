@@ -194,3 +194,16 @@ npm run smoke            # starts Electron, checks the same contracts, exits
   silent install took about 50 minutes; an update over an installed version took about 11 minutes.
   A first start with a new data folder (PostgreSQL initialisation and migrations) took about 3
   minutes; a later start took 30 to 70 seconds.
+- After an unclean shutdown (power loss, force-quit, a killed process) PostgreSQL replays its crash
+  recovery on the next start. Recovery time follows the size of the data directory and the speed of
+  the disk (it is mostly fsync), so it has no small upper bound. Measured on this machine's D: HDD:
+  a 66.5 MB cluster holding 200 courses took 79.8 s of recovery by itself and 157 s from "starting
+  PostgreSQL" to "preparing the local database" (176.5 s from launch to running); 116.1 s was
+  observed on a nearly empty cluster under heavier disk sync, and a 21,600-file data directory took
+  320 s. MyTutorOS waits up to 10 minutes, then says the database is **still recovering** rather
+  than failed and asks whether to keep waiting.
+  Choosing Quit stops PostgreSQL before the app exits, and a real failure always stops it before
+  the fatal dialog is shown, so a declared failure never leaves a database running.
+  `MYTUTOROS_POSTGRES_START_TIMEOUT_MS` raises or lowers that 10-minute wait for testing or for an
+  unusually large data folder; values below one second are ignored, and setting it very low makes
+  a normal start ask about recovery.

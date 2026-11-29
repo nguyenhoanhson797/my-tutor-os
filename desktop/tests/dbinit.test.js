@@ -173,3 +173,9 @@ test("the embedded server is started with a capped max_connections", async () =>
   const options = start[start.indexOf("-o") + 1];
   assert.match(options, /-c max_connections=50\b/);
 });
+
+test("a starting-up message is recovery, not a broken database", () => {
+  assert.equal(dbinit.isRecoveryMessage("the database system is starting up"), true);
+  assert.equal(dbinit.isRecoveryMessage("the database system is not yet accepting connections"), true);
+  assert.equal(dbinit.isRecoveryMessage("FATAL: password authentication failed"), false);
+});

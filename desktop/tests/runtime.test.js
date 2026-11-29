@@ -9,7 +9,7 @@ const sevenZip = require("7zip-bin");
 
 const runtimes = require("../src/runtimes");
 const config = require("../src/config");
-const { MonolithRuntime, RuntimeFailure, waitFor } = require("../src/monolith");
+const { MonolithRuntime, PostgresRecovering, RuntimeFailure, waitFor } = require("../src/monolith");
 
 function tempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -234,4 +234,138 @@ test("Python children resolve runtime data from the desktop home, not the replac
   assert.equal(env.MYTUTOROS_HOME, runtime.home, "runtime data is owned by the home, not the staged source");
   assert.equal(env.PYTHONPATH, runtime.paths.appSrc, "the staged source is only the import path");
   assert.equal(env.PYTHONNOUSERSITE, "1");
+});
+
+/**
+ * A fake pg_ctl: status starts "not running", a start appends the supplied log and reports
+ * pg_ctl's timeout (1), and stop returns `stopCode`.
+ */
+function recoveryRuntime({ log = "", stopCode = 0 } = {}) {
+  const root = tempDir("mtos-recovery-");
+  const home = path.join(root, "home");
+  fs.mkdirSync(path.join(home, "logs"), { recursive: true });
+  const postgresLog = path.join(home, "logs", "postgres.log");
+  fs.writeFileSync(postgresLog, "2026-01-01 00:00:00 +00 LOG: database system is ready to accept connections\n");
+  const calls = [];
+  let running = false;
+  const runner = async (file, args) => {
+    calls.push(args.join(" "));
+    if (args.includes("status")) return { code: running ? 0 : 3 };
+    if (args.includes("start")) {
+      running = true;
+      fs.appendFileSync(postgresLog, log);
+      return { code: 1 };
+    }
+    if (args.includes("stop")) {
+      if (stopCode === 0) running = false;
+      return { code: stopCode };
+    }
+    return { code: 0 };
+  };
+  const runtime = new MonolithRuntime({
+    home,
+    secrets: { postgresPassword: "c".repeat(48), agentKeyEncryptionKey: "d".repeat(43) },
+    paths: { python: "python.exe", appSrc: root, postgresBin: path.join(root, "pg"), mailpit: "x", webServer: "x", webDir: root },
+    ports: portsFrom([1, 2, 3, 4, 5]),
+    runner,
+  });
+  return { runtime, calls, postgresLog };
+}
+
+test("a pg_ctl wait that ends during crash recovery is reported as recovery, not failure", async () => {
+  const { runtime, calls } = recoveryRuntime({
+    log: [
+      "2026-01-01 00:00:01 +00 LOG: database system was interrupted; last known up at 2026-01-01 00:00:00",
+      "2026-01-01 00:00:01 +00 FATAL: the database system is starting up",
+      "2026-01-01 00:00:12 +00 LOG: database system was not properly shut down; automatic recovery in progress",
+      "2026-01-01 00:00:22 +00 LOG: syncing data directory (fsync), elapsed time: 10.04 s",
+    ].join("\n") + "\n",
+  });
+  await assert.rejects(
+    runtime.startServer(),
+    error => error instanceof PostgresRecovering && error.recovering === true && /still recovering/i.test(error.message),
+  );
+  assert.ok(!calls.some(call => call.includes("stop")), "recovery is not reaped while the user decides");
+});
+
+test("a postmaster that died with a real fatal error is a failure, not recovery", async () => {
+  const { runtime } = recoveryRuntime({
+    log: '2026-01-01 00:00:01 +00 FATAL: could not open file "global/pg_control": No such file or directory\n',
+  });
+  await assert.rejects(
+    runtime.startServer(),
+    error => error instanceof RuntimeFailure && !error.recovering && /did not start/i.test(error.message),
+  );
+});
+
+test("giving up reaps a postmaster that pg_ctl cannot stop cleanly", async () => {
+  const { runtime, calls } = recoveryRuntime({ stopCode: 1 });
+  runtime.postgresStarted = true;
+  runtime.postgresStartAttempted = true;
+  await runtime.down();
+  assert.ok(calls.some(call => call.includes("-m fast")), "the normal stop is attempted first");
+  assert.ok(calls.some(call => call.includes("-m immediate")), "a server that will not stop fast is stopped immediately");
+  assert.equal(runtime.postgresStartAttempted, false);
+  assert.equal(runtime.postgresStarted, false);
+});
+
+test("a start that never became ready is stopped immediately, not with a slow fast stop", async () => {
+  const { runtime, calls } = recoveryRuntime({ stopCode: 1 });
+  runtime.postgresStartAttempted = true; // the recovering postmaster was never declared started
+  await runtime.down();
+  assert.ok(!calls.some(call => call.includes("-m fast")), "a recovering server ignores a fast stop");
+  assert.ok(calls.some(call => call.includes("-m immediate")), "it is stopped immediately instead");
+  assert.equal(runtime.postgresStartAttempted, false);
+});
+
+test("waiting for recovery stops the other children but leaves the database running", async () => {
+  const { runtime, calls } = recoveryRuntime();
+  const child = { pid: 1, exitCode: 0, signalCode: null };
+  runtime.children.set("mail", child);
+  runtime.postgresStartAttempted = true;
+  await runtime.stopChildren();
+  assert.equal(runtime.children.size, 0, "the mail inbox and other children are stopped");
+  assert.ok(!calls.some(call => call.includes("stop")), "the recovering database keeps working");
+  assert.equal(runtime.postgresStartAttempted, true, "the app still owns the database for the next attempt");
+});
+
+test("the support knob sets the wait but never below one second", async () => {
+  const previous = process.env.MYTUTOROS_POSTGRES_START_TIMEOUT_MS;
+  // The new segment says "ready", so startServer returns normally and the recorded -t can be read.
+  const readyLog = "2026-01-01 00:00:02 +00 LOG: database system is ready to accept connections\n";
+  try {
+    const { runtime, calls } = recoveryRuntime({ log: readyLog });
+    process.env.MYTUTOROS_POSTGRES_START_TIMEOUT_MS = "120000";
+    await runtime.startServer();
+    assert.ok(calls.some(call => call.includes("-t 120")), "a larger wait is honoured");
+
+    const short = recoveryRuntime({ log: readyLog });
+    process.env.MYTUTOROS_POSTGRES_START_TIMEOUT_MS = "500";
+    await short.runtime.startServer();
+    assert.ok(short.calls.some(call => call.includes("-t 600")), "a typo cannot shorten the wait below one second");
+  } finally {
+    if (previous === undefined) delete process.env.MYTUTOROS_POSTGRES_START_TIMEOUT_MS;
+    else process.env.MYTUTOROS_POSTGRES_START_TIMEOUT_MS = previous;
+  }
+});
+
+test("a stale ready line from an earlier run is not this start's success", async () => {
+  // The base log already says "ready" from a previous run; this start wrote nothing yet. That must
+  // not be read as a successful start (the postmaster is alive but has not become ready).
+  const { runtime } = recoveryRuntime();
+  await assert.rejects(
+    runtime.startServer(),
+    error => error instanceof PostgresRecovering && error.recovering === true,
+  );
+});
+
+test("a live postmaster that is not ready is reported as still starting, never as failure", async () => {
+  const { runtime, postgresLog } = recoveryRuntime();
+  // No log line at all: the postmaster is alive but has not written "ready" yet, and there is no
+  // crash-recovery marker to point at. It still must not be called a failure.
+  fs.writeFileSync(postgresLog, "");
+  await assert.rejects(
+    runtime.startServer(),
+    error => error instanceof PostgresRecovering && error.recovering === true,
+  );
 });
