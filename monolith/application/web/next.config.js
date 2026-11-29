@@ -268,7 +268,7 @@ const nextConfig = {
   webpack: (config) => {
     const path = require("path");
     config.module.rules.push({
-      test: /locales[/\\]en[/\\]app\.json$/,
+      test: /locales[/\\]en[/\\](app|settings)\.json$/,
       type: "javascript/auto",
       use: path.resolve(__dirname, "scripts/compact-locale-loader.cjs"),
     });

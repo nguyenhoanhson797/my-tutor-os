@@ -1,6 +1,7 @@
 import { createInstance } from "i18next";
 
 import enApp from "@/locales/en/app.json";
+import enSettings from "@/locales/en/settings.json";
 
 /**
  * Server-side translation for page metadata.
@@ -14,7 +15,7 @@ import enApp from "@/locales/en/app.json";
 const instance = createInstance();
 
 instance.init({
-  resources: { en: { app: enApp } },
+  resources: { en: { app: { ...enApp, ...enSettings } } },
   lng: "en",
   fallbackLng: "en",
   defaultNS: "app",

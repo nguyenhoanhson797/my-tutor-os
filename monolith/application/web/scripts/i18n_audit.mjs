@@ -144,7 +144,13 @@ function reportUntranslatedKeys() {
       process.exitCode = 1;
       continue;
     }
-    known.set(locale, JSON.parse(fs.readFileSync(file, "utf8")));
+    // Settings strings have their own catalog and are merged into the same
+    // runtime namespace, so the used-key check has to see the same union.
+    const settingsFile = path.join(localeDir, locale, "settings.json");
+    const settings = fs.existsSync(settingsFile)
+      ? JSON.parse(fs.readFileSync(settingsFile, "utf8"))
+      : {};
+    known.set(locale, { ...JSON.parse(fs.readFileSync(file, "utf8")), ...settings });
   }
   const english = known.get("en");
   if (!english) return;
