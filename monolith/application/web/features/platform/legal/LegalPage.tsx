@@ -38,7 +38,7 @@ export function LegalPage({ document }: { document: LegalDocument }) {
             <BrandLogo variant="full" height={36} />
           </Link>
           <Heading level={1} size="xl">
-            {document.title}
+            {t(document.title)}
           </Heading>
           <p className="text-sm text-muted-foreground">
             {LEGAL_COPY_REVIEWED
