@@ -22,7 +22,6 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
-  ChartNoAxesCombined,
   UserRound,
   Wrench,
   type LucideIcon,
@@ -499,13 +498,6 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     children: AGENT_CHILDREN,
   },
   {
-    key: "progress",
-    label: { zh: "学习进度", en: "Learning progress" },
-    blurb: { zh: "查看自己的阅读与学习记录。", en: "Review your reading and learning activity." },
-    icon: ChartNoAxesCombined,
-    href: "/learn/progress",
-  },
-  {
     key: "learner-profile",
     learnerOnly: true,
     label: { zh: "学习档案", en: "Learner profile" },
@@ -552,26 +544,67 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
 
 export const SETTINGS_HUB_HREF = "/settings";
 
-/** Stable aliases keep existing bookmarks and links from older clients working. */
+/**
+ * Every key the settings hub once served, mapped straight to one of the four
+ * pages that remain: General, Appearance, Memory and the AI agent.
+ *
+ * The lookup is one step, not a chain, so each key names its final page here:
+ * `document-parsing` goes to Memory even though it used to mean `knowledge`.
+ * A key that is absent is its own page (the four kept keys and the identity
+ * pages). `progress` is not a settings page: it redirects to `/learn/progress`
+ * through `legacySettingsDestination` and the static route.
+ */
 export const SETTINGS_ALIASES: Record<string, string> = {
-  tts: "voice",
-  stt: "voice",
-  imagegen: "multimodal",
-  videogen: "multimodal",
+  // Provider, model, keys and runtime tools all live on the AI agent page now.
+  connections: "agent",
+  llm: "agent",
+  "task-models": "agent",
+  embedding: "agent",
+  search: "agent",
+  voice: "agent",
+  multimodal: "agent",
+  tools: "agent",
+  capabilities: "agent",
+  starters: "agent",
+  attachments: "agent",
+  "video-learning": "agent",
+  usage: "agent",
+  "agent-claude-code": "agent",
+  "agent-codex": "agent",
+  "agent-grok": "agent",
+  "agent-antigravity": "agent",
+  "agent-kimi": "agent",
+  "agent-opencode": "agent",
+  "agent-mimo": "agent",
+  "agent-hermes": "agent",
+  "agent-hermes-remote": "agent",
+  "agent-openclaw": "agent",
+  // Older names for the same pages.
+  models: "agent",
+  chat: "agent",
+  agents: "agent",
+  tts: "agent",
+  stt: "agent",
+  imagegen: "agent",
+  videogen: "agent",
+  image: "agent",
+  video: "agent",
+  // Documents and knowledge belong to Memory.
+  knowledge: "memory",
+  "document-parsing": "memory",
+  // Deployment, migration and About fold into General.
+  network: "general",
+  status: "general",
+  about: "general",
+  "data-migration": "general",
   overview: "general",
-  models: "llm",
-  chat: "starters",
-  agents: "agent-claude-code",
-  "document-parsing": "knowledge",
-  image: "multimodal",
-  video: "multimodal",
 };
 
 export function resolveSettingsKey(key: string): string {
   return SETTINGS_ALIASES[key] ?? key;
 }
 
-/** Kept as an API name for callers; URLs now address independent pages. */
+/** Kept as an API name for callers; every key now addresses one of four pages. */
 export function settingsAnchorHref(key: string): string {
   return `${SETTINGS_HUB_HREF}/${resolveSettingsKey(key)}`;
 }

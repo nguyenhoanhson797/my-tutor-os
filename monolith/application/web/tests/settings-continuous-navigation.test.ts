@@ -19,22 +19,24 @@ const admin = {
   showGuardianOnly: false,
 };
 
-test("legacy settings bookmarks resolve to independent pages, preserving profile links", () => {
+test("legacy settings bookmarks resolve to one of the four pages, preserving profile links", () => {
   assert.equal(legacySettingsDestination("", ""), "/settings/general");
   assert.equal(legacySettingsDestination("#overview", ""), "/settings/general");
   assert.equal(
     legacySettingsDestination("#document-parsing", ""),
-    "/settings/knowledge",
+    "/settings/memory",
   );
   assert.equal(
     legacySettingsDestination("#llm?profile=old%20id", ""),
-    "/settings/llm?profile=old+id",
+    "/settings/agent?profile=old+id",
   );
   assert.equal(
     legacySettingsDestination("#llm", "?profile=old-id"),
-    "/settings/llm?profile=old-id",
+    "/settings/agent?profile=old-id",
   );
   assert.equal(legacySettingsDestination("#%invalid", ""), "/settings/general");
+  // Progress was a settings entry that rendered nothing; the real screen is not in settings.
+  assert.equal(legacySettingsDestination("#progress", ""), "/learn/progress");
   for (const category of SETTINGS_CATEGORIES) {
     for (const leaf of category.children ?? [category]) {
       assert.equal(
@@ -45,18 +47,28 @@ test("legacy settings bookmarks resolve to independent pages, preserving profile
   }
 });
 
-test("every available setting is reachable through a navigation family", () => {
-  const reachable = new Set(
-    SETTINGS_PAGE_GROUPS.flatMap(group =>
-      group.keys.flatMap(settingsPageFamily),
-    ),
+test("the navigation is exactly the four pages, each a visible page", () => {
+  assert.deepEqual(
+    SETTINGS_PAGE_GROUPS.flatMap(group => group.keys).sort(),
+    ["agent", "appearance", "general", "memory"],
   );
-  for (const page of visibleSettingsPages({
-    ...admin,
-    showLearnerOnly: true,
-    showGuardianOnly: true,
-  })) {
-    assert.ok(reachable.has(page.key), page.key);
+  // A nav key that resolved elsewhere would send the rail to a different page.
+  for (const group of SETTINGS_PAGE_GROUPS) {
+    for (const key of group.keys.flatMap(settingsPageFamily)) {
+      assert.equal(settingsAnchorHref(key), `/settings/${key}`);
+    }
+  }
+  const pages = new Set(
+    visibleSettingsPages({
+      ...admin,
+      showLearnerOnly: true,
+      showGuardianOnly: true,
+    }).map(page => page.key),
+  );
+  for (const key of SETTINGS_PAGE_GROUPS.flatMap(group =>
+    group.keys.flatMap(settingsPageFamily),
+  )) {
+    assert.ok(pages.has(key), key);
   }
 });
 
@@ -72,42 +84,39 @@ test("restricted pages stay hidden, including when searched or linked directly",
   assert.ok(!keys.includes("agent-codex"));
 });
 
-test("settings routes expose their configuration storage destinations", () => {
-  assert.equal(storagePathFor("/settings/workspace"), "data/user/.runtime/workspaces.sqlite3");
-  for (const [key, file] of Object.entries({
-    network: "system.json",
-    connections: "model_catalog.json",
-    llm: "model_catalog.json",
-    "task-models": "model_catalog.json",
-    embedding: "model_catalog.json",
-    knowledge: "document_parsing.json",
-    general: "interface.json",
-    "agent-codex": "subagent.json",
-  }))
-    assert.equal(
-      storagePathFor(`/settings/${key}`),
-      `data/user/settings/${file}`,
-    );
+test("the kept pages expose their configuration storage destinations", () => {
+  assert.equal(storagePathFor("/settings/general"), "data/user/settings/interface.json");
+  assert.equal(storagePathFor("/settings/appearance"), "data/user/settings/interface.json");
+  assert.equal(storagePathFor("/settings/memory"), "data/user/settings/main.yaml");
+  assert.equal(storagePathFor("/settings/agent"), null);
   assert.equal(
-    storagePathFor("/settings", "network"),
-    "data/user/settings/system.json",
+    storagePathFor("/settings", "memory"),
+    "data/user/settings/main.yaml",
   );
-  assert.equal(storagePathFor("/settings/about"), null);
+  // Retired routes redirect into the four, so they inherit the target page's answer.
+  assert.equal(storagePathFor("/settings/llm"), null);
+  assert.equal(storagePathFor("/settings/about"), "data/user/settings/interface.json");
 });
 
 
-test("voice and generation have independent pages and legacy destinations", () => {
+test("voice and generation links resolve to the AI agent page", () => {
   const keys = visibleSettingsPages(admin).map(page => page.key);
-  assert.ok(keys.includes("voice"));
-  assert.ok(keys.includes("multimodal"));
-  for (const key of ["tts", "stt"]) {
-    assert.equal(settingsAnchorHref(key), "/settings/voice");
-    assert.equal(legacySettingsDestination(`#${key}`, "?profile=saved"), "/settings/voice?profile=saved");
+  assert.ok(!keys.includes("voice"));
+  assert.ok(!keys.includes("multimodal"));
+  for (const key of [
+    "tts",
+    "stt",
+    "voice",
+    "image",
+    "video",
+    "imagegen",
+    "videogen",
+    "multimodal",
+  ]) {
+    assert.equal(settingsAnchorHref(key), "/settings/agent");
   }
-  for (const key of ["image", "video", "imagegen", "videogen"]) {
-    assert.equal(settingsAnchorHref(key), "/settings/multimodal");
-  }
-  for (const key of ["voice", "multimodal", "tts", "stt", "imagegen", "videogen"]) {
-    assert.equal(storagePathFor(`/settings/${key}`), "data/user/settings/model_catalog.json");
-  }
+  assert.equal(
+    legacySettingsDestination("#tts", "?profile=saved"),
+    "/settings/agent?profile=saved",
+  );
 });

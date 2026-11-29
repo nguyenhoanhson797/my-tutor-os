@@ -11,23 +11,18 @@ import type { LucideIcon } from 'lucide-react'
 import type { SettingsAccess } from './settings-access'
 
 /**
- * Two audiences: everyday preferences first, the AI runtime second. The engine
- * group is collapsible (collapsed by default) so a learner sees a short list;
- * every page stays reachable, and search always addresses leaves directly.
+ * Four pages, two audiences: everyday preferences first, the AI runtime second.
+ * Every old settings route resolves into one of them (see SETTINGS_ALIASES), so
+ * the rail never lists a page that no longer exists.
  */
 export const SETTINGS_PAGE_GROUPS: { label: Lang; keys: string[]; collapsible?: boolean }[] = [
   {
     label: { en: 'Preferences', zh: '偏好' },
-    keys: ['general', 'appearance', 'usage', 'starters', 'learner-profile', 'progress', 'guardian', 'memory', 'about'],
+    keys: ['general', 'appearance', 'memory'],
   },
   {
     label: { en: 'AI Runtime & Models', zh: 'AI 运行与模型' },
-    keys: [
-      'connections', 'agent', 'llm', 'task-models', 'embedding', 'search', 'voice', 'multimodal',
-      'tools', 'capabilities', 'agent-claude-code', 'knowledge',
-      'data-migration', 'network', 'status', 'attachments', 'video-learning',
-    ],
-    collapsible: true,
+    keys: ['agent'],
   },
 ]
 
@@ -101,7 +96,9 @@ const extraPages: SettingsLeaf[] = [
 
 export function visibleSettingsPages(access: SettingsAccess): SettingsLeaf[] {
   return [
-    ...extraPages.filter(page => isSettingsLeafVisible(page, access)),
+    ...extraPages.filter(
+      page => isSettingsLeafVisible(page, access) && resolveSettingsKey(page.key) === page.key
+    ),
     ...SETTINGS_CATEGORIES.filter(category => isSettingsCategoryVisible(category, access))
       .flatMap(category => category.children ?? [{ ...category }])
       .filter(
@@ -134,15 +131,22 @@ export function settingsPageIcon(key: string, fallback: LucideIcon): LucideIcon 
   return fallback
 }
 
+/** Where the retired Progress settings page sends people. */
+export const SETTINGS_PROGRESS_HREF = '/learn/progress'
+
 /** Old links sometimes placed ?profile after the fragment. Preserve it too. */
 export function legacySettingsDestination(hash: string, search: string): string {
   const [rawKey, hashQuery = ''] = hash.replace(/^#/, '').split('?')
   let key = 'general'
   try {
-    key = resolveSettingsKey(decodeURIComponent(rawKey || 'general'))
+    key = decodeURIComponent(rawKey || 'general')
   } catch {
     /* malformed old URL */
   }
+  // Progress was never a settings page: it rendered nothing, so old links go to
+  // the real learner progress screen instead of a blank settings pane.
+  if (key === 'progress') return SETTINGS_PROGRESS_HREF
+  key = resolveSettingsKey(key)
   const known = new Set([
     ...extraPages.map(page => page.key),
     ...SETTINGS_CATEGORIES.flatMap(
