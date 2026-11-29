@@ -13,7 +13,7 @@
 # passwords given above. Pass criteria:
 #   1. SHA256SUMS verifies.
 #   2. PostgreSQL restores with pg_restore --exit-on-error.
-#   3. The restored API answers GET /api/v1/health with 200 inside the scratch network.
+#   3. The restored API answers GET /api/v1/ready with 200 inside the scratch network.
 #   4. The restored database still holds the deleted account row. The backup
 #      predates the deletion, so the row proves the backup brought it back.
 #   5. The live deletion ledger still records that account as deleted.
@@ -103,11 +103,11 @@ if docker network inspect "$NET" >/dev/null 2>&1; then
 fi
 trap teardown EXIT
 
-# Poll a container's health endpoint from inside it. Returns 0 when it answers 200.
+# Poll a container's readiness endpoint from inside it. Returns 0 when it answers 200.
 wait_api_healthy() {
 	local name="$1"
 	for _ in $(seq 1 60); do
-		if docker exec "$name" python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=5).status == 200 else 1)" >/dev/null 2>&1; then
+		if docker exec "$name" python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready', timeout=5).status == 200 else 1)" >/dev/null 2>&1; then
 			return 0
 		fi
 		sleep 2
@@ -192,9 +192,9 @@ record "state and object data restore" "PASS"
 
 log "6. Start restored API (live deletion ledger, read-only) and control API (empty ledger)"
 start_restored_api "$API" "$(prod_volume deletion_ledger)"
-if wait_api_healthy "$API"; then record "restored API health" "PASS"; else record "restored API health" "FAIL"; fi
+if wait_api_healthy "$API"; then record "restored API readiness" "PASS"; else record "restored API readiness" "FAIL"; fi
 start_restored_api "$API_CTRL" "$VOL_LEDGER_EMPTY"
-if wait_api_healthy "$API_CTRL"; then record "control API health" "PASS"; else record "control API health" "FAIL"; fi
+if wait_api_healthy "$API_CTRL"; then record "control API readiness" "PASS"; else record "control API readiness" "FAIL"; fi
 
 log "7. Check the deleted account row and the live ledger record"
 row_count="$(docker exec "$PG" psql -U "$PG_USER" -d "$PG_DB" -tAc "select count(*) from platform_users where id = '$SUBJECT'" 2>/dev/null | tr -d '[:space:]' || true)"

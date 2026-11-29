@@ -142,7 +142,8 @@ Deploy only from a tagged release. Deploy refuses to run on a dirty working tree
 cd /opt/my-tutor-os/monolith/deploy
 docker compose -f compose.prod.yaml ps
 docker compose -f compose.prod.yaml logs --tail 200 api worker
-curl -fsS https://tutor.example.com/api/v1/health
+curl -fsS https://tutor.example.com/api/v1/health   # liveness: the process answers
+curl -fsS https://tutor.example.com/api/v1/ready    # readiness: PostgreSQL, Redis when enabled
 df -h /
 docker system df
 ```
@@ -223,10 +224,10 @@ What the script does, in order:
 6. Creates the object bucket if it does not exist.
 7. Stops the API, worker, and web containers.
 8. Runs `alembic upgrade head` in a one-off API container, before any new API container starts.
-9. Starts all services and waits for health.
-10. Checks `GET /api/v1/health` returns 200, `GET /api/v1/health/integrations` returns 200, and `GET /` returns a 2xx or 3xx.
+9. Starts all services, waits for container health (liveness), then checks readiness.
+10. Checks `GET /api/v1/ready` returns 200, `GET /api/v1/health/integrations` returns 200, and `GET /` returns a 2xx or 3xx.
 
-Expected smoke output: `GET /api/v1/health -> 200`, `GET /api/v1/health/integrations -> 200`, and `GET / -> 307`. The root redirects to `/learn` in product-only mode (`web/next.config.js`). The script exits 0 only when all checks pass.
+Expected smoke output: `GET /api/v1/ready -> 200`, `GET /api/v1/health/integrations -> 200`, and `GET / -> 307`. The root redirects to `/learn` in product-only mode (`web/next.config.js`). The script exits 0 only when all checks pass.
 
 If any step fails after preflight, the script prints the rollback command and exits non-zero. Preflight refusals stop before any change and print only their own reason.
 
@@ -389,7 +390,7 @@ All seven checks must pass, and the script exits 0:
 1. `SHA256SUMS` verifies.
 2. PostgreSQL restores with `pg_restore --exit-on-error`.
 3. Object and state volumes restore.
-4. The restored API answers `GET /api/v1/health` with 200 from inside the scratch network.
+4. The restored API answers `GET /api/v1/ready` with 200 from inside the scratch network.
 5. The restored database still contains the deleted account row. The backup predates the deletion, so the row proves the backup brought the account back.
 6. The live deletion ledger still records the account as deleted.
 7. The restored API refuses a login for the deleted account even with the correct password, and accepts the same login for the keeper account.

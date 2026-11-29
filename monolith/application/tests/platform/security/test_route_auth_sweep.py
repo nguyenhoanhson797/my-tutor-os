@@ -13,6 +13,7 @@ from mytutoros.platform.sharing.models import CourseInvite
 
 PUBLIC_ROUTES = {
     ("GET", "/api/v1/health"),
+    ("GET", "/api/v1/ready"),
     # Public by design: the signed-out invite pre-check (the token is the secret) and the
     # deployment probe. The integrations probe is unthrottled; guarding it is tracked separately.
     ("GET", "/api/v1/invites/{token}"),

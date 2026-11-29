@@ -203,14 +203,15 @@ Public means no token. "Limit" references section 5.
 | Method and path | Auth | Purpose | Success | Errors |
 |---|---|---|---|---|
 | `GET /api/v1/health` | public | liveness | 200 `{"status":"ok"}` | 503 maintenance |
-| `GET /api/v1/ready` | public | readiness: `database`, `redis`, `storage`, `ledger` | 200 `{"status":"ready","checks":{...}}` | 503 Problem Details (`service_unavailable`) with `checks`; each value is `ok`, `failed` or `not_configured` (no exception text) |
+| `GET /api/v1/ready` | public | readiness: `database` always, `redis` when rate limiting is enabled | 200 `{"status":"ready","checks":{...}}` | 503 `{"status":"not_ready","checks":{...}}`; each value is `ok` or `failed` (no exception text) |
 | `GET /api/v1/.well-known/jwks.json` | public | verification keys (section 2) | 200 | |
 
-Readiness rules (R43, R44): the four checks run at the same time, each with a 2 s deadline (a check that misses it
-reports `failed`), so a full outage answers in about 3 s. The last result is reused for 2 s and only one probe runs at
-a time, so an anonymous caller cannot multiply work on the database, Redis or object storage. `not_configured`
-appears only in development and test when the S3 settings are absent; production refuses to start without them, and
-`not_configured` does not fail readiness.
+Readiness rules (R43, R44): each required seam is bounded to 2 s or less (the database probe keeps its 1 s thread
+deadline; the Redis client uses 2 s connect and read timeouts with no retry), so a full outage answers in a few
+seconds. The last result is reused for 5 s so an anonymous caller cannot multiply work on the database or Redis.
+Object storage, email, the scanner and the agent are not readiness gates: losing them degrades a feature, and
+`/api/v1/health/integrations` reports them separately. `redis` appears only when the profile or
+`PLATFORM_REDIS_URL` requires rate limiting.
 
 `/docs`, `/redoc` and `/openapi.json` are off when `ENVIRONMENT=production`. CORS applies in every environment:
 origins are exactly `frontend_origins`, no credentials, and the allowed request headers are `Authorization`,

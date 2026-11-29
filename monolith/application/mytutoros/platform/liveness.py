@@ -1,10 +1,9 @@
 """A cheap, bounded answer to "can this process reach its database?".
 
-``/api/v1/health`` used to return ``{"status": "ok"}`` without touching anything, so every
-compose healthcheck, ``deploy/local/home.py`` wait and ``mtos`` smoke check called a stack
-with a dead database healthy. The check must stay cheap: one pooled ``SELECT 1``, a hard
-deadline of about a second, and one answer reused for a few seconds, because three compose
-probes every fifteen seconds must cost at most one query.
+``/api/v1/ready`` uses this for its database check, and ``/api/v1/health/integrations``
+uses it for the detailed seam report. The probe must stay cheap: one pooled ``SELECT 1``,
+a hard deadline of about a second, and one answer reused for a few seconds, because three
+compose probes every fifteen seconds must cost at most one query.
 
 The probe runs in one daemon thread at a time. A database that accepts the connection and
 never answers therefore cannot turn every poll into another blocked thread, and cannot hold

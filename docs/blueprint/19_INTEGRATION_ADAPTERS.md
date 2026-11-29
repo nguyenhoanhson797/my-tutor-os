@@ -217,11 +217,12 @@ multi-host deployment.
 
 ## 6. Health and operations
 
-Two different questions, two endpoints:
+Three different questions, three endpoints:
 
 | Endpoint | Question | Behaviour |
 | --- | --- | --- |
-| `GET /api/v1/health` | Is the process alive? | Always `{"status":"ok"}` when serving. Used by container health checks. |
+| `GET /api/v1/health` | Is the process alive? | Always `{"status":"ok"}` when serving; touches no dependency. Used by container health checks. |
+| `GET /api/v1/ready` | Can this deployment serve traffic? | `200` when the database, and Redis when rate limiting is enabled, pass a bounded probe; `503` with per-seam `ok`/`failed`. |
 | `GET /api/v1/health/integrations` | Can the configured seams do their job? | `200` for `ok` or `degraded`, `503` for `unavailable` or misconfigured. |
 
 The integrations endpoint returns:
