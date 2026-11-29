@@ -21,6 +21,9 @@ $ErrorActionPreference = 'Continue'
 $rt = $PSScriptRoot
 $repo = (Resolve-Path -LiteralPath (Join-Path $rt '..')).Path
 $app = Join-Path $repo 'application'
+# The interpreter the migration step runs. A test points this at a stub command; start always
+# uses the application venv.
+$python = Join-Path $app '.venv/Scripts/python.exe'
 $logs = Join-Path $rt 'logs'
 $state = Join-Path $rt 'state'
 $portStatePath = Join-Path $state 'ports.json'
@@ -30,7 +33,8 @@ $portStatePath = Join-Path $state 'ports.json'
 # for this run and state/ports.json remembers it. Plain variables so the rest of the script reads
 # the same names it always did; they are replaced with the effective ports below.
 $web = 53000; $api = 58000; $mail = 58025; $mailSmtp = 51025; $pg = 55432; $redis = 56379
-$configuredPorts = [ordered]@{ pg = 55432; redis = 56379; mail = 58025; mailSmtp = 51025; api = 58000; web = 53000 }
+$minio = 59300; $minioConsole = 59301
+$configuredPorts = [ordered]@{ pg = 55432; redis = 56379; mail = 58025; mailSmtp = 51025; api = 58000; web = 53000; minio = 59300; minioConsole = 59301 }
 # Running ports of the desktop app (desktop/src/config.js). A fallback never lands on one.
 $desktopPorts = @(47010, 47011, 47432, 47025, 47026)
 
@@ -159,7 +163,8 @@ function Resolve-StackPorts($Configured) {
     $choices = [ordered]@{}
     foreach ($item in @(
             @('postgres', 'pg'), @('redis', 'redis'), @('mailpit', 'mail'),
-            @('mailpit', 'mailSmtp'), @('api', 'api'), @('web', 'web')
+            @('mailpit', 'mailSmtp'), @('api', 'api'), @('web', 'web'),
+            @('minio', 'minio'), @('minio', 'minioConsole')
         )) {
         $choice = Resolve-Port $item[0] $item[1] $Configured[$item[1]] ([int]$previous[$item[1]]) $ranges $never
         $script:chosenPorts += $choice.Port
@@ -188,16 +193,21 @@ function Save-PortState($Choices) {
     ($map | ConvertTo-Json) | Set-Content -LiteralPath $portStatePath -Encoding utf8NoBOM
 }
 # Hand the chosen ports to compose (host mapping), to the API/web children (bind ports) and to the
-# environment loader (PLATFORM_DATABASE_URL / PLATFORM_REDIS_URL port). No platform.env value is
-# printed, and platform.env itself is never edited.
+# environment loader (PLATFORM_DATABASE_URL / PLATFORM_REDIS_URL / PLATFORM_S3_ENDPOINT_URL port).
+# No platform.env value is printed, and platform.env itself is never edited.
 function Set-PortEnvironment($Choices) {
     $env:POSTGRES_PORT = "$($Choices.pg.Port)"
     $env:REDIS_PORT = "$($Choices.redis.Port)"
     $env:MAIL_HTTP_PORT = "$($Choices.mail.Port)"
     $env:MAIL_SMTP_PORT = "$($Choices.mailSmtp.Port)"
+    $env:MINIO_PORT = "$($Choices.minio.Port)"
+    $env:MINIO_CONSOLE_PORT = "$($Choices.minioConsole.Port)"
     $env:MTOS_DATABASE_PORT = "$($Choices.pg.Port)"
     $env:MTOS_REDIS_PORT = "$($Choices.redis.Port)"
     $env:MTOS_WEB_PORT = "$($Choices.web.Port)"
+    # The API reads its object-store endpoint from platform.env; the loader rewrites only its
+    # port, so a fallback keeps the URL the owner wrote and never edits the file.
+    $env:MTOS_S3_PORT = "$($Choices.minio.Port)"
 }
 # The configured port from compose .env (numbers only), so an owner who moved Postgres with
 # POSTGRES_PORT keeps that as the first choice.
@@ -245,14 +255,22 @@ function Get-EnvNames {
     $names
 }
 function Show-Status {
+    # Read the resolved port map, not the loose variables: the status action returns before the
+    # MinIO variable used to be assigned, so it printed the configured 59300 while ports.json
+    # and the container were on 59575. Every container-backed row now reads the same map that
+    # Save-PortState wrote and the compose mapping uses.
     $rows = @(
-        @('Web (browser)', $web, (Test-Port $web)),
-        @('API', $api, (Test-Port $api)),
+        @('Web (browser)', $script:portChoices.web.Port, (Test-Port $script:portChoices.web.Port)),
+        @('API', $script:portChoices.api.Port, (Test-Port $script:portChoices.api.Port)),
         @('Worker (agent jobs)', 0, [bool](Get-Worker)),
-        @('Postgres', $pg, (Test-Port $pg)),
-        @('Redis', $redis, (Test-Port $redis)),
-        @('Mailpit (emails)', $mail, (Test-Port $mail))
+        @('Postgres', $script:portChoices.pg.Port, (Test-Port $script:portChoices.pg.Port)),
+        @('Redis', $script:portChoices.redis.Port, (Test-Port $script:portChoices.redis.Port)),
+        @('Mailpit (emails)', $script:portChoices.mail.Port, (Test-Port $script:portChoices.mail.Port))
     )
+    $names = Get-EnvNames
+    if ($names['PLATFORM_S3_ENDPOINT_URL']) {
+        $rows += , @('MinIO (uploads)', $script:portChoices.minio.Port, (Test-Port $script:portChoices.minio.Port))
+    }
     Write-Host ''
     foreach ($r in $rows) {
         $mark = if ($r[2]) { 'UP  ' } else { 'DOWN' }; $color = if ($r[2]) { 'Green' } else { 'Red' }
@@ -275,7 +293,7 @@ function Show-Status {
     Write-Host ''
     Write-Host '  Ports (host:port, source):'
     foreach ($choice in $script:portChoices.Values) {
-        $name = if ($choice.Key -eq 'mailSmtp') { 'mail smtp' } elseif ($choice.Key -eq 'mail') { 'mail http' } else { $choice.Key }
+        $name = if ($choice.Key -eq 'mailSmtp') { 'mail smtp' } elseif ($choice.Key -eq 'mail') { 'mail http' } elseif ($choice.Key -eq 'minioConsole') { 'minio ui' } else { $choice.Key }
         if ($choice.Source -eq 'configured') {
             Write-Host ("    {0,-11} 127.0.0.1:{1,-6} configured" -f $name, $choice.Port) -ForegroundColor DarkGray
         }
@@ -323,6 +341,22 @@ function Wait-Api([int]$Seconds, $Child) {
     $false
 }
 
+# Wait for this repo's worker (Get-Worker matches its command line, so another checkout's
+# worker is not ours). True when it is running, including one that was already up.
+function Wait-Worker([int]$Seconds) {
+    $end = (Get-Date).AddSeconds($Seconds)
+    while (-not (Get-Worker) -and (Get-Date) -lt $end) { Start-Sleep 2 }
+    [bool](Get-Worker)
+}
+
+# A step failed: the command ends with a non-zero exit and the step is named on the last line,
+# so `mtos start` can never print a failure and still report success.
+function Stop-MtosFailure([string]$Step, [string]$Detail) {
+    if ($Detail) { Write-Host "  ! $Detail" -ForegroundColor Red }
+    Write-Host "  ! FAILED at $Step. Exit code 1." -ForegroundColor Red
+    exit 1
+}
+
 # `stop` kills the web dev server hard, so scripts/dev.mjs never gets to put back the
 # tracked files Next rewrites for its own dist directory (.next-platform-dev): next-env.d.ts
 # and tsconfig.json. Restore them from git when they carry that dist directory; a file
@@ -335,6 +369,117 @@ function Restore-NextGeneratedFiles {
         if (-not (Select-String -LiteralPath $file -Pattern '\.next-platform-dev' -Quiet)) { continue }
         git -C $webDir checkout -- $name 2>$null
         if ($LASTEXITCODE -eq 0) { Write-Host "  Web: restored $name" }
+    }
+}
+
+# Step 3 of start: run Alembic against the configured database. A non-zero alembic exit is
+# thrown so the caller can end the command with that step named and a non-zero exit code;
+# $python is the venv interpreter (a test points it at a stub command).
+function Invoke-MtosMigrate {
+    Write-Host '3/6 Database migrations...'
+    $migrated = $true
+    $migrateExit = 0
+    Push-Location $app
+    try {
+        . (Join-Path $rt 'Import-PlatformEnvironment.ps1')
+        & $python -m alembic -c alembic.ini upgrade head 2>&1 | Select-Object -Last 2
+        if ($LASTEXITCODE -ne 0) { $migrated = $false; $migrateExit = $LASTEXITCODE }
+    }
+    finally { Pop-Location }
+    if (-not $migrated) {
+        throw "Database migrations failed (alembic exit $migrateExit). The API and web were NOT started, because they would run against an old schema. Fix the migration, then run start again. The data volumes are untouched."
+    }
+    $true
+}
+
+# Runs the start pipeline. Each step returns true on success, false or a thrown error on
+# failure. Docker, Compose and migrations gate every later step, so a failure there ends the
+# command at once. API, worker and web are reported together: the status table still prints,
+# then every failed step is named on the last line and the exit code is 1.
+# -Steps replaces the pipeline for tests: an ordered step name -> scriptblock map. Tests use it
+# to force a migration failure and to simulate a clean start without Docker or a database.
+function Invoke-MtosStart {
+    param([System.Collections.IDictionary]$Steps = @{})
+
+    if ($Steps.Count) {
+        $pipeline = $Steps
+    }
+    else {
+        $pipeline = [ordered]@{
+            docker = {
+                Write-Host '1/6 Docker...'
+                docker info *> $null
+                if ($LASTEXITCODE -ne 0) {
+                    $desktop = 'C:\Program Files\Docker\Docker\Docker Desktop.exe'
+                    if (Test-Path -LiteralPath $desktop) { Start-Process $desktop }
+                    $end = (Get-Date).AddSeconds(150)
+                    do { Start-Sleep 5; docker info *> $null } while ($LASTEXITCODE -ne 0 -and (Get-Date) -lt $end)
+                    if ($LASTEXITCODE -ne 0) { throw 'Docker did not start. Open Docker Desktop and run this again.' }
+                }
+                $true
+            }
+            compose = {
+                Write-Host '2/6 Database, Redis, Mailpit...'
+                & (Join-Path $rt 'Invoke-Compose.ps1') up -d --wait --wait-timeout 300 postgres redis mailpit 2>&1 | Select-Object -Last 3
+                if ($LASTEXITCODE -ne 0) {
+                    throw "Docker Compose could not bring up postgres, redis and mailpit (compose exit $LASTEXITCODE). Nothing else was started. Read the output above, then run: pwsh $PSCommandPath status"
+                }
+                $true
+            }
+            migrations = { Invoke-MtosMigrate }
+            api = {
+                Write-Host '4/6 API...'
+                $apiChild = $null
+                if (Test-Port $api) {
+                    # A listener is not proof: another checkout's uvicorn, or any process, can hold the port.
+                    if (-not (Get-Api)) {
+                        throw "port $api is held by a process that is not this repo's API. Nothing was started; stop that process, then run start again."
+                    }
+                }
+                else {
+                    $apiChild = Start-Hidden 'Start-PlatformApi.ps1' 'mtos-api' @('-Port', "$api")
+                }
+                Wait-Api 90 $apiChild
+            }
+            worker = {
+                Write-Host '5/6 Worker (with the agent gateway)...'
+                if (-not (Get-Worker)) { Start-Hidden 'Start-PlatformWorker.ps1' 'mtos-worker' | Out-Null }
+                if (-not (Wait-Worker 20)) { throw "worker did not come up. Logs: $logs" }
+                $true
+            }
+            web = {
+                Write-Host '6/6 Web (webpack dev server; the first start compiles, ~1 min)...'
+                if (-not (Test-Port $web)) { Start-Hidden 'Start-PlatformWeb.ps1' 'mtos-web' @('-Port', "$web", '-ApiPort', "$api") | Out-Null }
+                Wait-Port $web 150 'Web'
+            }
+        }
+    }
+
+    $display = @{ docker = 'Docker'; compose = 'Docker Compose'; migrations = 'database migrations'; api = 'API'; worker = 'worker'; web = 'web' }
+    $failed = @()
+    $results = @{}
+    foreach ($name in @($pipeline.Keys)) {
+        if ($name -eq 'worker' -and $results['api'] -ne $true) {
+            Write-Host '  ! the API is not up, so the worker was not started (it would only retry against nothing).' -ForegroundColor Yellow
+            continue
+        }
+        try {
+            $ok = & $pipeline[$name]
+            if ($ok -eq $false) { $failed += $name }
+            else { $results[$name] = $true }
+        }
+        catch {
+            $failed += $name
+            Write-Host "  ! $($_.Exception.Message)" -ForegroundColor Red
+        }
+        if (($failed -contains $name) -and @('docker', 'compose', 'migrations') -contains $name) { break }
+    }
+
+    $failedNames = @($failed | ForEach-Object { $display[$_] })
+    $gateFailed = @($failed | Where-Object { @('docker', 'compose', 'migrations') -contains $_ }).Count -gt 0
+    if (-not $gateFailed) { Show-Status }
+    if ($failed.Count) {
+        Stop-MtosFailure ($failedNames -join ', ') 'The stack is not fully up; see the messages above.'
     }
 }
 
@@ -357,6 +502,8 @@ $configuredPorts.pg = Get-DotEnvPort 'POSTGRES_PORT' $configuredPorts.pg
 $configuredPorts.redis = Get-DotEnvPort 'REDIS_PORT' $configuredPorts.redis
 $configuredPorts.mail = Get-DotEnvPort 'MAIL_HTTP_PORT' $configuredPorts.mail
 $configuredPorts.mailSmtp = Get-DotEnvPort 'MAIL_SMTP_PORT' $configuredPorts.mailSmtp
+$configuredPorts.minio = Get-DotEnvPort 'MINIO_PORT' $configuredPorts.minio
+$configuredPorts.minioConsole = Get-DotEnvPort 'MINIO_CONSOLE_PORT' $configuredPorts.minioConsole
 $script:configuredPorts = $configuredPorts
 $script:portChoices = Resolve-StackPorts $configuredPorts
 $pg = $script:portChoices.pg.Port
@@ -365,6 +512,8 @@ $mail = $script:portChoices.mail.Port
 $mailSmtp = $script:portChoices.mailSmtp.Port
 $api = $script:portChoices.api.Port
 $web = $script:portChoices.web.Port
+$minio = $script:portChoices.minio.Port
+$minioConsole = $script:portChoices.minioConsole.Port
 # compose reads these before its .env, the children inherit them, and the environment loader
 # rewrites the database/redis URL port with them. Nothing is written back to platform.env.
 Set-PortEnvironment $script:portChoices
@@ -396,8 +545,7 @@ if ($Action -eq 'stop') {
 
 if ($Action -eq 'restart') {
     if (-not (Test-Path -LiteralPath (Join-Path $rt 'platform.env'))) {
-        Write-Host '  ! monolith/runtime/platform.env is missing. Run start once to set it up.' -ForegroundColor Red
-        return
+        Stop-MtosFailure 'platform.env' 'monolith/runtime/platform.env is missing. Run start once to set it up.'
     }
     # API and worker only: Docker, Postgres, Redis, Mailpit and the web dev server
     # keep running. This is the command to use after a pull of backend code.
@@ -413,8 +561,7 @@ if ($Action -eq 'restart') {
     $end = (Get-Date).AddSeconds(20)
     while ((Test-Port $api) -and (Get-Date) -lt $end) { Start-Sleep 1 }
     if (Test-Port $api) {
-        Write-Host "  ! port $api is still held after the stop. Nothing was restarted; find the holder and run restart again." -ForegroundColor Red
-        return
+        Stop-MtosFailure 'API stop' "port $api is still held after the stop. Nothing was restarted; find the holder and run restart again."
     }
 
     New-Item -ItemType Directory -Force -Path $logs | Out-Null
@@ -426,17 +573,13 @@ if ($Action -eq 'restart') {
     $code = $null
     if ($apiOk) { $code = Wait-AgentStatus 45 }
     if (-not $apiOk -or -not $code -or $code -ge 500) {
-        Write-Host "  ! the new API did not answer /api/v1/agent/status (code: $(if ($code) { $code } else { 'none' })). The worker was NOT started. Logs: $logs" -ForegroundColor Red
-        return
+        Stop-MtosFailure 'API' "the new API did not answer /api/v1/agent/status (code: $(if ($code) { $code } else { 'none' })). The worker was NOT started. Logs: $logs"
     }
 
     Start-Hidden 'Start-PlatformWorker.ps1' 'mtos-worker' | Out-Null
-    $workerOk = $false
-    $end = (Get-Date).AddSeconds(20)
-    do { Start-Sleep 2; $workerOk = [bool](Get-Worker) } while (-not $workerOk -and (Get-Date) -lt $end)
+    if (-not (Wait-Worker 20)) { Stop-MtosFailure 'worker' "worker did not come up. Logs: $logs" }
 
-    if ($workerOk) { Write-Host '  worker: running' -ForegroundColor Green }
-    else { Write-Host "  ! worker did not come up. Logs: $logs" -ForegroundColor Red }
+    Write-Host '  worker: running' -ForegroundColor Green
     Write-Host "  API answered /api/v1/agent/status: $code (401 means up and asking for a sign-in)" -ForegroundColor Green
     Write-Host '  Docker, Postgres, Redis, Mailpit and the web dev server were not touched.'
     return
@@ -445,13 +588,11 @@ if ($Action -eq 'restart') {
 # ---- start ----
 $envNames = Get-EnvNames
 if (-not (Test-Path -LiteralPath (Join-Path $rt 'platform.env'))) {
-    Write-Host '  ! monolith/runtime/platform.env is missing. Run Initialize-LocalEnvironment.ps1 and Initialize-PlatformEnvironment.ps1 first (see README.md).' -ForegroundColor Red
-    return
+    Stop-MtosFailure 'platform.env' 'monolith/runtime/platform.env is missing. Run Initialize-LocalEnvironment.ps1 and Initialize-PlatformEnvironment.ps1 first (see README.md).'
 }
 $missing = @($requiredEnv | Where-Object { -not $envNames[$_] })
 if ($missing.Count) {
-    Write-Host "  ! platform.env is missing: $($missing -join ', ') (names only; add them, then run start again)." -ForegroundColor Red
-    return
+    Stop-MtosFailure 'platform.env' "platform.env is missing: $($missing -join ', ') (names only; add them, then run start again)."
 }
 foreach ($n in ($optionalEnv | Where-Object { -not $envNames[$_] })) { Write-Host "  note: $n is not set in platform.env (Langfuse tracing may be off)" -ForegroundColor Yellow }
 
@@ -472,63 +613,5 @@ if ($commitEpoch) {
 
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
 
-Write-Host '1/6 Docker...'
-docker info *> $null
-if ($LASTEXITCODE -ne 0) {
-    $desktop = 'C:\Program Files\Docker\Docker\Docker Desktop.exe'
-    if (Test-Path -LiteralPath $desktop) { Start-Process $desktop }
-    $end = (Get-Date).AddSeconds(150)
-    do { Start-Sleep 5; docker info *> $null } while ($LASTEXITCODE -ne 0 -and (Get-Date) -lt $end)
-    if ($LASTEXITCODE -ne 0) { Write-Host '  ! Docker did not start. Open Docker Desktop and run this again.' -ForegroundColor Red; return }
-}
-
-Write-Host '2/6 Database, Redis, Mailpit...'
-& (Join-Path $rt 'Invoke-Compose.ps1') up -d --wait --wait-timeout 300 postgres redis mailpit 2>&1 | Select-Object -Last 3
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "  ! Docker Compose could not bring up postgres, redis and mailpit (compose exit $LASTEXITCODE). Nothing else was started." -ForegroundColor Red
-    Write-Host "    Read the output above, then run: pwsh $PSCommandPath status" -ForegroundColor Red
-    return
-}
-
-Write-Host '3/6 Database migrations...'
-$migrated = $true
-$migrateExit = 0
-Push-Location $app
-try {
-    . (Join-Path $rt 'Import-PlatformEnvironment.ps1')
-    & (Join-Path $app '.venv/Scripts/python.exe') -m alembic -c alembic.ini upgrade head 2>&1 | Select-Object -Last 2
-    if ($LASTEXITCODE -ne 0) { $migrated = $false; $migrateExit = $LASTEXITCODE }
-}
-finally { Pop-Location }
-if (-not $migrated) {
-    Write-Host "  ! Database migrations failed (alembic exit $migrateExit). The API and web were NOT started, because they would run against an old schema." -ForegroundColor Red
-    Write-Host '    Fix the migration, then run start again. The data volumes are untouched.' -ForegroundColor Red
-    return
-}
-
-Write-Host '4/6 API...'
-$apiChild = $null
-if (Test-Port $api) {
-    # A listener is not proof: another checkout's uvicorn, or any process, can hold the port.
-    if (-not (Get-Api)) {
-        Write-Host "  ! port $api is held by a process that is not this repo's API. Nothing was started; stop that process, then run start again." -ForegroundColor Red
-        return
-    }
-}
-else {
-    $apiChild = Start-Hidden 'Start-PlatformApi.ps1' 'mtos-api' @('-Port', "$api")
-}
-$apiOk = Wait-Api 90 $apiChild
-
-Write-Host '5/6 Worker (with the agent gateway)...'
-if (-not $apiOk) {
-    Write-Host '  ! the API is not up, so the worker was not started (it would only retry against nothing).' -ForegroundColor Yellow
-}
-elseif (-not (Get-Worker)) { Start-Hidden 'Start-PlatformWorker.ps1' 'mtos-worker' | Out-Null; Start-Sleep 8 }
-
-Write-Host '6/6 Web (webpack dev server; the first start compiles, ~1 min)...'
-if (-not (Test-Port $web)) { Start-Hidden 'Start-PlatformWeb.ps1' 'mtos-web' @('-Port', "$web", '-ApiPort', "$api") | Out-Null }
-$webOk = Wait-Port $web 150 'Web'
-
-Show-Status
-if ($apiOk -and $webOk -and -not $NoBrowser) { Start-Process "http://127.0.0.1:$web" }
+Invoke-MtosStart
+if (-not $NoBrowser) { Start-Process "http://127.0.0.1:$web" }
