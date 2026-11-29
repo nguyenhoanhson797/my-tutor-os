@@ -120,8 +120,8 @@ Procedure: the installed app's `web` folder was replaced with the standalone bui
 ("Parity Check"). Each route was opened in the real window, and the window's renderer was read
 back (URL, `<h1>`, `<main>` text, console errors) after the page settled. Controls were clicked,
 not simulated: the course and path below were created through the product dialogs. The build
-under test was `b02d7a5f305a`; the commits after it only add this record and a German copy fix, so
-a fresh build names its own HEAD in the same row.
+under test was `b02d7a5f305a`; the commits after it only add this record, copy fixes and the
+merge from `main`, so a fresh build names its own HEAD in the same row.
 
 ### Shell first, and when the API is down
 
