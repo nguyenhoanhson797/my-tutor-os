@@ -22,8 +22,12 @@ else {
     # working without editing that file. Only the port changes; credentials stay as they are.
     function Set-UrlPort([string]$Url, [string]$Port) {
         if (-not $Url) { return $Url }
-        [regex]::Replace($Url, '^(?<head>[^:]+://(?:[^/]*@)?[^/:]+:)\d+(?<tail>/.*)$', '${head}' + $Port + '${tail}')
+        # The path is optional: an object-store endpoint such as http://127.0.0.1:59300 has none,
+        # while a database URL always ends in /database. Only the port changes.
+        [regex]::Replace($Url, '^(?<head>[^:]+://(?:[^/]*@)?[^/:]+:)\d+(?<tail>(?:/.*)?)$', '${head}' + $Port + '${tail}')
     }
     if ($env:MTOS_DATABASE_PORT) { $env:PLATFORM_DATABASE_URL = Set-UrlPort $env:PLATFORM_DATABASE_URL $env:MTOS_DATABASE_PORT }
     if ($env:MTOS_REDIS_PORT) { $env:PLATFORM_REDIS_URL = Set-UrlPort $env:PLATFORM_REDIS_URL $env:MTOS_REDIS_PORT }
+    # Same rule for the local object store: mtos may have moved MinIO off an excluded port.
+    if ($env:MTOS_S3_PORT) { $env:PLATFORM_S3_ENDPOINT_URL = Set-UrlPort $env:PLATFORM_S3_ENDPOINT_URL $env:MTOS_S3_PORT }
 }
