@@ -17,8 +17,9 @@ Write what you actually saw in the record below. A step you skipped is not a pas
 | Field | Value |
 | --- | --- |
 | Version | `0.0.5` |
-| Installer | `MyTutorOS-Setup-0.0.5.exe` |
-| Built from commit | fill in: the PR head the artifact was built from |
+| Installer | `MyTutorOS-Setup-0.0.5.exe`, 193,280,649 bytes (184.3 MiB) |
+| SHA-256 | `5a4b440debc412c0ed097218040f22928f0691188559d90fc887290b75028038` |
+| Built from commit | the head of PR "chore(desktop): release 0.0.5 installer artifacts and the clean-machine runbook" |
 | Artifact folder and `SHA256SUMS.txt` | fill in: where the installer was copied from |
 | Test machine, Windows build, RAM, free disk | fill in |
 | Started / finished | fill in |
@@ -32,10 +33,10 @@ certificate is not available yet, so do not treat the warning as a defect of the
 
 | Piece | What it is | Size, measured on the build machine |
 | --- | --- | --- |
-| Installer | NSIS, per-user, chooses its own folder, unsigned | about 413 MiB at 0.0.4 |
-| Electron shell | `app.asar`: the window, menu and the start/stop/update logic | tens of MB |
-| `resources/runtime/runtime.7z` | Python 3.13 with the locked dependencies, the monolith sources, PostgreSQL 16, mailpit 1.22.3, the web build | the bulk of the installer |
-| Installed runtime | the same tree after first-start extraction | about 1,029 MB in about 48,000 files |
+| Installer | NSIS, per-user, chooses its own folder, unsigned | 184.3 MiB (0.0.5) |
+| Installed program folder | Electron shell plus the runtime archive and manifest | 388 MB |
+| `resources/runtime/runtime.7z` | Python 3.13 with the locked dependencies, the monolith sources, PostgreSQL 16, mailpit 1.22.3, the web build | 76 MB |
+| Extracted runtime | the same tree after first-start extraction | 378 MB in 19,505 files |
 
 There is no portable single-file build. `release.ps1` produces the NSIS installer, `latest.yml`,
 its blockmap and `SHA256SUMS.txt`; an installed copy updates itself from that feed. If a portable
@@ -47,8 +48,8 @@ unpacked runtime you can run in place today.
 | Requirement | Value | Why |
 | --- | --- | --- |
 | Windows | Windows 10 or 11, **x64** | the runtime, PostgreSQL binaries and Electron build are x64 only; there is no arm64 build |
-| Free disk, install | about 1.6 GB | about 420 MB download plus about 1.1 GB of extracted runtime |
-| Free disk, data | 1 GB to start | a fresh PostgreSQL cluster is about 45 MB; uploads, backups and logs grow from there |
+| Free disk, install | about 1.6 GB | about 190 MB download, about 390 MB installed, about 380 MB of extracted runtime |
+| Free disk, data | 1 GB to start | a fresh PostgreSQL cluster is about 45 MB, and a home with one account is about 51 MB; uploads, backups and logs grow from there |
 | RAM | 4 GB minimum, 8 GB comfortable | PostgreSQL, the API, the agent worker and the web server run at once |
 | Ports | `47010`, `47011`, `47432`, `47025`, `47026` free on `127.0.0.1` | web, API, PostgreSQL, mail SMTP, mail inbox page |
 | Account | an ordinary local Windows user | the install is per-user; no administrator rights are needed |
@@ -96,7 +97,8 @@ Start-Process -FilePath .\MyTutorOS-Setup-0.0.5.exe -ArgumentList '/S','/D=D:\mt
 ```
 
 There is no progress output in silent mode; wait for the process to exit, then check that
-`MyTutorOS.exe` and `Uninstall MyTutorOS.exe` exist in the target folder.
+`MyTutorOS.exe` and `Uninstall MyTutorOS.exe` exist in the target folder. Measured: a silent install
+of this artifact takes about 30 seconds; the wizard path is a little longer.
 
 ## 4. Where things live
 
@@ -114,8 +116,19 @@ The database is the cluster in `pgdata`, database name `mytutoros_desktop`, user
 on `127.0.0.1:47432` only. Its password is generated on first start and sealed with Windows DPAPI in
 `home\secrets\desktop-secrets.json`; it is never printed and never leaves the machine.
 
-`MYTUTOROS_HOME` moves the data home; `MYTUTOROS_RUNTIME_DIR` moves the runtime. Both are for
-testing. Leave them unset for the S1 walk so the proof covers the default layout.
+`MYTUTOROS_HOME` moves the data home and `MYTUTOROS_RUNTIME_DIR` moves the runtime, but only as the
+*default* for a profile that has no `settings.json` yet: once `%APPDATA%\MyTutorOS\settings.json`
+exists it names the home, and a later `MYTUTOROS_HOME` does not move it. Leave both unset for the S1
+walk so the proof covers the default layout. For a throwaway profile on a machine that already ran
+the app, start it as:
+
+```powershell
+$env:MYTUTOROS_HOME = 'D:\mtos-verify\home'
+& "$env:LOCALAPPDATA\Programs\MyTutorOS\MyTutorOS.exe" --user-data-dir=D:\mtos-verify\profile
+```
+
+`--user-data-dir` gives the run its own `settings.json`, runtime cache control and window state, so
+it cannot touch the real profile; delete that folder afterwards.
 
 Because the home is outside the program folder, an update and an uninstall both leave the learner's
 data alone. That is the property this runbook is here to prove.
@@ -134,10 +147,11 @@ Double-click **MyTutorOS**. The splash window appears first and shows one status
    `127.0.0.1:47011`, the web app on `127.0.0.1:47010`, and the worker starts once the API answers.
 5. The window loads `http://127.0.0.1:47010` and shows the product.
 
-Measured on the Windows 11 test machine with a D: hard disk: a first start with a new data folder
-takes about 3 minutes (runtime extraction, `initdb`, migrations); later starts take 30 to 70 seconds,
-mostly PostgreSQL startup and the readiness checks. A slow disk, antivirus scanning the extracted
-tree, or a large `pgdata` makes it longer.
+Measured on the build machine (Windows 11, D: hard disk, 0.0.5): the one-time runtime extraction takes
+about 3 minutes; a first start on a brand-new data folder takes about another 45 seconds (`initdb`
+included); a later start on the same cluster takes about 7 seconds. A slow disk, antivirus scanning
+the extracted tree, or a large `pgdata` makes it longer. The web page can appear before the API and
+the worker are ready, so wait for the app's own "running" state, or poll the API as in section 6.
 
 If PostgreSQL finds an unclean shutdown it replays crash recovery and can take minutes. The app says
 the database is **still recovering** and offers to keep waiting; it does not call it a failure. See
@@ -156,21 +170,27 @@ All checks are read-only and need no database password.
    Expect `"kind": "mytutoros-monolith-desktop-home"` and `"schema": 1`. A `created_at` from this
    run proves the folder was created now, not reused.
 
-2. The first start applied migrations, and named the revision it shipped:
+2. The first start applied migrations, and the restart found the schema current:
 
    ```powershell
-   Get-Content "$env:APPDATA\MyTutorOS\home\logs\desktop.log" | Select-String 'migrat|MyTutorOS .* starting'
-   Get-Content "$env:APPDATA\MyTutorOS\home\logs\migrate.log" -Tail 20
+   Get-Content "$env:APPDATA\MyTutorOS\home\logs\desktop.log" |
+     Select-String 'migrations|MyTutorOS .* starting|PostgreSQL'
    ```
 
-   The log must contain `applying database migrations` for this start, and `migrate.log` must end
-   with Alembic's `Running upgrade ... -> <revision>`. That `<revision>` must equal `migration_head`
-   in the build's manifest:
+   The first start must contain `applying database migrations`. Start the app again: the second
+   start must contain `database schema is current; migrations skipped` instead. That line is written
+   only after the app reads `alembic_version` from the cluster and finds it equal to `migration_head`
+   in the build's manifest, so the pair proves both that migrations ran and that the shipped head is
+   what the database holds. The head this build ships:
 
    ```powershell
    Get-Content "$env:LOCALAPPDATA\Programs\MyTutorOS\resources\runtime\manifest.json" |
      Select-String migration_head
    ```
+
+   `logs\migrate.log` is the place to look when a start reports *Database migrations failed*. On a
+   successful first start it can be empty: this build's Alembic run prints nothing at the level it
+   logs at, so an empty file is not evidence of failure. Do not use it as the pass signal.
 
 3. The API, worker and web app are up:
 
@@ -250,6 +270,11 @@ Remove-Item -Recurse -Force "$env:LOCALAPPDATA\MyTutorOS"
 
 Deleting `pgdata` deletes every course and account. There is no copy anywhere else.
 
+Measured on the build machine with a silent uninstall (`Uninstall MyTutorOS.exe /S`): 8.5 seconds,
+exit 0, the program folder gone, the Apps entry for 0.0.5 gone, the data home and the extracted
+runtime still in place, and the Start-menu shortcut removed. The legacy desktop's own Apps entry
+stays, because it is a different install under the same product name (see the README's limits).
+
 **Rollback.** Two different things:
 
 - *Roll back the app, keep the data*: install the previous version's installer over this copy. The
@@ -321,3 +346,22 @@ Not proved by this walk: the auto-update round trip from `0.0.4` to this build (
 published feed and is its own slice); Google sign-in (it needs a build with a public client ID);
 macOS (no build exists yet); an install under a Windows account without a roaming profile; and
 behaviour behind a proxy that intercepts `127.0.0.1`.
+
+## 14. What was verified on the build machine before the clean-machine walk
+
+This is what the artifact's build could prove on the machine that built it. It does not replace the
+clean-machine walk; it removes the artifact's own uncertainty from it.
+
+| Check | Command or method | Result |
+| --- | --- | --- |
+| Silent install into a scratch folder | `MyTutorOS-Setup-0.0.5.exe /S /D=D:\temp\s1-verify\app` | exit 0 in 30 s; `MyTutorOS.exe`, `Uninstall MyTutorOS.exe` and `resources\runtime\runtime.7z` present |
+| Packaged app loads | `MyTutorOS.exe --smoke-test` | `{"smoke":"passed", ...}`, 8/8 checks, exit 0 |
+| First start on a home that never existed | `--user-data-dir=<scratch>` with `MYTUTOROS_HOME=<scratch home>` | 0.75 min to a live web page; `home.json` `created_with` `0.0.5`; `creating the local database cluster`; `applying database migrations`; API 401; web 200 |
+| Account through the product's own API | `POST /api/v1/auth/signup`, mail read from `:47026`, `POST /api/v1/auth/verification/confirm` | 201, verification mail `My Tutor OS verification`, 200, sign-in 200 with `email_verified: true` |
+| Clean exit | close the window, then `Get-Process`, `Get-NetTCPConnection` | exit 0, no `MyTutorOS`/`postgres`/`mailpit`, no desktop ports, no `postmaster.pid` |
+| Restart on the same home | start again, poll | 0.12 min; `database schema is current; migrations skipped`; `home.json` `created_at` unchanged; the same user id signs in, `email_verified: true` |
+| Silent uninstall | `Uninstall MyTutorOS.exe /S` | exit 0 in 8.5 s; program folder and Apps entry gone; data home (1,617 files in `pgdata`) and extracted runtime kept |
+
+Not verified on the build machine: that a course created through the UI survives a restart (the
+account did, through the API); the wizard screens and their screenshots; SmartScreen on a fresh
+download; and any machine other than this one. Those are the clean-machine walk's job.
