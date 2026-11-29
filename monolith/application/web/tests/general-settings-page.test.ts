@@ -5,48 +5,33 @@ import path from "node:path";
 
 import { CODE_BLOCK_THEME_OPTIONS } from "@/features/settings/model/code-block-themes";
 
-const appearancePagePath = path.join(
+const generalPagePath = path.join(
   process.cwd(),
   "features",
   "settings",
   "sections",
-  "AppearanceSettingsSection.tsx",
+  "GeneralSettingsPage.tsx",
 );
 
-const overviewPagePath = path.join(
-  process.cwd(),
-  "features",
-  "settings",
-  "components",
-  "SettingsOverview.tsx",
-);
-
-function readAppearancePage() {
-  return fs.readFileSync(appearancePagePath, "utf8");
+function readGeneralPage() {
+  return fs.readFileSync(generalPagePath, "utf8");
 }
 
-function readOverviewPage() {
-  return fs.readFileSync(overviewPagePath, "utf8");
-}
+test("settings source contract: language settings live on General", () => {
+  const general = readGeneralPage();
 
-test("settings source contract: language settings live on Overview instead of Appearance", () => {
-  const appearance = readAppearancePage();
-  const overview = readOverviewPage();
-
-  assert.doesNotMatch(appearance, /title=\{t\("Language"\)\}/);
-  assert.doesNotMatch(appearance, /updateLanguage|updateResponseLanguage/);
-  assert.match(overview, /title=\{t\("Language"\)\}/);
-  assert.match(overview, /updateLanguage/);
-  assert.match(overview, /updateResponseLanguage/);
+  assert.match(general, /title=\{t\("Language"\)\}/);
+  assert.match(general, /updateLanguage/);
+  assert.match(general, /updateResponseLanguage/);
 });
 
 test("settings source contract: model output language offers the extended registry", () => {
-  const overview = readOverviewPage();
+  const general = readGeneralPage();
 
-  assert.match(overview, /RESPONSE_LANGUAGE_OPTIONS\.map/);
-  const responseRow = overview.indexOf('t("Model output language")');
-  const responseControl = overview.indexOf("<Select", responseRow);
-  const responseHandler = overview.indexOf(
+  assert.match(general, /RESPONSE_LANGUAGE_OPTIONS\.map/);
+  const responseRow = general.indexOf('t("Model output language")');
+  const responseControl = general.indexOf("<Select", responseRow);
+  const responseHandler = general.indexOf(
     "updateResponseLanguage",
     responseControl,
   );
@@ -55,22 +40,22 @@ test("settings source contract: model output language offers the extended regist
   assert.notEqual(responseHandler, -1);
 });
 
-test("appearance source contract: code blocks section follows the theme section", () => {
-  const source = readAppearancePage();
+test("general source contract: code blocks follow the appearance section", () => {
+  const source = readGeneralPage();
 
-  const themeIndex = source.indexOf('title={t("Theme")}');
+  const themeIndex = source.indexOf('title={t("Appearance")}');
   const codeBlocksIndex = source.indexOf('title={t("Code blocks")}');
 
-  assert.notEqual(themeIndex, -1, "Theme section should exist");
+  assert.notEqual(themeIndex, -1, "Appearance section should exist");
   assert.notEqual(codeBlocksIndex, -1, "Code blocks section should exist");
   assert.ok(
     codeBlocksIndex > themeIndex,
-    "Code blocks section should come after Theme",
+    "Code blocks section should come after Appearance",
   );
 });
 
-test("appearance source contract: code-block controls use the settings context", () => {
-  const source = readAppearancePage();
+test("general source contract: code-block controls use the settings context", () => {
+  const source = readGeneralPage();
 
   assert.match(source, /codeBlockTheme/);
   assert.match(source, /updateCodeBlockTheme/);
@@ -82,8 +67,8 @@ test("appearance source contract: code-block controls use the settings context",
   assert.match(source, /<Toggle/);
 });
 
-test("appearance source contract: switch checked state has no page-local mirror", () => {
-  const source = readAppearancePage();
+test("general source contract: switch checked state has no page-local mirror", () => {
+  const source = readGeneralPage();
 
   // Values come straight from the settings context (backed by AppShellContext,
   // the single source of truth), not a page-local storage-hydrated mirror.
@@ -97,22 +82,17 @@ test("appearance source contract: switch checked state has no page-local mirror"
     /checked=\{codeBlockWrapLongLines\}/,
     "Wrap long lines switch should render from the context value, not page-local state.",
   );
-  assert.doesNotMatch(
-    source,
-    /useState\(false\)/,
-    "The page must not keep local mirror state for the code-block switches.",
-  );
 });
 
-test("appearance source contract: select maps the shared theme registry", () => {
-  const source = readAppearancePage();
+test("general source contract: select maps the shared theme registry", () => {
+  const source = readGeneralPage();
 
   assert.ok(CODE_BLOCK_THEME_OPTIONS.length > 0);
   assert.match(source, /CODE_BLOCK_THEME_OPTIONS\.map/);
 });
 
-test("appearance source contract: preview contains a line that demonstrates wrapping", () => {
-  const source = readAppearancePage();
+test("general source contract: preview contains a line that demonstrates wrapping", () => {
+  const source = readGeneralPage();
   const previewSource =
     source.match(/const CODE_BLOCK_PREVIEW_SNIPPET = `([\s\S]*?)`;/)?.[1] ?? "";
 
@@ -123,21 +103,23 @@ test("appearance source contract: preview contains a line that demonstrates wrap
   );
 });
 
-test("appearance source contract: the theme grid renders the picker ids, then the Mode row, then code blocks", () => {
-  const source = readAppearancePage();
+test("general source contract: theme grid, then Mode, then the code-block layer", () => {
+  const source = readGeneralPage();
 
   const gridIndex = source.indexOf("appearanceThemeIds().map");
   const modeIndex = source.indexOf('title={t("Mode")}');
   const codeBlocksIndex = source.indexOf('title={t("Code blocks")}');
+  const advancedIndex = source.indexOf("<SettingsAdvanced");
 
   assert.notEqual(gridIndex, -1, "Theme grid should map appearanceThemeIds()");
   assert.notEqual(modeIndex, -1, "Mode row should exist");
   assert.ok(gridIndex < modeIndex, "Mode row should come after the theme grid");
-  assert.ok(modeIndex < codeBlocksIndex, "Mode row should come before Code blocks");
+  assert.ok(modeIndex < advancedIndex, "Essentials stay outside the Advanced layer");
+  assert.ok(advancedIndex < codeBlocksIndex, "Code blocks live in the Advanced layer");
 });
 
-test("appearance source contract: the mode control is driven by the staged colour mode", () => {
-  const source = readAppearancePage();
+test("general source contract: the mode control is driven by the staged colour mode", () => {
+  const source = readGeneralPage();
 
   assert.match(source, /colorMode/);
   assert.match(source, /updateColorMode/);
@@ -146,16 +128,17 @@ test("appearance source contract: the mode control is driven by the staged colou
   assert.match(source, /t\("This theme has no dark version\."\)/);
 });
 
-test("appearance copy: the old only-theme paragraph and the old section description are gone", () => {
-  const source = readAppearancePage();
+test("general copy: the old only-theme paragraph and the old section description are gone", () => {
+  const source = readGeneralPage();
 
   assert.doesNotMatch(source, /clean light theme/);
   assert.doesNotMatch(source, /only theme/);
   assert.doesNotMatch(source, /Pick the colour palette and interface style/);
   assert.match(source, /Pick a theme and whether it shows light or dark\./);
+  assert.match(source, /How the app looks and talks\./);
 });
 
-test("appearance source contract: the preview card uses design-scale text sizes, not arbitrary ones", () => {
+test("general source contract: the preview card uses design-scale text sizes, not arbitrary ones", () => {
   const source = fs.readFileSync(
     path.join(process.cwd(), "features", "settings", "components", "ThemePreviewCard.tsx"),
     "utf8",

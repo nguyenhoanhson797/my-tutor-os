@@ -23,7 +23,12 @@ type StarterSettingsPayload = {
   bounds: { trace_count: [number, number] };
 };
 
-export default function StarterSettingsPage() {
+export default function StarterSettingsPage({
+  embedded = false,
+}: {
+  /** Rendered inside another page's Advanced layer, so it owns no page heading. */
+  embedded?: boolean;
+}) {
   const { t } = useTranslation();
   const { registerExtension, pendingExtensionPayload, draftRevision } =
     useSettings();
@@ -125,12 +130,14 @@ export default function StarterSettingsPage() {
 
   return (
     <div>
-      <SettingsPageHeader
-        title={t("Conversation")}
-        description={t(
-          "Manage home suggestions and how long MyTutorOS waits for replies.",
-        )}
-      />
+      {!embedded && (
+        <SettingsPageHeader
+          title={t("Conversation")}
+          description={t(
+            "Manage home suggestions and how long MyTutorOS waits for replies.",
+          )}
+        />
+      )}
 
       <ChatResponseTimeoutSection />
 

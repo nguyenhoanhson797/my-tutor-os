@@ -894,5 +894,7 @@
   "Review, correct or delete each item.": "Przejrzyj, popraw lub usuń każdy element.",
   "Forget": "Zapomnij",
   "Showing the first {{count}}.": "Pokazano pierwsze {{count}}.",
-  "Loading.": "Ładowanie."
+  "Loading.": "Ładowanie.",
+  "How the app looks and talks.": "Jak wygląda i mówi aplikacja.",
+  "Code blocks, conversation starters, network, and proxy": "Bloki kodu, podpowiedzi rozmowy, sieć i proxy"
 }

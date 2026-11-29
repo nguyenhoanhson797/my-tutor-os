@@ -11,18 +11,27 @@ import type { LucideIcon } from 'lucide-react'
 import type { SettingsAccess } from './settings-access'
 
 /**
- * Four pages, two audiences: everyday preferences first, the AI runtime second.
- * Every old settings route resolves into one of them (see SETTINGS_ALIASES), so
- * the rail never lists a page that no longer exists.
+ * The rail, in the six-page plan's order. A page joins its group as it is built;
+ * until then its keys keep resolving to the page that carries them today (see
+ * SETTINGS_ALIASES), so the rail never lists a page that no longer exists.
+ *
+ * General is the first rebuilt page: Appearance was absorbed into it, so the
+ * rail dropped from four pages to these three. Memory becomes Me & Privacy,
+ * Agent becomes AI & Models, and Agents, Skills & Tools and Usage & Status
+ * arrive with their own pages.
  */
 export const SETTINGS_PAGE_GROUPS: { label: Lang; keys: string[]; collapsible?: boolean }[] = [
   {
     label: { en: 'Preferences', zh: '偏好' },
-    keys: ['general', 'appearance', 'memory'],
+    keys: ['general'],
   },
   {
     label: { en: 'AI Runtime & Models', zh: 'AI 运行与模型' },
     keys: ['agent'],
+  },
+  {
+    label: { en: 'Me & Privacy', zh: '我与隐私' },
+    keys: ['memory'],
   },
 ]
 

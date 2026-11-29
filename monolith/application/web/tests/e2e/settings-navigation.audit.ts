@@ -1,6 +1,18 @@
 import { sourceModuleInventory } from "./fixtures/modules";
 import { expect, test, type Page } from "@playwright/test";
 
+/**
+ * General absorbed Appearance and the conversation/network sections, so the
+ * rail no longer has separate links for them: open the page's Advanced layer
+ * first. The toggle's accessible name includes its summary, and the open state
+ * is remembered, so only click when it is actually collapsed.
+ */
+async function ensureAdvancedOpen(page: Page) {
+  const toggle = page.getByRole("button", { name: /^Advanced/ });
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+}
+
 // All writes are intercepted. Regression coverage must never change a developer's settings.
 async function mockSettings(
   page: Page,
@@ -202,9 +214,9 @@ test.describe("Independent settings", () => {
     expect(state.writes).toEqual([]);
     await page.getByLabel("Model ID", { exact: true }).fill("updated-model");
     await nav(page)
-      .getByRole("link", { name: "Appearance", exact: true })
+      .getByRole("link", { name: "General", exact: true })
       .click();
-    await expect(page).toHaveURL((url) => url.pathname === "/settings/appearance");
+    await expect(page).toHaveURL((url) => url.pathname === "/settings/general");
     await expect(page.getByLabel("Model ID", { exact: true })).toHaveCount(0);
     await nav(page)
       .getByRole("link", { name: "Language models", exact: true })
@@ -271,6 +283,10 @@ test.describe("Independent settings", () => {
   }) => {
     const state = await mockSettings(page, { savedDraft: true });
     await page.goto("/settings/starters", { waitUntil: "domcontentloaded" });
+    // /settings/starters is an alias now: the conversation section lives in
+    // General's Advanced layer.
+    await expect(page).toHaveURL((url) => url.pathname === "/settings/general");
+    await ensureAdvancedOpen(page);
     const timeout = page.getByRole("spinbutton", { name: "Timeout (seconds)" });
     await expect(timeout).toHaveValue("678");
     await timeout.fill("789");
@@ -282,12 +298,10 @@ test.describe("Independent settings", () => {
       "parked-model",
     );
     await nav(page)
-      .getByRole("link", { name: "Conversation", exact: true })
+      .getByRole("link", { name: "General", exact: true })
       .click();
+    await ensureAdvancedOpen(page);
     await expect(timeout).toHaveValue("789");
-    await nav(page)
-      .getByRole("link", { name: "Appearance", exact: true })
-      .click();
     await page
       .getByRole("button", { name: "Apply changes", exact: true })
       .click();
@@ -299,9 +313,7 @@ test.describe("Independent settings", () => {
         (write) => write.path === "/api/settings/chat-response-timeout",
       )?.body,
     ).toEqual({ chat_response_timeout: 789 });
-    await nav(page)
-      .getByRole("link", { name: "Conversation", exact: true })
-      .click();
+    await ensureAdvancedOpen(page);
     await expect(timeout).toHaveValue("789");
   });
 
@@ -466,6 +478,8 @@ test("a failed section save never clears the pending edits", async ({
     route.fulfill({ status: 500, json: { detail: "Save failed" } }),
   );
   await page.goto("/settings/starters", { waitUntil: "domcontentloaded" });
+  await expect(page).toHaveURL((url) => url.pathname === "/settings/general");
+  await ensureAdvancedOpen(page);
   const timeout = page.getByRole("spinbutton", { name: "Timeout (seconds)" });
   await expect(timeout).toHaveValue("321");
   await timeout.fill("888");
@@ -474,11 +488,12 @@ test("a failed section save never clears the pending edits", async ({
     .click();
   await expect(page.getByText(/Could not apply:/)).toBeVisible();
   await nav(page)
-    .getByRole("link", { name: "Appearance", exact: true })
+    .getByRole("link", { name: "Language models", exact: true })
     .click();
   await nav(page)
-    .getByRole("link", { name: "Conversation", exact: true })
+    .getByRole("link", { name: "General", exact: true })
     .click();
+  await ensureAdvancedOpen(page);
   await expect(timeout).toHaveValue("888");
   expect(state.draft().extensions["chat-timeout"]).toEqual({
     chat_response_timeout: 888,
@@ -488,12 +503,14 @@ test("a failed section save never clears the pending edits", async ({
 
 test("setup links lead to providers, language models, and runtime status", async ({ page }) => {
   await mockSettings(page);
+  // The setup help lives in General's Advanced layer.
   for (const [label, destination] of [
-    ["1. Connect a provider", "/settings/connections"],
-    ["2. Choose a chat model", "/settings/llm"],
-    ["3. Apply and check", "/settings/status"],
+    ["1. Connect a provider", "/settings/agent"],
+    ["2. Choose a chat model", "/settings/agent"],
+    ["3. Apply and check", "/settings/general"],
   ]) {
     await page.goto("/settings/general", { waitUntil: "domcontentloaded" });
+    await ensureAdvancedOpen(page);
     await page.getByRole("link", { name: new RegExp(label.replaceAll(".", "\\.")) }).click();
     await expect(page).toHaveURL((url) => url.pathname === destination);
     await expect(page.locator("[data-settings-page]")).toHaveCount(1);

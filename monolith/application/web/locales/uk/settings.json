@@ -894,5 +894,7 @@
   "Review, correct or delete each item.": "Перегляньте, виправте або видаліть кожен запис.",
   "Forget": "Забути",
   "Showing the first {{count}}.": "Показано перші {{count}}.",
-  "Loading.": "Завантаження."
+  "Loading.": "Завантаження.",
+  "How the app looks and talks.": "Як застосунок виглядає та спілкується.",
+  "Code blocks, conversation starters, network, and proxy": "Блоки коду, підказки для розмови, мережа та проксі"
 }

@@ -894,5 +894,7 @@
   "Review, correct or delete each item.": "Xem lại, chỉnh sửa hoặc xóa từng mục.",
   "Forget": "Quên",
   "Showing the first {{count}}.": "Đang hiển thị {{count}} mục đầu tiên.",
-  "Loading.": "Đang tải."
+  "Loading.": "Đang tải.",
+  "How the app looks and talks.": "Giao diện và cách ứng dụng trò chuyện.",
+  "Code blocks, conversation starters, network, and proxy": "Khối mã, gợi ý hội thoại, mạng và proxy"
 }

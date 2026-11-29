@@ -894,5 +894,7 @@
   "Review, correct or delete each item.": "逐条查看、更正或删除。",
   "Forget": "忘记",
   "Showing the first {{count}}.": "显示前 {{count}} 项。",
-  "Loading.": "加载中。"
+  "Loading.": "加载中。",
+  "How the app looks and talks.": "应用的外观和表达方式。",
+  "Code blocks, conversation starters, network, and proxy": "代码块、对话起始建议、网络与代理"
 }
