@@ -876,6 +876,7 @@ def build_agent_tools(
     allowed = reachable_tools(task_type)
     if not a2ui_enabled:
         allowed = allowed - A2UI_TOOL_NAMES
+    turn = context if isinstance(context, dict) else {}
     learner = _learner_tool_classes()
     factories = {**_TOOL_CLASSES, **METADATA_TOOLS, **learner}
     tools: list[BaseTool] = []
@@ -902,7 +903,14 @@ def build_agent_tools(
         elif name == "ask_user":
             tools.append(factory(context, emit=emit))
         elif name == "ui.render":
-            tools.append(factory())
+            tools.append(
+                factory(
+                    surface_id=turn.get("surface_id"),
+                    source_hosts=turn.get("source_hosts") or (),
+                    asset_ids=turn.get("asset_ids") or (),
+                    lesson_ids=turn.get("lesson_ids") or (),
+                )
+            )
         elif name == "propose.create_course":
             tools.append(factory(creation_recorder))
         elif name.startswith("propose."):

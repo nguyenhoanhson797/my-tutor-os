@@ -1,9 +1,14 @@
 """The ``ui.render`` tool: one validated A2UI surface, built from the shipped catalog.
 
 The model writes A2UI 1.0 operations as JSONL; :mod:`mytutoros.platform.agent.a2ui` checks every
-operation, component and parameter against ``docs/contracts/a2ui-standard-catalog.json`` and this
-tool returns the validated payload. A rejection comes back as a normal failed tool result naming
-the component or parameter, so the model can fix the surface instead of the turn erroring.
+operation, component and property against ``docs/contracts/a2ui-standard-catalog.json``, applies
+the read-only policy from the threat review, and this tool returns the validated payload. A
+rejection comes back as a normal failed tool result naming the thing, so the model can fix the
+surface instead of the turn erroring.
+
+The surface id and the allowlists are the server's, never the model's: ``surface_id`` is minted by
+the turn's persistence layer and replaces whatever the model wrote, and a link, image or lesson
+action is only accepted when it names something this turn already resolved.
 
 Mounted only when ``PLATFORM_AGENT_A2UI_ENABLED`` is true (see ``build_agent_tools``): the
 renderer that draws a surface and the stored replay land separately, so until then a learner
@@ -12,6 +17,7 @@ turn has one more tool in the allowlist and nothing else changes.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 import json
 from typing import Any
 
@@ -25,12 +31,15 @@ A2UI_TOOL_NAMES = frozenset({TOOL_NAME})
 _DESCRIPTION = (
     "Draw one A2UI surface in the chat: a small dashboard, table, chart, card or step list "
     "built only from the app's component catalog. Pass A2UI 1.0 operations, one JSON object per "
-    'line: first {"version":"1.0","createSurface":{"surfaceId":"...","components":[...]}}, then '
-    "updateComponents or updateDataModel lines for the same surface. Every component needs an "
-    "id and a component name the catalog declares; unknown names, unknown parameters, a wrong "
-    "value type and an oversized payload are rejected with the reason, so fix it and retry once "
-    f"or answer in prose. At most {DEFAULT_LIMITS.max_operations} operations, "
-    f"{DEFAULT_LIMITS.max_components} components and {DEFAULT_LIMITS.max_bytes} bytes."
+    'line: first {"version":"1.0","createSurface":{"components":[...]}}, then updateComponents '
+    "or updateDataModel lines. The app sets surfaceId itself, so you may leave it out. Every "
+    "component needs an id and a component name the catalog "
+    "declares. A surface is read-only: no forms or inputs, no credentials or payment details, "
+    "no markup, and a link may only point at this lesson's own sources. Unknown names, unknown "
+    "properties, a wrong value type, a refused link and an oversized payload are rejected with "
+    f"the reason, so fix it and retry once or answer in prose. At most "
+    f"{DEFAULT_LIMITS.max_operations} operations, {DEFAULT_LIMITS.max_components} components "
+    f"and {DEFAULT_LIMITS.max_bytes} bytes."
 )
 
 
@@ -41,9 +50,18 @@ class SurfaceRenderTool(BaseTool):
         self,
         catalog_path: str | None = None,
         limits: Limits | None = None,
+        *,
+        surface_id: str | None = None,
+        source_hosts: Iterable[str] = (),
+        asset_ids: Iterable[str] = (),
+        lesson_ids: Iterable[str] = (),
     ) -> None:
         self.catalog_path = catalog_path
         self.limits = limits or DEFAULT_LIMITS
+        self.surface_id = surface_id
+        self.source_hosts = tuple(source_hosts or ())
+        self.asset_ids = tuple(asset_ids or ())
+        self.lesson_ids = tuple(lesson_ids or ())
         #: The last accepted surface, for the server path that stores and replays it.
         self.last_payload: SurfacePayload | None = None
 
@@ -73,6 +91,10 @@ class SurfaceRenderTool(BaseTool):
             kwargs.get("operations"),
             catalog_path=self.catalog_path,
             limits=self.limits,
+            surface_id=self.surface_id,
+            source_hosts=self.source_hosts,
+            asset_ids=self.asset_ids,
+            lesson_ids=self.lesson_ids,
         )
         if not result.ok:
             rejection = result.rejection

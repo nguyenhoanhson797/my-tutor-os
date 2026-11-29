@@ -3,9 +3,10 @@
 The renderer draws exactly what ``docs/contracts/a2ui-standard-catalog.json`` lists, so the
 agent may only ask for a component or a parameter that file declares. This module is the
 server-side gate: it parses the operations a model writes (one JSON object per line), checks
-every one against the catalog **as it is on disk at call time**, and returns either the
-validated surface or a named rejection. A rejection is a normal answer: the tool reports it,
-the model fixes the surface or answers in prose, and the lesson path keeps working.
+every one against the catalog **as it is on disk at call time**, applies the read-only policy
+from the threat review (``docs/design/81-a2ui-threat-review.md``, V5-V12), and returns either
+the validated surface or a named rejection. A rejection is a normal answer: the tool reports
+it, the model fixes the surface or answers in prose, and the lesson path keeps working.
 
 Why not ``jsonschema``: the exported catalog has no ``additionalProperties: false`` on its
 components, so a generic validator would silently accept a parameter the renderer ignores; it
@@ -17,48 +18,85 @@ The validated payload is the contract a stored turn replays::
 
     {
       "version": "1.0",                      # str, A2UI protocol version
-      "surfaceId": "week-dashboard",         # str, one surface per payload
-      "catalogId": "copilotkit/standard@1",  # str, the shipped catalog this was checked against
-      "operations": [ {...}, ... ],          # list[dict], the operations verbatim, version first
+      "surfaceId": "task-<uuid>-1",          # str, minted by the server, never by the model
+      "catalogId": "<the catalog file's id>",# str, read from the file that was checked
+      "operations": [ {...}, ... ],          # list[dict], the operations, server id filled in
       "components": [ {...}, ... ],          # list[dict], final state, one entry per id
       "operationCount": 6,                   # int
       "componentCount": 13,                  # int
       "byteCount": 4210                      # int, UTF-8 bytes of the operations as JSONL
     }
 
-What is deliberately rejected, because the catalog does not say and the budget cannot count it:
-a child list that inlines component objects instead of naming ids (``ChildList`` is not
-shipped); a ``DataBinding`` with keys beyond ``path``/``@path``; an ``Action`` that is neither a
-function call nor ``{"event": {"name": ...}}``; and any ``common_types.json`` definition this
-module does not know. Each is a fail-closed choice, never a silent pass.
+Every call needs the turn's server-side facts, because a surface may not invent them:
+
+* ``surface_id`` - minted by the caller's persistence layer (V5). The validator never mints one
+  and overwrites whatever the model wrote; without it every payload is refused.
+* ``source_hosts`` - the hosts of this turn's own citations and assets (V6). Empty means no
+  external link at all.
+* ``asset_ids`` - assets this actor may render (V8). Empty means no image at all.
+* ``lesson_ids`` - lessons this actor may open from a surface action (V11).
+
+What is deliberately narrower than the protocol, because the shipped catalog does not say and
+the budget cannot count it: a child list must name component ids (no inline components), a
+``DataBinding`` is exactly ``{"path"}``/``{"@path"}``, the nine ``common_types.json``
+definitions the catalog references but does not ship are checked here (any other name fails
+closed), and ``deleteSurface`` is not accepted. Each is a fail-closed choice, never a silent
+pass. A dropped surface increments one counter keyed by the reason, never by its content (V12).
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections import Counter
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from difflib import get_close_matches
+import ipaddress
 import json
+import logging
 import os
 from pathlib import Path
 import re
 import threading
 from typing import Any
+from urllib.parse import unquote, urlsplit
 
 VERSION = "1.0"
 
 #: The operations a surface may be built from, in the order they are usually written.
 OPERATIONS = ("createSurface", "updateComponents", "updateDataModel")
 
-#: A hard ceiling per turn. The numbers are the tool contract, not a tuning knob: a surface
-#: bigger than this is a rendered page, and a page belongs in a lesson, not in a chat reply.
+#: Hard ceilings per turn, stricter than V3's (50 / 200 / 16 KB): a surface bigger than this is
+#: a rendered page, and a page belongs in a lesson, not in a chat reply.
 MAX_OPERATIONS = 24
 MAX_COMPONENTS = 80
 MAX_PAYLOAD_BYTES = 16_384
 MAX_ID_CHARS = 64
+MAX_CHILDREN = 50
+MAX_ACTION_ARGS = 10
+MAX_EXPRESSION_CHARS = 200
 MAX_DEPTH = 32
 
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+_CONTROL = re.compile(r"[\u0000-\u001f\u007f\\]")
+_MARKDOWN_TARGET = re.compile(r"\]\(\s*([^)\s]+)")
+_SCHEME_URL = re.compile(r"([a-zA-Z][a-zA-Z0-9+.\-]*://[^\s)\]\"'<>]+)")
+_ASSET_PATH = re.compile(r"^/api/v1/assets/([^/]+)/content$")
+
+#: V10: a property whose *value* is one of these words is collecting a credential or a payment
+#: detail, whatever the component claims to be.
+_CREDENTIAL_PROPERTIES = frozenset({"submit", "mask", "type", "autocomplete", "name"})
+_CREDENTIAL_WORDS = re.compile(
+    r"(password|passcode|otp|one[-_ ]?time|card|cvc|cvv|iban|account|routing|ssn)",
+    re.IGNORECASE,
+)
+
+#: V11: only these two component/property pairs may carry an action, and the action is an enum.
+_ACTION_PROPERTIES = frozenset(
+    {"onclick", "onvisible", "onsubmit", "onoverlayclick", "onaction", "onfollowup"}
+)
+_ALLOWED_ACTIONS = frozenset({("Button", "onclick"), ("FollowUp", "onfollowup")})
+_ACTION_NAMES = frozenset({"ask", "open_lesson", "reveal_hint"})
+_LENGTH_CAPPED_FUNCTIONS = frozenset({"calc", "series", "formatString"})
 
 #: ``common_types.json`` is referenced by the exported catalog but is not part of it. These are
 #: the A2UI 1.0 definitions the catalog actually uses; any other name fails closed.
@@ -79,6 +117,9 @@ _COMMON_TYPES = frozenset(
 
 class CatalogUnavailable(Exception):
     """The catalog file is missing, unreadable or not a catalog. The tool reports it."""
+
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -152,6 +193,25 @@ class _Reject(Exception):
         self.path = path
 
 
+#: V12: one counter per drop reason, and never the content that caused it.
+_REJECTIONS: Counter[str] = Counter()
+_REJECTIONS_LOCK = threading.Lock()
+
+
+def rejection_counts() -> dict[str, int]:
+    """Dropped surfaces by reason, for the turn's telemetry. No op text, no learner text."""
+    with _REJECTIONS_LOCK:
+        return dict(_REJECTIONS)
+
+
+def _record(rejection: A2UIRejection) -> A2UIRejection:
+    with _REJECTIONS_LOCK:
+        _REJECTIONS[rejection.code] += 1
+    # The reason only: no op text, no learner text, no ids.
+    logger.warning("A2UI surface dropped: %s", rejection.code)
+    return rejection
+
+
 def default_catalog_path() -> Path:
     """The catalog Pixel exports into the repository, or a path an operator pointed at."""
     override = os.environ.get("PLATFORM_A2UI_CATALOG_PATH", "").strip()
@@ -212,19 +272,43 @@ def validate_surface(
     *,
     catalog_path: Path | str | None = None,
     limits: Limits = DEFAULT_LIMITS,
+    surface_id: str | None = None,
+    source_hosts: Iterable[str] = (),
+    asset_ids: Iterable[str] = (),
+    lesson_ids: Iterable[str] = (),
 ) -> SurfaceValidation:
-    """Validate one surface's operations. Never raises for a bad payload."""
+    """Validate one surface's operations. Never raises for a bad payload.
+
+    ``surface_id`` is the id the server minted for this turn (V5); the validator refuses
+    without it and never invents one. The other three are the turn's server-built allowlists.
+    """
     try:
         catalog = load_catalog(catalog_path)
     except CatalogUnavailable as error:
         return SurfaceValidation(
-            rejection=A2UIRejection("catalog_unavailable", str(error)),
+            rejection=_record(A2UIRejection("catalog_unavailable", str(error))),
+        )
+    if not surface_id or not _ID.match(surface_id) or len(surface_id) > MAX_ID_CHARS:
+        return SurfaceValidation(
+            rejection=_record(
+                A2UIRejection(
+                    "surface_refused",
+                    "the surface id must be minted by the server for this turn",
+                )
+            )
         )
     try:
-        payload = _Validator(catalog, limits).run(operations)
+        payload = _Validator(
+            catalog,
+            limits,
+            surface_id=surface_id,
+            source_hosts=source_hosts,
+            asset_ids=asset_ids,
+            lesson_ids=lesson_ids,
+        ).run(operations)
     except _Reject as rejection:
         return SurfaceValidation(
-            rejection=A2UIRejection(rejection.code, rejection.message, rejection.path)
+            rejection=_record(A2UIRejection(rejection.code, rejection.message, rejection.path))
         )
     return SurfaceValidation(payload=payload)
 
@@ -293,6 +377,70 @@ def _types_label(declared: Any) -> str:
     return " or ".join(str(name) for name in names)
 
 
+def _strings(value: Any) -> Iterable[str]:
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, Mapping):
+        for item in value.values():
+            yield from _strings(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _strings(item)
+
+
+def _hosts(values: Iterable[str]) -> frozenset[str]:
+    return frozenset(
+        str(value).strip().lower().rstrip(".") for value in values if str(value).strip()
+    )
+
+
+def url_refusal(value: str, source_hosts: frozenset[str]) -> str | None:
+    """V6: why this URL is refused, or ``None`` when it is allowed.
+
+    Same-origin paths are always allowed; an absolute URL must be ``https``, free of userinfo,
+    a literal IP or a single-label host, and its host must be one of this turn's own sources.
+    The semantics mirror ``safeUrl`` in ``web/shared/blocks/BlockView.tsx``.
+    """
+    if not isinstance(value, str) or not value:
+        return "an empty target"
+    if _CONTROL.search(value):
+        return "a control character or backslash"
+    if value.startswith("/"):
+        if value.startswith("//"):
+            return "a protocol-relative path"
+        decoded = unquote(value)
+        if any(character.isspace() for character in decoded[1:]):
+            return "whitespace in a path"
+        if ".." in decoded.split("/") or _CONTROL.search(decoded):
+            return "a path that climbs out"
+        return None
+    parts = urlsplit(value)
+    if parts.scheme.lower() != "https":
+        return "anything other than https or a same-origin path"
+    if parts.username or parts.password:
+        return "a URL with userinfo"
+    try:
+        port = parts.port
+    except ValueError:
+        return "a URL with a malformed port"
+    if port not in (None, 443):
+        return "a URL on a non-standard port"
+    host = (parts.hostname or "").lower().rstrip(".")
+    if not host:
+        return "a URL with no host"
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    else:
+        return "a URL with an IP address"
+    if host == "localhost" or host.endswith(".local") or "." not in host:
+        return "a private host"
+    if host not in source_hosts:
+        return "a host the lesson does not cite"
+    return None
+
+
 def _branch_label(schema: Any) -> str:
     """A short phrase for one ``anyOf`` branch, used when every branch fails."""
     if not isinstance(schema, Mapping) or not schema:
@@ -341,10 +489,23 @@ def _closest(name: str, known: Any) -> str:
 class _Validator:
     """One payload's checks. State is the surface being built, discarded on any rejection."""
 
-    def __init__(self, catalog: Catalog, limits: Limits) -> None:
+    def __init__(
+        self,
+        catalog: Catalog,
+        limits: Limits,
+        *,
+        surface_id: str,
+        source_hosts: Iterable[str],
+        asset_ids: Iterable[str],
+        lesson_ids: Iterable[str],
+    ) -> None:
         self.catalog = catalog
         self.limits = limits
-        self._surface_id: str | None = None
+        self.surface_id = surface_id
+        self.source_hosts = _hosts(source_hosts)
+        self.asset_ids = frozenset(str(value) for value in asset_ids if str(value))
+        self.lesson_ids = frozenset(str(value) for value in lesson_ids if str(value))
+        self._created = False
         self._components: dict[str, dict[str, Any]] = {}
 
     def run(self, operations: Any) -> SurfacePayload:
@@ -380,7 +541,7 @@ class _Validator:
                     f"line {number}",
                 )
             validated.append(self._operation(value, number))
-        if self._surface_id is None:
+        if not self._created:
             raise _Reject(
                 "surface_not_created",
                 "createSurface must be the first operation",
@@ -401,7 +562,7 @@ class _Validator:
                 f"the payload exceeds {self.limits.max_bytes} bytes",
             )
         return SurfacePayload(
-            surface_id=self._surface_id,
+            surface_id=self.surface_id,
             catalog_id=self.catalog.catalog_id,
             operations=tuple(validated),
             components=tuple(self._components.values()),
@@ -442,35 +603,25 @@ class _Validator:
             "updateDataModel": self._updateDataModel,
         }
         handlers[name](body, f"{path}.{name}")
+        # V5: the server's id replaces whatever the model wrote, so a model-chosen id is
+        # never the identity a stored surface is read back under.
+        body["surfaceId"] = self.surface_id
         return {"version": VERSION, name: body}
 
     def _createSurface(self, body: dict[str, Any], path: str) -> None:
         unknown = sorted(set(body) - {"surfaceId", "components", "catalogId"})
         if unknown:
             raise _Reject(
-                "unknown_parameter",
-                f"createSurface has no parameter {unknown[0]!r}; it accepts surfaceId, "
+                "unknown_property",
+                f"createSurface has no property {unknown[0]!r}; it accepts surfaceId, "
                 "components, catalogId",
                 f"{path}.{unknown[0]}",
             )
-        if self._surface_id is not None:
+        if self._created:
             raise _Reject(
                 "duplicate_surface",
                 "one payload carries exactly one surface",
-                f"{path}.surfaceId",
-            )
-        surface_id = body.get("surfaceId")
-        if not isinstance(surface_id, str) or not _ID.match(surface_id):
-            raise _Reject(
-                "invalid_parameter",
-                "surfaceId must be letters, digits, '_' or '-' and start with a letter or digit",
-                f"{path}.surfaceId",
-            )
-        if len(surface_id) > MAX_ID_CHARS:
-            raise _Reject(
-                "invalid_parameter",
-                f"surfaceId must be at most {MAX_ID_CHARS} characters",
-                f"{path}.surfaceId",
+                path,
             )
         catalog_id = body.get("catalogId")
         if catalog_id is not None and catalog_id != self.catalog.catalog_id:
@@ -479,7 +630,7 @@ class _Validator:
                 f"catalogId must be {self.catalog.catalog_id!r}",
                 f"{path}.catalogId",
             )
-        self._surface_id = surface_id
+        self._created = True
         if "components" in body:
             self._component_list(body["components"], f"{path}.components")
 
@@ -487,12 +638,12 @@ class _Validator:
         unknown = sorted(set(body) - {"surfaceId", "components"})
         if unknown:
             raise _Reject(
-                "unknown_parameter",
-                f"updateComponents has no parameter {unknown[0]!r}; it accepts surfaceId, "
+                "unknown_property",
+                f"updateComponents has no property {unknown[0]!r}; it accepts surfaceId, "
                 "components",
                 f"{path}.{unknown[0]}",
             )
-        self._surface(body, path)
+        self._require_created(path)
         if "components" not in body:
             raise _Reject(
                 "missing_parameter",
@@ -505,12 +656,12 @@ class _Validator:
         unknown = sorted(set(body) - {"surfaceId", "path", "value"})
         if unknown:
             raise _Reject(
-                "unknown_parameter",
-                f"updateDataModel has no parameter {unknown[0]!r}; it accepts surfaceId, "
+                "unknown_property",
+                f"updateDataModel has no property {unknown[0]!r}; it accepts surfaceId, "
                 "path, value",
                 f"{path}.{unknown[0]}",
             )
-        self._surface(body, path)
+        self._require_created(path)
         if "value" not in body:
             raise _Reject("missing_parameter", "updateDataModel needs value", f"{path}.value")
         pointer = body.get("path")
@@ -520,26 +671,15 @@ class _Validator:
                 "path must be a JSON pointer that starts with '/'",
                 f"{path}.path",
             )
+        # The data model is rendered through bindings, so its strings face the same rules.
+        self._scan(body["value"], f"{path}.value", component=None, key=None)
 
-    def _surface(self, body: dict[str, Any], path: str) -> None:
-        if self._surface_id is None:
+    def _require_created(self, path: str) -> None:
+        if not self._created:
             raise _Reject(
                 "surface_not_created",
                 "createSurface must be the first operation",
-                f"{path}.surfaceId",
-            )
-        surface_id = body.get("surfaceId")
-        if not isinstance(surface_id, str) or not surface_id:
-            raise _Reject(
-                "missing_parameter",
-                "surfaceId is required",
-                f"{path}.surfaceId",
-            )
-        if surface_id != self._surface_id:
-            raise _Reject(
-                "surface_mismatch",
-                f"every operation in this payload addresses {self._surface_id!r}",
-                f"{path}.surfaceId",
+                path,
             )
 
     # -- components ---------------------------------------------------------------------
@@ -590,6 +730,7 @@ class _Validator:
                 f"{path}.component",
             )
         self._component_props(value, name, schema, path, require_id=True)
+        self._policy(value, name, path)
         return value
 
     def _component_props(
@@ -606,8 +747,8 @@ class _Validator:
         if unknown:
             allowed = ", ".join(sorted(set(properties) | {"id", "component"}))
             raise _Reject(
-                "unknown_parameter",
-                f"{name} has no parameter {unknown[0]!r}; it accepts {allowed}",
+                "unknown_property",
+                f"{name} has no property {unknown[0]!r}; it accepts {allowed}",
                 f"{path}.{unknown[0]}",
             )
         if require_id:
@@ -640,6 +781,123 @@ class _Validator:
                 continue
             self._check(item, properties[key], f"{path}.{key}")
 
+    # -- the read-only policy (V6-V11) ---------------------------------------------------
+
+    def _policy(self, component: Mapping[str, Any], name: str, path: str) -> None:
+        """V10/V11 placement plus the per-string sweep, for one accepted component."""
+        if name == "Form":
+            raise _Reject(
+                "collection",
+                "Form is refused: a learner surface may not collect input",
+                f"{path}.component",
+            )
+        for key, value in component.items():
+            if key in {"id", "component"}:
+                continue
+            lower = key.lower()
+            if lower in _ACTION_PROPERTIES and (name, lower) not in _ALLOWED_ACTIONS:
+                raise _Reject(
+                    "action_refused",
+                    f"{name}.{key} is not a read-only action a surface may use",
+                    f"{path}.{key}",
+                )
+            if name == "Icon" and lower == "svgpath":
+                raise _Reject(
+                    "markup",
+                    "Icon.svgPath lets a surface draw its own vector markup",
+                    f"{path}.{key}",
+                )
+            if name == "Button" and lower == "copy":
+                raise _Reject(
+                    "collection",
+                    "Button.copy is refused: a surface may not write to the clipboard",
+                    f"{path}.{key}",
+                )
+            if (
+                lower in _CREDENTIAL_PROPERTIES
+                and isinstance(value, str)
+                and _CREDENTIAL_WORDS.search(value)
+            ):
+                raise _Reject(
+                    "collection",
+                    f"{name}.{key} asks for a credential or payment detail",
+                    f"{path}.{key}",
+                )
+            self._scan(value, f"{path}.{key}", component=name, key=key)
+
+    def _scan(self, value: Any, path: str, *, component: str | None, key: str | None) -> None:
+        kind = _url_kind(component, key)
+        if kind is not None:
+            # V8: a URL must be a literal the validator can see, never a binding or a call.
+            if not isinstance(value, str):
+                raise _Reject(
+                    "url_refused",
+                    "a URL must be a literal string, not a binding or a function call",
+                    path,
+                )
+            if kind == "link":
+                self._link(value, path)
+            else:
+                self._asset(value, path)
+            return
+        if isinstance(value, Mapping):
+            for child_key, child in value.items():
+                self._scan(child, f"{path}.{child_key}", component=component, key=str(child_key))
+            return
+        if isinstance(value, (list, tuple)):
+            for index, child in enumerate(value):
+                self._scan(child, f"{path}[{index}]", component=component, key=key)
+            return
+        if not isinstance(value, str):
+            return
+        if "<" in value or ">" in value:
+            raise _Reject(
+                "markup",
+                "no operation string may contain '<' or '>'; use text, not markup",
+                path,
+            )
+        self._markdown(value, path)
+
+    def _link(self, value: str, path: str) -> None:
+        reason = url_refusal(value, self.source_hosts)
+        if reason:
+            raise _Reject("url_refused", f"a link may not be {reason}", path)
+
+    def _asset(self, value: str, path: str) -> None:
+        match = _ASSET_PATH.match(value)
+        if match is None:
+            raise _Reject(
+                "url_refused",
+                "an image or media URL must be this turn's asset proxy path "
+                "(/api/v1/assets/<id>/content)",
+                path,
+            )
+        if unquote(match.group(1)) not in self.asset_ids:
+            raise _Reject(
+                "url_refused",
+                "that asset is not one this turn may render",
+                path,
+            )
+
+    def _markdown(self, value: str, path: str) -> None:
+        """V7: inline links and bare URLs inside text face the same URL policy."""
+        for match in _MARKDOWN_TARGET.finditer(value):
+            reason = url_refusal(match.group(1), self.source_hosts)
+            if reason:
+                raise _Reject(
+                    "url_refused",
+                    f"a link in text may not be {reason}",
+                    path,
+                )
+        for match in _SCHEME_URL.finditer(value):
+            reason = url_refusal(match.group(1), self.source_hosts)
+            if reason:
+                raise _Reject(
+                    "url_refused",
+                    f"a link in text may not be {reason}",
+                    path,
+                )
+
     # -- values -------------------------------------------------------------------------
 
     def _check(self, value: Any, schema: Any, path: str, depth: int = 0) -> None:
@@ -666,7 +924,13 @@ class _Validator:
                 item
                 for item in failures
                 if item.code
-                in {"unknown_function", "catalog_invalid", "unsupported_inline_component"}
+                in {
+                    "unknown_function",
+                    "catalog_invalid",
+                    "unsupported_inline_component",
+                    "action_refused",
+                    "out_of_bounds",
+                }
             ]
             if specific:
                 raise specific[0]
@@ -794,8 +1058,8 @@ class _Validator:
                 additional = schema.get("additionalProperties", True)
                 if additional is False:
                     raise _Reject(
-                        "unknown_parameter",
-                        f"has no parameter {extra[0]!r}",
+                        "unknown_property",
+                        f"has no property {extra[0]!r}",
                         f"{path}.{extra[0]}",
                     )
                 if isinstance(additional, Mapping):
@@ -821,8 +1085,8 @@ class _Validator:
                 self._check(item, additional, f"{path}.{key}", depth + 1)
         elif additional is False and value:
             raise _Reject(
-                "unknown_parameter",
-                f"has no parameter {sorted(value)[0]!r}",
+                "unknown_property",
+                f"has no property {sorted(value)[0]!r}",
                 path,
             )
 
@@ -910,7 +1174,7 @@ class _Validator:
             self._function_call(value, path, depth=depth + 1)
             return
         if name == "Action":
-            self._action(value, path, depth)
+            self._action(value, path)
             return
         expected = {
             "DynamicBoolean": "boolean",
@@ -956,6 +1220,12 @@ class _Validator:
             if not value:
                 return
             if all(isinstance(item, str) and item for item in value):
+                if len(value) > MAX_CHILDREN:
+                    raise _Reject(
+                        "out_of_bounds",
+                        f"children holds at most {MAX_CHILDREN} ids",
+                        path,
+                    )
                 return
             if any(isinstance(item, Mapping) for item in value):
                 raise _Reject(
@@ -979,7 +1249,7 @@ class _Validator:
         pointer = value.get("path", value.get("@path"))
         if set(value) not in ({"path"}, {"@path"}):
             raise _Reject(
-                "unknown_parameter",
+                "unknown_property",
                 "a data binding holds only path (or @path)",
                 path,
             )
@@ -990,10 +1260,14 @@ class _Validator:
                 path,
             )
 
-    def _action(self, value: Any, path: str, depth: int) -> None:
+    def _action(self, value: Any, path: str) -> None:
+        """V11: a read-only enum action; never a function call, never a URL."""
         if isinstance(value, Mapping) and "@call" in value:
-            self._function_call(value, path, depth=depth + 1)
-            return
+            raise _Reject(
+                "action_refused",
+                "a surface action may not call a function",
+                path,
+            )
         if isinstance(value, Mapping) and set(value) == {"event"}:
             event = value["event"]
             if not isinstance(event, Mapping):
@@ -1001,26 +1275,60 @@ class _Validator:
             extra = sorted(set(event) - {"name", "context"})
             if extra:
                 raise _Reject(
-                    "unknown_parameter",
-                    f"event has no parameter {extra[0]!r}; it accepts name, context",
+                    "unknown_property",
+                    f"event has no property {extra[0]!r}; it accepts name, context",
                     f"{path}.event.{extra[0]}",
                 )
-            if not isinstance(event.get("name"), str) or not event["name"]:
+            name = event.get("name")
+            if name not in _ACTION_NAMES:
                 raise _Reject(
-                    "missing_parameter",
-                    "event needs a name",
+                    "action_refused",
+                    "an action must be one of " + ", ".join(sorted(_ACTION_NAMES)),
                     f"{path}.event.name",
                 )
-            if "context" in event and not isinstance(event["context"], Mapping):
+            context = event.get("context")
+            if context is None:
+                context = {}
+            if not isinstance(context, Mapping):
                 raise _Reject(
                     "invalid_parameter",
                     "event context must be an object",
                     f"{path}.event.context",
                 )
+            if len(context) > MAX_ACTION_ARGS:
+                raise _Reject(
+                    "out_of_bounds",
+                    f"an action carries at most {MAX_ACTION_ARGS} arguments",
+                    f"{path}.event.context",
+                )
+            for key, item in context.items():
+                if isinstance(item, (Mapping, list, tuple)):
+                    raise _Reject(
+                        "action_refused",
+                        f"action argument {key!r} must be a scalar",
+                        f"{path}.event.context.{key}",
+                    )
+                if isinstance(item, str):
+                    if "://" in item or item.startswith("//"):
+                        raise _Reject(
+                            "action_refused",
+                            "an action may not carry a URL",
+                            f"{path}.event.context.{key}",
+                        )
+                    self._scan(item, f"{path}.event.context.{key}", component=None, key=None)
+            if name == "open_lesson":
+                lesson = context.get("lesson_id")
+                if not isinstance(lesson, str) or lesson not in self.lesson_ids:
+                    raise _Reject(
+                        "action_refused",
+                        "open_lesson needs a lesson id this turn already resolved",
+                        f"{path}.event.context.lesson_id",
+                    )
             return
         raise _Reject(
-            "invalid_parameter",
-            'an action must be a function call or {"event": {"name": ...}}',
+            "action_refused",
+            'an action must be {"event": {"name": "ask|open_lesson|reveal_hint", '
+            '"context": {...}}}',
             path,
         )
 
@@ -1041,6 +1349,12 @@ class _Validator:
         call = value.get("@call")
         if not isinstance(call, str) or not call:
             raise _Reject("missing_parameter", "a function call needs @call", f"{path}.@call")
+        if call == "openUrl":
+            raise _Reject(
+                "action_refused",
+                "openUrl is refused: a surface may only link where the learner can see it",
+                f"{path}.@call",
+            )
         if expected is not None and call != expected:
             raise _Reject(
                 "unknown_function",
@@ -1059,13 +1373,35 @@ class _Validator:
         extra = sorted(set(value) - {"@call", "args"})
         if extra:
             raise _Reject(
-                "unknown_parameter",
-                f"a function call has no parameter {extra[0]!r}; it accepts @call, args",
+                "unknown_property",
+                f"a function call has no property {extra[0]!r}; it accepts @call, args",
                 f"{path}.{extra[0]}",
             )
         if "args" not in value:
             raise _Reject("missing_parameter", f"{call} needs args", f"{path}.args")
+        if call in _LENGTH_CAPPED_FUNCTIONS:
+            for text in _strings(value["args"]):
+                if len(text) > MAX_EXPRESSION_CHARS:
+                    raise _Reject(
+                        "out_of_bounds",
+                        f"{call} accepts expressions of at most {MAX_EXPRESSION_CHARS} characters",
+                        f"{path}.args",
+                    )
         self._check(value, schema, path, depth + 1)
+
+
+def _url_kind(component: str | None, key: str | None) -> str | None:
+    """Whether a property holds a link (V6) or an asset (V8), from the catalog's own names."""
+    if not key:
+        return None
+    lower = key.lower()
+    if lower == "href":
+        return "link"
+    if lower in {"posterurl", "image"}:
+        return "asset"
+    if lower == "url":
+        return "link" if component == "Citation" else "asset"
+    return None
 
 
 __all__ = [
@@ -1080,5 +1416,7 @@ __all__ = [
     "VERSION",
     "default_catalog_path",
     "load_catalog",
+    "rejection_counts",
+    "url_refusal",
     "validate_surface",
 ]
