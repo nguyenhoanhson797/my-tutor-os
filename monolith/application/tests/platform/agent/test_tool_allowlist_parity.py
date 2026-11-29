@@ -16,6 +16,7 @@ import pytest
 
 from mytutoros.platform.agent.events import EVENT_TYPES
 from mytutoros.platform.agent.loop import PLATFORM_TOOL_ALLOWLIST, reachable_tools
+from mytutoros.platform.agent.tools.a2ui_tools import A2UI_TOOL_NAMES
 from mytutoros.platform.agent.tools.builder import build_agent_tools
 from mytutoros.platform.agent.tools.course_build_tools import BUILD_TOOL_NAMES
 
@@ -32,11 +33,13 @@ def _migration(name: str):
 
 
 def test_every_granted_tool_is_built_for_its_task_type():
+    # ``ui.render`` is granted in chat but mounted only while PLATFORM_AGENT_A2UI_ENABLED is
+    # true; test_a2ui_surface.py proves the tool builds when the flag is on.
     missing = []
     for task_type in sorted(PLATFORM_TOOL_ALLOWLIST):
         allowed = reachable_tools(task_type)
         built = {tool.name for tool in build_agent_tools(task_type, context={})}
-        for name in sorted(allowed - built - BUILD_TOOL_NAMES):
+        for name in sorted(allowed - built - BUILD_TOOL_NAMES - A2UI_TOOL_NAMES):
             missing.append(f"{name} (granted for {task_type})")
     assert not missing, "granted but never built: " + ", ".join(missing)
 

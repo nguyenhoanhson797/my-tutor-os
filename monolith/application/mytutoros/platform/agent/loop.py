@@ -75,6 +75,8 @@ PLATFORM_TOOL_ALLOWLIST: dict[str, frozenset[str]] = {
             # A quiz card in the chat, and the answers it sends back.
             "quiz.present",
             "quiz.grade",
+            # One validated A2UI surface, only while PLATFORM_AGENT_A2UI_ENABLED is on.
+            "ui.render",
         }
     ),
     # Recommend already reads the learner's own progress to pick a next lesson, so the read-only
@@ -97,6 +99,8 @@ PLATFORM_TOOL_ALLOWLIST: dict[str, frozenset[str]] = {
             # The same quiz card the learner mode shows, since a learner asks in the home chat too.
             "quiz.present",
             "quiz.grade",
+            # One validated A2UI surface, only while PLATFORM_AGENT_A2UI_ENABLED is on.
+            "ui.render",
         }
     ),
 }

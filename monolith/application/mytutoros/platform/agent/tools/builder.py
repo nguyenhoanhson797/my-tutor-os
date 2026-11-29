@@ -18,6 +18,7 @@ from mytutoros.platform.errors import PlatformError
 
 from ..loop import reachable_tools
 from ..proposals import ProposalRecorder, ProposalRejected
+from .a2ui_tools import A2UI_TOOL_NAMES, SurfaceRenderTool
 from .creation_tools import CreateCourseTool
 from .navigation_tools import AppOpenTool
 
@@ -809,6 +810,7 @@ _TOOL_CLASSES = {
     "quiz.generate": QuizGenerateTool,
     "ask_user": AskUserTool,
     "memory.remember": MemoryRememberTool,
+    "ui.render": SurfaceRenderTool,
 }
 
 
@@ -858,16 +860,22 @@ def build_agent_tools(
     path_access: Any = None,
     app_access: Any = None,
     navigations: Any = None,
+    a2ui_enabled: bool = False,
 ) -> list[BaseTool]:
     """Build only the tools on the task type's allowlist.
 
     The scoped registry filters again at dispatch, so an overlay can never expose a
     tool this function did not build or the allowlist did not name.
+
+    ``a2ui_enabled`` (``PLATFORM_AGENT_A2UI_ENABLED``) is off by default: without it the
+    surface tool is granted by the allowlist but never mounted, so a learner turn is unchanged.
     """
     from .metadata_tools import TOOL_CLASSES as METADATA_TOOLS
     from .path_tools import TOOL_CLASSES as PATH_TOOLS
 
     allowed = reachable_tools(task_type)
+    if not a2ui_enabled:
+        allowed = allowed - A2UI_TOOL_NAMES
     learner = _learner_tool_classes()
     factories = {**_TOOL_CLASSES, **METADATA_TOOLS, **learner}
     tools: list[BaseTool] = []
@@ -893,6 +901,8 @@ def build_agent_tools(
             )
         elif name == "ask_user":
             tools.append(factory(context, emit=emit))
+        elif name == "ui.render":
+            tools.append(factory())
         elif name == "propose.create_course":
             tools.append(factory(creation_recorder))
         elif name.startswith("propose."):

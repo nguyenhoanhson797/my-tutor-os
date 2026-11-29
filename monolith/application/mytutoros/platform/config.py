@@ -179,6 +179,15 @@ class PlatformSettings:
     agent_langgraph_tasks: tuple[str, ...] = field(
         default_factory=lambda: _csv("PLATFORM_AGENT_LANGGRAPH_TASKS", "home_chat")
     )
+    # A2UI 1.0 surfaces: the ``ui.render`` tool that returns an operation list validated against
+    # the shipped catalog. Off by default, because the renderer that draws a surface and the
+    # stored replay land separately: until both exist, turning this on is the only change and a
+    # learner turn gains one more offered tool.
+    agent_a2ui_enabled: bool = field(
+        default_factory=lambda: (
+            os.environ.get("PLATFORM_AGENT_A2UI_ENABLED", "").strip().lower() == "true"
+        )
+    )
     # The most characters of the "Learner profile" block every agent run carries (0 turns it off).
     agent_profile_max_chars: int = field(
         default_factory=lambda: _bounded_int("PLATFORM_AGENT_PROFILE_MAX_CHARS", 600, 0, 4000)
