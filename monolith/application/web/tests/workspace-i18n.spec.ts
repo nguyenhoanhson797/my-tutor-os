@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 import { ensureLanguage, initI18n } from '@/i18n/init'
 import common from '@/locales/zh/common.json'
+import enSettings from '@/locales/en/settings.json'
+import zhSettings from '@/locales/zh/settings.json'
 
 it('loads all workspace resource translations in the runtime namespace', async () => {
   const i18n = initI18n()
@@ -15,4 +17,14 @@ it('loads all workspace resource translations in the runtime namespace', async (
   expect(t('Clear instructions')).toBe('清空提示词')
   expect(t('contextBudget.segment.workspace_instructions')).toBe('工作区提示词')
   expect(t('{{count}} resources selected', { count: 2 })).toBe('已选择 2 项资源')
+})
+
+it('resolves settings strings from their own catalog in the same app namespace', async () => {
+  const i18n = initI18n()
+  const en = i18n.getFixedT('en', 'app')
+  expect(en('System memory')).toBe(enSettings['System memory'])
+
+  await ensureLanguage('zh')
+  const zh = i18n.getFixedT('zh', 'app')
+  expect(zh('System memory')).toBe(zhSettings['System memory'])
 })

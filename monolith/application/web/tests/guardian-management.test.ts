@@ -138,14 +138,15 @@ test("learner and guardian sections follow the resolved account type", () => {
 });
 
 test("guardian management copy is localized", () => {
-  const en = JSON.parse(readWebFile("locales", "en", "app.json")) as Record<
-    string,
-    string
-  >;
-  const zh = JSON.parse(readWebFile("locales", "zh", "app.json")) as Record<
-    string,
-    string
-  >;
+  // Guardian copy moved to the settings catalog; read the runtime union.
+  const en = {
+    ...(JSON.parse(readWebFile("locales", "en", "app.json")) as Record<string, string>),
+    ...(JSON.parse(readWebFile("locales", "en", "settings.json")) as Record<string, string>),
+  };
+  const zh = {
+    ...(JSON.parse(readWebFile("locales", "zh", "app.json")) as Record<string, string>),
+    ...(JSON.parse(readWebFile("locales", "zh", "settings.json")) as Record<string, string>),
+  };
   for (const key of [
     "Guardian management",
     "Approved materials",

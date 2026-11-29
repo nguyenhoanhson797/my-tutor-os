@@ -2,6 +2,7 @@ import i18n, { type Resource } from "i18next";
 import { initReactI18next } from "react-i18next";
 
 import enApp from "@/locales/en/app.json";
+import enSettings from "@/locales/en/settings.json";
 import { normalizeLanguage, type AppLanguage } from "./languages";
 
 export { APP_LANGUAGES, isAppLanguage, normalizeLanguage } from "./languages";
@@ -13,7 +14,11 @@ export function initI18n(language?: unknown) {
   if (_initialized) return i18n;
 
   const resources: Resource = {
-    en: { app: enApp },
+    // The settings strings live in their own file so a settings change never
+    // edits the 7,000-key app catalog that the chat work also touches. They are
+    // merged into the same `app` namespace, so every existing `t()` still
+    // resolves and no component changes.
+    en: { app: { ...enApp, ...enSettings } },
   };
 
   i18n.use(initReactI18next).init({
@@ -39,33 +44,53 @@ export function initI18n(language?: unknown) {
 export async function ensureLanguage(language: AppLanguage) {
   if (i18n.hasResourceBundle(language, "app")) return;
 
+  // Same merge as the English bundle: the settings catalog is its own file,
+  // added into the `app` namespace so `t("…")` keeps working unchanged.
   if (language === "zh") {
-    const zhApp = (await import("@/locales/zh/app.json")).default;
-    i18n.addResourceBundle("zh", "app", zhApp, true, true);
+    const [app, settings] = await Promise.all([
+      import("@/locales/zh/app.json"),
+      import("@/locales/zh/settings.json"),
+    ]);
+    i18n.addResourceBundle("zh", "app", { ...app.default, ...settings.default }, true, true);
   }
 
   if (language === "fr") {
-    const frApp = (await import("@/locales/fr/app.json")).default;
-    i18n.addResourceBundle("fr", "app", frApp, true, true);
+    const [app, settings] = await Promise.all([
+      import("@/locales/fr/app.json"),
+      import("@/locales/fr/settings.json"),
+    ]);
+    i18n.addResourceBundle("fr", "app", { ...app.default, ...settings.default }, true, true);
   }
 
   if (language === "de") {
-    const deApp = (await import("@/locales/de/app.json")).default;
-    i18n.addResourceBundle("de", "app", deApp, true, true);
+    const [app, settings] = await Promise.all([
+      import("@/locales/de/app.json"),
+      import("@/locales/de/settings.json"),
+    ]);
+    i18n.addResourceBundle("de", "app", { ...app.default, ...settings.default }, true, true);
   }
 
   if (language === "uk") {
-    const ukApp = (await import("@/locales/uk/app.json")).default;
-    i18n.addResourceBundle("uk", "app", ukApp, true, true);
+    const [app, settings] = await Promise.all([
+      import("@/locales/uk/app.json"),
+      import("@/locales/uk/settings.json"),
+    ]);
+    i18n.addResourceBundle("uk", "app", { ...app.default, ...settings.default }, true, true);
   }
 
   if (language === "pl") {
-    const plApp = (await import("@/locales/pl/app.json")).default;
-    i18n.addResourceBundle("pl", "app", plApp, true, true);
+    const [app, settings] = await Promise.all([
+      import("@/locales/pl/app.json"),
+      import("@/locales/pl/settings.json"),
+    ]);
+    i18n.addResourceBundle("pl", "app", { ...app.default, ...settings.default }, true, true);
   }
 
   if (language === "vi") {
-    const viApp = (await import("@/locales/vi/app.json")).default;
-    i18n.addResourceBundle("vi", "app", viApp, true, true);
+    const [app, settings] = await Promise.all([
+      import("@/locales/vi/app.json"),
+      import("@/locales/vi/settings.json"),
+    ]);
+    i18n.addResourceBundle("vi", "app", { ...app.default, ...settings.default }, true, true);
   }
 }
