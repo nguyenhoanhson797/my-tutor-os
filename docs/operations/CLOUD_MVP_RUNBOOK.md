@@ -398,6 +398,11 @@ The scratch containers, network, and volumes are removed when the script exits. 
 
 Record the date, the backup set name, the account UUID, and the exit code in the validation log.
 
+The data tier has its own drill evidence: `docs/operations/restore-drill.md` restores a real
+local backup into a throwaway PostgreSQL and object volume, records row counts and object
+checksums, and names the gaps this rehearsal cannot cover (encryption, the off-server copy,
+and point-in-time recovery).
+
 ## 10. Known gaps
 
 These gaps block go-live or limit operations. They are tracked, not hidden.
