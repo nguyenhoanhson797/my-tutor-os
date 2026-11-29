@@ -2,6 +2,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { AppShellProvider, useAppShell } from "@/context/AppShellContext";
+import { I18nProvider } from "@/i18n/I18nProvider";
 import {
   LANGUAGE_STORAGE_KEY,
   RESPONSE_LANGUAGE_STORAGE_KEY,
@@ -27,6 +28,16 @@ beforeEach(() => {
 });
 
 afterEach(() => cleanup());
+
+it("renders the English shell on the first paint, before a language effect runs", () => {
+  render(
+    <I18nProvider language="en">
+      <p>Shell</p>
+    </I18nProvider>,
+  );
+
+  expect(screen.getByText("Shell")).toBeInTheDocument();
+});
 
 it("keeps the default language on a new browser without any upstream request", async () => {
   render(<AppShellProvider><LanguageProbe /></AppShellProvider>);
