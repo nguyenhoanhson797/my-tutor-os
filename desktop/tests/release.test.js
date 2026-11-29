@@ -88,3 +88,25 @@ test("release.ps1 refuses to build from a working tree with uncommitted work", (
     fs.rmSync(probe, { force: true });
   }
 });
+
+test("the release script marks the tree while it builds and clears the mark in one finally", () => {
+  // A build runs from a worktree no agent lives in, so the marker file is the only way a session
+  // can answer "is something building here?". It must be written before the build and removed on
+  // every exit path, or the next person waits forever on a lock that is not real.
+  assert.match(releaseScript, /\. \(Join-Path \$PSScriptRoot 'release-lock\.ps1'\)/, "the lock helpers are imported");
+  const checkAt = releaseScript.indexOf("Assert-NoReleaseLock");
+  const writeAt = releaseScript.indexOf("New-ReleaseLock -Desktop $desktop");
+  assert.ok(checkAt >= 0, "an existing marker is checked before anything is built");
+  assert.ok(writeAt > checkAt, "the marker is written only after that check");
+
+  assert.equal(releaseScript.split("Remove-ReleaseLock").length - 1, 1, "the marker is removed in exactly one place");
+  const lastFinally = releaseScript.lastIndexOf("finally {");
+  assert.match(
+    releaseScript.slice(lastFinally),
+    /Remove-ReleaseLock -Desktop \$desktop/,
+    "that one place is the finally block every exit path passes",
+  );
+
+  const ignore = fs.readFileSync(path.join(desktop, ".gitignore"), "utf8");
+  assert.match(ignore, /^\.release\.lock$/m, "a marker left by a killed build is not committed");
+});
