@@ -2,19 +2,28 @@
  * The monolith on this machine: PostgreSQL, the product's migrations, the local mail inbox, the
  * API, the worker and the production web app, each on the desktop's own ports.
  *
- * Order matters. The database must answer and be migrated before the API starts, and the API must
- * answer before the worker (which shares its database and agent state) starts. The web app comes
- * last, so the splash stays up until the whole stack can serve a learner. Stopping runs in the
- * reverse order; PostgreSQL is stopped with pg_ctl so its data directory is closed cleanly.
+ * Dependency order inside the stack still matters: PostgreSQL must be migrated before the API
+ * starts, and the API before the worker. What changed for startup speed is that the web server and
+ * the mail inbox start immediately and in parallel with that chain, and the window loads the
+ * product as soon as the web server answers. The web server does not read the database, so the
+ * learner sees the shell while PostgreSQL is still coming up.
+ *
+ * A later launch adopts a stack the previous launch left running (see warmstack.js): each service
+ * is health-checked instead of restarted, which is where the seconds go. Services write their logs
+ * to files and are detached, so they survive the window closing without a broken pipe.
+ *
+ * Stopping runs in reverse order; PostgreSQL is stopped with pg_ctl so its data directory is
+ * closed cleanly.
  */
 
 const fs = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
-const { spawn, spawnSync } = require("node:child_process");
+const { execFile, spawn, spawnSync } = require("node:child_process");
 
 const config = require("./config");
 const dbinit = require("./dbinit");
+const warmstack = require("./warmstack");
 
 const { PORTS, DATABASE, READY, API_URL, WEB_URL, cleanBaseEnv, platformEnv, pythonEnv } = config;
 
@@ -98,6 +107,57 @@ function killTree(child) {
   });
 }
 
+/** Stop a process by id, for services adopted from a previous launch (there is no ChildProcess). */
+async function killPid(pid, expected = []) {
+  const value = Number(pid);
+  if (!Number.isInteger(value) || value <= 0) return false;
+  // A pid from the state file could have been reused. Only stop it when the image name is one of
+  // this service's executables; otherwise leave an unrelated process alone. The lookup is async:
+  // no process spawn may block the window or the stage timers.
+  if (expected.length > 0) {
+    const name = await processImageName(value);
+    if (!name || !expected.includes(name)) return false;
+  }
+  if (process.platform === "win32") {
+    spawnSync("taskkill", ["/pid", String(value), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
+    return true;
+  }
+  try {
+    process.kill(value, "SIGTERM");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The executable name for a process id, lower case, or "" when it cannot be read. */
+function processImageName(pid) {
+  const value = Number(pid);
+  if (!Number.isInteger(value) || value <= 0) return Promise.resolve("");
+  if (process.platform !== "win32") {
+    try {
+      return Promise.resolve(fs.readlinkSync(`/proc/${value}/exe`).split("/").pop().toLowerCase());
+    } catch {
+      return Promise.resolve("");
+    }
+  }
+  return new Promise(resolve => {
+    execFile(
+      "tasklist",
+      ["/FI", `PID eq ${value}`, "/FO", "CSV", "/NH"],
+      { encoding: "utf8", windowsHide: true, timeout: 3000 },
+      (error, stdout) => {
+        if (error) {
+          resolve("");
+          return;
+        }
+        const match = /^"([^"]+)"/m.exec(String(stdout || ""));
+        resolve(match ? match[1].toLowerCase() : "");
+      },
+    );
+  });
+}
+
 /** Run a short command to completion. Output is passed line by line to `onLine` and to `logStream`. */
 function runCommand(file, args, { cwd, env, timeoutMs = 120000, onLine = () => {}, logStream = null } = {}) {
   return new Promise(resolve => {
@@ -139,7 +199,7 @@ class MonolithRuntime {
    * @param {object} options.paths     from runtimes.resolveRuntime()
    * @param {function} [options.onLine] receives one short status line at a time (never secrets)
    */
-  constructor({ home, secrets, paths, ports = PORTS, onLine = () => {}, fetchImpl = globalThis.fetch, timeoutMs = 300000, runner = runCommand, sleep, dbTuning = {} }) {
+  constructor({ home, secrets, paths, ports = PORTS, onLine = () => {}, fetchImpl = globalThis.fetch, timeoutMs = 300000, runner = runCommand, sleep, dbTuning = {}, version = "" }) {
     this.home = path.resolve(home);
     this.secrets = secrets;
     this.paths = paths;
@@ -153,6 +213,12 @@ class MonolithRuntime {
     this.sleep = sleep;
     this.dbTuning = dbTuning;
     this.children = new Map();
+    // Services adopted from a previous launch, by name, with their process ids. They have no
+    // ChildProcess handle, so stopping them goes through the pid.
+    this.adopted = new Map();
+    this.adoptedPorts = new Set();
+    this.version = String(version || "");
+    this.trace = () => {};
     this.exited = new Set();
     this.postgresStarted = false;
     this.postgresStartAttempted = false;
@@ -179,54 +245,74 @@ class MonolithRuntime {
     });
   }
 
-  async up() {
-    if (this.running) return { webUrl: WEB_URL };
+  /**
+   * Bring the stack up.
+   *
+   * The web server and the mail inbox start first, in parallel with the database chain. `onWebReady`
+   * fires as soon as the web server answers, whether it was adopted or just spawned, so the window
+   * can load the product before the API is ready. `trace` receives one stage name per milestone
+   * (web-start, web-ready, db-ready, api-ready, ...).
+   */
+  async up({ onWebReady = () => {}, trace = () => {} } = {}) {
+    if (this.running) {
+      onWebReady(WEB_URL);
+      return { webUrl: WEB_URL, adopted: this.adopted.size > 0 };
+    }
+    this.trace = typeof trace === "function" ? trace : () => {};
     this.env = platformEnv(this.home, this.secrets, {
       googleClientId: String(this.paths.manifest?.google_client_id || "").trim(),
     });
+    const saved = warmstack.read(this.home);
+    // After a reboot the saved pids may belong to unrelated processes; never health-check or kill
+    // them. The services are gone anyway.
+    const warm = saved && warmstack.sameBoot(saved) ? saved : null;
+    if (saved && !warm) {
+      this.onLine("the saved warm stack is from an earlier boot; starting fresh");
+      warmstack.clear(this.home);
+    }
+    const sameBuild = warmstack.sameBuild(warm, { version: this.version, runtimeRoot: this.paths.root });
     try {
+      await this.adoptWarm(warm, sameBuild);
       await this.checkPorts();
-      await this.startPostgres();
-      // The mail inbox and the web build start while the database work happens: neither depends on
-      // the other, and the web server only calls the API when a request arrives.
-      const mailReady = this.startMailpit();
-      await this.migrate();
-      this.startChild("api", this.paths.python, [
-        "-m",
-        "uvicorn",
-        "mtos_desktop.api:create_app",
-        "--factory",
-        "--host",
-        "127.0.0.1",
-        "--port",
-        String(this.ports.api),
-        "--workers",
-        "1",
-        "--no-access-log",
-      ], { cwd: this.paths.appSrc, env: this.pythonEnvironment() });
-      this.startChild("web", process.execPath, [this.paths.webServer], {
-        cwd: this.paths.webDir,
-        env: {
-          ...cleanBaseEnv(),
-          ELECTRON_RUN_AS_NODE: "1",
-          NODE_ENV: "production",
-          NEXT_TELEMETRY_DISABLED: "1",
-          HOSTNAME: "127.0.0.1",
-          PORT: String(this.ports.web),
-          MYTUTOROS_API_BASE_URL: API_URL,
-          MYTUTOROS_AUTH_ENABLED: "false",
-          MYTUTOROS_PRODUCT_ONLY: "1",
-        },
-      });
-      await Promise.all([this.waitReady("api", READY.api, { acceptBelow: 500 }), mailReady]);
-      this.startChild("worker", this.paths.python, ["-m", "mtos_desktop.worker"], {
-        cwd: this.paths.appSrc,
-        env: this.pythonEnvironment(),
-      });
-      await this.waitReady("web", READY.web, { acceptBelow: 500 });
+      // Neither the web server nor the inbox reads the database. Start both before PostgreSQL so
+      // the window has something real to load while the database chain runs. Their failures are
+      // captured (not left as unhandled rejections) so a database failure can stop the start
+      // without a second, unrelated error escaping later.
+      const web = this.ensureWeb({ onWebReady }).then(
+        () => null,
+        error => error,
+      );
+      const mail = this.ensureMail().then(
+        () => null,
+        error => error,
+      );
+      await this.ensurePostgres();
+      this.trace("db-ready", this.adopted.has("postgres") ? "adopted=1" : "");
+      const schemaAlreadyCurrent =
+        Boolean(warm) &&
+        sameBuild &&
+        warm.migrated === true &&
+        (!this.bundledMigrationHead() || String(warm.migrationHead || "") === this.bundledMigrationHead());
+      if (schemaAlreadyCurrent) {
+        // The previous launch migrated this exact runtime against this home and left PostgreSQL
+        // running. Re-running Alembic's environment setup would only spend a second proving it.
+        this.trace("migrations", "skipped=1 warm=1");
+      } else {
+        // A cold start creates the database inside startPostgres(); an adopted postmaster still
+        // needs the create-if-missing check before migrations.
+        if (this.adopted.has("postgres")) await this.ensureDatabase();
+        await this.migrate();
+        this.trace("migrations", "done=1");
+      }
+      await this.ensureApi();
+      await this.ensureWorker();
+      const [webError, mailError] = await Promise.all([web, mail]);
+      if (webError) throw webError;
+      if (mailError) throw mailError;
       this.running = true;
+      this.saveWarmState();
       this.onLine(`MyTutorOS is running at ${WEB_URL}`);
-      return { webUrl: WEB_URL };
+      return { webUrl: WEB_URL, adopted: this.adopted.size > 0 };
     } catch (error) {
       // While it is still recovering, PostgreSQL keeps replaying its recovery for the next attempt,
       // but every other child is stopped so the retry starts from a clean set of ports. A real
@@ -235,6 +321,209 @@ class MonolithRuntime {
       else await this.down();
       throw error;
     }
+  }
+
+  /** An HTTP endpoint answered below 500: the service is alive even if the request is unauthorised. */
+  async httpReady(url) {
+    try {
+      const response = await this.fetchImpl(url, { signal: AbortSignal.timeout(3000) });
+      return response.status < 500;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Take over services a previous launch left running. The web app, API and worker are adopted only
+   * when the saved state was written by this same build; an update must never keep serving the old
+   * code. A live pid whose endpoint no longer answers is stopped and replaced, never reported ready.
+   */
+  async adoptWarm(state, sameBuild) {
+    if (!state) return;
+    const pids = state.pids || {};
+    const candidates = [
+      ["web", pids.web, () => this.httpReady(READY.web), sameBuild, [this.ports.web], ["mytutoros.exe", "electron.exe"]],
+      ["api", pids.api, () => this.httpReady(READY.api), sameBuild, [this.ports.api], ["python.exe", "pythonw.exe"]],
+      ["worker", pids.worker, async () => warmstack.alive(pids.worker), sameBuild, [], ["python.exe", "pythonw.exe"]],
+      [
+        "mailpit",
+        pids.mailpit,
+        async () => portOpen(this.ports.mailHttp),
+        true,
+        [this.ports.mailSmtp, this.ports.mailHttp],
+        ["mailpit.exe"],
+      ],
+    ];
+    // Healthy services are adopted on their endpoint plus a boot-checked pid. No process-name
+    // lookup runs on this path: a `tasklist` spawn has taken seconds on a loaded machine and would
+    // block the window. A stale pid is name-checked before it is stopped, which is not on the
+    // startup-critical path.
+    const outcomes = await Promise.all(
+      candidates.map(async ([name, pid, healthy, mayAdopt, ports, expected]) => {
+        if (!warmstack.alive(pid)) return null;
+        const ok = mayAdopt && (await healthy());
+        return { name, pid, ports, expected, healthy: ok };
+      }),
+    );
+    for (const outcome of outcomes) {
+      if (!outcome) continue;
+      if (outcome.healthy) {
+        this.adopted.set(outcome.name, Number(outcome.pid));
+        for (const port of outcome.ports) this.adoptedPorts.add(port);
+        this.onLine(`adopted the running ${outcome.name} (pid ${outcome.pid})`);
+      } else {
+        this.onLine(`stopping a stale ${outcome.name} (pid ${outcome.pid})`);
+        await killPid(outcome.pid, outcome.expected);
+      }
+    }
+    // PostgreSQL is data, not app code: adopt it whatever the build, and let migrations decide
+    // whether its schema is current. The port and the recorded postmaster pid (boot-checked) are
+    // as reliable as `pg_ctl status` and avoid a process spawn on the startup path.
+    const postgresPid = Number(pids.postgres);
+    if (await portOpen(this.ports.postgres)) {
+      this.adopted.set("postgres", postgresPid || 0);
+      this.adoptedPorts.add(this.ports.postgres);
+      this.postgresStarted = true;
+      this.postgresStartAttempted = true;
+      this.onLine("adopted the running PostgreSQL");
+    } else if (!postgresPid) {
+      const status = await this.pgctl(["status"]);
+      if (status.code === 0) {
+        this.adopted.set("postgres", 0);
+        this.adoptedPorts.add(this.ports.postgres);
+        this.postgresStarted = true;
+        this.postgresStartAttempted = true;
+        this.onLine("adopted the running PostgreSQL");
+      }
+    }
+  }
+
+  /** Everything a later launch needs to adopt this stack, written once it is fully ready. */
+  saveWarmState() {
+    try {
+      const pids = {};
+      for (const [name, child] of this.children) {
+        if (name !== "postgres" && child && child.pid) pids[name] = child.pid;
+      }
+      for (const [name, pid] of this.adopted) {
+        if (name !== "postgres" && pid) pids[name] = pid;
+      }
+      const postgresPid = this.postgresPid();
+      if (postgresPid) pids.postgres = postgresPid;
+      warmstack.write(this.home, {
+        version: this.version,
+        runtimeRoot: this.paths.root,
+        home: this.home,
+        bootTime: warmstack.bootTime(),
+        migrationHead: this.bundledMigrationHead(),
+        migrated: true,
+        postgresBin: this.paths.postgresBin,
+        pids,
+      });
+    } catch (error) {
+      this.onLine(`could not save the warm stack state: ${error.message}`);
+    }
+  }
+
+  /** The postmaster's pid from pgdata/postmaster.pid, or 0 when it cannot be read. */
+  postgresPid() {
+    try {
+      const pid = Number.parseInt(fs.readFileSync(path.join(this.home, "pgdata", "postmaster.pid"), "utf8").split(/\r?\n/)[0], 10);
+      return Number.isInteger(pid) && pid > 0 ? pid : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  async ensurePostgres() {
+    if (this.adopted.has("postgres")) return;
+    await this.startPostgres();
+  }
+
+  /** Spawn the Next.js standalone server and resolve when it answers. */
+  async ensureWeb({ onWebReady }) {
+    if (this.adopted.has("web")) {
+      this.trace("web-ready", "adopted=1");
+      onWebReady(WEB_URL);
+      return;
+    }
+    this.trace("web-start");
+    this.startChild("web", process.execPath, [this.paths.webServer], {
+      cwd: this.paths.webDir,
+      env: {
+        ...cleanBaseEnv(),
+        ELECTRON_RUN_AS_NODE: "1",
+        NODE_ENV: "production",
+        NEXT_TELEMETRY_DISABLED: "1",
+        HOSTNAME: "127.0.0.1",
+        PORT: String(this.ports.web),
+        MYTUTOROS_API_BASE_URL: API_URL,
+        MYTUTOROS_AUTH_ENABLED: "false",
+        MYTUTOROS_PRODUCT_ONLY: "1",
+      },
+    });
+    await this.waitReady("web", READY.web, { acceptBelow: 500 });
+    this.trace("web-ready");
+    onWebReady(WEB_URL);
+  }
+
+  async ensureMail() {
+    if (this.adopted.has("mailpit")) {
+      this.trace("mail-ready", "adopted=1");
+      return;
+    }
+    // Loopback only; SMTP authentication stays off (mailpit's default), so only this app can post.
+    this.startChild("mailpit", this.paths.mailpit, [
+      "--smtp",
+      `127.0.0.1:${this.ports.mailSmtp}`,
+      "--listen",
+      `127.0.0.1:${this.ports.mailHttp}`,
+      "--database",
+      path.join(this.home, "state", "mailpit.db"),
+      "--max",
+      "200",
+    ], {
+      cwd: path.join(this.home, "state"),
+      env: cleanBaseEnv(),
+    });
+    const up = await waitFor(() => portOpen(this.ports.mailHttp), { timeoutMs: 30000 });
+    if (!up) throw new RuntimeFailure("The local mail inbox did not start. See logs/mailpit.log.");
+    this.trace("mail-ready");
+  }
+
+  async ensureApi() {
+    if (this.adopted.has("api")) {
+      this.trace("api-ready", "adopted=1");
+      return;
+    }
+    this.startChild("api", this.paths.python, [
+      "-m",
+      "uvicorn",
+      "mtos_desktop.api:create_app",
+      "--factory",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      String(this.ports.api),
+      "--workers",
+      "1",
+      "--no-access-log",
+    ], { cwd: this.paths.appSrc, env: this.pythonEnvironment() });
+    await this.waitReady("api", READY.api, { acceptBelow: 500 });
+    this.trace("api-ready");
+  }
+
+  async ensureWorker() {
+    if (this.adopted.has("worker")) {
+      this.trace("worker-ready", "adopted=1");
+      return;
+    }
+    this.startChild("worker", this.paths.python, ["-m", "mtos_desktop.worker"], {
+      cwd: this.paths.appSrc,
+      env: this.pythonEnvironment(),
+    });
+    // The worker has no port; a successfully spawned process is the same check the serial start used.
+    this.trace("worker-ready");
   }
 
   pythonEnvironment(extra = {}) {
@@ -249,6 +538,7 @@ class MonolithRuntime {
       ["the mail inbox page", this.ports.mailHttp],
     ];
     for (const [label, port] of checks) {
+      if (this.adoptedPorts.has(port)) continue;
       if (await portOpen(port)) {
         throw new RuntimeFailure(
           `Port ${port} (${label}) is already in use by another program. Close it and start MyTutorOS again.`,
@@ -510,40 +800,29 @@ class MonolithRuntime {
     if (result.code !== 0) throw new RuntimeFailure("Database migrations failed. See logs/migrate.log.");
   }
 
-  async startMailpit() {
-    const stream = this.logStream("mailpit");
-    // Loopback only; SMTP authentication stays off (mailpit's default), so only this app can post.
-    const child = spawn(this.paths.mailpit, [
-      "--smtp",
-      `127.0.0.1:${this.ports.mailSmtp}`,
-      "--listen",
-      `127.0.0.1:${this.ports.mailHttp}`,
-      "--database",
-      path.join(this.home, "state", "mailpit.db"),
-      "--max",
-      "200",
-    ], {
-      cwd: path.join(this.home, "state"),
-      env: cleanBaseEnv(),
-      windowsHide: true,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    child.stdout.pipe(stream, { end: false });
-    child.stderr.pipe(stream, { end: false });
-    child.once("exit", code => {
-      this.exited.add("mailpit");
-      this.onLine(`mail inbox stopped (code ${code})`);
-    });
-    this.children.set("mailpit", child);
-    const up = await waitFor(() => portOpen(this.ports.mailHttp), { timeoutMs: 30000 });
-    if (!up) throw new RuntimeFailure("The local mail inbox did not start. See logs/mailpit.log.");
-  }
-
+  /**
+   * Spawn one long-running service. Its output goes straight to its log file (not through a pipe
+   * owned by this process): when the window closes the app exits, and a child writing into a closed
+   * pipe would die of EPIPE instead of staying warm for the next launch. `detached` gives it its own
+   * process group, so it also survives an app crash; `unref` lets Electron quit without waiting.
+   */
   startChild(name, command, args, { cwd, env }) {
-    const stream = this.logStream(name);
-    const child = spawn(command, args, { cwd, env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
-    child.stdout.pipe(stream, { end: false });
-    child.stderr.pipe(stream, { end: false });
+    const logFile = this.logPath(name);
+    fs.mkdirSync(path.dirname(logFile), { recursive: true });
+    const descriptor = fs.openSync(logFile, "a");
+    let child;
+    try {
+      child = spawn(command, args, {
+        cwd,
+        env,
+        windowsHide: true,
+        detached: true,
+        stdio: ["ignore", descriptor, descriptor],
+      });
+    } finally {
+      fs.closeSync(descriptor);
+    }
+    child.unref();
     child.once("exit", code => {
       this.exited.add(name);
       this.onLine(`${name} stopped (code ${code})`);
@@ -581,7 +860,17 @@ class MonolithRuntime {
     this.running = false;
     const children = [...this.children.values()];
     this.children.clear();
-    await Promise.all(children.map(child => killTree(child)));
+    // Adopted services have no ChildProcess handle; PostgreSQL is stopped by down() so crash
+    // recovery can keep working.
+    const adopted = [...this.adopted.entries()].filter(([name]) => name !== "postgres");
+    for (const [name] of adopted) this.adopted.delete(name);
+    this.adoptedPorts.clear();
+    if (this.adopted.has("postgres")) this.adoptedPorts.add(this.ports.postgres);
+    const expected = { web: ["mytutoros.exe", "electron.exe"], api: ["python.exe", "pythonw.exe"], worker: ["python.exe", "pythonw.exe"], mailpit: ["mailpit.exe"] };
+    await Promise.all([
+      ...children.map(child => killTree(child)),
+      ...adopted.map(([name, pid]) => killPid(pid, expected[name] || [])),
+    ]);
   }
 
   /** Stop the children first, then PostgreSQL. Safe to call more than once. */
@@ -606,7 +895,43 @@ class MonolithRuntime {
       this.postgresStartAttempted = false;
       this.postgresRecoveryInProgress = false;
     }
+    this.adopted.clear();
+    this.adoptedPorts.clear();
+    warmstack.clear(this.home);
+  }
+
+  /**
+   * Stop a stack recorded by a previous launch, without a full runtime. Used by
+   * `MyTutorOS --stop-services` (the measurement script's cleanup, and the menu's clean stop).
+   */
+  static async stopFromState({ home, state = warmstack.read(home), onLine = () => {} }) {
+    if (!state) return false;
+    const pids = state.pids || {};
+    const expected = {
+      worker: ["python.exe", "pythonw.exe"],
+      api: ["python.exe", "pythonw.exe"],
+      web: ["mytutoros.exe", "electron.exe"],
+      mailpit: ["mailpit.exe"],
+    };
+    for (const name of ["worker", "api", "web", "mailpit"]) {
+      if (warmstack.alive(pids[name])) {
+        onLine(`stopping ${name} (pid ${pids[name]})`);
+        await killPid(pids[name], expected[name]);
+      }
+    }
+    const postgresBin = String(state.postgresBin || "").trim();
+    const pgdata = path.join(path.resolve(home), "pgdata");
+    if (postgresBin && fs.existsSync(pgdata) && warmstack.alive(pids.postgres)) {
+      onLine("stopping PostgreSQL");
+      spawnSync(path.join(postgresBin, "pg_ctl.exe"), ["-D", pgdata, "-m", "fast", "-w", "-t", "15", "stop"], {
+        env: cleanBaseEnv(),
+        windowsHide: true,
+        stdio: "ignore",
+      });
+    }
+    warmstack.clear(home);
+    return true;
   }
 }
 
-module.exports = { MonolithRuntime, PostgresRecovering, RuntimeFailure, killTree, portOpen, runCommand, waitFor };
+module.exports = { MonolithRuntime, PostgresRecovering, RuntimeFailure, killPid, killTree, portOpen, runCommand, waitFor };

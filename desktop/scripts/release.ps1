@@ -8,6 +8,7 @@
 #
 #   pwsh desktop/scripts/release.ps1 -Version 0.0.2                 build and check, no upload
 #   pwsh desktop/scripts/release.ps1 -Version 0.0.2 -SkipRuntime    reuse the staged runtime
+#   pwsh desktop/scripts/release.ps1 -Version 0.0.2 -CheckStartup   also run the 5-run startup budget
 #   pwsh desktop/scripts/release.ps1 -Version 0.0.2 -Publish        create the GitHub release
 #
 # Output: desktop/dist/release/<version>/ with the installer, latest.yml, its blockmap and
@@ -16,6 +17,7 @@ param(
     [Parameter(Mandatory)][string]$Version,
     [switch]$SkipRuntime,
     [switch]$SkipWeb,
+    [switch]$CheckStartup,
     [switch]$Publish,
     [string]$Repo = 'nguyenhoanhson797/my-tutor-os-releases'
 )
@@ -119,6 +121,16 @@ try {
         if ($manifest -notmatch [regex]::Escape($installerName)) { throw "latest.yml does not name $installerName" }
         $sha512 = [Convert]::ToBase64String([System.Security.Cryptography.SHA512]::HashData([IO.File]::ReadAllBytes($built)))
         if ($manifest -notmatch [regex]::Escape($sha512)) { throw 'latest.yml sha512 does not match the installer' }
+
+        # 4b. Startup budget on this machine. It is opt-in because it measures wall-clock time and
+        # a busy build agent would make the gate flaky; the median is the gate, not one run.
+        if ($CheckStartup) {
+            Write-Step 'measuring the startup budget (5 warm launches)'
+            $unpacked = Join-Path $buildDir 'win-unpacked\MyTutorOS.exe'
+            if (-not (Test-Path -LiteralPath $unpacked)) { throw "the unpacked build is missing: $unpacked" }
+            & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'startup-budget.ps1') -App $unpacked -Runs 5
+            if ($LASTEXITCODE -ne 0) { throw 'the startup budget failed; the installer is built but not released' }
+        }
 
         # 5. Collect exactly the release files and write the SHA-256 list for people to compare.
         New-Item -ItemType Directory -Force -Path $out | Out-Null

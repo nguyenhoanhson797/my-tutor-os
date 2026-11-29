@@ -2,12 +2,14 @@
  * MyTutorOS desktop: the monolith (API, worker, production web app, PostgreSQL, a local mail inbox)
  * running on this Windows account, with self-updates from the release feed.
  *
- * Clicking the icon creates the data home on the first run, shows the brand splash while the local
- * stack starts, then opens the web app. Quitting stops the stack. An update is offered on start and
- * from Help > Check for updates; it is installed only after the stack has stopped.
+ * Startup order is chosen for the time the user waits: the window and the web server come first, the
+ * database/API chain runs in parallel, and a later launch adopts the services the previous one left
+ * warm. Every stage is timed in monotonic milliseconds and written to logs/desktop.log; see
+ * scripts/startup-budget.ps1. The splash is only shown when the product is not ready within a
+ * second, never as the normal path.
  */
 
-const { app, BrowserWindow, dialog, Menu, safeStorage, shell } = require("electron");
+const { app, BrowserWindow, dialog, Menu, safeStorage, session, shell } = require("electron");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -19,10 +21,17 @@ const secretsModule = require("./secrets");
 const settingsModule = require("./settings");
 const runtimesModule = require("./runtimes");
 const updateModule = require("./update");
+const warmstack = require("./warmstack");
+const { StartupTrace } = require("./startup");
 const { MonolithRuntime } = require("./monolith");
 
 const APP_TITLE = "MyTutorOS";
 const UPDATE_CHECK_DELAY_MS = 8000;
+// The product should paint within a second of the web server answering; after this the splash is
+// shown with the honest stage text instead of an empty window.
+const SPLASH_DELAY_MS = 900;
+// How long a loaded page may take to paint the product shell (nav) before the app stops waiting.
+const SHELL_TIMEOUT_MS = 5000;
 
 let settings = null;
 let homePath = null;
@@ -36,6 +45,16 @@ let stopping = null;
 let updateCheckManual = false;
 let backupBusy = false;
 let stackBusy = false;
+let stopOnQuit = false;
+let splashVisible = false;
+let splashLoaded = null;
+let splashTimer = null;
+let shellPainted = false;
+let shellInFlight = false;
+let sawFirstData = false;
+
+let trace = new StartupTrace({ log: line => appendLog(line) });
+
 
 function iconPath() {
   // The window and taskbar use the PNG; Windows itself (exe, shortcuts) uses assets/icon.ico. Both
@@ -92,10 +111,10 @@ function ensureAppWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // A hidden window is the normal case for the first second. Chromium otherwise throttles its
+      // renderer and the product can take seconds longer to paint once shown.
+      backgroundThrottling: false,
     },
-  });
-  window.once("ready-to-show", () => {
-    if (!window.isDestroyed()) window.show();
   });
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.on("closed", () => {
@@ -112,14 +131,43 @@ function showWindow(window) {
   window.focus();
 }
 
-async function showSplash() {
+/**
+ * Create the window as early as possible. The splash is loaded lazily, only if the product is not
+ * ready within SPLASH_DELAY_MS: navigating to it at window creation would abort the product load on
+ * a warm start (and make `did-finish-load` report the splash as the product).
+ */
+function prepareSplash() {
   const window = ensureAppWindow();
-  await window.loadFile(path.join(__dirname, "renderer", "splash.html"));
-  showWindow(window);
+  appWindow = window;
+  trace.mark("window-created");
+  return window;
+}
+
+function loadSplash() {
+  if (splashLoaded) return splashLoaded;
+  const window = ensureAppWindow();
+  splashLoaded = window
+    .loadFile(path.join(__dirname, "renderer", "splash.html"))
+    .then(() => trace.mark("splash-ready"))
+    .catch(error => {
+      // A warm start may navigate to the product while the splash is still loading; that abort is
+      // the intended outcome, not a failure.
+      const code = String(error && (error.code || error.message) || "");
+      if (!/ERR_ABORTED/.test(code)) appendLog(`splash failed: ${error.message}`);
+    });
+  return splashLoaded;
 }
 
 async function setSplashStatus(text) {
-  if (!appWindow || appWindow.isDestroyed()) return;
+  if (!splashVisible || !appWindow || appWindow.isDestroyed()) return;
+  // While the web app is loading, the window may already show it; never edit the product page.
+  let url = "";
+  try {
+    url = appWindow.webContents.getURL();
+  } catch {
+    return;
+  }
+  if (!url.startsWith("file:")) return;
   try {
     await appWindow.webContents.executeJavaScript(
       `document.querySelector("p").textContent = ${JSON.stringify(String(text))};`,
@@ -129,17 +177,110 @@ async function setSplashStatus(text) {
   }
 }
 
-/** The extracted runtime is local, regenerable and large; keep it out of the roaming profile. */
-function runtimeCacheRoot() {
-  const local = String(process.env.LOCALAPPDATA || "").trim();
-  return local ? path.join(local, "MyTutorOS") : app.getPath("userData");
+/** Show the splash with the current stage, at most once per launch. */
+async function revealSplash(text) {
+  if (splashVisible) {
+    if (text) await setSplashStatus(text);
+    return;
+  }
+  if (!appWindow || appWindow.isDestroyed() || shellPainted) return;
+  // Show the window even while its content is still loading: a dark branded window is better than
+  // nothing on a slow renderer, and the splash content replaces it as soon as it is ready.
+  splashVisible = true;
+  showWindow(appWindow);
+  trace.mark("splash-shown");
+  const loading = loadSplash();
+  try {
+    await loading;
+  } catch {
+    return;
+  }
+  if (!appWindow || appWindow.isDestroyed() || shellPainted) return;
+  if (text) await setSplashStatus(text);
+}
+
+function armSplashTimer() {
+  splashTimer = setTimeout(() => {
+    splashTimer = null;
+    void revealSplash("Starting MyTutorOS...");
+  }, SPLASH_DELAY_MS);
+  splashTimer.unref?.();
+}
+
+/**
+ * Wait for the product UI to exist in the loaded page. The signed-in app has a nav shell; a
+ * signed-out profile lands on the bare sign-in page, which is the product's first screen but has
+ * no nav. Both count as "not the splash"; they are recorded under different stage names so a run
+ * says which one it measured. Polling in the page is the only reliable signal: `did-finish-load`
+ * can fire before a client-rendered shell paints.
+ */
+async function waitForShell(window, timeoutMs = SHELL_TIMEOUT_MS) {
+  const end = Date.now() + timeoutMs;
+  while (Date.now() < end) {
+    if (!window || window.isDestroyed()) return null;
+    try {
+      const found = await window.webContents.executeJavaScript(
+        `(() => {
+          if (document.querySelector('nav, [role="navigation"]')) return 'shell';
+          const path = location.pathname;
+          if (/^\\/(signin|signup|verify-email)/.test(path) && document.querySelector('form, input[type="email"], button')) return 'auth';
+          return '';
+        })()`,
+        true,
+      );
+      if (found) return found;
+    } catch {
+      // A navigation replaced the page; the next poll reads the new document.
+    }
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  return null;
 }
 
 async function openApp(url) {
   if (quitting) return;
+  if (splashTimer) {
+    clearTimeout(splashTimer);
+    splashTimer = null;
+  }
   const window = ensureAppWindow();
-  await window.loadURL(url);
-  showWindow(window);
+  if (window.isDestroyed()) return;
+  if (shellInFlight) return;
+  shellInFlight = true;
+  trace.mark("web-load-start");
+  try {
+    await window.loadURL(url);
+  } catch (error) {
+    appendLog(`loading ${url} failed: ${error.message}`);
+    return;
+  } finally {
+    shellInFlight = false;
+  }
+  const currentUrl = window.webContents.getURL();
+  trace.mark("web-loaded", `url=${currentUrl}`);
+  const painted = await waitForShell(window);
+  if (painted) {
+    shellPainted = true;
+    trace.mark("first-paint", `kind=${painted}`);
+    trace.mark(painted === "auth" ? "auth-painted" : "shell-painted");
+    if (splashVisible) splashVisible = false;
+    showWindow(window);
+    trace.mark("window-shown");
+    return;
+  }
+  // The page loaded but its UI did not appear. Show it anyway (an error page beats a hidden
+  // window), and let the ready path reload once if the stack was still starting.
+  trace.mark("shell-timeout");
+  if (!splashVisible) {
+    showWindow(window);
+    trace.mark("window-shown");
+  }
+}
+
+/** The extracted runtime is local, regenerable and large; keep it out of the roaming profile. */
+function runtimeCacheRoot() {
+  const local = String(process.env.LOCALAPPDATA || "").trim();
+  return local ? path.join(local, "MyTutorOS") : app.getPath("userData");
 }
 
 async function showFatal(detail) {
@@ -181,11 +322,30 @@ async function startMonolith() {
     home: homePath,
     secrets,
     paths,
-    onLine: appendLog,
+    version: app.getVersion(),
+    onLine: line => {
+      appendLog(line);
+      void setSplashStatus(line);
+    },
   });
+  // The normal launch is the product root. A measurement or support run may point at one of the
+  // desktop's own routes (for example the public marketplace) without changing the shipped path.
+  const requested = String(process.env.MYTUTOROS_START_URL || "").trim();
+  const startUrl = requested.startsWith(`${config.WEB_URL}/`) ? requested : config.WEB_URL;
+  if (startUrl !== config.WEB_URL) appendLog(`start url (diagnostic): ${startUrl}`);
+  let firstLoad = null;
   try {
-    await runtime.up();
-    await openApp(config.WEB_URL);
+    await runtime.up({
+      trace: (stage, detail) => trace.mark(stage, detail),
+      // The web server can answer before the API: load the product shell now instead of waiting
+      // for PostgreSQL, migrations and the API. If it cannot paint yet, the ready path reloads it.
+      onWebReady: url => {
+        firstLoad = openApp(startUrl);
+      },
+    });
+    if (firstLoad) await firstLoad;
+    if (!shellPainted) await openApp(startUrl);
+    trace.mark("ready");
   } finally {
     stackBusy = false;
     setServiceMenuEnabled();
@@ -193,7 +353,10 @@ async function startMonolith() {
 }
 
 function isStackUp() {
-  return Boolean(runtime && (runtime.running || runtime.postgresStarted || runtime.children.size > 0));
+  return Boolean(
+    runtime &&
+      (runtime.running || runtime.postgresStarted || runtime.children.size > 0 || runtime.adopted.size > 0),
+  );
 }
 
 /**
@@ -391,6 +554,23 @@ async function bootstrap() {
     await showFatal(`The data folder at ${homePath} could not be created.\n\n${error.message}`);
     return;
   }
+  trace.mark("app-ready");
+  // The window exists before any service is touched: it is hidden while the product loads, and
+  // the splash is only revealed if that takes longer than SPLASH_DELAY_MS.
+  prepareSplash();
+  armSplashTimer();
+  // The page's own data calls are the honest "data is flowing" signal, whether they are a session
+  // lookup proxied by the web server or a direct call to the local API.
+  session.defaultSession.webRequest.onCompleted(
+    { urls: [`${config.API_URL}/*`, `${config.WEB_URL}/api/*`] },
+    details => {
+      if (sawFirstData) return;
+      if (details.statusCode && details.statusCode < 500) {
+        sawFirstData = true;
+        trace.mark("first-data-response", `status=${details.statusCode}`);
+      }
+    },
+  );
   try {
     const stored = await secretsModule.ensureSecrets(homePath, secretBox());
     secrets = stored.secrets;
@@ -400,11 +580,6 @@ async function bootstrap() {
     return;
   }
   if (!secretsEncrypted) appendLog("warning: Windows could not encrypt the secret store; it is stored as plain text under your user folder");
-  try {
-    await showSplash();
-  } catch (error) {
-    appendLog(`splash failed: ${error.message}`);
-  }
   try {
     paths = await runtimesModule.ensureRuntime({
       resourcesPath: process.resourcesPath,
@@ -419,6 +594,7 @@ async function bootstrap() {
     await showFatal(error.message);
     return;
   }
+  trace.mark("runtime-ready");
   registerUpdater();
   Menu.setApplicationMenu(buildMenu());
   appendLog(`runtime folder: ${paths.root}`);
@@ -431,6 +607,21 @@ async function bootstrap() {
     await stopRuntime();
     await showFatal(error.message);
   }
+}
+
+/** `MyTutorOS --stop-services`: stop a warm stack and exit, without opening a window. */
+async function stopServicesOnly() {
+  settings = settingsModule.loadSettings(app.getPath("userData"));
+  homePath = path.resolve(settings.home);
+  const state = warmstack.read(homePath);
+  if (!state) {
+    console.log(JSON.stringify({ stopped: false, reason: "no warm stack is recorded" }));
+    app.exit(0);
+    return;
+  }
+  await MonolithRuntime.stopFromState({ home: homePath, state, onLine: line => console.log(line) });
+  console.log(JSON.stringify({ stopped: true }));
+  app.exit(0);
 }
 
 /** The effective feed URL, or "" when none is configured or the configured one is refused. */
@@ -583,10 +774,57 @@ async function showAbout() {
     detail: [
       `Data folder: ${homePath}`,
       `Update feed: ${feedUrl() || "not configured"}`,
-      `Services: ${runtime && runtime.running ? `running at ${config.WEB_URL}` : "stopped"}`,
+      `Services: ${isStackUp() ? `running at ${config.WEB_URL}` : "stopped"}`,
+      `After this window closes: ${
+        settings && settings.keepStackWarm !== false ? "local services stay warm for the next launch" : "local services stop"
+      }`,
     ].join("\n"),
     buttons: ["OK"],
   });
+}
+
+function setKeepStackWarm(value) {
+  settings.keepStackWarm = Boolean(value);
+  settingsModule.saveSettings(app.getPath("userData"), settings);
+  Menu.setApplicationMenu(buildMenu());
+  appendLog(`local services stay warm after quit: ${settings.keepStackWarm ? "yes" : "no"}`);
+}
+
+async function stopServicesNow() {
+  if (!isStackUp()) {
+    await dialog.showMessageBox(appWindow || undefined, {
+      type: "info",
+      title: APP_TITLE,
+      message: "The local services are already stopped.",
+      buttons: ["OK"],
+    });
+    return;
+  }
+  await stopRuntime();
+  appendLog("local services stopped from the menu");
+  await dialog.showMessageBox(appWindow || undefined, {
+    type: "info",
+    title: APP_TITLE,
+    message: "The local services are stopped.",
+    detail: "Use Runtime > Start local services to start them again, or open MyTutorOS as usual.",
+    buttons: ["OK"],
+  });
+}
+
+async function startServicesNow() {
+  if (stackBusy || isStackUp()) return;
+  try {
+    await startMonolithWithRecovery();
+    await openApp(config.WEB_URL);
+  } catch (error) {
+    appendLog(`start from the menu failed: ${error.message}`);
+    await showFatal(error.message);
+  }
+}
+
+function quitStoppingServices() {
+  stopOnQuit = true;
+  app.quit();
 }
 
 function buildMenu() {
@@ -596,6 +834,18 @@ function buildMenu() {
       submenu: [
         { id: "backup-now", label: "Back up data now", click: () => void backupNow() },
         { id: "restore-backup", label: "Restore from backup...", click: () => void restoreBackup() },
+        { type: "separator" },
+        {
+          id: "keep-stack-warm",
+          label: "Keep local services running after this window closes",
+          type: "checkbox",
+          checked: Boolean(settings && settings.keepStackWarm !== false),
+          click: item => setKeepStackWarm(item.checked),
+        },
+        { label: "Stop local services now", click: () => void stopServicesNow() },
+        { label: "Start local services", click: () => void startServicesNow() },
+        { label: "Stop local services and quit", click: () => quitStoppingServices() },
+        { type: "separator" },
         { label: "Open data folder", click: () => shell.openPath(homePath) },
         { label: "Open logs", click: () => shell.openPath(logsDir()) },
         { label: "Open local mail inbox", click: () => shell.openExternal(config.MAIL_URL) },
@@ -663,6 +913,18 @@ async function smokeTest() {
       updateModule.resolveFeedUrl({}).startsWith("https://github.com/") && updateModule.resolveFeedUrl({}).endsWith("/"),
     ]);
     checks.push(["version compare", updateModule.compareVersions("0.0.2", "0.0.1") === 1]);
+    warmstack.write(home, { version: "0.0.0", runtimeRoot: "C:\\runtime", pids: { web: 1234 } });
+    checks.push(["warm stack state round-trips", warmstack.read(home)?.pids?.web === 1234]);
+    warmstack.clear(home);
+    let clock = 0;
+    const smokeTrace = new StartupTrace({ run: "smoke", clock: () => (clock += 100), log: () => {} });
+    smokeTrace.mark("app-ready");
+    smokeTrace.mark("app-ready");
+    smokeTrace.mark("ready");
+    checks.push([
+      "startup stages are recorded once and stay monotonic",
+      smokeTrace.get("app-ready") === 100 && smokeTrace.get("ready") === 200,
+    ]);
     const failed = checks.filter(([, ok]) => !ok).map(([name]) => name);
     console.log(JSON.stringify({ smoke: failed.length ? "failed" : "passed", checks, failed }));
     app.exit(failed.length ? 1 : 0);
@@ -676,6 +938,8 @@ async function smokeTest() {
 
 if (process.argv.includes("--smoke-test")) {
   app.whenReady().then(smokeTest);
+} else if (process.argv.includes("--stop-services")) {
+  app.whenReady().then(stopServicesOnly);
 } else {
   const gotLock = app.requestSingleInstanceLock();
   if (!gotLock) {
@@ -699,7 +963,13 @@ if (process.argv.includes("--smoke-test")) {
     });
 
     app.on("before-quit", event => {
-      if (quitting || !runtime || (!runtime.running && !runtime.postgresStarted && runtime.children.size === 0)) {
+      if (quitting || !runtime || !isStackUp()) return;
+      // Closing the window leaves the detached services running for the next launch. That is the
+      // warm start; Runtime > Stop local services and quit (or the setting) is the clean stop.
+      if (settings && settings.keepStackWarm !== false && !stopOnQuit) {
+        appendLog("window closed; local services stay warm for the next launch");
+        runtime.saveWarmState();
+        quitting = true;
         return;
       }
       event.preventDefault();

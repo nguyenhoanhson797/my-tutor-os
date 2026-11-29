@@ -11,6 +11,9 @@ function defaults(userData) {
   return {
     home: String(process.env.MYTUTOROS_HOME || "").trim() || path.join(userData, "home"),
     updateFeedUrl: String(process.env.MYTUTOROS_UPDATE_FEED_URL || "").trim(),
+    // The local services stay warm after the window closes, so the next launch paints the product
+    // in a few seconds. Off means every start is a cold stack start (30-70 s on the test machine).
+    keepStackWarm: true,
   };
 }
 
@@ -24,6 +27,7 @@ function loadSettings(userData) {
     settings = {
       home: typeof parsed.home === "string" && parsed.home.trim() ? parsed.home : fallback.home,
       updateFeedUrl: typeof parsed.updateFeedUrl === "string" ? parsed.updateFeedUrl : fallback.updateFeedUrl,
+      keepStackWarm: typeof parsed.keepStackWarm === "boolean" ? parsed.keepStackWarm : fallback.keepStackWarm,
     };
   } catch {
     settings = fallback;
@@ -43,6 +47,7 @@ function saveSettings(userData, settings) {
   const value = {
     home: String(settings.home || "").trim() || defaults(userData).home,
     updateFeedUrl: String(settings.updateFeedUrl || "").trim(),
+    keepStackWarm: settings.keepStackWarm !== false,
   };
   const target = settingsFile(userData);
   const temporary = `${target}.tmp`;
