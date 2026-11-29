@@ -2,20 +2,13 @@
 
 /* eslint-disable i18n/no-literal-ui-text -- internal reference page; labels are catalog and component names, not product copy */
 
-import { useState } from "react";
-
 import {
   A2UIButton,
   A2UICaption,
   A2UICard,
-  A2UICheckBox,
   A2UILabel,
   A2UIModal,
-  A2UIRadioGroup,
-  A2UISelect,
   A2UIText,
-  A2UITextArea,
-  A2UITextField,
   A2UITitle,
   A2UITooltip,
 } from "@/shared/a2ui/overrides";
@@ -23,6 +16,7 @@ import {
   A2UI_KIT_OVERRIDE_NAMES,
   A2UI_LIBRARY_OVERRIDE_NAMES,
   A2UI_OMITTED_NAMES,
+  A2UI_REFUSED_FUNCTION_NAMES,
 } from "@/shared/a2ui/names";
 import { Card } from "@/shared/ui";
 
@@ -31,21 +25,19 @@ import { Card } from "@/shared/ui";
  * in the gallery). It imports `@/shared/a2ui/overrides` and `names` directly,
  * never `@/shared/a2ui/catalog`: the catalog carries CopilotKit's standard
  * components, and this product page must not pull that graph into a route.
+ *
+ * A2UI v1 is read-only (`docs/design/81-a2ui-threat-review.md`), so the page
+ * shows the display adapters only. `Image` is listed but not drawn: it accepts
+ * an authorized asset id and this page has no asset to show.
  */
 export function A2UIOverridesSection() {
-  const [name, setName] = useState("Ada");
-  const [notes, setNotes] = useState("");
-  const [level, setLevel] = useState("beginner");
-  const [agree, setAgree] = useState(true);
-  const [pace, setPace] = useState("self");
-
   const names = [
     ...A2UI_KIT_OVERRIDE_NAMES.map(component => ({ component, source: "shared/ui adapter" })),
     ...A2UI_LIBRARY_OVERRIDE_NAMES.map(component => ({
       component,
       source: "library (no kit primitive)",
     })),
-    ...A2UI_OMITTED_NAMES.map(component => ({ component, source: "omitted" })),
+    ...A2UI_OMITTED_NAMES.map(component => ({ component, source: "omitted: read-only v1" })),
   ];
 
   return (
@@ -53,11 +45,12 @@ export function A2UIOverridesSection() {
       <h2 id="design-a2ui" className="text-lg font-heading text-foreground">
         A2UI overrides
       </h2>
-      <p className="text-sm text-muted-foreground">
+      <p className="max-w-content text-sm text-muted-foreground">
         <code className="rounded-chip bg-secondary px-1.5 py-0.5 text-xs">mytutoros/ui@1</code> draws
-        generated surfaces with the kit. Every override below accepts the props the catalog declares;
-        the four names with no kit primitive, and Popover, stay on the library component. Map is
-        omitted, so the agent can never ask for it.
+        generated surfaces with the kit. v1 is read-only: a surface may display and link under the
+        V6 URL policy, never collect input, submit a form or draw model HTML. Inputs and raw media
+        are omitted, and interactive controls arrive only through our own components. See{" "}
+        <code className="text-xs">docs/design/81-a2ui-threat-review.md</code>.
       </p>
 
       <A2UICard component="Card" variant="section" padding={4}>
@@ -68,59 +61,7 @@ export function A2UIOverridesSection() {
               component="Text"
               text="Generated surfaces use the same type, controls and focus ring as the rest of the app."
             />
-            <A2UICaption component="Caption" text="One composition, every adapter." />
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <A2UITextField
-              component="TextField"
-              label="Learner name"
-              placeholder="Type a name"
-              value={name}
-              setValue={next => setName(String(next))}
-            />
-            <A2UISelect
-              component="Select"
-              label="Level"
-              value={level}
-              clearable
-              clearLabel="Choose a level"
-              options={[
-                { value: "beginner", label: "Beginner" },
-                { value: "intermediate", label: "Intermediate" },
-                { value: "advanced", label: "Advanced" },
-              ]}
-              setValue={setLevel}
-            />
-            <A2UITextArea
-              component="TextArea"
-              label="Notes"
-              placeholder="What went well this week?"
-              rows={3}
-              maxRows={6}
-              autoResize
-              value={notes}
-              setValue={setNotes}
-            />
-            <div className="space-y-3">
-              <A2UICheckBox
-                component="CheckBox"
-                label="Email me a weekly summary"
-                value={agree}
-                lineThrough
-                setValue={setAgree}
-              />
-              <A2UIRadioGroup
-                component="RadioGroup"
-                label="Pace"
-                value={pace}
-                options={[
-                  { value: "self", label: "Self-paced" },
-                  { value: "cohort", label: "With a cohort" },
-                ]}
-                setValue={setPace}
-              />
-            </div>
+            <A2UICaption component="Caption" text="One composition, every display adapter." />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -129,6 +70,13 @@ export function A2UIOverridesSection() {
             <A2UIButton component="Button" label="Skip" variant="soft" />
             <A2UIButton component="Button" label="Learn more" variant="borderless" />
             <A2UIButton component="Button" label="Unavailable" disabled />
+            <A2UIButton component="Button" label="Internal link" href="/design" variant="default" />
+            <A2UIButton
+              component="Button"
+              label="External link is refused"
+              href="https://example.org/"
+              variant="default"
+            />
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -190,6 +138,12 @@ export function A2UIOverridesSection() {
           </tbody>
         </table>
       </Card>
+
+      <p className="text-xs text-muted-foreground">
+        {A2UI_REFUSED_FUNCTION_NAMES.join(", ")} stays in the exported function list because the
+        library ships its built-ins with every catalog; the server validator refuses an action that
+        calls it (V11).
+      </p>
     </section>
   );
 }

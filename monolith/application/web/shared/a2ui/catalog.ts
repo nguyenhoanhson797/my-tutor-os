@@ -5,14 +5,10 @@ import {
   A2UIButton,
   A2UICaption,
   A2UICard,
-  A2UICheckBox,
+  A2UIImage,
   A2UILabel,
   A2UIModal,
-  A2UIRadioGroup,
-  A2UISelect,
   A2UIText,
-  A2UITextArea,
-  A2UITextField,
   A2UITitle,
   A2UITooltip,
 } from "./overrides";
@@ -24,8 +20,13 @@ import {
 } from "./names";
 
 /**
- * `mytutoros/ui@1`: CopilotKit's standard A2UI catalog, minus `Map`, with the
- * names the product's design system owns replaced by `./overrides`.
+ * `mytutoros/ui@1`: CopilotKit's standard catalog, minus the names
+ * `docs/design/81-a2ui-threat-review.md` refuses, with the names the product's
+ * design system owns replaced by `./overrides`.
+ *
+ * A2UI v1 is read-only. The omit list removes the whole form stack, raw HTML
+ * and SVG, model-chosen media and cards, and `Pressable`; `Image` stays only
+ * under the asset rule and `Button` only as a same-origin link.
  *
  * `A2UI_LIBRARY_OVERRIDE_NAMES` lists the names that stay on the library
  * component rather than a `@/shared/ui` adapter: the kit has no table, chart,
@@ -39,12 +40,14 @@ import {
 /**
  * A name that stays on the library component. The cast is the one place the
  * catalog stops checking props, because the component is the definition the
- * base already carries.
+ * base already carries, and the library's own override type is the base's
+ * component type — not `Record<string, unknown>`.
  */
-function standard(name: A2UIOverrideName): ComponentType<Record<string, unknown>> {
+// The base definition is the contract; see above.
+function standard(name: A2UIOverrideName): ComponentType<any> {
   const component = standardUI.components.get(name)?.component;
   if (!component) throw new Error(`The standard catalog has no component named ${name}.`);
-  return component as ComponentType<Record<string, unknown>>;
+  return component;
 }
 
 export const MYTUTOROS_A2UI = createGenerativeUI({
@@ -57,12 +60,8 @@ export const MYTUTOROS_A2UI = createGenerativeUI({
     Caption: { component: A2UICaption },
     Label: { component: A2UILabel },
     Button: { component: A2UIButton },
-    TextField: { component: A2UITextField },
-    TextArea: { component: A2UITextArea },
-    Select: { component: A2UISelect },
-    CheckBox: { component: A2UICheckBox },
-    RadioGroup: { component: A2UIRadioGroup },
     Card: { component: A2UICard },
+    Image: { component: A2UIImage },
     Table: { component: standard("Table") },
     Chart: { component: standard("Chart") },
     Math: { component: standard("Math") },

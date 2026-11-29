@@ -27,7 +27,7 @@ const CONTENT = [
   "",
   ...FENCE,
   "",
-  "The dashboard above is one A2UI surface: a title, three figures, a bar chart and the next three lessons. Everything is drawn by CopilotKit's standard catalog with this app's tokens.",
+  "The dashboard above is one A2UI surface: a title, three figures, a bar chart and the next three lessons. Everything is drawn by the MyTutorOS catalog with this app's tokens.",
 ].join("\n");
 
 export const SAMPLE_CONTENT = CONTENT;

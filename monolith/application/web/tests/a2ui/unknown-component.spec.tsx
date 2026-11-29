@@ -50,6 +50,25 @@ describe("an unknown component", () => {
 
     expect(await screen.findByRole("button", { name: "Start lesson" })).toBeDefined();
   });
+
+  it("refuses a name the threat review omits, with the same fallback", async () => {
+    // v1 is read-only: TextField is omitted, so a stored surface that asks for
+    // it must lose the component and keep the rest, never draw an input.
+    renderSurface(
+      [
+        "```a2ui",
+        `{"version":"1.0","createSurface":{"surfaceId":"omitted-surface","components":[{"id":"root","component":"Column","children":["keep","input"]}]}}`,
+        `{"version":"1.0","updateComponents":{"surfaceId":"omitted-surface","components":[{"id":"keep","component":"Title","text":"Still shown"},{"id":"input","component":"TextField","label":"Password"}]}}`,
+        "```",
+      ].join("\n"),
+      "omitted-message",
+    );
+
+    expect(await screen.findByText("Still shown")).toBeDefined();
+    expect(screen.queryByLabelText("Password")).toBeNull();
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent ?? "").toMatch(/unknown component|couldn.t display|part of this ui/i);
+  });
 });
 
 const TEST_AGENTS = {

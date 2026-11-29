@@ -52,10 +52,9 @@ export type A2UIRadius =
       bottomRight?: A2UILength;
     };
 
-export type A2UIOption = string | { value: string; label: string; description?: string };
-
 export interface TitleProps {
-  component: "Title";
+  /** The node envelope carries the name; it is not a prop the catalog passes. */
+  component?: "Title";
   text: string;
   color?: A2UIColor | string;
   fontWeight?: A2UIFontWeight;
@@ -70,7 +69,8 @@ export interface TitleProps {
 }
 
 export interface TextProps {
-  component: "Text";
+  /** The node envelope carries the name; it is not a prop the catalog passes. */
+  component?: "Text";
   text?: string | number;
   children?: ReactNode;
   color?: A2UIColor | string;
@@ -95,7 +95,8 @@ export interface TextProps {
 }
 
 export interface CaptionProps {
-  component: "Caption";
+  /** The node envelope carries the name; it is not a prop the catalog passes. */
+  component?: "Caption";
   text: string | number;
   color?: A2UIColor | string;
   size?: "sm" | "md" | "lg";
@@ -106,7 +107,8 @@ export interface CaptionProps {
 }
 
 export interface LabelProps {
-  component: "Label";
+  /** The node envelope carries the name; it is not a prop the catalog passes. */
+  component?: "Label";
   text: string | number;
   htmlFor?: string;
   color?: A2UIColor | string;
@@ -118,7 +120,8 @@ export interface LabelProps {
 }
 
 export interface ButtonProps {
-  component: "Button";
+  /** The node envelope carries the name; it is not a prop the catalog passes. */
+  component?: "Button";
   label?: string;
   onClick?: A2UIAction;
   checks?: A2UIChecks;
@@ -140,94 +143,30 @@ export interface ButtonProps {
   pill?: boolean;
 }
 
-export interface TextFieldProps {
-  component: "TextField";
-  label?: string;
-  value?: string | number;
-  setValue?: (value: string | number) => void;
-  checks?: A2UIChecks;
-  placeholder?: string;
-  variant?: "shortText" | "longText" | "number" | "obscured" | "email" | "url" | "tel";
-  name?: string;
-  required?: boolean;
-  disabled?: boolean;
-  invalid?: boolean;
-  autoSelect?: boolean;
-  mask?: string;
-  weight?: number;
-  size?: "sm" | "md" | "lg" | "xl";
-  pill?: boolean;
-}
-
-export interface TextAreaProps {
-  component: "TextArea";
-  label?: string;
-  value?: string;
-  setValue?: (value: string) => void;
-  checks?: A2UIChecks;
-  placeholder?: string;
-  rows?: number;
-  maxRows?: number;
-  autoResize?: boolean;
-  name?: string;
-  required?: boolean;
-  disabled?: boolean;
-  invalid?: boolean;
-  weight?: number;
-  size?: "sm" | "md" | "lg" | "xl";
-}
-
-export interface SelectProps {
-  component: "Select";
-  label?: string;
-  options?: readonly A2UIOption[];
-  value?: string;
-  setValue?: (value: string) => void;
-  checks?: A2UIChecks;
-  placeholder?: string;
-  name?: string;
-  required?: boolean;
-  disabled?: boolean;
-  clearable?: boolean;
-  clearLabel?: string;
-  searchable?: boolean;
-  icon?: string;
-  block?: boolean;
-  size?: "sm" | "md" | "lg" | "xl";
-  pill?: boolean;
-  weight?: number;
-}
-
-export interface CheckBoxProps {
-  component: "CheckBox";
-  label?: string;
-  value?: boolean;
-  setValue?: (value: boolean) => void;
-  checks?: A2UIChecks;
-  name?: string;
-  disabled?: boolean;
-  required?: boolean;
-  shape?: "round" | "square";
-  weight?: number;
-  lineThrough?: boolean;
-}
-
-export interface RadioGroupProps {
-  component: "RadioGroup";
-  label?: string;
-  options?: readonly A2UIOption[];
-  value?: string;
-  setValue?: (value: string) => void;
-  checks?: A2UIChecks;
-  name?: string;
-  direction?: "row" | "col";
-  variant?: "list" | "pills" | "cards";
-  disabled?: boolean;
-  required?: boolean;
+export interface ImageProps {
+  component?: "Image";
+  /** An asset id the server minted; a URL is refused (`docs/design/81-a2ui-threat-review.md`, V8). */
+  url?: string;
+  description?: string;
+  onOverlayClick?: A2UIAction;
+  variant?: "icon" | "avatar" | "smallFeature" | "mediumFeature" | "largeFeature" | "header";
+  fit?: "cover" | "contain" | "fill" | "none" | "scaleDown";
+  frame?: boolean;
+  position?: string;
+  hideOnFailure?: boolean;
+  fallback?: string;
+  hoverZoom?: boolean;
+  lightbox?: boolean;
+  actionOverlay?: {
+    label?: string;
+    icon?: string;
+    href?: string;
+  };
 }
 
 export interface CardProps {
-  component: "Card";
+  /** The node envelope carries the name; it is not a prop the catalog passes. */
+  component?: "Card";
   children?: ReactNode;
   child?: ReactNode;
   variant?: "default" | "outline" | "section" | "soft" | "elevated" | "transparent";
@@ -266,7 +205,8 @@ export interface CardProps {
 }
 
 export interface ModalProps {
-  component: "Modal";
+  /** The node envelope carries the name; it is not a prop the catalog passes. */
+  component?: "Modal";
   trigger?: ReactNode;
   content?: ReactNode;
   title?: string;

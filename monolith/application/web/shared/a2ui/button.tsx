@@ -1,13 +1,13 @@
 "use client";
 
-import { useState, type MouseEvent as ReactMouseEvent } from "react";
-import { Check } from "lucide-react";
+import type { MouseEvent as ReactMouseEvent } from "react";
 
 import { Button, cn } from "@/shared/ui";
 
 import { firstFailedCheck, type A2UIChecks } from "./checks";
 import { fire, type EventHandler } from "./event";
 import { iconElement } from "./icons";
+import { surfacePath } from "./links";
 import type { ButtonProps as A2UIButtonProps } from "./types";
 
 const BUTTON_VARIANT = {
@@ -19,8 +19,14 @@ const BUTTON_VARIANT = {
 
 /**
  * `variant` maps onto the kit's four recipes; `color` overrides it where the
- * catalog only asks for a tone. `href`, `copy` and `submit` are behaviours of
- * the button itself, so they are handled here rather than by the surface.
+ * catalog only asks for a tone.
+ *
+ * Read-only v1 (`docs/design/81-a2ui-threat-review.md`): `href` renders an
+ * anchor only when it is a same-origin path under V6 — an external link needs
+ * the turn's `source_hosts`, which arrives with the validator. `submit` and
+ * `copy` are refused by V10/V11, so the adapter does not implement them: there
+ * is no form to submit to and a model-authored clipboard write is exactly the
+ * click the review forbids. `onClick` stays; it is the one action V11 allows.
  */
 export function A2UIButton(props: A2UIButtonProps) {
   const {
@@ -32,11 +38,9 @@ export function A2UIButton(props: A2UIButtonProps) {
     block,
     disabled,
     loading,
-    submit,
     icon,
     uniform,
     href,
-    copy,
     child,
     children,
     color,
@@ -44,27 +48,16 @@ export function A2UIButton(props: A2UIButtonProps) {
     weight,
     pill,
   } = props;
-  const [copied, setCopied] = useState(false);
   const failedCheck = firstFailedCheck(checks as A2UIChecks);
   const blocked = failedCheck?.severity === "error";
   const resolvedVariant =
     color === "danger" ? "danger" : color === "secondary" ? "secondary" : BUTTON_VARIANT[variant];
   const content = child ?? children ?? label ?? text;
+  const link = surfacePath(href);
 
   const handleClick = (event: ReactMouseEvent<HTMLElement>) => {
     event.stopPropagation();
-    if (submit && event.currentTarget.closest("form")) return;
-    if (href) {
-      window.open(href, "_blank", "noopener,noreferrer");
-      return;
-    }
-    if (copy) {
-      void navigator.clipboard
-        ?.writeText(copy)
-        .then(() => setCopied(true))
-        .catch(() => {});
-      return;
-    }
+    // A local anchor navigates on its own; the surface's action still fires.
     fire(onClick as EventHandler);
   };
 
@@ -75,12 +68,10 @@ export function A2UIButton(props: A2UIButtonProps) {
       block={block}
       disabled={disabled || blocked}
       loading={loading}
-      type={submit ? "submit" : "button"}
-      href={href}
-      target={href ? "_blank" : undefined}
-      rel={href ? "noopener noreferrer" : undefined}
+      type="button"
+      href={link}
       title={failedCheck?.message}
-      icon={copied ? <Check aria-hidden size={16} /> : iconElement(icon)}
+      icon={iconElement(icon)}
       className={cn(uniform && "aspect-square px-0", pill === true && "rounded-full")}
       style={{ flexGrow: weight }}
       onClick={handleClick}

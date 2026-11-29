@@ -40,7 +40,7 @@ try {
   catalog = exportA2UICatalog(MYTUTOROS_A2UI, {
     title: "MyTutorOS A2UI catalog",
     description:
-      "The A2UI components a MyTutorOS learner or creator surface can render. Names in the override set are drawn by @/shared/ui; the rest by CopilotKit's standard catalog; Map is omitted.",
+      "The read-only A2UI v1 components a MyTutorOS surface can render (docs/design/81-a2ui-threat-review.md). No input, form, model HTML or model-chosen media: names in the override set are drawn by @/shared/ui; the rest by CopilotKit's standard catalog.",
   });
 } finally {
   await server.close();
