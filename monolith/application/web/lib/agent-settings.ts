@@ -260,6 +260,7 @@ export function createAgentSettingsApi(): AgentSettingsApi {
 }
 
 export type AgentErrorKind =
+  | "email_unverified"
   | "forbidden"
   | "not_found"
   | "rate_limited"
@@ -279,6 +280,16 @@ function platformError(error: unknown): PlatformApiError | null {
 export function agentErrorKind(error: unknown): AgentErrorKind {
   const api = platformError(error);
   if (!api) return error instanceof Error ? "unknown" : "unknown";
+  // A code names the cause; a status only names the family. `email_not_verified`
+  // arrives as a 403, so the status branch below would report it as "you do not
+  // have permission" and send the user looking for an administrator who does not
+  // exist. The specific code has to be read before the status it shares.
+  //
+  // This is deliberately not a blanket "codes before statuses" reorder: platform
+  // fetch synthesises `service_unavailable` when an error body is not JSON, so a
+  // proxy's HTML 403 or 404 would then read as a server fault instead of the
+  // refusal it is. Only codes that carry their own wording get to jump the queue.
+  if (api.code === "email_not_verified") return "email_unverified";
   if (api.status === 401 || api.status === 403 || api.code === "forbidden") return "forbidden";
   if (api.status === 404 || api.code === "not_found") return "not_found";
   if (api.status === 429 || api.code === "rate_limited") return "rate_limited";
@@ -305,6 +316,8 @@ export function agentErrorKind(error: unknown): AgentErrorKind {
  */
 export function agentErrorMessage(error: unknown, secret?: string): string {
   const kind = agentErrorKind(error);
+  if (kind === "email_unverified")
+    return "Verify your email to use the agent. Check your inbox for the link.";
   if (kind === "forbidden") return "You do not have permission to change this setting.";
   if (kind === "not_found") return "This setting is no longer available. Reload the page.";
   if (kind === "rate_limited")

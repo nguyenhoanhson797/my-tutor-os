@@ -51,6 +51,23 @@ describe("agent settings helpers", () => {
     ).toContain("switched off");
   });
 
+  it("reads email_not_verified before the 403 it shares with forbidden", () => {
+    // Both are 403. Only the code tells them apart, and they need different
+    // instructions: one asks for an administrator, the other for an inbox.
+    const unverified = failure(403, "email_not_verified");
+    expect(agentErrorKind(unverified)).toBe("email_unverified");
+    expect(agentErrorMessage(unverified)).toContain("Verify your email");
+    expect(agentErrorMessage(unverified)).not.toContain("permission");
+
+    // The generic 403 keeps its own wording.
+    expect(agentErrorKind(failure(403, "forbidden"))).toBe("forbidden");
+    expect(agentErrorMessage(failure(403, "forbidden"))).toContain("permission");
+
+    // A refusal whose body was not JSON reaches us as `service_unavailable`.
+    // The status still decides, so a proxy's 403 does not read as a server fault.
+    expect(agentErrorKind(failure(403, "service_unavailable"))).toBe("forbidden");
+  });
+
   it("passes field validation through and never echoes a value", () => {
     const error = new PlatformApiError(422, {
       code: "validation_error",

@@ -990,6 +990,27 @@ describe("agent settings page", () => {
     expect(screen.queryByRole("button", { name: "Remove key" })).toBeNull();
   });
 
+  it("names the unverified email instead of a permission problem", async () => {
+    const load = vi.fn<AgentSettingsApi["load"]>().mockRejectedValueOnce(
+      new PlatformApiError(403, {
+        code: "email_not_verified",
+        message: "Verify your email before continuing",
+        details: {},
+        request_id: "r4",
+      }),
+    );
+    renderPage(fakeApi({ load }).api);
+
+    expect(
+      await screen.findByText(
+        "Verify your email to use the agent. Check your inbox for the link.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("You do not have permission to change this setting."),
+    ).toBeNull();
+  });
+
   it("offers a retry when the page cannot load", async () => {
     const load = vi
       .fn<AgentSettingsApi["load"]>()
