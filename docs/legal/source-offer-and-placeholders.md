@@ -75,29 +75,31 @@ not rely on a private URL.
 
 ## 3. Placeholder inventory
 
-Every `[PLACEHOLDER:]` currently rendered by `legal-content.ts`, plus the two
-values that were presented as fact without a placeholder.
+Every `[PLACEHOLDER:]` currently rendered by `legal-content.ts`. The facts around
+them come from the product code and the deployment docs; only these values need
+the owner or counsel.
 
 | # | Where | What the owner or counsel must supply |
 | --- | --- | --- |
 | 1 | Privacy, "Who we are" | Legal entity name, registered address, DPO (if required) |
-| 2 | Privacy, "Who else sees it" | Service providers and their locations |
-| 3 | Privacy, "Who else sees it" (new) | Transfer mechanism (adequacy decision or SCCs) |
-| 4 | Privacy, "How long we keep it" | Security-log retention period |
-| 5 | Privacy, "Your choices and rights" | **Monitored privacy/legal contact email** (was `privacy@mytutoros.example`, undeliverable) |
-| 6 | Privacy, "Children and age" (new) | Minimum age (16 or 18) and guardian-consent policy; audience not confirmed |
-| 7 | Terms, "The agreement" | Legal entity that operates the service |
-| 8 | Terms, "Accounts" | Minimum age, consistent with #6 |
+| 2 | Privacy, "Where it lives" | Hosting provider and the region(s) the service runs in |
+| 3 | Privacy, "Where it lives" | Database, object-storage, email and challenge providers, and the transfer mechanism (adequacy decision or SCCs) |
+| 4 | Privacy, "Your choices and rights" | **Monitored privacy/legal contact email** (was `privacy@mytutoros.example`, undeliverable) |
+| 5 | Privacy, "Children and age" | Minimum age (16 or 18) and guardian-consent policy; audience not confirmed |
+| 6 | Privacy, "The AI tutor" | Name the model provider before the tutor is switched on (not needed while it is off) |
+| 7 | Terms, "The agreement" | Legal entity name and registered address |
+| 8 | Terms, "Accounts" | Minimum age, consistent with #5 |
 | 9 | Terms, "Disclaimers and liability" | Liability cap amount, or a fees-based formula |
 | 10 | Terms, "Governing law" | Jurisdiction and venue |
-| 11 | Terms, "Contact" (new) | Same contact as #5 |
-| 12 | `/licenses` page | Confirm the component/licence list against the deployed images; add a public source URL only if counsel chooses Option A |
-| 13 | `LEGAL_EFFECTIVE_DATE` | Replace the draft date with the date counsel signs off; the date is hidden until `LEGAL_COPY_REVIEWED` is true |
-| 14 | Sign-up | Whether an explicit checkbox (now added) or click-through is the required consent evidence |
-| 15 | Backend | No consent event is stored today; if evidence of consent is needed, sign-up must persist a version/timestamp |
+| 11 | Terms, "Contact" | Same contact as #4 |
+| 12 | Terms, "Open-source notices" | Counsel confirms the notices and whether any component needs a further source offer |
+| 13 | `/licenses` page | Confirm the component/licence list against the deployed images |
+| 14 | `LEGAL_EFFECTIVE_DATE` | Replace the draft date with the date counsel signs off; the date is hidden until `LEGAL_COPY_REVIEWED` is true |
+| 15 | Sign-up | Whether the explicit checkbox or click-through is the required consent evidence |
+| 16 | Backend | No consent event is stored today; if evidence of consent is needed, sign-up must persist a version/timestamp |
 
 Two other owner questions are still open in the text but not marked with a
-`[PLACEHOLDER]` marker: whether the service is adults-only (see #6) and whether
+`[PLACEHOLDER]` marker: whether the service is adults-only (see #5) and whether
 GDPR/UK GDPR applies at all (the policy says "where the GDPR applies").
 
 ## 4. Route crawl (trunk plus PR #14)
