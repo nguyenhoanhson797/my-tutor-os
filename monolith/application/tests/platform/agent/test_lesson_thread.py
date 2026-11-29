@@ -173,6 +173,36 @@ def test_the_thread_is_oldest_first_with_anchor_reply_turn_and_remembered(planne
     assert datetime.fromisoformat(one["created_at"]) == DAY_ONE
 
 
+def test_a_question_turn_is_open_until_the_next_turn_closes_it(planner_db):
+    session, actor, _, enrollment, lesson = _setup(planner_db)
+    asked = _start(session, actor, enrollment, lesson, "ask-card")
+    _answer(
+        session,
+        asked,
+        reply="Which language first?",
+        ask_user={"question": "Which language first?", "options": ["Python", "Rust"]},
+    )
+
+    [turn] = lesson_thread(session, actor, enrollment, lesson)["turns"]
+    assert turn["ask_user"] == {
+        "question": "Which language first?",
+        "options": ["Python", "Rust"],
+        "closed": False,
+    }
+
+    answered = _start(session, actor, enrollment, lesson, "ask-card-answer")
+    _answer(
+        session,
+        answered,
+        reply="Python it is.",
+        created_at=DAY_ONE + timedelta(minutes=1),
+    )
+
+    turns = lesson_thread(session, actor, enrollment, lesson)["turns"]
+    assert turns[0]["ask_user"]["closed"] is True, "a stale card must not send a second answer"
+    assert turns[1]["reply"] == "Python it is."
+
+
 def test_an_opening_turn_is_marked_start_and_no_other_turn_value_is_accepted(planner_db):
     session, actor, _, enrollment, lesson = _setup(planner_db)
     anchor = str(planner_db[5])

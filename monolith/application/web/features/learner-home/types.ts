@@ -230,6 +230,14 @@ export interface HomeConversationView {
   turns: number;
 }
 
+/** The question an `ask_user` turn asked, as a stored thread returns it. */
+export interface TurnAskUserView {
+  question: string;
+  options: string[];
+  /** True when a later turn followed the question, so its card cannot send a second answer. */
+  closed?: boolean;
+}
+
 /** GET /agent/conversations/{id}: the latest turns of one thread, oldest first. */
 export interface ConversationView {
   id: string;
@@ -243,6 +251,8 @@ export interface ConversationView {
     remembered?: { category: string; text: string }[];
     /** Courses or paths the answer offered a button to. */
     navigations?: { kind: string; id: string; title: string }[];
+    /** The question the turn asked, so a reload draws its card instead of an empty answer. */
+    ask_user?: TurnAskUserView;
   }[];
 }
 
@@ -276,6 +286,8 @@ export interface LessonThreadTurnView {
   remembered: { category: string; text: string }[];
   turn: "chat" | "adapt" | "start";
   created_at: string;
+  /** The question the turn asked, so a reload of the lesson thread draws its card. */
+  ask_user?: TurnAskUserView;
 }
 
 export interface LessonThreadView {

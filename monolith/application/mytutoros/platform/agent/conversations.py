@@ -116,27 +116,39 @@ def conversation_view(session, user_id, tenant_id, conversation_id, limit=20):
 
     Like ``conversation_messages``, but an answer also carries what the turn staged or offered: a
     pending or accepted proposal (the card, with its outline or before and after), the facts it
-    kept, and the buttons it opened. A reload then draws the same card and buttons, not only the
-    text. ``conversation_messages`` stays the model's history and is not changed by this.
+    kept, the buttons it opened, and the question it asked. A reload then draws the same card,
+    buttons and question, not only the text. Only the newest turn's question is open; an older
+    one comes back closed, so a stale card cannot send a second answer.
+    ``conversation_messages`` stays the model's history and is not changed by this.
     """
     rows = session.scalars(
         select(AgentTask)
-        .where(
-            _turns_filter(user_id, tenant_id, conversation_id),
-            AgentTask.output.is_not(None),
-        )
+        .where(_turns_filter(user_id, tenant_id, conversation_id))
         .order_by(AgentTask.created_at.desc())
         .limit(limit)
     ).all()
+    ordered = list(reversed(rows))
     messages = []
-    for row in reversed(rows):
+    for position, row in enumerate(ordered):
+        output = row.output or {}
+        if not output:
+            # A turn that is still running (or failed) has nothing to draw, but it still closes
+            # the question that came before it: the person has already moved on.
+            continue
         text = (row.inputs or {}).get("message")
         if isinstance(text, str) and text.strip():
             messages.append({"role": "user", "content": text[:4000]})
-        output = row.output or {}
         reply = (output.get("text") or "").strip()
-        if reply:
-            messages.append({"role": "assistant", "content": reply[:4000], **_turn_extras(output)})
+        extras = _turn_extras(output)
+        question = extras.get("ask_user")
+        if isinstance(question, dict):
+            # A question is open only on the conversation's newest turn. Once another turn
+            # exists the person has moved on - usually by answering - so an older card comes
+            # back closed and cannot send a second answer.
+            question["closed"] = position != len(ordered) - 1
+        if reply or extras:
+            # A turn that only asked a question has no answer text; the card is its content.
+            messages.append({"role": "assistant", "content": reply[:4000], **extras})
     return messages[-limit:]
 
 
@@ -168,6 +180,18 @@ def _turn_extras(output):
             for item in navigations
             if isinstance(item, dict) and {"kind", "id", "title"} <= set(item)
         ]
+    question = output.get("ask_user")
+    if (
+        isinstance(question, dict)
+        and isinstance(question.get("question"), str)
+        and question["question"].strip()
+    ):
+        # The card the turn showed. ``closed`` is set by the caller, which alone knows whether a
+        # later turn exists.
+        extras["ask_user"] = {
+            "question": question["question"],
+            "options": [item for item in (question.get("options") or []) if isinstance(item, str)],
+        }
     return extras
 
 
@@ -308,20 +332,26 @@ def lesson_thread(session, actor, enrollment_id, lesson_id):
         .limit(LESSON_THREAD_TURNS)
     ).all()
     turns = []
-    for task in reversed(rows):
+    ordered = list(reversed(rows))
+    for position, task in enumerate(ordered):
         inputs, output = task.inputs or {}, task.output or {}
         block_ids = inputs.get("block_ids") or []
-        turns.append(
-            {
-                "task_id": str(task.id),
-                "anchor_block_id": str(block_ids[0]) if block_ids else None,
-                "message": inputs.get("message") or "",
-                "reply": output.get("text") or "",
-                "remembered": output.get("remembered") or [],
-                "turn": inputs.get("turn") if inputs.get("turn") in ("adapt", "start") else "chat",
-                "created_at": task.created_at.isoformat(),
-            }
-        )
+        turn = {
+            "task_id": str(task.id),
+            "anchor_block_id": str(block_ids[0]) if block_ids else None,
+            "message": inputs.get("message") or "",
+            "reply": output.get("text") or "",
+            "remembered": output.get("remembered") or [],
+            "turn": inputs.get("turn") if inputs.get("turn") in ("adapt", "start") else "chat",
+            "created_at": task.created_at.isoformat(),
+        }
+        # The question the turn asked, if any, so a reload of the lesson thread still shows the
+        # card. Only the newest turn's question is open; see ``conversation_view``.
+        question = _turn_extras(output).get("ask_user")
+        if isinstance(question, dict):
+            question["closed"] = position != len(ordered) - 1
+            turn["ask_user"] = question
+        turns.append(turn)
     return {"conversation_id": str(conversation_id), "turns": turns}
 
 

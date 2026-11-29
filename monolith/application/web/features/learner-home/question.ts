@@ -1,4 +1,5 @@
 import type { AskUserQuestion, ChatMessage } from "./chatTypes";
+import type { TurnAskUserView } from "./types";
 
 /** The `ask_user` payload as a card. Empty or unknown options are dropped. */
 export function readQuestion(payload: Record<string, unknown>): AskUserQuestion | null {
@@ -11,6 +12,19 @@ export function readQuestion(payload: Record<string, unknown>): AskUserQuestion 
         .slice(0, 5)
     : [];
   return { text, options };
+}
+
+/**
+ * A stored turn's `ask_user`, as the card and whether a later turn closed it.
+ * The server marks every question but the newest turn's closed, so a reloaded
+ * thread draws the same card without letting an old one send a second answer.
+ */
+export function readStoredQuestion(
+  payload: TurnAskUserView | undefined,
+): { question: AskUserQuestion; answered: boolean } | null {
+  if (!payload) return null;
+  const question = readQuestion({ question: payload.question, options: payload.options });
+  return question ? { question, answered: payload.closed === true } : null;
 }
 
 /**

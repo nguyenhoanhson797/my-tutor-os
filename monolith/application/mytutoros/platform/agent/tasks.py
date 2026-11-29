@@ -980,6 +980,9 @@ class AgentTaskHandler(PhasedJobHandler):
             raise
 
         tool_calls = 0
+        # The question a turn asked, kept so a reload can draw the card again. The event is
+        # what the client sees live; this copy is what the turn stores.
+        asked: dict = {}
 
         # Streamed chunks are checked across event boundaries; see ``DeltaGuard``.
         guard = DeltaGuard(getattr(self.gateway, "secrets", ()))
@@ -990,6 +993,15 @@ class AgentTaskHandler(PhasedJobHandler):
                 return
             if event_type == "tool_call":
                 tool_calls += 1
+            elif event_type == "ask_user" and isinstance(payload, dict):
+                question = str(payload.get("question") or "").strip()
+                if question:
+                    asked["question"] = question[:2000]
+                    asked["options"] = [
+                        str(option)[:200]
+                        for option in (payload.get("options") or [])
+                        if str(option).strip()
+                    ][:5]
             self._store_event(loaded.task_id, event_type, payload, loaded.scope)
 
         def pulse():
@@ -1224,6 +1236,13 @@ class AgentTaskHandler(PhasedJobHandler):
         # id accept and discard resolve.
         proposal = _snapshot_proposal(loaded, recorder, creation_recorder, path_recorder)
         output = {"text": text}
+        if asked:
+            # The card the turn showed, stored with the turn so the thread read can redraw it.
+            output["ask_user"] = dict(asked)
+            if not text:
+                # The history read carries only ``text``; a turn that asked and said nothing
+                # else stores the question so the next turn knows what the answer is for.
+                output["text"] = asked["question"]
         if memory_recorder is not None and memory_recorder.facts:
             # Stored by the write phase, never here.
             output["remembered"] = memory_recorder.staged()
@@ -1253,8 +1272,8 @@ class AgentTaskHandler(PhasedJobHandler):
         # proposal task reports through `proposal`, not as chat text.
         # Emitted only after the output contract holds, so a rejected answer never
         # reaches a reader as if it were final.
-        if loaded.task_type in {"learner_chat", "home_chat"} and output.get("text"):
-            emit("content", {"text": output["text"]})
+        if loaded.task_type in {"learner_chat", "home_chat"} and text:
+            emit("content", {"text": text})
         from mytutoros.platform.agent.gateway import platform_priced
 
         usage_out = platform_priced(outcome.usage) or {

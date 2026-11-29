@@ -345,3 +345,121 @@ def test_the_chat_and_build_modes_offer_app_open_and_teach_does_not():
 
 def test_the_event_log_allows_the_navigate_and_remembered_events():
     assert {"navigate", "remembered"} <= set(events.EVENT_TYPES)
+
+
+def test_a_stored_question_is_open_on_the_newest_turn():
+    asked = {
+        "text": "",
+        "ask_user": {"question": "Which language first?", "options": ["Python", "Rust"]},
+    }
+    turns = [SimpleNamespace(inputs={"message": "Teach me to code"}, output=asked)]
+    messages = conversation_view(_Session(turns), uuid4(), uuid4(), uuid4(), limit=20)
+    assert [m["role"] for m in messages] == ["user", "assistant"]
+    card = messages[1]["ask_user"]
+    assert card == {
+        "question": "Which language first?",
+        "options": ["Python", "Rust"],
+        "closed": False,
+    }
+    assert messages[1]["content"] == "", "a turn that only asked still has a row"
+
+
+def test_an_older_question_comes_back_closed():
+    question = {"text": "", "ask_user": {"question": "Which language first?", "options": []}}
+    answer = {"text": "Python it is. Start with variables."}
+    # Newest first, as the query returns them.
+    turns = [
+        SimpleNamespace(inputs={"message": "Python"}, output=answer),
+        SimpleNamespace(inputs={"message": "Teach me to code"}, output=question),
+    ]
+    messages = conversation_view(_Session(turns), uuid4(), uuid4(), uuid4(), limit=20)
+    cards = [m["ask_user"] for m in messages if "ask_user" in m]
+    assert len(cards) == 1
+    assert cards[0]["closed"] is True, "a stale card must not be able to send a second answer"
+    assert messages[-1]["content"] == "Python it is. Start with variables."
+
+
+def test_answering_after_a_reload_sends_the_next_turn():
+    """The reloaded card stays answerable: the answer arrives as an ordinary next turn."""
+    question = {
+        "text": "",
+        "ask_user": {"question": "Which language first?", "options": ["Python", "Rust"]},
+    }
+    # Mid-question: one turn, and its card is open.
+    reloaded = conversation_view(
+        _Session([SimpleNamespace(inputs={"message": "Teach me to code"}, output=question)]),
+        uuid4(),
+        uuid4(),
+        uuid4(),
+        limit=20,
+    )
+    assert reloaded[-1]["ask_user"]["closed"] is False
+
+    # The answer is a new turn like any other; the reload shows it and closes the card it answered.
+    answered = conversation_view(
+        _Session(
+            [
+                SimpleNamespace(inputs={"message": "Python"}, output={"text": "Start here."}),
+                SimpleNamespace(inputs={"message": "Teach me to code"}, output=question),
+            ]
+        ),
+        uuid4(),
+        uuid4(),
+        uuid4(),
+        limit=20,
+    )
+    assert [message["role"] for message in answered] == ["user", "assistant", "user", "assistant"]
+    assert answered[2]["content"] == "Python"
+    assert answered[1]["ask_user"]["closed"] is True
+    assert answered[3]["content"] == "Start here."
+
+
+def test_a_turn_still_running_closes_the_question_before_it():
+    """The person already answered; the pending turn must not leave an answerable card behind."""
+    question = {
+        "text": "",
+        "ask_user": {"question": "Which language first?", "options": ["Python", "Rust"]},
+    }
+    turns = [
+        SimpleNamespace(inputs={"message": "Python"}, output=None),
+        SimpleNamespace(inputs={"message": "Teach me to code"}, output=question),
+    ]
+    messages = conversation_view(_Session(turns), uuid4(), uuid4(), uuid4(), limit=20)
+    cards = [message["ask_user"] for message in messages if "ask_user" in message]
+    assert len(cards) == 1
+    assert cards[0]["closed"] is True
+
+
+def test_a_malformed_stored_question_is_not_drawn():
+    turns = [
+        SimpleNamespace(
+            inputs={"message": "hi"},
+            output={"text": "ok", "ask_user": {"question": "   ", "options": []}},
+        )
+    ]
+    messages = conversation_view(_Session(turns), uuid4(), uuid4(), uuid4(), limit=20)
+    assert all("ask_user" not in message for message in messages)
+
+
+def test_validate_output_accepts_the_question_card_shape():
+    question = {"text": "", "ask_user": {"question": "Which first?", "options": ["Python"]}}
+    # ``ask_user`` is a build-mode tool, and a chat reaches build by switching, so every chat
+    # shape that can hold the tool must be able to store the card it asked.
+    for task_type in ("home_chat", "learner_chat", "builder_chat", "assist_block"):
+        assert (
+            policy.validate_output(task_type, dict(question))["ask_user"]["question"]
+            == "Which first?"
+        )
+
+
+def test_validate_output_refuses_a_question_with_markup_or_an_overlong_list():
+    base = {"text": "", "ask_user": {"question": "Which first?", "options": []}}
+    for broken in (
+        {"text": "", "ask_user": {"question": "<b>Which first?</b>", "options": []}},
+        {"text": "", "ask_user": {"question": "Which first?", "options": ["a"] * 6}},
+        {"text": "", "ask_user": {"question": "", "options": []}},
+        {"text": "", "ask_user": {"question": "Which first?"}},
+    ):
+        with pytest.raises(PlatformError):
+            policy.validate_output("home_chat", dict(broken))
+    assert base["ask_user"]["question"] == "Which first?"
