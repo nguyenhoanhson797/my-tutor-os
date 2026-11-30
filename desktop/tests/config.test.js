@@ -31,6 +31,11 @@ test("platform environment points only into the desktop home and never at the de
   const env = config.platformEnv(HOME, SECRETS);
   assert.equal(env.MYTUTOROS_HOME, HOME, "Python children resolve runtime data from the desktop home");
   assert.equal(env.PLATFORM_AGENT_ENABLED, "true", "the agent is on, as in the local product");
+  assert.equal(
+    env.MYTUTOROS_DESKTOP_LOCAL_AUTH,
+    "1",
+    "the API opens as the local owner; it refuses the flag unless every origin is loopback",
+  );
   assert.equal(env.PLATFORM_AGENT_KEY_ENCRYPTION_KEY, SECRETS.agentKeyEncryptionKey);
   assert.equal(env.PLATFORM_SIGNING_KEY, SECRETS.signingKey, "the OAuth state key comes from the store");
   assert.equal(env.PLATFORM_GOOGLE_CLIENT_ID, undefined, "no client id means no Google button");
