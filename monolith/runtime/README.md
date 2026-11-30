@@ -84,7 +84,7 @@ pwsh monolith/runtime/check-pr.ps1 -Ref main -PytestPath monolith/application/te
 
 | Workflow step | Why it is not run here |
 | --- | --- |
-| `ci.yml` `rail` (Context Rail gate) | Context Rail is archived (`AGENTS.md`); there is no store to gate. |
+| `ci.yml` `rail` (Context Rail gate) | Not wired into `check-pr`; the rail gate is a separate step. |
 | `ci.yml` `images` (release images) | Docker image builds run on manual dispatch or on tags, not per PR. |
 | `ci.yml` backend `pip install -e monolith/application --no-deps` | Replaced by `PYTHONPATH`. The console entry point is not installed; no test invokes it. |
 | `deploy-checks.yml` (shellcheck, Compose config, Caddyfile) | shellcheck is not installed on this Windows host, and the Caddy step pulls an image. |
