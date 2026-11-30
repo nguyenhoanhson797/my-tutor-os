@@ -181,9 +181,11 @@ VC++ redistributable hid the missing DLL and a clean machine could not create th
 ## First run and sign-up
 
 The first start extracts the runtime, creates the data folder, the secrets, the cluster and the
-schema, then opens the web app. A new account must be verified: the product sends a verification
-link to the local mail inbox. Use **Runtime -> Open local mail inbox**, open the message and follow
-the link. Nothing is sent to the internet.
+schema, then opens the web app. The local install is the owner of this machine and needs no
+sign-in wall. The bundled mail inbox is a development aid for the flows that send mail, such as
+account verification: a consumer build has no menu link to it. Start the app with
+`MYTUTOROS_DEV_TOOLS=1` to show **Runtime -> Open local mail inbox** and the DevTools toggle, open
+the message and follow the link. Nothing is sent to the internet.
 
 ## Google sign-in
 
