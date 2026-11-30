@@ -1,0 +1,83 @@
+# Machine probe - 2026-11-30T07:04:51
+
+Host: SON-HOANH   User: Son Hoanh
+
+## Operating system
+Caption:      Microsoft Windows 11 Pro
+Version:      10.0.22631  Build: 22631
+Architecture: 64-bit
+Manufacturer: LENOVO  Model: 81LK
+RAM:          15.9 GB
+Disk free:    C 93.1 GB, D 249.1 GB
+
+## Is this the development machine?
+Repo at C:\Users\LENOVO\Desktop\my-tutor-os: True
+Data home %APPDATA%\MyTutorOS\home: True
+Program folder: True
+Runtime cache: True
+MyTutorOS/postgres/mailpit processes now: 18
+  mailpit pid 26604
+  MyTutorOS pid 7860
+  MyTutorOS pid 16116
+  MyTutorOS pid 16360
+  MyTutorOS pid 20688
+  MyTutorOS pid 24396
+  postgres pid 3472
+  postgres pid 12504
+  postgres pid 12540
+  postgres pid 14632
+  postgres pid 16416
+  postgres pid 17704
+  postgres pid 18652
+  postgres pid 23580
+  postgres pid 23896
+  postgres pid 24884
+  postgres pid 26048
+  postgres pid 26516
+
+## Hypervisor and VM management
+HypervisorPresent: True
+VirtualizationFirmwareEnabled: False
+VMMonitorModeExtensions: False
+Hyper-V management console virtmgmt.msc: False
+Hyper-V service vmms: 
+Microsoft-Hyper-V-All : cannot read: The requested operation requires elevation.
+
+Containers-DisposableClientVM : cannot read: The requested operation requires elevation.
+
+VirtualMachinePlatform : cannot read: The requested operation requires elevation.
+
+Windows Sandbox exe: False
+VBoxManage: absent
+vmrun (VMware): absent
+qemu: absent
+Elevated shell: False
+
+## Container and WSL
+Docker OSType/version: linux 28.4.0
+WSL distros:
+NAME              STATE           VERSION
+
+* Ubuntu            Stopped         2
+
+  docker-desktop    Running         2
+
+## Windows images on disk
+D:\downloads : 0 image file(s)
+D:\ : 0 image file(s)
+C:\Users\Son Hoanh\Downloads : 0 image file(s)
+
+## Cloud CLIs
+az : absent
+aws : absent
+gcloud : absent
+doctl : absent
+
+## Desktop ports
+Listeners on the five desktop ports: 5
+  127.0.0.1:47432 pid 26516
+  127.0.0.1:47026 pid 26604
+  127.0.0.1:47025 pid 26604
+  127.0.0.1:47011 pid 4372
+  127.0.0.1:47010 pid 16116
+

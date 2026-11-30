@@ -1,0 +1,12 @@
+
+== Preflight (read-only)
+  [PASS] Windows x64 - SON-HOANH Microsoft Windows NT 10.0.22631.0 x64=True
+  [PASS] RAM >= 4 GB - 15.9 GB
+  [PASS] Free disk on C: >= 1.6 GB - 93.1 GB
+  [FAIL] Desktop ports free - 127.0.0.1:47432 pid 26516; 127.0.0.1:47026 pid 26604; 127.0.0.1:47025 pid 26604; 127.0.0.1:47011 pid 4372; 127.0.0.1:47010 pid 16116
+  [PASS] Installer present - D:\temp\releases\0.0.5\MyTutorOS-Setup-0.0.5.exe
+  [PASS] Installer SHA-256 matches the runbook - 5A4B440DEBC412C0ED097218040F22928F0691188559D90FC887290B75028038
+  [PASS] SHA256SUMS.txt agrees - 5a4b440debc412c0ed097218040f22928f0691188559d90fc887290b75028038
+  [FAIL] Machine has never run MyTutorOS - data home=True, program=True, runtime=True
+  [FAIL] Machine has never had this repository - present
+
