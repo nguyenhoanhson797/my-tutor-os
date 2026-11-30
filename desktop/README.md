@@ -170,6 +170,14 @@ retried briefly: an interrupted start, or a file Windows still holds, leaves a f
 start renames aside instead of failing. A stale `python/` or `web/` left in the install folder by an
 older layout is ignored, because the archive always wins.
 
+PostgreSQL is built with the MSVC runtime, which Windows does not include. The archive therefore
+carries `msvcp140.dll`, `vcruntime140.dll` and `vcruntime140_1.dll` in `postgres/bin`, taken from
+`desktop/vendor/msvc-runtime/x64` and pinned there by SHA-256. `prepare-runtime` reads the import
+table of every startup binary (`initdb.exe`, `pg_ctl.exe`, `postgres.exe`) and the local DLLs they
+load: an import that is neither a Windows DLL nor a file in `postgres/bin` fails the build before
+the archive is made. This is the check for the 0.0.6 failure, where a build machine's installed
+VC++ redistributable hid the missing DLL and a clean machine could not create the cluster.
+
 ## First run and sign-up
 
 The first start extracts the runtime, creates the data folder, the secrets, the cluster and the

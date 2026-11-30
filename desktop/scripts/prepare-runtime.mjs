@@ -8,7 +8,8 @@
  *                              hashed)
  *   runtime/app-src/           the monolith's Python sources (the same paths the product image copies)
  *                              plus alembic.ini, platform_migrations and mtos_desktop
- *   runtime/postgres/          PostgreSQL 16 binaries from @embedded-postgres/windows-x64 (pinned)
+ *   runtime/postgres/          PostgreSQL 16 binaries from @embedded-postgres/windows-x64 (pinned),
+ *                              with the VC++ runtime app-local in postgres/bin
  *   runtime/mailpit/           mailpit 1.22.3, verified by SHA-256 before it is extracted
  *   runtime/web/               the Next.js production build of monolith/application/web (standalone)
  *   runtime/runtime.7z         all of the above, in one solid archive, plus 7za.exe to extract it
@@ -39,6 +40,8 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { findMissingImports, formatReport } from "./check-runtime-imports.mjs";
+
 const require = createRequire(import.meta.url);
 const sevenZipBin = require("7zip-bin");
 
@@ -58,6 +61,26 @@ const MAILPIT = {
   sha256: "93eba6c05d6cf996c77554e4b823c023c7a8925448baaa77bbc59ee4dbd2d08f",
 };
 const WEB_DIST = ".next-desktop";
+/**
+ * The x64 VC++ 2015-2022 runtime, carried by the app because Windows does not provide it.
+ *
+ * PostgreSQL is built with the MSVC runtime. postgres.exe, initdb.exe and pg_ctl.exe import
+ * VCRUNTIME140.dll, and initdb.exe also loads icuuc67.dll, which imports MSVCP140.dll. A machine
+ * with the VC++ redistributable installed has both in C:\Windows\System32, which is why a build
+ * machine works and a clean one reports "The database cluster could not be created". Copying from
+ * System32 would only move that dependency, so the files are pinned in the repository with their
+ * SHA-256 and staged beside the binaries. The staged Python carries an older 14.44 pair; all three
+ * here come from the same 14.51 redistributable, so msvcp140 and vcruntime140 are never mixed.
+ */
+const MSVC_RUNTIME = {
+  version: "14.51.36247.0",
+  dir: path.join(desktopRoot, "vendor", "msvc-runtime", "x64"),
+  files: {
+    "msvcp140.dll": "7c26614e1d733892c2deac7e245ce115504b1d80592dd0a01b08e3e5a55f89ca",
+    "vcruntime140.dll": "d1f4225df2cd877dbf130d5668a021dce3f94118455ff5ec952061c30afc9ce7",
+    "vcruntime140_1.dll": "a7146c08f89fe5b04541ab507cdb59ff7b44534d4ba3c668a426c6450a03434e",
+  },
+};
 // The product's API image copies exactly these paths (monolith/application/Dockerfile.api).
 const APP_PATHS = ["mytutoros", "mytutoros_cli", "platform_migrations", "packages", "alembic.ini", "pyproject.toml"];
 const SKIP_NAMES = new Set(["__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "tests"]);
@@ -187,9 +210,24 @@ function stagePostgres() {
   for (const tool of ["initdb.exe", "pg_ctl.exe", "postgres.exe"]) {
     requireFile(path.join(target, "bin", tool), "The PostgreSQL package is incomplete.");
   }
+  // The MSVC runtime goes beside the binaries, never assumed on the machine. A missing or changed
+  // file fails the build instead of shipping an installer that cannot create the cluster.
+  for (const [name, digest] of Object.entries(MSVC_RUNTIME.files)) {
+    const file = path.join(MSVC_RUNTIME.dir, name);
+    requireFile(file, "The pinned VC++ runtime is missing from desktop/vendor/msvc-runtime/x64.");
+    const actual = sha256(file);
+    if (actual !== digest) fail(`${file} has SHA-256 ${actual}, expected ${digest}`);
+    cpSync(file, path.join(target, "bin", name));
+  }
+  // Read the import tables before the archive is made. Direct imports and the local DLLs they
+  // load (initdb.exe -> icuuc67.dll -> MSVCP140.dll) must all be Windows DLLs or in this folder.
+  const missingImports = findMissingImports(path.join(target, "bin"));
+  if (missingImports.length) {
+    fail(`the staged PostgreSQL binaries import DLLs this folder does not carry:\n${formatReport(missingImports)}`);
+  }
   // initdb runs with --locale=C, so the translated message catalogs are never read.
   removeTree(path.join(target, "share", "locale"), { files: 0, bytes: 0 });
-  log(`postgres -> ${target}`);
+  log(`postgres -> ${target} (VC++ runtime ${MSVC_RUNTIME.version} app-local)`);
 }
 
 /* ---------------------------------------------------------------- mailpit */
