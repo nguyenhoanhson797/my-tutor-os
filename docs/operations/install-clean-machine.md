@@ -16,11 +16,13 @@ Write what you actually saw in the record below. A step you skipped is not a pas
 
 | Field | Value |
 | --- | --- |
-| Version | `0.0.5` |
-| Installer | `MyTutorOS-Setup-0.0.5.exe`, 193,280,649 bytes (184.3 MiB) |
-| SHA-256 | `5a4b440debc412c0ed097218040f22928f0691188559d90fc887290b75028038` |
-| Built from commit | `188e8957` (the release commit on this branch; the commits after it change only this document) |
-| Artifact folder and `SHA256SUMS.txt` | fill in: where the installer was copied from |
+| Version | `0.0.6` |
+| Installer | `MyTutorOS-Setup-0.0.6.exe`, 193,309,528 bytes (184.4 MiB) |
+| SHA-256 | `bd5d585ffbc2c1067278e64e81bfb3e89bda40917865f200d4067e22ba263663` |
+| Built from commit | `094c6709` (the release commit on this branch; the commits after it change only this document) |
+| Built at | 2026-11-30 11:50:32 +07:00, exit 0 at 11:51:07 |
+| Artifact folder and `SHA256SUMS.txt` | `desktop/dist/release/0.0.6/` in the release worktree; published as https://github.com/nguyenhoanhson797/my-tutor-os-releases/releases/tag/v0.0.6 |
+| Sandbox handoff | `D:\temp\s1-share\` — installer, `SHA256SUMS.txt`, `latest.yml`, `s1-measure.ps1`, `s1-clean-machine.wsb` (mapped read-write) |
 | Test machine, Windows build, RAM, free disk | fill in |
 | Started / finished | fill in |
 | Result | fill in: pass, or the step that failed and its log |
@@ -33,7 +35,7 @@ certificate is not available yet, so do not treat the warning as a defect of the
 
 | Piece | What it is | Size, measured on the build machine |
 | --- | --- | --- |
-| Installer | NSIS, per-user, chooses its own folder, unsigned | 184.3 MiB (0.0.5) |
+| Installer | NSIS, per-user, chooses its own folder, unsigned | 184.4 MiB (0.0.6) |
 | Installed program folder | Electron shell plus the runtime archive and manifest | 388 MB |
 | `resources/runtime/runtime.7z` | Python 3.13 with the locked dependencies, the monolith sources, PostgreSQL 16, mailpit 1.22.3, the web build | 76 MB |
 | Extracted runtime | the same tree after first-start extraction | 378 MB in 19,505 files |
@@ -71,11 +73,11 @@ the legacy desktop's ports, and it never reads the repository's `platform.env`.
 
 ## 3. Install
 
-1. Copy `MyTutorOS-Setup-0.0.5.exe` and `SHA256SUMS.txt` to the test machine.
+1. Copy `MyTutorOS-Setup-0.0.6.exe` and `SHA256SUMS.txt` to the test machine.
 2. In PowerShell, in the folder that holds both files, check the download before running it:
 
    ```powershell
-   Get-FileHash -Algorithm SHA256 .\MyTutorOS-Setup-0.0.5.exe
+   Get-FileHash -Algorithm SHA256 .\MyTutorOS-Setup-0.0.6.exe
    Get-Content .\SHA256SUMS.txt
    ```
 
@@ -93,7 +95,7 @@ For an unattended install into a scratch folder (used for artifact checks; `/D=`
 argument and unquoted):
 
 ```powershell
-Start-Process -FilePath .\MyTutorOS-Setup-0.0.5.exe -ArgumentList '/S','/D=D:\mtos-verify\app' -Wait
+Start-Process -FilePath .\MyTutorOS-Setup-0.0.6.exe -ArgumentList '/S','/D=D:\mtos-verify\app' -Wait
 ```
 
 There is no progress output in silent mode; wait for the process to exit, then check that
@@ -311,7 +313,7 @@ One line per shot, in order. Name each file `shot-01-installer.png`, `shot-02-..
 screenshots with the record above. Every shot must be of the clean machine, not of a developer
 machine.
 
-1. **Installer welcome** - the NSIS first page with the product name and version `0.0.5` visible.
+1. **Installer welcome** - the NSIS first page with the product name and version `0.0.6` visible.
 2. **SmartScreen warning** - only if it appeared; the *Windows protected your PC* dialog, before
    *More info*.
 3. **Install folder page** - the wizard page that shows the chosen folder, default
@@ -332,7 +334,7 @@ machine.
 15. **Course list after restart** - the same course title after starting the app again, plus the
     `desktop.log` line `database schema is current; migrations skipped` in the same shot if the
     screen allows it, otherwise a sixteenth shot of that log line.
-16. **About or Help** - `Help -> About MyTutorOS` showing version `0.0.5`, proving which build the
+16. **About or Help** - `Help -> About MyTutorOS` showing version `0.0.6`, proving which build the
     screenshots belong to.
 
 ## 13. What this run proves, and what it does not
@@ -351,6 +353,13 @@ behaviour behind a proxy that intercepts `127.0.0.1`.
 
 This is what the artifact's build could prove on the machine that built it. It does not replace the
 clean-machine walk; it removes the artifact's own uncertainty from it.
+
+The table below is the **0.0.5** build and its numbers, kept as the last build that was exercised this
+way. For **0.0.6** the build machine checked the artifact's manifest only: the installer's SHA-512
+matched `latest.yml`, the uploaded asset sizes matched the release folder, and the published feed's
+`latest/download/latest.yml` serves 0.0.6. No silent install, smoke run or startup timing was made on
+0.0.6 before this record was written, so the install, first-start and uninstall timings in sections 3,
+5 and 10 are still 0.0.5 figures.
 
 | Check | Command or method | Result |
 | --- | --- | --- |
