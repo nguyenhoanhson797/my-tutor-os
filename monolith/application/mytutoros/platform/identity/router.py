@@ -13,6 +13,7 @@ from mytutoros.platform.clientip import client_ip
 from mytutoros.platform.dependencies import check_csrf, get_session, require_actor
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity import google
+from mytutoros.platform.identity.local_owner import ensure_local_owner
 from mytutoros.platform.identity.models import Membership, Tenant, User, utcnow
 from mytutoros.platform.identity.security import digest
 from mytutoros.platform.identity.service import (
@@ -97,12 +98,16 @@ def session_view(session, record):
         else []
     )
     tenant = next((tenant for member, tenant in memberships if tenant.id == record.tenant_id), None)
+    local_owner = bool(user and user.is_local_owner)
     return dict(
         user=dict(
             id=str(user.id),
-            email=user.email,
+            # A local owner has no address: the placeholder that keeps the unique column
+            # honest is never returned, so no client can show or mail it.
+            email=None if local_owner else user.email,
             display_name=user.display_name,
             email_verified=user.email_verified,
+            local_owner=local_owner,
         )
         if user
         else None,
@@ -144,22 +149,59 @@ def issue_session_cookie(response, request, session, token):
     set_cookie(response, request, token)
 
 
+def _desktop_local_session(request, session):
+    """Return a new session for this install's local owner, or None when not allowed.
+
+    The flag is the desktop runtime's, read from the process environment; a request
+    cannot set it. ``ensure_local_owner`` refuses once any real account exists, so this
+    never becomes a bypass beside a hosted tenant. The caller builds the view and
+    commits: the read after this one must see a committed row, not an open insert.
+    """
+    if not request.app.state.settings.desktop_local_auth:
+        return None
+    # Only this machine's own web server may sign in this way. A desktop install binds its
+    # API to loopback; if it were ever exposed on a LAN, a remote caller still gets nothing.
+    if client_ip(request) not in {"127.0.0.1", "::1", "::ffff:127.0.0.1"}:
+        return None
+    owner = ensure_local_owner(session)
+    if owner is None:
+        return None
+    user, tenant = owner
+    old = request.cookies.get("mt_session")
+    if old:
+        try:
+            load_session(session, old).revoked_at = utcnow()
+        except PlatformError:
+            pass
+    return create_session(session, user, tenant)
+
+
 @router.get("/auth/session")
 def current_session(request: Request, response: Response, session=Depends(get_session)):
+    token = None
     try:
         record = load_session(session, request.cookies.get("mt_session"))
+        if not record.user_id:
+            # An anonymous cookie from before the install went local: replace it with the
+            # local owner's session. Without the flag this leaves today's response alone.
+            local = _desktop_local_session(request, session)
+            if local is not None:
+                record, token = local
     except PlatformError:
-        # Every session row needs a bound: count only creations, never reuse of a live session.
-        _enforce_limits(
-            request,
-            (
-                f"anon-session:{_client_ip(request)}",
-                request.app.state.settings.anonymous_sessions_per_hour,
-                HOUR,
-            ),
-        )
-        record, token = create_session(session)
-        issue_session_cookie(response, request, session, token)
+        local = _desktop_local_session(request, session)
+        if local is not None:
+            record, token = local
+        else:
+            # Every session row needs a bound: count only creations, never reuse of a live session.
+            _enforce_limits(
+                request,
+                (
+                    f"anon-session:{_client_ip(request)}",
+                    request.app.state.settings.anonymous_sessions_per_hour,
+                    HOUR,
+                ),
+            )
+            record, token = create_session(session)
     response.headers["Cache-Control"] = "no-store"
     if record.user_id and request.headers.get("x-tenant-id"):
         from mytutoros.platform.identity.service import actor_for_user
@@ -169,8 +211,13 @@ def current_session(request: Request, response: Response, session=Depends(get_se
         except ValueError as exc:
             raise PlatformError("validation_error") from exc
         actor_for_user(session, record.user_id, selected, record.id)
-        return session_view(session, AuthSessionView(record, selected))
-    return session_view(session, record)
+        view = session_view(session, AuthSessionView(record, selected))
+    else:
+        view = session_view(session, record)
+    # The next request may arrive the moment this response lands; commit before it does.
+    if token is not None:
+        issue_session_cookie(response, request, session, token)
+    return view
 
 
 class AuthSessionView:
