@@ -256,8 +256,6 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
         )}
       />
 
-      {AGENT_BACKENDS_ENABLED ? <AgentBackendsSection /> : null}
-
       {!settings.agent_enabled ? (
         <Callout
           tone="info"
@@ -270,6 +268,8 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
           )}
         </Callout>
       ) : null}
+
+      {AGENT_BACKENDS_ENABLED ? <AgentBackendsSection /> : null}
 
       {savedModel && priceWarning ? (
         <InlineAlert tone="warning" appearance="plain" className="mb-6">

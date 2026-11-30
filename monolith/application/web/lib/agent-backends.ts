@@ -30,7 +30,6 @@ export type AgentBackendReason =
   | "not_installed"
   | "signed_out"
   | "models_require_acp"
-  | "terms"
   | "error";
 
 export interface AgentBackendModel {
@@ -43,7 +42,8 @@ export interface AgentBackend {
   label: string;
   installed: boolean;
   version: string | null;
-  signed_in: boolean;
+  /** `null` means the tool has no status command or its answer was unreadable. */
+  signed_in: boolean | null;
   mode: AgentBackendMode;
   available: boolean;
   models_source: AgentBackendModelsSource;
@@ -61,7 +61,6 @@ const REASONS = new Set<AgentBackendReason>([
   "not_installed",
   "signed_out",
   "models_require_acp",
-  "terms",
   "error",
 ]);
 
@@ -110,7 +109,8 @@ export function parseAgentBackends(payload: unknown): AgentBackend[] {
         label: stringValue(entry.label) ?? id,
         installed: entry.installed === true,
         version: stringValue(entry.version),
-        signed_in: entry.signed_in === true,
+        signed_in:
+          typeof entry.signed_in === "boolean" ? entry.signed_in : null,
         mode: entry.mode === "acp" ? "acp" : "cli",
         available: entry.available === true,
         models_source:

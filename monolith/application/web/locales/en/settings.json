@@ -928,7 +928,6 @@
   "settings.nav.group.ai-runtime-models.label": "AI Runtime & Models",
   "settings.nav.group.me-privacy.label": "Me & Privacy",
   "Your own AI subscriptions": "Your own AI subscriptions",
-  "These tools were found on this computer. They use the account you already signed in to, so there is no API key to paste.": "These tools were found on this computer. They use the account you already signed in to, so there is no API key to paste.",
   "Not installed on this computer": "Not installed on this computer",
   "Install {{tool}} from its official installer, then reopen Settings.": "Install {{tool}} from its official installer, then reopen Settings.",
   "Signed out": "Signed out",
@@ -956,5 +955,14 @@
   "Automated tutor sessions stay off until OpenAI confirms Sign in with ChatGPT.": "Automated tutor sessions stay off until OpenAI confirms Sign in with ChatGPT.",
   "Not supported for automated tutor sessions.": "Not supported for automated tutor sessions.",
   "Runs on your own install and sign-in.": "Runs on your own install and sign-in.",
-  "Uses the providers configured in opencode. Only use providers whose terms allow automated tutor sessions.": "Uses the providers configured in opencode. Only use providers whose terms allow automated tutor sessions."
+  "Uses the providers configured in opencode. Only use providers whose terms allow automated tutor sessions.": "Uses the providers configured in opencode. Only use providers whose terms allow automated tutor sessions.",
+  "These tools were found on this computer. Each one keeps its own account and provider setup; no API key is entered here.": "These tools were found on this computer. Each one keeps its own account and provider setup; no API key is entered here.",
+  "Try again": "Try again",
+  "Check providers": "Check providers",
+  "Sign-in unknown": "Sign-in unknown",
+  "Detected — uses your own account": "Detected — uses your own account",
+  "Connect an approved provider in opencode, then reopen Settings.": "Connect an approved provider in opencode, then reopen Settings.",
+  "Couldn't confirm {{tool}}'s sign-in. Try again.": "Couldn't confirm {{tool}}'s sign-in. Try again.",
+  "Native models reported by {{tool}}.": "Native models reported by {{tool}}.",
+  "Preview — this choice is not saved yet.": "Preview — this choice is not saved yet."
 }

@@ -928,7 +928,6 @@
   "settings.nav.group.ai-runtime-models.label": "Środowisko AI i modele",
   "settings.nav.group.me-privacy.label": "Ja i prywatność",
   "Your own AI subscriptions": "Twoje własne subskrypcje AI",
-  "These tools were found on this computer. They use the account you already signed in to, so there is no API key to paste.": "Te narzędzia znaleziono na tym komputerze. Korzystają z konta, na którym już się zalogowano, więc nie trzeba wklejać klucza API.",
   "Not installed on this computer": "Nie zainstalowano na tym komputerze",
   "Install {{tool}} from its official installer, then reopen Settings.": "Zainstaluj {{tool}} z oficjalnego instalatora, a następnie otwórz ustawienia ponownie.",
   "Signed out": "Wylogowano",
@@ -956,5 +955,14 @@
   "Automated tutor sessions stay off until OpenAI confirms Sign in with ChatGPT.": "Automatyczne sesje z tutorem pozostają wyłączone, dopóki OpenAI nie potwierdzi logowania przez ChatGPT.",
   "Not supported for automated tutor sessions.": "Nieobsługiwane w automatycznych sesjach z tutorem.",
   "Runs on your own install and sign-in.": "Działa w Twojej własnej instalacji i zalogowaniu.",
-  "Uses the providers configured in opencode. Only use providers whose terms allow automated tutor sessions.": "Używa dostawców skonfigurowanych w opencode. Używaj tylko dostawców, których warunki pozwalają na automatyczne sesje z tutorem."
+  "Uses the providers configured in opencode. Only use providers whose terms allow automated tutor sessions.": "Używa dostawców skonfigurowanych w opencode. Używaj tylko dostawców, których warunki pozwalają na automatyczne sesje z tutorem.",
+  "These tools were found on this computer. Each one keeps its own account and provider setup; no API key is entered here.": "Te narzędzia znaleziono na tym komputerze. Każde zachowuje własne konto i konfigurację dostawcy; nie wpisuje się tu klucza API.",
+  "Try again": "Spróbuj ponownie",
+  "Check providers": "Sprawdź dostawców",
+  "Sign-in unknown": "Stan logowania nieznany",
+  "Detected — uses your own account": "Wykryto — używa Twojego konta",
+  "Connect an approved provider in opencode, then reopen Settings.": "Połącz zatwierdzonego dostawcę w opencode, a następnie otwórz ustawienia ponownie.",
+  "Couldn't confirm {{tool}}'s sign-in. Try again.": "Nie udało się potwierdzić logowania do {{tool}}. Spróbuj ponownie.",
+  "Native models reported by {{tool}}.": "Natywne modele zgłoszone przez {{tool}}.",
+  "Preview — this choice is not saved yet.": "Podgląd — ten wybór nie jest jeszcze zapisywany."
 }

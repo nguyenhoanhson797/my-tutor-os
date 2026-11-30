@@ -928,7 +928,6 @@
   "settings.nav.group.ai-runtime-models.label": "Môi trường AI và mô hình",
   "settings.nav.group.me-privacy.label": "Tôi và quyền riêng tư",
   "Your own AI subscriptions": "Gói đăng ký AI của riêng bạn",
-  "These tools were found on this computer. They use the account you already signed in to, so there is no API key to paste.": "Những công cụ này được tìm thấy trên máy tính này. Chúng dùng tài khoản bạn đã đăng nhập, nên không cần dán khóa API.",
   "Not installed on this computer": "Chưa cài trên máy tính này",
   "Install {{tool}} from its official installer, then reopen Settings.": "Cài {{tool}} từ bộ cài chính thức, rồi mở lại Cài đặt.",
   "Signed out": "Đã đăng xuất",
@@ -956,5 +955,14 @@
   "Automated tutor sessions stay off until OpenAI confirms Sign in with ChatGPT.": "Các buổi học tự động với gia sư sẽ tắt cho đến khi OpenAI xác nhận đăng nhập bằng ChatGPT.",
   "Not supported for automated tutor sessions.": "Không được hỗ trợ cho các buổi học tự động với gia sư.",
   "Runs on your own install and sign-in.": "Chạy trên bản cài và đăng nhập của riêng bạn.",
-  "Uses the providers configured in opencode. Only use providers whose terms allow automated tutor sessions.": "Dùng các nhà cung cấp đã cấu hình trong opencode. Chỉ dùng nhà cung cấp có điều khoản cho phép các buổi học tự động với gia sư."
+  "Uses the providers configured in opencode. Only use providers whose terms allow automated tutor sessions.": "Dùng các nhà cung cấp đã cấu hình trong opencode. Chỉ dùng nhà cung cấp có điều khoản cho phép các buổi học tự động với gia sư.",
+  "These tools were found on this computer. Each one keeps its own account and provider setup; no API key is entered here.": "Những công cụ này được tìm thấy trên máy tính này. Mỗi công cụ giữ tài khoản và cấu hình nhà cung cấp riêng; không nhập khóa API ở đây.",
+  "Try again": "Thử lại",
+  "Check providers": "Kiểm tra nhà cung cấp",
+  "Sign-in unknown": "Chưa rõ trạng thái đăng nhập",
+  "Detected — uses your own account": "Đã phát hiện — dùng tài khoản của riêng bạn",
+  "Connect an approved provider in opencode, then reopen Settings.": "Kết nối một nhà cung cấp đã được phê duyệt trong opencode, rồi mở lại Cài đặt.",
+  "Couldn't confirm {{tool}}'s sign-in. Try again.": "Không thể xác nhận đăng nhập của {{tool}}. Hãy thử lại.",
+  "Native models reported by {{tool}}.": "Mô hình gốc do {{tool}} báo cáo.",
+  "Preview — this choice is not saved yet.": "Xem trước — lựa chọn này chưa được lưu."
 }

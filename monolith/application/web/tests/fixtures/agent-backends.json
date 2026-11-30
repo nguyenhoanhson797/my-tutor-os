@@ -6,78 +6,62 @@
       "installed": true,
       "version": "2.1.332",
       "signed_in": true,
-      "mode": "acp",
-      "available": true,
-      "models_source": "cli",
-      "models": [
-        {
-          "id": "claude-sonnet-4-5",
-          "label": "Claude Sonnet 4.5"
-        },
-        {
-          "id": "claude-opus-4-1",
-          "label": "Claude Opus 4.1"
-        }
-      ],
+      "mode": "cli",
       "policy": "conditions",
-      "reason": null
+      "available": true,
+      "models_source": "none",
+      "models": [],
+      "reason": "models_require_acp"
     },
     {
       "id": "codex",
       "label": "Codex",
       "installed": true,
-      "version": "0.55.0",
+      "version": "0.132.0",
       "signed_in": true,
       "mode": "cli",
+      "policy": "pending",
       "available": true,
       "models_source": "cli",
       "models": [
-        {
-          "id": "gpt-5.4",
-          "label": "GPT-5.4"
-        },
-        {
-          "id": "gpt-5.4-mini",
-          "label": "GPT-5.4 mini"
-        }
+        { "id": "gpt-5.5", "label": "GPT-5.5" },
+        { "id": "gpt-5.5-mini", "label": "GPT-5.5 mini" }
       ],
-      "policy": "pending",
       "reason": null
     },
     {
       "id": "antigravity",
-      "label": "Antigravity",
+      "label": "Antigravity CLI",
       "installed": true,
-      "version": "1.0.0",
-      "signed_in": true,
-      "mode": "cli",
-      "available": true,
-      "models_source": "cli",
-      "models": [
-        {
-          "id": "gemini-3-pro",
-          "label": "Gemini 3 Pro"
-        }
-      ],
+      "version": "1.4.2",
+      "signed_in": null,
+      "mode": "acp",
       "policy": "blocked",
-      "reason": "terms"
+      "available": false,
+      "models_source": "none",
+      "models": [],
+      "reason": "models_require_acp"
     },
     {
       "id": "opencode",
       "label": "opencode",
       "installed": true,
-      "version": "1.16.0",
+      "version": "2.4.2",
       "signed_in": true,
       "mode": "cli",
+      "policy": "conditions",
       "available": true,
       "models_source": "cli",
       "models": [
         {
-          "id": "opencode/gpt-5.4",
-          "label": "GPT-5.4"
+          "id": "aibox/ds/deepseek-flash",
+          "label": "aibox/ds/deepseek-flash"
+        },
+        {
+          "id": "ltn/claude-opus-5-5",
+          "label": "ltn/claude-opus-5-5"
         }
       ],
-      "policy": "conditions",
       "reason": null
     }
   ]

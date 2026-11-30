@@ -30,6 +30,8 @@ type Load =
 
 type RowState =
   | "blocked"
+  | "provider_guard"
+  | "sign_in_unknown"
   | "pending"
   | "not_installed"
   | "signed_out"
@@ -41,18 +43,17 @@ type RowState =
 
 /**
  * The own-account backends the product detected on this computer. Each row is
- * one tool with the models that tool reported, never a provider or key form:
- * they use the account the user already signed in to.
+ * one tool with the models that tool reported, never a provider or key form.
  *
  * The page mounts this only when `NEXT_PUBLIC_AGENT_BACKENDS_SETTINGS` is on,
- * and a 404 from the route (its own flag off) renders nothing.
+ * and a 404 from the route (its own flag off) renders nothing. There is no save
+ * route yet, so every model list is a disabled preview.
  */
 export default function AgentBackendsSection() {
   const { t } = useTranslation();
   const api = useMemo(() => createAgentSettingsApi(), []);
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const [selected, setSelected] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const controller = new AbortController();
@@ -88,7 +89,7 @@ export default function AgentBackendsSection() {
     <SettingSection
       title={t("Your own AI subscriptions")}
       description={t(
-        "These tools were found on this computer. They use the account you already signed in to, so there is no API key to paste.",
+        "These tools were found on this computer. Each one keeps its own account and provider setup; no API key is entered here.",
       )}
     >
       {load.status === "loading" ? (
@@ -135,13 +136,6 @@ export default function AgentBackendsSection() {
             <BackendRow
               key={backend.id}
               backend={backend}
-              selectedId={selected[backend.id]}
-              onSelect={(modelId) =>
-                setSelected((current) => ({
-                  ...current,
-                  [backend.id]: modelId,
-                }))
-              }
               onRetry={retry}
             />
           ))}
@@ -157,7 +151,14 @@ function rowState(backend: AgentBackend): RowState {
   // never gains a picker just because detection succeeded.
   if (backend.policy === "blocked") return "blocked";
   if (!backend.installed) return "not_installed";
-  if (!backend.signed_in) return "signed_out";
+  // opencode can reach Claude and ChatGPT through provider paths the terms
+  // review has not cleared. Until the server sends an allowed flag, the row is
+  // a guard, not a picker.
+  if (backend.id === "opencode") return "provider_guard";
+  // null means the tool has no status command or its answer was unreadable.
+  // It is not "signed out", and the server's available:true still stands.
+  if (backend.signed_in === false) return "signed_out";
+  if (backend.signed_in === null) return "sign_in_unknown";
   if (backend.policy === "pending") return "pending";
   if (backend.models.length > 0) return "ready";
   if (backend.reason === "models_require_acp") return "models_require_acp";
@@ -174,28 +175,30 @@ const BACKEND_GLYPHS: Record<string, ComponentType<{ size?: number }>> = {
 
 function BackendRow({
   backend,
-  selectedId,
-  onSelect,
   onRetry,
 }: {
   backend: AgentBackend;
-  selectedId: string | undefined;
-  onSelect: (modelId: string) => void;
   onRetry: () => void;
 }) {
   const { t } = useTranslation();
   const state = rowState(backend);
   const Glyph = BACKEND_GLYPHS[backend.id] ?? Bot;
-  const chosen =
-    selectedId && backend.models.some((model) => model.id === selectedId)
-      ? selectedId
-      : (backend.models[0]?.id ?? "");
 
   const status = {
     blocked: {
       label: t("Policy blocked"),
       tone: "text-muted-foreground",
       dot: "bg-border",
+    },
+    provider_guard: {
+      label: t("Check providers"),
+      tone: "text-warning",
+      dot: "bg-warning",
+    },
+    sign_in_unknown: {
+      label: t("Sign-in unknown"),
+      tone: "text-warning",
+      dot: "bg-warning",
     },
     pending: {
       label: t("Waiting on OpenAI"),
@@ -218,7 +221,7 @@ function BackendRow({
       dot: "bg-warning",
     },
     ready: {
-      label: t("Ready to use"),
+      label: t("Detected — uses your own account"),
       tone: "text-success",
       dot: "bg-success",
     },
@@ -241,6 +244,13 @@ function BackendRow({
 
   const detail = {
     blocked: t("Not supported for automated tutor sessions."),
+    provider_guard: t(
+      "Connect an approved provider in opencode, then reopen Settings.",
+    ),
+    sign_in_unknown: t(
+      "Couldn't confirm {{tool}}'s sign-in. Try again.",
+      { tool: backend.label },
+    ),
     pending: t(
       "Automated tutor sessions stay off until OpenAI confirms Sign in with ChatGPT.",
     ),
@@ -256,7 +266,7 @@ function BackendRow({
       "{{tool}} reports its models only when it is connected over ACP.",
       { tool: backend.label },
     ),
-    ready: t("Choose the model this tool should use."),
+    ready: t("Native models reported by {{tool}}.", { tool: backend.label }),
     unavailable: t("This backend is not available right now."),
     no_models: t("This backend reported no models."),
     error: t(
@@ -309,27 +319,6 @@ function BackendRow({
             </p>
           ) : null}
 
-          {backend.policy === "conditions" &&
-          backend.id === "opencode" &&
-          backend.installed ? (
-            <p className="mt-1 text-size-compact text-muted-foreground">
-              {t(
-                "Uses the providers configured in opencode. Only use providers whose terms allow automated tutor sessions.",
-              )}
-            </p>
-          ) : null}
-
-          {state === "signed_out" ? (
-            <NativeSelect
-              aria-label={t("Model for {{tool}}", { tool: backend.label })}
-              value=""
-              options={[{ value: "", label: t("Sign in to choose a model.") }]}
-              onChange={() => undefined}
-              disabled
-              className="mt-3 w-full sm:max-w-xs"
-            />
-          ) : null}
-
           {state === "models_require_acp" ? (
             <NativeSelect
               aria-label={t("Model for {{tool}}", { tool: backend.label })}
@@ -343,18 +332,21 @@ function BackendRow({
             />
           ) : null}
 
-          {state === "pending" ? (
+          {state === "pending" && backend.models.length > 0 ? (
+            <PreviewPicker
+              backend={backend}
+              options={backend.models.map((model) => ({
+                value: model.id,
+                label: model.label,
+              }))}
+            />
+          ) : null}
+
+          {state === "pending" && backend.models.length === 0 ? (
             <NativeSelect
               aria-label={t("Model for {{tool}}", { tool: backend.label })}
-              value={backend.models.length > 0 ? chosen : ""}
-              options={
-                backend.models.length > 0
-                  ? backend.models.map((model) => ({
-                      value: model.id,
-                      label: model.label,
-                    }))
-                  : [{ value: "", label: t("Waiting on OpenAI") }]
-              }
+              value=""
+              options={[{ value: "", label: t("Waiting on OpenAI") }]}
               onChange={() => undefined}
               disabled
               className="mt-3 w-full sm:max-w-xs"
@@ -362,16 +354,24 @@ function BackendRow({
           ) : null}
 
           {state === "ready" ? (
-            <NativeSelect
-              aria-label={t("Model for {{tool}}", { tool: backend.label })}
-              value={chosen}
+            <PreviewPicker
+              backend={backend}
               options={backend.models.map((model) => ({
                 value: model.id,
                 label: model.label,
               }))}
-              onChange={onSelect}
-              className="mt-3 w-full sm:max-w-xs"
             />
+          ) : null}
+
+          {state === "sign_in_unknown" ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="mt-3"
+              onClick={onRetry}
+            >
+              {t("Try again")}
+            </Button>
           ) : null}
 
           {state === "error" ? (
@@ -391,5 +391,30 @@ function BackendRow({
         </div>
       </div>
     </li>
+  );
+}
+
+function PreviewPicker({
+  backend,
+  options,
+}: {
+  backend: AgentBackend;
+  options: { value: string; label: string }[];
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="mt-3">
+      <NativeSelect
+        aria-label={t("Model for {{tool}}", { tool: backend.label })}
+        value={backend.models[0]?.id ?? ""}
+        options={options}
+        onChange={() => undefined}
+        disabled
+        className="w-full sm:max-w-xs"
+      />
+      <p className="mt-1 text-size-caption text-muted-foreground">
+        {t("Preview — this choice is not saved yet.")}
+      </p>
+    </div>
   );
 }

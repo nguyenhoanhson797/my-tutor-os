@@ -928,7 +928,6 @@
   "settings.nav.group.ai-runtime-models.label": "Exécution IA et modèles",
   "settings.nav.group.me-privacy.label": "Moi et confidentialité",
   "Your own AI subscriptions": "Vos propres abonnements IA",
-  "These tools were found on this computer. They use the account you already signed in to, so there is no API key to paste.": "Ces outils ont été détectés sur cet ordinateur. Ils utilisent le compte auquel vous êtes déjà connecté : aucune clé API à coller.",
   "Not installed on this computer": "Non installé sur cet ordinateur",
   "Install {{tool}} from its official installer, then reopen Settings.": "Installez {{tool}} depuis son programme d'installation officiel, puis rouvrez les réglages.",
   "Signed out": "Déconnecté",
@@ -956,5 +955,14 @@
   "Automated tutor sessions stay off until OpenAI confirms Sign in with ChatGPT.": "Les sessions de tutorat automatiques restent désactivées jusqu'à ce qu'OpenAI confirme la connexion avec ChatGPT.",
   "Not supported for automated tutor sessions.": "Non pris en charge pour les sessions de tutorat automatiques.",
   "Runs on your own install and sign-in.": "Fonctionne avec votre propre installation et connexion.",
-  "Uses the providers configured in opencode. Only use providers whose terms allow automated tutor sessions.": "Utilise les fournisseurs configurés dans opencode. N'utilisez que des fournisseurs dont les conditions autorisent les sessions de tutorat automatiques."
+  "Uses the providers configured in opencode. Only use providers whose terms allow automated tutor sessions.": "Utilise les fournisseurs configurés dans opencode. N'utilisez que des fournisseurs dont les conditions autorisent les sessions de tutorat automatiques.",
+  "These tools were found on this computer. Each one keeps its own account and provider setup; no API key is entered here.": "Ces outils ont été détectés sur cet ordinateur. Chacun conserve son propre compte et sa configuration de fournisseur ; aucune clé API n'est saisie ici.",
+  "Try again": "Réessayer",
+  "Check providers": "Vérifier les fournisseurs",
+  "Sign-in unknown": "Connexion inconnue",
+  "Detected — uses your own account": "Détecté — utilise votre propre compte",
+  "Connect an approved provider in opencode, then reopen Settings.": "Connectez un fournisseur approuvé dans opencode, puis rouvrez les réglages.",
+  "Couldn't confirm {{tool}}'s sign-in. Try again.": "Impossible de confirmer la connexion à {{tool}}. Réessayez.",
+  "Native models reported by {{tool}}.": "Modèles natifs signalés par {{tool}}.",
+  "Preview — this choice is not saved yet.": "Aperçu — ce choix n'est pas encore enregistré."
 }
