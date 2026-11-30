@@ -12,7 +12,8 @@ import type { A2UIChecks } from "./checks";
  * props); the export test keeps the catalog names in step with the overrides.
  */
 
-export type A2UIAction = () => Promise<unknown>;
+/** The catalog's event handler: it receives the action payload, which v1 keeps empty. */
+export type A2UIAction = (args: {}) => Promise<unknown>;
 export type A2UILength = number | string;
 
 export type A2UIColor =
