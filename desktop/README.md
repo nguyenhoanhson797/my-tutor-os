@@ -170,12 +170,22 @@ retried briefly: an interrupted start, or a file Windows still holds, leaves a f
 start renames aside instead of failing. A stale `python/` or `web/` left in the install folder by an
 older layout is ignored, because the archive always wins.
 
+PostgreSQL is built with the MSVC runtime, which Windows does not include. The archive therefore
+carries `msvcp140.dll`, `vcruntime140.dll` and `vcruntime140_1.dll` in `postgres/bin`, taken from
+`desktop/vendor/msvc-runtime/x64` and pinned there by SHA-256. `prepare-runtime` reads the import
+table of every startup binary (`initdb.exe`, `pg_ctl.exe`, `postgres.exe`) and the local DLLs they
+load: an import that is neither a Windows DLL nor a file in `postgres/bin` fails the build before
+the archive is made. This is the check for the 0.0.6 failure, where a build machine's installed
+VC++ redistributable hid the missing DLL and a clean machine could not create the cluster.
+
 ## First run and sign-up
 
 The first start extracts the runtime, creates the data folder, the secrets, the cluster and the
-schema, then opens the web app. A new account must be verified: the product sends a verification
-link to the local mail inbox. Use **Runtime -> Open local mail inbox**, open the message and follow
-the link. Nothing is sent to the internet.
+schema, then opens the web app. The local install is the owner of this machine and needs no
+sign-in wall. The bundled mail inbox is a development aid for the flows that send mail, such as
+account verification: a consumer build has no menu link to it. Start the app with
+`MYTUTOROS_DEV_TOOLS=1` to show **Runtime -> Open local mail inbox** and the DevTools toggle, open
+the message and follow the link. Nothing is sent to the internet.
 
 ## Google sign-in
 

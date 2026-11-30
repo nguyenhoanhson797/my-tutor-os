@@ -8,7 +8,8 @@
  *                              hashed)
  *   runtime/app-src/           the monolith's Python sources (the same paths the product image copies)
  *                              plus alembic.ini, platform_migrations and mtos_desktop
- *   runtime/postgres/          PostgreSQL 16 binaries from @embedded-postgres/windows-x64 (pinned)
+ *   runtime/postgres/          PostgreSQL 16 binaries from @embedded-postgres/windows-x64 (pinned),
+ *                              with the VC++ runtime app-local in postgres/bin
  *   runtime/mailpit/           mailpit 1.22.3, verified by SHA-256 before it is extracted
  *   runtime/web/               the Next.js production build of monolith/application/web (standalone)
  *   runtime/runtime.7z         all of the above, in one solid archive, plus 7za.exe to extract it
@@ -22,7 +23,7 @@
  *   --skip-python keep an existing runtime/python and app-src (both must already be staged)
  */
 
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   cpSync,
@@ -38,6 +39,8 @@ import {
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { findMissingImports, formatReport } from "./check-runtime-imports.mjs";
 
 const require = createRequire(import.meta.url);
 const sevenZipBin = require("7zip-bin");
@@ -58,6 +61,26 @@ const MAILPIT = {
   sha256: "93eba6c05d6cf996c77554e4b823c023c7a8925448baaa77bbc59ee4dbd2d08f",
 };
 const WEB_DIST = ".next-desktop";
+/**
+ * The x64 VC++ 2015-2022 runtime, carried by the app because Windows does not provide it.
+ *
+ * PostgreSQL is built with the MSVC runtime. postgres.exe, initdb.exe and pg_ctl.exe import
+ * VCRUNTIME140.dll, and initdb.exe also loads icuuc67.dll, which imports MSVCP140.dll. A machine
+ * with the VC++ redistributable installed has both in C:\Windows\System32, which is why a build
+ * machine works and a clean one reports "The database cluster could not be created". Copying from
+ * System32 would only move that dependency, so the files are pinned in the repository with their
+ * SHA-256 and staged beside the binaries. The staged Python carries an older 14.44 pair; all three
+ * here come from the same 14.51 redistributable, so msvcp140 and vcruntime140 are never mixed.
+ */
+const MSVC_RUNTIME = {
+  version: "14.51.36247.0",
+  dir: path.join(desktopRoot, "vendor", "msvc-runtime", "x64"),
+  files: {
+    "msvcp140.dll": "7c26614e1d733892c2deac7e245ce115504b1d80592dd0a01b08e3e5a55f89ca",
+    "vcruntime140.dll": "d1f4225df2cd877dbf130d5668a021dce3f94118455ff5ec952061c30afc9ce7",
+    "vcruntime140_1.dll": "a7146c08f89fe5b04541ab507cdb59ff7b44534d4ba3c668a426c6450a03434e",
+  },
+};
 // The product's API image copies exactly these paths (monolith/application/Dockerfile.api).
 const APP_PATHS = ["mytutoros", "mytutoros_cli", "platform_migrations", "packages", "alembic.ini", "pyproject.toml"];
 const SKIP_NAMES = new Set(["__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "tests"]);
@@ -187,9 +210,24 @@ function stagePostgres() {
   for (const tool of ["initdb.exe", "pg_ctl.exe", "postgres.exe"]) {
     requireFile(path.join(target, "bin", tool), "The PostgreSQL package is incomplete.");
   }
+  // The MSVC runtime goes beside the binaries, never assumed on the machine. A missing or changed
+  // file fails the build instead of shipping an installer that cannot create the cluster.
+  for (const [name, digest] of Object.entries(MSVC_RUNTIME.files)) {
+    const file = path.join(MSVC_RUNTIME.dir, name);
+    requireFile(file, "The pinned VC++ runtime is missing from desktop/vendor/msvc-runtime/x64.");
+    const actual = sha256(file);
+    if (actual !== digest) fail(`${file} has SHA-256 ${actual}, expected ${digest}`);
+    cpSync(file, path.join(target, "bin", name));
+  }
+  // Read the import tables before the archive is made. Direct imports and the local DLLs they
+  // load (initdb.exe -> icuuc67.dll -> MSVCP140.dll) must all be Windows DLLs or in this folder.
+  const missingImports = findMissingImports(path.join(target, "bin"));
+  if (missingImports.length) {
+    fail(`the staged PostgreSQL binaries import DLLs this folder does not carry:\n${formatReport(missingImports)}`);
+  }
   // initdb runs with --locale=C, so the translated message catalogs are never read.
   removeTree(path.join(target, "share", "locale"), { files: 0, bytes: 0 });
-  log(`postgres -> ${target}`);
+  log(`postgres -> ${target} (VC++ runtime ${MSVC_RUNTIME.version} app-local)`);
 }
 
 /* ---------------------------------------------------------------- mailpit */
@@ -345,10 +383,91 @@ function migrationHead(appSource) {
 
 /* ---------------------------------------------------------------- archive */
 /**
- * Put the runtime in one solid archive. The NSIS payload then carries a handful of files instead
+ * The runtime goes in one solid archive, so the NSIS payload carries a handful of files instead
  * of tens of thousands, and the app extracts the archive once into the user's data folder.
+ *
+ * -mx=9 hung twice on this machine (7za alive, runtime.7z not growing for 28 and 49 minutes at a
+ * time), so the build uses -mx=5 and stops 7z after a bounded wait. Every 10 s it prints the size
+ * of the file 7z has written, so a stuck run is visible in the log instead of silent.
  */
-function stageArchive() {
+const ARCHIVE_LEVEL = 5;
+const ARCHIVE_TIMEOUT_MS = (() => {
+  const configured = Number(process.env.MYTUTOROS_ARCHIVE_TIMEOUT_MS);
+  return Number.isFinite(configured) && configured > 0 ? configured : 30 * 60 * 1000;
+})();
+const ARCHIVE_PROGRESS_MS = 10 * 1000;
+
+function archiveBytes(archive) {
+  try {
+    return statSync(archive).size;
+  } catch {
+    return 0;
+  }
+}
+
+/** Run 7z, reporting the growing archive, and never wait longer than ARCHIVE_TIMEOUT_MS. */
+function writeArchive(archive, items) {
+  return new Promise(resolve => {
+    const started = Date.now();
+    const describe = () =>
+      `runtime.7z is ${(archiveBytes(archive) / 1024 / 1024).toFixed(1)} MB after ` +
+      `${((Date.now() - started) / 1000).toFixed(0)} s`;
+    const child = spawn(
+      sevenZipBin.path7za,
+      // -bso0: no standard output at all. -bd alone still leaves the file list on stdout, and 7z
+      // blocks in write() once the inherited pipe is full and its reader stops draining it — the
+      // 0.0.7 hangs measured at 0, 32, 52.8 and 86.8 MB, each with the archive frozen and the
+      // process at ~0 % CPU. With no stdout there is no pipe to fill; the size log below is the
+      // progress now, and errors still reach stderr. -y: no prompt can wait for an answer.
+      ["a", "-t7z", `-mx=${ARCHIVE_LEVEL}`, "-mmt=on", "-bd", "-bso0", "-y", archive, ...items],
+      { cwd: runtimeRoot, stdio: "inherit", windowsHide: true, shell: false },
+    );
+    let timedOut = false;
+    let settled = false;
+    let progress;
+    let deadline;
+    const settle = finish => {
+      if (settled) return;
+      settled = true;
+      clearInterval(progress);
+      clearTimeout(deadline);
+      finish();
+    };
+    progress = setInterval(() => log(describe()), ARCHIVE_PROGRESS_MS);
+    deadline = setTimeout(() => {
+      timedOut = true;
+      log(`7z has run for ${Math.round(ARCHIVE_TIMEOUT_MS / 1000)} s; stopping it (${describe()})`);
+      child.kill("SIGKILL");
+      // A killed child that never reports an exit must not leave the build waiting either.
+      const giveUp = setTimeout(() => {
+        settle(() =>
+          fail(
+            `7z did not finish within ${Math.round(ARCHIVE_TIMEOUT_MS / 1000)} s and could not be stopped: ` +
+              `${describe()}. The staged runtime is left in place.`,
+          ),
+        );
+      }, 15_000);
+      giveUp.unref();
+    }, ARCHIVE_TIMEOUT_MS);
+    child.on("error", error => settle(() => fail(`7z failed to start: ${error.message}`)));
+    child.on("exit", (code, signal) => {
+      const detail = describe();
+      if (code === 0) return settle(resolve);
+      if (timedOut) {
+        return settle(() =>
+          fail(
+            `7z did not finish within ${Math.round(ARCHIVE_TIMEOUT_MS / 1000)} s and was stopped: ` +
+              `${detail}. The staged runtime is left in place; rerun prepare-runtime, and if it ` +
+              "happens again raise MYTUTOROS_ARCHIVE_TIMEOUT_MS.",
+          ),
+        );
+      }
+      return settle(() => fail(`7z exited with ${signal || `code ${code}`} (${detail})`));
+    });
+  });
+}
+
+async function stageArchive() {
   const items = ["app-src", "python", "postgres", "mailpit", "web"].filter(name =>
     existsSync(path.join(runtimeRoot, name)),
   );
@@ -362,8 +481,11 @@ function stageArchive() {
   }
   const archive = path.join(runtimeRoot, "runtime.7z");
   rmSync(archive, { force: true });
-  log("archiving the staged runtime (7z, maximum compression; this takes a few minutes)");
-  run(sevenZipBin.path7za, ["a", "-t7z", "-mx=9", "-mmt=on", archive, ...items], { cwd: runtimeRoot });
+  log(
+    `archiving the staged runtime (7z -mx=${ARCHIVE_LEVEL}, ` +
+      `${Math.round(ARCHIVE_TIMEOUT_MS / 1000)} s limit, size every ${ARCHIVE_PROGRESS_MS / 1000} s)`,
+  );
+  await writeArchive(archive, items);
   const digest = sha256(archive);
   const bytes = statSync(archive).size;
   for (const item of items) rmSync(path.join(runtimeRoot, item), { recursive: true, force: true });
@@ -416,7 +538,7 @@ async function main() {
   // Read the staged sources before stageArchive deletes them: the migration head is what lets the
   // app skip `alembic upgrade head` on a start whose schema is already current.
   const migrationHeadValue = migrationHead(path.join(runtimeRoot, "app-src"));
-  const archive = stageArchive();
+  const archive = await stageArchive();
   const manifest = {
     staged_at: new Date().toISOString(),
     python: PYTHON_VERSION,

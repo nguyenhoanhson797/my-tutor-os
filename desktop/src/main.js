@@ -835,6 +835,9 @@ function quitStoppingServices() {
 }
 
 function buildMenu() {
+  // Mailpit and DevTools are development aids, not part of a consumer build. The local mail sink
+  // keeps running either way; MYTUTOROS_DEV_TOOLS=1 brings both handles back for support work.
+  const devTools = !app.isPackaged || process.env.MYTUTOROS_DEV_TOOLS === "1";
   return Menu.buildFromTemplate([
     {
       label: "Runtime",
@@ -855,7 +858,9 @@ function buildMenu() {
         { type: "separator" },
         { label: "Open data folder", click: () => shell.openPath(homePath) },
         { label: "Open logs", click: () => shell.openPath(logsDir()) },
-        { label: "Open local mail inbox", click: () => shell.openExternal(config.MAIL_URL) },
+        ...(devTools
+          ? [{ label: "Open local mail inbox", click: () => shell.openExternal(config.MAIL_URL) }]
+          : []),
       ],
     },
     {
@@ -869,7 +874,7 @@ function buildMenu() {
       label: "View",
       submenu: [
         { role: "reload" },
-        { role: "toggleDevTools" },
+        ...(devTools ? [{ role: "toggleDevTools" }] : []),
         { role: "resetZoom" },
         { role: "zoomIn" },
         { role: "zoomOut" },
@@ -985,4 +990,7 @@ if (process.argv.includes("--smoke-test")) {
     });
   }
 }
+
+// Exported for the menu test; Electron ignores a main module's exports.
+module.exports = { buildMenu };
 
