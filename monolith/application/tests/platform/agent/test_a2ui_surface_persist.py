@@ -1,8 +1,9 @@
 """A2UI surfaces survive a reload: the turn stores the validated operations, the read replays them.
 
-The shape is deliberately small: the operations, the catalog id they were checked against, and
-the server's surface id. These cases pin the write, the reload, the cap, and the flag-off shape,
-then the two ways a stored row can stop being drawable (an unknown component, another catalog id).
+The shape is deliberately small: the operations, the catalog id they were checked against, the
+server's surface id, and the write-time source-host allowlist. These cases pin the write, the
+reload, the cap, the flag-off shape, the tampered-row refusal and the two ways a stored row can
+stop being drawable (an unknown component, another catalog id).
 """
 
 import asyncio
@@ -47,6 +48,21 @@ OPERATIONS = "\n".join(
         )
     ]
 )
+#: One surface that links to a host the write-time allowlist names.
+LINKED = json.dumps(
+    {
+        "version": "1.0",
+        "createSurface": {
+            "components": [
+                {
+                    "id": "root",
+                    "component": "Text",
+                    "text": "Read the [paper](https://example.org/paper).",
+                }
+            ]
+        },
+    }
+)
 
 
 class _Gateway:
@@ -78,14 +94,16 @@ class _Session:
         return _Rows(self._rows)
 
 
-def _payload(surface_id=SURFACE, operations=OPERATIONS):
-    result = validate_surface(operations, surface_id=surface_id)
+def _payload(surface_id=SURFACE, operations=OPERATIONS, source_hosts=()):
+    result = validate_surface(operations, surface_id=surface_id, source_hosts=source_hosts)
     assert result.ok, result.rejection
     return result.payload
 
 
-def _stored(surface_id=SURFACE, operations=OPERATIONS):
-    stored = stored_surface(_payload(surface_id=surface_id, operations=operations))
+def _stored(surface_id=SURFACE, operations=OPERATIONS, source_hosts=()):
+    stored = stored_surface(
+        _payload(surface_id=surface_id, operations=operations, source_hosts=source_hosts)
+    )
     assert stored is not None
     return stored
 
@@ -112,10 +130,17 @@ def _loaded(task_id):
 
 def test_the_stored_surface_is_the_operations_the_catalog_id_and_the_server_id():
     stored = _stored()
-    assert set(stored) == {"version", "surfaceId", "catalogId", "operations"}
+    assert set(stored) == {
+        "version",
+        "surfaceId",
+        "catalogId",
+        "sourceHosts",
+        "operations",
+    }
     assert stored["version"] == "1.0"
     assert stored["surfaceId"] == SURFACE
     assert stored["catalogId"] == load_catalog().catalog_id
+    assert stored["sourceHosts"] == [], "a turn with no citations allows no external host"
     assert stored["operations"] == [dict(operation) for operation in _payload().operations]
     assert bounded_surface(stored) is stored
 
@@ -200,6 +225,36 @@ def test_a_row_with_an_unknown_component_keeps_only_the_prose(monkeypatch):
         _Session([_row({"text": REPLY, "ui": unknown})]), uuid4(), uuid4(), uuid4()
     )
     assert messages[-1] == {"role": "assistant", "content": REPLY}
+
+
+def test_a_row_edited_to_another_host_is_dropped_to_prose(monkeypatch):
+    """V6 is checked against the write-time allowlist, never against the row's own URL."""
+    monkeypatch.setenv("PLATFORM_AGENT_A2UI_ENABLED", "true")
+    stored = _stored(operations=LINKED, source_hosts=["example.org"])
+    assert stored["sourceHosts"] == ["example.org"]
+    assert read_surface(stored) is not None, "the host the turn allowed still reloads"
+
+    tampered = json.loads(json.dumps(stored))
+    tampered["operations"][0]["createSurface"]["components"][0]["text"] = (
+        "Read the [paper](https://evil.example/paper)."
+    )
+    before = drop_counts().get(("invalid", load_catalog().catalog_id), 0)
+
+    assert read_surface(tampered) is None
+    assert drop_counts()[("invalid", load_catalog().catalog_id)] == before + 1
+
+    messages = conversation_view(
+        _Session([_row({"text": REPLY, "ui": tampered})]), uuid4(), uuid4(), uuid4()
+    )
+    assert messages[-1] == {"role": "assistant", "content": REPLY}
+
+
+def test_a_row_whose_allowlist_does_not_match_its_links_keeps_only_the_prose(monkeypatch):
+    """A stored row is only accepted in the writer's canonical allowlist form."""
+    stored = _stored(operations=LINKED, source_hosts=["example.org"])
+
+    for hosts in (["evil.example"], ["example.org", "example.org"], ["EXAMPLE.ORG"]):
+        assert read_surface({**stored, "sourceHosts": hosts}) is None
 
 
 def test_a_row_built_under_another_catalog_id_is_not_redrawn(monkeypatch):
@@ -294,25 +349,39 @@ def test_a_second_surface_in_one_turn_is_refused():
 # -- the output contract ------------------------------------------------------------------------
 
 
-def test_the_output_contract_accepts_the_bounded_surface():
+def test_the_output_contract_accepts_the_bounded_surface(monkeypatch):
+    monkeypatch.setenv("PLATFORM_AGENT_A2UI_ENABLED", "true")
     assert validate_output("home_chat", {"text": REPLY, "ui": _stored()})["ui"] == _stored()
 
 
-def test_a_surface_only_turn_is_content():
+def test_a_surface_only_turn_is_content(monkeypatch):
+    monkeypatch.setenv("PLATFORM_AGENT_A2UI_ENABLED", "true")
     assert validate_output("home_chat", {"text": "", "ui": _stored()})["text"] == ""
 
 
-def test_a_surface_turn_is_not_failed_by_the_aggregate_message_cap():
-    """Text and surface are each bounded; together they are one message, not a runaway one."""
+def test_the_output_contract_refuses_ui_while_the_flag_is_off(monkeypatch):
+    """The field follows the tool: off, a turn cannot smuggle a stored surface through."""
+    monkeypatch.setenv("PLATFORM_AGENT_A2UI_ENABLED", "false")
+    with pytest.raises(PlatformError) as refused:
+        validate_output("home_chat", {"text": REPLY, "ui": _stored()})
+    assert refused.value.code == "validation_error"
+
+
+def test_a_surface_turn_still_obeys_the_aggregate_message_cap(monkeypatch):
+    """A surface key does not exempt the message: text and surface are counted together."""
+    monkeypatch.setenv("PLATFORM_AGENT_A2UI_ENABLED", "true")
     surface = {
         "version": "1.0",
         "surfaceId": SURFACE,
         "catalogId": "mytutoros/ui@1",
+        "sourceHosts": [],
         "operations": [{"version": "1.0", "createSurface": {"text": "x" * 16_000}}],
     }
     output = {"text": "y" * 16_000, "ui": surface}
     assert len(json.dumps(output)) > 32_000
-    assert validate_output("home_chat", output)["ui"] == surface
+    with pytest.raises(PlatformError) as refused:
+        validate_output("home_chat", output)
+    assert refused.value.code == "validation_error"
 
 
 @pytest.mark.parametrize(
@@ -322,9 +391,12 @@ def test_a_surface_turn_is_not_failed_by_the_aggregate_message_cap():
         {**_stored(), "extra": True},
         {**_stored(), "operations": "not a list"},
         {**_stored(), "surfaceId": ""},
+        {**_stored(), "sourceHosts": ["https://example.org"]},
+        {**_stored(), "sourceHosts": "example.org"},
     ],
 )
-def test_the_output_contract_refuses_anything_but_the_bounded_shape(ui):
+def test_the_output_contract_refuses_anything_but_the_bounded_shape(ui, monkeypatch):
+    monkeypatch.setenv("PLATFORM_AGENT_A2UI_ENABLED", "true")
     with pytest.raises(PlatformError) as refused:
         validate_output("home_chat", {"text": REPLY, "ui": ui})
     assert refused.value.code == "validation_error"

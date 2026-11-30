@@ -139,12 +139,16 @@ Step 3 stores one validated surface on the turn's own row, under `ui`, beside th
   "version": "1.0",
   "surfaceId": "task-<task id>-1",
   "catalogId": "mytutoros/ui@1",
+  "sourceHosts": ["example.org"],
   "operations": [ { "version": "1.0", "createSurface": { "...": "..." } } ]
 }
 ```
 
 - The surface id is minted from the task row, never written by the model (V5), and a turn
   carries at most one surface.
+- `sourceHosts` is the turn's server-built V6 allowlist, bound at write time. The read validates
+  links against it, not against the row's own URLs: a row edited to point at another host fails
+  V6 and comes back as prose. Hosts are lowercase DNS names, unique and sorted, at most 32.
 - History and replay return the field with the message in `conversation_view` and
   `lesson_thread`; a reload applies the same operations to a fresh renderer.
 - The read re-validates the operations against the catalog on disk. A row built under another
@@ -174,9 +178,13 @@ Step 3 stores one validated surface on the turn's own row, under `ui`, beside th
 ## Server-side validation (step 4, first half)
 
 The validator is `mytutoros/platform/agent/a2ui.py`; the tool the model calls is `ui.render`
-(`platform/agent/tools/a2ui_tools.py`). It reads `docs/contracts/a2ui-standard-catalog.json` on
-every call (cached only while the file is byte-identical), so Pixel's regenerated export is
-picked up without a restart and no copy of the catalog lives in code.
+(`platform/agent/tools/a2ui_tools.py`). It reads the catalog shipped inside the package
+(`mytutoros/platform/agent/a2ui-standard-catalog.json`) on every call (cached only while the
+file is byte-identical), so a regenerated export is picked up without a restart and no copy of
+the catalog lives in code. `PLATFORM_A2UI_CATALOG_PATH` overrides the path. The exporter writes
+the packaged copy and the docs contract (`docs/contracts/a2ui-standard-catalog.json`) together,
+and the web catalog test fails if they differ; the API image copies `mytutoros/` only, so a path
+under `docs/` would not exist at runtime.
 
 **Off by default:** `PLATFORM_AGENT_A2UI_ENABLED` (default `false`, read into
 `PlatformSettings.agent_a2ui_enabled`). While it is off the tool is still on the chat
@@ -213,8 +221,10 @@ operation drops the whole surface, and a counter keyed by the code increments wi
 in it (V12).
 
 **Hard limits:** 24 operations, 80 components per surface, 16 KiB of operations per call, 50
-child ids, 10 action args, 200 characters for a `calc`/`series`/`formatString` expression. A
-surface bigger than that is a page, and a page belongs in a lesson.
+child ids, 10 action args, 200 characters for a `calc`/`series`/`formatString` expression. The
+stored form — operations plus the catalog id, surface id and host allowlist — is capped at the
+same 16 KiB, and the tool refuses a payload that would not fit rather than accepting one the
+turn silently drops. A surface bigger than that is a page, and a page belongs in a lesson.
 
 **The threat review's validator rules** (`docs/design/81-a2ui-threat-review.md`):
 

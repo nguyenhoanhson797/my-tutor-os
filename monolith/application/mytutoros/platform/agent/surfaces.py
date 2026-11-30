@@ -8,6 +8,7 @@ and no migration::
       "version": "1.0",                       # A2UI protocol version, the catalog's protocolVersion
       "surfaceId": "task-<task uuid>-1",      # minted by the server, never by the model (V5)
       "catalogId": "mytutoros/ui@1",          # read from the catalog file that validated the ops
+      "sourceHosts": ["example.org"],         # the write-time V6 allowlist, canonical hosts only
       "operations": [ {...}, ... ]            # the validated operations, server id filled in
     }
 
@@ -22,13 +23,16 @@ Why the write and the read are both checked (threat review P1-P7):
 * :func:`read_surface` re-runs the validator against the catalog **on disk at read time**, and
   drops the surface when the catalog id moved or no rule passes any more. The reply keeps its
   prose; only the surface disappears (P2, P6).
-* The write-time allowlists (source hosts, asset ids, lesson ids) are deliberately not stored
-  (P4), so the read re-derives each id the surface already names. The structural and read-only
-  rules run again under the current catalog, and the asset and lesson endpoints authorize the
-  ids again when they are used. A direct database write therefore cannot add a component, a
-  property, an action or a URL shape the catalog and the policy do not allow; it could name
-  another https host, which is why the write-time allowlist, not the read, is the control for
-  hosts.
+* V6 cannot be re-derived from the row: the surface's own URLs would always allow themselves.
+  The accepted source hosts are therefore bound at write time, from the turn's server-built
+  ``source_hosts``, and stored as ``sourceHosts`` beside the operations. A direct database edit
+  that points a link at another host leaves the write-time allowlist in place, so the validator
+  refuses the whole surface at read and the prose stays. Only the hosts are stored, never a
+  resolved URL or learner data (P4).
+* The asset and lesson allowlists are still re-derived from the payload, because those ids are
+  authorized again by the asset proxy and the lesson route when they are used (V8, V11). The
+  structural and read-only rules run again under the current catalog, so a direct write cannot
+  add a component, a property or an action the catalog and the policy do not allow.
 
 A dropped read is counted by reason and catalog id only: never operation text, never learner
 text. A rejection at validation time is counted by :mod:`mytutoros.platform.agent.a2ui` itself.
@@ -38,13 +42,14 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable, Mapping
+import ipaddress
 import json
 import logging
 from pathlib import Path
 import re
 import threading
 from typing import Any
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote
 
 from mytutoros.platform.config import PlatformSettings
 
@@ -59,8 +64,12 @@ from .a2ui import (
 #: The key a turn stores its surface under, and the field the thread reads return it as.
 STORED_KEY = "ui"
 
-#: The exact keys of a stored surface. No components copy, no allowlists, no learner data.
-STORED_KEYS = frozenset({"version", "surfaceId", "catalogId", "operations"})
+#: The exact keys of a stored surface. No components copy and no learner data; ``sourceHosts``
+#: is the turn's write-time V6 allowlist, not a second copy of a URL.
+STORED_KEYS = frozenset({"version", "surfaceId", "catalogId", "sourceHosts", "operations"})
+
+#: At most this many hosts in one stored allowlist; more than a lesson's citations can carry.
+MAX_SOURCE_HOSTS = 32
 
 #: Bound a stored surface before it touches the validator: the same ceiling the tool accepts.
 MAX_STORED_BYTES = MAX_PAYLOAD_BYTES
@@ -71,8 +80,11 @@ logger = logging.getLogger(__name__)
 _DROPS: Counter[tuple[str, str]] = Counter()
 _DROPS_LOCK = threading.Lock()
 
-_URL = re.compile(r"https://[^\s)\]\"'<>]+")
 _ASSET_PATH = re.compile(r"^/api/v1/assets/([^/]+)/content$")
+#: A canonical DNS name: lower-case labels, at least one dot, no wildcard or trailing dot.
+_HOST = re.compile(
+    r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
+)
 
 
 def a2ui_enabled() -> bool:
@@ -101,10 +113,20 @@ def bounded_surface(value: Any) -> dict[str, Any] | None:
         return None
     surface_id = value.get("surfaceId")
     catalog_id = value.get("catalogId")
+    hosts = value.get("sourceHosts")
     operations = value.get("operations")
     if not isinstance(surface_id, str) or not surface_id or len(surface_id) > 64:
         return None
     if not isinstance(catalog_id, str) or not catalog_id or len(catalog_id) > 200:
+        return None
+    # The allowlist is exactly what the writer stores: canonical, unique, sorted. A row that
+    # adds a host by hand is still compared against the URLs, and one that reorders the list is
+    # refused rather than silently normalised.
+    if not isinstance(hosts, list) or len(hosts) > MAX_SOURCE_HOSTS:
+        return None
+    if not all(isinstance(host, str) and _valid_host(host) for host in hosts):
+        return None
+    if hosts != sorted(set(hosts)):
         return None
     if not isinstance(operations, list) or not operations or len(operations) > MAX_OPERATIONS:
         return None
@@ -129,11 +151,13 @@ def stored_surface(payload: SurfacePayload) -> dict[str, Any] | None:
         "version": payload.version,
         "surfaceId": payload.surface_id,
         "catalogId": payload.catalog_id,
+        "sourceHosts": sorted({host for host in payload.source_hosts if _valid_host(host)}),
         "operations": [dict(operation) for operation in payload.operations],
     }
     bounded = bounded_surface(surface)
     if bounded is None:
-        # Accepted by the validator but too big for the stored form: the turn keeps its prose.
+        # Accepted by the validator but unable to fit the stored shape: the turn keeps its
+        # prose, and the tool that accepted it must fail before claiming success.
         _drop("oversize", payload.catalog_id)
     return bounded
 
@@ -145,8 +169,10 @@ def read_surface(
 ) -> dict[str, Any] | None:
     """Re-validate a stored surface against the catalog now, or return ``None``.
 
-    Never raises for a bad row: the caller keeps the reply text and omits the surface. The
-    allowlists V6/V8/V11 need are re-derived from the stored operations; see the module docstring.
+    Never raises for a bad row: the caller keeps the reply text and omits the surface. V6 is
+    checked against the write-time ``sourceHosts``, never against the row's own URLs, so an
+    edited link is refused; V8/V11 ids are re-derived because their endpoints authorize again.
+    See the module docstring.
     """
     bounded = bounded_surface(stored)
     if bounded is None:
@@ -159,7 +185,7 @@ def read_surface(
         operations,
         catalog_path=catalog_path,
         surface_id=bounded["surfaceId"],
-        source_hosts=_source_hosts(operations),
+        source_hosts=bounded["sourceHosts"],
         asset_ids=_asset_ids(operations),
         lesson_ids=_lesson_ids(operations),
     )
@@ -176,7 +202,7 @@ def read_surface(
 
 
 def drop_counts() -> dict[tuple[str, str], int]:
-    """Surfaces dropped on read, by (reason, catalog id). No operation or learner text."""
+    """Surfaces dropped or not stored, by (reason, catalog id). No operation or learner text."""
     with _DROPS_LOCK:
         return dict(_DROPS)
 
@@ -184,7 +210,7 @@ def drop_counts() -> dict[tuple[str, str], int]:
 def _drop(reason: str, catalog_id: str) -> None:
     with _DROPS_LOCK:
         _DROPS[(reason, catalog_id)] += 1
-    logger.warning("A2UI surface dropped on read: %s (catalog %s)", reason, catalog_id or "?")
+    logger.warning("A2UI surface dropped: %s (catalog %s)", reason, catalog_id or "?")
 
 
 def _catalog_of(value: Any) -> str:
@@ -203,15 +229,19 @@ def _strings(value: Any) -> Iterable[str]:
             yield from _strings(item)
 
 
-def _source_hosts(operations: Any) -> frozenset[str]:
-    """Hosts the stored operations already link to, so V6 can re-run without the turn's set."""
-    hosts = set()
-    for text in _strings(operations):
-        for match in _URL.finditer(text):
-            host = urlsplit(match.group(0)).hostname
-            if host:
-                hosts.add(host.lower().rstrip("."))
-    return frozenset(hosts)
+def _valid_host(host: str) -> bool:
+    """One canonical public DNS name, per the policy ``url_refusal`` applies to a URL host."""
+    if not host or len(host) > 253:
+        return False
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    else:
+        return False
+    if host == "localhost" or host.endswith(".local"):
+        return False
+    return _HOST.fullmatch(host) is not None
 
 
 def _asset_ids(operations: Any) -> frozenset[str]:

@@ -1,7 +1,8 @@
 """The ``ui.render`` tool: one validated A2UI surface, built from the shipped catalog.
 
 The model writes A2UI 1.0 operations as JSONL; :mod:`mytutoros.platform.agent.a2ui` checks every
-operation, component and property against ``docs/contracts/a2ui-standard-catalog.json``, applies
+operation, component and property against the catalog packaged at
+``mytutoros/platform/agent/a2ui-standard-catalog.json``, applies
 the read-only policy from the threat review, and this tool returns the validated payload. A
 rejection comes back as a normal failed tool result naming the thing, so the model can fix the
 surface instead of the turn erroring.
@@ -25,6 +26,7 @@ from typing import Any
 from mytutoros.core.tool_protocol import BaseTool, ToolDefinition, ToolResult
 
 from ..a2ui import DEFAULT_LIMITS, Limits, SurfacePayload, validate_surface
+from ..surfaces import MAX_STORED_BYTES, stored_surface
 
 TOOL_NAME = "ui.render"
 A2UI_TOOL_NAMES = frozenset({TOOL_NAME})
@@ -40,7 +42,7 @@ _DESCRIPTION = (
     "properties, a wrong value type, a refused link and an oversized payload are rejected with "
     f"the reason, so fix it and retry once or answer in prose. At most "
     f"{DEFAULT_LIMITS.max_operations} operations, {DEFAULT_LIMITS.max_components} components "
-    f"and {DEFAULT_LIMITS.max_bytes} bytes."
+    f"and {MAX_STORED_BYTES} bytes together with the stored surface's own ids."
 )
 
 
@@ -111,6 +113,18 @@ class SurfaceRenderTool(BaseTool):
             rejection = result.rejection
             return ToolResult(
                 content=f"Surface rejected ({rejection.code}): {rejection.message}",
+                success=False,
+            )
+        # The tool's success must mean the turn can store what it accepted: the stored form
+        # carries the catalog id and surface id too, so it can be over the same ceiling the
+        # validator measured against the bare operations. Refuse here rather than return a
+        # surface the writer will drop and the learner never sees.
+        if stored_surface(result.payload) is None:
+            return ToolResult(
+                content=(
+                    "Surface rejected (payload_too_large): the surface exceeds the "
+                    f"{MAX_STORED_BYTES}-byte stored form; shorten it and retry."
+                ),
                 success=False,
             )
         self.last_payload = result.payload

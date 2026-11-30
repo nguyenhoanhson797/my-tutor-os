@@ -239,9 +239,8 @@ def validate_output(
     # The aggregate cap protects a single message-shaped output. A write task also
     # carries staged operations; they are already bounded by the tool-call budget
     # and per-op validation, so cap its text and proposal separately instead.
-    # A surface turn is the same case: its text and its surface are each bounded
-    # just below, and together they are the message.
-    if task_type not in WRITE_TASK_TYPES and "ui" not in output and len(json.dumps(output)) > 32000:
+    # A surface turn is not exempt: text and surface are one message, and the cap counts it.
+    if task_type not in WRITE_TASK_TYPES and len(json.dumps(output)) > 32000:
         raise PlatformError("validation_error", "Invalid assistant output")
     if task_type == "tutor":
         valid = (
@@ -291,8 +290,13 @@ def validate_output(
         # draws the card from it.
         allowed |= {"ask_user"}
         # ``ui`` is one validated A2UI surface, stored under the same rule: the writer is the
-        # surface tool, and a reload re-checks it against the catalog.
-        allowed |= {"ui"}
+        # surface tool, and a reload re-checks it against the catalog. The field exists only
+        # while the tool exists; with the flag off it is not an allowed key.
+        from mytutoros.platform.agent.surfaces import a2ui_enabled
+
+        surface_enabled = a2ui_enabled()
+        if surface_enabled:
+            allowed |= {"ui"}
         if task_type == "home_chat":
             allowed |= {"navigations"}
         valid = (

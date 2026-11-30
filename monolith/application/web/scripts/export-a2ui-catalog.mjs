@@ -11,7 +11,9 @@
  *
  * The catalog is TypeScript with React components, so it is loaded through
  * Vite's SSR pipeline (the same transform the test runner uses) instead of
- * being duplicated in plain JavaScript here.
+ * being duplicated in plain JavaScript here. It is written twice: the docs
+ * contract people read, and the copy inside the Python package, because the
+ * API image ships `mytutoros/` and not `docs/`. Keep the two identical.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -22,7 +24,13 @@ import { createServer } from "vite";
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = path.resolve(webRoot, "../../..");
-const outputFile = path.join(repoRoot, "docs/contracts/a2ui-standard-catalog.json");
+const outputFiles = [
+  path.join(repoRoot, "docs/contracts/a2ui-standard-catalog.json"),
+  path.join(
+    repoRoot,
+    "monolith/application/mytutoros/platform/agent/a2ui-standard-catalog.json",
+  ),
+];
 
 const server = await createServer({
   root: webRoot,
@@ -46,11 +54,15 @@ try {
   await server.close();
 }
 
-mkdirSync(path.dirname(outputFile), { recursive: true });
-writeFileSync(outputFile, `${JSON.stringify(catalog, null, 2)}\n`, "utf8");
+const contents = `${JSON.stringify(catalog, null, 2)}\n`;
+for (const outputFile of outputFiles) {
+  mkdirSync(path.dirname(outputFile), { recursive: true });
+  writeFileSync(outputFile, contents, "utf8");
+}
 
 const componentCount = Object.keys(catalog.components ?? {}).length;
 console.log(
-  `Wrote ${path.relative(repoRoot, outputFile).replaceAll("\\", "/")} ` +
-    `(${componentCount} components, ${catalog.catalogId})`,
+  `Wrote ${outputFiles
+    .map((file) => path.relative(repoRoot, file).replaceAll("\\", "/"))
+    .join(", ")} (${componentCount} components, ${catalog.catalogId})`,
 );
