@@ -1,5 +1,67 @@
 # Third-party notices
 
+## Components whose licences need a notice
+
+One row per component that carries an obligation of its own: AGPL, LGPL, GPL,
+MPL or CC-BY, plus the deployed images and this project. The in-app equivalent
+is the `/licenses` page (`web/features/platform/legal/LicensesPage.tsx`).
+
+| Component | Version | Licence | Upstream | Where it is used |
+| --- | --- | --- | --- | --- |
+| MyTutorOS application | this repository | Apache-2.0 | https://github.com/nguyenhoanhson797/my-tutor-os | The product. Licence text in `LICENSE`; the upstream notice is kept in `monolith/application/LICENSE`. |
+| HKUDS/DeepTutor (upstream) | `v1.7.0` baseline | Apache-2.0 | https://github.com/HKUDS/DeepTutor | The work this product derives from. Copyright 2025 Data Intelligence Lab, The University of Hong Kong; kept unchanged in `monolith/application/LICENSE`. |
+| PyMuPDF | 2.1 | AGPL-3.0 or Artifex commercial | https://github.com/pymupdf/PyMuPDF | PDF text and image extraction and page rendering: `reading/`, `services/parsing`, `services/rag`, `services/research`, `utils/`, `learning/`. In `requirements/lock.txt`; the resolved desktop lock does not contain it. |
+| PyMuPDF Layout, PyMuPDF4LLM | 2.1 | No code of their own; both require `pymupdf==2.1` | https://github.com/pymupdf/PyMuPDF | Compatibility packages left in the lockfiles by the 1.x to 2.x upgrade; the 2.1 wheels contain only package metadata. |
+| MinIO | `RELEASE.2025-04-22T22-12-26Z` | AGPL-3.0 | https://github.com/minio/minio | Object storage service, built unmodified from the pinned source (`monolith/deploy/minio/`). |
+| psycopg, psycopg-binary | 3.3.3 | LGPL-3.0-only | https://github.com/psycopg/psycopg | PostgreSQL driver for the API, the worker and the desktop app. |
+| python-telegram-bot | 22.8 | LGPL-3.0-only | https://github.com/python-telegram-bot/python-telegram-bot | Telegram partner integration (`requirements/modules/partners.txt`). |
+| pyte | 0.8.2 | LGPL-3.0 | https://github.com/selectel/pyte | Terminal emulation that reads the Claude CLI `/model` screen (`services/subagent/claude_models.py`). |
+| bidict | 0.24.1 | MPL-2.0 | https://github.com/jab/bidict | Transitive Python dependency; no direct import in application code. |
+| certifi | 2026.11.20 | MPL-2.0 | https://github.com/certifi/python-certifi | Transitive; supplies the CA bundle for outbound TLS. |
+| orjson | 3.13.0 | MPL-2.0 AND (Apache-2.0 OR MIT) | https://github.com/ijl/orjson | Transitive Python dependency; no direct import in application code. |
+| tqdm | 4.70.1 | MPL-2.0 AND MIT | https://github.com/tqdm/tqdm | Transitive Python dependency; no direct import in application code. |
+| BlockNote (`@blocknote/core`, `@blocknote/react`) | 0.56.0 | MPL-2.0 | https://github.com/TypeCellOS/BlockNote | Block editor behind the studio rich-text editor (`web/features/studio/editors/`). |
+| sharp | 0.35.5 | Apache-2.0 | https://github.com/lovell/sharp | Image resizing for `next/image`. |
+| libvips (`@img/sharp-libvips-*`) | 1.3.4 | LGPL-3.0-or-later | https://github.com/libvips/libvips | Native image library bundled inside the sharp binaries. |
+| caniuse-lite | 1.0.30001810 | CC-BY-4.0 | https://github.com/browserslist/caniuse-lite | Browser support data, used at build time. |
+| lightningcss | 1.33.0 | MPL-2.0 | https://github.com/parcel-bundler/lightningcss | Test tooling, through Vite; not part of the served bundle. |
+| DOMPurify | 3.4.17 | MPL-2.0 OR Apache-2.0 | https://github.com/cure53/DOMPurify | Transitive through `mermaid`; no direct import in application code. |
+| axe-core | 4.11.1 | MPL-2.0 | https://github.com/dequelabs/axe-core | Accessibility tests only. |
+| PostgreSQL | 16.6-bookworm | PostgreSQL Licence | https://www.postgresql.org/about/licence/ | Database service. |
+| Redis | 7.4.2-bookworm | RSALv2 / SSPLv1 | https://redis.io/legal/licenses/ | Rate limits and short-lived state. |
+| Caddy | 2.10.2-alpine | Apache-2.0 | https://github.com/caddyserver/caddy | HTTPS reverse proxy. |
+| ClamAV | 1.4-debian | GPL-2.0 | https://github.com/Cisco-Talos/clamav | Upload scanning; runs as its own service, unmodified. |
+
+How the table was produced, on 2026-11-30:
+
+- Python rows: every distribution in `monolith/application/requirements/lock.txt`
+  (230 packages) and `desktop/requirements/windows-x64-desktop.lock.txt` (132
+  packages) was looked up in its PyPI metadata, and the rows kept are the ones
+  whose declared licence is AGPL, GPL, LGPL, MPL or CC-BY. `pymupdf-layout` and
+  `pymupdf4llm` declare nothing, so their 2.1 wheels were opened and found to
+  contain only `dist-info`.
+- npm rows: read from the `license` field of each package in
+  `monolith/application/web/package-lock.json`.
+- Image rows: tags and digests from `monolith/deploy/compose.prod.yaml`,
+  `compose.managed.yaml` and `monolith/deploy/IMAGES.md`.
+- Everything else in those lockfiles is permissive (MIT, BSD, ISC, Apache-2.0,
+  PSF) and carries its own licence file in the installed package.
+
+Two points in this table are for counsel and the owner, not for this file to
+decide:
+
+- PyMuPDF is linked into the service and reached by users over the network,
+  while MinIO runs as a separate program. Whether either makes the deployed
+  service a "modified" AGPL program, and what the source-offer duty is, is a
+  legal question; the options are recorded in
+  [`docs/legal/source-offer-and-placeholders.md`](../../docs/legal/source-offer-and-placeholders.md).
+- `monolith/application/LICENSE` is the upstream `LICENSE` kept as-is. It is
+  not the canonical Apache-2.0 text: upstream had already changed a few words
+  of the body and rewritten the appendix before this project existed, and its
+  copyright line is theirs. It is kept unchanged because that notice belongs to
+  upstream and must not be reworded. The unmodified Apache-2.0 text for this
+  project is the root `LICENSE`.
+
 ## Google Fonts (self-hosted by `next/font`)
 
 The web app self-hosts the following families through `next/font/google`. Each

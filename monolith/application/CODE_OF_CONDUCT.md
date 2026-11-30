@@ -50,21 +50,32 @@ decisions when appropriate.
 
 ## Scope
 
-This Code of Conduct applies within all community spaces — including the
-[GitHub repository](https://github.com/HKUDS/DeepTutor) (issues, pull requests,
-discussions, and code review), the
-[Discord server](https://discord.gg/eRsjPgMU4t), and the WeChat group — and also
-applies when an individual is officially representing the community in public
-spaces. Examples of representing our community include using an official email
-address, posting via an official social media account, or acting as an appointed
+This Code of Conduct applies within this project's community spaces - the
+repository on GitHub (issues, pull requests, discussions and code review) and
+any chat, call or event the project runs - and also applies when an individual
+is officially representing the project in public spaces. Examples of
+representing the project include using an official project address, posting via
+an official project social media account, or acting as an appointed
 representative at an online or offline event.
+
+The upstream project, [HKUDS/DeepTutor](https://github.com/HKUDS/DeepTutor),
+runs its own community spaces, including a Discord server and a WeChat group.
+This project does not moderate those spaces; reports about them belong to the
+upstream maintainers.
 
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement at
-**bingxizhao39@gmail.com**. All complaints will be reviewed and investigated
-promptly and fairly.
+reported privately to the project maintainers through this repository's
+[private advisory channel](https://github.com/nguyenhoanhson797/my-tutor-os/security/advisories/new),
+the same private route described in [SECURITY.md](../../SECURITY.md). Only the
+maintainers can see it. If you cannot use that form, open an issue that says
+only that you need a private contact route, without naming people or describing
+the incident, and a maintainer will reply. While this repository is private,
+only people with access can use either route; the maintainers will publish a
+route for everyone else before the project opens to the public.
+
+All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the
 reporter of any incident.

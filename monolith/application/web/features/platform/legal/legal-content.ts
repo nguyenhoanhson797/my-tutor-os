@@ -16,10 +16,12 @@ export const LEGAL_COPY_REVIEWED = false;
 
 /**
  * The licence notices live on /licenses (features/platform/legal/LicensesPage).
- * The application is Apache-2.0. The only AGPL component is MinIO, built
- * unmodified from its pinned upstream release, and the notices page links its
- * upstream source. Counsel still signs off on whether a further source offer is
- * needed; the options are recorded in docs/legal/source-offer-and-placeholders.md.
+ * The application is Apache-2.0. Two components are AGPL-3.0: PyMuPDF, which
+ * the reading, parsing, RAG and research code imports, and MinIO, the object
+ * store, built unmodified from its pinned upstream release. The notices page
+ * lists both and links their upstream source. Counsel still signs off on
+ * whether a further source offer is needed; the options are recorded in
+ * docs/legal/source-offer-and-placeholders.md.
  */
 
 export const LEGAL_EFFECTIVE_DATE = "2026-11-28";
@@ -221,7 +223,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       id: "notices",
       title: "Open-source notices",
       paragraphs: [
-        "The service runs open-source software: this application is Apache-2.0, and the object store, MinIO, is AGPL-3.0 and is built unmodified from its pinned upstream release. The components and their licences are listed on the open-source notices page (/licenses), which links the upstream source. [PLACEHOLDER: counsel to confirm the notices and whether any component needs a further source offer under its licence.] Nothing in these terms restricts rights you have under those licences.",
+        "The service runs open-source software. This application is Apache-2.0. Some components keep their own licences, including two under AGPL-3.0: PyMuPDF, which the service uses to read and render PDFs, and MinIO, the object store, which is built unmodified from its pinned upstream release. Every component and its licence is listed on the open-source notices page (/licenses), which links the upstream source for each one. [PLACEHOLDER: counsel to confirm the notices and whether any component needs a further source offer under its licence.] Nothing in these terms restricts rights you have under those licences.",
       ],
     },
     {
