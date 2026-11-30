@@ -2,9 +2,10 @@
 
 ## Components whose licences need a notice
 
-One row per component that carries an obligation of its own: AGPL, LGPL, GPL,
-MPL or CC-BY, plus the deployed images and this project. The in-app equivalent
-is the `/licenses` page (`web/features/platform/legal/LicensesPage.tsx`).
+One row per component whose licence requires its notice to travel with it:
+AGPL, LGPL, GPL, MPL, CC-BY, MIT, or the Microsoft redistributable terms, plus
+the deployed images and this project. The in-app equivalent is the `/licenses`
+page (`web/features/platform/legal/LicensesPage.tsx`).
 
 | Component | Version | Licence | Upstream | Where it is used |
 | --- | --- | --- | --- | --- |
@@ -31,6 +32,8 @@ is the `/licenses` page (`web/features/platform/legal/LicensesPage.tsx`).
 | Redis | 7.4.2-bookworm | RSALv2 / SSPLv1 | https://redis.io/legal/licenses/ | Rate limits and short-lived state. |
 | Caddy | 2.10.2-alpine | Apache-2.0 | https://github.com/caddyserver/caddy | HTTPS reverse proxy. |
 | ClamAV | 1.4-debian | GPL-2.0 | https://github.com/Cisco-Talos/clamav | Upload scanning; runs as its own service, unmodified. |
+| Mailpit | 1.22.3 | MIT | https://github.com/axllent/mailpit | Desktop local mail sink (`runtime/mailpit/`). The upstream `LICENSE` ships beside `mailpit.exe`, staged from the pinned zip by `desktop/scripts/stage-notices.mjs`. |
+| Microsoft Visual C++ 2015-2022 runtime (x64) | 14.51.36247.0 | Microsoft distributable-code terms (VC++ redistributable file list) | https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist | App-local beside the desktop PostgreSQL binaries (`runtime/postgres/bin/`: `msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`); notice `desktop/vendor/msvc-runtime/NOTICE.md`, shipped as `postgres/bin/NOTICE.md`. |
 
 How the table was produced, on 2026-11-30:
 

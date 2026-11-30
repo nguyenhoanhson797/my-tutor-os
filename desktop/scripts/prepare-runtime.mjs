@@ -9,8 +9,10 @@
  *   runtime/app-src/           the monolith's Python sources (the same paths the product image copies)
  *                              plus alembic.ini, platform_migrations and mtos_desktop
  *   runtime/postgres/          PostgreSQL 16 binaries from @embedded-postgres/windows-x64 (pinned),
- *                              with the VC++ runtime app-local in postgres/bin
- *   runtime/mailpit/           mailpit 1.22.3, verified by SHA-256 before it is extracted
+ *                              with the VC++ runtime app-local in postgres/bin and its notice
+ *                              beside the DLLs
+ *   runtime/mailpit/           mailpit 1.22.3 and its MIT LICENSE, both from the pinned zip that is
+ *                              verified by SHA-256 before it is extracted
  *   runtime/web/               the Next.js production build of monolith/application/web (standalone)
  *   runtime/runtime.7z         all of the above, in one solid archive, plus 7za.exe to extract it
  *   runtime/manifest.json      versions, digests and the archive digest (no secrets)
@@ -41,6 +43,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { findMissingImports, formatReport } from "./check-runtime-imports.mjs";
+import { stageMailpitPayload, stageMsvcNotice } from "./stage-notices.mjs";
 
 const require = createRequire(import.meta.url);
 const sevenZipBin = require("7zip-bin");
@@ -219,6 +222,13 @@ function stagePostgres() {
     if (actual !== digest) fail(`${file} has SHA-256 ${actual}, expected ${digest}`);
     cpSync(file, path.join(target, "bin", name));
   }
+  // The notice travels beside the DLLs, the way the 7-Zip notices travel with 7za.exe: a payload
+  // that carries a third-party binary carries its terms. A missing notice fails the build.
+  try {
+    stageMsvcNotice(path.join(desktopRoot, "vendor", "msvc-runtime", "NOTICE.md"), path.join(target, "bin"));
+  } catch (error) {
+    fail(error.message);
+  }
   // Read the import tables before the archive is made. Direct imports and the local DLLs they
   // load (initdb.exe -> icuuc67.dll -> MSVCP140.dll) must all be Windows DLLs or in this folder.
   const missingImports = findMissingImports(path.join(target, "bin"));
@@ -227,7 +237,7 @@ function stagePostgres() {
   }
   // initdb runs with --locale=C, so the translated message catalogs are never read.
   removeTree(path.join(target, "share", "locale"), { files: 0, bytes: 0 });
-  log(`postgres -> ${target} (VC++ runtime ${MSVC_RUNTIME.version} app-local)`);
+  log(`postgres -> ${target} (VC++ runtime ${MSVC_RUNTIME.version} app-local, notice beside the DLLs)`);
 }
 
 /* ---------------------------------------------------------------- mailpit */
@@ -252,9 +262,13 @@ async function stageMailpit() {
   // 7za unpacks the zip; Expand-Archive in PowerShell 7 throws for this archive's paths.
   run(sevenZipBin.path7za, ["x", archive, `-o${extract}`, "-y"], { stdio: "ignore" });
   mkdirSync(target, { recursive: true });
-  cpSync(path.join(extract, "mailpit.exe"), path.join(target, "mailpit.exe"));
+  try {
+    stageMailpitPayload(extract, target, MAILPIT.version);
+  } catch (error) {
+    fail(error.message);
+  }
   rmSync(extract, { recursive: true, force: true });
-  log(`mailpit -> ${path.join(target, "mailpit.exe")} (sha256 verified)`);
+  log(`mailpit -> ${target} (mailpit.exe + LICENSE, sha256 verified)`);
 }
 
 /* ---------------------------------------------------------------- python */
