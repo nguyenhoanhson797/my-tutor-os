@@ -66,6 +66,47 @@ the LangGraph and (opt-in) deepagents runners. The API and the worker are compos
   GitHub PRs. See [`AGENTS.md`](AGENTS.md).
 - `archive/` holds historical stores, handoffs and retired design records. Read-only.
 
+## Licence and upstream
+
+MyTutorOS is distributed under the [Apache License 2.0](LICENSE), which covers
+the work in this repository. `monolith/application/LICENSE` keeps the upstream
+copyright notice unchanged and is not reworded here.
+
+This product is a derivative of
+[HKUDS/DeepTutor](https://github.com/HKUDS/DeepTutor), published under
+Apache-2.0 and Copyright 2025 Data Intelligence Lab, The University of Hong
+Kong. The recorded upstream baseline is tag `v1.7.0`
+([`docs/reference/refs/SOURCE_REGISTER.md`](docs/reference/refs/SOURCE_REGISTER.md)).
+
+### Changes from upstream
+
+Apache-2.0 section 4(b) requires modified files to carry a notice that they were
+changed. Almost every file in this tree differs from upstream; this section is
+the project-wide notice of that, and the diff against the `v1.7.0` baseline is
+the per-file record. The substantive changes:
+
+- Rebranded as MyTutorOS: product name, visual identity, copy, themes,
+  localisation strings and bundled assets.
+- Split the tree into `monolith/application/` (the product: FastAPI API, agent,
+  worker and Next.js web app) and `desktop/`, a Windows shell that runs the
+  monolith locally with its own ports, database and updater.
+- Added platform identity: accounts, sessions, organisations, roles and
+  authorisation.
+- Added the marketplace, course publishing and the creator studio.
+- Added moderation, operations and account data export and deletion.
+- Replaced the upstream deployment and runtime files with `monolith/deploy/`
+  and `monolith/runtime/`.
+- Renamed the Python package from `deeptutor` to `mytutoros` and moved it under
+  `monolith/application/`.
+- Removed the three-service split; those repositories remain separate and
+  nothing here imports them.
+
+Third-party components and their licences are listed in
+[`monolith/application/THIRD_PARTY_NOTICES.md`](monolith/application/THIRD_PARTY_NOTICES.md)
+and on the in-app `/licenses` page. Some of them are AGPL-3.0 (PyMuPDF in the
+service, MinIO as the object store); read the notices before you distribute a
+build.
+
 ## Docs
 
 - Release path: [`docs/blueprint/18_ROADMAP_TO_REAL_USERS.md`](docs/blueprint/18_ROADMAP_TO_REAL_USERS.md)
@@ -74,6 +115,8 @@ the LangGraph and (opt-in) deepagents runners. The API and the worker are compos
 - Tagging, merging, pushing and deploying remain human-controlled. CI is manual-only
   (`workflow_dispatch`).
 
-The blueprint is not legal advice. Before distributing a commercial fork, pin the exact
-upstream commit you fork, preserve the upstream license and notices, and audit all
-dependencies, bundled assets, model-provider terms and trademarks.
+This section records the licence facts in this repository and is not legal
+advice. Before distributing a build, read
+[`monolith/application/THIRD_PARTY_NOTICES.md`](monolith/application/THIRD_PARTY_NOTICES.md):
+the AGPL-3.0 components in it carry obligations that depend on what a build
+includes and how it is served.

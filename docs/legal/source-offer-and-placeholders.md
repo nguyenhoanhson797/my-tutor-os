@@ -11,10 +11,14 @@ Checked in this repository today:
 
 | Component | Licence | Evidence |
 | --- | --- | --- |
-| MyTutorOS application (this repo) | Apache-2.0 | `monolith/application/LICENSE` |
+| MyTutorOS application (this repo) | Apache-2.0 | root `LICENSE`; `monolith/application/LICENSE` |
 | Upstream HKUDS/DeepTutor | Apache-2.0 | GitHub API `license.spdx_id` for `HKUDS/DeepTutor` |
+| **PyMuPDF 2.1** (library linked into the service; imported by `reading/`, `services/parsing`, `services/rag`, `services/research`, `utils/` and `learning/`) | AGPL-3.0, or Artifex commercial | PyPI metadata for `pymupdf==2.1`; `monolith/application/requirements/lock.txt` |
 | MinIO (object store, run unmodified in the prod stack) | AGPL-3.0 | `monolith/runtime/README.md`, `monolith/deploy/IMAGES.md` |
-| PostgreSQL, Redis, Caddy, ClamAV, Mailpit | their own licences (not AGPL) | image pins under `monolith/deploy/` |
+| psycopg, psycopg-binary, python-telegram-bot, pyte | LGPL-3.0 | PyPI metadata; `requirements/lock.txt` |
+| bidict, certifi, orjson, tqdm, BlockNote, lightningcss, DOMPurify, axe-core | MPL-2.0 | PyPI metadata; `web/package-lock.json` |
+| caniuse-lite | CC-BY-4.0 | `web/package-lock.json` |
+| PostgreSQL, Redis, Caddy, ClamAV, Mailpit | their own licences | image pins under `monolith/deploy/` |
 
 The footer used to link to this repository with the label "Source code
 (AGPL-3.0)". It now opens `/licenses` ("Open-source notices"), a neutral page
@@ -31,6 +35,13 @@ with the old link, kept here because the choice still belongs to counsel:
    modified AGPL component is served, there is no §13 duty to offer *our*
    source; the duty is to make MinIO's source available, and it already is at
    its upstream project.
+
+   **Supplement, 2026-11-30:** PyMuPDF 2.1 is imported by the service (table
+   above). It is a library in the same process as our code, not a separate
+   program like MinIO, so the "only unmodified AGPL components" premise no
+   longer holds on its face. Whether that combination is a single work, and
+   what the source offer should then be, is counsel's call. The notices page
+   and `THIRD_PARTY_NOTICES.md` now state the fact; they do not decide it.
 
 Do not take this note as legal advice: it is the evidence counsel needs to
 decide which of the two options below applies.
@@ -55,13 +66,16 @@ mirror of this repository or a release archive) and use:
 
 - Privacy policy: no source clause needed; it is not personal-data processing.
 
-### Option B - only unmodified AGPL components are used (today's state)
+### Option B - no source offer, with every component disclosed
 
-Keep the licence facts visible without claiming a duty that does not exist:
+Keep the licence facts visible without claiming a duty that does not exist. As
+of 2026-11-30 this option holds only if counsel concludes that linking PyMuPDF
+does not make the served program "modified" under AGPL-3.0 §13.
 
 - `/licenses` page: the shipped list (application Apache-2.0, upstream
-  DeepTutor Apache-2.0, MinIO AGPL-3.0 unmodified, PostgreSQL, Redis, Caddy,
-  ClamAV, Next.js/React), with the upstream project link for each.
+  DeepTutor Apache-2.0, PyMuPDF and MinIO AGPL-3.0, psycopg and the other LGPL
+  and MPL components, PostgreSQL, Redis, Caddy, ClamAV), with the upstream
+  project link for each.
 - Footer label: **"Open-source notices"** (shipped).
 - Terms section "Open-source notices" (shipped, placeholder marked).
 
@@ -69,9 +83,9 @@ The page must stay in step with the deployed images. If counsel wants the
 application's own source offered, add it to the page; do not link the private
 repository from the public UI.
 
-**Recommendation:** Option B if counsel confirms no modified AGPL component is
-served; otherwise Option A with a public mirror. Either way, the public UI must
-not rely on a private URL.
+**Recommendation:** Option B only if counsel confirms that linking PyMuPDF does
+not make the served program modified under §13; otherwise Option A with a public
+mirror. Either way, the public UI must not rely on a private URL.
 
 ## 3. Placeholder inventory
 
@@ -165,9 +179,9 @@ Fixed on top of the PR in `review/legal-gaps`:
   placeholder; terms gain "Changes" and "Contact" sections.
 - The footer no longer says "Source code (AGPL-3.0)" or links the private
   repository. It says "Open-source notices" and opens `/licenses`, which lists
-  the application (Apache-2.0), upstream DeepTutor (Apache-2.0), MinIO
-  (AGPL-3.0, unmodified), PostgreSQL, Redis, Caddy, ClamAV and Next.js/React,
-  all marked as a draft pending counsel.
+  the application (Apache-2.0), upstream DeepTutor (Apache-2.0), PyMuPDF and
+  MinIO (AGPL-3.0), the LGPL and MPL components, PostgreSQL, Redis, Caddy and
+  ClamAV, all marked as a draft pending counsel.
 - Terms gains an "Open-source notices" section that points at `/licenses` and
   leaves any source offer to counsel.
 
