@@ -13,6 +13,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.dialects.postgresql import distinct_on
 
 from mytutoros.platform.agent.models import AgentConversation, AgentTask
+from mytutoros.platform.agent.surfaces import STORED_KEY, a2ui_enabled, read_surface
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.models import utcnow
 
@@ -116,9 +117,10 @@ def conversation_view(session, user_id, tenant_id, conversation_id, limit=20):
 
     Like ``conversation_messages``, but an answer also carries what the turn staged or offered: a
     pending or accepted proposal (the card, with its outline or before and after), the facts it
-    kept, the buttons it opened, and the question it asked. A reload then draws the same card,
-    buttons and question, not only the text. Only the newest turn's question is open; an older
-    one comes back closed, so a stale card cannot send a second answer.
+    kept, the buttons it opened, the question it asked and, while A2UI is on, the validated
+    surface it rendered. A reload then draws the same card, buttons, question and surface, not
+    only the text. Only the newest turn's question is open; an older one comes back closed, so a
+    stale card cannot send a second answer.
     ``conversation_messages`` stays the model's history and is not changed by this.
     """
     rows = session.scalars(
@@ -128,6 +130,7 @@ def conversation_view(session, user_id, tenant_id, conversation_id, limit=20):
         .limit(limit)
     ).all()
     ordered = list(reversed(rows))
+    surface_enabled = a2ui_enabled()
     messages = []
     for position, row in enumerate(ordered):
         output = row.output or {}
@@ -139,7 +142,7 @@ def conversation_view(session, user_id, tenant_id, conversation_id, limit=20):
         if isinstance(text, str) and text.strip():
             messages.append({"role": "user", "content": text[:4000]})
         reply = (output.get("text") or "").strip()
-        extras = _turn_extras(output)
+        extras = _turn_extras(output, a2ui_enabled=surface_enabled)
         question = extras.get("ask_user")
         if isinstance(question, dict):
             # A question is open only on the conversation's newest turn. Once another turn
@@ -152,7 +155,7 @@ def conversation_view(session, user_id, tenant_id, conversation_id, limit=20):
     return messages[-limit:]
 
 
-def _turn_extras(output):
+def _turn_extras(output, *, a2ui_enabled=False):
     """What an answer staged or offered, only the keys it actually has."""
     extras = {}
     proposal = output.get("proposal")
@@ -192,6 +195,13 @@ def _turn_extras(output):
             "question": question["question"],
             "options": [item for item in (question.get("options") or []) if isinstance(item, str)],
         }
+    if a2ui_enabled and STORED_KEY in output:
+        # The surface the turn rendered, re-validated against the catalog on disk now. A row
+        # that no longer validates, or was built under another catalog id, keeps its prose and
+        # comes back without the key; the flag off never reaches here, so the shape is unchanged.
+        surface = read_surface(output.get(STORED_KEY))
+        if surface is not None:
+            extras[STORED_KEY] = surface
     return extras
 
 
@@ -333,6 +343,7 @@ def lesson_thread(session, actor, enrollment_id, lesson_id):
     ).all()
     turns = []
     ordered = list(reversed(rows))
+    surface_enabled = a2ui_enabled()
     for position, task in enumerate(ordered):
         inputs, output = task.inputs or {}, task.output or {}
         block_ids = inputs.get("block_ids") or []
@@ -345,12 +356,16 @@ def lesson_thread(session, actor, enrollment_id, lesson_id):
             "turn": inputs.get("turn") if inputs.get("turn") in ("adapt", "start") else "chat",
             "created_at": task.created_at.isoformat(),
         }
+        extras = _turn_extras(output, a2ui_enabled=surface_enabled)
         # The question the turn asked, if any, so a reload of the lesson thread still shows the
         # card. Only the newest turn's question is open; see ``conversation_view``.
-        question = _turn_extras(output).get("ask_user")
+        question = extras.get("ask_user")
         if isinstance(question, dict):
             question["closed"] = position != len(ordered) - 1
             turn["ask_user"] = question
+        # The validated surface the turn rendered, while A2UI is on; see ``conversation_view``.
+        if STORED_KEY in extras:
+            turn[STORED_KEY] = extras[STORED_KEY]
         turns.append(turn)
     return {"conversation_id": str(conversation_id), "turns": turns}
 

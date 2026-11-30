@@ -130,6 +130,30 @@ feature. Step 2's flag cannot be turned on until the V1–V12 validator and the
 P1–P7 persistence rules in doc 81 pass, and a name omitted from the catalog is
 never drawn, whatever the stored turn says.
 
+## Stored replay
+
+Step 3 stores one validated surface on the turn's own row, under `ui`, beside the reply text:
+
+```json
+"ui": {
+  "version": "1.0",
+  "surfaceId": "task-<task id>-1",
+  "catalogId": "mytutoros/ui@1",
+  "operations": [ { "version": "1.0", "createSurface": { "...": "..." } } ]
+}
+```
+
+- The surface id is minted from the task row, never written by the model (V5), and a turn
+  carries at most one surface.
+- History and replay return the field with the message in `conversation_view` and
+  `lesson_thread`; a reload applies the same operations to a fresh renderer.
+- The read re-validates the operations against the catalog on disk. A row built under another
+  catalog id, or one that no longer passes V1-V12, comes back without `ui` and keeps its prose.
+- `PLATFORM_AGENT_A2UI_ENABLED` gates both the tool and the field: off, the message shape is
+  byte-for-byte what it was before this field existed.
+- No migration: the turn's `output` is already JSONB. Deleting `output.ui` from a row is the
+  rollback and loses only surfaces, never text.
+
 ## Acceptance
 
 - The exported catalog equals what the renderer can draw: no overridden name

@@ -967,7 +967,9 @@ class AgentTaskHandler(PhasedJobHandler):
         from mytutoros.platform.agent.loop import run_platform_agent
         from mytutoros.platform.agent.navigation import NavigationRecorder
         from mytutoros.platform.agent.proposals import ProposalRecorder
+        from mytutoros.platform.agent.surfaces import mint_surface_id, stored_surface
         from mytutoros.platform.agent.tools import build_agent_tools
+        from mytutoros.platform.agent.tools.a2ui_tools import accepted_surface
         from mytutoros.runtime.agentic.usage import UsageTracker
 
         require = getattr(self.gateway, "require_tool_runtime", None)
@@ -1074,6 +1076,11 @@ class AgentTaskHandler(PhasedJobHandler):
             "prompt": loaded.prompt,
         }
         complete = self._auxiliary_completion(lease, emit, limits)
+        a2ui_enabled = PlatformSettings().agent_a2ui_enabled
+        if a2ui_enabled:
+            # V5: the surface id is the server's, minted from this task row, never the model's.
+            # One surface per turn, so the minted id has the fixed ``-1`` suffix.
+            context = {**context, "surface_id": mint_surface_id(loaded.task_id)}
         tools = build_agent_tools(
             loaded.task_type,
             context=context,
@@ -1090,7 +1097,7 @@ class AgentTaskHandler(PhasedJobHandler):
             app_access=self._app_access(task),
             navigations=navigations,
             max_quiz_blocks=int(limits.max_quiz_blocks),
-            a2ui_enabled=PlatformSettings().agent_a2ui_enabled,
+            a2ui_enabled=a2ui_enabled,
         )
         budget = limits.as_budget()
         from .deepagents_runner import (
@@ -1237,6 +1244,14 @@ class AgentTaskHandler(PhasedJobHandler):
         # id accept and discard resolve.
         proposal = _snapshot_proposal(loaded, recorder, creation_recorder, path_recorder)
         output = {"text": text}
+        if a2ui_enabled:
+            # The surface the turn rendered, stored with the reply so a reload draws it again.
+            # Absent means none: a row without ``ui`` reads exactly as it did before the flag.
+            surface = accepted_surface(tools)
+            if surface is not None:
+                stored = stored_surface(surface)
+                if stored is not None:
+                    output["ui"] = stored
         if asked:
             # The card the turn showed, stored with the turn so the thread read can redraw it.
             output["ask_user"] = dict(asked)

@@ -27,6 +27,10 @@ The validated payload is the contract a stored turn replays::
       "byteCount": 4210                      # int, UTF-8 bytes of the operations as JSONL
     }
 
+The turn stores only ``version``, ``surfaceId``, ``catalogId`` and ``operations`` (see
+:mod:`mytutoros.platform.agent.surfaces`): the component list is derivable by applying the
+operations, so storing it too would be a second copy of the same surface.
+
 Every call needs the turn's server-side facts, because a surface may not invent them:
 
 * ``surface_id`` - minted by the caller's persistence layer (V5). The validator never mints one

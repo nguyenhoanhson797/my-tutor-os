@@ -10,9 +10,10 @@ The surface id and the allowlists are the server's, never the model's: ``surface
 the turn's persistence layer and replaces whatever the model wrote, and a link, image or lesson
 action is only accepted when it names something this turn already resolved.
 
-Mounted only when ``PLATFORM_AGENT_A2UI_ENABLED`` is true (see ``build_agent_tools``): the
-renderer that draws a surface and the stored replay land separately, so until then a learner
-turn has one more tool in the allowlist and nothing else changes.
+Mounted only when ``PLATFORM_AGENT_A2UI_ENABLED`` is true (see ``build_agent_tools``). On that
+path the turn stores the accepted payload under ``output["ui"]`` (:mod:`..surfaces`) and a reload
+returns it with the reply; while the flag is off the tool is not built and a turn's output shape
+is what it was.
 """
 
 from __future__ import annotations
@@ -87,6 +88,16 @@ class SurfaceRenderTool(BaseTool):
         )
 
     async def execute(self, **kwargs: Any) -> ToolResult:
+        if self.last_payload is not None:
+            # V3: one surface per turn. The stored turn has room for the one the person sees;
+            # a second accepted surface would silently replace it.
+            return ToolResult(
+                content=(
+                    "Surface rejected (duplicate_surface): this turn already rendered a "
+                    "surface. Answer in prose and keep the surface already drawn."
+                ),
+                success=False,
+            )
         result = validate_surface(
             kwargs.get("operations"),
             catalog_path=self.catalog_path,
@@ -112,4 +123,17 @@ class SurfaceRenderTool(BaseTool):
         )
 
 
-__all__ = ["A2UI_TOOL_NAMES", "SurfaceRenderTool", "TOOL_NAME"]
+def accepted_surface(tools: Iterable[Any]) -> SurfacePayload | None:
+    """The one surface this turn rendered, if the surface tool was mounted and accepted one.
+
+    ``last_payload`` is set only after the validator accepts a payload, so this never returns
+    something the tool refused. The one-per-turn rule lives in ``SurfaceRenderTool.execute``.
+    """
+    for tool in tools or ():
+        payload = getattr(tool, "last_payload", None)
+        if isinstance(payload, SurfacePayload):
+            return payload
+    return None
+
+
+__all__ = ["A2UI_TOOL_NAMES", "SurfaceRenderTool", "TOOL_NAME", "accepted_surface"]

@@ -215,6 +215,17 @@ def _valid_ask_user(question):
     )
 
 
+def _valid_ui(surface):
+    """A stored A2UI surface: exactly the validator's bounded shape, nothing wider.
+
+    The catalog itself is checked again when the turn is read (``mytutoros.platform.agent.
+    surfaces``, P2); here the point is that no writer can store more than a reader will accept.
+    """
+    from mytutoros.platform.agent.surfaces import bounded_surface
+
+    return bounded_surface(surface) is not None
+
+
 def validate_output(
     task_type,
     output,
@@ -228,7 +239,9 @@ def validate_output(
     # The aggregate cap protects a single message-shaped output. A write task also
     # carries staged operations; they are already bounded by the tool-call budget
     # and per-op validation, so cap its text and proposal separately instead.
-    if task_type not in WRITE_TASK_TYPES and len(json.dumps(output)) > 32000:
+    # A surface turn is the same case: its text and its surface are each bounded
+    # just below, and together they are the message.
+    if task_type not in WRITE_TASK_TYPES and "ui" not in output and len(json.dumps(output)) > 32000:
         raise PlatformError("validation_error", "Invalid assistant output")
     if task_type == "tutor":
         valid = (
@@ -277,6 +290,9 @@ def validate_output(
         # may hold the question it asked: the turn stores what the tool emitted, and a reload
         # draws the card from it.
         allowed |= {"ask_user"}
+        # ``ui`` is one validated A2UI surface, stored under the same rule: the writer is the
+        # surface tool, and a reload re-checks it against the catalog.
+        allowed |= {"ui"}
         if task_type == "home_chat":
             allowed |= {"navigations"}
         valid = (
@@ -291,14 +307,15 @@ def validate_output(
             )
             and ("navigations" not in output or valid_navigations(output["navigations"]))
             and ("ask_user" not in output or _valid_ask_user(output["ask_user"]))
+            and ("ui" not in output or _valid_ui(output["ui"]))
         )
         # A write task may return an empty message when it staged a proposal.
         if valid and task_type in WRITE_TASK_TYPES:
-            valid = bool(text) or proposal is not None or "ask_user" in output
+            valid = bool(text) or proposal is not None or "ask_user" in output or "ui" in output
         elif valid:
             # A turn that asks a question may have no answer text of its own; the card is the
-            # turn's content.
-            valid = 0 < len(text) or "ask_user" in output
+            # turn's content. A surface-only turn is the same: the surface is what it rendered.
+            valid = 0 < len(text) or "ask_user" in output or "ui" in output
     else:
         valid = False
     if not valid:
