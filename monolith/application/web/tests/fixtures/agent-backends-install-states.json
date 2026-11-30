@@ -1,0 +1,65 @@
+{
+  "backends": [
+    {
+      "id": "claude",
+      "label": "Claude Code",
+      "installed": false,
+      "signed_in": false,
+      "mode": "acp",
+      "available": false,
+      "models_source": "none",
+      "models": [],
+      "policy": "conditions",
+      "reason": "not_installed"
+    },
+    {
+      "id": "codex",
+      "label": "Codex",
+      "installed": true,
+      "version": "0.55.0",
+      "signed_in": false,
+      "mode": "cli",
+      "available": false,
+      "models_source": "none",
+      "models": [],
+      "policy": "pending",
+      "reason": "signed_out"
+    },
+    {
+      "id": "antigravity",
+      "label": "Antigravity",
+      "installed": true,
+      "version": "1.0.0",
+      "signed_in": true,
+      "mode": "cli",
+      "available": true,
+      "models_source": "cli",
+      "models": [
+        {
+          "id": "gemini-3-pro",
+          "label": "Gemini 3 Pro"
+        }
+      ],
+      "policy": "blocked",
+      "reason": "terms"
+    },
+    {
+      "id": "opencode",
+      "label": "opencode",
+      "installed": true,
+      "version": "1.16.0",
+      "signed_in": true,
+      "mode": "cli",
+      "available": true,
+      "models_source": "cli",
+      "models": [
+        {
+          "id": "opencode/gpt-5.4",
+          "label": "GPT-5.4"
+        }
+      ],
+      "policy": "conditions",
+      "reason": null
+    }
+  ]
+}

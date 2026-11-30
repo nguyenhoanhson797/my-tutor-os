@@ -1,0 +1,71 @@
+{
+  "backends": [
+    {
+      "id": "claude",
+      "label": "Claude Code",
+      "installed": true,
+      "version": "2.1.332",
+      "signed_in": true,
+      "mode": "acp",
+      "available": true,
+      "models_source": "cli",
+      "models": [
+        {
+          "id": "claude-sonnet-4-5",
+          "label": "Claude Sonnet 4.5"
+        }
+      ],
+      "policy": "conditions",
+      "reason": null
+    },
+    {
+      "id": "codex",
+      "label": "Codex",
+      "installed": true,
+      "version": "0.55.0",
+      "signed_in": true,
+      "mode": "cli",
+      "available": false,
+      "models_source": "none",
+      "models": [],
+      "policy": "pending",
+      "reason": "error"
+    },
+    {
+      "id": "antigravity",
+      "label": "Antigravity",
+      "installed": true,
+      "version": "1.0.0",
+      "signed_in": true,
+      "mode": "cli",
+      "available": true,
+      "models_source": "cli",
+      "models": [
+        {
+          "id": "gemini-3-pro",
+          "label": "Gemini 3 Pro"
+        }
+      ],
+      "policy": "blocked",
+      "reason": "terms"
+    },
+    {
+      "id": "opencode",
+      "label": "opencode",
+      "installed": true,
+      "version": "1.16.0",
+      "signed_in": true,
+      "mode": "cli",
+      "available": true,
+      "models_source": "cli",
+      "models": [
+        {
+          "id": "opencode/gpt-5.4",
+          "label": "GPT-5.4"
+        }
+      ],
+      "policy": "conditions",
+      "reason": null
+    }
+  ]
+}

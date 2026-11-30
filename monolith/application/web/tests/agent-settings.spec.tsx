@@ -182,6 +182,7 @@ function fakeApi(overrides: Partial<AgentSettingsApi> = {}) {
     removeKey: vi.fn(async () => undefined),
     testConnection: vi.fn(async () => ({ ok: true, latency_ms: 320 })),
     loadUsage: vi.fn(async () => usage()),
+    loadBackends: vi.fn(async () => []),
     ...overrides,
   };
   return { api, state };
