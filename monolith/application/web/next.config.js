@@ -102,6 +102,13 @@ const NEXT_PUBLIC_AUTH_ENABLED = normalizeBoolean(
   ),
 );
 
+// Own-account agent backends surface. Build-time and off by default: the
+// section renders nothing unless a deployment opts in, and the backend route
+// answers 404 while its own flag is off.
+const NEXT_PUBLIC_AGENT_BACKENDS_SETTINGS = normalizeBoolean(
+  process.env.NEXT_PUBLIC_AGENT_BACKENDS_SETTINGS,
+);
+
 process.env.NEXT_PUBLIC_API_BASE = NEXT_PUBLIC_API_BASE;
 process.env.NEXT_PUBLIC_AUTH_ENABLED = NEXT_PUBLIC_AUTH_ENABLED;
 
@@ -167,6 +174,7 @@ const nextConfig = {
     NEXT_PUBLIC_BUILD_TIME: BUILD_TIME,
     NEXT_PUBLIC_API_BASE,
     NEXT_PUBLIC_AUTH_ENABLED,
+    NEXT_PUBLIC_AGENT_BACKENDS_SETTINGS,
     // Browser-visible product switch; the MyTutorOS theme is the default when set.
     // NEXT_PUBLIC_* values are inlined at build time, so the production build and
     // the server must use the same MYTUTOROS_PRODUCT_ONLY value.

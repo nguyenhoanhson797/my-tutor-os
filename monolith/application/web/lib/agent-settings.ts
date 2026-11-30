@@ -1,5 +1,6 @@
 import { PlatformApiError } from "@/shared/api/platform";
 import { platformFetch } from "@/shared/api/platform";
+import { parseAgentBackends, type AgentBackend } from "./agent-backends";
 
 /**
  * Typed client for the tutor agent's BYOK settings.
@@ -205,6 +206,8 @@ export interface AgentSettingsApi {
   removeKey(scope: AgentKeyScope): Promise<void>;
   testConnection(): Promise<TestConnectionResult>;
   loadUsage(timeZone: string, signal?: AbortSignal): Promise<AgentUsage>;
+  /** The own-account tools detected on this computer and their native models. */
+  loadBackends(signal?: AbortSignal): Promise<AgentBackend[]>;
 }
 
 export const AGENT_SETTINGS_ENDPOINTS = {
@@ -212,6 +215,7 @@ export const AGENT_SETTINGS_ENDPOINTS = {
   key: "/agent/settings/key",
   test: "/agent/settings/test",
   usage: "/agent/usage",
+  backends: "/agent/backends",
 } as const;
 
 export function createAgentSettingsApi(): AgentSettingsApi {
@@ -255,6 +259,14 @@ export function createAgentSettingsApi(): AgentSettingsApi {
         signal,
         cache: "no-store",
       });
+    },
+    async loadBackends(signal) {
+      const payload = await platformFetch<unknown>(AGENT_SETTINGS_ENDPOINTS.backends, {
+        method: "GET",
+        signal,
+        cache: "no-store",
+      });
+      return parseAgentBackends(payload);
     },
   };
 }

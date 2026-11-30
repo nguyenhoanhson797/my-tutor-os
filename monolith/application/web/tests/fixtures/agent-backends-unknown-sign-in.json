@@ -1,0 +1,61 @@
+{
+  "backends": [
+    {
+      "id": "claude",
+      "label": "Claude Code",
+      "installed": true,
+      "version": "2.1.332",
+      "signed_in": null,
+      "mode": "cli",
+      "policy": "conditions",
+      "available": true,
+      "models_source": "none",
+      "models": [],
+      "reason": "models_require_acp"
+    },
+    {
+      "id": "codex",
+      "label": "Codex",
+      "installed": true,
+      "version": "0.132.0",
+      "signed_in": true,
+      "mode": "cli",
+      "policy": "pending",
+      "available": true,
+      "models_source": "cli",
+      "models": [{ "id": "gpt-5.5", "label": "GPT-5.5" }],
+      "reason": null
+    },
+    {
+      "id": "antigravity",
+      "label": "Antigravity CLI",
+      "installed": true,
+      "version": "1.4.2",
+      "signed_in": null,
+      "mode": "acp",
+      "policy": "blocked",
+      "available": false,
+      "models_source": "none",
+      "models": [],
+      "reason": "models_require_acp"
+    },
+    {
+      "id": "opencode",
+      "label": "opencode",
+      "installed": true,
+      "version": "2.4.2",
+      "signed_in": true,
+      "mode": "cli",
+      "policy": "conditions",
+      "available": true,
+      "models_source": "cli",
+      "models": [
+        {
+          "id": "aibox/ds/deepseek-flash",
+          "label": "aibox/ds/deepseek-flash"
+        }
+      ],
+      "reason": null
+    }
+  ]
+}
