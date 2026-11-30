@@ -119,7 +119,7 @@ $PytestPath = Resolve-PytestPath -PytestPath $PytestPath -Explicit $PSBoundParam
 
 # Workflow steps this check does not run, and why. Printed in every summary.
 $NotRun = @(
-    'ci.yml `rail` (Context Rail gate): not run. Context Rail is archived (AGENTS.md); there is no store to gate.',
+    'ci.yml `rail` (Context Rail gate): not run by check-pr; the rail gate is not wired into this script.',
     'ci.yml `images` (release images): not run. Docker image builds run on manual dispatch or on tags, not per PR.',
     'ci.yml backend `pip install -e monolith/application --no-deps`: replaced by PYTHONPATH on the checked-out worktree, so the console entry point is not installed. The tests import the package directly.',
     'deploy-checks.yml (shellcheck, Compose config, Caddyfile validation): not run. shellcheck is not installed on this Windows host, and the Caddy step pulls an image.',
