@@ -170,6 +170,14 @@ class PlatformSettings:
     agent_enabled: bool = field(
         default_factory=lambda: os.environ.get("PLATFORM_AGENT_ENABLED", "").lower() == "true"
     )
+    # Own-account agent backends (0.0.8): ``GET /agent/backends`` reports which
+    # of claude/codex/agy/opencode is installed and signed in. Off by default
+    # until the settings page consumes it; the route answers 404 while off.
+    agent_backends_enabled: bool = field(
+        default_factory=lambda: (
+            os.environ.get("PLATFORM_AGENT_BACKENDS_ENABLED", "").strip().lower() == "true"
+        )
+    )
     # "tool_loop" is the existing engine. "langgraph" routes only the task types
     # named by PLATFORM_AGENT_LANGGRAPH_TASKS through the LangGraph adapter, and "deepagents"
     # those named by PLATFORM_AGENT_DEEPAGENTS_TASKS through the deepagents adapter.

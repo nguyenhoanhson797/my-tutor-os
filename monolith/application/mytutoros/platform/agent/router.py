@@ -337,9 +337,12 @@ def register(
 ):
     # Settings and key routes are registered with the agent domain but live in their own module:
     # they must work while the agent is off, so they never touch the gateway.
-    from . import settings_router
+    from . import backends_router, settings_router
 
     settings_router.register(registry)
+    # Backend detection is read-only and independent of the agent switch; the route's own
+    # PLATFORM_AGENT_BACKENDS_ENABLED flag answers 404 until it is turned on.
+    backends_router.register(registry)
     gateway = gateway or SDKGateway()
     registry.register_domain(
         "agent",
