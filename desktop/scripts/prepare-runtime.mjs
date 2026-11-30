@@ -414,10 +414,12 @@ function writeArchive(archive, items) {
       `${((Date.now() - started) / 1000).toFixed(0)} s`;
     const child = spawn(
       sevenZipBin.path7za,
-      // -bd: no progress indicator on stdout. Its carriage-return stream blocks in write() when
-      // the parent's stdout is not drained (the 0.0.7 hangs at 0, 32 and 86.8 MB); the size log
-      // below is the progress now. -y: no overwrite or prompt can wait for an answer.
-      ["a", "-t7z", `-mx=${ARCHIVE_LEVEL}`, "-mmt=on", "-bd", "-y", archive, ...items],
+      // -bso0: no standard output at all. -bd alone still leaves the file list on stdout, and 7z
+      // blocks in write() once the inherited pipe is full and its reader stops draining it — the
+      // 0.0.7 hangs measured at 0, 32, 52.8 and 86.8 MB, each with the archive frozen and the
+      // process at ~0 % CPU. With no stdout there is no pipe to fill; the size log below is the
+      // progress now, and errors still reach stderr. -y: no prompt can wait for an answer.
+      ["a", "-t7z", `-mx=${ARCHIVE_LEVEL}`, "-mmt=on", "-bd", "-bso0", "-y", archive, ...items],
       { cwd: runtimeRoot, stdio: "inherit", windowsHide: true, shell: false },
     );
     let timedOut = false;
