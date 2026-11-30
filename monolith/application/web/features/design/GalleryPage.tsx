@@ -28,6 +28,7 @@ import { Select } from "@/shared/ui/Select";
 import { antdThemeFor } from "@/shared/antd/theme";
 import { COMPONENT_REGISTRY } from "@/shared/ui/registry";
 import { themeLabel } from "@/features/design/theme-label";
+import { A2UIOverridesSection } from "@/features/design/A2UIOverridesSection";
 import {
   getThemeDefinition,
   registerTheme,
@@ -477,6 +478,8 @@ export function DesignGalleryPage() {
           <BrandLogo variant="symbol" height={40} />
         </div>
       </section>
+
+      <A2UIOverridesSection />
 
       <section aria-labelledby="design-registry" className="space-y-3">
         <h2 id="design-registry" className="text-lg font-heading text-foreground">

@@ -9,7 +9,14 @@
     "moduleResolution": "node",
     "incremental": false,
     "paths": {
-      "@/*": ["./*"]
+      "@/*": ["./*"],
+      // This program uses node resolution, which cannot see the published
+      // .d.mts entry of CopilotKit's v2 generative UI. The app tsconfig gets it
+      // through `bundler`; point at the file here instead of loosening the
+      // program's resolution for every package.
+      "@copilotkit/react-core/v2/generative-ui": [
+        "./node_modules/@copilotkit/react-core/dist/v2/generative-ui.d.mts"
+      ]
     }
   },
   // The ambient File System Access declarations live in types/ and are

@@ -1,16 +1,20 @@
 import type { GenerativeUITheme } from "@copilotkit/react-core/v2/generative-ui";
 
 /**
- * A2UI standard-catalog theme for the lab, mapped onto the app's design tokens.
+ * The A2UI theme for every generated surface, mapped onto the app's design
+ * tokens.
  *
- * Values are CSS variables, not literals, so the surfaces follow the active
+ * Values are CSS variables, not literals, so a surface follows the active
  * theme (`data-theme`) and the light/dark token sets (`data-mode`) instead of
- * pinning a second copy of the palette here. CopilotKit only switches its own
- * dark palette under a `.dark` ancestor, which this app does not use; the
- * tokens below therefore keep the lab correct in the app's light themes and
- * leave true dark mode for the spike's follow-up.
+ * pinning a second copy of the palette. CopilotKit only switches its own dark
+ * palette under a `.dark` ancestor, which this app does not use.
+ *
+ * The four shadow slots are lossy by design (`docs/design/80-a2ui-catalog-and-overrides.md`):
+ * the library has no slot for the product's floating 8px panel or its scrim,
+ * which is why Popover and Modal are component overrides rather than theme
+ * values.
  */
-export const A2UI_LAB_THEME = {
+export const A2UI_THEME = {
   "--a2ui-color-accent": "var(--color-brand)",
   "--a2ui-color-on-accent": "var(--color-brand-foreground)",
   "--a2ui-color-control": "var(--color-surface)",
@@ -37,4 +41,10 @@ export const A2UI_LAB_THEME = {
   "--a2ui-chart-4": "var(--color-info)",
   "--a2ui-chart-5": "var(--color-rose)",
   "--a2ui-chart-6": "var(--color-warning)",
+  // The four shadow slots, in the doc's mapping: a flat card, the hard control
+  // shadow, and the raised panel for both soft and md.
+  "--a2ui-shadow-xs": "var(--shadow-card)",
+  "--a2ui-shadow-sm": "var(--shadow-control)",
+  "--a2ui-shadow-soft": "var(--shadow-raised)",
+  "--a2ui-shadow-md": "var(--shadow-raised)",
 } satisfies GenerativeUITheme;

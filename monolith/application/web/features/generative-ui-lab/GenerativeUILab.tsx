@@ -6,7 +6,6 @@ import "@copilotkit/react-core/v2/styles.css";
 import { CopilotKitProvider } from "@copilotkit/react-core/v2";
 import {
   MarkdownSurfaces,
-  standardUI,
   useGenerativeUIRuntime,
 } from "@copilotkit/react-core/v2/generative-ui";
 import { getMarkdownSurfaceSource } from "@copilotkit/core/generative-ui";
@@ -14,7 +13,9 @@ import { HttpAgent } from "@ag-ui/client";
 import type { ComponentProps } from "react";
 import { useLayoutEffect } from "react";
 
-import { A2UI_LAB_THEME } from "./theme";
+import { A2UI_THEME } from "@/shared/design";
+import { MYTUTOROS_A2UI } from "@/shared/a2ui/catalog";
+
 import {
   SAMPLE_CONTENT,
   SAMPLE_LESSON_CONTENT,
@@ -49,7 +50,7 @@ function FixedSurface({ content, messageId }: { content: string; messageId: stri
 /**
  * Renders the two fixed sample replies through the same markdown surface path
  * a real assistant turn takes: the fence is parsed, each operation is validated
- * against the standard catalog, and the surface renders with the lab theme.
+ * against `mytutoros/ui@1`, and the surface renders with the product theme.
  *
  * The sync is the piece the chat runtime would normally do per message. Doing
  * it here is what keeps the page free of an agent, a route and a model call.
@@ -117,10 +118,10 @@ function SampleSurfaces() {
 }
 
 /**
- * Isolated spike for A2UI 1.0 generative UI with CopilotKit's standard
- * catalog. It is a UI library experiment only: the page renders two fixed
- * replies (a chat message and a lesson block), the app keeps its own model path
- * and backend, and no learner surface uses this.
+ * Isolated spike for A2UI 1.0 generative UI with the `mytutoros/ui@1` catalog.
+ * It is a UI library experiment only: the page renders two fixed replies (a
+ * chat message and a lesson block), the app keeps its own model path and
+ * backend, and no learner surface uses this.
  */
 export function GenerativeUILab() {
   return (
@@ -128,17 +129,17 @@ export function GenerativeUILab() {
       <header className="border-b border-border bg-surface px-4 py-3">
         <h1 className="text-lg font-heading text-foreground">Generative UI lab</h1>
         <p className="max-w-content text-size-sm text-muted-foreground">
-          A2UI 1.0 drawn with CopilotKit&apos;s standard catalog and this
-          app&apos;s tokens. Two fixed samples, no agent, no server route and no
-          model call. Draft spike, not part of the learner experience.
+          A2UI 1.0 drawn with the MyTutorOS catalog and this app&apos;s tokens.
+          Two fixed samples, no agent, no server route and no model call. Draft
+          spike, not part of the learner experience.
         </p>
       </header>
       <main className="mx-auto flex w-full max-w-content flex-col gap-4 px-4 py-6">
         <CopilotKitProvider
           generativeUI={{
-            ui: standardUI,
+            ui: MYTUTOROS_A2UI,
             transport: "markdown",
-            theme: A2UI_LAB_THEME,
+            theme: A2UI_THEME,
           }}
           agents__unsafe_dev_only={LAB_AGENTS}
           enableInspector={false}

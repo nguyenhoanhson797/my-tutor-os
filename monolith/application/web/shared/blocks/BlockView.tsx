@@ -13,7 +13,10 @@ import {
 import { projectLearnerBlocks } from '@/shared/contracts/platform'
 import type { AssessmentResponse, AssetView, LearnerBlock } from '@/shared/contracts/platform'
 import { assetUrl } from '@/shared/blocks/assetUrl'
+import { safeUrl } from '@/shared/blocks/safeUrl'
 import styles from './blocks.module.css'
+
+export { safeUrl } from '@/shared/blocks/safeUrl'
 
 export type FlashcardConfidence = 'again' | 'unsure' | 'confident'
 
@@ -48,24 +51,6 @@ const SURFACE_CLASS: Record<BlockSurface, string> = {
   inline: 'surface-inline',
   dock: 'surface-dock',
   sheet: 'surface-sheet',
-}
-
-const PRODUCT_ORIGIN = 'https://product.invalid'
-
-// Lesson Markdown links: same-origin paths and https only. Browsers strip tabs and
-// newlines before parsing, so "/\t/host" would become the protocol-relative "//host".
-// Control characters are refused anywhere, and a relative path may not contain whitespace.
-export function safeUrl(value: string): string | undefined {
-  if (/[\u0000-\u001f\u007f\\]/.test(value)) return undefined
-  try {
-    if (value.startsWith('/')) {
-      if (value.startsWith('//') || /\s/.test(value.slice(1))) return undefined
-      return new URL(value, PRODUCT_ORIGIN).origin === PRODUCT_ORIGIN ? value : undefined
-    }
-    return new URL(value).protocol === 'https:' ? value : undefined
-  } catch {
-    return undefined
-  }
 }
 
 function Markdown({ text }: { text: string }) {
