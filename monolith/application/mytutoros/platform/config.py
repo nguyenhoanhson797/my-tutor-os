@@ -192,6 +192,15 @@ class PlatformSettings:
     agent_profile_max_chars: int = field(
         default_factory=lambda: _bounded_int("PLATFORM_AGENT_PROFILE_MAX_CHARS", 600, 0, 4000)
     )
+    # Set by the desktop runtime on its own loopback API. It lets a fresh install reach the
+    # product as one local owner before anyone signs in; an account is only for cloud sync.
+    # Default off, and refused outside the local profile or behind a public origin, so a
+    # hosted deployment cannot turn it on by accident.
+    desktop_local_auth: bool = field(
+        default_factory=lambda: (
+            os.environ.get("MYTUTOROS_DESKTOP_LOCAL_AUTH", "").strip().lower() in {"1", "true"}
+        )
+    )
     signing_key: str | None = field(default_factory=lambda: os.environ.get("PLATFORM_SIGNING_KEY"))
     public_base_url: str = field(
         default_factory=lambda: os.environ.get("PLATFORM_PUBLIC_BASE_URL", DEFAULT_PUBLIC_BASE_URL)
@@ -269,6 +278,19 @@ class PlatformSettings:
             for origin in self.frontend_origins
         ):
             raise ValueError("Insecure cookies require loopback-only frontend origins")
+        if self.desktop_local_auth:
+            # The local owner is a desktop convenience, never a hosted sign-in path: a
+            # deployment that serves anyone but this machine must not be able to offer it,
+            # even with the variable set by mistake.
+            if self.profile != "local":
+                raise ValueError("MYTUTOROS_DESKTOP_LOCAL_AUTH requires PLATFORM_PROFILE=local")
+            if any(
+                urlparse(origin).hostname not in {"localhost", "127.0.0.1", "::1"}
+                for origin in self.frontend_origins
+            ):
+                raise ValueError(
+                    "MYTUTOROS_DESKTOP_LOCAL_AUTH requires loopback-only frontend origins"
+                )
         if self.mail_relay_token and not self.mail_relay_url:
             raise ValueError(
                 "PLATFORM_MAIL_RELAY_URL is required when PLATFORM_MAIL_RELAY_TOKEN is set"
