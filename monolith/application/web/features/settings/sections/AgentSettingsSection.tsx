@@ -24,7 +24,9 @@ import {
   type AgentSettingsApi,
   type AgentUsage,
 } from "@/lib/agent-settings";
+import { AGENT_BACKENDS_ENABLED } from "@/lib/agent-backends";
 import { AgentKeyCard } from "./agent/AgentKeyCard";
+import AgentBackendsSection from "./agent/AgentBackendsSection";
 import { AgentLimitsCard } from "./agent/AgentLimitsCard";
 import { AgentRunLimitsCard } from "./agent/AgentRunLimitsCard";
 import { AgentUsageCard } from "./agent/AgentUsageCard";
@@ -266,6 +268,8 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
           )}
         </Callout>
       ) : null}
+
+      {AGENT_BACKENDS_ENABLED ? <AgentBackendsSection /> : null}
 
       {savedModel && priceWarning ? (
         <InlineAlert tone="warning" appearance="plain" className="mb-6">

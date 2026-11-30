@@ -81,6 +81,9 @@ function platformEnv(home, secrets, { googleClientId = "" } = {}) {
     MYTUTOROS_HOME: home,
     PLATFORM_PROFILE: "local",
     PLATFORM_ENVIRONMENT: "local",
+    // A fresh install opens as the machine's local owner, with no sign-in wall. The API refuses
+    // this outside PLATFORM_PROFILE=local and loopback-only frontend origins, both set below.
+    MYTUTOROS_DESKTOP_LOCAL_AUTH: "1",
     PLATFORM_DATABASE_URL: databaseUrl(secrets.postgresPassword),
     PLATFORM_FRONTEND_ORIGINS: `${WEB_URL},http://localhost:${PORTS.web}`,
     PLATFORM_INSECURE_LOOPBACK_COOKIES: "true",

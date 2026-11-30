@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from mytutoros.platform.database import Base
@@ -19,6 +19,11 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(256))
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False)
     is_operator: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The one account a desktop install creates for itself before anyone signs in. It has a
+    # non-deliverable address and an unusable password; see identity/local_owner.py.
+    # The server default also covers early migrations that build this table from the live
+    # model and then insert rows without naming every later column.
+    is_local_owner: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     disabled: Mapped[bool] = mapped_column(Boolean, default=False)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

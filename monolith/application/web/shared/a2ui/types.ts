@@ -196,7 +196,7 @@ export interface CardProps {
   aspectRatio?: string;
   scrollable?: boolean;
   clip?: boolean;
-  shadow?: boolean;
+  shadow?: boolean; // design-allow-raw: the A2UI catalog names this prop, not a Tailwind class
   inline?: boolean;
   role?: string;
   flush?: boolean;

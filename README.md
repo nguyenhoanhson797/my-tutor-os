@@ -21,7 +21,7 @@ my-tutor-os/
 ├─ docs/                 # blueprint, contracts, portfolio, operations, design
 ├─ desktop/              # Windows desktop app for the monolith (self-updating; see desktop/README.md)
 ├─ deploy/               # LEGACY: self-host and device-runtime files for the three child repos that left this checkout; nothing here is used by the monolith
-├─ context-rail/         # ARCHIVED Context Rail store (see AGENTS.md); kept, not in use
+├─ context-rail/         # Context Rail work store: items, checks, candidates, results (see AGENTS.md)
 ├─ archive/              # history: old stores, handoffs and design records
 └─ .agents/ .github/     # project skills and CI
 ```
@@ -62,8 +62,8 @@ the LangGraph and (opt-in) deepagents runners. The API and the worker are compos
 - `desktop/` is the Windows desktop app for the monolith (see [`desktop/README.md`](desktop/README.md)):
   it runs the monolith on this machine with its own ports and database, and updates itself from
   the public releases feed. The old Electron build that bundled the legacy child repos was replaced.
-- `context-rail/` and the `rail` workflow are archived; work is tracked in Orca items and
-  GitHub PRs. See [`AGENTS.md`](AGENTS.md).
+- `context-rail/` is the work store: items, checks, candidates and result records go through
+  `rail`; GitHub carries the code. See [`AGENTS.md`](AGENTS.md).
 - `archive/` holds historical stores, handoffs and retired design records. Read-only.
 
 ## Licence and upstream
