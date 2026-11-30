@@ -6,7 +6,7 @@ module answers the three questions the settings page and the picker need, and
 nothing else: is the CLI here, is its own account signed in, and which models
 does it itself list.
 
-Hard rules, from the design (docs/design/81-own-account-agent-backends-0.0.8.md):
+Hard rules, from the design (docs/design/83-own-account-agent-backends-0.0.8.md):
 
 * The signed-in answer comes from the tool's **own status command**. No token,
   cookie, key or auth file is opened, parsed, logged or returned here.
@@ -340,7 +340,13 @@ _SIGNED_IN_READERS: dict[str, Callable[[CommandOutput | None], bool | None]] = {
 
 
 def _codex_models(out: CommandOutput) -> list[dict[str, str]] | None:
-    """``codex debug models`` prints ``{"models":[{slug, display_name, ...}]}``."""
+    """``codex debug models`` prints ``{"models":[{slug, display_name, ...}]}``.
+
+    Only entries the catalog marks ``visibility: "list"`` are offered. Hidden
+    ones (``codex-auto-review`` today) are installed for internal use and are
+    not picker choices. An entry with no visibility field predates the field
+    and stays visible.
+    """
     if not out.ok:
         return None
     try:
@@ -353,6 +359,9 @@ def _codex_models(out: CommandOutput) -> list[dict[str, str]] | None:
     models: list[dict[str, str]] = []
     for entry in entries:
         if not isinstance(entry, dict):
+            continue
+        visibility = str(entry.get("visibility") or "list").strip().lower()
+        if visibility != "list":
             continue
         slug = str(entry.get("slug") or "").strip()
         if not slug:
@@ -400,11 +409,17 @@ async def _read_models(
     parser = _MODEL_PARSERS[spec.id]
     out = await runner((spec.cli_command, *spec.models_args), _MODELS_TIMEOUT_SECONDS)
     models = parser(out) if out.ok else None
-    if models is None and spec.models_fallback_args:
+    # An empty list is not an answer: the plain Codex command refreshes over the
+    # network and can succeed with {"models":[]}. The bundled catalog is still
+    # the tool's own list, so it is tried when parsing failed OR found nothing.
+    if not models and spec.models_fallback_args:
         fallback = await runner(
             (spec.cli_command, *spec.models_fallback_args), _MODELS_TIMEOUT_SECONDS
         )
-        models = parser(fallback) if fallback.ok else None
+        if fallback.ok:
+            fallback_models = parser(fallback)
+            if fallback_models is not None:
+                models = fallback_models
     if models is None:
         return [], "none", True
     return models, "cli", False

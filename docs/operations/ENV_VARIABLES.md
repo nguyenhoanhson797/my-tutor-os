@@ -69,6 +69,7 @@ placeholder.
 | `PLATFORM_AGENT_DAILY_TOKENS` | template default | `400000` | Per-user rolling 24-hour token cap. |
 | `PLATFORM_AGENT_ENGINE` | template default | `tool_loop` | `langgraph` routes only the task types in `PLATFORM_AGENT_LANGGRAPH_TASKS` through the LangGraph adapter. |
 | `PLATFORM_AGENT_LANGGRAPH_TASKS` | template default | `home_chat` | Comma-separated task types for the `langgraph` engine. |
+| `PLATFORM_AGENT_BACKENDS_ENABLED` | template default | `false` | Read-only detection of the own-account backends (claude/codex/agy/opencode). While `false` or unset, `GET /api/v1/agent/backends` returns 404. |
 
 ## Off by default: Langfuse tracing
 

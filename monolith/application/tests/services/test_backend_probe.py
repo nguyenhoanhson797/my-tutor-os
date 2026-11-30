@@ -205,6 +205,56 @@ async def test_codex_falls_back_to_the_catalog_shipped_in_the_binary() -> None:
 
 
 @pytest.mark.asyncio
+async def test_codex_treats_a_valid_empty_catalog_as_unanswered() -> None:
+    # The refresh can succeed with {"models":[]}; that is not "no models", it is
+    # "nothing fetched". The bundled catalog answers instead of an empty picker.
+    bundled = {
+        "models": [
+            {"slug": "gpt-5.5", "display_name": "GPT-5.5", "visibility": "list"},
+            {"slug": "gpt-5.4", "display_name": "GPT-5.4", "visibility": "list"},
+        ]
+    }
+    health, calls = await _health(
+        "codex",
+        {
+            ("codex", "--version"): _ok("codex-cli 0.132.0"),
+            ("codex", "login", "status"): _ok("Logged in using ChatGPT"),
+            ("codex", "debug", "models"): _ok('{"models":[]}'),
+            ("codex", "debug", "models", "--bundled"): _ok(json.dumps(bundled)),
+        },
+    )
+    assert [model["id"] for model in health.models] == ["gpt-5.5", "gpt-5.4"]
+    assert health.models_source == "cli"
+    assert calls[-1] == ["codex", "debug", "models", "--bundled"]
+
+
+@pytest.mark.asyncio
+async def test_codex_hidden_models_are_not_offered() -> None:
+    catalog = {
+        "models": [
+            {"slug": "gpt-5.5", "display_name": "GPT-5.5", "visibility": "list"},
+            {
+                "slug": "codex-auto-review",
+                "display_name": "Codex Auto Review",
+                "visibility": "hide",
+            },
+            # No visibility field predates the field; it stays a picker choice.
+            {"slug": "legacy-model", "display_name": "Legacy"},
+        ]
+    }
+    health, _ = await _health(
+        "codex",
+        {
+            ("codex", "--version"): _ok("codex-cli 0.132.0"),
+            ("codex", "login", "status"): _ok("Logged in using ChatGPT"),
+            ("codex", "debug", "models"): _ok(json.dumps(catalog)),
+        },
+    )
+    assert [model["id"] for model in health.models] == ["gpt-5.5", "legacy-model"]
+    assert health.models_source == "cli"
+
+
+@pytest.mark.asyncio
 async def test_opencode_parses_provider_slugs_and_ignores_decoration() -> None:
     health, _ = await _health(
         "opencode",
