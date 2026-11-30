@@ -64,19 +64,39 @@ The response is the contract agreed with the web side:
 
 ```json
 {"backends":[{"id":"claude|codex|antigravity|opencode","label":"Claude Code",
-"installed":true,"version":"2.1.332","signed_in":true,"mode":"acp|cli","available":true,
+"installed":true,"version":"2.1.332","signed_in":true,"mode":"acp|cli",
+"policy":"allowed|conditions|pending|blocked","available":true,
 "models_source":"cli|acp|none","models":[{"id":"gpt-5.4","label":"GPT-5.4"}],
 "reason":"not_installed|signed_out|models_require_acp|error"}]}
 ```
 
 - Exactly four backends, in the order above.
 - `signed_in: null` means unknown. `available` is false only when a turn cannot run:
-  the binary is missing, or the tool's own status command says signed out.
+  the binary is missing, the tool's own status command says signed out, or the
+  backend's policy is `blocked`.
 - `reason` is `null` when nothing needs explaining. `models_require_acp` means the models
   are not listable without an ACP `session/new`, which this slice does not build —
   it is not an error.
 - `models_source` is `cli` when the tool listed its own models, `none` otherwise. `acp`
   is reserved for the slice that adds the ACP client.
+
+### Policy
+
+Detection answers "what is on this machine"; `policy` answers "what may this product
+use". It is copied from Vera's terms review (docs/design/82) and is never derived from a
+probe, so a healthy binary can still be unusable:
+
+| Backend | Policy | Meaning |
+| --- | --- | --- |
+| claude | `conditions` | Allowed with the user's own installed binary and sign-in; no token storage, no proxying |
+| codex | `pending` | Sign in with ChatGPT awaits OpenAI's confirmation; it must not become the default backend |
+| antigravity | `blocked` | google-antigravity/antigravity-cli#1493 permits interactive ACP only when a human drives the session and prohibits `agy acp` as a worker inside a third-party harness — the tutor is that harness |
+| opencode | `conditions` | Allowed per provider: Claude through the Claude Agent provider, ChatGPT through Sign in with ChatGPT, no shared keys, no resale |
+
+**A `blocked` backend never reports `available: true`**, even when installed and signed in.
+Detection stays on for all four so the answer remains honest ("it is here, but we may not
+use it") rather than hiding a fact. The review is a code change here until it is moved into
+config; a policy change is a one-line edit per backend.
 
 ### How each field is obtained
 
@@ -86,6 +106,7 @@ The response is the contract agreed with the web side:
 | version | the tool's own `--version`, reduced to the first version-shaped token |
 | signed_in | `claude auth status` (`loggedIn` JSON), `codex login status` (text), `opencode auth list` (credential rows). `agy` has no non-interactive status command (google-antigravity/antigravity-cli#1069), so it stays `null` |
 | mode | `cli` for claude/codex/opencode (the drivers already exist), `acp` for agy (ACP-only) |
+| policy | set from Vera's terms review (docs/design/82), never probed |
 | models | `codex debug models` (JSON, with `--bundled` when the network refresh answers nothing) and `opencode models` (one `provider/model` slug per line). claude and agy return `none` + `models_require_acp` |
 
 The binary name is not written down twice: each spec names the existing driver in
@@ -95,6 +116,8 @@ The binary name is not written down twice: each spec names the existing driver i
 
 - No token, key, cookie or auth file is opened, parsed, logged, returned or stored. The
   only account answer is the boolean the tool's own status command prints.
+- Policy is applied where the answer is built: a `blocked` backend's `available` is false
+  before any caller sees it, so the web side cannot offer it by mistake.
 - The response never echoes a status command's raw output; a test feeds a fake
   `access_token` through and asserts it cannot appear.
 - The runner is injected (`CommandRunner`), so tests script every command: no real CLI is
@@ -108,7 +131,8 @@ The binary name is not written down twice: each spec names the existing driver i
 - `tests/services/test_backend_probe.py`: not installed, signed out, claude/agy
   `models_require_acp`, Codex's six-model catalog (and the bundled fallback), opencode's
   slug parse, a failing model command as `error`, no echoed credential, no disk writes,
-  binary discovery, version parsing.
+  binary discovery, version parsing, every backend's policy, and a blocked backend staying
+  unavailable even when a status command says it is signed in.
 - `tests/platform/agent/test_backends_http.py`: flag off → 404, anonymous → 401, and the
-  exact wire contract with a scripted probe. Runs against throwaway PostgreSQL + Redis,
-  as the other platform agent routes do.
+  exact wire contract (including `policy`) with a scripted probe. Runs against throwaway
+  PostgreSQL + Redis, as the other platform agent routes do.

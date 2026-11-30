@@ -16,6 +16,10 @@ Hard rules, from the design (docs/design/81-own-account-agent-backends-0.0.8.md)
 * The command runner is injectable, so tests never spawn a real CLI and never
   send a prompt to an agent.
 
+Detection is not a licence. Each backend also carries a ``policy`` copied from
+the terms review (docs/design/82): detecting a binary is allowed for all four,
+but a ``blocked`` backend can never report ``available``, however healthy it is.
+
 This is detection only. It starts no ACP session, routes no turn and writes
 nothing to disk.
 """
@@ -42,6 +46,14 @@ NOT_INSTALLED = "not_installed"
 SIGNED_OUT = "signed_out"
 MODELS_REQUIRE_ACP = "models_require_acp"
 ERROR = "error"
+
+# ``policy`` is a separate question from detection: detection answers "what is on
+# this machine", policy answers "what may the tutor harness use". Vera's terms
+# review (docs/design/82) sets the second, and it is not re-derived here.
+POLICY_ALLOWED = "allowed"
+POLICY_CONDITIONS = "conditions"
+POLICY_PENDING = "pending"
+POLICY_BLOCKED = "blocked"
 
 # A probe that hangs is a failed probe. Version/status are cheap; the model
 # commands may reach a catalog service (``codex debug models`` refreshes and
@@ -133,6 +145,9 @@ class BackendSpec:
     binary name is not written down twice. ``models_args`` is present only when
     the tool has a non-interactive model list; ``unlisted_reason`` explains the
     empty list when it does not.
+
+    ``policy`` is the product answer, not a probe result: a backend can be
+    installed, signed in and still refuse to be used by this harness.
     """
 
     id: str
@@ -140,6 +155,7 @@ class BackendSpec:
     kind: str
     fallback_command: str
     mode: str  # "cli" or "acp", as in the design
+    policy: str
     version_args: tuple[str, ...] = ("--version",)
     status_args: tuple[str, ...] | None = None
     models_args: tuple[str, ...] | None = None
@@ -164,6 +180,9 @@ BACKEND_SPECS = (
         kind="claude_code",
         fallback_command="claude",
         mode="cli",
+        # Allowed with conditions: the user's own installed binary and sign-in,
+        # no token storage and no proxying.
+        policy=POLICY_CONDITIONS,
         status_args=("auth", "status"),
         # No CLI model list. ``/model`` is a TUI screen and --model takes any
         # full name; an ACP session/new is the only machine-readable source.
@@ -175,6 +194,9 @@ BACKEND_SPECS = (
         kind="codex",
         fallback_command="codex",
         mode="cli",
+        # Pending OpenAI's confirmation for Sign in with ChatGPT; it must not
+        # become the default backend while that is unanswered.
+        policy=POLICY_PENDING,
         status_args=("login", "status"),
         models_args=("debug", "models"),
         # Without --bundled the command refreshes over the network; a refresh
@@ -188,6 +210,12 @@ BACKEND_SPECS = (
         kind="antigravity",
         fallback_command="agy",
         mode="acp",
+        # Blocked for this harness: google-antigravity/antigravity-cli#1493
+        # (answered 12 Nov, closed 17 Nov) permits interactive ACP only when a
+        # human directly drives the session, and prohibits `agy acp` as a
+        # backend worker inside a third-party agent harness. Detection is kept
+        # so the answer stays honest; it can never become available.
+        policy=POLICY_BLOCKED,
         # agy has no non-interactive account status (google-antigravity/
         # antigravity-cli#1069), so signed_in stays null unless its own status
         # command appears. No token file is read to fill the gap.
@@ -199,6 +227,10 @@ BACKEND_SPECS = (
         kind="opencode",
         fallback_command="opencode",
         mode="cli",
+        # Allowed with conditions, per provider: Claude must go through the
+        # Claude Agent provider and ChatGPT through Sign in with ChatGPT; no
+        # shared keys, no resale.
+        policy=POLICY_CONDITIONS,
         status_args=("auth", "list"),
         models_args=("models",),
     ),
@@ -215,6 +247,7 @@ class BackendHealth:
     version: str = ""
     signed_in: bool | None = None
     mode: str = "cli"
+    policy: str = POLICY_ALLOWED
     available: bool = False
     models_source: str = "none"
     models: list[dict[str, str]] = field(default_factory=list)
@@ -230,6 +263,7 @@ class BackendHealth:
             "version": self.version,
             "signed_in": self.signed_in,
             "mode": self.mode,
+            "policy": self.policy,
             "available": self.available,
             "models_source": self.models_source,
             "models": [dict(model) for model in self.models],
@@ -385,6 +419,7 @@ async def probe_backend(spec: BackendSpec, runner: CommandRunner) -> BackendHeal
             label=spec.label,
             installed=False,
             mode=spec.mode,
+            policy=spec.policy,
             reason=NOT_INSTALLED,
         )
 
@@ -412,10 +447,12 @@ async def probe_backend(spec: BackendSpec, runner: CommandRunner) -> BackendHeal
         version=parse_version(version_out.output),
         signed_in=signed_in,
         mode=spec.mode,
+        policy=spec.policy,
         # A turn cannot run without an account whose status we can see is
         # signed out. Unknown (null) is not a refusal: the CLI may still hold a
-        # credential we are not allowed to read.
-        available=signed_in is not False,
+        # credential we are not allowed to read. A blocked policy always wins:
+        # detection may say the binary works, but this harness may not use it.
+        available=signed_in is not False and spec.policy != POLICY_BLOCKED,
         models_source=models_source,
         models=models,
         reason=reason,
@@ -444,6 +481,7 @@ async def probe_backends(*, runner: CommandRunner | None = None) -> list[Backend
                 label=spec.label,
                 installed=False,
                 mode=spec.mode,
+                policy=spec.policy,
                 reason=ERROR,
             )
         )
@@ -459,6 +497,10 @@ __all__ = [
     "ERROR",
     "MODELS_REQUIRE_ACP",
     "NOT_INSTALLED",
+    "POLICY_ALLOWED",
+    "POLICY_BLOCKED",
+    "POLICY_CONDITIONS",
+    "POLICY_PENDING",
     "SIGNED_OUT",
     "find_binary",
     "parse_version",

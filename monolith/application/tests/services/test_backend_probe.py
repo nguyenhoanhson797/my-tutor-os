@@ -57,6 +57,7 @@ async def test_a_missing_binary_is_not_installed_and_probed_no_further() -> None
         "version": "",
         "signed_in": None,
         "mode": "cli",
+        "policy": "conditions",
         "available": False,
         "models_source": "none",
         "models": [],
@@ -106,17 +107,52 @@ async def test_claude_models_require_acp_and_never_scrape_its_tui() -> None:
 
 
 @pytest.mark.asyncio
-async def test_antigravity_is_acp_only_and_reports_unknown_sign_in() -> None:
+async def test_antigravity_is_detected_but_blocked_for_this_harness() -> None:
     health, calls = await _health("antigravity", {("agy", "--version"): _ok("agy 1.4.2")})
     assert health.installed is True
     assert health.version == "1.4.2"
     assert health.mode == "acp"
     # agy has no non-interactive account status; null, never a token-file guess.
     assert health.signed_in is None
-    assert health.available is True
+    # Detection says the binary works; policy says this harness may not use it.
+    assert health.policy == "blocked"
+    assert health.available is False
     assert health.models_source == "none"
     assert health.reason == "models_require_acp"
     assert calls == [["agy", "--version"]]
+
+
+@pytest.mark.asyncio
+async def test_a_blocked_backend_stays_unavailable_even_when_signed_in(monkeypatch) -> None:
+    # The invariant is the policy's, not the probe's: give agy a status command
+    # that reports a healthy signed-in account and it still must not be offered.
+    from dataclasses import replace
+
+    spec = replace(SPECS["antigravity"], status_args=("auth", "status"))
+    monkeypatch.setitem(probe._SIGNED_IN_READERS, "antigravity", lambda _out: True)
+    run, _ = _scripted(
+        {
+            ("agy", "--version"): _ok("agy 1.4.2"),
+            ("agy", "auth", "status"): _ok("logged in"),
+        }
+    )
+    health = await probe_backend(spec, run)
+    assert health.installed is True
+    assert health.signed_in is True
+    assert health.policy == "blocked"
+    assert health.available is False
+
+
+@pytest.mark.asyncio
+async def test_every_backend_reports_its_terms_review_policy() -> None:
+    run, _ = _scripted({})
+    health = await probe.probe_backends(runner=run)
+    assert {item.id: item.policy for item in health} == {
+        "claude": "conditions",
+        "codex": "pending",
+        "antigravity": "blocked",
+        "opencode": "conditions",
+    }
 
 
 @pytest.mark.asyncio
@@ -235,6 +271,7 @@ async def test_no_status_output_is_echoed_and_no_field_is_invented() -> None:
         "version",
         "signed_in",
         "mode",
+        "policy",
         "available",
         "models_source",
         "models",
