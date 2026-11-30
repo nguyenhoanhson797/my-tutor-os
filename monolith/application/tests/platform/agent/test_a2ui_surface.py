@@ -91,6 +91,39 @@ def catalog_file(tmp_path: Path) -> Path:
     return _write(tmp_path / "catalog.json", _catalog({"Text": _TEXT, "Column": _COLUMN}))
 
 
+#: V10 is the belt and braces behind the catalog's structural omission (doc 81): the
+#: shipped catalog no longer lists these names, so the tests that prove the policy still
+#: refuses them need a catalog edited to add them back, as doc 81's "future catalog edit"
+#: describes. Using the shipped catalog here would only exercise `unknown_component`.
+_FORM = {
+    "type": "object",
+    "properties": {"component": {"const": "Form"}},
+    "required": ["component"],
+}
+_TEXT_FIELD = {
+    "type": "object",
+    "properties": {
+        "component": {"const": "TextField"},
+        "mask": {"type": "string"},
+        "name": {"type": "string"},
+    },
+    "required": ["component"],
+}
+_BUTTON = {
+    "type": "object",
+    "properties": {"component": {"const": "Button"}, "copy": {"type": "string"}},
+    "required": ["component"],
+}
+
+
+@pytest.fixture()
+def collection_catalog(tmp_path: Path) -> Path:
+    return _write(
+        tmp_path / "collection-catalog.json",
+        _catalog({"Form": _FORM, "TextField": _TEXT_FIELD, "Button": _BUTTON}),
+    )
+
+
 def _surface(components: str, surface_id: str | None = None) -> str:
     """A createSurface line; the server id is omitted unless a test supplies one."""
     body = {"version": "1.0", "createSurface": {"components": json.loads(f"[{components}]")}}
@@ -346,8 +379,8 @@ def test_markup_in_any_string_is_refused():
 # -- V10: no collection ----------------------------------------------------------------
 
 
-def test_a_form_is_refused():
-    rejection = _reject(_surface(_component("Form")))
+def test_a_form_is_refused(collection_catalog: Path):
+    rejection = _reject(_surface(_component("Form")), catalog_path=collection_catalog)
 
     assert rejection.code == "collection"
     assert "Form" in rejection.message
@@ -362,8 +395,10 @@ def test_a_form_is_refused():
         ("Button", {"copy": "your code"}),
     ],
 )
-def test_a_surface_may_not_collect_credentials_or_payment_details(name, props):
-    rejection = _reject(_surface(_component(name, **props)))
+def test_a_surface_may_not_collect_credentials_or_payment_details(
+    name, props, collection_catalog: Path
+):
+    rejection = _reject(_surface(_component(name, **props)), catalog_path=collection_catalog)
 
     assert rejection.code == "collection"
 
