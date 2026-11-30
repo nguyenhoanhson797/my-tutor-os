@@ -6893,5 +6893,6 @@
   "Answer every question to submit.": "每道题都作答后才能提交。",
   "Block content is edited on the canvas. Select the block and type.": "区块内容在画布上编辑。选择该区块并输入。",
   "Describe the image": "描述图片",
-  "https://www.youtube-nocookie.com/embed/.": "https://www.youtube-nocookie.com/embed/."
+  "https://www.youtube-nocookie.com/embed/.": "https://www.youtube-nocookie.com/embed/.",
+  "Generated surface could not be drawn": "无法绘制生成的界面"
 }

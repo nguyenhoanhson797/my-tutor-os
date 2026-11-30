@@ -47,11 +47,14 @@ interface Ask {
 export function TutorTranscript({
   onSwitchMode,
   settings,
+  a2ui = false,
   contextTrigger,
   mapToggle,
 }: {
   onSwitchMode: (mode: Mode, blockId?: string) => void;
   settings: LessonSettingsModel;
+  /** Draws a2ui fences in tutor replies (MYTUTOROS_A2UI, read on the server). */
+  a2ui?: boolean;
   /** The mobile context-sheet trigger, shown in the header below 1440. */
   contextTrigger?: ReactNode;
   /** The lesson-map toggle, shown in the header from 1024. */
@@ -74,6 +77,7 @@ export function TutorTranscript({
       session={session}
       settings={settings}
       onSwitchMode={onSwitchMode}
+      a2ui={a2ui}
       contextTrigger={contextTrigger}
       mapToggle={mapToggle}
     />
@@ -84,12 +88,14 @@ function TutorThread({
   session,
   settings,
   onSwitchMode,
+  a2ui,
   contextTrigger,
   mapToggle,
 }: {
   session: LessonSession;
   settings: LessonSettingsModel;
   onSwitchMode: (mode: Mode, blockId?: string) => void;
+  a2ui: boolean;
   contextTrigger?: ReactNode;
   mapToggle?: ReactNode;
 }) {
@@ -333,6 +339,7 @@ function TutorThread({
               items={items}
               unsaved={unsaved}
               running={chat.busy}
+              a2ui={a2ui}
               error={chat.error || (failed ? t("The tutor could not answer. Please retry.") : "")}
               nextLesson={position.next}
               onSubmitted={onSubmitted}

@@ -7,6 +7,7 @@ import type { AttemptView } from "@/features/learner-home/types";
 import type { ChatMessage } from "@/features/learner-home/useLearnerChat";
 import { LessonPractice } from "@/features/player/LessonPractice";
 import { useLesson } from "@/features/player/useLessonSession";
+import { A2UIChatBoundary, ChatMessageText } from "@/shared/a2ui/chat";
 import { BlockView } from "@/shared/blocks/BlockView";
 import { ChatTimeline } from "@/shared/chat/ChatTimeline";
 import { NavigationButtons, RememberedNote } from "@/shared/chat/NavigationButtons";
@@ -17,12 +18,21 @@ import { QuestionCard } from "@/shared/ui";
 import type { StoredTurn, ThreadItem } from "./thread";
 import styles from "./tutor.module.css";
 
-function TurnView({ turn, onAnswer }: { turn: StoredTurn; onAnswer: (answer: string) => void }) {
+function TurnView({
+  turn,
+  a2ui,
+  onAnswer,
+}: {
+  turn: StoredTurn;
+  a2ui: boolean;
+  onAnswer: (answer: string) => void;
+}) {
   const { t } = useTranslation();
   // A stored turn replays its own event log; a view that carried a persisted
   // payload already has its rows.
   const stored = useStoredActivity(turn.activity ? null : turn.taskId);
   const activity = turn.activity ?? stored;
+  const messageId = `turn-${turn.taskId}`;
 
   return (
     <>
@@ -33,7 +43,18 @@ function TurnView({ turn, onAnswer }: { turn: StoredTurn; onAnswer: (answer: str
         {turn.question ? (
           <QuestionCard question={turn.question} onAnswer={onAnswer} disabled={turn.answered} />
         ) : activity?.length ? (
-          <ChatTimeline items={activity} running={false} answer={turn.reply} />
+          <ChatTimeline
+            items={activity}
+            running={false}
+            answer={turn.reply}
+            renderAnswer={
+              a2ui
+                ? answer => <ChatMessageText a2ui content={answer} messageId={messageId} />
+                : undefined
+            }
+          />
+        ) : a2ui ? (
+          <ChatMessageText a2ui content={turn.reply} messageId={messageId} />
         ) : (
           turn.reply
         )}
@@ -56,6 +77,7 @@ export function LessonThread({
   items,
   unsaved,
   running,
+  a2ui = false,
   error,
   nextLesson,
   onSubmitted,
@@ -66,6 +88,8 @@ export function LessonThread({
   unsaved: ChatMessage[];
   /** True while a turn is in flight: its tool rows are still running. */
   running: boolean;
+  /** Draws a2ui fences in tutor replies (MYTUTOROS_A2UI, read on the server). */
+  a2ui?: boolean;
   error: string;
   nextLesson: { id: string; title: string } | undefined;
   onSubmitted: (attempt: AttemptView) => void;
@@ -76,9 +100,19 @@ export function LessonThread({
   const session = useLesson();
   const { enrollmentId, assetRefs, responses, practiceState, busy, answer, rate, saveReflection } =
     session;
+  const surfaceMessages = [
+    ...items.flatMap(item =>
+      item.kind === "turn" && item.turn.reply
+        ? [{ id: `turn-${item.turn.taskId}`, content: item.turn.reply }]
+        : [],
+    ),
+    ...unsaved
+      .filter(message => message.role === "ai" && message.content)
+      .map(message => ({ id: message.key, content: message.content })),
+  ];
 
   return (
-    <>
+    <A2UIChatBoundary enabled={a2ui} messages={surfaceMessages}>
       {items.map(item => {
         switch (item.kind) {
           case "opener":
@@ -152,7 +186,9 @@ export function LessonThread({
               </div>
             );
           case "turn":
-            return <TurnView key={item.key} turn={item.turn} onAnswer={onAnswer} />;
+            return (
+              <TurnView key={item.key} turn={item.turn} a2ui={a2ui} onAnswer={onAnswer} />
+            );
           case "closing":
             return (
               <section key={item.key} className={styles.blockCard} aria-label={t("Navigate")}>
@@ -191,7 +227,18 @@ export function LessonThread({
               disabled={message.answered}
             />
           ) : message.role === "ai" && message.timeline?.length ? (
-            <ChatTimeline items={message.timeline} running={running} answer={message.content} />
+            <ChatTimeline
+              items={message.timeline}
+              running={running}
+              answer={message.content}
+              renderAnswer={
+                a2ui
+                  ? answer => <ChatMessageText a2ui content={answer} messageId={message.key} />
+                  : undefined
+              }
+            />
+          ) : a2ui && message.role === "ai" ? (
+            <ChatMessageText a2ui content={message.content} messageId={message.key} />
           ) : (
             message.content
           )}
@@ -222,6 +269,6 @@ export function LessonThread({
           {session.actionError}
         </p>
       ) : null}
-    </>
+    </A2UIChatBoundary>
   );
 }

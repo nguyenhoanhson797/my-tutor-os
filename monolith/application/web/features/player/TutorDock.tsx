@@ -7,6 +7,7 @@ import { MessageCircle, Save, StickyNote, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Tooltip } from "@/shared/ui/Tooltip";
+import { A2UIChatBoundary, ChatMessageText } from "@/shared/a2ui/chat";
 import { ChatTimeline } from "@/shared/chat/ChatTimeline";
 import { NavigationButtons, RememberedNote } from "@/shared/chat/NavigationButtons";
 import { ProposalCard } from "@/shared/chat/ProposalCard";
@@ -25,10 +26,13 @@ type Tab = "tutor" | "notes";
  */
 export function TutorDock({
   framed = true,
+  a2ui = false,
   onClose,
 }: {
   /** A player panel already owns the edge, so the dock drops its own card frame. */
   framed?: boolean;
+  /** Draws a2ui fences in tutor replies (MYTUTOROS_A2UI, read on the server). */
+  a2ui?: boolean;
   /** Renders a close control in the header when the dock is a drawer body. */
   onClose?: () => void;
 }) {
@@ -63,6 +67,9 @@ export function TutorDock({
   const anchor = anchorIndex >= 0 ? blocks[anchorIndex] : null;
   const anchorLabel = anchor ? blockLabel(anchor, blockTypeLabel) : "";
   const noted = blocks.find(block => block.id === selectedBlock) ?? null;
+  const surfaceMessages = chat.messages
+    .filter(message => message.role === "ai" && message.content)
+    .map(message => ({ id: message.key, content: message.content }));
 
   return (
     <div
@@ -152,64 +159,83 @@ export function TutorDock({
                 {t("Start a conversation with your AI Companion.")}
               </p>
             ) : (
-              <ul className="space-y-2">
-                {chat.messages.map(message => (
-                  <li key={message.key} className="space-y-1">
-                    <div
-                      className={
-                        message.role === "user"
-                          ? "ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-card bg-primary px-3 py-2 text-sm text-primary-foreground"
-                          : "w-fit max-w-[92%] whitespace-pre-wrap rounded-card border border-border bg-muted px-3 py-2 text-sm text-foreground"
-                      }
-                    >
-                      {message.question ? (
-                        <QuestionCard
-                          question={message.question}
-                          onAnswer={answer => void chat.send(answer)}
-                          disabled={message.answered}
-                        />
-                      ) : message.role === "ai" && message.timeline?.length ? (
-                        <ChatTimeline
-                          items={message.timeline}
-                          running={chat.busy}
-                          answer={message.content}
-                        />
-                      ) : (
-                        message.content
-                      )}
-                      {message.proposal ? (
-                        <div className="mt-2">
-                          <ProposalCard
-                            proposal={message.proposal}
-                            ready={message.proposalReady !== false}
-                          />
-                        </div>
-                      ) : null}
-                      {message.navigations?.length ? (
-                        <div className="mt-2">
-                          <NavigationButtons items={message.navigations} />
-                        </div>
-                      ) : null}
-                      {message.remembered?.length ? (
-                        <div className="mt-2">
-                          <RememberedNote facts={message.remembered} />
-                        </div>
-                      ) : null}
-                    </div>
-                    {message.role === "ai" && anchor && message.content && !message.question ? (
-                      <Button
-                        size="small"
-                        type="text"
-                        icon={<Save size={13} aria-hidden="true" />}
-                        className="text-xs text-muted-foreground"
-                        onClick={() => void saveTutorNote(anchor.id, message.content)}
+              <A2UIChatBoundary enabled={a2ui} messages={surfaceMessages}>
+                <ul className="space-y-2">
+                  {chat.messages.map(message => (
+                    <li key={message.key} className="space-y-1">
+                      <div
+                        className={
+                          message.role === "user"
+                            ? "ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-card bg-primary px-3 py-2 text-sm text-primary-foreground"
+                            : "w-fit max-w-[92%] whitespace-pre-wrap rounded-card border border-border bg-muted px-3 py-2 text-sm text-foreground"
+                        }
                       >
-                        {t("Save to notes")}
-                      </Button>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
+                        {message.question ? (
+                          <QuestionCard
+                            question={message.question}
+                            onAnswer={answer => void chat.send(answer)}
+                            disabled={message.answered}
+                          />
+                        ) : message.role === "ai" && message.timeline?.length ? (
+                          <ChatTimeline
+                            items={message.timeline}
+                            running={chat.busy}
+                            answer={message.content}
+                            renderAnswer={
+                              a2ui
+                                ? answer => (
+                                    <ChatMessageText
+                                      a2ui
+                                      content={answer}
+                                      messageId={message.key}
+                                    />
+                                  )
+                                : undefined
+                            }
+                          />
+                        ) : a2ui && message.role === "ai" ? (
+                          <ChatMessageText
+                            a2ui
+                            content={message.content}
+                            messageId={message.key}
+                          />
+                        ) : (
+                          message.content
+                        )}
+                        {message.proposal ? (
+                          <div className="mt-2">
+                            <ProposalCard
+                              proposal={message.proposal}
+                              ready={message.proposalReady !== false}
+                            />
+                          </div>
+                        ) : null}
+                        {message.navigations?.length ? (
+                          <div className="mt-2">
+                            <NavigationButtons items={message.navigations} />
+                          </div>
+                        ) : null}
+                        {message.remembered?.length ? (
+                          <div className="mt-2">
+                            <RememberedNote facts={message.remembered} />
+                          </div>
+                        ) : null}
+                      </div>
+                      {message.role === "ai" && anchor && message.content && !message.question ? (
+                        <Button
+                          size="small"
+                          type="text"
+                          icon={<Save size={13} aria-hidden="true" />}
+                          className="text-xs text-muted-foreground"
+                          onClick={() => void saveTutorNote(anchor.id, message.content)}
+                        >
+                          {t("Save to notes")}
+                        </Button>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </A2UIChatBoundary>
             )}
           </div>
 

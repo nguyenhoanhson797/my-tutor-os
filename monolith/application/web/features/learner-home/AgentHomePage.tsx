@@ -44,7 +44,7 @@ interface ActiveThread {
  * the chat stage, the first turn morphs it into a thread with a context pill
  * and a docked Today rail, and today's thread resumes when there is one.
  */
-export function AgentHomePage() {
+export function AgentHomePage({ a2uiEnabled = false }: { a2uiEnabled?: boolean }) {
   const { t } = useTranslation();
   const { session } = usePlatformSession();
   const search = useSearchParams();
@@ -363,6 +363,7 @@ export function AgentHomePage() {
       error={error}
       composer={composer}
       header={header}
+      a2ui={a2uiEnabled}
       onAnswer={answer => void chat.send(answer)}
       onSubmitQuiz={chat.submitQuiz}
       onOpenBriefing={() => setBriefingOpen(true)}

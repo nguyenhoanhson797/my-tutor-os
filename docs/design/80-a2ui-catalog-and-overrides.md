@@ -1,8 +1,9 @@
 # A2UI in product UI: our catalog, our overrides
 
-**Status:** step 1 in review (#221). Source: the A2UI lab (#153), slice *Generative UI: A2UI 1.0
-and the CopilotKit standard catalog*, owner decisions of 2026-11-29. Security:
-`docs/design/81-a2ui-threat-review.md`.
+**Status:** step 1 merged (#221, `928bb772`); step 2 candidate behind `MYTUTOROS_A2UI`;
+step 4's validator merged (see "Server-side validation" below). Source: the A2UI lab (#153),
+slice *Generative UI: A2UI 1.0 and the CopilotKit standard catalog*, owner decisions of
+2026-11-29. Security: `docs/design/81-a2ui-threat-review.md`.
 
 ## What ships today
 
@@ -146,6 +147,55 @@ never drawn, whatever the stored turn says.
 - An unknown component renders the fallback, never a blank card, and a test proves
   it.
 - Dark mode is a screenshot, not a claim.
+
+## Chat mount (step 2)
+
+**Off by default:** `MYTUTOROS_A2UI` (web, default `false`). `lib/a2ui.ts` reads it with the
+same `parseFlag` the lab uses, on the server only; the page passes the resolved boolean to the
+client tree. A build with it off has no call site that can mount the renderer, and the
+CopilotKit chunk is never requested. `/learn/today` is prerendered, so a production build takes
+the flag when it builds (the lesson thread is dynamic and reads it per request); turning it on
+in production means a review build with `MYTUTOROS_A2UI=1`.
+
+**Where a reply draws a surface:** the learner home thread (`/learn/today`), the guided lesson
+thread and the lesson's tutor dock. Each thread wraps its replies in one surface boundary; all of
+its fences are synced together, because the library drops a surface whose messages no longer
+write it. Prose stays the exact text the reply carries — the chat has no markdown renderer, and
+this step does not become one.
+
+**The fence rules** are the library's own: a column-0 fence of 3+ backticks or tildes whose
+first info token is exactly `a2ui`, closed by a run of the same character. `shared/a2ui/chat/fences.ts`
+splits a reply into prose and fences, keeps the raw block, and refuses three cases before the
+renderer sees them:
+
+- a component name that is not in `mytutoros/ui@1` (including inline child objects and a
+  `catalogId` that is not ours), so an omitted name can never be drawn;
+- a line that is not one A2UI operation, or has no component name where one is required;
+- a `target=<id>` fence: v1 mounts no named target in chat.
+
+A refused fence draws **its own code block** with the raw operations under a translated caption;
+it never draws a control, and it is never blank. A complete, catalog-safe fence is drawn by
+`MarkdownSurfaces` with `mytutoros/ui@1` and `A2UI_THEME`; the code block is not drawn under it.
+A fence whose closing line has not arrived yet stays text, so a streaming reply does not flash a
+half surface.
+
+**No agent:** the provider gets a closed-loopback `HttpAgent` and no `runtimeUrl`, the lab's
+rule. The product transport still owns the turn; this provider only gives the markdown surface
+runtime a manager, so it never reaches a model, `/info` or a socket.
+
+**Dark mode:** the library flips its own palette under a `.dark` ancestor, which this app does
+not use (`data-mode` on `<html>`). The boundary adds that class only in dark mode and observes
+`data-mode`; every product token still comes from `A2UI_THEME`, so the override set follows the
+active theme in both modes.
+
+**Route cost:** flag off adds the fence splitter and the boundary to the chat routes and nothing
+else — the renderer is never requested. Flag on loads the CopilotKit renderer as one async chunk
+group, and only when a displayed reply carries an `a2ui` fence, so a prose-only thread pays
+nothing. First paint is unchanged in both states; the numbers are in the PR.
+
+**Not in this step:** stored replay (step 3, Lin) reads the same text fences, so a reload works
+from the stored reply; a validated payload is not persisted yet. Named targets, a page surface,
+a course block and visualizers remain out of scope, as below.
 
 ## Server-side validation (step 4, first half)
 

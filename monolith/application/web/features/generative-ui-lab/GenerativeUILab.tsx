@@ -11,16 +11,19 @@ import {
 import { getMarkdownSurfaceSource } from "@copilotkit/core/generative-ui";
 import { HttpAgent } from "@ag-ui/client";
 import type { ComponentProps } from "react";
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useState } from "react";
 
 import { A2UI_THEME } from "@/shared/design";
 import { MYTUTOROS_A2UI } from "@/shared/a2ui/catalog";
+import { Button, Dialog, OverlayPanel } from "@/shared/ui";
 
 import {
   SAMPLE_CONTENT,
   SAMPLE_LESSON_CONTENT,
   SAMPLE_LESSON_MESSAGE_ID,
   SAMPLE_MESSAGE_ID,
+  SAMPLE_POP_CONTENT,
+  SAMPLE_POP_MESSAGE_ID,
 } from "./sample";
 
 type ProviderProps = ComponentProps<typeof CopilotKitProvider>;
@@ -72,6 +75,7 @@ function SampleSurfaces() {
           role: "assistant",
           content: SAMPLE_LESSON_CONTENT,
         },
+        { id: SAMPLE_POP_MESSAGE_ID, role: "assistant", content: SAMPLE_POP_CONTENT },
       ],
       { running: false },
     );
@@ -113,6 +117,61 @@ function SampleSurfaces() {
           />
         </article>
       </section>
+
+      <section aria-labelledby="lab-pop-heading">
+        <h2 id="lab-pop-heading" className="mb-2 text-size-sm font-strong text-foreground">
+          Pop consistency
+        </h2>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div
+            className="max-w-content rounded-panel border border-border bg-surface p-4"
+            data-a2ui-lab="surface"
+          >
+            <p className="mb-2 text-size-2xs font-label uppercase tracking-wide text-muted-foreground">
+              A2UI · catalog overlays
+            </p>
+            <FixedSurface content={SAMPLE_POP_CONTENT} messageId={SAMPLE_POP_MESSAGE_ID} />
+          </div>
+          <NativeOverlays />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/**
+ * The native side of the pop comparison: the kit's `OverlayPanel` (a sheet with
+ * the same scrim and focus trap as the dialog) and its `Dialog`. Used only by
+ * the lab and by the light/dark captures; it is not a product surface.
+ */
+function NativeOverlays() {
+  const [panel, setPanel] = useState(false);
+  const [dialog, setDialog] = useState(false);
+
+  return (
+    <div
+      className="max-w-content rounded-panel border border-border bg-surface p-4"
+      data-a2ui-lab="native"
+    >
+      <p className="mb-2 text-size-2xs font-label uppercase tracking-wide text-muted-foreground">
+        Kit · native overlays
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button onClick={() => setPanel(true)}>Open the panel</Button>
+        <Button onClick={() => setDialog(true)}>Open the dialog</Button>
+      </div>
+      <OverlayPanel open={panel} title="The kit's panel" onClose={() => setPanel(false)}>
+        <p className="text-sm text-foreground">
+          The sheet uses the product scrim, radius and pop-in, with the same focus trap as the
+          dialog.
+        </p>
+      </OverlayPanel>
+      <Dialog open={dialog} title="The kit's dialog" onClose={() => setDialog(false)}>
+        <p className="text-sm text-foreground">
+          The dialog is the reference the A2UI modal is measured against: scrim, radius, shadow,
+          focus ring and motion.
+        </p>
+      </Dialog>
     </div>
   );
 }
@@ -130,8 +189,9 @@ export function GenerativeUILab() {
         <h1 className="text-lg font-heading text-foreground">Generative UI lab</h1>
         <p className="max-w-content text-size-sm text-muted-foreground">
           A2UI 1.0 drawn with the MyTutorOS catalog and this app&apos;s tokens.
-          Two fixed samples, no agent, no server route and no model call. Draft
-          spike, not part of the learner experience.
+          Three fixed samples, no agent, no server route and no model call. The
+          pop section shows the catalog&apos;s overlays beside the kit&apos;s own.
+          Draft spike, not part of the learner experience.
         </p>
       </header>
       <main className="mx-auto flex w-full max-w-content flex-col gap-4 px-4 py-6">

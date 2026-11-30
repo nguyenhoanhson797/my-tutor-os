@@ -64,15 +64,28 @@ function LessonPanel({
  * panels; the lesson column keeps one scroller, so opening or closing a panel
  * never resets the reading position.
  */
-export function LessonLayout({ onSwitchMode }: { onSwitchMode?: () => void }) {
+export function LessonLayout({
+  onSwitchMode,
+  a2uiEnabled = false,
+}: {
+  onSwitchMode?: () => void;
+  /** Draws a2ui fences in the tutor dock (MYTUTOROS_A2UI, read on the server). */
+  a2uiEnabled?: boolean;
+}) {
   return (
     <LessonLayoutProvider>
-      <LessonPlayerFrame onSwitchMode={onSwitchMode} />
+      <LessonPlayerFrame onSwitchMode={onSwitchMode} a2uiEnabled={a2uiEnabled} />
     </LessonLayoutProvider>
   );
 }
 
-function LessonPlayerFrame({ onSwitchMode }: { onSwitchMode?: () => void }) {
+function LessonPlayerFrame({
+  onSwitchMode,
+  a2uiEnabled,
+}: {
+  onSwitchMode?: () => void;
+  a2uiEnabled: boolean;
+}) {
   const { t } = useTranslation();
   const session = useLesson();
   const { outlineOpen, chatOpen, focus, outlineDrawer, chatDrawer, toggleOutline, toggleChat } =
@@ -160,7 +173,7 @@ function LessonPlayerFrame({ onSwitchMode }: { onSwitchMode?: () => void }) {
               drawer={chatDrawer}
               className={CHAT_PANEL}
             >
-              <TutorDock framed={false} onClose={toggleChat} />
+              <TutorDock framed={false} a2ui={a2uiEnabled} onClose={toggleChat} />
             </LessonPanel>
           </>
         ) : !focus ? (

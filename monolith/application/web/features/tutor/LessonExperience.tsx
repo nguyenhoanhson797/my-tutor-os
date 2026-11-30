@@ -29,9 +29,11 @@ export type LessonMode = "lesson" | "tutor";
 function AgenticLessonStage({
   onSwitchMode,
   settings,
+  a2ui,
 }: {
   onSwitchMode: (mode: LessonMode, blockId?: string) => void;
   settings: LessonSettingsModel;
+  a2ui: boolean;
 }) {
   const { t } = useTranslation();
   const { done, total } = useLesson();
@@ -81,6 +83,7 @@ function AgenticLessonStage({
       <TutorTranscript
         onSwitchMode={onSwitchMode}
         settings={settings}
+        a2ui={a2ui}
         mapToggle={
           <div className="hidden lg:inline-flex">
             <Button
@@ -148,10 +151,13 @@ export function LessonExperience({
   enrollmentId,
   lessonId,
   initialMode,
+  a2uiEnabled = false,
 }: {
   enrollmentId: string;
   lessonId: string;
   initialMode?: LessonMode;
+  /** Draws a2ui fences in tutor replies (MYTUTOROS_A2UI, read on the server). */
+  a2uiEnabled?: boolean;
 }) {
   const { t } = useTranslation();
   const settings = useLessonSettings();
@@ -176,9 +182,9 @@ export function LessonExperience({
           </p>
         </div>
       ) : mode === "tutor" ? (
-        <AgenticLessonStage onSwitchMode={switchMode} settings={settings} />
+        <AgenticLessonStage onSwitchMode={switchMode} settings={settings} a2ui={a2uiEnabled} />
       ) : (
-        <LessonLayout onSwitchMode={() => switchMode("tutor")} />
+        <LessonLayout a2uiEnabled={a2uiEnabled} onSwitchMode={() => switchMode("tutor")} />
       )}
     </LessonSessionProvider>
   );

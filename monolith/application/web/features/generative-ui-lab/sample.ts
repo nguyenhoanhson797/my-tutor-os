@@ -10,6 +10,7 @@
  */
 export const SAMPLE_MESSAGE_ID = "lab-sample-week-dashboard";
 export const SAMPLE_LESSON_MESSAGE_ID = "lab-sample-week-dashboard-lesson";
+export const SAMPLE_POP_MESSAGE_ID = "lab-sample-pop-consistency";
 
 const LINES = [
   `{"version":"1.0","createSurface":{"surfaceId":"week-dashboard","components":[{"id":"root","component":"Column","children":["week-title","week-caption","kpis","progress-chart","next-up-title","next-up-table","sample-note"]}]}}`,
@@ -41,3 +42,23 @@ export const SAMPLE_LESSON_CONTENT = FENCE.join("\n").replaceAll(
   '"surfaceId":"week-dashboard"',
   '"surfaceId":"week-dashboard-lesson"',
 );
+
+/**
+ * The pop-consistency sample: one surface with a Popover and a Modal, the two
+ * overlay names the catalog draws differently (the library's Popover because
+ * its parts share a private context, our kit's Dialog for the Modal). Used by
+ * the lab and by the light/dark captures that compare it with the native
+ * `OverlayPanel` and `Dialog`.
+ */
+const POP_LINES = [
+  `{"version":"1.0","createSurface":{"surfaceId":"pop-consistency","components":[{"id":"root","component":"Column","children":["pop-section","modal-section"]}]}}`,
+  `{"version":"1.0","updateComponents":{"surfaceId":"pop-consistency","components":[{"id":"pop-section","component":"Card","variant":"section","children":["pop-title","pop-copy","pop-row"]},{"id":"pop-title","component":"Title","text":"Popover","size":"md"},{"id":"pop-copy","component":"Text","text":"The library draws this panel; our tokens give it the product radius, border and depth."},{"id":"pop-row","component":"Row","align":"center","gap":3,"children":["popover","pop-result"]},{"id":"popover","component":"Popover","children":["pop-trigger","pop-content"]},{"id":"pop-trigger","component":"PopoverTrigger","children":["pop-trigger-label"]},{"id":"pop-trigger-label","component":"Text","text":"Why this size?","inline":true},{"id":"pop-content","component":"PopoverContent","children":["pop-content-text"]},{"id":"pop-content-text","component":"Text","text":"A floating panel in both themes: ink border, hard offset, and the same pop-in the kit uses."},{"id":"pop-result","component":"Caption","text":"Click the label to open it."}]}}`,
+  `{"version":"1.0","updateComponents":{"surfaceId":"pop-consistency","components":[{"id":"modal-section","component":"Card","variant":"section","children":["modal-title","modal-copy","modal"]},{"id":"modal-title","component":"Title","text":"Modal","size":"md"},{"id":"modal-copy","component":"Text","text":"The dialog is our kit's Dialog: the same focus trap, Escape key and scrim as the rest of the product."},{"id":"modal","component":"Modal","title":"The kit's dialog","trigger":"modal-trigger","content":"modal-content"},{"id":"modal-trigger","component":"Button","label":"Open the dialog","variant":"default"},{"id":"modal-content","component":"Column","children":["modal-content-text"]},{"id":"modal-content-text","component":"Text","text":"Two overlays, one design system. Anything the library hard-codes is overridden rather than themed."}]}}`,
+];
+
+export const SAMPLE_POP_CONTENT = [
+  "Both overlays below come from the catalog: the popover is CopilotKit's component under our catalog id, and the modal is our kit's Dialog.",
+  "",
+  ...["```a2ui", ...POP_LINES, "```"],
+].join("\n");
+

@@ -5,6 +5,7 @@ import { PanelRight, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button, InlineAlert, OverlayPanel, QuestionCard } from "@/shared/ui";
+import { A2UIChatBoundary, ChatMessageText } from "@/shared/a2ui/chat";
 import { ChatTimeline } from "@/shared/chat/ChatTimeline";
 import { ProposalCard } from "@/shared/chat/ProposalCard";
 import { QuizCard } from "@/shared/chat/QuizCard";
@@ -33,6 +34,7 @@ export function HomeStage({
   error,
   composer,
   header,
+  a2ui = false,
   onAnswer,
   onSubmitQuiz,
   onOpenBriefing,
@@ -45,6 +47,8 @@ export function HomeStage({
   composer: ReactNode;
   /** History / New chat, docked in the context rail rather than above the chat. */
   header?: ReactNode;
+  /** Draws a2ui fences in agent replies (MYTUTOROS_A2UI, read on the server). */
+  a2ui?: boolean;
   /** Sends a question card's option as the next turn. */
   onAnswer: (answer: string) => void;
   /** Sends a quiz card's answers as the next turn. */
@@ -53,6 +57,9 @@ export function HomeStage({
 }) {
   const { t } = useTranslation();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const surfaceMessages = messages
+    .filter(message => message.role === "ai" && message.content)
+    .map(message => ({ id: message.key, content: message.content }));
 
   // The rail is also the home's only chrome: the briefing stays reachable
   // after the first turn, and History / New chat live beside it.
@@ -71,20 +78,22 @@ export function HomeStage({
       <div className="flex min-w-0 flex-1 flex-col">
         <section aria-label={t("Conversation")} className="min-h-0 flex-1 px-4 md:px-page">
           <div className="mx-auto h-full w-full max-w-reading py-4 md:py-5">
-            <Bubble.List
-              className="h-full"
-              role={bubbleRoles}
-              items={messages.map(message => {
-                const role = bubbleRoleOf(message);
-                const content = messageContent(message, running, onAnswer, onSubmitQuiz);
-                return {
-                  key: message.key,
-                  role,
-                  // A card turn is borderless, so its text and cards get the inset a text bubble gives its text.
-                  content: role === "cards" ? <div className="px-4 py-3">{content}</div> : content,
-                };
-              })}
-            />
+            <A2UIChatBoundary enabled={a2ui} messages={surfaceMessages}>
+              <Bubble.List
+                className="h-full"
+                role={bubbleRoles}
+                items={messages.map(message => {
+                  const role = bubbleRoleOf(message);
+                  const content = messageContent(message, running, a2ui, onAnswer, onSubmitQuiz);
+                  return {
+                    key: message.key,
+                    role,
+                    // A card turn is borderless, so its text and cards get the inset a text bubble gives its text.
+                    content: role === "cards" ? <div className="px-4 py-3">{content}</div> : content,
+                  };
+                })}
+              />
+            </A2UIChatBoundary>
           </div>
         </section>
         {error ? (
@@ -167,6 +176,7 @@ function bubbleRoleOf(message: ChatMessage): "user" | "ai" | "cards" {
 function messageContent(
   message: ChatMessage,
   running: boolean,
+  a2ui: boolean,
   onAnswer: (answer: string) => void,
   onSubmitQuiz: (quizId: string, answers: QuizAnswer[], summary: string) => void,
 ): ReactNode {
@@ -175,9 +185,20 @@ function messageContent(
   ) : message.role === "ai" && message.timeline?.length ? (
     // The turn's work with its answer underneath, live while the turn streams
     // and rebuilt from the same events on a replay.
-    <ChatTimeline items={message.timeline} running={running} answer={message.content} />
+    <ChatTimeline
+      items={message.timeline}
+      running={running}
+      answer={message.content}
+      renderAnswer={
+        a2ui
+          ? answer => <ChatMessageText a2ui content={answer} messageId={message.key} />
+          : undefined
+      }
+    />
   ) : message.role === "ai" && message.key.endsWith(":stream") && message.content ? (
     <RevealText text={message.content} />
+  ) : a2ui && message.role === "ai" ? (
+    <ChatMessageText a2ui content={message.content} messageId={message.key} />
   ) : (
     message.content
   );

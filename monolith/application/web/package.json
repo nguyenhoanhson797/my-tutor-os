@@ -34,7 +34,8 @@
     "test:e2e:multi-worker": "playwright test --project=multi-worker-turns-desktop --project=multi-worker-turns-mobile",
     "build:brand-icons": "tsx ./scripts/build-brand-icons.mts",
     "sync:logo": "node ./scripts/sync-logo-assets.mjs",
-    "a2ui:catalog": "node ./scripts/export-a2ui-catalog.mjs"
+    "a2ui:catalog": "node ./scripts/export-a2ui-catalog.mjs",
+    "a2ui:shots": "node ./scripts/a2ui-pop-shots.mjs"
   },
   "dependencies": {
     "@ag-ui/client": "1.0.2",

@@ -6901,5 +6901,6 @@
   "Answer every question to submit.": "Дайте відповідь на кожне запитання, щоб надіслати.",
   "Block content is edited on the canvas. Select the block and type.": "Вміст блоку редагується на полотні. Виберіть блок і вводьте текст.",
   "Describe the image": "Опишіть зображення",
-  "https://www.youtube-nocookie.com/embed/.": "https://www.youtube-nocookie.com/embed/."
+  "https://www.youtube-nocookie.com/embed/.": "https://www.youtube-nocookie.com/embed/.",
+  "Generated surface could not be drawn": "Не вдалося намалювати згенеровану поверхню"
 }

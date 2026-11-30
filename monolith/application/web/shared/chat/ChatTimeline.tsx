@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   BookOpen,
   Brain,
@@ -51,6 +51,7 @@ export function ChatTimeline({
   items,
   running,
   answer = "",
+  renderAnswer,
   className,
 }: {
   items: ChatActivityItem[];
@@ -58,6 +59,12 @@ export function ChatTimeline({
   running: boolean;
   /** The answer text, appended as it streams. Empty while there is none yet. */
   answer?: string;
+  /**
+   * Draws the answer instead of the plain text. The chat passes this when A2UI
+   * is on, so a fence in the answer becomes a surface; left out, the answer is
+   * the text it always was.
+   */
+  renderAnswer?: (answer: string) => ReactNode;
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -116,7 +123,7 @@ export function ChatTimeline({
         // The answer is the only live region: a new tool row must not interrupt
         // a screen reader reading the reply.
         <div aria-live="polite" className="min-w-0 whitespace-pre-wrap break-words">
-          {answer}
+          {renderAnswer ? renderAnswer(answer) : answer}
         </div>
       ) : null}
     </div>
