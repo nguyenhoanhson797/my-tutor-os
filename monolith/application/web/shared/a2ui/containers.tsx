@@ -86,7 +86,7 @@ export function A2UICard(props: A2UICardProps) {
     aspectRatio,
     scrollable,
     clip,
-    shadow,
+    shadow, // design-allow-raw: the A2UI catalog names this prop, not a Tailwind class
     inline,
     role,
     flush,
@@ -119,7 +119,7 @@ export function A2UICard(props: A2UICardProps) {
     background,
     border,
     borderColor,
-    shadow,
+    shadow, // design-allow-raw: the A2UI catalog names this prop, not a Tailwind class
     shadowStyle,
     scrollable,
     clip,

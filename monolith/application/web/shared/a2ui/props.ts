@@ -78,15 +78,18 @@ const HIGHLIGHT_CLASS: Record<string, string> = {
   pink: "bg-rose-surface",
 };
 
+// The catalog's size names compress onto the theme's radius roles, so the
+// active theme owns the corner; arbitrary string and number radii still pass
+// through to `radiusStyle`.
 const RADIUS_CLASS: Record<string, string> = {
-  "2xs": "rounded-sm",
-  xs: "rounded-sm",
-  sm: "rounded-sm",
-  md: "rounded-md",
-  lg: "rounded-lg",
-  xl: "rounded-xl",
+  "2xs": "rounded-chip",
+  xs: "rounded-chip",
+  sm: "rounded-chip",
+  md: "rounded-control",
+  lg: "rounded-control",
+  xl: "rounded-card",
   "2xl": "rounded-card",
-  "3xl": "rounded-card",
+  "3xl": "rounded-panel",
   "4xl": "rounded-panel",
   full: "rounded-full",
 };
@@ -231,7 +234,7 @@ export interface A2UIBoxProps {
   background?: string;
   border?: boolean;
   borderColor?: keyof typeof BORDER_COLOR_CLASS;
-  shadow?: boolean;
+  shadow?: boolean; // design-allow-raw: the A2UI catalog names this prop, not a Tailwind class
   shadowStyle?: "none" | "sm" | "md";
   scrollable?: boolean;
   clip?: boolean;
@@ -271,7 +274,7 @@ export function boxClass(props: A2UIBoxProps): string {
     background,
     border,
     borderColor,
-    shadow,
+    shadow, // design-allow-raw: the A2UI catalog names this prop, not a Tailwind class
     shadowStyle,
     scrollable,
     clip,
@@ -290,6 +293,7 @@ export function boxClass(props: A2UIBoxProps): string {
     background && BACKGROUND_CLASS[background],
     border && "border",
     borderColor && BORDER_COLOR_CLASS[borderColor],
+    // design-allow-raw: the A2UI catalog names this prop, not a Tailwind class
     shadow === undefined ? undefined : shadow ? "shadow-raised" : "shadow-none",
     shadowStyle === "none" && "shadow-none",
     shadowStyle === "sm" && "shadow-raised",
