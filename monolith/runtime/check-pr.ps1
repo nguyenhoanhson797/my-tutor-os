@@ -1157,8 +1157,19 @@ try {
             # Import the script in a child whose own entry point is not this file, with a runtime
             # folder that must stay absent: an import that starts a build fails the step. The
             # staging helpers it defines and their imports are what "load" here.
+            #
+            # The guard (invokedDirectly) is what makes the import side-effect free. A head cut
+            # before the guard existed is only parsed, because importing it would start a build;
+            # once the base has the guard, a head that drops it fails, so the check cannot be
+            # silently downgraded.
             $prepareScript = Join-Path $desktopDir 'scripts/prepare-runtime.mjs'
             $importProbe = Join-Path $script:RunDir 'desktop-import-probe'
+            $headHasGuard = (Get-Content -LiteralPath $prepareScript -Raw) -match 'invokedDirectly'
+            $baseText = if ($baseSha) {
+                Invoke-Git -Directory $worktree -Arguments @('show', "${baseSha}:desktop/scripts/prepare-runtime.mjs") -AllowFailure
+            }
+            else { $null }
+            $baseNeedsGuard = "$baseText" -match 'invokedDirectly'
             $importCode = @'
 const { pathToFileURL } = await import("node:url");
 const mod = await import(pathToFileURL(process.env.MTOS_IMPORT_TARGET).href);
@@ -1175,6 +1186,16 @@ console.log("staging helpers found: " + (found.join(", ") || "(none; an older tr
                 param($Log, $Arguments)
                 & $nodeExe --check $prepareScript *> $Log
                 if ($LASTEXITCODE -ne 0) { return $LASTEXITCODE }
+                if (-not $headHasGuard) {
+                    if ($baseNeedsGuard) {
+                        $script:StepNote = 'the import guard (invokedDirectly) is gone from prepare-runtime.mjs'
+                        'The base tree guards the import but this head does not; importing it would start a build.' | Add-Content -LiteralPath $Log
+                        return 1
+                    }
+                    $script:StepNote = 'older tree: parse only, no import guard yet'
+                    'older tree: prepare-runtime.mjs has no import guard yet; only the parse check ran' | Add-Content -LiteralPath $Log
+                    return 0
+                }
                 & $nodeExe '--input-type=module' '--eval' $importCode *>> $Log
                 if ($LASTEXITCODE -ne 0) { return $LASTEXITCODE }
                 if (Test-Path -LiteralPath $importProbe) {
