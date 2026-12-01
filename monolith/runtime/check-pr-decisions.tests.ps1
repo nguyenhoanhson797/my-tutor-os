@@ -145,6 +145,38 @@ try {
     Check 'landing+web diff runs web' $landingAndWeb.RunWeb
     Check 'landing+web diff skips backend' (-not $landingAndWeb.RunBackend)
 
+    # --- desktop steps: a desktop-only diff must never resolve to "no desktop steps" ------------
+    Check 'desktop source is a desktop path' (Test-DesktopPath -Path 'desktop/src/main.js')
+    Check 'desktop staging script is a desktop path' (Test-DesktopPath -Path 'desktop/scripts/prepare-runtime.mjs')
+    Check 'desktop test is a desktop path' (Test-DesktopPath -Path 'desktop/tests/runtime.test.js')
+    Check 'desktop path with backslashes' (Test-DesktopPath -Path 'desktop\src\main.js')
+    Check 'web path is not a desktop path' (-not (Test-DesktopPath -Path 'monolith/application/web/app/page.tsx'))
+    Check 'docs path is not a desktop path' (-not (Test-DesktopPath -Path 'docs/design/desktop.md'))
+
+    $desktopOnly = Get-DesktopDecision -Paths @('desktop/src/main.js', 'desktop/scripts/prepare-runtime.mjs')
+    Check 'desktop-only diff runs desktop steps' $desktopOnly.Run
+    Check 'desktop-only diff names the paths' ($desktopOnly.Reason -like 'diff touches the desktop app:*')
+    Check-Equal 'desktop-only diff matches both paths' 2 $desktopOnly.Matches.Count
+
+    $webOnlyForDesktop = Get-DesktopDecision -Paths @('monolith/application/web/app/page.tsx')
+    Check 'web-only diff skips desktop steps' (-not $webOnlyForDesktop.Run)
+    Check 'empty diff runs desktop steps' ((Get-DesktopDecision -Paths @()).Run)
+
+    Check-Equal 'desktop skip note is literal' 'SKIPPED (no changes in desktop)' (Get-ScopeSkipReason 'desktop')
+    Check 'desktop scope skip is recognised' (Test-ScopeSkip -Note 'SKIPPED (no changes in desktop)')
+    Check 'desktop scope skip is deliberate' (Test-DeliberateSkip -Note 'SKIPPED (no changes in desktop)')
+
+    # PR #244 is the false green this decision fixes: a desktop-only change ran web steps and no
+    # desktop step. These exact paths must select the desktop suite.
+    $pr244 = Get-DesktopDecision -Paths @(
+        'desktop/scripts/prepare-runtime.mjs'
+        'desktop/scripts/stage-notices.mjs'
+        'desktop/tests/notices.test.js'
+        'monolith/application/THIRD_PARTY_NOTICES.md'
+    )
+    Check 'PR #244 paths run desktop steps' $pr244.Run
+    Check-Equal 'PR #244 paths match every desktop file' 3 $pr244.Matches.Count
+
     # The exact changed paths of PR #154: a docs+landing change must run no steps at all.
     $pr154 = Get-ScopeDecision -Paths @(
         'docs/landing/screenshots/focus-github-button.png'
