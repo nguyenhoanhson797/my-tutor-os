@@ -1,7 +1,8 @@
-# Smoke test: proves Windows Sandbox actually boots, runs the logon command and
-# returns a file to the host. Installs nothing. Results land in the mapped
-# results folder as smoke.txt; the sandbox shuts itself down afterwards.
 <Configuration>
+  <!-- Smoke test: proves Windows Sandbox actually boots, runs the logon command
+       and returns a file to the host. Installs nothing. Results land in the
+       mapped results folder as smoke.txt; the sandbox shuts itself down after. -->
+
   <MappedFolders>
     <MappedFolder>
       <HostFolder>D:\temp\wt-sandbox-harness\desktop\sandbox</HostFolder>
