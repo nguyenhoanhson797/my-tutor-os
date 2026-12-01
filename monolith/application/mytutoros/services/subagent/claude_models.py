@@ -138,6 +138,15 @@ def _parse_model_screen(text: str) -> list[dict[str, str]]:
     return out
 
 
+# The os.name gate below makes the capture POSIX-only (pty): on Windows
+# ``/model`` can never be read, so ``models._claude_options`` serves the
+# curated aliases and explains that with this sentence — its one source.
+CLAUDE_MODELS_FALLBACK_DETAIL = (
+    "Curated alias suggestions — the live catalog isn't machine-readable here; "
+    "any full model name is accepted."
+)
+
+
 def _capture_model_screen() -> str | None:
     """Drive ``claude``'s ``/model`` TUI in a pty and return the rendered screen.
 
@@ -235,4 +244,4 @@ def _cleanup_dir(path: str) -> None:
     shutil.rmtree(path, ignore_errors=True)
 
 
-__all__ = ["load_cached_claude_models", "sync_claude_models"]
+__all__ = ["CLAUDE_MODELS_FALLBACK_DETAIL", "load_cached_claude_models", "sync_claude_models"]

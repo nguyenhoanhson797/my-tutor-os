@@ -52,12 +52,15 @@ logger = logging.getLogger(__name__)
 
 # Claude Code: curated fallback used until a live ``/model`` sync populates the
 # cache (see ``claude_models``). The aliases + ``[1m]`` variants mirror the
-# ``/model`` picker; the UI also accepts a free-text model name.
+# ``/model`` picker (``fable`` is listed unavailable there, but the CLI accepts
+# it, so it stays a suggestion); the UI also accepts a free-text model name.
 _CLAUDE_MODELS = (
     ("opus", "Opus 4.8 · 1M context"),
     ("sonnet", "Sonnet 4.6"),
     ("sonnet[1m]", "Sonnet 4.6 · 1M context"),
     ("haiku", "Haiku 4.5"),
+    ("fable", "Fable 5.1"),
+    ("fable[1m]", "Fable 5.1 · 1M context"),
 )
 _CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
@@ -178,14 +181,24 @@ def _codex_default_model() -> str:
 
 
 async def _claude_options() -> BackendOptions:
-    from mytutoros.services.subagent.claude_models import load_cached_claude_models
+    from mytutoros.services.subagent.claude_models import (
+        CLAUDE_MODELS_FALLBACK_DETAIL,
+        load_cached_claude_models,
+    )
 
     backend = get_backend("claude_code")
     ok, text = await probe_version([backend.cli_command, "--version"]) if backend else (False, "")
     # Prefer a live-synced catalog (scraped from ``/model``); fall back to the
-    # curated aliases until the user syncs.
+    # curated aliases until the user syncs — and say so, since the fallback is
+    # suggestions, not a captured catalog.
     cached, synced_at = load_cached_claude_models()
     pairs = [(m["slug"], m["display_name"]) for m in cached] or list(_CLAUDE_MODELS)
+    if not ok:
+        detail = text or "claude CLI not found on PATH"
+    elif not cached:
+        detail = CLAUDE_MODELS_FALLBACK_DETAIL
+    else:
+        detail = ""
     return BackendOptions(
         kind="claude_code",
         display_name="Claude Code",
@@ -199,7 +212,7 @@ async def _claude_options() -> BackendOptions:
         efforts=list(_CLAUDE_EFFORTS),
         allow_custom_model=True,
         synced_at=synced_at,
-        detail="" if ok else (text or "claude CLI not found on PATH"),
+        detail=detail,
     )
 
 

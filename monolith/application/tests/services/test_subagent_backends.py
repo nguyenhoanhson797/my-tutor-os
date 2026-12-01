@@ -807,6 +807,36 @@ async def test_claude_options_prefers_synced_cache(monkeypatch) -> None:
     assert [m.slug for m in opts.models] == ["opus"]
     assert opts.models[0].display_name == "Opus 4.8 (synced)"
     assert opts.synced_at == "2026-06-17T00:00:00Z"
+    assert opts.detail == ""  # the synced catalog wins; no fallback notice
+
+
+@pytest.mark.asyncio
+async def test_claude_options_without_a_cache_serve_curated_suggestions(monkeypatch) -> None:
+    """No synced cache (always on Windows, where /model can't be read): the
+    curated aliases are served, free text stays allowed, and the detail says so."""
+    from mytutoros.services.subagent import claude_models as cm
+    from mytutoros.services.subagent import models as models_mod
+
+    monkeypatch.setattr(cm, "load_cached_claude_models", lambda: ([], ""))
+
+    async def fake_probe(cmd):
+        return True, "claude 2.1.332"
+
+    monkeypatch.setattr(models_mod, "probe_version", fake_probe)
+
+    opts = await models_mod._claude_options()
+    assert [m.slug for m in opts.models] == [
+        "opus",
+        "sonnet",
+        "sonnet[1m]",
+        "haiku",
+        "fable",
+        "fable[1m]",
+    ]
+    assert opts.allow_custom_model is True
+    assert opts.detail == cm.CLAUDE_MODELS_FALLBACK_DETAIL
+    assert "curated alias suggestions" in opts.detail.lower()
+    assert "any full model name is accepted" in opts.detail.lower()
 
 
 # ---- persistent session registry (cross-turn continuity) ---------------------
