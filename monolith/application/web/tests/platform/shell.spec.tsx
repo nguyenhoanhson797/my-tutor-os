@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProductAppShell } from "@/features/product-shell/ProductAppShell";
 import { invalidateSession } from "@/shared/api/platform";
@@ -185,6 +185,57 @@ describe("MyTutorOS product shell — one shell, three destinations", () => {
     expect(screen.queryByRole("navigation", { name: "Product navigation" })).toBeNull();
     expect(screen.queryByText("Home")).toBeNull();
     expect(screen.getByRole("button", { name: "Retry connection" })).toBeInTheDocument();
+  });
+
+  it("lands on the fail-closed card when the ui/context read hangs", async () => {
+    // The read that paints the rail has the same hung-read budget as the
+    // session: an API that accepts but never answers aborts at 20 seconds, and
+    // the shell fails closed with its retry card instead of holding a skeleton
+    // forever or guessing a nav.
+    vi.stubGlobal("AbortSignal", {
+      timeout: (ms: number) => {
+        const controller = new AbortController();
+        setTimeout(() => controller.abort(new DOMException("The operation was aborted due to timeout.", "TimeoutError")), ms);
+        return controller.signal;
+      },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes("/ui/context")) {
+          const signal = init?.signal;
+          return new Promise<Response>((_resolve, reject) => {
+            signal?.addEventListener("abort", () => reject(signal.reason));
+          });
+        }
+        if (url.includes("/auth/session")) {
+          // A bare response wrapped in a promise, not a real Response: undici's
+          // body reader never settles under vitest's fake timers, and the
+          // session must resolve so the shell reaches its signed-in state.
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => currentSession,
+            headers: new Headers({ "Content-Type": "application/json" }),
+          } as unknown as Response);
+        }
+        return new Response("{}", { status: 404 });
+      }),
+    );
+    vi.useFakeTimers();
+    try {
+      render(<ProductAppShell><h1>Home</h1></ProductAppShell>);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+      });
+      expect(screen.getByText("The workspace could not be loaded")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Retry connection" })).toBeInTheDocument();
+      expect(screen.queryByText("Home")).toBeNull();
+      expect(state.replace).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("sends a signed-out visitor on a product route to sign-in", async () => {

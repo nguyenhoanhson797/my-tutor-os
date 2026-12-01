@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { PlatformApiError, getSession, invalidateSession, loadSession, platformFetch, setSession, subscribeSession } from "@/shared/api/platform";
+import { PlatformApiError, getSession, invalidateSession, loadSession, platformFetch, setSession, subscribeSession, SHELL_READ_TIMEOUT_MS } from "@/shared/api/platform";
 import type { SessionView } from "@/shared/contracts/platform";
 
 type SessionState = {
@@ -97,7 +97,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       stopRetrying();
       retryTimer = setTimeout(() => {
         retryTimer = null;
-        void platformFetch<SessionView>("/auth/session")
+        void platformFetch<SessionView>("/auth/session", { signal: AbortSignal.timeout(SHELL_READ_TIMEOUT_MS) })
           .then(value => {
             if (active) accept(value);
           })
@@ -156,7 +156,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const recheck = () => {
       if (Date.now() - checkedAt.current < 60_000) return;
       checkedAt.current = Date.now();
-      void platformFetch<SessionView>("/auth/session").then(value => {
+      void platformFetch<SessionView>("/auth/session", { signal: AbortSignal.timeout(SHELL_READ_TIMEOUT_MS) }).then(value => {
         if (active) accept(value);
       }).catch(cause => {
         if (!active) return;

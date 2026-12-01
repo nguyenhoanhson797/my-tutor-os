@@ -11,6 +11,16 @@ export class PlatformApiError extends Error {
 export interface PlatformFetchOptions extends Omit<RequestInit, "body"> {
   body?: unknown; revision?: number; idempotencyKey?: string;
 }
+/**
+ * The hung-read budget for the reads that paint the shell. On a desktop cold
+ * start a local API can accept the connection and then never answer (the Next
+ * proxy holds a request for up to 30 minutes), which would leave the first
+ * paint pending forever: #252's retry never fires and no card ever appears.
+ * Aborting at 20 seconds turns the hang into an ordinary retryable network
+ * failure, so the SessionProvider's retries heal it or the existing connection
+ * card explains it with the real reason.
+ */
+export const SHELL_READ_TIMEOUT_MS = 20_000;
 let session: SessionView | null = null;
 let pending: Promise<SessionView> | null = null;
 let generation = 0;
@@ -44,7 +54,7 @@ export async function loadSession(force = false): Promise<SessionView> {
   if (session) return session;
   if (pending) return pending;
   const version = generation;
-  const request = fetch("/api/v1/auth/session", { credentials: "include", cache: "no-store", headers: { Accept: "application/json" } }).then(readResponse<SessionView>).then(value => {
+  const request = fetch("/api/v1/auth/session", { credentials: "include", cache: "no-store", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(SHELL_READ_TIMEOUT_MS) }).then(readResponse<SessionView>).then(value => {
     if (version === generation) { session = value; listeners.forEach(listener => listener()); }
     return value;
   }).finally(() => { if (version === generation) pending = null; });
@@ -87,7 +97,7 @@ export async function platformFetchConditional<T>(path: string, etag: string | n
   const headers = new Headers({ Accept: "application/json" });
   if (session?.tenant) headers.set("X-Tenant-ID", session.tenant.id);
   if (etag) headers.set("If-None-Match", `"${etag}"`);
-  const response = await fetch(url, { method: "GET", headers, credentials: "include", cache: "no-store" });
+  const response = await fetch(url, { method: "GET", headers, credentials: "include", cache: "no-store", signal: AbortSignal.timeout(SHELL_READ_TIMEOUT_MS) });
   if (response.status === 304) return null;
   if (response.status === 401) invalidateSession();
   return readResponse<T>(response);
