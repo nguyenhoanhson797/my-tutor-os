@@ -16,6 +16,8 @@ export interface TopNavProps {
   nav: ShellNav;
   userName: string;
   admin?: boolean;
+  /** The desktop's built-in owner: the Account menu carries no sign-in machinery. */
+  localOwner?: boolean;
   onSignOut: () => void;
   onSwitchWorkspace?: (tenantId: string) => void;
   language?: AppLanguage;
@@ -40,6 +42,7 @@ export function TopNav({
   nav,
   userName,
   admin = false,
+  localOwner = false,
   onSignOut,
   onSwitchWorkspace,
   language,
@@ -107,6 +110,7 @@ export function TopNav({
             workspaces={nav.workspaces}
             operate={nav.operate}
             admin={admin}
+            localOwner={localOwner}
             onSignOut={onSignOut}
             onSwitchWorkspace={onSwitchWorkspace}
             language={language}
