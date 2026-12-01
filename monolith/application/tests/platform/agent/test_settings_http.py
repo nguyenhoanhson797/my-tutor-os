@@ -114,6 +114,47 @@ def test_settings_read_works_while_the_agent_is_off(pg_factory, tmp_path, monkey
     assert body["permissions"]["can_edit_global"] is False
     assert body["providers"]
     assert body["limits"]["global"]["source"] == "env"
+
+
+def test_the_spend_limits_route_saves_a_workspace_cap_and_reports_it(pg_factory, tmp_path):
+    client, _, headers = _seed(pg_factory, tmp_path)
+    response = client.patch(
+        "/api/v1/agent/settings/limits",
+        json={"scope": "workspace", "daily_usd": 0.75},
+        headers=headers,
+    )
+    assert response.status_code == 200, response.text
+    body = client.get("/api/v1/agent/settings", headers=headers).json()
+    assert body["limits"]["spend"]["workspace"]["daily_usd"] == 0.75
+    assert body["limits"]["spend"]["effective"]["daily_usd"] == 0.75
+    assert body["limits"]["spend"]["effective"]["layers"]["daily_usd"] == "workspace"
+    assert body["limits"]["spend"]["ceiling"]["source"] == "env"
+    # The signup owner is the desktop's local owner: every cap layer is theirs to edit.
+    assert body["permissions"]["can_edit_workspace_caps"] is True
+    assert body["permissions"]["can_edit_member_caps"] is True
+    assert body["permissions"]["can_edit_own_caps"] is True
+
+
+def test_the_spend_limits_route_refuses_zero_with_a_field_error(pg_factory, tmp_path):
+    client, _, headers = _seed(pg_factory, tmp_path)
+    response = client.patch(
+        "/api/v1/agent/settings/limits",
+        json={"scope": "self", "daily_usd": 0},
+        headers=headers,
+    )
+    assert response.status_code == 422, response.text
+    fields = response.json()["details"]["fields"]
+    assert fields == {"self.daily_usd": "must_be_positive"}
+
+
+def test_the_spend_limits_route_refuses_an_unknown_scope(pg_factory, tmp_path):
+    client, _, headers = _seed(pg_factory, tmp_path)
+    response = client.patch(
+        "/api/v1/agent/settings/limits",
+        json={"scope": "everything", "daily_usd": 1.0},
+        headers=headers,
+    )
+    assert response.status_code == 422, response.text
     assert response.headers["cache-control"] == "no-store"
 
 

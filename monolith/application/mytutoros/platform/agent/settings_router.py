@@ -10,6 +10,7 @@ No response carries a key. ``settings_view`` reads metadata only; ``save_key`` a
 """
 
 from time import monotonic
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -55,6 +56,23 @@ class GlobalLimitsInput(BaseModel):
         default=None, description="USD. Must be greater than zero; null restores the env default."
     )
     allow_platform_key: bool | None = None
+
+
+class SpendLimitsInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # One layer per call: scope says which, user_id names the member for a per-member save (a
+    # "member" save without user_id is the workspace's member default). Every cap is optional;
+    # null means "inherit" (clear the stored value). Zero and negative values are refused by
+    # the service with a field error, not by a Pydantic constraint, for the same reason
+    # GlobalLimitsInput documents above. daily_tasks is the daily task allowance; it is stored
+    # with the run limits and resolved by run_limits.daily_task_limit.
+    scope: str = Field(pattern="^(self|workspace|member_default|member)$")
+    user_id: UUID | None = None
+    daily_usd: float | None = None
+    monthly_usd: float | None = None
+    daily_tokens: int | None = None
+    monthly_tokens: int | None = None
+    daily_tasks: int | None = None
 
 
 class KeyInput(BaseModel):
@@ -114,6 +132,30 @@ def put_global_limits(
     """
     _no_store(response)
     return settings_service.save_global_limits(
+        session,
+        actor,
+        body.model_dump(exclude_unset=True),
+        settings=request.app.state.settings,
+    )
+
+
+@router.patch("/agent/settings/limits")
+def patch_spend_limits(
+    body: SpendLimitsInput,
+    request: Request,
+    response: Response,
+    session=Depends(get_session),
+    actor=Depends(require_verified_actor),
+):
+    """Save one layered spend cap: self, workspace, or member.
+
+    A member saves their own caps; the workspace layer and any member's row need a workspace
+    admin. ``member`` without a ``user_id`` is the workspace's member default; with one, it is
+    that member's row. Null inherits, zero is refused, and a value above the bound the
+    operator ceiling leaves for the layer is refused with ``above_ceiling``.
+    """
+    _no_store(response)
+    return settings_service.save_spend_limits(
         session,
         actor,
         body.model_dump(exclude_unset=True),

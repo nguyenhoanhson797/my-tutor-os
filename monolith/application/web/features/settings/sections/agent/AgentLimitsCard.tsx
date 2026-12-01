@@ -57,9 +57,9 @@ function layerSource(layer: AgentLimitLayer | null | undefined): string | null {
  * fields: `PUT /agent/settings` accepts `limits: {tenant}` (which also knows
  * `daily_tokens`) and refuses anything else (bodies are `extra="forbid"`).
  * The member layer and the operator ceiling are shown as the effective values.
- * Caps are stored here but not applied to turns: enforcement today comes from
- * the deployment configuration (#16 reads the environment ceilings, not these
- * rows). A follow-up has to connect the saved rows before they bind.
+ * Saved caps bind in the start gate: a tenant cap sums the whole workspace
+ * (`tasks._enforce_daily_caps`), and the operator row wins over the deployment
+ * default per field (`tasks._enforce_global_caps`).
  */
 export function AgentLimitsCard({
   api,
@@ -150,7 +150,7 @@ export function AgentLimitsCard({
       <p className="text-size-compact leading-relaxed text-muted-foreground">
         {canEdit
           ? t(
-              "Leave a field empty to inherit the layer above; a cap of zero is not allowed. These values are saved but not applied to turns yet; today's caps come from the deployment configuration.",
+              "Caps apply to this workspace and its members. Leave a field empty to inherit the platform value; a cap of zero is not allowed.",
             )
           : t("Only a workspace administrator can change these caps.")}
       </p>
@@ -166,7 +166,7 @@ export function AgentLimitsCard({
           <Field
             label={t("Daily spend (USD)")}
             error={fieldError(parsed.tenant_daily_usd)}
-            hint={t("Resets at midnight, UTC.")}
+            hint={t("Rolling 24 hours.")}
           >
             <input
               id="agent-tenant-daily-usd"

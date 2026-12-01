@@ -36,18 +36,24 @@ The chosen source is reported as `key_source`: `"user" | "workspace" | "platform
 Provider, model, base URL and price resolve top-down with the same precedence, then fall back to
 the environment defaults (`PLATFORM_LLM_*`).
 
-Spend rules: platform-key usage counts against the per-user, per-tenant, global daily and global
-monthly ceilings. BYOK usage is metered (`usage` rows carry `billing = "byok"`) but is exempt from
-the USD ceilings; token limits still apply to every source.
+Spend rules (layered caps, `spend_limits.resolve`): a turn is held to the **minimum of every
+spend layer that is set** — the member's own caps, the workspace's member default, the
+workspace caps and the operator ceiling (`PLATFORM_AGENT_DAILY_USD` /
+`PLATFORM_AGENT_DAILY_TOKENS`). A null or absent value inherits (drops out of the minimum);
+zero is invalid and refused at save time; on a tie the outermost layer wins, so the ceiling
+always wins. Platform-key usage counts against the USD layers; **BYOK usage still counts
+tokens but never platform USD**, so a BYOK turn skips every USD check and keeps the token
+checks. The workspace caps also bound the workspace's aggregate spend, and the product-wide
+ceilings (`PLATFORM_AGENT_GLOBAL_*`, minuted with a saved global row) bound every tenant
+together; a refusal names the layer that was hit
+(`details.layer = self | member_default | workspace | ceiling`).
 
-**Saved ceilings are not yet enforced.** The ceilings are stored in
-`platform_agent_policy_settings`, but the turn path still reads the environment
-(`PlatformSettings`) for them. Until the start gate consumes the rows (a follow-up), a saved
-ceiling is configuration and display only: the numbers that actually cap a turn are
-`PLATFORM_AGENT_DAILY_*` and `PLATFORM_AGENT_GLOBAL_*`. The screen must not say a saved cap is
-enforced. The **platform-key flag is enforced**: each run resolves user key, then workspace key,
-then the platform key only when `allow_platform_key` is true (`turn_credentials.resolve_turn`).
-Tenant and global rows resolve in the `limits` block for display.
+The **saved ceilings are enforced**: the start gate (`tasks.start_task`, and the course-build
+admission in `course_build._admit`) resolves the stored layers through `spend_limits` and
+refuses a turn before any row exists. The **platform-key flag is enforced**: each run resolves
+user key, then workspace key, then the platform key only when `allow_platform_key` is true
+(`turn_credentials.resolve_turn`). Tenant and global rows resolve in the `limits` block for
+display; the `limits.spend` block is the layered read model below.
 
 ## 3. Endpoints
 
@@ -69,11 +75,31 @@ Returns the resolved configuration for the caller. Never a key.
   "limits": {
     "global": {"daily_usd": 15.0, "monthly_usd": 200.0, "source": "env"},
     "tenant": {"daily_usd": 10.0, "monthly_usd": 120.0, "daily_tokens": 300000, "source": "tenant"},
-    "user":   {"daily_usd": 1.0,  "daily_tokens": 400000, "source": "default"}
+    "user":   {"daily_usd": 1.0,  "daily_tokens": 400000, "source": "default"},
+    "spend": {
+      "self":           {"daily_usd": null, "monthly_usd": null, "daily_tokens": null, "monthly_tokens": null, "source": "inherit"},
+      "workspace":      {"daily_usd": 10.0, "monthly_usd": 120.0, "daily_tokens": null, "monthly_tokens": null, "source": "workspace"},
+      "member_default": {"daily_usd": 2.0,  "monthly_usd": null,  "daily_tokens": 300000, "monthly_tokens": null, "source": "member_default"},
+      "ceiling":        {"daily_usd": 1.0,  "monthly_usd": null,  "daily_tokens": 400000, "monthly_tokens": null, "source": "env"},
+      "members": [
+        {"user_id": "…", "name": "Teammate", "daily_usd": 0.5, "monthly_usd": null, "daily_tokens": null, "monthly_tokens": null}
+      ],
+      "effective": {
+        "daily_usd": 1.0, "monthly_usd": 120.0, "daily_tokens": 300000, "monthly_tokens": null,
+        "layers": {"daily_usd": "ceiling", "monthly_usd": "workspace", "daily_tokens": "member_default", "monthly_tokens": null}
+      }
+    },
+    "model_limits": {
+      "max_input_chars": 24000, "prompt_max_chars": 4000,
+      "message_max_chars": 8000, "max_output_tokens": 5000,
+      "sources": {"max_input_chars": "default", "prompt_max_chars": "default",
+                  "message_max_chars": "default", "max_output_tokens": "default"}
+    }
   },
   "allow_platform_key": false,
   "agent_enabled": false,
-  "permissions": {"can_edit_settings": true, "can_write_workspace_key": false, "can_edit_global": false},
+  "permissions": {"can_edit_settings": true, "can_write_workspace_key": false, "can_edit_global": false,
+                  "can_edit_workspace_caps": true, "can_edit_member_caps": true, "can_edit_own_caps": true},
   "providers": [
     {"id": "openai", "label": "OpenAI", "models": ["gpt-4o-mini", "gpt-4.1"], "default_base_url": "https://api.openai.com/v1"},
     {"id": "anthropic", "label": "Anthropic", "models": ["claude-sonnet-4"], "default_base_url": "https://api.anthropic.com/v1"}
@@ -85,7 +111,16 @@ Returns the resolved configuration for the caller. Never a key.
 form and the workspace scope instead of provoking a 403. `can_edit_global` is the **platform
 admin** flag, separate from the tenant admin role: a tenant owner has `can_edit_settings` and
 `can_write_workspace_key` but never `can_edit_global`, so the screen must not show a global-ceiling
-control to them even when it shows the tenant form. `providers` is the server's supported list (a
+control to them even when it shows the tenant form. The spend-cap flags separate the three edit
+surfaces: `can_edit_workspace_caps` and `can_edit_member_caps` follow the workspace admin role
+(and the desktop's local owner has all of them true), while `can_edit_own_caps` is true for every
+member — their saves are still bounded by the layers above them.
+`members` in `limits.spend` is the workspace roster with each member's own saved caps, filled
+only for a workspace admin and empty for everyone else.
+`limits.model_limits` is the read-only size line: the per-run input and output sizes a turn
+uses now (resolved from the selected model, the workspace row and the member's own row), each
+with the layer that set it. No route writes these; the screen renders them read-only.
+`providers` is the server's supported list (a
 curated table in config, not a live provider call); an empty list means the screen falls back to
 free text. Each entry carries `default_base_url` (`null` for `openai-compatible`), which the screen
 uses as the Base URL placeholder and hint when nothing is inherited: the catalog is the only copy
@@ -173,7 +208,44 @@ A non-positive value is `422 validation_error` with
 request schema deliberately carries no numeric constraint: a Pydantic `gt` failure returns a bare
 `422` with no field details, and the screen needs the field key. Returns the new `GET` body.
 `403 forbidden` for anyone without the platform operator flag. An audit row `limits_saved` is
-written at `scope = "global"`.
+written at `scope = "global"`. The saved USD ceilings are **enforced** on the turn path: the
+global gate holds every tenant to the smaller of the environment ceiling and this row.
+
+### `PATCH /api/v1/agent/settings/limits`
+Saves one layered spend cap per call. Body:
+
+```json
+{"scope": "member", "user_id": "…", "daily_usd": 0.5, "monthly_usd": null,
+ "daily_tokens": null, "monthly_tokens": 800000, "daily_tasks": null}
+```
+
+`scope` is `"self"` (the caller's own caps), `"workspace"` (the whole workspace's caps) or
+`"member"`. **`"member"` with a `user_id` is that one member's own row; `"member"` without a
+`user_id` is the workspace's member default** — the policy members inherit when they set
+nothing of their own. `"member_default"` is accepted as the explicit alias for that same
+default layer, and the GET reports it under `limits.spend.member_default`. Every cap field is
+optional; an absent field is left unchanged and `null` inherits (clears the stored value).
+`daily_tasks` (the daily task allowance) rides the same scopes and layers; it is stored with
+the run limits and resolved by `run_limits.daily_task_limit` (member default between the
+workspace row and a member's own override; a member's own value is the allowance only on a
+BYOK run). Returns the new `GET` body.
+
+- Permissions: `self` for any member; `workspace`, the member default and any member's row for
+  a workspace admin (a platform admin qualifies everywhere). Everyone else gets
+  `403 forbidden`.
+- A `user_id` that is not a member of the caller's workspace answers `404 not_found` — never
+  `403`, so ids from another workspace are not probeable (the cross-tenant rule).
+- A `self` save that names another `user_id` is `422`,
+  `details.fields = {"user_id": "not_self"}`.
+- Zero and negative values are refused with `"must_be_positive"`; a value above the bound its
+  layer leaves is refused with `"above_ceiling"` and `details.ceiling` set to that bound (`0`
+  never means "no cap"; `null` inherits). The bounds are the layers above the one being saved:
+  a member is bounded by the member default, the workspace caps and the operator ceiling; the
+  workspace caps are bounded by the product-wide ceilings (`PLATFORM_AGENT_GLOBAL_*`, minuted
+  with a saved global row). Token fields have no aggregate ceiling in the environment, so a
+  workspace token cap is unbounded; `daily_tasks` is bounded by its rail (2000).
+- Each changed field is audited as `limits_saved` with its
+  `limits.spend.<scope>.<field>` name.
 
 ### `PUT /api/v1/agent/settings/key`
 Save or rotate the caller's key (a workspace admin's call affects the workspace scope).
@@ -227,13 +299,20 @@ timestamps) and `platform_agent_model_prices` (`provider`, `model`, `in_per_mtok
 drops both tables and is documented as destructive (M2). Unique keys: `(tenant_id, user_id,
 scope)` and `(provider, model)`, so a race cannot leave two active keys for one scope (M3).
 
+The member-default scope and `monthly_tokens` arrive in migration `0035_agent_spend_limits`.
+
 Two more tables, added because the caps and the flag need persistence (migration
 `0025_agent_policy_settings`):
 
-- `platform_agent_policy_settings` — `scope` (`global` | `tenant` | `user`), nullable
-  `daily_usd`, `monthly_usd`, `daily_tokens`, `allow_platform_key`, `updated_by`, timestamps.
-  A missing row means "fall back to the layer below, then the environment", so an empty table
-  reproduces today's env-only caps. `global` rows have NULL tenant and user.
+- `platform_agent_policy_settings` — `scope` (`global` | `tenant` | `user` |
+  `member_default`), nullable
+  `daily_usd`, `monthly_usd`, `daily_tokens`, `monthly_tokens`, `allow_platform_key`,
+  `updated_by`, timestamps (migration `0035_agent_spend_limits` widened `scope`, added
+  `monthly_tokens` and the `member_default` scope with its own unique index).
+  A missing row — or a null field — means "fall back to the layer above, then the
+  environment", so an empty table reproduces the env-only caps. `global` rows have NULL tenant
+  and user; `member_default` rows have a tenant and a NULL user; the spend layers are resolved
+  by `spend_limits.resolve` as the minimum of every layer that is set.
 - `platform_agent_settings_audit` — one typed, append-only row per write:
   `id`, `tenant_id`, `actor_id`, `actor_role` (the role at the time, because roles change),
   `action`, `scope`, `provider`, `model`, `changed_fields` (JSONB, field names from a fixed
