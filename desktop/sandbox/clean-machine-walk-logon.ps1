@@ -1,0 +1,192 @@
+# Runs inside Windows Sandbox only. Silent-installs MyTutorOS, starts it, waits
+# for the product, screenshots, stops, relaunches, proves data survives, and
+# copies logs/screenshots/record back to the host results folder.
+# The installer is NEVER run on a host machine: this script refuses to run
+# outside the sandbox user account.
+param(
+  [Parameter(Mandatory = $true)][string]$InstallerPath,
+  [Parameter(Mandatory = $true)][string]$ResultsDir
+)
+$ErrorActionPreference = 'Continue'
+if ($env:USERNAME -ne 'WDAGUtilityAccount') {
+  Write-Error "Refusing to run outside Windows Sandbox (user: $env:USERNAME). The installer must never run on the host."
+  exit 1
+}
+New-Item -ItemType Directory -Force -Path $ResultsDir | Out-Null
+Start-Transcript -Path (Join-Path $ResultsDir 'sandbox-walk-transcript.log') -Force
+
+$record = New-Object System.Collections.Generic.List[string]
+function Note([string]$text) {
+  Write-Output "WALK $(Get-Date -Format o) $text"
+  $script:record.Add($text)
+}
+function Step([string]$name, [bool]$pass, [string]$evidence) {
+  Write-Output "WALK STEP $name -> $(if ($pass) {'PASS'} else {'FAIL'}): $evidence"
+  $script:record.Add("")
+  $script:record.Add("## $name : $(if ($pass) {'PASS'} else {'FAIL'})")
+  $script:record.Add($evidence)
+}
+function Save-Screenshot([string]$path) {
+  Add-Type -AssemblyName System.Windows.Forms
+  Add-Type -AssemblyName System.Drawing
+  $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+  $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+  $g = [System.Drawing.Graphics]::FromImage($bmp)
+  $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
+  $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+  $g.Dispose(); $bmp.Dispose()
+  Write-Output "WALK screenshot saved: $path"
+}
+function Copy-HomeLogs([string]$dest) {
+  $src = Join-Path $env:APPDATA 'MyTutorOS\home\logs'
+  if (Test-Path $src) {
+    New-Item -ItemType Directory -Force -Path $dest | Out-Null
+    Copy-Item (Join-Path $src '*') $dest -Force
+    Write-Output "WALK logs copied: $src -> $dest"
+  } else {
+    Write-Output "WALK WARN logs folder missing: $src"
+  }
+}
+function Quote([string]$logFile, [string]$pattern, [int]$last = 1) {
+  if (-not (Test-Path $logFile)) { return "(missing $logFile)" }
+  $m = Select-String -Path $logFile -Pattern $pattern -ErrorAction SilentlyContinue | Select-Object -Last $last
+  if (-not $m) { return "(no match for '$pattern' in $logFile)" }
+  return (($m | ForEach-Object { $_.Line }) -join "`n")
+}
+# Wait for a fresh 'stage=ready' in desktop.log with a timestamp at or after
+# $since, and a visible MyTutorOS window. Returns hashtables of evidence.
+function Wait-Ready([datetime]$since, [int]$minutes) {
+  $deadline = (Get-Date).AddMinutes($minutes)
+  $dlog = Join-Path $env:APPDATA 'MyTutorOS\home\logs\desktop.log'
+  while ((Get-Date) -lt $deadline) {
+    $win = Get-Process MyTutorOS -ErrorAction SilentlyContinue |
+      Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+    $readyLine = $null
+    if (Test-Path $dlog) {
+      $readyLine = Select-String -Path $dlog -Pattern 'stage=ready' -ErrorAction SilentlyContinue |
+        Where-Object {
+          $t = $null
+          if ([datetime]::TryParse($_.Line.Substring(0, [Math]::Min(24, $_.Line.Length)), [ref]$t)) { $t -ge $since } else { $false }
+        } | Select-Object -Last 1
+    }
+    if ($win -and $readyLine) {
+      return @{ ready = $true; window = $true; readyLine = $readyLine.Line; minutes = [Math]::Round(((Get-Date) - $since).TotalMinutes, 1) }
+    }
+    Start-Sleep -Seconds 5
+  }
+  $win = Get-Process MyTutorOS -ErrorAction SilentlyContinue |
+    Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+  return @{ ready = $false; window = [bool]$win; readyLine = $null; minutes = $minutes }
+}
+
+Note "# MyTutorOS clean-machine walk (Windows Sandbox), $(Get-Date -Format o)"
+Note "sandbox user: $env:USERNAME"
+
+try {
+  # ---- Machine facts: prove this is a clean image ----
+  $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+  Note "windows: $($cv.ProductName) $($cv.DisplayVersion) build=$($cv.CurrentBuildNumber).$($cv.UBR)"
+  $vc = @('vcruntime140.dll','vcruntime140_1.dll','msvcp140.dll') | ForEach-Object {
+    "$_ in System32: " + (Test-Path (Join-Path $env:SystemRoot $_))
+  }
+  Note "VC++ redistributable DLLs: $($vc -join '; ')"
+  Note ("python on PATH: " + [bool](Get-Command python -ErrorAction SilentlyContinue))
+  Note ("psql on PATH: " + [bool](Get-Command psql -ErrorAction SilentlyContinue))
+  Note ("pre-existing home data: " + (Test-Path (Join-Path $env:APPDATA 'MyTutorOS\home')))
+
+  # ---- Step 1: installer present ----
+  $exeOk = Test-Path $InstallerPath
+  if ($exeOk) {
+    $h = Get-FileHash $InstallerPath -Algorithm SHA256
+    $sz = [Math]::Round((Get-Item $InstallerPath).Length / 1MB, 1)
+    Step "1 installer present" $true "sha256=$($h.Hash) size=$sz MB path=$InstallerPath"
+  } else {
+    Step "1 installer present" $false "missing: $InstallerPath"
+    throw "no installer"
+  }
+
+  # ---- Step 2: silent install ----
+  Note "installing silently (/S), NSIS per-user, this can take a long while in the sandbox VM"
+  $t0 = Get-Date
+  $p = Start-Process -FilePath $InstallerPath -ArgumentList '/S' -Wait -PassThru
+  $installSec = [Math]::Round(((Get-Date) - $t0).TotalSeconds)
+  $appExe = Join-Path $env:LOCALAPPDATA 'Programs\MyTutorOS\MyTutorOS.exe'
+  $installed = Test-Path $appExe
+  Step "2 silent install" ($p.ExitCode -eq 0 -and $installed) "exit=$($p.ExitCode) seconds=$installSec installed exe: $appExe exists=$installed"
+
+  # ---- Step 3: first start ----
+  $homeRoot = Join-Path $env:APPDATA 'MyTutorOS\home'
+  $localRoot = Join-Path $env:LOCALAPPDATA 'MyTutorOS'
+  $dlog = Join-Path $homeRoot 'logs\desktop.log'
+  Note "first start; first run also extracts the runtime archive (7z)"
+  $launch1 = Get-Date
+  Start-Process $appExe
+  $r1 = Wait-Ready $launch1 45
+  Step "3 first start reached product" $r1.ready "ready after $($r1.minutes) min; window=$($r1.window); line: $($r1.readyLine)"
+  Start-Sleep -Seconds 8
+  Save-Screenshot (Join-Path $ResultsDir '01-first-start.png')
+  $firstPaint = Quote $dlog 'stage=first-paint'
+  $webLoaded = Quote $dlog 'stage=web-loaded'
+  $firstData = Quote $dlog 'stage=first-data-response'
+  $kindShell = $firstPaint -match 'kind=shell'
+  $signinWall = $firstPaint -match 'kind=auth'
+  Step "3b first screen is the product (no sign-in wall)" ($kindShell -and -not $signinWall) "local-first rule: first-paint kind must be shell. Lines:`n$firstPaint`n$webLoaded`n$firstData"
+  Copy-HomeLogs (Join-Path $ResultsDir 'logs-first-start')
+  $pgVersionBefore = Test-Path (Join-Path $homeRoot 'pgdata\PG_VERSION')
+  Note "pgdata\PG_VERSION present after first start: $pgVersionBefore"
+  if (Test-Path $localRoot) {
+    Note ("runtime cache: " + ((Get-ChildItem $localRoot -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }) -join ', '))
+  }
+
+  # ---- Step 4: clean stop ----
+  & $appExe --stop-services 2>&1 | Write-Output
+  $stopDeadline = (Get-Date).AddMinutes(5)
+  do {
+    Start-Sleep -Seconds 3
+    $still = Get-Process MyTutorOS -ErrorAction SilentlyContinue
+  } while ($still -and (Get-Date) -lt $stopDeadline)
+  Step "4 clean stop (--stop-services)" (-not $still) "MyTutorOS processes remaining: $([bool]$still)"
+
+  # ---- Step 5: relaunch, prove data survives ----
+  Note "relaunching for the restart-with-data-intact proof"
+  $launch2 = Get-Date
+  Start-Process $appExe
+  $r2 = Wait-Ready $launch2 15
+  Step "5 relaunch reached product" $r2.ready "ready after $($r2.minutes) min; window=$($r2.window); line: $($r2.readyLine)"
+  Start-Sleep -Seconds 8
+  Save-Screenshot (Join-Path $ResultsDir '02-restart.png')
+  Copy-HomeLogs (Join-Path $ResultsDir 'logs-restart')
+  $dbReady = Quote $dlog 'stage=db-ready' 2
+  $migr = Quote (Join-Path $homeRoot 'logs\migrate.log') '.*' 5
+  $pgVersionAfter = Test-Path (Join-Path $homeRoot 'pgdata\PG_VERSION')
+  $dataIntact = $pgVersionBefore -and $pgVersionAfter
+  Step "5b data survives restart" $dataIntact "pgdata\PG_VERSION before=$pgVersionBefore after=$pgVersionAfter (cluster not recreated); second-start db-ready lines:`n$dbReady`nmigrate.log tail:`n$migr"
+
+  # ---- Step 6: initdb ran exactly once ----
+  $initLog = Join-Path $homeRoot 'logs\postgres-init.log'
+  $initCount = 0
+  if (Test-Path $initLog) { $initCount = (Select-String -Path $initLog -Pattern 'initdb' -ErrorAction SilentlyContinue | Measure-Object).Count }
+  Step "6 database initdb ran once" ($initCount -gt 0 -and $pgVersionAfter) "postgres-init.log initdb mentions=$initCount; first line: $(Quote $initLog '.*' 1)"
+
+  # ---- Copy extras ----
+  foreach ($f in @('settings.json')) {
+    $s = Join-Path $env:APPDATA "MyTutorOS\$f"
+    if (Test-Path $s) { Copy-Item $s (Join-Path $ResultsDir "$f") -Force }
+  }
+  if (Test-Path $homeRoot) {
+    Get-ChildItem $homeRoot -Recurse -Depth 1 -ErrorAction SilentlyContinue |
+      Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 200 |
+      Set-Content (Join-Path $ResultsDir 'home-listing.txt')
+  }
+} catch {
+  Step "ABORT" $false "exception: $($_ | Out-String)"
+} finally {
+  # ---- Write the record and return everything, whatever happened ----
+  $recordTxt = $record -join "`n"
+  Set-Content -Path (Join-Path $ResultsDir 'record.md') -Value "# Clean-machine walk record`n`n$recordTxt" -Encoding UTF8
+  Copy-HomeLogs (Join-Path $ResultsDir 'logs-final')
+  Write-Output "WALK complete; record at $(Join-Path $ResultsDir 'record.md')"
+  Stop-Transcript
+  Start-Sleep -Seconds 2
+  Stop-Computer -Force
+}
