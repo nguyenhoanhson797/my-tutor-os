@@ -145,6 +145,8 @@ describe("usage & limits page", () => {
     render(<UsageLimitsSettingsSection api={memberApi()} />);
 
     expect(await screen.findByRole("heading", { name: "My limits" })).toBeVisible();
+    // The workspace explainer sits under the page title for everyone.
+    expect(screen.getByText(/Your workspace holds your courses, paths, learners/)).toBeVisible();
     // Role matrix: a member without the cap permissions sees nothing else.
     expect(screen.queryByText("Workspace limits")).toBeNull();
     expect(screen.queryByText("Member limits")).toBeNull();

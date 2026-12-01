@@ -154,6 +154,14 @@ export default function UsageLimitsSettingsSection({ api: injected }: UsageLimit
         )}
       />
 
+      {/* What a workspace is, in one sentence: the owner's answer for anyone
+          landing here from the caps without knowing the term. */}
+      <p className="mb-8 text-size-compact text-muted-foreground">
+        {t(
+          "Your workspace holds your courses, paths, learners and limits. On this computer it is your personal workspace, created for you; signing in later lets you share it or join another.",
+        )}
+      </p>
+
       {spend.enforced === false ? (
         <InlineAlert tone="warning" className="mb-8">
           {t(
