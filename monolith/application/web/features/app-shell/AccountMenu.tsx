@@ -21,6 +21,12 @@ export interface AccountMenuProps {
   /** Operator entry; present only when the compiled context grants it. */
   operate?: NavLink | null;
   admin?: boolean;
+  /**
+   * The desktop's built-in owner: this person never signed in, so the menu
+   * carries no sign-in machinery — no Sign out, no Switch workspace, no
+   * Sharing & course packages (cloud). A real account keeps today's menu.
+   */
+  localOwner?: boolean;
   onSignOut: () => void;
   onSwitchWorkspace?: (tenantId: string) => void;
   /** Present only where the browser-only language switcher is offered (product shell). */
@@ -50,6 +56,7 @@ export function AccountMenu({
   workspaces = [],
   operate = null,
   admin = false,
+  localOwner = false,
   onSignOut,
   onSwitchWorkspace,
   language,
@@ -95,20 +102,24 @@ export function AccountMenu({
         { key: "account", icon: <UserRound size={16} aria-hidden />, label: <Link href="/account">{t("Account and data")}</Link> },
       ],
     },
-    { type: "divider" },
-    {
-      type: "group",
-      key: "workspaces",
-      label: <span>{t("Workspace")}</span>,
-      children: [
-        ...workspaceItems,
-        { key: "manage-workspaces", label: <Link href="/workspaces">{t("Switch workspace")}</Link> },
-        {
-          key: "sharing",
-          label: <Link href="/organizations">{t("Sharing & course packages")}</Link>,
-        },
-      ],
-    },
+    ...(localOwner
+      ? []
+      : [
+          { type: "divider" as const },
+          {
+            type: "group" as const,
+            key: "workspaces",
+            label: <span>{t("Workspace")}</span>,
+            children: [
+              ...workspaceItems,
+              { key: "manage-workspaces", label: <Link href="/workspaces">{t("Switch workspace")}</Link> },
+              {
+                key: "sharing",
+                label: <Link href="/organizations">{t("Sharing & course packages")}</Link>,
+              },
+            ],
+          },
+        ]),
     ...(onLanguageChange ? [{ type: "divider" as const }, languageSubmenu(t("Language"), language)] : []),
     ...(operate || admin
       ? [
@@ -119,8 +130,7 @@ export function AccountMenu({
           ...(admin ? [{ key: "admin", label: <Link href="/platform-admin">{t("Admin")}</Link> }] : []),
         ]
       : []),
-    { type: "divider" },
-    { key: "sign-out", label: t("Sign out") },
+    ...(localOwner ? [] : [{ type: "divider" as const }, { key: "sign-out", label: t("Sign out") }]),
   ];
 
   return (

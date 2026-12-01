@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ProductAppShell } from "@/features/product-shell/ProductAppShell";
-import { invalidateSession } from "@/shared/api/platform";
+import { invalidateSession, platformFetch } from "@/shared/api/platform";
 import { invalidateUiContext } from "@/features/platform/ui-context";
 import type { SessionView } from "@/shared/contracts/platform";
 import { uiContext } from "@/tests/ui-context/fixtures";
@@ -193,6 +193,30 @@ describe("ProductAppShell", () => {
     expect(screen.queryByText("Page content")).not.toBeInTheDocument();
   });
 
+  it("keeps the shell and the session when a child request answers 401", async () => {
+    // 0.0.8: Account → Settings landed on /signin?next=%2Fsettings because one
+    // refused settings read cleared the session. A child endpoint's 401 is that
+    // endpoint's answer; only the session endpoint may end the session.
+    renderShell();
+    expect(await screen.findByText("Page content")).toBeInTheDocument();
+    respond = url => {
+      if (url.endsWith("/auth/session")) return json(session);
+      return new Response(
+        JSON.stringify({ code: "settings_unavailable", message: "", details: {}, request_id: "req-1" }),
+        { status: 401, headers: { "Content-Type": "application/json" } },
+      );
+    };
+    await act(async () => {
+      await expect(platformFetch("/settings/profile")).rejects.toMatchObject({ status: 401 });
+    });
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(fixture.replace).not.toHaveBeenCalled();
+    expect(screen.getByText("Page content")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Account/ })).toBeInTheDocument();
+  });
+
   it("navigates to search with the encoded query and ignores an empty query", async () => {
     renderShell();
     fireEvent.click(await screen.findByRole("button", { name: "Search" }));
@@ -255,6 +279,42 @@ describe("ProductAppShell", () => {
       expect(screen.queryByText("Teaching")).toBeNull();
       expect(screen.queryByRole("link", { name: "Studio" })).toBeNull();
       expect(screen.queryByRole("link", { name: "Path Builder" })).toBeNull();
+    });
+  });
+
+  describe("the desktop's local owner — the built-in account that never signed in", () => {
+    async function openMenu() {
+      renderShell();
+      fireEvent.click(await screen.findByRole("button", { name: /^Account/ }));
+      // Let the antd menu finish its state updates inside act before the assertions run.
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 50));
+      });
+    }
+
+    it("shows no Sign out, no Switch workspace and no Sharing to a local owner", async () => {
+      session = { ...signed, user: { ...signed.user!, local_owner: true } };
+      await openMenu();
+      await screen.findByRole("menuitem", { name: /^Notifications/ });
+      expect(screen.queryByRole("menuitem", { name: "Sign out" })).toBeNull();
+      expect(screen.queryByRole("link", { name: "Switch workspace" })).toBeNull();
+      expect(screen.queryByRole("link", { name: "Sharing & course packages" })).toBeNull();
+      expect(screen.queryByText("Workspace")).toBeNull();
+    });
+
+    it("keeps Notifications, Settings and Account and data for a local owner", async () => {
+      session = { ...signed, user: { ...signed.user!, local_owner: true } };
+      await openMenu();
+      expect(screen.getByRole("menuitem", { name: /^Notifications/ })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Settings" })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Account and data" })).toBeInTheDocument();
+    });
+
+    it("keeps today's full menu for a real account", async () => {
+      await openMenu();
+      expect(await screen.findByRole("menuitem", { name: "Sign out" })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Switch workspace" })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Sharing & course packages" })).toBeInTheDocument();
     });
   });
 });

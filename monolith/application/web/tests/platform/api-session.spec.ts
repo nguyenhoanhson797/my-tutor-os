@@ -1,0 +1,71 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import type { SessionView } from "@/shared/contracts/platform";
+
+// Only the session endpoint may mark the visitor signed out. 0.0.8: a single
+// refused settings request invalidated the module session and ProductAppShell's
+// guard bounced the person to /signin?next=%2Fsettings; a retry then worked.
+// These tests drive the real module with a stubbed fetch, isolated per test
+// because the session lives in module state.
+
+const session: SessionView = {
+  user: { id: "user-1", email: "ada@example.com", display_name: "Ada", email_verified: true },
+  tenant: { id: "tenant-1", name: "Personal", kind: "personal" },
+  memberships: [],
+  csrf_token: "csrf",
+  permissions: [],
+};
+
+function json(value: unknown, status = 200) {
+  return new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
+}
+
+let fetchMock: ReturnType<typeof vi.fn>;
+
+async function freshModule() {
+  vi.resetModules();
+  return await import("@/shared/api/platform");
+}
+
+beforeEach(() => {
+  fetchMock = vi.fn();
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+it("keeps the session when a child endpoint answers 401", async () => {
+  const api = await freshModule();
+  api.setSession(session);
+  fetchMock.mockResolvedValueOnce(json({ code: "settings_unavailable", message: "" }, 401));
+  await expect(api.platformFetch("/settings/profile")).rejects.toMatchObject({ status: 401 });
+  expect(api.getSession()?.user?.id).toBe("user-1");
+});
+
+it("keeps the session when a conditional read answers 401", async () => {
+  const api = await freshModule();
+  api.setSession(session);
+  fetchMock.mockResolvedValueOnce(json({ code: "catalog_unavailable", message: "" }, 401));
+  await expect(api.platformFetchConditional("/courses", '"r1"')).rejects.toMatchObject({ status: 401 });
+  expect(api.getSession()?.user?.id).toBe("user-1");
+});
+
+it("keeps the session when an event stream answers 401", async () => {
+  const api = await freshModule();
+  api.setSession(session);
+  fetchMock.mockResolvedValueOnce(json({ code: "stream_unavailable", message: "" }, 401));
+  await expect(api.openEventStream("/events")).rejects.toMatchObject({ status: 401 });
+  expect(api.getSession()?.user?.id).toBe("user-1");
+});
+
+it("marks the visitor signed out when the session endpoint itself answers 401", async () => {
+  const api = await freshModule();
+  api.setSession(session);
+  fetchMock.mockResolvedValueOnce(json({ code: "unauthorized", message: "" }, 401));
+  // The focus recheck and sign-out flow force the session read; a 401 from it
+  // is the one answer that ends the session.
+  await expect(api.loadSession(true)).rejects.toMatchObject({ status: 401 });
+  expect(api.getSession()).toBeNull();
+});

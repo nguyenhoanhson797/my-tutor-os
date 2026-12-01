@@ -1,5 +1,5 @@
 export interface SessionView {
-  user: { id: string; email: string; display_name: string; email_verified?: boolean } | null;
+  user: { id: string; email: string; display_name: string; email_verified?: boolean; local_owner?: boolean } | null;
   tenant: { id: string; name: string; kind: string } | null;
   memberships: { tenant_id: string; name: string; role: string }[];
   csrf_token: string;

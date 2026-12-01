@@ -72,15 +72,18 @@ export async function platformFetch<T>(path: string, options: PlatformFetchOptio
   if (body !== undefined && !form && !blob) headers.set("Content-Type", "application/json");
   if (blob && !headers.has("Content-Type")) headers.set("Content-Type", body.type || "application/octet-stream");
   const response = await fetch(url, { ...init, method, headers, credentials: "include", cache: "no-store", body: body === undefined ? undefined : form || blob ? body : JSON.stringify(body) });
-  if (response.status === 401) invalidateSession();
+  // A child endpoint's 401 is that endpoint's answer, not the session's: only
+  // /auth/session (loadSession and the provider's rechecks) may mark the
+  // visitor signed out. Invalidation here once emptied the session and the
+  // shell bounced to /signin on a single refused settings read.
   return readResponse<T>(response);
 }
 
 /**
  * GET with an optional ETag. Returns `null` when the server answers 304 (not
  * modified) so callers can keep their cached value without re-downloading.
- * The sanctioned home for this conditional read; the client never invents the
- * endpoint or skips the 401 handling.
+ * The sanctioned home for this conditional read; a 401 here throws like any
+ * other child-endpoint failure and leaves the module session intact.
  */
 export async function platformFetchConditional<T>(path: string, etag: string | null): Promise<T | null> {
   const url = apiPath(path);
@@ -89,7 +92,6 @@ export async function platformFetchConditional<T>(path: string, etag: string | n
   if (etag) headers.set("If-None-Match", `"${etag}"`);
   const response = await fetch(url, { method: "GET", headers, credentials: "include", cache: "no-store" });
   if (response.status === 304) return null;
-  if (response.status === 401) invalidateSession();
   return readResponse<T>(response);
 }
 
@@ -107,7 +109,6 @@ export async function openEventStream(path: string, options: { signal?: AbortSig
   if (session?.tenant) headers.set("X-Tenant-ID", session.tenant.id);
   else headers.delete("X-Tenant-ID");
   const response = await fetch(url, { method: "GET", headers, credentials: "include", cache: "no-store", signal: options.signal });
-  if (response.status === 401) invalidateSession();
   if (!response.ok) return failResponse(response);
   return response;
 }
