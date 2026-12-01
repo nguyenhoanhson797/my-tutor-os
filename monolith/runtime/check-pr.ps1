@@ -719,6 +719,9 @@ try {
     $postgresDecision = Get-PostgresDecision -Tier $resolvedTier -Paths $changedPaths -Force:$Postgres
     $desktopDecision = Get-DesktopDecision -Paths $changedPaths
     $eslintPaths = @(Get-EslintPaths -Paths $changedPaths -Root $web)
+    # The changed-file ESLint cache lives under EnvRoot, so the pre-run clean cannot remove it.
+    # Get-EslintCacheFile carries the key layout and why the strategy is content; see the step.
+    $eslintCacheFile = Get-EslintCacheFile -EnvRoot $EnvRoot -LockKey $nodeModulesKey -Paths $eslintPaths
 
     # --- run folder -------------------------------------------------------------------------------
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -818,7 +821,15 @@ try {
     $pyKey = Get-RequirementsKey -Dir $req
     $venv = Join-Path $EnvRoot "py313-$pyKey"
     $venvPy = Join-Path $venv 'Scripts/python.exe'
-    $venvReady = Join-Path $venv '.check-pr-ready'
+    # What the installer puts in the venv, named explicitly the way pytest already was. -n 4 (from
+    # PR #246) needs pytest-xdist, and it lives only in dev.txt, so installing the three trees
+    # without it left every fresh venv rejecting the flag with "unrecognized arguments: -n" (exit 4)
+    # while the cached venv that had it by hand passed. The marker names this list, so a venv built
+    # by an older list is completed once instead of being trusted because its folder exists.
+    $pins = Get-VenvPins
+    $pinHash = [Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes(($pins -join '|')))
+    $pinKey = -join ($pinHash[0..3] | ForEach-Object { $_.ToString('x2') })
+    $venvReady = Join-Path $venv ".check-pr-ready-$pinKey"
     $basePython = Find-Python313
     $backendEnv = Get-BackendEnvironment -App $app -StateDir $stateDir
 
@@ -887,7 +898,7 @@ try {
                 & $basePython -m venv $venv *> $Log
                 if ($LASTEXITCODE -ne 0) { return $LASTEXITCODE }
             }
-            $pins = @('-r', 'full.txt', '-r', 'platform.txt', '-r', 'platform-dev.txt', 'pytest', 'pytest-asyncio')
+            $pins = Get-VenvPins
             if ($uvExe) { & $uvExe pip install --python $venvPy @pins *>> $Log }
             else { & $venvPy -m pip install --disable-pip-version-check @pins *>> $Log }
             if ($LASTEXITCODE -ne 0) { return $LASTEXITCODE }
@@ -1000,8 +1011,12 @@ try {
         }
     )
     if ($resolvedTier -eq 'fast' -and $eslintPaths.Count -gt 0) {
+        # ESLint's own result cache, keyed by the lockfile and the exact changed-file set. A repeat
+        # run of the same head lints nothing again; --cache-strategy content is what keeps that
+        # honest when the checkout rewrites every file's timestamp.
+        $eslintArgs = @('--cache', '--cache-location', $eslintCacheFile, '--cache-strategy', 'content') + $eslintPaths
         $fastWebSteps = @($fastWebSteps | ForEach-Object { $_ }) + @(
-            @{ Name = "lint (eslint, $($eslintPaths.Count) changed file(s))"; Args = $eslintPaths; Log = 'web-lint.log'; Kind = 'eslint' }
+            @{ Name = "lint (eslint, $($eslintPaths.Count) changed file(s), cached)"; Args = $eslintArgs; Log = 'web-lint.log'; Kind = 'eslint' }
         )
     }
     $webSteps = if ($resolvedTier -eq 'full') { $fullWebSteps } else { $fastWebSteps }
@@ -1074,6 +1089,8 @@ try {
             # Fast tier: the incremental typecheck reads its buildinfo from the lockfile+tsconfig
             # keyed cache. Create the folder once; the step itself only writes the file.
             New-Item -ItemType Directory -Force -Path $typecheckCacheDir | Out-Null
+            # ESLint writes its cache file into this folder; it creates the file, not the folder.
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $eslintCacheFile) | Out-Null
             $typecheckEnv = $webEnv.Clone()
             $typecheckEnv['MYTUTOROS_TYPECHECK_CACHE'] = $typecheckCacheFile
 

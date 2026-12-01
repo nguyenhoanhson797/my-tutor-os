@@ -309,6 +309,39 @@ function Get-NextCacheRoot {
     return (Join-Path $EnvRoot "next-$Key")
 }
 
+# The pip pins the gate venv is built from. The three requirements trees are the app's own;
+# pytest, pytest-asyncio and pytest-xdist are named here because the gate's steps import them and
+# nothing else installs them. xdist matters: the pytest step runs -n 4 (#246), but pytest-xdist
+# lives only in dev.txt, which this gate does not install, so a venv built here with a clean cache
+# exited 4 with "unrecognized arguments: -n" while an old cache hid it only because xdist had been
+# installed by hand.
+function Get-VenvPins {
+    return @('-r', 'full.txt', '-r', 'platform.txt', '-r', 'platform-dev.txt', 'pytest', 'pytest-asyncio', 'pytest-xdist')
+}
+
+# <EnvRoot>/eslint-<lock key>/<set key>/eslint.cache: ESLint's own result cache, one file per
+# dependency set and per exact set of changed files. Two runs of the same head then lint nothing
+# the first run already linted: the fast tier spends 2:46 on two changed files when the cache is
+# cold (PR #230) and every repeat of that head paid it again.
+#
+# The lock key covers ESLint and its plugins; a different changed-file set gets its own file, so
+# one diff's verdicts can never be handed to another. The caller passes --cache-strategy content:
+# the gate rewrites the worktree on every checkout, so every mtime moves and the default metadata
+# strategy would miss on every run, while a content hash re-lints exactly the files whose bytes
+# changed.
+function Get-EslintCacheFile {
+    param(
+        [Parameter(Mandatory)][string]$EnvRoot,
+        [Parameter(Mandatory)][string]$LockKey,
+        [string[]]$Paths = @()
+    )
+    $normalised = @($Paths | Where-Object { $_ } | ForEach-Object { $_.Replace('\', '/').TrimStart('/') } | Sort-Object -Unique)
+    $bytes = [Text.Encoding]::UTF8.GetBytes(($normalised -join "`n"))
+    $hash = [Security.Cryptography.SHA256]::HashData($bytes)
+    $setKey = -join ($hash[0..3] | ForEach-Object { $_.ToString('x2') })
+    return (Join-Path (Join-Path (Join-Path $EnvRoot "eslint-$LockKey") $setKey) 'eslint.cache')
+}
+
 # --- scope: which half of the gate a diff needs -----------------------------------------------
 
 # True when the path belongs to the web gate: the Next app, the desktop shell, or a lockfile

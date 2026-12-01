@@ -292,6 +292,25 @@ try {
                 'monolith/application/web/features/tutor/thread.test.ts'
             ))).Count
 
+    # --- the gate venv installer ------------------------------------------------------------------
+    # The pytest step runs -n 4 (#246) and pytest-xdist is not in full/platform/platform-dev, so a
+    # venv built here without it answered "unrecognized arguments: -n" and exited 4. The pin list is
+    # the installer's contract with the steps, and these two checks keep both ends named.
+    Check 'the gate venv pins the test tools its steps run' ((Get-VenvPins) -contains 'pytest-xdist')
+    Check 'the gate venv still installs the app requirement trees' (((Get-VenvPins) -join ' ') -match '-r full\.txt -r platform\.txt -r platform-dev\.txt')
+
+    # --- the changed-file ESLint cache --------------------------------------------------------
+    # The step lints only the changed files, so the cache is keyed by the lockfile (ESLint and its
+    # plugins) and by the exact changed-file set: a repeat run of the same head must find its own
+    # file, and a different diff must not inherit this one's verdicts.
+    $eslintSet = @('features/tutor/Thread.tsx', 'features/tutor/thread.test.ts')
+    $eslintCache = Get-EslintCacheFile -EnvRoot 'D:/env' -LockKey 'abc123' -Paths $eslintSet
+    Check 'the eslint cache path is stable for the same lock and set' ($eslintCache -ceq (Get-EslintCacheFile -EnvRoot 'D:/env' -LockKey 'abc123' -Paths $eslintSet))
+    Check 'the eslint cache ignores the order of the changed files' ($eslintCache -ceq (Get-EslintCacheFile -EnvRoot 'D:/env' -LockKey 'abc123' -Paths @($eslintSet[1], $eslintSet[0])))
+    Check 'a different changed-file set gets its own cache' ($eslintCache -cne (Get-EslintCacheFile -EnvRoot 'D:/env' -LockKey 'abc123' -Paths @($eslintSet[0])))
+    Check 'a different lockfile gets its own cache' ($eslintCache -cne (Get-EslintCacheFile -EnvRoot 'D:/env' -LockKey 'def456' -Paths $eslintSet))
+    Check 'the eslint cache lives under EnvRoot and is named eslint.cache' (($eslintCache.Replace('\', '/').StartsWith('D:/env/eslint-abc123/')) -and $eslintCache.EndsWith('eslint.cache'))
+
     # --- worker and parallel counts from free RAM ---------------------------------------------
     # Get-VitestWorkerCount never returns 1: a full-suite run at one worker has not produced a
     # verdict on this host (a full-tier gate sat in the step for 36+ minutes on 173 selected files
