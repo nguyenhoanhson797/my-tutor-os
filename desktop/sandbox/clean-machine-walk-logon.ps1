@@ -27,15 +27,22 @@ function Step([string]$name, [bool]$pass, [string]$evidence) {
   $script:record.Add($evidence)
 }
 function Save-Screenshot([string]$path) {
-  Add-Type -AssemblyName System.Windows.Forms
-  Add-Type -AssemblyName System.Drawing
-  $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
-  $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-  $g = [System.Drawing.Graphics]::FromImage($bmp)
-  $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
-  $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
-  $g.Dispose(); $bmp.Dispose()
-  Write-Output "WALK screenshot saved: $path"
+  # Best-effort: CopyFromScreen can fail in the sandbox guest (handle invalid
+  # when the interactive session's graphics state is odd). A screenshot is
+  # auxiliary evidence and must never abort the walk.
+  try {
+    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -AssemblyName System.Drawing
+    $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+    $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
+    $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+    $g.Dispose(); $bmp.Dispose()
+    Write-Output "WALK screenshot saved: $path"
+  } catch {
+    Write-Output "WALK WARN screenshot unavailable: $($_.Exception.Message)"
+  }
 }
 function Copy-HomeLogs([string]$dest) {
   $src = Join-Path $env:APPDATA 'MyTutorOS\home\logs'
