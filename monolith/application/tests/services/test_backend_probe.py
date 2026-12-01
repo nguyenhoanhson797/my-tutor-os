@@ -399,3 +399,82 @@ def test_find_binary_falls_back_to_a_known_install_directory(monkeypatch) -> Non
 )
 def test_version_banners_reduce_to_the_number(banner: str, version: str) -> None:
     assert probe.parse_version(banner) == version
+
+
+# ---- the tutor's save-side verdict (0.0.8 slice 2a) ------------------------------------------
+
+
+def _selectable(health):
+    return probe.selectable_for_tutor(health)
+
+
+@pytest.mark.asyncio
+async def test_a_signed_in_claude_is_selectable() -> None:
+    health, _ = await _health(
+        "claude",
+        {
+            ("claude", "--version"): _ok("2.1.332 (Claude Code)"),
+            ("claude", "auth", "status"): _ok('{"loggedIn": true}'),
+        },
+    )
+    assert _selectable(health) == (True, None)
+
+
+@pytest.mark.asyncio
+async def test_an_unknown_sign_in_is_not_a_confirmation() -> None:
+    health, _ = await _health(
+        "claude",
+        {
+            ("claude", "--version"): _ok("2.1.332 (Claude Code)"),
+            ("claude", "auth", "status"): _ok("not json at all"),
+        },
+    )
+    assert health.available is True
+    assert _selectable(health) == (False, "sign_in_unknown")
+
+
+@pytest.mark.asyncio
+async def test_codex_stays_unselectable_while_its_policy_is_pending() -> None:
+    health, _ = await _health(
+        "codex",
+        {
+            ("codex", "--version"): _ok("codex-cli 0.132.0"),
+            ("codex", "login", "status"): _ok("Logged in using ChatGPT"),
+        },
+    )
+    assert health.available is True
+    assert _selectable(health) == (False, "policy_pending")
+
+
+@pytest.mark.asyncio
+async def test_a_blocked_backend_is_refused_for_its_policy_even_when_unavailable() -> None:
+    health, _ = await _health("antigravity", {("agy", "--version"): _ok("agy 1.4.2-beta.1")})
+    assert health.available is False
+    assert _selectable(health) == (False, "policy_blocked")
+
+
+@pytest.mark.asyncio
+async def test_opencode_waits_for_its_per_provider_guard() -> None:
+    health, _ = await _health(
+        "opencode",
+        {
+            ("opencode", "--version"): _ok("opencode 2.4.2"),
+            ("opencode", "auth", "list"): _ok("anthropic  claude-pro  api  stored"),
+        },
+    )
+    assert health.available is True
+    assert _selectable(health) == (False, "provider_guard")
+
+
+@pytest.mark.asyncio
+async def test_a_missing_or_signed_out_tool_is_not_selectable() -> None:
+    missing, _ = await _health("claude", {})
+    assert _selectable(missing) == (False, "not_available")
+    signed_out, _ = await _health(
+        "claude",
+        {
+            ("claude", "--version"): _ok("2.1.332 (Claude Code)"),
+            ("claude", "auth", "status"): _ok('{"loggedIn": false}'),
+        },
+    )
+    assert _selectable(signed_out) == (False, "not_available")

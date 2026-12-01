@@ -131,6 +131,10 @@ def test_the_response_is_exactly_the_agreed_wire_contract(pg_factory, tmp_path, 
                 "models_source": "none",
                 "models": [],
                 "reason": "models_require_acp",
+                # The save-side verdict rides the same row: a signed-in claude may
+                # be chosen, with the model the tool itself reports (none here).
+                "selectable": True,
+                "selectable_reason": None,
             },
             {
                 "id": "codex",
@@ -144,6 +148,36 @@ def test_the_response_is_exactly_the_agreed_wire_contract(pg_factory, tmp_path, 
                 "models_source": "cli",
                 "models": [{"id": "gpt-5.5", "label": "GPT-5.5"}],
                 "reason": None,
+                "selectable": False,
+                "selectable_reason": "policy_pending",
             },
         ]
     }
+
+
+def test_a_signed_out_backend_reports_why_it_cannot_be_chosen(pg_factory, tmp_path, monkeypatch):
+    async def fake_probe():
+        return [
+            BackendHealth(
+                id="claude",
+                label="Claude Code",
+                installed=True,
+                version="2.1.332",
+                signed_in=False,
+                mode="cli",
+                policy="conditions",
+                available=False,
+                models_source="none",
+                models=[],
+                reason="signed_out",
+            ),
+        ]
+
+    monkeypatch.setattr(backends_router, "probe_backends", fake_probe)
+    client, headers = _seed(pg_factory, tmp_path, enabled=True)
+
+    response = client.get("/api/v1/agent/backends", headers=headers)
+    assert response.status_code == 200, response.text
+    row = response.json()["backends"][0]
+    assert row["selectable"] is False
+    assert row["selectable_reason"] == "not_available"

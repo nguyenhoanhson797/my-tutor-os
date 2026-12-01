@@ -12,6 +12,8 @@ import AgentBackendsSection from "@/features/settings/sections/agent/AgentBacken
 import { parseAgentBackendsFlag } from "@/lib/agent-backends";
 import { PlatformApiError } from "@/shared/api/platform";
 import fixture from "../fixtures/agent-backends.json";
+import settingsDefault from "../fixtures/agent-settings-default.json";
+import settingsCliClaude from "../fixtures/agent-settings-cli-claude.json";
 import errorFixture from "../fixtures/agent-backends-error.json";
 import futureAcp from "../fixtures/agent-backends-future-acp.json";
 import installStates from "../fixtures/agent-backends-install-states.json";
@@ -42,6 +44,29 @@ beforeEach(() => {
   mocks.platformFetch.mockReset();
 });
 
+type FetchArgs = [string, { method?: string } | undefined];
+
+/** Answer by route: the section reads the settings and the backends. */
+function byRoute(
+  settings: unknown,
+  backends: unknown,
+  put?: unknown,
+) {
+  const value = (source: unknown) =>
+    typeof source === "function" ? (source as () => unknown)() : source;
+  mocks.platformFetch.mockImplementation((input: unknown, init?: unknown) => {
+    const [url, request] = [input, init] as FetchArgs;
+    const method = (request?.method ?? "GET").toUpperCase();
+    if (url === "/agent/settings" && method === "PUT") {
+      if (put === undefined) throw new Error("unexpected PUT /agent/settings");
+      return Promise.resolve(value(put));
+    }
+    if (url === "/agent/settings") return Promise.resolve(value(settings));
+    if (url === "/agent/backends") return Promise.resolve(value(backends));
+    throw new Error(`unexpected fetch ${String(url)}`);
+  });
+}
+
 function row(label: string): HTMLElement {
   const node = screen.getByText(label).closest("li");
   if (!node) throw new Error(`No row for ${label}`);
@@ -54,25 +79,34 @@ function pickerFor(label: string): HTMLSelectElement {
   return picker as HTMLSelectElement;
 }
 
-it("reads the real /agent/backends route and shows Claude's ACP-only state with no model list", async () => {
-  mocks.platformFetch.mockResolvedValue(fixture);
+function putBody(call: number): Record<string, unknown> {
+  const args = mocks.platformFetch.mock.calls.filter(
+    ([url, init]) =>
+      url === "/agent/settings" &&
+      String((init as { method?: string } | undefined)?.method ?? "").toUpperCase() ===
+        "PUT",
+  ) as FetchArgs[];
+  const [, init] = args[call];
+  return (init as { body: Record<string, unknown> }).body;
+}
+
+it("reads the real /agent/backends route and offers Claude with its own model", async () => {
+  byRoute(settingsDefault, fixture);
   render(<AgentBackendsSection />);
 
   expect(
     await screen.findByText(
-      "Claude Code reports its models only when it is connected over ACP.",
+      "The tutor runs on Claude Code with the model set in the app.",
     ),
   ).toBeTruthy();
   const claude = within(row("Claude Code"));
-  expect(claude.getByText("Connect over ACP")).toBeTruthy();
-  expect(
-    claude.getByText("Runs on your own install and sign-in."),
-  ).toBeTruthy();
+  expect(claude.getByText("Detected — uses your own account")).toBeTruthy();
+  expect(claude.getByText("Runs on your own install and sign-in.")).toBeTruthy();
 
   const picker = pickerFor("Claude Code");
-  expect(picker.disabled).toBe(true);
+  expect(picker.disabled).toBe(false);
   expect([...picker.options].map((option) => option.textContent)).toEqual([
-    "Models appear once the app connects.",
+    "Use Claude Code's own model",
   ]);
   expect(mocks.platformFetch).toHaveBeenCalledWith(
     "/agent/backends",
@@ -80,8 +114,110 @@ it("reads the real /agent/backends route and shows Claude's ACP-only state with 
   );
 });
 
+it("saves Claude as the tutor's backend and then shows it as the active choice", async () => {
+  byRoute(settingsDefault, fixture, settingsCliClaude);
+  render(<AgentBackendsSection />);
+  await screen.findByText("The tutor runs on Claude Code with the model set in the app.");
+
+  fireEvent.click(within(row("Claude Code")).getByRole("button", { name: "Use for tutoring" }));
+
+  await screen.findByText("Used by your tutor");
+  expect(putBody(0)).toEqual({
+    tutor_backend: { kind: "cli", id: "claude", model: null },
+  });
+  expect(
+    within(row("Claude Code")).getByRole("button", {
+      name: "Use the API provider instead",
+    }),
+  ).toBeTruthy();
+  expect(mocks.platformFetch).toHaveBeenCalledWith(
+    "/agent/settings",
+    expect.objectContaining({ method: "PUT" }),
+  );
+});
+
+it("shows a saved choice when the settings already name the backend", async () => {
+  byRoute(settingsCliClaude, fixture);
+  render(<AgentBackendsSection />);
+
+  expect(await screen.findByText("Used by your tutor")).toBeTruthy();
+  expect(
+    within(row("Claude Code")).getByRole("button", {
+      name: "Use the API provider instead",
+    }),
+  ).toBeTruthy();
+  // The choice is already saved: the row's save waits for a change.
+  expect(
+    within(row("Claude Code")).getByRole("button", { name: "Use for tutoring" }),
+  ).toHaveProperty("disabled", true);
+});
+
+it("switches back to the API provider", async () => {
+  byRoute(settingsCliClaude, fixture, settingsDefault);
+  render(<AgentBackendsSection />);
+  await screen.findByText("Used by your tutor");
+
+  fireEvent.click(
+    within(row("Claude Code")).getByRole("button", {
+      name: "Use the API provider instead",
+    }),
+  );
+
+  await waitFor(() => expect(screen.queryByText("Used by your tutor")).toBeNull());
+  expect(putBody(0)).toEqual({ tutor_backend: { kind: "provider" } });
+});
+
+it("words the server's refusal with the field reason it sent", async () => {
+  byRoute(settingsDefault, fixture, () => {
+    throw new PlatformApiError(422, {
+      code: "validation_error",
+      message: "Check the highlighted fields.",
+      details: { fields: { tutor_backend: "unknown_model" } },
+      request_id: "",
+    });
+  });
+  render(<AgentBackendsSection />);
+  await screen.findByText("The tutor runs on Claude Code with the model set in the app.");
+
+  fireEvent.click(within(row("Claude Code")).getByRole("button", { name: "Use for tutoring" }));
+
+  expect(
+    await screen.findByText(
+      "That model was not reported by Claude Code. Reopen Settings and try again.",
+    ),
+  ).toBeTruthy();
+  // The refusal is the row's own; the saved choice is unchanged.
+  expect(screen.queryByText("Used by your tutor")).toBeNull();
+});
+
+it("shows a future ACP model list as a real choice: pick a model, then save it", async () => {
+  byRoute(settingsDefault, futureAcp, settingsCliClaude);
+  render(<AgentBackendsSection />);
+  await screen.findByText("Native models reported by Claude Code.");
+
+  const picker = pickerFor("Claude Code");
+  expect(picker.disabled).toBe(false);
+  expect([...picker.options].map((option) => option.value)).toEqual([
+    "",
+    "claude-sonnet-4-5",
+    "claude-opus-4-1",
+  ]);
+  // No model chosen yet: the save waits.
+  expect(
+    within(row("Claude Code")).getByRole("button", { name: "Use for tutoring" }),
+  ).toHaveProperty("disabled", true);
+
+  fireEvent.change(picker, { target: { value: "claude-opus-4-1" } });
+  fireEvent.click(within(row("Claude Code")).getByRole("button", { name: "Use for tutoring" }));
+
+  await screen.findByText("Used by your tutor");
+  expect(putBody(0)).toEqual({
+    tutor_backend: { kind: "cli", id: "claude", model: "claude-opus-4-1" },
+  });
+});
+
 it("shows Codex as waiting on OpenAI, with native models in a disabled preview", async () => {
-  mocks.platformFetch.mockResolvedValue(fixture);
+  byRoute(settingsDefault, fixture);
   render(<AgentBackendsSection />);
   await screen.findByText("Waiting on OpenAI");
 
@@ -92,6 +228,7 @@ it("shows Codex as waiting on OpenAI, with native models in a disabled preview",
     ),
   ).toBeTruthy();
   expect(codex.queryByRole("alert")).toBeNull();
+  expect(codex.queryByRole("button", { name: "Use for tutoring" })).toBeNull();
 
   const picker = pickerFor("Codex");
   expect(picker.disabled).toBe(true);
@@ -106,7 +243,7 @@ it("shows Codex as waiting on OpenAI, with native models in a disabled preview",
 });
 
 it("renders Antigravity as policy-blocked with no picker and null sign-in not read as signed out", async () => {
-  mocks.platformFetch.mockResolvedValue(fixture);
+  byRoute(settingsDefault, fixture);
   render(<AgentBackendsSection />);
   await screen.findByText("Waiting on OpenAI");
 
@@ -118,10 +255,11 @@ it("renders Antigravity as policy-blocked with no picker and null sign-in not re
   expect(antigravity.getByText("Version 1.4.2")).toBeTruthy();
   expect(antigravity.queryByText("Signed out")).toBeNull();
   expect(antigravity.queryByRole("combobox")).toBeNull();
+  expect(antigravity.queryByRole("button", { name: "Use for tutoring" })).toBeNull();
 });
 
 it("disables opencode with a provider guard and shows none of its models", async () => {
-  mocks.platformFetch.mockResolvedValue(fixture);
+  byRoute(settingsDefault, fixture);
   render(<AgentBackendsSection />);
   await screen.findByText("Waiting on OpenAI");
 
@@ -133,12 +271,13 @@ it("disables opencode with a provider guard and shows none of its models", async
     ),
   ).toBeTruthy();
   expect(opencode.queryByRole("combobox")).toBeNull();
+  expect(opencode.queryByRole("button", { name: "Use for tutoring" })).toBeNull();
   expect(opencode.queryByText("aibox/ds/deepseek-flash")).toBeNull();
   expect(opencode.queryByText("ltn/claude-opus-5-5")).toBeNull();
 });
 
 it("says a missing tool is not installed and offers no picker", async () => {
-  mocks.platformFetch.mockResolvedValue(installStates);
+  byRoute(settingsDefault, installStates);
   render(<AgentBackendsSection />);
   await screen.findByText("Not installed on this computer");
 
@@ -149,10 +288,11 @@ it("says a missing tool is not installed and offers no picker", async () => {
     ),
   ).toBeTruthy();
   expect(claude.queryByRole("combobox")).toBeNull();
+  expect(claude.queryByRole("button", { name: "Use for tutoring" })).toBeNull();
 });
 
 it("shows no picker at all when the tool is signed out", async () => {
-  mocks.platformFetch.mockResolvedValue(installStates);
+  byRoute(settingsDefault, installStates);
   render(<AgentBackendsSection />);
   await screen.findByText("Signed out");
 
@@ -165,7 +305,7 @@ it("shows no picker at all when the tool is signed out", async () => {
 });
 
 it("treats null sign-in as unknown, keeps the server's available answer, and retries", async () => {
-  mocks.platformFetch.mockResolvedValue(unknownSignIn);
+  byRoute(settingsDefault, unknownSignIn);
   render(<AgentBackendsSection />);
 
   expect(await screen.findByText("Sign-in unknown")).toBeTruthy();
@@ -178,35 +318,12 @@ it("treats null sign-in as unknown, keeps the server's available answer, and ret
   expect(claude.queryByText("Signed out")).toBeNull();
 });
 
-it("shows a future ACP Claude model list only as a disabled preview", async () => {
-  mocks.platformFetch.mockResolvedValue(futureAcp);
-  render(<AgentBackendsSection />);
-
-  expect(
-    await screen.findByText("Detected — uses your own account"),
-  ).toBeTruthy();
-  const claude = within(row("Claude Code"));
-  expect(
-    claude.getByText("Runs on your own install and sign-in."),
-  ).toBeTruthy();
-  expect(claude.queryByText("Ready to use")).toBeNull();
-
-  const picker = pickerFor("Claude Code");
-  expect(picker.disabled).toBe(true);
-  expect([...picker.options].map((option) => option.value)).toEqual([
-    "claude-sonnet-4-5",
-    "claude-opus-4-1",
-  ]);
-  expect(picker.value).toBe("claude-sonnet-4-5");
-  expect(
-    claude.getByText("Preview — this choice is not saved yet."),
-  ).toBeTruthy();
-});
-
 it("keeps the other rows usable when one backend cannot be read, and retries it", async () => {
-  mocks.platformFetch
-    .mockResolvedValueOnce(errorFixture)
-    .mockResolvedValueOnce(fixture);
+  let backendLoads = 0;
+  byRoute(
+    settingsDefault,
+    () => (backendLoads++ === 0 ? errorFixture : fixture),
+  );
   render(<AgentBackendsSection />);
 
   expect(await screen.findByText("Couldn't read Codex.")).toBeTruthy();
@@ -219,7 +336,6 @@ it("keeps the other rows usable when one backend cannot be read, and retries it"
 
   expect(await screen.findByText("Waiting on OpenAI")).toBeTruthy();
   expect(pickerFor("Codex").value).toBe("gpt-5.5");
-  expect(mocks.platformFetch).toHaveBeenCalledTimes(2);
 });
 
 it("offers one retry when the whole read fails", async () => {
@@ -238,30 +354,31 @@ it("offers one retry when the whole read fails", async () => {
 });
 
 it("renders nothing when the backend route is not mounted", async () => {
-  mocks.platformFetch.mockRejectedValue(
-    new PlatformApiError(404, {
+  byRoute(settingsDefault, () => {
+    throw new PlatformApiError(404, {
       code: "not_found",
       message: "Not found",
       details: {},
       request_id: "",
-    }),
-  );
+    });
+  });
   const { container } = render(<AgentBackendsSection />);
 
   await waitFor(() => expect(container.firstChild).toBeNull());
 });
 
 it("has no provider, key or model-id field for these tools", async () => {
-  mocks.platformFetch.mockResolvedValue(fixture);
-  const { container } = render(<AgentBackendsSection />);
+  byRoute(settingsDefault, fixture);
+  render(<AgentBackendsSection />);
   await screen.findByText("Waiting on OpenAI");
 
+  // The only controls are pickers and buttons; no text or key input anywhere.
   expect(screen.queryByRole("textbox")).toBeNull();
-  expect(container.querySelector('input[type="password"]')).toBeNull();
+  expect(document.querySelector('input[type="password"]')).toBeNull();
 });
 
 it("shows a quiet empty state when no tool was detected", async () => {
-  mocks.platformFetch.mockResolvedValue({ backends: [] });
+  byRoute(settingsDefault, { backends: [] });
   render(<AgentBackendsSection />);
 
   expect(

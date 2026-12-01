@@ -105,6 +105,12 @@ function platformEnv(home, secrets, { googleClientId = "" } = {}) {
     PLATFORM_ASSET_LOCAL_DIR: path.join(home, "assets"),
     PLATFORM_MAINTENANCE: "false",
     PLATFORM_AGENT_ENABLED: "true",
+    // The own-account backends (claude/codex/antigravity/opencode detection and the
+    // tutor backend choice) are a local-profile feature: the machine is the learner's
+    // own. Shared/cloud deployments keep the route dark; this file is the desktop
+    // local profile, so it is on here. The web bundle must also be built with
+    // NEXT_PUBLIC_AGENT_BACKENDS_SETTINGS=true for the section to mount.
+    PLATFORM_AGENT_BACKENDS_ENABLED: "true",
     PLATFORM_AGENT_KEY_ENCRYPTION_KEY: secrets.agentKeyEncryptionKey,
   };
 }

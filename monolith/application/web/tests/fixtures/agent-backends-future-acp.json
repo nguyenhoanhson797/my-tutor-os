@@ -11,10 +11,18 @@
       "available": true,
       "models_source": "acp",
       "models": [
-        { "id": "claude-sonnet-4-5", "label": "Claude Sonnet 4.5" },
-        { "id": "claude-opus-4-1", "label": "Claude Opus 4.1" }
+        {
+          "id": "claude-sonnet-4-5",
+          "label": "Claude Sonnet 4.5"
+        },
+        {
+          "id": "claude-opus-4-1",
+          "label": "Claude Opus 4.1"
+        }
       ],
-      "reason": null
+      "reason": null,
+      "selectable": true,
+      "selectable_reason": null
     },
     {
       "id": "codex",
@@ -26,8 +34,15 @@
       "policy": "pending",
       "available": true,
       "models_source": "cli",
-      "models": [{ "id": "gpt-5.5", "label": "GPT-5.5" }],
-      "reason": null
+      "models": [
+        {
+          "id": "gpt-5.5",
+          "label": "GPT-5.5"
+        }
+      ],
+      "reason": null,
+      "selectable": false,
+      "selectable_reason": "policy_pending"
     },
     {
       "id": "antigravity",
@@ -40,7 +55,9 @@
       "available": false,
       "models_source": "none",
       "models": [],
-      "reason": "models_require_acp"
+      "reason": "models_require_acp",
+      "selectable": false,
+      "selectable_reason": "policy_blocked"
     },
     {
       "id": "opencode",
@@ -58,7 +75,9 @@
           "label": "aibox/ds/deepseek-flash"
         }
       ],
-      "reason": null
+      "reason": null,
+      "selectable": false,
+      "selectable_reason": "provider_guard"
     }
   ]
 }

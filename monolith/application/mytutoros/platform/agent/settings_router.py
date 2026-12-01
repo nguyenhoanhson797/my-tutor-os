@@ -32,10 +32,13 @@ class SettingsInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     # Partial update: an absent field is left unchanged, so saving only caps does not need to
     # repeat the pair. null is answered by the service: base_url clears the override, while
-    # provider/model cannot be cleared and is a field error.
+    # provider/model cannot be cleared and is a field error. tutor_backend is the tutor's
+    # own-account backend choice; null restores the provider default. Its shape is validated
+    # in the service, against live detection, where the field errors carry details.
     provider: str | None = Field(default=None, min_length=1, max_length=40)
     model: str | None = Field(default=None, min_length=1, max_length=200)
     base_url: str | None = Field(default=None, max_length=500)
+    tutor_backend: dict | None = None
     limits: dict | None = None
     allow_platform_key: bool | None = None
 
