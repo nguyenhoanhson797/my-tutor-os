@@ -73,7 +73,7 @@ async def sync_backend(kind: str):
     """Re-pull one backend's model catalog (the settings "sync" button).
 
     For Claude Code this scrapes its ``/model`` TUI live and caches the result;
-    for Codex it re-reads the CLI-maintained cache.
+    for Codex it captures ``codex debug models`` into the product cache.
     """
     from mytutoros.services.subagent import get_backend
     from mytutoros.services.subagent.models import sync_backend_options
