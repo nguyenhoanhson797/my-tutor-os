@@ -37,6 +37,10 @@ COPY packages/ ./packages/
 COPY packaging/ ./packaging/
 RUN pip install -e . --no-deps
 
+# The A2UI catalog must resolve from inside the package: this image does not copy docs/, so a
+# repo-relative path would fail on the first surface. Fail the build, not the request.
+RUN python -c "from mytutoros.platform.agent.a2ui import default_catalog_path, load_catalog; load_catalog(); print(default_catalog_path())"
+
 # Non-root runtime user. Volumes for MyTutorOS state, the deletion ledger,
 # and the staged-object registry are mounted at the paths below.
 RUN groupadd --system --gid 10001 tutor \

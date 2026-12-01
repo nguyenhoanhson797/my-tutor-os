@@ -1,8 +1,10 @@
 """A2UI 1.0 surfaces, validated against the catalog the renderer ships.
 
-The renderer draws exactly what ``docs/contracts/a2ui-standard-catalog.json`` lists, so the
-agent may only ask for a component or a parameter that file declares. This module is the
-server-side gate: it parses the operations a model writes (one JSON object per line), checks
+The renderer draws exactly what the packaged catalog
+(``mytutoros/platform/agent/a2ui-standard-catalog.json``, also exported to
+``docs/contracts/a2ui-standard-catalog.json``) lists, so the agent may only ask for a component
+or a parameter that file declares. This module is the server-side gate: it parses the
+operations a model writes (one JSON object per line), checks
 every one against the catalog **as it is on disk at call time**, applies the read-only policy
 from the threat review (``docs/design/81-a2ui-threat-review.md``, V5-V12), and returns either
 the validated surface or a named rejection. A rejection is a normal answer: the tool reports
@@ -26,6 +28,10 @@ The validated payload is the contract a stored turn replays::
       "componentCount": 13,                  # int
       "byteCount": 4210                      # int, UTF-8 bytes of the operations as JSONL
     }
+
+The turn stores only ``version``, ``surfaceId``, ``catalogId`` and ``operations`` (see
+:mod:`mytutoros.platform.agent.surfaces`): the component list is derivable by applying the
+operations, so storing it too would be a second copy of the same surface.
 
 Every call needs the turn's server-side facts, because a surface may not invent them:
 
@@ -159,6 +165,9 @@ class SurfacePayload:
     components: tuple[dict[str, Any], ...]
     byte_count: int
     version: str = VERSION
+    #: The canonical hosts this turn allowed, ``frozenset``-ordered. The stored surface keeps
+    #: them so a read can re-run V6 against the write-time policy instead of the row's own URLs.
+    source_hosts: tuple[str, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -212,12 +221,16 @@ def _record(rejection: A2UIRejection) -> A2UIRejection:
     return rejection
 
 
+#: The catalog ships inside the package: the API image copies only ``mytutoros/``
+#: (``deploy/Dockerfile.api``), so a path under ``docs/`` would not exist at runtime. The
+#: exporter (``web/scripts/export-a2ui-catalog.mjs``) writes this copy and the docs contract.
+CATALOG_FILE = Path(__file__).resolve().parent / "a2ui-standard-catalog.json"
+
+
 def default_catalog_path() -> Path:
-    """The catalog Pixel exports into the repository, or a path an operator pointed at."""
+    """The packaged catalog, or the path an operator pointed at."""
     override = os.environ.get("PLATFORM_A2UI_CATALOG_PATH", "").strip()
-    if override:
-        return Path(override)
-    return Path(__file__).resolve().parents[5] / "docs" / "contracts" / "a2ui-standard-catalog.json"
+    return Path(override) if override else CATALOG_FILE
 
 
 _CACHE: dict[str, tuple[int, int, Catalog]] = {}
@@ -567,6 +580,7 @@ class _Validator:
             operations=tuple(validated),
             components=tuple(self._components.values()),
             byte_count=byte_count,
+            source_hosts=tuple(sorted(self.source_hosts)),
         )
 
     # -- operations ---------------------------------------------------------------------

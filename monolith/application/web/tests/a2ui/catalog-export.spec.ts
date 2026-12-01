@@ -121,5 +121,17 @@ describe("mytutoros/ui@1", () => {
     for (const name of A2UI_OMITTED_NAMES) {
       expect(Object.keys(committed.components), name).not.toContain(name);
     }
+    // The server reads the same export from inside the Python package, because the API image
+    // does not copy docs/. A stale packaged copy would validate against a different catalog.
+    const packaged = JSON.parse(
+      readFileSync(
+        path.resolve(
+          process.cwd(),
+          "../../../monolith/application/mytutoros/platform/agent/a2ui-standard-catalog.json",
+        ),
+        "utf8",
+      ),
+    );
+    expect(packaged).toEqual(committed);
   });
 });

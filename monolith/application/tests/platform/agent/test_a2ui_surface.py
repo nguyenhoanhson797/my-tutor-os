@@ -1,9 +1,10 @@
 """The A2UI surface tool: validate against the shipped catalog, refuse cleanly, stay dark.
 
-The catalog is read from ``docs/contracts/a2ui-standard-catalog.json`` at call time, so the
-acceptance tests use the real file (Pixel regenerates it) and a temporary one proves a changed
-catalog is seen rather than a pinned copy. A rejected surface is a failed tool result the model
-can read, never an exception that fails the turn.
+The catalog is read from the package copy
+(``mytutoros/platform/agent/a2ui-standard-catalog.json``) at call time, so the acceptance tests
+use the real file (Pixel regenerates it) and a temporary one proves a changed catalog is seen
+rather than a pinned copy. A rejected surface is a failed tool result the model can read, never
+an exception that fails the turn.
 
 One test per threat-review rule V5-V12 (``docs/design/81-a2ui-threat-review.md``); each fails if
 its rule is removed.
@@ -19,6 +20,7 @@ from typing import Any
 import pytest
 
 from mytutoros.platform.agent.a2ui import (
+    CatalogUnavailable,
     Limits,
     SurfacePayload,
     default_catalog_path,
@@ -26,6 +28,7 @@ from mytutoros.platform.agent.a2ui import (
     rejection_counts,
     validate_surface,
 )
+from mytutoros.platform.agent.surfaces import stored_surface
 from mytutoros.platform.agent.tools.a2ui_tools import TOOL_NAME, SurfaceRenderTool
 from mytutoros.platform.agent.tools.builder import build_agent_tools
 
@@ -728,12 +731,34 @@ def test_a_missing_catalog_is_a_normal_rejection(tmp_path):
     assert rejection.code == "catalog_unavailable"
 
 
-def test_the_shipped_catalog_path_is_the_contract_file():
+def test_the_shipped_catalog_path_is_inside_the_package():
+    """The API image copies only ``mytutoros/``; a ``docs/`` path would not exist there."""
     path = default_catalog_path()
 
     assert path.name == "a2ui-standard-catalog.json"
-    assert path.parent.name == "contracts"
-    assert path.exists(), f"the catalog contract is not shipped at {path}"
+    assert path.parent.name == "agent"
+    assert path.exists(), f"the catalog is not packaged at {path}"
+    # No part of the path climbs back to the repository root; the package is self-contained.
+    package_root = Path(__file__).resolve().parents[3] / "mytutoros"
+    assert package_root in path.parents
+
+
+def test_the_catalog_path_can_be_overridden(monkeypatch, tmp_path):
+    target = tmp_path / "custom-catalog.json"
+    monkeypatch.setenv("PLATFORM_A2UI_CATALOG_PATH", str(target))
+
+    assert default_catalog_path() == target
+
+
+def test_a_missing_packaged_catalog_is_unavailable_not_an_index_error(tmp_path):
+    """A broken image must answer ``catalog_unavailable``, never raise while locating the file."""
+    target = tmp_path / "absent.json"
+
+    rejection = _reject(VALID, catalog_path=target)
+    assert rejection.code == "catalog_unavailable"
+
+    with pytest.raises(CatalogUnavailable):
+        load_catalog(target)
 
 
 # -- the tool and its flag ---------------------------------------------------------------
@@ -754,6 +779,21 @@ def test_the_tool_returns_the_payload_lin_builds_on():
     assert returned == tool.last_payload.as_dict()
     assert returned["surfaceId"] == SURFACE
     assert returned["operationCount"] == 3
+
+
+def test_the_tool_refuses_a_surface_that_would_not_fit_its_stored_form():
+    """Ticking success must mean the turn can store it, not only that the ops fit."""
+    operations = _surface(_component("Text", text="x" * 16_100))
+    accepted = validate_surface(operations, surface_id=SURFACE)
+    assert accepted.ok and accepted.payload.byte_count < 16_384
+    assert stored_surface(accepted.payload) is None, "the wrapper pushes it over the stored cap"
+
+    tool = SurfaceRenderTool(catalog_path=default_catalog_path(), surface_id=SURFACE)
+    result = _run(tool, operations=operations)
+
+    assert result.success is False
+    assert result.content.startswith("Surface rejected (payload_too_large)")
+    assert tool.last_payload is None
 
 
 def test_the_tool_reports_a_rejection_as_a_failed_result():
