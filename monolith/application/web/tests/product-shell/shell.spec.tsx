@@ -114,10 +114,22 @@ describe("ProductAppShell", () => {
         throw new TypeError("Failed to fetch");
       }),
     );
-    renderShell();
-    expect(await screen.findByText("Unable to connect")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Retry connection" })).toBeInTheDocument();
-    expect(fixture.replace).not.toHaveBeenCalled();
+    // A cold start retries the first read for its whole budget before the card is painted, so the
+    // gate never flashes at a stack that is still binding. Here the API never comes back, and the
+    // clock is advanced instead of waiting: after the budget the person still gets the card and a
+    // retry button, and the shell never bounces to sign-in.
+    vi.useFakeTimers();
+    try {
+      renderShell();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(40_000);
+      });
+      expect(screen.getByText("Unable to connect")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Retry connection" })).toBeInTheDocument();
+      expect(fixture.replace).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("renders a legal page without waiting for the session", () => {
