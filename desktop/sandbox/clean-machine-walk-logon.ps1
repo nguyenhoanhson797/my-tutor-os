@@ -205,10 +205,12 @@ try {
   Step "5b data survives restart" $dataIntact "pgdata\PG_VERSION before=$pgVersionBefore after=$pgVersionAfter (cluster not recreated); second-start db-ready lines:`n$dbReady`napi-ready lines:`n$apiReady2`nmigrate.log tail:`n$migr`nconnect-card mentions after restart: $(if ($connCard2) { ($connCard2 | ForEach-Object { $_.Line }) -join "`n" } else { 'none' })"
 
   # ---- Step 6: initdb ran exactly once ----
+  # initdb's own output never contains the literal word "initdb"; its standard
+  # opening line is "The files belonging to this database system will be owned...".
   $initLog = Join-Path $homeRoot 'logs\postgres-init.log'
-  $initCount = 0
-  if (Test-Path $initLog) { $initCount = (Select-String -Path $initLog -Pattern 'initdb' -ErrorAction SilentlyContinue | Measure-Object).Count }
-  Step "6 database initdb ran once" ($initCount -gt 0 -and $pgVersionAfter) "postgres-init.log initdb mentions=$initCount; first line: $(Quote $initLog '.*' 1)"
+  $initFirstLine = Quote $initLog '.*' 1
+  $initGood = ($initFirstLine -match 'files belonging to this database system') -and $pgVersionAfter
+  Step "6 database initdb ran once" $initGood "postgres-init.log first line: $initFirstLine; pgdata\PG_VERSION after=$pgVersionAfter"
 
   # ---- Copy extras ----
   foreach ($f in @('settings.json')) {
