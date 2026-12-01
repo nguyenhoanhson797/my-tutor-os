@@ -1026,6 +1026,68 @@ def test_antigravity_plain_table_keeps_older_builds_working() -> None:
     ]
     # An error message is not a model list.
     assert _parse_antigravity_models("Error: not signed in") is None
+# ---- Codex: an absent cache is refreshable -----------------------------------
+
+# Recorded from ``codex debug models`` on codex-cli 0.132.0 (Windows 11); the
+# hidden auto-review row must not reach the picker.
+_CODEX_DEBUG_MODELS_JSON = """{"models": [
+  {"slug": "gpt-5.5", "display_name": "GPT-5.5", "default_reasoning_level": "medium",
+   "supported_reasoning_levels": [{"effort": "low"}, {"effort": "medium"}, {"effort": "high"}, {"effort": "xhigh"}],
+   "visibility": "list"},
+  {"slug": "gpt-5.4", "display_name": "gpt-5.4", "default_reasoning_level": "medium",
+   "supported_reasoning_levels": [{"effort": "low"}, {"effort": "medium"}], "visibility": "list"},
+  {"slug": "codex-auto-review", "display_name": "Codex Auto Review",
+   "default_reasoning_level": "medium", "supported_reasoning_levels": [], "visibility": "hide"}
+]}"""
+
+
+@pytest.mark.asyncio
+async def test_codex_options_refresh_from_the_cli_when_no_cache_exists(
+    monkeypatch, tmp_path
+) -> None:
+    """No ``models_cache.json`` → a refreshable state, and the sync fills it."""
+    from mytutoros.services.subagent import codex_models as cm
+    from mytutoros.services.subagent import models as models_mod
+
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path / "codex"))
+    monkeypatch.setattr(cm, "_cache_path", lambda: tmp_path / "codex_models_cache.json")
+
+    async def fake_probe(cmd):
+        return True, "codex-cli 0.132.0"
+
+    monkeypatch.setattr(models_mod, "probe_version", fake_probe)
+
+    # Empty, but the page can say how to fill it — not a dead empty list.
+    opts = await models_mod._codex_options()
+    assert opts.models == []
+    assert opts.allow_custom_model is True
+    assert "sync" in opts.detail.lower()
+
+    # A sync that captured nothing keeps the CLI's own words.
+    async def failing_run(cli):
+        return "", "Error: not logged in. Run `codex login`.", 1
+
+    monkeypatch.setattr(cm, "_run_debug_models", failing_run)
+    opts = await models_mod.sync_backend_options("codex")
+    assert opts.models == []
+    assert "not logged in" in opts.detail
+
+    # A working sync writes the snapshot the next plain read serves.
+    async def fake_run(cli):
+        assert cli == "codex"
+        return _CODEX_DEBUG_MODELS_JSON, "", 0
+
+    monkeypatch.setattr(cm, "_run_debug_models", fake_run)
+    opts = await models_mod.sync_backend_options("codex")
+    assert [m.slug for m in opts.models] == ["gpt-5.5", "gpt-5.4"]
+    assert opts.models[0].display_name == "GPT-5.5"
+    assert opts.models[0].default_effort == "medium"
+    assert opts.models[0].efforts == ["low", "medium", "high", "xhigh"]
+    assert opts.detail == ""
+    assert opts.synced_at  # stamped when the snapshot was written
+
+    opts = await models_mod._codex_options()
+    assert [m.slug for m in opts.models] == ["gpt-5.5", "gpt-5.4"]
 
 
 # ---- registry: partner backend is registered but not a local CLI -------------

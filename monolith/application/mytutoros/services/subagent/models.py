@@ -7,7 +7,9 @@ page's "sync" button just re-reads it:
 
 * **Codex** publishes an authoritative, server-synced cache at
   ``$CODEX_HOME/models_cache.json`` (slugs + per-model reasoning levels) and the
-  user's current default in ``config.toml`` — we read both.
+  user's current default in ``config.toml`` — we read both. A machine that has
+  never opened the Codex TUI has no cache; an explicit sync captures the same
+  catalog from ``codex debug models`` (see ``codex_models``).
 * **Claude Code** has no model-list CLI; its ``--model`` takes stable aliases
   (opus / sonnet / haiku) plus any full name, and ``--effort`` a fixed set — so
   we offer those as suggestions and the UI also allows a free-text model.
@@ -74,6 +76,13 @@ _ANTIGRAVITY_MODELS_TIMEOUT = 30.0
 # (``Gemini 3.5 Flash (Low)``). Anything else on screen is decoration.
 _ANTIGRAVITY_ID = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 _ANTIGRAVITY_NAMED = re.compile(r"^[A-Z][\w.+-]*(?: [\w.+-]+)* \([A-Za-z]+\)$")
+
+# Codex: what the picker says when neither cache exists yet. A sync reads
+# ``codex debug models`` and writes the product cache, so this is a state the
+# user can leave, not a dead end.
+_CODEX_MODELS_NOT_SYNCED = (
+    "Codex has no model list on this machine yet — sync to read it from `codex debug models`."
+)
 
 # opencode family: ``--variant`` — provider-relative reasoning effort.
 _OPENCODE_EFFORTS = ("minimal", "high", "max")
@@ -195,36 +204,30 @@ async def _claude_options() -> BackendOptions:
 
 
 async def _codex_options() -> BackendOptions:
+    from mytutoros.services.subagent.codex_models import load_codex_models
+
     backend = get_backend("codex")
     ok, version = (
         await probe_version([backend.cli_command, "--version"]) if backend else (False, "")
     )
-    models: list[ModelOption] = []
-    synced_at = ""
-    cache = _codex_home() / "models_cache.json"
-    try:
-        data = json.loads(cache.read_text(encoding="utf-8"))
-        synced_at = str(data.get("fetched_at") or "")
-        for entry in data.get("models", []):
-            if not isinstance(entry, dict) or not entry.get("slug"):
-                continue
-            efforts = [
-                str(level.get("effort"))
-                for level in entry.get("supported_reasoning_levels", [])
-                if isinstance(level, dict) and level.get("effort")
-            ]
-            models.append(
-                ModelOption(
-                    slug=str(entry["slug"]),
-                    display_name=str(entry.get("display_name") or entry["slug"]),
-                    default_effort=str(entry.get("default_reasoning_level") or ""),
-                    efforts=efforts,
-                )
-            )
-    except FileNotFoundError:
-        pass
-    except Exception:
-        logger.warning("failed to read codex models cache", exc_info=True)
+    # Codex's own cache when its app-server wrote one, else our snapshot from
+    # ``codex debug models`` — see ``codex_models`` for the precedence.
+    rows, synced_at = load_codex_models()
+    models = [
+        ModelOption(
+            slug=row["slug"],
+            display_name=row["display_name"],
+            default_effort=row["default_effort"],
+            efforts=list(row["efforts"]),
+        )
+        for row in rows
+    ]
+    if not ok:
+        detail = version or "codex CLI not found on PATH"
+    elif not models:
+        detail = _CODEX_MODELS_NOT_SYNCED
+    else:
+        detail = ""
     return BackendOptions(
         kind="codex",
         display_name="Codex",
@@ -235,7 +238,7 @@ async def _codex_options() -> BackendOptions:
         efforts=["none", "minimal", "low", "medium", "high", "xhigh"],
         allow_custom_model=True,
         synced_at=synced_at,
-        detail="" if ok else (version or "codex CLI not found on PATH"),
+        detail=detail,
     )
 
 
@@ -559,17 +562,27 @@ async def sync_backend_options(kind: str) -> BackendOptions:
     """Refresh and return one backend's options (the /settings "sync" action).
 
     Claude Code has no machine-readable catalog, so we actively scrape its
-    ``/model`` TUI and cache the result. Codex's cache is maintained by its own
-    CLI (a fresh read suffices), and the opencode family re-runs ``models
-    --refresh``. Antigravity is re-read from ``agy models`` on every options
-    call, so its sync is the same live read. The rest have nothing external to
-    refresh.
+    ``/model`` TUI and cache the result. Codex's own cache is read when present,
+    and a sync captures the catalog from ``codex debug models`` for a machine
+    that has none. The opencode family re-runs ``models --refresh``; Antigravity
+    is re-read from ``agy models`` on every options call, so its sync is the
+    same live read. The rest have nothing external to refresh.
     """
     if kind == "claude_code":
         from mytutoros.services.subagent.claude_models import sync_claude_models
 
         await sync_claude_models()  # writes the cache that _claude_options reads
         return await _claude_options()
+    if kind == "codex":
+        from mytutoros.services.subagent.codex_models import sync_codex_models
+
+        _, _, reason = await sync_codex_models()  # writes the cache _codex_options reads
+        options = await _codex_options()
+        if reason:
+            # Keep the CLI's own words: a sync that captured nothing must not
+            # look like the list it was trying to replace.
+            options.detail = reason
+        return options
     if kind in ("opencode", "mimo"):
         return await _PROVIDERS[kind](refresh=True)
     provider = _PROVIDERS.get(kind, _codex_options)
