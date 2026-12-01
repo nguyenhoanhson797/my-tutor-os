@@ -43,6 +43,20 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
   const [email, setEmail] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  // True when this page itself just signed the user in, so the submit handler
+  // owns the redirect target and the gate below must not race it.
+  const [selfSignedIn, setSelfSignedIn] = useState(false);
+
+  // /signin and /signup are signed-out-only screens. A signed-in session is
+  // replaced for the product immediately, so Back navigation never returns to
+  // a rendered auth form (0.0.8: the form stayed up under the signed-in
+  // banner, and every Back landed back on it).
+  const signedInGate = !!session?.user && !selfSignedIn;
+  useEffect(() => {
+    if (!signedInGate) return;
+    const target = nextParam ? safeReturnPath(nextParam) : "/learn/today";
+    router.replace(["/signin", "/signup"].includes(target) ? "/learn/today" : target);
+  }, [signedInGate, nextParam, router]);
 
   // Applied after mount so the server and first client render agree.
   useEffect(() => {
@@ -114,6 +128,7 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
             },
           });
           accept(value);
+          setSelfSignedIn(true);
           // A requested product page wins over the workspace default; otherwise keep the old landing.
           const requested = nextParam ?? new URLSearchParams(window.location.search).get("next");
           router.replace(
@@ -166,6 +181,23 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
     titleRef.current?.focus();
   }, [title]);
 
+  if (signedInGate) {
+    // Until router.replace lands, show only the neutral card: no form, no
+    // signed-in banner, no recovery state.
+    return (
+      <div className={styles.page}>
+        <section className={styles.card} aria-labelledby="auth-title" aria-busy="true">
+          <div className={styles.brandRow}>
+            <BrandLogo variant="full" height={44} label={t("MyTutorOS")} />
+          </div>
+          <h1 id="auth-title" className={styles.title}>
+            {t("Checking your session…")}
+          </h1>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className={styles.page}>
       <section className={styles.card} aria-labelledby="auth-title">
@@ -176,13 +208,6 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
           {title}
         </h1>
         <p className={styles.subtitle}>{subtitle}</p>
-        {session?.user ? (
-          <p className={styles.notice}>
-            {t("You are signed in as {{name}}.", { name: session.user.display_name })}{" "}
-            <Link href="/learn/today">{t("Continue learning")}</Link>
-            {t(", or sign out before using a different account.")}
-          </p>
-        ) : null}
         {checkEmail ? (
           <div className={styles.form}>
             <p className={styles.notice} role="status">
