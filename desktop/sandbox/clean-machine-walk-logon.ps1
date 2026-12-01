@@ -165,14 +165,27 @@ try {
     Note ("runtime cache: " + ((Get-ChildItem $localRoot -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }) -join ', '))
   }
 
-  # ---- Step 4: clean stop ----
+  # ---- Step 4: clean quit + scripted stop ----
+  # Closing the window is a warm quit by design (services stay up for the next
+  # launch); --stop-services then stops the recorded warm stack. Doing it in
+  # this order is the documented clean stop.
+  $winProc = Get-Process MyTutorOS -ErrorAction SilentlyContinue |
+    Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+  if ($winProc) { [void]$winProc.CloseMainWindow() }
+  $quitDeadline = (Get-Date).AddMinutes(3)
+  do {
+    Start-Sleep -Seconds 3
+    $stillWin = Get-Process MyTutorOS -ErrorAction SilentlyContinue |
+      Where-Object { $_.MainWindowHandle -ne 0 }
+  } while ($stillWin -and (Get-Date) -lt $quitDeadline)
+  Note "window closed (warm quit): app window remaining: $([bool]$stillWin)"
   & $appExe --stop-services 2>&1 | Write-Output
   $stopDeadline = (Get-Date).AddMinutes(5)
   do {
     Start-Sleep -Seconds 3
     $still = Get-Process MyTutorOS -ErrorAction SilentlyContinue
   } while ($still -and (Get-Date) -lt $stopDeadline)
-  Step "4 clean stop (--stop-services)" (-not $still) "MyTutorOS processes remaining: $([bool]$still)"
+  Step "4 clean quit + --stop-services" (-not $still) "window closed: $(-not $stillWin); MyTutorOS processes remaining: $([bool]$still)"
 
   # ---- Step 5: relaunch (from Start Menu), prove data survives ----
   Note "relaunching via Start-Menu shortcut for the restart-with-data-intact proof"
