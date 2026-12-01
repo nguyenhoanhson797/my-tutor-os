@@ -25,6 +25,13 @@ export type AgentPermissions = {
    * ceiling edit needs its own platform route; the screen shows it read-only.
    */
   can_edit_global?: boolean;
+  /**
+   * The Usage & limits page's role gates. An older server without them falls
+   * back to `can_edit_settings` (own caps stay editable by everyone).
+   */
+  can_edit_own_caps?: boolean;
+  can_edit_workspace_caps?: boolean;
+  can_edit_member_caps?: boolean;
 };
 
 export type AgentProviderOption = {
@@ -49,6 +56,61 @@ export type AgentLimits = {
   user?: AgentLimitLayer | null;
   /** Per-run limits; absent on a server from before they were configurable. */
   run?: AgentRunLimits | null;
+  /**
+   * The spend-limit layers the Usage & limits page serves. Absent on a server
+   * from before the limits API, which is how the page knows the service is
+   * not there yet. Contract: `docs/contracts/04-agent-settings-byok.md`
+   * (`limits.spend` + `PATCH /agent/settings/limits`).
+   */
+  spend?: AgentSpendLimits | null;
+};
+
+/** One spend field's value; `null` (or absent) inherits the layer above. */
+export type AgentSpendValues = {
+  daily_usd?: number | null;
+  monthly_usd?: number | null;
+  daily_tokens?: number | null;
+  monthly_tokens?: number | null;
+};
+
+export type AgentSpendLayer = AgentSpendValues & {
+  /** Where the stored values came from: self, workspace, operator, default... */
+  source?: string | null;
+};
+
+export type AgentSpendMember = {
+  user_id: string;
+  name: string;
+  /** The member's own override; null fields (or null) inherit the default. */
+  override?: AgentSpendValues | null;
+  /** What actually binds for this member after inheritance. */
+  effective: AgentSpendValues;
+};
+
+export type AgentSpendLimits = AgentSpendValues & {
+  /** The signed-in member's own layer. */
+  self: AgentSpendLayer;
+  /** The workspace-wide layer. */
+  workspace: AgentSpendLayer;
+  /** The default every member without an override inherits. */
+  member_default: AgentSpendLayer;
+  /** The operator's hard ceiling; shown read-only, never writable here. */
+  ceiling: AgentSpendLayer | null;
+  members: AgentSpendMember[];
+  /** What actually binds for the signed-in member, after inheritance. */
+  effective: AgentSpendLayer;
+  /**
+   * False while saved caps are stored but not yet applied to turns (the
+   * operator ceiling is what binds). True or absent once enforcement is live,
+   * which retires the "not applied" copy.
+   */
+  enforced?: boolean | null;
+};
+
+/** Context and output size of the selected model, from its catalog entry. */
+export type AgentModelLimits = {
+  context_window?: number | null;
+  max_output?: number | null;
 };
 
 export type AgentRunLimitKind = "chat" | "build";
@@ -113,6 +175,8 @@ export interface AgentSettings {
   key_updated_at: string | null;
   prices: AgentPrices | null;
   limits: AgentLimits;
+  /** Context/output of the selected model from its catalog entry; absent when unknown. */
+  model_limits?: AgentModelLimits | null;
   allow_platform_key: boolean;
   agent_enabled: boolean;
   /** Computed for the caller in the active tenant; the server still enforces it. */
@@ -221,9 +285,33 @@ export interface SaveSettingsInput {
   };
 }
 
+/**
+ * `PATCH /agent/settings/limits` body: one scope per call, only the fields
+ * that changed. `null` inherits the layer above and is how an override is
+ * cleared; zero is rejected by the route and by the page's own validation.
+ *
+ * `scope: "member"` without `user_id` edits the member default; with
+ * `user_id` it edits one member's override.
+ *
+ * `daily_tasks` is named as a dependency on the backend: the endpoint as
+ * specced carries only USD/token caps, and tasks-per-day has to join it for
+ * the Usage & limits page to save the field it renders.
+ */
+export interface SaveLimitsInput {
+  scope: "self" | "workspace" | "member";
+  user_id?: string;
+  daily_usd?: number | null;
+  monthly_usd?: number | null;
+  daily_tokens?: number | null;
+  monthly_tokens?: number | null;
+  daily_tasks?: number | null;
+}
+
 export interface AgentSettingsApi {
   load(signal?: AbortSignal): Promise<AgentSettings>;
   saveSettings(input: SaveSettingsInput): Promise<AgentSettings>;
+  /** `PATCH /agent/settings/limits` — one scope per call. */
+  saveLimits(input: SaveLimitsInput): Promise<AgentSettings>;
   saveKey(input: SaveKeyInput): Promise<AgentKeyStatus>;
   removeKey(scope: AgentKeyScope): Promise<void>;
   testConnection(): Promise<TestConnectionResult>;
@@ -234,6 +322,7 @@ export interface AgentSettingsApi {
 
 export const AGENT_SETTINGS_ENDPOINTS = {
   settings: "/agent/settings",
+  limits: "/agent/settings/limits",
   key: "/agent/settings/key",
   test: "/agent/settings/test",
   usage: "/agent/usage",
@@ -252,6 +341,12 @@ export function createAgentSettingsApi(): AgentSettingsApi {
     saveSettings(input) {
       return platformFetch<AgentSettings>(AGENT_SETTINGS_ENDPOINTS.settings, {
         method: "PUT",
+        body: input,
+      });
+    },
+    saveLimits(input) {
+      return platformFetch<AgentSettings>(AGENT_SETTINGS_ENDPOINTS.limits, {
+        method: "PATCH",
         body: input,
       });
     },
@@ -500,6 +595,19 @@ export function formatUsd(value: number | null | undefined): string {
 export function formatCount(value: number | null | undefined): string {
   if (value == null || Number.isNaN(value)) return "—";
   return new Intl.NumberFormat().format(value);
+}
+
+/**
+ * Compact token sizes for a read-only line: 128000 → "128k", 8000 → "8k",
+ * 1048576 → "1M". Anything under 1000 keeps its exact digits; a value is
+ * never rounded into something the catalog does not say.
+ */
+export function formatCompactTokens(value: number | null | undefined): string {
+  if (value == null || Number.isNaN(value) || value <= 0) return "";
+  const trim = (text: string) => text.replace(/\.0+$/, "").replace(/(\.\d*?)0+$/, "$1");
+  if (value >= 1_000_000) return `${trim(String(value / 1_000_000))}M`;
+  if (value >= 1_000) return `${trim(String(value / 1_000))}k`;
+  return String(value);
 }
 
 /** 0–1 ratio for a usage bar, or null when no cap applies. */

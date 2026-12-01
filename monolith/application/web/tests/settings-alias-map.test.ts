@@ -17,9 +17,9 @@ import {
 } from "../features/settings/navigation/settings-pages";
 
 /**
- * Every page the six-page plan will serve. The plan lands one page at a time;
- * this set is the destination contract, and a page PR that introduces any other
- * slug fails here.
+ * Pages the plan serves (or has approved). The plan lands one page at a time;
+ * this set is the destination contract, and a page PR that introduces any
+ * other slug fails here.
  */
 const PLAN_PAGES = new Set([
   "general",
@@ -28,6 +28,7 @@ const PLAN_PAGES = new Set([
   "skills-tools",
   "me-privacy",
   "usage-status",
+  "usage-limits",
 ]);
 
 /**

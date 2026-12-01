@@ -102,8 +102,7 @@ export interface SettingsCategory {
  * hides in the shipped runtime. All are listed now so their strings exist
  * before the pages and are covered by the seven-locale test from the start.
  */
-export const SETTINGS_PAGE_TEXT = {
-  general: {
+export const SETTINGS_PAGE_TEXT = {  general: {
     labelKey: "settings.nav.general.label",
     blurbKey: "settings.nav.general.blurb",
   },
@@ -142,6 +141,10 @@ export const SETTINGS_PAGE_TEXT = {
   "usage-status": {
     labelKey: "settings.nav.usage-status.label",
     blurbKey: "settings.nav.usage-status.blurb",
+  },
+  "usage-limits": {
+    labelKey: "settings.nav.usage-limits.label",
+    blurbKey: "settings.nav.usage-limits.blurb",
   },
 } as const;
 

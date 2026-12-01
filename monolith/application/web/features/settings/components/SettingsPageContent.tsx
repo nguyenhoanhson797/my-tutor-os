@@ -170,6 +170,10 @@ const AgentSettings = dynamic(
   () => import("@/features/settings/sections/AgentSettingsSection"),
   { loading },
 );
+const UsageLimits = dynamic(
+  () => import("@/features/settings/sections/usage/UsageLimitsSettingsSection"),
+  { loading },
+);
 const Agent = dynamic(
   () =>
     import("./SubagentSettingsEditor").then(
@@ -193,6 +197,7 @@ const PAGES: Record<string, React.ComponentType> = {
   capabilities: Capabilities,
   attachments: Attachments,
   agent: AgentSettings,
+  "usage-limits": UsageLimits,
 };
 const AGENTS = {
   "agent-claude-code": "claude_code",
