@@ -78,8 +78,10 @@ from .loop import (
 )
 from .models import AgentTask
 from .narration import Narrator
+from .spend_limits import enforce_turn_caps
+from .spend_limits import load_rows as load_spend_rows
+from .spend_limits import resolve as resolve_spend
 from .tasks import (
-    _enforce_daily_caps,
     _enforce_daily_task_count,
     _enforce_global_caps,
     _lock_for_write,
@@ -1168,7 +1170,17 @@ def _admit(session, actor, limits, byok, lesson_count: int) -> None:
         max_total_tokens=build_token_total(limits, lesson_count, byok=byok),
     )
     _enforce_daily_task_count(session, actor, daily_limit)
-    _enforce_daily_caps(session, actor, policy)
+    # The layered spend caps (member default, workspace, ceiling) hold a build the same way
+    # they hold a chat turn; the build reserves its whole token total while it is in flight.
+    spend_rows = load_spend_rows(session, tenant_id=actor.tenant_id, user_id=actor.user_id)
+    enforce_turn_caps(
+        session,
+        actor,
+        spend_rows,
+        resolve_spend(spend_rows),
+        max_total_tokens=int(policy.max_total_tokens),
+        byok=byok,
+    )
     session.execute(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:scope, 0))"),
         {"scope": "agent:global-spend"},

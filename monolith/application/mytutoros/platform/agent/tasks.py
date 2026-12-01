@@ -24,12 +24,12 @@ from mytutoros.platform.organizations.models import Group, GroupMember, LinkRede
 from mytutoros.platform.permissions import authorize
 from mytutoros.platform.sharing.models import CourseGrant
 
-from . import learner_profile
+from . import learner_profile, spend_limits
 from .adapters import AgentContextAdapter
 from .call_guard import JobScope, tag
 from .conversations import HOME_KIND, LESSON_KIND, bind_lesson_thread, ensure_conversation
 from .memory_recorder import MemoryRecorder, store_remembered
-from .models import AgentTask
+from .models import AgentPolicySettings, AgentTask
 from .modes import mode_for_task_type
 from .narration import DeltaGuard
 from .policy import TOOL_TASK_TYPES, WRITE_TASK_TYPES, TaskInputs, validate_output
@@ -338,38 +338,22 @@ def _enforce_daily_task_count(session, actor, limit):
     )
 
 
-def _enforce_daily_caps(session, actor, policy):
-    """Refuse a start when the user's agent tasks in the last 24 hours reach a daily cap.
+def _enforce_spend_caps(session, actor, spend_rows, limits, *, byok):
+    """Hold the start to the layered spend caps (see ``spend_limits``).
 
-    Usage is summed per user over a rolling 24 hours. A queued or running task has no usage
-    yet, so it reserves the per-task token cap; cost counts once a turn settles. The cost cap
-    always applies: usage is priced even when the operator left the price variables unset (see
-    platform_priced). A refused start creates no task row and no job. Callers hold the per-user
-    advisory lock taken at the top of start_task.
+    The resolved minimum covers the member's own caps, the workspace's member default, the
+    workspace row and the operator ceiling; the workspace aggregate is checked against the
+    workspace row's own values in the same pass. A BYOK turn skips the USD checks (it spends
+    no platform money) but still counts its tokens.
     """
-    settings = PlatformSettings()
-    rows = session.execute(
-        select(AgentTask.usage, AgentTask.created_at, Job.state)
-        .outerjoin(Job, Job.id == AgentTask.job_id)
-        .where(
-            AgentTask.tenant_id == actor.tenant_id,
-            AgentTask.user_id == actor.user_id,
-            AgentTask.created_at >= utcnow() - timedelta(seconds=DAY_SECONDS),
-        )
-        .order_by(AgentTask.created_at)
-    ).all()
-    if not rows:
-        return
-    cost, tokens = _spend([(usage, state) for usage, _, state in rows], policy)
-    if tokens < settings.agent_daily_tokens and cost < settings.agent_daily_usd:
-        return
-    # The oldest counted task leaving the window is the earliest a start can succeed. The start
-    # is still refused then if the usage left in the window reaches the cap.
-    retry = int((rows[0][1] + timedelta(seconds=DAY_SECONDS) - utcnow()).total_seconds())
-    raise PlatformError(
-        "rate_limited",
-        "Daily assistance limit reached",
-        details={"retry_after_seconds": min(max(retry, 1), DAY_SECONDS)},
+    effective = spend_limits.resolve(spend_rows)
+    spend_limits.enforce_turn_caps(
+        session,
+        actor,
+        spend_rows,
+        effective,
+        max_total_tokens=int(limits.max_total_tokens),
+        byok=byok,
     )
 
 
@@ -388,14 +372,32 @@ def _enforce_global_caps(session, policy):
     """Refuse a start when every tenant's spend reaches a product-wide ceiling.
 
     Two windows, both summed over all tenants so one account cannot spend the budget the
-    ceilings protect: a rolling 24 hours and the current UTC calendar month. The per-user caps
-    run first and stay in force. Cost counts when a turn settles; an in-flight task reserves
-    tokens only, so the overshoot bound is the number of concurrent turns times
-    ``policy.max_cost_usd``. Callers hold the global advisory lock taken in start_task, so
-    concurrent starts cannot all pass a check that only one of them should. A refused start
-    creates no task row and no job.
+    ceilings protect: a rolling 24 hours and the current UTC calendar month. The per-member
+    caps (``spend_limits``) run first and stay in force. Cost counts when a turn settles; an
+    in-flight task reserves tokens only, so the overshoot bound is the number of concurrent
+    turns times ``policy.max_cost_usd``. Callers hold the global advisory lock taken in
+    start_task, so concurrent starts cannot all pass a check that only one of them should. A
+    refused start creates no task row and no job.
+
+    The ceiling is the operator's environment value minuted with a saved global row (the
+    platform admin's ceiling, finally applied here): whichever is smaller wins.
     """
     settings = PlatformSettings()
+    global_row = session.scalar(
+        select(AgentPolicySettings).where(AgentPolicySettings.scope == "global")
+    )
+    saved_daily = float(global_row.daily_usd) if global_row and global_row.daily_usd else 0.0
+    saved_monthly = float(global_row.monthly_usd) if global_row and global_row.monthly_usd else 0.0
+    daily_ceiling = (
+        min(settings.agent_global_daily_usd, saved_daily)
+        if saved_daily > 0
+        else settings.agent_global_daily_usd
+    )
+    monthly_ceiling = (
+        min(settings.agent_global_monthly_usd, saved_monthly)
+        if saved_monthly > 0
+        else settings.agent_global_monthly_usd
+    )
     now = utcnow()
     month_start = _month_window_start(now)
     daily_cutoff = now - timedelta(seconds=DAY_SECONDS)
@@ -409,19 +411,27 @@ def _enforce_global_caps(session, policy):
         [(usage, state) for usage, created_at, state in rows if created_at >= daily_cutoff],
         policy,
     )
-    if daily >= settings.agent_global_daily_usd:
+    if daily >= daily_ceiling:
         raise PlatformError(
             "rate_limited",
             "Service assistance limit reached",
-            details={"scope": "global_daily", "retry_after_seconds": DAY_SECONDS},
+            details={
+                "scope": "global_daily",
+                "layer": "ceiling",
+                "retry_after_seconds": DAY_SECONDS,
+            },
         )
     monthly, _ = _spend([(usage, state) for usage, _, state in rows], policy)
-    if monthly >= settings.agent_global_monthly_usd:
+    if monthly >= monthly_ceiling:
         retry = int((_next_month_start(now) - now).total_seconds())
         raise PlatformError(
             "rate_limited",
             "Service assistance limit reached",
-            details={"scope": "global_monthly", "retry_after_seconds": max(retry, 1)},
+            details={
+                "scope": "global_monthly",
+                "layer": "ceiling",
+                "retry_after_seconds": max(retry, 1),
+            },
         )
 
 
@@ -543,13 +553,17 @@ def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
         return view(session, actor, owned(session, actor, previous.resource_id))
     # A run on the caller's own key is paid by them, so no platform quota stops it. The per-run
     # budget, the request rate limiter and tenant isolation are not quotas and still apply.
+    # The spend caps are the one exception: a BYOK turn still counts tokens against the
+    # resolved caps, but never platform USD, so its USD checks are skipped.
+    spend_rows = spend_limits.load_rows(session, tenant_id=actor.tenant_id, user_id=actor.user_id)
     if not byok:
         # The allowance is a saved setting now; the counting rules live in the helper.
         daily_limit, _ = run_limits.daily_task_limit(
             policy_rows, byok=byok, platform_default=gateway.policy.daily_tasks
         )
         _enforce_daily_task_count(session, actor, daily_limit)
-        _enforce_daily_caps(session, actor, limits.as_policy())
+    _enforce_spend_caps(session, actor, spend_rows, limits, byok=byok)
+    if not byok:
         # The global ceilings are checked under their own lock, taken after the per-user lock so
         # concurrent starts share one lock order. It is global, not per user, because the daily
         # and monthly spend it protects is summed over every tenant.

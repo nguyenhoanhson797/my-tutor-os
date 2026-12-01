@@ -67,6 +67,11 @@ class FakeSession:
     def flush(self):
         self.flushed += 1
 
+    def execute(self, statement):
+        # The members roster is the one read that goes through ``execute``; unit tests do not
+        # seed it, so the roster is empty.
+        return FakeScalars([])
+
 
 def _row(scope="tenant", **limits):
     return SimpleNamespace(
@@ -484,6 +489,7 @@ def test_the_read_reports_every_resolved_number_its_rail_and_the_daily_allowance
         "ceiling": run_limits.DAILY_TASKS_CEILING,
         "ceiling_source": "deployment",
         "tenant": 30,
+        "member_default": None,
         "user": None,
         "user_applies": False,
     }

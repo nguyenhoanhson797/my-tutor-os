@@ -30,6 +30,9 @@ KINDS = (BUILD, CHAT)
 
 TENANT = "tenant"
 USER = "user"
+#: A workspace's policy for members who set nothing of their own. ``daily_task_limit`` reads
+#: it between the workspace row and a member's own override; the run limits proper do not use it.
+MEMBER_DEFAULT = "member_default"
 DEFAULT = "default"
 
 
@@ -419,15 +422,17 @@ def applied(name: str, stored: Any, *, rails=None) -> int | float | None:
 
 
 def load_rows(session, *, tenant_id, user_id) -> dict[str, Any]:
-    """The tenant row and this member's row, in the shape ``view`` and ``resolve`` read."""
+    """The tenant row, the member-default row and this member's row, in the shape ``view`` and
+    ``resolve`` read."""
     rows = session.scalars(
         select(AgentPolicySettings).where(
             AgentPolicySettings.tenant_id == tenant_id,
-            AgentPolicySettings.scope.in_((TENANT, USER)),
+            AgentPolicySettings.scope.in_((TENANT, USER, MEMBER_DEFAULT)),
         )
     ).all()
     return {
         TENANT: next((row for row in rows if row.scope == TENANT), None),
+        MEMBER_DEFAULT: next((row for row in rows if row.scope == MEMBER_DEFAULT), None),
         USER: next(
             (row for row in rows if row.scope == USER and str(row.user_id) == str(user_id)),
             None,
@@ -512,11 +517,13 @@ def daily_task_limit(
 
     A member's own value applies only while their own key pays, exactly like the billable run
     limits: on a platform-key run the workspace value (or the default) is the allowance, so a
-    member cannot raise the platform's quota by writing their own row.
+    member cannot raise the platform's quota by writing their own row. A member default (the
+    workspace's policy for members who set nothing) sits between the two.
     """
     value = int(applied(DAILY_TASKS, platform_default, rails=rails) or DAILY_TASKS_DEFAULT)
     source = DEFAULT
-    for layer in (TENANT, USER) if byok else (TENANT,):
+    layers = (TENANT, MEMBER_DEFAULT) + ((USER,) if byok else ())
+    for layer in layers:
         row = rows.get(layer)
         if row is None:
             continue
@@ -550,6 +557,7 @@ def view(*, rows: dict[str, Any], byok: bool = False, rails=None) -> dict[str, A
             "ceiling": _rail(rails, DAILY_TASKS),
             "ceiling_source": _rail_source(rails, DAILY_TASKS),
             "tenant": _daily_saved(tenant_row),
+            "member_default": _daily_saved(rows.get(MEMBER_DEFAULT)),
             "user": _daily_saved(user_row),
             # The saved user value is shown, but it is the allowance only on a BYOK run.
             "user_applies": bool(byok),

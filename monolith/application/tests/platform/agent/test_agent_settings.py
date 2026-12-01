@@ -72,6 +72,16 @@ class FakeSession:
     def flush(self):
         self.flushed += 1
 
+    def execute(self, statement):  # noqa: ARG002
+        # The members roster is the one read that goes through ``execute``; unit tests do not
+        # seed it, so the roster is empty.
+        return FakeExecute()
+
+
+class FakeExecute:
+    def all(self):
+        return []
+
 
 def member(role="learner", permissions=frozenset()):
     return Actor(MEMBER, TENANT, frozenset({role}), frozenset(permissions))
@@ -91,10 +101,14 @@ def test_permissions_separate_the_tenant_admin_from_the_platform_admin():
         "can_edit_settings": False,
         "can_write_workspace_key": False,
         "can_edit_global": False,
+        "can_edit_workspace_caps": False,
+        "can_edit_member_caps": False,
+        "can_edit_own_caps": True,
     }
     tenant_admin = permissions_for(member("admin"))
     assert tenant_admin["can_edit_settings"] and tenant_admin["can_write_workspace_key"]
     assert tenant_admin["can_edit_global"] is False
+    assert tenant_admin["can_edit_workspace_caps"] and tenant_admin["can_edit_member_caps"]
     assert permissions_for(operator())["can_edit_global"] is True
 
 
@@ -204,6 +218,11 @@ def test_limits_fall_back_to_the_environment_and_keep_sources_visible():
     assert limits["global"] == {"daily_usd": 15.0, "monthly_usd": 200.0, "source": "env"}
     assert limits["tenant"]["source"] == "unset"
     assert limits["user"] == {"daily_usd": 1.0, "daily_tokens": 400000, "source": "default"}
+    # The read-only size line: resolved chat-kind values, no saved rows involved.
+    model_limits = limits["model_limits"]
+    for name in settings_service.MODEL_LIMIT_FIELDS:
+        assert isinstance(model_limits[name], int) and model_limits[name] > 0
+        assert model_limits["sources"][name] == "default"
 
 
 def test_a_saved_global_row_replaces_the_environment_default():

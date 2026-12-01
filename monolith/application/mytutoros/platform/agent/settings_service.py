@@ -28,7 +28,7 @@ from mytutoros.services.subagent.backend_probe import (
     selectable_for_tutor,
 )
 
-from . import keyvault, model_settings, provider_catalog, run_limits
+from . import keyvault, model_settings, provider_catalog, run_limits, spend_limits
 from .models import AgentModelPrice, AgentModelSettings, AgentPolicySettings, AgentSettingsAudit
 from .network_guard import require_safe_endpoint, validate_base_url
 
@@ -71,6 +71,11 @@ CHANGED_FIELDS = (
         }
     )
     | RUN_LIMIT_CHANGED
+    | frozenset(
+        f"limits.spend.{scope}.{name}"
+        for scope in spend_limits.SCOPES
+        for name in (*spend_limits.FIELDS, spend_limits.DAILY_TASKS)
+    )
 )
 
 
@@ -109,6 +114,11 @@ def permissions_for(actor) -> dict:
         "can_edit_settings": admin,
         "can_write_workspace_key": admin,
         "can_edit_global": is_platform_admin(actor),
+        # Spend caps: the workspace layers and any member's row are admin actions; a member
+        # may always edit their own caps, bounded by the layers above them.
+        "can_edit_workspace_caps": admin,
+        "can_edit_member_caps": admin,
+        "can_edit_own_caps": True,
     }
 
 
@@ -212,12 +222,12 @@ def limits_view(
     byok=False,
     provider=None,
     model=None,
+    include_members=False,
 ) -> dict:
     settings = settings or PlatformSettings()
     policy = load_policy(session, tenant_id=tenant_id, user_id=user_id)
     rails = run_limits.model_rails(provider, model, byok=byok, environ=environ)
     global_daily_default, global_monthly_default = global_defaults(environ)
-
     global_row = policy.get(GLOBAL)
     tenant_row = policy.get(TENANT)
     user_row = policy.get(USER)
@@ -268,6 +278,46 @@ def limits_view(
         # Run limits are a separate section: they are per run, not per day, and the daily caps
         # above stay exactly as they were for clients that already read them.
         "run": run_limits.view(rows=policy, byok=byok, rails=rails),
+        # The read-only size line: the per-run input and output sizes a turn uses now, resolved
+        # from the selected model, the workspace row and the member's own row. No route here
+        # writes them; the screen shows them read-only.
+        "model_limits": _model_limits_view(policy, byok=byok, rails=rails),
+        # The layered spend caps (self / member default / workspace / ceiling) with the resolved
+        # minimum a turn is actually held to. The daily sections above keep their old shape.
+        "spend": spend_limits.view(
+            session,
+            tenant_id=tenant_id,
+            user_id=user_id,
+            environ=environ,
+            include_members=include_members,
+        ),
+    }
+
+
+#: The fields the size line shows: what a caller may paste and what one run may return.
+MODEL_LIMIT_FIELDS = (
+    "max_input_chars",
+    "prompt_max_chars",
+    "message_max_chars",
+    "max_output_tokens",
+)
+
+
+def _model_limits_view(policy, *, byok, rails) -> dict:
+    resolved = run_limits.resolve(
+        None,
+        tenant_id=None,
+        user_id=None,
+        task_type="home_chat",
+        byok=byok,
+        rows=policy,
+        rails=rails,
+    )
+    return {
+        **{name: int(resolved.values[name]) for name in MODEL_LIMIT_FIELDS},
+        "sources": {
+            name: resolved.sources.get(name, run_limits.DEFAULT) for name in MODEL_LIMIT_FIELDS
+        },
     }
 
 
@@ -311,6 +361,7 @@ def settings_view(session, actor, *, settings=None, environ=None) -> dict:
             byok=resolved.key_source in (model_settings.USER, model_settings.WORKSPACE),
             provider=resolved.provider,
             model=resolved.model,
+            include_members=is_workspace_admin(actor),
         ),
         "allow_platform_key": allow_platform_key(session),
         "agent_enabled": bool(settings.agent_enabled),
@@ -755,6 +806,17 @@ def save_global_limits(session, actor, body, *, settings=None, environ=None) -> 
         _audit(session, actor, action="limits_saved", scope=GLOBAL, changed=changed)
     session.flush()
     return settings_view(session, actor, settings=settings, environ=environ)
+
+
+def save_spend_limits(session, actor, body, *, settings=None, environ=None) -> dict:
+    """Save one layered spend cap (``PATCH /agent/settings/limits``); see ``spend_limits``.
+
+    The scope selects the layer: ``self`` (the caller's own caps), ``workspace`` and
+    ``member_default`` (admin actions) or ``member`` (an admin sets one member's caps). The
+    permission, bound and zero rules live in ``spend_limits.save_spend_limits``; this wrapper
+    keeps the route calling the service, like every other write here.
+    """
+    return spend_limits.save_spend_limits(session, actor, body, environ=environ)
 
 
 def _policy_row(session, *, scope, tenant_id, user_id):

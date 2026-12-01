@@ -178,19 +178,23 @@ class AgentPolicySettings(Base):
     """Editable ceilings and the platform-key flag, one row per scope.
 
     ``global`` rows are platform-wide (``tenant_id`` and ``user_id`` are NULL), ``tenant`` rows
-    belong to one tenant and ``user`` rows to one member. A missing row means "use the next layer
-    or the environment default", so an empty table behaves exactly like today's env-only caps.
+    belong to one tenant, ``user`` rows to one member and ``member_default`` rows are a
+    workspace's policy for members who set nothing of their own. A missing row (or a null
+    field) means "use the next layer above, then the environment", so an empty table behaves
+    exactly like today's env-only caps. The spend layers are resolved by ``spend_limits.resolve``.
     """
 
     __tablename__ = "platform_agent_policy_settings"
     __table_args__ = (
         CheckConstraint(
-            "scope IN ('global', 'tenant', 'user')", name="ck_agent_policy_settings_scope"
+            "scope IN ('global', 'tenant', 'user', 'member_default')",
+            name="ck_agent_policy_settings_scope",
         ),
         CheckConstraint(
             "(scope = 'global' AND tenant_id IS NULL AND user_id IS NULL) "
             "OR (scope = 'tenant' AND tenant_id IS NOT NULL AND user_id IS NULL) "
-            "OR (scope = 'user' AND tenant_id IS NOT NULL AND user_id IS NOT NULL)",
+            "OR (scope = 'user' AND tenant_id IS NOT NULL AND user_id IS NOT NULL) "
+            "OR (scope = 'member_default' AND tenant_id IS NOT NULL AND user_id IS NULL)",
             name="ck_agent_policy_settings_owner",
         ),
         CheckConstraint(
@@ -203,15 +207,20 @@ class AgentPolicySettings(Base):
             "daily_tokens IS NULL OR daily_tokens >= 0",
             name="ck_agent_policy_settings_daily_tokens",
         ),
+        CheckConstraint(
+            "monthly_tokens IS NULL OR monthly_tokens >= 0",
+            name="ck_agent_policy_settings_monthly_tokens",
+        ),
         Index("ix_agent_policy_settings_tenant_user", "tenant_id", "user_id", "scope"),
     )
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     tenant_id: Mapped[UUID | None] = mapped_column(ForeignKey("platform_tenants.id"), nullable=True)
     user_id: Mapped[UUID | None] = mapped_column(ForeignKey("platform_users.id"), nullable=True)
-    scope: Mapped[str] = mapped_column(String(10))
+    scope: Mapped[str] = mapped_column(String(16))
     daily_usd: Mapped[float | None] = mapped_column(Numeric(12, 6), nullable=True)
     monthly_usd: Mapped[float | None] = mapped_column(Numeric(12, 6), nullable=True)
     daily_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    monthly_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     allow_platform_key: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     # The agent's own limits (``run_limits.py``): only the fields this row overrides, e.g.
     # {"max_output_tokens": 12000, "daily_tasks": 30}. An absent name means "use the next layer,
