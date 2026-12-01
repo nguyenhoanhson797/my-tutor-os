@@ -26,7 +26,7 @@ from mytutoros.runtime.agentic.usage import UsageTracker
 from mytutoros.runtime.providers.allowlist import Allowlist
 from mytutoros.runtime.registry.scoped_registry import ScopedToolRegistry
 
-from . import modes, run_limits
+from . import modes, run_limits, workspace_skills
 from .creation import NOT_A_CREATOR, can_create_course
 from .narration import NarratingBus, Narrator
 from .policy import LEARNER_TASK_TYPES, WRITE_TASK_TYPES
@@ -934,6 +934,7 @@ async def run_platform_agent(
             actor = task_actor(current, task)
             course_id, explicit_course = resolve_course_id(current, actor, task)
             authorize_task_scope(current, actor, task_type, course_id, inputs, explicit_course)
+            workspace_cards = workspace_skills.cards_for_run(current, actor)
     except PlatformError as exc:
         return AgentOutcome(status="error", code=exc.code)
     except (TypeError, ValueError):
@@ -1007,7 +1008,10 @@ async def run_platform_agent(
     run_mode = {"current": modes.mode_for_task_type(task_type)}
     base_prompt = _SYSTEM_PROMPTS.get(task_type, _SYSTEM_PROMPT)
     initial_messages: list[dict[str, Any]] = [
-        {"role": "system", "content": modes.prompt_for(run_mode["current"], base_prompt)},
+        {
+            "role": "system",
+            "content": modes.prompt_for(run_mode["current"], base_prompt, extra=workspace_cards),
+        },
         {"role": "user", "content": _user_message(task_type, inputs, context, limits)},
     ]
     tool_schemas: list[dict[str, Any]] = []
@@ -1030,7 +1034,9 @@ async def run_platform_agent(
         ]
 
     def on_switch(target: str) -> None:
-        initial_messages[0]["content"] = modes.prompt_for(target, base_prompt)
+        initial_messages[0]["content"] = modes.prompt_for(
+            target, base_prompt, extra=workspace_cards
+        )
         # The loop holds this list by reference; rewriting it in place is what changes the tool
         # list the next model call sees.
         tool_schemas[:] = schemas_for(target)
@@ -1053,7 +1059,7 @@ async def run_platform_agent(
 
     tools = [
         *tools,
-        ReadSkillTool(lambda: run_mode["current"]),
+        ReadSkillTool(lambda: run_mode["current"], extra=workspace_cards),
         SwitchModeTool(switch_mode),
     ]
     allowed = [

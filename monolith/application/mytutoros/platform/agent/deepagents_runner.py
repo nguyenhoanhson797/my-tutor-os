@@ -61,7 +61,7 @@ from mytutoros.core.tool_protocol import BaseTool
 from mytutoros.platform.errors import PlatformError
 from mytutoros.runtime.agentic.usage import UsageTracker, usd_for
 
-from . import modes, run_limits
+from . import modes, run_limits, workspace_skills
 from .loop import (
     _LESSON_CHAT_PROMPT,
     PLATFORM_TOOL_ALLOWLIST,
@@ -565,14 +565,16 @@ def build_subagents(
 # -- modes ------------------------------------------------------------------------------------
 
 
-def build_mode_middleware(*, run_mode, task_type, has_course, internal_by_provider):
+def build_mode_middleware(
+    *, run_mode, task_type, has_course, internal_by_provider, extra_skills=()
+):
     """Re-applies the current mode before every model call of the main agent.
 
     The tool list the model is offered is filtered to what ``authorize_tool_call`` allows in the
     mode as it is now (our tools only; deepagents' planning and delegation tools pass through),
-    and the mode's guideline and skill index are appended to the system prompt. A ``mode.switch``
-    therefore takes effect on the very next model call. The host's per-call gate is still the
-    authority; this only decides what the model is shown.
+    and the mode's guideline and skill index are appended to the system prompt, the workspace's
+    enabled cards included. A ``mode.switch`` therefore takes effect on the very next model call.
+    The host's per-call gate is still the authority; this only decides what the model is shown.
     """
 
     from langchain.agents.middleware.types import AgentMiddleware
@@ -594,7 +596,7 @@ def build_mode_middleware(*, run_mode, task_type, has_course, internal_by_provid
             ]
             current = request.system_message
             body = _text(current.content) if current is not None else ""
-            prompt = modes.prompt_for(mode, "")
+            prompt = modes.prompt_for(mode, "", extra=tuple(extra_skills))
             return request.override(
                 tools=tools,
                 system_message=SystemMessage(content=f"{body}\n\n{prompt.strip()}"),
@@ -669,6 +671,7 @@ async def run_deepagents_agent(
             actor = task_actor(current, task)
             course_id, explicit_course = resolve_course_id(current, actor, task)
             authorize_task_scope(current, actor, task_type, course_id, inputs, explicit_course)
+            workspace_cards = workspace_skills.cards_for_run(current, actor)
     except PlatformError as error:
         return AgentOutcome(status="error", code=error.code)
     except (TypeError, ValueError):
@@ -773,7 +776,7 @@ async def run_deepagents_agent(
 
     tools = [
         *tools,
-        ReadSkillTool(lambda: run_mode["current"]),
+        ReadSkillTool(lambda: run_mode["current"], extra=workspace_cards),
         SwitchModeTool(switch_mode),
     ]
     names = ToolNames(tool.name for tool in tools)
@@ -836,6 +839,7 @@ async def run_deepagents_agent(
                     task_type=task_type,
                     has_course=has_course,
                     internal_by_provider={names.provider(t.name): t.name for t in tools},
+                    extra_skills=workspace_cards,
                 )
             ],
             subagents=build_subagents(

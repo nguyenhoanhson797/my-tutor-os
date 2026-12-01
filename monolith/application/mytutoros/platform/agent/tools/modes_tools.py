@@ -26,10 +26,13 @@ def _schema(name, description, properties, required):
 
 
 class ReadSkillTool(BaseTool):
-    """Return one skill card body from the current mode's index."""
+    """Return one skill card body from the current mode's index, or from the workspace's."""
 
-    def __init__(self, current_mode):
+    def __init__(self, current_mode, extra: tuple = ()):
         self._current_mode = current_mode
+        # The workspace's enabled cards, fixed when the run started: a switch made between
+        # turns is honoured on the next turn, never mid-run.
+        self._extra = tuple(extra)
 
     def get_definition(self):
         return _schema(
@@ -43,9 +46,9 @@ class ReadSkillTool(BaseTool):
     async def execute(self, **kwargs):
         name = str(kwargs.get("name") or "").strip()
         mode = self._current_mode()
-        body = modes.read_skill(mode, name)
+        body = modes.read_skill(mode, name, extra=self._extra)
         if body is None:
-            available = ", ".join(card.name for card in modes.skill_cards(mode))
+            available = ", ".join(card.name for card in modes.skill_cards(mode, extra=self._extra))
             return ToolResult(
                 content=f"No skill named '{name}' in {mode} mode. Available: {available}.",
                 success=False,

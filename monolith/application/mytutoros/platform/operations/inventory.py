@@ -66,6 +66,10 @@ RECONCILED = frozenset(
 )
 # Tables that reference users but stay in place on purpose.
 EXEMPT = {
+    "platform_agent_workspace_skills": (
+        "Workspace-owned tutor guidance. added_by keeps attribution through the user "
+        "tombstone; the rows belong to the workspace, not to the member who added them."
+    ),
     "platform_organization_library": (
         "Organization-owned library. added_by keeps attribution through the user tombstone."
     ),
