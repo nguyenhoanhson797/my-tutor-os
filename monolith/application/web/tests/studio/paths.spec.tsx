@@ -151,7 +151,7 @@ beforeEach(() => {
 });
 
 describe("CreatePathDialog", () => {
-  it("creates a path and opens its editor", async () => {
+  it("asks only for a title and sends the editor's defaults", async () => {
     api.mockImplementation(async (path: string, init?: { method?: string }) => {
       if (path === "/paths" && init?.method === "POST") return { ...summary, id: "pnew", item_count: 0 };
       throw new Error(`Unexpected request: ${path}`);
@@ -162,6 +162,11 @@ describe("CreatePathDialog", () => {
       </App>,
     );
     const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("Path title")).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("Description")).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("Topic")).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("Level")).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("Visibility")).not.toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText("Path title"), {
       target: { value: "Exam Prep" },
     });
@@ -171,7 +176,14 @@ describe("CreatePathDialog", () => {
         "/paths",
         expect.objectContaining({
           method: "POST",
-          body: expect.objectContaining({ title: "Exam Prep", items: [] }),
+          body: expect.objectContaining({
+            title: "Exam Prep",
+            description: "",
+            topic: "",
+            level: "beginner",
+            visibility: "private",
+            items: [],
+          }),
         }),
       ),
     );

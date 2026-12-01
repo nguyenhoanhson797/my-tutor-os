@@ -3,13 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Form, Input, Modal, Select } from "@/shared/ui/antd";
+import { Alert, Button, Form, Input, Modal } from "@/shared/ui/antd";
 
 import { errorMessage } from "../api";
-import { createPath, type StudioLevel, type StudioVisibility } from "./api";
-
-const LEVELS: StudioLevel[] = ["beginner", "intermediate", "advanced"];
-const VISIBILITIES: StudioVisibility[] = ["private", "unlisted", "public"];
+import { createPath } from "./api";
 
 export function visibilityLabel(visibility: string, t: (key: string) => string): string {
   switch (visibility) {
@@ -42,23 +39,20 @@ export interface CreatePathDialogProps {
   onCancel: () => void;
 }
 
+/**
+ * Creating a path asks one question: its title. Description, topic, level and
+ * visibility keep the payload's defaults and are edited later in the path
+ * editor, which owns all of them.
+ */
 export function CreatePathDialog({ open, onCancel }: CreatePathDialogProps) {
   const { t } = useTranslation();
   const router = useRouter();
   const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [topic, setTopic] = useState("");
-  const [level, setLevel] = useState<StudioLevel>("beginner");
-  const [visibility, setVisibility] = useState<StudioVisibility>("private");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   function close() {
     setTitle("");
-    setDescription("");
-    setTopic("");
-    setLevel("beginner");
-    setVisibility("private");
     setError("");
     onCancel();
   }
@@ -71,10 +65,11 @@ export function CreatePathDialog({ open, onCancel }: CreatePathDialogProps) {
     try {
       const path = await createPath({
         title: trimmed,
-        description: description.trim(),
-        topic: topic.trim(),
-        level,
-        visibility,
+        description: "",
+        topic: "",
+        // The editor's defaults; everything here is editable in the editor.
+        level: "beginner",
+        visibility: "private",
         // A new path starts empty; courses are added in the editor.
         items: [],
       });
@@ -117,42 +112,6 @@ export function CreatePathDialog({ open, onCancel }: CreatePathDialogProps) {
             autoFocus
             onChange={event => setTitle(event.target.value)}
             onPressEnter={() => void submit()}
-          />
-        </Form.Item>
-        <Form.Item label={t("Description")} htmlFor="studio-new-path-description">
-          <Input.TextArea
-            id="studio-new-path-description"
-            value={description}
-            maxLength={20000}
-            rows={3}
-            onChange={event => setDescription(event.target.value)}
-          />
-        </Form.Item>
-        <Form.Item label={t("Topic")} htmlFor="studio-new-path-topic">
-          <Input
-            id="studio-new-path-topic"
-            value={topic}
-            maxLength={80}
-            onChange={event => setTopic(event.target.value)}
-          />
-        </Form.Item>
-        <Form.Item label={t("Level")} htmlFor="studio-new-path-level">
-          <Select
-            id="studio-new-path-level"
-            value={level}
-            onChange={value => setLevel(value)}
-            options={LEVELS.map(option => ({ value: option, label: levelLabel(option, t) }))}
-          />
-        </Form.Item>
-        <Form.Item label={t("Visibility")} htmlFor="studio-new-path-visibility">
-          <Select
-            id="studio-new-path-visibility"
-            value={visibility}
-            onChange={value => setVisibility(value)}
-            options={VISIBILITIES.map(option => ({
-              value: option,
-              label: visibilityLabel(option, t),
-            }))}
           />
         </Form.Item>
       </Form>
