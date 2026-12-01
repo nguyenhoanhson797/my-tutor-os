@@ -309,6 +309,29 @@ function Get-NextCacheRoot {
     return (Join-Path $EnvRoot "next-$Key")
 }
 
+# <EnvRoot>/eslint-<lock key>/<set key>/eslint.cache: ESLint's own result cache, one file per
+# dependency set and per exact set of changed files. Two runs of the same head then lint nothing
+# the first run already linted: the fast tier spends 2:46 on two changed files when the cache is
+# cold (PR #230) and every repeat of that head paid it again.
+#
+# The lock key covers ESLint and its plugins; a different changed-file set gets its own file, so
+# one diff's verdicts can never be handed to another. The caller passes --cache-strategy content:
+# the gate rewrites the worktree on every checkout, so every mtime moves and the default metadata
+# strategy would miss on every run, while a content hash re-lints exactly the files whose bytes
+# changed.
+function Get-EslintCacheFile {
+    param(
+        [Parameter(Mandatory)][string]$EnvRoot,
+        [Parameter(Mandatory)][string]$LockKey,
+        [string[]]$Paths = @()
+    )
+    $normalised = @($Paths | Where-Object { $_ } | ForEach-Object { $_.Replace('\', '/').TrimStart('/') } | Sort-Object -Unique)
+    $bytes = [Text.Encoding]::UTF8.GetBytes(($normalised -join "`n"))
+    $hash = [Security.Cryptography.SHA256]::HashData($bytes)
+    $setKey = -join ($hash[0..3] | ForEach-Object { $_.ToString('x2') })
+    return (Join-Path (Join-Path (Join-Path $EnvRoot "eslint-$LockKey") $setKey) 'eslint.cache')
+}
+
 # --- scope: which half of the gate a diff needs -----------------------------------------------
 
 # True when the path belongs to the web gate: the Next app, the desktop shell, or a lockfile

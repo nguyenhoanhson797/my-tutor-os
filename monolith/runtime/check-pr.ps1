@@ -719,6 +719,9 @@ try {
     $postgresDecision = Get-PostgresDecision -Tier $resolvedTier -Paths $changedPaths -Force:$Postgres
     $desktopDecision = Get-DesktopDecision -Paths $changedPaths
     $eslintPaths = @(Get-EslintPaths -Paths $changedPaths -Root $web)
+    # The changed-file ESLint cache lives under EnvRoot, so the pre-run clean cannot remove it.
+    # Get-EslintCacheFile carries the key layout and why the strategy is content; see the step.
+    $eslintCacheFile = Get-EslintCacheFile -EnvRoot $EnvRoot -LockKey $nodeModulesKey -Paths $eslintPaths
 
     # --- run folder -------------------------------------------------------------------------------
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -1000,8 +1003,12 @@ try {
         }
     )
     if ($resolvedTier -eq 'fast' -and $eslintPaths.Count -gt 0) {
+        # ESLint's own result cache, keyed by the lockfile and the exact changed-file set. A repeat
+        # run of the same head lints nothing again; --cache-strategy content is what keeps that
+        # honest when the checkout rewrites every file's timestamp.
+        $eslintArgs = @('--cache', '--cache-location', $eslintCacheFile, '--cache-strategy', 'content') + $eslintPaths
         $fastWebSteps = @($fastWebSteps | ForEach-Object { $_ }) + @(
-            @{ Name = "lint (eslint, $($eslintPaths.Count) changed file(s))"; Args = $eslintPaths; Log = 'web-lint.log'; Kind = 'eslint' }
+            @{ Name = "lint (eslint, $($eslintPaths.Count) changed file(s), cached)"; Args = $eslintArgs; Log = 'web-lint.log'; Kind = 'eslint' }
         )
     }
     $webSteps = if ($resolvedTier -eq 'full') { $fullWebSteps } else { $fastWebSteps }
@@ -1074,6 +1081,8 @@ try {
             # Fast tier: the incremental typecheck reads its buildinfo from the lockfile+tsconfig
             # keyed cache. Create the folder once; the step itself only writes the file.
             New-Item -ItemType Directory -Force -Path $typecheckCacheDir | Out-Null
+            # ESLint writes its cache file into this folder; it creates the file, not the folder.
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $eslintCacheFile) | Out-Null
             $typecheckEnv = $webEnv.Clone()
             $typecheckEnv['MYTUTOROS_TYPECHECK_CACHE'] = $typecheckCacheFile
 
