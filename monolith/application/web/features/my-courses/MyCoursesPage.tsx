@@ -10,6 +10,9 @@ import { useTranslation } from "react-i18next";
 import { PageContainer, PageHeader, ProgressBar, buttonClass, InlineAlert } from "@/shared/ui";
 import { canAuthor } from "@/shared/contracts/ui-context";
 import { useUiContext } from "@/features/platform/ui-context";
+import { needsAccount } from "@/features/platform/identity/account";
+import { AccountNotice } from "@/features/platform/identity/AccountNotice";
+import { usePlatformSession } from "@/features/platform/identity/SessionProvider";
 import type { AccessibleCourse } from "@/shared/contracts/access";
 import { CreateCourseDialog } from "@/features/studio/CreateCourseDialog";
 import { useAuthoredCourses, type AuthoredCourse } from "@/features/studio/useAuthoredCourses";
@@ -166,6 +169,11 @@ export function MyCoursesPage() {
   const [coursesFailed, setCoursesFailed] = useState(false);
   const [profile, setProfile] = useState<LearningProfileView | null>(null);
   const { context } = useUiContext();
+  const { session } = usePlatformSession();
+  // Shared courses arrive through other people's accounts, so a visitor without
+  // one (the desktop's local owner included) sees the account notice, not an
+  // empty list that would read as "nobody has shared anything".
+  const accountOnly = needsAccount(session);
   const authoring = canAuthor(context);
   const authored = useAuthoredCourses(authoring);
   const [creating, setCreating] = useState(false);
@@ -350,7 +358,13 @@ export function MyCoursesPage() {
   const sharedPane = (
     <div className="space-y-3 pt-2">
       {coursesFailed ? <ErrorLine message={t("Your shared courses could not be loaded.")} /> : null}
-      {!coursesFailed && shared.length === 0 ? (
+      {!coursesFailed && accountOnly ? (
+        <AccountNotice
+          message={t("Courses shared with you live in an account. Sign in to see them here.")}
+          returnPath="/learn/courses"
+        />
+      ) : null}
+      {!coursesFailed && !accountOnly && shared.length === 0 ? (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("No shared courses yet.")} />
       ) : null}
       {shared.length > 0 ? (

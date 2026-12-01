@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { platformFetch } from "@/shared/api/platform";
 import { MyCoursesPage } from "@/features/my-courses/MyCoursesPage";
 import { CourseOverviewPage } from "@/features/my-courses/CourseOverviewPage";
+import type { SessionView } from "@/shared/contracts/platform";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -14,6 +15,29 @@ vi.mock("react-i18next", () => ({
     i18n: { language: "en" },
   }),
 }));
+
+// The SessionProvider mock reads this so a test can put a session in. My
+// Courses always renders under the product shell, so a session is present.
+const sessionState = vi.hoisted(() => ({ session: null as SessionView | null }));
+vi.mock("@/features/platform/identity/SessionProvider", () => ({
+  usePlatformSession: () => ({ session: sessionState.session }),
+}));
+
+const realAccount: SessionView = {
+  user: { id: "user-1", email: "ada@example.test", display_name: "Ada", email_verified: true },
+  tenant: { id: "tenant-1", name: "Personal", kind: "personal" },
+  memberships: [],
+  csrf_token: "csrf",
+  permissions: [],
+};
+
+const localOwner: SessionView = {
+  user: { id: "user-2", email: null as unknown as string, display_name: "Learner", email_verified: true, local_owner: true },
+  tenant: { id: "tenant-1", name: "Personal", kind: "personal" },
+  memberships: [],
+  csrf_token: "csrf",
+  permissions: [],
+};
 
 const ui = vi.hoisted(() => ({ context: null as unknown }));
 vi.mock("@/features/platform/ui-context", () => ({
@@ -169,6 +193,7 @@ function respondAsAuthor(path: string): unknown {
 
 beforeEach(() => {
   ui.context = null;
+  sessionState.session = realAccount;
   window.history.replaceState(null, "", "/");
   vi.mocked(platformFetch).mockImplementation(async (path: string) => respond(path) as never);
 });
@@ -215,6 +240,23 @@ describe("my courses", () => {
         "Bookmarks are saved per lesson. A list of bookmarks is not available yet; open a lesson to view its bookmarked blocks.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("replaces the shared tab's empty state with the account notice for the desktop's local owner", async () => {
+    sessionState.session = localOwner;
+    render(<MyCoursesPage />);
+    await screen.findByText("Fullstack Engineering");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Shared with me" }));
+    expect(
+      await screen.findByText(
+        "Courses shared with you live in an account. Sign in to see them here.",
+      ),
+    ).toBeInTheDocument();
+    const signIn = screen.getByRole("link", { name: "Sign in" });
+    expect(signIn).toHaveAttribute("href", "/signin?next=%2Flearn%2Fcourses&connect=1");
+    // No fake empty state next to the notice: the list is not "empty", it is account-bound.
+    expect(screen.queryByText("No shared courses yet.")).not.toBeInTheDocument();
   });
 
   it("shows loading, empty and error states", async () => {

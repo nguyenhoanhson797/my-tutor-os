@@ -10,6 +10,9 @@ import { CourseCard } from "./CourseCard";
 import type { ListingView, PageResult } from "./types";
 import { useCatalogEnrollments } from "./useCatalogEnrollments";
 
+import { AccountNotice } from "@/features/platform/identity/AccountNotice";
+import { needsAccount } from "@/features/platform/identity/account";
+import { usePlatformSession } from "@/features/platform/identity/SessionProvider";
 import { InlineAlert } from "@/shared/ui";
 interface CreatorResult extends PageResult<ListingView> {
   creator: { id: string; display_name: string };
@@ -18,15 +21,17 @@ interface CreatorResult extends PageResult<ListingView> {
 type CreatorStatus = "loading" | "ready" | "signin" | "missing" | "error";
 
 /**
- * P3 Creator page. The backend's creator route requires a session, so an
- * anonymous visitor is told to sign in rather than shown fabricated courses.
- * Only a real 404 claims the creator does not exist; an outage is retryable.
+ * P3 Creator page. The backend's creator route requires an account, so a
+ * visitor without one (signed out, or the desktop's local owner) gets the
+ * account notice instead of fabricated courses. Only a real 404 claims the
+ * creator does not exist; an outage is retryable.
  */
 export function MarketCreator({ creatorId }: { creatorId: string }) {
   const { t } = useTranslation();
   const [result, setResult] = useState<CreatorResult | null>(null);
   const [status, setStatus] = useState<CreatorStatus>("loading");
   const [attempt, setAttempt] = useState(0);
+  const { session } = usePlatformSession();
   const {
     signedIn,
     sessionStatus,
@@ -40,7 +45,7 @@ export function MarketCreator({ creatorId }: { creatorId: string }) {
 
   useEffect(() => {
     if (sessionStatus === "loading") return;
-    if (sessionStatus === "anonymous") {
+    if (needsAccount(session)) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- the session answer is an external system
       setStatus("signin");
       return;
@@ -66,13 +71,15 @@ export function MarketCreator({ creatorId }: { creatorId: string }) {
     return () => {
       active = false;
     };
-  }, [creatorId, sessionStatus, attempt]);
+  }, [creatorId, sessionStatus, session, attempt]);
 
   if (status === "signin") {
     return (
-      <div className="mx-auto max-w-3xl py-12 text-center">
-        <h1 className="text-2xl font-strong text-foreground">{t("Sign in to view this creator.")}</h1>
-      </div>
+      <AccountNotice
+        className="py-12"
+        message={t("Creator pages live in an account. Sign in to see them here.")}
+        returnPath={`/creators/${encodeURIComponent(creatorId)}`}
+      />
     );
   }
   if (status === "missing") {

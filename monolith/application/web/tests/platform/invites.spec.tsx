@@ -71,7 +71,7 @@ it.each([
   render(<InviteAcceptPage token="tok-1" />);
   expect(await screen.findByRole("alert")).toHaveTextContent(message);
   expect(screen.queryByRole("button", { name: "Accept invitation" })).toBeNull();
-  expect(screen.getByRole("link", { name: "Go to Today" })).toHaveAttribute("href", "/learn/today");
+  expect(screen.getByRole("link", { name: "Go to My tutor" })).toHaveAttribute("href", "/learn/today");
   // Only the pre-check ran: a dead link never reaches the accept call.
   expect(platformFetch).toHaveBeenCalledTimes(1);
 });
@@ -134,7 +134,7 @@ it("explains an expired, reused or revoked invitation", async () => {
   );
   // Nothing left to retry: the page ends here with a way out instead of the Accept button.
   expect(screen.queryByRole("button", { name: "Accept invitation" })).toBeNull();
-  expect(screen.getByRole("link", { name: "Go to Today" })).toHaveAttribute("href", "/learn/today");
+  expect(screen.getByRole("link", { name: "Go to My tutor" })).toHaveAttribute("href", "/learn/today");
 });
 
 it("sends a signed-out visitor to sign in without copying the invitation token into next", async () => {

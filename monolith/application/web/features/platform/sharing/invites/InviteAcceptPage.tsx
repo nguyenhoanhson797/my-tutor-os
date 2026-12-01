@@ -99,7 +99,7 @@ export function InviteAcceptPage({ token }: { token: string }) {
       ) : terminalMessage ? (
         <>
           <p role="alert" className={styles.error}>{terminalMessage}</p>
-          <p><Link href="/learn/today">{t("Go to Today")}</Link></p>
+          <p><Link href="/learn/today">{t("Go to My tutor")}</Link></p>
         </>
       ) : precheck === "checking" ? (
         <div role="status" aria-live="polite" aria-busy="true">

@@ -231,7 +231,8 @@ describe("agent home", () => {
   it("greets the learner with the date in the learning profile time zone", async () => {
     render(<AgentHomePage />);
 
-    expect(await screen.findByRole("heading", { name: "Good morning, Alex" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "My tutor" })).toBeInTheDocument();
+    expect(screen.getByText("Good morning, Alex")).toBeInTheDocument();
     expect(screen.getByText("Thursday, April 30, 2026")).toBeInTheDocument();
     expect(screen.queryByText("Wednesday, April 29, 2026")).not.toBeInTheDocument();
   });
@@ -827,7 +828,7 @@ describe("agent home", () => {
     render(<AgentHomePage />);
 
     fireEvent.click(await screen.findByRole("button", { name: "New chat" }));
-    const heading = await screen.findByRole("heading", { name: "Good morning, Alex" });
+    const heading = await screen.findByRole("heading", { name: "My tutor" });
     // With no composer on the offline home, focus moves to the greeting block.
     await waitFor(() => expect(document.activeElement).toBe(heading.closest("[tabindex='-1']")));
   });
@@ -934,12 +935,12 @@ describe("agent home", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "What should I study today?" }));
     expect(await screen.findByText("Here is a plan.")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Good morning, Alex" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "My tutor" })).not.toBeInTheDocument();
     // No pill above the thread: the briefing's return path is the rail's action.
     expect(screen.queryByRole("button", { expanded: false })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Briefing" }));
-    expect(await screen.findByRole("heading", { name: "Good morning, Alex" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "My tutor" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Back to conversation" }));
     expect(await screen.findByText("Here is a plan.")).toBeInTheDocument();
   });

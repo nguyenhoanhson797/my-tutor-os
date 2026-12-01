@@ -103,9 +103,10 @@ export function HomeBriefing({
       role: "ai",
       content: (
         <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-heading text-foreground">{heading}</h1>
+          <h1 className="text-xl font-heading text-foreground">{t("My tutor")}</h1>
+          <p className="text-sm text-foreground">{heading}</p>
           <p className="text-sm text-muted-foreground">
-            {t("Here's your briefing — everything lives in this box until you start chatting.")}
+            {t("Your tutor, what it is working on, and what to do next.")}
           </p>
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <CalendarDays size={14} aria-hidden className="shrink-0" />

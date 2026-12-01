@@ -19,7 +19,7 @@ describe("navFromContext — the compiled shell nav", () => {
       { key: "marketplace", href: "/discover" },
     ]);
     expect(pairs(nav.learn)).toEqual([
-      ["Today", "/learn/today"],
+      ["My tutor", "/learn/today"],
       ["My Courses", "/learn/courses"],
       ["My Paths", "/learn/paths"],
       ["Progress", "/learn/progress"],

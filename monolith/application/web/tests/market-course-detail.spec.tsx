@@ -5,6 +5,7 @@ import { initI18n } from "@/i18n/init";
 import { MarketCourseDetail } from "@/features/market/MarketCourseDetail";
 import { PlatformApiError } from "@/shared/api/platform";
 import type { ListingDetail, ListingView } from "@/features/market/types";
+import type { SessionView } from "@/shared/contracts/platform";
 
 initI18n("en");
 
@@ -13,6 +14,12 @@ vi.mock("@/shared/api/platform", async importOriginal => {
   const actual = await importOriginal<typeof import("@/shared/api/platform")>();
   return { ...actual, platformFetch: api.fetch, loadSession: api.session };
 });
+
+// The SessionProvider mock reads this so a test can put a session in.
+const sessionState = vi.hoisted(() => ({ session: null as SessionView | null }));
+vi.mock("@/features/platform/identity/SessionProvider", () => ({
+  usePlatformSession: () => ({ session: sessionState.session }),
+}));
 
 const anonymous = { user: null, tenant: null, memberships: [], csrf_token: "pre-session", permissions: [] };
 const signed = {
@@ -116,6 +123,7 @@ beforeEach(() => {
   api.fetch.mockReset();
   api.session.mockReset();
   api.session.mockResolvedValue(anonymous);
+  sessionState.session = null;
 });
 
 afterEach(() => cleanup());
@@ -283,16 +291,38 @@ describe("Course detail", () => {
 });
 
 describe("Creator page", () => {
-  it("tells an anonymous visitor that creator profiles need a session", async () => {
+  it("tells a visitor without an account that creator pages live in one, with a working Sign in", async () => {
     const { MarketCreator } = await import("@/features/market/MarketCreator");
     render(<MarketCreator creatorId="creator-1" />);
-    expect(await screen.findByRole("heading", { name: "Sign in to view this creator." })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", {
+        name: "Creator pages live in an account. Sign in to see them here.",
+      }),
+    ).toBeInTheDocument();
+    expect(api.fetch).not.toHaveBeenCalled();
+    const signIn = screen.getByRole("link", { name: "Sign in" });
+    expect(signIn).toHaveAttribute("href", "/signin?next=%2Fcreators%2Fcreator-1&connect=1");
+  });
+
+  it("shows the same notice for the desktop's signed-in local owner", async () => {
+    const { MarketCreator } = await import("@/features/market/MarketCreator");
+    sessionState.session = {
+      ...signed,
+      user: { ...signed.user, email: null, local_owner: true } as unknown as SessionView["user"],
+    };
+    render(<MarketCreator creatorId="creator-1" />);
+    expect(
+      await screen.findByRole("heading", {
+        name: "Creator pages live in an account. Sign in to see them here.",
+      }),
+    ).toBeInTheDocument();
     expect(api.fetch).not.toHaveBeenCalled();
   });
 
   it("lists a creator's public courses for a signed-in visitor", async () => {
     const { MarketCreator } = await import("@/features/market/MarketCreator");
     api.session.mockResolvedValue(signed);
+    sessionState.session = signed;
     api.fetch.mockImplementation(async (path: string) => {
       if (path.startsWith("/catalog/creators/creator-1")) {
         return { creator: { id: "creator-1", display_name: "Ada Lovelace" }, items: [listing], next_cursor: null };
@@ -308,6 +338,7 @@ describe("Creator page", () => {
   it("shows a missing state only for a 404", async () => {
     const { MarketCreator } = await import("@/features/market/MarketCreator");
     api.session.mockResolvedValue(signed);
+    sessionState.session = signed;
     api.fetch.mockImplementation(async (path: string) => {
       if (path === "/enrollments?limit=100") return { items: [], next_cursor: null };
       throw new PlatformApiError(404, { code: "not_found", message: "Not found", details: {}, request_id: "r" });
@@ -319,6 +350,7 @@ describe("Creator page", () => {
   it.each([429, 500])("offers a retry when the creator request fails with %i", async status => {
     const { MarketCreator } = await import("@/features/market/MarketCreator");
     api.session.mockResolvedValue(signed);
+    sessionState.session = signed;
     let creatorCalls = 0;
     api.fetch.mockImplementation(async (path: string) => {
       if (path === "/enrollments?limit=100") return { items: [], next_cursor: null };

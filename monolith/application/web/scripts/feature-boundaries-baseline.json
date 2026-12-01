@@ -12,6 +12,7 @@
   "features/learning-path/PlannerRows.tsx -> learner-home",
   "features/learning-path/ProgressPage.tsx -> learner-home",
   "features/market/metadata.ts -> platform",
+  "features/market/MarketCreator.tsx -> platform",
   "features/my-courses/CourseOverviewPage.tsx -> learner-home",
   "features/my-courses/CourseOverviewPage.tsx -> studio",
   "features/my-courses/CreatedCourseCard.tsx -> studio",

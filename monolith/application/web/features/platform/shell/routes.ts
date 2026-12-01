@@ -28,6 +28,16 @@ export function signInHref(path: string | null): string {
   return `/signin?next=${encodeURIComponent(path)}`;
 }
 
+/**
+ * Sign-in link that opens the form even for the desktop's signed-in local owner
+ * (the `connect` intent): connecting an account must stay reachable even though
+ * a plain `/signin` visit redirects a signed-in session to the product.
+ */
+export function connectSignInHref(path: string | null): string {
+  const base = signInHref(path);
+  return base === "/signin" ? "/signin?connect=1" : `${base}&connect=1`;
+}
+
 export function safeReturnPath(path: string | null): string {
   if (!path || !path.startsWith("/") || path.startsWith("//") || /[\\\s]|%[0-9a-f]{2}/i.test(path)) return "/learn/today";
   const pathname = path.split(/[?#]/)[0];
