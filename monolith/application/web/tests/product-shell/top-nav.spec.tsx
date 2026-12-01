@@ -217,7 +217,7 @@ describe("SubNav — Learn's section menu", () => {
     const menu = screen.getByRole("navigation", { name: "Section navigation" });
     const links = within(menu).getAllByRole("link");
     expect(links.map(link => link.textContent)).toEqual([
-      "Today",
+      "My tutor",
       "My Courses",
       "My Paths",
       "Progress",
@@ -248,10 +248,10 @@ describe("SubNav — Learn's section menu", () => {
     const menu = screen.getByRole("navigation", { name: "Section navigation" });
     expect(menu).toHaveClass("h-subnav-height-mobile", "md:h-subnav-height", "lg:flex-col", "lg:border-r");
     expect(menu.parentElement).toHaveClass("lg:w-sidebar-width");
-    const link = within(menu).getByRole("link", { name: "Today" });
+    const link = within(menu).getByRole("link", { name: "My tutor" });
     expect(link).toHaveClass("flex-col", "md:flex-row", "lg:justify-start");
     // The label is always rendered, never hidden at a width.
-    expect(within(link).getByText("Today")).not.toHaveClass("hidden", "sr-only");
+    expect(within(link).getByText("My tutor")).not.toHaveClass("hidden", "sr-only");
   });
 
   // The failure this pins: below lg a signed-in learner off the Learn tab had no navigation at
@@ -274,14 +274,14 @@ describe("SubNav — Learn's section menu", () => {
     const marketplace = within(menu).getByRole("link", { name: "Marketplace" });
     expect(marketplace).toHaveAttribute("href", "/discover");
     expect(marketplace).toHaveAttribute("aria-current", "page");
-    expect(within(menu).getByRole("link", { name: "Today" })).not.toHaveAttribute("aria-current");
+    expect(within(menu).getByRole("link", { name: "My tutor" })).not.toHaveAttribute("aria-current");
   });
 
   it("marks nothing current on an Account page but still lists both destinations", () => {
     state.pathname = "/account";
     render(<SubNav nav={navFromContext(uiContext(), state.pathname)} />);
     const menu = screen.getByRole("navigation", { name: "Section navigation" });
-    expect(within(menu).getByRole("link", { name: "Today" })).toBeInTheDocument();
+    expect(within(menu).getByRole("link", { name: "My tutor" })).toBeInTheDocument();
     expect(within(menu).getByRole("link", { name: "Marketplace" })).toBeInTheDocument();
     expect(within(menu).getAllByRole("link").filter(link => link.hasAttribute("aria-current"))).toHaveLength(0);
   });

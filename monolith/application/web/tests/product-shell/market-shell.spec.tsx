@@ -90,7 +90,7 @@ describe("Marketplace under the one shell", () => {
     expect(menus).toHaveLength(2);
     for (const menu of menus) {
       expect(within(menu).getByRole("link", { name: "Marketplace" })).toHaveAttribute("aria-current", "page");
-      expect(within(menu).getByRole("link", { name: "Today" })).not.toHaveAttribute("aria-current");
+      expect(within(menu).getByRole("link", { name: "My tutor" })).not.toHaveAttribute("aria-current");
     }
   });
 

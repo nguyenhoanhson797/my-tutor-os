@@ -104,7 +104,7 @@ describe("MyTutorOS product shell — one shell, three destinations", () => {
     // The touch row mirrors the rail: Learn's sections then Marketplace. Authoring is an edit mode
     // inside My Courses and My Paths, not a menu.
     expect(sectionRows()).toEqual([
-      ["Today", "/learn/today"],
+      ["My tutor", "/learn/today"],
       ["My Courses", "/learn/courses"],
       ["My Paths", "/learn/paths"],
       ["Progress", "/learn/progress"],
@@ -119,7 +119,7 @@ describe("MyTutorOS product shell — one shell, three destinations", () => {
     await renderShell();
     expect(screen.queryByText("Teaching")).toBeNull();
     expect(sectionRows().map(([label]) => label)).toEqual([
-      "Today",
+      "My tutor",
       "My Courses",
       "My Paths",
       "Progress",

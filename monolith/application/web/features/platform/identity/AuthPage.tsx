@@ -32,6 +32,10 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
   const { session, accept } = usePlatformSession();
   const urlError = useSearchParams().get("error");
   const nextParam = useSearchParams().get("next");
+  // The `connect` intent: an account-only surface sent the desktop's signed-in
+  // local owner here on purpose. The form must render for them, while a plain
+  // visit keeps the signed-in redirect (0.0.8).
+  const connectIntent = useSearchParams().get("connect") === "1";
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -50,8 +54,10 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
   // /signin and /signup are signed-out-only screens. A signed-in session is
   // replaced for the product immediately, so Back navigation never returns to
   // a rendered auth form (0.0.8: the form stayed up under the signed-in
-  // banner, and every Back landed back on it).
-  const signedInGate = !!session?.user && !selfSignedIn;
+  // banner, and every Back landed back on it). The one exception is the
+  // deliberate `connect` intent for the desktop's signed-in local owner.
+  const signedInGate =
+    !!session?.user && !selfSignedIn && !(connectIntent && session.user.local_owner === true);
   useEffect(() => {
     if (!signedInGate) return;
     const target = nextParam ? safeReturnPath(nextParam) : "/learn/today";
@@ -287,7 +293,7 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
               variant="primary"
               block
               loading={busy}
-              disabled={busy || !!session?.user}
+              disabled={busy || (!!session?.user && !(connectIntent && session.user.local_owner === true))}
               aria-describedby={shownError ? "auth-error" : undefined}
             >
               {busy

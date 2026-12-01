@@ -5,7 +5,6 @@ import { PlatformApiError, platformFetch } from "@/shared/api/platform";
 import { AuthPage } from "@/features/platform/identity/AuthPage";
 import { VerifyEmailPage } from "@/features/platform/identity/VerifyEmailPage";
 import type { SessionView } from "@/shared/contracts/platform";
-
 // Sign-in, sign-up and verify-email UI against a mocked product API.
 // The product API is /api/v1 (see docs/implementation/UPSTREAM_CALLS.md).
 
@@ -121,6 +120,28 @@ it("replaces a signed-in visitor away from sign-up as well", () => {
   expect(fixture.router.replace).toHaveBeenCalledWith("/learn/today");
   expect(screen.queryByLabelText("Display name")).toBeNull();
   expect(screen.queryByLabelText("Email")).toBeNull();
+});
+
+it("keeps the signed-in redirect for a real account even with the connect intent", () => {
+  sessionState.session = signedInSession;
+  fixture.params = new URLSearchParams("connect=1");
+  render(<AuthPage mode="signin" />);
+  expect(fixture.router.replace).toHaveBeenCalledWith("/learn/today");
+  expect(screen.queryByLabelText("Email")).toBeNull();
+});
+
+it("opens the form for a signed-in local owner sent by the connect intent", () => {
+  sessionState.session = {
+    ...signedInSession,
+    user: { ...signedInSession.user, email: null, local_owner: true } as unknown as SessionView["user"],
+  };
+  fixture.params = new URLSearchParams("connect=1&next=%2Flearn%2Fcourses");
+  render(<AuthPage mode="signin" />);
+  // A deliberate connect renders the form; no redirect, and submit is live.
+  expect(fixture.router.replace).not.toHaveBeenCalled();
+  expect(screen.getByLabelText("Email")).toBeInTheDocument();
+  expect(screen.getByLabelText("Password")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
 });
 
 it("still shows the sign-in form for a signed-out visitor", () => {

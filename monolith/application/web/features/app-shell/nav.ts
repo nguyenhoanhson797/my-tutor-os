@@ -37,7 +37,7 @@ export interface ShellNav {
   /** The top-level destinations the compiled context grants, in order. */
   tabs: { key: Exclude<NavTabKey, "account">; href: string }[];
   activeTab: NavTabKey;
-  /** Learn's destinations: the compiled Learn sections, Today first. */
+  /** Learn's destinations: the compiled Learn sections, My tutor first. */
   learn: NavLink[];
   /** True when the server compiled the Create mode: Create and Edit buttons may show. */
   canAuthor: boolean;
@@ -62,7 +62,7 @@ const ACCOUNT_ROUTES = [
 
 /**
  * Pages that belong to a compiled section without being one themselves: the
- * planner, goals and plans are today's agenda, so Today marks them, and the
+ * planner, goals and plans are today's agenda, so My tutor marks them, and the
  * path and course editors are the edit mode of My Paths and My Courses.
  * Longer prefixes come first: the first match wins.
  */

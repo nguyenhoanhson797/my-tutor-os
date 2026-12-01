@@ -62,6 +62,9 @@ def test_personal_owner_context(learner_http):
         "paths",
         "progress",
     ]
+    # The agent home is named for the experience, not the day; key and href stay stable.
+    assert modes["learn"]["sections"][0]["label"] == "My tutor"
+    assert modes["learn"]["sections"][0]["href"] == "/learn/today"
     assert modes["create"]["sections"][0] == {
         "key": "studio",
         "label": "Studio",
@@ -102,11 +105,12 @@ def test_agent_available_does_not_add_a_rail_section(learner_http):
 def test_etag_changes_with_catalog_revision(learner_http, monkeypatch):
     from mytutoros.platform.ui import catalog
 
-    assert catalog.CATALOG_REVISION == 3
+    assert catalog.CATALOG_REVISION == 4
     with TestClient(learner_http.app()) as client:
         learner_http.account(client, learner_http.email())
         before = _get(client).headers["ETag"]
-        monkeypatch.setattr(catalog, "CATALOG_REVISION", 4)
+        # Patch to a revision the client cannot already hold, whatever the constant is.
+        monkeypatch.setattr(catalog, "CATALOG_REVISION", catalog.CATALOG_REVISION + 1)
         after = _get(client).headers["ETag"]
     assert after != before
 
