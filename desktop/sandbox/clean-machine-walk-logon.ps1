@@ -208,7 +208,7 @@ try {
   # initdb's own output never contains the literal word "initdb"; its standard
   # opening line is "The files belonging to this database system will be owned...".
   $initLog = Join-Path $homeRoot 'logs\postgres-init.log'
-  $initFirstLine = Quote $initLog '.*' 1
+  $initFirstLine = if (Test-Path $initLog) { (Get-Content $initLog | Select-Object -First 1) } else { "(missing $initLog)" }
   $initGood = ($initFirstLine -match 'files belonging to this database system') -and $pgVersionAfter
   Step "6 database initdb ran once" $initGood "postgres-init.log first line: $initFirstLine; pgdata\PG_VERSION after=$pgVersionAfter"
 
