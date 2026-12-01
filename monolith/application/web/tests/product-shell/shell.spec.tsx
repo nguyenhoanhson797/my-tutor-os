@@ -132,6 +132,49 @@ describe("ProductAppShell", () => {
     }
   });
 
+  it("lands on the connection card when the session read hangs, never bouncing to sign-in", async () => {
+    // A local API that accepts the connection but never answers would leave the
+    // first session read pending forever: no retry fires and no card appears.
+    // The hung-read budget aborts it, the provider spends its retry budget, and
+    // when the API still never answers the person gets the connection card with
+    // the real reason. AbortSignal.timeout is driven by the event loop's real
+    // clock, so the spec drives the abort itself through the same faked timers
+    // the retry delays use.
+    vi.stubGlobal("AbortSignal", {
+      timeout: (ms: number) => {
+        const controller = new AbortController();
+        setTimeout(() => controller.abort(new DOMException("The operation was aborted due to timeout.", "TimeoutError")), ms);
+        return controller.signal;
+      },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).includes("/auth/session")) {
+          // Never settles on its own; only the abort can end the read, the way
+          // a real fetch ends when its signal times out.
+          const signal = init?.signal;
+          return new Promise<Response>((_resolve, reject) => {
+            signal?.addEventListener("abort", () => reject(signal.reason));
+          });
+        }
+        return respond(String(input), init);
+      }),
+    );
+    vi.useFakeTimers();
+    try {
+      renderShell();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(210_000);
+      });
+      expect(screen.getByText("Unable to connect")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Retry connection" })).toBeInTheDocument();
+      expect(fixture.replace).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("renders a legal page without waiting for the session", () => {
     fixture.pathname = "/privacy";
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));
