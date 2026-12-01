@@ -282,3 +282,37 @@ bound. The owner has settled it: under a USD cap an unknown price **fails closed
 `unknown_price` and `action = "set_model_price"`, because a fallback can undercount a real bill.
 The fallback survives only as a display/estimate for an uncapped deployment, flagged
 `prices.source = "fallback"`. #16 and #18 implement the same rule; both must agree before merge.
+
+## 7. Workspace skills (added v1.1)
+
+The tutor's built-in skill cards are code (`platform/agent/modes.py`), one set per mode. A
+workspace can add its own cards and switch them on or off; the tutor honours the switch on the
+next turn - a disabled card is not offered at all: its line leaves the prompt's skill index and
+`skill.read` refuses the name. Rows live in `platform_agent_workspace_skills` (migration 0036);
+account deletion never erases them (they belong to the workspace; deletion inventory EXEMPT).
+
+Routes, mounted under `/api/v1`, same envelope rules as above:
+
+| Route | Who | What |
+|---|---|---|
+| `GET /agent/skills` | any verified member | `{"skills": [...]}` - the workspace's rows first, then the built-ins read-only (`source: "builtin"`, `mode` names the mode that carries them, `enabled: true`). List answers never contain a card body. |
+| `POST /agent/skills` | workspace admin | `{"content": "<SKILL.md text>", "name"?, "description"?}` -> `201` one skill view. Frontmatter `name`/`description` are read from the file; payload values win. Other frontmatter keys are ignored. |
+| `PATCH /agent/skills/{name}` | workspace admin | `{"enabled": bool}` -> the skill view. Built-in names are refused `422 {"name": "builtin_not_toggleable"}`; an unknown name (or another workspace's) is `404 not_found`. |
+
+A skill view is `{name, description, enabled, source, added_by, added_at, updated_at}` for
+workspace rows; the preview of a body is a follow-up route, not a list field.
+
+Caps and refusals (`422 validation_error`, `details.fields`):
+
+- `name`: slug `^[a-z0-9][a-z0-9-]{0,39}$`; `required` / `too_long` / `invalid` / `reserved`
+  (a built-in card's name) / `already_added`.
+- `description`: `required` / `too_long` (over 120 chars after whitespace collapse).
+- `content`: `required` / `too_long` (over 4000 chars) / `invalid_frontmatter`
+  (unclosed fence, a non-mapping line, or a closing fence not followed by a newline).
+- `skills`: `too_many` (6 per workspace).
+
+The caps are the prompt budget made policy: the run's index adds at most six
+`- name: description` lines (name <= 40, summary <= 120), pinned by
+`modes.WORKSPACE_SKILL_INDEX_BUDGET_CHARS` tests. The runtime loads at most six enabled rows
+even if the table is edited by hand. A skills read that fails degrades to the built-in cards
+only - guidance, not authority - and logs a warning.
