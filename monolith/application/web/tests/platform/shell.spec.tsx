@@ -158,6 +158,26 @@ describe("MyTutorOS product shell — one shell, three destinations", () => {
     expect(screen.queryByText("Your session has ended. Sign in again to continue.")).toBeNull();
   });
 
+  it("heals a first paint that raced the local API instead of showing Unable to connect", async () => {
+    // A cold desktop start can paint the shell before uvicorn binds its socket: the first session
+    // read is a network failure. The provider retries on its own, so the card is never painted.
+    const realFetch = globalThis.fetch;
+    let failures = 1;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).includes("/auth/session") && failures > 0) {
+          failures--;
+          throw new TypeError("Failed to fetch");
+        }
+        return realFetch(input, init);
+      }),
+    );
+    render(<ProductAppShell><h1>Home</h1></ProductAppShell>);
+    expect(await screen.findByText("Home", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByText("Unable to connect")).toBeNull();
+  });
+
   it("fails closed when the context cannot be read: error with retry, no nav", async () => {
     contextStatus = 503;
     render(<ProductAppShell><h1>Home</h1></ProductAppShell>);

@@ -145,17 +145,20 @@ def test_hosted_request_without_the_flag_still_401(pg_factory, tmp_path):
     assert users == []
 
 
-def test_a_real_account_blocks_the_local_owner(pg_factory, tmp_path):
+def test_a_real_account_coexists_with_the_local_owner(pg_factory, tmp_path):
+    # The desktop is local-first: an account signed in for cloud sync does not close the
+    # local path, and the next start still opens on the local owner's workspace.
     with pg_factory() as session, session.begin():
         signup(session, f"{uuid.uuid4().hex}@example.test", PASSWORD, "Tester")
 
     client = _client(pg_factory, tmp_path, desktop_local_auth=True)
 
     view = client.get("/api/v1/auth/session").json()
-    assert view["user"] is None
-    assert client.get("/api/v1/ui/context").status_code == 401
+    assert view["user"]["local_owner"] is True
+    assert client.get("/api/v1/ui/context").status_code == 200
     users, _, _ = _rows(pg_factory)
-    assert len(users) == 1 and users[0].is_local_owner is False
+    assert len(users) == 2
+    assert sorted(user.is_local_owner for user in users) == [False, True]
 
 
 def test_anonymous_cookie_from_an_older_install_becomes_the_local_owner(pg_factory, tmp_path):
