@@ -99,10 +99,13 @@ try {
         }
 
         # 3. Installer: NSIS, unsigned, no publishing by electron-builder itself.
+        # The local binary is called directly, not through `npm exec --`: npm 10.9.2 answers flags
+        # meant for the package itself (its own --version printed 10.9.2 instead of 26.18.0) and
+        # electron-builder then saw `nsis` and `never` as unknown arguments.
         Write-Step 'building the installer (electron-builder, unsigned, --publish never)'
         Push-Location $desktop
         try {
-            & npm exec -- electron-builder --win nsis --publish never "--config.directories.output=$buildSubdir"
+            & (Join-Path $desktop 'node_modules\.bin\electron-builder.cmd') --win nsis --publish never "--config.directories.output=$buildSubdir"
             if ($LASTEXITCODE -ne 0) { throw "electron-builder failed ($LASTEXITCODE)" }
         }
         finally { Pop-Location }
