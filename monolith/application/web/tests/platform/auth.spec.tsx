@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { PlatformApiError, platformFetch } from "@/shared/api/platform";
 import { AuthPage } from "@/features/platform/identity/AuthPage";
 import { VerifyEmailPage } from "@/features/platform/identity/VerifyEmailPage";
+import type { SessionView } from "@/shared/contracts/platform";
 
 // Sign-in, sign-up and verify-email UI against a mocked product API.
 // The product API is /api/v1 (see docs/implementation/UPSTREAM_CALLS.md).
@@ -13,13 +14,16 @@ const fixture = vi.hoisted(() => ({
   router: { replace: vi.fn(), push: vi.fn() },
 }));
 
+// The SessionProvider mock reads this so a test can put a signed-in session in.
+const sessionState = vi.hoisted(() => ({ session: null as SessionView | null }));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => fixture.router,
   useSearchParams: () => fixture.params,
 }));
 
 vi.mock("@/features/platform/identity/SessionProvider", () => ({
-  usePlatformSession: () => ({ session: null, accept: vi.fn() }),
+  usePlatformSession: () => ({ session: sessionState.session, accept: vi.fn() }),
 }));
 
 vi.mock("@/shared/api/platform", async (importOriginal) => {
@@ -46,8 +50,18 @@ function fillSignUp() {
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse battery" } });
 }
 
+const signedInSession: SessionView = {
+  user: { id: "user-1", email: "ada@example.com", display_name: "Ada", email_verified: true },
+  tenant: { id: "tenant-1", name: "Personal", kind: "personal" },
+  memberships: [],
+  csrf_token: "csrf",
+  permissions: [],
+};
+
 beforeEach(() => {
   fixture.params = new URLSearchParams();
+  fixture.router.replace.mockReset();
+  sessionState.session = null;
   vi.mocked(platformFetch).mockReset();
 });
 
@@ -68,6 +82,53 @@ it("links the Google button to the product sign-in start route on both pages", (
     "href",
     "/api/v1/auth/google/start",
   );
+});
+
+it("replaces a signed-in visitor for the product instead of rendering the form", () => {
+  sessionState.session = signedInSession;
+  render(<AuthPage mode="signin" />);
+  expect(fixture.router.replace).toHaveBeenCalledTimes(1);
+  expect(fixture.router.replace).toHaveBeenCalledWith("/learn/today");
+  expect(screen.queryByLabelText("Email")).toBeNull();
+  expect(screen.queryByLabelText("Password")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+});
+
+it("carries a safe next target through the signed-in redirect", () => {
+  sessionState.session = signedInSession;
+  fixture.params = new URLSearchParams("next=%2Flearn%2Fpaths");
+  render(<AuthPage mode="signin" />);
+  expect(fixture.router.replace).toHaveBeenCalledWith("/learn/paths");
+});
+
+it("refuses an off-site next target for a signed-in visitor", () => {
+  sessionState.session = signedInSession;
+  fixture.params = new URLSearchParams(`next=${encodeURIComponent("https://evil.example")}`);
+  render(<AuthPage mode="signin" />);
+  expect(fixture.router.replace).toHaveBeenCalledWith("/learn/today");
+});
+
+it("never loops a signed-in visitor back through /signin", () => {
+  sessionState.session = signedInSession;
+  fixture.params = new URLSearchParams("next=%2Fsignin");
+  render(<AuthPage mode="signin" />);
+  expect(fixture.router.replace).toHaveBeenCalledWith("/learn/today");
+});
+
+it("replaces a signed-in visitor away from sign-up as well", () => {
+  sessionState.session = signedInSession;
+  render(<AuthPage mode="signup" />);
+  expect(fixture.router.replace).toHaveBeenCalledWith("/learn/today");
+  expect(screen.queryByLabelText("Display name")).toBeNull();
+  expect(screen.queryByLabelText("Email")).toBeNull();
+});
+
+it("still shows the sign-in form for a signed-out visitor", () => {
+  render(<AuthPage mode="signin" />);
+  expect(fixture.router.replace).not.toHaveBeenCalled();
+  expect(screen.getByRole("heading", { name: "Welcome back" })).toBeInTheDocument();
+  expect(screen.getByLabelText("Email")).toBeInTheDocument();
+  expect(screen.getByLabelText("Password")).toBeInTheDocument();
 });
 
 it("shows the account-link refusal when a Google sign-in cannot link to an unverified account", async () => {
