@@ -165,6 +165,7 @@ function fakeApi(overrides: Partial<AgentSettingsApi> = {}) {
       return state.settings;
     }),
     saveLimits: vi.fn(async () => state.settings),
+    loadBackends: vi.fn(async () => []),
     saveKey: vi.fn(async (): Promise<AgentKeyStatus> => {
       state.settings = settings({
         ...state.settings,
@@ -183,7 +184,6 @@ function fakeApi(overrides: Partial<AgentSettingsApi> = {}) {
     removeKey: vi.fn(async () => undefined),
     testConnection: vi.fn(async () => ({ ok: true, latency_ms: 320 })),
     loadUsage: vi.fn(async () => usage()),
-    loadBackends: vi.fn(async () => []),
     ...overrides,
   };
   return { api, state };
