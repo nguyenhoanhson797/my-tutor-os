@@ -913,6 +913,121 @@ async def test_codex_options_tolerate_missing_cache(monkeypatch, tmp_path) -> No
     assert codex.allow_custom_model is True
 
 
+# ---- Antigravity: the picker is the CLI's own catalog ------------------------
+
+# Recorded from ``agy --output-format json models`` on agy 1.1.15 (Windows 11),
+# per google-antigravity/antigravity-cli#777. The flag must precede the
+# subcommand; trailing it is rejected. ``response`` is the same table as text.
+_ANTIGRAVITY_MODELS_JSON = """{
+  "conversation_id": "",
+  "status": "SUCCESS",
+  "response": "gemini-3.7-flash-high\\tGemini 3.7 Flash (High)\\ngemini-3.7-flash-medium\\tGemini 3.7 Flash (Medium)\\nclaude-opus-4.6-thinking\\tClaude Opus 4.6 (Thinking)\\n",
+  "duration_seconds": 0,
+  "num_turns": 0,
+  "usage": {"input_tokens": 0, "output_tokens": 0},
+  "command": {
+    "name": "models",
+    "data": {
+      "models": [
+        {"id": "gemini-3.7-flash-high", "label": "Gemini 3.7 Flash (High)"},
+        {"id": "gemini-3.7-flash-medium", "label": "Gemini 3.7 Flash (Medium)"},
+        {"id": "claude-opus-4.6-thinking", "label": "Claude Opus 4.6 (Thinking)"}
+      ]
+    }
+  }
+}"""
+
+
+@pytest.mark.asyncio
+async def test_antigravity_options_read_the_live_model_list(monkeypatch) -> None:
+    """The picker is ``agy models`` — never a hand-maintained table."""
+    from mytutoros.services.subagent import models as models_mod
+
+    async def fake_probe(cmd):
+        return True, "1.1.15"
+
+    async def fake_run(cli, *, json_output=True):
+        assert cli == "agy" and json_output is True
+        return _ANTIGRAVITY_MODELS_JSON, "", 0
+
+    monkeypatch.setattr(models_mod, "probe_version", fake_probe)
+    monkeypatch.setattr(models_mod, "_run_antigravity_models", fake_run)
+
+    opts = await models_mod._antigravity_options()
+    assert [m.slug for m in opts.models] == [
+        "gemini-3.7-flash-high",
+        "gemini-3.7-flash-medium",
+        "claude-opus-4.6-thinking",
+    ]
+    assert opts.models[0].display_name == "Gemini 3.7 Flash (High)"
+    assert opts.models[0].efforts == ["low", "medium", "high"]
+    assert opts.detail == ""
+    assert opts.allow_custom_model is True
+
+
+@pytest.mark.asyncio
+async def test_antigravity_options_fall_back_to_the_plain_table(monkeypatch) -> None:
+    """A build without ``--output-format`` still lists models via ``agy models``."""
+    from mytutoros.services.subagent import models as models_mod
+
+    calls: list[bool] = []
+
+    async def fake_probe(cmd):
+        return True, "1.1.12"
+
+    async def fake_run(cli, *, json_output=True):
+        calls.append(json_output)
+        if json_output:
+            return "", "Error: flags provided but not defined: -output-format", 1
+        return "gemini-3.7-flash-high\tGemini 3.7 Flash (High)\n", "", 0
+
+    monkeypatch.setattr(models_mod, "probe_version", fake_probe)
+    monkeypatch.setattr(models_mod, "_run_antigravity_models", fake_run)
+
+    opts = await models_mod._antigravity_options()
+    assert calls == [True, False]  # JSON form first, then the plain listing
+    assert [m.slug for m in opts.models] == ["gemini-3.7-flash-high"]
+    assert opts.detail == ""
+
+
+@pytest.mark.asyncio
+async def test_antigravity_options_name_why_the_list_is_unreadable(monkeypatch) -> None:
+    """A CLI that can't be read says so in ``detail``, never a silent empty list."""
+    from mytutoros.services.subagent import models as models_mod
+
+    async def fake_probe(cmd):
+        return True, "1.1.15"
+
+    async def fake_run(cli, *, json_output=True):
+        return "", "Error: not signed in. Run `agy` to sign in.", 1
+
+    monkeypatch.setattr(models_mod, "probe_version", fake_probe)
+    monkeypatch.setattr(models_mod, "_run_antigravity_models", fake_run)
+
+    opts = await models_mod._antigravity_options()
+    assert opts.models == []
+    assert "not signed in" in opts.detail
+    assert opts.allow_custom_model is True
+
+
+def test_antigravity_plain_table_keeps_older_builds_working() -> None:
+    """Builds before the JSON flag print ``id<TAB>label`` (or the bare name)."""
+    from mytutoros.services.subagent.models import _parse_antigravity_models
+
+    rows = _parse_antigravity_models(
+        "List available models\n"
+        "gemini-3.7-flash-high\tGemini 3.7 Flash (High)\n"
+        "Gemini 3.5 Flash (Low)\n"
+    )
+    assert rows is not None
+    assert [(m.slug, m.display_name) for m in rows] == [
+        ("gemini-3.7-flash-high", "Gemini 3.7 Flash (High)"),
+        ("Gemini 3.5 Flash (Low)", "Gemini 3.5 Flash (Low)"),
+    ]
+    # An error message is not a model list.
+    assert _parse_antigravity_models("Error: not signed in") is None
+
+
 # ---- registry: partner backend is registered but not a local CLI -------------
 
 

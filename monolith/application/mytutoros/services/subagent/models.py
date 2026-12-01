@@ -11,6 +11,8 @@ page's "sync" button just re-reads it:
 * **Claude Code** has no model-list CLI; its ``--model`` takes stable aliases
   (opus / sonnet / haiku) plus any full name, and ``--effort`` a fixed set — so
   we offer those as suggestions and the UI also allows a free-text model.
+* **Antigravity CLI** prints the account's live catalog: ``agy models`` (or the
+  same rows as JSON via ``--output-format json``), so the picker is its list.
 * **Kimi CLI** has no model-list surface — free text only.
 * **Grok CLI** keeps its account-specific CLI defaults, with free-text model
   and effort overrides (the human-readable ``grok models`` catalog is not parsed).
@@ -59,6 +61,19 @@ _CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
 # Antigravity CLI: ``--effort`` accepts exactly these three.
 _ANTIGRAVITY_EFFORTS = ("low", "medium", "high")
+
+# Antigravity CLI: the model list is the CLI's own. ``agy models`` prints one
+# ``<id>\t<label>`` row per model; ``agy --output-format json models`` returns
+# the same rows as ``command.data.models[]`` (``id``/``label``). The flag is
+# only accepted *before* the subcommand — trailing it is rejected — and older
+# builds have no flag at all, so the JSON form is tried first and the plain
+# table is the fallback.
+_ANTIGRAVITY_MODELS_TIMEOUT = 30.0
+# A one-column row is either an id (``gemini-3.7-flash-high``) or, on builds
+# that print no id column, the display name ``--model`` accepts verbatim
+# (``Gemini 3.5 Flash (Low)``). Anything else on screen is decoration.
+_ANTIGRAVITY_ID = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
+_ANTIGRAVITY_NAMED = re.compile(r"^[A-Z][\w.+-]*(?: [\w.+-]+)* \([A-Za-z]+\)$")
 
 # opencode family: ``--variant`` — provider-relative reasoning effort.
 _OPENCODE_EFFORTS = ("minimal", "high", "max")
@@ -231,24 +246,148 @@ async def _probe(kind: str) -> tuple[bool, str]:
     return await probe_version([backend.cli_command, "--version"])
 
 
+def _first_line(text: str) -> str:
+    return next((line.strip() for line in text.splitlines() if line.strip()), "")
+
+
+def _antigravity_models_from_json(text: str) -> list[ModelOption] | None:
+    """Models from the ``--output-format json`` envelope, or ``None`` if it isn't one."""
+    try:
+        payload = json.loads(text)
+    except (json.JSONDecodeError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    command = payload.get("command")
+    data = command.get("data") if isinstance(command, dict) else None
+    rows = data.get("models") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        return None
+    models: list[ModelOption] = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        slug = str(row.get("id") or "").strip()
+        if not slug:
+            continue
+        models.append(
+            ModelOption(
+                slug=slug,
+                display_name=str(row.get("label") or slug),
+                efforts=list(_ANTIGRAVITY_EFFORTS),
+            )
+        )
+    return models
+
+
+def _parse_antigravity_models(text: str) -> list[ModelOption] | None:
+    """Parse ``agy models`` output — the JSON envelope, else the plain table.
+
+    Returns ``None`` when the text carries no model list at all, so the caller
+    can report the CLI's own words rather than claim the account has none.
+    """
+    from_json = _antigravity_models_from_json(text)
+    if from_json is not None:
+        return from_json
+    models: list[ModelOption] = []
+    seen: set[str] = set()
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        slug, _, label = line.partition("\t")
+        slug, label = slug.strip(), label.strip()
+        if not slug or slug in seen:
+            continue
+        if label:
+            if not _ANTIGRAVITY_ID.match(slug):
+                continue
+        elif not (_ANTIGRAVITY_ID.match(slug) or _ANTIGRAVITY_NAMED.match(slug)):
+            continue
+        seen.add(slug)
+        models.append(
+            ModelOption(
+                slug=slug,
+                display_name=label or slug,
+                efforts=list(_ANTIGRAVITY_EFFORTS),
+            )
+        )
+    return models or None
+
+
+async def _run_antigravity_models(cli: str, *, json_output: bool = True) -> tuple[str, str, int]:
+    """Run ``agy models`` (or its JSON form); return ``(stdout, stderr, code)``."""
+    args = [cli, "--output-format", "json", "models"] if json_output else [cli, "models"]
+    cmd = resolve_cli_command(args)
+    try:
+        process = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+    except FileNotFoundError:
+        return "", f"{cli} CLI not found on PATH", 127
+    except Exception as exc:  # pragma: no cover - defensive
+        logger.warning("failed to run %s models", cli, exc_info=True)
+        return "", str(exc), 1
+    try:
+        out, err = await asyncio.wait_for(
+            process.communicate(), timeout=_ANTIGRAVITY_MODELS_TIMEOUT
+        )
+    except (TimeoutError, asyncio.TimeoutError):
+        process.kill()
+        await process.wait()
+        return "", f"{cli} models timed out", 1
+    return (
+        (out or b"").decode("utf-8", "replace"),
+        (err or b"").decode("utf-8", "replace"),
+        process.returncode if process.returncode is not None else 1,
+    )
+
+
+async def _antigravity_models(cli: str) -> tuple[list[ModelOption], str]:
+    """Live model list from the CLI, plus the reason when there isn't one."""
+    detail = ""
+    for json_output in (True, False):
+        stdout, stderr, code = await _run_antigravity_models(cli, json_output=json_output)
+        if code == 127:  # not installed; the caller already reports that
+            return [], _first_line(stderr)
+        models = _parse_antigravity_models(stdout)
+        if models:
+            return models, ""
+        if models == []:
+            return [], "agy listed no models for this account"
+        # No list in this form: a build without the JSON flag is retried as the
+        # plain table, and only then does its own message become the reason.
+        detail = _first_line(stderr) or _first_line(stdout) or f"agy models exited {code}"
+    return [], detail
+
+
 async def _antigravity_options() -> BackendOptions:
     from mytutoros.services.subagent.antigravity import (
         _NOT_FOUND_DETAIL as _ANTIGRAVITY_NOT_FOUND,
     )
 
+    backend = get_backend("antigravity")
+    cli = backend.cli_command if backend else "agy"
     ok, version = await _probe("antigravity")
+    models: list[ModelOption] = []
+    detail = not_found_detail(version, _ANTIGRAVITY_NOT_FOUND) if not ok else ""
+    if ok:
+        # The slugs move with the Gemini releases behind them, so they are read
+        # from the CLI every time; a probe that fails says why in ``detail``
+        # and leaves free-text entry available.
+        models, detail = await _antigravity_models(cli)
     return BackendOptions(
         kind="antigravity",
         display_name="Antigravity CLI",
         available=ok,
         version=version if ok else "",
-        # `agy models` prints the live list, and the slugs move with the Gemini
-        # releases behind them; naming a stale set here would be worse than
-        # letting the operator paste the one they ran.
-        models=[],
+        models=models,
         efforts=list(_ANTIGRAVITY_EFFORTS),
         allow_custom_model=True,
-        detail="" if ok else not_found_detail(version, _ANTIGRAVITY_NOT_FOUND),
+        detail=detail,
     )
 
 
@@ -422,7 +561,9 @@ async def sync_backend_options(kind: str) -> BackendOptions:
     Claude Code has no machine-readable catalog, so we actively scrape its
     ``/model`` TUI and cache the result. Codex's cache is maintained by its own
     CLI (a fresh read suffices), and the opencode family re-runs ``models
-    --refresh``. The rest have nothing external to refresh.
+    --refresh``. Antigravity is re-read from ``agy models`` on every options
+    call, so its sync is the same live read. The rest have nothing external to
+    refresh.
     """
     if kind == "claude_code":
         from mytutoros.services.subagent.claude_models import sync_claude_models
