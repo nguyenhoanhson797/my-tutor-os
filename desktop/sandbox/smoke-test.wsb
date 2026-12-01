@@ -1,0 +1,19 @@
+<Configuration>
+  <!-- Smoke test: proves Windows Sandbox actually boots, runs the logon command
+       and returns a file to the host. Installs nothing. Results land in the
+       mapped results folder as smoke.txt; the sandbox shuts itself down after. -->
+
+  <MappedFolders>
+    <MappedFolder>
+      <HostFolder>D:\temp\wt-sandbox-harness\desktop\sandbox</HostFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+    <MappedFolder>
+      <HostFolder>D:\temp\sandbox-walk-results</HostFolder>
+      <ReadOnly>false</ReadOnly>
+    </MappedFolder>
+  </MappedFolders>
+  <LogonCommand>
+    <Command>powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\WDAGUtilityAccount\Desktop\sandbox\smoke-logon.ps1" -ResultsDir "C:\Users\WDAGUtilityAccount\Desktop\sandbox-walk-results"</Command>
+  </LogonCommand>
+</Configuration>

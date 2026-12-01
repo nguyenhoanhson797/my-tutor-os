@@ -1,0 +1,30 @@
+<Configuration>
+  <!-- Full clean-machine walk: silently installs MyTutorOS in Windows Sandbox,
+       starts it from the Start-Menu shortcut, waits for the product, screenshots
+       it, stops it, relaunches it to prove the data survives, then copies logs,
+       screenshots and a record back to the results folder and shuts the sandbox
+       down. Installer is a staged COPY (hash-verified); the release worktree is
+       never touched.
+       Machine-specific absolute host paths (edit for another machine):
+         - installer dir: C:\Users\LENOVO\Desktop\mtos-s1-008\0.0.8  (staged copy)
+         - scripts dir:   D:\temp\wt-sandbox-harness\desktop\sandbox (read-only)
+         - results dir:   D:\temp\sandbox-walk-results               (writable) -->
+
+  <MappedFolders>
+    <MappedFolder>
+      <HostFolder>C:\Users\LENOVO\Desktop\mtos-s1-008\0.0.8</HostFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+    <MappedFolder>
+      <HostFolder>D:\temp\wt-sandbox-harness\desktop\sandbox</HostFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+    <MappedFolder>
+      <HostFolder>D:\temp\sandbox-walk-results</HostFolder>
+      <ReadOnly>false</ReadOnly>
+    </MappedFolder>
+  </MappedFolders>
+  <LogonCommand>
+    <Command>powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\WDAGUtilityAccount\Desktop\sandbox\clean-machine-walk-logon.ps1" -InstallerPath "C:\Users\WDAGUtilityAccount\Desktop\0.0.8\MyTutorOS-Setup-0.0.8.exe" -ResultsDir "C:\Users\WDAGUtilityAccount\Desktop\sandbox-walk-results"</Command>
+  </LogonCommand>
+</Configuration>
