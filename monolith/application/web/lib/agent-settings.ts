@@ -85,6 +85,16 @@ export type AgentPrices = {
 /** Which layer supplied the resolved `base_url`. */
 export type AgentBaseUrlSource = "user" | "workspace" | "env" | "none";
 
+/**
+ * The tutor's own-account backend choice (0.0.8). `provider` is the default: the
+ * API provider path exactly as it was before backends existed. `cli` names a
+ * detected tool and the model that tool itself reported — `model` is null when
+ * the tool lists no models and the turn uses the tool's own model.
+ */
+export type TutorBackend =
+  | { kind: "provider" }
+  | { kind: "cli"; id: string; model: string | null };
+
 export interface AgentSettings {
   configured: boolean;
   provider: string | null;
@@ -109,6 +119,11 @@ export interface AgentSettings {
   permissions?: AgentPermissions | null;
   /** The server's supported providers; empty means fall back to free text. */
   providers?: AgentProviderOption[] | null;
+  /**
+   * The tutor's own-account backend choice. Optional because a server from
+   * before backends existed sends nothing; absent reads as the provider default.
+   */
+  tutor_backend?: TutorBackend | null;
 }
 
 /** What `PUT /agent/settings/key` returns: metadata only, never the key. */
@@ -181,6 +196,13 @@ export interface AgentUsage {
 export interface SaveSettingsInput {
   provider?: string;
   model?: string;
+  /**
+   * The tutor's own-account backend choice. `null` or `{kind:"provider"}` restores
+   * the provider default; a `cli` choice is validated by the server against what
+   * detection reports right now, so an unknown or unavailable tool is refused
+   * with a field error the screen can show.
+   */
+  tutor_backend?: TutorBackend | null;
   /**
    * Only when the user changed the Base URL field: a string sets the override,
    * `null` clears it, and omitting it leaves the stored value alone. The server

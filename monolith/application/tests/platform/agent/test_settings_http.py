@@ -60,7 +60,7 @@ def _login(client, email):
     return {**ORIGIN, "X-CSRF-Token": response.json()["csrf_token"]}
 
 
-def _client(pg_factory, tmp_path, *, enabled=False):
+def _client(pg_factory, tmp_path, *, enabled=False, backends=False):
     ledger = tmp_path / f"ledger-{uuid4().hex}.jsonl"
     ledger.write_text("", encoding="utf-8")
     app = create_app(
@@ -68,6 +68,7 @@ def _client(pg_factory, tmp_path, *, enabled=False):
             insecure_loopback_cookies=True,
             deletion_ledger_path=str(ledger),
             agent_enabled=enabled,
+            agent_backends_enabled=backends,
         ),
         session_factory=pg_factory,
         email_adapter=_NoMail(),
@@ -92,9 +93,9 @@ def _verify(pg_session_factory, email):
         session.execute(update(User).where(User.email == email).values(email_verified=True))
 
 
-def _seed(pg_factory, tmp_path, *, enabled=False):
+def _seed(pg_factory, tmp_path, *, enabled=False, backends=False):
     _prepare(pg_factory)
-    client = _client(pg_factory, tmp_path, enabled=enabled)
+    client = _client(pg_factory, tmp_path, enabled=enabled, backends=backends)
     email = _signup(client)
     _verify(pg_factory, email)
     return client, email, _login(client, email)
@@ -589,3 +590,129 @@ def test_settings_routes_authenticate_before_anything_else(pg_factory, tmp_path)
     # CSRF is checked before a session is resolved, so an anonymous write is 403; either way the
     # off-state 503 never reaches an anonymous caller.
     assert client.post("/api/v1/agent/settings/test").status_code in (401, 403)
+
+
+# --- the tutor's own-account backend choice (0.0.8 slice 2a) -------------------------------
+
+
+def _claude_probe(signed_in=True):
+    """A scripted save-time probe: a healthy signed-in claude, nothing else installed."""
+    from mytutoros.services.subagent.backend_probe import BackendHealth
+
+    def probe():
+        return [
+            BackendHealth(
+                id="claude",
+                label="Claude Code",
+                installed=True,
+                version="2.1.332",
+                signed_in=signed_in,
+                mode="cli",
+                policy="conditions",
+                available=signed_in is not False,
+                models_source="none",
+                models=[],
+                reason=None if signed_in else "signed_out",
+            ),
+        ]
+
+    return probe
+
+
+def test_a_detected_backend_is_saved_and_read_back(pg_factory, tmp_path, monkeypatch):
+    monkeypatch.delenv("PLATFORM_LLM_API_KEY", raising=False)
+    monkeypatch.setattr(settings_service, "probe_backends", _claude_probe())
+    client, _, headers = _seed(pg_factory, tmp_path, backends=True)
+
+    saved = client.put(
+        "/api/v1/agent/settings",
+        json={"tutor_backend": {"kind": "cli", "id": "claude", "model": None}},
+        headers=headers,
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["tutor_backend"] == {"kind": "cli", "id": "claude", "model": None}
+
+    body = client.get("/api/v1/agent/settings", headers=headers).json()
+    assert body["tutor_backend"] == {"kind": "cli", "id": "claude", "model": None}
+
+    with pg_factory() as session:
+        audit = session.scalar(select(AgentSettingsAudit))
+        assert audit.action == "settings_saved"
+        assert audit.changed_fields == ["tutor_backend"]
+
+
+def test_the_provider_default_is_what_a_read_reports_before_any_choice(pg_factory, tmp_path):
+    client, _, headers = _seed(pg_factory, tmp_path, backends=True)
+    body = client.get("/api/v1/agent/settings", headers=headers).json()
+    assert body["tutor_backend"] == {"kind": "provider"}
+
+
+def test_an_unavailable_backend_is_refused_with_its_reason(pg_factory, tmp_path, monkeypatch):
+    monkeypatch.delenv("PLATFORM_LLM_API_KEY", raising=False)
+    monkeypatch.setattr(settings_service, "probe_backends", _claude_probe(signed_in=False))
+    client, _, headers = _seed(pg_factory, tmp_path, backends=True)
+
+    saved = client.put(
+        "/api/v1/agent/settings",
+        json={"tutor_backend": {"kind": "cli", "id": "claude", "model": None}},
+        headers=headers,
+    )
+    assert saved.status_code == 422, saved.text
+    assert saved.json()["details"]["fields"]["tutor_backend"] == "not_available"
+
+    body = client.get("/api/v1/agent/settings", headers=headers).json()
+    assert body["tutor_backend"] == {"kind": "provider"}
+
+
+def test_the_choice_is_refused_while_the_backends_route_is_dark(pg_factory, tmp_path, monkeypatch):
+    monkeypatch.delenv("PLATFORM_LLM_API_KEY", raising=False)
+    monkeypatch.setattr(settings_service, "probe_backends", _claude_probe())
+    client, _, headers = _seed(pg_factory, tmp_path, backends=False)
+
+    saved = client.put(
+        "/api/v1/agent/settings",
+        json={"tutor_backend": {"kind": "cli", "id": "claude", "model": None}},
+        headers=headers,
+    )
+    assert saved.status_code == 422, saved.text
+    assert saved.json()["details"]["fields"]["tutor_backend"] == "disabled"
+    assert client.get("/api/v1/agent/backends", headers=headers).status_code == 404
+
+
+def test_one_workspaces_choice_is_invisible_to_another(pg_factory, tmp_path, monkeypatch):
+    monkeypatch.delenv("PLATFORM_LLM_API_KEY", raising=False)
+    monkeypatch.setattr(settings_service, "probe_backends", _claude_probe())
+    client, email_a, headers_a = _seed(pg_factory, tmp_path, backends=True)
+    saved = client.put(
+        "/api/v1/agent/settings",
+        json={"tutor_backend": {"kind": "cli", "id": "claude", "model": None}},
+        headers=headers_a,
+    )
+    assert saved.status_code == 200, saved.text
+
+    # A second member in their own workspace signs in on the same client.
+    email_b = _signup(client)
+    _verify(pg_factory, email_b)
+    headers_b = _login(client, email_b)
+
+    seen = client.get("/api/v1/agent/settings", headers=headers_b).json()
+    assert seen["tutor_backend"] == {"kind": "provider"}
+
+    # B saving their own (provider default) choice never lands in A's row.
+    other = client.put(
+        "/api/v1/agent/settings",
+        json={"tutor_backend": {"kind": "provider"}},
+        headers=headers_b,
+    )
+    assert other.status_code == 200, other.text
+
+    with pg_factory() as session:
+        rows = session.scalars(select(AgentModelSettings)).all()
+        workspace_rows = [row for row in rows if row.scope == "workspace"]
+        # One row per workspace: A's carries the claude choice, B's carries none.
+        assert sorted((row.tutor_backend_id or "") for row in workspace_rows) == ["", "claude"]
+
+    # A's choice survives B's save.
+    headers_a_again = _login(client, email_a)
+    body = client.get("/api/v1/agent/settings", headers=headers_a_again).json()
+    assert body["tutor_backend"] == {"kind": "cli", "id": "claude", "model": None}

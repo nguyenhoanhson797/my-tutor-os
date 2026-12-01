@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from mytutoros.platform.dependencies import get_session
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.verification import require_verified_actor
-from mytutoros.services.subagent.backend_probe import probe_backends
+from mytutoros.services.subagent.backend_probe import probe_backends, selectable_for_tutor
 
 router = APIRouter(tags=["agent-backends"])
 
@@ -38,7 +38,21 @@ async def list_backends(
         # The route does not exist for this deployment: a 404 is the same answer
         # an older build gives, so the web side can probe once and fall back.
         raise PlatformError("not_found", "Not found")
-    return {"backends": [health.to_dict() for health in await probe_backends()]}
+    return {"backends": [_selection(health) for health in await probe_backends()]}
+
+
+def _selection(health):
+    """One row of the wire contract, plus the save-side answer.
+
+    ``selectable`` is the server's terms verdict applied to the probe (docs/design/82),
+    so the web side never has to guess from ids: a row the tutor may not use is
+    selectable=false with the reason, whatever its health says.
+    """
+    selectable, reason = selectable_for_tutor(health)
+    row = health.to_dict()
+    row["selectable"] = selectable
+    row["selectable_reason"] = reason
+    return row
 
 
 def register(registry):

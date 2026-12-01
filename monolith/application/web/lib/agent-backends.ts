@@ -55,6 +55,14 @@ export interface AgentBackend {
    */
   policy: AgentBackendPolicy;
   reason: AgentBackendReason | null;
+  /**
+   * The server's save-side answer: may this backend be chosen as the tutor's
+   * backend? Absent on a server from before it existed, which reads as false —
+   * a server without the field has no save route either. The reason names why
+   * not; an unknown reason still renders, as the generic refusal.
+   */
+  selectable: boolean;
+  selectable_reason: string | null;
 }
 
 const REASONS = new Set<AgentBackendReason>([
@@ -120,6 +128,8 @@ export function parseAgentBackends(payload: unknown): AgentBackend[] {
         models: parseModels(entry.models),
         policy: policy && POLICIES.has(policy) ? policy : "blocked",
         reason: reason && REASONS.has(reason) ? reason : null,
+        selectable: entry.selectable === true,
+        selectable_reason: stringValue(entry.selectable_reason),
       },
     ];
   });

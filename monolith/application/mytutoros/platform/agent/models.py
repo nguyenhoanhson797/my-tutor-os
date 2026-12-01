@@ -123,6 +123,13 @@ class AgentModelSettings(Base):
             "(scope = 'user' AND user_id IS NOT NULL) OR (scope = 'workspace' AND user_id IS NULL)",
             name="ck_agent_model_settings_owner",
         ),
+        # A tutor backend choice is all-or-nothing: either the provider default
+        # (all three columns null) or a named CLI backend with at least an id.
+        CheckConstraint(
+            "(tutor_backend_kind IS NULL AND tutor_backend_id IS NULL AND tutor_backend_model IS NULL) "
+            "OR (tutor_backend_kind = 'cli' AND tutor_backend_id IS NOT NULL)",
+            name="ck_agent_model_settings_tutor_backend",
+        ),
         Index("ix_agent_model_settings_tenant_user", "tenant_id", "user_id", "scope"),
     )
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -135,6 +142,15 @@ class AgentModelSettings(Base):
     key_ciphertext: Mapped[str | None] = mapped_column(String(2000), nullable=True)
     key_last4: Mapped[str | None] = mapped_column(String(4), nullable=True)
     key_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The tutor's own-account backend choice (0.0.8 slice 2a). All three null means
+    # "the API provider path", which stays the default: nothing here changes how a
+    # turn resolves its model until turn routing lands. ``kind`` is 'cli' when a
+    # detected own-account tool was chosen; ``id`` names it (claude/codex/...)
+    # and ``model`` is the model that tool itself reported, or null when the tool
+    # lists none and the turn should use the tool's own model.
+    tutor_backend_kind: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    tutor_backend_id: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    tutor_backend_model: Mapped[str | None] = mapped_column(String(200), nullable=True)
     updated_by: Mapped[UUID | None] = mapped_column(nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

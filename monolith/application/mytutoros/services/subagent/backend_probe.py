@@ -474,6 +474,46 @@ async def probe_backend(spec: BackendSpec, runner: CommandRunner) -> BackendHeal
     )
 
 
+# Why a detected backend may still not be offered as the tutor's backend. These
+# are the save/selection answers on top of detection: ``not_available`` mirrors
+# ``available: false``, and the policy reasons name the terms verdict (docs/
+# design/82) that refused it.
+SELECT_NOT_AVAILABLE = "not_available"
+SELECT_SIGN_IN_UNKNOWN = "sign_in_unknown"
+SELECT_POLICY_PENDING = "policy_pending"
+SELECT_POLICY_BLOCKED = "policy_blocked"
+# opencode's own terms verdict is "allowed with conditions, per provider", and
+# the per-provider guard (Claude via Claude Agent, ChatGPT via Sign in with
+# ChatGPT) is not built yet. Until it can tell which upstream path a model
+# would use, the backend stays unselectable — the review's "if the guard cannot
+# tell, default the opencode backend off".
+SELECT_PROVIDER_GUARD = "provider_guard"
+
+
+def selectable_for_tutor(health: BackendHealth) -> tuple[bool, str | None]:
+    """Whether this detected backend may be chosen as the tutor's backend.
+
+    Detection says what is here; the terms verdict says what this harness may
+    use. The verdict is answered first — a blocked or pending backend refuses
+    for its policy even while its binary is unhealthy — then the health
+    questions: the binary must be installed and its own status command must
+    confirm it is signed in (an unknown sign-in is not a confirmation). Policy
+    is applied here and never derived from a probe, so a healthy but pending or
+    blocked backend stays unselectable.
+    """
+    if health.policy == POLICY_PENDING:
+        return False, SELECT_POLICY_PENDING
+    if health.policy != POLICY_CONDITIONS and health.policy != POLICY_ALLOWED:
+        return False, SELECT_POLICY_BLOCKED
+    if health.id == "opencode":
+        return False, SELECT_PROVIDER_GUARD
+    if not health.installed or not health.available:
+        return False, SELECT_NOT_AVAILABLE
+    if health.signed_in is not True:
+        return False, SELECT_SIGN_IN_UNKNOWN
+    return True, None
+
+
 async def probe_backends(*, runner: CommandRunner | None = None) -> list[BackendHealth]:
     """Probe exactly the four own-account backends, in contract order."""
     run = runner or run_command
@@ -516,10 +556,16 @@ __all__ = [
     "POLICY_BLOCKED",
     "POLICY_CONDITIONS",
     "POLICY_PENDING",
+    "SELECT_NOT_AVAILABLE",
+    "SELECT_POLICY_BLOCKED",
+    "SELECT_POLICY_PENDING",
+    "SELECT_PROVIDER_GUARD",
+    "SELECT_SIGN_IN_UNKNOWN",
     "SIGNED_OUT",
     "find_binary",
     "parse_version",
     "probe_backend",
     "probe_backends",
     "run_command",
+    "selectable_for_tutor",
 ]

@@ -10,6 +10,7 @@ This module owns the write path. Three rules shape it:
   can configure everything before launch.
 """
 
+import asyncio
 from dataclasses import dataclass
 from datetime import UTC, datetime
 import hmac
@@ -21,6 +22,11 @@ from mytutoros.platform.config import PlatformSettings
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.models import utcnow
 from mytutoros.platform.identity.service import OPERATOR_PERMISSIONS
+from mytutoros.services.subagent.backend_probe import (
+    BackendHealth,
+    probe_backends,
+    selectable_for_tutor,
+)
 
 from . import keyvault, model_settings, provider_catalog, run_limits
 from .models import AgentModelPrice, AgentModelSettings, AgentPolicySettings, AgentSettingsAudit
@@ -34,6 +40,10 @@ WORKSPACE = "workspace"
 RUN = "run"
 #: The sub-section that carries the daily task allowance.
 DAILY = "daily_tasks"
+#: The tutor backend stored in a row: the platform's own API provider (the default,
+#: stored as all-null columns) or a detected own-account CLI tool.
+TUTOR_BACKEND_PROVIDER = "provider"
+TUTOR_BACKEND_CLI = "cli"
 #: Sentinel for "the caller did not send this field", so null (clear) and absent differ.
 _UNSET = object()
 ADMIN_ROLES = frozenset({"owner", "admin"})
@@ -51,6 +61,7 @@ CHANGED_FIELDS = (
             "model",
             "base_url",
             "api_key",
+            "tutor_backend",
             "limits.tenant.daily_usd",
             "limits.tenant.monthly_usd",
             "limits.tenant.daily_tokens",
@@ -284,6 +295,9 @@ def settings_view(session, actor, *, settings=None, environ=None) -> dict:
         # snaps back after a save.
         "base_url_override": target_url,
         "base_url_source": resolved.base_url_source,
+        # The tutor's own-account backend choice, from the row a PUT writes — the same row
+        # the provider form edits, so what the screen shows is what a save would change.
+        "tutor_backend": _tutor_backend_view(_target_row(user_row, workspace_row)),
         "key_source": resolved.key_source,
         "key_last4": resolved.key_last4,
         "key_updated_at": _iso(winning.key_updated_at) if winning is not None else None,
@@ -400,6 +414,96 @@ def _target_row(user_row, workspace_row):
     return user_row if user_row is not None else workspace_row
 
 
+def _tutor_backend_view(row) -> dict:
+    """The saved tutor backend of the row a PUT writes, as the wire shape.
+
+    All-null columns are the provider default. The view says ``provider`` explicitly so a
+    client can show what a turn would use without knowing the column convention.
+    """
+    if row is None or row.tutor_backend_kind != TUTOR_BACKEND_CLI:
+        return {"kind": TUTOR_BACKEND_PROVIDER}
+    return {
+        "kind": TUTOR_BACKEND_CLI,
+        "id": row.tutor_backend_id,
+        "model": row.tutor_backend_model,
+    }
+
+
+def _run_backend_probe() -> list[BackendHealth]:
+    """Detection, live, for one save. The settings route runs sync in a worker thread.
+
+    ``probe_backends`` is a coroutine function in production; a scripted probe in
+    tests may answer synchronously, so both shapes are accepted here.
+    """
+    result = probe_backends()
+    if asyncio.iscoroutine(result):
+        return asyncio.run(result)
+    return result
+
+
+def _clean_tutor_backend(value, *, settings, probe) -> tuple[str, str, str | None] | None:
+    """Validate the tutor backend choice against what detection reports right now.
+
+    Returns the three column values, or ``None`` for the provider default (an explicit
+    clear). A CLI choice must be a backend this machine actually reports, selectable
+    under the terms verdict (docs/design/82), and its model must be one the tool itself
+    listed. A tool that lists no models yet (claude, until the ACP client lands) is
+    saved with ``model = null``: the turn uses the tool's own model. Nothing is stored
+    when validation refuses.
+    """
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise PlatformError("validation_error", details={"fields": {"tutor_backend": "invalid"}})
+    kind = str(value.get("kind") or "").strip().lower()
+    if kind not in (TUTOR_BACKEND_PROVIDER, TUTOR_BACKEND_CLI):
+        raise PlatformError(
+            "validation_error", details={"fields": {"tutor_backend": "invalid_kind"}}
+        )
+    if kind == TUTOR_BACKEND_PROVIDER:
+        return None
+    if not settings.agent_backends_enabled:
+        # The deployment has not turned the own-account backends on — the same answer
+        # the backends route gives (a 404 there, a field error here).
+        raise PlatformError("validation_error", details={"fields": {"tutor_backend": "disabled"}})
+    backend_id = str(value.get("id") or "").strip().lower()
+    if not backend_id or len(backend_id) > 20:
+        raise PlatformError(
+            "validation_error", details={"fields": {"tutor_backend": "unknown_backend"}}
+        )
+    model = value.get("model")
+    model = str(model).strip() if model is not None else ""
+    if len(model) > 200:
+        raise PlatformError(
+            "validation_error", details={"fields": {"tutor_backend": "unknown_model"}}
+        )
+    health = next((item for item in probe() if item.id == backend_id), None)
+    if health is None or not health.installed:
+        raise PlatformError(
+            "validation_error", details={"fields": {"tutor_backend": "unknown_backend"}}
+        )
+    allowed, reason = selectable_for_tutor(health)
+    if not allowed:
+        raise PlatformError(
+            "validation_error", details={"fields": {"tutor_backend": reason or "not_available"}}
+        )
+    if health.models:
+        if not model:
+            raise PlatformError(
+                "validation_error", details={"fields": {"tutor_backend": "model_required"}}
+            )
+        if model not in {entry["id"] for entry in health.models}:
+            raise PlatformError(
+                "validation_error", details={"fields": {"tutor_backend": "unknown_model"}}
+            )
+        return (TUTOR_BACKEND_CLI, backend_id, model)
+    if model:
+        # The tool lists no models, so this id was never reported by the tool: refusing
+        # keeps the stored choice exactly what detection saw.
+        raise PlatformError("validation_error", details={"fields": {"tutor_backend": "unknown_model"}})
+    return (TUTOR_BACKEND_CLI, backend_id, None)
+
+
 def _base_url_change(body, *, effective):
     """``_UNSET`` when the field was not sent or merely echoes the current value.
 
@@ -422,14 +526,20 @@ def save_settings(
     *,
     settings=None,
     environ=None,
+    backend_probe=None,
 ) -> dict:
-    """Save the provider/model/base URL, the tenant caps and the run limits, partially.
+    """Save the provider/model/base URL, the tutor backend, the tenant caps and the run limits.
 
-    ``body`` is a mapping: ``provider``, ``model``, optional ``base_url`` and optional ``limits``.
-    ``limits.tenant`` carries the workspace daily caps and run limits; ``limits.run.user``
-    carries the caller's own run limits. An absent field is left unchanged, so a caps-only save
-    does not need to repeat the provider and model. ``base_url: null`` clears the override; an
-    echoed value that already matches what the view shows is ignored rather than revalidated.
+    ``body`` is a mapping: ``provider``, ``model``, optional ``base_url``, optional
+    ``tutor_backend`` and optional ``limits``. ``limits.tenant`` carries the workspace daily
+    caps and run limits; ``limits.run.user`` carries the caller's own run limits. An absent
+    field is left unchanged, so a caps-only save does not need to repeat the provider and
+    model. ``base_url: null`` clears the override; an echoed value that already matches what
+    the view shows is ignored rather than revalidated. ``tutor_backend`` is the tutor's
+    own-account backend choice (0.0.8): ``{"kind": "provider"}`` or ``null`` restores the
+    provider default, ``{"kind": "cli", "id": ..., "model": ...}`` selects a detected tool,
+    validated against live detection (``backend_probe``, a zero-argument callable returning
+    the probed backends; the default probes this machine).
 
     A workspace cap or run limit, and any endpoint change, needs a workspace admin. A member may
     still set their own run limits, which apply only while their own key pays for the run
@@ -491,7 +601,7 @@ def save_settings(
 
     changed = []
     user_row, workspace_row = load_rows(session, tenant_id=actor.tenant_id, user_id=actor.user_id)
-    endpoint_change = bool(set(body) & {"provider", "model", "base_url"})
+    endpoint_change = bool(set(body) & {"provider", "model", "base_url", "tutor_backend"})
     target_row = _target_row(user_row, workspace_row)
     if target_row is None and endpoint_change:
         target_row = AgentModelSettings(
@@ -500,6 +610,16 @@ def save_settings(
             scope=WORKSPACE,
         )
         session.add(target_row)
+
+    # Validated before anything is written: the choice must match what this machine
+    # reports right now, so a stale screen cannot save a tool that is gone.
+    tutor_backend: tuple[str, str, str | None] | None = None
+    if "tutor_backend" in body:
+        tutor_backend = _clean_tutor_backend(
+            body["tutor_backend"],
+            settings=settings or PlatformSettings(),
+            probe=backend_probe or _run_backend_probe,
+        )
 
     updates = {}
     if "provider" in body:
@@ -534,6 +654,17 @@ def save_settings(
             if getattr(target_row, name) != value:
                 setattr(target_row, name, value)
                 changed.append(name)
+        if "tutor_backend" in body:
+            new_kind, new_id, new_model = tutor_backend or (None, None, None)
+            if (
+                target_row.tutor_backend_kind,
+                target_row.tutor_backend_id,
+                target_row.tutor_backend_model,
+            ) != (new_kind, new_id, new_model):
+                target_row.tutor_backend_kind = new_kind
+                target_row.tutor_backend_id = new_id
+                target_row.tutor_backend_model = new_model
+                changed.append("tutor_backend")
         target_row.updated_by = actor.user_id
         target_row.updated_at = utcnow()
 

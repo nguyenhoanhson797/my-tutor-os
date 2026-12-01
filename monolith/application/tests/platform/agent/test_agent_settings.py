@@ -131,6 +131,9 @@ def _model_row(**overrides):
         "key_ciphertext": "v1.ciphertext",
         "key_last4": "b8a6",
         "key_updated_at": datetime(2026, 11, 23, 10, tzinfo=UTC),
+        "tutor_backend_kind": None,
+        "tutor_backend_id": None,
+        "tutor_backend_model": None,
     }
     values.update(overrides)
     return SimpleNamespace(**values)
@@ -440,6 +443,7 @@ def _settings_namespace(**overrides):
         "agent_daily_usd": 1.0,
         "agent_daily_tokens": 1,
         "llm_base_url": None,
+        "agent_backends_enabled": False,
     }
     values.update(overrides)
     return SimpleNamespace(**values)
@@ -852,3 +856,311 @@ def test_an_unknown_provider_is_a_field_error():
             environ=ENV,
         )
     assert refused.value.details["fields"]["provider"] == "unknown_provider"
+
+
+# --- tutor backend (own-account backends, 0.0.8 slice 2a) ---------------------------------
+
+
+def _health(backend_id="claude", **overrides):
+    """One probed backend as the save-time detection would report it."""
+    from mytutoros.services.subagent.backend_probe import BackendHealth
+
+    values = {
+        "id": backend_id,
+        "label": "Claude Code",
+        "installed": True,
+        "signed_in": True,
+        "policy": "conditions",
+        "available": True,
+        "models": [],
+    }
+    values.update(overrides)
+    return BackendHealth(**values)
+
+
+def _probe(*healths):
+    return lambda: list(healths)
+
+
+def _save_session(workspace_row=None):
+    """A session for a save that ends with the view: two load_rows calls and the policy reads.
+
+    The row is returned to both ``load_rows`` calls — the save reads it, and the
+    ``settings_view`` the save returns re-reads it.
+    """
+    rows = [workspace_row] if workspace_row else []
+    return FakeSession(
+        scalars_sequence=[rows, rows, []],
+        scalar_rows=[None, None, None],
+    )
+
+
+def _workspace_row(**overrides):
+    return _model_row(user_id=None, scope="workspace", **overrides)
+
+
+def test_a_detected_claude_is_saved_with_its_own_model():
+    workspace_row = _workspace_row()
+    session = _save_session(workspace_row)
+    body = settings_service.save_settings(
+        session,
+        member("admin"),
+        {"tutor_backend": {"kind": "cli", "id": "claude", "model": None}},
+        settings=_settings_namespace(agent_backends_enabled=True),
+        environ=ENV,
+        backend_probe=_probe(_health()),
+    )
+    assert body["tutor_backend"] == {"kind": "cli", "id": "claude", "model": None}
+    assert workspace_row.tutor_backend_kind == "cli"
+    assert workspace_row.tutor_backend_id == "claude"
+    assert workspace_row.tutor_backend_model is None
+    audit = [row for row in session.added if isinstance(row, settings_service.AgentSettingsAudit)]
+    assert audit and audit[-1].action == "settings_saved"
+    assert audit[-1].changed_fields == ["tutor_backend"]
+
+
+def test_saving_the_same_choice_again_is_not_a_change():
+    workspace_row = _workspace_row(
+        tutor_backend_kind="cli", tutor_backend_id="claude", tutor_backend_model=None
+    )
+    session = _save_session(workspace_row)
+    settings_service.save_settings(
+        session,
+        member("admin"),
+        {"tutor_backend": {"kind": "cli", "id": "claude", "model": None}},
+        settings=_settings_namespace(agent_backends_enabled=True),
+        environ=ENV,
+        backend_probe=_probe(_health()),
+    )
+    audit = [row for row in session.added if isinstance(row, settings_service.AgentSettingsAudit)]
+    assert not audit
+
+
+def test_a_backend_that_lists_models_saves_one_of_them():
+    workspace_row = _workspace_row()
+    session = _save_session(workspace_row)
+    body = settings_service.save_settings(
+        session,
+        member("admin"),
+        {"tutor_backend": {"kind": "cli", "id": "codex", "model": "gpt-5.5"}},
+        settings=_settings_namespace(agent_backends_enabled=True),
+        environ=ENV,
+        backend_probe=_probe(
+            _health("codex", policy="conditions", models=[{"id": "gpt-5.5", "label": "GPT-5.5"}])
+        ),
+    )
+    assert body["tutor_backend"] == {"kind": "cli", "id": "codex", "model": "gpt-5.5"}
+    assert workspace_row.tutor_backend_model == "gpt-5.5"
+
+
+def test_provider_kind_and_null_clear_the_choice():
+    for value in ({"kind": "provider"}, None):
+        workspace_row = _workspace_row(
+            tutor_backend_kind="cli", tutor_backend_id="claude", tutor_backend_model=None
+        )
+        session = _save_session(workspace_row)
+        body = settings_service.save_settings(
+            session,
+            member("admin"),
+            {"tutor_backend": value},
+            settings=_settings_namespace(agent_backends_enabled=True),
+            environ=ENV,
+            backend_probe=_probe(_health()),
+        )
+        assert body["tutor_backend"] == {"kind": "provider"}
+        assert workspace_row.tutor_backend_kind is None
+        assert workspace_row.tutor_backend_id is None
+
+
+def test_an_absent_tutor_backend_field_leaves_the_choice_alone():
+    workspace_row = _workspace_row(
+        tutor_backend_kind="cli", tutor_backend_id="claude", tutor_backend_model=None
+    )
+    session = _save_session(workspace_row)
+    settings_service.save_settings(
+        session,
+        member("admin"),
+        {"limits": {"tenant": {"daily_usd": 2.0}}},
+        settings=_settings_namespace(agent_backends_enabled=True),
+        environ=ENV,
+    )
+    assert workspace_row.tutor_backend_id == "claude"
+
+
+def test_the_view_reports_the_provider_default_when_nothing_is_chosen():
+    session = FakeSession(scalars_sequence=[[], []], scalar_rows=[None, None])
+    body = settings_view(session, member(), environ=ENV)
+    assert body["tutor_backend"] == {"kind": "provider"}
+
+
+def test_the_view_reports_the_user_row_choice_over_the_workspace_row():
+    user = _model_row(tutor_backend_kind="cli", tutor_backend_id="claude")
+    workspace = _workspace_row(tutor_backend_kind="cli", tutor_backend_id="codex")
+    session = FakeSession(scalars_sequence=[[user, workspace], []], scalar_rows=[None, None])
+    body = settings_view(session, member(), environ=ENV)
+    assert body["tutor_backend"] == {"kind": "cli", "id": "claude", "model": None}
+
+
+def test_an_unknown_backend_is_refused_against_what_detection_reports():
+    session = _save_session(_workspace_row())
+    with pytest.raises(PlatformError) as refused:
+        settings_service.save_settings(
+            session,
+            member("admin"),
+            {"tutor_backend": {"kind": "cli", "id": "mystery", "model": None}},
+            settings=_settings_namespace(agent_backends_enabled=True),
+            environ=ENV,
+            backend_probe=_probe(_health()),
+        )
+    assert refused.value.details["fields"]["tutor_backend"] == "unknown_backend"
+
+
+def test_a_backend_that_detection_says_is_signed_out_is_refused():
+    session = _save_session(_workspace_row())
+    with pytest.raises(PlatformError) as refused:
+        settings_service.save_settings(
+            session,
+            member("admin"),
+            {"tutor_backend": {"kind": "cli", "id": "claude", "model": None}},
+            settings=_settings_namespace(agent_backends_enabled=True),
+            environ=ENV,
+            backend_probe=_probe(_health(signed_in=False, available=False)),
+        )
+    assert refused.value.details["fields"]["tutor_backend"] == "not_available"
+
+
+def test_a_pending_backend_cannot_become_the_tutor_backend():
+    session = _save_session(_workspace_row())
+    with pytest.raises(PlatformError) as refused:
+        settings_service.save_settings(
+            session,
+            member("admin"),
+            {"tutor_backend": {"kind": "cli", "id": "codex", "model": "gpt-5.5"}},
+            settings=_settings_namespace(agent_backends_enabled=True),
+            environ=ENV,
+            backend_probe=_probe(
+                _health("codex", policy="pending", models=[{"id": "gpt-5.5", "label": "GPT-5.5"}])
+            ),
+        )
+    assert refused.value.details["fields"]["tutor_backend"] == "policy_pending"
+
+
+def test_a_blocked_backend_is_refused_even_when_healthy():
+    session = _save_session(_workspace_row())
+    with pytest.raises(PlatformError) as refused:
+        settings_service.save_settings(
+            session,
+            member("admin"),
+            {"tutor_backend": {"kind": "cli", "id": "antigravity", "model": None}},
+            settings=_settings_namespace(agent_backends_enabled=True),
+            environ=ENV,
+            backend_probe=_probe(_health("antigravity", policy="blocked", available=False)),
+        )
+    assert refused.value.details["fields"]["tutor_backend"] == "policy_blocked"
+
+
+def test_opencode_stays_behind_its_per_provider_guard():
+    session = _save_session(_workspace_row())
+    with pytest.raises(PlatformError) as refused:
+        settings_service.save_settings(
+            session,
+            member("admin"),
+            {"tutor_backend": {"kind": "cli", "id": "opencode", "model": "aibox/ds/deepseek-flash"}},
+            settings=_settings_namespace(agent_backends_enabled=True),
+            environ=ENV,
+            backend_probe=_probe(
+                _health("opencode", models=[{"id": "aibox/ds/deepseek-flash", "label": "x"}])
+            ),
+        )
+    assert refused.value.details["fields"]["tutor_backend"] == "provider_guard"
+
+
+def test_an_unknown_sign_in_cannot_be_selected():
+    session = _save_session(_workspace_row())
+    with pytest.raises(PlatformError) as refused:
+        settings_service.save_settings(
+            session,
+            member("admin"),
+            {"tutor_backend": {"kind": "cli", "id": "claude", "model": None}},
+            settings=_settings_namespace(agent_backends_enabled=True),
+            environ=ENV,
+            backend_probe=_probe(_health(signed_in=None)),
+        )
+    assert refused.value.details["fields"]["tutor_backend"] == "sign_in_unknown"
+
+
+def test_the_choice_is_refused_while_backends_are_disabled():
+    session = _save_session(_workspace_row())
+    with pytest.raises(PlatformError) as refused:
+        settings_service.save_settings(
+            session,
+            member("admin"),
+            {"tutor_backend": {"kind": "cli", "id": "claude", "model": None}},
+            settings=_settings_namespace(agent_backends_enabled=False),
+            environ=ENV,
+            backend_probe=_probe(_health()),
+        )
+    assert refused.value.details["fields"]["tutor_backend"] == "disabled"
+
+
+def test_a_model_the_tool_did_not_report_is_refused():
+    session = _save_session(_workspace_row())
+    # claude lists no models until the ACP client exists: any model id is unreported.
+    with pytest.raises(PlatformError) as refused:
+        settings_service.save_settings(
+            session,
+            member("admin"),
+            {"tutor_backend": {"kind": "cli", "id": "claude", "model": "claude-sonnet-4-5"}},
+            settings=_settings_namespace(agent_backends_enabled=True),
+            environ=ENV,
+            backend_probe=_probe(_health()),
+        )
+    assert refused.value.details["fields"]["tutor_backend"] == "unknown_model"
+
+
+def test_a_listed_backend_needs_one_of_its_reported_models():
+    healthy = _health("codex", policy="conditions", models=[{"id": "gpt-5.5", "label": "G"}])
+    for body, expected in (
+        ({"kind": "cli", "id": "codex", "model": None}, "model_required"),
+        ({"kind": "cli", "id": "codex", "model": "gpt-4o"}, "unknown_model"),
+    ):
+        session = _save_session(_workspace_row())
+        with pytest.raises(PlatformError) as refused:
+            settings_service.save_settings(
+                session,
+                member("admin"),
+                {"tutor_backend": body},
+                settings=_settings_namespace(agent_backends_enabled=True),
+                environ=ENV,
+                backend_probe=_probe(healthy),
+            )
+        assert refused.value.details["fields"]["tutor_backend"] == expected
+
+
+def test_a_malformed_choice_is_a_field_error():
+    for value, expected in (("claude", "invalid"), ({"kind": "ssh"}, "invalid_kind")):
+        session = _save_session(_workspace_row())
+        with pytest.raises(PlatformError) as refused:
+            settings_service.save_settings(
+                session,
+                member("admin"),
+                {"tutor_backend": value},
+                settings=_settings_namespace(agent_backends_enabled=True),
+                environ=ENV,
+                backend_probe=_probe(_health()),
+            )
+        assert refused.value.details["fields"]["tutor_backend"] == expected
+
+
+def test_only_a_workspace_admin_may_choose_the_tutor_backend():
+    session = _save_session(_workspace_row())
+    with pytest.raises(PlatformError) as refused:
+        settings_service.save_settings(
+            session,
+            member(),
+            {"tutor_backend": {"kind": "cli", "id": "claude", "model": None}},
+            settings=_settings_namespace(agent_backends_enabled=True),
+            environ=ENV,
+            backend_probe=_probe(_health()),
+        )
+    assert refused.value.code == "forbidden"

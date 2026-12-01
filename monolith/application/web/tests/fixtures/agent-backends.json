@@ -11,7 +11,9 @@
       "available": true,
       "models_source": "none",
       "models": [],
-      "reason": "models_require_acp"
+      "reason": "models_require_acp",
+      "selectable": true,
+      "selectable_reason": null
     },
     {
       "id": "codex",
@@ -24,10 +26,18 @@
       "available": true,
       "models_source": "cli",
       "models": [
-        { "id": "gpt-5.5", "label": "GPT-5.5" },
-        { "id": "gpt-5.5-mini", "label": "GPT-5.5 mini" }
+        {
+          "id": "gpt-5.5",
+          "label": "GPT-5.5"
+        },
+        {
+          "id": "gpt-5.5-mini",
+          "label": "GPT-5.5 mini"
+        }
       ],
-      "reason": null
+      "reason": null,
+      "selectable": false,
+      "selectable_reason": "policy_pending"
     },
     {
       "id": "antigravity",
@@ -40,7 +50,9 @@
       "available": false,
       "models_source": "none",
       "models": [],
-      "reason": "models_require_acp"
+      "reason": "models_require_acp",
+      "selectable": false,
+      "selectable_reason": "policy_blocked"
     },
     {
       "id": "opencode",
@@ -62,7 +74,9 @@
           "label": "ltn/claude-opus-5-5"
         }
       ],
-      "reason": null
+      "reason": null,
+      "selectable": false,
+      "selectable_reason": "provider_guard"
     }
   ]
 }

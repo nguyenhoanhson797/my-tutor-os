@@ -1,0 +1,18 @@
+{
+  "configured": true,
+  "provider": "openai",
+  "model": "gpt-4.1-mini",
+  "base_url": null,
+  "base_url_override": null,
+  "base_url_source": "env",
+  "key_source": "platform",
+  "key_last4": null,
+  "key_updated_at": null,
+  "prices": null,
+  "limits": {},
+  "allow_platform_key": false,
+  "agent_enabled": true,
+  "permissions": { "can_edit_settings": true, "can_write_workspace_key": true },
+  "providers": [],
+  "tutor_backend": { "kind": "cli", "id": "claude", "model": null }
+}

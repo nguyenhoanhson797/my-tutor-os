@@ -32,6 +32,11 @@ test("platform environment points only into the desktop home and never at the de
   assert.equal(env.MYTUTOROS_HOME, HOME, "Python children resolve runtime data from the desktop home");
   assert.equal(env.PLATFORM_AGENT_ENABLED, "true", "the agent is on, as in the local product");
   assert.equal(
+    env.PLATFORM_AGENT_BACKENDS_ENABLED,
+    "true",
+    "the own-account backends are a local-profile feature; the route stays dark elsewhere",
+  );
+  assert.equal(
     env.MYTUTOROS_DESKTOP_LOCAL_AUTH,
     "1",
     "the API opens as the local owner; it refuses the flag unless every origin is loopback",

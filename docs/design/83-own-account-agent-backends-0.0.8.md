@@ -136,3 +136,65 @@ The binary name is not written down twice: each spec names the existing driver i
 - `tests/platform/agent/test_backends_http.py`: flag off → 404, anonymous → 401, and the
   exact wire contract (including `policy`) with a scripted probe. Runs against throwaway
   PostgreSQL + Redis, as the other platform agent routes do.
+
+## Slice 2a — the choice is selectable, saved and validated (0.0.8)
+
+The settings page can now make the detection actionable: a row the terms review allows and
+detection confirms may be chosen as the tutor's backend, and the choice is persisted and
+re-shown. Turn routing is deliberately **not** in this slice — see "What slice 2a does not
+do" below.
+
+### Selectability (server-owned)
+
+`backend_probe.selectable_for_tutor()` applies the terms verdict (docs/design/82) on top of
+detection and is the one answer both the route and the save validation use. Policy reasons
+are answered before health, so a blocked backend refuses for its policy even while its
+binary is broken:
+
+| Backend | Selectable | Reason when not |
+| --- | --- | --- |
+| claude | yes when installed, available, and its own `auth status` says signed in | `not_available` / `sign_in_unknown` |
+| codex | no while the policy is `pending` | `policy_pending` |
+| antigravity | never (`blocked`) | `policy_blocked` |
+| opencode | no until the per-provider guard exists | `provider_guard` |
+
+`GET /agent/backends` rows gain `selectable: bool` and `selectable_reason: string | null`.
+Older web bundles ignore the fields; a new web bundle against an older server reads the
+missing field as `false`, which is honest because that server has no save path either.
+
+claude lists no models until the ACP client exists, so a selectable claude is saved with
+`model = null` — the turn (when routing lands) uses the model set in the tool itself. A
+model id the tool did not report is refused, never stored.
+
+### Persistence
+
+`platform_agent_model_settings` gains `tutor_backend_kind` / `tutor_backend_id` /
+`tutor_backend_model` (migration 0035, reversible). All three null is the provider default;
+a check constraint makes a choice all-or-nothing. `PUT /agent/settings` accepts
+`tutor_backend` (`{"kind":"provider"}` or `null` clears; `{"kind":"cli","id":...,"model":...}`
+selects), validated against a live probe at save time, with the same workspace-admin rule
+as the provider pair and `tutor_backend` in the audit vocabulary. `GET /agent/settings`
+answers `tutor_backend` from the row a PUT writes. While `PLATFORM_AGENT_BACKENDS_ENABLED`
+is off, a CLI choice is refused with the `disabled` field error.
+
+### What slice 2a does not do
+
+Nothing reads the saved choice at turn time yet. The provider path is byte-for-byte
+unchanged: `turn_credentials.resolve_turn` and the tool loop are untouched, and a saved CLI
+choice is dormant until the routing slice lands. Slice 2b (separate PR) must:
+
+1. In the chat turn path (`run_platform_agent` and the engine adapters), resolve the saved
+   choice per turn, refuse closed when the backend is no longer selectable (no silent
+   provider fallback), and route the consult through `services.subagent.registry.get_backend(id)`
+   with the saved model.
+2. Bridge `SubagentEvent` streams onto the run's `emit` events and thread
+   `ConsultResult.session_id` per conversation.
+3. Record run telemetry as `engine: "cli-backend"` with the backend id and model.
+4. Prove it with a fake-connector test: selected backend used, provider path untouched
+   when no choice is saved.
+
+### Flags
+
+`PLATFORM_AGENT_BACKENDS_ENABLED=true` for the API/worker (the desktop local profile sets
+it in `desktop/src/config.js`; shared/cloud profiles stay dark), and
+`NEXT_PUBLIC_AGENT_BACKENDS_SETTINGS=true` at web build time for the release bundle.
