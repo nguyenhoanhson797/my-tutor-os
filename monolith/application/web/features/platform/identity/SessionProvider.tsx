@@ -22,6 +22,17 @@ function sessionFailure(cause: unknown) {
   return { message: cause instanceof Error ? cause.message : "The session service is unavailable.", status };
 }
 
+// On a cold start the window can paint before the local API has bound its socket: the web server
+// answers while uvicorn is still starting, so the first session read fails with a network error.
+// Retrying on our own heals that race in about a second instead of showing "Unable to connect",
+// and the quieter retries below keep a stack that comes up late recoverable without a click.
+const INITIAL_RETRY_DELAYS_MS = [0, 1000, 2000, 4000, 8000, 10000, 10000];
+const BACKGROUND_RETRY_DELAY_MS = 10000;
+
+function retryableFailure(failure: { status: number | null }) {
+  return failure.status === null || failure.status >= 500;
+}
+
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   // The module-level session survives route-group changes. Starting from it
   // keeps the shell painted while a redundant handshake would otherwise flash
@@ -69,23 +80,77 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, []);
   useEffect(() => {
     let active = true;
-    const initial = loadSession();
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
     const unsubscribe = subscribeSession(() => update(getSession()));
     const checkedAt = { current: 0 };
-    void initial.then(value => {
-      if (active) {
-        checkedAt.current = Date.now();
-        update(value);
-        setLoading(false);
+
+    function stopRetrying() {
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
       }
-    }).catch(cause => {
-      if (active) {
-        const failure = sessionFailure(cause);
-        setError(failure.message);
-        setErrorStatus(failure.status);
-        setLoading(false);
+    }
+
+    // One quiet call every few seconds while the card is up, so a stack that starts slowly still
+    // lands on the signed-in shell without the person pressing Retry.
+    function scheduleQuietRetry() {
+      stopRetrying();
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        void platformFetch<SessionView>("/auth/session")
+          .then(value => {
+            if (active) accept(value);
+          })
+          .catch(cause => {
+            if (!active) return;
+            const failure = sessionFailure(cause);
+            if (failure.status === 401) {
+              invalidateSession();
+              update(null);
+              setError(null);
+              setErrorStatus(null);
+            } else if (retryableFailure(failure)) {
+              scheduleQuietRetry();
+            }
+          });
+      }, BACKGROUND_RETRY_DELAY_MS);
+    }
+
+    async function loadWithRetry() {
+      for (let index = 0; ; index++) {
+        try {
+          const value = await loadSession(true);
+          if (!active) return;
+          checkedAt.current = Date.now();
+          accept(value);
+          return;
+        } catch (cause) {
+          if (!active) return;
+          const failure = sessionFailure(cause);
+          if (failure.status === 401) {
+            invalidateSession();
+            update(null);
+            setError(null);
+            setErrorStatus(null);
+            setLoading(false);
+            return;
+          }
+          const delay = INITIAL_RETRY_DELAYS_MS[index];
+          if (retryableFailure(failure) && delay !== undefined) {
+            if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+            if (!active) return;
+            continue;
+          }
+          setError(failure.message);
+          setErrorStatus(failure.status);
+          setLoading(false);
+          if (retryableFailure(failure)) scheduleQuietRetry();
+          return;
+        }
       }
-    });
+    }
+
+    void loadWithRetry();
     // Window focus revalidates quietly at most once a minute. A forced refresh
     // clears the painted session, which would flash the whole shell empty.
     const recheck = () => {
@@ -107,6 +172,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener("focus", recheck);
     return () => {
       active = false;
+      stopRetrying();
       unsubscribe();
       window.removeEventListener("focus", recheck);
     };
