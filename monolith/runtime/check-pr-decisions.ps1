@@ -309,6 +309,16 @@ function Get-NextCacheRoot {
     return (Join-Path $EnvRoot "next-$Key")
 }
 
+# The pip pins the gate venv is built from. The three requirements trees are the app's own;
+# pytest, pytest-asyncio and pytest-xdist are named here because the gate's steps import them and
+# nothing else installs them. xdist matters: the pytest step runs -n 4 (#246), but pytest-xdist
+# lives only in dev.txt, which this gate does not install, so a venv built here with a clean cache
+# exited 4 with "unrecognized arguments: -n" while an old cache hid it only because xdist had been
+# installed by hand.
+function Get-VenvPins {
+    return @('-r', 'full.txt', '-r', 'platform.txt', '-r', 'platform-dev.txt', 'pytest', 'pytest-asyncio', 'pytest-xdist')
+}
+
 # <EnvRoot>/eslint-<lock key>/<set key>/eslint.cache: ESLint's own result cache, one file per
 # dependency set and per exact set of changed files. Two runs of the same head then lint nothing
 # the first run already linted: the fast tier spends 2:46 on two changed files when the cache is

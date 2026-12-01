@@ -292,6 +292,13 @@ try {
                 'monolith/application/web/features/tutor/thread.test.ts'
             ))).Count
 
+    # --- the gate venv installer ------------------------------------------------------------------
+    # The pytest step runs -n 4 (#246) and pytest-xdist is not in full/platform/platform-dev, so a
+    # venv built here without it answered "unrecognized arguments: -n" and exited 4. The pin list is
+    # the installer's contract with the steps, and these two checks keep both ends named.
+    Check 'the gate venv pins the test tools its steps run' ((Get-VenvPins) -contains 'pytest-xdist')
+    Check 'the gate venv still installs the app requirement trees' (((Get-VenvPins) -join ' ') -match '-r full\.txt -r platform\.txt -r platform-dev\.txt')
+
     # --- the changed-file ESLint cache --------------------------------------------------------
     # The step lints only the changed files, so the cache is keyed by the lockfile (ESLint and its
     # plugins) and by the exact changed-file set: a repeat run of the same head must find its own

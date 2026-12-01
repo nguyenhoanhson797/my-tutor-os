@@ -821,7 +821,15 @@ try {
     $pyKey = Get-RequirementsKey -Dir $req
     $venv = Join-Path $EnvRoot "py313-$pyKey"
     $venvPy = Join-Path $venv 'Scripts/python.exe'
-    $venvReady = Join-Path $venv '.check-pr-ready'
+    # What the installer puts in the venv, named explicitly the way pytest already was. -n 4 (from
+    # PR #246) needs pytest-xdist, and it lives only in dev.txt, so installing the three trees
+    # without it left every fresh venv rejecting the flag with "unrecognized arguments: -n" (exit 4)
+    # while the cached venv that had it by hand passed. The marker names this list, so a venv built
+    # by an older list is completed once instead of being trusted because its folder exists.
+    $pins = Get-VenvPins
+    $pinHash = [Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes(($pins -join '|')))
+    $pinKey = -join ($pinHash[0..3] | ForEach-Object { $_.ToString('x2') })
+    $venvReady = Join-Path $venv ".check-pr-ready-$pinKey"
     $basePython = Find-Python313
     $backendEnv = Get-BackendEnvironment -App $app -StateDir $stateDir
 
@@ -890,7 +898,7 @@ try {
                 & $basePython -m venv $venv *> $Log
                 if ($LASTEXITCODE -ne 0) { return $LASTEXITCODE }
             }
-            $pins = @('-r', 'full.txt', '-r', 'platform.txt', '-r', 'platform-dev.txt', 'pytest', 'pytest-asyncio')
+            $pins = Get-VenvPins
             if ($uvExe) { & $uvExe pip install --python $venvPy @pins *>> $Log }
             else { & $venvPy -m pip install --disable-pip-version-check @pins *>> $Log }
             if ($LASTEXITCODE -ne 0) { return $LASTEXITCODE }
