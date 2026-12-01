@@ -406,6 +406,9 @@ def _model_row(**overrides):
         "updated_by": None,
         "created_at": None,
         "updated_at": None,
+        "tutor_backend_kind": None,
+        "tutor_backend_id": None,
+        "tutor_backend_model": None,
     }
     values.update(overrides)
     return SimpleNamespace(**values)

@@ -500,7 +500,9 @@ def _clean_tutor_backend(value, *, settings, probe) -> tuple[str, str, str | Non
     if model:
         # The tool lists no models, so this id was never reported by the tool: refusing
         # keeps the stored choice exactly what detection saw.
-        raise PlatformError("validation_error", details={"fields": {"tutor_backend": "unknown_model"}})
+        raise PlatformError(
+            "validation_error", details={"fields": {"tutor_backend": "unknown_model"}}
+        )
     return (TUTOR_BACKEND_CLI, backend_id, None)
 
 

@@ -1065,7 +1065,13 @@ def test_opencode_stays_behind_its_per_provider_guard():
         settings_service.save_settings(
             session,
             member("admin"),
-            {"tutor_backend": {"kind": "cli", "id": "opencode", "model": "aibox/ds/deepseek-flash"}},
+            {
+                "tutor_backend": {
+                    "kind": "cli",
+                    "id": "opencode",
+                    "model": "aibox/ds/deepseek-flash",
+                }
+            },
             settings=_settings_namespace(agent_backends_enabled=True),
             environ=ENV,
             backend_probe=_probe(
