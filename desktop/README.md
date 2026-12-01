@@ -294,6 +294,10 @@ npm run smoke            # starts Electron, checks the same contracts, exits
 pwsh scripts/startup-budget.ps1   # 5 warm launches against the real budget (see Startup)
 ```
 
+Every diff that touches `desktop/` makes the pre-merge gate run `npm test` (with a lockfile-cached
+`npm ci --ignore-scripts`) and import `scripts/prepare-runtime.mjs` without building it, so a
+renamed staging helper or a broken suite cannot merge on a green gate (`monolith/runtime/README.md`).
+
 ## Limits
 
 - The app runs on Windows x64 only.

@@ -18,9 +18,10 @@ git reports first in `git worktree list`. It is never copied into the worktree o
 Each run decides which half of the gate the PR diff needs (see check-pr-decisions.ps1). A diff
 with no web path skips the web steps, and a diff that is only web or static (the docs tree, any
 Markdown file, or the top-level landing/ site) skips the backend steps; every skipped step prints
-`SKIPPED (no changes in <area>)`. A deliberate scope skip does not fail the run. The Python venv
-and the web node_modules live under -EnvRoot, keyed by their requirements/package-lock hashes, and
-the pre-run clean never removes them.
+`SKIPPED (no changes in <area>)`. A diff with any path under desktop/ also runs the desktop steps:
+the Electron Node suite and an import check of desktop/scripts/prepare-runtime.mjs. A deliberate
+scope skip does not fail the run. The Python venv and the web node_modules live under -EnvRoot,
+keyed by their requirements/package-lock hashes, and the pre-run clean never removes them.
 
 -Tier fast|full selects how much of the gate runs. -Tier auto (the default) is fast for -Number
 and full for -Ref, so a pull request gets the quick gate and a train branch or main gets the whole
@@ -666,6 +667,7 @@ try {
 
     $app = Join-Path $worktree 'monolith/application'
     $web = Join-Path $app 'web'
+    $desktop = Join-Path $worktree 'desktop'
     $req = Join-Path $app 'requirements'
     $webNodeModules = Join-Path $web 'node_modules'
     $nodeModulesKey = Get-NodeModulesKey -LockPath (Join-Path $web 'package-lock.json')
@@ -685,6 +687,8 @@ try {
     # Drop the link before the clean so the clean cannot walk into the cache; -e keeps a
     # leftover real tree from being deleted one file at a time (npm ci replaces it on a miss).
     [void](Remove-DirectoryLink -Path $webNodeModules)
+    # The desktop suite's node_modules is the same kind of junction into its own cache.
+    [void](Remove-DirectoryLink -Path (Join-Path $desktop 'node_modules'))
     # The Next filesystem cache is a junction the full-tier build creates; remove it before the
     # clean for the same reason (the clean must not walk into the cache).
     [void](Remove-DirectoryLink -Path $nextCacheLink)
@@ -709,10 +713,11 @@ try {
         $scope = Get-ScopeDecision -Paths @() -ForceAll
     }
 
-    # The tier decides the step list; these two decisions decide its inputs. Both are pure, apart
-    # from the existence check that keeps deleted files out of the ESLint command line, and tested
-    # in check-pr-decisions.tests.ps1.
+    # The tier decides the step list; these decisions decide its inputs. All are pure, apart from
+    # the existence check that keeps deleted files out of the ESLint command line, and tested in
+    # check-pr-decisions.tests.ps1.
     $postgresDecision = Get-PostgresDecision -Tier $resolvedTier -Paths $changedPaths -Force:$Postgres
+    $desktopDecision = Get-DesktopDecision -Paths $changedPaths
     $eslintPaths = @(Get-EslintPaths -Paths $changedPaths -Root $web)
 
     # --- run folder -------------------------------------------------------------------------------
@@ -731,7 +736,7 @@ try {
     Write-Host "check-pr: $title" -ForegroundColor Cyan
     Write-Host "  head $sha"
     Write-Host "  worktree $worktree   run folder $($script:RunDir)"
-    Write-Host "  changed $($changedPaths.Count) path(s) vs $baseRef; web $(if ($scope.RunWeb) { 'run' } else { 'skipped (no changes in web)' }); backend $(if ($scope.RunBackend) { 'run' } else { 'skipped (no changes in backend)' })"
+    Write-Host "  changed $($changedPaths.Count) path(s) vs $baseRef; web $(if ($scope.RunWeb) { 'run' } else { 'skipped (no changes in web)' }); backend $(if ($scope.RunBackend) { 'run' } else { 'skipped (no changes in backend)' }); desktop $(if ($desktopDecision.Run) { 'run' } else { 'skipped (no changes in desktop)' })"
     Write-Host ''
 
     # --- commands shared by the steps -------------------------------------------------------------
@@ -1108,13 +1113,114 @@ try {
         }
     }
 
+    # --- desktop: the Electron shell's own suite --------------------------------------------------
+    # desktop/ is also a web path, so a desktop diff already ran the web steps above. The shell has
+    # a Node suite and a runtime staging script that no web step loads, so before this block a
+    # desktop-only diff could merge on a PASS with a broken app (PR #244). No build and no
+    # packaging run here: the lockfile install is cached, the suite is seconds, and the staging
+    # script is imported rather than run.
+    $desktopInstallName = 'npm ci --legacy-peer-deps --ignore-scripts (from desktop/package-lock.json)'
+    $desktopPrepareName = 'prepare-runtime (parses; imports without building)'
+    $desktopSuiteName = 'test:node (desktop suite, node --test)'
+    if (-not $desktopDecision.Run) {
+        $desktopSkip = Get-ScopeSkipReason 'desktop'
+        foreach ($name in @($desktopInstallName, $desktopPrepareName, $desktopSuiteName)) {
+            Add-SkippedStep -Group 'Desktop' -Name $name -Reason $desktopSkip
+        }
+    }
+    else {
+        $desktopDir = $desktop
+        $desktopKey = Get-NodeModulesKey -LockPath (Join-Path $desktopDir 'package-lock.json')
+        $desktopCacheRoot = Get-DesktopNodeModulesCacheRoot -EnvRoot $EnvRoot -Key $desktopKey
+
+        # --ignore-scripts: electron's postinstall would download a ~100 MB binary no test uses.
+        # The cache holds the lockfile's files; the suite needs nothing else.
+        $desktopInstall = Invoke-Step -Group 'Desktop' -Name $desktopInstallName -Directory $desktopDir -LogName 'desktop-npm-ci.log' -Environment @{} -Command {
+            param($Log, $Arguments)
+            $result = Enable-NodeModulesCache -WebDir $desktopDir -CacheRoot $desktopCacheRoot -Install {
+                & $invokeNpm -WorkingDirectory $desktopDir -NpmArguments $Arguments *> $Log
+                return $LASTEXITCODE
+            }
+            switch ($result) {
+                'cached' { $script:StepNote = "cached, key $desktopKey"; "cached desktop/node_modules (key $desktopKey)" | Set-Content -LiteralPath $Log; return 0 }
+                'installed' { $script:StepNote = "installed and cached, key $desktopKey"; return 0 }
+                'failed' { return 1 }
+                default { $script:StepNote = 'npm ci passed but produced no node_modules'; 'npm ci produced no desktop/node_modules' | Add-Content -LiteralPath $Log; return 1 }
+            }
+        } -Arguments @('ci', '--legacy-peer-deps', '--ignore-scripts')
+
+        if ($desktopInstall.Status -ne 'PASS') {
+            Add-SkippedStep -Group 'Desktop' -Name $desktopPrepareName -Reason 'skipped: npm ci did not finish'
+            Add-SkippedStep -Group 'Desktop' -Name $desktopSuiteName -Reason 'skipped: npm ci did not finish'
+        }
+        else {
+            # Import the script in a child whose own entry point is not this file, with a runtime
+            # folder that must stay absent: an import that starts a build fails the step. The
+            # staging helpers it defines and their imports are what "load" here.
+            #
+            # The guard (invokedDirectly) is what makes the import side-effect free. A head cut
+            # before the guard existed is only parsed, because importing it would start a build;
+            # once the base has the guard, a head that drops it fails, so the check cannot be
+            # silently downgraded.
+            $prepareScript = Join-Path $desktopDir 'scripts/prepare-runtime.mjs'
+            $importProbe = Join-Path $script:RunDir 'desktop-import-probe'
+            $headHasGuard = (Get-Content -LiteralPath $prepareScript -Raw) -match 'invokedDirectly'
+            $baseText = if ($baseSha) {
+                Invoke-Git -Directory $worktree -Arguments @('show', "${baseSha}:desktop/scripts/prepare-runtime.mjs") -AllowFailure
+            }
+            else { $null }
+            $baseNeedsGuard = "$baseText" -match 'invokedDirectly'
+            $importCode = @'
+const { pathToFileURL } = await import("node:url");
+const mod = await import(pathToFileURL(process.env.MTOS_IMPORT_TARGET).href);
+const helpers = ["stageWeb", "stagePostgres", "stageMailpit", "stagePython", "stageAppSource", "stageArchive", "migrationHead", "googleClientId"];
+const found = helpers.filter(name => typeof mod[name] === "function");
+console.log("import ok: " + process.env.MTOS_IMPORT_TARGET);
+console.log("staging helpers found: " + (found.join(", ") || "(none; an older tree)"));
+'@
+            $desktopPrepareEnv = @{
+                MYTUTOROS_RUNTIME_DIR = $importProbe
+                MTOS_IMPORT_TARGET     = $prepareScript
+            }
+            Invoke-Step -Group 'Desktop' -Name $desktopPrepareName -Directory $desktopDir -LogName 'desktop-prepare-runtime.log' -Environment $desktopPrepareEnv -Command {
+                param($Log, $Arguments)
+                & $nodeExe --check $prepareScript *> $Log
+                if ($LASTEXITCODE -ne 0) { return $LASTEXITCODE }
+                if (-not $headHasGuard) {
+                    if ($baseNeedsGuard) {
+                        $script:StepNote = 'the import guard (invokedDirectly) is gone from prepare-runtime.mjs'
+                        'The base tree guards the import but this head does not; importing it would start a build.' | Add-Content -LiteralPath $Log
+                        return 1
+                    }
+                    $script:StepNote = 'older tree: parse only, no import guard yet'
+                    'older tree: prepare-runtime.mjs has no import guard yet; only the parse check ran' | Add-Content -LiteralPath $Log
+                    return 0
+                }
+                & $nodeExe '--input-type=module' '--eval' $importCode *>> $Log
+                if ($LASTEXITCODE -ne 0) { return $LASTEXITCODE }
+                if (Test-Path -LiteralPath $importProbe) {
+                    $script:StepNote = 'importing the script staged a runtime; an import must not build'
+                    "an import created $importProbe" | Add-Content -LiteralPath $Log
+                    return 1
+                }
+                return 0
+            } | Out-Null
+
+            Invoke-Step -Group 'Desktop' -Name $desktopSuiteName -Directory $desktopDir -LogName 'desktop-tests.log' -Environment @{} -Command {
+                param($Log, $Arguments)
+                & $nodeExe --test @Arguments *> $Log
+                return $LASTEXITCODE
+            } -Arguments @('tests/*.test.js') | Out-Null
+        }
+    }
+
     # --- verdict and summary ----------------------------------------------------------------------
     # Deliberate scope skips are reported as SKIP but do not fail the run; a SKIP caused by a
     # failed prerequisite still does. Every other status keeps its existing meaning.
     $failures = Get-GateFailureCount -Steps $script:Steps
     $verdict = if ($failures) { 'FAIL' } else { 'PASS' }
     $exitCode = if ($failures) { 1 } else { 0 }
-    $scopeText = "changed $($changedPaths.Count) path(s) vs $baseRef; web $(if ($scope.RunWeb) { 'run' } else { 'skipped (no changes in web)' }); backend $(if ($scope.RunBackend) { 'run' } else { 'skipped (no changes in backend)' })"
+    $scopeText = "changed $($changedPaths.Count) path(s) vs $baseRef; web $(if ($scope.RunWeb) { 'run' } else { 'skipped (no changes in web)' }); backend $(if ($scope.RunBackend) { 'run' } else { 'skipped (no changes in backend)' }); desktop $(if ($desktopDecision.Run) { 'run' } else { 'skipped (no changes in desktop)' })"
     $postgresText = "PostgreSQL $(if ($postgresDecision.Run) { 'run' } else { 'skipped' }): $($postgresDecision.Reason)"
     $mode = "tier $resolvedTier; $scopeText; pytest scope $PytestPath; $postgresText"
     $header = "$header`nNode $("$nodeVersion".Trim()); Python 3.13 venv (key $pyKey); $freeMemoryMB MB free at start, vitest $vitestWorkers worker(s), parallel width $parallelWidth; $(Format-Seconds $watch.Elapsed.TotalSeconds) total"

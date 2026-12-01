@@ -46,7 +46,16 @@ import { findMissingImports, formatReport } from "./check-runtime-imports.mjs";
 import { stageMailpitPayload, stageMsvcNotice } from "./stage-notices.mjs";
 
 const require = createRequire(import.meta.url);
-const sevenZipBin = require("7zip-bin");
+
+/**
+ * 7zip-bin is a packaged binary from devDependencies. It is loaded on first use, not at import,
+ * so the pre-merge gate can import this module and prove the staging helpers still load without
+ * installing the desktop's whole node_modules tree.
+ */
+let sevenZipModule;
+function sevenZipBin() {
+  return (sevenZipModule ??= require("7zip-bin"));
+}
 
 const desktopRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = path.resolve(desktopRoot, "..");
@@ -260,7 +269,7 @@ async function stageMailpit() {
   const extract = path.join(cacheDir, "mailpit-extract");
   rmSync(extract, { recursive: true, force: true });
   // 7za unpacks the zip; Expand-Archive in PowerShell 7 throws for this archive's paths.
-  run(sevenZipBin.path7za, ["x", archive, `-o${extract}`, "-y"], { stdio: "ignore" });
+  run(sevenZipBin().path7za, ["x", archive, `-o${extract}`, "-y"], { stdio: "ignore" });
   mkdirSync(target, { recursive: true });
   try {
     stageMailpitPayload(extract, target, MAILPIT.version);
@@ -427,7 +436,7 @@ function writeArchive(archive, items) {
       `runtime.7z is ${(archiveBytes(archive) / 1024 / 1024).toFixed(1)} MB after ` +
       `${((Date.now() - started) / 1000).toFixed(0)} s`;
     const child = spawn(
-      sevenZipBin.path7za,
+      sevenZipBin().path7za,
       // -bso0: no standard output at all. -bd alone still leaves the file list on stdout, and 7z
       // blocks in write() once the inherited pipe is full and its reader stops draining it — the
       // 0.0.7 hangs measured at 0, 32, 52.8 and 86.8 MB, each with the archive frozen and the
@@ -489,7 +498,7 @@ async function stageArchive() {
     if (!items.includes(required)) fail(`the staged runtime is missing ${required}; run prepare-runtime without --skip-*`);
   }
   const sevenZipTarget = path.join(runtimeRoot, "7za.exe");
-  cpSync(sevenZipBin.path7za, sevenZipTarget);
+  cpSync(sevenZipBin().path7za, sevenZipTarget);
   for (const license of ["7zip-COPYING.txt", "7zip-LICENSE.txt"]) {
     cpSync(path.join(desktopRoot, "assets", license), path.join(runtimeRoot, license));
   }
@@ -570,4 +579,27 @@ async function main() {
   log(`runtime ready at ${runtimeRoot} (${(dirSize(runtimeRoot) / 1024 / 1024).toFixed(1)} MB)`);
 }
 
-main().catch(error => fail(error.stack || error.message));
+/*
+ * The staging helpers are exported so the pre-merge gate can import this file and check that it
+ * still parses and that each helper is defined, without running a build. Importing must stay
+ * side-effect free: only a direct `node scripts/prepare-runtime.mjs` run starts one.
+ */
+export {
+  stageWeb,
+  stagePostgres,
+  stageMailpit,
+  stagePython,
+  stageAppSource,
+  stageArchive,
+  migrationHead,
+  googleClientId,
+};
+
+const invokedDirectly = (() => {
+  if (!process.argv[1]) return false;
+  const called = path.resolve(process.argv[1]);
+  const self = fileURLToPath(import.meta.url);
+  // Windows paths are case-insensitive and argv keeps the caller's casing.
+  return process.platform === "win32" ? called.toLowerCase() === self.toLowerCase() : called === self;
+})();
+if (invokedDirectly) main().catch(error => fail(error.stack || error.message));

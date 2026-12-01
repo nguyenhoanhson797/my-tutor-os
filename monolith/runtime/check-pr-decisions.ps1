@@ -323,6 +323,34 @@ function Test-WebPath {
     return $false
 }
 
+# True when the path belongs to the Electron app in desktop/. desktop/ is also a web path (see
+# Test-WebPath): its changes still run the web steps, because the packaged app embeds that build.
+# It is not only a web path: the shell has its own Node suite and a runtime staging script that no
+# web step loads. Before this decision existed, a desktop-only diff ran eleven web steps and no
+# desktop step at all, so a broken desktop test or staging script could merge on a PASS (PR #244).
+function Test-DesktopPath {
+    param([Parameter(Mandatory)][string]$Path)
+    $p = $Path.Replace('\', '/')
+    return $p.StartsWith('desktop/', [StringComparison]::OrdinalIgnoreCase)
+}
+
+# Run / Reason for the desktop steps. Any changed path under desktop/ runs them; an empty diff runs
+# them too, because a base that cannot be read must not make the gate greener. The reason names the
+# paths so a reader knows why the install and the suite were spent.
+function Get-DesktopDecision {
+    param([string[]]$Paths = @())
+    $matches = @($Paths | Where-Object { $_ -and (Test-DesktopPath -Path $_) })
+    if ($Paths.Count -eq 0) {
+        return [pscustomobject]@{ Run = $true; Matches = @(); Reason = 'no diff against the base; every step runs' }
+    }
+    if ($matches.Count -gt 0) {
+        $shown = ($matches | Select-Object -First 3) -join ', '
+        if ($matches.Count -gt 3) { $shown += ", and $($matches.Count - 3) more" }
+        return [pscustomobject]@{ Run = $true; Matches = $matches; Reason = "diff touches the desktop app: $shown" }
+    }
+    return [pscustomobject]@{ Run = $false; Matches = @(); Reason = 'no desktop path in the diff' }
+}
+
 # True when the path is static: no gate step builds or tests it. That is the docs tree, any
 # Markdown file, and the top-level landing/ site (plain HTML/CSS for mytutoros.com). landing/
 # is static today; if it ever becomes part of a build, re-classify it (for example into
@@ -398,7 +426,7 @@ function Get-ScopeDecision {
 # The exact note every scope-skipped step carries. The gate must keep this literal so a reader
 # can tell a deliberate skip from a prerequisite failure.
 function Get-ScopeSkipReason {
-    param([Parameter(Mandatory)][ValidateSet('web', 'backend')][string]$Area)
+    param([Parameter(Mandatory)][ValidateSet('web', 'backend', 'desktop')][string]$Area)
     return "SKIPPED (no changes in $Area)"
 }
 
@@ -476,6 +504,13 @@ function Get-NodeModulesKey {
 function Get-NodeModulesCacheRoot {
     param([Parameter(Mandatory)][string]$EnvRoot, [Parameter(Mandatory)][string]$Key)
     return (Join-Path $EnvRoot "web-$Key")
+}
+
+# The desktop suite's tree: <EnvRoot>/desktop-<key>/node_modules, keyed by
+# desktop/package-lock.json. Same inner-name and junction rules as the web cache above.
+function Get-DesktopNodeModulesCacheRoot {
+    param([Parameter(Mandatory)][string]$EnvRoot, [Parameter(Mandatory)][string]$Key)
+    return (Join-Path $EnvRoot "desktop-$Key")
 }
 
 function Get-NodeModulesCacheTarget {
