@@ -343,6 +343,11 @@ def register(
     # Backend detection is read-only and independent of the agent switch; the route's own
     # PLATFORM_AGENT_BACKENDS_ENABLED flag answers 404 until it is turned on.
     backends_router.register(registry)
+    # Workspace skills are the same kind of surface: configuration that a turn reads. Register
+    # here so the routes exist with the rest of the agent's, and never touch the gateway.
+    from . import skills_router
+
+    skills_router.register(registry)
     gateway = gateway or SDKGateway()
     registry.register_domain(
         "agent",

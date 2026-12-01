@@ -32,6 +32,7 @@ def agent_settings_tables(request):
         AgentModelSettings,
         AgentPolicySettings,
         AgentSettingsAudit,
+        AgentWorkspaceSkill,
     )
 
     session = request.getfixturevalue("planner_db")[0]
@@ -40,6 +41,7 @@ def agent_settings_tables(request):
         AgentPolicySettings,
         AgentSettingsAudit,
         AgentModelPrice,
+        AgentWorkspaceSkill,
     ):
         model.__table__.create(session.connection(), checkfirst=True)
 

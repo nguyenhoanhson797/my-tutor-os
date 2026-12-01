@@ -86,6 +86,10 @@ def tool_fits_course(tool_name: str, has_course: bool) -> bool:
 #: The prompt budget for the mode block. A test pins it; growing the index is the easy way to
 #: blow up every turn's context, so the ceiling is explicit rather than discovered.
 MODE_PROMPT_LIMIT_CHARS = 1400
+#: The extra budget the workspace's own skills may add to that block. The service caps how many
+#: a workspace may store and how long each line is (``workspace_skills``), so this is a pinned
+#: worst case, not a runtime clamp.
+WORKSPACE_SKILL_INDEX_BUDGET_CHARS = 1100
 
 
 @dataclass(frozen=True)
@@ -336,30 +340,39 @@ def can_switch(current: str, target: str) -> bool:
     return target in spec(current).switch_targets
 
 
-def skill_cards(mode: str) -> tuple[SkillCard, ...]:
-    return spec(mode).skills
+def skill_cards(mode: str, extra: tuple[SkillCard, ...] = ()) -> tuple[SkillCard, ...]:
+    """The mode's own cards, then the workspace's, in that order.
+
+    ``extra`` carries the workspace's enabled skills (``workspace_skills.enabled_cards``). A
+    name collision cannot happen: the service refuses a workspace skill named like a built-in.
+    """
+    return spec(mode).skills + tuple(extra)
 
 
-def read_skill(mode: str, name: str) -> str | None:
-    """The card body, or None when this mode does not carry that skill.
+def read_skill(mode: str, name: str, extra: tuple[SkillCard, ...] = ()) -> str | None:
+    """The card body, or None when this run does not carry that skill.
 
     None is the authorization answer: a skill outside the mode's index is not readable, whatever
-    the model asks for.
+    the model asks for. Workspace cards in ``extra`` are readable in every mode; a disabled or
+    unadded workspace skill is absent here, which is the whole enforcement of the switch.
     """
     for card in spec(mode).skills:
+        if card.name == name:
+            return card.body
+    for card in extra:
         if card.name == name:
             return card.body
     return None
 
 
-def skill_index(mode: str) -> str:
-    return "\n".join(f"- {card.name}: {card.summary}" for card in spec(mode).skills)
+def skill_index(mode: str, extra: tuple[SkillCard, ...] = ()) -> str:
+    return "\n".join(f"- {card.name}: {card.summary}" for card in spec(mode).skills + tuple(extra))
 
 
-def prompt_for(mode: str, base_prompt: str) -> str:
+def prompt_for(mode: str, base_prompt: str, extra: tuple[SkillCard, ...] = ()) -> str:
     """The system prompt for this run: the base rules, the mode guideline, and a small index."""
     chosen = spec(mode)
-    index = skill_index(mode)
+    index = skill_index(mode, extra)
     block = (
         f" You are in {chosen.name} mode. {chosen.guideline} "
         "Skills you can load on demand with skill.read (name: what it covers):\n"

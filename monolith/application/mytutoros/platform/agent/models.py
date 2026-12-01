@@ -224,6 +224,32 @@ class AgentPolicySettings(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class AgentWorkspaceSkill(Base):
+    """One skill card a workspace added for its tutor, with its own on/off switch.
+
+    The runtime reads only ``enabled`` rows (``workspace_skills.enabled_cards``) and presents
+    them in every mode's skill index; ``skill.read`` returns the body by name. A disabled row
+    is stored but never offered, so flipping the switch is honoured on the next turn with no
+    migration or restart. ``name`` is unique per workspace and may not collide with a built-in
+    mode card (the service refuses that), so a lookup can never be shadowed.
+    """
+
+    __tablename__ = "platform_agent_workspace_skills"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "name", name="uq_agent_workspace_skill_name"),
+        Index("ix_agent_workspace_skills_tenant_enabled", "tenant_id", "enabled"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(ForeignKey("platform_tenants.id"))
+    name: Mapped[str] = mapped_column(String(40))
+    description: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str] = mapped_column(String(4000))
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    added_by: Mapped[UUID] = mapped_column(ForeignKey("platform_users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class AgentSettingsAudit(Base):
     """One immutable row per settings or key write (review gate L5).
 
