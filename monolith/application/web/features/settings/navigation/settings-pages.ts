@@ -1,4 +1,4 @@
-import { Activity, Archive, BarChart3, Bot, Settings2 } from 'lucide-react'
+import { Activity, Archive, BarChart3, Bot, Gauge, Settings2 } from 'lucide-react'
 import {
   SETTINGS_CATEGORIES,
   SETTINGS_PAGE_TEXT,
@@ -28,6 +28,10 @@ export const SETTINGS_PAGE_GROUPS: { labelKey: string; keys: string[]; collapsib
   {
     labelKey: 'settings.nav.group.ai-runtime-models.label',
     keys: ['agent'],
+  },
+  {
+    labelKey: 'settings.nav.group.workspace.label',
+    keys: ['usage-limits'],
   },
   {
     labelKey: 'settings.nav.group.me-privacy.label',
@@ -79,6 +83,12 @@ const extraPages: SettingsLeaf[] = [
     icon: BarChart3,
     href: '/settings/usage',
     legacyOnly: true,
+  },
+  {
+    key: 'usage-limits',
+    ...SETTINGS_PAGE_TEXT['usage-limits'],
+    icon: Gauge,
+    href: '/settings/usage-limits',
   },
   {
     key: 'general',

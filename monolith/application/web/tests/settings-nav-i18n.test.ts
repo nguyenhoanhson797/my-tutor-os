@@ -17,6 +17,7 @@ const LOCALES = ["en", "zh", "fr", "de", "uk", "pl", "vi"];
 const RAIL_PAGES = [
   "general",
   "agent",
+  "usage-limits",
   "memory",
   "learner-profile",
   "guardian",
@@ -44,7 +45,7 @@ function load(locale: string): Record<string, string> {
 
 test("the rail text catalog covers every page that can appear in the rail", () => {
   assert.deepEqual(Object.keys(SETTINGS_PAGE_TEXT).sort(), [...RAIL_PAGES].sort());
-  // 10 pages x label + blurb, plus the group labels.
+  // 11 pages x label + blurb, plus the group labels.
   assert.equal(railKeys().length, RAIL_PAGES.length * 2 + SETTINGS_PAGE_GROUPS.length);
 });
 

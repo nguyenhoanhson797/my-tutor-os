@@ -30,6 +30,8 @@ export const SETTINGS_PLAN_PAGES = [
   "skills-tools",
   "me-privacy",
   "usage-status",
+  // The workspace spend/usage cap layers, approved as its own page and group.
+  "usage-limits",
 ] as const;
 
 export type SettingsPlanPage = (typeof SETTINGS_PLAN_PAGES)[number];
@@ -95,6 +97,8 @@ export const SETTINGS_PLAN_TARGETS: Record<string, SettingsPlanPage> = {
   usage: "usage-status",
   status: "usage-status",
   about: "usage-status",
+  // Workspace: the spend/usage cap layers, self, workspace and member.
+  "usage-limits": "usage-limits",
 };
 
 /**

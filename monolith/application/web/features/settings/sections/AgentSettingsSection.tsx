@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { Bot, Lock } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -19,6 +20,7 @@ import {
   agentErrorMessage,
   clientTimeZone,
   createAgentSettingsApi,
+  formatCompactTokens,
   providerModels,
   type AgentSettings,
   type AgentSettingsApi,
@@ -27,8 +29,6 @@ import {
 import { AGENT_BACKENDS_ENABLED } from "@/lib/agent-backends";
 import { AgentKeyCard } from "./agent/AgentKeyCard";
 import AgentBackendsSection from "./agent/AgentBackendsSection";
-import { AgentLimitsCard } from "./agent/AgentLimitsCard";
-import { AgentRunLimitsCard } from "./agent/AgentRunLimitsCard";
 import { AgentUsageCard } from "./agent/AgentUsageCard";
 import { baseUrlMessage } from "./agent/baseUrlMessage";
 
@@ -154,6 +154,19 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
       : settings.prices.source !== "table"
         ? "fallback"
         : null;
+  // The model's own size, from its catalog entry: one read-only line, and only
+  // when the server carries the numbers. A missing number is never invented.
+  const modelLimitsParts: string[] = [];
+  if (settings?.model_limits?.context_window != null) {
+    modelLimitsParts.push(
+      t("Context {{value}}", { value: formatCompactTokens(settings.model_limits.context_window) }),
+    );
+  }
+  if (settings?.model_limits?.max_output != null) {
+    modelLimitsParts.push(
+      t("Max output {{value}}", { value: formatCompactTokens(settings.model_limits.max_output) }),
+    );
+  }
   const baseUrlAvailable = baseUrlValue.length > 0 || resolvedBaseUrl != null;
   const baseUrlMissing = baseUrlRequired && !baseUrlAvailable;
   const defaultBaseUrl =
@@ -296,7 +309,9 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
               {t("Only a workspace administrator can change this.")}
             </p>
           ) : null}
-          <div className="grid gap-4 sm:grid-cols-2">
+          {/* One column, not two: every field keeps the same label/field/helper
+              rhythm down the page, so nothing sits at a different height. */}
+          <div className="grid gap-4">
             <Field
               label={t("Provider")}
               hint={canEdit ? t("Choose where the model is hosted.") : undefined}
@@ -354,44 +369,47 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
                 disabled={savingSelection}
               />
             </Field>
+            {modelLimitsParts.length ? (
+              <p className="mt-1 text-size-micro text-muted-foreground">
+                {modelLimitsParts.join(" · ")}
+              </p>
+            ) : null}
             <datalist id="agent-model-suggestions">
               {suggestions.map((value) => (
                 <option key={value} value={value} />
               ))}
             </datalist>
-            <div className="sm:col-span-2">
-              <Field
-                label={t("Base URL")}
-                error={
-                  baseUrlError ??
-                  (baseUrlMissing && canEdit && baseUrlTouched
-                    ? t("Enter the endpoint URL, e.g. https://api.example.com/v1")
-                    : undefined)
-                }
-                hint={baseUrlHint}
-              >
-                <input
-                  id="agent-base-url"
-                  className={inputClass}
-                  type="url"
-                  inputMode="url"
-                  value={baseUrl}
-                  onChange={(event) => {
-                    setBaseUrl(event.target.value);
-                    setBaseUrlError(null);
-                    setSelectionNote(null);
-                  }}
-                  onBlur={() => setBaseUrlTouched(true)}
-                  autoComplete="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                  maxLength={500}
-                  placeholder={baseUrlPlaceholder}
-                  readOnly={!canEdit}
-                  disabled={savingSelection}
-                />
-              </Field>
-            </div>
+            <Field
+              label={t("Base URL")}
+              error={
+                baseUrlError ??
+                (baseUrlMissing && canEdit && baseUrlTouched
+                  ? t("Enter the endpoint URL, e.g. https://api.example.com/v1")
+                  : undefined)
+              }
+              hint={baseUrlHint}
+            >
+              <input
+                id="agent-base-url"
+                className={inputClass}
+                type="url"
+                inputMode="url"
+                value={baseUrl}
+                onChange={(event) => {
+                  setBaseUrl(event.target.value);
+                  setBaseUrlError(null);
+                  setSelectionNote(null);
+                }}
+                onBlur={() => setBaseUrlTouched(true)}
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                maxLength={500}
+                placeholder={baseUrlPlaceholder}
+                readOnly={!canEdit}
+                disabled={savingSelection}
+              />
+            </Field>
           </div>
           {canEdit ? (
             <div className="flex flex-wrap items-center gap-3">
@@ -489,34 +507,16 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
         </div>
       </SettingSection>
 
-      <SettingSection
-        title={t("Spend limits")}
-        description={t(
-          "Spend caps for this workspace, counted in UTC. Saved here; the caps that apply today come from the deployment configuration.",
-        )}
-      >
-        <div className="py-5">
-          <AgentLimitsCard
-            api={api}
-            settings={settings}
-            canEdit={canEdit}
-            onSaved={(next) => setSettings(next)}
-          />
-        </div>
-      </SettingSection>
-
-      {settings.limits.run ? (
-        <SettingSection
-          title={t("Run limits")}
-          description={t(
-            "What one run may spend and how much it may read. Empty fields inherit the workspace or deployment default.",
-          )}
+      {/* Spend and usage caps live on their own page, where every layer (self,
+          workspace, member) and its source is stated. One line, honest hand-off. */}
+      <p className="text-size-compact">
+        <Link
+          href="/settings/usage-limits"
+          className="underline underline-offset-4 hover:text-foreground"
         >
-          <div className="py-5">
-            <AgentRunLimitsCard api={api} settings={settings} onSaved={setSettings} />
-          </div>
-        </SettingSection>
-      ) : null}
+          {t("Usage and spend caps, for you and this workspace")}
+        </Link>
+      </p>
     </div>
   );
 }

@@ -92,6 +92,7 @@ function settings(overrides: Partial<AgentSettings> = {}): AgentSettings {
     },
     allow_platform_key: true,
     agent_enabled: false,
+    model_limits: null,
     permissions: { can_edit_settings: true, can_write_workspace_key: true },
     providers: [
       {
@@ -128,8 +129,7 @@ function fakeApi(overrides: Partial<AgentSettingsApi> = {}) {
     load: vi.fn(async () => state.settings),
     saveSettings: vi.fn(async (input) => {
       const hasBaseUrl = "base_url" in input;
-      const run = state.settings.limits.run;
-      let nextRun = run;
+      const run = state.settings.limits.run;      let nextRun = run;
       if (run && (input.limits?.run?.user || input.limits?.daily_tasks?.user !== undefined)) {
         const user = { ...run.user };
         const runUser = (input.limits?.run?.user ?? {}) as Record<string, number | null>;
@@ -164,6 +164,8 @@ function fakeApi(overrides: Partial<AgentSettingsApi> = {}) {
       });
       return state.settings;
     }),
+    saveLimits: vi.fn(async () => state.settings),
+    loadBackends: vi.fn(async () => []),
     saveKey: vi.fn(async (): Promise<AgentKeyStatus> => {
       state.settings = settings({
         ...state.settings,
@@ -182,7 +184,6 @@ function fakeApi(overrides: Partial<AgentSettingsApi> = {}) {
     removeKey: vi.fn(async () => undefined),
     testConnection: vi.fn(async () => ({ ok: true, latency_ms: 320 })),
     loadUsage: vi.fn(async () => usage()),
-    loadBackends: vi.fn(async () => []),
     ...overrides,
   };
   return { api, state };
@@ -341,68 +342,30 @@ describe("agent settings page", () => {
     await screen.findByLabelText("Provider");
     expect(screen.getByLabelText("Provider")).toBeDisabled();
     expect(screen.getByLabelText("Model")).toHaveAttribute("readonly");
-    // Caps stay visible, with the values and the reason, but not the form.
-    expect(screen.getByRole("heading", { name: "Spend limits" })).toBeInTheDocument();
-    expect(screen.getByText("Only a workspace administrator can change these caps.")).toBeVisible();
-    expect(screen.getByLabelText("Daily spend (USD)")).toHaveAttribute("readonly");
-    expect(screen.queryByRole("button", { name: "Save caps" })).toBeNull();
+    // Caps moved to the Usage & limits page: the agent page hands off with a
+    // link and renders no spend or run-limit controls of its own.
+    expect(screen.queryByRole("heading", { name: "Spend limits" })).toBeNull();
+    expect(screen.queryByLabelText("Daily spend (USD)")).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Usage and spend caps, for you and this workspace" }),
+    ).toHaveAttribute("href", "/settings/usage-limits");
     expect(screen.getByLabelText(/Paste your OpenAI key/)).toBeInTheDocument();
   });
 
-  it("keeps a member's own key and run limits open while workspace controls stay gated", async () => {
-    // The server allows a member's key (scope=user) and their own limits
-    // (limits.run.user); gating these on can_edit_settings would remove BYOK.
-    // This pins the split so a future security fix cannot quietly take it away.
+  it("keeps a member's own key editable while workspace controls stay gated", async () => {
+    // The server allows a member's key (scope=user); gating it on
+    // can_edit_settings would remove BYOK. Caps and run limits live elsewhere
+    // now, so the agent page carries no limit controls at all.
     renderPage(readOnly().api);
     await screen.findByLabelText("Provider");
 
     expect(screen.getByLabelText(/Paste your OpenAI key/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save key" })).toBeInTheDocument();
-    const outputTokens = screen.getByLabelText(/Output tokens per call/);
-    expect(outputTokens).not.toHaveAttribute("readonly");
-    expect(outputTokens).not.toBeDisabled();
-    expect(screen.getByRole("button", { name: "Save limits" })).toBeInTheDocument();
 
-    // Workspace-scoped: endpoint and caps stay behind can_edit_settings.
+    // Workspace-scoped: the endpoint stays behind can_edit_settings.
     expect(screen.getByLabelText("Provider")).toBeDisabled();
-    expect(screen.getByLabelText("Daily spend (USD)")).toHaveAttribute("readonly");
-    expect(screen.queryByRole("button", { name: "Save caps" })).toBeNull();
-  });
-
-  it("lets an admin change the workspace daily cap", async () => {
-    const { api } = fakeApi();
-    renderPage(api);
-
-    const field = await screen.findByLabelText("Daily spend (USD)");
-    fireEvent.change(field, { target: { value: "7.5" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save caps" }));
-
-    await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(1));
-    expect(api.saveSettings).toHaveBeenCalledWith({
-      provider: "openai",
-      model: "gpt-4.1-mini",
-      limits: {
-        // The tenant layer only, and only the fields the route accepts.
-        tenant: { daily_usd: 7.5, monthly_usd: null },
-      },
-    });
-    const body = (api.saveSettings as unknown as { mock: { calls: unknown[][] } }).mock
-      .calls[0][0] as { limits: Record<string, unknown> };
-    expect(Object.keys(body.limits)).toEqual(["tenant"]);
-  });
-
-  it("shows the member caps read-only and never sends them", async () => {
-    const { api } = fakeApi();
-    renderPage(api);
-
-    await screen.findByText("Member limits");
-    expect(
-      screen.getByText("Per-member caps come from the deployment configuration and cannot be changed here."),
-    ).toBeVisible();
-    expect(screen.queryByLabelText("Daily spend per member (USD)")).toBeNull();
-    expect(screen.queryByLabelText("Daily tokens per member")).toBeNull();
-    expect(screen.getByText("$1.00 per day")).toBeInTheDocument();
-    expect(screen.getByText("100,000 tokens per day")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Daily spend (USD)")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save limits" })).toBeNull();
   });
 
   it("sends the pair the route requires, and never the resolved base URL", async () => {
@@ -775,118 +738,26 @@ describe("agent settings page", () => {
     });
   });
 
-  describe("run limits", () => {
-    it("shows each effective value, its source and the ceiling", async () => {
-      const { api } = fakeApi();
-      renderPage(api);
-
-      expect(await screen.findByText("Run limits")).toBeVisible();
-      expect(screen.getByLabelText("Output tokens per call (tokens)")).toBeInTheDocument();
-      expect(
-        screen.getByText("Now chat 5,000 (Default), build 16,000 (Default). Max 32,000."),
-      ).toBeVisible();
-      expect(screen.getByLabelText("Daily tasks (tasks)")).toBeInTheDocument();
-      expect(screen.getByText("Now 20 (Default). Max 200.")).toBeVisible();
-    });
-
-    it("saves the changed limit and the daily cap, and nothing else", async () => {
-      const { api } = fakeApi();
-      renderPage(api);
-
-      fireEvent.change(await screen.findByLabelText("Tool calls per run (calls)"), {
-        target: { value: "25" },
-      });
-      fireEvent.change(screen.getByLabelText("Daily tasks (tasks)"), {
-        target: { value: "50" },
-      });
-      fireEvent.click(screen.getByRole("button", { name: "Save limits" }));
-
-      await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(1));
-      expect(api.saveSettings).toHaveBeenCalledWith({
-        limits: { run: { user: { max_tool_calls: 25 } }, daily_tasks: { user: 50 } },
-      });
-    });
-
-    it("clears an override with null when it is reset", async () => {
-      const base = settings();
-      const run = base.limits.run!;
-      const { api } = fakeApi({
-        load: vi.fn(async () =>
-          settings({
-            limits: { ...base.limits, run: { ...run, user: { max_tool_calls: 30 } } },
-          }),
-        ),
-      });
-      renderPage(api);
-
-      const field = await screen.findByLabelText("Tool calls per run (calls)");
-      expect(field).toHaveValue(30);
-      fireEvent.click(screen.getByRole("button", { name: "Reset Tool calls per run" }));
-      fireEvent.click(screen.getByRole("button", { name: "Save limits" }));
-
-      await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(1));
-      expect(api.saveSettings).toHaveBeenCalledWith({
-        limits: { run: { user: { max_tool_calls: null } } },
-      });
-    });
-
-    it("refuses a value above the ceiling before any request", async () => {
-      const { api } = fakeApi();
-      renderPage(api);
-
-      const field = await screen.findByLabelText("Tool calls per run (calls)");
-      fireEvent.change(field, { target: { value: "999" } });
-
-      expect(screen.getByText("Maximum is 100.")).toBeVisible();
-      expect(screen.getByRole("button", { name: "Save limits" })).toBeDisabled();
-      expect(api.saveSettings).not.toHaveBeenCalled();
-    });
-
-    it("says a billable limit applies only while the caller's key pays", async () => {
-      const base = settings();
-      const run = base.limits.run!;
-      const { api } = fakeApi({
-        load: vi.fn(async () =>
-          settings({ limits: { ...base.limits, run: { ...run, user_applies: false } } }),
-        ),
-      });
-      renderPage(api);
-
-      expect(
-        await screen.findByText(/apply only while your own key pays/),
-      ).toBeVisible();
-    });
-  });
-
-  it("names a workspace whose caps were never set", async () => {
+  it("shows the model's catalog size when the server carries it", async () => {
     const { api } = fakeApi({
       load: vi.fn(async () =>
-        settings({
-          limits: {
-            global: { daily_usd: 15, monthly_usd: 200, source: "env" },
-            tenant: { daily_usd: null, monthly_usd: null, source: "unset" },
-            user: { daily_usd: 1, daily_tokens: 100_000, source: "default" },
-          },
-        }),
+        settings({ model_limits: { context_window: 128000, max_output: 8000 } }),
       ),
     });
     renderPage(api);
 
-    expect(await screen.findByText("Not set in this workspace")).toBeInTheDocument();
+    expect(await screen.findByText("Context 128k · Max output 8k")).toBeVisible();
   });
 
-  it("refuses a zero cap and says where the platform default comes from", async () => {
-    const { api } = fakeApi();
+  it("invents no size when the catalog entry carries none", async () => {
+    const { api } = fakeApi({
+      load: vi.fn(async () => settings({ model_limits: null })),
+    });
     renderPage(api);
 
-    const field = await screen.findByLabelText("Daily spend (USD)");
-    fireEvent.change(field, { target: { value: "0" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save caps" }));
-
-    expect(
-      await screen.findByText("Enter a number greater than zero, or leave it empty to inherit."),
-    ).toBeInTheDocument();
-    expect(api.saveSettings).not.toHaveBeenCalled();
+    await screen.findByLabelText("Model");
+    expect(screen.queryByText(/Context/)).toBeNull();
+    expect(screen.queryByText(/Max output/)).toBeNull();
   });
 
   it("does not blame the provider when the rate-limit store is down", async () => {
