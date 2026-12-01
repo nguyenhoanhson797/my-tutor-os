@@ -28,10 +28,12 @@ _CREATE_LOCK_KEY = 0x6D746F73
 
 
 def ensure_local_owner(session):
-    """Return this install's ``(user, tenant)``, or None when a real owner exists.
+    """Return this install's ``(user, tenant)``, creating the local owner when missing.
 
-    Creation happens once. An install that already has any account keeps today's
-    sign-in behaviour instead of gaining a second, passwordless owner beside it.
+    The desktop is local-first: the local owner exists even beside a real account that
+    was signed in for cloud sync, because the person's local profile must always open
+    without a wall. The account keeps its own tenant and data; this owner has the
+    personal workspace the desktop starts in.
     """
     session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _CREATE_LOCK_KEY})
     user = session.scalar(
@@ -42,8 +44,6 @@ def ensure_local_owner(session):
         )
     )
     if user is None:
-        if session.scalar(select(User.id).limit(1)) is not None:
-            return None
         user = User(
             id=uuid4(),
             email=LOCAL_OWNER_EMAIL,
