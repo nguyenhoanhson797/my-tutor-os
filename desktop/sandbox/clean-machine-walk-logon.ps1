@@ -55,19 +55,20 @@ function Quote([string]$logFile, [string]$pattern, [int]$last = 1) {
 }
 # Wait for a fresh 'stage=ready' in desktop.log with a timestamp at or after
 # $since, and a visible MyTutorOS window. Returns hashtables of evidence.
+# desktop.log timestamps are fixed-width ISO UTC ("yyyy-MM-ddTHH:mm:ss.fffZ"),
+# so freshness is checked by lexicographic compare (no TryParse: its overload
+# resolution fails inside a Where-Object delegate on PS 5.1).
 function Wait-Ready([datetime]$since, [int]$minutes) {
   $deadline = (Get-Date).AddMinutes($minutes)
   $dlog = Join-Path $env:APPDATA 'MyTutorOS\home\logs\desktop.log'
+  $sinceIso = $since.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
   while ((Get-Date) -lt $deadline) {
     $win = Get-Process MyTutorOS -ErrorAction SilentlyContinue |
       Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
     $readyLine = $null
     if (Test-Path $dlog) {
       $readyLine = Select-String -Path $dlog -Pattern 'stage=ready' -ErrorAction SilentlyContinue |
-        Where-Object {
-          $t = $null
-          if ([datetime]::TryParse($_.Line.Substring(0, [Math]::Min(24, $_.Line.Length)), [ref]$t)) { $t -ge $since } else { $false }
-        } | Select-Object -Last 1
+        Where-Object { $_.Line.Length -ge 24 -and $_.Line.Substring(0, 24) -ge $sinceIso } | Select-Object -Last 1
     }
     if ($win -and $readyLine) {
       return @{ ready = $true; window = $true; readyLine = $readyLine.Line; seconds = [Math]::Round(((Get-Date) - $since).TotalSeconds) }
