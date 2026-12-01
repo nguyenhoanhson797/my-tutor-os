@@ -1,11 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CreatedCourseCard } from "@/features/my-courses/CreatedCourseCard";
 import { DeleteCourseDialog } from "@/features/studio/DeleteCourseDialog";
 import { deleteCourse, getCourseRemoval, type CourseRemovalPlan } from "@/features/studio/api";
 import type { RemovalOutcome } from "@/features/studio/courseRemoval";
-import type { AuthoredCourse } from "@/features/studio/useAuthoredCourses";
 import { PlatformApiError } from "@/shared/api/platform";
 
 // The archive-or-delete confirmation: plan first, copy by mode, typed confirmation before the
@@ -206,27 +204,3 @@ describe("DeleteCourseDialog", () => {
   });
 });
 
-describe("CreatedCourseCard delete action", () => {
-  const authored: AuthoredCourse = {
-    course: { id: "course-1", title: "Foundations", description: "", modules: [] } as unknown as AuthoredCourse["course"],
-    latestRelease: null,
-    listing: null,
-  };
-
-  it("offers Delete course on a created course when a handler is given", () => {
-    const onDelete = vi.fn();
-    render(
-      <CreatedCourseCard
-        item={authored}
-        editHref="/create/courses/course-1/builder"
-        enrollment={null}
-        busy={false}
-        error=""
-        onStart={() => undefined}
-        onDelete={onDelete}
-      />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Delete course" }));
-    expect(onDelete).toHaveBeenCalledTimes(1);
-  });
-});

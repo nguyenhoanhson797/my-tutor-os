@@ -8,6 +8,7 @@ import { ReleaseHistory } from "@/features/studio/releases/ReleaseHistory";
 import { DraftStatusBanner } from "@/features/studio/DraftStatusBanner";
 import { SettingsTab } from "@/features/studio/tabs/SettingsTab";
 import { DraftSaveError } from "@/features/studio/draft/useCourseDraft";
+import { subscribeNotifications } from "@/shared/state/notifications";
 import { block, contentOf, lesson, module, renderWorkspace, makeDraft } from "./helpers";
 
 const api = vi.hoisted(() => vi.fn());
@@ -571,6 +572,49 @@ describe("SettingsTab", () => {
     expect(screen.getAllByRole("heading", { name: "Release history" })).toHaveLength(1);
     expect(screen.getByText("Not shared with anyone yet.")).toBeInTheDocument();
     expect(screen.queryByText("No grants yet.")).toBeNull();
+  });
+
+  // Deletion keeps exactly one home: the studio editor's settings. Confirm in
+  // the dialog, toast the outcome and return to My Courses.
+  it("deletes the course from the studio and returns to My Courses with a toast", async () => {
+    const counts = {
+      releases: 1,
+      learners: 0,
+      enrollments: 0,
+      listings: 0,
+      grants: 0,
+      invites: 0,
+      search_documents: 3,
+    };
+    const toasts: string[] = [];
+    const unsubscribe = subscribeNotifications(notification => toasts.push(notification.message));
+    api.mockImplementation((path: string, options?: { method?: string }) => {
+      if (path === "/courses/course/removal") {
+        return Promise.resolve({ course_id: "course", title: "Course title", mode: "deleted", counts });
+      }
+      if (path === "/courses/course" && options?.method === "DELETE") {
+        return Promise.resolve({ course_id: "course", mode: "deleted", archived: false, counts });
+      }
+      return route(path, options);
+    });
+    try {
+      renderWorkspace(<SettingsTab />, { content: fixture() });
+      fireEvent.click(await screen.findByRole("button", { name: "Delete course" }));
+      fireEvent.change(
+        await screen.findByRole("textbox", { name: "Type Course title to confirm" }),
+        { target: { value: "Course title" } },
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Delete permanently" }));
+      await waitFor(() => expect(nav.push).toHaveBeenCalledWith("/learn/courses"));
+      expect(toasts).toContain("Course deleted");
+      expect(
+        api.mock.calls.some(([path, options]) =>
+          path === "/courses/course" && (options as { method?: string }).method === "DELETE",
+        ),
+      ).toBe(true);
+    } finally {
+      unsubscribe();
+    }
   });
 });
 
