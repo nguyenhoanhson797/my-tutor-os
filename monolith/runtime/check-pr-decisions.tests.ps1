@@ -242,6 +242,11 @@ try {
     Check 'web code is not a database path' (-not (Test-DatabasePath 'monolith/application/web/app/page.tsx'))
     Check 'docs are not a database path' (-not (Test-DatabasePath 'docs/README.md'))
     Check 'a blank path is not a database path' (-not (Test-DatabasePath '   '))
+    # PR #247: a model-list module matched **/models.py and pulled the PostgreSQL suite in.
+    Check 'a service model catalog is not a database path' (-not (Test-DatabasePath 'monolith/application/mytutoros/services/subagent/models.py'))
+    Check 'a provider model catalog is not a database path' (-not (Test-DatabasePath 'monolith/application/mytutoros/services/llm/minimax_models.py'))
+    Check 'the service model catalog skips PostgreSQL in the fast tier' (-not (Get-PostgresDecision -Tier fast -Paths @('monolith/application/mytutoros/services/subagent/models.py')).Run)
+    Check 'a platform model still runs PostgreSQL in the fast tier' ((Get-PostgresDecision -Tier fast -Paths @('monolith/application/mytutoros/platform/identity/models.py')).Run)
 
     $dbFast = Get-PostgresDecision -Tier fast -Paths @('monolith/application/mytutoros/platform/courses/service.py')
     Check 'fast tier without a database path skips PostgreSQL' (-not $dbFast.Run)

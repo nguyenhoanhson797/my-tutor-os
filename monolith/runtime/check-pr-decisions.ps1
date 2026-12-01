@@ -154,6 +154,13 @@ function Resolve-GateTier {
 #   **/repositories/, **/repository.py  the query layer.
 #   **/session.py, **/db/, **/database.py, **/persistence  session/connection code.
 #   tests/platform/conftest.py      the fixtures that create and truncate the test database.
+#
+# A models.py under services/ is a catalog, not an ORM: services/subagent/models.py is the AI
+# backend/model list the settings page reads, and services/llm/*_models.py are provider catalogs.
+# None import the database. PR #247 showed the cost: a model-list change pulled in the PostgreSQL
+# suite, spent 7:41 there, and failed on two Mailpit tests unrelated to the diff. The ORM lives in
+# platform/ and the domain packages, and those paths keep matching every rule below.
+$ServicesPathPrefix = 'monolith/application/mytutoros/services/'
 $DatabasePathRules = @(
     'monolith/application/platform_migrations/'
     'monolith/application/mytutoros/platform/database.py'
@@ -175,6 +182,10 @@ function Test-DatabasePath {
     $p = $Path.Replace('\', '/').Trim()
     if (-not $p) { return $false }
     foreach ($rule in $DatabasePathRules) {
+        # A models.py under services/ is a catalog (AI backends, providers), not an ORM model:
+        # PR #247's model-list change pulled in the whole PostgreSQL suite by filename alone.
+        $isModelRule = $rule -eq '/models.py' -or $rule -eq '/models/'
+        if ($isModelRule -and $p.StartsWith('monolith/application/mytutoros/services/', [StringComparison]::OrdinalIgnoreCase)) { continue }
         if ($p.Contains($rule, [StringComparison]::OrdinalIgnoreCase)) { return $true }
     }
     return $false
