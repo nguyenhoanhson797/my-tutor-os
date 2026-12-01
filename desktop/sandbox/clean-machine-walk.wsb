@@ -1,16 +1,18 @@
 <Configuration>
   <!-- Full clean-machine walk: silently installs MyTutorOS in Windows Sandbox,
-       starts it, waits for the product, screenshots it, stops it, relaunches it
-       to prove the data survives, then copies logs, screenshots and a record
-       back to the results folder and shuts the sandbox down.
+       starts it from the Start-Menu shortcut, waits for the product, screenshots
+       it, stops it, relaunches it to prove the data survives, then copies logs,
+       screenshots and a record back to the results folder and shuts the sandbox
+       down. Installer is a staged COPY (hash-verified); the release worktree is
+       never touched.
        Machine-specific absolute host paths (edit for another machine):
-         - installer dir: D:\temp\wt-desktop-fix\desktop\dist\release\0.0.8 (read-only)
-         - scripts dir:   D:\temp\wt-sandbox-harness\desktop\sandbox   (read-only)
-         - results dir:   D:\temp\sandbox-walk-results                 (writable) -->
+         - installer dir: C:\Users\LENOVO\Desktop\mtos-s1-008\0.0.8  (staged copy)
+         - scripts dir:   D:\temp\wt-sandbox-harness\desktop\sandbox (read-only)
+         - results dir:   D:\temp\sandbox-walk-results               (writable) -->
 
   <MappedFolders>
     <MappedFolder>
-      <HostFolder>D:\temp\wt-desktop-fix\desktop\dist\release\0.0.8</HostFolder>
+      <HostFolder>C:\Users\LENOVO\Desktop\mtos-s1-008\0.0.8</HostFolder>
       <ReadOnly>true</ReadOnly>
     </MappedFolder>
     <MappedFolder>

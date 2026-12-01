@@ -70,13 +70,21 @@ function Wait-Ready([datetime]$since, [int]$minutes) {
         } | Select-Object -Last 1
     }
     if ($win -and $readyLine) {
-      return @{ ready = $true; window = $true; readyLine = $readyLine.Line; minutes = [Math]::Round(((Get-Date) - $since).TotalMinutes, 1) }
+      return @{ ready = $true; window = $true; readyLine = $readyLine.Line; seconds = [Math]::Round(((Get-Date) - $since).TotalSeconds) }
     }
     Start-Sleep -Seconds 5
   }
   $win = Get-Process MyTutorOS -ErrorAction SilentlyContinue |
     Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
-  return @{ ready = $false; window = [bool]$win; readyLine = $null; minutes = $minutes }
+  return @{ ready = $false; window = [bool]$win; readyLine = $null; seconds = [Math]::Round(((Get-Date) - $since).TotalSeconds) }
+}
+# Resolve the Start-Menu shortcut (the required launch path, not the exe).
+function Find-StartMenuLnk {
+  $c = @(
+    (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\MyTutorOS.lnk'),
+    (Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\MyTutorOS.lnk')
+  )
+  return ($c | Where-Object { Test-Path $_ } | Select-Object -First 1)
 }
 
 Note "# MyTutorOS clean-machine walk (Windows Sandbox), $(Get-Date -Format o)"
@@ -114,23 +122,34 @@ try {
   $installed = Test-Path $appExe
   Step "2 silent install" ($p.ExitCode -eq 0 -and $installed) "exit=$($p.ExitCode) seconds=$installSec installed exe: $appExe exists=$installed"
 
-  # ---- Step 3: first start ----
+  # ---- Step 2b: Start-Menu shortcut (required launch path) ----
+  $smLnk = Find-StartMenuLnk
+  if (-not $smLnk) {
+    Step "2b start-menu shortcut" $false "no MyTutorOS.lnk under Start Menu Programs; cannot launch from Start Menu"
+    throw "no start-menu shortcut"
+  }
+  Step "2b start-menu shortcut" $true "path: $smLnk"
+
+  # ---- Step 3: first start (from Start Menu) ----
   $homeRoot = Join-Path $env:APPDATA 'MyTutorOS\home'
   $localRoot = Join-Path $env:LOCALAPPDATA 'MyTutorOS'
   $dlog = Join-Path $homeRoot 'logs\desktop.log'
-  Note "first start; first run also extracts the runtime archive (7z)"
+  Note "first start via Start-Menu shortcut; first run also extracts the runtime archive (7z)"
   $launch1 = Get-Date
-  Start-Process $appExe
+  Start-Process $smLnk
   $r1 = Wait-Ready $launch1 45
-  Step "3 first start reached product" $r1.ready "ready after $($r1.minutes) min; window=$($r1.window); line: $($r1.readyLine)"
+  Step "3 first start reached product" $r1.ready "ready after $($r1.seconds) s; window=$($r1.window); line: $($r1.readyLine)"
   Start-Sleep -Seconds 8
   Save-Screenshot (Join-Path $ResultsDir '01-first-start.png')
   $firstPaint = Quote $dlog 'stage=first-paint'
+  $apiReady = Quote $dlog 'stage=api-ready'
   $webLoaded = Quote $dlog 'stage=web-loaded'
   $firstData = Quote $dlog 'stage=first-data-response'
   $kindShell = $firstPaint -match 'kind=shell'
   $signinWall = $firstPaint -match 'kind=auth'
   Step "3b first screen is the product (no sign-in wall)" ($kindShell -and -not $signinWall) "local-first rule: first-paint kind must be shell. Lines:`n$firstPaint`n$webLoaded`n$firstData"
+  $connCard = Select-String -Path (Join-Path $homeRoot 'logs\*') -Pattern 'Can not connect|Unable to connect' -ErrorAction SilentlyContinue | Select-Object -First 3
+  Step "3c api ready + first data 200 + no connect card" (($apiReady -match 'stage=api-ready') -and ($firstData -match 'status=200') -and (-not $connCard)) "api-ready: $apiReady`nfirst-data-response: $firstData`nconnect-card mentions: $(if ($connCard) { ($connCard | ForEach-Object { $_.Line }) -join "`n" } else { 'none' })"
   Copy-HomeLogs (Join-Path $ResultsDir 'logs-first-start')
   $pgVersionBefore = Test-Path (Join-Path $homeRoot 'pgdata\PG_VERSION')
   Note "pgdata\PG_VERSION present after first start: $pgVersionBefore"
@@ -147,20 +166,22 @@ try {
   } while ($still -and (Get-Date) -lt $stopDeadline)
   Step "4 clean stop (--stop-services)" (-not $still) "MyTutorOS processes remaining: $([bool]$still)"
 
-  # ---- Step 5: relaunch, prove data survives ----
-  Note "relaunching for the restart-with-data-intact proof"
+  # ---- Step 5: relaunch (from Start Menu), prove data survives ----
+  Note "relaunching via Start-Menu shortcut for the restart-with-data-intact proof"
   $launch2 = Get-Date
-  Start-Process $appExe
+  Start-Process $smLnk
   $r2 = Wait-Ready $launch2 15
-  Step "5 relaunch reached product" $r2.ready "ready after $($r2.minutes) min; window=$($r2.window); line: $($r2.readyLine)"
+  Step "5 relaunch reached product" $r2.ready "ready after $($r2.seconds) s; window=$($r2.window); line: $($r2.readyLine)"
   Start-Sleep -Seconds 8
   Save-Screenshot (Join-Path $ResultsDir '02-restart.png')
   Copy-HomeLogs (Join-Path $ResultsDir 'logs-restart')
   $dbReady = Quote $dlog 'stage=db-ready' 2
+  $apiReady2 = Quote $dlog 'stage=api-ready' 2
   $migr = Quote (Join-Path $homeRoot 'logs\migrate.log') '.*' 5
   $pgVersionAfter = Test-Path (Join-Path $homeRoot 'pgdata\PG_VERSION')
   $dataIntact = $pgVersionBefore -and $pgVersionAfter
-  Step "5b data survives restart" $dataIntact "pgdata\PG_VERSION before=$pgVersionBefore after=$pgVersionAfter (cluster not recreated); second-start db-ready lines:`n$dbReady`nmigrate.log tail:`n$migr"
+  $connCard2 = Select-String -Path (Join-Path $homeRoot 'logs\*') -Pattern 'Can not connect|Unable to connect' -ErrorAction SilentlyContinue | Select-Object -First 3
+  Step "5b data survives restart" $dataIntact "pgdata\PG_VERSION before=$pgVersionBefore after=$pgVersionAfter (cluster not recreated); second-start db-ready lines:`n$dbReady`napi-ready lines:`n$apiReady2`nmigrate.log tail:`n$migr`nconnect-card mentions after restart: $(if ($connCard2) { ($connCard2 | ForEach-Object { $_.Line }) -join "`n" } else { 'none' })"
 
   # ---- Step 6: initdb ran exactly once ----
   $initLog = Join-Path $homeRoot 'logs\postgres-init.log'
