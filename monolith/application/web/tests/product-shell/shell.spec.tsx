@@ -47,7 +47,7 @@ const anonymous = { csrf_token: "csrf", user: null, tenant: null, memberships: [
 let session: SessionView;
 let context: ReturnType<typeof uiContext> | null;
 let calls: { url: string; init?: RequestInit }[];
-let respond: (url: string, init?: RequestInit) => Response;
+let respond: (url: string, init?: RequestInit) => Response | Promise<Response>;
 
 function json(value: unknown, status = 200) {
   return new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
@@ -137,6 +137,43 @@ describe("ProductAppShell", () => {
     expect(document.querySelector("header")).not.toBeNull();
     expect(document.querySelector("main#platform-main")).not.toBeNull();
     expect(screen.queryByText("Checking your session…")).toBeNull();
+  });
+
+  it("sends no data read before the session resolves on a fresh install", async () => {
+    // 0.0.9 clean-machine walk: the very first data response on a fresh install
+    // was a 401. The desktop's local owner is created by the /auth/session read
+    // itself and the mt_session cookie rides on that response, so any request
+    // sent before it answers is anonymous and refused — the shell must hold its
+    // data reads until the session resolves, then read the context once.
+    session = { ...signed, user: { ...signed.user!, local_owner: true } };
+    let releaseSession: (() => void) | null = null;
+    let contextReads = 0;
+    respond = url => {
+      if (url.endsWith("/auth/session")) {
+        return new Promise<Response>(resolve => {
+          releaseSession = () => resolve(json(session));
+        });
+      }
+      if (url.includes("/ui/context")) {
+        contextReads += 1;
+        return json(context);
+      }
+      return json({});
+    };
+    renderShell();
+    // The handshake is still in flight: the skeleton is painted and nothing but
+    // the session read has left the page.
+    expect(screen.getByText("Loading your workspace…")).toBeInTheDocument();
+    expect(calls.map(call => call.url)).toEqual(["/api/v1/auth/session"]);
+    expect(contextReads).toBe(0);
+    // The session answers, and only then does the first data read fire —
+    // exactly one, and it is the context read the shell paints its rail from.
+    await act(async () => {
+      releaseSession?.();
+    });
+    expect(await screen.findByText("Page content")).toBeInTheDocument();
+    expect(contextReads).toBe(1);
+    expect(calls[1]?.url).toContain("/ui/context");
   });
 
   it("keeps the gate and offers retry when the API is down, never bouncing to sign-in", async () => {
