@@ -318,6 +318,41 @@ export interface AgentSettingsApi {
   loadUsage(timeZone: string, signal?: AbortSignal): Promise<AgentUsage>;
   /** The own-account tools detected on this computer and their native models. */
   loadBackends(signal?: AbortSignal): Promise<AgentBackend[]>;
+  /**
+   * This account's per-engine prefs (enable toggle, display name), keyed by
+   * engine id; the API provider row is `"provider"`. A missing entry is the
+   * defaults, and `provider_prefs` repeats it explicitly for the row the page
+   * renders from `GET /agent/settings`.
+   */
+  loadBackendPrefs(signal?: AbortSignal): Promise<BackendPrefsPayload>;
+  /** `PUT /agent/backends/{id}/prefs` — one engine's toggle and display name. */
+  saveBackendPrefs(
+    backendId: string,
+    input: SaveBackendPrefsInput,
+  ): Promise<SaveBackendPrefsResult>;
+}
+
+/** One engine's stored prefs. A missing row reads as `enabled: true`, unnamed. */
+export interface BackendPrefs {
+  enabled: boolean;
+  display_name: string | null;
+}
+
+export interface BackendPrefsPayload {
+  prefs: Record<string, BackendPrefs>;
+  provider_prefs: BackendPrefs;
+}
+
+export interface SaveBackendPrefsInput {
+  enabled?: boolean;
+  /** `null` clears the name back to the detection label; absent leaves it. */
+  display_name?: string | null;
+}
+
+export interface SaveBackendPrefsResult {
+  prefs: BackendPrefs;
+  /** The tutor's choice after the save: a disable that hit the active engine resets it. */
+  tutor_backend: TutorBackend | null;
 }
 
 export const AGENT_SETTINGS_ENDPOINTS = {
@@ -327,7 +362,13 @@ export const AGENT_SETTINGS_ENDPOINTS = {
   test: "/agent/settings/test",
   usage: "/agent/usage",
   backends: "/agent/backends",
+  backendsPrefs: "/agent/backends/prefs",
 } as const;
+
+/** The prefs write path for one engine id. */
+export function backendPrefsEndpoint(backendId: string): string {
+  return `/agent/backends/${encodeURIComponent(backendId)}/prefs`;
+}
 
 export function createAgentSettingsApi(): AgentSettingsApi {
   return {
@@ -384,6 +425,18 @@ export function createAgentSettingsApi(): AgentSettingsApi {
         cache: "no-store",
       });
       return parseAgentBackends(payload);
+    },
+    loadBackendPrefs(signal) {
+      return platformFetch<BackendPrefsPayload>(
+        AGENT_SETTINGS_ENDPOINTS.backendsPrefs,
+        { method: "GET", signal, cache: "no-store" },
+      );
+    },
+    saveBackendPrefs(backendId, input) {
+      return platformFetch<SaveBackendPrefsResult>(
+        backendPrefsEndpoint(backendId),
+        { method: "PUT", body: input },
+      );
     },
   };
 }

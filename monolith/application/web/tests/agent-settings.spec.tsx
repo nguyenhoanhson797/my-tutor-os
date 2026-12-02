@@ -166,6 +166,14 @@ function fakeApi(overrides: Partial<AgentSettingsApi> = {}) {
     }),
     saveLimits: vi.fn(async () => state.settings),
     loadBackends: vi.fn(async () => []),
+    loadBackendPrefs: vi.fn(async () => ({
+      prefs: {},
+      provider_prefs: { enabled: true, display_name: null },
+    })),
+    saveBackendPrefs: vi.fn(async () => ({
+      prefs: { enabled: true, display_name: null },
+      tutor_backend: null,
+    })),
     saveKey: vi.fn(async (): Promise<AgentKeyStatus> => {
       state.settings = settings({
         ...state.settings,

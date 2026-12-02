@@ -1009,5 +1009,18 @@
   "Context {{value}}": "Kontext {{value}}",
   "Max output {{value}}": "Max. Ausgabe {{value}}",
   "No other members yet.": "Noch keine weiteren Mitglieder.",
-  "Your workspace holds your courses, paths, learners and limits. On this computer it is your personal workspace, created for you; signing in later lets you share it or join another.": "Dein Arbeitsbereich enthält deine Kurse, Pfade, Lernenden und Limits. Auf diesem Computer ist er dein persönlicher, für dich angelegter Arbeitsbereich; wenn du dich später anmeldest, kannst du ihn teilen oder einem anderen beitreten."
+  "Your workspace holds your courses, paths, learners and limits. On this computer it is your personal workspace, created for you; signing in later lets you share it or join another.": "Dein Arbeitsbereich enthält deine Kurse, Pfade, Lernenden und Limits. Auf diesem Computer ist er dein persönlicher, für dich angelegter Arbeitsbereich; wenn du dich später anmeldest, kannst du ihn teilen oder einem anderen beitreten.",
+  "Status": "Status",
+  "Display name": "Anzeigename",
+  "Engines": "Engines",
+  "API provider": "API-Anbieter",
+  "Offered in the tutor picker": "In der Tutorenauswahl angeboten",
+  "Turned off — not offered": "Ausgeschaltet — nicht angeboten",
+  "Offer {{engine}} in the tutor backend picker": "{{engine}} in der Tutoren-Backend-Auswahl anbieten",
+  "The display name is too long. Keep it under 80 characters.": "Der Anzeigename ist zu lang. Halte ihn unter 80 Zeichen.",
+  "This engine is turned off. Offer it again, then choose it.": "Diese Engine ist ausgeschaltet. Biete sie wieder an und wähle sie dann.",
+  "Shown for this engine in the AI & Models list. The detected name stays the fallback.": "Wird für diese Engine in der Liste „KI & Modelle“ angezeigt. Der erkannte Name bleibt die Reserve.",
+  "AI & Models": "KI & Modelle",
+  "Der Standardpfad des Tutors": "Der Standardpfad des Tutors",
+  "Noch nicht konfiguriert": "Noch nicht konfiguriert"
 }

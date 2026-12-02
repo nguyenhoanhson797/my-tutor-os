@@ -28,7 +28,7 @@ from mytutoros.services.subagent.backend_probe import (
     selectable_for_tutor,
 )
 
-from . import keyvault, model_settings, provider_catalog, run_limits, spend_limits
+from . import backend_prefs, keyvault, model_settings, provider_catalog, run_limits, spend_limits
 from .models import AgentModelPrice, AgentModelSettings, AgentPolicySettings, AgentSettingsAudit
 from .network_guard import require_safe_endpoint, validate_base_url
 
@@ -76,6 +76,7 @@ CHANGED_FIELDS = (
         for scope in spend_limits.SCOPES
         for name in (*spend_limits.FIELDS, spend_limits.DAILY_TASKS)
     )
+    | frozenset(backend_prefs.AUDIT_FIELDS)
 )
 
 
@@ -686,6 +687,16 @@ def save_settings(
             settings=settings or PlatformSettings(),
             probe=backend_probe or _run_backend_probe,
         )
+        if tutor_backend is not None and not backend_prefs.backend_enabled(
+            session, actor, tutor_backend[1]
+        ):
+            # The owner turned this engine off on the AI & Models page: the picker no
+            # longer offers it, so a save that restored it would disagree with the
+            # toggle the same screen shows.
+            raise PlatformError(
+                "validation_error",
+                details={"fields": {"tutor_backend": "backend_turned_off"}},
+            )
 
     updates = {}
     if "provider" in body:

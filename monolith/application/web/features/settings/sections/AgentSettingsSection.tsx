@@ -28,9 +28,9 @@ import {
 } from "@/lib/agent-settings";
 import { AGENT_BACKENDS_ENABLED } from "@/lib/agent-backends";
 import { AgentKeyCard } from "./agent/AgentKeyCard";
-import AgentBackendsSection from "./agent/AgentBackendsSection";
 import { AgentUsageCard } from "./agent/AgentUsageCard";
 import { baseUrlMessage } from "./agent/baseUrlMessage";
+import EnginesWorkspace from "./agent/EnginesWorkspace";
 
 interface AgentSettingsSectionProps {
   api?: AgentSettingsApi;
@@ -121,6 +121,16 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
       // Keep what is on screen; the delete already succeeded and said so.
     }
   }, [api]);
+
+  /** A save made inside the engines workspace returned the whole settings payload. */
+  const applyLoadedSettings = useCallback((next: AgentSettings) => {
+    setSettings(next);
+    setProvider(next.provider ?? "");
+    setModel(next.model ?? "");
+    setBaseUrl(baseUrlOverride(next));
+    setBaseUrlTouched(false);
+    setBaseUrlError(null);
+  }, []);
 
   // `permissions` is computed per caller by the server. The settings access
   // gate only decides whether the page is reachable; an older server without
@@ -233,7 +243,7 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
   if (loadError || !settings) {
     return (
       <div className="grid gap-4">
-        <SettingsPageHeader title={t("AI agent")} />
+        <SettingsPageHeader title={t("AI & Models")} />
         <InlineAlert
           tone="danger"
           title={t("Could not load the agent settings")}
@@ -260,30 +270,11 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
   const suggestions =
     settings.providers?.find((entry) => entry.id === provider)?.models ?? providerModels(provider);
 
-  return (
-    <div>
-      <SettingsPageHeader
-        title={t("AI agent")}
-        description={t(
-          "Choose the model the tutor uses, connect your own provider key, and watch what it spends.",
-        )}
-      />
-
-      {!settings.agent_enabled ? (
-        <Callout
-          tone="info"
-          icon={<Lock aria-hidden className="h-4 w-4" />}
-          title={t("The agent is switched off right now")}
-          className="mb-8"
-        >
-          {t(
-            "You can save a provider, model and key now. The tutor will not call it until an administrator turns the agent on.",
-          )}
-        </Callout>
-      ) : null}
-
-      {AGENT_BACKENDS_ENABLED ? <AgentBackendsSection /> : null}
-
+  // The API provider engine's editor: the detail pane of the provider rail row
+  // inside the engines workspace, or the page's own column when the workspace
+  // is off (the backends flag), so the BYOK form and key stay reachable both ways.
+  const providerEditor = (
+    <>
       {savedModel && priceWarning ? (
         <InlineAlert tone="warning" appearance="plain" className="mb-6">
           {priceWarning === "unknown"
@@ -491,6 +482,43 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
           ) : null}
         </div>
       </SettingSection>
+    </>
+  );
+
+  return (
+    <div>
+      <SettingsPageHeader
+        title={t("AI & Models")}
+        description={t(
+          "Choose the model the tutor uses, connect your own provider key, and watch what it spends.",
+        )}
+      />
+
+      {!settings.agent_enabled ? (
+        <Callout
+          tone="info"
+          icon={<Lock aria-hidden className="h-4 w-4" />}
+          title={t("The agent is switched off right now")}
+          className="mb-8"
+        >
+          {t(
+            "You can save a provider, model and key now. The tutor will not call it until an administrator turns the agent on.",
+          )}
+        </Callout>
+      ) : null}
+
+      {AGENT_BACKENDS_ENABLED ? (
+        <div className="mb-8">
+          <EnginesWorkspace
+            settings={settings}
+            canEdit={canEdit}
+            providerDetail={providerEditor}
+            onSettingsSaved={applyLoadedSettings}
+          />
+        </div>
+      ) : (
+        providerEditor
+      )}
 
       <SettingSection
         title={t("Usage today")}

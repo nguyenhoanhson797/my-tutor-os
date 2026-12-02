@@ -1009,5 +1009,18 @@
   "Context {{value}}": "Contexte {{value}}",
   "Max output {{value}}": "Sortie max {{value}}",
   "No other members yet.": "Aucun autre membre pour l'instant.",
-  "Your workspace holds your courses, paths, learners and limits. On this computer it is your personal workspace, created for you; signing in later lets you share it or join another.": "Votre espace de travail contient vos cours, parcours, apprenants et limites. Sur cet ordinateur, il s'agit de votre espace personnel, créé pour vous ; vous pourrez plus tard le partager ou en rejoindre un autre en vous connectant."
+  "Your workspace holds your courses, paths, learners and limits. On this computer it is your personal workspace, created for you; signing in later lets you share it or join another.": "Votre espace de travail contient vos cours, parcours, apprenants et limites. Sur cet ordinateur, il s'agit de votre espace personnel, créé pour vous ; vous pourrez plus tard le partager ou en rejoindre un autre en vous connectant.",
+  "Status": "Statut",
+  "Display name": "Nom affiché",
+  "Engines": "Moteurs",
+  "API provider": "Fournisseur dAPI",
+  "Offered in the tutor picker": "Proposé dans le sélecteur du tuteur",
+  "Turned off — not offered": "Désactivé — non proposé",
+  "Offer {{engine}} in the tutor backend picker": "Proposer {{engine}} dans le sélecteur de backend du tuteur",
+  "The display name is too long. Keep it under 80 characters.": "Le nom affiché est trop long. Gardez-le sous 80 caractères.",
+  "This engine is turned off. Offer it again, then choose it.": "Ce moteur est désactivé. Proposez-le à nouveau, puis choisissez-le.",
+  "Shown for this engine in the AI & Models list. The detected name stays the fallback.": "Affiché pour ce moteur dans la liste IA & modèles. Le nom détecté reste le repli.",
+  "AI & Models": "IA & modèles",
+  "Le parcours par défaut du tuteur": "Le parcours par défaut du tuteur",
+  "Pas encore configuré": "Pas encore configuré"
 }

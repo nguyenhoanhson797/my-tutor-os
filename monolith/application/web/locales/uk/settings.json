@@ -1009,5 +1009,18 @@
   "Context {{value}}": "Контекст {{value}}",
   "Max output {{value}}": "Макс. вивід {{value}}",
   "No other members yet.": "Ще немає інших учасників.",
-  "Your workspace holds your courses, paths, learners and limits. On this computer it is your personal workspace, created for you; signing in later lets you share it or join another.": "Ваш робочий простір зберігає ваші курси, шляхи, учнів і ліміти. На цьому комп'ютері це ваш особистий робочий простір, створений для вас; пізніше ви можете увійти, щоб поділитися ним або приєднатися до іншого."
+  "Your workspace holds your courses, paths, learners and limits. On this computer it is your personal workspace, created for you; signing in later lets you share it or join another.": "Ваш робочий простір зберігає ваші курси, шляхи, учнів і ліміти. На цьому комп'ютері це ваш особистий робочий простір, створений для вас; пізніше ви можете увійти, щоб поділитися ним або приєднатися до іншого.",
+  "Status": "Статус",
+  "Display name": "Відображувана назва",
+  "Engines": "Рушії",
+  "API provider": "API-провайдер",
+  "Offered in the tutor picker": "Пропонується у виборі тьютора",
+  "Turned off — not offered": "Вимкнено — не пропонується",
+  "Offer {{engine}} in the tutor backend picker": "Запропонувати {{engine}} у виборі бекенду тьютора",
+  "The display name is too long. Keep it under 80 characters.": "Відображувана назва задовга. Обмежтеся 80 символами.",
+  "This engine is turned off. Offer it again, then choose it.": "Цей рушій вимкнено. Запропонуйте його знову, а потім оберіть.",
+  "Shown for this engine in the AI & Models list. The detected name stays the fallback.": "Показується для цього рушія у списку ШІ й моделей. Виявлена назва залишається запасною.",
+  "AI & Models": "ШІ та моделі",
+  "Шлях за замовчуванням для тьютора": "Шлях за замовчуванням для тьютора",
+  "Ще не налаштовано": "Ще не налаштовано"
 }

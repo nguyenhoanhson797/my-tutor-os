@@ -1,0 +1,592 @@
+import React, { useState } from "react";
+import { act } from "react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+
+import EnginesWorkspace from "@/features/settings/sections/agent/EnginesWorkspace";
+import { parseAgentBackendsFlag } from "@/lib/agent-backends";
+import { PlatformApiError } from "@/shared/api/platform";
+import type { AgentSettings } from "@/lib/agent-settings";
+import fixture from "../fixtures/agent-backends.json";
+import settingsDefault from "../fixtures/agent-settings-default.json";
+import settingsCliClaude from "../fixtures/agent-settings-cli-claude.json";
+import errorFixture from "../fixtures/agent-backends-error.json";
+import futureAcp from "../fixtures/agent-backends-future-acp.json";
+import installStates from "../fixtures/agent-backends-install-states.json";
+import unknownSignIn from "../fixtures/agent-backends-unknown-sign-in.json";
+
+const mocks = vi.hoisted(() => ({ platformFetch: vi.fn() }));
+
+vi.mock("@/shared/api/platform", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/shared/api/platform")>();
+  return {
+    ...actual,
+    platformFetch: (...args: unknown[]) => mocks.platformFetch(...args),
+  };
+});
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (key: string, values?: Record<string, unknown>) =>
+      values
+        ? key.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name: string) =>
+            String(values[name] ?? ""),
+          )
+        : key,
+  }),
+}));
+
+beforeEach(() => {
+  mocks.platformFetch.mockReset();
+});
+
+type FetchArgs = [string, { method?: string } | undefined];
+
+const prefsPayload = {
+  prefs: {},
+  provider_prefs: { enabled: true, display_name: null },
+};
+
+/** Answer by route: the workspace reads the backends and the prefs, and PUTs choices and prefs. */
+function byRoute(
+  settings: unknown,
+  backends: unknown,
+  options?: {
+    settingsPut?: unknown;
+    prefsPut?: unknown;
+    prefs?: unknown;
+  },
+) {
+  const value = (source: unknown) =>
+    typeof source === "function" ? (source as () => unknown)() : source;
+  mocks.platformFetch.mockImplementation((input: unknown, init?: unknown) => {
+    const [url, request] = [input, init] as FetchArgs;
+    const method = (request?.method ?? "GET").toUpperCase();
+    if (url === "/agent/settings" && method === "PUT") {
+      if (options?.settingsPut === undefined) throw new Error("unexpected PUT /agent/settings");
+      return Promise.resolve(value(options.settingsPut));
+    }
+    if (url === "/agent/settings") return Promise.resolve(value(settings));
+    if (url === "/agent/backends") return Promise.resolve(value(backends));
+    if (url.endsWith("/prefs") && url.startsWith("/agent/backends/") && method === "PUT") {
+      if (options?.prefsPut === undefined) throw new Error("unexpected PUT backend prefs");
+      return Promise.resolve(value(options.prefsPut));
+    }
+    if (url === "/agent/backends/prefs") return Promise.resolve(value(options?.prefs ?? prefsPayload));
+    throw new Error(`unexpected fetch ${String(url)}`);
+  });
+}
+
+function engine(id: string): HTMLElement {
+  const node = document.querySelector(`[data-engine="${id}"]`);
+  if (!node) throw new Error(`No rail row for ${id}`);
+  return node as HTMLElement;
+}
+
+function selectEngine(id: string): void {
+  fireEvent.click(within(engine(id)).getByRole("button"));
+}
+
+function detail(id: string): HTMLElement {
+  const node = document.querySelector(`[data-engine-detail="${id}"]`);
+  if (!node) throw new Error(`No detail pane for ${id}`);
+  return node as HTMLElement;
+}
+
+function putBodies(url: string): Record<string, unknown>[] {
+  return mocks.platformFetch.mock.calls
+    .filter(
+      ([called, init]) =>
+        called === url &&
+        String((init as { method?: string } | undefined)?.method ?? "").toUpperCase() === "PUT",
+    )
+    .map(([, init]) => (init as { body: Record<string, unknown> }).body);
+}
+
+function renderWorkspace(settings: unknown = settingsDefault) {
+  // The page owns the settings state; a save made here re-renders the workspace
+  // with the answer, exactly like the AI & Models page does.
+  function Harness() {
+    const [current, setCurrent] = useState(settings as AgentSettings);
+    return (
+      <EnginesWorkspace
+        settings={current}
+        canEdit={true}
+        providerDetail={<p>Provider editor</p>}
+        onSettingsSaved={setCurrent}
+      />
+    );
+  }
+  const view = render(<Harness />);
+  return { view };
+}
+
+it("reads the real /agent/backends route and offers Claude with its own model", async () => {
+  byRoute(settingsDefault, fixture);
+  renderWorkspace();
+
+  await screen.findByText("Claude Code");
+  selectEngine("claude");
+
+  expect(
+    await screen.findByText(
+      "The tutor runs on Claude Code with the model set in the app.",
+    ),
+  ).toBeTruthy();
+  const pane = within(detail("claude"));
+  expect(pane.getByText("Detected — uses your own account")).toBeTruthy();
+  expect(pane.getByText("Runs on your own install and sign-in.")).toBeTruthy();
+
+  const picker = pane.getByRole("combobox") as HTMLSelectElement;
+  expect(picker.disabled).toBe(false);
+  expect([...picker.options].map((option) => option.textContent)).toEqual([
+    "Use Claude Code's own model",
+  ]);
+  expect(mocks.platformFetch).toHaveBeenCalledWith(
+    "/agent/backends",
+    expect.objectContaining({ signal: expect.anything() }),
+  );
+});
+
+it("saves Claude as the tutor's backend and then shows it as the active choice", async () => {
+  byRoute(settingsDefault, fixture, { settingsPut: settingsCliClaude });
+  renderWorkspace();
+  await screen.findByText("Claude Code");
+  selectEngine("claude");
+
+  await act(async () => {
+    fireEvent.click(
+      within(detail("claude")).getByRole("button", { name: "Use for tutoring" }),
+    );
+  });
+
+  await within(engine("claude")).findByText("Used by your tutor");
+  expect(putBodies("/agent/settings")[0]).toEqual({
+    tutor_backend: { kind: "cli", id: "claude", model: null },
+  });
+  expect(
+    within(detail("claude")).getByRole("button", {
+      name: "Use the API provider instead",
+    }),
+  ).toBeTruthy();
+});
+
+it("shows a saved choice when the settings already name the backend", async () => {
+  byRoute(settingsCliClaude, fixture);
+  renderWorkspace(settingsCliClaude);
+  await screen.findByText("Claude Code");
+  await within(engine("claude")).findByText("Used by your tutor");
+
+  selectEngine("claude");
+  const pane = within(detail("claude"));
+  expect(
+    pane.getByRole("button", { name: "Use the API provider instead" }),
+  ).toBeTruthy();
+  // The choice is already saved: the pane's save waits for a change.
+  expect(pane.getByRole("button", { name: "Use for tutoring" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+});
+
+it("switches back to the API provider", async () => {
+  byRoute(settingsCliClaude, fixture, { settingsPut: settingsDefault });
+  renderWorkspace(settingsCliClaude);
+  await screen.findByText("Claude Code");
+  await within(engine("claude")).findByText("Used by your tutor");
+
+  selectEngine("claude");
+  await act(async () => {
+    fireEvent.click(
+      within(detail("claude")).getByRole("button", {
+        name: "Use the API provider instead",
+      }),
+    );
+  });
+
+  await waitFor(() =>
+    expect(within(engine("claude")).queryByText("Used by your tutor")).toBeNull(),
+  );
+  expect(putBodies("/agent/settings")[0]).toEqual({ tutor_backend: { kind: "provider" } });
+});
+
+it("words the server's refusal with the field reason it sent", async () => {
+  byRoute(settingsDefault, fixture, {
+    settingsPut: () => {
+      throw new PlatformApiError(422, {
+        code: "validation_error",
+        message: "Check the highlighted fields.",
+        details: { fields: { tutor_backend: "unknown_model" } },
+        request_id: "",
+      });
+    },
+  });
+  renderWorkspace();
+  await screen.findByText("Claude Code");
+  selectEngine("claude");
+
+  fireEvent.click(
+    within(detail("claude")).getByRole("button", { name: "Use for tutoring" }),
+  );
+
+  expect(
+    await screen.findByText(
+      "That model was not reported by Claude Code. Reopen Settings and try again.",
+    ),
+  ).toBeTruthy();
+  // The refusal is the engine's own; the saved choice is unchanged.
+  expect(within(engine("claude")).queryByText("Used by your tutor")).toBeNull();
+});
+
+it("shows a future ACP model list as a real choice: pick a model, then save it", async () => {
+  byRoute(settingsDefault, futureAcp, { settingsPut: settingsCliClaude });
+  renderWorkspace();
+  await screen.findByText("Claude Code");
+  selectEngine("claude");
+  await within(detail("claude")).findByText(
+    "Native models reported by Claude Code.",
+  );
+
+  const pane = within(detail("claude"));
+  const picker = pane.getByRole("combobox") as HTMLSelectElement;
+  expect(picker.disabled).toBe(false);
+  expect([...picker.options].map((option) => option.value)).toEqual([
+    "",
+    "claude-sonnet-4-5",
+    "claude-opus-4-1",
+  ]);
+  // No model chosen yet: the save waits.
+  expect(pane.getByRole("button", { name: "Use for tutoring" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+
+  fireEvent.change(picker, { target: { value: "claude-opus-4-1" } });
+  await act(async () => {
+    fireEvent.click(pane.getByRole("button", { name: "Use for tutoring" }));
+  });
+
+  await within(engine("claude")).findByText("Used by your tutor");
+  expect(putBodies("/agent/settings")[0]).toEqual({
+    tutor_backend: { kind: "cli", id: "claude", model: "claude-opus-4-1" },
+  });
+});
+
+it("shows Codex as waiting on OpenAI, with native models in a disabled preview", async () => {
+  byRoute(settingsDefault, fixture);
+  renderWorkspace();
+  await screen.findByText("Claude Code");
+
+  selectEngine("codex");
+  const pane = within(detail("codex"));
+  expect(await pane.findByText("Waiting on OpenAI")).toBeTruthy();
+  expect(
+    pane.getByText(
+      "Automated tutor sessions stay off until OpenAI confirms Sign in with ChatGPT.",
+    ),
+  ).toBeTruthy();
+  expect(pane.queryByRole("alert")).toBeNull();
+  expect(pane.queryByRole("button", { name: "Use for tutoring" })).toBeNull();
+
+  const picker = pane.getByRole("combobox") as HTMLSelectElement;
+  expect(picker.disabled).toBe(true);
+  expect([...picker.options].map((option) => option.value)).toEqual([
+    "gpt-5.5",
+    "gpt-5.5-mini",
+  ]);
+  expect(picker.value).toBe("gpt-5.5");
+  expect(pane.getByText("Preview — this choice is not saved yet.")).toBeTruthy();
+});
+
+it("renders Antigravity as the CLI path the app drives, with ACP closed beside it", async () => {
+  byRoute(settingsDefault, fixture);
+  renderWorkspace();
+  await screen.findByText("Claude Code");
+
+  // The rail stays compact: the row exists, is offered, and carries no prose.
+  const antigravity = within(engine("antigravity"));
+  expect(antigravity.getByRole("switch")).toBeTruthy();
+  expect(antigravity.queryByText("Detected — uses your own account")).toBeNull();
+  expect(antigravity.queryByText("CLI mode only — ACP needs a human.")).toBeNull();
+  expect(antigravity.queryByText("Version 1.4.2")).toBeNull();
+
+  // The detail pane says which mode is closed instead of blocking the backend:
+  // the shipped driver runs `agy -p`, so the CLI path is selectable.
+  selectEngine("antigravity");
+  const pane = within(detail("antigravity"));
+  expect(await pane.findByText("Detected — uses your own account")).toBeTruthy();
+  expect(pane.getByText("CLI mode only — ACP needs a human.")).toBeTruthy();
+  // null sign-in is not read as signed out.
+  expect(pane.queryByText("Signed out")).toBeNull();
+  // The tutor may run on it with the tool's own model.
+  const picker = pane.getByRole("combobox") as HTMLSelectElement;
+  expect(picker.disabled).toBe(false);
+  expect([...picker.options].map((option) => option.textContent)).toEqual([
+    "Use Antigravity CLI's own model",
+  ]);
+});
+
+it("words a signed-out Antigravity CLI as signed out, with the mode note", async () => {
+  byRoute(settingsDefault, installStates);
+  renderWorkspace();
+  await screen.findByText("Claude Code");
+
+  selectEngine("antigravity");
+  const pane = within(detail("antigravity"));
+  expect(await pane.findByText("Signed out")).toBeTruthy();
+  expect(
+    pane.getByText("Sign in to Antigravity CLI on this computer, then reopen Settings."),
+  ).toBeTruthy();
+  expect(pane.getByText("CLI mode only — ACP needs a human.")).toBeTruthy();
+  expect(pane.queryByRole("combobox")).toBeNull();
+  expect(pane.queryByRole("button", { name: "Use for tutoring" })).toBeNull();
+});
+
+it("words a missing Antigravity CLI as not installed, with the mode note", async () => {
+  byRoute(settingsDefault, errorFixture);
+  renderWorkspace();
+  await screen.findByText("Claude Code");
+
+  selectEngine("antigravity");
+  const pane = within(detail("antigravity"));
+  expect(await pane.findByText("Not installed on this computer")).toBeTruthy();
+  expect(
+    pane.getByText("Install Antigravity CLI from its official installer, then reopen Settings."),
+  ).toBeTruthy();
+  expect(pane.getByText("CLI mode only — ACP needs a human.")).toBeTruthy();
+  expect(pane.queryByRole("combobox")).toBeNull();
+  expect(pane.queryByRole("button", { name: "Use for tutoring" })).toBeNull();
+});
+
+it("disables opencode with a provider guard and shows none of its models", async () => {
+  byRoute(settingsDefault, fixture);
+  renderWorkspace();
+  await screen.findByText("Claude Code");
+
+  selectEngine("opencode");
+  const pane = within(detail("opencode"));
+  expect(await pane.findByText("Check providers")).toBeTruthy();
+  expect(
+    pane.getByText("Connect an approved provider in opencode, then reopen Settings."),
+  ).toBeTruthy();
+  expect(pane.queryByRole("combobox")).toBeNull();
+  expect(pane.queryByRole("button", { name: "Use for tutoring" })).toBeNull();
+  expect(pane.queryByText("aibox/ds/deepseek-flash")).toBeNull();
+  expect(pane.queryByText("ltn/claude-opus-5-5")).toBeNull();
+});
+
+it("says a missing tool is not installed and offers no picker", async () => {
+  byRoute(settingsDefault, installStates);
+  renderWorkspace();
+  await screen.findByText("Claude Code");
+
+  selectEngine("claude");
+  const pane = within(detail("claude"));
+  expect(await pane.findByText("Not installed on this computer")).toBeTruthy();
+  expect(
+    pane.getByText("Install Claude Code from its official installer, then reopen Settings."),
+  ).toBeTruthy();
+  expect(pane.queryByRole("combobox")).toBeNull();
+  expect(pane.queryByRole("button", { name: "Use for tutoring" })).toBeNull();
+});
+
+it("shows no picker at all when the tool is signed out", async () => {
+  byRoute(settingsDefault, installStates);
+  renderWorkspace();
+  await screen.findByText("Claude Code");
+
+  selectEngine("codex");
+  const pane = within(detail("codex"));
+  expect(await pane.findByText("Signed out")).toBeTruthy();
+  expect(
+    pane.getByText("Sign in to Codex on this computer, then reopen Settings."),
+  ).toBeTruthy();
+  // The fixture still carries a model list; the signed-out row must not offer it.
+  expect(pane.queryByRole("combobox")).toBeNull();
+});
+
+it("treats null sign-in as unknown, keeps the server's available answer, and retries", async () => {
+  byRoute(settingsDefault, unknownSignIn);
+  renderWorkspace();
+  await screen.findByText("Claude Code");
+
+  selectEngine("claude");
+  const pane = within(detail("claude"));
+  expect(await pane.findByText("Sign-in unknown")).toBeTruthy();
+  expect(
+    pane.getByText("Couldn't confirm Claude Code's sign-in. Try again."),
+  ).toBeTruthy();
+  expect(pane.getByRole("button", { name: "Try again" })).toBeTruthy();
+  expect(pane.queryByRole("combobox")).toBeNull();
+  expect(pane.queryByText("Signed out")).toBeNull();
+});
+
+it("keeps the other rows usable when one backend cannot be read, and retries it", async () => {
+  let backendLoads = 0;
+  byRoute(settingsDefault, () => (backendLoads++ === 0 ? errorFixture : fixture));
+  renderWorkspace();
+  await screen.findByText("Claude Code");
+
+  selectEngine("codex");
+  expect(await screen.findByText("Couldn't read Codex.")).toBeTruthy();
+  const pane = within(detail("codex"));
+  expect(pane.queryByRole("combobox")).toBeNull();
+  expect(within(engine("claude")).getByText("Claude Code")).toBeTruthy();
+
+  await act(async () => {
+    fireEvent.click(pane.getByRole("button", { name: "Try again" }));
+  });
+
+  // The reload unmounts and remounts the pane, so re-query it afterwards.
+  await screen.findAllByText("Waiting on OpenAI", {}, { timeout: 5000 });
+  const picker = within(detail("codex")).getByRole("combobox") as HTMLSelectElement;
+  expect(picker.value).toBe("gpt-5.5");
+});
+
+it("offers one retry when the whole read fails", async () => {
+  mocks.platformFetch.mockRejectedValueOnce(new Error("boom"));
+  renderWorkspace();
+
+  const alert = await screen.findByRole("alert");
+  expect(
+    within(alert).getByText(
+      "We couldn't read the AI tools installed on this computer.",
+    ),
+  ).toBeTruthy();
+  expect(within(alert).getByRole("button", { name: "Try again" })).toBeTruthy();
+});
+
+it("renders nothing when the backend route is not mounted", async () => {
+  byRoute(settingsDefault, () => {
+    throw new PlatformApiError(404, {
+      code: "not_found",
+      message: "Not found",
+      details: {},
+      request_id: "",
+    });
+  });
+  const { view } = renderWorkspace();
+
+  await waitFor(() => expect(view.container.querySelector("[data-engine]")).toBeNull());
+});
+
+it("has no provider, key or model-id field for these tools", async () => {
+  byRoute(settingsDefault, fixture);
+  renderWorkspace();
+  await screen.findByText("Claude Code");
+
+  selectEngine("claude");
+  const pane = within(detail("claude"));
+  await pane.findByText("Detected — uses your own account");
+
+  // The only controls are pickers, name inputs and buttons; no key input anywhere.
+  expect(document.querySelector('input[type="password"]')).toBeNull();
+});
+
+it("shows a quiet empty state when no tool was detected", async () => {
+  byRoute(settingsDefault, { backends: [] });
+  renderWorkspace();
+
+  expect(
+    await screen.findByText("No AI tools were detected on this computer."),
+  ).toBeTruthy();
+});
+
+it("the enable toggle offers and withdraws an engine from the tutor backend picker", async () => {
+  byRoute(settingsDefault, fixture, {
+    prefsPut: {
+      prefs: { enabled: false, display_name: null },
+      tutor_backend: null,
+    },
+  });
+  renderWorkspace();
+  await screen.findByText("Claude Code");
+
+  // The provider row carries the toggle too, on by default.
+  const provider = within(engine("provider"));
+  expect(provider.getByRole("switch")).toBeTruthy();
+
+  selectEngine("claude");
+  await screen.findByText("The tutor runs on Claude Code with the model set in the app.");
+  expect(within(detail("claude")).getByRole("combobox")).toBeTruthy();
+
+  const row = within(engine("claude"));
+  await act(async () => {
+    fireEvent.click(row.getByRole("switch"));
+  });
+
+  expect(putBodies("/agent/backends/claude/prefs")[0]).toEqual({ enabled: false });
+  expect(await screen.findByText("Turned off — not offered")).toBeTruthy();
+  // The withdrawn engine no longer offers the tutor picker.
+  await waitFor(() =>
+    expect(within(detail("claude")).queryByRole("combobox")).toBeNull(),
+  );
+});
+
+it("a disable that hits the active engine reports the reset choice", async () => {
+  byRoute(settingsCliClaude, fixture, {
+    prefsPut: {
+      prefs: { enabled: false, display_name: null },
+      tutor_backend: { kind: "provider" },
+    },
+  });
+  const saved: { current: AgentSettings | null } = { current: null };
+  render(
+    <EnginesWorkspace
+      settings={settingsCliClaude as AgentSettings}
+      canEdit={true}
+      providerDetail={<p>Provider editor</p>}
+      onSettingsSaved={(next) => {
+        saved.current = next;
+      }}
+    />,
+  );
+  await screen.findByText("Used by your tutor");
+
+  await act(async () => {
+    fireEvent.click(within(engine("claude")).getByRole("switch"));
+  });
+
+  await waitFor(() => expect(saved.current).not.toBeNull());
+  expect(saved.current?.tutor_backend).toEqual({ kind: "provider" });
+});
+
+it("saves a display name and shows it as the row title", async () => {
+  byRoute(settingsDefault, fixture, {
+    prefsPut: {
+      prefs: { enabled: true, display_name: "My Claude" },
+      tutor_backend: null,
+    },
+  });
+  renderWorkspace();
+  await screen.findByText("Claude Code");
+
+  selectEngine("claude");
+  const pane = within(detail("claude"));
+  await screen.findByText("The tutor runs on Claude Code with the model set in the app.");
+
+  const name = pane.getByLabelText("Display name") as HTMLInputElement;
+  fireEvent.change(name, { target: { value: "My Claude" } });
+  await act(async () => {
+    fireEvent.blur(name);
+  });
+
+  expect(putBodies("/agent/backends/claude/prefs")[0]).toEqual({
+    display_name: "My Claude",
+  });
+  expect(await screen.findByText("My Claude")).toBeTruthy();
+});
+
+it("keeps the web flag off unless a build opts in", () => {
+  expect(parseAgentBackendsFlag(undefined)).toBe(false);
+  expect(parseAgentBackendsFlag("")).toBe(false);
+  expect(parseAgentBackendsFlag("0")).toBe(false);
+  expect(parseAgentBackendsFlag("1")).toBe(true);
+  expect(parseAgentBackendsFlag("true")).toBe(true);
+});

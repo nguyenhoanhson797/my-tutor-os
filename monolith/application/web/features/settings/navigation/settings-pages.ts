@@ -27,7 +27,7 @@ export const SETTINGS_PAGE_GROUPS: { labelKey: string; keys: string[]; collapsib
   },
   {
     labelKey: 'settings.nav.group.ai-runtime-models.label',
-    keys: ['agent'],
+    keys: ['ai-models'],
   },
   {
     labelKey: 'settings.nav.group.workspace.label',
@@ -46,12 +46,18 @@ export const SETTINGS_PAGE_GROUPS: { labelKey: string; keys: string[]; collapsib
  * pixels beside them. Text-only preference pages stay narrow on purpose.
  */
 const WIDE_SETTINGS_PAGES = new Set([
+  'ai-models',
   'connections',
   'llm',
+  'task-models',
   'embedding',
   'search',
   'voice',
   'multimodal',
+  'tts',
+  'stt',
+  'imagegen',
+  'videogen',
 ])
 
 export function isWideSettingsPage(key: string): boolean {
@@ -89,6 +95,12 @@ const extraPages: SettingsLeaf[] = [
     ...SETTINGS_PAGE_TEXT['usage-limits'],
     icon: Gauge,
     href: '/settings/usage-limits',
+  },
+  {
+    key: 'ai-models',
+    ...SETTINGS_PAGE_TEXT['ai-models'],
+    icon: Bot,
+    href: '/settings/ai-models',
   },
   {
     key: 'general',
@@ -163,6 +175,10 @@ export function legacySettingsDestination(hash: string, search: string): string 
     ...SETTINGS_CATEGORIES.flatMap(
       category => category.children?.map(leaf => leaf.key) ?? [category.key]
     ),
+    // The built plan pages are destinations too: an old bookmark for a page
+    // the plan renamed (the AI agent page) resolves to its plan key, which no
+    // registry leaf carries any more.
+    ...SETTINGS_PAGE_GROUPS.flatMap(group => group.keys),
   ])
   if (!known.has(key)) key = 'general'
   const query = new URLSearchParams(search)

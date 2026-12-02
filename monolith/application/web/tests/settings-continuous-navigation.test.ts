@@ -27,11 +27,15 @@ test("legacy settings bookmarks resolve to a real page, preserving profile links
   );
   assert.equal(
     legacySettingsDestination("#llm?profile=old%20id", ""),
-    "/settings/agent?profile=old+id",
+    "/settings/llm?profile=old+id",
   );
   assert.equal(
     legacySettingsDestination("#llm", "?profile=old-id"),
-    "/settings/agent?profile=old-id",
+    "/settings/llm?profile=old-id",
+  );
+  assert.equal(
+    legacySettingsDestination("#agent", ""),
+    "/settings/ai-models",
   );
   assert.equal(legacySettingsDestination("#%invalid", ""), "/settings/general");
   // Progress was a settings entry that rendered nothing; the real screen is not in settings.
@@ -81,21 +85,26 @@ test("the kept pages expose their configuration storage destinations", () => {
   assert.equal(storagePathFor("/settings/general"), "data/user/settings/interface.json");
   assert.equal(storagePathFor("/settings/appearance"), "data/user/settings/interface.json");
   assert.equal(storagePathFor("/settings/memory"), "data/user/settings/main.yaml");
+  // The AI & Models page persists in the platform database, not a settings file.
+  assert.equal(storagePathFor("/settings/ai-models"), null);
   assert.equal(storagePathFor("/settings/agent"), null);
   assert.equal(
     storagePathFor("/settings", "memory"),
     "data/user/settings/main.yaml",
   );
-  // Retired routes redirect into those pages, so they inherit the target page's answer.
-  assert.equal(storagePathFor("/settings/llm"), null);
+  // The model editors returned as real pages: they own the catalog file again.
+  assert.equal(
+    storagePathFor("/settings/llm"),
+    "data/user/settings/model_catalog.json",
+  );
   assert.equal(storagePathFor("/settings/about"), "data/user/settings/interface.json");
 });
 
 
-test("voice and generation links resolve to the AI agent page", () => {
+test("voice and generation links are their own pages again, and old names reach them", () => {
   const keys = visibleSettingsPages(admin).map(page => page.key);
-  assert.ok(!keys.includes("voice"));
-  assert.ok(!keys.includes("multimodal"));
+  assert.ok(keys.includes("voice"));
+  assert.ok(keys.includes("multimodal"));
   for (const key of [
     "tts",
     "stt",
@@ -106,10 +115,15 @@ test("voice and generation links resolve to the AI agent page", () => {
     "videogen",
     "multimodal",
   ]) {
-    assert.equal(settingsAnchorHref(key), "/settings/agent");
+    assert.equal(
+      settingsAnchorHref(key),
+      key === "image" || key === "video"
+        ? "/settings/multimodal"
+        : `/settings/${key}`,
+    );
   }
   assert.equal(
     legacySettingsDestination("#tts", "?profile=saved"),
-    "/settings/agent?profile=saved",
+    "/settings/tts?profile=saved",
   );
 });

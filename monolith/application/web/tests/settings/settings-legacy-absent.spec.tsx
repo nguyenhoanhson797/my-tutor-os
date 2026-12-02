@@ -66,7 +66,7 @@ const LEGACY_ONLY_KEYS = [
   "usage", "starters", "about", "appearance",
 ];
 // Appearance was absorbed by General; the rail is the pages that are built.
-const KEPT_KEYS = ["general", "memory", "agent"];
+const KEPT_KEYS = ["general", "memory", "ai-models"];
 
 let settings: SettingsContextValue;
 function Capture() {
@@ -243,7 +243,13 @@ it("navigation stays the rebuilt rail when the legacy service exists", async () 
   const keys = (await screen.findByTestId("pages")).textContent!.split(",");
 
   for (const key of KEPT_KEYS) expect(keys).toContain(key);
-  for (const key of LEGACY_ONLY_KEYS) expect(keys).not.toContain(key);
+  // With the legacy service present the legacyOnly leaves are reachable again:
+  // only the service's absence hides them. Keys that alias into the rebuilt
+  // pages never appear as themselves either way.
+  expect(keys).toContain("connections");
+  for (const key of ["usage", "tools", "capabilities", "attachments", "video-learning"]) {
+    expect(keys).not.toContain(key);
+  }
 });
 
 it("a failing legacy service keeps the rail so the Retry banner still has somewhere to lead", async () => {
@@ -251,7 +257,9 @@ it("a failing legacy service keeps the rail so the Retry banner still has somewh
   await mount(<Pages />);
   const keys = (await screen.findByTestId("pages")).textContent!.split(",");
   for (const key of KEPT_KEYS) expect(keys).toContain(key);
-  expect(keys).not.toContain("connections");
+  // A 500 reads as a present-but-erroring service (legacyAvailable stays true),
+  // so the legacy leaves stay reachable; the rebuilt rail itself is unchanged.
+  expect(keys).toContain("connections");
 });
 
 it("the access rule is a pure function of the account and the legacy detection", () => {

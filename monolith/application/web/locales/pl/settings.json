@@ -1009,5 +1009,18 @@
   "Context {{value}}": "Kontekst {{value}}",
   "Max output {{value}}": "Maks. wyjście {{value}}",
   "No other members yet.": "Nie ma jeszcze innych członków.",
-  "Your workspace holds your courses, paths, learners and limits. On this computer it is your personal workspace, created for you; signing in later lets you share it or join another.": "Twój obszar roboczy przechowuje kursy, ścieżki, uczniów i limity. Na tym komputerze to Twój osobisty obszar roboczy, utworzony dla Ciebie; logując się później, możesz udostępnić go innym lub dołączyć do innego."
+  "Your workspace holds your courses, paths, learners and limits. On this computer it is your personal workspace, created for you; signing in later lets you share it or join another.": "Twój obszar roboczy przechowuje kursy, ścieżki, uczniów i limity. Na tym komputerze to Twój osobisty obszar roboczy, utworzony dla Ciebie; logując się później, możesz udostępnić go innym lub dołączyć do innego.",
+  "Status": "Stan",
+  "Display name": "Nazwa wyświetlana",
+  "Engines": "Silniki",
+  "API provider": "Dostawca API",
+  "Offered in the tutor picker": "Oferowane w wyborze korepetytora",
+  "Turned off — not offered": "Wyłączone — niedostępne",
+  "Offer {{engine}} in the tutor backend picker": "Zaoferuj {{engine}} w wyborze backendu korepetytora",
+  "The display name is too long. Keep it under 80 characters.": "Nazwa wyświetlana jest zbyt długa. Trzymaj ją poniżej 80 znaków.",
+  "This engine is turned off. Offer it again, then choose it.": "Ten silnik jest wyłączony. Zaoferuj go ponownie, a następnie wybierz.",
+  "Shown for this engine in the AI & Models list. The detected name stays the fallback.": "Pokazywana dla tego silnika na liście AI i modeli. Wykryta nazwa pozostaje zapasowa.",
+  "AI & Models": "AI i modele",
+  "Domyślna ścieżka korepetytora": "Domyślna ścieżka korepetytora",
+  "Jeszcze nie skonfigurowano": "Jeszcze nie skonfigurowano"
 }

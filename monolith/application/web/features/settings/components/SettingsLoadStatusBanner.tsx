@@ -10,8 +10,9 @@ import { InlineAlert } from "@/shared/ui";
 import { useSettings } from "@/features/settings/store/SettingsStore";
 
 // Settings pages that load their own endpoints and never read the legacy
-// /api/settings payload. A failed legacy load says nothing about them.
-const INDEPENDENT_SECTIONS = new Set(["agent", "memory", "about"]);
+// /api/settings payload. A failed legacy load says nothing about them. The
+// retired `agent` name is kept for the frame before its redirect lands.
+const INDEPENDENT_SECTIONS = new Set(["ai-models", "agent", "memory", "about"]);
 
 export function dependsOnLegacySettings(pathname: string | null): boolean {
   const section = (pathname ?? "").split("/")[2] || "general";
