@@ -13,17 +13,29 @@ stub gateway and a patched event store.
 from __future__ import annotations
 
 import asyncio
+import json
+import os
 from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 
 from mytutoros.platform.agent import cli_backend, modes, tasks
-from mytutoros.platform.agent.cli_backend import ENGINE, FAILED_CODE, MAX_EVENTS, REFUSED_CODE
+from mytutoros.platform.agent.cli_backend import (
+    ENGINE,
+    FAILED_CODE,
+    MAX_EVENTS,
+    REFUSED_CODE,
+    TUTOR_EXTRA_ARGS,
+    TUTOR_PERMISSION_MODE,
+    TUTOR_SYSTEM_PROMPT,
+)
 from mytutoros.platform.agent.loop import AgentOutcome
 from mytutoros.platform.agent.models import AgentModelSettings
 from mytutoros.platform.errors import PlatformError
 from mytutoros.services.subagent.backend_probe import BackendHealth
+from mytutoros.services.subagent.claude_code import ClaudeCodeBackend
+from mytutoros.services.subagent.config import BackendConfig
 from mytutoros.services.subagent.types import ConsultResult, SubagentEvent
 
 
@@ -81,12 +93,17 @@ class FakeBackend:
         self.result = result or ConsultResult()
         self.calls: list[dict] = []
 
-    async def consult(self, question, *, on_event, session_id=None, config=None, **_ignored):
+    async def consult(
+        self, question, *, on_event, cwd=None, session_id=None, config=None, **_ignored
+    ):
         self.calls.append(
             {
                 "question": question,
                 "session_id": session_id,
                 "model": getattr(config, "model", None),
+                "config": config,
+                "cwd": cwd,
+                "cwd_exists": os.path.isdir(cwd) if cwd else None,
             }
         )
         for kind, text in self.events:
@@ -238,6 +255,45 @@ def test_a_backend_that_answers_nothing_fails_the_turn():
     assert outcome.events[0]["reason"] == "the backend produced no answer"
 
 
+def test_an_upstream_api_error_text_fails_the_turn():
+    """The exact throttled-subscription sequence the real runs produced.
+
+    The CLI "answers" with its own error surface (result typed ``success``,
+    ``is_error`` false — the connector leaves success True), so the turn must
+    fail with a plain reason and never ship ``API Error: …`` as the reply.
+    """
+    backend = FakeBackend(
+        result=ConsultResult(
+            success=True,
+            final_text=(
+                "API Error: Request rejected (429) · Vượt giới hạn tốc độ. Vui lòng thử lại sau."
+            ),
+            session_id="s1",
+        )
+    )
+
+    outcome = _turn(backend)
+
+    assert outcome.status == "error"
+    assert outcome.code == FAILED_CODE
+    assert outcome.proposal is None
+    assert outcome.events[0] == {
+        "type": "error",
+        "code": FAILED_CODE,
+        "reason": "the backend returned an upstream API error instead of an answer",
+    }
+    assert "API Error" not in str(outcome.events)
+
+
+def test_a_genuine_answer_still_returns_ok():
+    backend = FakeBackend(result=ConsultResult(final_text="CLI OK", session_id="s1"))
+
+    outcome = _turn(backend)
+
+    assert outcome.status == "ok"
+    assert outcome.proposal == {"text": "CLI OK"}
+
+
 # --- the stream bridges onto the run's events -------------------------------------
 
 
@@ -336,6 +392,155 @@ def test_a_conversationless_turn_does_not_touch_the_session_store():
 
     assert outcome.status == "ok"
     assert backend.calls == [None]
+
+
+# --- the production seam: the real registry, no injected driver -------------------
+
+
+def test_the_real_registry_resolves_every_saved_id_to_its_driver():
+    """Probe id -> spec kind -> registry driver holds for every backend.
+
+    ``claude`` is the only selectable id that is not also a driver kind; the
+    first 2b cut looked the probe id up directly and always refused
+    ``unknown_backend`` for exactly that id.
+    """
+    from mytutoros.services.subagent.backend_probe import BACKEND_SPECS
+    from mytutoros.services.subagent.registry import get_backend
+
+    for spec in BACKEND_SPECS:
+        driver = cli_backend._registry_get_backend(spec.id)
+        assert driver is not None, spec.id
+        assert driver.kind == spec.kind
+        assert driver is get_backend(spec.kind)
+
+
+def test_with_the_real_registry_the_claude_choice_runs_the_claude_driver(monkeypatch):
+    """A saved claude choice runs the claude driver: real registry, fake process.
+
+    The probe is scripted, the registry and the driver are the production
+    objects, and only the process seam is faked, so the argv the claude driver
+    builds (``claude -p … --output-format stream-json``) is the proof. No real
+    CLI is spawned.
+    """
+    commands: list[list[str]] = []
+
+    async def fake_stream(cmd, *, cwd=None, env=None):  # noqa: ARG001 - unused seams
+        commands.append(list(cmd))
+        for line in (
+            json.dumps({"type": "system", "subtype": "init", "session_id": "sess-1"}),
+            json.dumps(
+                {
+                    "type": "result",
+                    "subtype": "success",
+                    "result": "Hi from claude",
+                    "session_id": "sess-1",
+                }
+            ),
+        ):
+            yield "stdout", line
+        yield "exit", "0"
+
+    monkeypatch.setattr("mytutoros.services.subagent.claude_code.stream_process_lines", fake_stream)
+
+    outcome = asyncio.run(
+        cli_backend.run_backend_turn(
+            task_type="home_chat",
+            inputs={"message": "hi"},
+            backend_id="claude",
+            model=None,
+            conversation_id=None,
+            probe=_probe(_health()),
+            settings=_settings(),
+        )
+    )
+
+    assert outcome.status == "ok"
+    assert outcome.proposal == {"text": "Hi from claude"}
+    assert len(commands) == 1
+    argv = commands[0]
+    assert argv[0] == "claude"
+    assert argv[1:3] == ["-p", "hi"]
+    assert "--output-format" in argv and "stream-json" in argv
+
+
+def test_with_the_real_registry_a_choice_gone_between_save_and_turn_refuses_closed(
+    monkeypatch,
+):
+    """The backend vanished from detection between save and turn: refuse closed.
+
+    codex is still selectable, but the saved id is not in the probe at all —
+    the refusal must happen before any driver lookup or process starts.
+    """
+
+    def _boom(*_args, **_kwargs):
+        raise AssertionError("a vanished backend never reaches a driver or a process")
+
+    monkeypatch.setattr("mytutoros.services.subagent.claude_code.stream_process_lines", _boom)
+
+    outcome = asyncio.run(
+        cli_backend.run_backend_turn(
+            task_type="home_chat",
+            inputs={"message": "hi"},
+            backend_id="claude",
+            model=None,
+            conversation_id=None,
+            probe=_probe(_health("codex", policy="conditions", signed_in=True)),
+            settings=_settings(),
+        )
+    )
+
+    assert outcome.status == "error"
+    assert outcome.code == REFUSED_CODE
+    assert outcome.events[0]["reason"] == "unknown_backend"
+
+
+# --- the tutor turn's pinned profile -----------------------------------------------
+
+
+def test_the_tutor_turn_runs_the_pinned_profile():
+    backend = FakeBackend(result=ConsultResult(final_text="ok"))
+
+    outcome = _turn(backend)
+
+    assert outcome.status == "ok"
+    config = backend.calls[0]["config"]
+    assert config.permission_mode == TUTOR_PERMISSION_MODE == "dontAsk"
+    assert config.extra_args == list(TUTOR_EXTRA_ARGS) == ["--tools", ""]
+    assert config.system_prompt == TUTOR_SYSTEM_PROMPT
+    # The profile is the tutor turn's own; the model is unchanged (empty = the
+    # tool's own choice, exactly what the save validated).
+    assert config.model == ""
+
+
+def test_the_pinned_profile_reaches_the_claude_argv():
+    """``--tools ""`` must survive as two argv items, the empty one included."""
+    cmd = ClaudeCodeBackend()._build_command(
+        "hi",
+        session_id=None,
+        config=BackendConfig(
+            model="",
+            permission_mode=TUTOR_PERMISSION_MODE,
+            system_prompt=TUTOR_SYSTEM_PROMPT,
+            extra_args=list(TUTOR_EXTRA_ARGS),
+        ),
+    )
+
+    tool_at = cmd.index("--tools")
+    assert cmd[tool_at + 1] == ""
+    assert cmd[cmd.index("--permission-mode") + 1] == "dontAsk"
+    assert cmd[cmd.index("--append-system-prompt") + 1] == TUTOR_SYSTEM_PROMPT
+    assert "--model" not in cmd  # empty saved model -> the tool's own model
+
+
+def test_the_consult_runs_in_a_private_dir_that_is_removed():
+    backend = FakeBackend(result=ConsultResult(final_text="ok"))
+
+    outcome = _turn(backend)
+
+    assert outcome.status == "ok"
+    call = backend.calls[0]
+    assert call["cwd_exists"] is True  # the private dir existed during the consult
+    assert os.path.isdir(call["cwd"]) is False  # ...and is gone with the turn
 
 
 # --- the handler wires the turn through the CLI backend ---------------------------

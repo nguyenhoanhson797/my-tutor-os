@@ -236,8 +236,10 @@ class ClaudeCodeBackend(SubagentBackend):
             text = str(event.get("result") or "").strip()
             if text:
                 result.final_text = text
-            if str(event.get("subtype") or "") not in ("", "success"):
-                result.success = event.get("is_error") is not True
+            # The CLI's own verdict is ``is_error``, decided unconditionally: the
+            # subtype is decoration, and a "success"-typed result has shipped an
+            # "API Error: …" string as the answer before (throttled subscription).
+            result.success = event.get("is_error") is not True
             # The answer already streamed as the final assistant text block, so we
             # don't re-emit it (that's the old duplicate). Only when no assistant
             # text was streamed at all — a degenerate run — surface the result
