@@ -202,6 +202,7 @@ function ProductGate({ children }: { children: React.ReactNode }) {
         userName={session?.user?.display_name ?? ""}
         nav={navFromContext(uiContext, pathname)}
         admin={uiContext.capabilities.operate}
+        localOwner={session?.user?.local_owner === true}
         onSignOut={() => void signOut()}
         onSwitchWorkspace={tenantId => void switchWorkspace(tenantId)}
         language={language}

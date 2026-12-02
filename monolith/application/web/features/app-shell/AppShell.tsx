@@ -15,6 +15,8 @@ export interface AppShellProps {
   nav: ShellNav;
   /** Operator access entry in the account menu (compiled, never derived). */
   admin?: boolean;
+  /** The desktop's built-in owner: the Account menu carries no sign-in machinery. */
+  localOwner?: boolean;
   onSignOut: () => void;
   onSwitchWorkspace?: (tenantId: string) => void;
   language?: AppLanguage;
@@ -58,6 +60,7 @@ export function AppShell({
   userName,
   nav,
   admin = false,
+  localOwner = false,
   onSignOut,
   onSwitchWorkspace,
   language,
@@ -91,6 +94,7 @@ export function AppShell({
           nav={nav}
           userName={userName}
           admin={admin}
+          localOwner={localOwner}
           onSignOut={onSignOut}
           onSwitchWorkspace={onSwitchWorkspace}
           language={language}
