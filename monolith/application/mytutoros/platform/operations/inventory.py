@@ -21,6 +21,8 @@ DIRECT = {
     "platform_learning_activity": "learner_id",
     "platform_learning_path_follows": "user_id",
     "platform_notifications": "user_id",
+    # The person's own page-level funnel rows are behavioral records of the subject.
+    "platform_funnel_events": "user_id",
 }
 ENROLLMENT_CHILDREN = (
     "platform_learning_notes",
@@ -64,6 +66,11 @@ RECONCILED = frozenset(
         "platform_outbox_events",
         "platform_sessions",
         "platform_share_link_redemptions",
+        # The invite row addressed to the subject's email is deleted with the account: a
+        # deleted account's address must not stay invited. added_by and consumed_user_id
+        # keep attribution through the user tombstone on any operator-added row that
+        # outlives the person who added it.
+        "platform_signup_allowlist",
     }
 )
 # Tables that reference users but stay in place on purpose.

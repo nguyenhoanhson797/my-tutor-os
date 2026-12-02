@@ -77,3 +77,23 @@ class IdentityToken(Base):
     token_digest: Mapped[str] = mapped_column(String(64), unique=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SignupAllowlist(Base):
+    """One invited address: the row is the product fact that the person was invited.
+
+    The gate (``identity/allowlist.py``) refuses a new account when ``PLATFORM_SIGNUP_MODE``
+    is ``invite_only`` and no row carries the address. Consumption is stamped on the row the
+    moment the invited address becomes an account, so "invited" and "signed up" are both
+    queryable facts. Removing the row only closes the door for future sign-ups; an account
+    that already exists is handled by disabling it, never by the allowlist.
+    """
+
+    __tablename__ = "platform_signup_allowlist"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    email: Mapped[str] = mapped_column(String(320), unique=True)
+    note: Mapped[str | None] = mapped_column(String(280))
+    added_by: Mapped[UUID | None] = mapped_column(ForeignKey("platform_users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    consumed_user_id: Mapped[UUID | None] = mapped_column(ForeignKey("platform_users.id"))

@@ -245,7 +245,7 @@ def signup_route(body: Signup, request: Request, response: Response, session=Dep
         )
         if not passed:
             raise PlatformError("challenge_failed", "Sign-up challenge failed", status_code=403)
-    account, tenant = signup(session, body.email, body.password, body.display_name)
+    account, tenant = signup(session, body.email, body.password, body.display_name, settings)
     adapter_configured = getattr(request.app.state, "email_adapter", None) is not None
     if tenant is None:
         # The address is taken: tell its owner. The caller gets no account either way.
@@ -373,7 +373,7 @@ def google_callback(
         raise PlatformError(
             "google_email_unverified", "Google account email is not verified", status_code=403
         )
-    user, tenant = google.sign_in_user(session, claims)
+    user, tenant = google.sign_in_user(session, claims, settings)
     response = RedirectResponse(settings.public_base_url.rstrip("/") + "/", status_code=302)
     old = request.cookies.get("mt_session")
     if old:

@@ -13,6 +13,7 @@ from starlette.datastructures import Headers
 from mytutoros.platform.config import ConfigError, PlatformSettings
 from mytutoros.platform.database import make_engine, make_session_factory, require_database_ready
 from mytutoros.platform.errors import PlatformError
+from mytutoros.platform.identity.allowlist import SIGNUP_MODES
 from mytutoros.platform.integrations import evaluate_profile
 from mytutoros.platform.integrations.health import integration_health as collect_integration_health
 from mytutoros.platform.integrations.profiles import (
@@ -121,6 +122,8 @@ def create_app(
         raise ConfigError("Sign-up challenge must be off or turnstile")
     if settings.signup_challenge == "turnstile" and not settings.turnstile_secret_key:
         raise ConfigError("Turnstile secret key is required when sign-up challenge is enabled")
+    if settings.signup_mode not in SIGNUP_MODES:
+        raise ConfigError("PLATFORM_SIGNUP_MODE must be open or invite_only")
     if settings.agent_engine not in {"tool_loop", "loop", "langgraph", "deepagents"}:
         raise ConfigError(
             "PLATFORM_AGENT_ENGINE must be tool_loop (or loop), langgraph or deepagents"
@@ -275,6 +278,9 @@ def create_app(
     from mytutoros.platform.catalog.router import register as catalog
 
     catalog(app.state.registry)
+    from mytutoros.platform.funnel.router import register as funnel
+
+    funnel(app.state.registry)
     from mytutoros.platform.paths.router import register as paths
 
     paths(app.state.registry)

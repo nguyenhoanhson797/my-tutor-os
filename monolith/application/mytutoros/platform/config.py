@@ -222,6 +222,13 @@ class PlatformSettings:
     signup_challenge: str = field(
         default_factory=lambda: os.environ.get("PLATFORM_SIGNUP_CHALLENGE", "turnstile")
     )
+    # "open" is today's behavior. "invite_only" gates the creation of a new account on a row
+    # in platform_signup_allowlist carrying the address (see identity/allowlist.py); a taken
+    # address answers exactly as before, so the response cannot probe the invite list. The
+    # operator surface for the rows is POST/GET/DELETE /api/v1/platform-admin/signup-allowlist.
+    signup_mode: str = field(
+        default_factory=lambda: os.environ.get("PLATFORM_SIGNUP_MODE", "open").strip().lower()
+    )
     turnstile_secret_key: str | None = field(
         default_factory=lambda: os.environ.get("PLATFORM_TURNSTILE_SECRET_KEY")
     )

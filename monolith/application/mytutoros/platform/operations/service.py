@@ -308,6 +308,11 @@ class LifecycleCoordinator:
                     (invites.c.created_by == subject_id) | (invites.c.invited_email == email)
                 )
             )
+        # The subject's own invite row goes with the account, so a deleted address is not
+        # left standing as an open door. Rows the subject added as an operator stay.
+        allowlist = inventory.get("platform_signup_allowlist")
+        if allowlist is not None and email:
+            session.execute(delete(allowlist).where(allowlist.c.email == email))
         # Lock the User row before Membership. The ORM UPDATE below flushes too late to do it.
         _lock_in_id_order(session, User.__table__, User.__table__.c.id == subject_id)
         # A non-identifying user tombstone preserves organization FK attribution.
