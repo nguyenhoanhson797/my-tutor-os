@@ -273,9 +273,9 @@ def test_the_client_keeps_six_fields_once_a_relay_asked_for_them(stub):
     mail.send("learner@example.test", "recovery", "token-two")
     payloads = [_payload(r) for r in stub.message_records]
     assert "base_url" in payloads[0], "the first attempt still tries the link"
-    assert all(
-        "base_url" not in payload for payload in payloads[1:]
-    ), "every send after the refusal is six-field"
+    assert all("base_url" not in payload for payload in payloads[1:]), (
+        "every send after the refusal is six-field"
+    )
 
 
 def test_a_relay_url_selects_the_relay_with_or_without_a_token():
