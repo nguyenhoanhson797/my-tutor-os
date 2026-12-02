@@ -15,6 +15,7 @@ import httpx
 from sqlalchemy import select
 
 from mytutoros.platform.errors import PlatformError
+from mytutoros.platform.identity import allowlist
 from mytutoros.platform.identity.models import ExternalIdentity, Membership, Tenant, User
 from mytutoros.platform.identity.security import hash_password
 from mytutoros.platform.identity.service import actor_for_user
@@ -166,7 +167,7 @@ def _link(session, user, subject, email):
     session.flush()
 
 
-def sign_in_user(session, claims):
+def sign_in_user(session, claims, settings=None):
     subject = str(claims["sub"])
     email = str(claims.get("email", "")).strip().casefold()
     if "@" not in email or len(email) > 320:
@@ -189,9 +190,15 @@ def sign_in_user(session, claims):
                 )
             _link(session, user, subject, email)
         else:
+            # A first sign-in creates an account, so it walks the same invite gate as
+            # POST /auth/signup. An existing account is only linked, never created, and is
+            # answered exactly as before.
+            if settings is not None and allowlist.invite_only(settings):
+                allowlist.require_invite(session, email)
             name = str(claims.get("name") or email.split("@")[0]).strip()[:120] or "Learner"
             user = _new_personal_account(session, email, name)
             _link(session, user, subject, email)
+            allowlist.consume_invite(session, email, user.id)
     if user is None or user.disabled or user.deleted_at:
         raise PlatformError("unauthenticated", "Google sign-in failed", status_code=401)
     tenant_id = session.scalar(

@@ -6,6 +6,7 @@ from sqlalchemy import select, update
 
 from mytutoros.platform.context import ActorContext
 from mytutoros.platform.errors import PlatformError
+from mytutoros.platform.identity import allowlist
 from mytutoros.platform.identity.models import (
     AuthSession,
     IdentityToken,
@@ -46,10 +47,15 @@ def role_permissions(role):
     )
 
 
-def signup(session, email, password, display_name):
+def signup(session, email, password, display_name, settings=None):
     """Return (new user, new tenant), or (existing user, None) when the address is taken.
 
     Validation and hashing run on both paths, so the response does not reveal the address.
+    ``settings=None`` keeps today's open behavior; callers that carry the request settings
+    pass them, and when the mode is invite_only a new account needs an allowlist row. The
+    gate sits behind the taken-address check: an address that already has an account is
+    answered exactly as before, in the same order, so a stranger cannot use the sign-up
+    response to probe which addresses are invited.
     """
     email = email.strip().casefold()
     if "@" not in email or len(email) > 320 or not 1 <= len(display_name.strip()) <= 120:
@@ -61,11 +67,14 @@ def signup(session, email, password, display_name):
     existing = session.scalar(select(User).where(User.email == email))
     if existing is not None:
         return existing, None
+    if settings is not None and allowlist.invite_only(settings):
+        allowlist.require_invite(session, email)
     user = User(email=email, password_hash=password_hash, display_name=display_name.strip())
     tenant = Tenant(name=display_name.strip(), kind="personal")
     session.add_all([user, tenant])
     session.flush()
     session.add(Membership(user_id=user.id, tenant_id=tenant.id, role="owner"))
+    allowlist.consume_invite(session, email, user.id)
     session.flush()
     return user, tenant
 
