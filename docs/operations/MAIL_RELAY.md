@@ -151,6 +151,66 @@ who wants more headroom raises `RELAY_REGISTRATION_GLOBAL_DAILY` (plus the
 per-IP limits) and accepts the added abuse surface; the numbers are settings,
 not code.
 
+## Retiring Mailpit (the plan)
+
+Mailpit today is the desktop's loopback identity-mail sink (SMTP 47025, inbox
+47026, one `mailpit.exe` in the runtime). Verification and recovery mail it
+delivers is only ever readable on the same machine, and an install that wants
+real mail has no path. The relay was built for real mail; what it still lacked
+was links. This is the plan to retire the loopback sink, in four steps that can
+each stop without breaking the previous one.
+
+**Step 1 — relay link support (this change, merged before anything else).**
+The relay contract gains one optional, signed field, `base_url` (absolute
+http/https origin, no credentials, query, fragment or whitespace, ≤200 chars).
+With it the relay renders byte-for-byte the bodies the SMTP path renders
+(`identity_message`): verification carries `<base>/verify-email?token=…`,
+recovery carries `<base>/signin` plus the token. Without it nothing changes:
+old clients get the historical token-only bodies. The monolith client
+(`RelayIdentityMail`) sends its `PLATFORM_PUBLIC_BASE_URL` as `base_url` and,
+if an older relay refuses the seventh field with a 400, retries once without
+it, so a relay rollback degrades the text instead of failing sends. The desktop
+gains the wiring without switching: `config.js` reads an optional
+`config/mail-relay.json` (`{"relayUrl": "https://…"}`) into
+`PLATFORM_MAIL_RELAY_URL`; with no file the desktop keeps Mailpit, exactly as
+today.
+
+**Step 2 — provider and DNS (owner, once; no code).** Follow the two sections
+below on this page: create the Brevo account, verify a **sender address** to
+test, then **authenticate the domain** for production and publish the records
+from "Exact records (manual flow)" — the ownership `brevo-code` TXT, the two
+DKIM CNAMEs (`brevo1`/`brevo2._domainkey`), and the DMARC TXT. Use the CNAME
+pair, not the legacy DKIM TXT. SPF needs no record from us (see "SPF, and why
+it is different on Brevo shared IPs"). Provision the relay host (Fly.io 256 MB
+or Hetzner CX23 per "Hosting options") with `RELAY_PROVIDER=brevo`,
+`RELAY_BREVO_LOGIN`/`KEY`/`FROM`, `RELAY_LOG_SALT`, and registration on
+(`RELAY_STATE_PATH` + `RELAY_REGISTRY_KEY` on a durable volume); put it behind
+TLS and set `RELAY_TRUST_PROXY=true` only if the proxy overwrites
+`X-Forwarded-For`. Smoke-test with one real address, then confirm the
+`mail_relay` audit line and the DMARC report, before any learner mail.
+
+**Step 3 — switch the desktop (one committed file).** Commit
+`desktop/config/mail-relay.json` with the relay's public URL and cut the next
+release. Verification and recovery mail then goes through the relay: a desktop
+sign-up sends real mail whose link opens the local app at
+`http://127.0.0.1:47010/verify-email?token=…`, and recovery mail points at the
+sign-in page with the token to paste. Invites are out of scope here: they are
+free-form subject/body (`SmtpMailSender`), which the relay's fixed-template
+contract deliberately refuses, so Mailpit stays shipped until invites get
+either their own relay template or another home.
+
+**Step 4 — remove Mailpit (only after a release has proven the relay).** Drop
+`mailpit.exe` from the runtime and delete the loopback SMTP settings only when
+the relay release has been in the field long enough that no supported install
+still needs the sink, because after this step there is no local fallback.
+
+**Rollback at every step.** Before step 4 the loopback sink is still present:
+deleting `config/mail-relay.json` (or reverting the file) and restarting the
+app returns verification mail to Mailpit with the same links it always had —
+the SMTP path never changed. The relay side rolls back by redeploying the
+previous image (clients degrade to token-only bodies per step 1). After step 4
+there is no sink left, which is why step 4 waits.
+
 ## Hosting options at 50 users
 
 Assumptions: 50 registered learners, roughly 150-300 identity mails per month

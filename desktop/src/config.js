@@ -66,6 +66,25 @@ function databaseUrl(password) {
   return `postgresql+psycopg://${DATABASE.user}:${password}@127.0.0.1:${PORTS.postgres}/${DATABASE.name}`;
 }
 
+const MAIL_RELAY_CONFIG = path.join(__dirname, "..", "config", "mail-relay.json");
+
+/**
+ * The signed mail relay a release can ship with, from config/mail-relay.json
+ * (`{"relayUrl": "https://…" }`). The URL is public, like the update feed; no
+ * secret ever goes into the installer. Absent, malformed or non-https: the
+ * loopback Mailpit sink stays in charge. Tests pass a path explicitly.
+ */
+function mailRelayUrl(configPath = MAIL_RELAY_CONFIG) {
+  try {
+    const fs = require("node:fs");
+    const parsed = JSON.parse(fs.readFileSync(configPath, "utf8"));
+    const url = String(parsed.relayUrl || "").trim();
+    return url.startsWith("https://") ? url : "";
+  } catch {
+    return "";
+  }
+}
+
 /**
  * The PLATFORM_* values the API and the worker read. Paths point into the desktop home; the
  * secrets come from the home's encrypted secret store, never from the repository.
@@ -73,8 +92,13 @@ function databaseUrl(password) {
  * `googleClientId` is public and comes from the build's runtime manifest (see prepare-runtime),
  * so a build without one simply has no Google sign-in.
  */
-function platformEnv(home, secrets, { googleClientId = "" } = {}) {
+function platformEnv(
+  home,
+  secrets,
+  { googleClientId = "", mailRelayUrl: relayUrl } = {}
+) {
   const state = path.join(home, "state");
+  const relay = relayUrl !== undefined ? relayUrl : mailRelayUrl();
   return {
     // The Python children resolve runtime data from this, not from their working directory. Their
     // cwd is the staged app-src, which a runtime update replaces; the home is what must survive it.
@@ -95,6 +119,10 @@ function platformEnv(home, secrets, { googleClientId = "" } = {}) {
     PLATFORM_SMTP_HOST: "127.0.0.1",
     PLATFORM_SMTP_PORT: String(PORTS.mailSmtp),
     PLATFORM_SMTP_FROM: "no-reply@localhost",
+    // A shipped relay URL selects the signed HTTPS relay for identity mail; the
+    // API registers this install on first send. SMTP stays configured so
+    // removing the URL (or the file) returns verification mail to Mailpit.
+    ...(relay ? { PLATFORM_MAIL_RELAY_URL: relay } : {}),
     PLATFORM_DELETION_LEDGER_PATH: path.join(state, "deletion-ledger.jsonl"),
     PLATFORM_STAGED_OBJECTS_PATH: path.join(state, "staged-objects.jsonl"),
     PLATFORM_AGENT_STATE_ROOT: path.join(state, "upstream"),
@@ -138,6 +166,7 @@ module.exports = {
   WEB_URL,
   cleanBaseEnv,
   databaseUrl,
+  mailRelayUrl,
   platformEnv,
   pythonEnv,
 };

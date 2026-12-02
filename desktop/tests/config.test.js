@@ -79,3 +79,32 @@ test("child processes get only Windows essentials, never PLATFORM_* from the she
   assert.equal(python.PYTHONNOUSERSITE, "1");
   assert.equal(python.PYTHONUTF8, "1");
 });
+
+test("a shipped mail relay URL selects the relay; absent, broken or non-https stays on Mailpit", () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const good = path.join(os.tmpdir(), `mtos-relay-good-${process.pid}.json`);
+  const bad = path.join(os.tmpdir(), `mtos-relay-bad-${process.pid}.json`);
+  try {
+    fs.writeFileSync(good, JSON.stringify({ relayUrl: "https://relay.example.test" }));
+    assert.equal(config.mailRelayUrl(good), "https://relay.example.test");
+    fs.writeFileSync(bad, JSON.stringify({ relayUrl: "http://relay.example.test" }));
+    assert.equal(config.mailRelayUrl(bad), "", "only https is ever shipped");
+    fs.writeFileSync(bad, "{ broken");
+    assert.equal(config.mailRelayUrl(bad), "");
+    assert.equal(config.mailRelayUrl(path.join(os.tmpdir(), "mtos-relay-missing.json")), "");
+
+    const relay = config.platformEnv(HOME, SECRETS, { mailRelayUrl: "https://relay.example.test" });
+    assert.equal(relay.PLATFORM_MAIL_RELAY_URL, "https://relay.example.test");
+    assert.equal(
+      relay.PLATFORM_SMTP_HOST,
+      "127.0.0.1",
+      "SMTP stays configured so removing the URL returns verification mail to Mailpit",
+    );
+    // No config/mail-relay.json is committed yet, so the plain build is unchanged.
+    const plain = config.platformEnv(HOME, SECRETS);
+    assert.equal(plain.PLATFORM_MAIL_RELAY_URL, undefined);
+  } finally {
+    for (const file of [good, bad]) fs.rmSync(file, { force: true });
+  }
+});

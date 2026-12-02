@@ -244,7 +244,9 @@ def create_app(
                     429, "rate_limited", retry_after=refusal.retry_after_seconds
                 )
 
-            subject, body = render(template, str(fields["token"]))
+            subject, body = render(
+                template, str(fields["token"]), fields.get("base_url")
+            )
             message = OutgoingMessage(to=recipient, subject=subject, body=body)
             try:
                 await run_in_threadpool(provider.send, message)
