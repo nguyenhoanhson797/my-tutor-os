@@ -82,6 +82,10 @@ class FakeExecute:
     def all(self):
         return []
 
+    def scalar_one_or_none(self):
+        # No prefs row exists in unit tests: every engine reads as default-enabled.
+        return None
+
 
 def member(role="learner", permissions=frozenset()):
     return Actor(MEMBER, TENANT, frozenset({role}), frozenset(permissions))

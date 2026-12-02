@@ -16,6 +16,8 @@ DIRECT = {
     # Deleted after the subject's tasks: the conversation row is the durable record of
     # the conversations only their own tasks belong to.
     "platform_agent_conversations": "user_id",
+    # Personal per-engine prefs from the AI & Models page go with the account.
+    "platform_agent_backend_prefs": "user_id",
     "platform_learning_activity": "learner_id",
     "platform_learning_path_follows": "user_id",
     "platform_notifications": "user_id",

@@ -132,13 +132,10 @@ def test_an_anonymous_caller_cannot_read_or_write_prefs(pg_factory, tmp_path):
     assert client.get("/api/v1/agent/backends/prefs").status_code == 401
     # CSRF is checked before a session is resolved, so an anonymous write is 403;
     # the settings routes accept either for an anonymous write (same sweep rule).
-    assert (
-        client.put(
-            "/api/v1/agent/backends/claude/prefs",
-            json={"enabled": False},
-        ).status_code
-        in (401, 403)
-    )
+    assert client.put(
+        "/api/v1/agent/backends/claude/prefs",
+        json={"enabled": False},
+    ).status_code in (401, 403)
 
 
 def test_an_empty_or_unknown_prefs_save_is_refused(pg_factory, tmp_path):
@@ -285,9 +282,7 @@ def test_prefs_survive_a_recreate_of_the_screen_state(pg_factory, tmp_path):
     assert stored["prefs"]["claude"] == {"enabled": False, "display_name": "My Claude"}
 
 
-def test_the_prefs_get_answers_a_stored_provider_row_as_the_wire_shape(
-    pg_factory, tmp_path
-):
+def test_the_prefs_get_answers_a_stored_provider_row_as_the_wire_shape(pg_factory, tmp_path):
     """A provider row exists once the owner toggles or names the provider card.
 
     The GET must answer it with the same wire dict everywhere: ``prefs``

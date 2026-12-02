@@ -1021,6 +1021,5 @@
   "This engine is turned off. Offer it again, then choose it.": "此引擎已关闭。请重新开启后再选择。",
   "Shown for this engine in the AI & Models list. The detected name stays the fallback.": "在 AI 与模型列表中显示此引擎。检测到的名称仍是后备。",
   "AI & Models": "AI 与模型",
-  "助教的默认路径": "助教的默认路径",
-  "尚未配置": "尚未配置"
+  "Not configured yet": "尚未配置"
 }
