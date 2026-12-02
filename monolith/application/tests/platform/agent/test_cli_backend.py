@@ -14,17 +14,28 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 
 from mytutoros.platform.agent import cli_backend, modes, tasks
-from mytutoros.platform.agent.cli_backend import ENGINE, FAILED_CODE, MAX_EVENTS, REFUSED_CODE
+from mytutoros.platform.agent.cli_backend import (
+    ENGINE,
+    FAILED_CODE,
+    MAX_EVENTS,
+    REFUSED_CODE,
+    TUTOR_EXTRA_ARGS,
+    TUTOR_PERMISSION_MODE,
+    TUTOR_SYSTEM_PROMPT,
+)
 from mytutoros.platform.agent.loop import AgentOutcome
 from mytutoros.platform.agent.models import AgentModelSettings
 from mytutoros.platform.errors import PlatformError
 from mytutoros.services.subagent.backend_probe import BackendHealth
+from mytutoros.services.subagent.claude_code import ClaudeCodeBackend
+from mytutoros.services.subagent.config import BackendConfig
 from mytutoros.services.subagent.types import ConsultResult, SubagentEvent
 
 
@@ -82,12 +93,17 @@ class FakeBackend:
         self.result = result or ConsultResult()
         self.calls: list[dict] = []
 
-    async def consult(self, question, *, on_event, session_id=None, config=None, **_ignored):
+    async def consult(
+        self, question, *, on_event, cwd=None, session_id=None, config=None, **_ignored
+    ):
         self.calls.append(
             {
                 "question": question,
                 "session_id": session_id,
                 "model": getattr(config, "model", None),
+                "config": config,
+                "cwd": cwd,
+                "cwd_exists": os.path.isdir(cwd) if cwd else None,
             }
         )
         for kind, text in self.events:
@@ -437,6 +453,55 @@ def test_with_the_real_registry_a_choice_gone_between_save_and_turn_refuses_clos
     assert outcome.status == "error"
     assert outcome.code == REFUSED_CODE
     assert outcome.events[0]["reason"] == "unknown_backend"
+
+
+# --- the tutor turn's pinned profile -----------------------------------------------
+
+
+def test_the_tutor_turn_runs_the_pinned_profile():
+    backend = FakeBackend(result=ConsultResult(final_text="ok"))
+
+    outcome = _turn(backend)
+
+    assert outcome.status == "ok"
+    config = backend.calls[0]["config"]
+    assert config.permission_mode == TUTOR_PERMISSION_MODE == "dontAsk"
+    assert config.extra_args == list(TUTOR_EXTRA_ARGS) == ["--tools", ""]
+    assert config.system_prompt == TUTOR_SYSTEM_PROMPT
+    # The profile is the tutor turn's own; the model is unchanged (empty = the
+    # tool's own choice, exactly what the save validated).
+    assert config.model == ""
+
+
+def test_the_pinned_profile_reaches_the_claude_argv():
+    """``--tools ""`` must survive as two argv items, the empty one included."""
+    cmd = ClaudeCodeBackend()._build_command(
+        "hi",
+        session_id=None,
+        config=BackendConfig(
+            model="",
+            permission_mode=TUTOR_PERMISSION_MODE,
+            system_prompt=TUTOR_SYSTEM_PROMPT,
+            extra_args=list(TUTOR_EXTRA_ARGS),
+        ),
+    )
+
+    tool_at = cmd.index("--tools")
+    assert cmd[tool_at + 1] == ""
+    assert cmd[cmd.index("--permission-mode") + 1] == "dontAsk"
+    assert cmd[cmd.index("--append-system-prompt") + 1] == TUTOR_SYSTEM_PROMPT
+    assert "--model" not in cmd  # empty saved model -> the tool's own model
+
+
+def test_the_consult_runs_in_a_private_dir_that_is_removed():
+    backend = FakeBackend(result=ConsultResult(final_text="ok"))
+
+    outcome = _turn(backend)
+
+    assert outcome.status == "ok"
+    call = backend.calls[0]
+    assert call["cwd_exists"] is True  # the private dir existed during the consult
+    assert os.path.isdir(call["cwd"]) is False  # ...and is gone with the turn
 
 
 # --- the handler wires the turn through the CLI backend ---------------------------
