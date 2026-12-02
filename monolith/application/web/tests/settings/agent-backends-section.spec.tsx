@@ -242,18 +242,57 @@ it("shows Codex as waiting on OpenAI, with native models in a disabled preview",
   ).toBeTruthy();
 });
 
-it("renders Antigravity as policy-blocked with no picker and null sign-in not read as signed out", async () => {
+it("renders Antigravity as the CLI path the app drives, with ACP closed beside it", async () => {
   byRoute(settingsDefault, fixture);
   render(<AgentBackendsSection />);
   await screen.findByText("Waiting on OpenAI");
 
   const antigravity = within(row("Antigravity CLI"));
-  expect(antigravity.getByText("Policy blocked")).toBeTruthy();
-  expect(
-    antigravity.getByText("Not supported for automated tutor sessions."),
-  ).toBeTruthy();
+  // The shipped driver runs `agy -p`: the CLI path is selectable, and the row
+  // says which mode is closed instead of blocking the whole backend.
+  expect(antigravity.getByText("Detected — uses your own account")).toBeTruthy();
+  expect(antigravity.getByText("CLI mode only — ACP needs a human.")).toBeTruthy();
   expect(antigravity.getByText("Version 1.4.2")).toBeTruthy();
+  // null sign-in is not read as signed out.
   expect(antigravity.queryByText("Signed out")).toBeNull();
+  // The tutor may run on it with the tool's own model.
+  const picker = pickerFor("Antigravity CLI");
+  expect(picker.disabled).toBe(false);
+  expect([...picker.options].map((option) => option.textContent)).toEqual([
+    "Use Antigravity CLI's own model",
+  ]);
+});
+
+it("words a signed-out Antigravity CLI as signed out, with the mode note", async () => {
+  byRoute(settingsDefault, installStates);
+  render(<AgentBackendsSection />);
+  await screen.findByText("Not installed on this computer");
+
+  const antigravity = within(row("Antigravity CLI"));
+  expect(antigravity.getByText("Signed out")).toBeTruthy();
+  expect(
+    antigravity.getByText(
+      "Sign in to Antigravity CLI on this computer, then reopen Settings.",
+    ),
+  ).toBeTruthy();
+  expect(antigravity.getByText("CLI mode only — ACP needs a human.")).toBeTruthy();
+  expect(antigravity.queryByRole("combobox")).toBeNull();
+  expect(antigravity.queryByRole("button", { name: "Use for tutoring" })).toBeNull();
+});
+
+it("words a missing Antigravity CLI as not installed, with the mode note", async () => {
+  byRoute(settingsDefault, errorFixture);
+  render(<AgentBackendsSection />);
+  await screen.findByText("Couldn't read Codex.");
+
+  const antigravity = within(row("Antigravity CLI"));
+  expect(antigravity.getByText("Not installed on this computer")).toBeTruthy();
+  expect(
+    antigravity.getByText(
+      "Install Antigravity CLI from its official installer, then reopen Settings.",
+    ),
+  ).toBeTruthy();
+  expect(antigravity.getByText("CLI mode only — ACP needs a human.")).toBeTruthy();
   expect(antigravity.queryByRole("combobox")).toBeNull();
   expect(antigravity.queryByRole("button", { name: "Use for tutoring" })).toBeNull();
 });
@@ -294,7 +333,8 @@ it("says a missing tool is not installed and offers no picker", async () => {
 it("shows no picker at all when the tool is signed out", async () => {
   byRoute(settingsDefault, installStates);
   render(<AgentBackendsSection />);
-  await screen.findByText("Signed out");
+  // The codex row's own copy: another row may be signed out too.
+  await screen.findByText("Sign in to Codex on this computer, then reopen Settings.");
 
   const codex = within(row("Codex"));
   expect(

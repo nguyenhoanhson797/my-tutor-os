@@ -16,9 +16,12 @@ Hard rules, from the design (docs/design/83-own-account-agent-backends-0.0.8.md)
 * The command runner is injectable, so tests never spawn a real CLI and never
   send a prompt to an agent.
 
-Detection is not a licence. Each backend also carries a ``policy`` copied from
-the terms review (docs/design/82): detecting a binary is allowed for all four,
-but a ``blocked`` backend can never report ``available``, however healthy it is.
+Detection is not a licence. Each backend carries the terms verdict from the
+review (docs/design/82) **per connection mode**: ``mode_policies`` answers every
+mode the tool offers, ``policy`` is the verdict for the mode the driver actually
+runs, and a blocked operative mode can never report ``available``, however
+healthy the binary is. (Antigravity drives headless CLI, which is allowed with
+conditions; its ACP mode stays blocked — see the spec below.)
 
 This is detection only. It starts no ACP session, routes no turn and writes
 nothing to disk.
@@ -146,8 +149,10 @@ class BackendSpec:
     the tool has a non-interactive model list; ``unlisted_reason`` explains the
     empty list when it does not.
 
-    ``policy`` is the product answer, not a probe result: a backend can be
-    installed, signed in and still refuse to be used by this harness.
+    The terms verdict is a per-mode answer, not a probe result: ``mode_policies``
+    names one verdict per connection mode, and ``policy`` is the verdict for
+    ``mode`` — the mode the driver actually runs. A backend can be installed,
+    signed in and still refuse to be used by this harness on one of its modes.
     """
 
     id: str
@@ -155,12 +160,18 @@ class BackendSpec:
     kind: str
     fallback_command: str
     mode: str  # "cli" or "acp", as in the design
-    policy: str
+    mode_policies: dict[str, str]
     version_args: tuple[str, ...] = ("--version",)
     status_args: tuple[str, ...] | None = None
     models_args: tuple[str, ...] | None = None
     models_fallback_args: tuple[str, ...] | None = None
     unlisted_reason: str | None = None
+
+    @property
+    def policy(self) -> str:
+        # The operative verdict: the mode this backend's driver runs. Derived
+        # from the map, so the two can never drift apart.
+        return self.mode_policies[self.mode]
 
     @property
     def cli_command(self) -> str:
@@ -182,7 +193,7 @@ BACKEND_SPECS = (
         mode="cli",
         # Allowed with conditions: the user's own installed binary and sign-in,
         # no token storage and no proxying.
-        policy=POLICY_CONDITIONS,
+        mode_policies={"cli": POLICY_CONDITIONS},
         status_args=("auth", "status"),
         # No CLI model list. ``/model`` is a TUI screen and --model takes any
         # full name; an ACP session/new is the only machine-readable source.
@@ -196,7 +207,7 @@ BACKEND_SPECS = (
         mode="cli",
         # Pending OpenAI's confirmation for Sign in with ChatGPT; it must not
         # become the default backend while that is unanswered.
-        policy=POLICY_PENDING,
+        mode_policies={"cli": POLICY_PENDING},
         status_args=("login", "status"),
         models_args=("debug", "models"),
         # Without --bundled the command refreshes over the network; a refresh
@@ -209,16 +220,26 @@ BACKEND_SPECS = (
         label="Antigravity CLI",
         kind="antigravity",
         fallback_command="agy",
-        mode="acp",
-        # Blocked for this harness: google-antigravity/antigravity-cli#1493
-        # (answered 12 Nov, closed 17 Nov) permits interactive ACP only when a
-        # human directly drives the session, and prohibits `agy acp` as a
-        # backend worker inside a third-party agent harness. Detection is kept
-        # so the answer stays honest; it can never become available.
-        policy=POLICY_BLOCKED,
-        # agy has no non-interactive account status (google-antigravity/
-        # antigravity-cli#1069), so signed_in stays null unless its own status
-        # command appears. No token file is read to fill the gap.
+        # The driver (services/subagent/antigravity.py) runs headless CLI mode:
+        # `agy -p "<question>" --output-format stream-json`. It never opens an
+        # ACP session, so the verdict that governs this backend is the CLI one.
+        mode="cli",
+        mode_policies={
+            # Allowed with the same conditions as the other CLI backends: the
+            # user's own installed binary and sign-in, no token storage and no
+            # proxying. No token, cookie or auth file is read here. agy has no
+            # non-interactive account status (#1069), so signed_in stays null
+            # until its own status command appears; the turn itself still fails
+            # closed on the CLI's own credential check.
+            "cli": POLICY_CONDITIONS,
+            # ACP stays closed to this harness: google-antigravity/
+            # antigravity-cli#1493 (answered 12 Nov, closed 17 Nov) permits
+            # interactive ACP only when a human directly drives the session,
+            # and prohibits `agy acp` as a worker inside a third-party agent
+            # harness. No ACP driver ships, so this verdict is carried on the
+            # wire and never applied to the CLI driver above.
+            "acp": POLICY_BLOCKED,
+        },
         unlisted_reason=MODELS_REQUIRE_ACP,
     ),
     BackendSpec(
@@ -230,7 +251,7 @@ BACKEND_SPECS = (
         # Allowed with conditions, per provider: Claude must go through the
         # Claude Agent provider and ChatGPT through Sign in with ChatGPT; no
         # shared keys, no resale.
-        policy=POLICY_CONDITIONS,
+        mode_policies={"cli": POLICY_CONDITIONS},
         status_args=("auth", "list"),
         models_args=("models",),
     ),
@@ -248,6 +269,9 @@ class BackendHealth:
     signed_in: bool | None = None
     mode: str = "cli"
     policy: str = POLICY_ALLOWED
+    # The verdict per connection mode, next to ``policy`` so no consumer can
+    # read one blocked mode as "the whole backend is blocked".
+    mode_policies: dict[str, str] = field(default_factory=dict)
     available: bool = False
     models_source: str = "none"
     models: list[dict[str, str]] = field(default_factory=list)
@@ -264,6 +288,7 @@ class BackendHealth:
             "signed_in": self.signed_in,
             "mode": self.mode,
             "policy": self.policy,
+            "mode_policies": dict(self.mode_policies),
             "available": self.available,
             "models_source": self.models_source,
             "models": [dict(model) for model in self.models],
@@ -435,6 +460,7 @@ async def probe_backend(spec: BackendSpec, runner: CommandRunner) -> BackendHeal
             installed=False,
             mode=spec.mode,
             policy=spec.policy,
+            mode_policies=dict(spec.mode_policies),
             reason=NOT_INSTALLED,
         )
 
@@ -463,10 +489,12 @@ async def probe_backend(spec: BackendSpec, runner: CommandRunner) -> BackendHeal
         signed_in=signed_in,
         mode=spec.mode,
         policy=spec.policy,
+        mode_policies=dict(spec.mode_policies),
         # A turn cannot run without an account whose status we can see is
         # signed out. Unknown (null) is not a refusal: the CLI may still hold a
-        # credential we are not allowed to read. A blocked policy always wins:
-        # detection may say the binary works, but this harness may not use it.
+        # credential we are not allowed to read. A blocked verdict for the
+        # driver's mode always wins: detection may say the binary works, but
+        # this harness may not use that path.
         available=signed_in is not False and spec.policy != POLICY_BLOCKED,
         models_source=models_source,
         models=models,
@@ -490,16 +518,36 @@ SELECT_POLICY_BLOCKED = "policy_blocked"
 SELECT_PROVIDER_GUARD = "provider_guard"
 
 
+def _sign_in_is_checkable(backend_id: str) -> bool:
+    """Whether the tool has its own status command behind ``signed_in``.
+
+    ``signed_in = None`` means two different things: a status command ran and
+    said nothing readable (claude), or the tool has no non-interactive status
+    command at all (``agy``, google-antigravity/antigravity-cli#1069). Only the
+    first can refuse selection; the second is unknowable by design, and no
+    token, cookie or auth file is read to fill the gap. An id the spec table
+    does not name counts as checkable, so an unknown sign-in refuses.
+    """
+    spec = next((item for item in BACKEND_SPECS if item.id == backend_id), None)
+    if spec is None:
+        return True
+    return spec.status_args is not None
+
+
 def selectable_for_tutor(health: BackendHealth) -> tuple[bool, str | None]:
     """Whether this detected backend may be chosen as the tutor's backend.
 
     Detection says what is here; the terms verdict says what this harness may
-    use. The verdict is answered first — a blocked or pending backend refuses
-    for its policy even while its binary is unhealthy — then the health
-    questions: the binary must be installed and its own status command must
-    confirm it is signed in (an unknown sign-in is not a confirmation). Policy
-    is applied here and never derived from a probe, so a healthy but pending or
-    blocked backend stays unselectable.
+    use. The verdict is answered first — a backend blocked or pending for the
+    mode its driver runs refuses for its policy even while its binary is
+    healthy — then the health questions: the binary must be installed, an
+    answer of signed out refuses, and a backend that *has* its own status
+    command must confirm it is signed in (an unknown sign-in is not a
+    confirmation). A backend with no status command at all has an unknowable
+    sign-in, which is not read as signed out: the tutor turn still fails closed
+    on the CLI's own credential check. Policy is applied here and never derived
+    from a probe, so a healthy but pending or blocked backend stays
+    unselectable.
     """
     if health.policy == POLICY_PENDING:
         return False, SELECT_POLICY_PENDING
@@ -509,7 +557,9 @@ def selectable_for_tutor(health: BackendHealth) -> tuple[bool, str | None]:
         return False, SELECT_PROVIDER_GUARD
     if not health.installed or not health.available:
         return False, SELECT_NOT_AVAILABLE
-    if health.signed_in is not True:
+    if health.signed_in is False:
+        return False, SELECT_NOT_AVAILABLE
+    if health.signed_in is None and _sign_in_is_checkable(health.id):
         return False, SELECT_SIGN_IN_UNKNOWN
     return True, None
 
@@ -537,6 +587,7 @@ async def probe_backends(*, runner: CommandRunner | None = None) -> list[Backend
                 installed=False,
                 mode=spec.mode,
                 policy=spec.policy,
+                mode_policies=dict(spec.mode_policies),
                 reason=ERROR,
             )
         )

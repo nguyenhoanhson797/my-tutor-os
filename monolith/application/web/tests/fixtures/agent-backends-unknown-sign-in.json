@@ -41,14 +41,15 @@
       "installed": true,
       "version": "1.4.2",
       "signed_in": null,
-      "mode": "acp",
-      "policy": "blocked",
-      "available": false,
+      "mode": "cli",
+      "policy": "conditions",
+      "mode_policies": { "cli": "conditions", "acp": "blocked" },
+      "available": true,
       "models_source": "none",
       "models": [],
       "reason": "models_require_acp",
-      "selectable": false,
-      "selectable_reason": "policy_blocked"
+      "selectable": true,
+      "selectable_reason": null
     },
     {
       "id": "opencode",

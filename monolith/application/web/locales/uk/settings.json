@@ -956,6 +956,7 @@
   "Automated tutor sessions stay off until OpenAI confirms Sign in with ChatGPT.": "Автоматичні сеанси з репетитором залишаються вимкненими, доки OpenAI не підтвердить вхід через ChatGPT.",
   "Not supported for automated tutor sessions.": "Не підтримується для автоматичних сеансів з репетитором.",
   "Runs on your own install and sign-in.": "Працює у вашому власному встановленні та вході.",
+  "CLI mode only — ACP needs a human.": "Лише CLI-режим — ACP потребує людини.",
   "Uses the providers configured in opencode. Only use providers whose terms allow automated tutor sessions.": "Використовує провайдерів, налаштованих в opencode. Використовуйте лише провайдерів, умови яких дозволяють автоматичні сеанси з репетитором.",
   "These tools were found on this computer. Each one keeps its own account and provider setup; no API key is entered here.": "Ці інструменти знайдено на цьому комп'ютері. Кожен зберігає власний обліковий запис і налаштування провайдера; ключ API тут не вводиться.",
   "Use for tutoring": "Використовувати для навчання",

@@ -40,15 +40,16 @@
       "label": "Antigravity CLI",
       "installed": true,
       "version": "1.4.2",
-      "signed_in": null,
-      "mode": "acp",
-      "policy": "blocked",
+      "signed_in": false,
+      "mode": "cli",
+      "policy": "conditions",
+      "mode_policies": { "cli": "conditions", "acp": "blocked" },
       "available": false,
       "models_source": "none",
       "models": [],
-      "reason": "models_require_acp",
+      "reason": "signed_out",
       "selectable": false,
-      "selectable_reason": "policy_blocked"
+      "selectable_reason": "not_available"
     },
     {
       "id": "opencode",

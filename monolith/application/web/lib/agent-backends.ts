@@ -49,11 +49,17 @@ export interface AgentBackend {
   models_source: AgentBackendModelsSource;
   models: AgentBackendModel[];
   /**
-   * Terms verdict for automated tutor sessions. A value the client does not
-   * know is treated as blocked, so an older payload cannot make a tool
-   * selectable by accident.
+   * Terms verdict for automated tutor sessions — the mode the driver runs.
+   * A value the client does not know is treated as blocked, so an older
+   * payload cannot make a tool selectable by accident.
    */
   policy: AgentBackendPolicy;
+  /**
+   * The same verdict per connection mode. A tool can drive one mode and have
+   * another closed: Antigravity runs headless CLI (allowed) while its ACP
+   * mode stays blocked. Unknown entries fail closed like `policy` does.
+   */
+  mode_policies: Partial<Record<AgentBackendMode, AgentBackendPolicy>>;
   reason: AgentBackendReason | null;
   /**
    * The server's save-side answer: may this backend be chosen as the tutor's
@@ -94,6 +100,21 @@ function parseModels(value: unknown): AgentBackendModel[] {
   });
 }
 
+function parseModePolicies(
+  value: unknown,
+): Partial<Record<AgentBackendMode, AgentBackendPolicy>> {
+  if (!value || typeof value !== "object") return {};
+  const parsed: Partial<Record<AgentBackendMode, AgentBackendPolicy>> = {};
+  for (const [mode, verdict] of Object.entries(value)) {
+    if (mode !== "cli" && mode !== "acp") continue;
+    parsed[mode] =
+      typeof verdict === "string" && POLICIES.has(verdict as AgentBackendPolicy)
+        ? (verdict as AgentBackendPolicy)
+        : "blocked";
+  }
+  return parsed;
+}
+
 /**
  * Read the endpoint payload defensively. A backend the server does not describe
  * yet is dropped rather than guessed; the screen only shows what was reported,
@@ -127,6 +148,7 @@ export function parseAgentBackends(payload: unknown): AgentBackend[] {
             : "none",
         models: parseModels(entry.models),
         policy: policy && POLICIES.has(policy) ? policy : "blocked",
+        mode_policies: parseModePolicies(entry.mode_policies),
         reason: reason && REASONS.has(reason) ? reason : null,
         selectable: entry.selectable === true,
         selectable_reason: stringValue(entry.selectable_reason),
