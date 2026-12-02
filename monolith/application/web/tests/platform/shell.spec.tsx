@@ -229,6 +229,12 @@ describe("MyTutorOS product shell — one shell, three destinations", () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(30_000);
       });
+      // The shell now holds the context read until the session resolves, and
+      // that resolution lands after the first window. Give the read its own
+      // 20-second budget, as it gets in the browser.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+      });
       expect(screen.getByText("The workspace could not be loaded")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Retry connection" })).toBeInTheDocument();
       expect(screen.queryByText("Home")).toBeNull();

@@ -105,12 +105,25 @@ export interface UiContextState {
   refresh: () => Promise<UiContextView>;
 }
 
+export interface UiContextOptions {
+  /**
+   * When false the hook holds its read until it turns true. The product shell
+   * passes `!sessionLoading`: on a fresh install the session cookie only exists
+   * once /auth/session has answered — the desktop's local owner is created by
+   * that very read — so a context request sent before it is anonymous and
+   * refused 401, which is the failed first-data call a clean-machine walk
+   * records. While held, `loading` stays true, which is the skeleton the shell
+   * already paints.
+   */
+  enabled?: boolean;
+}
+
 /**
  * Reads the shared context store and keeps it loaded. The module-level store
  * survives route-group changes, so a shell remount repaints from cache while a
  * redundant fetch would flash the rail empty.
  */
-export function useUiContext(): UiContextState {
+export function useUiContext({ enabled = true }: UiContextOptions = {}): UiContextState {
   const value = useSyncExternalStore(subscribeUiContext, getUiContext, () => null);
   const generation = useSyncExternalStore(subscribeUiContext, getGeneration, () => 0);
   // A failure is tagged with the generation that produced it. A later
@@ -123,6 +136,7 @@ export function useUiContext(): UiContextState {
   const loading = value === null && error === null;
 
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     loadUiContext()
       .then(() => {
@@ -136,7 +150,7 @@ export function useUiContext(): UiContextState {
     return () => {
       active = false;
     };
-  }, [generation]);
+  }, [generation, enabled]);
 
   const refresh = async () => {
     setFailure(null);

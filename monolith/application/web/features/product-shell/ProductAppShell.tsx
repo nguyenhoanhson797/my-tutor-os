@@ -63,7 +63,13 @@ function ProductGate({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { t } = useTranslation();
   const { session, loading, error, errorStatus, refresh } = usePlatformSession();
-  const { context: uiContext, error: contextError, refresh: refreshContext } = useUiContext();
+  // The first data read holds until the session resolves: on a fresh install
+  // the mt_session cookie only exists once /auth/session has answered (the
+  // desktop's local owner is created by that very read), so a request sent
+  // before it is anonymous and refused 401 — the failed first-data call the
+  // clean-machine walk recorded. Signed-in accounts and hosted deployments
+  // read the same context, just after the handshake instead of beside it.
+  const { context: uiContext, error: contextError, refresh: refreshContext } = useUiContext({ enabled: !loading });
   const [actionError, setActionError] = useState<string | null>(null);
   const { language, setLanguage } = useAppShell();
 
