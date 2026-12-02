@@ -156,6 +156,39 @@ class AgentModelSettings(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class AgentBackendPrefs(Base):
+    """One owner's per-engine preferences: the API provider path or one detected CLI tool.
+
+    Rows are keyed by ``(tenant_id, user_id, backend_id)``; ``backend_id`` is a detected
+    probe id (``claude``) or the literal ``"provider"`` for the API-provider row the AI &
+    Models page renders from ``GET /agent/settings``. A missing row means "everything at its
+    default": enabled, no display name. ``enabled = False`` removes the engine from the tutor
+    backend picker; the save path refuses a disabled backend, and disabling the engine the
+    tutor currently uses resets that choice to the provider default in the same transaction.
+    """
+
+    __tablename__ = "platform_agent_backend_prefs"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "user_id",
+            "backend_id",
+            name="uq_agent_backend_prefs_owner_backend",
+        ),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(ForeignKey("platform_tenants.id"))
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("platform_users.id"))
+    backend_id: Mapped[str] = mapped_column(String(40))
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # The name the owner gave the engine on the AI & Models page. Null keeps the
+    # detection label; an empty save clears it back to that.
+    display_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    updated_by: Mapped[UUID | None] = mapped_column(nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class AgentModelPrice(Base):
     """USD per million tokens for one provider/model pair, edited by a platform admin."""
 

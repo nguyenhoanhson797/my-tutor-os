@@ -96,19 +96,15 @@ export interface SettingsCategory {
  * `blurbKey` are read by `settingsLabel`/`settingsBlurb` and collected by
  * `scripts/i18n_audit.mjs`, which treats those two field names as used keys.
  *
- * The five `ai-models`, `agents`, `skills-tools`, `me-privacy` and
- * `usage-status` entries name destinations the six-page plan has not built yet;
- * `learner-profile` and `guardian` are conditional leaves the access check
- * hides in the shipped runtime. All are listed now so their strings exist
- * before the pages and are covered by the seven-locale test from the start.
+ * The four `agents`, `skills-tools`, `me-privacy` and `usage-status` entries
+ * name destinations the six-page plan has not built yet; `learner-profile` and
+ * `guardian` are conditional leaves the access check hides in the shipped
+ * runtime. All are listed now so their strings exist before the pages and are
+ * covered by the seven-locale test from the start.
  */
 export const SETTINGS_PAGE_TEXT = {  general: {
     labelKey: "settings.nav.general.label",
     blurbKey: "settings.nav.general.blurb",
-  },
-  agent: {
-    labelKey: "settings.nav.agent.label",
-    blurbKey: "settings.nav.agent.blurb",
   },
   memory: {
     labelKey: "settings.nav.memory.label",
@@ -210,12 +206,6 @@ export function visibleSettingsChildren(
 
 const MODEL_CHILDREN: SettingsLeaf[] = [
   {
-    key: "agent",
-    href: "/settings/agent",
-    ...SETTINGS_PAGE_TEXT.agent,
-    icon: Bot,
-  },
-  {
     key: "voice",
     href: "/settings/voice",
     label: { en: "Voice", zh: "语音" },
@@ -239,7 +229,7 @@ const MODEL_CHILDREN: SettingsLeaf[] = [
   },
   {
     key: "connections",
-    href: "/settings#connections",
+    href: "/settings/connections",
     label: { zh: "提供方", en: "Providers" },
     blurb: {
       zh: "管理提供方的名称、地址、密钥并测试连接。",
@@ -250,7 +240,7 @@ const MODEL_CHILDREN: SettingsLeaf[] = [
   },
   {
     key: "llm",
-    href: "/settings#llm",
+    href: "/settings/llm",
     label: { zh: "语言模型", en: "Language models" },
     blurb: {
       zh: "模型名称、上下文窗口、能力与连接测试。",
@@ -262,7 +252,7 @@ const MODEL_CHILDREN: SettingsLeaf[] = [
   },
   {
     key: "task-models",
-    href: "/settings#task-models",
+    href: "/settings/task-models",
     label: { zh: "后台任务模型", en: "Task models" },
     blurb: {
       zh: "MyTutorOS 自己发起的调用使用的模型。",
@@ -273,7 +263,7 @@ const MODEL_CHILDREN: SettingsLeaf[] = [
   },
   {
     key: "embedding",
-    href: "/settings#embedding",
+    href: "/settings/embedding",
     label: { zh: "嵌入模型", en: "Embedding models" },
     blurb: {
       zh: "嵌入模型、维度与连接测试。",
@@ -285,7 +275,7 @@ const MODEL_CHILDREN: SettingsLeaf[] = [
   },
   {
     key: "search",
-    href: "/settings#search",
+    href: "/settings/search",
     label: { zh: "搜索", en: "Search" },
     blurb: { zh: "联网搜索供应商。", en: "Web search providers." },
     icon: Search,
@@ -294,7 +284,7 @@ const MODEL_CHILDREN: SettingsLeaf[] = [
   },
   {
     key: "tts",
-    href: "/settings#tts",
+    href: "/settings/tts",
     label: { zh: "语音合成", en: "Text-to-Speech" },
     blurb: {
       zh: "朗读助手回复的 TTS 供应商。",
@@ -306,7 +296,7 @@ const MODEL_CHILDREN: SettingsLeaf[] = [
   },
   {
     key: "stt",
-    href: "/settings#stt",
+    href: "/settings/stt",
     label: { zh: "语音识别", en: "Speech-to-Text" },
     blurb: {
       zh: "转写麦克风录音的 STT 供应商。",
@@ -318,7 +308,7 @@ const MODEL_CHILDREN: SettingsLeaf[] = [
   },
   {
     key: "imagegen",
-    href: "/settings#imagegen",
+    href: "/settings/imagegen",
     label: { zh: "文生图", en: "Image Generation" },
     blurb: {
       zh: "chat imagegen 工具使用的文生图模型。",
@@ -330,7 +320,7 @@ const MODEL_CHILDREN: SettingsLeaf[] = [
   },
   {
     key: "videogen",
-    href: "/settings#videogen",
+    href: "/settings/videogen",
     label: { zh: "文生视频", en: "Video Generation" },
     blurb: {
       zh: "chat videogen 工具使用的文生视频模型。",

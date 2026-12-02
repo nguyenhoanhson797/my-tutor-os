@@ -82,6 +82,14 @@ function fakeApi(overrides: Partial<AgentSettingsApi> = {}) {
     saveSettings: vi.fn(async () => settings()),
     saveLimits: vi.fn(async () => settings()),
     loadBackends: vi.fn(async () => []),
+    loadBackendPrefs: vi.fn(async () => ({
+      prefs: {},
+      provider_prefs: { enabled: true, display_name: null },
+    })),
+    saveBackendPrefs: vi.fn(async () => ({
+      prefs: { enabled: true, display_name: null },
+      tutor_backend: null,
+    })),
     saveKey: vi.fn(async () => ({
       scope: "user" as const,
       provider: "openai",

@@ -1009,5 +1009,18 @@
   "Context {{value}}": "上下文 {{value}}",
   "Max output {{value}}": "最大输出 {{value}}",
   "No other members yet.": "还没有其他成员。",
-  "Your workspace holds your courses, paths, learners and limits. On this computer it is your personal workspace, created for you; signing in later lets you share it or join another.": "你的工作区存放你的课程、路径、学习者与上限。在这台电脑上，它是为你创建的个人工作区；之后登录即可共享它或加入另一个。"
+  "Your workspace holds your courses, paths, learners and limits. On this computer it is your personal workspace, created for you; signing in later lets you share it or join another.": "你的工作区存放你的课程、路径、学习者与上限。在这台电脑上，它是为你创建的个人工作区；之后登录即可共享它或加入另一个。",
+  "Status": "状态",
+  "Display name": "显示名称",
+  "Engines": "引擎",
+  "API provider": "API 提供方",
+  "Offered in the tutor picker": "在助教选择器中提供",
+  "Turned off — not offered": "已关闭——不提供",
+  "Offer {{engine}} in the tutor backend picker": "在助教后端选择器中提供 {{engine}}",
+  "The display name is too long. Keep it under 80 characters.": "显示名称太长。请保持在 80 个字符以内。",
+  "This engine is turned off. Offer it again, then choose it.": "此引擎已关闭。请重新开启后再选择。",
+  "Shown for this engine in the AI & Models list. The detected name stays the fallback.": "在 AI 与模型列表中显示此引擎。检测到的名称仍是后备。",
+  "AI & Models": "AI 与模型",
+  "助教的默认路径": "助教的默认路径",
+  "尚未配置": "尚未配置"
 }

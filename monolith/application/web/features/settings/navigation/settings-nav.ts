@@ -52,7 +52,10 @@ export const SETTINGS_PLAN_TARGETS: Record<string, SettingsPlanPage> = {
   starters: "general",
   network: "general",
   overview: "general",
-  // AI & Models: providers, models and keys.
+  // AI & Models: providers, models and keys. The plan page targets itself; the
+  // model-editor keys below reach it as pages of their own until their content
+  // is folded in.
+  "ai-models": "ai-models",
   agent: "ai-models",
   connections: "ai-models",
   llm: "ai-models",
@@ -118,39 +121,33 @@ export const SETTINGS_ALIASES: Record<string, string> = {
   // General absorbed Appearance and the conversation-starter section.
   appearance: "general",
   starters: "general",
-  // Provider, model, keys and runtime tools all live on the AI agent page now.
-  connections: "agent",
-  llm: "agent",
-  "task-models": "agent",
-  embedding: "agent",
-  search: "agent",
-  voice: "agent",
-  multimodal: "agent",
-  tools: "agent",
-  capabilities: "agent",
-  attachments: "agent",
-  "video-learning": "agent",
-  usage: "agent",
-  "agent-claude-code": "agent",
-  "agent-codex": "agent",
-  "agent-grok": "agent",
-  "agent-antigravity": "agent",
-  "agent-kimi": "agent",
-  "agent-opencode": "agent",
-  "agent-mimo": "agent",
-  "agent-hermes": "agent",
-  "agent-hermes-remote": "agent",
-  "agent-openclaw": "agent",
-  // Older names for the same pages.
-  models: "agent",
-  chat: "agent",
-  agents: "agent",
-  tts: "agent",
-  stt: "agent",
-  imagegen: "agent",
-  videogen: "agent",
-  image: "agent",
-  video: "agent",
+  // AI & Models is built: the model workspaces are real pages again, and the
+  // AI agent page became the AI & Models master-detail under its plan name.
+  agent: "ai-models",
+  // Older names for the language-model and multimodal editors.
+  models: "llm",
+  image: "multimodal",
+  video: "multimodal",
+  // The partner, tool and usage keys the AI agent page carried land on the
+  // built AI & Models page until Agents, Skills & Tools and Usage & Status
+  // exist.
+  tools: "ai-models",
+  capabilities: "ai-models",
+  attachments: "ai-models",
+  "video-learning": "ai-models",
+  usage: "ai-models",
+  chat: "ai-models",
+  agents: "ai-models",
+  "agent-claude-code": "ai-models",
+  "agent-codex": "ai-models",
+  "agent-grok": "ai-models",
+  "agent-antigravity": "ai-models",
+  "agent-kimi": "ai-models",
+  "agent-opencode": "ai-models",
+  "agent-mimo": "ai-models",
+  "agent-hermes": "ai-models",
+  "agent-hermes-remote": "ai-models",
+  "agent-openclaw": "ai-models",
   // Documents and knowledge belong to Memory.
   knowledge: "memory",
   "document-parsing": "memory",

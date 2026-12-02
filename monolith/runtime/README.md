@@ -42,7 +42,7 @@ use. It first checks that `platform.env` exists and holds `PLATFORM_AGENT_ENABLE
 | Redis | 56379 |
 | MinIO (uploads, when configured) | 59300, or the fallback `status` prints |
 
-Open `http://127.0.0.1:53000/settings/agent` (Settings -> AI agent) and save the provider key there; it is not read from `platform.env`. Logs go to ignored `monolith/runtime/logs/` (`mtos-api`, `mtos-worker`, `mtos-web`, each `.log` and `.err`). `status` and every message print variable names only, never values from `platform.env`.
+Open `http://127.0.0.1:53000/settings/ai-models` (Settings -> AI & Models) and save the provider key there; it is not read from `platform.env`. The old `/settings/agent` link redirects there. Logs go to ignored `monolith/runtime/logs/` (`mtos-api`, `mtos-worker`, `mtos-web`, each `.log` and `.err`). `status` and every message print variable names only, never values from `platform.env`.
 
 Why not start the pieces by hand: the worker must run with the agent gateway (`Run-PlatformWorker.py`), otherwise agent jobs are queued and never executed; the web dev server must run with `--webpack`, because the default Turbopack dev server crashes under Next 16. `Start-PlatformWeb.ps1` now passes it.
 

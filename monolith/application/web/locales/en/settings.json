@@ -1009,5 +1009,17 @@
   "Context {{value}}": "Context {{value}}",
   "Max output {{value}}": "Max output {{value}}",
   "No other members yet.": "No other members yet.",
-  "Your workspace holds your courses, paths, learners and limits. On this computer it is your personal workspace, created for you; signing in later lets you share it or join another.": "Your workspace holds your courses, paths, learners and limits. On this computer it is your personal workspace, created for you; signing in later lets you share it or join another."
+  "Your workspace holds your courses, paths, learners and limits. On this computer it is your personal workspace, created for you; signing in later lets you share it or join another.": "Your workspace holds your courses, paths, learners and limits. On this computer it is your personal workspace, created for you; signing in later lets you share it or join another.",
+  "Status": "Status",
+  "Display name": "Display name",
+  "Engines": "Engines",
+  "API provider": "API provider",
+  "Offered in the tutor picker": "Offered in the tutor picker",
+  "Turned off — not offered": "Turned off — not offered",
+  "Offer {{engine}} in the tutor backend picker": "Offer {{engine}} in the tutor backend picker",
+  "The display name is too long. Keep it under 80 characters.": "The display name is too long. Keep it under 80 characters.",
+  "This engine is turned off. Offer it again, then choose it.": "This engine is turned off. Offer it again, then choose it.",
+  "Shown for this engine in the AI & Models list. The detected name stays the fallback.": "Shown for this engine in the AI & Models list. The detected name stays the fallback.",
+  "AI & Models": "AI & Models",
+  "Not configured yet": "Not configured yet"
 }

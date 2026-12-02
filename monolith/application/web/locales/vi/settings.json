@@ -1009,5 +1009,18 @@
   "Context {{value}}": "Ngữ cảnh {{value}}",
   "Max output {{value}}": "Kết xuất tối đa {{value}}",
   "No other members yet.": "Chưa có thành viên khác.",
-  "Your workspace holds your courses, paths, learners and limits. On this computer it is your personal workspace, created for you; signing in later lets you share it or join another.": "Vùng làm việc của bạn chứa các khóa học, lộ trình, người học và giới hạn. Trên máy tính này, đó là vùng làm việc cá nhân được tạo cho bạn; đăng nhập sau bạn có thể chia sẻ nó hoặc tham gia vùng khác."
+  "Your workspace holds your courses, paths, learners and limits. On this computer it is your personal workspace, created for you; signing in later lets you share it or join another.": "Vùng làm việc của bạn chứa các khóa học, lộ trình, người học và giới hạn. Trên máy tính này, đó là vùng làm việc cá nhân được tạo cho bạn; đăng nhập sau bạn có thể chia sẻ nó hoặc tham gia vùng khác.",
+  "Status": "Trạng thái",
+  "Display name": "Tên hiển thị",
+  "Engines": "Bộ máy",
+  "API provider": "Nhà cung cấp API",
+  "Offered in the tutor picker": "Được cung cấp trong bộ chọn gia sư",
+  "Turned off — not offered": "Đã tắt — không cung cấp",
+  "Offer {{engine}} in the tutor backend picker": "Cung cấp {{engine}} trong bộ chọn backend gia sư",
+  "The display name is too long. Keep it under 80 characters.": "Tên hiển thị quá dài. Hãy giữ dưới 80 ký tự.",
+  "This engine is turned off. Offer it again, then choose it.": "Bộ máy này đã bị tắt. Hãy cung cấp lại rồi mới chọn.",
+  "Shown for this engine in the AI & Models list. The detected name stays the fallback.": "Hiện cho bộ máy này trong danh sách AI & mô hình. Tên phát hiện được vẫn là phương án dự phòng.",
+  "AI & Models": "AI & mô hình",
+  "Đường dẫn mặc định của gia sư": "Đường dẫn mặc định của gia sư",
+  "Chưa cấu hình": "Chưa cấu hình"
 }

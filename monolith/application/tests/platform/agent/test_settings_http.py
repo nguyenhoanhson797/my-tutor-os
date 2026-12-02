@@ -13,6 +13,7 @@ from sqlalchemy import select, text, update
 
 from mytutoros.platform.agent import keyvault, settings_service, turn_credentials
 from mytutoros.platform.agent.models import (
+    AgentBackendPrefs,
     AgentModelPrice,
     AgentModelSettings,
     AgentPolicySettings,
@@ -79,6 +80,7 @@ def _client(pg_factory, tmp_path, *, enabled=False, backends=False):
 def _prepare(pg_session_factory):
     with pg_session_factory() as session, session.begin():
         for model in (
+            AgentBackendPrefs,
             AgentModelSettings,
             AgentPolicySettings,
             AgentSettingsAudit,

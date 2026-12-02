@@ -12,11 +12,12 @@ const LOCALES = ["en", "zh", "fr", "de", "uk", "pl", "vi"];
  * The pages whose rail text is translated. `learner-profile` and `guardian`
  * are conditional leaves: the access check hides them in the shipped runtime,
  * but their keys still exist so a learner or guardian account gets a
- * translated rail rather than an English fallback.
+ * translated rail rather than an English fallback. `agent` is not listed: the
+ * AI agent page became AI & Models under its plan name, and the old name's
+ * strings retire with it.
  */
 const RAIL_PAGES = [
   "general",
-  "agent",
   "usage-limits",
   "memory",
   "learner-profile",
@@ -45,7 +46,7 @@ function load(locale: string): Record<string, string> {
 
 test("the rail text catalog covers every page that can appear in the rail", () => {
   assert.deepEqual(Object.keys(SETTINGS_PAGE_TEXT).sort(), [...RAIL_PAGES].sort());
-  // 11 pages x label + blurb, plus the group labels.
+  // Each page x label + blurb, plus the group labels.
   assert.equal(railKeys().length, RAIL_PAGES.length * 2 + SETTINGS_PAGE_GROUPS.length);
 });
 

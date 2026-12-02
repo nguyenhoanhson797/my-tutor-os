@@ -196,7 +196,7 @@ const PAGES: Record<string, React.ComponentType> = {
   tools: Tools,
   capabilities: Capabilities,
   attachments: Attachments,
-  agent: AgentSettings,
+  "ai-models": AgentSettings,
   "usage-limits": UsageLimits,
 };
 const AGENTS = {

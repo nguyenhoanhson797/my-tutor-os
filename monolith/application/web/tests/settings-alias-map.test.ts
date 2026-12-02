@@ -33,10 +33,30 @@ const PLAN_PAGES = new Set([
 
 /**
  * Pages that still carry content the six-page plan will absorb: Memory becomes
- * Me & Privacy and Agent becomes AI & Models. They are real pages today, not
- * aliases, so every retired key may point at them until those PRs land.
+ * Me & Privacy. The AI agent page became AI & Models under its plan name, so
+ * `agent` is an alias now, not a page.
  */
-const INTERIM_PAGES = new Set(["general", "memory", "agent"]);
+const INTERIM_PAGES = new Set(["general", "memory"]);
+
+/**
+ * The model editors D2 restored as pages of their own: the plan folds them
+ * into AI & Models, and they stay real pages (wherever the legacy settings
+ * service resolves) until that fold-in happens. They resolve to themselves,
+ * which is why they are not aliases.
+ */
+const MODEL_EDITOR_PAGES = [
+  "connections",
+  "llm",
+  "task-models",
+  "embedding",
+  "search",
+  "voice",
+  "multimodal",
+  "tts",
+  "stt",
+  "imagegen",
+  "videogen",
+];
 
 /**
  * Conditional leaves the plan keeps behind an access check rather than the rail:
@@ -81,6 +101,7 @@ function registryKeys(): string[] {
       category.children ? category.children.map(leaf => leaf.key) : [category.key]
     ),
     ...SETTINGS_PAGE_GROUPS.flatMap(group => group.keys),
+    ...MODEL_EDITOR_PAGES,
     ...OLD_SYNONYMS,
   ];
 }
@@ -101,11 +122,15 @@ test("every key the registry serves has a plan page", () => {
 });
 
 test("a built plan page is where the runtime map already sends its keys", () => {
-  const built = new Set(["general"]);
+  const built = new Set(["general", "ai-models"]);
   for (const [key, target] of Object.entries(SETTINGS_PLAN_TARGETS)) {
     if (key === target || !built.has(target)) continue;
+    const resolved = resolveSettingsKey(key);
+    // The runtime map sends the key to a real page, and that page's plan
+    // destination is the target: an old synonym may land on one of the model
+    // editors (`models` -> llm), which the plan folds into AI & Models.
     assert.equal(
-      resolveSettingsKey(key),
+      SETTINGS_PLAN_TARGETS[resolved],
       target,
       `${key} should already reach the built page ${target}`,
     );
@@ -144,7 +169,10 @@ test("every real page is one the six-page plan will keep", () => {
   const pages = visibleSettingsPages(access(false)).map(page => page.key);
   for (const key of pages) {
     assert.ok(
-      PLAN_PAGES.has(key) || INTERIM_PAGES.has(key) || CONDITIONAL_PAGES.has(key),
+      PLAN_PAGES.has(key) ||
+        INTERIM_PAGES.has(key) ||
+        CONDITIONAL_PAGES.has(key) ||
+        MODEL_EDITOR_PAGES.includes(key),
       `${key} is a page outside the plan and outside the interim set`,
     );
   }
@@ -168,7 +196,8 @@ test("the rail is exactly the pages that resolve to themselves", () => {
   assert.deepEqual(pages, [...rail].sort());
 });
 
-test("the same pages are the whole navigation, with or without the legacy service", () => {
+test("the rail is the whole navigation without the legacy service; the model editors return with it", () => {
+  const rail = SETTINGS_PAGE_GROUPS.flatMap(group => group.keys).sort();
   for (const hideLegacyOnly of [true, false]) {
     const keys = visibleSettingsPages({
       ...access(hideLegacyOnly),
@@ -179,7 +208,7 @@ test("the same pages are the whole navigation, with or without the legacy servic
       .sort();
     assert.deepEqual(
       keys,
-      [...SETTINGS_PAGE_GROUPS.flatMap(group => group.keys)].sort(),
+      hideLegacyOnly ? rail : [...rail, ...MODEL_EDITOR_PAGES].sort(),
       `hideLegacyOnly=${hideLegacyOnly} produced ${keys.join(",")}`,
     );
   }
