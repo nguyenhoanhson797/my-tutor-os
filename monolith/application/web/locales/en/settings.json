@@ -956,6 +956,7 @@
   "Automated tutor sessions stay off until OpenAI confirms Sign in with ChatGPT.": "Automated tutor sessions stay off until OpenAI confirms Sign in with ChatGPT.",
   "Not supported for automated tutor sessions.": "Not supported for automated tutor sessions.",
   "Runs on your own install and sign-in.": "Runs on your own install and sign-in.",
+  "CLI mode only — ACP needs a human.": "CLI mode only — ACP needs a human.",
   "Uses the providers configured in opencode. Only use providers whose terms allow automated tutor sessions.": "Uses the providers configured in opencode. Only use providers whose terms allow automated tutor sessions.",
   "These tools were found on this computer. Each one keeps its own account and provider setup; no API key is entered here.": "These tools were found on this computer. Each one keeps its own account and provider setup; no API key is entered here.",
   "Use for tutoring": "Use for tutoring",

@@ -956,6 +956,7 @@
   "Automated tutor sessions stay off until OpenAI confirms Sign in with ChatGPT.": "在 OpenAI 确认通过 ChatGPT 登录之前，自动导师会话将保持关闭。",
   "Not supported for automated tutor sessions.": "不支持自动导师会话。",
   "Runs on your own install and sign-in.": "在你自己的安装和登录环境中运行。",
+  "CLI mode only — ACP needs a human.": "仅限 CLI 模式 — ACP 需要人工操作。",
   "Uses the providers configured in opencode. Only use providers whose terms allow automated tutor sessions.": "使用 opencode 中配置的提供方。仅使用条款允许自动导师会话的提供方。",
   "These tools were found on this computer. Each one keeps its own account and provider setup; no API key is entered here.": "这些工具是在这台电脑上找到的。每个工具都使用自己的账号和提供方设置；此处不输入 API 密钥。",
   "Use for tutoring": "用于辅导",

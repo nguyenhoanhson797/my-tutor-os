@@ -58,6 +58,7 @@ async def test_a_missing_binary_is_not_installed_and_probed_no_further() -> None
         "signed_in": None,
         "mode": "cli",
         "policy": "conditions",
+        "mode_policies": {"cli": "conditions"},
         "available": False,
         "models_source": "none",
         "models": [],
@@ -107,28 +108,37 @@ async def test_claude_models_require_acp_and_never_scrape_its_tui() -> None:
 
 
 @pytest.mark.asyncio
-async def test_antigravity_is_detected_but_blocked_for_this_harness() -> None:
+async def test_antigravity_carries_a_verdict_per_mode_not_one_wholesale_block() -> None:
     health, calls = await _health("antigravity", {("agy", "--version"): _ok("agy 1.4.2")})
     assert health.installed is True
     assert health.version == "1.4.2"
-    assert health.mode == "acp"
+    # The driver runs `agy -p`: headless CLI mode, not ACP.
+    assert health.mode == "cli"
     # agy has no non-interactive account status; null, never a token-file guess.
     assert health.signed_in is None
-    # Detection says the binary works; policy says this harness may not use it.
-    assert health.policy == "blocked"
-    assert health.available is False
+    # The CLI path the driver runs is allowed with conditions; ACP alone is
+    # blocked, on the record and next to it on the wire.
+    assert health.policy == "conditions"
+    assert health.mode_policies == {"cli": "conditions", "acp": "blocked"}
+    # Unknown sign-in is not a refusal at detection level: a turn could run.
+    assert health.available is True
     assert health.models_source == "none"
     assert health.reason == "models_require_acp"
     assert calls == [["agy", "--version"]]
 
 
 @pytest.mark.asyncio
-async def test_a_blocked_backend_stays_unavailable_even_when_signed_in(monkeypatch) -> None:
-    # The invariant is the policy's, not the probe's: give agy a status command
-    # that reports a healthy signed-in account and it still must not be offered.
+async def test_a_blocked_operative_mode_stays_unavailable_even_when_signed_in(monkeypatch) -> None:
+    # The invariant is the policy's, not the probe's: point the operative CLI
+    # verdict at blocked, give agy a status command reporting a healthy
+    # signed-in account, and it still must not be offered.
     from dataclasses import replace
 
-    spec = replace(SPECS["antigravity"], status_args=("auth", "status"))
+    spec = replace(
+        SPECS["antigravity"],
+        status_args=("auth", "status"),
+        mode_policies={"cli": probe.POLICY_BLOCKED, "acp": probe.POLICY_BLOCKED},
+    )
     monkeypatch.setitem(probe._SIGNED_IN_READERS, "antigravity", lambda _out: True)
     run, _ = _scripted(
         {
@@ -150,8 +160,15 @@ async def test_every_backend_reports_its_terms_review_policy() -> None:
     assert {item.id: item.policy for item in health} == {
         "claude": "conditions",
         "codex": "pending",
-        "antigravity": "blocked",
+        "antigravity": "conditions",
         "opencode": "conditions",
+    }
+    # And the per-mode split the wire contract carries beside the operative one:
+    assert {item.id: item.mode_policies for item in health} == {
+        "claude": {"cli": "conditions"},
+        "codex": {"cli": "pending"},
+        "antigravity": {"cli": "conditions", "acp": "blocked"},
+        "opencode": {"cli": "conditions"},
     }
 
 
@@ -322,6 +339,7 @@ async def test_no_status_output_is_echoed_and_no_field_is_invented() -> None:
         "signed_in",
         "mode",
         "policy",
+        "mode_policies",
         "available",
         "models_source",
         "models",
@@ -446,11 +464,83 @@ async def test_codex_stays_unselectable_while_its_policy_is_pending() -> None:
     assert _selectable(health) == (False, "policy_pending")
 
 
+# ---- the antigravity verdict is per mode (D4) ---------------------------------
+
+
 @pytest.mark.asyncio
-async def test_a_blocked_backend_is_refused_for_its_policy_even_when_unavailable() -> None:
-    health, _ = await _health("antigravity", {("agy", "--version"): _ok("agy 1.4.2-beta.1")})
-    assert health.available is False
+async def test_an_installed_signed_in_antigravity_cli_is_selectable(monkeypatch) -> None:
+    """The CLI path is selectable once the tool's own status says signed in."""
+    from dataclasses import replace
+
+    spec = replace(SPECS["antigravity"], status_args=("auth", "status"))
+    monkeypatch.setitem(probe._SIGNED_IN_READERS, "antigravity", lambda _out: True)
+    run, calls = _scripted(
+        {
+            ("agy", "--version"): _ok("agy 1.4.2"),
+            ("agy", "auth", "status"): _ok("logged in"),
+        }
+    )
+    health = await probe_backend(spec, run)
+    assert health.signed_in is True
+    assert _selectable(health) == (True, None)
+    # Only the tool's own commands ran: no token, cookie or auth file is read.
+    assert calls == [["agy", "--version"], ["agy", "auth", "status"]]
+
+
+@pytest.mark.asyncio
+async def test_an_installed_antigravity_cli_with_unknowable_sign_in_is_selectable() -> None:
+    """The shipped case: agy has no status command (#1069), so signed_in is null.
+
+    Unknown is not read as signed out and is not refused for a tool that cannot
+    answer; the tutor turn still fails closed on the CLI's own credential check.
+    """
+    health, _ = await _health("antigravity", {("agy", "--version"): _ok("agy 1.4.2")})
+    assert health.signed_in is None
+    assert health.available is True
+    assert _selectable(health) == (True, None)
+
+
+def test_the_acp_verdict_stays_blocked_and_refuses_selection() -> None:
+    # The citation of record lives on the spec's ACP entry: interactive ACP
+    # only, no harness worker (google-antigravity/antigravity-cli#1493).
+    assert SPECS["antigravity"].mode_policies["acp"] == "blocked"
+    health = probe.BackendHealth(
+        id="antigravity",
+        label="Antigravity CLI",
+        installed=True,
+        version="1.4.2",
+        mode="acp",
+        policy="blocked",
+        mode_policies={"cli": "conditions", "acp": "blocked"},
+        available=False,
+        reason=probe.MODELS_REQUIRE_ACP,
+    )
     assert _selectable(health) == (False, "policy_blocked")
+
+
+@pytest.mark.asyncio
+async def test_a_not_installed_antigravity_cli_is_not_selectable() -> None:
+    health, _ = await _health("antigravity", {})
+    assert health.installed is False
+    assert _selectable(health) == (False, "not_available")
+
+
+@pytest.mark.asyncio
+async def test_a_signed_out_antigravity_cli_is_not_selectable(monkeypatch) -> None:
+    from dataclasses import replace
+
+    spec = replace(SPECS["antigravity"], status_args=("auth", "status"))
+    monkeypatch.setitem(probe._SIGNED_IN_READERS, "antigravity", lambda _out: False)
+    run, _ = _scripted(
+        {
+            ("agy", "--version"): _ok("agy 1.4.2"),
+            ("agy", "auth", "status"): _ok("not logged in"),
+        }
+    )
+    health = await probe_backend(spec, run)
+    assert health.signed_in is False
+    assert health.available is False
+    assert _selectable(health) == (False, "not_available")
 
 
 @pytest.mark.asyncio

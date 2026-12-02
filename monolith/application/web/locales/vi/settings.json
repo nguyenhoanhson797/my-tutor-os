@@ -956,6 +956,7 @@
   "Automated tutor sessions stay off until OpenAI confirms Sign in with ChatGPT.": "Các buổi học tự động với gia sư sẽ tắt cho đến khi OpenAI xác nhận đăng nhập bằng ChatGPT.",
   "Not supported for automated tutor sessions.": "Không được hỗ trợ cho các buổi học tự động với gia sư.",
   "Runs on your own install and sign-in.": "Chạy trên bản cài và đăng nhập của riêng bạn.",
+  "CLI mode only — ACP needs a human.": "Chỉ có chế độ CLI — ACP cần con người.",
   "Uses the providers configured in opencode. Only use providers whose terms allow automated tutor sessions.": "Dùng các nhà cung cấp đã cấu hình trong opencode. Chỉ dùng nhà cung cấp có điều khoản cho phép các buổi học tự động với gia sư.",
   "These tools were found on this computer. Each one keeps its own account and provider setup; no API key is entered here.": "Những công cụ này được tìm thấy trên máy tính này. Mỗi công cụ giữ tài khoản và cấu hình nhà cung cấp riêng; không nhập khóa API ở đây.",
   "Use for tutoring": "Dùng để học kèm",

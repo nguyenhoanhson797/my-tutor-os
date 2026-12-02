@@ -956,6 +956,7 @@
   "Automated tutor sessions stay off until OpenAI confirms Sign in with ChatGPT.": "Automatyczne sesje z tutorem pozostają wyłączone, dopóki OpenAI nie potwierdzi logowania przez ChatGPT.",
   "Not supported for automated tutor sessions.": "Nieobsługiwane w automatycznych sesjach z tutorem.",
   "Runs on your own install and sign-in.": "Działa w Twojej własnej instalacji i zalogowaniu.",
+  "CLI mode only — ACP needs a human.": "Tylko tryb CLI — ACP wymaga człowieka.",
   "Uses the providers configured in opencode. Only use providers whose terms allow automated tutor sessions.": "Używa dostawców skonfigurowanych w opencode. Używaj tylko dostawców, których warunki pozwalają na automatyczne sesje z tutorem.",
   "These tools were found on this computer. Each one keeps its own account and provider setup; no API key is entered here.": "Te narzędzia znaleziono na tym komputerze. Każde zachowuje własne konto i konfigurację dostawcy; nie wpisuje się tu klucza API.",
   "Use for tutoring": "Użyj do korepetycji",

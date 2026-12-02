@@ -471,6 +471,12 @@ function BackendRow({
             </p>
           ) : null}
 
+          {backend.mode_policies.acp === "blocked" ? (
+            <p className="mt-1 text-size-compact text-muted-foreground">
+              {t("CLI mode only — ACP needs a human.")}
+            </p>
+          ) : null}
+
           {selectable ? (
             <SaveChoice
               key={`${backend.id}:${activeForTool ? "active" : "idle"}:${activeModel ?? ""}`}
