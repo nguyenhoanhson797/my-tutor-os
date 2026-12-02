@@ -82,7 +82,16 @@ def app_and_mail(pg_factory, tmp_path):
 
 
 def _verified_account(client, mail, email):
-    csrf = client.get("/api/v1/auth/session").json()["csrf_token"]
+    session_read = client.get("/api/v1/auth/session")
+    body = session_read.json()
+    if "csrf_token" not in body:
+        # A 429/5xx here used to surface as a bare KeyError, which named neither the route nor
+        # the response. The body says which limit or outage answered, so the fix is findable.
+        raise AssertionError(
+            f"GET /api/v1/auth/session answered {session_read.status_code} without a "
+            f"csrf_token: {session_read.text[:500]}"
+        )
+    csrf = body["csrf_token"]
     headers = {**ORIGIN, "X-CSRF-Token": csrf}
     created = client.post(
         "/api/v1/auth/signup",
