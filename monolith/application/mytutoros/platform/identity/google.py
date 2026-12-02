@@ -193,12 +193,14 @@ def sign_in_user(session, claims, settings=None):
             # A first sign-in creates an account, so it walks the same invite gate as
             # POST /auth/signup. An existing account is only linked, never created, and is
             # answered exactly as before.
-            if settings is not None and allowlist.invite_only(settings):
+            gated = settings is not None and allowlist.invite_only(settings)
+            if gated:
                 allowlist.require_invite(session, email)
             name = str(claims.get("name") or email.split("@")[0]).strip()[:120] or "Learner"
             user = _new_personal_account(session, email, name)
             _link(session, user, subject, email)
-            allowlist.consume_invite(session, email, user.id)
+            if gated:
+                allowlist.consume_invite(session, email, user.id)
     if user is None or user.disabled or user.deleted_at:
         raise PlatformError("unauthenticated", "Google sign-in failed", status_code=401)
     tenant_id = session.scalar(

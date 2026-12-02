@@ -152,9 +152,13 @@ def test_the_operator_surface_removes_an_invite_and_answers_bad_input(app, pg_fa
 
 
 def test_a_plain_account_is_not_the_operator(app, pg_factory, _schema):
+    # Created through the service, not the route: in invite_only mode the sign-up route
+    # itself is gated, so a plain member cannot self-serve an account here.
+    with pg_factory() as session:
+        signup(session, "plain@example.test", PASSWORD, "Plain")
+        session.commit()
     with TestClient(app) as client:
         headers = _csrf(client)
-        _signup(client, headers, "plain@example.test")
         headers = _login(client, headers, "plain@example.test")
         listed = client.get("/api/v1/platform-admin/signup-allowlist", headers=headers)
         assert listed.status_code == 403

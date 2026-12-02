@@ -67,14 +67,16 @@ def signup(session, email, password, display_name, settings=None):
     existing = session.scalar(select(User).where(User.email == email))
     if existing is not None:
         return existing, None
-    if settings is not None and allowlist.invite_only(settings):
+    gated = settings is not None and allowlist.invite_only(settings)
+    if gated:
         allowlist.require_invite(session, email)
     user = User(email=email, password_hash=password_hash, display_name=display_name.strip())
     tenant = Tenant(name=display_name.strip(), kind="personal")
     session.add_all([user, tenant])
     session.flush()
     session.add(Membership(user_id=user.id, tenant_id=tenant.id, role="owner"))
-    allowlist.consume_invite(session, email, user.id)
+    if gated:
+        allowlist.consume_invite(session, email, user.id)
     session.flush()
     return user, tenant
 
