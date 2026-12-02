@@ -9,8 +9,11 @@ do"):
   backend that is no longer selectable — signed out, uninstalled, or refused by
   the terms verdict in docs/design/82 — refuses the turn closed with its reason.
   There is never a silent provider fallback;
-* the consult runs through ``services.subagent.registry.get_backend(id)`` with
-  the saved model, so the selected backend's own driver is what answers;
+* the consult runs on the driver the saved probe id names: the id resolves to
+  its driver kind through ``BACKEND_SPECS``, and the kind resolves to the
+  driver through ``services.subagent.registry.get_backend`` — the save stores
+  probe ids (``"claude"``) while the registry is keyed by driver kinds
+  (``"claude_code"``);
 * ``SubagentEvent`` streams bridge onto the run's ``emit`` events (the same
   append-only log the chat reads), and the ``ConsultResult.session_id`` is
   threaded per conversation so the next turn resumes the same CLI session;
@@ -103,9 +106,19 @@ def session_store_key(conversation_id: Any, backend_id: str) -> str:
 
 
 def _registry_get_backend(backend_id: str):
+    """The driver behind a saved probe id: its spec's kind, never the id itself.
+
+    The save path stores probe ids (``"claude"``) while the registry is keyed
+    by driver kinds (``"claude_code"``); ``BACKEND_SPECS`` is the one mapping
+    between them. An id no spec names has no driver, and the turn refuses.
+    """
+    from mytutoros.services.subagent.backend_probe import BACKEND_SPECS
     from mytutoros.services.subagent.registry import get_backend
 
-    return get_backend(backend_id)
+    spec = next((spec for spec in BACKEND_SPECS if spec.id == backend_id), None)
+    if spec is None:
+        return None
+    return get_backend(spec.kind)
 
 
 def _default_load_session(key: str) -> str | None:

@@ -13,6 +13,7 @@ stub gateway and a patched event store.
 from __future__ import annotations
 
 import asyncio
+import json
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -336,6 +337,110 @@ def test_a_conversationless_turn_does_not_touch_the_session_store():
 
     assert outcome.status == "ok"
     assert backend.calls == [None]
+
+
+# --- the production seam: the real registry, no injected driver -------------------
+
+
+def test_the_real_registry_resolves_every_saved_id_to_its_driver():
+    """Probe id -> spec kind -> registry driver holds for every backend.
+
+    ``claude`` is the only selectable id that is not also a driver kind; the
+    first 2b cut looked the probe id up directly and always refused
+    ``unknown_backend`` for exactly that id.
+    """
+    from mytutoros.services.subagent.backend_probe import BACKEND_SPECS
+    from mytutoros.services.subagent.registry import get_backend
+
+    for spec in BACKEND_SPECS:
+        driver = cli_backend._registry_get_backend(spec.id)
+        assert driver is not None, spec.id
+        assert driver.kind == spec.kind
+        assert driver is get_backend(spec.kind)
+
+
+def test_with_the_real_registry_the_claude_choice_runs_the_claude_driver(monkeypatch):
+    """A saved claude choice runs the claude driver: real registry, fake process.
+
+    The probe is scripted, the registry and the driver are the production
+    objects, and only the process seam is faked, so the argv the claude driver
+    builds (``claude -p … --output-format stream-json``) is the proof. No real
+    CLI is spawned.
+    """
+    commands: list[list[str]] = []
+
+    async def fake_stream(cmd, *, cwd=None, env=None):  # noqa: ARG001 - unused seams
+        commands.append(list(cmd))
+        for line in (
+            json.dumps({"type": "system", "subtype": "init", "session_id": "sess-1"}),
+            json.dumps(
+                {
+                    "type": "result",
+                    "subtype": "success",
+                    "result": "Hi from claude",
+                    "session_id": "sess-1",
+                }
+            ),
+        ):
+            yield "stdout", line
+        yield "exit", "0"
+
+    monkeypatch.setattr(
+        "mytutoros.services.subagent.claude_code.stream_process_lines", fake_stream
+    )
+
+    outcome = asyncio.run(
+        cli_backend.run_backend_turn(
+            task_type="home_chat",
+            inputs={"message": "hi"},
+            backend_id="claude",
+            model=None,
+            conversation_id=None,
+            probe=_probe(_health()),
+            settings=_settings(),
+        )
+    )
+
+    assert outcome.status == "ok"
+    assert outcome.proposal == {"text": "Hi from claude"}
+    assert len(commands) == 1
+    argv = commands[0]
+    assert argv[0] == "claude"
+    assert argv[1:3] == ["-p", "hi"]
+    assert "--output-format" in argv and "stream-json" in argv
+
+
+def test_with_the_real_registry_a_choice_gone_between_save_and_turn_refuses_closed(
+    monkeypatch,
+):
+    """The backend vanished from detection between save and turn: refuse closed.
+
+    codex is still selectable, but the saved id is not in the probe at all —
+    the refusal must happen before any driver lookup or process starts.
+    """
+
+    def _boom(*_args, **_kwargs):
+        raise AssertionError("a vanished backend never reaches a driver or a process")
+
+    monkeypatch.setattr(
+        "mytutoros.services.subagent.claude_code.stream_process_lines", _boom
+    )
+
+    outcome = asyncio.run(
+        cli_backend.run_backend_turn(
+            task_type="home_chat",
+            inputs={"message": "hi"},
+            backend_id="claude",
+            model=None,
+            conversation_id=None,
+            probe=_probe(_health("codex", policy="conditions", signed_in=True)),
+            settings=_settings(),
+        )
+    )
+
+    assert outcome.status == "error"
+    assert outcome.code == REFUSED_CODE
+    assert outcome.events[0]["reason"] == "unknown_backend"
 
 
 # --- the handler wires the turn through the CLI backend ---------------------------
