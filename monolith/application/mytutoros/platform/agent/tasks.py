@@ -42,7 +42,9 @@ JOB_KIND = "agent.execute.v1"
 _GATE_ATTEMPTS = 3
 
 # Deterministic failures would fail the same way on a retry; only transient provider
-# or wall-clock failures keep the dispatcher's retry policy.
+# or wall-clock failures keep the dispatcher's retry policy. The own-account CLI
+# codes join them: a refused backend is a settings/terms answer and a failed CLI
+# run ends the turn (design 83), never a retry storm.
 _NO_RETRY_CODES = frozenset(
     {
         "budget_exhausted",
@@ -53,6 +55,8 @@ _NO_RETRY_CODES = frozenset(
         "op_invalid",
         "conflict",
         "rate_limited",
+        "backend_refused",
+        "cli_backend_failed",
     }
 )
 
@@ -1026,6 +1030,13 @@ class AgentTaskHandler(PhasedJobHandler):
         usage = UsageTracker()
         limits = self._run_limits(loaded, lease)
         record = self._envelope_record(loaded, envelope)
+        # The tutor's own-account CLI choice (0.0.8 slice 2b): when one is saved,
+        # this turn runs on that backend instead of the provider engines. A choice
+        # that is no longer selectable refuses closed — no silent provider
+        # fallback — and with no saved choice the path below is unchanged.
+        saved_backend = self._saved_tutor_backend(loaded)
+        if saved_backend is not None:
+            return self._run_cli_backend_task(loaded, lease, emit, limits, record, saved_backend)
         recorder = None
         if loaded.task_type in WRITE_TASK_TYPES:
             course = loaded.context.get("course") or {}
@@ -1322,6 +1333,91 @@ class AgentTaskHandler(PhasedJobHandler):
             provenance["engine_fallback"] = fallback
         return output, usage_out, provenance
 
+    def _saved_tutor_backend(self, loaded):
+        """The run owner's saved CLI tutor backend, or ``None`` for the provider path.
+
+        One short read-only transaction, like ``_run_limits``. A read that fails
+        (no database, no table yet) leaves the provider path in place rather
+        than guessing a choice: the choice is a saved setting, and the query is
+        scoped to the task row's own tenant and user, so nothing here can cross
+        an actor boundary.
+        """
+        from . import cli_backend
+        from .settings_service import Actor
+
+        try:
+            with self._agent_session() as current:
+                actor = Actor(user_id=loaded.user_id, tenant_id=loaded.tenant_id)
+                return cli_backend.saved_choice(current, actor)
+        except Exception:
+            logger.warning(
+                "Saved tutor backend for task %s could not be read; the provider path applies",
+                loaded.task_id,
+            )
+            return None
+
+    def _run_cli_backend_task(self, loaded, lease, emit, limits, record, saved):
+        """One turn on the saved own-account CLI backend (0.0.8 slice 2b).
+
+        The backend owns the model loop; the product streams its native events
+        onto the run's event log and stores the final text as the turn's answer.
+        No proposal, quiz or surface is staged — the CLI turn is chat-only until
+        the product-tool parity slice (design 83, P5) lands.
+        """
+        from . import cli_backend
+
+        outcome = asyncio.run(
+            cli_backend.run_backend_turn(
+                task_type=loaded.task_type,
+                inputs=loaded.inputs,
+                backend_id=saved["id"],
+                model=saved.get("model"),
+                conversation_id=loaded.inputs.get("conversation_id"),
+                emit=emit,
+                record=record,
+            )
+        )
+        if outcome.status != "ok":
+            code = outcome.code or "provider_unavailable"
+            payload = {"code": code}
+            for event in outcome.events or []:
+                if event.get("type") == "error" and event.get("reason"):
+                    payload["reason"] = event["reason"]
+            emit("error", payload)
+            # A refused backend or a failed CLI run spent no platform tokens, so
+            # there is nothing to record; a deterministic failure does not retry.
+            if code in _NO_RETRY_CODES:
+                self._stop_retries(lease)
+            raise PlatformError(code)
+        text = (outcome.proposal or {}).get("text") or ""
+        try:
+            output = validate_output(
+                loaded.task_type, {"text": text}, max_remembered=int(limits.max_remembered)
+            )
+        except PlatformError:
+            # The CLI's answer satisfies the same output contract a provider
+            # answer must; deterministic, so it does not retry.
+            emit("error", {"code": "validation_error"})
+            self._stop_retries(lease)
+            raise
+        # The learner surfaces read the answer from the event log, exactly like
+        # the provider engines' tail above.
+        if loaded.task_type in {"learner_chat", "home_chat"} and text:
+            emit("content", {"text": text})
+        provenance = {
+            "adapter_version": "cli-backend-v1",
+            "task_type": loaded.task_type,
+            "tool_calls": 0,
+            "engine": cli_backend.ENGINE,
+            "backend": saved["id"],
+        }
+        if saved.get("model"):
+            provenance["backend_model"] = saved["model"]
+        # The subscription turn is not priced per token: no platform usage is
+        # recorded and no USD cap applies to it (design 83, "Failure, fallback
+        # and cost").
+        return output, {"total_tokens": 0, "total_cost_usd": 0}, provenance
+
     def run(self, loaded, lease):
         """One task attempt, wrapped in the run envelope the activity drawer reads.
 
@@ -1411,6 +1507,11 @@ class AgentTaskHandler(PhasedJobHandler):
                 payload["tool_calls"] = provenance["tool_calls"]
             if provenance.get("engine_fallback"):
                 payload["engine_fallback"] = provenance["engine_fallback"]
+            # The own-account CLI turn names its engine and backend here too.
+            if provenance.get("engine"):
+                payload["engine"] = provenance["engine"]
+            if provenance.get("backend"):
+                payload["backend"] = provenance["backend"]
         self._store_event(loaded.task_id, "run.finished", payload, loaded.scope)
 
     def _run_turn_task(self, loaded, lease, envelope=None):
