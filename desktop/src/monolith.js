@@ -249,8 +249,9 @@ class MonolithRuntime {
    * Bring the stack up.
    *
    * The web server and the mail inbox start first, in parallel with the database chain. `onWebReady`
-   * fires as soon as the web server answers, whether it was adopted or just spawned, so the window
-   * can load the product before the API is ready. `trace` receives one stage name per milestone
+   * fires as soon as the web server answers, whether it was adopted or just spawned; it is no longer
+   * used to open the product early (loading the web app before the API is ready paints a skeleton).
+   * `trace` receives one stage name per milestone
    * (web-start, web-ready, db-ready, api-ready, ...).
    */
   async up({ onWebReady = () => {}, trace = () => {} } = {}) {
