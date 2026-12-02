@@ -385,9 +385,7 @@ def test_with_the_real_registry_the_claude_choice_runs_the_claude_driver(monkeyp
             yield "stdout", line
         yield "exit", "0"
 
-    monkeypatch.setattr(
-        "mytutoros.services.subagent.claude_code.stream_process_lines", fake_stream
-    )
+    monkeypatch.setattr("mytutoros.services.subagent.claude_code.stream_process_lines", fake_stream)
 
     outcome = asyncio.run(
         cli_backend.run_backend_turn(
@@ -422,9 +420,7 @@ def test_with_the_real_registry_a_choice_gone_between_save_and_turn_refuses_clos
     def _boom(*_args, **_kwargs):
         raise AssertionError("a vanished backend never reaches a driver or a process")
 
-    monkeypatch.setattr(
-        "mytutoros.services.subagent.claude_code.stream_process_lines", _boom
-    )
+    monkeypatch.setattr("mytutoros.services.subagent.claude_code.stream_process_lines", _boom)
 
     outcome = asyncio.run(
         cli_backend.run_backend_turn(
