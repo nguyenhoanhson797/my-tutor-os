@@ -12,12 +12,12 @@ def _scripts():
     )
 
 
-def test_0038_and_0039_extend_the_chain_and_leave_one_head():
+def test_0039_and_0040_extend_the_chain_and_leave_one_head():
     scripts = _scripts()
-    assert scripts.get_revision("0038_signup_allowlist").down_revision == "0037_agent_spend_limits"
-    assert scripts.get_revision("0039_funnel_events").down_revision == "0038_signup_allowlist"
+    assert scripts.get_revision("0039_signup_allowlist").down_revision == "0038_agent_backend_prefs"
+    assert scripts.get_revision("0040_funnel_events").down_revision == "0039_signup_allowlist"
     head = scripts.get_current_head()
     assert scripts.get_heads() == [head]
     reachable = [script.revision for script in scripts.walk_revisions("base", head)]
-    assert "0038_signup_allowlist" in reachable
-    assert "0039_funnel_events" in reachable
+    assert "0039_signup_allowlist" in reachable
+    assert "0040_funnel_events" in reachable

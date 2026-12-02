@@ -17,8 +17,8 @@ from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
-revision = "0039_funnel_events"
-down_revision = "0038_signup_allowlist"
+revision = "0040_funnel_events"
+down_revision = "0039_signup_allowlist"
 branch_labels = None
 depends_on = None
 

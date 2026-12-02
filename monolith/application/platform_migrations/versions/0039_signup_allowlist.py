@@ -17,8 +17,8 @@ the list, and the rows are reproducible from the private invite list.
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0038_signup_allowlist"
-down_revision = "0037_agent_spend_limits"
+revision = "0039_signup_allowlist"
+down_revision = "0038_agent_backend_prefs"
 branch_labels = None
 depends_on = None
 
