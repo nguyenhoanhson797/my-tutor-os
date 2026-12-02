@@ -480,6 +480,21 @@ def _tutor_backend_view(row) -> dict:
     }
 
 
+def saved_tutor_backend(session, actor) -> dict | None:
+    """Return this actor's saved CLI tutor choice, or ``None`` for the provider path.
+
+    Read the same winning row as ``settings_view`` and ``save_settings``. Both
+    tenant and user are part of the query, so a workspace or member choice can
+    never cross the task's actor boundary.
+    """
+    actor = _actor(actor)
+    user_row, workspace_row = load_rows(
+        session, tenant_id=actor.tenant_id, user_id=actor.user_id
+    )
+    choice = _tutor_backend_view(_target_row(user_row, workspace_row))
+    return choice if choice.get("kind") == TUTOR_BACKEND_CLI else None
+
+
 def _run_backend_probe() -> list[BackendHealth]:
     """Detection, live, for one save. The settings route runs sync in a worker thread.
 

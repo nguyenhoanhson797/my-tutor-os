@@ -1,0 +1,521 @@
+"""Turn routing through the saved own-account CLI backend (0.0.8 slice 2b).
+
+A fake connector scripts every consult, and the probe/registry/session seams are
+injected, so no real CLI is spawned and no prompt reaches an agent. The fake
+backend is the proof the selected backend is the one that answers; the refusal
+tests booby-trap the registry seam, so a turn that should never start cannot
+silently reach a driver.
+
+The handler-level tests run ``AgentTaskHandler`` the way the worker does, with a
+stub gateway and a patched event store.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from types import SimpleNamespace
+from uuid import uuid4
+
+import pytest
+
+from mytutoros.platform.agent import cli_backend, modes, tasks
+from mytutoros.platform.agent.cli_backend import ENGINE, FAILED_CODE, MAX_EVENTS, REFUSED_CODE
+from mytutoros.platform.agent.loop import AgentOutcome
+from mytutoros.platform.agent.models import AgentModelSettings
+from mytutoros.platform.errors import PlatformError
+from mytutoros.services.subagent.backend_probe import BackendHealth
+from mytutoros.services.subagent.types import ConsultResult, SubagentEvent
+
+
+class _Gateway:
+    policy = SimpleNamespace(enabled=True)
+    secrets = ()
+
+    def require_available(self):
+        pass
+
+    def require_tool_runtime(self):
+        pass
+
+
+def _settings(enabled=True):
+    return SimpleNamespace(agent_backends_enabled=enabled)
+
+
+def _health(
+    backend_id="claude",
+    *,
+    policy="conditions",
+    installed=True,
+    available=True,
+    signed_in=True,
+    models=(),
+):
+    return BackendHealth(
+        id=backend_id,
+        label=backend_id,
+        installed=installed,
+        signed_in=signed_in,
+        policy=policy,
+        available=available,
+        models=list(models),
+    )
+
+
+def _probe(*healths):
+    async def probe():
+        return list(healths)
+
+    return probe
+
+
+def _boom_backend(backend_id):
+    raise AssertionError(f"backend {backend_id!r} must never start on a refused turn")
+
+
+class FakeBackend:
+    """The scripted connector: records the consult, streams scripted events."""
+
+    def __init__(self, *, events=(), result=None):
+        self.events = list(events)
+        self.result = result or ConsultResult()
+        self.calls: list[dict] = []
+
+    async def consult(
+        self, question, *, on_event, session_id=None, config=None, **_ignored
+    ):
+        self.calls.append(
+            {
+                "question": question,
+                "session_id": session_id,
+                "model": getattr(config, "model", None),
+            }
+        )
+        for kind, text in self.events:
+            await on_event(SubagentEvent(kind=kind, text=text))
+        return self.result
+
+
+def _turn(backend, *, backend_id="claude", model=None, conversation_id=None, **overrides):
+    kwargs = {
+        "task_type": "home_chat",
+        "inputs": {"message": "What should I practise today?"},
+        "backend_id": backend_id,
+        "model": model,
+        "conversation_id": conversation_id,
+        "emit": None,
+        "record": None,
+        "probe": _probe(_health()),
+        "get_backend": lambda _id: backend,
+        "settings": _settings(),
+    }
+    kwargs.update(overrides)
+    return asyncio.run(cli_backend.run_backend_turn(**kwargs))
+
+
+# --- the selected backend is the one that answers ---------------------------------
+
+
+def test_the_saved_choice_sends_the_turn_through_the_selected_backend():
+    started = []
+    backend = FakeBackend(result=ConsultResult(final_text="Practise fractions.", session_id="s1"))
+
+    outcome = _turn(
+        backend,
+        record=lambda kind, payload: started.append((kind, payload)),
+    )
+
+    assert outcome.status == "ok"
+    assert outcome.proposal == {"text": "Practise fractions."}
+    assert len(backend.calls) == 1
+    call = backend.calls[0]
+    assert call["question"] == "What should I practise today?"
+    # claude lists no models, so the saved model is None and the config carries
+    # the empty model: the tool's own choice, exactly what the save validated.
+    assert call["model"] == ""
+    assert call["session_id"] is None
+    assert started == [
+        (
+            "run.started",
+            {
+                "mode": modes.mode_for_task_type("home_chat"),
+                "task_type": "home_chat",
+                "engine": ENGINE,
+                "backend": "claude",
+                "model": None,
+            },
+        )
+    ]
+
+
+def test_the_saved_model_reaches_the_backend():
+    backend = FakeBackend(result=ConsultResult(final_text="ok"))
+    probe = _probe(_health(models=[{"id": "claude-x", "label": "Claude X"}]))
+
+    outcome = _turn(backend, model="claude-x", probe=probe)
+
+    assert outcome.status == "ok"
+    assert backend.calls[0]["model"] == "claude-x"
+
+
+def test_the_turn_message_falls_back_to_the_task_default():
+    assert cli_backend.turn_message("recommend", {}) == (
+        "Recommend the learner's next lesson and explain why."
+    )
+    assert cli_backend.turn_message("home_chat", {"message": "hi"}) == "hi"
+
+
+# --- refusals: never a silent provider fallback -----------------------------------
+
+
+def _refusal(backend_id, probe, **overrides):
+    kwargs = {
+        "task_type": "home_chat",
+        "inputs": {"message": "hi"},
+        "backend_id": backend_id,
+        "probe": probe,
+        "get_backend": _boom_backend,
+        "settings": _settings(),
+    }
+    kwargs.update(overrides)
+    return asyncio.run(cli_backend.run_backend_turn(**kwargs))
+
+
+@pytest.mark.parametrize(
+    ("backend_id", "policy", "signed_in", "available", "reason"),
+    (
+        ("codex", "pending", True, True, "policy_pending"),
+        ("antigravity", "blocked", None, False, "policy_blocked"),
+        ("opencode", "conditions", True, True, "provider_guard"),
+        ("claude", "conditions", None, True, "sign_in_unknown"),
+        ("claude", "conditions", False, False, "not_available"),
+    ),
+)
+def test_a_backend_that_is_no_longer_selectable_refuses_closed(
+    backend_id, policy, signed_in, available, reason
+):
+    outcome = _refusal(
+        backend_id,
+        _probe(_health(backend_id, policy=policy, signed_in=signed_in, available=available)),
+    )
+
+    assert outcome.status == "error"
+    assert outcome.code == REFUSED_CODE
+    assert outcome.events[0]["reason"] == reason
+
+
+def test_a_backend_that_vanished_from_detection_refuses_closed():
+    outcome = _refusal("claude", _probe())
+
+    assert outcome.status == "error"
+    assert outcome.code == REFUSED_CODE
+    assert outcome.events[0]["reason"] == "unknown_backend"
+
+
+def test_the_flag_off_refuses_the_saved_choice():
+    outcome = _refusal("claude", _probe(_health()), settings=_settings(enabled=False))
+
+    assert outcome.status == "error"
+    assert outcome.code == REFUSED_CODE
+    assert outcome.events[0]["reason"] == "disabled"
+
+
+def test_a_failed_cli_run_fails_the_turn_with_its_reason():
+    backend = FakeBackend(result=ConsultResult(success=False, error="claude exited with code 1"))
+
+    outcome = _turn(backend)
+
+    assert outcome.status == "error"
+    assert outcome.code == FAILED_CODE
+    assert outcome.events[0]["reason"] == "claude exited with code 1"
+
+
+def test_a_backend_that_answers_nothing_fails_the_turn():
+    backend = FakeBackend(result=ConsultResult(final_text=""))
+
+    outcome = _turn(backend)
+
+    assert outcome.status == "error"
+    assert outcome.code == FAILED_CODE
+    assert outcome.events[0]["reason"] == "the backend produced no answer"
+
+
+# --- the stream bridges onto the run's events -------------------------------------
+
+
+def _events_bridge(*events, result=None):
+    backend = FakeBackend(events=events, result=result or ConsultResult(final_text="answer"))
+    captured = []
+    outcome = _turn(backend, emit=lambda kind, payload: captured.append((kind, payload)))
+    return outcome, captured
+
+
+def test_subagent_events_bridge_onto_the_run_stream():
+    outcome, captured = _events_bridge(
+        ("log", "Session started"),
+        ("reasoning", "Let me think"),
+        ("tool", "grep fractions"),
+        ("tool_result", "1 match"),
+        ("text", "Hello"),
+        ("result", "not bridged"),
+    )
+
+    assert outcome.status == "ok"
+    assert captured == [
+        ("status", {"code": "cli_backend", "text": "Session started"}),
+        ("thinking", {"text": "Let me think"}),
+        (
+            "tool_call",
+            {
+                "name": "cli_tool",
+                "label": "grep fractions",
+                "call_id": "cli:3",
+                "kind": "other",
+                "args": "",
+            },
+        ),
+        ("tool_result", {"call_id": "cli:3", "ok": True, "summary": "1 match"}),
+        ("content_delta", {"text": "Hello"}),
+    ]
+
+
+def test_a_chatty_backend_is_capped_not_unbounded():
+    outcome, captured = _events_bridge(*[("log", f"line {n}") for n in range(MAX_EVENTS + 100)])
+
+    assert outcome.status == "ok"
+    assert len(captured) == MAX_EVENTS + 1
+    assert captured[-1] == ("status", {"code": "cli_backend_truncated"})
+
+
+def test_a_very_long_event_text_is_trimmed():
+    _outcome, captured = _events_bridge(("text", "x" * 5000))
+
+    assert captured[0][1]["text"] == "x" * 2000
+
+
+# --- session continuity across turns ----------------------------------------------
+
+
+class EchoBackend(FakeBackend):
+    """Answers once per consult, threading its own session id."""
+
+    async def consult(self, question, *, on_event, session_id=None, config=None, **_ignored):
+        self.calls.append(session_id)
+        await on_event(SubagentEvent(kind="text", text="ok"))
+        return ConsultResult(final_text="ok", session_id=f"s{len(self.calls)}")
+
+
+def test_the_next_turn_resumes_the_same_cli_session():
+    store: dict[str, str] = {}
+    backend = EchoBackend()
+    key = cli_backend.session_store_key("conv-1", "claude")
+
+    first = _turn(
+        backend,
+        conversation_id="conv-1",
+        load_session=lambda k: store.get(k),
+        remember_session=lambda k, sid: store.__setitem__(k, sid),
+    )
+    second = _turn(
+        backend,
+        conversation_id="conv-1",
+        load_session=lambda k: store.get(k),
+        remember_session=lambda k, sid: store.__setitem__(k, sid),
+    )
+
+    assert first.status == "ok" and second.status == "ok"
+    assert backend.calls == [None, "s1"]
+    assert store[key] == "s2"
+
+
+def test_a_conversationless_turn_does_not_touch_the_session_store():
+    backend = EchoBackend()
+
+    def _boom(key, session_id):
+        raise AssertionError("no conversation, no continuity key")
+
+    outcome = _turn(backend, conversation_id=None, remember_session=_boom)
+
+    assert outcome.status == "ok"
+    assert backend.calls == [None]
+
+
+# --- the handler wires the turn through the CLI backend ---------------------------
+
+_LOADED = lambda: SimpleNamespace(  # noqa: E731
+    task_id=uuid4(),
+    task_type="home_chat",
+    user_id=uuid4(),
+    tenant_id=uuid4(),
+    inputs={"message": "hi", "conversation_id": "conv-1"},
+    prompt="",
+    context={},
+    scope=None,
+)
+
+
+def test_the_handler_routes_a_saved_choice_to_the_cli_backend(monkeypatch):
+    recorded = []
+    handler = tasks.AgentTaskHandler(_Gateway(), None, None, None, None, None)
+    monkeypatch.setattr(
+        handler,
+        "_store_event",
+        lambda task_id, kind, payload, scope=None: recorded.append((kind, payload)),
+    )
+    monkeypatch.setattr(handler, "_saved_tutor_backend", lambda loaded: {"id": "claude", "model": None})
+    seen = {}
+
+    async def fake(**kwargs):
+        seen.update(kwargs)
+        record = kwargs.get("record")
+        record(
+            "run.started",
+            {
+                "mode": modes.mode_for_task_type(kwargs["task_type"]),
+                "task_type": kwargs["task_type"],
+                "engine": ENGINE,
+                "backend": kwargs["backend_id"],
+                "model": kwargs.get("model"),
+            },
+        )
+        return AgentOutcome(
+            status="ok", proposal={"text": "Hello from claude"}, events=[{"type": "done"}]
+        )
+
+    monkeypatch.setattr(cli_backend, "run_backend_turn", fake)
+    loaded = _LOADED()
+
+    output, usage_out, provenance = handler.run(loaded, None)
+
+    assert output["text"] == "Hello from claude"
+    assert seen["backend_id"] == "claude"
+    assert seen["model"] is None
+    assert seen["conversation_id"] == "conv-1"
+    kinds = [kind for kind, _payload in recorded]
+    assert kinds == ["run.started", "content", "run.finished"]
+    assert recorded[0][1]["engine"] == ENGINE
+    assert recorded[0][1]["backend"] == "claude"
+    assert recorded[-1][1]["engine"] == ENGINE
+    assert recorded[-1][1]["backend"] == "claude"
+    assert provenance["engine"] == ENGINE
+    assert provenance["backend"] == "claude"
+    assert usage_out == {"total_tokens": 0, "total_cost_usd": 0}
+
+
+def test_a_refused_backend_fails_the_task_without_a_retry(monkeypatch):
+    recorded = []
+    stops = []
+    handler = tasks.AgentTaskHandler(_Gateway(), None, None, None, None, None)
+    monkeypatch.setattr(
+        handler,
+        "_store_event",
+        lambda task_id, kind, payload, scope=None: recorded.append((kind, payload)),
+    )
+    monkeypatch.setattr(
+        handler, "_saved_tutor_backend", lambda loaded: {"id": "codex", "model": "gpt-5.5"}
+    )
+    monkeypatch.setattr(handler, "_stop_retries", lambda lease: stops.append(lease))
+
+    async def fake(**_kwargs):
+        return AgentOutcome(
+            status="error",
+            code=REFUSED_CODE,
+            events=[{"type": "error", "code": REFUSED_CODE, "reason": "policy_pending"}],
+        )
+
+    monkeypatch.setattr(cli_backend, "run_backend_turn", fake)
+
+    with pytest.raises(PlatformError) as failed:
+        handler.run(_LOADED(), None)
+
+    assert failed.value.code == REFUSED_CODE
+    assert ("error", {"code": REFUSED_CODE, "reason": "policy_pending"}) in recorded
+    # A refusal publishes its error and nothing else: the envelope never opened.
+    assert [kind for kind, _payload in recorded] == ["error"]
+    assert stops == [None]
+
+
+def test_with_no_saved_choice_the_provider_path_is_unchanged(monkeypatch):
+    recorded = []
+    handler = tasks.AgentTaskHandler(_Gateway(), None, None, None, None, None)
+    monkeypatch.setattr(
+        handler,
+        "_store_event",
+        lambda task_id, kind, payload, scope=None: recorded.append((kind, payload)),
+    )
+    monkeypatch.setenv("PLATFORM_AGENT_ENGINE", "loop")
+    monkeypatch.setattr("mytutoros.platform.agent.tools.build_agent_tools", lambda *a, **k: [])
+    monkeypatch.setattr("mytutoros.platform.agent.gateway.platform_priced", lambda usage: None)
+    runs = []
+
+    async def fake_run(*args, **kwargs):
+        runs.append(args)
+        return SimpleNamespace(
+            status="ok", proposal={"text": "Provider answer"}, usage=None, events=[]
+        )
+
+    monkeypatch.setattr("mytutoros.platform.agent.loop.run_platform_agent", fake_run)
+
+    def _boom(*_args, **_kwargs):
+        raise AssertionError("no saved choice, no CLI turn")
+
+    monkeypatch.setattr(cli_backend, "run_backend_turn", _boom)
+
+    output, _usage, provenance = handler._run_tool_task(_LOADED(), None)
+
+    assert len(runs) == 1
+    assert output["text"] == "Provider answer"
+    assert provenance["adapter_version"] == "tool-loop-v1"
+
+
+# --- the saved choice never crosses its tenant or user ----------------------------
+
+
+def test_a_saved_choice_never_crosses_tenant_or_user(planner_db):
+    from mytutoros.platform.agent.settings_service import Actor
+
+    session, actor, _outsider, *_rest = planner_db
+    stranger = Actor(user_id=uuid4(), tenant_id=uuid4())
+    session.add(
+        AgentModelSettings(
+            id=uuid4(),
+            tenant_id=actor.tenant_id,
+            scope="workspace",
+            tutor_backend_kind="cli",
+            tutor_backend_id="claude",
+            tutor_backend_model=None,
+        )
+    )
+    session.flush()
+
+    mine = Actor(user_id=actor.user_id, tenant_id=actor.tenant_id)
+    assert cli_backend.saved_choice(session, mine) == {
+        "kind": "cli",
+        "id": "claude",
+        "model": None,
+    }
+    assert cli_backend.saved_choice(session, stranger) is None
+
+    session.add(
+        AgentModelSettings(
+            id=uuid4(),
+            tenant_id=stranger.tenant_id,
+            user_id=stranger.user_id,
+            scope="user",
+            tutor_backend_kind="cli",
+            tutor_backend_id="codex",
+            tutor_backend_model="gpt-5.5",
+        )
+    )
+    session.flush()
+
+    assert cli_backend.saved_choice(session, stranger) == {
+        "kind": "cli",
+        "id": "codex",
+        "model": "gpt-5.5",
+    }
+    assert cli_backend.saved_choice(session, mine) == {
+        "kind": "cli",
+        "id": "claude",
+        "model": None,
+    }
