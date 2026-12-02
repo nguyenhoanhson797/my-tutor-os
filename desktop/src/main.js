@@ -5,8 +5,10 @@
  * Startup order is chosen for the time the user waits: the window and the web server come first, the
  * database/API chain runs in parallel, and a later launch adopts the services the previous one left
  * warm. Every stage is timed in monotonic milliseconds and written to logs/desktop.log; see
- * scripts/startup-budget.ps1. The splash is only shown when the product is not ready within a
- * second, never as the normal path.
+ * scripts/startup-budget.ps1. The product is loaded only once the whole stack is up: the web server
+ * answers before the API, and a page loaded earlier only paints a skeleton against an API that is
+ * not there yet. The splash carries the boot lines until then; on a warm start the gap is under a
+ * second.
  */
 
 const { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, session, shell } = require("electron");
@@ -24,6 +26,7 @@ const updateModule = require("./update");
 const warmstack = require("./warmstack");
 const { registerExternalLinks } = require("./external-links");
 const { StartupTrace } = require("./startup");
+const { classifyShellState } = require("./shell");
 const { MonolithRuntime } = require("./monolith");
 
 const APP_TITLE = "MyTutorOS";
@@ -215,26 +218,28 @@ function armSplashTimer() {
 }
 
 /**
- * Wait for the product UI to exist in the loaded page. The signed-in app has a nav shell; a
- * signed-out profile lands on the bare sign-in page, which is the product's first screen but has
- * no nav. Both count as "not the splash"; they are recorded under different stage names so a run
- * says which one it measured. Polling in the page is the only reliable signal: `did-finish-load`
- * can fire before a client-rendered shell paints.
+ * Wait for the product UI to exist in the loaded page. A nav with real links is the signed-in
+ * shell; the loading skeleton the web app paints while its data calls fail renders a placeholder
+ * nav with no links and must not count (that false positive showed the window on a skeleton on
+ * first launch). A signed-out profile lands on the bare sign-in page, which is the product's first
+ * screen but has no nav. Both real states are recorded under different stage names so a run says
+ * which one it measured. Polling in the page is the only reliable signal: `did-finish-load` can
+ * fire before a client-rendered shell paints.
  */
 async function waitForShell(window, timeoutMs = SHELL_TIMEOUT_MS) {
   const end = Date.now() + timeoutMs;
   while (Date.now() < end) {
     if (!window || window.isDestroyed()) return null;
     try {
-      const found = await window.webContents.executeJavaScript(
-        `(() => {
-          if (document.querySelector('nav, [role="navigation"]')) return 'shell';
-          const path = location.pathname;
-          if (/^\\/(signin|signup|verify-email)/.test(path) && document.querySelector('form, input[type="email"], button')) return 'auth';
-          return '';
-        })()`,
+      const probe = await window.webContents.executeJavaScript(
+        `(() => ({
+          hasNavLink: Boolean(document.querySelector('nav a[href], [role="navigation"] a[href]')),
+          hasAuthControl: Boolean(document.querySelector('form, input[type="email"], button')),
+          path: location.pathname,
+        }))()`,
         true,
       );
+      const found = classifyShellState(probe);
       if (found) return found;
     } catch {
       // A navigation replaced the page; the next poll reads the new document.
@@ -340,18 +345,17 @@ async function startMonolith() {
   const requested = String(process.env.MYTUTOROS_START_URL || "").trim();
   const startUrl = requested.startsWith(`${config.WEB_URL}/`) ? requested : config.WEB_URL;
   if (startUrl !== config.WEB_URL) appendLog(`start url (diagnostic): ${startUrl}`);
-  let firstLoad = null;
+  // Load the product only once the whole stack is up. The web server answers long before the API
+  // on a cold first start, so loading on web-ready paints the shell skeleton against a stack whose
+  // API refuses connections (the 0.0.9 first-launch bug). up() resolves after api-ready and
+  // worker-ready, so this first load always has a stack behind it; a warm start adopts the services
+  // and up() returns in moments, so it stays fast. Until then the splash (armed in bootstrap,
+  // revealed after SPLASH_DELAY_MS) carries the boot lines.
   try {
     await runtime.up({
       trace: (stage, detail) => trace.mark(stage, detail),
-      // The web server can answer before the API: load the product shell now instead of waiting
-      // for PostgreSQL, migrations and the API. If it cannot paint yet, the ready path reloads it.
-      onWebReady: url => {
-        firstLoad = openApp(startUrl);
-      },
     });
-    if (firstLoad) await firstLoad;
-    if (!shellPainted) await openApp(startUrl);
+    await openApp(startUrl);
     trace.mark("ready");
   } finally {
     stackBusy = false;
