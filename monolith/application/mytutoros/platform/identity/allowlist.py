@@ -13,7 +13,6 @@ The operator endpoints live in ``admin/router.py``; the functions here import
 
 from sqlalchemy import select
 
-from mytutoros.platform.courses.service import _cursor, _page
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.models import SignupAllowlist, utcnow
 
@@ -80,6 +79,10 @@ def _require_operator(session, actor):
 
 
 def list_invites(session, actor, limit=50, cursor=None):
+    # Loaded here, not at module level: courses.service reaches assets.service and
+    # permissions, which import identity.service, so a top-level import is a cycle.
+    from mytutoros.platform.courses.service import _cursor, _page
+
     _require_operator(session, actor)
     if not 1 <= limit <= 100:
         raise PlatformError("validation_error")
