@@ -30,6 +30,61 @@ def test_signed_request_is_rendered_and_sent_by_the_fake_provider():
     )
 
 
+def test_a_base_url_renders_the_linked_verification_body():
+    app, provider, _clock = build_app()
+    with TestClient(app) as client:
+        response = post(client, make_payload(base_url="https://app.example.test"))
+    assert response.status_code == 202, response.text
+    assert (
+        provider.messages[0].body
+        == "Open this link within 30 minutes to verify your email address. It works "
+        "once:\nhttps://app.example.test/verify-email?token=opaque-token-value"
+    )
+
+
+def test_a_six_field_payload_still_gets_the_token_only_body():
+    app, provider, _clock = build_app()
+    with TestClient(app) as client:
+        assert post(client, make_payload()).status_code == 202
+    assert provider.messages[0].body.endswith("\nopaque-token-value")
+    assert "verify-email" not in provider.messages[0].body
+
+
+def test_an_invalid_base_url_is_refused():
+    app, provider, _clock = build_app()
+    for bad in (
+        "javascript:alert(1)",
+        "https://user:secret@app.example.test",
+        "https://app.example.test/path?query=1",
+        "https://app.example.test/#fragment",
+        "not a url",
+        "https://app.example.test/ with space",
+    ):
+        with TestClient(app) as client:
+            response = post(client, make_payload(base_url=bad))
+        assert response.status_code == 400, bad
+        assert response.json() == {"error": "invalid_request"}
+    assert provider.messages == []
+
+
+def test_the_signature_covers_base_url():
+    app, provider, _clock = build_app()
+    payload = make_payload(base_url="https://app.example.test")
+    swapped = dict(payload, base_url="https://attacker.example.test")
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/messages",
+            content=json.dumps(swapped).encode(),
+            headers={
+                "Content-Type": "application/json",
+                SIGNATURE_HEADER: sign_body(canonical_body(payload), SECRET),
+            },
+        )
+    assert response.status_code == 401
+    assert response.json() == {"error": "bad_signature"}
+    assert provider.messages == []
+
+
 def test_recovery_and_already_registered_render_their_fixed_templates():
     app, provider, _clock = build_app()
     with TestClient(app) as client:

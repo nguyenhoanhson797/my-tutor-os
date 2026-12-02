@@ -13,6 +13,34 @@ def test_verification_and_recovery_templates_are_the_monolith_strings():
         assert body == "Use this single-use token within 30 minutes:\ntok-123"
 
 
+def test_a_base_url_renders_the_link_the_smtp_path_sends():
+    base = "https://app.example.test"
+    subject, body = render("verification", "tok-123", base)
+    assert subject == "My Tutor OS verification"
+    assert body == (
+        "Open this link within 30 minutes to verify your email address. "
+        "It works once:\nhttps://app.example.test/verify-email?token=tok-123"
+    )
+    subject, body = render("recovery", "tok-123", base)
+    assert subject == "My Tutor OS recovery"
+    assert body == (
+        "To reset your password within 30 minutes, open https://app.example.test/signin"
+        ', choose "Forgot password?", then "I have a recovery token", and enter this '
+        "single-use token:\ntok-123"
+    )
+
+
+def test_already_registered_ignores_the_base_url():
+    assert render("already_registered", "-", "https://app.example.test") == render(
+        "already_registered", "-"
+    )
+
+
+def test_the_verification_link_strips_a_trailing_slash_and_quotes_like_the_monolith():
+    _subject, body = render("verification", "a-b_C123", "https://app.example.test/")
+    assert body.endswith("https://app.example.test/verify-email?token=a-b_C123")
+
+
 def test_already_registered_template_carries_no_token():
     subject, body = render("already_registered", "tok-123")
     assert subject == "My Tutor OS: account already exists"

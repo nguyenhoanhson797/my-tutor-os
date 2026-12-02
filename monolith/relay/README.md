@@ -19,7 +19,8 @@ It is **not** an open relay:
 
 ## Request contract
 
-`POST /v1/messages` with a JSON body holding exactly these six fields:
+`POST /v1/messages` with a JSON body holding exactly these six fields, plus one
+optional field:
 
 ```json
 {
@@ -28,7 +29,8 @@ It is **not** an open relay:
   "to": "learner@example.com",
   "token": "opaque-single-use-token",
   "nonce": "random-unique-per-request",
-  "issued_at": 1760000000
+  "issued_at": 1760000000,
+  "base_url": "https://app.example.test"
 }
 ```
 
@@ -36,6 +38,16 @@ It is **not** an open relay:
 `issued_at` is Unix seconds. `nonce` is unique per attempt (`secrets.token_urlsafe(24)`
 in the monolith client). For `already_registered`, which carries no token, the
 client sends `-`.
+
+`base_url` is optional and old clients omit it. When present it must be an
+absolute `http`/`https` URL with no credentials, query, fragment or whitespace
+(200 characters at most): it says *where the calling install's own web app
+lives*, and the relay renders the same link-bearing bodies the SMTP path
+renders for that address. Verification mail then carries
+`<base_url>/verify-email?token=…`; recovery mail carries
+`<base_url>/signin` plus the token (the web app takes the recovery token in a
+form, never in the address). The field is signed like every other field, and a
+client that omits it keeps the historical token-only bodies.
 
 The signature header is `X-Relay-Signature: sha256=<hex>`. It is an
 HMAC-SHA256 over the **canonical body**, defined as the six fields serialised
@@ -153,14 +165,21 @@ revoking does not remove the sealed secret from the state file.
 
 ## Templates
 
-| Purpose | Subject | Body |
-| --- | --- | --- |
-| `verification` | `My Tutor OS verification` | `Use this single-use token within 30 minutes:\n<token>` |
-| `recovery` | `My Tutor OS recovery` | `Use this single-use token within 30 minutes:\n<token>` |
-| `already_registered` | `My Tutor OS: account already exists` | fixed paragraph, no token |
+| Purpose | Subject | Body without `base_url` | Body with `base_url` |
+| --- | --- | --- | --- |
+| `verification` | `My Tutor OS verification` | `Use this single-use token within 30 minutes:\n<token>` | `Open this link within 30 minutes to verify your email address. It works once:\n<base>/verify-email?token=<token>` |
+| `recovery` | `My Tutor OS recovery` | `Use this single-use token within 30 minutes:\n<token>` | `To reset your password within 30 minutes, open <base>/signin, choose "Forgot password?", then "I have a recovery token", and enter this single-use token:\n<token>` |
+| `already_registered` | `My Tutor OS: account already exists` | fixed paragraph, no token | same (the base URL is ignored) |
 
-`monolith/application/tests/platform/identity/test_relay_mail.py` asserts these
-strings equal `identity_message()` so the SMTP path and the relay cannot drift.
+The link-bearing bodies are byte-for-byte the ones the monolith's
+`identity_message` renders for the same base URL, and the link construction
+matches `mytutoros.platform.identity.links`. The relay never imports the
+monolith; tests on both sides pin the equality, so a drift fails locally.
+
+**Rolling back.** Reverting the relay to the previous image restores the
+token-only bodies and turns the optional field away: a client that still sends
+`base_url` gets `400 invalid_request` and retries once without it, so a relay
+rollback degrades mail to the old token-only text without failing sends.
 
 ## Limits
 

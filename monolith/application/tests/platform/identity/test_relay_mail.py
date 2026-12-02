@@ -18,7 +18,7 @@ import time
 
 import pytest
 
-from mytutoros.platform.config import PlatformSettings
+from mytutoros.platform.config import DEFAULT_PUBLIC_BASE_URL, PlatformSettings
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.email import (
     LocalMailSink,
@@ -44,6 +44,9 @@ class _Stub:
         self.message_statuses = []
         self.register_status = 201
         self.register_delay = 0.0
+        # Simulates a relay deployed before base_url existed: a payload that
+        # carries it is refused with the old strict-shape error.
+        self.refuse_base_url = False
         self.server, self.thread = self._start()
 
     def _next_message_status(self):
@@ -74,6 +77,9 @@ class _Stub:
                         time.sleep(state.register_delay)
                     status = state.register_status
                     payload = b'{"install_id":"stub","limits":{}}'
+                elif state.refuse_base_url and b'"base_url"' in body:
+                    status = 400
+                    payload = b'{"error":"invalid_request"}'
                 else:
                     status = state._next_message_status()
                     payload = b'{"status":"sent"}'
@@ -147,11 +153,20 @@ def test_relay_posts_the_documented_payload_with_a_valid_signature(stub):
     assert record["headers"]["content-type"] == "application/json"
 
     payload = _payload(record)
-    assert set(payload) == {"install_id", "template", "to", "token", "nonce", "issued_at"}
+    assert set(payload) == {
+        "install_id",
+        "template",
+        "to",
+        "token",
+        "nonce",
+        "issued_at",
+        "base_url",
+    }
     assert payload["install_id"] == INSTALL
     assert payload["template"] == "verification"
     assert payload["to"] == "learner@example.test"
     assert payload["token"] == "token-one"
+    assert payload["base_url"] == DEFAULT_PUBLIC_BASE_URL
     assert len(payload["nonce"]) >= 16
     assert abs(payload["issued_at"] - int(time.time())) <= 5
 
@@ -231,16 +246,36 @@ def test_relay_templates_match_the_smtp_path_where_no_link_is_involved():
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known gap: the relay renders its own token-only body and is never told the public "
-    "URL, so relayed mail still carries no link. Remove this marker once the relay sends it.",
-)
-def test_relay_verification_body_carries_the_link_the_smtp_path_sends():
+def test_relay_bodies_carry_the_links_the_smtp_path_sends():
     templates = _relay_templates_module()
-    assert templates.render("verification", "opaque-token") == identity_message(
-        "verification", "opaque-token", PUBLIC_URL
-    )
+    for purpose in ("verification", "recovery"):
+        assert templates.render(purpose, "opaque-token", PUBLIC_URL) == identity_message(
+            purpose, "opaque-token", PUBLIC_URL
+        )
+
+
+def test_the_client_drops_the_link_against_a_six_field_relay(stub):
+    stub.refuse_base_url = True
+    mail = _relay(stub)
+    mail.send("learner@example.test", "verification", "token-one")
+
+    assert len(stub.message_records) == 2
+    first, second = (_payload(r) for r in stub.message_records)
+    assert "base_url" in first
+    assert "base_url" not in second
+    assert second["nonce"] != first["nonce"], "the retry is a fresh signed request"
+
+
+def test_the_client_keeps_six_fields_once_a_relay_asked_for_them(stub):
+    stub.refuse_base_url = True
+    mail = _relay(stub)
+    mail.send("learner@example.test", "verification", "token-one")
+    mail.send("learner@example.test", "recovery", "token-two")
+    payloads = [_payload(r) for r in stub.message_records]
+    assert "base_url" in payloads[0], "the first attempt still tries the link"
+    assert all(
+        "base_url" not in payload for payload in payloads[1:]
+    ), "every send after the refusal is six-field"
 
 
 def test_a_relay_url_selects_the_relay_with_or_without_a_token():

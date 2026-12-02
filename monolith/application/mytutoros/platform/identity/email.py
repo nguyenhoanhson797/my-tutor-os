@@ -203,6 +203,10 @@ class RelayIdentityMail:
         self.endpoint = base + "/v1/messages"
         self.registration_endpoint = base + RELAY_REGISTER_PATH
         self.timeout = settings.mail_relay_timeout_seconds
+        self.public_base_url = settings.public_base_url
+        # An older relay knows six fields only; remembered per process after the
+        # first refusal so the link is dropped for the rest of this run.
+        self._omit_base_url = False
         self._lock = threading.Lock()
         self._static = bool(settings.mail_relay_token)
         if self._static:
@@ -220,6 +224,10 @@ class RelayIdentityMail:
     def send(self, address, purpose, token):
         install_id, secret = self._credentials_for_send()
         status = self._post_message(install_id, secret, address, purpose, token)
+        if status == 400 and not self._omit_base_url:
+            # An older relay knows six fields only: drop the link, remember, retry once.
+            self._omit_base_url = True
+            status = self._post_message(install_id, secret, address, purpose, token)
         if status in (200, 202):
             return
         if status == 401 and not self._static:
@@ -291,6 +299,10 @@ class RelayIdentityMail:
             "nonce": secrets.token_urlsafe(24),
             "issued_at": int(time.time()),
         }
+        if not self._omit_base_url:
+            # Where this install's own web app lives, so the relay can render
+            # the same link the SMTP path renders. Signed like every field.
+            payload["base_url"] = self.public_base_url
         body = relay_canonical_body(payload)
         request = urllib.request.Request(
             self.endpoint,
