@@ -474,8 +474,10 @@ def test_with_no_saved_choice_the_provider_path_is_unchanged(monkeypatch):
 def test_a_saved_choice_never_crosses_tenant_or_user(planner_db):
     from mytutoros.platform.agent.settings_service import Actor
 
-    session, actor, _outsider, *_rest = planner_db
-    stranger = Actor(user_id=uuid4(), tenant_id=uuid4())
+    session, actor, outsider, *_rest = planner_db
+    # Real rows from the fixture: two signed-up users in two tenants.
+    mine = Actor(user_id=actor.user_id, tenant_id=actor.tenant_id)
+    stranger = Actor(user_id=outsider.user_id, tenant_id=outsider.tenant_id)
     session.add(
         AgentModelSettings(
             id=uuid4(),
@@ -488,7 +490,6 @@ def test_a_saved_choice_never_crosses_tenant_or_user(planner_db):
     )
     session.flush()
 
-    mine = Actor(user_id=actor.user_id, tenant_id=actor.tenant_id)
     assert cli_backend.saved_choice(session, mine) == {
         "kind": "cli",
         "id": "claude",
@@ -499,8 +500,8 @@ def test_a_saved_choice_never_crosses_tenant_or_user(planner_db):
     session.add(
         AgentModelSettings(
             id=uuid4(),
-            tenant_id=stranger.tenant_id,
-            user_id=stranger.user_id,
+            tenant_id=outsider.tenant_id,
+            user_id=outsider.user_id,
             scope="user",
             tutor_backend_kind="cli",
             tutor_backend_id="codex",
