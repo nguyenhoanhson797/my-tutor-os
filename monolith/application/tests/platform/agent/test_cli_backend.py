@@ -81,9 +81,7 @@ class FakeBackend:
         self.result = result or ConsultResult()
         self.calls: list[dict] = []
 
-    async def consult(
-        self, question, *, on_event, session_id=None, config=None, **_ignored
-    ):
+    async def consult(self, question, *, on_event, session_id=None, config=None, **_ignored):
         self.calls.append(
             {
                 "question": question,
@@ -362,7 +360,9 @@ def test_the_handler_routes_a_saved_choice_to_the_cli_backend(monkeypatch):
         "_store_event",
         lambda task_id, kind, payload, scope=None: recorded.append((kind, payload)),
     )
-    monkeypatch.setattr(handler, "_saved_tutor_backend", lambda loaded: {"id": "claude", "model": None})
+    monkeypatch.setattr(
+        handler, "_saved_tutor_backend", lambda loaded: {"id": "claude", "model": None}
+    )
     seen = {}
 
     async def fake(**kwargs):

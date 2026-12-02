@@ -488,9 +488,7 @@ def saved_tutor_backend(session, actor) -> dict | None:
     never cross the task's actor boundary.
     """
     actor = _actor(actor)
-    user_row, workspace_row = load_rows(
-        session, tenant_id=actor.tenant_id, user_id=actor.user_id
-    )
+    user_row, workspace_row = load_rows(session, tenant_id=actor.tenant_id, user_id=actor.user_id)
     choice = _tutor_backend_view(_target_row(user_row, workspace_row))
     return choice if choice.get("kind") == TUTOR_BACKEND_CLI else None
 

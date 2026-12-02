@@ -86,9 +86,8 @@ def turn_message(task_type: str, inputs: dict[str, Any]) -> str:
     """
     from .loop import _DEFAULT_PROMPTS
 
-    return (
-        str(inputs.get("message") or inputs.get("prompt") or "").strip()
-        or _DEFAULT_PROMPTS.get(task_type, "Continue the task.")
+    return str(inputs.get("message") or inputs.get("prompt") or "").strip() or _DEFAULT_PROMPTS.get(
+        task_type, "Continue the task."
     )
 
 
