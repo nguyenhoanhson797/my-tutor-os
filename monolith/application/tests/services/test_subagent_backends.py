@@ -423,6 +423,41 @@ async def test_claude_event_parsing_captures_session_text_and_tools() -> None:
 
 
 @pytest.mark.asyncio
+async def test_claude_result_success_is_decided_by_is_error_alone() -> None:
+    """The result subtype is decoration; ``is_error`` decides, unconditionally.
+
+    A throttled subscription ended real runs with a result event typed
+    ``success`` that carries ``is_error: true`` — the old subtype-only check
+    kept ``success=True`` and shipped "API Error: …" as the answer.
+    """
+    backend = ClaudeCodeBackend()
+
+    result, _ = await _drive(
+        backend,
+        [
+            {
+                "type": "result",
+                "subtype": "success",
+                "is_error": True,
+                "result": "API Error: Request rejected (429)",
+            }
+        ],
+    )
+    assert result.success is False
+
+    # The rule is unconditional in both directions: no is_error field is not a
+    # failure, and the subtype never flips the verdict on its own.
+    result, _ = await _drive(
+        backend, [{"type": "result", "subtype": "success", "result": "Fine."}]
+    )
+    assert result.success is True
+    result, _ = await _drive(
+        backend, [{"type": "result", "subtype": "error", "result": "boom"}]
+    )
+    assert result.success is True
+
+
+@pytest.mark.asyncio
 async def test_claude_falls_back_to_assistant_text_without_result() -> None:
     backend = ClaudeCodeBackend()
     events = [

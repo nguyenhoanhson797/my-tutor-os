@@ -57,6 +57,18 @@ from .loop import AgentOutcome
 
 ENGINE = "cli-backend"
 
+#: Plain markers of the CLI's own upstream error surface. A throttled
+#: subscription makes the CLI "answer" with its API error instead of a reply
+#: (observed on claude 2.1.333: ``API Error: Request rejected (429) · …``); that
+#: string must fail the turn, never become the learner's answer.
+_UPSTREAM_ERROR_MARKERS = (
+    "api error:",
+    "request rejected",
+    "rate limit",
+    "too many requests",
+    "usage limit",
+)
+
 #: Streamed CLI output bridges into the run's event log. The caps keep a chatty
 #: CLI from filling it: per-event text is trimmed, and past the event cap the
 #: remaining events are dropped after one status note says so. The final answer
@@ -151,6 +163,21 @@ def _default_remember_session(key: str, session_id: str) -> None:
     from mytutoros.services.subagent.sessions import remember_session
 
     remember_session(key, session_id, kind="tutor-backend")
+
+
+def upstream_error_reason(text: str) -> str | None:
+    """A plain refusal reason when the driver's final text is an upstream error.
+
+    Shared by every driver: the consult waits unconditionally, so a backend
+    that cannot reach its own API surfaces that error as its "answer". The raw
+    text never becomes the proposal; the turn fails with :data:`FAILED_CODE`.
+    """
+    lowered = str(text or "").strip().lower()
+    if not lowered:
+        return None
+    if any(marker in lowered for marker in _UPSTREAM_ERROR_MARKERS):
+        return "the backend returned an upstream API error instead of an answer"
+    return None
 
 
 def _refused(reason: str) -> AgentOutcome:
@@ -336,6 +363,16 @@ async def run_backend_turn(
                 }
             ],
         )
+    # Every driver's answer passes this check before it becomes the proposal:
+    # a CLI that cannot reach its own API "answers" with its error surface,
+    # which fails the turn with its plain reason — never the raw text.
+    upstream = upstream_error_reason(result.final_text)
+    if upstream:
+        return AgentOutcome(
+            status="error",
+            code=FAILED_CODE,
+            events=[{"type": "error", "code": FAILED_CODE, "reason": upstream}],
+        )
     return AgentOutcome(
         status="ok",
         proposal={"text": result.final_text},
@@ -357,4 +394,5 @@ __all__ = [
     "saved_choice",
     "session_store_key",
     "turn_message",
+    "upstream_error_reason",
 ]

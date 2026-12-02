@@ -255,6 +255,45 @@ def test_a_backend_that_answers_nothing_fails_the_turn():
     assert outcome.events[0]["reason"] == "the backend produced no answer"
 
 
+def test_an_upstream_api_error_text_fails_the_turn():
+    """The exact throttled-subscription sequence the real runs produced.
+
+    The CLI "answers" with its own error surface (result typed ``success``,
+    ``is_error`` false — the connector leaves success True), so the turn must
+    fail with a plain reason and never ship ``API Error: …`` as the reply.
+    """
+    backend = FakeBackend(
+        result=ConsultResult(
+            success=True,
+            final_text=(
+                "API Error: Request rejected (429) · Vượt giới hạn tốc độ. Vui lòng thử lại sau."
+            ),
+            session_id="s1",
+        )
+    )
+
+    outcome = _turn(backend)
+
+    assert outcome.status == "error"
+    assert outcome.code == FAILED_CODE
+    assert outcome.proposal is None
+    assert outcome.events[0] == {
+        "type": "error",
+        "code": FAILED_CODE,
+        "reason": "the backend returned an upstream API error instead of an answer",
+    }
+    assert "API Error" not in str(outcome.events)
+
+
+def test_a_genuine_answer_still_returns_ok():
+    backend = FakeBackend(result=ConsultResult(final_text="CLI OK", session_id="s1"))
+
+    outcome = _turn(backend)
+
+    assert outcome.status == "ok"
+    assert outcome.proposal == {"text": "CLI OK"}
+
+
 # --- the stream bridges onto the run's events -------------------------------------
 
 
