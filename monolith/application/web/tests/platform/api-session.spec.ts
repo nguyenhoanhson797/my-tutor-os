@@ -66,6 +66,23 @@ it("keeps the session when an event stream answers 401", async () => {
   expect(api.getSession()?.user?.id).toBe("user-1");
 });
 
+it("keeps the painted session while a forced read is in flight", async () => {
+  const api = await freshModule();
+  api.setSession(session);
+  let release: (response: Response) => void = () => undefined;
+  fetchMock.mockReturnValueOnce(
+    new Promise<Response>(resolve => {
+      release = resolve;
+    }),
+  );
+  const read = api.loadSession(true);
+  // A route-group change remounts the shell and forces this read. The gate must
+  // not see one signed-out frame while the request is still in flight.
+  expect(api.getSession()?.user?.id).toBe("user-1");
+  release(json(session));
+  await expect(read).resolves.toMatchObject({ user: { id: "user-1" } });
+});
+
 it("marks the visitor signed out when the session endpoint itself answers 401", async () => {
   const api = await freshModule();
   api.setSession(session);

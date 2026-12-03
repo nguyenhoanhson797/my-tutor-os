@@ -50,13 +50,23 @@ async function readResponse<T>(response: Response): Promise<T> {
   return response.json() as Promise<T>;
 }
 export async function loadSession(force = false): Promise<SessionView> {
-  if (force) invalidateSession();
-  if (session) return session;
+  // A forced read refreshes the answer; it does not clear the painted session.
+  // Every route group mounts its own ProductAppShell, so a cross-group
+  // navigation remounts SessionProvider with a cached session and loading
+  // already false. Clearing the module session here made the gate read
+  // "signed out" for one render and replace the page with /signin, then the
+  // restored session sent it back: the login flash mid-navigation. Only a 401
+  // from this endpoint ends the session, and only after the answer arrives.
+  if (force) { generation++; pending = null; }
+  else if (session) return session;
   if (pending) return pending;
   const version = generation;
   const request = fetch("/api/v1/auth/session", { credentials: "include", cache: "no-store", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(SHELL_READ_TIMEOUT_MS) }).then(readResponse<SessionView>).then(value => {
     if (version === generation) { session = value; listeners.forEach(listener => listener()); }
     return value;
+  }, cause => {
+    if (version === generation && cause instanceof PlatformApiError && cause.status === 401) invalidateSession();
+    throw cause;
   }).finally(() => { if (version === generation) pending = null; });
   pending = request;
   return request;
