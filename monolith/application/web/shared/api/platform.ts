@@ -15,7 +15,7 @@ export interface PlatformFetchOptions extends Omit<RequestInit, "body"> {
  * The hung-read budget for the reads that paint the shell. On a desktop cold
  * start a local API can accept the connection and then never answer (the Next
  * proxy holds a request for up to 30 minutes), which would leave the first
- * paint pending forever: #252's retry never fires and no card ever appears.
+ * paint pending forever: issue 252's retry never fires and no card ever appears.
  * Aborting at 20 seconds turns the hang into an ordinary retryable network
  * failure, so the SessionProvider's retries heal it or the existing connection
  * card explains it with the real reason.

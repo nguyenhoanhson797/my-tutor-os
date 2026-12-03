@@ -10,7 +10,7 @@ import { listingStateLabel } from "@/features/studio/labels";
 import type { AuthoredCourse } from "@/features/studio/useAuthoredCourses";
 
 const resumeClass = buttonClass({ variant: "ink", size: "sm" });
-// Hover and focus come from tokens only: strong border, raised shadow and the
+// Hover and focus come from tokens only: strong border, raised elevation and the
 // control-lift distance on hover, the standard ring on keyboard focus. The
 // lift honours prefers-reduced-motion.
 const cardHover =
