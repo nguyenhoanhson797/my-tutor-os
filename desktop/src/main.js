@@ -886,7 +886,10 @@ function ensureUpdateCard() {
 
 function sendCardState() {
   if (!updateCard || updateCard.isDestroyed()) return;
-  updateCard.webContents.send("update:state", updateStateModule.formatStatus(updateState));
+  updateCard.webContents.send(
+    "update:state",
+    updateStateModule.formatStatus(updateState, Date.now(), { appVersion: app.getVersion() }),
+  );
 }
 
 /**

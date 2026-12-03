@@ -252,12 +252,12 @@ function formatSpeed(bytesPerSecond) {
  * instead of a bar that looks hung, and installing must count the seconds the
  * local services take to stop (that gap is what reads as a crash today).
  */
-function formatStatus(state, now = Date.now()) {
+function formatStatus(state, now = Date.now(), context = {}) {
   // Every phase carries the same keys; only phases that offer it point at the release page.
-  return { link: null, ...statusFor(state, now) };
+  return { link: null, ...statusFor(state, now, context) };
 }
 
-function statusFor(state, now = Date.now()) {
+function statusFor(state, now = Date.now(), context = {}) {
   const version = state.version || "";
   const elapsedSeconds = state.since ? Math.max(0, Math.round((now - state.since) / 1000)) : 0;
   switch (state.phase) {
@@ -358,7 +358,7 @@ function statusFor(state, now = Date.now()) {
       return {
         phase: state.phase,
         title: "You're up to date",
-        detail: `MyTutorOS ${version || "this version"} — checked just now.`,
+        detail: `MyTutorOS ${context.appVersion || version || "this version"} — checked just now.`,
         progress: "none",
         percent: null,
         primary: null,

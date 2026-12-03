@@ -186,6 +186,7 @@ test("auto no-update goes back to idle silently; a manual check shows up-to-date
   assert.equal(manual.phase, PHASES.UP_TO_DATE);
   assert.equal(manual.cardVisible, true);
   assert.match(formatStatus(manual).title, /up to date/);
+  assert.match(formatStatus(manual, Date.now(), { appVersion: "0.0.11" }).detail, /MyTutorOS 0\.0\.11 — checked just now/);
 });
 
 test("no update state disables the app window", () => {
