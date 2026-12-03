@@ -53,7 +53,7 @@ const prefsPayload = {
   provider_prefs: { enabled: true, display_name: null },
 };
 
-/** Answer by route: the workspace reads the backends and the prefs, and PUTs choices and prefs. */
+/** Answer by route: the workspace reads backends, prefs and profiles, and writes choices. */
 function byRoute(
   settings: unknown,
   backends: unknown,
@@ -61,6 +61,12 @@ function byRoute(
     settingsPut?: unknown;
     prefsPut?: unknown;
     prefs?: unknown;
+    providers?: unknown;
+    providerCreate?: unknown;
+    providerUpdate?: unknown;
+    providerKey?: unknown;
+    providerModels?: unknown;
+    providerDelete?: unknown;
   },
 ) {
   const value = (source: unknown) =>
@@ -79,6 +85,29 @@ function byRoute(
       return Promise.resolve(value(options.prefsPut));
     }
     if (url === "/agent/backends/prefs") return Promise.resolve(value(options?.prefs ?? prefsPayload));
+    if (url === "/agent/providers" && method === "POST") {
+      if (options?.providerCreate === undefined) throw new Error("unexpected POST /agent/providers");
+      return Promise.resolve(value(options.providerCreate));
+    }
+    if (url === "/agent/providers") {
+      return Promise.resolve(value(options?.providers ?? { providers: [] }));
+    }
+    if (url.endsWith("/models") && url.startsWith("/agent/providers/") && method === "PUT") {
+      if (options?.providerModels === undefined) throw new Error("unexpected PUT profile models");
+      return Promise.resolve(value(options.providerModels));
+    }
+    if (url.endsWith("/key") && url.startsWith("/agent/providers/") && method === "PUT") {
+      if (options?.providerKey === undefined) throw new Error("unexpected PUT profile key");
+      return Promise.resolve(value(options.providerKey));
+    }
+    if (url.startsWith("/agent/providers/") && method === "PATCH") {
+      if (options?.providerUpdate === undefined) throw new Error("unexpected PATCH profile");
+      return Promise.resolve(value(options.providerUpdate));
+    }
+    if (url.startsWith("/agent/providers/") && method === "DELETE") {
+      if (options?.providerDelete === undefined) throw new Error("unexpected DELETE profile");
+      return Promise.resolve(value(options.providerDelete));
+    }
     throw new Error(`unexpected fetch ${String(url)}`);
   });
 }
@@ -462,7 +491,7 @@ it("offers one retry when the whole read fails", async () => {
   expect(within(alert).getByRole("button", { name: "Try again" })).toBeTruthy();
 });
 
-it("renders nothing when the backend route is not mounted", async () => {
+it("keeps the provider row and profiles when the backend route is not mounted", async () => {
   byRoute(settingsDefault, () => {
     throw new PlatformApiError(404, {
       code: "not_found",
@@ -473,7 +502,14 @@ it("renders nothing when the backend route is not mounted", async () => {
   });
   const { view } = renderWorkspace();
 
-  await waitFor(() => expect(view.container.querySelector("[data-engine]")).toBeNull());
+  await screen.findByText("Add a provider");
+  expect(view.container.querySelector('[data-engine="claude"]')).toBeNull();
+  expect(within(engine("provider")).getByRole("switch")).toHaveProperty("disabled", true);
+  expect(
+    screen.getByText(
+      "Own-account AI tools are off on this deployment. Your saved providers and the API provider still work.",
+    ),
+  ).toBeTruthy();
 });
 
 it("has no provider, key or model-id field for these tools", async () => {
@@ -589,4 +625,277 @@ it("keeps the web flag off unless a build opts in", () => {
   expect(parseAgentBackendsFlag("0")).toBe(false);
   expect(parseAgentBackendsFlag("1")).toBe(true);
   expect(parseAgentBackendsFlag("true")).toBe(true);
+});
+
+// --- personal provider profiles (R1b) --------------------------------------------------------
+
+const PROFILE_ID = "11111111-1111-4111-8111-111111111111";
+
+function profilePayload(overrides: Record<string, unknown> = {}) {
+  return {
+    providers: [
+      {
+        id: PROFILE_ID,
+        name: "Local Ollama",
+        base_url: "http://127.0.0.1:11434/v1",
+        has_key: true,
+        key_last4: "1234",
+        key_updated_at: "2026-12-03T00:00:00Z",
+        models: [
+          {
+            model_id: "llama3.1:8b",
+            display_name: "Llama 3.1 8B",
+            context_window: 128000,
+            max_output_tokens: 4096,
+            multimodal: false,
+            reasoning_effort: "high",
+            extra_params: {},
+          },
+          {
+            model_id: "qwen2.5:7b",
+            display_name: null,
+            context_window: null,
+            max_output_tokens: null,
+            multimodal: true,
+            reasoning_effort: null,
+            extra_params: {},
+          },
+        ],
+        ...overrides,
+      },
+    ],
+  };
+}
+
+function profileRow(id: string): HTMLElement {
+  const node = document.querySelector(`[data-profile="${id}"]`);
+  if (!node) throw new Error(`No profile row for ${id}`);
+  return node as HTMLElement;
+}
+
+function selectProfile(id: string): void {
+  fireEvent.click(within(profileRow(id)).getByRole("button"));
+}
+
+function profileDetail(id: string): HTMLElement {
+  const node = document.querySelector(`[data-profile-detail="${id}"]`);
+  if (!node) throw new Error(`No profile detail for ${id}`);
+  return node as HTMLElement;
+}
+
+function postBodies(url: string): Record<string, unknown>[] {
+  return mocks.platformFetch.mock.calls
+    .filter(
+      ([called, init]) =>
+        called === url &&
+        String((init as { method?: string } | undefined)?.method ?? "").toUpperCase() ===
+          "POST",
+    )
+    .map(([, init]) => (init as { body: Record<string, unknown> }).body);
+}
+
+it("puts the create-provider form first and adds a named profile card", async () => {
+  const created = {
+    id: "22222222-2222-4222-8222-222222222222",
+    name: "Work gateway",
+    base_url: "https://api.example.test/v1",
+    has_key: false,
+    key_last4: null,
+    key_updated_at: null,
+    models: [],
+  };
+  byRoute(settingsDefault, fixture, {
+    providers: { providers: [] },
+    providerCreate: created,
+  });
+  renderWorkspace();
+  const rail = await screen.findByRole("list", { name: "Engines" });
+  expect(within(rail).getAllByRole("listitem")[0].textContent).toContain("Add a provider");
+
+  // The empty rail opens the form in place, so the first card is fillable.
+  const form = document.querySelector(
+    '[data-create-provider="true"] form',
+  ) as HTMLFormElement | null;
+  if (!form) throw new Error("No create-provider form");
+  fireEvent.change(within(form).getByLabelText("Name"), {
+    target: { value: "Work gateway" },
+  });
+  fireEvent.change(within(form).getByLabelText(/Base URL/), {
+    target: { value: "https://api.example.test/v1" },
+  });
+  await act(async () => {
+    fireEvent.click(within(form).getByRole("button", { name: "Create provider" }));
+  });
+
+  expect(postBodies("/agent/providers")[0]).toEqual({
+    name: "Work gateway",
+    base_url: "https://api.example.test/v1",
+  });
+  expect(await screen.findByRole("heading", { name: "Work gateway" })).toBeTruthy();
+  expect(profileDetail(created.id)).toBeTruthy();
+  expect(within(profileDetail(created.id)).getByText("Provider info")).toBeTruthy();
+});
+
+it("keeps the create form first after a profile exists", async () => {
+  byRoute(settingsDefault, fixture, { providers: profilePayload() });
+  renderWorkspace();
+  await screen.findByText("Local Ollama");
+
+  const rail = screen.getByRole("list", { name: "Engines" });
+  const first = within(rail).getAllByRole("listitem")[0];
+  expect(first.textContent).toContain("Add a provider");
+  expect(first.querySelector("form")).toBeTruthy();
+});
+
+it("saves the whole model list with the advanced fields", async () => {
+  const updated = profilePayload().providers[0];
+  byRoute(settingsDefault, fixture, {
+    providers: profilePayload(),
+    providerModels: updated,
+  });
+  renderWorkspace();
+  await screen.findByText("Local Ollama");
+  selectProfile(PROFILE_ID);
+  const pane = within(profileDetail(PROFILE_ID));
+
+  fireEvent.change(pane.getAllByLabelText(/Context window/)[0], {
+    target: { value: "64000" },
+  });
+  fireEvent.change(pane.getAllByLabelText(/Max output tokens/)[0], {
+    target: { value: "2048" },
+  });
+  fireEvent.change(pane.getAllByLabelText("Reasoning effort")[0], {
+    target: { value: "medium" },
+  });
+  fireEvent.click(pane.getAllByRole("switch")[0]);
+  fireEvent.change(pane.getAllByLabelText(/Extra params/)[0], {
+    target: { value: '{"temperature": 0.2}' },
+  });
+
+  await act(async () => {
+    fireEvent.click(pane.getByRole("button", { name: "Save models" }));
+  });
+
+  const body = putBodies(`/agent/providers/${PROFILE_ID}/models`)[0] as {
+    models: Record<string, unknown>[];
+  };
+  expect(body.models).toHaveLength(2);
+  expect(body.models[0]).toMatchObject({
+    model_id: "llama3.1:8b",
+    context_window: 64000,
+    max_output_tokens: 2048,
+    multimodal: true,
+    reasoning_effort: "medium",
+    extra_params: { temperature: 0.2 },
+  });
+});
+
+it("saves a key without ever showing it again", async () => {
+  const updated = {
+    ...profilePayload().providers[0],
+    has_key: true,
+    key_last4: "8888",
+    key_updated_at: "2026-12-03T01:00:00Z",
+  };
+  byRoute(settingsDefault, fixture, {
+    providers: profilePayload(),
+    providerKey: updated,
+  });
+  renderWorkspace();
+  await screen.findByText("Local Ollama");
+  selectProfile(PROFILE_ID);
+  const pane = within(profileDetail(PROFILE_ID));
+
+  const key = pane.getByLabelText("Replace the key") as HTMLInputElement;
+  fireEvent.change(key, { target: { value: "sk-live-99998888" } });
+  await act(async () => {
+    fireEvent.click(pane.getByRole("button", { name: "Replace key" }));
+  });
+
+  expect(putBodies(`/agent/providers/${PROFILE_ID}/key`)[0]).toEqual({
+    api_key: "sk-live-99998888",
+  });
+  expect(await screen.findByText("Key saved ····8888")).toBeTruthy();
+  expect(pane.queryByDisplayValue("sk-live-99998888")).toBeNull();
+  expect(document.body.textContent).not.toContain("sk-live-99998888");
+});
+
+it("lists every profile model in the tutor picker and saves the choice", async () => {
+  const activeSettings = {
+    ...settingsDefault,
+    tutor_backend: {
+      kind: "provider",
+      profile_id: PROFILE_ID,
+      model: "llama3.1:8b",
+    },
+  };
+  const savedSettings = {
+    ...settingsDefault,
+    tutor_backend: {
+      kind: "provider",
+      profile_id: PROFILE_ID,
+      model: "qwen2.5:7b",
+    },
+  };
+  byRoute(activeSettings, fixture, {
+    providers: profilePayload(),
+    settingsPut: savedSettings,
+  });
+  renderWorkspace(activeSettings);
+  await screen.findByText("Local Ollama");
+  expect(within(profileRow(PROFILE_ID)).getByText("Used by your tutor")).toBeTruthy();
+  selectProfile(PROFILE_ID);
+  const pane = within(profileDetail(PROFILE_ID));
+
+  const picker = pane.getByLabelText("Model for tutoring") as HTMLSelectElement;
+  expect([...picker.options].map((option) => option.value)).toEqual([
+    "llama3.1:8b",
+    "qwen2.5:7b",
+  ]);
+  fireEvent.change(picker, { target: { value: "qwen2.5:7b" } });
+  await act(async () => {
+    fireEvent.click(pane.getByRole("button", { name: "Use for tutoring" }));
+  });
+
+  expect(putBodies("/agent/settings")[0]).toEqual({
+    tutor_backend: { kind: "profile", profile_id: PROFILE_ID, model: "qwen2.5:7b" },
+  });
+});
+
+it("refuses to delete a profile the tutor uses and keeps it in the rail", async () => {
+  const activeSettings = {
+    ...settingsDefault,
+    tutor_backend: {
+      kind: "provider",
+      profile_id: PROFILE_ID,
+      model: "llama3.1:8b",
+    },
+  };
+  byRoute(activeSettings, fixture, {
+    providers: profilePayload(),
+    providerDelete: () =>
+      Promise.reject(
+        new PlatformApiError(422, {
+          code: "validation_error",
+          message: "The tutor backend uses this profile.",
+          details: { fields: { profile: "in_use_by_tutor" } },
+          request_id: "",
+        }),
+      ),
+  });
+  renderWorkspace(activeSettings);
+  await screen.findByText("Local Ollama");
+  selectProfile(PROFILE_ID);
+  const pane = within(profileDetail(PROFILE_ID));
+
+  await act(async () => {
+    fireEvent.click(pane.getByRole("button", { name: "Delete provider" }));
+  });
+
+  expect(
+    await screen.findByText(
+      "The tutor backend uses this profile. Change the tutor's provider first.",
+    ),
+  ).toBeTruthy();
+  expect(profileRow(PROFILE_ID)).toBeTruthy();
 });

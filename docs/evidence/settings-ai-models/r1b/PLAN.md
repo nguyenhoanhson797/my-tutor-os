@@ -42,10 +42,10 @@ path are verified against Postgres first, and these captures are taken on the ru
 
 | File | State | Must show |
 | --- | --- | --- |
-| `01-empty-rail-1440.png` | No profiles | The **first** rail card is the create-provider form (name + URL + create), not a profile. The API provider and detected engines follow it. Nothing is cut off. |
+| `01-empty-rail-1440.png` | No profiles | The **first** rail card is the always-open create-provider form (name + URL + create), not a profile. The API provider and detected engines follow it. Nothing is cut off. |
 | `02-create-form-1440.png` | Form filled for `Local Ollama` | The create form is still the first card; the entered name and URL are readable; the create action is enabled. |
-| `03-rail-created-1440.png` | Two saved profiles | `Local Ollama` and `Work gateway` each have **their own named card**; the create form is still first. The saved tutor (`Local Ollama`) carries the active dot. Card rows stay compact (glyph, name, dot/switch), with status/notes only in the detail pane. |
-| `04-detail-info-1440.png` | `Local Ollama` selected | Detail pane shows the **Provider info** section: name, URL, key state as `Saved ····1234` (never a key), rotate/save controls. The **Models** section starts below it on the same pane. |
+| `03-rail-created-1440.png` | Two saved profiles | `Local Ollama` and `Work gateway` each have **their own named card**; the always-open create form is still first. The saved tutor (`Local Ollama`) carries the active dot. Card rows stay compact (glyph, name, dot/switch), with status/notes only in the detail pane. |
+| `04-detail-info-1440.png` | `Local Ollama` selected | Detail pane shows the **Provider info** section: name, URL, key state as `Key saved ····1234` (never a key), rotate/save controls. The **Models** section starts below it on the same pane. |
 | `05-detail-models-1440.png` | Models section | Both models are listed. One editor is open showing all six fields: model id, display name, context window (`128000`), max output tokens (`4096`), multimodality (on), reasoning effort (`high`), extra params JSON. The JSON editor is readable and not clipped. |
 | `06-tutor-choices-1440.png` | Tutor picker on the profile | The picker lists **all models of the saved profile** (`llama3.1:8b`, `qwen2.5:7b`) and the chosen default; it must not show only the stored one. |
 | `07-delete-blocked-1440.png` | Delete while the tutor uses it | The refusal is visible and names the tutor choice (e.g. “The tutor backend uses this profile. Change the tutor’s provider first.”). The profile is **still in the rail** after the refusal (no auto-reset). |
