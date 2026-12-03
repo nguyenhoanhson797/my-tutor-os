@@ -36,9 +36,7 @@ ENDPOINT = "https://api.example.test/v1"
 
 @pytest.fixture(autouse=True)
 def kek(monkeypatch):
-    monkeypatch.setenv(
-        "PLATFORM_AGENT_KEY_ENCRYPTION_KEY", base64.urlsafe_b64encode(KEK).decode()
-    )
+    monkeypatch.setenv("PLATFORM_AGENT_KEY_ENCRYPTION_KEY", base64.urlsafe_b64encode(KEK).decode())
 
 
 @pytest.fixture(autouse=True)
@@ -162,9 +160,7 @@ def test_the_stored_model_is_a_default_and_falls_back_to_the_first_listed(planne
     assert turn_credentials.resolve_turn(session, actor).model == "alpha"
 
 
-def test_a_profile_without_a_key_refuses_instead_of_using_the_platform_key(
-    planner_db, monkeypatch
-):
+def test_a_profile_without_a_key_refuses_instead_of_using_the_platform_key(planner_db, monkeypatch):
     monkeypatch.setenv("PLATFORM_LLM_API_KEY", "platform-key")
     monkeypatch.setenv("PLATFORM_LLM_MODEL", "gpt-4o-mini")
     session, actor, *_ = planner_db
