@@ -26,6 +26,7 @@ const updateModule = require("./update");
 const updateStateModule = require("./update-state");
 const warmstack = require("./warmstack");
 const { registerExternalLinks } = require("./external-links");
+const { createTokenVault, registerMarketplaceTokens } = require("./marketplace-tokens");
 const { StartupTrace } = require("./startup");
 const { classifyShellState } = require("./shell");
 const { MonolithRuntime } = require("./monolith");
@@ -69,6 +70,15 @@ let trace = new StartupTrace({ log: line => appendLog(line) });
 
 // Registered before the first window exists; the handler repeats the preload's protocol rule.
 registerExternalLinks({ ipcMain, shell, log: line => appendLog(line) });
+
+// The product page's marketplace sign-in, sealed with DPAPI in its own file under the home. Only the
+// product's own origin may call it; the home is read when a call arrives, not when this registers.
+registerMarketplaceTokens({
+  ipcMain,
+  vault: createTokenVault({ getHome: () => homePath, box: secretBox(), log: line => appendLog(line) }),
+  trustedOrigins: [config.WEB_URL, `http://localhost:${config.PORTS.web}`],
+  log: line => appendLog(line),
+});
 
 
 function iconPath() {

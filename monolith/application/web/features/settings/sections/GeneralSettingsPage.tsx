@@ -18,6 +18,7 @@ import {
 } from "@/features/settings/components/shared";
 import type { CodeBlockThemeId } from "@/features/settings/model/code-block-themes";
 import { CODE_BLOCK_THEME_OPTIONS } from "@/features/settings/model/code-block-themes";
+import MarketplaceAccountCard from "@/features/settings/sections/marketplace/MarketplaceAccountCard";
 import NetworkSettingsSection from "@/features/settings/sections/NetworkSettingsSection";
 import StartersSettingsSection from "@/features/settings/sections/StartersSettingsSection";
 import { RESPONSE_LANGUAGE_OPTIONS, useUiSettings } from "@/features/settings/store";
@@ -393,6 +394,8 @@ export default function GeneralSettingsPage() {
           </>
         )}
       </SettingsAdvanced>
+
+      <MarketplaceAccountCard />
 
       {/*
         Settings > About is folded into General by the six-page plan
