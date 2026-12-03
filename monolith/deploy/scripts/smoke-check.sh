@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# Read-only smoke check for a running My Tutor OS edge (Caddy and the product web app).
-# Sends GET requests only, never follows redirects, and never sends credentials.
-# Prints PASS or FAIL for each check and exits 1 if any check fails.
+# Read-only smoke check for a running My Tutor OS edge (Caddy and the API).
+# The cloud is API-only: the desktop is the client, so / is a short notice and
+# every page path is 404. Sends GET requests only, never follows redirects, and
+# never sends credentials. Prints PASS or FAIL for each check and exits 1 if any
+# check fails.
 #
 # Usage: deploy/scripts/smoke-check.sh <base-url>
 #   e.g. deploy/scripts/smoke-check.sh https://localhost
 # Set SMOKE_INSECURE=1 only for the local rehearsal CA (CADDY_TLS=internal). Never in production.
 #
-# Expected values come from deploy/Caddyfile (headers and routes) and from the
-# product-only web policy in application/web/lib/proxy-policy.ts. Keep this file in
-# step with both when either changes.
+# Expected values come from deploy/Caddyfile (headers and routes). Keep this file
+# in step with it when either changes.
 
 set -uo pipefail
 
@@ -87,18 +88,6 @@ expect_status() { # name url expected-code
 	fi
 }
 
-expect_redirect() { # name url expected-code expected-path
-	local hdr code loc
-	hdr="$(headers_of "$2")"
-	code="$(printf '%s\n' "$hdr" | awk 'NR == 1 { print $2 }')"
-	loc="$(header_value "$hdr" location)"
-	if [ "$code" = "$3" ] && { [ "$loc" = "$4" ] || [ "$loc" = "$BASE$4" ]; }; then
-		report PASS "$1" "$code -> $4"
-	else
-		report FAIL "$1" "expected $3 -> $4, got ${code:-none} -> ${loc:-none}"
-	fi
-}
-
 expect_body() { # name url needle-regex
 	local body
 	body="$(curl "${CURL_ARGS[@]}" --max-redirs 0 "$2" 2>/dev/null || true)"
@@ -131,15 +120,11 @@ expect_no_header() { # name headers header-name
 
 echo "Smoke check: $BASE"
 
-echo "== Product pages return 200"
-for path in /learn /explore /signin /signup /verify-email /invites/smoke-check-token; do
-	expect_status "page $path" "$BASE$path" 200
+echo "== API-only edge (no hosted web)"
+expect_status "root notice /" "$BASE/" 200
+for path in /signin /signup /learn /explore /verify-email /settings; do
+	expect_status "no web page $path" "$BASE$path" 404
 done
-
-echo "== Redirects (not followed)"
-expect_redirect "redirect /" "$BASE/" 307 /learn
-expect_redirect "redirect /login" "$BASE/login" 307 /signin
-expect_redirect "redirect /register" "$BASE/register" 307 /signup
 
 echo "== Product API under /api/v1"
 expect_status "api /api/v1/auth/session" "$BASE/api/v1/auth/session" 200
@@ -157,27 +142,21 @@ for path in /ws /ws/chat /files/smoke-check; do
 	expect_status "route $path" "$BASE$path" 404
 done
 
-echo "== Spec C2 upstream feature pages (404 in product mode)"
-for path in /partners /co-writer /knowledge-bases /memory /space /kanban /mcp /cli-apps /whisper /agents; do
-	expect_status "C2 $path" "$BASE$path" 404
-done
-
-echo "== Other upstream pages (404 in product mode)"
-for path in /settings /chat /calendar /notebooks /personalization /profile /session-handoff \
-	/learning /avatar-preview /preview /handoff; do
+echo "== Upstream feature pages (404: no browser product)"
+for path in /partners /co-writer /knowledge-bases /memory /chat /calendar /notebooks /profile; do
 	expect_status "upstream page $path" "$BASE$path" 404
 done
 
 echo "== Security headers (values from deploy/Caddyfile)"
 # Must equal the Caddyfile Content-Security-Policy character for character.
 CSP="default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self' https://accounts.google.com; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.googleusercontent.com; font-src 'self' data:; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; media-src 'self' data: blob:; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests"
-page_headers="$(headers_of "$BASE/learn")"
-expect_header "page /learn" "$page_headers" Strict-Transport-Security "max-age=31536000"
-expect_header "page /learn" "$page_headers" X-Content-Type-Options "nosniff"
-expect_header "page /learn" "$page_headers" Referrer-Policy "strict-origin-when-cross-origin"
-expect_header "page /learn" "$page_headers" Content-Security-Policy "$CSP"
-expect_header "page /learn" "$page_headers" X-Frame-Options "DENY"
-expect_no_header "page /learn" "$page_headers" Server
+page_headers="$(headers_of "$BASE/")"
+expect_header "notice /" "$page_headers" Strict-Transport-Security "max-age=31536000"
+expect_header "notice /" "$page_headers" X-Content-Type-Options "nosniff"
+expect_header "notice /" "$page_headers" Referrer-Policy "strict-origin-when-cross-origin"
+expect_header "notice /" "$page_headers" Content-Security-Policy "$CSP"
+expect_header "notice /" "$page_headers" X-Frame-Options "DENY"
+expect_no_header "notice /" "$page_headers" Server
 
 refused_headers="$(headers_of "$BASE/api/settings")"
 expect_header "refused /api/settings" "$refused_headers" Strict-Transport-Security "max-age=31536000"

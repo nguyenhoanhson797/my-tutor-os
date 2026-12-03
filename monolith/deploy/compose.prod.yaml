@@ -32,10 +32,13 @@ services:
       - "443:443"
     environment:
       PUBLIC_HOST: ${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/.env}
+      LANDING_HOST: ${LANDING_HOST:?Set LANDING_HOST in deploy/.env}
       # "tls internal" only when CADDY_TLS=internal (local rehearsal). Empty otherwise.
       CADDY_TLS_DIRECTIVE: ${CADDY_TLS:+tls internal}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Static landing page, served at LANDING_HOST (repo landing/).
+      - ../../landing:/srv/landing:ro
       - caddy_data:/data
       - caddy_config:/config
     networks:
@@ -43,8 +46,6 @@ services:
         # Fixed address. The API trusts X-Forwarded-For only from this peer (PLATFORM_TRUSTED_PROXY).
         ipv4_address: 172.28.10.2
     depends_on:
-      web:
-        condition: service_healthy
       api:
         condition: service_healthy
     healthcheck:
@@ -54,44 +55,9 @@ services:
       retries: 10
       start_period: 15s
 
-  web:
-    <<: [*restart, *security]
-    build:
-      context: ../application
-      dockerfile: ../deploy/Dockerfile.web
-      args:
-        NEXT_PUBLIC_API_BASE: https://${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/.env}
-        # Public site key for the sign-up widget. Not secret. Inlined at build time.
-        NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY-}
-        # Where "Send feedback" goes (mailto: or https). Optional, not secret, inlined at build.
-        NEXT_PUBLIC_FEEDBACK_URL: ${NEXT_PUBLIC_FEEDBACK_URL-}
-        # Build-time copy of the product-only switch (redirect table).
-        MYTUTOROS_PRODUCT_ONLY: "true"
-    image: my-tutor-os-prod/web:${APP_TAG:?Set APP_TAG (the release tag) in deploy/.env}
-    logging: *logging
-    environment:
-      NODE_ENV: production
-      HOSTNAME: 0.0.0.0
-      PORT: "3000"
-      # Server-side rewrite target for the web proxy (not used for /api/v1,
-      # which Caddy routes straight to the API).
-      MYTUTOROS_API_BASE_URL: http://api:8000
-      MYTUTOROS_AUTH_ENABLED: "false"
-      # Product-only switch: non-product pages return 404, / redirects to
-      # /learn, and /login and /register redirect.
-      MYTUTOROS_PRODUCT_ONLY: "true"
-    networks:
-      - edge
-    healthcheck:
-      test:
-        - CMD
-        - node
-        - -e
-        - "require('http').get('http://127.0.0.1:3000/', r => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))"
-      interval: 15s
-      timeout: 5s
-      retries: 10
-      start_period: 30s
+  # The cloud is a DB + API for the desktop client: there is no hosted web
+  # container. The web source and deploy/Dockerfile.web stay in the repo
+  # because the desktop embeds that build; deploy.sh never starts it.
 
   api:
     <<: [*restart, *security]
@@ -315,7 +281,7 @@ services:
       start_period: 180s
 
 networks:
-  # Reaches Caddy, the web app, and the API. Fixed subnet so Caddy has a fixed address.
+  # Reaches Caddy and the API. Fixed subnet so Caddy has a fixed address.
   # Dynamic addresses come only from the upper half, so 172.28.10.2 (Caddy) is never handed to another container.
   edge:
     ipam:
