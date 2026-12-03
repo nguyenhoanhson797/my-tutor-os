@@ -253,6 +253,11 @@ function formatSpeed(bytesPerSecond) {
  * local services take to stop (that gap is what reads as a crash today).
  */
 function formatStatus(state, now = Date.now()) {
+  // Every phase carries the same keys; only phases that offer it point at the release page.
+  return { link: null, ...statusFor(state, now) };
+}
+
+function statusFor(state, now = Date.now()) {
   const version = state.version || "";
   const elapsedSeconds = state.since ? Math.max(0, Math.round((now - state.since) / 1000)) : 0;
   switch (state.phase) {
@@ -285,6 +290,7 @@ function formatStatus(state, now = Date.now()) {
         percent: null,
         primary: { id: "download", label: "Download update" },
         secondary: { id: "dismiss", label: "Later" },
+        link: { id: "release-page", label: "What's new" },
       };
     case PHASES.DOWNLOADING: {
       const speed = formatSpeed(state.bytesPerSecond);
@@ -371,6 +377,13 @@ function formatStatus(state, now = Date.now()) {
   }
 }
 
+/** The public release page a feed URL points at: `<repo>/releases/latest/download/` -> `/releases/`. */
+function releasesPageUrl(feedUrl) {
+  const text = String(feedUrl || "").trim();
+  const match = /^(https:\/\/[^?#\s]+?)\/releases\/latest\/download\/$/.exec(text);
+  return match ? `${match[1]}/releases/` : "";
+}
+
 module.exports = {
   PHASES,
   CARD_PHASES,
@@ -381,5 +394,6 @@ module.exports = {
   formatSpeed,
   formatStatus,
   reduce,
+  releasesPageUrl,
   windowEnabled,
 };

@@ -1009,6 +1009,17 @@ async function handleUpdateAction(action) {
     case "retry":
       checkForUpdates({ manual: true });
       return;
+    case "release-page": {
+      // The public release page in the browser, never an in-app notes viewer.
+      const page = updateStateModule.releasesPageUrl(updateModule.DEFAULT_FEED_CONFIG.feedUrl);
+      if (!page) {
+        appendLog("release page: the configured feed has no public release page");
+        return;
+      }
+      appendLog(`release page: opening ${page}`);
+      void shell.openExternal(page);
+      return;
+    }
     case "logs":
       void shell.openPath(logsDir());
       return;

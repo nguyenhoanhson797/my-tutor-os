@@ -10,6 +10,7 @@ const {
   formatSpeed,
   formatStatus,
   reduce,
+  releasesPageUrl,
   windowEnabled,
 } = require("../src/update-state");
 
@@ -259,6 +260,21 @@ test("download progress is honest: real bytes, real speed, clamped percent", () 
   assert.doesNotMatch(status.detail, /\/s/);
   assert.equal(clampPercent(Number.NaN), null);
   assert.equal(clampPercent(-5), 0);
+});
+
+test("What's new is a link to the public release page, offered only while an update is available", () => {
+  const availableStatus = formatStatus(available());
+  assert.equal(availableStatus.link.id, "release-page");
+  assert.match(availableStatus.link.label, /What's new/);
+  // Two buttons at most; the release page is a link, not a third button.
+  assert.equal(availableStatus.primary.id, "download");
+  assert.equal(availableStatus.secondary.id, "dismiss");
+  for (const state of [checkedIn(), downloading(), verifying(), ready(), installing(), reduce(checkedIn(), { type: "download-failed", kind: "failed" }), reduce(checkedIn(), { type: "no-update", manual: true })]) {
+    assert.equal(formatStatus(state).link, null, `${state.phase} must not link elsewhere`);
+  }
+  assert.equal(releasesPageUrl("https://github.com/nguyenhoanhson797/my-tutor-os-releases/releases/latest/download/"), "https://github.com/nguyenhoanhson797/my-tutor-os-releases/releases/");
+  assert.equal(releasesPageUrl("http://127.0.0.1:47090/"), "");
+  assert.equal(releasesPageUrl(""), "");
 });
 
 test("byte and speed labels stay human and never invent an ETA", () => {

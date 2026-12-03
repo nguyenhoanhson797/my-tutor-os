@@ -117,6 +117,23 @@
         gap: 8px;
         justify-content: flex-end;
       }
+      #link {
+        border: 0;
+        background: transparent;
+        color: #60a5fa;
+        font: inherit;
+        font-size: 12px;
+        padding: 0;
+        margin: 0 0 10px;
+        cursor: pointer;
+        display: block;
+      }
+      #link:hover {
+        text-decoration: underline;
+      }
+      #link[hidden] {
+        display: none;
+      }
       .actions button {
         border-radius: 8px;
         border: 1px solid #263041;
@@ -150,6 +167,7 @@
         <button id="close" title="Close" aria-label="Close">×</button>
       </div>
       <p id="detail"></p>
+      <button id="link" class="link" hidden></button>
       <div id="bar" class="none"><div id="fill"></div></div>
       <div class="actions">
         <button id="secondary" hidden></button>

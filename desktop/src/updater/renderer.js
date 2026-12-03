@@ -6,6 +6,7 @@ const bar = document.getElementById("bar");
 const fill = document.getElementById("fill");
 const primary = document.getElementById("primary");
 const secondary = document.getElementById("secondary");
+const link = document.getElementById("link");
 const close = document.getElementById("close");
 
 function bind(button, action) {
@@ -28,6 +29,12 @@ function render(payload) {
   }
   bind(primary, payload.primary);
   bind(secondary, payload.secondary);
+  // "What's new" opens the public release page in the browser, never an in-app notes view.
+  link.hidden = !payload.link;
+  if (payload.link) {
+    link.textContent = payload.link.label;
+    link.onclick = () => window.updateUI.action(payload.link.id);
+  }
 }
 
 close.onclick = () => window.updateUI.action("close");
