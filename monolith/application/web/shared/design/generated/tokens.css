@@ -137,6 +137,8 @@
   --dimension-capability-gate: 50vh;
   --dimension-tutor-drawer: min(420px, 100vw);
   --dimension-notification-drawer: min(380px, 100vw);
+  --dimension-activity-drawer: min(720px, 100vw);
+  --dimension-activity-detail: 320px;
   --dimension-usage-table: 720px;
   --dimension-usage-column: 220px;
   --dimension-thumbnail: 112px;

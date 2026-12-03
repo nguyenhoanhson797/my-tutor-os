@@ -23,8 +23,28 @@ export interface OverlayPanelProps {
   onClose: () => void;
   /** `bottom` is the touch context sheet; `right` is the desktop companion rail. */
   placement?: "bottom" | "right";
+  /**
+   * `wide` is the two-pane desktop layout (the agent activity drawer, item 79):
+   * the `right` panel widens to `w-activity-drawer` so a tree and one row's
+   * detail fit side by side. Below `lg` it is the same bottom sheet as `md`.
+   */
+  size?: "md" | "wide";
   footer?: ReactNode;
   closeLabel?: string;
+  /**
+   * Replaces the built-in `<h2>` title bar. The caller owns the whole header
+   * (its own heading, the close button and any actions) and names it through
+   * `aria-label`, because `aria-labelledby` cannot point at markup the panel
+   * did not render. The focus trap, Escape and backdrop contract are unchanged.
+   */
+  header?: ReactNode;
+  "aria-label"?: string;
+  /**
+   * Replaces the default Escape-to-close behaviour. The agent activity drawer
+   * uses it to close its detail pane first and the drawer second (item 79,
+   * memo §4); every other caller leaves it out and Escape closes the panel.
+   */
+  onEscape?: () => void;
   className?: string;
 }
 
@@ -40,8 +60,12 @@ export function OverlayPanel({
   children,
   onClose,
   placement = "bottom",
+  size = "md",
   footer,
   closeLabel,
+  header,
+  onEscape,
+  "aria-label": ariaLabel,
   className,
 }: OverlayPanelProps) {
   const { t } = useTranslation();
@@ -70,11 +94,12 @@ export function OverlayPanel({
     const handleEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.stopPropagation();
-      onClose();
+      if (onEscape) onEscape();
+      else onClose();
     };
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
-  }, [open, onClose]);
+  }, [open, onClose, onEscape]);
 
   if (!open) return null;
 
@@ -117,7 +142,8 @@ export function OverlayPanel({
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={titleId}
+        aria-labelledby={header ? undefined : titleId}
+        aria-label={header ? ariaLabel : undefined}
         tabIndex={-1}
         onKeyDown={handleKeyDown}
         className={cn(
@@ -125,25 +151,33 @@ export function OverlayPanel({
           "surface-raised flex flex-col overflow-hidden text-foreground",
           bottom
             ? "max-h-dialog-cap-height w-full rounded-t-panel"
-            : "h-full w-[var(--dimension-tutor-drawer)] max-w-full border-l border-border",
+            : size === "wide"
+              ? "h-full w-activity-drawer max-w-full border-l border-border"
+              : "h-full w-[var(--dimension-tutor-drawer)] max-w-full border-l border-border",
           className,
         )}
       >
         {bottom ? (
           <span aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-chip bg-border-strong" />
         ) : null}
-        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-border px-5 py-3">
-          <h2 id={titleId} className="min-w-0 truncate text-base font-strong leading-6">
-            {title}
-          </h2>
-          <IconButton
-            label={closeLabel ?? t("Close")}
-            icon={<X aria-hidden className="h-4 w-4" />}
-            size="sm"
-            onClick={onClose}
-          />
-        </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        {header ? (
+          header
+        ) : (
+          <header className="flex shrink-0 items-center justify-between gap-4 border-b border-border px-5 py-3">
+            <h2 id={titleId} className="min-w-0 truncate text-base font-strong leading-6">
+              {title}
+            </h2>
+            <IconButton
+              label={closeLabel ?? t("Close")}
+              icon={<X aria-hidden className="h-4 w-4" />}
+              size="sm"
+              onClick={onClose}
+            />
+          </header>
+        )}
+        <div className={cn("min-h-0 flex-1", header ? "flex flex-col overflow-hidden" : "overflow-y-auto px-5 py-4")}>
+          {children}
+        </div>
         {footer ? (
           <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-5 py-3">
             {footer}
