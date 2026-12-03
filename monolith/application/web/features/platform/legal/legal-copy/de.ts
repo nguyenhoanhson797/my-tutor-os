@@ -8,7 +8,6 @@ import {
   LEGAL_ENTITY_NAME,
   LEGAL_HOSTING_PROVIDER,
   LEGAL_HOSTING_REGION,
-  LEGAL_STORAGE_PROVIDER,
 } from "../legal-shared";
 import type { LegalCopy } from "../legal-types";
 
@@ -42,7 +41,7 @@ export const de: LegalCopy = {
           "Anmeldelinks: Wenn Sie Google verwenden, die Google-Konto-Kennung und die von Ihnen verknüpfte E-Mail-Adresse. Wiederherstellungs- und Bestätigungstoken werden gehasht gespeichert und laufen ab.",
           "Lernen: die Kurse, in die Sie eingeschrieben sind, Lektions- und Quizfortschritte, Versuche, gespeicherte Notizen sowie von Ihnen erstellte Planer- oder Plan-Datensätze.",
           "Erstellen: die von Ihnen erstellten Kurse, Lektionen, Fragen und Bilder, deren Versionen und die von Ihnen angewendeten Freigabeeinstellungen.",
-          "Uploads: von Ihnen angehängte Dateien und Bilder, gespeichert in privatem Objektspeicher. Uploads werden vor der Auslieferung auf Malware geprüft.",
+          "Uploads: von Ihnen angehängte Dateien und Bilder, privat auf unserem Server gespeichert. Uploads werden vor der Auslieferung auf Malware geprüft.",
           "Tutor: Unterhaltungen, Nachrichten und Werkzeugergebnisse, wenn der KI-Tutor aktiviert ist, sowie die Gedächtnisnotizen, die er über Sie speichert, damit spätere Antworten Kontext haben.",
           "Anbieterschlüssel: Wenn Sie Ihren eigenen Modellanbieter verbinden, wird der Schlüssel verschlüsselt und nur mit seinen letzten vier Zeichen angezeigt.",
           "Einladungen: die E-Mail-Adresse, die Sie einladen, der Kurs und Arbeitsbereich, zu dem sie gehört, und ob die Einladung angenommen wurde.",
@@ -53,7 +52,7 @@ export const de: LegalCopy = {
         id: "where-it-lives",
         title: "Wo die Daten liegen",
         paragraphs: [
-          `Konto-, Kurs- und Lerndatensätze liegen in unserer PostgreSQL-Datenbank, die auf unserem eigenen Server selbst betrieben wird, und hochgeladene Dateien und erzeugte Bilder liegen in ${LEGAL_STORAGE_PROVIDER}, unserem selbst betriebenen S3-kompatiblen Objektspeicher. Beide laufen auf demselben Host wie der Dienst. Redis enthält kurzlebige Kennungen und Ratenbegrenzungszähler, nicht Ihre Inhalte. Der Dienst läuft auf ${LEGAL_HOSTING_PROVIDER} in der Region Singapur (${LEGAL_HOSTING_REGION}).`,
+          `Konto-, Kurs- und Lerndatensätze liegen in unserer PostgreSQL-Datenbank auf unserem eigenen Server, und hochgeladene Dateien und erzeugte Bilder werden auf der Festplatte desselben Servers gespeichert. Redis enthält kurzlebige Kennungen und Ratenbegrenzungszähler, nicht Ihre Inhalte. Der Dienst läuft auf ${LEGAL_HOSTING_PROVIDER} in der Zone ${LEGAL_HOSTING_REGION}.`,
           `Transaktions-E-Mails werden über ${LEGAL_EMAIL_PROVIDER} (smtp-relay.brevo.com) als ${LEGAL_CONTACT_EMAIL} versendet. ${LEGAL_CDN_PROVIDER} stellt DNS und E-Mail-Routing bereit, und ${LEGAL_CHALLENGE_PROVIDER} stellt die Anmelde-Herausforderung bereit. Wenn ein Anbieter Daten außerhalb Ihres Landes verarbeitet, stützen wir uns auf die Standardvertragsklauseln dieses Anbieters. Wir stützen uns für keinen Anbieter auf einen Angemessenheitsbeschluss.`,
         ],
       },

@@ -31,7 +31,6 @@ import {
   LEGAL_ENTITY_NAME,
   LEGAL_HOSTING_PROVIDER,
   LEGAL_HOSTING_REGION,
-  LEGAL_STORAGE_PROVIDER,
 } from "./legal-shared";
 import type { LegalCopy, LegalDocument, LegalDocumentId } from "./legal-types";
 
@@ -82,7 +81,7 @@ const PRIVACY: LegalDocument = {
         "Sign-in links: if you use Google, the Google account identifier and the email address you linked. Recovery and verification tokens are stored hashed and expire.",
         "Learning: the courses you enrol in, lesson and quiz progress, attempts, notes you save, and planner or plan records you create.",
         "Authoring: the courses, lessons, questions and images you create, their versions, and the sharing settings you apply.",
-        "Uploads: files and images you attach, stored in private object storage. Uploads are scanned for malware before they are served.",
+        "Uploads: files and images you attach, stored privately on our server. Uploads are scanned for malware before they are served.",
         "Tutor: conversations, messages and tool results when the AI tutor is enabled, and the memory notes it keeps about you so later answers have context.",
         "Provider keys: if you connect your own model provider, the key is encrypted and shown only as its last four characters.",
         "Invitations: the email address you invite, the course and workspace it belongs to, and whether it was accepted.",
@@ -93,7 +92,7 @@ const PRIVACY: LegalDocument = {
       id: "where-it-lives",
       title: "Where it lives",
       paragraphs: [
-        `Account, course and learning records live in our PostgreSQL database, self-hosted on our own server, and uploaded files and generated images live in ${LEGAL_STORAGE_PROVIDER}, our self-hosted S3-compatible object storage. Both run on the same host as the service. Redis holds short-lived identifiers and rate-limit counters, not your content. The service runs on ${LEGAL_HOSTING_PROVIDER}, in the Singapore region (${LEGAL_HOSTING_REGION}).`,
+        `Account, course and learning records live in our PostgreSQL database on our own server, and uploaded files and generated images are stored on that same server's disk. Redis holds short-lived identifiers and rate-limit counters, not your content. The service runs on ${LEGAL_HOSTING_PROVIDER}, in the ${LEGAL_HOSTING_REGION} zone.`,
         `Transactional email is sent through ${LEGAL_EMAIL_PROVIDER} (smtp-relay.brevo.com) as ${LEGAL_CONTACT_EMAIL}. ${LEGAL_CDN_PROVIDER} provides DNS and email routing, and ${LEGAL_CHALLENGE_PROVIDER} provides the sign-up challenge. Where a provider processes data outside your country, we rely on that provider's standard contractual clauses. We do not rely on an adequacy decision for any provider.`,
       ],
     },

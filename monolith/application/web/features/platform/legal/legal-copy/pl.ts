@@ -8,7 +8,6 @@ import {
   LEGAL_ENTITY_NAME,
   LEGAL_HOSTING_PROVIDER,
   LEGAL_HOSTING_REGION,
-  LEGAL_STORAGE_PROVIDER,
 } from "../legal-shared";
 import type { LegalCopy } from "../legal-types";
 
@@ -42,7 +41,7 @@ export const pl: LegalCopy = {
           "Linki logowania: jeśli korzystasz z Google, identyfikator konta Google i powiązany adres e-mail. Tokeny odzyskiwania i weryfikacji są przechowywane w postaci skrótu i wygasają.",
           "Nauka: kursy, na które się zapisujesz, postępy w lekcjach i quizach, próby, zapisane notatki oraz tworzone przez Ciebie rekordy planisty lub planu.",
           "Tworzenie: tworzone przez Ciebie kursy, lekcje, pytania i obrazy, ich wersje oraz stosowane przez Ciebie ustawienia udostępniania.",
-          "Przesłane pliki: pliki i obrazy, które dołączasz, przechowywane w prywatnej pamięci obiektowej. Przesłane pliki są skanowane pod kątem złośliwego oprogramowania przed udostępnieniem.",
+          "Przesłane pliki: pliki i obrazy, które dołączasz, przechowywane prywatnie na naszym serwerze. Przesłane pliki są skanowane pod kątem złośliwego oprogramowania przed udostępnieniem.",
           "Korepetytor: rozmowy, wiadomości i wyniki narzędzi, gdy korepetytor AI jest włączony, oraz notatki pamięci, które przechowuje na Twój temat, aby późniejsze odpowiedzi miały kontekst.",
           "Klucze dostawców: jeśli podłączysz własnego dostawcę modeli, klucz jest szyfrowany i wyświetlany wyłącznie jako jego ostatnie cztery znaki.",
           "Zaproszenia: adres e-mail, który zapraszasz, kurs i obszar roboczy, do którego należy, oraz informacja, czy zaproszenie zostało przyjęte.",
@@ -53,7 +52,7 @@ export const pl: LegalCopy = {
         id: "where-it-lives",
         title: "Gdzie znajdują się dane",
         paragraphs: [
-          `Rekordy kont, kursów i nauki znajdują się w naszej bazie danych PostgreSQL, hostowanej samodzielnie na naszym własnym serwerze, a przesłane pliki i wygenerowane obrazy w ${LEGAL_STORAGE_PROVIDER}, naszej samodzielnie hostowanej pamięci obiektowej zgodnej z S3. Oba działają na tym samym hoście co usługa. Redis przechowuje krótkotrwałe identyfikatory i liczniki limitów szybkości, a nie Twoje treści. Usługa działa na ${LEGAL_HOSTING_PROVIDER} w regionie Singapur (${LEGAL_HOSTING_REGION}).`,
+          `Rekordy kont, kursów i nauki znajdują się w naszej bazie danych PostgreSQL na naszym własnym serwerze, a przesłane pliki i wygenerowane obrazy są przechowywane na dysku tego samego serwera. Redis przechowuje krótkotrwałe identyfikatory i liczniki limitów szybkości, a nie Twoje treści. Usługa działa na ${LEGAL_HOSTING_PROVIDER} w strefie ${LEGAL_HOSTING_REGION}.`,
           `Wiadomości e-mail transakcyjne są wysyłane przez ${LEGAL_EMAIL_PROVIDER} (smtp-relay.brevo.com) jako ${LEGAL_CONTACT_EMAIL}. ${LEGAL_CDN_PROVIDER} zapewnia DNS i routing poczty e-mail, a ${LEGAL_CHALLENGE_PROVIDER} zapewnia wyzwanie przy rejestracji. Gdy dostawca przetwarza dane poza Twoim krajem, opieramy się na standardowych klauzulach umownych tego dostawcy. Nie opieramy się na decyzji o odpowiedniości w odniesieniu do żadnego dostawcy.`,
         ],
       },

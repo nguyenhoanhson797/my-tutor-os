@@ -8,7 +8,6 @@ import {
   LEGAL_ENTITY_NAME,
   LEGAL_HOSTING_PROVIDER,
   LEGAL_HOSTING_REGION,
-  LEGAL_STORAGE_PROVIDER,
 } from "../legal-shared";
 import type { LegalCopy } from "../legal-types";
 
@@ -42,7 +41,7 @@ export const fr: LegalCopy = {
           "Liens de connexion : si vous utilisez Google, l'identifiant du compte Google et l'adresse e-mail que vous avez associée. Les jetons de récupération et de vérification sont stockés sous forme hachée et expirent.",
           "Apprentissage : les cours auxquels vous vous inscrivez, la progression dans les leçons et les quiz, les tentatives, les notes que vous enregistrez et les enregistrements de planificateur ou de plan que vous créez.",
           "Création : les cours, leçons, questions et images que vous créez, leurs versions et les paramètres de partage que vous appliquez.",
-          "Fichiers téléversés : les fichiers et images que vous joignez, stockés dans un stockage d'objets privé. Les fichiers téléversés sont analysés à la recherche de logiciels malveillants avant d'être servis.",
+          "Fichiers téléversés : les fichiers et images que vous joignez, stockés de façon privée sur notre serveur. Les fichiers téléversés sont analysés à la recherche de logiciels malveillants avant d'être servis.",
           "Tuteur : les conversations, messages et résultats d'outils lorsque le tuteur IA est activé, ainsi que les notes de mémoire qu'il conserve à votre sujet pour que les réponses ultérieures aient du contexte.",
           "Clés de fournisseur : si vous connectez votre propre fournisseur de modèle, la clé est chiffrée et affichée uniquement par ses quatre derniers caractères.",
           "Invitations : l'adresse e-mail que vous invitez, le cours et l'espace de travail auxquels elle appartient, et si l'invitation a été acceptée.",
@@ -53,7 +52,7 @@ export const fr: LegalCopy = {
         id: "where-it-lives",
         title: "Où se trouvent les données",
         paragraphs: [
-          `Les enregistrements de compte, de cours et d'apprentissage se trouvent dans notre base de données PostgreSQL, auto-hébergée sur notre propre serveur, et les fichiers téléversés et images générées se trouvent dans ${LEGAL_STORAGE_PROVIDER}, notre stockage d'objets compatible S3 auto-hébergé. Les deux s'exécutent sur le même hôte que le service. Redis contient des identifiants de courte durée et des compteurs de limitation de débit, pas votre contenu. Le service s'exécute sur ${LEGAL_HOSTING_PROVIDER}, dans la région de Singapour (${LEGAL_HOSTING_REGION}).`,
+          `Les enregistrements de compte, de cours et d'apprentissage se trouvent dans notre base de données PostgreSQL sur notre propre serveur, et les fichiers téléversés et images générées sont stockés sur le disque de ce même serveur. Redis contient des identifiants de courte durée et des compteurs de limitation de débit, pas votre contenu. Le service s'exécute sur ${LEGAL_HOSTING_PROVIDER}, dans la zone ${LEGAL_HOSTING_REGION}.`,
           `Les e-mails transactionnels sont envoyés via ${LEGAL_EMAIL_PROVIDER} (smtp-relay.brevo.com) sous ${LEGAL_CONTACT_EMAIL}. ${LEGAL_CDN_PROVIDER} fournit le DNS et le routage des e-mails, et ${LEGAL_CHALLENGE_PROVIDER} fournit le défi d'inscription. Lorsqu'un fournisseur traite des données en dehors de votre pays, nous nous appuyons sur les clauses contractuelles types de ce fournisseur. Nous ne nous appuyons sur aucune décision d'adéquation pour aucun fournisseur.`,
         ],
       },

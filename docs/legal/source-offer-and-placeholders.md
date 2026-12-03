@@ -14,11 +14,15 @@ Checked in this repository today:
 | MyTutorOS application (this repo) | Apache-2.0 | root `LICENSE`; `monolith/application/LICENSE` |
 | Upstream HKUDS/DeepTutor | Apache-2.0 | GitHub API `license.spdx_id` for `HKUDS/DeepTutor` |
 | **PyMuPDF 2.1** (library linked into the service; imported by `reading/`, `services/parsing`, `services/rag`, `services/research`, `utils/` and `learning/`) | AGPL-3.0, or Artifex commercial | PyPI metadata for `pymupdf==2.1`; `monolith/application/requirements/lock.txt` |
-| MinIO (object store, run unmodified in the prod stack) | AGPL-3.0 | `monolith/runtime/README.md`, `monolith/deploy/IMAGES.md` |
+| MinIO (object store, run unmodified in the desktop app's local runtime) | AGPL-3.0 | `monolith/runtime/README.md`, `monolith/deploy/IMAGES.md` |
 | psycopg, psycopg-binary, python-telegram-bot, pyte | LGPL-3.0 | PyPI metadata; `requirements/lock.txt` |
 | bidict, certifi, orjson, tqdm, BlockNote, lightningcss, DOMPurify, axe-core | MPL-2.0 | PyPI metadata; `web/package-lock.json` |
 | caniuse-lite | CC-BY-4.0 | `web/package-lock.json` |
 | PostgreSQL, Redis, Caddy, ClamAV, Mailpit | their own licences | image pins under `monolith/deploy/` |
+
+The live cloud host runs Caddy, the API, PostgreSQL and Redis only, with uploads
+on the VM's local disk (`PLATFORM_ASSET_STORAGE=local`); it does not run MinIO or
+ClamAV. MinIO is part of the desktop app's own local runtime, not the cloud host.
 
 The footer used to link to this repository with the label "Source code
 (AGPL-3.0)". It now opens `/licenses` ("Open-source notices"), a neutral page
@@ -123,8 +127,8 @@ The owner supplied the values for #1-#5 and #7-#11, and they are now in
 | #1, #7 legal entity | Nguyen Hoanh Son, Ho Chi Minh City, Viet Nam |
 | #1 data protection officer | None required; the sentence is omitted rather than marked |
 | #4, #11 contact | `support@mytutoros.com` (verified working) |
-| #2 hosting | Oracle Cloud Infrastructure, Singapore region (ap-singapore-1) |
-| #3 database and object storage | PostgreSQL and MinIO, self-hosted on the same host as the API |
+| #2 hosting | Google Cloud, us-central1-c zone |
+| #3 database and object storage | PostgreSQL and local-disk asset storage, on the same host as the API |
 | #3 email | Brevo, sending as `support@mytutoros.com` |
 | #3 challenge, DNS, email routing | Cloudflare (Turnstile) |
 | #3 transfer basis | Provider SCCs or an equivalent published safeguard; no adequacy claim |

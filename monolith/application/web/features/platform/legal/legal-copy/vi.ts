@@ -8,7 +8,6 @@ import {
   LEGAL_ENTITY_NAME,
   LEGAL_HOSTING_PROVIDER,
   LEGAL_HOSTING_REGION,
-  LEGAL_STORAGE_PROVIDER,
 } from "../legal-shared";
 import type { LegalCopy } from "../legal-types";
 
@@ -42,7 +41,7 @@ export const vi: LegalCopy = {
           "Liên kết đăng nhập: nếu bạn dùng Google, mã định danh tài khoản Google và địa chỉ email bạn đã liên kết. Mã thông báo khôi phục và xác minh được lưu dưới dạng băm và sẽ hết hạn.",
           "Học tập: các khóa học bạn ghi danh, tiến độ bài học và bài kiểm tra, các lần thử, ghi chú bạn lưu và hồ sơ kế hoạch hoặc lịch bạn tạo.",
           "Sáng tạo: các khóa học, bài học, câu hỏi và hình ảnh bạn tạo, phiên bản của chúng và cài đặt chia sẻ bạn áp dụng.",
-          "Tệp tải lên: tệp và hình ảnh bạn đính kèm, được lưu trong kho đối tượng riêng tư. Tệp tải lên được quét phần mềm độc hại trước khi được phục vụ.",
+          "Tệp tải lên: tệp và hình ảnh bạn đính kèm, được lưu riêng tư trên máy chủ của chúng tôi. Tệp tải lên được quét phần mềm độc hại trước khi được phục vụ.",
           "Gia sư: các cuộc trò chuyện, tin nhắn và kết quả công cụ khi gia sư AI được bật, cùng các ghi chú bộ nhớ mà gia sư lưu về bạn để các câu trả lời sau có ngữ cảnh.",
           "Khóa nhà cung cấp: nếu bạn kết nối nhà cung cấp mô hình của riêng mình, khóa được mã hóa và chỉ hiển thị bốn ký tự cuối.",
           "Lời mời: địa chỉ email bạn mời, khóa học và không gian làm việc mà lời mời thuộc về, và việc lời mời đã được chấp nhận hay chưa.",
@@ -53,7 +52,7 @@ export const vi: LegalCopy = {
         id: "where-it-lives",
         title: "Dữ liệu nằm ở đâu",
         paragraphs: [
-          `Hồ sơ tài khoản, khóa học và học tập nằm trong cơ sở dữ liệu PostgreSQL của chúng tôi, được tự vận hành trên máy chủ của chính chúng tôi, còn tệp tải lên và hình ảnh được tạo nằm trong ${LEGAL_STORAGE_PROVIDER}, kho đối tượng tương thích S3 tự vận hành của chúng tôi. Cả hai chạy trên cùng máy chủ với dịch vụ. Redis lưu các mã định danh ngắn hạn và bộ đếm giới hạn tần suất, không lưu nội dung của bạn. Dịch vụ chạy trên ${LEGAL_HOSTING_PROVIDER}, tại khu vực Singapore (${LEGAL_HOSTING_REGION}).`,
+          `Hồ sơ tài khoản, khóa học và học tập nằm trong cơ sở dữ liệu PostgreSQL trên máy chủ của chính chúng tôi, còn tệp tải lên và hình ảnh được tạo được lưu trên đĩa của chính máy chủ đó. Redis lưu các mã định danh ngắn hạn và bộ đếm giới hạn tần suất, không lưu nội dung của bạn. Dịch vụ chạy trên ${LEGAL_HOSTING_PROVIDER}, tại vùng ${LEGAL_HOSTING_REGION}.`,
           `Email giao dịch được gửi qua ${LEGAL_EMAIL_PROVIDER} (smtp-relay.brevo.com) với địa chỉ ${LEGAL_CONTACT_EMAIL}. ${LEGAL_CDN_PROVIDER} cung cấp DNS và định tuyến email, còn ${LEGAL_CHALLENGE_PROVIDER} cung cấp thử thách đăng ký. Khi một nhà cung cấp xử lý dữ liệu ngoài quốc gia của bạn, chúng tôi dựa vào điều khoản hợp đồng tiêu chuẩn của nhà cung cấp đó. Chúng tôi không dựa vào quyết định đầy đủ nào cho bất kỳ nhà cung cấp nào.`,
         ],
       },

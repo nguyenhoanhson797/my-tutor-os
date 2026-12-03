@@ -8,7 +8,6 @@ import {
   LEGAL_ENTITY_NAME,
   LEGAL_HOSTING_PROVIDER,
   LEGAL_HOSTING_REGION,
-  LEGAL_STORAGE_PROVIDER,
 } from "../legal-shared";
 import type { LegalCopy } from "../legal-types";
 
@@ -42,7 +41,7 @@ export const zh: LegalCopy = {
           "登录关联：如果您使用 Google，则为 Google 账户标识符和您关联的电子邮件地址。恢复和验证令牌以哈希形式存储并会过期。",
           "学习：您注册的课程、课程和测验进度、尝试记录、您保存的笔记，以及您创建的规划器或计划记录。",
           "创作：您创建的课程、课程内容、问题和图片、其版本，以及您应用的分发设置。",
-          "上传：您附加的文件和图片，存储在私有对象存储中。上传内容在提供前会进行恶意软件扫描。",
+          "上传：您附加的文件和图片，私密存储在我们的服务器上。上传内容在提供前会进行恶意软件扫描。",
           "导师：启用 AI 导师时的对话、消息和工具结果，以及它保存的关于您的记忆笔记，以便后续回答有上下文。",
           "提供商密钥：如果您连接自己的模型提供商，密钥会被加密，仅显示最后四个字符。",
           "邀请：您邀请的电子邮件地址、其所属的课程和工作区，以及邀请是否已被接受。",
@@ -53,7 +52,7 @@ export const zh: LegalCopy = {
         id: "where-it-lives",
         title: "数据存放在哪里",
         paragraphs: [
-          `账户、课程和学习记录保存在我们的 PostgreSQL 数据库中，该数据库自行托管在我们自己的服务器上；上传的文件和生成的图片保存在 ${LEGAL_STORAGE_PROVIDER} 中，这是我们自行托管的兼容 S3 的对象存储。两者与服务运行在同一主机上。Redis 保存短期标识符和速率限制计数器，不保存您的内容。服务运行在 ${LEGAL_HOSTING_PROVIDER} 的新加坡区域（${LEGAL_HOSTING_REGION}）。`,
+          `账户、课程和学习记录保存在我们自己服务器上的 PostgreSQL 数据库中，上传的文件和生成的图片保存在同一台服务器的磁盘上。Redis 保存短期标识符和速率限制计数器，不保存您的内容。服务运行在 ${LEGAL_HOSTING_PROVIDER} 的 ${LEGAL_HOSTING_REGION} 可用区。`,
           `事务性电子邮件通过 ${LEGAL_EMAIL_PROVIDER}（smtp-relay.brevo.com）以 ${LEGAL_CONTACT_EMAIL} 发送。${LEGAL_CDN_PROVIDER} 提供 DNS 和电子邮件路由，${LEGAL_CHALLENGE_PROVIDER} 提供注册验证。如果提供商在您所在国家/地区之外处理数据，我们依赖该提供商的标准合同条款。我们不对任何提供商依赖充分性认定。`,
         ],
       },
