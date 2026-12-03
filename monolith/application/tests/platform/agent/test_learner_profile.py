@@ -296,17 +296,21 @@ def test_deepagents_shows_the_profile_in_every_mode(monkeypatch, mode):
     monkeypatch.setattr(deepagents_runner, "authorize_task_scope", lambda *a, **k: None)
     client = fixtures.ScriptedClient([fixtures.reply("done")])
     task = {**TASKS[mode], "inputs": {"message": "hi"}}
-    asyncio.run(
+    # 60s, not the usual 20s: this is the first deepagents call in a gate worker, and the cold
+    # graph build can outrun a 20s run budget on a loaded box. The test is about the profile
+    # block, not the time budget, and a real skip still fails on the outcome assert below.
+    outcome = asyncio.run(
         deepagents_runner.run_deepagents_agent(
             task,
             fixtures.all_tools(),
-            loop.Budget(tool_calls=5, seconds=20, tokens=100000),
+            loop.Budget(tool_calls=5, seconds=60, tokens=100000),
             client=client,
             session_factory=fixtures.fake_session_factory,
             context={"message": "hi", "learner_profile": BLOCK},
             usage=fixtures.UsageTracker(model="test-model"),
         )
     )
+    assert outcome.status == "ok", outcome
     first = client.requests[0]["messages"]
     assert any(BLOCK in str(message.get("content")) for message in first)
     assert f"{mode} mode" in first[0]["content"]
