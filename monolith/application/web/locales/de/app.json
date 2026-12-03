@@ -6808,6 +6808,8 @@
   "Progress is reconnecting. The build keeps running.": "Der Fortschritt wird wieder verbunden. Der Aufbau läuft weiter.",
   "Build progress": "Fortschritt des Aufbaus",
   "{{finished}} of {{total}} lessons finished": "{{finished}} von {{total}} Lektionen fertig",
+  "{{built}} of {{total}} lessons built, {{failed}} failed": "{{built}} von {{total}} Lektionen erstellt, {{failed}} fehlgeschlagen",
+  "Lessons built": "Erstellte Lektionen",
   "Planning the lessons": "Lektionen werden geplant",
   "{{percent}}%": "{{percent}} %",
   "Lessons finished": "Fertige Lektionen",

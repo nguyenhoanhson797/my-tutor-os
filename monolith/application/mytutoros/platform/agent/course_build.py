@@ -60,7 +60,7 @@ from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.service import actor_for_user
 from mytutoros.platform.jobs.dispatcher import REVOKED_CODES, AuthorizationRevoked, PhasedJobHandler
 from mytutoros.platform.jobs.models import Job
-from mytutoros.platform.jobs.service import enqueue_job, heartbeat_job
+from mytutoros.platform.jobs.service import JobFailed, enqueue_job, heartbeat_job
 from mytutoros.platform.permissions import authorize
 from mytutoros.runtime.agentic.usage import UsageTracker
 
@@ -1133,6 +1133,16 @@ class BuildOutcome:
     cancelled: bool
 
 
+def build_failed_outright(plan_count: int, done: int, failed: int, cancelled: bool) -> bool:
+    """True when a build committed no lesson and every planned lesson failed.
+
+    A skipped lesson counts as committed (it was filled meanwhile), so a build with any
+    committed lesson is a partial build: it stays a successful job, with its failures in the
+    summary and on the event stream, as the contract already says.
+    """
+    return plan_count > 0 and not cancelled and done == 0 and failed == plan_count
+
+
 def _creator_draft(session, actor, course_id) -> CourseDraft:
     """The course, if the actor is its creator and can edit it. Raises a stable error otherwise."""
     record = session.scalar(
@@ -1541,13 +1551,15 @@ class CourseBuildHandler(PhasedJobHandler):
                     )
                 )
                 done = len(result.done) + len(result.skipped)
+                failed = len(result.failed)
+                outright = build_failed_outright(len(loaded.plan), done, failed, result.cancelled)
                 code = EVENT_CANCELLED if result.cancelled else EVENT_DONE
                 emit(
                     code,
                     "Build cancelled" if result.cancelled else "Build finished",
                     {
                         "lessons_done": done,
-                        "lessons_failed": len(result.failed),
+                        "lessons_failed": failed,
                         "lessons_unreviewed": len(result.unreviewed),
                         "lessons_changes_requested": len(result.changes_requested),
                     },
@@ -1559,7 +1571,7 @@ class CourseBuildHandler(PhasedJobHandler):
                 if traced is not None:
                     traced.finish(
                         output=None,
-                        status="ok",
+                        status="error" if outright else "ok",
                         usage=usage,
                         cost_usd=usage["total_cost_usd"],
                         model=model,
@@ -1567,10 +1579,11 @@ class CourseBuildHandler(PhasedJobHandler):
                             "engine": "deepagents",
                             "lessons_total": len(loaded.plan),
                             "lessons_done": done,
-                            "lessons_failed": len(result.failed),
+                            "lessons_failed": failed,
                             "lessons_unreviewed": len(result.unreviewed),
                             "lessons_changes_requested": len(result.changes_requested),
                             "cancelled": result.cancelled,
+                            "failed_outright": outright,
                         },
                         tool_budget=int(loaded.limits.build_lesson_max_tool_calls),
                     )
@@ -1587,6 +1600,11 @@ class CourseBuildHandler(PhasedJobHandler):
             "lessons_changes_requested": result.changes_requested,
             "cancelled": result.cancelled,
         }
+        if outright:
+            # The done event above already carried the truth (0 done, every lesson failed).
+            # The job itself must not say succeeded, and must not be retried automatically:
+            # a retry would plan the same empty lessons and spend on them again.
+            raise JobFailed("course_build_failed")
         return BuildOutcome(output=output, usage=usage, cancelled=result.cancelled)
 
     def _model(self, loaded: LoadedBuild, scope: JobScope, emit):

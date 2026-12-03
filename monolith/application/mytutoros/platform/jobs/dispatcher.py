@@ -6,7 +6,13 @@ from sqlalchemy import select
 from mytutoros.platform.database import session_scope
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.jobs.models import Job
-from mytutoros.platform.jobs.service import claim_job, complete_job, fail_job, recover_expired_jobs
+from mytutoros.platform.jobs.service import (
+    JobFailed,
+    claim_job,
+    complete_job,
+    fail_job,
+    recover_expired_jobs,
+)
 
 # Errors a phase raises when its fresh authorization check no longer holds.
 REVOKED_CODES = frozenset({"unauthenticated", "forbidden", "not_found"})
@@ -169,11 +175,19 @@ def run_one(
     # Recording runs after the except clause, so a recording error does not chain the
     # handler's exception, and it is caught here so no recording error escapes run_one.
     if failure is not None:
-        _log_worker_failure(lease, failure)
+        if isinstance(failure, JobFailed):
+            # The handler finished and decided the outcome. It is not retried: the same work
+            # would run again and spend again, and the rows already carry the failure.
+            logger.info("Job %s (%s) ended failed: %s", lease.job_id, lease.kind, failure.code)
+        else:
+            _log_worker_failure(lease, failure)
         try:
             with session_scope(factory) as session:
                 bind(session)
-                fail_job(session, lease, "worker_failed")
+                if isinstance(failure, JobFailed):
+                    fail_job(session, lease, failure.code, retry=False)
+                else:
+                    fail_job(session, lease, "worker_failed")
         except Exception as recording:
             # A conflict means another worker holds the lease, which is expected.
             if not (isinstance(recording, PlatformError) and recording.code == "conflict"):

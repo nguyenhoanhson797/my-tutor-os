@@ -44,6 +44,19 @@ class RecoveryReport:
     cancelled: int
 
 
+class JobFailed(Exception):
+    """A handler finished its work but the job must be recorded failed with this code.
+
+    Unlike an unexpected exception, the handler has already decided the outcome and the job is
+    not retried: retrying would repeat the same work and spend again. The dispatcher records it
+    with ``fail_job(..., retry=False)``.
+    """
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
 def _resource(job):
     return ResourceRef(
         job.resource_kind, job.resource_id, job.resource_tenant_id, job.resource_owner_id

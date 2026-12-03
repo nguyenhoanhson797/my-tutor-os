@@ -43,6 +43,12 @@ the code and the fields, not the text.
 A job-level failure (for example, the model cannot be reached before any lesson starts) uses the
 existing `error` event with `code`.
 
+A build that commits no lesson at all ends the job `failed` with `course_build_failed`: the
+`course_build.done` event is still emitted first, with `lessons_done: 0` and the per-lesson failure
+reasons on the stream, so a reader sees what failed and why. The job is not retried automatically;
+starting a new build is the retry. A build that commits at least one lesson still ends `succeeded`,
+with its failed lessons in the summary, as above.
+
 ### Lesson states
 
 `queued` → `writing` → `authoring_quiz` → `reviewing` → (`revising` → `reviewing`, at most once)

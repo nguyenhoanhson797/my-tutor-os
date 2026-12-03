@@ -6808,6 +6808,8 @@
   "Progress is reconnecting. The build keeps running.": "进度正在重新连接，课程创建仍在继续。",
   "Build progress": "创建进度",
   "{{finished}} of {{total}} lessons finished": "已完成 {{finished}} / {{total}} 节课",
+  "{{built}} of {{total}} lessons built, {{failed}} failed": "已创建 {{built}}/{{total}} 节课，{{failed}} 节失败",
+  "Lessons built": "已创建的课程",
   "Planning the lessons": "正在规划课时",
   "{{percent}}%": "{{percent}}%",
   "Lessons finished": "已完成的课时",

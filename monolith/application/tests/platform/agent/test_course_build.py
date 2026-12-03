@@ -260,6 +260,44 @@ def test_a_lesson_filled_meanwhile_is_skipped_not_written_twice():
     assert result.skipped == ["lesson-1"] and result.done == []
 
 
+def test_a_build_that_committed_nothing_and_failed_every_lesson_failed_outright():
+    assert cb.build_failed_outright(15, 0, 15, False) is True
+    # A skipped lesson already has content, so it counts as committed: a partial build.
+    assert cb.build_failed_outright(15, 1, 14, False) is False
+    # A cancelled build is its own outcome, and an empty plan has nothing to fail.
+    assert cb.build_failed_outright(15, 0, 15, True) is False
+    assert cb.build_failed_outright(0, 0, 0, False) is False
+
+    # The real orchestrator's output feeds the same decision.
+    plan = [work(1), work(2)]
+
+    async def always_fails(item):
+        raise cb.LessonFailed("provider_unavailable", tokens=1000)
+
+    result, _ = run_orchestrate(plan, always_fails, lambda item, draft: "done")
+    assert result.done == [] and len(result.failed) == 2
+    assert (
+        cb.build_failed_outright(
+            len(plan), len(result.done) + len(result.skipped), len(result.failed), result.cancelled
+        )
+        is True
+    )
+
+    async def one_of_two(item):
+        if item.lesson_id == "lesson-2":
+            raise cb.LessonFailed("provider_unavailable")
+        return cb.LessonDraft(ops=[{"op": "add_block"}])
+
+    partial, _ = run_orchestrate(plan, one_of_two, lambda item, draft: "done")
+    assert partial.done == ["lesson-1"] and len(partial.failed) == 1
+    assert (
+        cb.build_failed_outright(
+            len(plan), len(partial.done) + len(partial.skipped), len(partial.failed), False
+        )
+        is False
+    )
+
+
 def test_resume_after_a_crash_plans_only_the_lessons_still_empty():
     content = course(lessons=("Variables", "Loops", "Functions"))
     ids = lesson_ids(content)
