@@ -10,7 +10,7 @@ the name is unique per owner, case-insensitively.
 
 ``platform_agent_model_settings`` gains ``tutor_backend_profile_id`` and the
 tutor-backend check constraint widens from "empty or CLI" to also admit the
-profile-provider kind: ``kind='provider'`` with a profile and no CLI id. A row
+profile-provider kind: ``kind='profile'`` with a profile and no CLI id. A row
 without a profile reference keeps today's meaning (the built-in API provider).
 Profiles referenced by a saved tutor choice cannot be deleted: the route refuses
 and the foreign key is the backstop. Downgrade drops the column and the tables;
@@ -28,8 +28,15 @@ depends_on = None
 PROFILES = "platform_provider_profiles"
 MODELS = "platform_provider_models"
 SETTINGS = "platform_agent_model_settings"
-OLD_TUTOR_CHECK = "ck_agent_model_settings_tutor_backend"
+#: The name the metadata naming convention gives this check. Used only when the database has no
+#: tutor check to reuse; the real name is whatever the deployed migration chain created.
+FALLBACK_TUTOR_CHECK = "ck_platform_agent_model_settings_ck_agent_model_settings_tutor_backend"
 
+OLD_TUTOR_CHECK = (
+    "(tutor_backend_kind IS NULL AND tutor_backend_id IS NULL "
+    "AND tutor_backend_model IS NULL) "
+    "OR (tutor_backend_kind = 'cli' AND tutor_backend_id IS NOT NULL)"
+)
 #: empty | a named CLI tool | the profile provider. A CLI row never names a
 #: profile; a provider row always does and never names a CLI id.
 TUTOR_CHECK = (
@@ -40,6 +47,44 @@ TUTOR_CHECK = (
     "OR (tutor_backend_kind = 'profile' AND tutor_backend_profile_id IS NOT NULL "
     "AND tutor_backend_id IS NULL)"
 )
+
+
+def _quote(name):
+    return '"' + name.replace('"', '""') + '"'
+
+
+def _tutor_check(bind):
+    """The tutor-backend check as the database names it, found by its text.
+
+    A deployed migration chain created it through the metadata naming convention, so its real
+    name is not the bare constant; looking it up by text (like 0027) also finds a constraint a
+    fresh database built from the metadata.
+    """
+    for constraint in sa.inspect(bind).get_check_constraints(SETTINGS):
+        text = constraint.get("sqltext") or ""
+        if "tutor_backend_kind" in text and "tutor_backend_id" in text:
+            return constraint.get("name") or FALLBACK_TUTOR_CHECK, text
+    return None, ""
+
+
+def _replace_tutor_check(*, widened):
+    """Swap the tutor check for the widened (or, on downgrade, the old) shape.
+
+    The name comes from the database and is used as it is, quoted, in plain SQL: passing it to
+    ``op.create_check_constraint`` would run it through the naming convention a second time and
+    create a constraint nobody looks for.
+    """
+    bind = op.get_bind()
+    name, text = _tutor_check(bind)
+    target = TUTOR_CHECK if widened else OLD_TUTOR_CHECK
+    if name is not None and (("tutor_backend_profile_id" in text) == widened):
+        return  # Already the shape this step wants.
+    if name is not None:
+        op.execute(f"ALTER TABLE {SETTINGS} DROP CONSTRAINT {_quote(name)}")
+    op.execute(
+        f"ALTER TABLE {SETTINGS} ADD CONSTRAINT {_quote(name or FALLBACK_TUTOR_CHECK)} "
+        f"CHECK ({target})"
+    )
 
 
 def upgrade():
@@ -99,12 +144,7 @@ def upgrade():
                 nullable=True,
             ),
         )
-    existing_checks = {
-        c["name"] for c in inspector.get_check_constraints(SETTINGS) if c.get("name")
-    }
-    if OLD_TUTOR_CHECK in existing_checks:
-        op.drop_constraint(OLD_TUTOR_CHECK, SETTINGS, type_="check")
-        op.create_check_constraint(OLD_TUTOR_CHECK, SETTINGS, TUTOR_CHECK)
+    _replace_tutor_check(widened=True)
 
 
 def downgrade():
@@ -113,19 +153,16 @@ def downgrade():
     if inspector.has_table(SETTINGS):
         settings_columns = {c["name"] for c in inspector.get_columns(SETTINGS)}
         if "tutor_backend_profile_id" in settings_columns:
-            existing_checks = {
-                c["name"] for c in inspector.get_check_constraints(SETTINGS) if c.get("name")
-            }
-            if OLD_TUTOR_CHECK in existing_checks:
-                op.drop_constraint(OLD_TUTOR_CHECK, SETTINGS, type_="check")
-            op.drop_column(SETTINGS, "tutor_backend_profile_id")
-            op.create_check_constraint(
-                OLD_TUTOR_CHECK,
-                SETTINGS,
-                "(tutor_backend_kind IS NULL AND tutor_backend_id IS NULL "
-                "AND tutor_backend_model IS NULL) "
-                "OR (tutor_backend_kind = 'cli' AND tutor_backend_id IS NOT NULL)",
+            # A saved profile choice cannot survive the column that names its profile. Reset
+            # those rows to the provider default first: the narrower check validates existing
+            # rows when it is added, and the widened check would refuse a half-cleared row.
+            op.execute(
+                f"UPDATE {SETTINGS} SET tutor_backend_kind = NULL, tutor_backend_id = NULL, "
+                "tutor_backend_model = NULL, tutor_backend_profile_id = NULL "
+                "WHERE tutor_backend_profile_id IS NOT NULL"
             )
+            _replace_tutor_check(widened=False)
+            op.drop_column(SETTINGS, "tutor_backend_profile_id")
     if inspector.has_table(MODELS):
         op.drop_table(MODELS)
     if inspector.has_table(PROFILES):
