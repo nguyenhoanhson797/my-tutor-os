@@ -503,8 +503,11 @@ def evaluate_profile(settings, *, provided=frozenset()) -> ProfileReport:
         warnings.append(
             "the agent is enabled without both token price keys; the USD cap cannot be enforced"
         )
-    if profile in {PROFILE_FREE, PROFILE_SCALE} and (
-        (getattr(settings, "signup_challenge", "") or "").strip().lower() != "turnstile"
+    signup_mode = (getattr(settings, "signup_mode", "open") or "open").strip().lower()
+    if (
+        profile in {PROFILE_FREE, PROFILE_SCALE}
+        and signup_mode == "open"
+        and (getattr(settings, "signup_challenge", "") or "").strip().lower() != "turnstile"
     ):
         warnings.append(
             "open sign-up is not protected by Turnstile; enable the challenge before public traffic"

@@ -123,7 +123,10 @@ services:
       PLATFORM_PUBLIC_BASE_URL: https://${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/.env}
       # Caddy's fixed edge address. The API reads X-Forwarded-For only from this peer.
       PLATFORM_TRUSTED_PROXY: 172.28.10.2
-      PLATFORM_SIGNUP_CHALLENGE: ${PLATFORM_SIGNUP_CHALLENGE:-turnstile}
+      PLATFORM_SIGNUP_CHALLENGE: ${PLATFORM_SIGNUP_CHALLENGE:-off}
+      # The cloud has no hosted browser signup. invite_only is the safe default:
+      # a redeploy must not reopen account creation.
+      PLATFORM_SIGNUP_MODE: ${PLATFORM_SIGNUP_MODE:-invite_only}
       PLATFORM_TURNSTILE_SECRET_KEY: ${PLATFORM_TURNSTILE_SECRET_KEY-}
       PLATFORM_GOOGLE_CLIENT_ID: ${PLATFORM_GOOGLE_CLIENT_ID-}
       PLATFORM_GOOGLE_CLIENT_SECRET: ${PLATFORM_GOOGLE_CLIENT_SECRET-}

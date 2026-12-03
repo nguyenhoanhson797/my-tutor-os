@@ -57,8 +57,12 @@ case "${CADDY_TLS:-}" in
 *) fail "CADDY_TLS must be empty or exactly 'internal'" ;;
 esac
 if is_production; then
-	[ "${PLATFORM_SIGNUP_CHALLENGE:-turnstile}" = "turnstile" ] \
-		|| fail "production requires PLATFORM_SIGNUP_CHALLENGE=turnstile"
+	# Open sign-up in production needs a real challenge. invite_only needs none:
+	# the allowlist is the gate, and the cloud has no hosted browser form.
+	if [ "${PLATFORM_SIGNUP_MODE:-invite_only}" = "open" ]; then
+		[ "${PLATFORM_SIGNUP_CHALLENGE:-turnstile}" = "turnstile" ] \
+			|| fail "open sign-up in production requires PLATFORM_SIGNUP_CHALLENGE=turnstile"
+	fi
 	# Only `free` is supported for a public single-VM deploy. `local` skips the HTTPS,
 	# email, Turnstile and external-service checks, so it must never face the internet.
 	[ "${PLATFORM_PROFILE:-}" = "free" ] \
