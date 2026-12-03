@@ -91,6 +91,19 @@ def fake_session_factory():
 
 
 @pytest.fixture(autouse=True)
+def frozen_clock(monkeypatch):
+    """Freeze the run's wall clock so scheduling cannot spend the time budget.
+
+    The runner reads only ``time.monotonic`` (to compute the run's deadline), so replacing that
+    name in its module is a fake clock that no real elapsed time can advance. Under a full gate
+    (four xdist workers plus web jobs) the same scripted run can take longer than its
+    ``Budget(seconds=20)`` and fail with ``budget_exhausted`` while the run itself is fine
+    (item 134). These tests assert on tool calls and tokens, so time must never decide them.
+    """
+    monkeypatch.setattr(deepagents_runner, "time", SimpleNamespace(monotonic=lambda: 0.0))
+
+
+@pytest.fixture(autouse=True)
 def bypass_authorization(monkeypatch):
     monkeypatch.setattr(deepagents_runner, "task_actor", lambda session, task: ACTOR)
     monkeypatch.setattr(deepagents_runner, "resolve_course_id", lambda *args: (None, False))
