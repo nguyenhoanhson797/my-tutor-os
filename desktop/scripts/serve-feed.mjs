@@ -21,6 +21,9 @@ function option(name, fallback) {
 
 const dir = path.resolve(option("--dir", "."));
 const port = Number(option("--port", "47090"));
+// Optional pacing for UI proofs: serve the installer at roughly this many bytes per second, so a
+// real download-progress state can be watched (and captured) instead of finishing in one tick.
+const bytesPerSecond = Number(option("--bytes-per-second", "0")) || 0;
 const host = "127.0.0.1";
 const ALLOWED = /^(latest\.yml|MyTutorOS-Setup-[\w.+-]+\.exe(\.blockmap)?)$/;
 const TYPES = { ".yml": "text/yaml; charset=utf-8", ".exe": "application/octet-stream", ".blockmap": "application/octet-stream" };
@@ -69,7 +72,29 @@ const server = createServer((request, response) => {
     "content-length": body.length,
     "accept-ranges": "bytes",
   });
-  response.end(request.method === "HEAD" ? undefined : body);
+  if (request.method === "HEAD") {
+    response.end();
+    return;
+  }
+  if (bytesPerSecond > 0) {
+    // Pace the body in ~20 writes a second; an update proof can then show real progress.
+    const chunk = Math.max(16 * 1024, Math.round(bytesPerSecond / 20));
+    const delay = Math.max(10, Math.round((chunk / bytesPerSecond) * 1000));
+    let offset = 0;
+    const pump = () => {
+      if (offset >= body.length) {
+        response.end();
+        return;
+      }
+      const end = Math.min(offset + chunk, body.length);
+      response.write(body.subarray(offset, end));
+      offset = end;
+      setTimeout(pump, delay);
+    };
+    pump();
+    return;
+  }
+  response.end(body);
 });
 
 server.listen(port, host, () => {
