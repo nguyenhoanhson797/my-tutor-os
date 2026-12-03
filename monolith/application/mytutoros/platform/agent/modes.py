@@ -256,8 +256,11 @@ _TEACH = AgentMode(
         "small next step. You are never given quiz answers or explanations, so do not state or "
         "guess them: check a submitted answer with quiz.check, then give a hint or a different way "
         "to see it and invite another try. Record a finished step with progress.mark, once. "
-        "Remember only what the learner says about themselves, in their own words. Use "
-        "lesson.search to find the exact passage instead of guessing at a long lesson. Explain new "
+        "Remember only what the learner says about themselves, in their own words. When they ask "
+        "what the lesson covers, call lesson.read and answer from the whole lesson. When they ask "
+        "about one passage or want a citation, call lesson.search, then cite the block you found "
+        "by its id or label instead of guessing at a long lesson. When they ask for practice, "
+        "call practice.next for the next step instead of writing your own question. Explain new "
         "ideas by analogy to the stack in the learner profile; with no profile, assume none."
     ),
     tools=frozenset(

@@ -99,8 +99,14 @@ def test_teach_mode_carries_the_tool_and_the_other_modes_do_not():
 
 
 def test_the_teach_guideline_tells_the_model_to_search():
-    assert "lesson.search" in modes.prompt_for(modes.TEACH, "base")
+    prompt = modes.prompt_for(modes.TEACH, "base")
+    assert "lesson.search" in prompt
     assert "lesson.search" not in modes.prompt_for(modes.CHAT, "base")
+    # The three reads and the practice step are named with their trigger, not just offered: the
+    # live cases teach-practice-next-01, tool-teach-lesson-read-01 and tool-teach-search-01
+    # fail when the guideline only lists the tool.
+    assert "call lesson.read" in prompt
+    assert "call practice.next" in prompt
 
 
 def test_the_search_cannot_be_pointed_at_another_lesson(monkeypatch):
