@@ -741,7 +741,16 @@ function updateTrayMenu() {
         click: () => updateMenuEntryAction(),
       },
       { type: "separator" },
-      { label: "Check for updates", click: () => checkForUpdates({ manual: true }) },
+      {
+        label: "Check for updates",
+        enabled: ![
+          updateStateModule.PHASES.DOWNLOADING,
+          updateStateModule.PHASES.VERIFYING,
+          updateStateModule.PHASES.READY,
+          updateStateModule.PHASES.INSTALLING,
+        ].includes(updateState.phase),
+        click: () => checkForUpdates({ manual: true }),
+      },
       {
         label: "Restart and install",
         enabled: updateState.phase === updateStateModule.PHASES.READY,
@@ -1097,6 +1106,18 @@ function registerUpdater() {
 }
 
 function checkForUpdates({ manual }) {
+  // A check must never race an update already in flight; the reducer guards the state, this keeps
+  // the network call off as well.
+  if (
+    [
+      updateStateModule.PHASES.DOWNLOADING,
+      updateStateModule.PHASES.VERIFYING,
+      updateStateModule.PHASES.READY,
+      updateStateModule.PHASES.INSTALLING,
+    ].includes(updateState.phase)
+  ) {
+    return;
+  }
   updateCheckManual = Boolean(manual);
   if (!app.isPackaged) {
     if (manual) {
