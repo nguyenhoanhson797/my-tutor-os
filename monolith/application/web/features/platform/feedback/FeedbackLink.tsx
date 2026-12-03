@@ -2,6 +2,7 @@
 
 import { useTranslation } from "react-i18next";
 
+import { recordFunnelFeedbackClick } from "@/lib/funnel";
 import { Button } from "@/shared/ui";
 
 /**
@@ -34,6 +35,7 @@ export function FeedbackLink({ className }: { className?: string }) {
       target={external ? "_blank" : undefined}
       rel={external ? "noopener noreferrer" : undefined}
       className={className}
+      onClick={() => recordFunnelFeedbackClick(window.location.pathname)}
     >
       {t("Send feedback")}
     </Button>
