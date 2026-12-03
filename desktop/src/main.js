@@ -11,7 +11,7 @@
  * second.
  */
 
-const { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, session, shell } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, safeStorage, screen, session, shell, Tray } = require("electron");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -23,6 +23,7 @@ const secretsModule = require("./secrets");
 const settingsModule = require("./settings");
 const runtimesModule = require("./runtimes");
 const updateModule = require("./update");
+const updateStateModule = require("./update-state");
 const warmstack = require("./warmstack");
 const { registerExternalLinks } = require("./external-links");
 const { StartupTrace } = require("./startup");
@@ -47,6 +48,13 @@ let appWindow = null;
 let quitting = false;
 let stopping = null;
 let updateCheckManual = false;
+// The update UI: one state (src/update-state.js) rendered on every surface below.
+let updateState = updateStateModule.createState();
+let updateCard = null;
+let updateTray = null;
+let updateTicker = null;
+let updateMenuLabel = "";
+let updateAutotest = { downloaded: false, restarted: false, checked: false };
 let backupBusy = false;
 let stackBusy = false;
 let stopOnQuit = false;
@@ -652,6 +660,397 @@ function autoUpdater() {
   return require("electron-updater").autoUpdater;
 }
 
+/* ------------------------------------------------------------------------------------------------
+ * Update UI. One state machine (src/update-state.js) feeds every surface: the tray icon, the
+ * taskbar progress/overlay, the window title, the Help menu item and the card. The card is an
+ * invitation, never a gate - no state disables the window (tests enumerate every phase). The
+ * state reaches "ready" only from electron-updater's update-downloaded event, which it emits after
+ * its own SHA-512 check, so the UI cannot shortcut verification.
+ * ---------------------------------------------------------------------------------------------- */
+
+const UPDATE_ICON_DIR = path.join(__dirname, "icons");
+const updateIcons = {};
+
+function updateIcon(name) {
+  if (!updateIcons[name]) {
+    updateIcons[name] = nativeImage.createFromPath(path.join(UPDATE_ICON_DIR, `update-${name}.png`));
+  }
+  return updateIcons[name];
+}
+
+function updatePhaseIcon() {
+  switch (updateState.phase) {
+    case updateStateModule.PHASES.READY:
+      return "ready";
+    case updateStateModule.PHASES.FAILED:
+      return "alert";
+    case updateStateModule.PHASES.AVAILABLE:
+    case updateStateModule.PHASES.DOWNLOADING:
+    case updateStateModule.PHASES.VERIFYING:
+      return "download";
+    default:
+      return "neutral";
+  }
+}
+
+function updateTrayLabel() {
+  switch (updateState.phase) {
+    case updateStateModule.PHASES.AVAILABLE:
+      return `MyTutorOS — update ${updateState.version} available`;
+    case updateStateModule.PHASES.DOWNLOADING:
+      return `MyTutorOS — downloading update ${Math.round(updateState.percent || 0)}%`;
+    case updateStateModule.PHASES.VERIFYING:
+      return "MyTutorOS — checking the update download";
+    case updateStateModule.PHASES.READY:
+      return `MyTutorOS — restart to install ${updateState.version}`;
+    case updateStateModule.PHASES.INSTALLING:
+      return "MyTutorOS — restarting to install";
+    case updateStateModule.PHASES.FAILED:
+      return "MyTutorOS — update failed";
+    case updateStateModule.PHASES.CHECKING:
+      return "MyTutorOS — checking for updates";
+    default:
+      return "MyTutorOS — updates";
+  }
+}
+
+function ensureUpdateTray() {
+  if (updateTray) return updateTray;
+  if (!app.isReady()) return null;
+  try {
+    updateTray = new Tray(updateIcon("neutral"));
+  } catch (error) {
+    // A tray that cannot be created must not stop the update or the app: the card, the taskbar and
+    // the title still carry the state.
+    appendLog(`update tray could not be created: ${error.message}`);
+    return null;
+  }
+  updateTray.setToolTip(updateTrayLabel());
+  updateTray.on("click", () => applyUpdateEvent({ type: "show-card" }));
+  return updateTray;
+}
+
+function updateTrayMenu() {
+  const tray = ensureUpdateTray();
+  if (!tray) return;
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      {
+        label: updateMenuEntryLabel(),
+        enabled: updateStateModule.CARD_PHASES.has(updateState.phase),
+        click: () => updateMenuEntryAction(),
+      },
+      { type: "separator" },
+      {
+        label: "Check for updates",
+        enabled: ![
+          updateStateModule.PHASES.DOWNLOADING,
+          updateStateModule.PHASES.VERIFYING,
+          updateStateModule.PHASES.READY,
+          updateStateModule.PHASES.INSTALLING,
+        ].includes(updateState.phase),
+        click: () => checkForUpdates({ manual: true }),
+      },
+      {
+        label: "Restart and install",
+        enabled: updateState.phase === updateStateModule.PHASES.READY,
+        click: () => void handleUpdateAction("restart"),
+      },
+      { label: "Open logs", click: () => shell.openPath(logsDir()) },
+      { type: "separator" },
+      { label: "Quit MyTutorOS", click: () => app.quit() },
+    ]),
+  );
+}
+
+function updateTaskbar() {
+  if (!appWindow || appWindow.isDestroyed()) return;
+  const phase = updateState.phase;
+  if (phase === updateStateModule.PHASES.DOWNLOADING) {
+    appWindow.setProgressBar(Math.min(1, Math.max(0, (updateState.percent || 0) / 100)));
+  } else if (
+    phase === updateStateModule.PHASES.VERIFYING ||
+    phase === updateStateModule.PHASES.INSTALLING
+  ) {
+    appWindow.setProgressBar(0.5, { mode: "indeterminate" });
+  } else {
+    appWindow.setProgressBar(-1);
+  }
+  if (phase === updateStateModule.PHASES.READY) {
+    appWindow.setOverlayIcon(updateIcon("ready"), "Update ready to install");
+  } else if (phase === updateStateModule.PHASES.FAILED) {
+    appWindow.setOverlayIcon(updateIcon("alert"), "Update failed");
+  } else {
+    appWindow.setOverlayIcon(null, "");
+  }
+}
+
+function updateWindowTitle() {
+  if (!appWindow || appWindow.isDestroyed()) return;
+  const phase = updateState.phase;
+  let title = APP_TITLE;
+  if (phase === updateStateModule.PHASES.DOWNLOADING) {
+    title = `${APP_TITLE} - downloading update ${Math.round(updateState.percent || 0)}%`;
+  } else if (phase === updateStateModule.PHASES.VERIFYING) {
+    title = `${APP_TITLE} - checking the download`;
+  } else if (phase === updateStateModule.PHASES.READY) {
+    title = `${APP_TITLE} - update ready`;
+  } else if (phase === updateStateModule.PHASES.INSTALLING) {
+    title = `${APP_TITLE} - restarting`;
+  }
+  if (appWindow.getTitle() !== title) appWindow.setTitle(title);
+}
+
+function updateMenuEntryLabel() {
+  switch (updateState.phase) {
+    case updateStateModule.PHASES.AVAILABLE:
+      return `Update to ${updateState.version}...`;
+    case updateStateModule.PHASES.DOWNLOADING:
+      return `Downloading update ${Math.round(updateState.percent || 0)}%...`;
+    case updateStateModule.PHASES.VERIFYING:
+      return "Checking the update download...";
+    case updateStateModule.PHASES.READY:
+      return `Restart to install ${updateState.version}`;
+    case updateStateModule.PHASES.INSTALLING:
+      return "Restarting to install...";
+    case updateStateModule.PHASES.CHECKING:
+      return "Checking for updates...";
+    case updateStateModule.PHASES.FAILED:
+      return "Update failed - show details";
+    default:
+      return "Check for updates";
+  }
+}
+
+function updateMenuEntryAction() {
+  switch (updateState.phase) {
+    case updateStateModule.PHASES.READY:
+      void handleUpdateAction("restart");
+      break;
+    case updateStateModule.PHASES.AVAILABLE:
+    case updateStateModule.PHASES.DOWNLOADING:
+    case updateStateModule.PHASES.VERIFYING:
+    case updateStateModule.PHASES.FAILED:
+      applyUpdateEvent({ type: "show-card" });
+      break;
+    default:
+      checkForUpdates({ manual: true });
+  }
+}
+
+/** Bottom-right inside the app window, or the screen corner when it is gone. */
+function updateCardBounds() {
+  const width = 396;
+  const height = 216;
+  const bounds = appWindow && !appWindow.isDestroyed() ? appWindow.getBounds() : null;
+  if (!bounds) {
+    const area = electronScreenWorkArea();
+    return { x: area.x + area.width - width - 16, y: area.y + area.height - height - 16, width, height };
+  }
+  return { x: Math.round(bounds.x + bounds.width - width - 12), y: Math.round(bounds.y + bounds.height - height - 12), width, height };
+}
+
+function electronScreenWorkArea() {
+  try {
+    return screen.getPrimaryDisplay().workArea;
+  } catch {
+    return { x: 0, y: 0, width: 1280, height: 800 };
+  }
+}
+
+function ensureUpdateCard() {
+  if (updateCard && !updateCard.isDestroyed()) return updateCard;
+  updateCard = new BrowserWindow({
+    ...updateCardBounds(),
+    show: false,
+    frame: false,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    skipTaskbar: true,
+    alwaysOnTop: false,
+    parent: appWindow || undefined,
+    backgroundColor: "#00000000",
+    transparent: true,
+    webPreferences: {
+      preload: path.join(__dirname, "updater", "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  updateCard.setMenu(null);
+  updateCard.loadFile(path.join(__dirname, "updater", "updater.html"));
+  updateCard.on("close", event => {
+    if (quitting) return;
+    event.preventDefault();
+    applyUpdateEvent({ type: "hide-card" });
+  });
+  updateCard.on("closed", () => {
+    updateCard = null;
+  });
+  updateCard.webContents.on("did-finish-load", () => sendCardState());
+  return updateCard;
+}
+
+function sendCardState() {
+  if (!updateCard || updateCard.isDestroyed()) return;
+  updateCard.webContents.send(
+    "update:state",
+    updateStateModule.formatStatus(updateState, Date.now(), { appVersion: app.getVersion() }),
+  );
+}
+
+/**
+ * Verifying and installing have no events to render, but their copy carries elapsed seconds (the
+ * "still checking" line and the stop counter). One timer repaints the card while either is on
+ * screen, so neither can look frozen.
+ */
+function ensureUpdateTicker() {
+  const phase = updateState.phase;
+  const needed =
+    phase === updateStateModule.PHASES.VERIFYING || phase === updateStateModule.PHASES.INSTALLING;
+  if (needed && !updateTicker) {
+    updateTicker = setInterval(() => {
+      if (updateState.cardVisible) sendCardState();
+    }, 1000);
+    updateTicker.unref?.();
+  } else if (!needed && updateTicker) {
+    clearInterval(updateTicker);
+    updateTicker = null;
+  }
+}
+
+function showUpdateCard() {
+  const card = ensureUpdateCard();
+  card.setBounds(updateCardBounds());
+  card.showInactive();
+  sendCardState();
+}
+
+function hideUpdateCard() {
+  if (updateCard && !updateCard.isDestroyed()) updateCard.hide();
+}
+
+/** The one place a state event enters: reduce, then repaint every surface. */
+function applyUpdateEvent(event) {
+  updateState = updateStateModule.reduce(updateState, event, Date.now());
+  renderUpdateState();
+  // Progress ticks repaint the card, the taskbar and the title; they would flood the log, so only
+  // state changes are recorded there (the card and title carry the live percent).
+  if (event && event.type && event.type !== "download-progress") {
+    appendLog(`update ui: ${updateState.phase}${updateState.version ? ` ${updateState.version}` : ""}`);
+  }
+  autotestMaybe();
+}
+
+function renderUpdateState() {
+  updateWindowTitle();
+  updateTaskbar();
+  const tray = ensureUpdateTray();
+  if (tray) {
+    tray.setImage(updateIcon(updatePhaseIcon()));
+    tray.setToolTip(updateTrayLabel());
+    updateTrayMenu();
+  }
+  const label = updateMenuEntryLabel();
+  if (label !== updateMenuLabel) {
+    updateMenuLabel = label;
+    Menu.setApplicationMenu(buildMenu());
+  }
+  if (updateState.cardVisible) showUpdateCard();
+  else hideUpdateCard();
+  ensureUpdateTicker();
+}
+
+/**
+ * Proof hook only: MYTUTOROS_UPDATE_AUTOTEST=1 presses the same buttons a user would, so a sandbox
+ * capture can walk every state unattended. It never touches verification: it just clicks Download
+ * and Restart, and logs that it did.
+ */
+function autotestMaybe() {
+  if (process.env.MYTUTOROS_UPDATE_AUTOTEST !== "1") return;
+  if (updateState.phase === updateStateModule.PHASES.IDLE && !updateAutotest.checked) {
+    // After a relaunch the feed has nothing newer; press the manual check once so the "you're up
+    // to date" receipt can be captured too.
+    updateAutotest.checked = true;
+    setTimeout(() => {
+      appendLog("update autotest: pressing check");
+      checkForUpdates({ manual: true });
+    }, 4000).unref?.();
+  }
+  if (updateState.phase === updateStateModule.PHASES.AVAILABLE && !updateAutotest.downloaded) {
+    updateAutotest.downloaded = true;
+    setTimeout(() => {
+      appendLog("update autotest: pressing download");
+      void handleUpdateAction("download");
+    }, 2500).unref?.();
+  }
+  if (updateState.phase === updateStateModule.PHASES.READY && !updateAutotest.restarted) {
+    updateAutotest.restarted = true;
+    setTimeout(() => {
+      appendLog("update autotest: pressing restart");
+      void handleUpdateAction("restart");
+    }, 2500).unref?.();
+  }
+}
+
+/** One handler for the card, tray and menu: the same action whichever surface asked. */
+async function handleUpdateAction(action) {
+  switch (action) {
+    case "download": {
+      applyUpdateEvent({ type: "download-started" });
+      try {
+        await autoUpdater().downloadUpdate();
+      } catch (error) {
+        appendLog(`download failed: ${error.message}`);
+        applyUpdateEvent({ type: "download-failed", kind: "failed", message: error.message });
+      }
+      return;
+    }
+    case "restart": {
+      applyUpdateEvent({ type: "install-started" });
+      try {
+        await installUpdate();
+      } catch (error) {
+        appendLog(`install failed: ${error.message}`);
+        applyUpdateEvent({ type: "install-failed", message: error.message });
+      }
+      return;
+    }
+    case "retry":
+      checkForUpdates({ manual: true });
+      return;
+    case "release-page": {
+      // The public release page in the browser, never an in-app notes viewer.
+      const page = updateStateModule.releasesPageUrl(updateModule.DEFAULT_FEED_CONFIG.feedUrl);
+      if (!page) {
+        appendLog("release page: the configured feed has no public release page");
+        return;
+      }
+      appendLog(`release page: opening ${page}`);
+      void shell.openExternal(page);
+      return;
+    }
+    case "logs":
+      void shell.openPath(logsDir());
+      return;
+    case "dismiss":
+      applyUpdateEvent({ type: "user-later" });
+      return;
+    case "hide":
+    case "close":
+      applyUpdateEvent({ type: "hide-card" });
+      return;
+    default:
+      return;
+  }
+}
+
+ipcMain.on("update:action", (_event, id) => {
+  void handleUpdateAction(id);
+});
+
 /** Attach the electron-updater events once. Only the installed app updates; a dev run never does. */
 function registerUpdater() {
   if (!app.isPackaged) return;
@@ -668,45 +1067,57 @@ function registerUpdater() {
 
   updater.on("update-available", info => {
     appendLog(`update available: ${info.version}`);
-    void promptDownload(info.version);
+    applyUpdateEvent({
+      type: "update-available",
+      version: info.version,
+      size: info.files && info.files[0] ? info.files[0].size : null,
+    });
   });
   updater.on("update-not-available", () => {
     appendLog("no update available");
-    if (updateCheckManual) {
-      void dialog.showMessageBox(appWindow || undefined, {
-        type: "info",
-        title: APP_TITLE,
-        message: `MyTutorOS is up to date (v${app.getVersion()}).`,
-        buttons: ["OK"],
-      });
+    const manual = updateCheckManual;
+    applyUpdateEvent({ type: "no-update", manual });
+    if (manual) {
+      // The "you're up to date" card is a receipt for a manual check, not a notification.
+      setTimeout(() => applyUpdateEvent({ type: "hide-card" }), 5000).unref?.();
     }
   });
   updater.on("download-progress", progress => {
-    if (appWindow && !appWindow.isDestroyed()) {
-      appWindow.setTitle(`${APP_TITLE} - downloading update ${Math.round(progress.percent)}%`);
+    applyUpdateEvent({
+      type: "download-progress",
+      percent: progress.percent,
+      transferred: progress.transferred,
+      total: progress.total,
+      bytesPerSecond: progress.bytesPerSecond,
+    });
+    if (Math.round(progress.percent) >= 100) {
+      applyUpdateEvent({ type: "download-complete" });
     }
   });
   updater.on("update-downloaded", info => {
-    if (appWindow && !appWindow.isDestroyed()) appWindow.setTitle(APP_TITLE);
     appendLog(`update downloaded and verified: ${info.version}`);
-    void promptInstall(info.version);
+    applyUpdateEvent({ type: "update-verified", version: info.version });
   });
   updater.on("error", error => {
     const described = updateModule.describeUpdateError(error);
     appendLog(`update error (${described.kind}): ${described.message}`);
-    if (updateCheckManual) {
-      void dialog.showMessageBox(appWindow || undefined, {
-        type: described.kind === "no-release" ? "info" : "error",
-        title: APP_TITLE,
-        message: described.kind === "no-release" ? "No update is available yet." : "The update could not be checked.",
-        detail: described.message,
-        buttons: ["OK"],
-      });
-    }
+    applyUpdateEvent({ type: "download-failed", kind: described.kind, message: described.message });
   });
 }
 
 function checkForUpdates({ manual }) {
+  // A check must never race an update already in flight; the reducer guards the state, this keeps
+  // the network call off as well.
+  if (
+    [
+      updateStateModule.PHASES.DOWNLOADING,
+      updateStateModule.PHASES.VERIFYING,
+      updateStateModule.PHASES.READY,
+      updateStateModule.PHASES.INSTALLING,
+    ].includes(updateState.phase)
+  ) {
+    return;
+  }
   updateCheckManual = Boolean(manual);
   if (!app.isPackaged) {
     if (manual) {
@@ -731,43 +1142,10 @@ function checkForUpdates({ manual }) {
     }
     return;
   }
+  applyUpdateEvent({ type: "check-started", manual });
   autoUpdater()
     .checkForUpdates()
     .catch(error => appendLog(`update check failed: ${error.message}`));
-}
-
-async function promptDownload(version) {
-  const result = await dialog.showMessageBox(appWindow || undefined, {
-    type: "info",
-    title: APP_TITLE,
-    message: `Update available v${version}`,
-    detail: `You have v${app.getVersion()}. The new version is downloaded from the release feed, checked against its published SHA-512 before it is installed, and then MyTutorOS restarts. Your data folder is not changed.`,
-    buttons: ["Download", "Later"],
-    defaultId: 0,
-    cancelId: 1,
-    noLink: true,
-  });
-  if (result.response !== 0) return;
-  try {
-    await autoUpdater().downloadUpdate();
-  } catch (error) {
-    appendLog(`download failed: ${error.message}`);
-  }
-}
-
-async function promptInstall(version) {
-  const result = await dialog.showMessageBox(appWindow || undefined, {
-    type: "info",
-    title: APP_TITLE,
-    message: `MyTutorOS v${version} is ready`,
-    detail: "Restart to install it now. The local services stop first and start again with the new version.",
-    buttons: ["Restart and install", "Later"],
-    defaultId: 0,
-    cancelId: 1,
-    noLink: true,
-  });
-  if (result.response !== 0) return;
-  await installUpdate();
 }
 
 async function installUpdate() {
@@ -870,7 +1248,7 @@ function buildMenu() {
     {
       label: "Help",
       submenu: [
-        { label: "Check for updates", click: () => checkForUpdates({ manual: true }) },
+        { label: updateMenuEntryLabel(), click: () => updateMenuEntryAction() },
         { label: "About MyTutorOS", click: () => void showAbout() },
       ],
     },
@@ -979,6 +1357,10 @@ if (process.argv.includes("--smoke-test")) {
     });
 
     app.on("before-quit", event => {
+      if (updateTray) {
+        updateTray.destroy();
+        updateTray = null;
+      }
       if (quitting || !runtime || !isStackUp()) return;
       // Closing the window leaves the detached services running for the next launch. That is the
       // warm start; Runtime > Stop local services and quit (or the setting) is the clean stop.

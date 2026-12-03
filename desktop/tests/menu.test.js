@@ -23,7 +23,7 @@ function loadMain({ isPackaged }) {
     },
     BrowserWindow: class {},
     dialog: {},
-    ipcMain: { handle: () => {} },
+    ipcMain: { handle: () => {}, on: () => {} },
     Menu: { buildFromTemplate: template => ({ template }) },
     safeStorage: {},
     session: {},

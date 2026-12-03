@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'"
+    />
+    <title>MyTutorOS update</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+        accent-color: #3b82f6;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: transparent;
+        overflow: hidden;
+      }
+      #card {
+        margin: 8px;
+        padding: 14px 16px 12px;
+        border-radius: 12px;
+        border: 1px solid #263041;
+        background: #0b1220;
+        color: #e5e7eb;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 4px;
+      }
+      #badge {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: #3b82f6;
+        flex: none;
+      }
+      body[data-phase="ready"] #badge {
+        background: #22c55e;
+      }
+      body[data-phase="failed"] #badge {
+        background: #ef4444;
+      }
+      body[data-phase="up-to-date"] #badge {
+        background: #22c55e;
+      }
+      #title {
+        font-size: 13.5px;
+        font-weight: 600;
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #close {
+        border: 0;
+        background: transparent;
+        color: #94a3b8;
+        font-size: 16px;
+        line-height: 1;
+        padding: 2px 4px;
+        cursor: pointer;
+        border-radius: 6px;
+      }
+      #close:hover {
+        background: #1e293b;
+        color: #e5e7eb;
+      }
+      #detail {
+        margin: 0 0 10px;
+        font-size: 12.5px;
+        line-height: 1.45;
+        color: #9ca3af;
+      }
+      #bar {
+        height: 6px;
+        border-radius: 3px;
+        background: #1e293b;
+        overflow: hidden;
+        margin: 0 0 12px;
+      }
+      #bar.none {
+        display: none;
+      }
+      #fill {
+        height: 100%;
+        width: 0%;
+        border-radius: 3px;
+        background: #3b82f6;
+        transition: width 0.25s ease;
+      }
+      #bar.indeterminate #fill {
+        width: 40% !important;
+        animation: slide 1.2s ease-in-out infinite;
+      }
+      @keyframes slide {
+        0% {
+          transform: translateX(-100%);
+        }
+        100% {
+          transform: translateX(280%);
+        }
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+      }
+      #link {
+        border: 0;
+        background: transparent;
+        color: #60a5fa;
+        font: inherit;
+        font-size: 12px;
+        padding: 0;
+        margin: 0 0 10px;
+        cursor: pointer;
+        display: block;
+      }
+      #link:hover {
+        text-decoration: underline;
+      }
+      #link[hidden] {
+        display: none;
+      }
+      .actions button {
+        border-radius: 8px;
+        border: 1px solid #263041;
+        padding: 7px 12px;
+        font-size: 12.5px;
+        font-family: inherit;
+        cursor: pointer;
+        color: #e5e7eb;
+        background: #111a2b;
+      }
+      .actions button:hover {
+        background: #1b2740;
+      }
+      .actions button.primary {
+        background: #2563eb;
+        border-color: #2563eb;
+      }
+      .actions button.primary:hover {
+        background: #1d4ed8;
+      }
+      .actions button[hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="card" role="dialog" aria-live="polite">
+      <div class="head">
+        <span id="badge"></span>
+        <span id="title">Updates</span>
+        <button id="close" title="Close" aria-label="Close">×</button>
+      </div>
+      <p id="detail"></p>
+      <button id="link" class="link" hidden></button>
+      <div id="bar" class="none"><div id="fill"></div></div>
+      <div class="actions">
+        <button id="secondary" hidden></button>
+        <button id="primary" class="primary" hidden></button>
+      </div>
+    </div>
+    <script src="renderer.js"></script>
+  </body>
+</html>
