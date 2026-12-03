@@ -4,7 +4,12 @@ import time
 
 import pytest
 
-from mytutoros.platform.agent.gateway import PROBE_THREAD_PREFIX, SDKGateway
+from mytutoros.platform.agent.gateway import (
+    KEY_PROBE_THREAD_PREFIX,
+    PROBE_THREAD_PREFIX,
+    PROBE_TTL_SECONDS,
+    SDKGateway,
+)
 from mytutoros.platform.agent.provider import ProviderSettings
 from mytutoros.platform.errors import PlatformError
 
@@ -20,7 +25,11 @@ def _probe_threads_alive():
         thread
         for thread in threading.enumerate()
         if thread.is_alive()
-        and (thread.name.startswith(PROBE_THREAD_PREFIX) or thread.name in PROBE_THREAD_NAMES)
+        and (
+            thread.name.startswith(PROBE_THREAD_PREFIX)
+            or thread.name.startswith(KEY_PROBE_THREAD_PREFIX)
+            or thread.name in PROBE_THREAD_NAMES
+        )
     ]
 
 
@@ -234,7 +243,13 @@ def test_status_unavailable_when_probe_fails(monkeypatch):
     def not_json(request):
         return httpx.Response(200, text="<html>gateway</html>")
 
-    for handler in (server_error, unauthorized, unreachable, model_missing, not_json):
+    for handler, expected in (
+        (server_error, "probe_failed"),
+        (unauthorized, "provider_key_rejected"),
+        (unreachable, "probe_failed"),
+        (model_missing, "probe_failed"),
+        (not_json, "probe_failed"),
+    ):
         spawner = ManualSpawner()
         client = _status_client(_ready_gateway(handler, spawn=spawner))
         assert client.get("/api/v1/agent/status").json()["reason"] == "probe_pending"
@@ -243,7 +258,7 @@ def test_status_unavailable_when_probe_fails(monkeypatch):
         assert response.status_code == 200
         body = response.json()
         assert body["available"] is False, handler.__name__
-        assert body["reason"] == "probe_failed", handler.__name__
+        assert body["reason"] == expected, handler.__name__
         assert body["model"] == MODEL
 
 
@@ -410,7 +425,7 @@ def test_key_never_in_status_or_logs(monkeypatch, caplog):
     finally:
         logger.remove(sink)
 
-    assert response.json()["reason"] == "probe_failed"
+    assert response.json()["reason"] == "provider_key_rejected"
     assert FIXTURE_KEY not in response.text
     assert FIXTURE_KEY not in str(failure.value)
     assert FIXTURE_KEY not in json.dumps(failure.value.details)
@@ -810,8 +825,14 @@ def test_blocked_loop_thread_without_executor_worker_stops_new_spawns(monkeypatc
     spawned[0].join(timeout=5)
     assert not spawned[0].is_alive()
     clock.now += gateway_module.PROBE_TTL_SECONDS + 1
+    # Hold the second probe: with the release event left set it can finish before this read
+    # re-checks the cache, and the read then legitimately reports the fresh success instead
+    # of pending. Blocking it makes the "a new probe started" assertion deterministic.
+    release.clear()
     assert gateway.status()["reason"] == "probe_pending", "probing resumes once the thread exits"
     assert len(spawned) == 2
+    release.set()
+    spawned[1].join(timeout=5)
 
 
 def test_refresh_logs_fixed_message_on_unexpected_error(caplog):
@@ -1086,25 +1107,190 @@ def _byok_actor_and_session(model="gpt-4o-mini"):
     return actor, _SettingsSession([row])
 
 
-def _no_platform_provider(monkeypatch, enabled="true"):
+def _no_platform_provider(monkeypatch, enabled="true", *, transport=None, clock=None, spawn=None):
     monkeypatch.setenv("PLATFORM_AGENT_ENABLED", enabled)
     for name in ("PLATFORM_LLM_BASE_URL", "PLATFORM_LLM_MODEL", "PLATFORM_LLM_API_KEY"):
         monkeypatch.delenv(name, raising=False)
     return SDKGateway.from_environment(
-        model_selection=READY_SELECTION, turn_host_factory=_no_turn_host
+        model_selection=READY_SELECTION,
+        turn_host_factory=_no_turn_host,
+        transport=transport,
+        clock=clock,
+        spawn=spawn,
     )
 
 
-def test_status_available_with_member_byok_key(monkeypatch):
-    # Start admission accepts a member key without the platform provider; status agrees.
-    gateway = _no_platform_provider(monkeypatch)
+def _resolved_byok(model="gpt-4o-mini", *, key=FIXTURE_KEY):
+    from mytutoros.platform.agent.turn_credentials import ResolvedTurn
+
+    return ResolvedTurn(
+        provider="openai",
+        model=model,
+        base_url=BASE_URL,
+        api_key=key,
+        binding="openai",
+        billing="byok",
+    )
+
+
+def _patch_member_key(monkeypatch, resolved, *, source="user"):
+    """Point status at one saved key: its metadata, and the credential a run would resolve."""
+    from types import SimpleNamespace
+
+    from mytutoros.platform.agent import turn_credentials
+
+    monkeypatch.setattr(
+        turn_credentials,
+        "key_metadata",
+        lambda session, actor: SimpleNamespace(key_source=source, model=resolved.model),
+    )
+    monkeypatch.setattr(turn_credentials, "resolve_turn", lambda session, actor: resolved)
+
+
+def test_status_probes_a_member_key_instead_of_trusting_it(monkeypatch):
+    # A member key admits a run without the platform provider; that is no proof the key works.
+    import httpx
+
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200, json=_models_reply("gpt-4o-mini"))
+
+    clock, spawner = FakeClock(), ManualSpawner()
+    gateway = _no_platform_provider(
+        monkeypatch, transport=httpx.MockTransport(handler), clock=clock, spawn=spawner
+    )
     actor, session = _byok_actor_and_session()
-    response = _status_client(gateway, session=session, actor=actor).get("/api/v1/agent/status")
+    _patch_member_key(monkeypatch, _resolved_byok())
+    client = _status_client(gateway, session=session, actor=actor)
+
+    body = client.get("/api/v1/agent/status").json()
+    assert body["available"] is False, "a stored key alone is never an available answer"
+    assert body["reason"] == "probe_pending"
+    assert body["model"] == "gpt-4o-mini"
+    assert seen == [], "the request never waits for the probe"
+
+    spawner.run_all()
+    response = client.get("/api/v1/agent/status")
     body = response.json()
     assert body["available"] is True
     assert body["reason"] is None
     assert body["model"] == "gpt-4o-mini"
-    assert "sealed-not-a-key" not in response.text
+    assert len(seen) == 1
+    assert str(seen[0].url) == f"{BASE_URL}/models"
+    assert seen[0].headers["authorization"] == f"Bearer {FIXTURE_KEY}"
+    assert FIXTURE_KEY not in response.text
+
+    clock.now += PROBE_TTL_SECONDS - 1
+    assert client.get("/api/v1/agent/status").json()["available"] is True
+    assert len(seen) == 1, "the member-key probe is cached for 60 seconds"
+    clock.now += 2
+    assert client.get("/api/v1/agent/status").json()["available"] is True
+    spawner.run_all()
+    assert len(seen) == 2, "the probe is repeated after the cache expires"
+
+
+@pytest.mark.parametrize("source", ["user", "workspace"])
+def test_status_reports_a_rejected_member_key(monkeypatch, source):
+    import httpx
+
+    def handler(request):
+        return httpx.Response(401, json={"error": {"message": "bad key"}})
+
+    spawner = ManualSpawner()
+    gateway = _no_platform_provider(
+        monkeypatch, transport=httpx.MockTransport(handler), spawn=spawner
+    )
+    actor, session = _byok_actor_and_session()
+    _patch_member_key(monkeypatch, _resolved_byok(), source=source)
+    client = _status_client(gateway, session=session, actor=actor)
+
+    assert client.get("/api/v1/agent/status").json()["reason"] == "probe_pending"
+    spawner.run_all()
+    response = client.get("/api/v1/agent/status")
+    body = response.json()
+    assert body["available"] is False
+    assert body["reason"] == "provider_key_rejected"
+    assert body["model"] == "gpt-4o-mini"
+    assert "rejected the saved key" in body["message"]
+    assert FIXTURE_KEY not in response.text
+
+
+def test_member_key_probes_are_cached_per_credential(monkeypatch):
+    from types import SimpleNamespace
+
+    import httpx
+
+    from mytutoros.platform.agent import turn_credentials
+
+    def handler(request):
+        key = request.headers["authorization"].removeprefix("Bearer ")
+        if key.endswith("good-key"):
+            return httpx.Response(200, json=_models_reply("gpt-4o-mini"))
+        return httpx.Response(401)
+
+    spawner = ManualSpawner()
+    gateway = _no_platform_provider(
+        monkeypatch, transport=httpx.MockTransport(handler), spawn=spawner
+    )
+    left_actor, left_session = _byok_actor_and_session()
+    right_actor, right_session = _byok_actor_and_session()
+    resolved = {
+        left_actor.user_id: _resolved_byok(key="sk-left-good-key"),
+        right_actor.user_id: _resolved_byok(key="sk-right-bad-key"),
+    }
+    monkeypatch.setattr(
+        turn_credentials,
+        "key_metadata",
+        lambda session, actor: SimpleNamespace(key_source="user", model="gpt-4o-mini"),
+    )
+    monkeypatch.setattr(
+        turn_credentials, "resolve_turn", lambda session, actor: resolved[actor.user_id]
+    )
+
+    left = _status_client(gateway, session=left_session, actor=left_actor)
+    right = _status_client(gateway, session=right_session, actor=right_actor)
+    assert left.get("/api/v1/agent/status").json()["reason"] == "probe_pending"
+    assert right.get("/api/v1/agent/status").json()["reason"] == "probe_pending"
+    spawner.run_all()
+
+    left_body = left.get("/api/v1/agent/status").json()
+    right_body = right.get("/api/v1/agent/status").json()
+    assert left_body["available"] is True
+    assert right_body["available"] is False
+    assert right_body["reason"] == "provider_key_rejected", (
+        "one member's key answer is not another's"
+    )
+
+
+def test_status_reports_a_member_key_that_cannot_be_opened(monkeypatch):
+    from types import SimpleNamespace
+
+    from mytutoros.platform.agent import turn_credentials
+
+    spawner = ManualSpawner()
+    gateway = _no_platform_provider(monkeypatch, spawn=spawner)
+    actor, session = _byok_actor_and_session()
+
+    def unreadable(session, actor):  # noqa: ARG001
+        raise PlatformError(
+            "provider_unavailable",
+            "The saved provider key could not be read",
+            details={"reason": "key_unreadable"},
+        )
+
+    monkeypatch.setattr(
+        turn_credentials,
+        "key_metadata",
+        lambda session, actor: SimpleNamespace(key_source="user", model="gpt-4o-mini"),
+    )
+    monkeypatch.setattr(turn_credentials, "resolve_turn", unreadable)
+
+    body = _status_client(gateway, session=session, actor=actor).get("/api/v1/agent/status").json()
+    assert body["available"] is False
+    assert body["reason"] == "key_unreadable"
+    assert spawner.pending == [], "an unreadable key is answered without a probe"
 
 
 def test_status_not_configured_without_any_key(monkeypatch):

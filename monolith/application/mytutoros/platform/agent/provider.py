@@ -12,7 +12,10 @@ from mytutoros.platform.errors import PlatformError
 from . import run_limits
 
 CompletionFn = Callable[[str, str], Awaitable[str]]
-ProbeFn = Callable[[], Awaitable[bool]]
+#: ``True`` when the configured model answers, a stable reason string when it does not.
+ProbeFn = Callable[[], Awaitable[bool | str]]
+#: The provider answered 401/403: the credential itself is wrong, not the network.
+PROBE_KEY_REJECTED = "provider_key_rejected"
 
 # Reasoning models spend part of max_tokens before emitting visible content;
 # a tight budget yields an empty answer rather than a short one. The two numbers come from the
@@ -168,7 +171,12 @@ def make_completion(
 
 
 def make_probe(settings, *, transport=None, timeout=PROBE_TIMEOUT_SECONDS) -> ProbeFn:
-    """Build a token-free health probe: list models and require the configured one."""
+    """Build a token-free health probe: list models and require the configured one.
+
+    The answer says *why* it failed, so a status read can tell a rejected credential
+    (``provider_key_rejected``, from 401/403) apart from an endpoint that is unreachable or
+    does not list the model (``False``). The key only ever enters the request header.
+    """
     import httpx
 
     _require_https(settings)
@@ -187,6 +195,8 @@ def make_probe(settings, *, transport=None, timeout=PROBE_TIMEOUT_SECONDS) -> Pr
                     },
                 ) as response,
             ):
+                if response.status_code in (401, 403):
+                    return PROBE_KEY_REJECTED
                 if response.status_code != 200:
                     return False
                 # An encoded body is refused rather than decompressed, so decoded

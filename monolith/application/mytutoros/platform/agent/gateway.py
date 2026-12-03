@@ -4,6 +4,7 @@ import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import asdict
+import hashlib
 import json
 import logging
 import os
@@ -32,10 +33,16 @@ PROBE_STALE_MARGIN_SECONDS = 5
 # Name prefix of the probe's blocking-call workers. A live worker with this prefix
 # means a resolver call is still stuck; the circuit breaker then starts nothing new.
 PROBE_THREAD_PREFIX = "agent-probe-dns"
+# Member/workspace probes get their own worker prefix: one user's in-flight probe is not a
+# stuck resolver, and must not trip the platform probe's breaker (or be tripped by it).
+KEY_PROBE_THREAD_PREFIX = "agent-key-probe-dns"
 PROBE_MESSAGES = {
     "probe_pending": "Checking the AI provider. Try again in a moment.",
     "probe_failed": "The AI provider is not available right now.",
+    "provider_key_rejected": "The AI provider rejected the configured key.",
 }
+#: How many member/workspace key results the status path may remember at once.
+KEY_PROBE_CACHE_MAX = 256
 # The system prompt of the restricted capability is a shared preamble plus one instruction
 # per task type. Both are secrets: they must never reach a client-visible event.
 SYSTEM_PREAMBLE = (
@@ -295,6 +302,20 @@ def _stuck_probe_workers_alive():
     )
 
 
+def _probe_outcome(result):
+    """The stable reason for a probe result, or ``None`` when it passed.
+
+    A probe may answer ``True``/``False`` (a test double or an older caller) or one of the
+    reason strings ``make_probe`` now returns. Anything but a literal ``True`` is a failure,
+    so a probe can never make the agent look healthy by accident.
+    """
+    if result is True:
+        return None
+    if isinstance(result, str) and result:
+        return result
+    return "probe_failed"
+
+
 def _agent_event(turn_event):
     """Map one upstream turn event to a client-visible agent event, or None.
 
@@ -346,6 +367,7 @@ class SDKGateway:
         provider_reason=None,
         clock=time.monotonic,
         spawn=_spawn_thread,
+        transport=None,
         secrets=None,
         tool_client=None,
     ):
@@ -372,6 +394,9 @@ class SDKGateway:
         self._provider_reason = provider_reason
         self._clock = clock
         self._spawn = spawn
+        # The HTTP transport a member/workspace key probe reuses. It is not a secret, and a test
+        # supplies a mock transport so no personal-key probe ever reaches the network.
+        self._transport = transport
         self._probe_lock = threading.Lock()
         self._probe_cache = None
         self._probe_running = False
@@ -380,6 +405,11 @@ class SDKGateway:
         # Threads that run refreshes. A refresh blocked on the loop thread itself
         # leaves no executor worker, so the breaker must see its thread directly.
         self._probe_threads = []
+        # One probe per member/workspace key, keyed by user + key digest + endpoint + model.
+        # ``None`` is a success; anything else is the stable reason to report.
+        self._key_probe_lock = threading.Lock()
+        self._key_probe_cache = {}
+        self._key_probe_running = set()
 
     @property
     def secrets(self):
@@ -419,7 +449,11 @@ class SDKGateway:
         spawn=None,
     ):
         policy = AgentPolicy.from_environment()
-        options = {"clock": clock or time.monotonic, "spawn": spawn or _spawn_thread}
+        options = {
+            "clock": clock or time.monotonic,
+            "spawn": spawn or _spawn_thread,
+            "transport": transport,
+        }
         try:
             settings = ProviderSettings.from_environment()
         except PlatformError as exc:
@@ -474,7 +508,9 @@ class SDKGateway:
         if self._probe is None:
             return "not_configured", "An AI provider health check is required"
         reason = self._probe_reason()
-        return (reason, PROBE_MESSAGES[reason]) if reason else None
+        return (
+            (reason, PROBE_MESSAGES.get(reason, PROBE_MESSAGES["probe_failed"])) if reason else None
+        )
 
     def require_available(self):
         self.policy.require_available()
@@ -519,7 +555,9 @@ class SDKGateway:
         reason = self._probe_reason()
         if reason:
             raise PlatformError(
-                "provider_unavailable", PROBE_MESSAGES[reason], details={"reason": reason}
+                "provider_unavailable",
+                PROBE_MESSAGES.get(reason, PROBE_MESSAGES["probe_failed"]),
+                details={"reason": reason},
             )
 
     def _require_runtime(self, resolved=None):
@@ -538,18 +576,39 @@ class SDKGateway:
         """``status`` for one actor, using the same rule as ``require_startable``.
 
         A member or workspace key admits a run without the platform provider, so it must not
-        report the agent offline. Reads the key source and saved model only; never a key.
+        report the agent offline. It must not report it online on the strength of a stored key
+        either: the key is probed against its own endpoint, exactly like the platform key, and
+        cached per (user, key, endpoint, model) for the same 60 s. The first read starts that
+        probe and answers ``probe_pending``; only a probe that actually passed says available.
+        Reads the key to build the probe, and never logs or returns it.
         """
         if (
             self.policy.enabled
             and self.supports_resolved_turn
             and self._readiness(require_provider=False) is None
         ):
-            from .turn_credentials import key_metadata
+            from .turn_credentials import key_metadata, resolve_turn
 
             metadata = key_metadata(session, actor)
             if metadata.key_source in {"user", "workspace"}:
-                return {"available": True, "reason": None, "model": metadata.model or self.model}
+                try:
+                    resolved = resolve_turn(session, actor)
+                    probe = make_probe(provider_settings_for(resolved), transport=self._transport)
+                except PlatformError as error:
+                    # An unreadable key or an invalid endpoint is a configuration answer, not a
+                    # probe; it carries its own reason and must not be dressed up as "checking".
+                    reason = (error.details or {}).get("reason") or "probe_failed"
+                    return {
+                        "available": False,
+                        "reason": reason,
+                        "model": metadata.model or self.model,
+                    }
+                reason = self._key_probe_reason(self._key_probe_key(resolved, actor), probe)
+                return {
+                    "available": reason is None,
+                    "reason": reason,
+                    "model": resolved.model or self.model,
+                }
         return self.status()
 
     def _probe_reason(self):
@@ -563,14 +622,14 @@ class SDKGateway:
             ):
                 # The refresh outlived its cap plus margin; abandon it and record a failure.
                 self._probe_running = False
-                self._probe_cache = (now, False)
+                self._probe_cache = (now, "probe_failed")
             cached = self._probe_cache
             if cached and now - cached[0] < PROBE_TTL_SECONDS:
-                return None if cached[1] else "probe_failed"
+                return cached[1]
             # A refresh is about to start. Holding the last good answer during it keeps
             # a healthy agent from reporting "unavailable" on every TTL expiry; only a
             # start with no previous success is genuinely still pending.
-            last_known_good = bool(cached and cached[1])
+            last_known_good = bool(cached and cached[1] is None)
             if not self._probe_running:
                 # Circuit breaker: a blocked call still holds a probe thread or an
                 # executor worker. Start nothing new and fail closed until it exits.
@@ -595,46 +654,115 @@ class SDKGateway:
             except Exception:
                 logger.warning("Agent provider health probe could not start")
                 with self._probe_lock:
-                    self._probe_cache = (self._clock(), False)
+                    self._probe_cache = (self._clock(), "probe_failed")
                     self._probe_running = False
                 return "probe_failed"
             # A synchronous spawner has already produced a result.
             with self._probe_lock:
                 cached = self._probe_cache
                 if cached and self._clock() - cached[0] < PROBE_TTL_SECONDS:
-                    return None if cached[1] else "probe_failed"
+                    return cached[1]
         return None if last_known_good else "probe_pending"
 
-    def _finish_probe(self, generation, ok):
+    def _finish_probe(self, generation, reason):
         with self._probe_lock:
             if generation != self._probe_generation or not self._probe_running:
                 return
-            self._probe_cache = (self._clock(), ok)
+            self._probe_cache = (self._clock(), reason)
             self._probe_running = False
 
-    def _refresh_probe(self, generation):
+    def _bounded_probe(self, probe, *, thread_prefix=PROBE_THREAD_PREFIX):
+        """Run one probe on a private loop under the hard cap; ``None`` or a stable reason."""
+        reason = "probe_failed"
+
         async def bounded():
-            ok = False
+            nonlocal reason
             try:
-                ok = bool(await asyncio.wait_for(self._probe(), PROBE_DEADLINE_SECONDS))
+                reason = _probe_outcome(await asyncio.wait_for(probe(), PROBE_DEADLINE_SECONDS))
             except Exception:
                 logger.warning("Agent provider health probe failed")
-            finally:
-                self._finish_probe(generation, ok)
 
         # A private loop with a named executor. loop.close() shuts that executor
         # down without waiting, so a stuck resolver call cannot hold this thread.
         loop = asyncio.new_event_loop()
         try:
             loop.set_default_executor(
-                ThreadPoolExecutor(max_workers=1, thread_name_prefix=PROBE_THREAD_PREFIX)
+                ThreadPoolExecutor(max_workers=1, thread_name_prefix=thread_prefix)
             )
             loop.run_until_complete(bounded())
         except Exception:
             logger.warning("Agent provider health probe failed")
-            self._finish_probe(generation, False)
+            reason = "probe_failed"
         finally:
             loop.close()
+        return reason
+
+    def _refresh_probe(self, generation):
+        self._finish_probe(generation, self._bounded_probe(self._probe))
+
+    def _key_probe_key(self, resolved, actor):
+        """The cache key for one probed credential: never the key itself, only a digest."""
+        fingerprint = hashlib.sha256((resolved.api_key or "").encode("utf-8")).hexdigest()[:16]
+        return (str(actor.user_id), fingerprint, resolved.base_url, resolved.model)
+
+    def _key_probe_reason(self, cache_key, probe):
+        """The probe answer for one member/workspace key, cached like the platform probe.
+
+        The request never waits: the first call starts a refresh and reports
+        ``probe_pending``, later calls inside the TTL reuse the answer. A success is the only
+        thing that makes the status available; a failure keeps its own reason.
+        """
+        refresh = None
+        with self._key_probe_lock:
+            now = self._clock()
+            cached = self._key_probe_cache.get(cache_key)
+            if cached and now - cached[0] < PROBE_TTL_SECONDS:
+                return cached[1]
+            if cache_key in self._key_probe_running:
+                # Single flight: serve the last answer while this key's refresh runs.
+                return cached[1] if cached else "probe_pending"
+            self._key_probe_running.add(cache_key)
+
+            def refresh():
+                try:
+                    reason = self._bounded_probe(probe, thread_prefix=KEY_PROBE_THREAD_PREFIX)
+                except Exception:
+                    reason = "probe_failed"
+                self._finish_key_probe(cache_key, reason)
+
+        try:
+            self._spawn(refresh)
+        except Exception:
+            logger.warning("Agent provider health probe could not start")
+            self._finish_key_probe(cache_key, "probe_failed")
+            return "probe_failed"
+        # A synchronous spawner has already produced a result.
+        with self._key_probe_lock:
+            cached = self._key_probe_cache.get(cache_key)
+            if cached and self._clock() - cached[0] < PROBE_TTL_SECONDS:
+                return cached[1]
+        return cached[1] if cached else "probe_pending"
+
+    def _finish_key_probe(self, cache_key, reason):
+        with self._key_probe_lock:
+            self._key_probe_running.discard(cache_key)
+            self._key_probe_cache[cache_key] = (self._clock(), reason)
+            if len(self._key_probe_cache) > KEY_PROBE_CACHE_MAX:
+                self._prune_key_probe_cache()
+
+    def _prune_key_probe_cache(self):
+        """Drop expired answers first, then the oldest half, so the map stays bounded."""
+        now = self._clock()
+        expired = [
+            key for key, (at, _) in self._key_probe_cache.items() if now - at >= PROBE_TTL_SECONDS
+        ]
+        for key in expired:
+            self._key_probe_cache.pop(key, None)
+        overflow = len(self._key_probe_cache) - KEY_PROBE_CACHE_MAX
+        if overflow > 0:
+            oldest = sorted(self._key_probe_cache, key=lambda key: self._key_probe_cache[key][0])
+            for key in oldest[:overflow]:
+                self._key_probe_cache.pop(key, None)
 
     def run(
         self,
