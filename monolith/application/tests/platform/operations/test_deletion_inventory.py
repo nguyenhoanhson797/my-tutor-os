@@ -172,11 +172,11 @@ def test_deleting_member_whose_tutor_is_their_profile_removes_the_profile_and_it
     actor = _signed_up(pg_factory, "profile-tutor@test.invalid")
     with pg_factory() as session, session.begin():
         for model in (
+            ProviderProfile,
+            ProviderModel,
             AgentModelSettings,
             AgentPolicySettings,
             AgentSettingsAudit,
-            ProviderProfile,
-            ProviderModel,
         ):
             model.__table__.create(session.connection(), checkfirst=True)
         profile = ProviderProfile(
@@ -270,7 +270,12 @@ def test_deleting_member_removes_their_agent_key_and_settings_and_keeps_the_rest
     service = _coordinator(tmp_path)
     actor = _signed_up(pg_factory, "settings-subject@test.invalid")
     with pg_factory() as session, session.begin():
-        for model in (AgentModelSettings, AgentPolicySettings, AgentSettingsAudit):
+        for model in (
+            ProviderProfile,
+            AgentModelSettings,
+            AgentPolicySettings,
+            AgentSettingsAudit,
+        ):
             model.__table__.create(session.connection(), checkfirst=True)
         other, other_tenant = signup(
             session, "settings-other@test.invalid", "synthetic-password-123", "Other"

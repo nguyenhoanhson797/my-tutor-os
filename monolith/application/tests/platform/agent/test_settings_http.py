@@ -19,6 +19,7 @@ from mytutoros.platform.agent.models import (
     AgentPolicySettings,
     AgentSettingsAudit,
     AgentTask,
+    ProviderProfile,
 )
 from mytutoros.platform.app import create_app
 from mytutoros.platform.config import PlatformSettings
@@ -79,8 +80,10 @@ def _client(pg_factory, tmp_path, *, enabled=False, backends=False):
 
 def _prepare(pg_session_factory):
     with pg_session_factory() as session, session.begin():
+        # The settings row's tutor choice references the profile table, so it is created first.
         for model in (
             AgentBackendPrefs,
+            ProviderProfile,
             AgentModelSettings,
             AgentPolicySettings,
             AgentSettingsAudit,
