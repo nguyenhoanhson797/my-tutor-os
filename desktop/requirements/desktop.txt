@@ -13,8 +13,16 @@ redis==6.4.0
 authlib==1.9.1
 # LangGraph owns the home-chat task path (PLATFORM_AGENT_LANGGRAPH_TASKS defaults to home_chat).
 langgraph==1.2.20
-# deepagents is an opt-in engine for task types the desktop does not set; omit it and its
-# Google GenAI dependency chain.
+# deepagents is the course-build engine: platform/agent/course_build.py imports create_deep_agent at
+# module load, and the desktop sets PLATFORM_AGENT_ENABLED, so a desktop without it fails every
+# course build at import. Pins match windows-x64.lock.txt.
+deepagents==0.7.40
+langchain==1.5.2
+langchain-anthropic==1.7.12
+langchain-google-genai==4.5.2
+google-genai==3.6.1
+google-auth==2.63.1
+wcmatch==12.0.4
 # AES-256-GCM for the provider keys stored by the BYOK settings (agent/keyvault.py).
 cryptography==50.0.2
 # Langfuse tracing is imported lazily; the agent runs without it, but keep the image's

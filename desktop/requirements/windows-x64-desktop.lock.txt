@@ -209,6 +209,7 @@ anthropic==2.13.0 \
     # via
     #   -c desktop/requirements/windows-x64.lock.txt
     #   -r desktop/requirements/../../monolith/application/requirements/modules/providers.txt
+    #   langchain-anthropic
 anyio==4.16.0 \
     --hash=sha256:59bb03251907983d1603d27c3087ddb1e93299ea2163adcdba37899a4fb12ffb \
     --hash=sha256:c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026
@@ -216,6 +217,7 @@ anyio==4.16.0 \
     #   -c desktop/requirements/windows-x64.lock.txt
     #   anthropic
     #   fastapi
+    #   google-genai
     #   httpx
     #   httpx2
     #   langsmith
@@ -312,6 +314,12 @@ bcrypt==5.0.0 \
     # via
     #   -c desktop/requirements/windows-x64.lock.txt
     #   -r desktop/requirements/../../monolith/application/requirements/modules/server.txt
+bracex==3.2.4 \
+    --hash=sha256:82e9e738b63fca213c33211d30b0b1ca330896a1091736e78da2c1bcda93ab30 \
+    --hash=sha256:c1e67eb59f81445dee15b2c588b7c81352b697cfbd6c4931a2943ea6b71eb5ea
+    # via
+    #   -c desktop/requirements/windows-x64.lock.txt
+    #   wcmatch
 certifi==2026.11.20 \
     --hash=sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f \
     --hash=sha256:af1cb240a8133f105aa52684a3a3258339d7f2fd0bd4e2812698ff5cf5588c4e
@@ -681,6 +689,7 @@ cryptography==50.0.2 \
     #   -r desktop/requirements/desktop.txt
     #   authlib
     #   dashscope
+    #   google-auth
     #   joserfc
     #   pyjwt
     #   python-jose
@@ -696,11 +705,18 @@ ddgs==9.16.1 \
     # via
     #   -c desktop/requirements/windows-x64.lock.txt
     #   -r desktop/requirements/../../monolith/application/requirements/modules/../core.txt
+deepagents==0.7.40 \
+    --hash=sha256:25c07a27ccaf312d97115af62cde24a114c0fdd395b49207f89b5d4a4f2f7c5b \
+    --hash=sha256:7e4d03b4c0e2526cdf2f6b8eabb0f178e860578509c98a59fcc608687d4c53c7
+    # via
+    #   -c desktop/requirements/windows-x64.lock.txt
+    #   -r desktop/requirements/desktop.txt
 distro==1.9.0 \
     --hash=sha256:2fa77c6fd8940f116ee1d6b94a2f90b13b5ea8d019b98bc8bafdcabcdd9bdbed \
     --hash=sha256:7bffd925d65168f85027d8da9af6bddab658135b840670a223589bc0c8ef02b2
     # via
     #   -c desktop/requirements/windows-x64.lock.txt
+    #   google-genai
     #   langsmith
     #   perplexityai
 docstring-parser==0.18.0 \
@@ -728,6 +744,12 @@ fastapi==0.165.0 \
     #   -c desktop/requirements/windows-x64.lock.txt
     #   -r desktop/requirements/../../monolith/application/requirements/modules/server.txt
     #   dashscope
+filetype==1.2.0 \
+    --hash=sha256:66b56cd6474bf41d8c54660347d37afcc3f7d1970648de365c102ef77548aadb \
+    --hash=sha256:7ce71b6880181241cf7ac8697a2f1eb6a8bd9b429f7ad6d27b8db9ba5f1c2d25
+    # via
+    #   -c desktop/requirements/windows-x64.lock.txt
+    #   langchain-google-genai
 frozenlist==1.8.0 \
     --hash=sha256:0325024fe97f94c41c08872db482cf8ac4800d80e79222c6b0b7b162d5b13686 \
     --hash=sha256:032efa2674356903cd0261c4317a561a6850f3ac864a63fc1583147fb05a79b0 \
@@ -863,6 +885,20 @@ frozenlist==1.8.0 \
     #   -c desktop/requirements/windows-x64.lock.txt
     #   aiohttp
     #   aiosignal
+google-auth==2.63.1 \
+    --hash=sha256:3c977ca57114a302c2589f3a24be7ca1b6862d30da7619f4230a78809f58a0e9 \
+    --hash=sha256:f69f387dba9abe536fec87483a749485f2ef0c81bfa79f609d9873e57054a1a5
+    # via
+    #   -c desktop/requirements/windows-x64.lock.txt
+    #   -r desktop/requirements/desktop.txt
+    #   google-genai
+google-genai==3.6.1 \
+    --hash=sha256:4b35064da644f61d7e5f6c0e9406bf63b945e7e96b4af18cadb3371cbc3acf74 \
+    --hash=sha256:dfd4120a15ba5aff6a3de8a85d76e1d5d0af65c70a54c459b1c5e76f503e46e7
+    # via
+    #   -c desktop/requirements/windows-x64.lock.txt
+    #   -r desktop/requirements/desktop.txt
+    #   langchain-google-genai
 googleapis-common-protos==1.76.0 \
     --hash=sha256:59e13344a9f3651aa201a03e2bee815a3bf43a4baf1f9ff8a9b62a840ce25fac \
     --hash=sha256:71db0e44a1d4c2dd024ebad44ca67129cc1e2892e4861df466764749d5ef8642
@@ -1038,6 +1074,7 @@ httpx2==2.16.2 \
     # via
     #   -c desktop/requirements/windows-x64.lock.txt
     #   anthropic
+    #   google-genai
     #   langsmith
     #   openai
 idna==3.20 \
@@ -1203,15 +1240,40 @@ jsonschema-specifications==2025.9.1 \
     # via
     #   -c desktop/requirements/windows-x64.lock.txt
     #   jsonschema
+langchain==1.5.2 \
+    --hash=sha256:63816aee7f55503db5c4f266a0874047d417957ae70cbf27397325c584982c52 \
+    --hash=sha256:e6c2df67337cae4f13b93460e586084ad8c7c7cfd540d27e2572a96308747a7c
+    # via
+    #   -c desktop/requirements/windows-x64.lock.txt
+    #   -r desktop/requirements/desktop.txt
+    #   deepagents
+langchain-anthropic==1.7.12 \
+    --hash=sha256:61a50b98484c919b43a11d476b089494feab92d5aecfeb405969ae99e2c25a43 \
+    --hash=sha256:63a330696a06e44b5c347dcd9cafb52dbf9acd840c447cd0ec8298518e3b9d3e
+    # via
+    #   -c desktop/requirements/windows-x64.lock.txt
+    #   -r desktop/requirements/desktop.txt
+    #   deepagents
 langchain-core==1.8.4 \
     --hash=sha256:5755dee8f8b0c709cd22436dea3689c74a3f6e9dc4251590797dcd66bcd1ef67 \
     --hash=sha256:af8976d6df0b3338dc7c830ebf1c505c0fc05a0e3eb564f4901ed7546a418ab6
     # via
     #   -c desktop/requirements/windows-x64.lock.txt
+    #   deepagents
+    #   langchain
+    #   langchain-anthropic
+    #   langchain-google-genai
     #   langgraph
     #   langgraph-checkpoint
     #   langgraph-prebuilt
     #   langgraph-sdk
+langchain-google-genai==4.5.2 \
+    --hash=sha256:8e7ab6d8fc0799ea25d845fd717fec1a80cfcb24f95e16b9799cb58c171ec152 \
+    --hash=sha256:e098d1d52fe6107e7230316da1cf2caed55a52344c4f5351ade6a8b08de5d190
+    # via
+    #   -c desktop/requirements/windows-x64.lock.txt
+    #   -r desktop/requirements/desktop.txt
+    #   deepagents
 langchain-protocol==0.0.22 \
     --hash=sha256:61267bc9f478c9df35ccdafd9fdf556b2698435232d59def54b3809bb02585bb \
     --hash=sha256:d264998a507b735320c15a7b366051cbf41e21f771bea1b03a911f2c58af02e7
@@ -1231,6 +1293,7 @@ langgraph==1.2.20 \
     # via
     #   -c desktop/requirements/windows-x64.lock.txt
     #   -r desktop/requirements/desktop.txt
+    #   langchain
 langgraph-checkpoint==4.3.2 \
     --hash=sha256:60e02eb2c2eefc4c22fb1549f1c90b85ce9617377604596c5f34fbd6af0bd6e9 \
     --hash=sha256:fcab8468c7e965d7055e2a35c253d73a145624ef4728b150ca7c361f4afca286
@@ -1255,6 +1318,7 @@ langsmith==0.16.2 \
     --hash=sha256:991592265e5ae7087d5ce0b77545ea593f0e4648e8f23178b12bb44be4ac3f96
     # via
     #   -c desktop/requirements/windows-x64.lock.txt
+    #   deepagents
     #   langchain-core
 loguru==0.8.0 \
     --hash=sha256:e0fba09d6f76ba2d2f4bd1757122942f5a670c702e988b5efaeab99dacba0069 \
@@ -1984,6 +2048,7 @@ packaging==26.4 \
     # via
     #   -c desktop/requirements/windows-x64.lock.txt
     #   -r desktop/requirements/../../monolith/application/requirements/modules/../core.txt
+    #   deepagents
     #   langchain-core
     #   langfuse
     #   langsmith
@@ -2296,8 +2361,15 @@ pyasn1==0.6.5 \
     --hash=sha256:6b11616a6bcf3a40e635f082bb232fa57b5e0dd7f517bd7ddd69ec3794508a47
     # via
     #   -c desktop/requirements/windows-x64.lock.txt
+    #   pyasn1-modules
     #   python-jose
     #   rsa
+pyasn1-modules==0.4.2 \
+    --hash=sha256:29253a9207ce32b64c3ac6600edc75368f98473906e8fd1043bd6b5b1de2c14a \
+    --hash=sha256:677091de870a80aae844b1ca6134f54652fa2c8c5a52aa396440ac3106e941e6
+    # via
+    #   -c desktop/requirements/windows-x64.lock.txt
+    #   google-auth
 pycparser==3.12 \
     --hash=sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e \
     --hash=sha256:f03387877eab82ce01bbdfd0ba7252ee55a90b1c708d5129e2ce915475cf1db6
@@ -2313,7 +2385,11 @@ pydantic==2.14.4 \
     #   anthropic
     #   dashscope
     #   fastapi
+    #   google-genai
+    #   langchain
+    #   langchain-anthropic
     #   langchain-core
+    #   langchain-google-genai
     #   langfuse
     #   langgraph
     #   langsmith
@@ -2763,6 +2839,8 @@ requests==2.34.2 \
     #   -c desktop/requirements/windows-x64.lock.txt
     #   -r desktop/requirements/../../monolith/application/requirements/modules/../core.txt
     #   dashscope
+    #   google-auth
+    #   google-genai
     #   langsmith
     #   opentelemetry-exporter-http-transport
     #   opentelemetry-exporter-otlp-proto-http
@@ -2939,6 +3017,7 @@ sniffio==1.3.1 \
     # via
     #   -c desktop/requirements/windows-x64.lock.txt
     #   anthropic
+    #   google-genai
     #   langsmith
     #   openai
     #   perplexityai
@@ -3040,6 +3119,7 @@ tenacity==9.1.4 \
     #   -c desktop/requirements/windows-x64.lock.txt
     #   -r desktop/requirements/../../monolith/application/requirements/modules/../core.txt
     #   dashscope
+    #   google-genai
     #   langchain-core
 tiktoken==0.14.0 \
     --hash=sha256:087538c080e5ff421abd3a0785ed63c5111d06af98e6cd0d374dbe5969147ca3 \
@@ -3134,6 +3214,7 @@ typing-extensions==4.16.0 \
     #   anyio
     #   dashscope
     #   fastapi
+    #   google-genai
     #   langchain-core
     #   langchain-protocol
     #   langfuse
@@ -3276,6 +3357,13 @@ watchfiles==1.3.0 \
     # via
     #   -c desktop/requirements/windows-x64.lock.txt
     #   uvicorn
+wcmatch==12.0.4 \
+    --hash=sha256:23fe77fbfa3fff9e46f0f4a3d1891065270596774bd6131bd2f973fb822242a1 \
+    --hash=sha256:3e61e404a90a8b6c8bca197fb9ad5f1accbb34ee206b63e0c588a2ab9aa05862
+    # via
+    #   -c desktop/requirements/windows-x64.lock.txt
+    #   -r desktop/requirements/desktop.txt
+    #   deepagents
 wcwidth==0.9.5 \
     --hash=sha256:020031ef4b8d11c8f3247103b9fb9ea5adea7474ed2bb0a3beeb1633c6ab00e6 \
     --hash=sha256:0e83dbb5d10874d3ace494358b6aa3b21b552359b1a553f3a37fef25705876f3 \
@@ -3389,6 +3477,7 @@ websockets==15.0.1 \
     # via
     #   -c desktop/requirements/windows-x64.lock.txt
     #   -r desktop/requirements/../../monolith/application/requirements/modules/server.txt
+    #   google-genai
     #   langgraph-sdk
     #   langsmith
     #   uvicorn
