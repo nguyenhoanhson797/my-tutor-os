@@ -20,15 +20,16 @@ import {
   startLearningHref,
 } from "./links";
 import {
-  buildFeatured,
   formatCount,
   formatDuration,
   levelLabel,
+  type FeaturedModel,
 } from "./market-model";
 import type { ListingView } from "./types";
 
 export interface FeaturedCarouselProps {
-  items: ListingView[];
+  /** The operator's curated hero (or the buildFeatured fallback), already ordered. */
+  featured: FeaturedModel[];
   signedIn: boolean;
   enrolledByRelease: ReadonlyMap<string, string>;
   enrollingId: string | null;
@@ -38,10 +39,11 @@ export interface FeaturedCarouselProps {
 /**
  * The marketplace hero (mockup 03): a real top-reviewed course with its cover
  * art, real metadata and an enroll action, cycling through up to three courses.
- * No editorial copy is invented; the description is the listing's own.
+ * No editorial copy is invented; the description is the listing's own. When an
+ * operator has curated featured listings, this is their order (item 2).
  */
 export function FeaturedCarousel({
-  items,
+  featured,
   signedIn,
   enrolledByRelease,
   enrollingId,
@@ -49,7 +51,6 @@ export function FeaturedCarousel({
 }: FeaturedCarouselProps) {
   const { t } = useTranslation();
   const [index, setIndex] = useState(0);
-  const featured = buildFeatured(items);
   if (featured.length === 0) return null;
 
   const active = featured[index % featured.length];

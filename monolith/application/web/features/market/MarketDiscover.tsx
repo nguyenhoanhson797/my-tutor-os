@@ -9,6 +9,7 @@ import { platformFetch } from "@/shared/api/platform";
 import { Button, Drawer, EmptyState, InlineAlert, NativeSelect } from "@/shared/ui";
 
 import { CourseGrid } from "./CourseGrid";
+import { CollectionStrip } from "./CollectionStrip";
 import { FeaturedCarousel } from "./FeaturedCarousel";
 import { FilterSidebar } from "./FilterSidebar";
 import { MarketRail } from "./MarketRail";
@@ -25,7 +26,8 @@ import {
   topicsInListings,
   type MarketFilters,
 } from "./filters";
-import type { ListingView, PageResult, SortOption } from "./types";
+import { buildFeatured, featuredFromEndpoint, type FeaturedModel } from "./market-model";
+import type { FeaturedResult, ListingView, PageResult, SortOption } from "./types";
 import { useCatalogEnrollments } from "./useCatalogEnrollments";
 
 const SORT_LABELS: Record<SortOption, string> = {
@@ -54,6 +56,7 @@ export function MarketDiscover() {
   const [error, setError] = useState("");
   const [topics, setTopics] = useState<string[]>([]);
   const [recently, setRecently] = useState<ListingView[]>([]);
+  const [featured, setFeatured] = useState<FeaturedModel[]>([]);
   const {
     signedIn,
     enrolledByRelease,
@@ -72,6 +75,23 @@ export function MarketDiscover() {
       })
       .catch(() => {
         if (active) setRecently([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // The hero is the operator's curation (`GET /catalog/featured`). A failed or
+  // empty answer leaves the hero to buildFeatured below, so Discover never loses
+  // its top course when curation is missing or the request fails.
+  useEffect(() => {
+    let active = true;
+    void platformFetch<FeaturedResult>("/catalog/featured?limit=6")
+      .then(result => {
+        if (active) setFeatured(featuredFromEndpoint(result.items));
+      })
+      .catch(() => {
+        if (active) setFeatured([]);
       });
     return () => {
       active = false;
@@ -130,11 +150,14 @@ export function MarketDiscover() {
   // An empty catalog with nothing filtered: one page-level empty state replaces the
   // filter panel, the sort and the grid, so no control leads nowhere.
   const emptyCatalog = !loading && !error && items.length === 0 && !activeFilters;
+  // Real operator curation when it exists; otherwise the top-reviewed courses
+  // from the page's own results (the old hero), so the slot is never empty.
+  const hero = featured.length ? featured : buildFeatured(visibleItems);
 
   return (
     <div className="mx-auto w-full max-w-content-max space-y-7">
       <FeaturedCarousel
-        items={visibleItems}
+        featured={hero}
         signedIn={signedIn}
         enrolledByRelease={enrolledByRelease}
         enrollingId={enrollingId}
@@ -256,6 +279,8 @@ export function MarketDiscover() {
         enrollingId={enrollingId}
         onEnroll={listing => void enroll(listing)}
       />
+
+      <CollectionStrip headingId="market-collections-heading" />
 
       <Drawer
         placement="start"

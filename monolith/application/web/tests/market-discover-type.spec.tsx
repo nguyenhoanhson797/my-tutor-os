@@ -69,6 +69,8 @@ beforeEach(() => {
   vi.mocked(platformFetch).mockImplementation(async (request: string) => {
     const url = new URL(request, "http://localhost");
     if (url.pathname === "/enrollments") return { items: [], next_cursor: null };
+    if (url.pathname === "/catalog/featured") return { items: [], next_cursor: null };
+    if (url.pathname === "/catalog/collections") return { items: [], next_cursor: null };
     if (url.pathname === "/catalog/listings") {
       if (url.searchParams.get("sort") === "newest" && url.searchParams.get("limit") === "4") {
         return { items: [], next_cursor: null };

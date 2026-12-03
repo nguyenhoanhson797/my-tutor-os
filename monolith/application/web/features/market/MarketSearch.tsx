@@ -9,6 +9,7 @@ import { EmptyState, PageContainer, PageHeader, InlineAlert } from "@/shared/ui"
 import { platformFetch } from "@/shared/api/platform";
 
 import { CourseCard } from "./CourseCard";
+import { CollectionStrip } from "./CollectionStrip";
 import { PathCard } from "./PathCard";
 import { QUERY_PARAM, type ListingKind } from "./filters";
 import type { ListingView, PageResult } from "./types";
@@ -135,6 +136,8 @@ export function MarketSearch() {
           )}
         </section>
       ) : null}
+
+      <CollectionStrip headingId="search-collections-heading" />
     </PageContainer>
   );
 }

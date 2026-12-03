@@ -4,12 +4,42 @@ import type {
   CatalogLevel,
   CatalogListingView,
 } from "@/shared/contracts/catalog";
+import type { PageResult } from "@/shared/contracts/platform";
 
 export type Level = CatalogLevel;
 export type DurationBucket = "lt60" | "60to180" | "180to360" | "gt360";
 export type SortOption = "popular" | "newest" | "rating";
 
 export type ListingView = CatalogListingView;
+
+/**
+ * One operator-curated featured slot (`GET /catalog/featured`, catalog/curation.py).
+ * The position is the operator's order, so the hero reads them in the order the operator set.
+ */
+export interface FeaturedEntryView {
+  position: number;
+  listing: ListingView;
+}
+
+export type FeaturedResult = PageResult<FeaturedEntryView>;
+
+/** A public collection (`GET /catalog/collections/{slug}`, catalog/curation.py). */
+export interface CollectionView {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  cover_url: string | null;
+  published: boolean;
+  position: number;
+  item_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CollectionDetailResult extends PageResult<ListingView> {
+  collection: CollectionView;
+}
 
 export interface ReviewView {
   id: string;
@@ -19,7 +49,7 @@ export interface ReviewView {
   created_at: string;
 }
 
-export type { PageResult } from "@/shared/contracts/platform";
+export type { PageResult };
 
 /** Anonymous detail answers with the listing only; a signed-in reader also gets the learner release. */
 export interface ListingDetail {

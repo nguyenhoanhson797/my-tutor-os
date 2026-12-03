@@ -67,6 +67,12 @@ function serve(
     enrollments?: unknown[];
     enrollmentsError?: Error;
     recently?: ListingView[];
+    /** `GET /catalog/featured`; an operator's curation. Empty by default. */
+    featured?: ListingView[];
+    /** Make the featured read fail, to prove the buildFeatured fallback still holds the hero. */
+    featuredError?: Error;
+    /** `GET /catalog/collections`; empty by default. */
+    collections?: { id: string; slug: string; title: string }[];
   } = {},
 ) {
   api.fetch.mockImplementation(async (path: string, init?: { method?: string; body?: unknown }) => {
@@ -78,6 +84,16 @@ function serve(
     if (url.pathname === "/enrollments") {
       if (options.enrollmentsError) throw options.enrollmentsError;
       return { items: options.enrollments ?? [], next_cursor: null };
+    }
+    if (url.pathname === "/catalog/featured") {
+      if (options.featuredError) throw options.featuredError;
+      return {
+        items: (options.featured ?? []).map((listing, position) => ({ position, listing })),
+        next_cursor: null,
+      };
+    }
+    if (url.pathname === "/catalog/collections") {
+      return { items: options.collections ?? [], next_cursor: null };
     }
     if (url.pathname === "/catalog/listings") {
       if (url.searchParams.get("sort") === "newest" && url.searchParams.get("limit") === "4") {
@@ -384,5 +400,66 @@ describe("Discover home", () => {
     const heading = await screen.findByRole("heading", { name: "Fresh Course" });
     expect(heading).toBeInTheDocument();
     expect(screen.getByText("Recently added")).toBeInTheDocument();
+  });
+});
+
+describe("Discover hero: operator curation", () => {
+  const curated = { ...course, id: "curated-1", title: "Operator Pick", rating_count: 0, rating_avg: null };
+  const betterRated = { ...course, id: "popular-1", title: "Most Reviewed", rating_count: 99, rating_avg: 4.9 };
+
+  it("uses GET /catalog/featured for the hero, in the operator's order", async () => {
+    // The catalog's own best-reviewed course is "Most Reviewed"; curation picks "Operator Pick".
+    // The hero must be the operator's choice, not the browser's ranking (item 2).
+    serve({ items: [betterRated], next_cursor: null }, { featured: [curated] });
+    render(<MarketDiscover />);
+    const hero = await screen.findByRole("region", { name: "Featured course" });
+    expect(within(hero).getByRole("heading", { name: "Operator Pick" })).toBeInTheDocument();
+    expect(within(hero).queryByRole("heading", { name: "Most Reviewed" })).toBeNull();
+    expect(lastRequest("/catalog/featured")).toBeTruthy();
+  });
+
+  it("keeps more than one curated course in the order the endpoint returns", async () => {
+    serve({ items: [], next_cursor: null }, { featured: [curated, betterRated] });
+    render(<MarketDiscover />);
+    const hero = await screen.findByRole("region", { name: "Featured course" });
+    // The first curated entry is the one shown; the operator's order decides, not ratings.
+    expect(within(hero).getByRole("heading", { name: "Operator Pick" })).toBeInTheDocument();
+    expect(within(hero).getByRole("button", { name: "Next featured course" })).toBeInTheDocument();
+  });
+
+  it("falls back to buildFeatured when the featured endpoint returns nothing", async () => {
+    serve({ items: [betterRated], next_cursor: null }, { featured: [] });
+    render(<MarketDiscover />);
+    const hero = await screen.findByRole("region", { name: "Featured course" });
+    expect(within(hero).getByRole("heading", { name: "Most Reviewed" })).toBeInTheDocument();
+  });
+
+  it("falls back to buildFeatured when the featured endpoint fails", async () => {
+    serve(
+      { items: [betterRated], next_cursor: null },
+      { featuredError: new Error("featured unavailable") },
+    );
+    render(<MarketDiscover />);
+    const hero = await screen.findByRole("region", { name: "Featured course" });
+    expect(within(hero).getByRole("heading", { name: "Most Reviewed" })).toBeInTheDocument();
+  });
+
+  it("shows published collections as links to their pages, and nothing when there are none", async () => {
+    serve({ items: [course], next_cursor: null });
+    const first = render(<MarketDiscover />);
+    await cardFor("Linear Algebra");
+    expect(screen.queryByRole("heading", { name: "Curated collections" })).toBeNull();
+    first.unmount();
+
+    serve(
+      { items: [course], next_cursor: null },
+      { collections: [{ id: "c1", slug: "back-to-school", title: "Back to School" }] },
+    );
+    render(<MarketDiscover />);
+    expect(await screen.findByRole("heading", { name: "Curated collections" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to School" })).toHaveAttribute(
+      "href",
+      "/collections/back-to-school",
+    );
   });
 });
