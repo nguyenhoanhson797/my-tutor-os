@@ -13,7 +13,13 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import select
 
-from mytutoros.platform.agent import keyvault, provider_profiles, settings_service, turn_credentials
+from mytutoros.platform.agent import (
+    keyvault,
+    network_guard,
+    provider_profiles,
+    settings_service,
+    turn_credentials,
+)
 from mytutoros.platform.agent.models import (
     AgentModelSettings,
     AgentPolicySettings,
@@ -35,6 +41,17 @@ def kek(monkeypatch):
     )
 
 
+@pytest.fixture(autouse=True)
+def public_dns(monkeypatch):
+    """Answer the endpoint guard deterministically; the SSRF cases have their own tests."""
+
+    monkeypatch.setattr(
+        network_guard.socket,
+        "getaddrinfo",
+        lambda host, port, *args, **kwargs: [(2, 1, 6, "", ("104.18.7.192", 0))],
+    )
+
+
 def _ensure_tables(session):
     for model in (
         ProviderProfile,
@@ -46,11 +63,19 @@ def _ensure_tables(session):
         model.__table__.create(session.connection(), checkfirst=True)
 
 
-def _profile(session, actor, *, models=("model-a", "model-b"), base_url=ENDPOINT, key=SECRET):
+def _profile(
+    session,
+    actor,
+    *,
+    models=("model-a", "model-b"),
+    base_url=ENDPOINT,
+    key=SECRET,
+    name=None,
+):
     profile = ProviderProfile(
         tenant_id=actor.tenant_id,
         user_id=actor.user_id,
-        name=f"Provider {uuid4().hex[:8]}",
+        name=name or f"Provider {uuid4().hex[:8]}",
         base_url=base_url,
     )
     session.add(profile)

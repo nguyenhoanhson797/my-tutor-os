@@ -34,6 +34,19 @@ SENTINEL = "sk-live-4d9a1c7e55f2b8a6"
 KEK = bytes([7]) * 32
 
 
+@pytest.fixture(autouse=True)
+def allow_documentation_base_url(monkeypatch):
+    """The profile routes re-check the URL with the SSRF guard; that guard has its own tests.
+
+    Stubbing at the provider-profiles boundary keeps this module about the route contract and
+    avoids a live DNS answer deciding whether the suite is green.
+    """
+
+    from mytutoros.platform.agent import provider_profiles
+
+    monkeypatch.setattr(provider_profiles, "validate_base_url", lambda value: value)
+
+
 class _NoMail:
     def send(self, address, purpose, token):
         pass
@@ -125,7 +138,12 @@ def _join_same_tenant(client, pg_factory, email_a, *, role="learner"):
     return email_b, _login(client, email_b)
 
 
-def _create(client, headers, name="Synthetic provider", base_url="https://api.example.test/v1"):
+def _create(
+    client,
+    headers,
+    name="Synthetic provider",
+    base_url="https://api.example.test/v1",
+):
     response = client.post(
         "/api/v1/agent/providers",
         json={"name": name, "base_url": base_url},
