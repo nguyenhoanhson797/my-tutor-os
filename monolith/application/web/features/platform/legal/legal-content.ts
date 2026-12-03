@@ -1,15 +1,40 @@
 /**
- * Legal page copy: Privacy Policy and Terms of Service.
+ * Legal page copy: Privacy Policy and Terms of Service, in every UI locale.
  *
- * DRAFT FOR REVIEW. The facts below are written from the product code and the
- * deployment documentation (account lifecycle, storage, backups, the AI switch)
- * so that counsel reviews a truthful draft rather than a generic template. It is
- * not legal advice. `LEGAL_COPY_REVIEWED` stays false and the pages render a
- * visible draft banner until the owner and counsel approve the wording.
+ * DRAFT FOR REVIEW. The facts are written from the product code, the deployment
+ * documentation (account lifecycle, storage, backups, the AI switch) and the
+ * owner's answers of 2026-12-03, so that counsel reviews a truthful draft rather
+ * than a generic template. It is not legal advice. `LEGAL_COPY_REVIEWED` stays
+ * false and the pages render a visible draft banner until the owner and counsel
+ * approve the wording.
  *
- * The text is English-only on purpose: legal documents are usually published in
- * one governing language. UI chrome around the text still goes through `t()`.
+ * The owner asked for all seven product locales. The operator's name, the city,
+ * the country and the provider names are facts and are never translated; the
+ * surrounding sentences are. `legal-shared.ts` holds those facts once so the
+ * locales cannot drift. `legal-copy/<locale>.ts` holds the translated documents.
  */
+
+import { normalizeLanguage, type AppLanguage } from "@/i18n/languages";
+import { de } from "./legal-copy/de";
+import { fr } from "./legal-copy/fr";
+import { pl } from "./legal-copy/pl";
+import { uk } from "./legal-copy/uk";
+import { vi } from "./legal-copy/vi";
+import { zh } from "./legal-copy/zh";
+import {
+  LEGAL_CHALLENGE_PROVIDER,
+  LEGAL_CDN_PROVIDER,
+  LEGAL_CONTACT_EMAIL,
+  LEGAL_EMAIL_PROVIDER,
+  LEGAL_ENTITY_CITY,
+  LEGAL_ENTITY_COUNTRY,
+  LEGAL_ENTITY_NAME,
+  LEGAL_HOSTING_PROVIDER,
+  LEGAL_HOSTING_REGION,
+} from "./legal-shared";
+import type { LegalCopy, LegalDocument, LegalDocumentId } from "./legal-types";
+
+export type { LegalDocument, LegalSection } from "./legal-types";
 
 /** Flip to true only after the owner and legal counsel approve this wording. */
 export const LEGAL_COPY_REVIEWED = false;
@@ -26,28 +51,13 @@ export const LEGAL_COPY_REVIEWED = false;
 
 export const LEGAL_EFFECTIVE_DATE = "2026-11-28";
 
-export interface LegalSection {
-  /** Anchor id; also the stable key for deep links from consent copy. */
-  id: string;
-  title: string;
-  paragraphs: string[];
-  bullets?: string[];
-}
+const ENTITY = `${LEGAL_ENTITY_NAME}, ${LEGAL_ENTITY_CITY}, ${LEGAL_ENTITY_COUNTRY}`;
 
-export interface LegalDocument {
-  id: "privacy" | "terms";
-  title: string;
-  intro: string;
-  sections: LegalSection[];
-}
+/** The same sentence in both English documents, so the minimum age cannot drift. */
+const AGE =
+  "The service is intended for users aged 16 and over. We do not knowingly collect personal data from anyone younger. If you believe a child has an account, contact us and we will delete it.";
 
-/**
- * PLACEHOLDER: a monitored inbox the owner will answer. An address that cannot
- * receive mail must not be printed here.
- */
-const CONTACT = "[PLACEHOLDER: monitored privacy and legal contact email]";
-
-export const PRIVACY_POLICY: LegalDocument = {
+const PRIVACY: LegalDocument = {
   id: "privacy",
   title: "Privacy Policy",
   intro:
@@ -57,9 +67,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       id: "who-we-are",
       title: "Who we are",
       paragraphs: [
-        "MyTutorOS is the service. The legal entity that operates it and is responsible for your personal data is [PLACEHOLDER: legal entity name and registered address, plus a data protection officer if one is required]. Write to " +
-          CONTACT +
-          " about anything in this policy.",
+        `MyTutorOS is the service. The legal entity that operates it and is responsible for your personal data is ${ENTITY}. Write to ${LEGAL_CONTACT_EMAIL} about anything in this policy.`,
       ],
     },
     {
@@ -73,7 +81,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         "Sign-in links: if you use Google, the Google account identifier and the email address you linked. Recovery and verification tokens are stored hashed and expire.",
         "Learning: the courses you enrol in, lesson and quiz progress, attempts, notes you save, and planner or plan records you create.",
         "Authoring: the courses, lessons, questions and images you create, their versions, and the sharing settings you apply.",
-        "Uploads: files and images you attach, stored in private object storage. Uploads are scanned for malware before they are served.",
+        "Uploads: files and images you attach, stored privately on our server. Uploads are scanned for malware before they are served.",
         "Tutor: conversations, messages and tool results when the AI tutor is enabled, and the memory notes it keeps about you so later answers have context.",
         "Provider keys: if you connect your own model provider, the key is encrypted and shown only as its last four characters.",
         "Invitations: the email address you invite, the course and workspace it belongs to, and whether it was accepted.",
@@ -84,8 +92,8 @@ export const PRIVACY_POLICY: LegalDocument = {
       id: "where-it-lives",
       title: "Where it lives",
       paragraphs: [
-        "Account, course and learning records live in our PostgreSQL database. Uploaded files and generated images live in private S3-compatible object storage (MinIO in the self-hosted deployment). Redis holds short-lived identifiers and rate-limit counters, not your content. Transactional email is sent through an email provider. The service runs on servers we operate or rent from [PLACEHOLDER: hosting provider and region(s)].",
-        "Our providers are [PLACEHOLDER: database, object storage, email and challenge providers, with their locations]. Where a provider processes data outside your region, the transfer relies on [PLACEHOLDER: adequacy decision or standard contractual clauses].",
+        `Account, course and learning records live in our PostgreSQL database on our own server, and uploaded files and generated images are stored on that same server's disk. Redis holds short-lived identifiers and rate-limit counters, not your content. The service runs on ${LEGAL_HOSTING_PROVIDER}, in the ${LEGAL_HOSTING_REGION} zone.`,
+        `Transactional email is sent through ${LEGAL_EMAIL_PROVIDER} (smtp-relay.brevo.com) as ${LEGAL_CONTACT_EMAIL}. ${LEGAL_CDN_PROVIDER} provides DNS and email routing, and ${LEGAL_CHALLENGE_PROVIDER} provides the sign-up challenge. Where a provider processes data outside your country, we rely on that provider's standard contractual clauses. We do not rely on an adequacy decision for any provider.`,
       ],
     },
     {
@@ -108,7 +116,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       id: "sharing",
       title: "Who else sees it",
       paragraphs: [
-        "People you share a course with see that course, not your personal learning records. Workspace members see workspace content. Our service providers process data on our instructions: hosting, database, object storage, email and the sign-up challenge. We do not sell personal data.",
+        "People you share a course with see that course, not your personal learning records. Workspace members see workspace content. Our service providers process data on our instructions: hosting, email and the sign-up challenge. We do not sell personal data.",
         "The sign-up challenge uses Cloudflare Turnstile when it is enabled; Google receives the sign-in request when you choose Continue with Google.",
       ],
     },
@@ -127,9 +135,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       title: "Your choices and rights",
       paragraphs: [
         "At Account and data you can download a copy of your personal learning records (confirm with your current password), review what the tutor remembers, and delete your account (confirm with your password and by typing DELETE).",
-        "Depending on where you live, you may also have the right to access, correct, restrict or object to processing, and to complain to a supervisory authority. Write to " +
-          CONTACT +
-          " and we will respond within the period the law allows.",
+        `Depending on where you live, you may also have the right to access, correct, restrict or object to processing, and to complain to a supervisory authority. Write to ${LEGAL_CONTACT_EMAIL} and we will respond within the period the law allows.`,
       ],
     },
     {
@@ -142,9 +148,7 @@ export const PRIVACY_POLICY: LegalDocument = {
     {
       id: "children",
       title: "Children and age",
-      paragraphs: [
-        "The service is intended for adults. [PLACEHOLDER: confirm the minimum age, 16 or 18, and whether younger learners may use the service with guardian consent; the audience has not been confirmed.] We do not knowingly collect personal data from anyone below that age. If you believe a child has an account, contact us and we will remove it.",
-      ],
+      paragraphs: [AGE],
     },
     {
       id: "changes",
@@ -156,7 +160,7 @@ export const PRIVACY_POLICY: LegalDocument = {
   ],
 };
 
-export const TERMS_OF_SERVICE: LegalDocument = {
+const TERMS: LegalDocument = {
   id: "terms",
   title: "Terms of Service",
   intro:
@@ -166,14 +170,16 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       id: "agreement",
       title: "The agreement",
       paragraphs: [
-        "The service is operated by [PLACEHOLDER: legal entity name and registered address]. These terms cover the hosted service at this domain, not any copy you run yourself.",
+        `The service is operated by ${ENTITY}. These terms cover the hosted service at this domain, not any copy you run yourself.`,
       ],
     },
     {
       id: "accounts",
       title: "Accounts",
       paragraphs: [
-        "Give accurate account details, keep your password secret, and be old enough to consent to data processing where you live. [PLACEHOLDER: confirm the minimum age, consistent with the Privacy Policy.] You are responsible for activity under your account. Tell us if you think someone else has access.",
+        "Give accurate account details and keep your password secret.",
+        AGE,
+        "You are responsible for activity under your account. Tell us if you think someone else has access.",
       ],
     },
     {
@@ -216,14 +222,14 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       id: "liability",
       title: "Disclaimers and liability",
       paragraphs: [
-        "To the extent the law allows, the service is provided without warranties, and our total liability is limited to [PLACEHOLDER: amount or twelve months of fees]. Nothing here limits liability that cannot be limited by law, and nothing removes rights you have as a consumer.",
+        "To the extent the law allows, the service is provided without warranties, and our total liability is limited to the total amount you paid us in the twelve months before the claim. Nothing here limits liability that cannot be limited by law, and nothing removes rights you have as a consumer.",
       ],
     },
     {
       id: "notices",
       title: "Open-source notices",
       paragraphs: [
-        "The service runs open-source software. This application is Apache-2.0. Some components keep their own licences, including two under AGPL-3.0: PyMuPDF, which the service uses to read and render PDFs, and MinIO, the object store, which is built unmodified from its pinned upstream release. Every component and its licence is listed on the open-source notices page (/licenses), which links the upstream source for each one. [PLACEHOLDER: counsel to confirm the notices and whether any component needs a further source offer under its licence.] Nothing in these terms restricts rights you have under those licences.",
+        "The service runs open-source software. This application is Apache-2.0. Some components keep their own licences, including two under AGPL-3.0: PyMuPDF, which the service uses to read and render PDFs, and MinIO, the object store, which is built unmodified from its pinned upstream release. Every component and its licence is listed on the open-source notices page (/licenses), which links the upstream source for each one. Nothing in these terms restricts rights you have under those licences.",
       ],
     },
     {
@@ -237,7 +243,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       id: "law",
       title: "Governing law",
       paragraphs: [
-        "These terms are governed by the law of [PLACEHOLDER: jurisdiction], and disputes go to the courts of [PLACEHOLDER: venue].",
+        "These terms are governed by the law of Viet Nam, and disputes go to the courts of Ho Chi Minh City, Viet Nam.",
       ],
     },
     {
@@ -250,12 +256,31 @@ export const TERMS_OF_SERVICE: LegalDocument = {
     {
       id: "contact",
       title: "Contact",
-      paragraphs: ["Questions about these terms: " + CONTACT + "."],
+      paragraphs: [`Questions about these terms: ${LEGAL_CONTACT_EMAIL}.`],
     },
   ],
 };
 
-export const LEGAL_DOCUMENTS: Record<LegalDocument["id"], LegalDocument> = {
-  privacy: PRIVACY_POLICY,
-  terms: TERMS_OF_SERVICE,
+const COPY_BY_LANGUAGE: Record<AppLanguage, LegalCopy> = {
+  en: { privacy: PRIVACY, terms: TERMS },
+  de,
+  fr,
+  pl,
+  uk,
+  vi,
+  zh,
 };
+
+/** The English documents, used for static metadata and as the source text. */
+export const PRIVACY_POLICY = PRIVACY;
+export const TERMS_OF_SERVICE = TERMS;
+export const LEGAL_DOCUMENTS: LegalCopy = COPY_BY_LANGUAGE.en;
+
+/** The documents for the language the reader chose. */
+export function legalCopyFor(language: unknown): LegalCopy {
+  return COPY_BY_LANGUAGE[normalizeLanguage(language)];
+}
+
+export function legalDocumentFor(language: unknown, id: LegalDocumentId): LegalDocument {
+  return legalCopyFor(language)[id];
+}

@@ -9,6 +9,7 @@ import { normalizeLanguage } from "@/i18n/languages";
 import {
   LEGAL_COPY_REVIEWED,
   LEGAL_EFFECTIVE_DATE,
+  legalDocumentFor,
   type LegalDocument,
 } from "./legal-content";
 
@@ -30,6 +31,9 @@ function effectiveDate(lang: string): string {
  */
 export function LegalPage({ document }: { document: LegalDocument }) {
   const { t, i18n } = useTranslation();
+  // The body is translated per locale; the operator, city and provider names
+  // inside it stay as facts. UI chrome still goes through t().
+  const copy = legalDocumentFor(i18n.language, document.id);
   return (
     <div className="h-dvh overflow-y-auto bg-canvas">
       <article className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 py-10 sm:px-8">
@@ -38,7 +42,7 @@ export function LegalPage({ document }: { document: LegalDocument }) {
             <BrandLogo variant="full" height={36} />
           </Link>
           <Heading level={1} size="xl">
-            {t(document.title)}
+            {copy.title}
           </Heading>
           <p className="text-sm text-muted-foreground">
             {LEGAL_COPY_REVIEWED
@@ -54,10 +58,10 @@ export function LegalPage({ document }: { document: LegalDocument }) {
           )}
         </header>
 
-        <p className="text-base leading-relaxed text-foreground">{document.intro}</p>
+        <p className="text-base leading-relaxed text-foreground">{copy.intro}</p>
 
         <div className="flex flex-col gap-6">
-          {document.sections.map(section => (
+          {copy.sections.map(section => (
             <section key={section.id} id={section.id} className="flex flex-col gap-2">
               <Heading level={2} size="base">
                 {section.title}

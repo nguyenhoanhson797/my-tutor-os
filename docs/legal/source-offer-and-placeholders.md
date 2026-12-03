@@ -14,11 +14,15 @@ Checked in this repository today:
 | MyTutorOS application (this repo) | Apache-2.0 | root `LICENSE`; `monolith/application/LICENSE` |
 | Upstream HKUDS/DeepTutor | Apache-2.0 | GitHub API `license.spdx_id` for `HKUDS/DeepTutor` |
 | **PyMuPDF 2.1** (library linked into the service; imported by `reading/`, `services/parsing`, `services/rag`, `services/research`, `utils/` and `learning/`) | AGPL-3.0, or Artifex commercial | PyPI metadata for `pymupdf==2.1`; `monolith/application/requirements/lock.txt` |
-| MinIO (object store, run unmodified in the prod stack) | AGPL-3.0 | `monolith/runtime/README.md`, `monolith/deploy/IMAGES.md` |
+| MinIO (object store, run unmodified in the desktop app's local runtime) | AGPL-3.0 | `monolith/runtime/README.md`, `monolith/deploy/IMAGES.md` |
 | psycopg, psycopg-binary, python-telegram-bot, pyte | LGPL-3.0 | PyPI metadata; `requirements/lock.txt` |
 | bidict, certifi, orjson, tqdm, BlockNote, lightningcss, DOMPurify, axe-core | MPL-2.0 | PyPI metadata; `web/package-lock.json` |
 | caniuse-lite | CC-BY-4.0 | `web/package-lock.json` |
 | PostgreSQL, Redis, Caddy, ClamAV, Mailpit | their own licences | image pins under `monolith/deploy/` |
+
+The live cloud host runs Caddy, the API, PostgreSQL and Redis only, with uploads
+on the VM's local disk (`PLATFORM_ASSET_STORAGE=local`); it does not run MinIO or
+ClamAV. MinIO is part of the desktop app's own local runtime, not the cloud host.
 
 The footer used to link to this repository with the label "Source code
 (AGPL-3.0)". It now opens `/licenses` ("Open-source notices"), a neutral page
@@ -89,9 +93,9 @@ mirror. Either way, the public UI must not rely on a private URL.
 
 ## 3. Placeholder inventory
 
-Every `[PLACEHOLDER:]` currently rendered by `legal-content.ts`. The facts around
-them come from the product code and the deployment docs; only these values need
-the owner or counsel.
+Every `[PLACEHOLDER:]` that this review originally rendered in
+`legal-content.ts`. The facts around them come from the product code and the
+deployment docs; only these values needed the owner or counsel.
 
 | # | Where | What the owner or counsel must supply |
 | --- | --- | --- |
@@ -112,9 +116,34 @@ the owner or counsel.
 | 15 | Sign-up | Whether the explicit checkbox or click-through is the required consent evidence |
 | 16 | Backend | No consent event is stored today; if evidence of consent is needed, sign-up must persist a version/timestamp |
 
-Two other owner questions are still open in the text but not marked with a
-`[PLACEHOLDER]` marker: whether the service is adults-only (see #5) and whether
-GDPR/UK GDPR applies at all (the policy says "where the GDPR applies").
+### Owner answers received 2026-12-03
+
+The owner supplied the values for #1-#5 and #7-#11, and they are now in
+`legal-content.ts`; no `[PLACEHOLDER:` marker is rendered on `/privacy` or
+`/terms`.
+
+| Was | Value in the text |
+| --- | --- |
+| #1, #7 legal entity | Nguyen Hoanh Son, Ho Chi Minh City, Viet Nam |
+| #1 data protection officer | None required; the sentence is omitted rather than marked |
+| #4, #11 contact | `support@mytutoros.com` (verified working) |
+| #2 hosting | Google Cloud, us-central1-c zone |
+| #3 database and object storage | PostgreSQL and local-disk asset storage, on the same host as the API |
+| #3 email | Brevo, sending as `support@mytutoros.com` |
+| #3 challenge, DNS, email routing | Cloudflare (Turnstile) |
+| #3 transfer basis | Provider SCCs or an equivalent published safeguard; no adequacy claim |
+| #5, #8 minimum age | 16, in both documents |
+| #9 liability cap | The amount paid in the last twelve months (zero while the service is free) |
+| #10 governing law and venue | The law of Viet Nam; the courts of Ho Chi Minh City, Viet Nam |
+
+`LEGAL_COPY_REVIEWED` stays false and the draft banner stays. #6 (model provider
+name), #12 (source offer), #13 (image audit), #14 (effective date), #15 (consent
+evidence) and #16 (backend consent event) are still open as described above.
+
+Other questions still open in the text but not marked with a `[PLACEHOLDER]`
+marker: whether GDPR/UK GDPR applies at all (the policy says "where the GDPR
+applies"). The adults-only question is answered: the service is for people aged
+16 or over.
 
 ## 4. Route crawl (trunk plus PR #14)
 
