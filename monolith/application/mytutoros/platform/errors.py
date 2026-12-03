@@ -20,6 +20,7 @@ class PlatformError(Exception):
             "rate_limited": 429,
             "service_unavailable": 503,
             "provider_unavailable": 503,
+            "agent_engine_unavailable": 503,
         }.get(code, 400)
         self.details = details or {}
         super().__init__(self.message)

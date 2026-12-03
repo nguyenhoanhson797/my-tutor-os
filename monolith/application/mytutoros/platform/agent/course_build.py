@@ -1242,6 +1242,22 @@ def start_build(session, actor, course_id, idempotency_key: str) -> dict[str, An
             "A build for this course is already running",
             details={"task_id": str(running)},
         )
+    # The build is deepagents-shaped: there is no label-loop implementation to fall back to, so a
+    # runtime that cannot serve it must refuse now instead of queueing a build that fails every
+    # lesson with "provider_unavailable". The reason is the runner's own vocabulary.
+    from .deepagents_runner import deepagents_fallback_reason, deepagents_installed
+
+    reason = deepagents_fallback_reason(TASK_TYPE)
+    if reason is None and not deepagents_installed():
+        # An explicit loop or langgraph choice reports no fallback, but this task has no
+        # label-loop path: the package still has to be there for the build to run at all.
+        reason = "not_installed"
+    if reason is not None:
+        raise PlatformError(
+            "agent_engine_unavailable",
+            "The course builder is not available in this build",
+            details={"reason": reason},
+        )
     byok = key_source(session, actor) in BYOK_SOURCES
     limits = run_limits.resolve(
         session,

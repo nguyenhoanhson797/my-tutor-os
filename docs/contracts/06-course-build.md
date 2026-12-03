@@ -16,7 +16,9 @@ Status: PR 1 (backend). The web panel that reads these events is PR 2.
 
 Refusals: `forbidden` when the caller is not the course's creator; `conflict` with
 `details.task_id` while a build of the course is queued or running; `rate_limited` when a
-platform-key build is over the daily or global cap.
+platform-key build is over the daily or global cap; `agent_engine_unavailable` with
+`details.reason` when this runtime cannot run the build's engine (the package is missing, the task
+is not configured, or the engine name is unknown), so no build is queued to fail every lesson.
 
 Cancel an unfinished build with the existing `POST /api/v1/agent/tasks/{task_id}/cancel`. Retry
 failed lessons by starting a new build: a build plans only the lessons that are still empty.
