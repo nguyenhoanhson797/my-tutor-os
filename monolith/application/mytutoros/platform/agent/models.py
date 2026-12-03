@@ -242,11 +242,11 @@ class ProviderProfile(Base):
 class ProviderModel(Base):
     """One model of one provider profile, with the advanced config the page edits.
 
-    ``model_id`` is the upstream id string, unique per profile. The advanced fields
-    are optional and feed the existing runtime plumbing: ``context_window`` and
-    ``max_output_tokens`` the limits, ``multimodal`` the multimodal gate,
-    ``reasoning_effort`` the reasoning field, ``extra_params`` a free JSON object
-    merged into the model call kwargs (validated at the save path, never executed).
+    ``model_id`` is the upstream id string, unique per profile. The advanced fields are
+    the editor's contract: ``context_window``, ``max_output_tokens``, ``multimodal``,
+    ``reasoning_effort`` (validated against the values the runtime understands) and
+    ``extra_params`` (a free JSON object, size-capped at save). This slice stores and
+    validates them; applying them to a live model call is the turn-wiring slice.
     """
 
     __tablename__ = "platform_provider_models"

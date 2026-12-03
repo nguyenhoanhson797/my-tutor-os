@@ -528,13 +528,16 @@ def saved_profile_choice(session, actor) -> dict | None:
     actor = _actor(actor)
     user_row, workspace_row = load_rows(session, tenant_id=actor.tenant_id, user_id=actor.user_id)
     row = _target_row(user_row, workspace_row)
-    if row is None or row.tutor_backend_kind != TUTOR_BACKEND_PROFILE:
+    # ``getattr`` keeps this read path usable against a settings row from an older schema and
+    # against the stub rows the unit tests hand ``resolve_turn``.
+    if row is None or getattr(row, "tutor_backend_kind", None) != TUTOR_BACKEND_PROFILE:
         return None
-    if row.tutor_backend_profile_id is None:
+    profile_id = getattr(row, "tutor_backend_profile_id", None)
+    if profile_id is None:
         return None
     return {
-        "profile_id": str(row.tutor_backend_profile_id),
-        "model": row.tutor_backend_model,
+        "profile_id": str(profile_id),
+        "model": getattr(row, "tutor_backend_model", None),
     }
 
 

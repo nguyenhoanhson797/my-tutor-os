@@ -348,6 +348,9 @@ def save_models(session, actor, profile_id, models) -> dict:
     cleaned = [_clean_model_entry(entry, seen_ids) for entry in models]
     for row in _profile_models(session, profile.id):
         session.delete(row)
+    # Flush the deletes before inserting: SQLAlchemy would otherwise insert the new rows
+    # first, and re-saving an edited list would collide with the unique (profile_id, model_id).
+    session.flush()
     for entry in cleaned:
         session.add(ProviderModel(profile_id=profile.id, **entry))
     profile.updated_at = utcnow()
