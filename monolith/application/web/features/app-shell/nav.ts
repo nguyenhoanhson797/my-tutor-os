@@ -49,7 +49,14 @@ export interface ShellNav {
 }
 
 /** Route prefixes per top-level destination — navigation state, not capability derivation. */
-const MARKETPLACE_ROUTES = ["/discover", "/courses", "/creators", "/paths", "/search"];
+const MARKETPLACE_ROUTES = [
+  "/discover",
+  "/courses",
+  "/creators",
+  "/paths",
+  "/collections",
+  "/search",
+];
 const ACCOUNT_ROUTES = [
   "/settings",
   "/account",

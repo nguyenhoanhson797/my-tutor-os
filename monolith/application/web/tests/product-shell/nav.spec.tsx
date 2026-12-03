@@ -126,6 +126,7 @@ describe("isPublicDiscoverPath", () => {
     ["/discover", true],
     ["/courses/listing-1", true],
     ["/paths/listing-1", true],
+    ["/collections/math-starters", true],
     ["/search", true],
     ["/learn/today", false],
     ["/learn/paths", false],
