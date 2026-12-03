@@ -312,9 +312,7 @@ def test_models_replace_and_validation_leave_the_previous_list_intact(pg_factory
 
 
 def test_the_key_is_write_only_and_bound_to_its_profile(pg_factory, tmp_path, monkeypatch):
-    monkeypatch.setenv(
-        "PLATFORM_AGENT_KEY_ENCRYPTION_KEY", base64.urlsafe_b64encode(KEK).decode()
-    )
+    monkeypatch.setenv("PLATFORM_AGENT_KEY_ENCRYPTION_KEY", base64.urlsafe_b64encode(KEK).decode())
     client, _, headers = _seed(pg_factory, tmp_path)
     profile = _create(client, headers)
     path = f"/api/v1/agent/providers/{profile['id']}/key"
