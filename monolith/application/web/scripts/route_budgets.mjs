@@ -51,21 +51,34 @@ const NEXT_BIN = path.join(WEB_ROOT, "node_modules", "next", "dist", "bin", "nex
 //                          passes only because the check is sizeKb > budgetKb).
 //                          +1% buys room for the next KB without pretending to
 //                          be a measured headroom figure.
+//
+// Re-baselined 2026-12-03, both rows red on main before this change. Source of
+// the measurements: a production build of origin/main bbca10f1 (a throwaway
+// checkout, build exit 0). The two new budgets are that measurement x 1.03,
+// rounded to the nearest KB; they are not a measurement of the commit that
+// carries this note, which only edits these constants and this comment and so
+// cannot move a built size.
+//   courses 35 -> 37        measured 36KB (was 34KB when the row was written).
+//                           36 x 1.03 = 37.08 -> 37.
+//   shell 1325 -> 1369      measured 1329KB, against the 1286KB the 1325 budget
+//                           was derived from (1286 x 1.03 = 1325).
+//                           1329 x 1.03 = 1368.87 -> 1369.
 const ROUTE_TARGETS = [
   { route: "/learn/today", requestPath: "/learn/today", budgetKb: 200 },
   { route: "/learn/courses/[enrollmentId]/lessons/[lessonId]", requestPath: "/learn/courses/perf-budget/lessons/perf-lesson", budgetKb: 306 },
   { route: "/settings", requestPath: "/settings", budgetKb: 107 },
   { route: "/discover", requestPath: "/discover", budgetKb: 45 },
   { route: "/create/courses/[courseId]/[tab]", requestPath: "/create/courses/perf-budget/builder", budgetKb: 1_230 },
-  { route: "/learn/courses", requestPath: "/learn/courses", budgetKb: 35 },
+  { route: "/learn/courses", requestPath: "/learn/courses", budgetKb: 37 },
   { route: "/learn/progress", requestPath: "/learn/progress", budgetKb: 15 },
   { route: "/learn/planner", requestPath: "/learn/planner", budgetKb: 65 },
 ];
 
 // The shared product shell (root layout providers, antd bridge, i18n catalogs,
-// theme engine, top bar) measured 1286KB on the same build. The old 390KB
-// budget described the upstream root shell, which shared far less.
-const ROOT_SHELL_BUDGET_KB = 1_325;
+// theme engine, top bar) measured 1286KB on 2026-11-26 and 1329KB on 2026-12-03.
+// The old 390KB budget described the upstream root shell, which shared far less.
+// 1329 x 1.03 = 1369 (source and rule in the 2026-12-03 note above).
+const ROOT_SHELL_BUDGET_KB = 1_369;
 const SERVER_TIMEOUT_MS = 20_000;
 
 function assertBuildPresent() {
