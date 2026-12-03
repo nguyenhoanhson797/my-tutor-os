@@ -37,7 +37,7 @@ TUTOR_CHECK = (
     "AND tutor_backend_model IS NULL AND tutor_backend_profile_id IS NULL) "
     "OR (tutor_backend_kind = 'cli' AND tutor_backend_id IS NOT NULL "
     "AND tutor_backend_profile_id IS NULL) "
-    "OR (tutor_backend_kind = 'provider' AND tutor_backend_profile_id IS NOT NULL "
+    "OR (tutor_backend_kind = 'profile' AND tutor_backend_profile_id IS NOT NULL "
     "AND tutor_backend_id IS NULL)"
 )
 
@@ -53,6 +53,10 @@ def upgrade():
             sa.Column("user_id", sa.Uuid(), sa.ForeignKey("platform_users.id"), nullable=False),
             sa.Column("name", sa.String(length=80), nullable=False),
             sa.Column("base_url", sa.String(length=500), nullable=True),
+            # One sealed API key per profile. Write-only: only last4 leaves the server.
+            sa.Column("key_ciphertext", sa.String(length=2000), nullable=True),
+            sa.Column("key_last4", sa.String(length=4), nullable=True),
+            sa.Column("key_updated_at", sa.DateTime(timezone=True), nullable=True),
             sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
             sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
             sa.Index(

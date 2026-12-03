@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 import hmac
 import os
+from uuid import UUID
 
 from sqlalchemy import func, select
 
@@ -28,7 +29,15 @@ from mytutoros.services.subagent.backend_probe import (
     selectable_for_tutor,
 )
 
-from . import backend_prefs, keyvault, model_settings, provider_catalog, run_limits, spend_limits
+from . import (
+    backend_prefs,
+    keyvault,
+    model_settings,
+    provider_catalog,
+    provider_profiles,
+    run_limits,
+    spend_limits,
+)
 from .models import AgentModelPrice, AgentModelSettings, AgentPolicySettings, AgentSettingsAudit
 from .network_guard import require_safe_endpoint, validate_base_url
 
@@ -44,6 +53,10 @@ DAILY = "daily_tasks"
 #: stored as all-null columns) or a detected own-account CLI tool.
 TUTOR_BACKEND_PROVIDER = "provider"
 TUTOR_BACKEND_CLI = "cli"
+#: The stored kind for a choice that names one of the owner's own provider profiles (R1b). It is
+#: a distinct stored value so it never reads as the API-provider default; the wire shape reports
+#: it as ``provider`` with a ``profile_id``, since a profile is a provider the owner configured.
+TUTOR_BACKEND_PROFILE = "profile"
 #: Sentinel for "the caller did not send this field", so null (clear) and absent differ.
 _UNSET = object()
 ADMIN_ROLES = frozenset({"owner", "admin"})
@@ -77,6 +90,7 @@ CHANGED_FIELDS = (
         for name in (*spend_limits.FIELDS, spend_limits.DAILY_TASKS)
     )
     | frozenset(backend_prefs.AUDIT_FIELDS)
+    | provider_profiles.AUDIT_FIELDS
 )
 
 
@@ -469,11 +483,21 @@ def _target_row(user_row, workspace_row):
 def _tutor_backend_view(row) -> dict:
     """The saved tutor backend of the row a PUT writes, as the wire shape.
 
-    All-null columns are the provider default. The view says ``provider`` explicitly so a
-    client can show what a turn would use without knowing the column convention.
+    All-null columns are the provider default. A saved CLI tool shows its id and model. A saved
+    provider profile (R1b) shows ``kind: provider`` with its ``profile_id`` and the model the
+    choice starts from: the picker lists the profile's models and the turn picks one, so the
+    stored model is a default, not a pin.
     """
-    if row is None or row.tutor_backend_kind != TUTOR_BACKEND_CLI:
-        return {"kind": TUTOR_BACKEND_PROVIDER}
+    if row is None:
+        return {"kind": TUTOR_BACKEND_PROVIDER, "profile_id": None}
+    if row.tutor_backend_kind == TUTOR_BACKEND_PROFILE and row.tutor_backend_profile_id:
+        return {
+            "kind": TUTOR_BACKEND_PROVIDER,
+            "profile_id": str(row.tutor_backend_profile_id),
+            "model": row.tutor_backend_model,
+        }
+    if row.tutor_backend_kind != TUTOR_BACKEND_CLI:
+        return {"kind": TUTOR_BACKEND_PROVIDER, "profile_id": None}
     return {
         "kind": TUTOR_BACKEND_CLI,
         "id": row.tutor_backend_id,
@@ -494,6 +518,26 @@ def saved_tutor_backend(session, actor) -> dict | None:
     return choice if choice.get("kind") == TUTOR_BACKEND_CLI else None
 
 
+def saved_profile_choice(session, actor) -> dict | None:
+    """This actor's saved provider-profile tutor choice, or ``None``.
+
+    The profile choice lives on the caller's own row only (see ``save_settings``), so this reads
+    the same winning row as ``saved_tutor_backend`` and answers only when that row names a
+    profile. Scoped to the actor's tenant and user like every read here.
+    """
+    actor = _actor(actor)
+    user_row, workspace_row = load_rows(session, tenant_id=actor.tenant_id, user_id=actor.user_id)
+    row = _target_row(user_row, workspace_row)
+    if row is None or row.tutor_backend_kind != TUTOR_BACKEND_PROFILE:
+        return None
+    if row.tutor_backend_profile_id is None:
+        return None
+    return {
+        "profile_id": str(row.tutor_backend_profile_id),
+        "model": row.tutor_backend_model,
+    }
+
+
 def _run_backend_probe() -> list[BackendHealth]:
     """Detection, live, for one save. The settings route runs sync in a worker thread.
 
@@ -506,21 +550,37 @@ def _run_backend_probe() -> list[BackendHealth]:
     return result
 
 
-def _clean_tutor_backend(value, *, settings, probe) -> tuple[str, str, str | None] | None:
+def _tutor_names_own_profile(value) -> bool:
+    """True when a tutor choice is shaped as a provider-profile choice.
+
+    A shape check only, used to decide the admin gate; ownership is verified by
+    ``_clean_profile_choice`` under the caller's own tenant and user.
+    """
+    return isinstance(value, dict) and str(value.get("kind") or "").strip().lower() == (
+        TUTOR_BACKEND_PROFILE
+    )
+
+
+def _clean_tutor_backend(
+    value, *, settings, probe, session=None, actor=None
+) -> tuple[str, str | None, str | None, UUID | None] | None:
     """Validate the tutor backend choice against what detection reports right now.
 
-    Returns the three column values, or ``None`` for the provider default (an explicit
-    clear). A CLI choice must be a backend this machine actually reports, selectable
-    under the terms verdict (docs/design/82), and its model must be one the tool itself
-    listed. A tool that lists no models yet (claude, until the ACP client lands) is
-    saved with ``model = null``: the turn uses the tool's own model. Nothing is stored
-    when validation refuses.
+    Returns the four column values (kind, backend id, model, profile id), or ``None`` for the
+    provider default (an explicit clear). A CLI choice must be a backend this machine actually
+    reports, selectable under the terms verdict (docs/design/82), and its model must be one the
+    tool itself listed. A tool that lists no models yet (claude, until the ACP client lands) is
+    saved with ``model = null``: the turn uses the tool's own model. A profile choice (R1b) must
+    name one of the actor's OWN profiles; it is stored under the owner's row only, never the
+    workspace row. Nothing is stored when validation refuses.
     """
     if value is None:
         return None
     if not isinstance(value, dict):
         raise PlatformError("validation_error", details={"fields": {"tutor_backend": "invalid"}})
     kind = str(value.get("kind") or "").strip().lower()
+    if kind == TUTOR_BACKEND_PROFILE:
+        return _clean_profile_choice(value, session=session, actor=actor)
     if kind not in (TUTOR_BACKEND_PROVIDER, TUTOR_BACKEND_CLI):
         raise PlatformError(
             "validation_error", details={"fields": {"tutor_backend": "invalid_kind"}}
@@ -561,14 +621,48 @@ def _clean_tutor_backend(value, *, settings, probe) -> tuple[str, str, str | Non
             raise PlatformError(
                 "validation_error", details={"fields": {"tutor_backend": "unknown_model"}}
             )
-        return (TUTOR_BACKEND_CLI, backend_id, model)
+        return (TUTOR_BACKEND_CLI, backend_id, model, None)
     if model:
         # The tool lists no models, so this id was never reported by the tool: refusing
         # keeps the stored choice exactly what detection saw.
         raise PlatformError(
             "validation_error", details={"fields": {"tutor_backend": "unknown_model"}}
         )
-    return (TUTOR_BACKEND_CLI, backend_id, None)
+    return (TUTOR_BACKEND_CLI, backend_id, None, None)
+
+
+def _clean_profile_choice(value, *, session, actor) -> tuple[str, None, str | None, UUID]:
+    """A tutor choice naming one of the actor's own provider profiles (R1b).
+
+    The profile must belong to the actor: a profile id that is someone else's, or does not exist,
+    is refused the same way, so the answer cannot reveal another owner's profiles. The model is
+    optional: absent means the profile's first model. A model the profile does not list is
+    refused, so the stored default always names a model the owner configured.
+    """
+    if actor is None or session is None:
+        raise PlatformError("validation_error", details={"fields": {"tutor_backend": "invalid"}})
+    profile_id = provider_profiles.own_profile_id(value.get("profile_id"))
+    if profile_id is None:
+        raise PlatformError(
+            "validation_error", details={"fields": {"tutor_backend": "unknown_profile"}}
+        )
+    model = str(value.get("model") or "").strip()
+    if len(model) > provider_profiles.MAX_MODEL_ID_CHARS:
+        raise PlatformError(
+            "validation_error", details={"fields": {"tutor_backend": "unknown_model"}}
+        )
+    listed = provider_profiles.profile_model_ids(session, actor, profile_id)
+    if listed is None:
+        raise PlatformError(
+            "validation_error", details={"fields": {"tutor_backend": "unknown_profile"}}
+        )
+    if not model:
+        model = listed[0] if listed else ""
+    if model and model not in listed:
+        raise PlatformError(
+            "validation_error", details={"fields": {"tutor_backend": "unknown_model"}}
+        )
+    return (TUTOR_BACKEND_PROFILE, None, model or None, profile_id)
 
 
 def _base_url_change(body, *, effective):
@@ -662,15 +756,34 @@ def save_settings(
             details={"fields": {"allow_platform_key": "separate_route"}},
         )
     # A workspace cap or run limit is an admin action, and so is the endpoint pair. A member's
-    # own run limits are not: they only ever apply to a run their own key pays for.
-    if TENANT in limits or TENANT in run or TENANT in daily or (set(body) - {"limits"}):
+    # own run limits are not: they only ever apply to a run their own key pays for. A tutor
+    # choice naming the caller's OWN provider profile is personal (owner decision, R1b): it is
+    # the one tutor write a member may make without the admin gate, because it writes only their
+    # own row and only names a profile they own.
+    tutor_is_own_profile = _tutor_names_own_profile(body.get("tutor_backend"))
+    if (
+        TENANT in limits
+        or TENANT in run
+        or TENANT in daily
+        or (set(body) - {"limits"} - ({"tutor_backend"} if tutor_is_own_profile else set()))
+    ):
         require_settings_admin(actor)
 
     changed = []
     user_row, workspace_row = load_rows(session, tenant_id=actor.tenant_id, user_id=actor.user_id)
     endpoint_change = bool(set(body) & {"provider", "model", "base_url", "tutor_backend"})
     target_row = _target_row(user_row, workspace_row)
-    if target_row is None and endpoint_change:
+    profile_choice = _tutor_names_own_profile(body.get("tutor_backend"))
+    if profile_choice and (user_row is None):
+        # A profile is personal (R1b): its tutor choice lives on the member's own row, never on
+        # the workspace row, so a member with no row yet gets their own before the choice is set.
+        target_row = AgentModelSettings(
+            tenant_id=actor.tenant_id,
+            user_id=actor.user_id,
+            scope=USER,
+        )
+        session.add(target_row)
+    elif target_row is None and endpoint_change:
         target_row = AgentModelSettings(
             tenant_id=actor.tenant_id,
             user_id=None,
@@ -680,19 +793,24 @@ def save_settings(
 
     # Validated before anything is written: the choice must match what this machine
     # reports right now, so a stale screen cannot save a tool that is gone.
-    tutor_backend: tuple[str, str, str | None] | None = None
+    tutor_backend: tuple[str, str | None, str | None, UUID | None] | None = None
     if "tutor_backend" in body:
         tutor_backend = _clean_tutor_backend(
             body["tutor_backend"],
             settings=settings or PlatformSettings(),
             probe=backend_probe or _run_backend_probe,
+            session=session,
+            actor=actor,
         )
-        if tutor_backend is not None and not backend_prefs.backend_enabled(
-            session, actor, tutor_backend[1]
+        if (
+            tutor_backend is not None
+            and tutor_backend[0] == TUTOR_BACKEND_CLI
+            and not backend_prefs.backend_enabled(session, actor, tutor_backend[1])
         ):
             # The owner turned this engine off on the AI & Models page: the picker no
             # longer offers it, so a save that restored it would disagree with the
-            # toggle the same screen shows.
+            # toggle the same screen shows. A profile is not a detected engine, so it has
+            # no prefs toggle and skips this check.
             raise PlatformError(
                 "validation_error",
                 details={"fields": {"tutor_backend": "backend_turned_off"}},
@@ -732,15 +850,18 @@ def save_settings(
                 setattr(target_row, name, value)
                 changed.append(name)
         if "tutor_backend" in body:
-            new_kind, new_id, new_model = tutor_backend or (None, None, None)
-            if (
+            new_kind, new_id, new_model, new_profile = tutor_backend or (None, None, None, None)
+            stored = (
                 target_row.tutor_backend_kind,
                 target_row.tutor_backend_id,
                 target_row.tutor_backend_model,
-            ) != (new_kind, new_id, new_model):
+                target_row.tutor_backend_profile_id,
+            )
+            if stored != (new_kind, new_id, new_model, new_profile):
                 target_row.tutor_backend_kind = new_kind
                 target_row.tutor_backend_id = new_id
                 target_row.tutor_backend_model = new_model
+                target_row.tutor_backend_profile_id = new_profile
                 changed.append("tutor_backend")
         target_row.updated_by = actor.user_id
         target_row.updated_at = utcnow()

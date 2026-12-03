@@ -133,7 +133,7 @@ class AgentModelSettings(Base):
             "AND tutor_backend_model IS NULL AND tutor_backend_profile_id IS NULL) "
             "OR (tutor_backend_kind = 'cli' AND tutor_backend_id IS NOT NULL "
             "AND tutor_backend_profile_id IS NULL) "
-            "OR (tutor_backend_kind = 'provider' AND tutor_backend_profile_id IS NOT NULL "
+            "OR (tutor_backend_kind = 'profile' AND tutor_backend_profile_id IS NOT NULL "
             "AND tutor_backend_id IS NULL)",
             name="ck_agent_model_settings_tutor_backend",
         ),
@@ -230,6 +230,11 @@ class ProviderProfile(Base):
     user_id: Mapped[UUID] = mapped_column(ForeignKey("platform_users.id"))
     name: Mapped[str] = mapped_column(String(80))
     base_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # One sealed API key per profile (keyvault, AAD bound to tenant + profile). Write-only:
+    # a read never decrypts, and only last4 leaves the server, mirroring AgentModelSettings.
+    key_ciphertext: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    key_last4: Mapped[str | None] = mapped_column(String(4), nullable=True)
+    key_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
