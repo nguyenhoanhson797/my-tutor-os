@@ -1,12 +1,11 @@
 /**
  * Legal page copy: Privacy Policy and Terms of Service, in every UI locale.
  *
- * DRAFT FOR REVIEW. The facts are written from the product code, the deployment
- * documentation (account lifecycle, storage, backups, the AI switch) and the
- * owner's answers of 2026-12-03, so that counsel reviews a truthful draft rather
- * than a generic template. It is not legal advice. `LEGAL_COPY_REVIEWED` stays
- * false and the pages render a visible draft banner until the owner and counsel
- * approve the wording.
+ * The facts are written from the product code, the deployment documentation
+ * (account lifecycle, storage, backups, the AI switch) and the owner's answers
+ * of 2026-12-03. The owner accepted this copy on 2026-12-04 and the draft banner
+ * was removed by that decision. That is not counsel sign-off: legal review is
+ * still outstanding, and no effective date is claimed.
  *
  * The owner asked for all seven product locales. The operator's name, the city,
  * the country and the provider names are facts and are never translated; the
@@ -36,8 +35,12 @@ import type { LegalCopy, LegalDocument, LegalDocumentId } from "./legal-types";
 
 export type { LegalDocument, LegalSection } from "./legal-types";
 
-/** Flip to true only after the owner and legal counsel approve this wording. */
-export const LEGAL_COPY_REVIEWED = false;
+/**
+ * Nobody has confirmed an effective date for this copy. Leave false: the date
+ * line stays hidden until a real date is agreed and this is set deliberately.
+ * The owner's acceptance of the wording is not a legal review.
+ */
+export const LEGAL_EFFECTIVE_DATE_CONFIRMED = false;
 
 /**
  * The licence notices live on /licenses (features/platform/legal/LicensesPage).

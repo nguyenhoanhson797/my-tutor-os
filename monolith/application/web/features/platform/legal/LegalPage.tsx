@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
-import { BrandLogo, Callout, Heading } from "@/shared/ui";
+import { BrandLogo, Heading } from "@/shared/ui";
 import { formatDate } from "@/lib/datetime";
 import { normalizeLanguage } from "@/i18n/languages";
 import {
-  LEGAL_COPY_REVIEWED,
   LEGAL_EFFECTIVE_DATE,
+  LEGAL_EFFECTIVE_DATE_CONFIRMED,
   legalDocumentFor,
   type LegalDocument,
 } from "./legal-content";
@@ -44,18 +44,11 @@ export function LegalPage({ document }: { document: LegalDocument }) {
           <Heading level={1} size="xl">
             {copy.title}
           </Heading>
-          <p className="text-sm text-muted-foreground">
-            {LEGAL_COPY_REVIEWED
-              ? t("Effective {{date}}", { date: effectiveDate(i18n.language) })
-              : null}
-          </p>
-          {LEGAL_COPY_REVIEWED ? null : (
-            <Callout tone="warning" title={t("Draft — pending legal review")}>
-              {t(
-                "This text is a placeholder for the owner and legal counsel. It is not legal advice and must be reviewed before the service is offered to the public.",
-              )}
-            </Callout>
-          )}
+          {LEGAL_EFFECTIVE_DATE_CONFIRMED ? (
+            <p className="text-sm text-muted-foreground">
+              {t("Effective {{date}}", { date: effectiveDate(i18n.language) })}
+            </p>
+          ) : null}
         </header>
 
         <p className="text-base leading-relaxed text-foreground">{copy.intro}</p>
