@@ -73,20 +73,21 @@ def _owner(connection):
 
 def _profile(connection, tenant, user, name="Synthetic provider"):
     profile = uuid4()
-    connection.execute(
-        sa.text(
-            f"INSERT INTO {PROFILES} (id, tenant_id, user_id, name, created_at, updated_at) "
-            "VALUES (:id, :tenant, :user, :name, now(), now())"
-        ),
-        {"id": profile, "tenant": tenant, "user": user, "name": name},
-    )
-    connection.execute(
-        sa.text(
-            f"INSERT INTO {MODELS} (id, profile_id, model_id, created_at, updated_at) "
-            "VALUES (:id, :profile, 'model-a', now(), now())"
-        ),
-        {"id": uuid4(), "profile": profile},
-    )
+    with connection.begin_nested():
+        connection.execute(
+            sa.text(
+                f"INSERT INTO {PROFILES} (id, tenant_id, user_id, name, created_at, updated_at) "
+                "VALUES (:id, :tenant, :user, :name, now(), now())"
+            ),
+            {"id": profile, "tenant": tenant, "user": user, "name": name},
+        )
+        connection.execute(
+            sa.text(
+                f"INSERT INTO {MODELS} (id, profile_id, model_id, created_at, updated_at) "
+                "VALUES (:id, :profile, 'model-a', now(), now())"
+            ),
+            {"id": uuid4(), "profile": profile},
+        )
     return profile
 
 
@@ -216,25 +217,34 @@ def test_0041_adds_profile_tables_and_widens_the_deployed_tutor_check(pg_session
     assert list(after) == [deployed_name]
     assert "tutor_backend_profile_id" in after[deployed_name]
 
-    profile = _profile(connection, tenant, user)
-    _choice(connection, tenant, user, kind="profile", model="model-a", profile=profile)
-    _choice(connection, tenant, user, kind="cli", backend_id="codex", profile=None)
+    profile_tenant, profile_user = _owner(connection)
+    profile = _profile(connection, profile_tenant, profile_user)
+    _choice(
+        connection,
+        profile_tenant,
+        profile_user,
+        kind="profile",
+        model="model-a",
+        profile=profile,
+    )
+    cli_tenant, cli_user = _owner(connection)
+    _choice(connection, cli_tenant, cli_user, kind="cli", backend_id="codex", profile=None)
 
     # The widened check still refuses the shapes it must.
     with pytest.raises(sa.exc.IntegrityError):
-        _choice(connection, tenant, user, kind="profile", profile=None)
+        _choice(connection, profile_tenant, profile_user, kind="profile", profile=None)
     with pytest.raises(sa.exc.IntegrityError):
-        _choice(connection, tenant, user, kind="cli", backend_id="claude", profile=profile)
+        _choice(connection, cli_tenant, cli_user, kind="cli", backend_id="claude", profile=profile)
     with pytest.raises(sa.exc.IntegrityError):
-        _choice(connection, tenant, user, kind="provider", profile=None)
+        _choice(connection, cli_tenant, cli_user, kind="provider", profile=None)
 
     # The owner-scoped name index is case-insensitive and enforced by the database too.
     with pytest.raises(sa.exc.IntegrityError):
-        _profile(connection, tenant, user, name="SYNTHETIC PROVIDER")
+        _profile(connection, profile_tenant, profile_user, name="SYNTHETIC PROVIDER")
 
     # Deleting a profile takes its models with it (the settings FK has no cascade, so this
     # second profile has no saved choice).
-    doomed = _profile(connection, tenant, user, name="Doomed")
+    doomed = _profile(connection, profile_tenant, profile_user, name="Doomed")
     connection.execute(
         sa.text(f"DELETE FROM {PROFILES} WHERE id = :id"),
         {"id": doomed},
