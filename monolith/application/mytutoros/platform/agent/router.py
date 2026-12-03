@@ -338,12 +338,16 @@ def register(
 ):
     # Settings and key routes are registered with the agent domain but live in their own module:
     # they must work while the agent is off, so they never touch the gateway.
-    from . import backends_router, settings_router
+    from . import backends_router, providers_router, settings_router
 
     settings_router.register(registry)
     # Backend detection is read-only and independent of the agent switch; the route's own
     # PLATFORM_AGENT_BACKENDS_ENABLED flag answers 404 until it is turned on.
     backends_router.register(registry)
+    # Personal provider profiles (R1b): the member's own named providers and their models. They
+    # are configuration that a turn reads, so they register with the rest and never touch the
+    # gateway.
+    providers_router.register(registry)
     # Workspace skills are the same kind of surface: configuration that a turn reads. Register
     # here so the routes exist with the rest of the agent's, and never touch the gateway.
     from . import skills_router

@@ -16,6 +16,8 @@ from mytutoros.platform.agent.models import (
     AgentPolicySettings,
     AgentSettingsAudit,
     AgentTask,
+    ProviderModel,
+    ProviderProfile,
 )
 from mytutoros.platform.context import ActorContext
 from mytutoros.platform.courses.models import CourseDraft
@@ -159,6 +161,50 @@ def _signed_up(pg_factory, email):
         LifecycleState.__table__.create(session.connection(), checkfirst=True)
         user, tenant = signup(session, email, "synthetic-password-123", "Synthetic")
         return ActorContext(user.id, tenant.id, uuid4(), frozenset({"owner"}))
+
+
+def test_deleting_member_whose_tutor_is_their_profile_removes_the_profile_and_its_models(
+    pg_factory, tmp_path
+):
+    # The settings row names the member's profile as the tutor choice, so the profile delete
+    # must run after the settings row is gone; otherwise the FK refuses the whole deletion.
+    service = _coordinator(tmp_path)
+    actor = _signed_up(pg_factory, "profile-tutor@test.invalid")
+    with pg_factory() as session, session.begin():
+        for model in (
+            AgentModelSettings,
+            AgentPolicySettings,
+            AgentSettingsAudit,
+            ProviderProfile,
+            ProviderModel,
+        ):
+            model.__table__.create(session.connection(), checkfirst=True)
+        profile = ProviderProfile(
+            tenant_id=actor.tenant_id,
+            user_id=actor.user_id,
+            name="Synthetic provider",
+        )
+        session.add(profile)
+        session.flush()
+        session.add(
+            ProviderModel(profile_id=profile.id, model_id="synthetic-model", multimodal=False)
+        )
+        session.add(
+            AgentModelSettings(
+                tenant_id=actor.tenant_id,
+                user_id=actor.user_id,
+                scope="user",
+                tutor_backend_kind="profile",
+                tutor_backend_profile_id=profile.id,
+                tutor_backend_model="synthetic-model",
+            )
+        )
+    with pg_factory() as session, session.begin():
+        service.delete(session, actor)
+    with pg_factory() as session:
+        assert session.scalars(select(ProviderProfile)).all() == []
+        assert session.scalars(select(ProviderModel)).all() == []
+        assert session.scalars(select(AgentModelSettings)).all() == []
 
 
 def test_deleting_subject_removes_linked_external_identities(pg_factory, tmp_path):

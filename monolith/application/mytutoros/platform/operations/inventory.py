@@ -44,6 +44,11 @@ RECONCILED = frozenset(
         # account (erase_member_audit_rows). Workspace, tenant and global rows stay with the
         # workspace, and the audit table holds no key material or last4.
         "platform_agent_settings_audit",
+        # Personal provider profiles: deleted after the member's settings rows, because a
+        # settings row can name a profile as its tutor choice (tutor_backend_profile_id FK).
+        "platform_provider_profiles",
+        # A profile's models cascade from the profile row (ON DELETE CASCADE).
+        "platform_provider_models",
         "platform_assets",
         "platform_catalog_listings",
         "platform_catalog_reviews",
