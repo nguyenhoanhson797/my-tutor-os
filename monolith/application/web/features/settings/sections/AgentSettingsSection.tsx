@@ -26,7 +26,6 @@ import {
   type AgentSettingsApi,
   type AgentUsage,
 } from "@/lib/agent-settings";
-import { AGENT_BACKENDS_ENABLED } from "@/lib/agent-backends";
 import { AgentKeyCard } from "./agent/AgentKeyCard";
 import { AgentUsageCard } from "./agent/AgentUsageCard";
 import { baseUrlMessage } from "./agent/baseUrlMessage";
@@ -507,18 +506,14 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
         </Callout>
       ) : null}
 
-      {AGENT_BACKENDS_ENABLED ? (
-        <div className="mb-8">
-          <EnginesWorkspace
-            settings={settings}
-            canEdit={canEdit}
-            providerDetail={providerEditor}
-            onSettingsSaved={applyLoadedSettings}
-          />
-        </div>
-      ) : (
-        providerEditor
-      )}
+      <div className="mb-8">
+        <EnginesWorkspace
+          settings={settings}
+          canEdit={canEdit}
+          providerDetail={providerEditor}
+          onSettingsSaved={applyLoadedSettings}
+        />
+      </div>
 
       <SettingSection
         title={t("Usage today")}
