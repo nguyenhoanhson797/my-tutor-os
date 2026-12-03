@@ -153,6 +153,9 @@ function Resolve-GateTier {
 #   **/models.py, **/models/        ORM models in every area.
 #   **/repositories/, **/repository.py  the query layer.
 #   **/session.py, **/db/, **/database.py, **/persistence  session/connection code.
+#   platform/jobs/                  the job tables, leases and dispatcher; every change there is
+#                                   database code, and PR #288's did not match any rule above.
+#   tests/**/*_db.py                this repo's name for the PostgreSQL-only suite.
 #   tests/platform/conftest.py      the fixtures that create and truncate the test database.
 #
 # A models.py under services/ is a catalog, not an ORM: services/subagent/models.py is the AI
@@ -161,10 +164,16 @@ function Resolve-GateTier {
 # suite, spent 7:41 there, and failed on two Mailpit tests unrelated to the diff. The ORM lives in
 # platform/ and the domain packages, and those paths keep matching every rule below.
 $ServicesPathPrefix = 'monolith/application/mytutoros/services/'
+# The pytest tree that holds the PostgreSQL-only suite. The *_db.py rule below needs an anchor:
+# the matcher is substring-based, so a bare '_db.py' would also catch a module that merely ends
+# in those characters somewhere else (web_db.py). Inside this tree the suffix is the convention
+# for "runs against the real database", named after test_course_build_db.py and its siblings.
+$TestsPathPrefix = 'monolith/application/tests/'
 $DatabasePathRules = @(
     'monolith/application/platform_migrations/'
     'monolith/application/mytutoros/platform/database.py'
     'monolith/application/mytutoros/platform/models.py'
+    'monolith/application/mytutoros/platform/jobs/'
     '/models.py'
     '/models/'
     '/repositories/'
@@ -177,6 +186,13 @@ $DatabasePathRules = @(
     'monolith/application/tests/platform/conftest.py'
 )
 
+function Test-DatabaseTestModule {
+    param([Parameter(Mandatory)][string]$Path)
+    $p = $Path.Replace('\', '/').Trim()
+    if (-not $p.StartsWith($TestsPathPrefix, [StringComparison]::OrdinalIgnoreCase)) { return $false }
+    return (($p -split '/')[-1]) -match '_db\.py$'
+}
+
 function Test-DatabasePath {
     param([Parameter(Mandatory)][string]$Path)
     $p = $Path.Replace('\', '/').Trim()
@@ -188,6 +204,7 @@ function Test-DatabasePath {
         if ($isModelRule -and $p.StartsWith('monolith/application/mytutoros/services/', [StringComparison]::OrdinalIgnoreCase)) { continue }
         if ($p.Contains($rule, [StringComparison]::OrdinalIgnoreCase)) { return $true }
     }
+    if (Test-DatabaseTestModule -Path $p) { return $true }
     return $false
 }
 
@@ -217,7 +234,7 @@ function Get-PostgresDecision {
         if ($matches.Count -gt 3) { $shown += ", and $($matches.Count - 3) more" }
         return [pscustomobject]@{ Run = $true; Matches = $matches; Reason = "diff touches the database: $shown" }
     }
-    return [pscustomobject]@{ Run = $false; Matches = @(); Reason = 'fast tier: no migration, model, repository or db/session path in the diff' }
+    return [pscustomobject]@{ Run = $false; Matches = @(); Reason = 'fast tier: no migration, model, repository, job, db/session or *_db.py test path in the diff' }
 }
 
 # --- fast-tier web inputs: changed files, worker counts, cache keys ---------------------------

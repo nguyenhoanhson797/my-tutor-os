@@ -248,6 +248,37 @@ try {
     Check 'the service model catalog skips PostgreSQL in the fast tier' (-not (Get-PostgresDecision -Tier fast -Paths @('monolith/application/mytutoros/services/subagent/models.py')).Run)
     Check 'a platform model still runs PostgreSQL in the fast tier' ((Get-PostgresDecision -Tier fast -Paths @('monolith/application/mytutoros/platform/identity/models.py')).Run)
 
+    # PR #288: the job tables, leases and dispatcher live under platform/jobs/, and its own new
+    # tests are *_db.py modules. None of the rules above matched, so the fast tier skipped the only
+    # suite that proves the change and the PASS said nothing about it.
+    $pr288 = Get-PostgresDecision -Tier fast -Paths @(
+        'monolith/application/mytutoros/platform/jobs/service.py'
+        'monolith/application/mytutoros/platform/jobs/dispatcher.py'
+        'monolith/application/tests/platform/agent/test_course_build_db.py'
+    )
+    Check 'PR #288 paths run PostgreSQL in the fast tier' $pr288.Run
+    Check-Equal 'PR #288 paths are all classified as database code' 3 $pr288.Matches.Count
+    Check 'the reason names the jobs paths' ("$($pr288.Reason)" -like '*platform/jobs/*')
+    Check 'the jobs service is a database path' (Test-DatabasePath 'monolith/application/mytutoros/platform/jobs/service.py')
+    Check 'the jobs dispatcher is a database path' (Test-DatabasePath 'monolith/application/mytutoros/platform/jobs/dispatcher.py')
+    Check 'a jobs path with backslashes is a database path' (Test-DatabasePath 'monolith\application\mytutoros\platform\jobs\service.py')
+    Check 'the jobs package model is a database path' (Test-DatabasePath 'monolith/application/mytutoros/platform/jobs/models.py')
+    Check 'a PostgreSQL-only test module is a database path' (Test-DatabasePath 'monolith/application/tests/platform/agent/test_course_build_db.py')
+    Check 'the same test module with backslashes is a database path' (Test-DatabasePath 'monolith\application\tests\platform\agent\test_course_build_db.py')
+    # The two guards the new rules need. The suite name is a convention inner to the tests tree, so
+    # a module that merely ends in _db.py elsewhere must not pull 12-19 minutes of PostgreSQL tests
+    # in; and a plain test module alongside the *_db.py ones is not database code by itself.
+    Check 'a _db.py outside the tests tree is not a database path' (-not (Test-DatabasePath 'monolith/application/web/lib/web_db.py'))
+    Check 'a _db.py-shaped web test is not a database path' (-not (Test-DatabasePath 'monolith/application/web/tests/theme_db.py'))
+    Check 'a plain test module is not a database path' (-not (Test-DatabasePath 'monolith/application/tests/platform/jobs/test_dispatcher.py'))
+    Check 'a platform router is not a database path' (-not (Test-DatabasePath 'monolith/application/mytutoros/platform/agent/router.py'))
+    $webOnlyForPostgres = Get-PostgresDecision -Tier fast -Paths @(
+        'monolith/application/web/features/learner-home/useLearnerChat.ts'
+        'monolith/application/web/locales/en/app.json'
+    )
+    Check 'a web-only diff still skips PostgreSQL in the fast tier' (-not $webOnlyForPostgres.Run)
+    Check 'the skip still explains itself after the new rules' ("$($webOnlyForPostgres.Reason)" -like 'fast tier: no migration*')
+
     $dbFast = Get-PostgresDecision -Tier fast -Paths @('monolith/application/mytutoros/platform/courses/service.py')
     Check 'fast tier without a database path skips PostgreSQL' (-not $dbFast.Run)
     Check 'the fast-tier skip says why' ("$($dbFast.Reason)" -like 'fast tier: no migration*')
@@ -342,7 +373,7 @@ try {
     Check 'a full-tier skip is deliberate' (Test-DeliberateSkip -Note 'SKIPPED (full tier: nothing)')
     Check 'a scope skip is deliberate' (Test-DeliberateSkip -Note 'SKIPPED (no changes in web)')
     Check 'a prerequisite skip is not deliberate' (-not (Test-DeliberateSkip -Note 'skipped: npm ci did not finish'))
-    $tierSkip = New-Step 'SKIP' 'SKIPPED (fast tier: no migration, model, repository or db/session path in the diff)'
+    $tierSkip = New-Step 'SKIP' 'SKIPPED (fast tier: no migration, model, repository, job, db/session or *_db.py test path in the diff)'
     Check-Equal 'a tier skip is not a failure' 0 (Get-GateFailureCount -Steps @($pass, $tierSkip))
 
     # --- cache keys ---------------------------------------------------------------------------
