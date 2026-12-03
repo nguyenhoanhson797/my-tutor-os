@@ -89,6 +89,7 @@ STATUS_MESSAGES = {
     "runtime_not_ready": f"AI assistance is not available yet. {_WITHOUT_AI}",
     "probe_pending": f"Checking the AI provider. {_WITHOUT_AI}",
     "probe_failed": f"The AI provider is not available right now. {_WITHOUT_AI}",
+    "provider_key_rejected": f"The AI provider rejected the saved key. {_WITHOUT_AI}",
 }
 
 
