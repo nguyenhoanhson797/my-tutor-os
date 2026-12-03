@@ -483,10 +483,10 @@ def _target_row(user_row, workspace_row):
 def _tutor_backend_view(row) -> dict:
     """The saved tutor backend of the row a PUT writes, as the wire shape.
 
-    All-null columns are the provider default. A saved CLI tool shows its id and model. A saved
-    provider profile (R1b) shows ``kind: provider`` with its ``profile_id`` and the model the
-    choice starts from: the picker lists the profile's models and the turn picks one, so the
-    stored model is a default, not a pin.
+    All-null columns are the provider default. A saved CLI tool shows its id and model. Every
+    ``kind: provider`` answer carries ``profile_id``: null is the API provider path, a string is
+    a saved provider profile (R1b) with the model the choice starts from. The picker lists the
+    profile's models and the turn picks one, so the stored model is a default, not a pin.
     """
     if row is None:
         return {"kind": TUTOR_BACKEND_PROVIDER, "profile_id": None}

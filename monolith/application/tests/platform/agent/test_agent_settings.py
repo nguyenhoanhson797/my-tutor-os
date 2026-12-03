@@ -152,6 +152,7 @@ def _model_row(**overrides):
         "tutor_backend_kind": None,
         "tutor_backend_id": None,
         "tutor_backend_model": None,
+        "tutor_backend_profile_id": None,
     }
     values.update(overrides)
     return SimpleNamespace(**values)
@@ -990,7 +991,7 @@ def test_provider_kind_and_null_clear_the_choice():
             environ=ENV,
             backend_probe=_probe(_health()),
         )
-        assert body["tutor_backend"] == {"kind": "provider"}
+        assert body["tutor_backend"] == {"kind": "provider", "profile_id": None}
         assert workspace_row.tutor_backend_kind is None
         assert workspace_row.tutor_backend_id is None
 
@@ -1013,7 +1014,9 @@ def test_an_absent_tutor_backend_field_leaves_the_choice_alone():
 def test_the_view_reports_the_provider_default_when_nothing_is_chosen():
     session = FakeSession(scalars_sequence=[[], []], scalar_rows=[None, None])
     body = settings_view(session, member(), environ=ENV)
-    assert body["tutor_backend"] == {"kind": "provider"}
+    # `profile_id` is always present on the provider kind: null is the API provider default,
+    # a string names the personal profile the tutor starts from (R1b).
+    assert body["tutor_backend"] == {"kind": "provider", "profile_id": None}
 
 
 def test_the_view_reports_the_user_row_choice_over_the_workspace_row():
