@@ -52,6 +52,7 @@ let updateCheckManual = false;
 let updateState = updateStateModule.createState();
 let updateCard = null;
 let updateTray = null;
+let updateTicker = null;
 let updateMenuLabel = "";
 let updateAutotest = { downloaded: false, restarted: false, checked: false };
 let backupBusy = false;
@@ -716,7 +717,14 @@ function updateTrayLabel() {
 function ensureUpdateTray() {
   if (updateTray) return updateTray;
   if (!app.isReady()) return null;
-  updateTray = new Tray(updateIcon("neutral"));
+  try {
+    updateTray = new Tray(updateIcon("neutral"));
+  } catch (error) {
+    // A tray that cannot be created must not stop the update or the app: the card, the taskbar and
+    // the title still carry the state.
+    appendLog(`update tray could not be created: ${error.message}`);
+    return null;
+  }
   updateTray.setToolTip(updateTrayLabel());
   updateTray.on("click", () => applyUpdateEvent({ type: "show-card" }));
   return updateTray;
@@ -881,6 +889,26 @@ function sendCardState() {
   updateCard.webContents.send("update:state", updateStateModule.formatStatus(updateState));
 }
 
+/**
+ * Verifying and installing have no events to render, but their copy carries elapsed seconds (the
+ * "still checking" line and the stop counter). One timer repaints the card while either is on
+ * screen, so neither can look frozen.
+ */
+function ensureUpdateTicker() {
+  const phase = updateState.phase;
+  const needed =
+    phase === updateStateModule.PHASES.VERIFYING || phase === updateStateModule.PHASES.INSTALLING;
+  if (needed && !updateTicker) {
+    updateTicker = setInterval(() => {
+      if (updateState.cardVisible) sendCardState();
+    }, 1000);
+    updateTicker.unref?.();
+  } else if (!needed && updateTicker) {
+    clearInterval(updateTicker);
+    updateTicker = null;
+  }
+}
+
 function showUpdateCard() {
   const card = ensureUpdateCard();
   card.setBounds(updateCardBounds());
@@ -920,6 +948,7 @@ function renderUpdateState() {
   }
   if (updateState.cardVisible) showUpdateCard();
   else hideUpdateCard();
+  ensureUpdateTicker();
 }
 
 /**
