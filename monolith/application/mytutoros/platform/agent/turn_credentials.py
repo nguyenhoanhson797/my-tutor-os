@@ -47,6 +47,34 @@ def key_metadata(session, actor) -> model_settings.ResolvedModel:
     if session is None:
         empty = model_settings.Layer()
         return model_settings.resolve_metadata(empty, empty, allow_platform_key=False)
+    choice = settings_service.saved_profile_choice(session, actor)
+    if choice is not None:
+        # A profile tutor is a member credential: the start gate must admit the run and the
+        # status read must show it, exactly as a stored user key does. This still never
+        # decrypts; a sealed ciphertext counts as the user layer even if it is unreadable.
+        profile = session.scalar(
+            select(ProviderProfile).where(
+                ProviderProfile.id == provider_profiles.own_profile_id(choice["profile_id"]),
+                ProviderProfile.tenant_id == actor.tenant_id,
+                ProviderProfile.user_id == actor.user_id,
+            )
+        )
+        if profile is None:
+            return model_settings.ResolvedModel(
+                provider=None,
+                model=None,
+                base_url=None,
+                key_source=model_settings.NONE,
+                key_last4=None,
+            )
+        return model_settings.ResolvedModel(
+            provider=f"profile:{profile.id}",
+            model=choice.get("model") or provider_profiles.first_model_id(session, profile.id),
+            base_url=profile.base_url,
+            base_url_source=model_settings.USER,
+            key_source=model_settings.USER if profile.key_ciphertext else model_settings.NONE,
+            key_last4=profile.key_last4,
+        )
     user, workspace = model_settings.load_layers(
         session, tenant_id=actor.tenant_id, user_id=actor.user_id
     )
