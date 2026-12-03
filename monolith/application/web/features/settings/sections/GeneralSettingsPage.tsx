@@ -18,7 +18,6 @@ import {
 } from "@/features/settings/components/shared";
 import type { CodeBlockThemeId } from "@/features/settings/model/code-block-themes";
 import { CODE_BLOCK_THEME_OPTIONS } from "@/features/settings/model/code-block-themes";
-import MarketplaceAccountCard from "@/features/settings/sections/marketplace/MarketplaceAccountCard";
 import NetworkSettingsSection from "@/features/settings/sections/NetworkSettingsSection";
 import StartersSettingsSection from "@/features/settings/sections/StartersSettingsSection";
 import { RESPONSE_LANGUAGE_OPTIONS, useUiSettings } from "@/features/settings/store";
@@ -52,6 +51,12 @@ print(summary)
 
 const RichCodeBlockPreview = dynamic(
   () => import("@/features/settings/components/RichCodeBlock"),
+  { ssr: false },
+);
+
+// A sub-panel, not first paint: its code and strings stay out of the /settings chunk.
+const MarketplaceAccountCard = dynamic(
+  () => import("@/features/settings/sections/marketplace/MarketplaceAccountCard"),
   { ssr: false },
 );
 
