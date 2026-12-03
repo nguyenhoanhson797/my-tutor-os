@@ -66,3 +66,8 @@ Every registered block must have:
 - Logs include request/task IDs and exclude secrets/answer keys/private reflections.
 - Usage is aggregated by tenant/user/model/task.
 - Admin can suspend abusive content/account without deleting legitimate learner progress.
+
+## 5. Web test hygiene
+
+- Import the module file, not the `@/shared/ui` barrel. The barrel pulls all of antd into the vitest worker, which can miss the 60-second worker start timeout and report "Timeout waiting for worker to respond" instead of a test failure. Import the module files directly (for example `@/shared/ui/styles` and the component file) and pass `--maxWorkers=1` on a busy machine.
+- Keep the default jsdom environment. `tests/setup/rendered.ts` touches `window.matchMedia`, so `--environment node` breaks design and theme specs that rely on the rendered setup.
