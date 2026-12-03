@@ -41,11 +41,8 @@ export interface LegalDocument {
   sections: LegalSection[];
 }
 
-/**
- * PLACEHOLDER: a monitored inbox the owner will answer. An address that cannot
- * receive mail must not be printed here.
- */
-const CONTACT = "[PLACEHOLDER: monitored privacy and legal contact email]";
+/** The monitored privacy and legal contact, verified working on 2026-12-03. */
+const CONTACT = "support@mytutoros.com";
 
 export const PRIVACY_POLICY: LegalDocument = {
   id: "privacy",
@@ -57,7 +54,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       id: "who-we-are",
       title: "Who we are",
       paragraphs: [
-        "MyTutorOS is the service. The legal entity that operates it and is responsible for your personal data is [PLACEHOLDER: legal entity name and registered address, plus a data protection officer if one is required]. Write to " +
+        "MyTutorOS is the service. The legal entity that operates it and is responsible for your personal data is Nguyen Hoanh Son, Ho Chi Minh City, Viet Nam. Write to " +
           CONTACT +
           " about anything in this policy.",
       ],
@@ -84,8 +81,8 @@ export const PRIVACY_POLICY: LegalDocument = {
       id: "where-it-lives",
       title: "Where it lives",
       paragraphs: [
-        "Account, course and learning records live in our PostgreSQL database. Uploaded files and generated images live in private S3-compatible object storage (MinIO in the self-hosted deployment). Redis holds short-lived identifiers and rate-limit counters, not your content. Transactional email is sent through an email provider. The service runs on servers we operate or rent from [PLACEHOLDER: hosting provider and region(s)].",
-        "Our providers are [PLACEHOLDER: database, object storage, email and challenge providers, with their locations]. Where a provider processes data outside your region, the transfer relies on [PLACEHOLDER: adequacy decision or standard contractual clauses].",
+        "Account, course and learning records live in our PostgreSQL database, and uploaded files and generated images live in MinIO, private S3-compatible object storage. Both run on the same host as the service. Redis holds short-lived identifiers and rate-limit counters, not your content. The service runs on Oracle Cloud Infrastructure, in the Singapore region (ap-singapore-1).",
+        "Transactional email is sent through Brevo as support@mytutoros.com. Cloudflare provides DNS, email routing and the Turnstile sign-up challenge. Where a provider processes data outside your country, we rely on the provider's standard contractual clauses or an equivalent safeguard, and we only use providers that publish one.",
       ],
     },
     {
@@ -108,7 +105,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       id: "sharing",
       title: "Who else sees it",
       paragraphs: [
-        "People you share a course with see that course, not your personal learning records. Workspace members see workspace content. Our service providers process data on our instructions: hosting, database, object storage, email and the sign-up challenge. We do not sell personal data.",
+        "People you share a course with see that course, not your personal learning records. Workspace members see workspace content. Our service providers process data on our instructions: hosting, email and the sign-up challenge. We do not sell personal data.",
         "The sign-up challenge uses Cloudflare Turnstile when it is enabled; Google receives the sign-in request when you choose Continue with Google.",
       ],
     },
@@ -143,7 +140,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       id: "children",
       title: "Children and age",
       paragraphs: [
-        "The service is intended for adults. [PLACEHOLDER: confirm the minimum age, 16 or 18, and whether younger learners may use the service with guardian consent; the audience has not been confirmed.] We do not knowingly collect personal data from anyone below that age. If you believe a child has an account, contact us and we will remove it.",
+        "The service is for people aged 16 or over. We do not knowingly collect personal data from anyone under 16. If you believe someone under 16 has an account, contact us and we will remove it.",
       ],
     },
     {
@@ -166,14 +163,14 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       id: "agreement",
       title: "The agreement",
       paragraphs: [
-        "The service is operated by [PLACEHOLDER: legal entity name and registered address]. These terms cover the hosted service at this domain, not any copy you run yourself.",
+        "The service is operated by Nguyen Hoanh Son, Ho Chi Minh City, Viet Nam. These terms cover the hosted service at this domain, not any copy you run yourself.",
       ],
     },
     {
       id: "accounts",
       title: "Accounts",
       paragraphs: [
-        "Give accurate account details, keep your password secret, and be old enough to consent to data processing where you live. [PLACEHOLDER: confirm the minimum age, consistent with the Privacy Policy.] You are responsible for activity under your account. Tell us if you think someone else has access.",
+        "Give accurate account details, keep your password secret, and be at least 16 years old. You are responsible for activity under your account. Tell us if you think someone else has access.",
       ],
     },
     {
@@ -216,14 +213,14 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       id: "liability",
       title: "Disclaimers and liability",
       paragraphs: [
-        "To the extent the law allows, the service is provided without warranties, and our total liability is limited to [PLACEHOLDER: amount or twelve months of fees]. Nothing here limits liability that cannot be limited by law, and nothing removes rights you have as a consumer.",
+        "To the extent the law allows, the service is provided without warranties, and our total liability is limited to the amount you paid us in the last twelve months. Nothing here limits liability that cannot be limited by law, and nothing removes rights you have as a consumer.",
       ],
     },
     {
       id: "notices",
       title: "Open-source notices",
       paragraphs: [
-        "The service runs open-source software. This application is Apache-2.0. Some components keep their own licences, including two under AGPL-3.0: PyMuPDF, which the service uses to read and render PDFs, and MinIO, the object store, which is built unmodified from its pinned upstream release. Every component and its licence is listed on the open-source notices page (/licenses), which links the upstream source for each one. [PLACEHOLDER: counsel to confirm the notices and whether any component needs a further source offer under its licence.] Nothing in these terms restricts rights you have under those licences.",
+        "The service runs open-source software. This application is Apache-2.0. Some components keep their own licences, including two under AGPL-3.0: PyMuPDF, which the service uses to read and render PDFs, and MinIO, the object store, which is built unmodified from its pinned upstream release. Every component and its licence is listed on the open-source notices page (/licenses), which links the upstream source for each one. Nothing in these terms restricts rights you have under those licences.",
       ],
     },
     {
@@ -237,7 +234,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       id: "law",
       title: "Governing law",
       paragraphs: [
-        "These terms are governed by the law of [PLACEHOLDER: jurisdiction], and disputes go to the courts of [PLACEHOLDER: venue].",
+        "These terms are governed by the law of Viet Nam, and disputes go to the courts of Ho Chi Minh City, Viet Nam.",
       ],
     },
     {

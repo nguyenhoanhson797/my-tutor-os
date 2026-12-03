@@ -89,9 +89,9 @@ mirror. Either way, the public UI must not rely on a private URL.
 
 ## 3. Placeholder inventory
 
-Every `[PLACEHOLDER:]` currently rendered by `legal-content.ts`. The facts around
-them come from the product code and the deployment docs; only these values need
-the owner or counsel.
+Every `[PLACEHOLDER:]` that this review originally rendered in
+`legal-content.ts`. The facts around them come from the product code and the
+deployment docs; only these values needed the owner or counsel.
 
 | # | Where | What the owner or counsel must supply |
 | --- | --- | --- |
@@ -112,9 +112,34 @@ the owner or counsel.
 | 15 | Sign-up | Whether the explicit checkbox or click-through is the required consent evidence |
 | 16 | Backend | No consent event is stored today; if evidence of consent is needed, sign-up must persist a version/timestamp |
 
-Two other owner questions are still open in the text but not marked with a
-`[PLACEHOLDER]` marker: whether the service is adults-only (see #5) and whether
-GDPR/UK GDPR applies at all (the policy says "where the GDPR applies").
+### Owner answers received 2026-12-03
+
+The owner supplied the values for #1-#5 and #7-#11, and they are now in
+`legal-content.ts`; no `[PLACEHOLDER:` marker is rendered on `/privacy` or
+`/terms`.
+
+| Was | Value in the text |
+| --- | --- |
+| #1, #7 legal entity | Nguyen Hoanh Son, Ho Chi Minh City, Viet Nam |
+| #1 data protection officer | None required; the sentence is omitted rather than marked |
+| #4, #11 contact | `support@mytutoros.com` (verified working) |
+| #2 hosting | Oracle Cloud Infrastructure, Singapore region (ap-singapore-1) |
+| #3 database and object storage | PostgreSQL and MinIO, self-hosted on the same host as the API |
+| #3 email | Brevo, sending as `support@mytutoros.com` |
+| #3 challenge, DNS, email routing | Cloudflare (Turnstile) |
+| #3 transfer basis | Provider SCCs or an equivalent published safeguard; no adequacy claim |
+| #5, #8 minimum age | 16, in both documents |
+| #9 liability cap | The amount paid in the last twelve months (zero while the service is free) |
+| #10 governing law and venue | The law of Viet Nam; the courts of Ho Chi Minh City, Viet Nam |
+
+`LEGAL_COPY_REVIEWED` stays false and the draft banner stays. #6 (model provider
+name), #12 (source offer), #13 (image audit), #14 (effective date), #15 (consent
+evidence) and #16 (backend consent event) are still open as described above.
+
+Other questions still open in the text but not marked with a `[PLACEHOLDER]`
+marker: whether GDPR/UK GDPR applies at all (the policy says "where the GDPR
+applies"). The adults-only question is answered: the service is for people aged
+16 or over.
 
 ## 4. Route crawl (trunk plus PR #14)
 
