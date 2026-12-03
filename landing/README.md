@@ -2,19 +2,55 @@
 
 The public home page for https://mytutoros.com. It is pre-release: it says the product is
 coming soon and does not offer a download yet. It is a static site with no build step, no
-framework, no external fonts, scripts, images or trackers. Everything is inline or in
-`styles.css`, so it also works offline.
+framework, no JavaScript, no external fonts, scripts, images or trackers. Everything it loads
+is in this folder, so it also works offline.
+
+The page is built in the product's own **pop** theme (the app's default): 2px ink outlines,
+hard offset shadows, the faint teal page grid, Lexend for headings and Nunito for body text.
+It follows `prefers-color-scheme` for the app's pop dark palette.
 
 ## Files
 
-| File | What it is |
+| Path | What it is |
 | --- | --- |
-| `index.html` | Home page: notice strip, hero, four feature blocks, "Coming soon" strip, footer |
-| `privacy.html` | Short placeholder privacy page (not lawyer-reviewed) |
-| `terms.html` | Short placeholder terms page (not lawyer-reviewed) |
-| `styles.css` | The only stylesheet. Colours come from the MyTutorOS "mytutor" theme; dark mode follows `prefers-color-scheme` |
+| `index.html` | Home page: header, hero with a product-style illustration, four-up strip, four product sections (authoring studio, guided lessons with the outline map, AI tutor, marketplace), how it works, availability, FAQ, footer |
+| `privacy.html`, `terms.html` | Short placeholder legal pages (not lawyer-reviewed). Only the header, footer and head were restyled; the text is the owner's and has not been rewritten |
+| `styles.css` | The only stylesheet: tokens, layout and every illustration. No inline `style=""` and no `<style>` blocks anywhere, because the CSP has no `'unsafe-inline'` |
+| `brand/` | Brand files copied from `monolith/application/web/public/brand/`: `favicon-symbol.svg` (the mark, also the favicon), `dark-logo.svg` (the mark on dark), `color-word.svg` and `dark-word.svg` (wordmark), `favicon-32x32.png`, `apple-touch-icon.png` |
+| `fonts/` | `lexend-latin.woff2` and `nunito-latin.woff2`: the variable latin subsets the app ships |
+| `fonts/licenses/` | The SIL Open Font Licence texts for both families (`lexend-OFL.txt`, `nunito-OFL.txt`), copied from `monolith/application/web/fonts/licenses/` |
+| `evidence/` | Screenshots of the page at 1440 and 390 in light and dark, used as review evidence in the pull request |
 
-The site does not use JavaScript. Icons and the favicon are inline SVG.
+Light mode shows `favicon-symbol.svg` and `color-word.svg`; dark mode swaps to `dark-logo.svg` and
+`dark-word.svg` with a `<picture>` `prefers-color-scheme` source, so no script is needed.
+
+## Theme: where the colours come from
+
+Every colour in `styles.css` is copied from the app's generated tokens,
+`monolith/application/web/shared/design/generated/tokens.css`:
+
+- the `:root, :root[data-theme="pop"]` block for light;
+- the `:root[data-theme="pop"][data-mode="dark"]` block for dark (canvas `#16141a`, surface
+  `#201d26`, text `#f5f3f7`, brand `#f5b3dc`).
+
+Token names match the app's `--color-*` names, so a value can be searched for by name. Do not
+invent a colour here. If a value is missing, add it to the app's theme first and copy it across.
+The page grid is the app's own `--page-pattern`: two gradients of `teal-soft` at 21% on a 100px
+cell.
+
+## Rules for the copy
+
+The page is pre-release and the copy must stay honest.
+
+- No testimonials, customer counts, ratings, metrics or logos. No prices, plans or dates:
+  `docs/product/enforced-limits.md` explains why pricing copy waits for the owner.
+- "Coming soon" stays true: nothing is downloadable and no date is set.
+- Every illustration is HTML/CSS, is labelled "Illustration with an example course. Not a
+  screenshot, not real data.", and shows no figure that could be read as a real metric.
+- The in-repo product screenshots under `docs/design/screenshots/` are in the older blue theme
+  and show placeholder data, so they are not used here.
+- The one public address is `support@mytutoros.com`. Search for `mytutoros.com` in all three
+  pages if it ever changes.
 
 ## Preview
 
@@ -26,32 +62,27 @@ python -m http.server 48080 --bind 127.0.0.1 --directory landing
 # then open http://127.0.0.1:48080/
 ```
 
-Use port 48080. Do not use 53000, 58000 or 55432 (developer stack) or the desktop app's
-47010 to 47026.
-
-## Where the GitHub URL lives
-
-The project URL is written in one place only: the `href` of `<a id="github-link">` in
-`index.html`. The other pages do not link to GitHub. Change that one attribute if the
-repository moves.
-
-The repository is **private** today, so the "View the project on GitHub" button returns 404 to
-anyone who is not signed in with access. Do not change repository visibility from this page;
-that is the owner's decision.
+Use a spare port in the 48xxx range. If 48080 is busy, pick the next free one. Do not use 53000,
+58000 or 55432 (developer stack) or the desktop app's 47010 to 47026. Stop the server when you
+are done.
 
 ## Placeholders to replace before launch
 
-- **Contact address.** Each page's footer or contact section says "to be confirmed before
-  launch". Each place has a `TODO(owner)` HTML comment. There is no `mailto:` link until the
-  address is confirmed. `contact@mytutoros.com` is not confirmed in the repository.
-- **Privacy and terms text.** Both pages are short drafts. They need review by a lawyer
-  before launch.
+- **Support mailbox.** `support@mytutoros.com` is the owner's chosen address, but the mailbox is
+  not live yet. It is a hard deploy precondition: `docs/operations/launch/OPEN_QUESTIONS.md`
+  item 4.
+- **Privacy and terms text.** Both pages are short drafts. They need review by a lawyer before
+  launch.
+- **No source or licence line.** The pages do not state a licence. `terms.html` points at the
+  `LICENSE` file in the repository, and the repository is private today, so the landing page
+  does not link to it. Add a source or licence line only when the owner decides what to say.
 
 ## Serving it later
 
 The site will be hosted on the cloud VM together with the app. Copy the **contents** of
-`landing/` into the web server's static root (for example `/var/www/mytutoros/`). Nothing
-needs a build step or a server-side language.
+`landing/` into the web server's static root (for example `/var/www/mytutoros/`), except
+`evidence/`, which is only review material. Nothing needs a build step or a server-side language.
+Serve `.woff2` as `font/woff2`.
 
 Example nginx server block, commented out here as a reference only (it is not active config):
 
@@ -68,6 +99,12 @@ Example nginx server block, commented out here as a reference only (it is not ac
 # }
 ```
 
-Each page sets a Content-Security-Policy `<meta>` tag that allows only same-origin styles and
-`data:` images, and no scripts or fonts. If you add a script or a font, update that policy on
-every page.
+Each page sets this Content-Security-Policy `<meta>` tag:
+
+```
+default-src 'none'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'
+```
+
+It allows only same-origin styles, same-origin fonts and `data:` or same-origin images, and no
+scripts. If you add a script, an external resource or an inline style, update that policy on
+every page, and think first about whether the page should need it.
