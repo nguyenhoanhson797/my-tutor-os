@@ -10,6 +10,7 @@ import type { SessionView } from "@/shared/contracts/platform";
 import { usePlatformSession } from "@/features/platform/identity/SessionProvider";
 
 import type { OperatorAudit, OperatorListing, OperatorReport } from "./types";
+import { CurationPanel } from "./CurationPanel";
 
 /** The backend's `require_operator` needs both permissions (identity/service.py). */
 export function isOperatorSession(session: SessionView | null): boolean {
@@ -51,6 +52,7 @@ export function OperatorConsole() {
   const [denied, setDenied] = useState(false);
   const [reports, setReports] = useState<OperatorReport[]>([]);
   const [listings, setListings] = useState<OperatorListing[]>([]);
+  const [approved, setApproved] = useState<OperatorListing[]>([]);
   const [appeals, setAppeals] = useState<OperatorListing[]>([]);
   const [audit, setAudit] = useState<OperatorAudit[]>([]);
   const [listingState, setListingState] = useState<(typeof LISTING_STATES)[number]["value"]>("approved");
@@ -66,19 +68,23 @@ export function OperatorConsole() {
     let active = true;
     void (async () => {
       try {
-        const [reportResult, listingResult, appealResult, auditResult] = await Promise.all([
+        const [reportResult, listingResult, appealResult, auditResult, approvedResult] = await Promise.all([
           platformFetch<{ items: OperatorReport[] }>("/platform-admin/reports?state=open&limit=100"),
           platformFetch<{ items: OperatorListing[] }>(
             `/platform-admin/listings?state=${encodeURIComponent(listingState)}&limit=100`,
           ),
           platformFetch<{ items: OperatorListing[] }>("/platform-admin/listings?state=appealed&limit=100"),
           platformFetch<{ items: OperatorAudit[] }>("/platform-admin/audit?limit=100"),
+          // The Curation pickers may only choose approved listings, so they own one
+          // independent read: switching the Listings segmented control must not starve them.
+          platformFetch<{ items: OperatorListing[] }>("/platform-admin/listings?state=approved&limit=100"),
         ]);
         if (!active) return;
         setReports(reportResult.items);
         setListings(listingResult.items);
         setAppeals(appealResult.items);
         setAudit(auditResult.items);
+        setApproved(approvedResult.items);
       } catch (cause) {
         if (!active) return;
         if (cause instanceof PlatformApiError && cause.status === 403) {
@@ -312,6 +318,19 @@ export function OperatorConsole() {
         items={[
           { key: "reports", label: t("Reports queue"), children: reportsPanel },
           { key: "listings", label: t("Listings"), children: listingsPanel },
+          {
+            key: "curation",
+            label: t("Curation"),
+            children: (
+              <CurationPanel
+                approved={approved.map(item => ({
+                  id: item.id,
+                  title: item.title,
+                  creator: item.creator ?? null,
+                }))}
+              />
+            ),
+          },
           { key: "appeals", label: t("Appeals"), children: appealsPanel },
           { key: "audit", label: t("Audit log"), children: auditPanel },
         ]}

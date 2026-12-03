@@ -1,4 +1,4 @@
-import type { ListingView } from "./types";
+import type { FeaturedEntryView, ListingView } from "./types";
 
 /**
  * Pure builders for the marketplace page. They aggregate only the listings the
@@ -37,6 +37,9 @@ export interface FeaturedModel {
  * Up to three featured listings: the best-reviewed courses first (rating count
  * then average), because the hero has room for a carousel and no editorial
  * feed exists. Paths stay out so the hero always has an enrollable course.
+ *
+ * This is the fallback when `GET /catalog/featured` returns nothing: the hero
+ * still shows something real rather than an empty slot.
  */
 export function buildFeatured(items: ListingView[], limit = 3): FeaturedModel[] {
   return items
@@ -48,6 +51,22 @@ export function buildFeatured(items: ListingView[], limit = 3): FeaturedModel[] 
     })
     .slice(0, limit)
     .map(listing => ({ listing, eyebrow: "Featured course" }));
+}
+
+/**
+ * The hero from the operator's curation (`GET /catalog/featured`), in the
+ * operator's order. Paths stay out of the hero for the same reason as the
+ * fallback: the primary action is "Start learning", which enrolls a course.
+ * An empty answer returns [] so the caller can fall back to buildFeatured.
+ */
+export function featuredFromEndpoint(
+  items: FeaturedEntryView[],
+  limit = 3,
+): FeaturedModel[] {
+  return items
+    .filter(entry => (entry.listing.kind ?? "course") === "course")
+    .slice(0, limit)
+    .map(entry => ({ listing: entry.listing, eyebrow: "Featured course" }));
 }
 
 export interface TopicCollection {

@@ -12,6 +12,11 @@ export function creatorPath(creatorId: string): string {
   return `/creators/${encodeURIComponent(creatorId)}`;
 }
 
+/** The public page for one operator-published collection lives at `app/(market)/collections/[slug]`. */
+export function collectionPath(slug: string): string {
+  return `/collections/${encodeURIComponent(slug)}`;
+}
+
 export function searchPath(query: string): string {
   const trimmed = query.trim();
   return trimmed ? `/search?q=${encodeURIComponent(trimmed)}` : "/search";
