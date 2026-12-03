@@ -561,6 +561,9 @@ def test_agent_disabled_closes_every_agent_route(planner_db, pg_factory, tmp_pat
 
 def _own_key(session, actor):
     """A stored member key. Starting a run reads which layer pays; it never opens the secret."""
+    from mytutoros.platform.agent.models import ProviderProfile
+
+    ProviderProfile.__table__.create(session.connection(), checkfirst=True)
     AgentModelSettings.__table__.create(session.connection(), checkfirst=True)
     session.add(
         AgentModelSettings(

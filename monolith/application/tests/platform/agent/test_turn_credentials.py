@@ -173,11 +173,13 @@ def test_a_saved_user_key_reaches_the_client(planner_db, monkeypatch, captured):
         AgentModelSettings,
         AgentPolicySettings,
         AgentSettingsAudit,
+        ProviderProfile,
     )
     from mytutoros.platform.agent.settings_service import save_key
 
     session, actor, *_ = planner_db
-    for model in (AgentModelSettings, AgentPolicySettings, AgentSettingsAudit):
+    # The settings row's tutor choice references the profile table, so it is created first.
+    for model in (ProviderProfile, AgentModelSettings, AgentPolicySettings, AgentSettingsAudit):
         model.__table__.create(session.connection(), checkfirst=True)
     monkeypatch.setenv(
         "PLATFORM_AGENT_KEY_ENCRYPTION_KEY", ENV["PLATFORM_AGENT_KEY_ENCRYPTION_KEY"]

@@ -33,10 +33,13 @@ def agent_settings_tables(request):
         AgentPolicySettings,
         AgentSettingsAudit,
         AgentWorkspaceSkill,
+        ProviderProfile,
     )
 
     session = request.getfixturevalue("planner_db")[0]
+    # The settings row's tutor choice references the profile table, so it is created first.
     for model in (
+        ProviderProfile,
         AgentModelSettings,
         AgentPolicySettings,
         AgentSettingsAudit,
