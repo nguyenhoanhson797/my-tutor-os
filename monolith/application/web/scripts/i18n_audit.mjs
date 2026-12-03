@@ -161,11 +161,17 @@ function reportUntranslatedKeys() {
     }
     // Settings strings have their own catalog and are merged into the same
     // runtime namespace, so the used-key check has to see the same union.
+    // The activity drawer's strings are their own `activity` namespace (item 79);
+    // they are merged here too, so a key used by the drawer is still audited.
     const settingsFile = path.join(localeDir, locale, "settings.json");
     const settings = fs.existsSync(settingsFile)
       ? JSON.parse(fs.readFileSync(settingsFile, "utf8"))
       : {};
-    known.set(locale, { ...JSON.parse(fs.readFileSync(file, "utf8")), ...settings });
+    const activityFile = path.join(localeDir, locale, "activity.json");
+    const activity = fs.existsSync(activityFile)
+      ? JSON.parse(fs.readFileSync(activityFile, "utf8"))
+      : {};
+    known.set(locale, { ...JSON.parse(fs.readFileSync(file, "utf8")), ...settings, ...activity });
   }
   const english = known.get("en");
   if (!english) return;
