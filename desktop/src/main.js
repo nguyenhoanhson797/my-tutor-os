@@ -53,7 +53,7 @@ let updateState = updateStateModule.createState();
 let updateCard = null;
 let updateTray = null;
 let updateMenuLabel = "";
-let updateAutotest = { downloaded: false, restarted: false };
+let updateAutotest = { downloaded: false, restarted: false, checked: false };
 let backupBusy = false;
 let stackBusy = false;
 let stopOnQuit = false;
@@ -896,7 +896,9 @@ function hideUpdateCard() {
 function applyUpdateEvent(event) {
   updateState = updateStateModule.reduce(updateState, event, Date.now());
   renderUpdateState();
-  if (event && event.type) {
+  // Progress ticks repaint the card, the taskbar and the title; they would flood the log, so only
+  // state changes are recorded there (the card and title carry the live percent).
+  if (event && event.type && event.type !== "download-progress") {
     appendLog(`update ui: ${updateState.phase}${updateState.version ? ` ${updateState.version}` : ""}`);
   }
   autotestMaybe();
@@ -927,6 +929,15 @@ function renderUpdateState() {
  */
 function autotestMaybe() {
   if (process.env.MYTUTOROS_UPDATE_AUTOTEST !== "1") return;
+  if (updateState.phase === updateStateModule.PHASES.IDLE && !updateAutotest.checked) {
+    // After a relaunch the feed has nothing newer; press the manual check once so the "you're up
+    // to date" receipt can be captured too.
+    updateAutotest.checked = true;
+    setTimeout(() => {
+      appendLog("update autotest: pressing check");
+      checkForUpdates({ manual: true });
+    }, 4000).unref?.();
+  }
   if (updateState.phase === updateStateModule.PHASES.AVAILABLE && !updateAutotest.downloaded) {
     updateAutotest.downloaded = true;
     setTimeout(() => {
