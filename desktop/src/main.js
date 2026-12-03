@@ -838,24 +838,17 @@ function updateMenuEntryAction() {
   }
 }
 
-/** Bottom-right inside the app window, or the screen corner when it is gone. */
+/** Bottom-right inside the app window, clamped to the display so a large or half-off window cannot
+ * push the card out of reach. */
 function updateCardBounds() {
-  const width = 396;
-  const height = 216;
   const bounds = appWindow && !appWindow.isDestroyed() ? appWindow.getBounds() : null;
-  if (!bounds) {
-    const area = electronScreenWorkArea();
-    return { x: area.x + area.width - width - 16, y: area.y + area.height - height - 16, width, height };
-  }
-  return { x: Math.round(bounds.x + bounds.width - width - 12), y: Math.round(bounds.y + bounds.height - height - 12), width, height };
-}
-
-function electronScreenWorkArea() {
+  let area = null;
   try {
-    return screen.getPrimaryDisplay().workArea;
+    area = screen.getDisplayMatching(bounds || screen.getPrimaryDisplay().workArea).workArea;
   } catch {
-    return { x: 0, y: 0, width: 1280, height: 800 };
+    area = null;
   }
+  return updateStateModule.cardBounds({ windowBounds: bounds, workArea: area });
 }
 
 function ensureUpdateCard() {

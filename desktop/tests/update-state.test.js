@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const {
   CARD_PHASES,
   PHASES,
+  cardBounds,
   clampPercent,
   createState,
   formatBytes,
@@ -276,6 +277,23 @@ test("What's new is a link to the public release page, offered only while an upd
   assert.equal(releasesPageUrl("https://github.com/nguyenhoanhson797/my-tutor-os-releases/releases/latest/download/"), "https://github.com/nguyenhoanhson797/my-tutor-os-releases/releases/");
   assert.equal(releasesPageUrl("http://127.0.0.1:47090/"), "");
   assert.equal(releasesPageUrl(""), "");
+});
+
+test("the card stays inside the display even when the window is larger or half off it", () => {
+  const area = { x: 0, y: 0, width: 1216, height: 649 };
+  const normal = cardBounds({ windowBounds: { x: 0, y: 0, width: 1216, height: 649 }, workArea: area });
+  assert.equal(normal.x + normal.width, area.width - 12); // 12 px from the right edge
+  assert.equal(normal.y + normal.height, area.height - 12);
+  assert.ok(normal.x >= 8 && normal.y >= 8);
+  // The sandbox case: a window wider and taller than the screen.
+  const oversized = cardBounds({ windowBounds: { x: 0, y: 0, width: 1428, height: 800 }, workArea: area });
+  assert.ok(oversized.x + oversized.width <= area.width - 8, "card must not cross the right edge");
+  assert.ok(oversized.y + oversized.height <= area.height - 8, "card must not cross the bottom edge");
+  // Half off the left/top edge.
+  const offscreen = cardBounds({ windowBounds: { x: -300, y: -200, width: 600, height: 400 }, workArea: area });
+  assert.ok(offscreen.x >= 8 && offscreen.y >= 8);
+  assert.equal(offscreen.width, 396);
+  assert.equal(offscreen.height, 216);
 });
 
 test("byte and speed labels stay human and never invent an ETA", () => {
