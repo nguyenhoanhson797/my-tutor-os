@@ -5,9 +5,10 @@
 #   CADDY_TLS_DIRECTIVE  "tls internal" for the local rehearsal only; empty for
 #                        automatic Let's Encrypt. Derived from CADDY_TLS in deploy/.env.
 #
-# Route policy: only /api/v1/* reaches the product API. Every other /api/*
-# path and every /ws/* path is refused here. Everything else goes to the web
-# app, which serves product pages only (MYTUTOROS_PRODUCT_ONLY=true).
+# Route policy: only /api/v1/* reaches the product API. Every other /api/* path
+# and every /ws/* path is refused here. There is no browser product UI: the
+# cloud is an API for the desktop client, so / answers with a short notice and
+# every other path is 404. The landing page is served separately below.
 
 {
 	admin off
@@ -73,8 +74,41 @@ http://{$PUBLIC_HOST} {
 		respond 404
 	}
 
-	# Product web app.
-	handle {
-		reverse_proxy web:3000
+	# No browser product UI. The desktop app is the client.
+	handle / {
+		respond "MyTutorOS marketplace API. Sign in from the desktop app; if you just completed Google sign-in, close this tab and return to the app." 200
 	}
+
+	handle {
+		respond "Not found" 404
+	}
+}
+
+# ---------------------------------------------------------------- landing page
+# The apex is the public home page (repo landing/); it has no server-side code
+# and no build step. www redirects to the apex. Both fetch their own certificate.
+
+http://{$LANDING_HOST} {
+	redir https://{$LANDING_HOST}{uri} permanent
+}
+
+http://www.{$LANDING_HOST} {
+	redir https://{$LANDING_HOST}{uri} permanent
+}
+
+{$LANDING_HOST} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		-Server
+	}
+	root * /srv/landing
+	file_server
+}
+
+www.{$LANDING_HOST} {
+	redir https://{$LANDING_HOST}{uri} permanent
 }

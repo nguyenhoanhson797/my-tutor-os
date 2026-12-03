@@ -57,8 +57,12 @@ case "${CADDY_TLS:-}" in
 *) fail "CADDY_TLS must be empty or exactly 'internal'" ;;
 esac
 if is_production; then
-	[ "${PLATFORM_SIGNUP_CHALLENGE:-turnstile}" = "turnstile" ] \
-		|| fail "production requires PLATFORM_SIGNUP_CHALLENGE=turnstile"
+	# Open sign-up in production needs a real challenge. invite_only needs none:
+	# the allowlist is the gate, and the cloud has no hosted browser form.
+	if [ "${PLATFORM_SIGNUP_MODE:-invite_only}" = "open" ]; then
+		[ "${PLATFORM_SIGNUP_CHALLENGE:-turnstile}" = "turnstile" ] \
+			|| fail "open sign-up in production requires PLATFORM_SIGNUP_CHALLENGE=turnstile"
+	fi
 	# Only `free` is supported for a public single-VM deploy. `local` skips the HTTPS,
 	# email, Turnstile and external-service checks, so it must never face the internet.
 	[ "${PLATFORM_PROFILE:-}" = "free" ] \
@@ -93,7 +97,7 @@ fi
 log "Build images for $TAG"
 # DEPLOY_BUILD_SERVICES narrows the build list. Use it only in a rehearsal when
 # one image is already built and known good.
-read -r -a build_services <<<"${DEPLOY_BUILD_SERVICES:-api web minio}"
+read -r -a build_services <<<"${DEPLOY_BUILD_SERVICES:-api minio}"
 dc build "${build_services[@]}"
 
 log "Start data services"
@@ -142,7 +146,7 @@ else:
 "
 
 log "Stop writers before migrations"
-dc stop api worker web
+dc stop api worker
 
 log "Run migrations (alembic upgrade head)"
 dc run --rm --no-deps --entrypoint alembic api -c alembic.ini upgrade head
@@ -159,15 +163,15 @@ BODY_FILE="$(mktemp)"
 trap 'rm -f "$BODY_FILE"' EXIT
 ready_code="$(curl -sS "${CURL_TLS_FLAG[@]}" --output "$BODY_FILE" -w '%{http_code}' --max-time 20 "https://$PUBLIC_HOST/api/v1/ready")"
 integrations_code="$(curl -sS "${CURL_TLS_FLAG[@]}" --output "$BODY_FILE" -w '%{http_code}' --max-time 20 "https://$PUBLIC_HOST/api/v1/health/integrations")"
-web_code="$(curl -sS "${CURL_TLS_FLAG[@]}" --output "$BODY_FILE" -w '%{http_code}' --max-time 20 "https://$PUBLIC_HOST/")"
+root_code="$(curl -sS "${CURL_TLS_FLAG[@]}" --output "$BODY_FILE" -w '%{http_code}' --max-time 20 "https://$PUBLIC_HOST/")"
+signin_code="$(curl -sS "${CURL_TLS_FLAG[@]}" --output "$BODY_FILE" -w '%{http_code}' --max-time 20 "https://$PUBLIC_HOST/signin")"
 log "GET /api/v1/ready -> $ready_code"
 log "GET /api/v1/health/integrations -> $integrations_code"
-log "GET / -> $web_code"
+log "GET / -> $root_code (API notice)"
+log "GET /signin -> $signin_code (no hosted web)"
 [ "$ready_code" = "200" ] || fail "readiness check failed"
 [ "$integrations_code" = "200" ] || fail "integration readiness check failed"
-case "$web_code" in
-2?? | 3??) ;;
-*) fail "web root check failed" ;;
-esac
+[ "$root_code" = "200" ] || fail "API notice check failed"
+[ "$signin_code" = "404" ] || fail "hosted web page is still being served"
 
 log "Deploy of $TAG finished"

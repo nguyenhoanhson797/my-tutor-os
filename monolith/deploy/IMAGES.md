@@ -4,6 +4,11 @@ Base images are pinned by manifest digest in the Dockerfiles and in `compose.pro
 Built image IDs are the local content IDs from the rehearsal build on 2026-10-31.
 Rebuild on the server with `monolith/deploy/scripts/deploy.sh <tag>` and record the new IDs here.
 
+> **2026-12-03: the cloud is API-only.** The `web` service is no longer part of
+> `compose.prod.yaml`, `deploy.sh` or the Caddy routes; `/` is a short API
+> notice and page paths return 404. `Dockerfile.web` stays in the repo because
+> the desktop embeds that build, and the web image rows below are history.
+
 ## Pinned base images
 
 | Image | Tag | Manifest digest | Used by |
