@@ -1,0 +1,200 @@
+# MyTutorOS marketplace stack, trimmed for a 1 GB host (GCP e2-micro).
+#
+# Differences from monolith/deploy/compose.prod.yaml, and why:
+#   - no web:         the cloud is a DB + API for the desktop client; there is no
+#                     browser product UI. The static landing is served by caddy.
+#   - no worker:      the marketplace hosts catalogue and packages only; no agent runs here.
+#   - no minio:       PLATFORM_ASSET_STORAGE=local stores assets in a volume on this host.
+#   - no clamav:      no scanner on a 1 GB box; PLATFORM_CLAMAV_HOST stays empty, which the
+#                     API treats as "no scanner configured" rather than a failure.
+#   - no scan network: it existed only for clamav.
+#
+# Only caddy publishes host ports (80/443). Everything else is internal.
+
+name: my-tutor-os-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-restart: &restart
+  restart: unless-stopped
+
+x-security: &security
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  caddy:
+    <<: [*restart, *security]
+    image: caddy:2.10.2-alpine
+    logging: *logging
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/.env}
+      LANDING_HOST: ${LANDING_HOST:?Set LANDING_HOST in deploy/.env}
+      CADDY_TLS_DIRECTIVE: ${CADDY_TLS:+tls internal}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../../landing:/srv/landing:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      edge:
+        ipv4_address: 172.28.10.2
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/caddy-health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  api:
+    <<: [*restart, *security]
+    image: my-tutor-os-prod/app:${APP_TAG:?Set APP_TAG in deploy/.env}
+    pull_policy: never
+    logging: *logging
+    command:
+      - uvicorn
+      - mytutoros.app.platform_agent:create_app
+      - --factory
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --workers
+      - "1"
+    environment:
+      PLATFORM_ENVIRONMENT: production
+      PLATFORM_PROFILE: ${PLATFORM_PROFILE:?Set PLATFORM_PROFILE in deploy/.env}
+      PLATFORM_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:?Set POSTGRES_USER}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB}
+      PLATFORM_FRONTEND_ORIGINS: https://${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/.env}
+      PLATFORM_INSECURE_LOOPBACK_COOKIES: "false"
+      PLATFORM_MAINTENANCE: "false"
+      PLATFORM_REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379/0
+      # Local object store instead of MinIO.
+      PLATFORM_ASSET_STORAGE: local
+      PLATFORM_ASSET_LOCAL_DIR: /var/lib/tutor/assets
+      PLATFORM_MAX_USER_ASSET_BYTES: ${PLATFORM_MAX_USER_ASSET_BYTES:-209715200}
+      PLATFORM_UPLOADS_PER_MINUTE: ${PLATFORM_UPLOADS_PER_MINUTE:-20}
+      PLATFORM_SMTP_HOST: ${PLATFORM_SMTP_HOST-}
+      PLATFORM_SMTP_PORT: ${PLATFORM_SMTP_PORT:-587}
+      PLATFORM_SMTP_USERNAME: ${PLATFORM_SMTP_USERNAME-}
+      PLATFORM_SMTP_PASSWORD: ${PLATFORM_SMTP_PASSWORD-}
+      PLATFORM_SMTP_FROM: ${PLATFORM_SMTP_FROM-}
+      PLATFORM_SMTP_REPLY_TO: ${PLATFORM_SMTP_REPLY_TO-}
+      PLATFORM_DELETION_LEDGER_PATH: /var/lib/tutor/ledger/deletion-ledger.jsonl
+      PLATFORM_STAGED_OBJECTS_PATH: /var/lib/tutor/staged/staged-objects.jsonl
+      PLATFORM_AGENT_STATE_ROOT: /var/lib/tutor/home/agent
+      PLATFORM_AGENT_ENABLED: "false"
+      MYTUTOROS_HOME: /var/lib/tutor/home
+      PLATFORM_SIGNING_KEY: ${PLATFORM_SIGNING_KEY:?Set PLATFORM_SIGNING_KEY in deploy/.env}
+      PLATFORM_PUBLIC_BASE_URL: https://${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/.env}
+      PLATFORM_TRUSTED_PROXY: 172.28.10.2
+      PLATFORM_SIGNUP_CHALLENGE: ${PLATFORM_SIGNUP_CHALLENGE:-off}
+      # Hosted signup is closed by default: the desktop uses the local owner and
+      # the browser product is retired. invite_only needs an allowlist row.
+      PLATFORM_SIGNUP_MODE: ${PLATFORM_SIGNUP_MODE:-invite_only}
+      PLATFORM_TURNSTILE_SECRET_KEY: ${PLATFORM_TURNSTILE_SECRET_KEY-}
+      PLATFORM_GOOGLE_CLIENT_ID: ${PLATFORM_GOOGLE_CLIENT_ID-}
+      PLATFORM_GOOGLE_CLIENT_SECRET: ${PLATFORM_GOOGLE_CLIENT_SECRET-}
+    volumes:
+      - deeptutor_state:/var/lib/tutor/home
+      - deletion_ledger:/var/lib/tutor/ledger
+      - staged_objects:/var/lib/tutor/staged
+      - assets:/var/lib/tutor/assets
+    networks:
+      - edge
+      - core
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      assets-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=5)"
+      interval: 15s
+      timeout: 8s
+      retries: 10
+      start_period: 60s
+
+  # The local asset store lives in a named volume mounted at a path the image does
+  # not create, so Docker would hand the app a root-owned directory. Give it to the
+  # image's runtime uid once per start; the app image is already present locally.
+  assets-init:
+    image: my-tutor-os-prod/app:${APP_TAG:?Set APP_TAG in deploy/.env}
+    pull_policy: never
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-c", "chown -R 10001:10001 /var/lib/tutor/assets"]
+    logging: *logging
+    volumes:
+      - assets:/var/lib/tutor/assets
+
+  postgres:
+    <<: [*restart, *security]
+    image: postgres:16.6-bookworm
+    logging: *logging
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - core
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  redis:
+    <<: [*restart, *security]
+    image: redis:7.4.2-bookworm
+    logging: *logging
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    command: [sh, -c, 'exec redis-server --appendonly yes --requirepass "$${REDIS_PASSWORD}"']
+    volumes:
+      - redis_data:/data
+    networks:
+      - core
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$${REDIS_PASSWORD}" redis-cli ping | grep -q PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: 172.28.10.0/24
+          ip_range: 172.28.10.128/25
+  core:
+    internal: true
+
+volumes:
+  caddy_data:
+  caddy_config:
+  postgres_data:
+  redis_data:
+  deeptutor_state:
+  deletion_ledger:
+  staged_objects:
+  assets:
