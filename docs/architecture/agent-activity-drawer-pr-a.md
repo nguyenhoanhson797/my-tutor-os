@@ -33,11 +33,20 @@ product surface mounts the drawer; PR B and PR C are untouched.
 - `shared/design/source/primitives.mjs` — `activityDrawer` (720 px) and `activityDetail` (320 px)
   dimensions, generated into the scale; `shared/ui/styles.ts` registers the two names with `cn`.
 - `locales/<lang>/activity.json` — a new `activity` namespace, all seven locales, no `app.json`
-  edit. `i18n/init.ts` loads it; the audit script merges it so its keys are checked.
+  edit. The audit script merges it so its keys are checked.
+- `i18n/init.ts` — the `activity` namespace is a **lazy dynamic import for every locale, English
+  included** (`ensureActivityCatalog`), never part of `initI18n`'s resources. A static English import
+  put the catalog in the root-app-shell chunk every route downloads, which is what pushed
+  `root-app-shell` over its 1325 KB budget. `shared/agent-activity/useActivityCatalog.ts` is the
+  drawer's gate: it loads the namespace and holds rendering until it is in, so a missing catalog
+  shows a loading panel, never raw keys. `react: { useSuspense: false }` keeps that gate in charge
+  instead of a suspense boundary. `tests/agent-activity/lazy-catalog.spec.tsx` pins init's resources
+  and the loader; `drawer.spec.tsx` never preloads the catalog, so every case there exercises the
+  gate for real.
 - `app/lab/agent-activity` + `features/agent-activity-lab` — the memo's "lab opener", under the same
   `/lab/*` production gate as `/lab/generative-ui`. This is the only opener in PR A.
-- `tests/agent-activity/` — five specs (model/adapter, shell, perf, locales, geometry) and the
-  OverlayPanel spec.
+- `tests/agent-activity/` — six specs (model/adapter, shell, perf, locales, geometry, lazy catalog)
+  and the OverlayPanel spec.
 
 ## Checks I ran, and their results
 
@@ -48,13 +57,31 @@ schedules the heavy slots, so the capture/browser step was left out on purpose (
 |---|---|
 | `tsc --noEmit` (whole web project) | 0 errors |
 | `eslint` on every touched file | 0 errors, 0 warnings |
-| `vitest run tests/agent-activity` (`--maxWorkers=1`) | 45 passed / 45, stable across two runs |
+| `vitest run tests/agent-activity` (`--maxWorkers=1`) | 48 passed / 48 |
 | `npm run tokens:check` | up to date |
 | `npm run contracts:check` | clean |
 | `feature-boundaries` | 0 new edges |
 | `dependency-cruiser` on the touched roots | no violations |
 | `file-size` | passed (the model was split under the 700-line limit) |
 | `i18n_parity` / `i18n_audit --file shared/agent-activity` | OK; every activity key resolves in all seven locales |
+| `perf:check` (production build) | `root-app-shell` 1329 KB — main's own baseline, unchanged by this branch |
+
+## The bundle budget (the lazy catalog)
+
+The first gate run measured `root-app-shell` at 1333 KB against a 1325 KB budget, with main's
+baseline already at 1329 KB. The cause was `i18n/init.ts` statically importing `en/activity.json`,
+which put the drawer's strings in the chunk every route downloads; the other six locales already
+loaded theirs through a dynamic import.
+
+The fix is not a budget raise. English's catalog is now a dynamic import like the other six, loaded
+by `ensureActivityCatalog` and gated in the drawer by `useActivityCatalog`. A production build
+after the change measures `root-app-shell` at **1329 KB**, exactly main's baseline: this branch now
+adds no bytes to the shell. The 1329 → 1325 gap is pre-existing on main and is the CTO's to decide
+on (a budget change or a separate shell trim); this branch does not widen it.
+
+Checked directly as well as by the script: the built `activity` string
+`"Search event text, tool arguments and results"` appears in **none** of the 20 chunks shared by
+every route in the build.
 
 ## The 5,000-event budget
 

@@ -46,6 +46,7 @@ import {
 } from "@/shared/agent-activity/model";
 import { ActivityRowLog } from "@/shared/agent-activity/rowLog";
 import { RowFor } from "@/shared/agent-activity/rows";
+import { useActivityCatalog } from "@/shared/agent-activity/useActivityCatalog";
 import { nextWindowSize, WINDOW_SIZE, windowRows } from "@/shared/agent-activity/window";
 
 export interface AgentActivityDrawerProps {
@@ -88,7 +89,13 @@ export function AgentActivityDrawer({
   onClose,
 }: AgentActivityDrawerProps) {
   const { t, i18n } = useTranslation("activity");
+  // The loading panel renders before the `activity` catalog exists, so its two
+  // strings must come from the shell's own `app` namespace.
+  const { t: tApp } = useTranslation();
   const locale = i18n.language || "en";
+  // The `activity` catalog is a lazy import (item 79, PR A): render its strings
+  // only once they are in, or every label would silently echo its key.
+  const catalogReady = useActivityCatalog();
 
   // Data: sessions (the picker) and the chosen session's events.
   const [sessions, setSessions] = useState<ActivitySession[] | null>(null);
@@ -349,6 +356,22 @@ export function AgentActivityDrawer({
   const searching = Boolean(debounced) || kindFilter.length > 0;
   const headerTotal = headerCount(total, searching, session);
   const title = t("Agent activity");
+
+  // Until the lazy `activity` catalog is in, render a plain loading panel: the
+  // header below is built from `t()` in that namespace, and rendering it early
+  // would echo raw keys instead of failing visibly. The two strings come from the
+  // default `app` namespace, which the shell has already loaded for every locale.
+  if (!catalogReady) {
+    return (
+      <OverlayPanel open placement="right" size="wide" title={tApp("Activity")} onClose={onClose}>
+        <div className="space-y-2 p-2" aria-busy="true" aria-label={tApp("Loading")}>
+          <Skeleton className="h-control" />
+          <Skeleton className="h-control" />
+          <Skeleton className="h-control" />
+        </div>
+      </OverlayPanel>
+    );
+  }
 
   const header = (
     <header className="shrink-0 border-b border-border">

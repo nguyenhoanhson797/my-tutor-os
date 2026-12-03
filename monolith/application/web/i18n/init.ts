@@ -1,7 +1,6 @@
 import i18n, { type Resource } from "i18next";
 import { initReactI18next } from "react-i18next";
 
-import enActivity from "@/locales/en/activity.json";
 import enApp from "@/locales/en/app.json";
 import enSettings from "@/locales/en/settings.json";
 import { normalizeLanguage, type AppLanguage } from "./languages";
@@ -20,10 +19,12 @@ export function initI18n(language?: unknown) {
     // merged into the same `app` namespace, so every existing `t()` still
     // resolves and no component changes.
     //
-    // The agent activity drawer's strings are their own file and their own
-    // `activity` namespace (item 79, memo §1): the drawer is mounted by the
-    // provider alone, so its catalog must not ride in every route's app bundle.
-    en: { app: { ...enApp, ...enSettings }, activity: enActivity },
+    // The agent activity drawer's `activity` namespace is NOT here, English
+    // included: its catalog is a lazy import in `ensureLanguage`, and the drawer
+    // itself awaits `ensureActivityCatalog` before it renders. A static import
+    // would put the drawer's strings in the root-app-shell chunk every route
+    // downloads, which is what pushed the shell over its budget (item 79, PR A).
+    en: { app: { ...enApp, ...enSettings } },
   };
 
   i18n.use(initReactI18next).init({
@@ -40,75 +41,91 @@ export function initI18n(language?: unknown) {
     },
     returnEmptyString: false,
     returnNull: false,
+    // The `activity` namespace arrives by dynamic import, so a component can
+    // mount before its namespace exists. Suspending there would blank the
+    // drawer with no boundary to catch it; `useActivityCatalog` is the gate
+    // that keeps `t()` from ever running against a missing catalog instead.
+    react: { useSuspense: false },
   });
 
   _initialized = true;
   return i18n;
 }
 
+/** The `app` catalog imports. English's is in `initI18n`'s `resources` already. */
+const APP_LOADERS: Partial<
+  Record<
+    AppLanguage,
+    () => Promise<{
+      app: { default: Record<string, string> };
+      settings?: { default: Record<string, string> };
+    }>
+  >
+> = {
+  zh: async () => ({
+    app: await import("@/locales/zh/app.json"),
+    settings: await import("@/locales/zh/settings.json"),
+  }),
+  fr: async () => ({
+    app: await import("@/locales/fr/app.json"),
+    settings: await import("@/locales/fr/settings.json"),
+  }),
+  de: async () => ({
+    app: await import("@/locales/de/app.json"),
+    settings: await import("@/locales/de/settings.json"),
+  }),
+  uk: async () => ({
+    app: await import("@/locales/uk/app.json"),
+    settings: await import("@/locales/uk/settings.json"),
+  }),
+  pl: async () => ({
+    app: await import("@/locales/pl/app.json"),
+    settings: await import("@/locales/pl/settings.json"),
+  }),
+  vi: async () => ({
+    app: await import("@/locales/vi/app.json"),
+    settings: await import("@/locales/vi/settings.json"),
+  }),
+};
+
+/** The `activity` catalog imports. All seven are lazy, English included. */
+const ACTIVITY_LOADERS: Record<AppLanguage, () => Promise<{ default: Record<string, string> }>> = {
+  en: () => import("@/locales/en/activity.json"),
+  zh: () => import("@/locales/zh/activity.json"),
+  fr: () => import("@/locales/fr/activity.json"),
+  de: () => import("@/locales/de/activity.json"),
+  uk: () => import("@/locales/uk/activity.json"),
+  pl: () => import("@/locales/pl/activity.json"),
+  vi: () => import("@/locales/vi/activity.json"),
+};
+
+/**
+ * Add a locale's `app` namespace: the app catalog and the settings catalog merged,
+ * exactly as the English bundle is built at init. This is what the shell calls
+ * when the stored language changes; it never loads the `activity` namespace.
+ */
 export async function ensureLanguage(language: AppLanguage) {
   if (i18n.hasResourceBundle(language, "app")) return;
+  const loader = APP_LOADERS[language];
+  if (!loader) return;
+  const files = await loader();
+  i18n.addResourceBundle(
+    language,
+    "app",
+    { ...files.app.default, ...(files.settings?.default ?? {}) },
+    true,
+    true,
+  );
+}
 
-  // Same merge as the English bundle: the settings catalog is its own file,
-  // added into the `app` namespace so `t("…")` keeps working unchanged. The
-  // activity catalog is its own namespace, loaded beside them.
-  if (language === "zh") {
-    const [app, settings, activity] = await Promise.all([
-      import("@/locales/zh/app.json"),
-      import("@/locales/zh/settings.json"),
-      import("@/locales/zh/activity.json"),
-    ]);
-    i18n.addResourceBundle("zh", "app", { ...app.default, ...settings.default }, true, true);
-    i18n.addResourceBundle("zh", "activity", activity.default, true, true);
-  }
-
-  if (language === "fr") {
-    const [app, settings, activity] = await Promise.all([
-      import("@/locales/fr/app.json"),
-      import("@/locales/fr/settings.json"),
-      import("@/locales/fr/activity.json"),
-    ]);
-    i18n.addResourceBundle("fr", "app", { ...app.default, ...settings.default }, true, true);
-    i18n.addResourceBundle("fr", "activity", activity.default, true, true);
-  }
-
-  if (language === "de") {
-    const [app, settings, activity] = await Promise.all([
-      import("@/locales/de/app.json"),
-      import("@/locales/de/settings.json"),
-      import("@/locales/de/activity.json"),
-    ]);
-    i18n.addResourceBundle("de", "app", { ...app.default, ...settings.default }, true, true);
-    i18n.addResourceBundle("de", "activity", activity.default, true, true);
-  }
-
-  if (language === "uk") {
-    const [app, settings, activity] = await Promise.all([
-      import("@/locales/uk/app.json"),
-      import("@/locales/uk/settings.json"),
-      import("@/locales/uk/activity.json"),
-    ]);
-    i18n.addResourceBundle("uk", "app", { ...app.default, ...settings.default }, true, true);
-    i18n.addResourceBundle("uk", "activity", activity.default, true, true);
-  }
-
-  if (language === "pl") {
-    const [app, settings, activity] = await Promise.all([
-      import("@/locales/pl/app.json"),
-      import("@/locales/pl/settings.json"),
-      import("@/locales/pl/activity.json"),
-    ]);
-    i18n.addResourceBundle("pl", "app", { ...app.default, ...settings.default }, true, true);
-    i18n.addResourceBundle("pl", "activity", activity.default, true, true);
-  }
-
-  if (language === "vi") {
-    const [app, settings, activity] = await Promise.all([
-      import("@/locales/vi/app.json"),
-      import("@/locales/vi/settings.json"),
-      import("@/locales/vi/activity.json"),
-    ]);
-    i18n.addResourceBundle("vi", "app", { ...app.default, ...settings.default }, true, true);
-    i18n.addResourceBundle("vi", "activity", activity.default, true, true);
-  }
+/**
+ * The drawer's own gate: load the `activity` namespace for a locale, English
+ * included. The drawer awaits this before it renders any `t()` in that
+ * namespace; the app shell never calls it, so the catalog stays out of the
+ * root-app-shell chunk every route downloads (item 79, PR A).
+ */
+export async function ensureActivityCatalog(language: AppLanguage) {
+  if (i18n.hasResourceBundle(language, "activity")) return;
+  const activity = await ACTIVITY_LOADERS[language]();
+  i18n.addResourceBundle(language, "activity", activity.default, true, true);
 }

@@ -18,6 +18,9 @@ import { rowKindOf } from "@/shared/agent-activity/model";
  * the product ships (`activity.json`), not on a key echoed back.
  */
 
+// No catalog preload: the drawer must load its own `activity` namespace (item
+// 79, PR A) before it draws, and every `findBy*` below waits for that. This is
+// the real gate, exercised on every case in this file.
 beforeAll(() => {
   initI18n("en");
 });

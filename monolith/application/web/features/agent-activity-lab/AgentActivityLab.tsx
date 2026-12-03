@@ -16,14 +16,20 @@ import { Button, Card } from "@/shared/ui";
 import { AgentActivityProvider, useAgentActivity } from "@/shared/agent-activity/AgentActivityProvider";
 import { createFixtureAdapter } from "@/shared/agent-activity/fixture";
 import { rowKindOf } from "@/shared/agent-activity/model";
+import { useActivityCatalog } from "@/shared/agent-activity/useActivityCatalog";
 import type { ActivityMode } from "@/shared/agent-activity/adapter";
 
 function Openers() {
   const { t } = useTranslation("activity");
+  const catalogReady = useActivityCatalog();
   const { openActivity } = useAgentActivity();
 
   const open = (mode: ActivityMode, id: string, preset?: string) =>
     openActivity({ scope: mode === "build" ? "task" : "session", id, mode, preset });
+
+  // The catalog is lazy (item 79, PR A): `t()` in this namespace would echo raw
+  // keys before it lands, so the openers wait for it.
+  if (!catalogReady) return <Card className="p-card" aria-busy="true" />;
 
   return (
     <Card className="space-y-4 p-card">
