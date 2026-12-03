@@ -1058,7 +1058,7 @@ try {
                 Write-Host "  $message" -ForegroundColor Red
                 return 1
             }
-            $result = Enable-NodeModulesCache -WebDir $web -CacheRoot $nodeModulesCacheRoot -LegacyCacheDir $legacyNodeModulesCache -Install {
+            $result = Enable-NodeModulesCache -WebDir $web -CacheRoot $nodeModulesCacheRoot -LegacyCacheDir $legacyNodeModulesCache -RequiredBinaries $script:WebRequiredBinaries -Install {
                 & $invokeNpm -WorkingDirectory $web -NpmArguments $Arguments *> $Log
                 return $LASTEXITCODE
             }

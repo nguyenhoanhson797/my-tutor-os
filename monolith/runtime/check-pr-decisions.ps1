@@ -588,12 +588,42 @@ function Get-LegacyNodeModulesCachePath {
     return (Join-Path $EnvRoot "web-node_modules-$Key")
 }
 
+# A cache is not ready merely because it exists. On 2026-12-04 the shared web cache kept its
+# .check-pr-ready marker and its node_modules directory while losing the whole node_modules/.bin
+# and 92 of 1,148 packages, so three gate steps failed as if the PR under test had broken them
+# ('depcruise' is not recognized, Cannot find module '@ag-ui/client', Cannot find module
+# '@alloc/quick-lru'). Recovery cost a full npm ci. So readiness must also prove the tree can run
+# the binaries the caller actually needs.
+#
+# Required is a caller parameter, not a fixed list: the web cache needs depcruise/eslint/next/
+# vitest/tsc, while the desktop cache has only electron-builder and 7zip-bin. A fixed web list here
+# would invalidate the healthy desktop cache on every run and force an npm ci each time.
+# Test-Path only: this must stay cheap enough to run before every gate step.
 function Test-NodeModulesCache {
-    param([Parameter(Mandatory)][string]$CacheRoot)
+    param(
+        [Parameter(Mandatory)][string]$CacheRoot,
+        [string[]]$RequiredBinaries = @()
+    )
     $marker = Join-Path $CacheRoot '.check-pr-ready'
     $target = Get-NodeModulesCacheTarget -CacheRoot $CacheRoot
-    return ((Test-Path -LiteralPath $marker -PathType Leaf) -and (Test-Path -LiteralPath $target -PathType Container))
+    if (-not (Test-Path -LiteralPath $marker -PathType Leaf)) { return $false }
+    if (-not (Test-Path -LiteralPath $target -PathType Container)) { return $false }
+    if ($RequiredBinaries.Count -eq 0) { return $true }
+    # An empty or absent .bin is exactly the damage this guards against; check it once, not per
+    # binary, so the reason a cache was rejected is unambiguous in a log.
+    $bin = Join-Path $target '.bin'
+    if (-not (Test-Path -LiteralPath $bin -PathType Container)) { return $false }
+    foreach ($name in $RequiredBinaries) {
+        # npm writes both a name and a name.cmd shim on Windows; requiring the bare name keeps
+        # this correct when the cache was produced on a platform without .cmd files.
+        if (-not (Test-Path -LiteralPath (Join-Path $bin $name) -PathType Leaf)) { return $false }
+    }
+    return $true
 }
+
+# The binaries the web gate invokes through node_modules/.bin. Kept beside the test so the
+# parameter and this list cannot drift apart unremarked.
+$script:WebRequiredBinaries = @('depcruise', 'eslint', 'next', 'vitest', 'tsc')
 
 # Removes a junction or directory symlink without touching its target, and reports whether it
 # removed one. A real directory is left in place (the caller decides what to do with it).
@@ -649,10 +679,13 @@ function Enable-NodeModulesCache {
         [Parameter(Mandatory)][string]$WebDir,
         [Parameter(Mandatory)][string]$CacheRoot,
         [string]$LegacyCacheDir,
+        # Passed through to Test-NodeModulesCache. Empty keeps the old present-only semantics, which
+        # is right for the desktop cache: it has no next/vitest/depcruise, only electron-builder.
+        [string[]]$RequiredBinaries = @(),
         [Parameter(Mandatory)][scriptblock]$Install
     )
     $link = Join-Path $WebDir 'node_modules'
-    if (Test-NodeModulesCache -CacheRoot $CacheRoot) {
+    if (Test-NodeModulesCache -CacheRoot $CacheRoot -RequiredBinaries $RequiredBinaries) {
         Connect-NodeModulesLink -WebDir $WebDir -CacheRoot $CacheRoot
         # If an old flat cache is still lying around, the new layout supersedes it; drop it so
         # the two do not double the disk use.

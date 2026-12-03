@@ -58,6 +58,16 @@ function New-FakeTree([string]$Directory) {
     Set-Content -LiteralPath (Join-Path $Directory 'pkg/index.js') -Value 'module.exports = 1;' -NoNewline
 }
 
+# Lays down a runnable .bin for the named binaries, the way npm does. Kept separate from
+# New-FakeTree so a test can build the damaged shape (marker, packages, no .bin) on purpose.
+function New-FakeBin([string]$Directory, [string[]]$Names) {
+    $bin = Join-Path $Directory '.bin'
+    New-Item -ItemType Directory -Force -Path $bin | Out-Null
+    foreach ($name in $Names) {
+        Set-Content -LiteralPath (Join-Path $bin $name) -Value '#!/bin/sh' -NoNewline
+    }
+}
+
 # The portable Node the gate uses, from the main checkout (git worktree list reports it first).
 # Only the real-resolution check needs it; without it that check is skipped with a message.
 function Find-PortableNode {
@@ -491,6 +501,29 @@ try {
         $cacheTarget1 = Get-NodeModulesCacheTarget -CacheRoot $cacheRoot1
         Check-Equal 'cache root is web-<key>' "web-$key1" (Split-Path $cacheRoot1 -Leaf)
         Check-Equal 'cache target is the inner node_modules' 'node_modules' (Split-Path $cacheTarget1 -Leaf)
+
+        # --- a cache that exists but cannot run must not count as ready ----------------------
+        # The damage this guards against: .check-pr-ready present, packages present, .bin gone.
+        # It cost a full npm ci and produced three false FAIL rows that read as a PR's fault.
+        $brokenRoot = Join-Path $root 'web-broken'
+        $brokenTarget = Get-NodeModulesCacheTarget -CacheRoot $brokenRoot
+        New-Item -ItemType Directory -Force -Path $brokenTarget | Out-Null
+        New-FakeTree -Directory $brokenTarget
+        New-Item -ItemType File -Force -Path (Join-Path $brokenRoot '.check-pr-ready') | Out-Null
+        Check 'marker and packages but no .bin is not ready' (-not (Test-NodeModulesCache -CacheRoot $brokenRoot -RequiredBinaries @('depcruise', 'vitest')))
+        New-FakeBin -Directory $brokenTarget -Names @()
+        Check 'an empty .bin is not ready either' (-not (Test-NodeModulesCache -CacheRoot $brokenRoot -RequiredBinaries @('depcruise')))
+        New-FakeBin -Directory $brokenTarget -Names @('depcruise')
+        Check 'a .bin missing one required binary is not ready' (-not (Test-NodeModulesCache -CacheRoot $brokenRoot -RequiredBinaries @('depcruise', 'vitest')))
+        New-FakeBin -Directory $brokenTarget -Names @('depcruise', 'vitest')
+        Check 'a complete .bin is ready' (Test-NodeModulesCache -CacheRoot $brokenRoot -RequiredBinaries @('depcruise', 'vitest'))
+        Check 'the web list is a non-empty, de-duplicated set' (
+            ($script:WebRequiredBinaries.Count -gt 0) -and
+            ($script:WebRequiredBinaries.Count -eq (@($script:WebRequiredBinaries | Sort-Object -Unique).Count))
+        )
+        # The desktop cache never gets the web list: with no required binaries it keeps the old
+        # present-only rule, so a healthy desktop cache is not invalidated on every run.
+        Check 'no required binaries keeps the old present-only rule' (Test-NodeModulesCache -CacheRoot $brokenRoot)
 
         $script:installCount = 0
         $install = {
