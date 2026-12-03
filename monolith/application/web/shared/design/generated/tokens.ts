@@ -3521,6 +3521,8 @@ export const SHARED_TOKENS = {
     "capabilityGate": "50vh",
     "tutorDrawer": "min(420px, 100vw)",
     "notificationDrawer": "min(380px, 100vw)",
+    "activityDrawer": "min(720px, 100vw)",
+    "activityDetail": "320px",
     "usageTable": "720px",
     "usageColumn": "220px",
     "thumbnail": "112px",
