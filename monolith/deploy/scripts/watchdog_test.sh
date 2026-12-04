@@ -197,8 +197,8 @@ PROBLEMS=()
 docker_available() { return 0; }
 service_container() {
 	case "$1" in
-	ghost) return 0 ;;
-	*) printf '%s\n' "cid-$1" ;;
+	ghost) SERVICE_CONTAINER_ID="" ;;
+	*) SERVICE_CONTAINER_ID="cid-$1" ;;
 	esac
 }
 docker_state() {
@@ -287,6 +287,20 @@ assert_eq "$FIVE_HOUR_OLD_HASH" "$HOUR_OLD_HASH" \
 
 WATCHDOG_LOCAL_BACKUP_DIR=""
 WATCHDOG_DISK_PATH_BACKUP=""
+
+echo '# a compose failure is one problem, not one per service'
+PROBLEMS=()
+service_container() {
+	SERVICE_CONTAINER_ID=""
+	SERVICE_CONTAINER_ERROR="no such file or directory: /opt/mtos/.env"
+}
+WATCHDOG_SERVICES="caddy api postgres redis"
+assert_no "a compose error alerts" check_services
+assert_eq "${#PROBLEMS[@]}" "1" "four empty answers become one problem"
+case "${PROBLEMS[0]}" in
+*'docker compose failed'*'no such file or directory'*) pass "the compose error itself is reported" ;;
+*) fail_test "compose error text" "unexpected: ${PROBLEMS[0]}" ;;
+esac
 
 echo '# alert text'
 PLATFORM_SMTP_PASSWORD='s3cr3t-not-in-the-mail'

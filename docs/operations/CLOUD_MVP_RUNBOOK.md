@@ -386,9 +386,14 @@ Only one watchdog timer should stay enabled. `tutor-watchdog.timer` and the hand
 
 The timer runs every 15 minutes (`OnCalendar=*:0/15`, `Persistent=true`). The backup timer still runs at 03:15 UTC; the 26 hour limit is what catches it not running.
 
+Two settings in the unit are not optional on a host whose layout differs from this repository:
+
+- `WorkingDirectory=` must be the directory that holds the compose file and its `.env`. `docker compose` resolves both relative to it. Get it wrong and every service comes back empty, so the check reports "docker compose failed: …" instead of four or five phantom "no container" alerts.
+- `StateDirectory=tutor-watchdog` (or a writable `WATCHDOG_STATE_DIR`) is what makes the "mail once per problem set" rule work. If the service cannot write `last-alert`, it logs `could not write …; the next run will mail again` and mails on every run — fail-open on purpose, so a broken state file cannot hide an alert, but it is not the intended steady state.
+
 #### Thresholds and recipients
 
-Set any of these in `monolith/deploy/.env`, beside the settings they reuse, so they load with the rest of the file. A value that is not in the file can be exported for a single run.
+Set any of these in `monolith/deploy/.env`, beside the settings they reuse, so they load with the rest of the file. A value that is not in the file can be exported for a single run, or set in the unit with `Environment=` in a drop-in (`systemctl edit tutor-watchdog.service`). A key present in **both** takes the `.env` value, because `load_env` is the one source: use the drop-in when the `.env` belongs to someone else and must not be edited, and then do not also add the key to `.env`.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -398,7 +403,7 @@ Set any of these in `monolith/deploy/.env`, beside the settings they reuse, so t
 | `WATCHDOG_DISK_PATH_BACKUP` | `BACKUP_LOCAL_DIR` | volume holding the backup sets |
 | `WATCHDOG_SERVICES` | `caddy api worker postgres redis minio clamav` | services that must be up |
 | `WATCHDOG_BACKUP_MAX_AGE_HOURS` | `26` | alert when the newest off-server set is older |
-| `WATCHDOG_RCLONE_REMOTE` | `BACKUP_RCLONE_REMOTE` | where the off-server sets are listed. Left unset it alerts, because there is no copy off this machine: the message names the local copy so the gap is visible instead of looking like a healthy backup |
+| `WATCHDOG_RCLONE_REMOTE` | `BACKUP_RCLONE_REMOTE` | where the off-server sets are listed. Left unset it alerts, because there is no copy off this machine: the message names the local copy so the gap is visible instead of looking like a healthy backup. rclone reads a local path too, so a host with no off-server copy can point this at a local directory of `<STAMP>/SHA256SUMS` sets for a true age check; the `db-<STAMP>.dump` layout has no `SHA256SUMS` and is not read this way |
 | `WATCHDOG_LOCAL_BACKUP_DIR` | `BACKUP_LOCAL_DIR`, then `WATCHDOG_DISK_PATH_BACKUP` | where local sets are found for that message; both `<STAMP>/SHA256SUMS` and `db-<STAMP>.dump` layouts are recognised |
 | `WATCHDOG_ALERT_TO` | `PLATFORM_SMTP_FROM` | where alerts go |
 | `WATCHDOG_STATE_DIR` | `/var/lib/tutor-watchdog` | last-alert hash |
