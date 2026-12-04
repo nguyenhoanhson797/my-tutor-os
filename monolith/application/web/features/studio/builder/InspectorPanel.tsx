@@ -9,11 +9,12 @@ import { useStudio } from "../StudioContext";
 import { BlockSettings } from "../properties/BlockSettings";
 import { LessonSettings } from "../properties/LessonSettings";
 import { useBuilderLayout } from "../layout/BuilderLayout";
+import { AIAssistPanel } from "../agent/AIAssistPanel";
 import { BLOCK_SUMMARIES, BLOCK_TILE_ICONS, BLOCK_TILE_LABELS } from "./blockVisuals";
 
 const TONES = ["neutral", "muted", "accent"] as const;
 type Tone = (typeof TONES)[number];
-type SectionTab = "settings" | "style";
+type SectionTab = "settings" | "style" | "assist";
 
 function TabButton({
   active,
@@ -47,11 +48,16 @@ function TabButton({
  * settings and its presentation (tone) here; with nothing selected it shows the
  * lesson settings. The header row carries the collapse control in both states.
  */
-export function InspectorPanel() {
+export function InspectorPanel({
+  initialSection = "settings",
+}: {
+  /** The tab to open on. `?agent=1` opens the AI Assist tab; the author can switch away. */
+  initialSection?: SectionTab;
+}) {
   const { t } = useTranslation();
-  const { draft, selectedLesson, selectedBlock } = useStudio();
+  const { draft, selectedLesson, selectedBlock, courseId, sync } = useStudio();
   const { settingsOpen, toggleSettings } = useBuilderLayout();
-  const [section, setSection] = useState<SectionTab>("settings");
+  const [section, setSection] = useState<SectionTab>(initialSection);
   const block = selectedBlock?.block ?? null;
   const type = block?.type;
   const tone = (block?.presentation?.tone ?? null) as Tone | null;
@@ -111,18 +117,21 @@ export function InspectorPanel() {
   return (
     <section aria-label={t("Block settings")} className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center gap-1 border-b border-border pl-3 pr-2">
-        {block ? (
-          <div role="tablist" aria-label={t("Inspector sections")} className="flex min-w-0 flex-1 gap-1">
-            <TabButton active={section === "settings"} onClick={() => setSection("settings")}>
-              {t("Settings")}
-            </TabButton>
-            <TabButton active={section === "style"} onClick={() => setSection("style")}>
-              {t("Style")}
-            </TabButton>
-          </div>
-        ) : (
-          <span className="min-w-0 flex-1" aria-hidden="true" />
-        )}
+        <div role="tablist" aria-label={t("Inspector sections")} className="flex min-w-0 flex-1 gap-1">
+          {block ? (
+            <>
+              <TabButton active={section === "settings"} onClick={() => setSection("settings")}>
+                {t("Settings")}
+              </TabButton>
+              <TabButton active={section === "style"} onClick={() => setSection("style")}>
+                {t("Style")}
+              </TabButton>
+            </>
+          ) : null}
+          <TabButton active={section === "assist"} onClick={() => setSection("assist")}>
+            {t("AI Assist")}
+          </TabButton>
+        </div>
         <Button
           type="text"
           size="small"
@@ -135,7 +144,14 @@ export function InspectorPanel() {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-4">
-        {block && type ? (
+        {section === "assist" ? (
+          <AIAssistPanel
+            courseId={courseId}
+            lessonId={selectedLesson?.lesson.id ?? null}
+            lessonTitle={selectedLesson?.lesson.title ?? null}
+            onLessonCommitted={sync}
+          />
+        ) : block && type ? (
           <>
             <div className="mb-3 flex items-start gap-2.5">
               <IconChip tone="violet" size="sm">

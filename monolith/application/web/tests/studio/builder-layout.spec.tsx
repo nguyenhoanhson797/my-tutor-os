@@ -103,6 +103,7 @@ function Probe() {
       <span data-testid="focus">{layout.focus ? "focus" : "normal"}</span>
       <button type="button" onClick={layout.toggleOutline}>outline</button>
       <button type="button" onClick={layout.toggleSettings}>settings</button>
+      <button type="button" onClick={layout.openSettings}>open settings</button>
       <button type="button" onClick={layout.toggleFocus}>focus</button>
     </div>
   );
@@ -158,6 +159,30 @@ describe("BuilderLayoutProvider on a desktop-width window", () => {
       renderLayout("u-3");
       fireEvent.click(screen.getByRole("button", { name: "outline" }));
       expect(screen.getByTestId("outline")).toHaveTextContent("closed");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("opens a closed panel without closing an open one, for a link that targets it", () => {
+    const storage = memoryStorage({
+      [panelPrefsKey("u-open")]: JSON.stringify({ outline: true, settings: true }),
+      [panelPrefsKey("u-closed")]: JSON.stringify({ outline: true, settings: false }),
+    });
+    const spy = vi.spyOn(window, "localStorage", "get").mockReturnValue(storage);
+    try {
+      const { unmount } = renderLayout("u-open");
+      fireEvent.click(screen.getByRole("button", { name: "open settings" }));
+      expect(screen.getByTestId("settings")).toHaveTextContent("open");
+      unmount();
+
+      renderLayout("u-closed");
+      fireEvent.click(screen.getByRole("button", { name: "open settings" }));
+      expect(screen.getByTestId("settings")).toHaveTextContent("open");
+      expect(readPanelPrefs(storage, panelPrefsKey("u-closed"))).toEqual({
+        outline: true,
+        settings: true,
+      });
     } finally {
       spy.mockRestore();
     }

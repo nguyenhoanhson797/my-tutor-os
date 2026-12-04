@@ -32,7 +32,7 @@ from mytutoros.platform.identity.models import utcnow
 from . import creation
 from .navigation import target_of
 from .policy import PROPOSAL_STATUSES, WRITE_TASK_TYPES
-from .preview import fields_preview, for_proposal
+from .preview import blocks_preview, fields_preview, for_proposal
 
 # Task types whose run may have staged a proposal. The home and recommend chats stage one when
 # the person asks them to build: a new course, or a change to the course their conversation made.
@@ -217,7 +217,14 @@ class ProposalRecorder:
             "status": status,
             "created_at": utcnow().isoformat(),
         }
-        if self.changed:
+        # A metadata edit draws the fields it replaces; a block edit draws the blocks it adds,
+        # updates and removes, in op order. The blocks summary names what changed and where; the
+        # block content stays in ``ops`` and the studio renders it from there, because a full
+        # block is far too large for the event payload this snapshot travels in.
+        blocks = blocks_preview(self.ops, self.base_content)
+        if blocks is not None:
+            snapshot["preview"] = blocks
+        elif self.changed:
             snapshot["preview"] = fields_preview(self.changed)
         return snapshot
 
