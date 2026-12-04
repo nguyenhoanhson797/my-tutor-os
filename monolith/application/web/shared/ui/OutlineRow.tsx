@@ -195,26 +195,32 @@ export type OutlineLessonState = "completed" | "current" | "upcoming";
  */
 export function OutlineLessonStateChip({ state }: { state: OutlineLessonState }) {
   const { t } = useTranslation();
-  if (state === "completed") {
-    return (
-      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success-surface px-2 py-0.5 text-xs font-label leading-none text-success-foreground">
-        <Check size={12} aria-hidden="true" />
-        {t("Completed")}
-      </span>
-    );
-  }
-  if (state === "current") {
-    return (
-      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-info-surface px-2 py-0.5 text-xs font-label leading-none text-info-foreground">
-        <CircleDot size={12} aria-hidden="true" />
-        {t("Current lesson")}
-      </span>
-    );
-  }
+  // One pill, three fills. The three branches used to repeat the whole span
+  // (and its class list) once per state; only the glyph, the fill and the word
+  // differ, so they are a lookup and the markup exists once.
+  const look = {
+    completed: {
+      icon: <Check size={12} aria-hidden="true" />,
+      fill: "bg-success-surface text-success-foreground",
+      label: t("Completed"),
+    },
+    current: {
+      icon: <CircleDot size={12} aria-hidden="true" />,
+      fill: "bg-info-surface text-info-foreground",
+      label: t("Current lesson"),
+    },
+    upcoming: {
+      icon: <CircleDashed size={12} aria-hidden="true" />,
+      fill: "bg-muted text-muted-foreground",
+      label: t("Upcoming"),
+    },
+  }[state];
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-label leading-none text-muted-foreground">
-      <CircleDashed size={12} aria-hidden="true" />
-      {t("Upcoming")}
+    <span
+      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-label leading-none ${look.fill}`}
+    >
+      {look.icon}
+      {look.label}
     </span>
   );
 }

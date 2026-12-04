@@ -506,8 +506,6 @@ export function useLessonSession(enrollmentId: string, lessonId: string) {
     moduleTitle,
     lessonNumber,
     lessonTotal,
-    completedLessonIds,
-    resumeLessonId,
     busy,
     notice,
     actionError,
