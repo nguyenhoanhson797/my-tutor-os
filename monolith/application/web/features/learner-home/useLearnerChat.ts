@@ -10,8 +10,8 @@ import { readProposal } from "@/shared/chat/proposal";
 import type { ChatProposal } from "@/shared/chat/proposal";
 import { readNavigation, readRemembered } from "@/shared/chat/navigation";
 import type { ChatNavigation, ChatRemembered } from "@/shared/chat/navigation";
-import { readQuizCard, readQuizResult } from "@/shared/chat/quiz";
-import type { ChatQuiz, QuizAnswer, QuizAnswers, QuizResult } from "@/shared/chat/quiz";
+import { readQuizCard, readQuizResult, EMPTY_QUIZ_TURN_STATE } from "@/shared/chat/quiz";
+import type { ChatQuiz, QuizAnswer, QuizAnswers, QuizResult, QuizTurnState } from "@/shared/chat/quiz";
 
 import { newId } from "./ids";
 import { closeQuestions, readQuestion } from "./question";
@@ -110,6 +110,12 @@ export function useLearnerChat(context: ChatContext = {}) {
   const [busy, setBusy] = useState(false);
   const [activity, setActivity] = useState<ChatActivity | null>(null);
   const [error, setError] = useState("");
+  // The quiz cards this transport has seen, by quiz id. A lesson thread draws its cards from
+  // the stored task logs, where the card and its verdicts arrive on different turns, so the
+  // surface needs this session's submit and verdicts by id rather than off one message.
+  // `reset` leaves it alone: the lesson thread clears its live messages once a turn is stored,
+  // and the card, its answers and its verdict are still what the stored logs draw.
+  const [quizzes, setQuizzes] = useState<QuizTurnState>(EMPTY_QUIZ_TURN_STATE);
   // The thread the messages belong to. A change is applied during render, so
   // the stored turns replace the old ones without a frame of the previous thread.
   const [thread, setThread] = useState({ conversationId, initialMessages });
@@ -119,6 +125,8 @@ export function useLearnerChat(context: ChatContext = {}) {
     setError("");
     setBusy(false);
     setActivity(null);
+    // The cards belonged to the thread being replaced.
+    setQuizzes(EMPTY_QUIZ_TURN_STATE);
   }
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -320,11 +328,29 @@ export function useLearnerChat(context: ChatContext = {}) {
   /** The verdicts belong to the card they grade, which may sit in an earlier turn. */
   function attachQuizResult(result: QuizResult) {
     setMessages(withQuizResult(result));
+    setQuizzes(previous => {
+      const failed = { ...previous.failed };
+      delete failed[result.quiz_id];
+      return {
+        submitted: previous.submitted,
+        results: { ...previous.results, [result.quiz_id]: result },
+        failed,
+      };
+    });
   }
 
   /** A submitted quiz whose turn ended without a verdict cannot be checked; the card says so. */
   function failUngradedQuizzes() {
     setMessages(withUngradedQuizzesFailed());
+    setQuizzes(previous => {
+      const open = Object.keys(previous.submitted).filter(
+        quizId => !previous.results[quizId] && !previous.failed[quizId],
+      );
+      if (!open.length) return previous;
+      const failed = { ...previous.failed };
+      for (const quizId of open) failed[quizId] = true;
+      return { ...previous, failed };
+    });
   }
 
   /**
@@ -333,6 +359,11 @@ export function useLearnerChat(context: ChatContext = {}) {
    */
   function submitQuiz(quizId: string, answers: QuizAnswer[], summary: string) {
     setMessages(withQuizAnswers(quizId, answers));
+    setQuizzes(previous =>
+      previous.submitted[quizId]
+        ? previous
+        : { ...previous, submitted: { ...previous.submitted, [quizId]: answers } },
+    );
     void send(summary, { quizAnswers: { type: "quiz_answers", quiz_id: quizId, answers } });
   }
 
@@ -653,5 +684,5 @@ export function useLearnerChat(context: ChatContext = {}) {
     setActivity(null);
   }
 
-  return { messages, busy, activity, error, send, submitQuiz, reset };
+  return { messages, busy, activity, error, send, submitQuiz, reset, quizzes };
 }
