@@ -11,7 +11,7 @@
  * second.
  */
 
-const { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, safeStorage, screen, session, shell, Tray } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, safeStorage, screen, session, shell, Tray } = require("electron");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -26,7 +26,12 @@ const updateModule = require("./update");
 const updateStateModule = require("./update-state");
 const warmstack = require("./warmstack");
 const { registerExternalLinks } = require("./external-links");
-const { createTokenVault, registerMarketplaceTokens } = require("./marketplace-tokens");
+const { createSessionKeeper, createTokenVault, registerMarketplaceTokens } = require("./marketplace-tokens");
+const {
+  configuredMarketplaceBase,
+  createMarketplaceTransport,
+  registerMarketplaceTransport,
+} = require("./marketplace-transport");
 const { StartupTrace } = require("./startup");
 const { classifyShellState } = require("./shell");
 const { MonolithRuntime } = require("./monolith");
@@ -71,12 +76,30 @@ let trace = new StartupTrace({ log: line => appendLog(line) });
 // Registered before the first window exists; the handler repeats the preload's protocol rule.
 registerExternalLinks({ ipcMain, shell, log: line => appendLog(line) });
 
-// The product page's marketplace sign-in, sealed with DPAPI in its own file under the home. Only the
-// product's own origin may call it; the home is read when a call arrives, not when this registers.
+// The marketplace. This process owns the transport and the sign-in: the page asks, main makes the
+// HTTPS call with the bearer read from the DPAPI vault (its own file under the home), and the page
+// never sees a token. Only the product's own origin may call either bridge. The origin comes from
+// MYTUTOROS_MARKETPLACE_URL or config/marketplace.json, read once here; neither set means it is off.
+const marketplaceKeeper = createSessionKeeper({
+  vault: createTokenVault({ getHome: () => homePath, box: secretBox(), log: line => appendLog(line) }),
+  log: line => appendLog(line),
+});
+const marketplaceOrigins = [config.WEB_URL, `http://localhost:${config.PORTS.web}`];
 registerMarketplaceTokens({
   ipcMain,
-  vault: createTokenVault({ getHome: () => homePath, box: secretBox(), log: line => appendLog(line) }),
-  trustedOrigins: [config.WEB_URL, `http://localhost:${config.PORTS.web}`],
+  keeper: marketplaceKeeper,
+  trustedOrigins: marketplaceOrigins,
+  log: line => appendLog(line),
+});
+registerMarketplaceTransport({
+  ipcMain,
+  transport: createMarketplaceTransport({
+    base: configuredMarketplaceBase({ configPath: path.join(__dirname, "..", "config", "marketplace.json") }),
+    keeper: marketplaceKeeper,
+    fetchImpl: (url, init) => net.fetch(url, init),
+    log: line => appendLog(line),
+  }),
+  trustedOrigins: marketplaceOrigins,
   log: line => appendLog(line),
 });
 

@@ -1,26 +1,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { configuredMarketplaceBase, resolveMarketplaceBase } from "@/shared/api/marketplace/config";
-import {
-  createDesktopTokenStore,
-  createMemoryTokenStore,
-  type DesktopTokenBridge,
-  type MarketplaceTokens,
-} from "@/shared/api/marketplace/token-store";
-import { BASE, accountBody, clientFor, fakeMarketplace, reply, storedTokens, tokenBody } from "./support";
+import { createMemoryTokenStore } from "@/shared/api/marketplace/token-store";
+import { createDesktopManagedTokenStore, type DesktopTokenBridge } from "@/shared/api/marketplace/transport-desktop";
+import { BASE, accountBody, clientFor, fakeMarketplace, reply, tokenBody } from "./support";
 
-const TOKENS: MarketplaceTokens = storedTokens(1, 1_000_000);
+const STAMP = { accessExpiresAt: 1_900_000, refreshExpiresAt: 9_000_000, accountId: "acc_0004" };
 
 function fakeBridge(overrides: Partial<DesktopTokenBridge> = {}) {
-  let sealed: string | null = null;
   const bridge: DesktopTokenBridge = {
     available: vi.fn(async () => true),
-    load: vi.fn(async () => sealed),
-    save: vi.fn(async (value: string) => { sealed = value; return true; }),
-    clear: vi.fn(async () => { sealed = null; return true; }),
+    load: vi.fn(async (): Promise<unknown> => ({ ...STAMP, sealed: true })),
+    clear: vi.fn(async () => true),
     ...overrides,
   };
-  return { bridge, sealed: () => sealed };
+  return bridge;
 }
 
 afterEach(() => {
@@ -28,8 +22,8 @@ afterEach(() => {
   vi.resetModules();
 });
 
-describe("where the tokens live", () => {
-  it("keeps them in memory in a plain browser, and touches no browser storage or cookie", async () => {
+describe("where the session lives", () => {
+  it("keeps the tokens in memory in a plain browser, and touches no browser storage or cookie", async () => {
     const setItem = vi.spyOn(Storage.prototype, "setItem");
     const store = createMemoryTokenStore();
     const { client } = clientFor(fakeMarketplace({ "POST /auth/device/token": () => reply(200, tokenBody(1)), "GET /auth/me": () => reply(200, accountBody) }).fetchImpl, { store });
@@ -38,6 +32,7 @@ describe("where the tokens live", () => {
     await client.getMe();
 
     expect(store.kind).toBe("memory");
+    expect(store.custody).toBe("page");
     expect(await store.load()).toMatchObject({ accessToken: "access-1" });
     expect(setItem).not.toHaveBeenCalled();
     expect(localStorage.length).toBe(0);
@@ -48,62 +43,51 @@ describe("where the tokens live", () => {
     expect(await createMemoryTokenStore().load()).toBeNull();
   });
 
-  it("hands the desktop shell one sealed record and reads it back", async () => {
-    const { bridge, sealed } = fakeBridge();
-    const store = createDesktopTokenStore(bridge);
+  it("on the desktop the page's store only asks main for the session's timing, and can forget it", async () => {
+    const bridge = fakeBridge();
+    const store = createDesktopManagedTokenStore(bridge);
 
-    await store.save(TOKENS);
+    expect(store.custody).toBe("desktop-managed");
+    expect(await store.load()).toEqual(STAMP);
     expect(store.kind).toBe("desktop-secure");
-    expect(JSON.parse(sealed() ?? "null")).toEqual(TOKENS);
-
-    // A new page (a restart) reads what the shell kept.
-    expect(await createDesktopTokenStore(bridge).load()).toEqual(TOKENS);
+    expect("save" in store, "the page has nothing to write").toBe(false);
 
     await store.clear();
-    expect(bridge.clear).toHaveBeenCalled();
-    expect(await createDesktopTokenStore(bridge).load()).toBeNull();
+    expect(bridge.clear).toHaveBeenCalledTimes(1);
   });
 
-  it("falls back to memory, and says so, when the shell cannot seal secrets", async () => {
-    const { bridge } = fakeBridge({ available: vi.fn(async () => false) });
-    const store = createDesktopTokenStore(bridge);
-    await store.save(TOKENS);
-    expect(store.kind).toBe("memory");
-    expect(bridge.save).not.toHaveBeenCalled();
-    expect(await store.load()).toEqual(TOKENS);
-    expect(localStorage.length).toBe(0);
+  it("reads only the timing fields, so a bridge that said more would still not hand a token on", async () => {
+    const leaky = fakeBridge({
+      load: vi.fn(async () => ({ ...STAMP, sealed: true, accessToken: "access-LEAK", refreshToken: "refresh-LEAK", access_token: "access-LEAK" })),
+    });
+    const loaded = await createDesktopManagedTokenStore(leaky).load();
+    expect(loaded).toEqual(STAMP);
+    expect(JSON.stringify(loaded)).not.toContain("LEAK");
   });
 
-  it("falls back to memory when a write is refused, and never to browser storage", async () => {
-    const { bridge } = fakeBridge({ save: vi.fn(async () => false) });
-    const store = createDesktopTokenStore(bridge);
-    await store.save(TOKENS);
-    expect(store.kind).toBe("memory");
-    expect(await store.load()).toEqual(TOKENS);
-    expect(localStorage.length).toBe(0);
-    await store.clear();
-    expect(await store.load()).toBeNull();
+  it("says memory when main holds the session unsealed, and follows main's answer with no session", async () => {
+    const unsealed = createDesktopManagedTokenStore(fakeBridge({ load: vi.fn(async () => ({ ...STAMP, sealed: false })) }));
+    await unsealed.load();
+    expect(unsealed.kind).toBe("memory");
+
+    const none = createDesktopManagedTokenStore(fakeBridge({ load: vi.fn(async () => null), available: vi.fn(async () => true) }));
+    expect(await none.load()).toBeNull();
+    expect(none.kind).toBe("desktop-secure");
+    const cannotSeal = createDesktopManagedTokenStore(fakeBridge({ load: vi.fn(async () => null), available: vi.fn(async () => false) }));
+    await cannotSeal.load();
+    expect(cannotSeal.kind).toBe("memory");
   });
 
-  it("drops a stored record it cannot read instead of using it", async () => {
-    const { bridge } = fakeBridge({ load: vi.fn(async () => '{"accessToken":"x"}'), clear: vi.fn(async () => true) });
-    const store = createDesktopTokenStore(bridge);
-    expect(await store.load()).toBeNull();
-    expect(bridge.clear).toHaveBeenCalled();
-  });
-
-  it("is chosen by what the page is running in: the shell's bridge when present, memory otherwise", async () => {
-    const plain = await import("@/shared/api/marketplace/token-store");
-    expect(plain.defaultTokenStore().kind).toBe("memory");
-
-    vi.resetModules();
-    const { bridge } = fakeBridge();
-    (window as { mytutorosDesktop?: unknown }).mytutorosDesktop = { marketplaceTokens: bridge };
-    const desktop = await import("@/shared/api/marketplace/token-store");
-    const store = desktop.defaultTokenStore();
-    await store.save(TOKENS);
-    expect(bridge.save).toHaveBeenCalledTimes(1);
-    expect(store.kind).toBe("desktop-secure");
+  it("treats a record in no known shape, or a bridge that fails, as no session, and never throws", async () => {
+    for (const odd of [undefined, "a string", 42, {}, { accessExpiresAt: "soon", refreshExpiresAt: 1, accountId: "a" }, { ...STAMP, accountId: "" }]) {
+      expect(await createDesktopManagedTokenStore(fakeBridge({ load: vi.fn(async () => odd) })).load()).toBeNull();
+    }
+    const broken = createDesktopManagedTokenStore(fakeBridge({
+      load: vi.fn(async () => { throw new Error("ipc closed"); }),
+      clear: vi.fn(async () => { throw new Error("ipc closed"); }),
+    }));
+    expect(await broken.load()).toBeNull();
+    await expect(broken.clear()).resolves.toBeUndefined();
   });
 });
 

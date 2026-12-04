@@ -4,6 +4,7 @@ import { apiFetch, requestJson } from "@/shared/api/client";
 import { invalidateSession, loadSession, platformFetch, platformFetchConditional, setSession } from "@/shared/api/platform";
 import { createMarketplaceClient } from "@/shared/api/marketplace/client";
 import { createMemoryTokenStore } from "@/shared/api/marketplace/token-store";
+import { createFetchTransport } from "@/shared/api/marketplace/transport-fetch";
 import { BASE, accountBody, deviceCodeBody, reply, sessionBody, tokenBody } from "./support";
 
 interface Call {
@@ -53,7 +54,7 @@ describe("the marketplace and the local product never share credentials", () => 
     const calls = pageFetch();
     signInLocally();
     // No fetch injected: this is the client the page really builds, on the page's own fetch.
-    const client = createMarketplaceClient({ baseUrl: BASE, store: createMemoryTokenStore(), clientId: "mytutoros-web" });
+    const client = createMarketplaceClient({ transport: createFetchTransport({ baseUrl: BASE, store: createMemoryTokenStore() }), clientId: "mytutoros-web" });
 
     await client.requestDeviceCode("MyTutorOS web");
     await client.pollDeviceToken("dev-SECRET-code");
@@ -84,7 +85,7 @@ describe("the marketplace and the local product never share credentials", () => 
   it("attaches no marketplace token to any local request, and the local helpers keep their own behaviour", async () => {
     const calls = pageFetch();
     signInLocally();
-    const client = createMarketplaceClient({ baseUrl: BASE, store: createMemoryTokenStore(), clientId: "mytutoros-web" });
+    const client = createMarketplaceClient({ transport: createFetchTransport({ baseUrl: BASE, store: createMemoryTokenStore() }), clientId: "mytutoros-web" });
     await client.requestDeviceCode();
     await client.pollDeviceToken("dev-SECRET-code");
     await client.getMe();
@@ -115,7 +116,7 @@ describe("the marketplace and the local product never share credentials", () => 
 
   it("refuses a path that would move a marketplace request off the marketplace origin", async () => {
     const calls = pageFetch();
-    const client = createMarketplaceClient({ baseUrl: BASE, store: createMemoryTokenStore(), clientId: "mytutoros-web" });
+    const client = createMarketplaceClient({ transport: createFetchTransport({ baseUrl: BASE, store: createMemoryTokenStore() }), clientId: "mytutoros-web" });
     for (const path of ["//evil.example/x", "https://evil.example/x", "/ok\\..\\x", "/a#b", "no-slash"]) {
       await expect(client.publicFetch(path)).rejects.toThrow();
       await expect(client.authorizedFetch(path)).rejects.toBeDefined();

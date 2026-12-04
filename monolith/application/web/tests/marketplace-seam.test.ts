@@ -124,3 +124,88 @@ test("the local API helpers do not know the marketplace exists", () => {
     assert.doesNotMatch(fs.readFileSync(path.join(root, file), "utf8"), /marketplace/i, `${file} stays local`);
   }
 });
+
+/**
+ * Where the marketplace tokens may exist in renderer code.
+ *
+ * The desktop's main process owns the transport and the vault; the page asks and never holds a
+ * token. These checks read the source so that a later change cannot quietly give a token back to the
+ * page: the interface between client and transport carries no credential, only the three files that
+ * serve browser development (and the contract that names the shape) can mention one, and the desktop
+ * transport has no network call, no header and no token to hold.
+ */
+// `access_token_expires_at` and its twin are the contract's timestamps, not tokens:  keeps them out.
+const TOKEN_WORDS = /accessToken|refreshToken|\baccess_token\b|\brefresh_token\b|Authorization|\bBearer\b/;
+const NETWORK_CALL = /\bfetch\s*\(|\bfetch\.call|globalThis\.fetch|typeof fetch|XMLHttpRequest|sendBeacon/;
+
+function codeOf(file: string): string {
+  return fs.readFileSync(path.join(marketplaceDir, file), "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/^\s*\/\/.*$/gm, "");
+}
+
+function marketplaceSourceNames(): string[] {
+  return fs.readdirSync(marketplaceDir).filter(name => /\.tsx?$/.test(name)).sort();
+}
+
+test("only the contract and the two browser-development files can name a token or build a bearer", () => {
+  const holders = marketplaceSourceNames().filter(name => TOKEN_WORDS.test(codeOf(name)));
+  assert.deepEqual(holders, ["contract.ts", "token-store.ts", "transport-fetch.ts"]);
+  for (const file of walk(cardDir)) assert.doesNotMatch(fs.readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, ""), TOKEN_WORDS, `${rel(file)} stays token-free`);
+});
+
+test("the Electron transport never touches the network, builds a header, or has a token to hold", () => {
+  const source = codeOf("transport-desktop.ts");
+  for (const banned of [/\bfetch\b/, /XMLHttpRequest/, /WebSocket/, /EventSource/, /sendBeacon/, /\bHeaders\b/, /\bparseToken\b/, /localStorage|sessionStorage|indexedDB|document\.cookie/, TOKEN_WORDS]) {
+    assert.doesNotMatch(source, banned, `transport-desktop.ts matches ${banned}`);
+  }
+  // It talks to main through the preload bridge, and it is the only file that reads the session bridge.
+  assert.match(source, /marketplaceTransport/);
+  assert.match(source, /marketplaceTokens/);
+});
+
+test("the client, the sign-in loop and the account state hold no network call and no token, and never read the desktop bridge", () => {
+  for (const name of ["client.ts", "signin.ts", "account-state.ts", "useMarketplaceAccount.ts", "errors.ts", "transport-types.ts"]) {
+    const source = codeOf(name);
+    assert.doesNotMatch(source, NETWORK_CALL, `${name} makes no network call of its own`);
+    assert.doesNotMatch(source, TOKEN_WORDS, `${name} holds no token`);
+    assert.doesNotMatch(source, /mytutorosDesktop|marketplaceTokens|marketplaceTransport/, `${name} does not reach for the desktop bridge`);
+  }
+  assert.doesNotMatch(codeOf("transport.ts"), TOKEN_WORDS, "the chooser holds no token");
+  assert.doesNotMatch(codeOf("transport.ts"), /mytutorosDesktop|marketplaceTokens/, "the chooser leaves the bridge to the desktop transport");
+});
+
+test("the desktop bridge is read in the desktop transport (and refused in the browser one), and the vault in the desktop transport only", () => {
+  const readsShell = marketplaceSourceNames().filter(name => /mytutorosDesktop/.test(codeOf(name)));
+  assert.deepEqual(readsShell, ["transport-desktop.ts", "transport-fetch.ts"]);
+  const readsVault = marketplaceSourceNames().filter(name => /marketplaceTokens/.test(codeOf(name)));
+  assert.deepEqual(readsVault, ["transport-desktop.ts"]);
+});
+
+test("the interface between the client and a transport carries a decision, never a credential", () => {
+  const source = codeOf("transport-types.ts");
+  const fields = (name: string) => {
+    const body = new RegExp(`interface ${name}` + String.raw`\s*\{([\s\S]*?)\n\}`).exec(source)?.[1] ?? "";
+    return [...body.matchAll(/^\s*(?:readonly\s+)?(\w+)\??\s*[:(]/gm)].map(match => match[1]);
+  };
+  assert.deepEqual(fields("TransportRequest"), ["method", "body", "signal", "auth"]);
+  assert.deepEqual(fields("TransportReply"), ["status", "json", "retryAfterSeconds"]);
+  assert.deepEqual(fields("MarketplaceTransport"), ["kind", "store", "status", "send"]);
+  assert.match(source, /type TransportAuth = "none" \| "session" \| "refresh";/);
+});
+
+test("the renderer transport says it is for browser development against the stub, and only the chooser builds it", () => {
+  const head = fs.readFileSync(path.join(marketplaceDir, "transport-fetch.ts"), "utf8").split("*/")[0];
+  assert.match(head, /BROWSER DEVELOPMENT ONLY/);
+  assert.match(head, /stub/);
+  assert.match(head, /packaged build/);
+
+  const builders: string[] = [];
+  for (const dir of SOURCE_DIRS) {
+    for (const file of walk(path.join(root, dir))) {
+      if (/createFetchTransport\s*\(/.test(fs.readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, ""))) builders.push(rel(file));
+    }
+  }
+  // The definition, and the one place a transport is chosen.
+  assert.deepEqual(builders.sort(), ["shared/api/marketplace/transport-fetch.ts", "shared/api/marketplace/transport.ts"]);
+});

@@ -1,50 +1,69 @@
 /**
- * Where the marketplace tokens live.
+ * Where the marketplace session lives, as far as this page is concerned.
  *
- * These are bearer credentials, so the rules are narrow:
+ * The tokens are bearer credentials, so the page is not trusted with them where it can be avoided:
  *
- * - On the desktop they are sealed by the desktop shell (Windows DPAPI through Electron's
- *   safeStorage, in the desktop home beside its other secrets) and reach this page only through
- *   the preload bridge `window.mytutorosDesktop.marketplaceTokens`.
- * - In a plain browser, or on a desktop that cannot encrypt, they are kept in memory for the life
- *   of the page and `kind` says "memory", so the UI can tell the person. There is no
- *   localStorage, sessionStorage, IndexedDB, cookie or URL fallback, ever.
+ * - On the desktop the main process holds them (sealed with Windows DPAPI in the desktop home, see
+ *   desktop/src/marketplace-tokens.js) and adds the bearer to the request itself. The page's store
+ *   is `desktop-managed`: it can ask whether there is a session and when it lapses
+ *   (`SessionStamp`), and it can forget it. It cannot read or write a token; that implementation
+ *   is `createDesktopManagedTokenStore` in transport-desktop.ts.
+ * - In a plain browser, for development against the stub only, `PageTokenStore` keeps the pair in
+ *   memory for the life of the page, and the browser-dev transport (transport-fetch.ts) is the one
+ *   thing that reads it. There is no localStorage, sessionStorage, IndexedDB, cookie or URL
+ *   fallback, ever.
  *
- * `TokenStore` is the one small interface the client depends on; later marketplace slices reuse
- * the same store through `defaultTokenStore()`.
+ * `TokenStore` is the small interface the client depends on. It only ever answers the timing of a
+ * session, so the client has no way to touch a token string.
  */
 
-export interface MarketplaceTokens {
-  accessToken: string;
-  refreshToken: string;
+/** What the page may know about a session: whose it is and when it lapses. Never a credential. */
+export interface SessionStamp {
   /** Epoch milliseconds. */
   accessExpiresAt: number;
   refreshExpiresAt: number;
   accountId: string;
 }
 
-/** `desktop-secure`: sealed by the desktop shell. `memory`: gone when the page is. */
+/** The pair itself. Only the browser-dev store and transport ever hold one. */
+export interface MarketplaceTokens extends SessionStamp {
+  accessToken: string;
+  refreshToken: string;
+}
+
+/** `desktop-secure`: sealed by the desktop shell. `memory`: gone when the page (or the app) is. */
 export type TokenStorageKind = "desktop-secure" | "memory";
+
+/** Who holds the token strings: this page, or the desktop's main process. */
+export type TokenCustody = "page" | "desktop-managed";
 
 export interface TokenStore {
   readonly kind: TokenStorageKind;
-  load(): Promise<MarketplaceTokens | null>;
-  save(tokens: MarketplaceTokens): Promise<void>;
+  readonly custody: TokenCustody;
+  /** The session's timing, or null when there is no session. */
+  load(): Promise<SessionStamp | null>;
+  /** Forget the session. */
   clear(): Promise<void>;
 }
 
-/** The preload bridge. Every call crosses IPC, so every call is async. */
-export interface DesktopTokenBridge {
-  available(): Promise<boolean>;
-  load(): Promise<string | null>;
-  save(value: string): Promise<boolean>;
-  clear(): Promise<boolean>;
+/** The browser-dev store: it holds the strings, in memory, for the browser transport only. */
+export interface PageTokenStore extends TokenStore {
+  readonly custody: "page";
+  load(): Promise<MarketplaceTokens | null>;
+  save(tokens: MarketplaceTokens): Promise<void>;
+  /** Bumped by every clear(), so a request already in flight can tell the session ended. */
+  readonly generation: number;
 }
 
-export function createMemoryTokenStore(): TokenStore {
+export function createMemoryTokenStore(): PageTokenStore {
   let held: MarketplaceTokens | null = null;
+  let generation = 0;
   return {
     kind: "memory",
+    custody: "page",
+    get generation() {
+      return generation;
+    },
     async load() {
       return held ? { ...held } : null;
     },
@@ -52,125 +71,8 @@ export function createMemoryTokenStore(): TokenStore {
       held = { ...tokens };
     },
     async clear() {
+      generation++;
       held = null;
     },
   };
-}
-
-function parseTokens(raw: string): MarketplaceTokens | null {
-  try {
-    const value = JSON.parse(raw) as Record<string, unknown>;
-    if (
-      typeof value.accessToken === "string" && value.accessToken &&
-      typeof value.refreshToken === "string" && value.refreshToken &&
-      typeof value.accountId === "string" &&
-      typeof value.accessExpiresAt === "number" && Number.isFinite(value.accessExpiresAt) &&
-      typeof value.refreshExpiresAt === "number" && Number.isFinite(value.refreshExpiresAt)
-    ) {
-      return {
-        accessToken: value.accessToken,
-        refreshToken: value.refreshToken,
-        accessExpiresAt: value.accessExpiresAt,
-        refreshExpiresAt: value.refreshExpiresAt,
-        accountId: value.accountId,
-      };
-    }
-  } catch {
-    /* an unreadable record is the same as none */
-  }
-  return null;
-}
-
-/**
- * The desktop store. It asks the shell once whether it can seal secrets; when it cannot, or a
- * write is refused, the tokens are held in memory for this page instead (never written in the
- * clear) and `kind` reports "memory".
- */
-export function createDesktopTokenStore(bridge: DesktopTokenBridge): TokenStore {
-  const fallback = createMemoryTokenStore();
-  let secure: boolean | null = null;
-  let spilled = false;
-
-  async function canSeal(): Promise<boolean> {
-    if (secure === null) {
-      try {
-        secure = (await bridge.available()) === true;
-      } catch {
-        secure = false;
-      }
-    }
-    return secure;
-  }
-
-  return {
-    get kind() {
-      return secure === true && !spilled ? "desktop-secure" : "memory";
-    },
-    async load() {
-      const held = await fallback.load();
-      if (held) return held;
-      if (!(await canSeal())) return null;
-      try {
-        const raw = await bridge.load();
-        if (raw === null) return null;
-        const tokens = parseTokens(raw);
-        if (!tokens) await bridge.clear();
-        return tokens;
-      } catch {
-        return null;
-      }
-    },
-    async save(tokens) {
-      if (await canSeal()) {
-        try {
-          if ((await bridge.save(JSON.stringify(tokens))) === true) {
-            spilled = false;
-            await fallback.clear();
-            return;
-          }
-        } catch {
-          /* fall through to memory */
-        }
-        spilled = true;
-      }
-      await fallback.save(tokens);
-    },
-    async clear() {
-      await fallback.clear();
-      spilled = false;
-      if (secure === false) return;
-      try {
-        await bridge.clear();
-      } catch {
-        /* nothing more can be done from here */
-      }
-    },
-  };
-}
-
-function desktopBridge(): DesktopTokenBridge | null {
-  if (typeof window === "undefined") return null;
-  const candidate = (window as unknown as { mytutorosDesktop?: { marketplaceTokens?: Partial<DesktopTokenBridge> } })
-    .mytutorosDesktop?.marketplaceTokens;
-  if (
-    candidate &&
-    typeof candidate.available === "function" &&
-    typeof candidate.load === "function" &&
-    typeof candidate.save === "function" &&
-    typeof candidate.clear === "function"
-  ) {
-    return candidate as DesktopTokenBridge;
-  }
-  return null;
-}
-
-let shared: TokenStore | null = null;
-
-/** The store this page uses: the desktop's sealed store when the shell offers one, else memory. */
-export function defaultTokenStore(): TokenStore {
-  if (!shared) {
-    const bridge = desktopBridge();
-    shared = bridge ? createDesktopTokenStore(bridge) : createMemoryTokenStore();
-  }
-  return shared;
 }
