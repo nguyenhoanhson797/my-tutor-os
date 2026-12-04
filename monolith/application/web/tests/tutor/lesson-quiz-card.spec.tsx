@@ -83,12 +83,15 @@ const turn = (overrides: Partial<StoredTurnView> = {}): StoredTurnView => ({
   ...overrides,
 });
 
-function mount(options: BackendOptions) {
+async function mount(options: BackendOptions) {
   const backend = createBackend(options);
   vi.mocked(platformFetch).mockImplementation(
     async (path: string, init?: Init) => backend.respond(path, init) as never,
   );
   render(<LessonExperience enrollmentId="e1" lessonId="l1" initialMode="tutor" />);
+  // The guided face draws only a status line until the lesson, its settings and the reader land.
+  await screen.findByRole("log");
+  await settle();
   return backend;
 }
 const thread = () => screen.getByRole("log");
@@ -177,7 +180,7 @@ afterEach(async () => {
 
 describe("a quiz card on a stored lesson turn", () => {
   it("draws one card from the turn's own event log", async () => {
-    mount({
+    await mount({
       lead: "only_when_asked",
       completed: ["h1", "r1"],
       turns: [turn()],
@@ -204,7 +207,7 @@ describe("a quiz card on a stored lesson turn", () => {
   });
 
   it("draws no card on a turn whose log has no quiz event", async () => {
-    mount({
+    await mount({
       lead: "only_when_asked",
       completed: ["h1", "r1"],
       turns: [turn({ task_id: "task8", reply: "Only an answer was stored." })],
@@ -217,7 +220,7 @@ describe("a quiz card on a stored lesson turn", () => {
   });
 
   it("maps the verdicts, feedback and score from the grading turn's log", async () => {
-    mount({
+    await mount({
       lead: "only_when_asked",
       completed: ["h1", "r1"],
       turns: [
@@ -259,7 +262,7 @@ describe("a quiz card on a stored lesson turn", () => {
   });
 
   it("closes a card a later turn followed, so a reload cannot answer it again", async () => {
-    mount({
+    await mount({
       lead: "only_when_asked",
       completed: ["h1", "r1"],
       turns: [
@@ -292,7 +295,7 @@ describe("a quiz card on a stored lesson turn", () => {
 
 describe("a quiz card on the live guided turn", () => {
   it("draws the card the running turn presents, keeps it once the turn is stored, and submits", async () => {
-    const backend = mount({
+    const backend = await mount({
       lead: "only_when_asked",
       completed: ["h1"],
       // The turn that will present the quiz is the first task the thread starts.
@@ -304,10 +307,6 @@ describe("a quiz card on the live guided turn", () => {
             ]
           : [{ seq: 1, type: "content", payload: { text: "Tutor reply." } }],
     });
-    await screen.findByRole("log");
-    await screen.findByText("Today: Angles");
-    // The session's reads land after the first paint; settle them before the send.
-    await settle();
 
     fireEvent.change(screen.getByRole("textbox", { name: "Ask the AI Companion about this lesson…" }), {
       target: { value: "Quiz me" },
