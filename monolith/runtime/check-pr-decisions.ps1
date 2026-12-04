@@ -83,6 +83,53 @@ function Get-VitestTimeoutNote {
     return $note
 }
 
+# The sentence a vitest RUN carries when it was killed at its deadline, the counterpart of the
+# selection note above. The difference that matters to the summary: a run killed at a deadline is
+# not a test result, so the note says that first, and the count it carries is only what reached the
+# JUnit file before the kill - partial evidence, stated as partial, never an implied "0 failed".
+# The deadline itself is chosen by the caller (-RunTimeoutSeconds in check-pr.ps1, with the
+# measurements in its comment).
+function Get-VitestRunTimeoutNote {
+    param(
+        [Parameter(Mandatory)][int]$TimeoutSeconds,
+        [int]$RanSpecs = 0,
+        [int]$SelectedSpecs = 0,
+        [string]$Attempt = 'vitest run'
+    )
+    $note = "bounded timeout: $Attempt exceeded $($TimeoutSeconds)s and was killed; this is not a test result"
+    if ($RanSpecs -gt 0) {
+        $of = if ($SelectedSpecs -gt 0) { " of $SelectedSpecs selected" } else { '' }
+        $note += "; $RanSpecs$of spec file(s) had produced a JUnit suite before the kill - partial evidence, not a verdict"
+    }
+    else {
+        $note += '; no spec file had produced a JUnit suite before the kill, so the run left no test evidence'
+    }
+    return $note
+}
+
+# What a finished - or killed - child command means for its step's row. Kept pure and here, beside
+# Get-GateFailureCount, so the harness can prove the classification without running a gate.
+#
+# TIMEOUT is its own status, not FAIL, and the difference is the whole point of item 152: a command
+# killed at its deadline says the machine did not finish in time (on 2026-12-04, vitest lost two
+# worker processes to low free RAM and deadlocked), which is not evidence the PR broke a test. A
+# red row that really means "ran out of memory" has cost hours of wrong debugging. The gate still
+# does not pass - Get-GateFailureCount counts TIMEOUT like any other non-PASS - but the row says
+# what actually happened.
+function Resolve-StepStatus {
+    param(
+        [bool]$TimedOut = $false,
+        [AllowNull()][object]$ExitCode = 0,
+        [int]$FailedTests = 0
+    )
+    if ($TimedOut) { return 'TIMEOUT' }
+    if ($FailedTests -gt 0) { return 'FAIL' }
+    # No exit code at all means the command did not run to completion, which is not a pass.
+    if ($null -eq $ExitCode) { return 'FAIL' }
+    if ([int]$ExitCode -ne 0) { return 'FAIL' }
+    return 'PASS'
+}
+
 # Which backend tests a run uses. CI's backend scope, monolith/application/tests/platform, is the
 # default in BOTH tiers. The whole offline tree (monolith/application/tests) is I/O-bound on this
 # host: its SQLite fixtures fsync, the observed rate extrapolates to about eight hours, and a

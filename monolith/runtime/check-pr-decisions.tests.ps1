@@ -220,11 +220,23 @@ try {
 
     $pass = New-Step 'PASS' ''
     $fail = New-Step 'FAIL' 'exit 1; see log'
+    $timeoutStep = New-Step 'TIMEOUT' 'bounded timeout: vitest run exceeded 1800s and was killed'
     $scopeSkip = New-Step 'SKIP' 'SKIPPED (no changes in web)'
     $needSkip = New-Step 'SKIP' 'skipped: npm ci did not finish'
     Check-Equal 'pass plus scope skip is no failure' 0 (Get-GateFailureCount -Steps @($pass, $scopeSkip))
     Check-Equal 'a FAIL is still a failure' 1 (Get-GateFailureCount -Steps @($pass, $fail))
+    # A run killed at its deadline is not a pass: the gate produced no verdict. It is counted, and
+    # its status is TIMEOUT so the row does not claim a test failed.
+    Check-Equal 'a TIMEOUT is not a pass' 1 (Get-GateFailureCount -Steps @($pass, $timeoutStep))
     Check-Equal 'a prerequisite SKIP still fails' 1 (Get-GateFailureCount -Steps @($pass, $needSkip))
+    # The classification itself: a killed step is TIMEOUT whatever its JUnit file says, and an
+    # ordinary failure keeps FAIL. A deadlock must never be reported as "1 failed".
+    Check-Equal 'a killed step is TIMEOUT' 'TIMEOUT' (Resolve-StepStatus -TimedOut $true -ExitCode $null)
+    Check-Equal 'a killed step is TIMEOUT even with failing tests in a partial report' 'TIMEOUT' (Resolve-StepStatus -TimedOut $true -ExitCode 1 -FailedTests 2)
+    Check-Equal 'a clean exit is PASS' 'PASS' (Resolve-StepStatus -ExitCode 0)
+    Check-Equal 'a nonzero exit is FAIL' 'FAIL' (Resolve-StepStatus -ExitCode 1)
+    Check-Equal 'a failing test is FAIL even on a zero exit' 'FAIL' (Resolve-StepStatus -ExitCode 0 -FailedTests 1)
+    Check-Equal 'a command with no exit code is FAIL' 'FAIL' (Resolve-StepStatus -ExitCode $null)
     Check-Equal 'a scope skip does not hide a FAIL' 1 (Get-GateFailureCount -Steps @($pass, $scopeSkip, $fail))
 
     # --- tier: fast for a PR, full for a ref ---------------------------------------------------
@@ -447,6 +459,31 @@ try {
             Where-Object { $_.CommandLine -like '*the-slow-command-survived*' })
     Check-Equal 'no process from the killed command survives' 0 $survivors.Count
 
+    # --- bounded RUN: the deadline fires and the result is a timeout, not a failure (item 152) ---
+    # The vitest RUN is the call that actually runs the suite; on 2026-12-04 it deadlocked after two
+    # of three worker processes died, and with no deadline it held the gate's lock until a person
+    # killed it. Drive the same helper the run uses with a stub that never exits, at the smallest
+    # deadline that still proves the kill, then classify its result the way the step does.
+    $hungStart = [DateTime]::UtcNow
+    $hung = Invoke-BoundedCommand -FilePath $self `
+        -Arguments @('-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Seconds 60; Write-Output the-run-never-finished') `
+        -TimeoutSeconds 2
+    $hungElapsed = ([DateTime]::UtcNow - $hungStart).TotalSeconds
+    Check 'a run past its deadline is killed' $hung.TimedOut
+    Check 'the kill happens at the deadline, not after the command' ($hungElapsed -lt 20)
+    Check 'a killed run has no exit code to report as a failure' ($null -eq $hung.ExitCode)
+    Check 'a killed run never reaches its own output' (-not (($hung.Output -join ' ') -like '*the-run-never-finished*'))
+    # The classification the step applies: TIMEOUT, whatever exit code or JUnit counts a kill left.
+    Check-Equal 'the killed run classifies as TIMEOUT, never FAIL' 'TIMEOUT' (Resolve-StepStatus -TimedOut $hung.TimedOut -ExitCode $hung.ExitCode -FailedTests 0)
+    Check-Equal 'a killed run is not PASS even if a partial report looked clean' 'TIMEOUT' (Resolve-StepStatus -TimedOut $hung.TimedOut -ExitCode 0 -FailedTests 0)
+    # And the row it writes says so in words, so the summary cannot be read as "the PR broke a test".
+    $hungNote = Get-VitestRunTimeoutNote -TimeoutSeconds 2 -RanSpecs 0 -SelectedSpecs 4
+    Check 'the timeout row says it is not a test result' ($hungNote -like 'bounded timeout:*not a test result*')
+    Check 'the timeout row names the deadline' ($hungNote -like '*exceeded 2s and was killed*')
+    $hungSurvivors = @(Get-CimInstance Win32_Process -Filter "Name='$([IO.Path]::GetFileNameWithoutExtension($self)).exe'" -ErrorAction SilentlyContinue |
+            Where-Object { $_.CommandLine -like '*the-run-never-finished*' })
+    Check-Equal 'no process from the killed run survives' 0 $hungSurvivors.Count
+
     $selectionFile = Join-Path $root 'selection.json'
     $writer = Join-Path $root 'write-selection.ps1'
     Set-Content -LiteralPath $writer -Value @'
@@ -462,6 +499,19 @@ Set-Content -LiteralPath $Path -Value '[{"file":"D:/w/tests/a.spec.ts"},{"file":
 
     Check-Equal 'the timeout note names the deadline' 'vitest list exceeded 120s and was killed' (Get-VitestTimeoutNote -TimeoutSeconds 120)
     Check-Equal 'the timeout note counts the fallback specs' 'vitest list exceeded 120s and was killed; ran the 2 spec file(s) the diff names instead' (Get-VitestTimeoutNote -TimeoutSeconds 120 -FallbackCount 2)
+
+    # --- bounded RUN: a killed run is a timeout, not a failed test (item 152) -------------------
+    # The run is the expensive call and it deadlocked too. Its note must lead with the fact that the
+    # row is a deadline, not a verdict, and must state any JUnit evidence as partial.
+    $runTimeoutNote = Get-VitestRunTimeoutNote -TimeoutSeconds 1800 -RanSpecs 0 -SelectedSpecs 0
+    Check 'a run timeout says it is not a test result' ($runTimeoutNote -like 'bounded timeout:*not a test result*')
+    Check 'a run timeout names the deadline' ($runTimeoutNote -like '*exceeded 1800s and was killed*')
+    Check 'a run timeout with no evidence says so' ($runTimeoutNote -like '*no spec file had produced a JUnit suite*')
+    $partialNote = Get-VitestRunTimeoutNote -TimeoutSeconds 1800 -RanSpecs 3 -SelectedSpecs 12
+    Check 'a run timeout counts the specs that did finish' ($partialNote -like '*3 of 12 selected spec file(s)*')
+    Check 'a run timeout calls its evidence partial' ($partialNote -like '*partial evidence, not a verdict*')
+    $retryNote = Get-VitestRunTimeoutNote -TimeoutSeconds 900 -RanSpecs 1 -SelectedSpecs 4 -Attempt 'the vitest retry'
+    Check 'a retry timeout names the retry' ($retryNote -like '*the vitest retry exceeded 900s*')
 
     $timeoutFallback = Get-VitestSelectionVerdict -Selected 0 -ChangedSources @('tests/tutor/outline-rows.spec.tsx', 'shared/ui/OutlineRow.tsx')
     Check-Equal 'a timed-out selection falls back rather than failing' 'fallback' $timeoutFallback.Action

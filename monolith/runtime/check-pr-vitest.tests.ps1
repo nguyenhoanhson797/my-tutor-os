@@ -118,6 +118,15 @@ if ($env:MTOS_FAKE_TEST_FAILURE -eq '1') {
     exit 1
 }
 
+# The item 152 shape: the run starts, writes the suites that finished before the hang, then never
+# exits. The gate must kill it at the deadline and call the step a timeout, not a test failure.
+if ($env:MTOS_FAKE_RUN_HANG -eq '1') {
+    Write-Report @($specs | Select-Object -First 1)
+    'Test Files  1 passed (4)'
+    Start-Sleep -Seconds 600
+    exit 0
+}
+
 $firstRun = -not (Test-Path -LiteralPath $env:MTOS_FAKE_STATE)
 if ($firstRun) { Set-Content -LiteralPath $env:MTOS_FAKE_STATE -Value 'first run' }
 if ($firstRun -or $env:MTOS_FAKE_RETRY_TIMEOUT -eq '1') {
@@ -150,7 +159,9 @@ function Invoke-Scenario {
     param(
         [Parameter(Mandatory)][string]$Name,
         [switch]$RetryTimeout,
-        [switch]$TestFailure
+        [switch]$TestFailure,
+        [switch]$RunHang,
+        [int]$RunTimeoutSeconds = 0
     )
     $dir = Join-Path $root $Name
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
@@ -158,15 +169,25 @@ function Invoke-Scenario {
     $env:MTOS_FAKE_STATE = Join-Path $dir 'fake-state.txt'
     $env:MTOS_FAKE_RETRY_TIMEOUT = if ($RetryTimeout) { '1' } else { '' }
     $env:MTOS_FAKE_TEST_FAILURE = if ($TestFailure) { '1' } else { '' }
+    $env:MTOS_FAKE_RUN_HANG = if ($RunHang) { '1' } else { '' }
     $script:RunDir = $dir
     $script:StepNote = ''
+    $script:StepTimedOut = $false
     $log = Join-Path $dir 'vitest.log'
-    $code = Invoke-VitestGate -Log $log -Node $fakeNode -VitestBin $fakeVitest `
-        -JUnitPath (Join-Path $dir 'junit.xml') -Workers 2
+    $gateParams = @{
+        Log       = $log
+        Node      = $fakeNode
+        VitestBin = $fakeVitest
+        JUnitPath = (Join-Path $dir 'junit.xml')
+        Workers   = 2
+    }
+    if ($RunTimeoutSeconds -gt 0) { $gateParams.RunTimeoutSeconds = $RunTimeoutSeconds }
+    $code = Invoke-VitestGate @gateParams
     return [pscustomobject]@{
-        Code = $code
-        Note = $script:StepNote
-        Log  = (Get-Content -LiteralPath $log -Raw)
+        Code     = $code
+        Note     = $script:StepNote
+        TimedOut = $script:StepTimedOut
+        Log      = (Get-Content -LiteralPath $log -Raw)
     }
 }
 
@@ -182,9 +203,29 @@ try {
 
     $testsFailed = Invoke-Scenario -Name 'tests-fail' -TestFailure
     Check-Equal 'a run with failing tests exits 1' 1 $testsFailed.Code
+
+    # --- a run that never exits is killed at its deadline (item 152) ---------------------------
+    # PR #288's fast-tier gate entered the vitest RUN, lost two of three worker processes to low
+    # free RAM, and then sat at 0.3-0.6 CPU-seconds per minute with no output and no exit. The
+    # run call had no deadline, so it held the gate's lock until a person killed it and the gate
+    # produced no verdict. The stub below is that shape: it writes one suite and then never exits.
+    $hung = Invoke-Scenario -Name 'run-hangs' -RunHang -RunTimeoutSeconds 3
+    Check 'a run past RunTimeoutSeconds is killed and reported' ($hung.Code -eq 1)
+    Check 'the killed run is classified as a timeout, not a test failure' ($hung.TimedOut -eq $true)
+    Check 'the note says it is a bounded timeout' ($hung.Note -like 'bounded timeout:*')
+    Check 'the note says it is not a test result' ($hung.Note -like '*not a test result*')
+    Check 'the note names the deadline that fired' ($hung.Note -like '*exceeded 3s and was killed*')
+    Check 'the note states the partial evidence as partial' ($hung.Note -like '*1 of 4 selected spec file(s)*partial evidence, not a verdict*')
+    Check 'the log records the kill' ($hung.Log -match 'exceeded 3s and was killed')
+    Check-Equal 'the hung stub really had not exited when the deadline fired' 1 $hung.Code
+
+    # Resolve-StepStatus is what turns the flag above into the row's status; pinned here too so the
+    # gate's own use of it cannot drift from the tested classification.
+    Check-Equal 'the killed run resolves to TIMEOUT, never FAIL' 'TIMEOUT' (Resolve-StepStatus -TimedOut $hung.TimedOut -ExitCode 1 -FailedTests 0)
+    Check-Equal 'a completed failing run still resolves to FAIL' 'FAIL' (Resolve-StepStatus -TimedOut $testsFailed.TimedOut -ExitCode $testsFailed.Code)
 }
 finally {
-    foreach ($name in 'MTOS_FAKE_SPECS', 'MTOS_FAKE_STATE', 'MTOS_FAKE_RETRY_TIMEOUT', 'MTOS_FAKE_TEST_FAILURE') {
+    foreach ($name in 'MTOS_FAKE_SPECS', 'MTOS_FAKE_STATE', 'MTOS_FAKE_RETRY_TIMEOUT', 'MTOS_FAKE_TEST_FAILURE', 'MTOS_FAKE_RUN_HANG') {
         Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue
     }
     Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
