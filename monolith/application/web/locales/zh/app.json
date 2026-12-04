@@ -6968,5 +6968,16 @@
   "AI assistance could not be reached. You can still build by hand.": "无法连接 AI 辅助。你仍然可以手动构建。",
   "Checking the AI builder…": "正在检查 AI 构建器…",
   "Ask the AI builder": "向 AI 构建器提问",
-  "The AI builder did not start.": "AI 构建器未能启动。"
+  "The AI builder did not start.": "AI 构建器未能启动。",
+  "Build steps": "创建步骤",
+  "Outline drafted": "大纲已起草",
+  "Lessons and quizzes added": "课时和测验已添加",
+  "Review and publish": "检查并发布",
+  "The draft is ready for you to review.": "草稿已就绪，可供你检查。",
+  "Build steps, each with its status": "创建步骤及其状态",
+  "Ready for your review": "可供你检查",
+  "{{count}} failed_one": "{{count}} 个课时失败",
+  "{{count}} failed_other": "{{count}} 个课时失败",
+  "{{count}} failed_few": "{{count}} 个课时失败",
+  "{{count}} failed_many": "{{count}} 个课时失败"
 }

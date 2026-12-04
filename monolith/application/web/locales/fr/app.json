@@ -6972,5 +6972,16 @@
   "AI assistance could not be reached. You can still build by hand.": "L'assistance IA est injoignable. Vous pouvez toujours construire manuellement.",
   "Checking the AI builder…": "Vérification du constructeur IA…",
   "Ask the AI builder": "Interroger le constructeur IA",
-  "The AI builder did not start.": "Le constructeur IA n'a pas démarré."
+  "The AI builder did not start.": "Le constructeur IA n'a pas démarré.",
+  "Build steps": "Étapes de création",
+  "Outline drafted": "Plan rédigé",
+  "Lessons and quizzes added": "Leçons et quiz ajoutés",
+  "Review and publish": "Vérifier et publier",
+  "The draft is ready for you to review.": "Le brouillon est prêt à être vérifié.",
+  "Build steps, each with its status": "Étapes de création, chacune avec son état",
+  "Ready for your review": "Prêt pour votre vérification",
+  "{{count}} failed_one": "{{count}} leçon en échec",
+  "{{count}} failed_other": "{{count}} leçons en échec",
+  "{{count}} failed_few": "{{count}} leçons en échec",
+  "{{count}} failed_many": "{{count}} leçons en échec"
 }

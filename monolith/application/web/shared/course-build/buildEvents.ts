@@ -350,3 +350,78 @@ export function planGrid(state: CourseBuildState): Array<{
       .filter((lesson): lesson is BuildLesson => Boolean(lesson)),
   }));
 }
+
+/**
+ * One line of the build's three-step summary. It reads top to bottom as the work happens, using the
+ * panel's existing status words where they fit: `done` (Done), `active` (In progress), `stopped`
+ * (Stopped) and `pending` (Not started). The last step has its own word, `ready`: the build can take
+ * the draft no further, and reviewing it is the author's next move. A build never publishes, so no
+ * step ever reads as published.
+ */
+export interface BuildStep {
+  id: "outline" | "lessons" | "review";
+  state: "done" | "active" | "ready" | "stopped" | "pending";
+  /** Whether the build got this far. A cancelled build shows only the steps it reached. */
+  reached: boolean;
+  /** Lessons that failed, so the summary names them instead of hiding them. */
+  failed: { count: number; titles: string[] };
+}
+
+/** The plan's lesson total: the declared count, or the lessons the plan actually listed. */
+function plannedLessonCount(state: CourseBuildState): number {
+  const listed = state.modules.reduce((total, module) => total + module.lessonIds.length, 0);
+  return Math.max(state.lessonCount, listed);
+}
+
+/**
+ * The three steps, derived from the build state and nothing else: the outline exists, every planned
+ * lesson is done with none failed, and the build finished. The last step means the draft is ready
+ * for the author to review; it never says the build published anything, because a build never
+ * publishes (docs/contracts/06-course-build.md).
+ */
+export function buildSteps(state: CourseBuildState): BuildStep[] {
+  const planned = plannedLessonCount(state);
+  const outlineDone = state.lessonCount > 0 || state.modules.length > 0;
+  const running = state.status === "running";
+  const finished = state.status === "done";
+  const ended = isBuildTerminal(state.status);
+  // A failed lesson always outranks a full done count: the step must never read complete.
+  const lessonsDone = planned > 0 && state.doneCount >= planned && state.failedCount === 0;
+  const reviewReady = lessonsDone && finished;
+  const failedLessons = Object.values(state.lessons).filter(lesson => lesson.state === "failed");
+
+  const outlineReached = outlineDone;
+  const lessonsReached = planned > 0;
+  // A step the build never reached stays pending and is left out of the summary: the build did
+  // not get there, so there is nothing to report. A step it reached and could not finish is
+  // stopped, which says the build ended with that work unfinished rather than still running.
+  const outlineState: BuildStep["state"] = outlineReached ? "done" : "pending";
+  const lessonsState: BuildStep["state"] = !lessonsReached
+    ? "pending"
+    : lessonsDone
+      ? "done"
+      : running
+        ? "active"
+        : ended
+          ? "stopped"
+          : "pending";
+
+  return [
+    { id: "outline", state: outlineState, reached: outlineReached, failed: { count: 0, titles: [] } },
+    {
+      id: "lessons",
+      state: lessonsState,
+      reached: lessonsReached,
+      failed: {
+        count: state.failedCount,
+        titles: failedLessons.map(lesson => lesson.title || lesson.lessonId),
+      },
+    },
+    {
+      id: "review",
+      state: reviewReady ? "ready" : "pending",
+      reached: reviewReady,
+      failed: { count: 0, titles: [] },
+    },
+  ];
+}

@@ -6976,5 +6976,16 @@
   "AI assistance could not be reached. You can still build by hand.": "Nie można połączyć się ze wsparciem AI. Nadal możesz budować ręcznie.",
   "Checking the AI builder…": "Sprawdzanie kreatora AI…",
   "Ask the AI builder": "Zapytaj kreator AI",
-  "The AI builder did not start.": "Kreator AI nie został uruchomiony."
+  "The AI builder did not start.": "Kreator AI nie został uruchomiony.",
+  "Build steps": "Etapy tworzenia",
+  "Outline drafted": "Konspekt gotowy",
+  "Lessons and quizzes added": "Dodano lekcje i quizy",
+  "Review and publish": "Sprawdź i opublikuj",
+  "The draft is ready for you to review.": "Szkic jest gotowy do sprawdzenia.",
+  "Build steps, each with its status": "Etapy tworzenia wraz z ich stanem",
+  "Ready for your review": "Gotowe do sprawdzenia",
+  "{{count}} failed_one": "{{count}} lekcja nie powiodła się",
+  "{{count}} failed_few": "{{count}} lekcje nie powiodły się",
+  "{{count}} failed_many": "{{count}} lekcji nie powiodło się",
+  "{{count}} failed_other": "{{count}} lekcji nie powiodło się"
 }
