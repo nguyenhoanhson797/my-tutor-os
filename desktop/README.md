@@ -250,8 +250,9 @@ pwsh scripts/release.ps1 -Version 0.0.2 -Publish   # only with explicit intent: 
 - `prepare-runtime` needs a portable CPython 3.13. `uv python install 3.13` provides one; or set
   `MYTUTOROS_PYTHON_HOME`. Every Python package comes from
   `requirements/windows-x64-desktop.lock.txt` with its hash. The desktop lock keeps the platform
-  API and worker, the model providers and LangGraph, and leaves out the upstream module surfaces
-  (knowledge/RAG, partners, parsers, research) and the optional deepagents engine.
+  API and worker, the model providers, LangGraph and the deepagents course engine (whose
+  `create_deep_agent` import the course build needs), and leaves out the upstream module surfaces
+  (knowledge/RAG, partners, parsers, research).
 - The web app is built with `npm ci --legacy-peer-deps` and `npm run build` in
   `monolith/application/web`. The first build takes several minutes.
 - `release.ps1` changes only the `version` field of `package.json`, builds the NSIS installer,
