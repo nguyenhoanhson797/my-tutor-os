@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Bot, Lock } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -29,7 +30,35 @@ import {
 import { AgentKeyCard } from "./agent/AgentKeyCard";
 import { AgentUsageCard } from "./agent/AgentUsageCard";
 import { baseUrlMessage } from "./agent/baseUrlMessage";
-import EnginesWorkspace from "./agent/EnginesWorkspace";
+
+/**
+ * The workspace is the heaviest part of this page and only mounts once the
+ * settings payload has arrived, so its code loads on demand instead of riding
+ * in the section's first chunk. `ssr: false` because it can never render on the
+ * server: this section shows its skeleton until the client fetch resolves, so
+ * there is no server markup for the chunk to hydrate, and keeping it out of the
+ * server render keeps its script out of the initial HTML.
+ */
+function EnginesWorkspaceLoading() {
+  const { t } = useTranslation();
+  // The same geometry and status line as the workspace's own loading rail, so
+  // the swap does not move the page.
+  return (
+    <div className="grid items-start gap-5 xl:grid-cols-settings-split xl:gap-6" aria-busy="true">
+      <div role="status" aria-label={t("Loading your installed AI tools.")} className="grid gap-2">
+        <Skeleton className="h-16 w-full" />
+        <Skeleton className="h-16 w-full" />
+        <Skeleton className="h-16 w-full" />
+      </div>
+      <Skeleton className="h-40 w-full" />
+    </div>
+  );
+}
+
+const EnginesWorkspace = dynamic(() => import("./agent/EnginesWorkspace"), {
+  ssr: false,
+  loading: EnginesWorkspaceLoading,
+});
 
 interface AgentSettingsSectionProps {
   api?: AgentSettingsApi;

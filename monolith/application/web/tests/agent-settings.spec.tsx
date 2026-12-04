@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import AgentSettingsSection from "@/features/settings/sections/AgentSettingsSection";
 import { PlatformApiError } from "@/shared/api/platform";
@@ -228,6 +228,14 @@ function readOnly(overrides: Partial<AgentSettings> = {}) {
     ),
   });
 }
+
+// The AI & Models workspace is a lazy chunk. Resolve it once before the first
+// test: the cold transform of its module graph can outlast a findBy wait when
+// the suite loads several files at once, and that cost belongs to the build,
+// not to the first assertion.
+beforeAll(async () => {
+  await import("@/features/settings/sections/agent/EnginesWorkspace");
+}, 60_000);
 
 beforeEach(() => {
   vi.clearAllMocks();
