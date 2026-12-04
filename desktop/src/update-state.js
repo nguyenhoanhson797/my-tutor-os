@@ -384,10 +384,33 @@ function releasesPageUrl(feedUrl) {
   return match ? `${match[1]}/releases/` : "";
 }
 
+/**
+ * Where the card sits: the bottom-right of the app window, but never past the edge of the screen.
+ * A window that is larger than the display or half off it must not push the card out of reach
+ * (the sandbox displays do exactly that); the clamp keeps it fully visible.
+ */
+function cardBounds({ windowBounds = null, workArea, width = 396, height = 216, margin = 12 } = {}) {
+  const area = workArea || { x: 0, y: 0, width: 1280, height: 800 };
+  const anchorRight = windowBounds ? windowBounds.x + windowBounds.width : area.x + area.width;
+  const anchorBottom = windowBounds ? windowBounds.y + windowBounds.height : area.y + area.height;
+  const minX = area.x + 8;
+  const minY = area.y + 8;
+  const maxX = area.x + area.width - width - 8;
+  const maxY = area.y + area.height - height - 8;
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  return {
+    x: Math.round(clamp(anchorRight - width - margin, minX, maxX)),
+    y: Math.round(clamp(anchorBottom - height - margin, minY, maxY)),
+    width,
+    height,
+  };
+}
+
 module.exports = {
   PHASES,
   CARD_PHASES,
   ERROR_COPY,
+  cardBounds,
   clampPercent,
   createState,
   formatBytes,
