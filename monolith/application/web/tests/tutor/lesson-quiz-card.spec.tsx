@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { QuizCard as QuizCardData, QuizResult } from "@/contracts/generated/quiz-card";
@@ -91,8 +91,18 @@ function mount(options: BackendOptions) {
   render(<LessonExperience enrollmentId="e1" lessonId="l1" initialMode="tutor" />);
   return backend;
 }
-
 const thread = () => screen.getByRole("log");
+
+/**
+ * Lets the session's own reads (enrollment, release, reader, notes, agent status) settle.
+ * They resolve a few microtasks after mount, and a test that fires events before then makes
+ * React report the late update as one made outside act.
+ */
+async function settle() {
+  await act(async () => {
+    for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
+  });
+}
 
 /** The lesson, its release and the agent status the dock reads before the first turn. */
 function dockBase(path: string): unknown {
@@ -154,7 +164,12 @@ beforeEach(() => {
   resetStoredActivityCache();
 });
 
-afterEach(() => {
+afterEach(async () => {
+  // The session's own reads resettle state after a test's last assertion; flushing them here
+  // keeps React from reporting an update made outside act as a test failure.
+  await act(async () => {
+    await Promise.resolve();
+  });
   cleanup();
   resetStoredActivityCache();
   window.history.replaceState(null, "", "/");
@@ -311,6 +326,7 @@ describe("a quiz card on the live guided turn", () => {
     fireEvent.click(within(stored).getByRole("radio", { name: "45 and 45" }));
     fireEvent.change(within(stored).getByRole("textbox"), { target: { value: "180" } });
     fireEvent.click(within(stored).getByRole("button", { name: "Submit" }));
+    await settle();
 
     // The submit is the next turn: the structured answers ride in inputs.user_turn.
     await waitFor(() => expect(backend.callsTo("/agent/tasks", "POST")).toHaveLength(2));
@@ -345,6 +361,7 @@ describe("a quiz card in the read dock", () => {
     fireEvent.click(within(card).getByRole("radio", { name: "60 and 120" }));
     fireEvent.change(within(card).getByRole("textbox"), { target: { value: "180" } });
     fireEvent.click(within(card).getByRole("button", { name: "Submit" }));
+    await settle();
 
     await waitFor(() => expect(posts).toHaveLength(2));
     expect(posts[1].inputs.user_turn).toEqual({
