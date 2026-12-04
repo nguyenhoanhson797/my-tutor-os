@@ -4,7 +4,84 @@
 #   . ./check-pr-decisions.ps1
 #
 # Nothing here starts a service, reads platform.env, or touches the network. The functions are
-# pure except Enable-NodeModulesCache, which only creates the cache directory it is given.
+# pure except Enable-NodeModulesCache, which only creates the cache directory it is given, and
+# Invoke-BoundedCommand, which starts the command it is handed and kills it at the deadline.
+
+# --- bounded child commands -------------------------------------------------------------------
+
+# A command run under a deadline, for the calls that have been seen to hang. `vitest list` walks
+# the module graph to decide what changed and has deadlocked in this environment: alive, no
+# output, no exit, ~3 s CPU with no delta. Waiting forever is what let that hang hold the gate's
+# lock and then become a red row, so the deadline belongs in the interface.
+#
+# The child's own children are killed first: a node process that spawned workers survives a kill
+# of its parent, and those workers would keep holding the worktree and its node_modules.
+function ConvertTo-ChildArgumentLine {
+    param([string[]]$Arguments = @())
+    # Start-Process joins an array with single spaces and quotes nothing, so an argument that
+    # carries a space (a checkout path) has to be quoted here or it arrives split in two.
+    return (($Arguments | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }) -join ' ')
+}
+
+function Invoke-BoundedCommand {
+    param(
+        [Parameter(Mandatory)][string]$FilePath,
+        [string[]]$Arguments = @(),
+        [ValidateRange(1, 3600)][int]$TimeoutSeconds = 120,
+        [string]$WorkingDirectory
+    )
+    # Output goes to files, never to pipes: a child that fills a pipe nobody is draining would
+    # block just as dead as the command this function exists to bound.
+    $stdout = [IO.Path]::GetTempFileName()
+    $stderr = [IO.Path]::GetTempFileName()
+    $started = [DateTime]::UtcNow
+    try {
+        $startArgs = @{
+            FilePath               = $FilePath
+            PassThru               = $true
+            NoNewWindow            = $true
+            RedirectStandardOutput = $stdout
+            RedirectStandardError  = $stderr
+        }
+        if ($Arguments.Count -gt 0) { $startArgs.ArgumentList = ConvertTo-ChildArgumentLine $Arguments }
+        if ($WorkingDirectory) { $startArgs.WorkingDirectory = $WorkingDirectory }
+        $process = Start-Process @startArgs
+        $timedOut = -not $process.WaitForExit($TimeoutSeconds * 1000)
+        if ($timedOut) {
+            foreach ($child in @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($process.Id)" -ErrorAction SilentlyContinue)) {
+                Stop-Process -Id $child.ProcessId -Force -ErrorAction SilentlyContinue
+            }
+            Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+            [void]$process.WaitForExit(5000)
+        }
+        $output = @()
+        foreach ($file in @($stdout, $stderr)) {
+            if (Test-Path -LiteralPath $file) { $output += @(Get-Content -LiteralPath $file -ErrorAction SilentlyContinue) }
+        }
+        return [pscustomobject]@{
+            TimedOut       = [bool]$timedOut
+            ExitCode       = if ($timedOut) { $null } else { $process.ExitCode }
+            Output         = [string[]]$output
+            ElapsedSeconds = [Math]::Round(([DateTime]::UtcNow - $started).TotalSeconds, 1)
+        }
+    }
+    finally {
+        Remove-Item -LiteralPath $stdout, $stderr -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# The sentence the step carries when the selection was killed instead of answered. It names the
+# deadline (so the number is never a mystery) and, when a fallback ran, the count that ran instead.
+# Kept here, pure, so the tests can pin the wording that reaches the summary.
+function Get-VitestTimeoutNote {
+    param(
+        [Parameter(Mandatory)][int]$TimeoutSeconds,
+        [int]$FallbackCount = 0
+    )
+    $note = "vitest list exceeded $($TimeoutSeconds)s and was killed"
+    if ($FallbackCount -gt 0) { $note += "; ran the $FallbackCount spec file(s) the diff names instead" }
+    return $note
+}
 
 # Which backend tests a run uses. CI's backend scope, monolith/application/tests/platform, is the
 # default in BOTH tiers. The whole offline tree (monolith/application/tests) is I/O-bound on this

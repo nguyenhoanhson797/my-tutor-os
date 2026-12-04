@@ -57,6 +57,11 @@ In the fast tier this is also chosen automatically when the diff touches the dat
 .PARAMETER Comment
 Post the summary on the PR with gh pr comment. Needs -Number.
 
+.PARAMETER SelectionTimeoutSeconds
+How long `vitest list` may take before it is killed (default 120). The selection walk has
+deadlocked here with no output and no exit; past the deadline the step runs the spec files the
+diff names instead, and its verdict comes from that run, never from the hung list.
+
 .PARAMETER PytestPath
 Backend test path, under monolith/application/tests. Default: monolith/application/tests/platform,
 CI's backend scope, in both tiers. The whole tree, monolith/application/tests, is hours on this host
@@ -87,6 +92,12 @@ param(
     # fast|full|auto. auto = fast for -Number, full for -Ref.
     [ValidateSet('auto', 'fast', 'full')]
     [string]$Tier = 'auto',
+
+    # How long the `vitest list` selection may run before it is killed and the specs the diff
+    # names are run instead. A working selection takes a few seconds here; a number large enough
+    # to sit through a hang would bring back the red row this exists to prevent.
+    [ValidateRange(1, 3600)]
+    [int]$SelectionTimeoutSeconds = 120,
 
     [Parameter(ParameterSetName = 'Pr')]
     [switch]$Comment,
@@ -208,6 +219,8 @@ function Get-JUnitSuiteNames([string]$Path) {
 # Runs vitest with a selection count around it: what was selected, what actually produced a JUnit
 # suite, and why anything is missing. A selected spec with no suite, or any unhandled error, fails
 # the step; a worker start-up timeout retries once with only the files that did not start.
+# The selection call itself is bounded by -SelectionTimeoutSeconds: a hung `vitest list` is killed
+# and the diff-named specs are run instead, so a hang can never become the step's verdict.
 function Invoke-VitestGate {
     param(
         [Parameter(Mandatory)][string]$Log,
@@ -217,7 +230,8 @@ function Invoke-VitestGate {
         [string]$Changed,
         [switch]$ChangedMode,
         [string[]]$ChangedSources = @(),
-        [Parameter(Mandatory)][int]$Workers
+        [Parameter(Mandatory)][int]$Workers,
+        [ValidateRange(1, 3600)][int]$SelectionTimeoutSeconds = 120
     )
     $listJson = Join-Path $script:RunDir 'vitest-selected.json'
     $retryJUnit = Join-Path $script:RunDir 'junit-web-vitest-retry.xml'
@@ -225,6 +239,8 @@ function Invoke-VitestGate {
     $selected = @()
     $fallback = $false
     $fallbackNote = ''
+    $selectionTimedOut = $false
+    $selectionTimeoutNote = ''
 
     # Selection first, from vitest itself, so the same graph decides both calls. In the fast tier a
     # base commit that is no longer in the repository cannot be diffed at all, and vitest would
@@ -237,36 +253,63 @@ function Invoke-VitestGate {
         $listArgs = @('list', '--filesOnly', '--json', $listJson)
         if ($Changed) { $listArgs += "--changed=$Changed" }
         "`$ vitest $($listArgs -join ' ')" | Set-Content -LiteralPath $Log
-        $listOutput = & $Node $VitestBin @listArgs 2>&1
-        $listCode = $LASTEXITCODE
-        $listOutput | Add-Content -LiteralPath $Log
-        if ($listCode -ne 0) { $script:StepNote = "vitest list exited $listCode"; return $listCode }
-        if (-not (Test-Path -LiteralPath $listJson)) { $script:StepNote = 'vitest list wrote no JSON file'; return 1 }
-        $selected = @((Get-Content -LiteralPath $listJson -Raw | ConvertFrom-Json) | ForEach-Object { "$($_.file)" } | Where-Object { $_ })
-        "selected $($selected.Count) spec file(s)" | Add-Content -LiteralPath $Log
-        $selected | ForEach-Object { "  $_" } | Add-Content -LiteralPath $Log
+        # Bounded on purpose. This walk deadlocks here: the process stays alive at ~3 s CPU with no
+        # delta and writes neither output nor JSON, so an unbounded call holds the gate's lock
+        # until someone kills it, and that kill is then recorded as "vitest list exited 1" - a red
+        # row that is not a test result. Past the deadline the list is killed and the decision
+        # falls through to the diff, which is what Get-VitestSelectionVerdict already knows how to
+        # classify; the step's verdict then comes from running those specs, never from the list.
+        $list = Invoke-BoundedCommand -FilePath $Node -Arguments (@($VitestBin) + $listArgs) -TimeoutSeconds $SelectionTimeoutSeconds
+        $list.Output | Add-Content -LiteralPath $Log
+        if ($list.TimedOut) {
+            $selectionTimedOut = $true
+            $selectionTimeoutNote = Get-VitestTimeoutNote -TimeoutSeconds $SelectionTimeoutSeconds
+            "$selectionTimeoutNote; classifying the selection from the diff alone" | Add-Content -LiteralPath $Log
+        }
+        elseif ($list.ExitCode -ne 0) { $script:StepNote = "vitest list exited $($list.ExitCode)"; return $list.ExitCode }
+        elseif (-not (Test-Path -LiteralPath $listJson)) { $script:StepNote = 'vitest list wrote no JSON file'; return 1 }
+        else {
+            $selected = @((Get-Content -LiteralPath $listJson -Raw | ConvertFrom-Json) | ForEach-Object { "$($_.file)" } | Where-Object { $_ })
+            "selected $($selected.Count) spec file(s)" | Add-Content -LiteralPath $Log
+            $selected | ForEach-Object { "  $_" } | Add-Content -LiteralPath $Log
+        }
     }
 
     if ($ChangedMode) {
         $selection = Get-VitestSelectionVerdict -Selected $selected.Count -ChangedSources $ChangedSources
         "changed-file selection: $($selection.Action)" | Add-Content -LiteralPath $Log
         if ($selection.Reason) { $selection.Reason | Add-Content -LiteralPath $Log }
-        if ($selection.Action -eq 'fail') { $script:StepNote = $selection.Reason; return 1 }
+        if ($selection.Action -eq 'fail') {
+            # A timed-out selection is not a test failure; name the hang next to the verdict.
+            $script:StepNote = if ($selectionTimedOut) { "$($selection.Reason); $selectionTimeoutNote" } else { $selection.Reason }
+            return 1
+        }
         if ($selection.Action -eq 'skip') {
             "nothing to run: $($selection.Reason)" | Add-Content -LiteralPath $Log
-            $script:StepNote = $selection.Reason
+            $script:StepNote = if ($selectionTimedOut) { "$($selection.Reason); $selectionTimeoutNote" } else { $selection.Reason }
             return 0
         }
         if ($selection.Action -eq 'fallback') {
             $selected = @($selection.Specs)
             $fallback = $true
-            $fallbackNote = $selection.Reason
+            $fallbackNote = if ($selectionTimedOut) {
+                Get-VitestTimeoutNote -TimeoutSeconds $SelectionTimeoutSeconds -FallbackCount $selected.Count
+            }
+            else { $selection.Reason }
             "falling back to the $($selected.Count) spec file(s) the diff names" | Add-Content -LiteralPath $Log
         }
     }
+    elseif ($selectionTimedOut) {
+        # Without -Changed there is no diff to fall back to: the run below covers the whole suite,
+        # and the note has to carry the timeout so nobody reads the empty selection as a clean list.
+        $fallbackNote = $selectionTimeoutNote
+    }
 
     $runArgs = @('run', $workerArg, '--reporter=default', '--reporter=junit', "--outputFile.junit=$JUnitPath")
-    if ($Changed) { $runArgs += "--changed=$Changed" }
+    # In the fallback after a timeout the specs below are the complete list, and --changed would
+    # send vitest through the same module-graph walk that just hung; the answer is already known,
+    # so the run does not ask the question again.
+    if ($Changed -and -not $selectionTimedOut) { $runArgs += "--changed=$Changed" }
     if ($fallback) { $runArgs += $selected }
     "`$ vitest $($runArgs -join ' ')" | Add-Content -LiteralPath $Log
     $runOutput = & $Node $VitestBin @runArgs 2>&1
@@ -967,11 +1010,11 @@ try {
     }
     $vitestFastCommand = {
         param($Log, $Arguments)
-        Invoke-VitestGate -Log $Log -Node $nodeExe -VitestBin $vitestBin -JUnitPath $vitestJUnit -Changed $vitestChangedBase -ChangedMode -ChangedSources $eslintPaths -Workers $vitestWorkers
+        Invoke-VitestGate -Log $Log -Node $nodeExe -VitestBin $vitestBin -JUnitPath $vitestJUnit -Changed $vitestChangedBase -ChangedMode -ChangedSources $eslintPaths -Workers $vitestWorkers -SelectionTimeoutSeconds $SelectionTimeoutSeconds
     }
     $vitestFullCommand = {
         param($Log, $Arguments)
-        Invoke-VitestGate -Log $Log -Node $nodeExe -VitestBin $vitestBin -JUnitPath $vitestJUnit -Workers $vitestWorkers
+        Invoke-VitestGate -Log $Log -Node $nodeExe -VitestBin $vitestBin -JUnitPath $vitestJUnit -Workers $vitestWorkers -SelectionTimeoutSeconds $SelectionTimeoutSeconds
     }
     # The incremental typecheck needs scripts/typecheck.mjs to honour MYTUTOROS_TYPECHECK_CACHE.
     # A PR cut before that change lands still runs the same check, just without the cache; the

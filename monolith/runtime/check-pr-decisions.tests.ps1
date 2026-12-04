@@ -420,6 +420,45 @@ try {
     Check 'the failure says the selection is broken, not empty' ($sourceOnly.Reason -like '*broken, not empty*')
     Check-Equal 'a changed test helper is not a spec to run' 'fail' (Get-VitestSelectionVerdict -Selected 0 -ChangedSources @('tests/helpers/setup.ts')).Action
 
+    # --- bounded selection: a hang is not a verdict ------------------------------------------
+    # `vitest list` has deadlocked here with no output and no exit. The list runs under a deadline
+    # now: past it the command is killed and the decision falls back to the specs the diff names,
+    # and the step's verdict comes from running those, never from the list. These checks drive the
+    # same helper with a tiny sleep instead of vitest, so they are fast and need no browser.
+    $self = (Get-Process -Id $PID).Path
+    $slow = Invoke-BoundedCommand -FilePath $self `
+        -Arguments @('-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Seconds 30; Write-Output the-slow-command-survived') `
+        -TimeoutSeconds 2
+    Check 'a command past the deadline is reported as timed out' $slow.TimedOut
+    Check 'a killed command has no exit code to blame' ($null -eq $slow.ExitCode)
+    Check 'the kill happens at the deadline, not after the command' ($slow.ElapsedSeconds -lt 15)
+    Check 'the slow command never reached its own output' (-not (($slow.Output -join ' ') -like '*the-slow-command-survived*'))
+    $survivors = @(Get-CimInstance Win32_Process -Filter "Name='$([IO.Path]::GetFileNameWithoutExtension($self)).exe'" -ErrorAction SilentlyContinue |
+            Where-Object { $_.CommandLine -like '*the-slow-command-survived*' })
+    Check-Equal 'no process from the killed command survives' 0 $survivors.Count
+
+    $selectionFile = Join-Path $root 'selection.json'
+    $writer = Join-Path $root 'write-selection.ps1'
+    Set-Content -LiteralPath $writer -Value @'
+param([string]$Path)
+Set-Content -LiteralPath $Path -Value '[{"file":"D:/w/tests/a.spec.ts"},{"file":"D:/w/tests/b.spec.ts"}]' -NoNewline
+'@
+    $fast = Invoke-BoundedCommand -FilePath $self -Arguments @('-NoProfile', '-NonInteractive', '-File', $writer, $selectionFile) -TimeoutSeconds 60
+    Check 'a fast command is not reported as timed out' (-not $fast.TimedOut)
+    Check-Equal 'a fast command keeps its exit code' 0 $fast.ExitCode
+    $fastSelected = @((Get-Content -LiteralPath $selectionFile -Raw | ConvertFrom-Json) | ForEach-Object { "$($_.file)" } | Where-Object { $_ })
+    Check-Equal 'the JSON a fast selection wrote is read as two specs' 2 $fastSelected.Count
+    Check-Equal 'a real selection keeps the run action' 'run' (Get-VitestSelectionVerdict -Selected $fastSelected.Count).Action
+
+    Check-Equal 'the timeout note names the deadline' 'vitest list exceeded 120s and was killed' (Get-VitestTimeoutNote -TimeoutSeconds 120)
+    Check-Equal 'the timeout note counts the fallback specs' 'vitest list exceeded 120s and was killed; ran the 2 spec file(s) the diff names instead' (Get-VitestTimeoutNote -TimeoutSeconds 120 -FallbackCount 2)
+
+    $timeoutFallback = Get-VitestSelectionVerdict -Selected 0 -ChangedSources @('tests/tutor/outline-rows.spec.tsx', 'shared/ui/OutlineRow.tsx')
+    Check-Equal 'a timed-out selection falls back rather than failing' 'fallback' $timeoutFallback.Action
+    Check-Equal 'the fallback set is the spec the diff names' 'tests/tutor/outline-rows.spec.tsx' (@($timeoutFallback.Specs) -join ',')
+    $timeoutFail = Get-VitestSelectionVerdict -Selected 0 -ChangedSources @('shared/ui/Button.tsx')
+    Check-Equal 'a timed-out selection with no diff-named spec still fails' 'fail' $timeoutFail.Action
+
     $timeout = Get-VitestFailureSignals -Text "Error: [vitest-pool]: Failed to start forks worker for test files tests/x.spec.ts.`nCaused by: Error: Timeout waiting for worker to respond"
     Check 'a worker start-up timeout is recognised' $timeout.WorkerStartTimeout
     Check 'a worker start-up timeout alone is not an unhandled error' (-not $timeout.UnhandledErrors)
