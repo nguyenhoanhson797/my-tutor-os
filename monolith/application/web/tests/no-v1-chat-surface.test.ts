@@ -46,7 +46,11 @@ test("the frontend has no retired transport, URL, or compatibility surface", () 
       file.split(path.sep).join("/").includes("/shared/contracts/access.ts") ||
       file.split(path.sep).join("/").includes("/shared/blocks/assetUrl.ts") ||
       file.split(path.sep).join("/").includes("/shared/api/platform.ts");
-    for (const pattern of isProduct || isSharedProductContract ? forbidden.slice(1) : forbidden) {
+    // shared/api/marketplace/ is the client for the marketplace service, which serves its own
+    // /api/v1: a separate origin and identity from this product's API and from the retired
+    // chat v1 surface. Only the /api/v1 pattern is skipped there; every other rule still applies.
+    const isMarketplaceModule = file.split(path.sep).join("/").includes("/shared/api/marketplace/");
+    for (const pattern of isProduct || isSharedProductContract || isMarketplaceModule ? forbidden.slice(1) : forbidden) {
       assert.doesNotMatch(
         source,
         pattern,

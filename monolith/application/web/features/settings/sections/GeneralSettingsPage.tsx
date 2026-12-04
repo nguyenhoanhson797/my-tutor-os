@@ -54,6 +54,12 @@ const RichCodeBlockPreview = dynamic(
   { ssr: false },
 );
 
+// A sub-panel, not first paint: its code and strings stay out of the /settings chunk.
+const MarketplaceAccountCard = dynamic(
+  () => import("@/features/settings/sections/marketplace/MarketplaceAccountCard"),
+  { ssr: false },
+);
+
 function LanguageSelect({
   label,
   value,
@@ -393,6 +399,8 @@ export default function GeneralSettingsPage() {
           </>
         )}
       </SettingsAdvanced>
+
+      <MarketplaceAccountCard />
 
       {/*
         Settings > About is folded into General by the six-page plan

@@ -110,11 +110,12 @@ function loadPreload() {
   return { exposed, invocations };
 }
 
-test("the preload exposes one object with one function and nothing else", () => {
+test("the preload exposes one object with openExternal and the marketplace token bridge, and nothing else", () => {
   const { exposed } = loadPreload();
   assert.deepEqual(Object.keys(exposed), ["mytutorosDesktop"]);
-  assert.deepEqual(Object.keys(exposed.mytutorosDesktop), ["openExternal"]);
+  assert.deepEqual(Object.keys(exposed.mytutorosDesktop), ["openExternal", "marketplaceTokens"]);
   assert.equal(typeof exposed.mytutorosDesktop.openExternal, "function");
+  assert.deepEqual(Object.keys(exposed.mytutorosDesktop.marketplaceTokens), ["available", "load", "save", "clear"]);
   assert.ok(!("ipcRenderer" in exposed.mytutorosDesktop));
   assert.ok(!("require" in exposed.mytutorosDesktop));
 });
@@ -133,4 +134,25 @@ test("the preload sends allowed addresses on the one channel and drops the rest"
 
   bridge.openExternal("mailto:support@mytutoros.com");
   assert.deepEqual(invocations[1], { channel: CHANNEL, url: "mailto:support@mytutoros.com" });
+});
+
+test("the preload's marketplace token bridge uses the main process's channels and sends strings only", async () => {
+  const { CHANNELS } = require("../src/marketplace-tokens");
+  const { exposed, invocations } = loadPreload();
+  const tokens = exposed.mytutorosDesktop.marketplaceTokens;
+
+  await tokens.available();
+  await tokens.load();
+  await tokens.save("sealed-by-main");
+  await tokens.clear();
+  assert.deepEqual(
+    invocations.map(call => call.channel),
+    [CHANNELS.available, CHANNELS.load, CHANNELS.save, CHANNELS.clear],
+  );
+  assert.equal(invocations[2].url, "sealed-by-main");
+
+  for (const bad of [undefined, null, 42, {}, ["x"]]) {
+    assert.equal(await tokens.save(bad), false);
+  }
+  assert.equal(invocations.length, 4, "a non-string never reaches the main process");
 });
