@@ -68,7 +68,7 @@ function TurnView({
       {turn.turn === "chat" && turn.message ? (
         <div className={`${styles.bubble} ${styles.learner}`}>{turn.message}</div>
       ) : null}
-      <div className={`${styles.bubble} ${styles.tutor}`}>
+      <div className={`${styles.bubble} ${styles.tutor} ${quiz ? styles.cardTurn : ""}`}>
         {turn.question ? (
           <QuestionCard question={turn.question} onAnswer={onAnswer} disabled={turn.answered} />
         ) : activity?.length ? (
