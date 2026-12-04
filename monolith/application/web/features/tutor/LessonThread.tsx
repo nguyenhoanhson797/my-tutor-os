@@ -264,7 +264,9 @@ export function LessonThread({
       {unsaved.map(message => (
         <div
           key={message.key}
-          className={`${styles.bubble} ${message.role === "user" ? styles.learner : styles.tutor}`}
+          className={`${styles.bubble} ${
+            message.role === "user" ? styles.learner : styles.tutor
+          } ${message.quiz ? styles.cardTurn : ""}`}
         >
           {message.question ? (
             <QuestionCard
