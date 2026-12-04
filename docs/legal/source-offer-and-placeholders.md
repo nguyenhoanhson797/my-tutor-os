@@ -112,7 +112,7 @@ deployment docs; only these values needed the owner or counsel.
 | 11 | Terms, "Contact" | Same contact as #4 |
 | 12 | Terms, "Open-source notices" | Counsel confirms the notices and whether any component needs a further source offer |
 | 13 | `/licenses` page | Confirm the component/licence list against the deployed images |
-| 14 | `LEGAL_EFFECTIVE_DATE` | Replace the draft date with the date counsel signs off; the date is hidden until `LEGAL_COPY_REVIEWED` is true |
+| 14 | `LEGAL_EFFECTIVE_DATE` | Not set. The date line stays hidden until a real date is agreed and `LEGAL_EFFECTIVE_DATE_CONFIRMED` is set deliberately |
 | 15 | Sign-up | Whether the explicit checkbox or click-through is the required consent evidence |
 | 16 | Backend | No consent event is stored today; if evidence of consent is needed, sign-up must persist a version/timestamp |
 
@@ -136,8 +136,10 @@ The owner supplied the values for #1-#5 and #7-#11, and they are now in
 | #9 liability cap | The amount paid in the last twelve months (zero while the service is free) |
 | #10 governing law and venue | The law of Viet Nam; the courts of Ho Chi Minh City, Viet Nam |
 
-`LEGAL_COPY_REVIEWED` stays false and the draft banner stays. #6 (model provider
-name), #12 (source offer), #13 (image audit), #14 (effective date), #15 (consent
+The owner accepted the copy on 2026-12-04 and the draft banner was removed by
+that decision. That is not counsel sign-off: legal review is still outstanding,
+and `LEGAL_EFFECTIVE_DATE_CONFIRMED` stays false so no effective date is shown.
+#6 (model provider name), #12 (source offer), #13 (image audit), #15 (consent
 evidence) and #16 (backend consent event) are still open as described above.
 
 Other questions still open in the text but not marked with a `[PLACEHOLDER]`
