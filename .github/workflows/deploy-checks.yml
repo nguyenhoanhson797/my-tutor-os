@@ -40,6 +40,11 @@ jobs:
           # --help exits before the root check, so it runs on a runner too.
           bash monolith/deploy/free-tier-bootstrap/bootstrap.sh --help >/dev/null
 
+      # Thresholds, df parsing, backup-age arithmetic, the mail-once rule and the
+      # message text. No Docker daemon, no mailer and no backup remote needed.
+      - name: Watchdog unit tests
+        run: bash monolith/deploy/scripts/watchdog_test.sh
+
       - name: Compose file resolves
         run: |
           env_file="$RUNNER_TEMP/deploy.env"
