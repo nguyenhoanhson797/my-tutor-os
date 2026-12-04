@@ -1,16 +1,18 @@
 /**
- * The marketplace client: its own base URL, its own bearer tokens, its own error handling.
+ * The marketplace client: its own transport, its own bearer session, its own error handling.
  *
  * This is a second, separate identity beside the local product's. It shares nothing with
  * `platform.ts` / `client.ts` (the local API helpers) and must never be wired into them:
  *
- * - Every request goes to the marketplace origin with `credentials: "omit"`, so the browser never
- *   attaches the local session cookie (or any other cookie) to a marketplace host, and no local
- *   CSRF or tenant header is ever built here.
- * - The only credential is `Authorization: Bearer <marketplace access token>`, read from the
- *   token store. Nothing in this module reads or writes a local request.
- * - The access token is refreshed before it expires, or once after a 401, and the request is then
- *   retried exactly once. A refresh the service refuses forgets the tokens and signs out; it never
+ * - Every request goes to the marketplace origin through a `MarketplaceTransport` (transport.ts),
+ *   which never attaches the local session cookie (or any other cookie), and no local CSRF or
+ *   tenant header is ever built here.
+ * - The client never sees a token. It says how a request is authorised (`none`, `session`,
+ *   `refresh`) and the transport, which keeps the session, adds the bearer; a token answer comes
+ *   back already reduced to its timing. What the client keeps is a `SessionStamp`: whose session it
+ *   is and when it lapses.
+ * - The session is refreshed before it expires, or once after a 401, and the request is then
+ *   retried exactly once. A refresh the service refuses forgets the session and signs out; it never
  *   loops. Refresh tokens rotate, so concurrent refreshes share one request.
  */
 import {
@@ -20,23 +22,21 @@ import {
   parseErrorBody,
   parseOAuthError,
   parseSession,
-  parseToken,
+  parseTokenSummary,
   type Account,
   type DeviceCode,
   type DeviceCodeRequest,
   type DeviceTokenRequest,
-  type RefreshRequest,
   type Session,
-  type Token,
 } from "./contract";
 import {
   isTransientMarketplaceError,
   MarketplaceHttpError,
-  MarketplaceNetworkError,
   MarketplaceSignedOutError,
   type SignedOutReason,
 } from "./errors";
-import type { MarketplaceTokens, TokenStore } from "./token-store";
+import type { SessionStamp, TokenStore } from "./token-store";
+import { isMarketplacePath, type MarketplaceProblem, type MarketplaceTransport, type TransportAuth, type TransportReply } from "./transport";
 
 /** Refresh when the access token has less than this left, so a request is not sent already stale. */
 const REFRESH_SKEW_MS = 30_000;
@@ -51,12 +51,10 @@ export type DevicePollResult =
   | { status: "invalid" };
 
 export interface MarketplaceClientOptions {
-  /** The marketplace origin; the client appends `/api/v1`. */
-  baseUrl: string;
-  store: TokenStore;
+  /** How requests leave the page. Chosen once, where the client is built (transport.ts). */
+  transport: MarketplaceTransport;
   /** Identifies this app to the service (`DeviceCodeRequest.client_id`), e.g. `mytutoros-desktop`. */
   clientId: string;
-  fetchImpl?: typeof fetch;
   now?: () => number;
 }
 
@@ -64,89 +62,79 @@ export interface MarketplaceRequestInit {
   method?: string;
   body?: unknown;
   signal?: AbortSignal;
-  headers?: Record<string, string>;
+}
+
+/** A marketplace answer: its status, its parsed body and any Retry-After. Never a header, never a token. */
+export interface MarketplaceReply extends TransportReply {
+  ok: boolean;
 }
 
 export interface MarketplaceClient {
-  readonly baseUrl: string;
   readonly store: TokenStore;
+  /** Whether the marketplace is on for this build, and if not, why. */
+  availability(): Promise<MarketplaceProblem | null>;
   requestDeviceCode(deviceName?: string, signal?: AbortSignal): Promise<DeviceCode>;
-  /** One poll. On approval the tokens are stored before this resolves. */
+  /** One poll. On approval the session is kept by the transport before this resolves. */
   pollDeviceToken(deviceCode: string, signal?: AbortSignal): Promise<DevicePollResult>;
   getSession(signal?: AbortSignal): Promise<Session>;
   getMe(signal?: AbortSignal): Promise<Account>;
   hasTokens(): Promise<boolean>;
-  /** Forgets the tokens. v1 has no revoke operation, so the service is not told. */
+  /** Forgets the session. v1 has no revoke operation, so the service is not told. */
   signOut(): Promise<void>;
   /** A request that needs no sign-in (public reads). Never carries a token. */
-  publicFetch(path: string, init?: MarketplaceRequestInit): Promise<Response>;
+  publicFetch(path: string, init?: MarketplaceRequestInit): Promise<MarketplaceReply>;
   /** A signed-in request, with refresh-and-retry-once. For marketplace code only. */
-  authorizedFetch(path: string, init?: MarketplaceRequestInit): Promise<Response>;
+  authorizedFetch(path: string, init?: MarketplaceRequestInit): Promise<MarketplaceReply>;
   /** Called when the client ended the session itself (refresh refused). */
   onSignedOut(listener: (reason: SignedOutReason) => void): () => void;
 }
 
-function retryAfter(response: Response): number | null {
-  const raw = response.headers.get("Retry-After");
-  if (!raw) return null;
-  const seconds = Number(raw);
-  return Number.isFinite(seconds) && seconds >= 0 ? seconds : null;
+function failure(reply: TransportReply): MarketplaceHttpError {
+  const oauth = parseOAuthError(reply.json);
+  if (oauth) {
+    return new MarketplaceHttpError(reply.status, oauth.error, oauth.error_description || oauth.error, reply.retryAfterSeconds);
+  }
+  const error = parseErrorBody(reply.json);
+  if (error) return new MarketplaceHttpError(reply.status, error.code, error.message, reply.retryAfterSeconds);
+  return new MarketplaceHttpError(reply.status, `http_${reply.status}`, "The marketplace could not complete this request.", reply.retryAfterSeconds);
 }
 
-async function failure(response: Response): Promise<MarketplaceHttpError> {
-  const body: unknown = await response.json().catch(() => null);
-  const oauth = parseOAuthError(body);
-  if (oauth) {
-    return new MarketplaceHttpError(response.status, oauth.error, oauth.error_description || oauth.error, retryAfter(response));
-  }
-  const error = parseErrorBody(body);
-  if (error) return new MarketplaceHttpError(response.status, error.code, error.message, retryAfter(response));
-  return new MarketplaceHttpError(response.status, `http_${response.status}`, "The marketplace could not complete this request.", retryAfter(response));
-}
+const succeeded = (reply: TransportReply) => reply.status >= 200 && reply.status < 300;
 
 export function createMarketplaceClient(options: MarketplaceClientOptions): MarketplaceClient {
-  const { baseUrl, store, clientId } = options;
+  const { transport, clientId } = options;
+  const store = transport.store;
   const now = options.now ?? Date.now;
   const listeners = new Set<(reason: SignedOutReason) => void>();
-  // The tokens this client works with. `undefined` until first read from the store.
-  let held: MarketplaceTokens | null | undefined;
-  let refreshing: Promise<MarketplaceTokens> | null = null;
-  // Bumped whenever the session ends, so a refresh already in flight cannot bring the tokens back.
+  // The session this client works with. `undefined` until first read from the store. A refresh
+  // replaces the object, so identity tells "has the session been renewed since I read it".
+  let held: SessionStamp | null | undefined;
+  let refreshing: Promise<SessionStamp> | null = null;
+  // Bumped whenever the session ends, so a refresh already in flight cannot bring it back.
   let epoch = 0;
 
-  async function send(path: string, init: MarketplaceRequestInit, bearer: string | null): Promise<Response> {
-    // The path only ever extends the marketplace origin: it cannot name another host.
-    if (!path.startsWith("/") || path.startsWith("//") || /[\\#]/.test(path)) throw new Error("Expected a marketplace API path");
-    const headers = new Headers({ Accept: "application/json", ...init.headers });
-    if (init.body !== undefined) headers.set("Content-Type", "application/json");
-    if (bearer) headers.set("Authorization", `Bearer ${bearer}`);
-    else headers.delete("Authorization");
-    const fetcher = options.fetchImpl ?? globalThis.fetch;
-    try {
-      return await fetcher.call(globalThis, `${baseUrl}/api/v1${path}`, {
-        method: (init.method ?? "GET").toUpperCase(),
-        headers,
-        body: init.body === undefined ? undefined : JSON.stringify(init.body),
-        // Never the local session cookie, or any cookie: the marketplace identity is bearer-only.
-        credentials: "omit",
-        cache: "no-store",
-        redirect: "error",
-        referrerPolicy: "no-referrer",
-        signal: init.signal,
-      });
-    } catch (cause) {
-      throw new MarketplaceNetworkError({ cause });
-    }
+  async function send(path: string, init: MarketplaceRequestInit, auth: TransportAuth): Promise<TransportReply> {
+    if (!isMarketplacePath(path)) throw new Error("Expected a marketplace API path");
+    return transport.send(path, { method: (init.method ?? "GET").toUpperCase(), body: init.body, signal: init.signal, auth });
   }
 
-  async function current(): Promise<MarketplaceTokens | null> {
-    if (held === undefined) held = await store.load();
+  /** The timing of what the store holds, and nothing else of it. */
+  async function readStamp(): Promise<SessionStamp | null> {
+    const loaded = await store.load();
+    return loaded ? { accessExpiresAt: loaded.accessExpiresAt, refreshExpiresAt: loaded.refreshExpiresAt, accountId: loaded.accountId } : null;
+  }
+
+  async function current(): Promise<SessionStamp | null> {
+    if (held === undefined) held = await readStamp();
     return held;
   }
 
-  async function remember(tokens: MarketplaceTokens): Promise<void> {
-    held = tokens;
-    await store.save(tokens);
+  /** The transport has just kept a new session: read its timing. */
+  async function adopt(): Promise<SessionStamp> {
+    const stamp = await readStamp();
+    if (!stamp) throw new MarketplaceSignedOutError("no-session");
+    held = stamp;
+    return stamp;
   }
 
   async function forget(reason: SignedOutReason): Promise<void> {
@@ -156,33 +144,20 @@ export function createMarketplaceClient(options: MarketplaceClientOptions): Mark
     listeners.forEach(listener => listener(reason));
   }
 
-  function fromToken(token: Token): MarketplaceTokens {
-    const at = now();
-    return {
-      accessToken: token.access_token,
-      refreshToken: token.refresh_token,
-      accessExpiresAt: at + token.expires_in * 1000,
-      refreshExpiresAt: at + token.refresh_expires_in * 1000,
-      accountId: token.account_id,
-    };
-  }
-
-  /** Exchange the refresh token. Concurrent callers share one request: refresh tokens rotate. */
-  function refresh(tokens: MarketplaceTokens): Promise<MarketplaceTokens> {
+  /** Exchange the refresh token (the transport holds it). Concurrent callers share one request. */
+  function refresh(): Promise<SessionStamp> {
     if (refreshing) return refreshing;
     const started = epoch;
     const run = (async () => {
-      const body: RefreshRequest = { refresh_token: tokens.refreshToken };
-      const response = await send("/auth/refresh", { method: "POST", body }, null);
-      if (response.ok) {
-        const next = fromToken(parseToken(await response.json().catch(() => null)));
-        // Signed out while this was in flight: drop the new pair instead of resurrecting the session.
-        if (started !== epoch) throw new MarketplaceSignedOutError("no-session");
-        await remember(next);
-        return next;
+      const reply = await send("/auth/refresh", { method: "POST" }, "refresh");
+      // Signed out while this was in flight: leave the session ended instead of resurrecting it.
+      if (started !== epoch) throw new MarketplaceSignedOutError("no-session");
+      if (succeeded(reply)) {
+        parseTokenSummary(reply.json);
+        return adopt();
       }
-      const error = await failure(response);
-      // Throttled or unavailable says nothing about the tokens: keep them and let the caller retry later.
+      const error = failure(reply);
+      // Throttled or unavailable says nothing about the session: keep it and let the caller retry later.
       if (isTransientMarketplaceError(error)) throw error;
       await forget("session-rejected");
       throw new MarketplaceSignedOutError("session-rejected");
@@ -193,63 +168,69 @@ export function createMarketplaceClient(options: MarketplaceClientOptions): Mark
     return run;
   }
 
-  /** The tokens to send now: refreshed first when the access token is about to expire. */
-  async function usable(): Promise<MarketplaceTokens> {
-    const tokens = await current();
-    if (!tokens) throw new MarketplaceSignedOutError("no-session");
-    if (tokens.refreshExpiresAt <= now()) {
+  /** The session to send with now: renewed first when the access token is about to expire. */
+  async function usable(): Promise<SessionStamp> {
+    const stamp = await current();
+    if (!stamp) throw new MarketplaceSignedOutError("no-session");
+    if (stamp.refreshExpiresAt <= now()) {
       await forget("session-expired");
       throw new MarketplaceSignedOutError("session-expired");
     }
-    if (tokens.accessExpiresAt - REFRESH_SKEW_MS <= now()) return refresh(tokens);
-    return tokens;
+    if (stamp.accessExpiresAt - REFRESH_SKEW_MS <= now()) return refresh();
+    return stamp;
   }
 
-  /** After a 401: the tokens to retry with, refreshing only if nobody else already has. */
-  async function afterRejection(rejected: MarketplaceTokens): Promise<MarketplaceTokens> {
+  /** After a 401: the session to retry with, refreshing only if nobody else already has. */
+  async function afterRejection(rejected: SessionStamp): Promise<SessionStamp> {
     if (refreshing) return refreshing;
     const latest = await current();
     if (!latest) throw new MarketplaceSignedOutError("no-session");
-    if (latest.accessToken !== rejected.accessToken) return latest;
-    return refresh(latest);
+    if (latest !== rejected) return latest;
+    return refresh();
   }
 
-  async function authorizedFetch(path: string, init: MarketplaceRequestInit = {}): Promise<Response> {
-    const tokens = await usable();
-    const first = await send(path, init, tokens.accessToken);
-    if (first.status !== 401) return first;
-    const renewed = await afterRejection(tokens);
-    const second = await send(path, init, renewed.accessToken);
-    if (second.status !== 401) return second;
-    // A token minted a moment ago was refused too: this session is not usable. Stop here.
+  async function authorizedFetch(path: string, init: MarketplaceRequestInit = {}): Promise<MarketplaceReply> {
+    const stamp = await usable();
+    const first = await send(path, init, "session");
+    if (first.status !== 401) return asReply(first);
+    await afterRejection(stamp);
+    const second = await send(path, init, "session");
+    if (second.status !== 401) return asReply(second);
+    // A session renewed a moment ago was refused too: it is not usable. Stop here.
     await forget("session-rejected");
     throw new MarketplaceSignedOutError("session-rejected");
   }
 
-  async function json<T>(response: Response, parse: (value: unknown) => T): Promise<T> {
-    if (!response.ok) throw await failure(response);
-    return parse(await response.json().catch(() => null));
+  function asReply(reply: TransportReply): MarketplaceReply {
+    return { ...reply, ok: succeeded(reply) };
+  }
+
+  function parsed<T>(reply: TransportReply, parse: (value: unknown) => T): T {
+    if (!succeeded(reply)) throw failure(reply);
+    return parse(reply.json);
   }
 
   return {
-    baseUrl,
     store,
+    async availability() {
+      return (await transport.status()).problem;
+    },
     async requestDeviceCode(deviceName, signal) {
       const body: DeviceCodeRequest = { client_id: clientId, ...(deviceName ? { device_name: deviceName } : {}) };
-      return json(await send("/auth/device/code", { method: "POST", body, signal }, null), parseDeviceCode);
+      return parsed(await send("/auth/device/code", { method: "POST", body, signal }, "none"), parseDeviceCode);
     },
     async pollDeviceToken(deviceCode, signal) {
       const body: DeviceTokenRequest = { grant_type: DEVICE_GRANT_TYPE, device_code: deviceCode, client_id: clientId };
       const started = epoch;
-      const response = await send("/auth/device/token", { method: "POST", body, signal }, null);
-      if (response.ok) {
-        const approved = fromToken(parseToken(await response.json().catch(() => null)));
-        // Signed out (or cancelled) while this poll was in flight: do not keep what it brought back.
-        if (started !== epoch) throw new MarketplaceSignedOutError("no-session");
-        await remember(approved);
+      const reply = await send("/auth/device/token", { method: "POST", body, signal }, "none");
+      // Signed out (or cancelled) while this poll was in flight: do not keep what it brought back.
+      if (started !== epoch) throw new MarketplaceSignedOutError("no-session");
+      if (succeeded(reply)) {
+        parseTokenSummary(reply.json);
+        await adopt();
         return { status: "approved" };
       }
-      const error = await failure(response);
+      const error = failure(reply);
       if (error.status === 429) return { status: "slow_down" };
       if (error.status === 400) {
         switch (error.code) {
@@ -262,8 +243,8 @@ export function createMarketplaceClient(options: MarketplaceClientOptions): Mark
       }
       throw error;
     },
-    getSession: async signal => json(await authorizedFetch("/auth/session", { signal }), parseSession),
-    getMe: async signal => json(await authorizedFetch("/auth/me", { signal }), parseAccount),
+    getSession: async signal => parsed(await authorizedFetch("/auth/session", { signal }), parseSession),
+    getMe: async signal => parsed(await authorizedFetch("/auth/me", { signal }), parseAccount),
     async hasTokens() {
       return (await current()) !== null;
     },
@@ -273,7 +254,7 @@ export function createMarketplaceClient(options: MarketplaceClientOptions): Mark
       refreshing = null;
       await store.clear();
     },
-    publicFetch: (path, init = {}) => send(path, init, null),
+    publicFetch: async (path, init = {}) => asReply(await send(path, init, "none")),
     authorizedFetch,
     onSignedOut(listener) {
       listeners.add(listener);

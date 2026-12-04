@@ -7,6 +7,7 @@ const path = require("node:path");
 const {
   CHANNELS,
   MAX_VALUE_LENGTH,
+  createSessionKeeper,
   createTokenVault,
   isTrustedSender,
   registerMarketplaceTokens,
@@ -137,31 +138,110 @@ test("only the product's own origin may call the bridge", () => {
   assert.equal(isTrustedSender({ senderFrame: null }, ORIGINS), false);
 });
 
-test("the IPC handlers serve the product origin and answer an untrusted caller with nothing", async () => {
+const SESSION_RECORD = {
+  accessToken: "access-SECRET-1",
+  refreshToken: "refresh-SECRET-2",
+  accessExpiresAt: 2_000_000,
+  refreshExpiresAt: 9_000_000,
+  accountId: "acc_1",
+};
+
+function keeperFor(home, box = sealingBox(), log = () => {}) {
+  return createSessionKeeper({ vault: createTokenVault({ getHome: () => home, box, log }), log });
+}
+
+test("the keeper seals a session, tells the page its timing only, and hands the strings to nobody but current()", async () => {
+  const home = tempHome();
+  const keeper = keeperFor(home);
+  assert.equal(await keeper.stamp(), null);
+  assert.equal(await keeper.replace(SESSION_RECORD, keeper.epoch()), "sealed");
+  assert.ok(!fs.readFileSync(tokensFile(home), "utf8").includes("SECRET"), "sealed on disk");
+
+  const stamp = await keeper.stamp();
+  assert.deepEqual(stamp, { accessExpiresAt: 2_000_000, refreshExpiresAt: 9_000_000, accountId: "acc_1", sealed: true });
+  assert.ok(!JSON.stringify(stamp).includes("SECRET"));
+  assert.deepEqual(await keeper.current(), SESSION_RECORD);
+
+  // A restart: a new keeper over the same vault finds the same session.
+  assert.deepEqual(await keeperFor(home).current(), SESSION_RECORD);
+});
+
+test("when Windows cannot encrypt the session lives in memory only, is reported as unsealed, and is never written", async () => {
+  const home = tempHome();
+  const keeper = keeperFor(home, unsealingBox);
+  assert.equal(await keeper.replace(SESSION_RECORD, keeper.epoch()), "memory");
+  assert.equal(fs.existsSync(tokensFile(home)), false, "no plain-text fallback");
+  assert.deepEqual(await keeper.stamp(), { accessExpiresAt: 2_000_000, refreshExpiresAt: 9_000_000, accountId: "acc_1", sealed: false });
+  assert.deepEqual(await keeper.current(), SESSION_RECORD);
+  assert.equal(await keeperFor(home, unsealingBox).current(), null, "it does not survive the app");
+  await keeper.clear();
+  assert.equal(await keeper.current(), null);
+});
+
+test("a write that started before a clear is dropped, so a late sign-in cannot bring the session back", async () => {
+  const home = tempHome();
+  const keeper = keeperFor(home);
+  const started = keeper.epoch();
+  await keeper.clear();
+  assert.equal(await keeper.replace(SESSION_RECORD, started), "stale");
+  assert.equal(await keeper.current(), null);
+  assert.equal(fs.existsSync(tokensFile(home)), false);
+
+  // A clear that lands while a write is queued or being sealed still wins: the writes are serialised.
+  const racing = keeper.epoch();
+  const write = keeper.replace(SESSION_RECORD, racing);
+  const cleared = keeper.clear();
+  assert.ok(["stale", "sealed"].includes(await write));
+  await cleared;
+  assert.equal(await keeper.current(), null);
+  assert.equal(fs.existsSync(tokensFile(home)), false);
+});
+
+test("a stored record this build cannot read is removed rather than used", async () => {
+  const home = tempHome();
+  const logs = [];
+  const keeper = keeperFor(home, sealingBox(), line => logs.push(line));
+  const vault = createTokenVault({ getHome: () => home, box: sealingBox() });
+  await vault.save(JSON.stringify({ accessToken: "access-SECRET-1" }));
+  assert.equal(await keeper.current(), null);
+  assert.equal(fs.existsSync(tokensFile(home)), false);
+  assert.ok(logs.length >= 1);
+  for (const line of logs) assert.ok(!line.includes("SECRET"));
+});
+
+test("the IPC handlers serve the product origin, never carry a token, and answer an untrusted caller with nothing", async () => {
   const home = tempHome();
   const registered = {};
   const logs = [];
+  const keeper = keeperFor(home);
   registerMarketplaceTokens({
     ipcMain: { handle: (channel, handler) => { registered[channel] = handler; } },
-    vault: createTokenVault({ getHome: () => home, box: sealingBox() }),
+    keeper,
     trustedOrigins: ORIGINS,
     log: line => logs.push(line),
   });
   assert.deepEqual(Object.keys(registered).sort(), Object.values(CHANNELS).sort());
+  assert.deepEqual(Object.keys(registered).sort(), [
+    "mytutoros:marketplace-tokens:available",
+    "mytutoros:marketplace-tokens:clear",
+    "mytutoros:marketplace-tokens:load",
+  ], "there is no save channel");
 
   const product = { senderFrame: { url: "http://127.0.0.1:47010/settings/general" } };
   const stranger = { senderFrame: { url: "https://evil.example/" } };
 
   assert.equal(await registered[CHANNELS.available](product), true);
-  assert.equal(await registered[CHANNELS.save](product, SESSION), true);
-  assert.equal(await registered[CHANNELS.load](product), SESSION);
+  assert.equal(await registered[CHANNELS.load](product), null, "no session yet");
+  await keeper.replace(SESSION_RECORD, keeper.epoch());
+  const loaded = await registered[CHANNELS.load](product);
+  assert.deepEqual(Object.keys(loaded).sort(), ["accessExpiresAt", "accountId", "refreshExpiresAt", "sealed"]);
+  assert.ok(!JSON.stringify(loaded).includes("SECRET"), "load answers timing, not a token");
 
   assert.equal(await registered[CHANNELS.load](stranger), null, "a stranger reads nothing");
-  assert.equal(await registered[CHANNELS.save](stranger, "overwrite"), false, "a stranger writes nothing");
   assert.equal(await registered[CHANNELS.clear](stranger), false, "a stranger clears nothing");
   assert.equal(await registered[CHANNELS.available](stranger), false);
-  assert.equal(await registered[CHANNELS.load](product), SESSION, "the session survived the stranger");
-  for (const line of logs) assert.ok(!line.includes("SECRET") && !line.includes("overwrite"), "refusals are logged without values");
+  assert.ok(await registered[CHANNELS.load](product), "the session survived the stranger");
+  for (const line of logs) assert.ok(!line.includes("SECRET"), "refusals are logged without values");
 
   assert.equal(await registered[CHANNELS.clear](product), true);
   assert.equal(await registered[CHANNELS.load](product), null);

@@ -1,7 +1,8 @@
 import { vi } from "vitest";
 
 import { createMarketplaceClient, type MarketplaceClient } from "@/shared/api/marketplace/client";
-import { createMemoryTokenStore, type TokenStore } from "@/shared/api/marketplace/token-store";
+import { createMemoryTokenStore, type PageTokenStore } from "@/shared/api/marketplace/token-store";
+import { createFetchTransport } from "@/shared/api/marketplace/transport-fetch";
 
 export const BASE = "https://market.test";
 
@@ -80,16 +81,12 @@ export function fakeMarketplace(routes: Record<string, Route>) {
 
 export function clientFor(
   fetchImpl: typeof fetch,
-  options: { store?: TokenStore; now?: () => number } = {},
-): { client: MarketplaceClient; store: TokenStore } {
+  options: { store?: PageTokenStore; now?: () => number } = {},
+): { client: MarketplaceClient; store: PageTokenStore } {
   const store = options.store ?? createMemoryTokenStore();
-  const client = createMarketplaceClient({
-    baseUrl: BASE,
-    store,
-    clientId: "mytutoros-web",
-    fetchImpl,
-    now: options.now,
-  });
+  // The transport is injected: the client itself never builds a request.
+  const transport = createFetchTransport({ baseUrl: BASE, store, fetchImpl, now: options.now });
+  const client = createMarketplaceClient({ transport, clientId: "mytutoros-web", now: options.now });
   return { client, store };
 }
 

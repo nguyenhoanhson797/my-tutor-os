@@ -282,7 +282,35 @@ the main process accepts only `http:`, `https:` and `mailto:` addresses and hand
 browser. `file:`, `javascript:`, `data:`, other schemes and non-string input are refused on both
 sides of the bridge. The window keeps `contextIsolation: true`, `sandbox: true` and
 `nodeIntegration: false`; `tests/external-links.test.js` covers the allow/deny matrix and checks
-that the bridge exposes nothing besides `openExternal`.
+that the bridge exposes nothing besides `openExternal` and the two marketplace bridges below.
+
+## The marketplace
+
+The page's marketplace account (Settings > General) signs in to the marketplace service with the
+device-code flow. The desktop's main process owns that connection, not the page:
+
+- `src/marketplace-transport.js` makes the HTTPS call (Electron's `net.fetch`, which is not subject
+  to CORS, so the packaged page's origin never needs to be on any allowlist) and adds
+  `Authorization: Bearer` itself. The page sends `{ path, method, body, auth }` over
+  `window.mytutorosDesktop.marketplaceTransport.send`, where `auth` is `none`, `session` or
+  `refresh`; it gets back the parsed body or a typed error `{ status, code, message, retry_after }`.
+  A token answer (`/auth/device/token`, `/auth/refresh`) is sealed here and the page is given only
+  `token_type`, `expires_in`, `refresh_expires_in` and `account_id`. No token and no header ever
+  crosses IPC.
+- `src/marketplace-tokens.js` seals the session with DPAPI in `secrets/marketplace-session.json`
+  (never in `desktop-secrets.json`). Where Windows cannot encrypt, the session is held in the main
+  process's memory only and is gone when the app quits; there is no plain-text fallback. The page
+  can ask whether a session exists and when it lapses (`marketplaceTokens.load`), and forget it
+  (`clear`); it cannot read or write a token.
+- Every channel answers only the product's own origin.
+
+The marketplace is **off** unless an origin is configured: `MYTUTOROS_MARKETPLACE_URL`, or
+`{"marketplaceUrl": "https://…"}` in `config/marketplace.json`, read once at start. The rules match
+the web build's `NEXT_PUBLIC_MARKETPLACE_URL`: `https:` only, and `http:` only for `localhost`,
+`127.0.0.1` or `[::1]` (the local stub). Nothing here reads the web build's variable and
+`prepare-runtime` does not set either; wiring a build's address is a separate step.
+`tests/marketplace-transport.test.js` and `tests/marketplace-tokens.test.js` cover the sender check
+on every channel, loopback-only http, the unset-means-off rule, and that no token string is returned.
 
 ## Tests
 

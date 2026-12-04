@@ -1,14 +1,17 @@
 /**
  * The only bridge between the product page and the desktop shell.
  *
- * `contextBridge` exposes exactly one object, `window.mytutorosDesktop`, with two members:
+ * `contextBridge` exposes exactly one object, `window.mytutorosDesktop`, with three members:
  *
  * - `openExternal(url)`: the product's shared/app/external-links.ts calls it and falls back to a
  *   copy dialog when it is absent.
- * - `marketplaceTokens`: four async functions (available, load, save, clear) over one opaque string,
- *   the page's marketplace sign-in. The main process seals it with DPAPI in its own file (see
- *   marketplace-tokens.js) and answers only the product's own origin. It cannot reach any other
- *   desktop secret.
+ * - `marketplaceTokens`: three async functions (available, load, clear) about the marketplace
+ *   session the main process holds. `load` answers the session's timing (when it lapses, whose it
+ *   is), never a token; there is no way to write one. See marketplace-tokens.js.
+ * - `marketplaceTransport`: `status()` (is the marketplace on for this build) and `send(request)`,
+ *   the one way the page reaches the marketplace. The main process makes the HTTPS call and adds the
+ *   bearer itself; the page chooses only `auth: "none" | "session" | "refresh"`, and gets back the
+ *   parsed body or a typed error, never a token or a header. See marketplace-transport.js.
  *
  * Nothing else in the page can reach Electron.
  *
@@ -33,13 +36,31 @@ function isAllowedExternalUrl(value) {
   }
 }
 
-// Repeated from marketplace-tokens.js (a sandboxed preload cannot require it); a test keeps them equal.
+// Repeated from marketplace-tokens.js and marketplace-transport.js (a sandboxed preload cannot require
+// them); a test keeps them equal.
 const TOKEN_CHANNELS = {
   available: "mytutoros:marketplace-tokens:available",
   load: "mytutoros:marketplace-tokens:load",
-  save: "mytutoros:marketplace-tokens:save",
   clear: "mytutoros:marketplace-tokens:clear",
 };
+const MARKETPLACE_CHANNELS = {
+  status: "mytutoros:marketplace:status",
+  send: "mytutoros:marketplace:send",
+};
+const AUTH_MODES = new Set(["none", "session", "refresh"]);
+
+// Convenience only: main applies every one of these rules again. Only these four fields leave the page.
+function marketplaceRequest(value) {
+  if (!value || typeof value !== "object" || typeof value.path !== "string" || !AUTH_MODES.has(value.auth)) return null;
+  return {
+    path: value.path,
+    method: typeof value.method === "string" ? value.method : undefined,
+    body: value.body,
+    auth: value.auth,
+  };
+}
+
+const REFUSED = { ok: false, error: { status: 0, code: "invalid_request", message: "That is not a marketplace request.", retry_after: null } };
 
 contextBridge.exposeInMainWorld("mytutorosDesktop", {
   openExternal(url) {
@@ -50,7 +71,13 @@ contextBridge.exposeInMainWorld("mytutorosDesktop", {
   marketplaceTokens: {
     available: () => ipcRenderer.invoke(TOKEN_CHANNELS.available),
     load: () => ipcRenderer.invoke(TOKEN_CHANNELS.load),
-    save: value => (typeof value === "string" ? ipcRenderer.invoke(TOKEN_CHANNELS.save, value) : Promise.resolve(false)),
     clear: () => ipcRenderer.invoke(TOKEN_CHANNELS.clear),
+  },
+  marketplaceTransport: {
+    status: () => ipcRenderer.invoke(MARKETPLACE_CHANNELS.status),
+    send: request => {
+      const checked = marketplaceRequest(request);
+      return checked ? ipcRenderer.invoke(MARKETPLACE_CHANNELS.send, checked) : Promise.resolve(REFUSED);
+    },
   },
 });

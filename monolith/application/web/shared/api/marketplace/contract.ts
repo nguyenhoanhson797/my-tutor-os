@@ -74,6 +74,14 @@ export interface Token {
   account_id: string;
 }
 
+/**
+ * A `Token` as the page sees it: the same answer without its two secrets. Not a contract shape;
+ * derived from `Token`, and the only form of a token answer this app ever reads. Whoever made the
+ * request keeps the pair (the desktop's main process in its vault, or the browser-dev transport in
+ * memory) and answers this instead.
+ */
+export type TokenSummary = Omit<Token, "access_token" | "refresh_token">;
+
 export type Role = "buyer" | "creator";
 
 export interface Account {
@@ -138,6 +146,19 @@ export function parseToken(value: unknown): Token {
   return {
     access_token: text(body, "access_token", "token"),
     refresh_token: text(body, "refresh_token", "token"),
+    token_type: "Bearer",
+    expires_in: positiveInt(body, "expires_in", "token"),
+    refresh_expires_in: positiveInt(body, "refresh_expires_in", "token"),
+    account_id: text(body, "account_id", "token"),
+  };
+}
+
+/** A token answer without its secrets. A body that still carries one is refused, not read. */
+export function parseTokenSummary(value: unknown): TokenSummary {
+  const body = record(value, "token");
+  if ("access_token" in body || "refresh_token" in body) throw new ContractShapeError("token");
+  if (body.token_type !== "Bearer") throw new ContractShapeError("token");
+  return {
     token_type: "Bearer",
     expires_in: positiveInt(body, "expires_in", "token"),
     refresh_expires_in: positiveInt(body, "refresh_expires_in", "token"),

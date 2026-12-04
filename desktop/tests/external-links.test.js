@@ -110,12 +110,13 @@ function loadPreload() {
   return { exposed, invocations };
 }
 
-test("the preload exposes one object with openExternal and the marketplace token bridge, and nothing else", () => {
+test("the preload exposes one object with openExternal and the two marketplace bridges, and nothing else", () => {
   const { exposed } = loadPreload();
   assert.deepEqual(Object.keys(exposed), ["mytutorosDesktop"]);
-  assert.deepEqual(Object.keys(exposed.mytutorosDesktop), ["openExternal", "marketplaceTokens"]);
+  assert.deepEqual(Object.keys(exposed.mytutorosDesktop), ["openExternal", "marketplaceTokens", "marketplaceTransport"]);
   assert.equal(typeof exposed.mytutorosDesktop.openExternal, "function");
-  assert.deepEqual(Object.keys(exposed.mytutorosDesktop.marketplaceTokens), ["available", "load", "save", "clear"]);
+  assert.deepEqual(Object.keys(exposed.mytutorosDesktop.marketplaceTokens), ["available", "load", "clear"]);
+  assert.deepEqual(Object.keys(exposed.mytutorosDesktop.marketplaceTransport), ["status", "send"]);
   assert.ok(!("ipcRenderer" in exposed.mytutorosDesktop));
   assert.ok(!("require" in exposed.mytutorosDesktop));
 });
@@ -136,23 +137,47 @@ test("the preload sends allowed addresses on the one channel and drops the rest"
   assert.deepEqual(invocations[1], { channel: CHANNEL, url: "mailto:support@mytutoros.com" });
 });
 
-test("the preload's marketplace token bridge uses the main process's channels and sends strings only", async () => {
+test("the preload's marketplace bridges use the main process's channels, and the page cannot write a token", async () => {
   const { CHANNELS } = require("../src/marketplace-tokens");
+  const transport = require("../src/marketplace-transport");
   const { exposed, invocations } = loadPreload();
   const tokens = exposed.mytutorosDesktop.marketplaceTokens;
+  const market = exposed.mytutorosDesktop.marketplaceTransport;
 
   await tokens.available();
   await tokens.load();
-  await tokens.save("sealed-by-main");
   await tokens.clear();
+  await market.status();
   assert.deepEqual(
     invocations.map(call => call.channel),
-    [CHANNELS.available, CHANNELS.load, CHANNELS.save, CHANNELS.clear],
+    [CHANNELS.available, CHANNELS.load, CHANNELS.clear, transport.CHANNELS.status],
   );
-  assert.equal(invocations[2].url, "sealed-by-main");
+  assert.equal("save" in tokens, false, "there is no save: the page never holds a token to write");
+  assert.deepEqual(Object.keys(CHANNELS).sort(), ["available", "clear", "load"]);
+});
 
-  for (const bad of [undefined, null, 42, {}, ["x"]]) {
-    assert.equal(await tokens.save(bad), false);
+test("the preload forwards only path, method, body and auth, and refuses a request main would not read", async () => {
+  const transport = require("../src/marketplace-transport");
+  const { exposed, invocations } = loadPreload();
+  const market = exposed.mytutorosDesktop.marketplaceTransport;
+
+  await market.send({
+    path: "/auth/me",
+    method: "GET",
+    auth: "session",
+    // None of these may ever reach main: a header, a host, a token.
+    headers: { Authorization: "Bearer page-made" },
+    url: "https://evil.example/",
+    token: "page-made",
+  });
+  assert.deepEqual(invocations, [
+    { channel: transport.CHANNELS.send, url: { path: "/auth/me", method: "GET", body: undefined, auth: "session" } },
+  ]);
+
+  for (const bad of [undefined, null, "GET /auth/me", { path: "/x" }, { path: "/x", auth: "bearer" }, { path: 3, auth: "none" }]) {
+    const answer = await market.send(bad);
+    assert.equal(answer.ok, false);
+    assert.equal(answer.error.status, 0);
   }
-  assert.equal(invocations.length, 4, "a non-string never reaches the main process");
+  assert.equal(invocations.length, 1, "a malformed request never reaches the main process");
 });

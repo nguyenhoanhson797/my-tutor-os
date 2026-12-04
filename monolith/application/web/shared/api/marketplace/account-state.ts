@@ -15,7 +15,8 @@ import {
   MarketplaceSignedOutError,
 } from "./errors";
 import { pollDeviceSignIn, type DeviceSignInEnd, type PollDeviceSignInOptions } from "./signin";
-import { defaultTokenStore, type TokenStorageKind } from "./token-store";
+import type { TokenStorageKind } from "./token-store";
+import { chooseMarketplaceTransport, type MarketplaceProblem } from "./transport";
 
 /** Why the person is signed out, when something other than their own choice put them there. */
 export type SignedOutNotice =
@@ -36,7 +37,7 @@ export interface PendingCode {
 }
 
 export type MarketplaceAccountState =
-  | { phase: "unavailable"; reason: "unset" | "invalid" | "insecure" }
+  | { phase: "unavailable"; reason: MarketplaceProblem }
   | { phase: "checking" }
   | { phase: "signed-out"; notice: SignedOutNotice | null }
   | { phase: "requesting" }
@@ -70,23 +71,28 @@ function isDesktopWindow(): boolean {
 }
 
 export function createMarketplaceAccount(deps: MarketplaceAccountDeps = {}): MarketplaceAccountController {
-  const base = deps.base ?? configuredMarketplaceBase();
   const desktop = isDesktopWindow();
-  const client =
-    deps.client ??
-    (base.problem === null
-      ? createMarketplaceClient({
-          baseUrl: base.url,
-          store: defaultTokenStore(),
-          clientId: deps.clientId ?? (desktop ? "mytutoros-desktop" : "mytutoros-web"),
-        })
-      : null);
+  // The one place a transport is chosen: the desktop bridge when there is one, the renderer's fetch in
+  // a plain browser (development only), nothing in a desktop window that lacks the bridge.
+  let client: MarketplaceClient | null = deps.client ?? null;
+  let refusal: MarketplaceProblem = "unset";
+  if (!client) {
+    const choice = chooseMarketplaceTransport({ base: deps.base ?? configuredMarketplaceBase() });
+    if (choice.chosen) {
+      client = createMarketplaceClient({
+        transport: choice.transport,
+        clientId: deps.clientId ?? (desktop ? "mytutoros-desktop" : "mytutoros-web"),
+      });
+    } else {
+      refusal = choice.problem;
+    }
+  }
   const deviceName = deps.deviceName ?? (desktop ? "MyTutorOS desktop" : "MyTutorOS web");
 
   const listeners = new Set<() => void>();
   let state: MarketplaceAccountState = client
     ? { phase: "checking" }
-    : { phase: "unavailable", reason: base.problem === null ? "invalid" : base.problem };
+    : { phase: "unavailable", reason: refusal };
   let restored = false;
   let attempt: AbortController | null = null;
 
@@ -128,6 +134,9 @@ export function createMarketplaceAccount(deps: MarketplaceAccountDeps = {}): Mar
       if (!client || (restored && !force)) return;
       restored = true;
       set({ phase: "checking" });
+      // On the desktop the main process owns the address, so only it can say the marketplace is off.
+      const problem = await client.availability();
+      if (problem) return set({ phase: "unavailable", reason: problem });
       if (!(await client.hasTokens())) return set({ phase: "signed-out", notice: null });
       await loadAccount(client);
     },
