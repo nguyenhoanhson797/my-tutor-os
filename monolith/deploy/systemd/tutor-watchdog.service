@@ -1,0 +1,21 @@
+[Unit]
+Description=My Tutor OS on-box watchdog (disk, containers, backup age)
+Documentation=file:///opt/my-tutor-os/docs/operations/CLOUD_MVP_RUNBOOK.md
+Wants=docker.service
+After=docker.service network-online.target
+# Deliberately no BindsTo/PartOf on the stack: the watchdog has to run when the
+# stack is down and report it.
+
+[Service]
+Type=oneshot
+User=deploy
+WorkingDirectory=/opt/my-tutor-os/monolith/deploy
+# Creates /var/lib/tutor-watchdog (mode 0700) owned by deploy. The script keeps
+# the hash of the last mailed problem set there, so one fault mails once.
+StateDirectory=tutor-watchdog
+StateDirectoryMode=0700
+# rclone may be slow to list a remote; the script itself caps the SMTP call at
+# 30 seconds.
+TimeoutStartSec=300
+Nice=10
+ExecStart=/opt/my-tutor-os/monolith/deploy/scripts/watchdog.sh

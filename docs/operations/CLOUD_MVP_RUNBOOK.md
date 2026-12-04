@@ -150,7 +150,7 @@ docker system df
 
 Every service has a health check and `restart: unless-stopped`. Container logs use the `json-file` driver with 10 MB files and 5 files kept per service.
 
-Disk usage: the disk alert from the design is not yet in place. Until an owner-chosen alert exists, check `df -h /` weekly. Prune only unused images with `docker image prune` after a successful deploy. Never run `docker compose down -v` or `docker volume prune` on this stack.
+Disk usage: `watchdog.sh` (section 8.4) checks the Docker root volume and the backup volume every 15 minutes and mails through the product's SMTP relay when either reaches `WATCHDOG_DISK_WARN_PERCENT` (default 80%). Until the timer is installed on a host, check `df -h /` weekly. Prune only unused images with `docker image prune` after a successful deploy. Never run `docker compose down -v` or `docker volume prune` on this stack.
 
 ## 5. Secrets file and first configuration
 
@@ -358,6 +358,78 @@ journalctl -u tutor-backup.service --since today
 
 `backup.sh` copies the set off the server with `rclone`, verifies the remote copy with `rclone check`, and then deletes local and remote backup sets older than `BACKUP_RETENTION_DAYS` (default 30). A failed verification fails the run.
 
+### 8.4 On-box watchdog
+
+`monolith/deploy/scripts/watchdog.sh` runs on the host itself. It needs no cloud credential, no cloud API and no second mail provider. It makes three checks, one timestamped journal line each:
+
+| Check | What it looks at | Alerts when |
+| --- | --- | --- |
+| Disk | used percentage of the Docker root directory (the compose volumes) and of `BACKUP_LOCAL_DIR` (default `/var/backups/my-tutor-os`) | at or above `WATCHDOG_DISK_WARN_PERCENT`, default 80 |
+| Containers | every service in `WATCHDOG_SERVICES` is running, and healthy where it has a healthcheck | any service is not running, restarting or unhealthy |
+| Backup age | the newest off-server set under `BACKUP_RCLONE_REMOTE` that contains a `SHA256SUMS` file | older than `WATCHDOG_BACKUP_MAX_AGE_HOURS`, default 26 |
+
+A set without `SHA256SUMS` is an interrupted copy and is ignored, so a half-copied set cannot hide a dead backup. A container that is `starting` is logged but does not alert; Docker flips it to unhealthy when the start period runs out.
+
+Healthy means three `OK` lines and no mail, exit 0. On a problem it sends one mail through the same `PLATFORM_SMTP_*` relay the product uses, addressed to `WATCHDOG_ALERT_TO` (default `PLATFORM_SMTP_FROM`), and exits 1. The hash of the problem set is kept in `/var/lib/tutor-watchdog/last-alert`, so the same fault is mailed once and a healthy run clears it. Nothing from `.env` is ever printed, and the SMTP password reaches curl on stdin, not on its command line.
+
+#### Install
+
+The unit files are in `monolith/deploy/systemd/`:
+
+```bash
+sudo install -m 644 \
+  /opt/my-tutor-os/monolith/deploy/systemd/tutor-watchdog.service \
+  /opt/my-tutor-os/monolith/deploy/systemd/tutor-watchdog.timer \
+  /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now tutor-watchdog.timer
+systemctl list-timers tutor-watchdog.timer
+journalctl -u tutor-watchdog.service -n 20 --no-pager
+```
+
+The timer runs every 15 minutes (`OnCalendar=*:0/15`, `Persistent=true`). The backup timer still runs at 03:15 UTC; the 26 hour limit is what catches it not running.
+
+#### Thresholds and recipients
+
+Set any of these in `monolith/deploy/.env`, beside the settings they reuse, so they load with the rest of the file. A value that is not in the file can be exported for a single run.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `WATCHDOG_DISK_WARN_PERCENT` | `80` | alert at or above this percentage used |
+| `WATCHDOG_DISK_PATH_COMPOSE` | Docker root directory | volume holding the compose stack |
+| `WATCHDOG_DISK_PATH_BACKUP` | `BACKUP_LOCAL_DIR` | volume holding the backup sets |
+| `WATCHDOG_SERVICES` | `caddy api worker postgres redis minio clamav` | services that must be up |
+| `WATCHDOG_BACKUP_MAX_AGE_HOURS` | `26` | alert when the newest off-server set is older |
+| `WATCHDOG_RCLONE_REMOTE` | `BACKUP_RCLONE_REMOTE` | where the off-server sets are listed |
+| `WATCHDOG_ALERT_TO` | `PLATFORM_SMTP_FROM` | where alerts go |
+| `WATCHDOG_STATE_DIR` | `/var/lib/tutor-watchdog` | last-alert hash |
+| `WATCHDOG_DRY_RUN` | `0` | `1` builds and prints the mail without sending it |
+
+A change in `.env` needs no restart: the next timer run reads it.
+
+Alerts go through the product's relay, so there is no second mail account. The one exception is a relay with a private CA: set curl's own `CURL_CA_BUNDLE` for the service (`systemctl edit tutor-watchdog.service`, then an `Environment=CURL_CA_BUNDLE=/path/to/ca.pem` under `[Service]`). Without it, curl uses the system trust store, which is what a public relay needs.
+
+#### Test by hand
+
+Run the healthy path first, then force each alert. `WATCHDOG_DRY_RUN=1` prints the exact message and sends nothing, which is the safe way to try it on the real host:
+
+```bash
+cd /opt/my-tutor-os/monolith/deploy
+
+./scripts/watchdog.sh; echo "exit=$?"                                   # real state
+
+WATCHDOG_DRY_RUN=1 WATCHDOG_DISK_WARN_PERCENT=1 ./scripts/watchdog.sh; echo "exit=$?"
+WATCHDOG_DRY_RUN=1 WATCHDOG_BACKUP_MAX_AGE_HOURS=1 ./scripts/watchdog.sh; echo "exit=$?"
+```
+
+The unit tests need no Docker daemon, no mailer and no backup remote:
+
+```bash
+bash monolith/deploy/scripts/watchdog_test.sh
+```
+
+They cover the threshold rule (at or above, including 79/80/81), `df` row parsing, the backup-age arithmetic with the 26 hour boundary and clock skew, which remote set counts as newest, the mail-once rule, the message text, and a mail body that cannot carry the SMTP password.
+
 ## 9. Restore rehearsal
 
 A restore must be rehearsed on a second machine before the MVP opens to testers. The rehearsal uses a scratch stack with no host ports and an internal-only network. It never touches the production volumes, except that it mounts the live deletion ledger read-only.
@@ -427,7 +499,7 @@ Deviation from the plan: the plan lists `PLATFORM_AGENT_ENABLED` as an env templ
 - Object storage license: MinIO AGPL review is open (section 2, item 6). Until the review is signed off, production can run on an S3-compatible store (Backblaze B2 or Cloudflare R2) configured via `PLATFORM_S3_*` in `monolith/deploy/.env`; local development stays on MinIO (`monolith/runtime/compose.yaml`).
 - Ledger copy: the deletion ledger has no off-server copy yet (section 8.1).
 - ETag through gzip: Caddy's `encode` directive rewrites a strong ETag to a weak-looking variant with a `-gzip` suffix, for example `"1-gzip"`, on compressed responses. The web client is not affected, because it builds `If-Match` from the revision in the response body. Other API clients that send `If-Match` taken from the ETag header can get a precondition failure. Accepted for now. Do not change the Caddy setting until a fix is agreed, and recheck this item if an external API client is added.
-- Disk alert: no automated disk-usage alert yet (section 4).
+- Disk alert: `watchdog.sh` and its timer (section 8.4) cover disk, container health and backup age. The unit ships in the repo; it is not installed on a host yet, so the first install and one forced-alert run are still open.
 - Vulnerability scanning of images and dependencies: not run yet. Run it before the first public deploy.
 
 ## 11. Go-live checklist
@@ -445,6 +517,7 @@ Each item must be done and recorded before the public URL is shared with testers
 - [ ] The API was started once with Redis stopped and refused to boot (fail-fast observed, not assumed); restart Redis and confirm it comes back on its own.
 - [ ] The host architecture is supported by every image: `amd64` or `arm64`. ClamAV is pinned to the multi-arch `1.4-debian` tag for this reason.
 - [ ] Backup timer runs. One off-server backup verified with `rclone check`.
+- [ ] Watchdog timer installed (`systemctl list-timers tutor-watchdog.timer`), a real healthy run journalled, and one forced-alert run delivered (section 8.4).
 - [ ] Backup gate (section 12.2) rechecked after the last change to the prune step: five consecutive `backup.sh` runs exit 0, each with prune started and completed.
 - [ ] Restore rehearsal on a second machine passes all seven checks (section 9.3).
 - [ ] Independent security review of the auth, invite, and upload paths.
