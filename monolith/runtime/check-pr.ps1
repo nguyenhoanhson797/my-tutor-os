@@ -62,6 +62,14 @@ How long `vitest list` may take before it is killed (default 120). The selection
 deadlocked here with no output and no exit; past the deadline the step runs the spec files the
 diff names instead, and its verdict comes from that run, never from the hung list.
 
+.PARAMETER RunTimeoutSeconds
+How long the vitest RUN itself (and its retry) may take before it is killed (default 1800, 30
+minutes). The run is the expensive call and has deadlocked on this host too: PR #288's gate sat
+in it with two of three worker processes already dead and 0.3-0.6 CPU-seconds per minute, and an
+unbounded call held the gate's lock until a person killed it. Past the deadline the step is
+recorded as a bounded timeout - never as a failed test - and the note says how many spec files
+had produced a JUnit suite before the kill.
+
 .PARAMETER PytestPath
 Backend test path, under monolith/application/tests. Default: monolith/application/tests/platform,
 CI's backend scope, in both tiers. The whole tree, monolith/application/tests, is hours on this host
@@ -98,6 +106,24 @@ param(
     # to sit through a hang would bring back the red row this exists to prevent.
     [ValidateRange(1, 3600)]
     [int]$SelectionTimeoutSeconds = 120,
+
+    # How long the vitest RUN (and its retry) may run before it is killed. The selection above is
+    # the cheap call; this is the expensive one, and it is the one that hung on 2026-12-04: PR #288's
+    # fast-tier gate entered the step at about 09:47, two of three worker processes died when free
+    # RAM fell to 529 MB, and the surviving parent then sat at 0.3-0.6 CPU-seconds per minute with
+    # no output and no exit. Nothing bounded it, so it held D:/temp/pr-check-env/check-pr.lock until
+    # a person killed it at 10:04 and the gate produced no verdict.
+    #
+    # 1800 s is chosen against the slowest real runs seen on this host, with room for a loaded
+    # machine: the web suite at 2 workers has taken 3:32 to 6:15 in recent gates, the full 173-file
+    # suite at 3 workers took 514 s, the whole 1,225-test pytest tree took 2:17 offline, and the
+    # PostgreSQL suite took 9:14. The slowest of those is 6:15 (375 s), so 30 minutes is nearly five
+    # times the slowest observed run; a run past 30 minutes is deadlocked (the incident's own
+    # signature was under 1 CPU-second per minute, not slowness) rather than merely slow, and
+    # killing it then still leaves the JUnit evidence it wrote. Invoke-BoundedCommand caps its own
+    # parameter at 3600, so the range here ends there too.
+    [ValidateRange(1, 3600)]
+    [int]$RunTimeoutSeconds = 1800,
 
     [Parameter(ParameterSetName = 'Pr')]
     [switch]$Comment,
@@ -142,6 +168,10 @@ $NotRun = @(
 
 $script:Steps = [System.Collections.Generic.List[object]]::new()
 $script:StepNote = ''
+# Set by a step that was killed at a deadline rather than finishing. A bounded timeout is not a
+# failed test, so the step's status becomes TIMEOUT instead of FAIL: the summary then cannot read
+# as "the PR broke something" when what happened is that the machine ran out of time or memory.
+$script:StepTimedOut = $false
 $script:RunDir = $null
 
 function Format-Seconds([double]$Seconds) {
@@ -186,9 +216,12 @@ function Find-Python313 {
 }
 
 # JUnit XML written by pytest or vitest: counts, plus the names of failing and erroring tests.
+# A report a killed process left half-written is not a reason to lose the whole run: the parse is
+# guarded and an unreadable file reads as "no test counts", which the caller reports as such.
 function Read-JUnit([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path)) { return $null }
-    [xml]$report = Get-Content -LiteralPath $Path -Raw
+    try { [xml]$report = Get-Content -LiteralPath $Path -Raw }
+    catch { return $null }
     $cases = @($report.SelectNodes('//testcase'))
     $failing = [System.Collections.Generic.List[string]]::new()
     $skipped = 0
@@ -209,10 +242,12 @@ function Read-JUnit([string]$Path) {
 }
 
 # The suite names in a JUnit report: one per test file that actually ran. This is what the
-# selected-vs-run count compares against.
+# selected-vs-run count compares against. A half-written report (the vitest run was killed at its
+# deadline) yields whatever suites are complete; it must not throw the gate out of the step.
 function Get-JUnitSuiteNames([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path)) { return @() }
-    [xml]$report = Get-Content -LiteralPath $Path -Raw
+    try { [xml]$report = Get-Content -LiteralPath $Path -Raw }
+    catch { return @() }
     return @($report.SelectNodes('//testsuite') | ForEach-Object { [string]$_.name } | Where-Object { $_ })
 }
 
@@ -221,6 +256,12 @@ function Get-JUnitSuiteNames([string]$Path) {
 # the step; a worker start-up timeout retries once with only the files that did not start.
 # The selection call itself is bounded by -SelectionTimeoutSeconds: a hung `vitest list` is killed
 # and the diff-named specs are run instead, so a hang can never become the step's verdict.
+# The RUN and its retry are bounded by -RunTimeoutSeconds. They are the expensive calls and the
+# ones that deadlocked on 2026-12-04 (item 152): PR #288's gate lost two worker processes to low
+# free RAM, the surviving parent went to 0.3-0.6 CPU-seconds per minute, and with no deadline the
+# step held the gate's lock until a person killed it. A run killed at that deadline is recorded as
+# a bounded timeout (the caller's step status is TIMEOUT), never as a test failure: the machine
+# running out of memory is not evidence the PR broke a test.
 function Invoke-VitestGate {
     param(
         [Parameter(Mandatory)][string]$Log,
@@ -231,7 +272,8 @@ function Invoke-VitestGate {
         [switch]$ChangedMode,
         [string[]]$ChangedSources = @(),
         [Parameter(Mandatory)][int]$Workers,
-        [ValidateRange(1, 3600)][int]$SelectionTimeoutSeconds = 120
+        [ValidateRange(1, 3600)][int]$SelectionTimeoutSeconds = 120,
+        [ValidateRange(1, 3600)][int]$RunTimeoutSeconds = 1800
     )
     $listJson = Join-Path $script:RunDir 'vitest-selected.json'
     $retryJUnit = Join-Path $script:RunDir 'junit-web-vitest-retry.xml'
@@ -305,6 +347,7 @@ function Invoke-VitestGate {
         $fallbackNote = $selectionTimeoutNote
     }
 
+    $script:StepTimedOut = $false
     $runArgs = @('run', $workerArg, '--reporter=default', '--reporter=junit', "--outputFile.junit=$JUnitPath")
     # In the fallback after a timeout the specs below are the complete list, and --changed would
     # send vitest through the same module-graph walk that just hung; the answer is already known,
@@ -312,13 +355,32 @@ function Invoke-VitestGate {
     if ($Changed -and -not $selectionTimedOut) { $runArgs += "--changed=$Changed" }
     if ($fallback) { $runArgs += $selected }
     "`$ vitest $($runArgs -join ' ')" | Add-Content -LiteralPath $Log
-    $runOutput = & $Node $VitestBin @runArgs 2>&1
-    $code = $LASTEXITCODE
+    # Bounded on purpose, and for the same reason as the selection call above: this is the call
+    # that actually runs the suite, and on 2026-12-04 it deadlocked here after two of three worker
+    # processes died (item 152). A killed run is classified as a timeout below, never as a failed
+    # test; the output file is what it wrote before the deadline, so the JUnit suites it did produce
+    # are still counted as partial evidence.
+    $run = Invoke-BoundedCommand -FilePath $Node -Arguments (@($VitestBin) + $runArgs) -TimeoutSeconds $RunTimeoutSeconds -WorkingDirectory (Get-Location).ProviderPath
+    $runOutput = @($run.Output)
+    $code = $run.ExitCode
     $runOutput | Add-Content -LiteralPath $Log
+    if ($run.TimedOut) {
+        $script:StepTimedOut = $true
+        "vitest run exceeded $($RunTimeoutSeconds)s and was killed; classifying it as a bounded timeout, not a test result" | Add-Content -LiteralPath $Log
+    }
 
     $ran = @(Get-JUnitSuiteNames -Path $JUnitPath)
     $comparison = Compare-SpecSelection -Selected $selected -Ran $ran
     "ran $($comparison.RanCount) of $($comparison.SelectedCount) selected spec file(s)" | Add-Content -LiteralPath $Log
+
+    if ($run.TimedOut) {
+        # Partial evidence, stated as partial: whatever suites the JUnit file holds are counted and
+        # named, and the note says the row means "the step ran out of time", not "a test failed".
+        $script:StepNote = Get-VitestRunTimeoutNote -TimeoutSeconds $RunTimeoutSeconds `
+            -RanSpecs $comparison.RanCount -SelectedSpecs $comparison.SelectedCount
+        if ($fallbackNote) { $script:StepNote += "; $fallbackNote" }
+        return 1
+    }
 
     $signals = Get-VitestFailureSignals -Text (($runOutput | Out-String))
     $missing = @($comparison.Missing)
@@ -331,9 +393,21 @@ function Invoke-VitestGate {
         Remove-Item -LiteralPath $retryJUnit -Force -ErrorAction SilentlyContinue
         $retryArgs = @('run', $workerArg, '--reporter=default', '--reporter=junit', "--outputFile.junit=$retryJUnit") + $missing
         "`$ vitest $($retryArgs -join ' ')" | Add-Content -LiteralPath $Log
-        $retryOutput = & $Node $VitestBin @retryArgs 2>&1
-        $retryCode = $LASTEXITCODE
+        # The retry is bounded by the same deadline as the first run: it runs the same suite on the
+        # same host, and leaving it unbounded would put the hang right back behind a second call.
+        $retry = Invoke-BoundedCommand -FilePath $Node -Arguments (@($VitestBin) + $retryArgs) -TimeoutSeconds $RunTimeoutSeconds -WorkingDirectory (Get-Location).ProviderPath
+        $retryOutput = @($retry.Output)
+        $retryCode = $retry.ExitCode
         $retryOutput | Add-Content -LiteralPath $Log
+        if ($retry.TimedOut) {
+            $script:StepTimedOut = $true
+            "the retry exceeded $($RunTimeoutSeconds)s and was killed; classifying it as a bounded timeout, not a test result" | Add-Content -LiteralPath $Log
+            $retryRanPartial = @(Get-JUnitSuiteNames -Path $retryJUnit)
+            $script:StepNote = Get-VitestRunTimeoutNote -TimeoutSeconds $RunTimeoutSeconds `
+                -RanSpecs $retryRanPartial.Count -SelectedSpecs $missing.Count -Attempt 'the vitest retry'
+            if ($fallbackNote) { $script:StepNote += "; $fallbackNote" }
+            return 1
+        }
         $retryRan = @(Get-JUnitSuiteNames -Path $retryJUnit)
         $retryComparison = Compare-SpecSelection -Selected $missing -Ran $retryRan
         $missing = @($retryComparison.Missing)
@@ -414,6 +488,7 @@ function Invoke-Step {
     )
     $logPath = Join-Path $script:RunDir $LogName
     $script:StepNote = ''
+    $script:StepTimedOut = $false
     $saved = @{}
     foreach ($key in $Environment.Keys) {
         $saved[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
@@ -439,13 +514,22 @@ function Invoke-Step {
         $timer.Stop()
     }
     $tests = if ($JUnitPath) { Read-JUnit $JUnitPath } else { $null }
-    $status = if ($code -eq 0) { 'PASS' } else { 'FAIL' }
-    if ($tests -and $tests.Failed -gt 0) { $status = 'FAIL' }
-    if ($tests -and $tests.Total -gt 0) {
+    # A step killed at its deadline is not a failed test. The step still does not pass (Get-
+    # GateFailureCount counts any non-PASS that is not a deliberate skip), but the row says TIMEOUT
+    # so nobody reads "the machine ran out of memory or time" as "the PR broke a test".
+    $failedTests = if ($tests) { [int]$tests.Failed } else { 0 }
+    $status = Resolve-StepStatus -TimedOut $script:StepTimedOut -ExitCode $code -FailedTests $failedTests
+    if ($tests -and $tests.Total -gt 0 -and -not $script:StepTimedOut) {
         $script:StepNote = (@("$($tests.Passed) passed", "$($tests.Failed) failed", "$($tests.Skipped) skipped") -join ', ') + $(if ($script:StepNote) { "; $($script:StepNote)" } else { '' })
     }
+    # A timeout has no trustworthy test counts - the kill can interrupt the JUnit write and the
+    # report is then partial or unreadable - so the note is whatever the step said plus the log name,
+    # never a "0 passed, 0 failed" line that would read as a clean report.
+    if ($status -eq 'TIMEOUT') {
+        $script:StepNote = (@($script:StepNote, "see $LogName") | Where-Object { $_ }) -join '; '
+    }
     # A failure with no test counts (lint, build, a tool that did not start) points at its log.
-    if ($status -eq 'FAIL' -and -not ($script:StepNote -match 'passed, \d+ failed')) {
+    elseif ($status -eq 'FAIL' -and -not ($script:StepNote -match 'passed, \d+ failed')) {
         $script:StepNote = (@($script:StepNote, "exit $code; see $LogName") | Where-Object { $_ }) -join '; '
     }
     $record = [pscustomobject]@{
@@ -455,7 +539,10 @@ function Invoke-Step {
         Seconds = [math]::Round($timer.Elapsed.TotalSeconds, 1)
         Log     = $LogName
         Note    = $script:StepNote
-        Failing = if ($tests) { $tests.Failing } else { @() }
+        # A timed-out step's partial report is not used to name failing tests: a worker killed mid-
+        # suite can record failures the kill caused, and the summary must not list those as the
+        # PR's fault. The note still reports how many suites finished, as partial evidence.
+        Failing = if ($tests -and -not $script:StepTimedOut) { $tests.Failing } else { @() }
     }
     $script:Steps.Add($record)
     Write-StepLine $record
@@ -578,7 +665,7 @@ function Add-SkippedStep([string]$Group, [string]$Name, [string]$Reason) {    $r
 }
 
 function Write-StepLine($record) {
-    $color = switch ($record.Status) { 'PASS' { 'Green' } 'FAIL' { 'Red' } default { 'Yellow' } }
+    $color = switch ($record.Status) { 'PASS' { 'Green' } 'FAIL' { 'Red' } 'TIMEOUT' { 'Magenta' } default { 'Yellow' } }
     Write-Host ('  {0,-4}  {1,-72} {2,8}  {3}' -f $record.Status, $record.Name, (Format-Seconds $record.Seconds), $record.Note) -ForegroundColor $color
 }
 
@@ -587,7 +674,8 @@ function Write-Summary([string]$Path, [string]$Title, [string]$Verdict, [string]
     $passed = @($script:Steps | Where-Object Status -eq 'PASS').Count
     $total = $script:Steps.Count
     $deliberateSkipped = @($script:Steps | Where-Object { $_.Status -eq 'SKIP' -and (Test-DeliberateSkip -Note "$($_.Note)") }).Count
-    $verdictDetail = "$passed of $total steps passed" + $(if ($deliberateSkipped) { ", $deliberateSkipped skipped by scope or tier" } else { '' })
+    $timedOut = @($script:Steps | Where-Object Status -eq 'TIMEOUT').Count
+    $verdictDetail = "$passed of $total steps passed" + $(if ($deliberateSkipped) { ", $deliberateSkipped skipped by scope or tier" } else { '' }) + $(if ($timedOut) { ", $timedOut killed at a deadline (TIMEOUT)" } else { '' })
     $lines.Add("## Pre-merge check: $Title")
     $lines.Add('')
     $lines.Add("**Verdict: $Verdict** ($verdictDetail)")
@@ -1010,11 +1098,11 @@ try {
     }
     $vitestFastCommand = {
         param($Log, $Arguments)
-        Invoke-VitestGate -Log $Log -Node $nodeExe -VitestBin $vitestBin -JUnitPath $vitestJUnit -Changed $vitestChangedBase -ChangedMode -ChangedSources $eslintPaths -Workers $vitestWorkers -SelectionTimeoutSeconds $SelectionTimeoutSeconds
+        Invoke-VitestGate -Log $Log -Node $nodeExe -VitestBin $vitestBin -JUnitPath $vitestJUnit -Changed $vitestChangedBase -ChangedMode -ChangedSources $eslintPaths -Workers $vitestWorkers -SelectionTimeoutSeconds $SelectionTimeoutSeconds -RunTimeoutSeconds $RunTimeoutSeconds
     }
     $vitestFullCommand = {
         param($Log, $Arguments)
-        Invoke-VitestGate -Log $Log -Node $nodeExe -VitestBin $vitestBin -JUnitPath $vitestJUnit -Workers $vitestWorkers -SelectionTimeoutSeconds $SelectionTimeoutSeconds
+        Invoke-VitestGate -Log $Log -Node $nodeExe -VitestBin $vitestBin -JUnitPath $vitestJUnit -Workers $vitestWorkers -SelectionTimeoutSeconds $SelectionTimeoutSeconds -RunTimeoutSeconds $RunTimeoutSeconds
     }
     # The incremental typecheck needs scripts/typecheck.mjs to honour MYTUTOROS_TYPECHECK_CACHE.
     # A PR cut before that change lands still runs the same check, just without the cache; the
@@ -1288,7 +1376,8 @@ console.log("staging helpers found: " + (found.join(", ") || "(none; an older tr
     Write-Summary -Path $summaryPath -Title $title -Verdict $verdict -Header $header -Mode $mode
     Write-Host ''
     $deliberateSkipped = @($script:Steps | Where-Object { $_.Status -eq 'SKIP' -and (Test-DeliberateSkip -Note "$($_.Note)") }).Count
-    $verdictDetail = "$(@($script:Steps | Where-Object Status -eq 'PASS').Count) of $($script:Steps.Count) steps passed" + $(if ($deliberateSkipped) { ", $deliberateSkipped skipped by scope or tier" } else { '' })
+    $timedOut = @($script:Steps | Where-Object Status -eq 'TIMEOUT').Count
+    $verdictDetail = "$(@($script:Steps | Where-Object Status -eq 'PASS').Count) of $($script:Steps.Count) steps passed" + $(if ($deliberateSkipped) { ", $deliberateSkipped skipped by scope or tier" } else { '' }) + $(if ($timedOut) { ", $timedOut killed at a deadline" } else { '' })
     Write-Host "Verdict: $verdict ($verdictDetail, $(Format-Seconds $watch.Elapsed.TotalSeconds) total)" -ForegroundColor $(if ($failures) { 'Red' } else { 'Green' })
     Write-Host "Summary: $summaryPath"
 
