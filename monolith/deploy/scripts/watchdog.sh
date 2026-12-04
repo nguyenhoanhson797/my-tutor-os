@@ -46,6 +46,7 @@ Environment (all optional; put them in deploy/.env to make them permanent):
 
   WATCHDOG_DISK_WARN_PERCENT     alert at or above this used percentage (80)
   WATCHDOG_DISK_PATH_COMPOSE     volume to check for the stack (Docker root dir)
+  WATCHDOG_COMPOSE_FILE          compose file to inspect (compose.prod.yaml)
   WATCHDOG_DISK_PATH_BACKUP      volume to check for backups (BACKUP_LOCAL_DIR)
   WATCHDOG_SERVICES              compose services that must be up
                                  (caddy api worker postgres redis minio clamav)
@@ -238,6 +239,17 @@ service_container() { dc ps -q "$1" 2>/dev/null | head -n 1; }
 
 docker_state() {
 	docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$1"
+}
+
+# A host may run a different compose file than compose.prod.yaml (the API-only
+# market stack runs compose.market.yaml from the same directory). Set
+# WATCHDOG_COMPOSE_FILE to point dc() at it; the default is common.sh's file, so
+# a prod host needs no setting.
+apply_compose_override() {
+	[ -n "${WATCHDOG_COMPOSE_FILE:-}" ] || return 0
+	[ -f "$WATCHDOG_COMPOSE_FILE" ] || fail "WATCHDOG_COMPOSE_FILE does not exist: $WATCHDOG_COMPOSE_FILE"
+	# shellcheck disable=SC2034  # read by dc() in common.sh
+	COMPOSE_FILE="$WATCHDOG_COMPOSE_FILE"
 }
 
 default_compose_path() {
@@ -503,6 +515,7 @@ main() {
 	PROBLEMS=()
 	SEEN_DEVICES=" "
 
+	apply_compose_override
 	check_disk "compose" "$compose_path" "$WATCHDOG_DISK_WARN_PERCENT" || failed=1
 	check_disk "backups" "$backup_path" "$WATCHDOG_DISK_WARN_PERCENT" || failed=1
 	check_services || failed=1

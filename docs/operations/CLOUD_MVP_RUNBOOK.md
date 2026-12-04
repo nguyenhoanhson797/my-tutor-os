@@ -397,6 +397,7 @@ Set any of these in `monolith/deploy/.env`, beside the settings they reuse, so t
 | --- | --- | --- |
 | `WATCHDOG_DISK_WARN_PERCENT` | `80` | alert at or above this percentage used |
 | `WATCHDOG_DISK_PATH_COMPOSE` | Docker root directory | volume holding the compose stack |
+| `WATCHDOG_COMPOSE_FILE` | `compose.prod.yaml` | compose file whose services are checked (an API-only host can point this at `compose.market.yaml`) |
 | `WATCHDOG_DISK_PATH_BACKUP` | `BACKUP_LOCAL_DIR` | volume holding the backup sets |
 | `WATCHDOG_SERVICES` | `caddy api worker postgres redis minio clamav` | services that must be up |
 | `WATCHDOG_BACKUP_MAX_AGE_HOURS` | `26` | alert when the newest off-server set is older |

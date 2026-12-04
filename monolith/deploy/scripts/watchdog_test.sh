@@ -162,6 +162,21 @@ clear_notified "$STATE"
 assert_yes "healthy run cleared the state: send" should_notify "$H" "$STATE"
 assert_yes "clearing nothing is not an error" clear_notified "$STATE"
 
+echo '# compose file override'
+COMPOSE_FILE="/opt/original/compose.prod.yaml"
+assert_eq "$(apply_compose_override; printf '%s' "$COMPOSE_FILE")" "/opt/original/compose.prod.yaml" \
+	"no override leaves the default compose file"
+WATCHDOG_COMPOSE_FILE="$TMP/compose.market.yaml"
+printf 'name: demo\n' >"$WATCHDOG_COMPOSE_FILE"
+assert_eq "$(apply_compose_override; printf '%s' "$COMPOSE_FILE")" "$WATCHDOG_COMPOSE_FILE" \
+	"a set override points the compose wrapper at that file"
+WATCHDOG_COMPOSE_FILE="$TMP/missing.yaml"
+# apply_compose_override calls fail(), which exits: run it in a subshell so the
+# harness survives the expected failure.
+refuse_missing_override() { (apply_compose_override); }
+assert_no "a missing override file is refused instead of guessed" refuse_missing_override
+WATCHDOG_COMPOSE_FILE=""
+
 echo '# check_disk wiring'
 PROBLEMS=()
 SEEN_DEVICES=" "
