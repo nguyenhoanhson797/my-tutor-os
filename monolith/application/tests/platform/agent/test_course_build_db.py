@@ -107,6 +107,24 @@ def test_only_the_creator_can_start_a_build(planner_db):
     assert session.query(AgentTask).filter(AgentTask.task_type == cb.TASK_TYPE).count() == 0
 
 
+def test_a_build_is_refused_when_the_engine_cannot_serve_it(planner_db, monkeypatch):
+    from mytutoros.platform.agent import deepagents_runner
+
+    session, actor, _, _, _ = prepare(planner_db)
+    course = _course(session, actor)
+    monkeypatch.setenv("PLATFORM_AGENT_ENGINE", "deepagents")
+    monkeypatch.delenv("PLATFORM_AGENT_DEEPAGENTS_TASKS", raising=False)
+    monkeypatch.setattr(deepagents_runner, "deepagents_installed", lambda: False)
+    with pytest.raises(PlatformError) as refused:
+        cb.start_build(session, actor, UUID(course["id"]), f"build-{uuid4()}")
+    assert refused.value.code == "agent_engine_unavailable"
+    assert refused.value.status_code == 503
+    assert refused.value.details == {"reason": "not_installed"}
+    # No build is queued: no task and no job row exists, so nothing can spend or fail a lesson.
+    assert session.query(AgentTask).filter(AgentTask.task_type == cb.TASK_TYPE).count() == 0
+    assert session.query(Job).filter(Job.kind == cb.JOB_KIND).count() == 0
+
+
 def test_the_build_task_is_served_only_to_the_courses_editors(planner_db):
     session, actor, outsider, _, _ = prepare(planner_db)
     course = _course(session, actor)

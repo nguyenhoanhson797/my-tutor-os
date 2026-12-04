@@ -302,8 +302,14 @@ export function applyBuildEvent(state: CourseBuildState, event: BuildEventLike):
           lessonsTotal: count(payload.lessons_total) || state.lessonCount,
         },
       };
-    case "done":
-      return { ...state, status: "done" };
+    case "done": {
+      // A build that committed no lesson failed, even though its terminal event is named done.
+      // Reading the counts here (not only the job state) also corrects builds recorded before
+      // the job learned to end failed: their event log already carries 0 done and N failed.
+      const built = count(payload.lessons_done);
+      const failedLessons = count(payload.lessons_failed);
+      return { ...state, status: built === 0 && failedLessons > 0 ? "failed" : "done" };
+    }
     case "cancelled":
       return { ...state, status: "cancelled" };
     default:
@@ -322,11 +328,12 @@ export function isBuildTerminal(status: BuildStatus): boolean {
   return status === "done" || status === "cancelled" || status === "failed";
 }
 
-/** Lessons finished (done or failed) as a percentage of the plan, 0 to 100. */
+/** Lessons committed (done, including skipped ones) as a percentage of the plan, 0 to 100.
+ *
+ * Failed lessons are not progress: a build whose every lesson failed reads 0%, not 100%. */
 export function buildProgressPercent(state: CourseBuildState): number {
   if (state.lessonCount <= 0) return state.status === "done" ? 100 : 0;
-  const finished = state.doneCount + state.failedCount;
-  return Math.min(100, Math.round((finished / state.lessonCount) * 100));
+  return Math.min(100, Math.round((state.doneCount / state.lessonCount) * 100));
 }
 
 /** Lessons in plan order, grouped by module: what the per-lesson grid draws. */

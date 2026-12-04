@@ -98,7 +98,17 @@ export function BuildingCoursePanel({ controller, variant = "builder", className
   const percent = buildProgressPercent(state);
   const failed = state.failedCount > 0;
   const grid = planGrid(state);
-  const finished = state.doneCount + state.failedCount;
+  const built = state.doneCount;
+  const progressLabel =
+    state.lessonCount <= 0
+      ? t("Planning the lessons")
+      : state.failedCount > 0
+        ? t("{{built}} of {{total}} lessons built, {{failed}} failed", {
+            built,
+            total: state.lessonCount,
+            failed: state.failedCount,
+          })
+        : t("{{finished}} of {{total}} lessons finished", { finished: built, total: state.lessonCount });
 
   return (
     <Card className={className} aria-label={t("Building your course")}>
@@ -125,13 +135,11 @@ export function BuildingCoursePanel({ controller, variant = "builder", className
         <section aria-label={t("Build progress")} className="flex flex-col gap-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm text-muted-foreground">
             <span>
-              {state.lessonCount > 0
-                ? t("{{finished}} of {{total}} lessons finished", { finished, total: state.lessonCount })
-                : t("Planning the lessons")}
+              {progressLabel}
             </span>
             <span>{t("{{percent}}%", { percent })}</span>
           </div>
-          <ProgressBar value={percent} tone={failed ? "warning" : "primary"} label={t("Lessons finished")} />
+          <ProgressBar value={percent} tone={failed ? "warning" : "primary"} label={t("Lessons built")} />
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <span>{t("{{count}} tokens", { count: state.usage.tokens })}</span>
             <span>{t("Cost {{cost}}", { cost: money(state.usage.costUsd) })}</span>

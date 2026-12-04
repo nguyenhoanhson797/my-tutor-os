@@ -6816,6 +6816,8 @@
   "Progress is reconnecting. The build keeps running.": "Прогрес відновлюється. Створення триває.",
   "Build progress": "Прогрес створення",
   "{{finished}} of {{total}} lessons finished": "Завершено {{finished}} з {{total}} уроків",
+  "{{built}} of {{total}} lessons built, {{failed}} failed": "{{built}} з {{total}} уроків створено, {{failed}} не вдалося",
+  "Lessons built": "Створені уроки",
   "Planning the lessons": "Плануємо уроки",
   "{{percent}}%": "{{percent}}%",
   "Lessons finished": "Завершені уроки",

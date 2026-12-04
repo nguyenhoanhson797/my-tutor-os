@@ -41,7 +41,7 @@ describe("reduceCourseBuild", () => {
     expect(state.lessons["l-2"].needs).toEqual(["writer", "quiz", "artifact"]);
   });
 
-  it("moves a lesson through its states and counts the finished ones", () => {
+  it("moves a lesson through its states and counts the committed ones", () => {
     const state = reduceCourseBuild([
       started,
       status(2, "course_build.lesson", { lesson_id: "l-1", module_id: M1, state: "writing" }),
@@ -53,7 +53,22 @@ describe("reduceCourseBuild", () => {
     expect(state.lessons["l-2"]).toMatchObject({ state: "failed", reason: "review_rejected" });
     expect(state.doneCount).toBe(1);
     expect(state.failedCount).toBe(1);
-    expect(buildProgressPercent(state)).toBe(67);
+    // Failed lessons are not progress: 1 of 3 built is a third, not two thirds.
+    expect(buildProgressPercent(state)).toBe(33);
+  });
+
+  it("reads a build whose every lesson failed as 0 percent and failed", () => {
+    const state = reduceCourseBuild([
+      started,
+      status(2, "course_build.lesson", { lesson_id: "l-1", module_id: M1, state: "failed", reason: "provider_unavailable" }),
+      status(3, "course_build.lesson", { lesson_id: "l-2", module_id: M1, state: "failed", reason: "provider_unavailable" }),
+      status(4, "course_build.lesson", { lesson_id: "l-3", module_id: M2, state: "failed", reason: "provider_unavailable" }),
+      status(5, "course_build.done", { lessons_done: 0, lessons_failed: 3 }),
+    ]);
+    expect(state.doneCount).toBe(0);
+    expect(state.failedCount).toBe(3);
+    expect(state.status).toBe("failed");
+    expect(buildProgressPercent(state)).toBe(0);
   });
 
   it("keeps the newest agent activity and clears it when the agent goes idle", () => {

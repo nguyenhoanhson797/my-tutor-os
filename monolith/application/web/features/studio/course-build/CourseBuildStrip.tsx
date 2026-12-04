@@ -83,14 +83,20 @@ export function CourseBuildStrip({ courseId, onLessonCommitted }: CourseBuildStr
         <StatusChip tone={BUILD_STATUS_TONE[state.status]}>{t(BUILD_STATUS_LABEL[state.status])}</StatusChip>
         <span className="min-w-0 text-xs text-muted-foreground">
           {state.lessonCount > 0
-            ? t("{{finished}} of {{total}} lessons finished", {
-                finished: state.doneCount + state.failedCount,
-                total: state.lessonCount,
-              })
+            ? state.failedCount > 0
+              ? t("{{built}} of {{total}} lessons built, {{failed}} failed", {
+                  built: state.doneCount,
+                  total: state.lessonCount,
+                  failed: state.failedCount,
+                })
+              : t("{{finished}} of {{total}} lessons finished", {
+                  finished: state.doneCount,
+                  total: state.lessonCount,
+                })
             : t("Planning the lessons")}
         </span>
         <div className="min-w-32 flex-1">
-          <ProgressBar value={percent} label={t("Lessons finished")} size="sm" />
+          <ProgressBar value={percent} label={t("Lessons built")} size="sm" />
         </div>
         <Button
           variant="ghost"

@@ -16,7 +16,9 @@ Status: PR 1 (backend). The web panel that reads these events is PR 2.
 
 Refusals: `forbidden` when the caller is not the course's creator; `conflict` with
 `details.task_id` while a build of the course is queued or running; `rate_limited` when a
-platform-key build is over the daily or global cap.
+platform-key build is over the daily or global cap; `agent_engine_unavailable` with
+`details.reason` when this runtime cannot run the build's engine (the package is missing, the task
+is not configured, or the engine name is unknown), so no build is queued to fail every lesson.
 
 Cancel an unfinished build with the existing `POST /api/v1/agent/tasks/{task_id}/cancel`. Retry
 failed lessons by starting a new build: a build plans only the lessons that are still empty.
@@ -42,6 +44,12 @@ the code and the fields, not the text.
 
 A job-level failure (for example, the model cannot be reached before any lesson starts) uses the
 existing `error` event with `code`.
+
+A build that commits no lesson at all ends the job `failed` with `course_build_failed`: the
+`course_build.done` event is still emitted first, with `lessons_done: 0` and the per-lesson failure
+reasons on the stream, so a reader sees what failed and why. The job is not retried automatically;
+starting a new build is the retry. A build that commits at least one lesson still ends `succeeded`,
+with its failed lessons in the summary, as above.
 
 ### Lesson states
 

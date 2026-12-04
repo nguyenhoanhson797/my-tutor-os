@@ -6808,6 +6808,8 @@
   "Progress is reconnecting. The build keeps running.": "Tiến độ đang kết nối lại. Việc tạo khóa học vẫn tiếp tục.",
   "Build progress": "Tiến độ tạo khóa học",
   "{{finished}} of {{total}} lessons finished": "Đã xong {{finished}} / {{total}} bài học",
+  "{{built}} of {{total}} lessons built, {{failed}} failed": "Đã tạo {{built}} trên {{total}} bài học, {{failed}} bài thất bại",
+  "Lessons built": "Bài học đã tạo",
   "Planning the lessons": "Đang lên kế hoạch bài học",
   "{{percent}}%": "{{percent}}%",
   "Lessons finished": "Bài học đã xong",
