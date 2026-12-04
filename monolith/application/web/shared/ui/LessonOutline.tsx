@@ -4,13 +4,16 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { OutlineList } from "./OutlineList";
-import { OutlineMarker, OutlineModuleMarker, OutlineRow } from "./OutlineRow";
+import { OutlineLessonStateChip, OutlineMarker, OutlineModuleMarker, OutlineRow } from "./OutlineRow";
+import type { OutlineLessonState } from "./OutlineRow";
 
 export interface LessonOutlineLesson {
   id: string;
   title: string;
   /** A lesson whose learner-visible blocks are all quizzes. */
   assessment?: boolean;
+  /** The learner's state for this lesson, when the caller knows it. */
+  state?: OutlineLessonState;
 }
 
 export interface LessonOutlineModule {
@@ -83,6 +86,7 @@ export function LessonOutline({
               assessmentLabel={t("Assessment")}
             />
           }
+          status={lesson.state ? <OutlineLessonStateChip state={lesson.state} /> : undefined}
         >
           <span className="block truncate">{lesson.title}</span>
         </OutlineRow>

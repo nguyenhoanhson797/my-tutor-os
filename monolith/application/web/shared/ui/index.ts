@@ -44,6 +44,8 @@ export type {
   LessonOutlineModule,
   LessonOutlineProps,
 } from "./LessonOutline";
+export { LessonOrdinalChip } from "./LessonOrdinalChip";
+export type { LessonOrdinalChipProps } from "./LessonOrdinalChip";
 export { OutlineList } from "./OutlineList";
 export type {
   OutlineListLesson,
@@ -52,12 +54,14 @@ export type {
   OutlineListProps,
 } from "./OutlineList";
 export {
+  OutlineLessonStateChip,
   OutlineMarker,
   OutlineModuleMarker,
   OutlineProgressMarker,
   OutlineRow,
 } from "./OutlineRow";
 export type {
+  OutlineLessonState,
   OutlineProgressState,
   OutlineRowDensity,
   OutlineRowProps,

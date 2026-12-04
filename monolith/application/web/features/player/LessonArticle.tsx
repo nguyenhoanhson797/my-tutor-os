@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { Button, buttonClass, InlineAlert } from "@/shared/ui";
+import { Button, buttonClass, InlineAlert, LessonOrdinalChip } from "@/shared/ui";
 import { BlockView } from "@/shared/blocks/BlockView";
 
 import { LessonPractice } from "./LessonPractice";
@@ -26,7 +26,9 @@ const secondary = buttonClass({ variant: "secondary" });
  * The reading face of a lesson inside the player frame. It owns no chrome:
  * the compact bar keeps the course, lesson and progress, and the side panels
  * keep the outline and the tutor, so this column can use the whole width the
- * panels leave.
+ * panels leave. It does carry the lesson's ordinal in its own header, so the
+ * place in the course reads at every width, including the phone bar that has
+ * no room for the chip.
  */
 export function LessonArticle() {
   const { t } = useTranslation();
@@ -41,6 +43,8 @@ export function LessonArticle() {
     responses,
     flatLessons,
     currentIndex,
+    lessonNumber,
+    lessonTotal,
     moduleTitle,
     notice,
     actionError,
@@ -86,6 +90,13 @@ export function LessonArticle() {
     <div className="mx-auto w-full max-w-content-feature px-4 py-6 sm:px-6 lg:py-8">
       <header>
         <div className="rounded-panel bg-gradient-hero p-card-lg text-hero-foreground">
+          {lessonNumber > 0 ? (
+            <LessonOrdinalChip
+              number={lessonNumber}
+              total={lessonTotal}
+              className="mb-2"
+            />
+          ) : null}
           {moduleTitle ? (
             <p className="text-sm text-hero-muted-foreground">
               {t("Module {{title}}", { title: moduleTitle })}

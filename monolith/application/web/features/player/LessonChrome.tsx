@@ -16,6 +16,7 @@ import {
 import {
   Button,
   iconButtonClass,
+  LessonOrdinalChip,
   ProgressBar,
   Tooltip,
 } from "@/shared/ui";
@@ -50,6 +51,8 @@ export function LessonChrome({ onSwitchMode }: { onSwitchMode?: () => void }) {
     release,
     flatLessons,
     currentIndex,
+    lessonNumber,
+    lessonTotal,
     done,
     total,
   } = useLesson();
@@ -148,8 +151,19 @@ export function LessonChrome({ onSwitchMode }: { onSwitchMode?: () => void }) {
           </ol>
         </nav>
 
-        {/* Progress is one quiet cluster with Read/Guided: a compact count on a
-            phone and the sentence plus the bar where the room exists. */}
+        {/* The lesson's place in the course, then its block progress. The
+            ordinal chip is the part that reads the same everywhere; the block
+            sentence stays beside it, so nothing the learner already had is
+            lost. On a phone the 48px bar has no width left for a second
+            sentence, so the chip appears from sm and the lesson's own header
+            card carries the same ordinal at every width. */}
+        {lessonNumber > 0 ? (
+          <LessonOrdinalChip
+            number={lessonNumber}
+            total={lessonTotal}
+            className="hidden shrink-0 sm:inline-flex"
+          />
+        ) : null}
         <p className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
           <span className="tabular-nums lg:hidden">
             {done}/{total}

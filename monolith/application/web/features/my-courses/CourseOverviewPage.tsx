@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Circle, Pencil } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Circle, CircleDashed, Pencil } from "lucide-react";
 import { Card, Skeleton, Tag } from "@/shared/ui/antd";
 import { useTranslation } from "react-i18next";
 
-import { PageContainer, ProgressBar, buttonClass, InlineAlert } from "@/shared/ui";
+import { PageContainer, ProgressBar, buttonClass, InlineAlert, LessonOrdinalChip } from "@/shared/ui";
 import { platformFetch } from "@/shared/api/platform";
 import { listCourses } from "@/features/studio/api";
 import { courseEditHref } from "@/features/studio/links";
@@ -91,7 +91,11 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
   const enrollmentData = enrollment.data;
   const completed = new Set(enrollmentData.completed_lesson_ids);
   const lessons = data.modules.flatMap(module => module.lessons);
+  // Reading order across modules decides each lesson's ordinal, so the number
+  // and the outline's order can never drift apart.
+  const lessonPosition = new Map(lessons.map((lesson, index) => [lesson.id, index + 1]));
   const resumeLesson = enrollmentData.resume_lesson_id ?? lessons[0]?.id;
+  const resumePosition = resumeLesson ? (lessonPosition.get(resumeLesson) ?? 0) : 0;
   const percent = Math.round(enrollmentData.progress_percent);
 
   return (
@@ -136,6 +140,14 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
           </div>
         </div>
         <div className="mt-4">
+          {/* The ordinal of the lesson Resume opens, read against the course
+              total. It sits with the progress block so the two describe the
+              same thing: where in the course the learner is. */}
+          {resumePosition > 0 ? (
+            <div className="mb-3">
+              <LessonOrdinalChip number={resumePosition} total={lessons.length} />
+            </div>
+          ) : null}
           <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
             <span>{t("Course progress")}</span>
             <span>{t("{{percent}}% complete", { percent })}</span>
@@ -162,6 +174,11 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
                 {module.lessons.map(lesson => {
                   const isCompleted = completed.has(lesson.id);
                   const isCurrent = enrollmentData.resume_lesson_id === lesson.id;
+                  // Not started is derived, never fetched: a lesson the learner
+                  // has neither finished nor reached. It is still an open link,
+                  // so the label says what has happened, not that it is locked.
+                  const isUpcoming = !isCompleted && !isCurrent;
+                  const number = lessonPosition.get(lesson.id) ?? 0;
                   const assessments = lesson.blocks.filter(block =>
                     block.type.startsWith("quiz."),
                   ).length;
@@ -180,8 +197,14 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
                             aria-hidden="true"
                             className="shrink-0 text-success"
                           />
-                        ) : (
+                        ) : isCurrent ? (
                           <Circle
+                            size={17}
+                            aria-hidden="true"
+                            className="shrink-0 text-brand-text"
+                          />
+                        ) : (
+                          <CircleDashed
                             size={17}
                             aria-hidden="true"
                             className="shrink-0 text-muted-foreground"
@@ -189,7 +212,15 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
                         )}
                         <span className="truncate">{lesson.title}</span>
                       </Link>
-                      <span className="flex items-center gap-2">
+                      <span className="flex flex-wrap items-center gap-2">
+                        {number > 0 ? (
+                          <span className="text-xs tabular-nums text-muted-foreground">
+                            {t("Lesson {{number}} of {{total}}", {
+                              number,
+                              total: lessons.length,
+                            })}
+                          </span>
+                        ) : null}
                         {assessments > 0 ? (
                           <span className="text-xs text-muted-foreground">
                             {t(
@@ -208,7 +239,9 @@ export function CourseOverviewPage({ enrollmentId }: { enrollmentId: string }) {
                           <Tag color="processing" className="m-0">
                             {t("Current lesson")}
                           </Tag>
-                        ) : null}
+                        ) : (
+                          <Tag className="m-0">{t("Upcoming")}</Tag>
+                        )}
                       </span>
                     </li>
                   );

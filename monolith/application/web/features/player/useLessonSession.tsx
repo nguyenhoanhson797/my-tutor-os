@@ -203,6 +203,24 @@ export function useLessonSession(enrollmentId: string, lessonId: string) {
         : [],
     [release],
   );
+  const currentIndex = flatLessons.findIndex(lesson => lesson.id === lessonId);
+  const moduleTitle = flatLessons[currentIndex]?.moduleTitle;
+  // "Lesson 3 of 7": the position among the course's lessons in reading order,
+  // read from the same flattened list previous/next already use.
+  const lessonNumber = currentIndex >= 0 ? currentIndex + 1 : 0;
+  const lessonTotal = flatLessons.length;
+  // Which lessons the learner has finished and where they left off. Both come
+  // from the enrollment the session already holds; "upcoming" is derived here,
+  // so the payload and the requests stay exactly as they were.
+  const completedLessonIds = useMemo(
+    () => new Set(enrollment.status === "ready" ? enrollment.data.completed_lesson_ids : []),
+    [enrollment],
+  );
+  const resumeLessonId =
+    enrollment.status === "ready" ? enrollment.data.resume_lesson_id : null;
+  // The lesson the learner is in is the one on screen; the enrollment's resume
+  // pointer is the fallback when this route's lesson is not in the release.
+  const openLessonId = currentIndex >= 0 ? lessonId : resumeLessonId;
   const outlineModules = useMemo<LessonOutlineModule[]>(
     () =>
       release.status === "ready"
@@ -215,13 +233,19 @@ export function useLessonSession(enrollmentId: string, lessonId: string) {
               assessment:
                 lesson.blocks.length > 0 &&
                 lesson.blocks.every(block => block.type.startsWith("quiz.")),
+              // A finished lesson keeps saying so even when it is re-opened;
+              // the open row is already marked aria-current by the outline, so
+              // the state tag adds the fact the row cannot show on its own.
+              state: completedLessonIds.has(lesson.id)
+                ? "completed"
+                : lesson.id === openLessonId
+                  ? "current"
+                  : "upcoming",
             })),
           }))
         : [],
-    [release],
+    [release, completedLessonIds, openLessonId],
   );
-  const currentIndex = flatLessons.findIndex(lesson => lesson.id === lessonId);
-  const moduleTitle = flatLessons[currentIndex]?.moduleTitle;
 
   const blockTypeLabel = useCallback(
     (type: string): string => {
@@ -480,6 +504,10 @@ export function useLessonSession(enrollmentId: string, lessonId: string) {
     outlineModules,
     currentIndex,
     moduleTitle,
+    lessonNumber,
+    lessonTotal,
+    completedLessonIds,
+    resumeLessonId,
     busy,
     notice,
     actionError,

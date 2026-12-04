@@ -114,12 +114,24 @@ export const COMPONENT_REGISTRY: Record<string, ComponentContract> = {
   LessonOutline: {
     id: "LessonOutline",
     category: "pattern",
+    version: 2,
+    description:
+      "Read-only course outline in a labelled navigation landmark: modules with their lessons, the open lesson marked and either links or picker buttons. A lesson may carry its learner state (completed, current, upcoming) as a text tag beside the row.",
+    slots: ["module", "lesson", "status"],
+    tokens: ["surface", "accent", "border", "text.muted", "teal", "success.soft", "info.soft"],
+    a11y:
+      "A nav landmark named Course outline; the current lesson carries aria-current and rows keep a visible focus ring. A state tag is a sibling of the row, so a lesson link stays named by its title and the state is read as its own text, with an icon and a word rather than colour alone.",
+    status: "stable",
+  },
+  LessonOrdinalChip: {
+    id: "LessonOrdinalChip",
+    category: "atom",
     version: 1,
     description:
-      "Read-only course outline in a labelled navigation landmark: modules with their lessons, the open lesson marked and either links or picker buttons.",
-    slots: ["module", "lesson"],
-    tokens: ["surface", "accent", "border", "text.muted", "teal"],
-    a11y: "A nav landmark named Course outline; the current lesson carries aria-current and rows keep a visible focus ring.",
+      "The lesson's place in its course: \"Lesson 2 of 5\", on the soft brand pill the studio's lesson hero and the learner header share.",
+    slots: ["label"],
+    tokens: ["accent", "brand.soft.foreground", "radius.chip"],
+    a11y: "Plain text in a span; the ordinal is its own accessible name and no colour alone carries it.",
     status: "stable",
   },
   ProgressBar: {
