@@ -521,6 +521,21 @@ try {
             ($script:WebRequiredBinaries.Count -gt 0) -and
             ($script:WebRequiredBinaries.Count -eq (@($script:WebRequiredBinaries | Sort-Object -Unique).Count))
         )
+        # Pinned literally. The uniqueness check above would pass a list narrowed to one name,
+        # which would silently stop checking the other four.
+        Check-Equal 'the web binary list is exactly the five the gate runs' 'depcruise,eslint,next,tsc,vitest' (@($script:WebRequiredBinaries | Sort-Object) -join ',')
+        # Every shim the rule checks must also have a package behind it, or the package half of
+        # the guard quietly covers fewer names than the shim half.
+        Check-Equal 'every required binary has a required package' (@($script:WebRequiredBinaries | Sort-Object) -join ',') (@($script:WebRequiredPackages | ForEach-Object { $_.Binary } | Sort-Object) -join ',')
+        # A shim with no package behind it: the shape left by the incident's 92 missing packages
+        # with .bin intact. The shim check alone passes this; the package check must not.
+        New-FakeBin -Directory $brokenTarget -Names @('depcruise', 'eslint', 'next', 'vitest', 'tsc')
+        Check 'shims with no packages behind them are not ready' (-not (Test-NodeModulesCache -CacheRoot $brokenRoot -RequiredBinaries $script:WebRequiredBinaries -RequiredPackages $script:WebRequiredPackages))
+        # A 0-byte shim is not runnable; -PathType Leaf alone accepts it.
+        New-Item -ItemType Directory -Force -Path (Join-Path $brokenTarget 'dependency-cruiser') | Out-Null
+        Set-Content -LiteralPath (Join-Path $brokenTarget 'dependency-cruiser/package.json') -Value '{}' -NoNewline
+        Set-Content -LiteralPath (Join-Path $brokenTarget '.bin/vitest') -Value '' -NoNewline
+        Check 'a zero-length shim is not ready' (-not (Test-NodeModulesCache -CacheRoot $brokenRoot -RequiredBinaries @('vitest')))
         # The desktop cache never gets the web list: with no required binaries it keeps the old
         # present-only rule, so a healthy desktop cache is not invalidated on every run.
         Check 'no required binaries keeps the old present-only rule' (Test-NodeModulesCache -CacheRoot $brokenRoot)
@@ -582,6 +597,31 @@ try {
         Check-Equal 'non-zero install is reported as failed' 'failed' $failedInstall
         $emptyInstall = Enable-NodeModulesCache -WebDir $webDir -CacheRoot (Join-Path $root 'web-empty') -Install { return 0 }
         Check-Equal 'install with no node_modules is reported' 'no-node-modules' $emptyInstall
+
+        # Enable must actually hand the requirements to the test. Without this case a regression
+        # that dropped the parameter from its Test-NodeModulesCache call would keep every other
+        # check in this file green while the gate went back to trusting a hollow cache.
+        $hollowRoot = Join-Path $root 'web-hollow'
+        $hollowTarget = Get-NodeModulesCacheTarget -CacheRoot $hollowRoot
+        New-Item -ItemType Directory -Force -Path $hollowTarget | Out-Null
+        New-FakeTree -Directory $hollowTarget
+        New-Item -ItemType File -Force -Path (Join-Path $hollowRoot '.check-pr-ready') | Out-Null
+        $script:hollowInstalls = 0
+        $hollowResult = Enable-NodeModulesCache -WebDir $webDir -CacheRoot $hollowRoot `
+            -RequiredBinaries $script:WebRequiredBinaries -RequiredPackages $script:WebRequiredPackages `
+            -Install {
+                $script:hollowInstalls++
+                New-FakeTree -Directory (Join-Path $webDir 'node_modules')
+                New-FakeBin -Directory (Join-Path $webDir 'node_modules') -Names @('depcruise', 'eslint', 'next', 'vitest', 'tsc')
+                foreach ($pkg in @('dependency-cruiser', 'eslint', 'next', 'vitest', 'typescript')) {
+                    New-Item -ItemType Directory -Force -Path (Join-Path $webDir "node_modules/$pkg") | Out-Null
+                    Set-Content -LiteralPath (Join-Path $webDir "node_modules/$pkg/package.json") -Value '{}' -NoNewline
+                }
+                return 0
+            }
+        Check-Equal 'a hollow cache is reinstalled, not trusted' 'installed' $hollowResult
+        Check-Equal 'the reinstall ran exactly once' 1 $script:hollowInstalls
+        Check 'the cache is runnable after that reinstall' (Test-NodeModulesCache -CacheRoot $hollowRoot -RequiredBinaries $script:WebRequiredBinaries -RequiredPackages $script:WebRequiredPackages)
 
         # Real module resolution through the junction: is-odd requires the hoisted is-number
         # sibling. Under the old flat layout this is ERR_MODULE_NOT_FOUND, the b330b60 regression.

@@ -598,32 +598,56 @@ function Get-LegacyNodeModulesCachePath {
 # Required is a caller parameter, not a fixed list: the web cache needs depcruise/eslint/next/
 # vitest/tsc, while the desktop cache has only electron-builder and 7zip-bin. A fixed web list here
 # would invalidate the healthy desktop cache on every run and force an npm ci each time.
+# NOTE: an empty list keeps the old present-only rule, so this guard does not cover the desktop
+# cache at all. That is deliberate; do not read it as protecting every cache.
 # Test-Path only: this must stay cheap enough to run before every gate step.
 function Test-NodeModulesCache {
     param(
         [Parameter(Mandatory)][string]$CacheRoot,
-        [string[]]$RequiredBinaries = @()
+        [string[]]$RequiredBinaries = @(),
+        [hashtable[]]$RequiredPackages = @()
     )
     $marker = Join-Path $CacheRoot '.check-pr-ready'
     $target = Get-NodeModulesCacheTarget -CacheRoot $CacheRoot
     if (-not (Test-Path -LiteralPath $marker -PathType Leaf)) { return $false }
     if (-not (Test-Path -LiteralPath $target -PathType Container)) { return $false }
-    if ($RequiredBinaries.Count -eq 0) { return $true }
+    if ($RequiredBinaries.Count -eq 0 -and $RequiredPackages.Count -eq 0) { return $true }
     # An empty or absent .bin is exactly the damage this guards against; check it once, not per
     # binary, so the reason a cache was rejected is unambiguous in a log.
     $bin = Join-Path $target '.bin'
-    if (-not (Test-Path -LiteralPath $bin -PathType Container)) { return $false }
+    if ($RequiredBinaries.Count -gt 0 -and -not (Test-Path -LiteralPath $bin -PathType Container)) { return $false }
     foreach ($name in $RequiredBinaries) {
-        # npm writes both a name and a name.cmd shim on Windows; requiring the bare name keeps
-        # this correct when the cache was produced on a platform without .cmd files.
-        if (-not (Test-Path -LiteralPath (Join-Path $bin $name) -PathType Leaf)) { return $false }
+        $shim = Join-Path $bin $name
+        if (-not (Test-Path -LiteralPath $shim -PathType Leaf)) { return $false }
+        # A 0-byte shim is not a runnable one, and a copy interrupted mid-write leaves exactly
+        # that. -PathType Leaf is true for an empty file, so the length has to be checked too.
+        if ((Get-Item -LiteralPath $shim -Force).Length -eq 0) { return $false }
+    }
+    # A shim only proves a name exists. The failure this rule was written for was 92 of 1,148
+    # lockfile packages missing, and an npm .bin shim can survive its package being deleted: the
+    # next step would then fail with "Cannot find module", the same false red this should prevent.
+    # So each shim name is resolved to the package it belongs to and that package's manifest must
+    # exist. This is the half that catches a package loss with .bin intact.
+    foreach ($pair in $RequiredPackages) {
+        $manifest = Join-Path (Join-Path $target $pair.Package) 'package.json'
+        if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) { return $false }
     }
     return $true
 }
 
-# The binaries the web gate invokes through node_modules/.bin. Kept beside the test so the
-# parameter and this list cannot drift apart unremarked.
-$script:WebRequiredBinaries = @('depcruise', 'eslint', 'next', 'vitest', 'tsc')
+# Shim name -> the package that must exist for the shim to mean anything. Data beside the rule so
+# the map and the binary list cannot drift apart unremarked.
+$script:WebRequiredPackages = @(
+    @{ Binary = 'depcruise'; Package = 'dependency-cruiser' }
+    @{ Binary = 'eslint';   Package = 'eslint' }
+    @{ Binary = 'next';     Package = 'next' }
+    @{ Binary = 'vitest';   Package = 'vitest' }
+    @{ Binary = 'tsc';      Package = 'typescript' }
+)
+
+# The binaries the web gate invokes through node_modules/.bin, derived from the map above so a
+# name can never be listed in one and missing from the other.
+$script:WebRequiredBinaries = @($script:WebRequiredPackages | ForEach-Object { $_.Binary })
 
 # Removes a junction or directory symlink without touching its target, and reports whether it
 # removed one. A real directory is left in place (the caller decides what to do with it).
@@ -682,10 +706,11 @@ function Enable-NodeModulesCache {
         # Passed through to Test-NodeModulesCache. Empty keeps the old present-only semantics, which
         # is right for the desktop cache: it has no next/vitest/depcruise, only electron-builder.
         [string[]]$RequiredBinaries = @(),
+        [hashtable[]]$RequiredPackages = @(),
         [Parameter(Mandatory)][scriptblock]$Install
     )
     $link = Join-Path $WebDir 'node_modules'
-    if (Test-NodeModulesCache -CacheRoot $CacheRoot -RequiredBinaries $RequiredBinaries) {
+    if (Test-NodeModulesCache -CacheRoot $CacheRoot -RequiredBinaries $RequiredBinaries -RequiredPackages $RequiredPackages) {
         Connect-NodeModulesLink -WebDir $WebDir -CacheRoot $CacheRoot
         # If an old flat cache is still lying around, the new layout supersedes it; drop it so
         # the two do not double the disk use.
