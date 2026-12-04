@@ -236,6 +236,58 @@ case "${PROBLEMS[*]}" in
 *) fail_test "missing container" "unexpected: ${PROBLEMS[*]}" ;;
 esac
 
+echo '# a local copy is never called off-server'
+LOCAL_DIR="$TMP/backups"
+mkdir -p "$LOCAL_DIR"
+printf 'dump\n' >"$LOCAL_DIR/db-20261203T031702Z.dump"
+printf 'dump\n' >"$LOCAL_DIR/db-20261204T031702Z.dump"
+printf 'notes\n' >"$LOCAL_DIR/README"
+assert_eq "$(latest_local_backup_stamp "$LOCAL_DIR")" "20261204T031702Z" \
+	"the newest db-<stamp>.dump is found; a file without a stamp is ignored"
+mkdir -p "$LOCAL_DIR/20261205T031702Z"
+printf 'x\n' >"$LOCAL_DIR/20261205T031702Z/SHA256SUMS"
+assert_eq "$(latest_local_backup_stamp "$LOCAL_DIR")" "20261205T031702Z" \
+	"the backup.sh directory layout is found too"
+assert_no "a directory with no dated entry has no local copy" latest_local_backup_stamp "$TMP/nothing-here"
+
+PROBLEMS=()
+WATCHDOG_RCLONE_REMOTE=""
+BACKUP_RCLONE_REMOTE=""
+WATCHDOG_LOCAL_BACKUP_DIR="$LOCAL_DIR"
+WATCHDOG_DISK_PATH_BACKUP="$LOCAL_DIR"
+assert_no "no off-server destination still alerts" check_backup_age
+case "${PROBLEMS[0]}" in
+*'no off-server destination configured'*'a local copy exists'*)
+	pass "the alert says no off-server destination and that a local copy exists"
+	;;
+*) fail_test "no-off-server alert text" "unexpected: ${PROBLEMS[0]}" ;;
+esac
+case "${PROBLEMS[0]}" in
+*'off-server copy exists'*) fail_test "never claims an off-server copy" "unexpected: ${PROBLEMS[0]}" ;;
+*) pass "it never claims an off-server copy" ;;
+esac
+
+# The same state at two different ages must hash the same, or the mail-once rule
+# turns into an hourly mail as the local copy ages.
+rm -f "$LOCAL_DIR"/db-2026*.dump "$LOCAL_DIR"/README
+rm -rf "$LOCAL_DIR/20261205T031702Z"
+fresh_stamp="$(date -u -d "@$(( $(date -u +%s) - 3600 ))" +%Y%m%dT%H%M%SZ)"
+printf 'dump\n' >"$LOCAL_DIR/db-$fresh_stamp.dump"
+PROBLEMS=()
+check_backup_age >/dev/null 2>&1
+HOUR_OLD_HASH="$(alert_hash "${PROBLEMS[@]}")"
+old_stamp="$(date -u -d "@$(( $(date -u +%s) - 18000 ))" +%Y%m%dT%H%M%SZ)"
+rm -f "$LOCAL_DIR"/db-*.dump
+printf 'dump\n' >"$LOCAL_DIR/db-$old_stamp.dump"
+PROBLEMS=()
+check_backup_age >/dev/null 2>&1
+FIVE_HOUR_OLD_HASH="$(alert_hash "${PROBLEMS[@]}")"
+assert_eq "$FIVE_HOUR_OLD_HASH" "$HOUR_OLD_HASH" \
+	"a local copy that merely ages is not a new alert (one mail per state change)"
+
+WATCHDOG_LOCAL_BACKUP_DIR=""
+WATCHDOG_DISK_PATH_BACKUP=""
+
 echo '# alert text'
 PLATFORM_SMTP_PASSWORD='s3cr3t-not-in-the-mail'
 BODY="$(render_alert_body '2026-12-04 05:30:00Z' 'disk compose: 91% used on /var/lib/docker (limit 80%)')"

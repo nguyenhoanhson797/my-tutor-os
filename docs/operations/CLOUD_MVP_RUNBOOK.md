@@ -366,7 +366,7 @@ journalctl -u tutor-backup.service --since today
 | --- | --- | --- |
 | Disk | used percentage of the Docker root directory (the compose volumes) and of `BACKUP_LOCAL_DIR` (default `/var/backups/my-tutor-os`) | at or above `WATCHDOG_DISK_WARN_PERCENT`, default 80 |
 | Containers | every service in `WATCHDOG_SERVICES` is running, and healthy where it has a healthcheck | any service is not running, restarting or unhealthy |
-| Backup age | the newest off-server set under `BACKUP_RCLONE_REMOTE` that contains a `SHA256SUMS` file | older than `WATCHDOG_BACKUP_MAX_AGE_HOURS`, default 26 |
+| Backup age | the newest set under `BACKUP_RCLONE_REMOTE` that contains a `SHA256SUMS` file; with no remote configured, it reports that a local copy exists and that nothing is off this machine | older than `WATCHDOG_BACKUP_MAX_AGE_HOURS`, default 26; or no off-server destination at all |
 
 A set without `SHA256SUMS` is an interrupted copy and is ignored, so a half-copied set cannot hide a dead backup. A container that is `starting` is logged but does not alert; Docker flips it to unhealthy when the start period runs out.
 
@@ -401,7 +401,8 @@ Set any of these in `monolith/deploy/.env`, beside the settings they reuse, so t
 | `WATCHDOG_DISK_PATH_BACKUP` | `BACKUP_LOCAL_DIR` | volume holding the backup sets |
 | `WATCHDOG_SERVICES` | `caddy api worker postgres redis minio clamav` | services that must be up |
 | `WATCHDOG_BACKUP_MAX_AGE_HOURS` | `26` | alert when the newest off-server set is older |
-| `WATCHDOG_RCLONE_REMOTE` | `BACKUP_RCLONE_REMOTE` | where the off-server sets are listed |
+| `WATCHDOG_RCLONE_REMOTE` | `BACKUP_RCLONE_REMOTE` | where the off-server sets are listed. Left unset it alerts, because there is no copy off this machine: the message names the local copy so the gap is visible instead of looking like a healthy backup |
+| `WATCHDOG_LOCAL_BACKUP_DIR` | `BACKUP_LOCAL_DIR`, then `WATCHDOG_DISK_PATH_BACKUP` | where local sets are found for that message; both `<STAMP>/SHA256SUMS` and `db-<STAMP>.dump` layouts are recognised |
 | `WATCHDOG_ALERT_TO` | `PLATFORM_SMTP_FROM` | where alerts go |
 | `WATCHDOG_STATE_DIR` | `/var/lib/tutor-watchdog` | last-alert hash |
 | `WATCHDOG_DRY_RUN` | `0` | `1` builds and prints the mail without sending it |
