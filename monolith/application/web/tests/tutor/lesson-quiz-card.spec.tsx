@@ -306,6 +306,8 @@ describe("a quiz card on the live guided turn", () => {
     });
     await screen.findByRole("log");
     await screen.findByText("Today: Angles");
+    // The session's reads land after the first paint; settle them before the send.
+    await settle();
 
     fireEvent.change(screen.getByRole("textbox", { name: "Ask the AI Companion about this lesson…" }), {
       target: { value: "Quiz me" },
@@ -346,6 +348,9 @@ describe("a quiz card on the live guided turn", () => {
 describe("a quiz card in the read dock", () => {
   async function askTutor(message: string) {
     await screen.findByText("§1");
+    // The dock's own reads (enrollment, release, agent status) resolve after the first paint;
+    // let them land before the send so no late update is reported outside act.
+    await settle();
     const input = screen.getByRole("textbox", { name: "Ask the AI Companion about this lesson…" });
     fireEvent.change(input, { target: { value: message } });
     fireEvent.keyDown(input, { key: "Enter", code: "Enter", keyCode: 13 });
