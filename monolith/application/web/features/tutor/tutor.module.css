@@ -193,15 +193,13 @@
   line-height: 1.62;
   white-space: pre-wrap;
 }
-/* A tutor turn that carries a quiz card: borderless and full width, so the card keeps its own
-   surface and border instead of sitting inside a second box. The same rule the home chat's
-   `cards` bubble role applies. */
+/* A tutor turn that carries a quiz card: no border or fill of its own, and the full column, so
+   the card keeps its single surface instead of sitting inside a second box. The same rule the
+   home chat's `cards` bubble role applies to a card-carrying turn. */
 .cardTurn {
   max-width: 100%;
-  padding: 0;
   border: 0;
   background: none;
-  white-space: normal;
 }
 .tutor {
   align-self: flex-start;
