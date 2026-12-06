@@ -125,6 +125,12 @@ param(
     [ValidateRange(1, 3600)]
     [int]$RunTimeoutSeconds = 1800,
 
+    # item 155: the offline pytest step has finished its suite and then hung in interpreter
+    # shutdown (0 CPU, JUnit already written), holding the only gate lane. It now runs as a
+    # bounded child; past the deadline it is killed and the row is TIMEOUT, never FAIL.
+    [ValidateRange(30, 3600)]
+    [int]$BackendTimeoutSeconds = 1800,
+
     [Parameter(ParameterSetName = 'Pr')]
     [switch]$Comment,
 
@@ -480,12 +486,20 @@ function Invoke-Step {
         [Parameter(Mandatory)][string]$Group,
         [Parameter(Mandatory)][string]$Name,
         [Parameter(Mandatory)][string]$Directory,
-        [Parameter(Mandatory)][scriptblock]$Command,
+        [scriptblock]$Command,
         [object[]]$Arguments = @(),
         [Parameter(Mandatory)][string]$LogName,
         [hashtable]$Environment = @{},
-        [string]$JUnitPath
+        [string]$JUnitPath,
+        # A step that has been seen to hang (item 155's offline pytest) runs as a bounded child
+        # instead of in-process: FilePath plus the same Arguments it already builds, so the row,
+        # the log and the JUnit handling stay identical to every other backend step.
+        [string]$BoundedFile,
+        [ValidateRange(0, 14400)][int]$BoundedSeconds = 0
     )
+    if (-not $Command -and -not $BoundedFile) {
+        throw "Invoke-Step '$Name' needs either a Command scriptblock or a BoundedFile"
+    }
     $logPath = Join-Path $script:RunDir $LogName
     $script:StepNote = ''
     $script:StepTimedOut = $false
@@ -497,13 +511,21 @@ function Invoke-Step {
     $timer = [Diagnostics.Stopwatch]::StartNew()
     $code = 1
     try {
-        Push-Location -LiteralPath $Directory
-        try {
-            $output = & $Command $logPath $Arguments
-            $codes = @($output | Where-Object { $_ -is [int] })
-            if ($codes.Count -gt 0) { $code = $codes[-1] }
+        if ($BoundedFile) {
+            $bounded = Invoke-BoundedCommand -FilePath $BoundedFile -Arguments @($Arguments) -TimeoutSeconds $(if ($BoundedSeconds -gt 0) { $BoundedSeconds } else { 1800 }) -WorkingDirectory $Directory
+            if ($bounded.Output) { $bounded.Output | Out-File -LiteralPath $logPath -Encoding utf8 -Append }
+            $code = if ($null -eq $bounded.ExitCode) { 1 } else { [int]$bounded.ExitCode }
+            $script:StepTimedOut = [bool]$bounded.TimedOut
         }
-        finally { Pop-Location }
+        else {
+            Push-Location -LiteralPath $Directory
+            try {
+                $output = & $Command $logPath $Arguments
+                $codes = @($output | Where-Object { $_ -is [int] })
+                if ($codes.Count -gt 0) { $code = $codes[-1] }
+            }
+            finally { Pop-Location }
+        }
     }
     catch {
         $script:StepNote = 'the step threw; see its log'
@@ -518,7 +540,8 @@ function Invoke-Step {
     # GateFailureCount counts any non-PASS that is not a deliberate skip), but the row says TIMEOUT
     # so nobody reads "the machine ran out of memory or time" as "the PR broke a test".
     $failedTests = if ($tests) { [int]$tests.Failed } else { 0 }
-    $status = Resolve-StepStatus -TimedOut $script:StepTimedOut -ExitCode $code -FailedTests $failedTests
+    $totalTests = if ($tests) { [int]$tests.Total } else { 0 }
+    $status = Resolve-StepStatus -TimedOut $script:StepTimedOut -ExitCode $code -FailedTests $failedTests -TotalTests $totalTests
     if ($tests -and $tests.Total -gt 0 -and -not $script:StepTimedOut) {
         $script:StepNote = (@("$($tests.Passed) passed", "$($tests.Failed) failed", "$($tests.Skipped) skipped") -join ', ') + $(if ($script:StepNote) { "; $($script:StepNote)" } else { '' })
     }
@@ -527,6 +550,12 @@ function Invoke-Step {
     # never a "0 passed, 0 failed" line that would read as a clean report.
     if ($status -eq 'TIMEOUT') {
         $script:StepNote = (@($script:StepNote, "see $LogName") | Where-Object { $_ }) -join '; '
+    }
+    # A complete report with no failing test and a non-zero exit: the process ended badly after its
+    # tests passed (item 155). Say that, and keep the counts above it, instead of letting the row
+    # read as a test red.
+    elseif ($status -eq 'INTERRUPTED') {
+        $script:StepNote = (@($script:StepNote, "exit $code after the report said 0 failed; see $LogName") | Where-Object { $_ }) -join '; '
     }
     # A failure with no test counts (lint, build, a tool that did not start) points at its log.
     elseif ($status -eq 'FAIL' -and -not ($script:StepNote -match 'passed, \d+ failed')) {
@@ -665,7 +694,7 @@ function Add-SkippedStep([string]$Group, [string]$Name, [string]$Reason) {    $r
 }
 
 function Write-StepLine($record) {
-    $color = switch ($record.Status) { 'PASS' { 'Green' } 'FAIL' { 'Red' } 'TIMEOUT' { 'Magenta' } default { 'Yellow' } }
+    $color = switch ($record.Status) { 'PASS' { 'Green' } 'FAIL' { 'Red' } 'TIMEOUT' { 'Magenta' } 'INTERRUPTED' { 'DarkYellow' } default { 'Yellow' } }
     Write-Host ('  {0,-4}  {1,-72} {2,8}  {3}' -f $record.Status, $record.Name, (Format-Seconds $record.Seconds), $record.Note) -ForegroundColor $color
 }
 
@@ -675,7 +704,8 @@ function Write-Summary([string]$Path, [string]$Title, [string]$Verdict, [string]
     $total = $script:Steps.Count
     $deliberateSkipped = @($script:Steps | Where-Object { $_.Status -eq 'SKIP' -and (Test-DeliberateSkip -Note "$($_.Note)") }).Count
     $timedOut = @($script:Steps | Where-Object Status -eq 'TIMEOUT').Count
-    $verdictDetail = "$passed of $total steps passed" + $(if ($deliberateSkipped) { ", $deliberateSkipped skipped by scope or tier" } else { '' }) + $(if ($timedOut) { ", $timedOut killed at a deadline (TIMEOUT)" } else { '' })
+    $interrupted = @($script:Steps | Where-Object Status -eq 'INTERRUPTED').Count
+    $verdictDetail = "$passed of $total steps passed" + $(if ($deliberateSkipped) { ", $deliberateSkipped skipped by scope or tier" } else { '' }) + $(if ($timedOut) { ", $timedOut killed at a deadline (TIMEOUT)" } else { '' }) + $(if ($interrupted) { ", $interrupted ended after their report said 0 failed (INTERRUPTED)" } else { '' })
     $lines.Add("## Pre-merge check: $Title")
     $lines.Add('')
     $lines.Add("**Verdict: $Verdict** ($verdictDetail)")
@@ -1006,7 +1036,8 @@ try {
             Name = "pytest, offline: $PytestPath (no PostgreSQL, no Redis; integration and redis_integration deselected)"
             Directory = $worktree; LogName = 'backend-pytest-offline.log'
             JUnitPath = (Join-Path $script:RunDir 'junit-backend-offline.xml')
-            Command = $pyCommand
+            BoundedFile = $venvPy
+            BoundedSeconds = $BackendTimeoutSeconds
             Arguments = (New-PytestArguments -PytestPath $PytestPath -JUnitPath (Join-Path $script:RunDir 'junit-backend-offline.xml') -MarkerExpression 'not integration and not redis_integration')
         }
     )
@@ -1042,6 +1073,7 @@ try {
             if (-not $pythonReady) { Add-SkippedStep -Group 'Backend' -Name $step.Name -Reason 'skipped: Python dependencies did not install'; continue }
             $params = @{ Group = 'Backend'; Name = $step.Name; Directory = $step.Directory; LogName = $step.LogName; Command = $step.Command; Arguments = $step.Arguments; Environment = $backendEnv }
             if ($step.JUnitPath) { $params.JUnitPath = $step.JUnitPath }
+            if ($step.BoundedFile) { $params.BoundedFile = $step.BoundedFile; $params.BoundedSeconds = $step.BoundedSeconds }
             Invoke-Step @params | Out-Null
         }
     }
@@ -1377,7 +1409,8 @@ console.log("staging helpers found: " + (found.join(", ") || "(none; an older tr
     Write-Host ''
     $deliberateSkipped = @($script:Steps | Where-Object { $_.Status -eq 'SKIP' -and (Test-DeliberateSkip -Note "$($_.Note)") }).Count
     $timedOut = @($script:Steps | Where-Object Status -eq 'TIMEOUT').Count
-    $verdictDetail = "$(@($script:Steps | Where-Object Status -eq 'PASS').Count) of $($script:Steps.Count) steps passed" + $(if ($deliberateSkipped) { ", $deliberateSkipped skipped by scope or tier" } else { '' }) + $(if ($timedOut) { ", $timedOut killed at a deadline" } else { '' })
+    $interrupted = @($script:Steps | Where-Object Status -eq 'INTERRUPTED').Count
+    $verdictDetail = "$(@($script:Steps | Where-Object Status -eq 'PASS').Count) of $($script:Steps.Count) steps passed" + $(if ($deliberateSkipped) { ", $deliberateSkipped skipped by scope or tier" } else { '' }) + $(if ($timedOut) { ", $timedOut killed at a deadline" } else { '' }) + $(if ($interrupted) { ", $interrupted INTERRUPTED" } else { '' })
     Write-Host "Verdict: $verdict ($verdictDetail, $(Format-Seconds $watch.Elapsed.TotalSeconds) total)" -ForegroundColor $(if ($failures) { 'Red' } else { 'Green' })
     Write-Host "Summary: $summaryPath"
 

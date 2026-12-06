@@ -237,6 +237,13 @@ try {
     Check-Equal 'a nonzero exit is FAIL' 'FAIL' (Resolve-StepStatus -ExitCode 1)
     Check-Equal 'a failing test is FAIL even on a zero exit' 'FAIL' (Resolve-StepStatus -ExitCode 0 -FailedTests 1)
     Check-Equal 'a command with no exit code is FAIL' 'FAIL' (Resolve-StepStatus -ExitCode $null)
+    # item 155: a complete report with no failing test and a non-zero exit is INTERRUPTED, not a
+    # red. The three 2026-12-06 rows read "FAIL ... 1226 passed, 0 failed, 619 skipped".
+    Check-Equal 'a completed report with a non-zero exit is INTERRUPTED' 'INTERRUPTED' (Resolve-StepStatus -ExitCode 1 -FailedTests 0 -TotalTests 1845)
+    Check-Equal 'a completed report with a failing test is still FAIL' 'FAIL' (Resolve-StepStatus -ExitCode 1 -FailedTests 1 -TotalTests 1845)
+    Check-Equal 'a non-zero exit with no report is still FAIL' 'FAIL' (Resolve-StepStatus -ExitCode 1 -FailedTests 0 -TotalTests 0)
+    # It is not a green either: the process did not finish clean, so the gate has no verdict.
+    Check-Equal 'an INTERRUPTED step is not a pass' 1 (Get-GateFailureCount -Steps @($pass, (New-Step 'INTERRUPTED' '1226 passed, 0 failed, 619 skipped; exit 1 after the report said 0 failed; see log')))
     Check-Equal 'a scope skip does not hide a FAIL' 1 (Get-GateFailureCount -Steps @($pass, $scopeSkip, $fail))
 
     # --- tier: fast for a PR, full for a ref ---------------------------------------------------

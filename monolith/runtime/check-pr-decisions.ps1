@@ -116,17 +116,28 @@ function Get-VitestRunTimeoutNote {
 # red row that really means "ran out of memory" has cost hours of wrong debugging. The gate still
 # does not pass - Get-GateFailureCount counts TIMEOUT like any other non-PASS - but the row says
 # what actually happened.
+#
+# INTERRUPTED is the same idea for a different observed failure (item 155): the step wrote a
+# complete JUnit report with Total > 0 and Failed = 0, then exited non-zero. On 2026-12-06 the
+# offline pytest row read "FAIL ... 1226 passed, 0 failed, 619 skipped" three times, which cannot
+# be a test red - the report has no failing test. It is a process that ended badly after its tests
+# passed (pytest-xdist restarting a worker at shutdown is the known shape). The row says
+# INTERRUPTED with the counts and still counts against the run, so it is neither a red nor a green.
 function Resolve-StepStatus {
     param(
         [bool]$TimedOut = $false,
         [AllowNull()][object]$ExitCode = 0,
-        [int]$FailedTests = 0
+        [int]$FailedTests = 0,
+        [int]$TotalTests = 0
     )
     if ($TimedOut) { return 'TIMEOUT' }
     if ($FailedTests -gt 0) { return 'FAIL' }
     # No exit code at all means the command did not run to completion, which is not a pass.
     if ($null -eq $ExitCode) { return 'FAIL' }
-    if ([int]$ExitCode -ne 0) { return 'FAIL' }
+    if ([int]$ExitCode -ne 0) {
+        if ($TotalTests -gt 0) { return 'INTERRUPTED' }
+        return 'FAIL'
+    }
     return 'PASS'
 }
 
