@@ -82,19 +82,23 @@ const lessonReader = {
   assessment_policy: { max_attempts: 2, feedback: "immediate" },
 };
 
+function enrollment(overrides: { completed?: string[]; resume?: string | null } = {}) {
+  return {
+    id: "e1",
+    release_id: "r1",
+    course_id: "c1",
+    learner_id: "u1",
+    status: "active",
+    resume_lesson_id: overrides.resume === undefined ? "l1" : overrides.resume,
+    completed_lesson_ids: overrides.completed ?? [],
+    progress_percent: 10,
+  };
+}
+
 function baseRespond(path: string): unknown {
   const base = path.split("?")[0];
   if (base === "/enrollments/e1") {
-    return {
-      id: "e1",
-      release_id: "r1",
-      course_id: "c1",
-      learner_id: "u1",
-      status: "active",
-      resume_lesson_id: "l1",
-      completed_lesson_ids: [],
-      progress_percent: 10,
-    };
+    return enrollment();
   }
   if (base === "/releases/r1") return release;
   if (base === "/enrollments/e1/lessons/l1") return lessonReader;
@@ -207,6 +211,125 @@ describe("lesson player at 1440 and above", () => {
       "href",
       "/learn/courses/e1/lessons/l3",
     );
+  });
+
+  it("shows the lesson ordinal against the whole course, across modules", async () => {
+    await renderPlayer();
+
+    const crumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+    const bar = crumb.closest("header") as HTMLElement;
+    // l1 is the first of the course's three lessons, not the first of its module.
+    expect(within(bar).getByText("Lesson 1 of 3")).toBeInTheDocument();
+    // The block progress the bar already carried is still there beside it.
+    expect(within(bar).getByText("0 of 2 blocks completed")).toBeInTheDocument();
+    // The lesson's own header carries the same ordinal, so a phone that has no
+    // room for the chip in the 48px bar still reads the place in the course.
+    const article = screen.getByRole("heading", { name: "React Components" });
+    expect(within(article.closest("header") as HTMLElement).getByText("Lesson 1 of 3")).toBeInTheDocument();
+  });
+
+  it("gives the ordinal the middle and last lessons, and a single-lesson course says 1 of 1", async () => {
+    // The fixture is l1 (module 1), l2 (module 1), l3 (module 2): first, middle, last.
+    // Each lesson is opened in turn and must read its own place in the course.
+    const lessonTitles: Record<string, string> = {
+      l1: "React Components",
+      l2: "State Management",
+      l3: "Build a form",
+    };
+    const readerFor = (lessonId: string) => ({
+      ...lessonReader,
+      lesson: {
+        id: lessonId,
+        title: lessonTitles[lessonId],
+        position: 1,
+        blocks: lessonId === "l1" ? blocks : [],
+      },
+    });
+
+    for (const [index, lessonId] of ["l1", "l2", "l3"].entries()) {
+      vi.mocked(platformFetch).mockImplementation(async (path: string) => {
+        const base = path.split("?")[0];
+        if (base === `/enrollments/e1/lessons/${lessonId}`) return readerFor(lessonId) as never;
+        return baseRespond(path) as never;
+      });
+      const rendered = render(<LessonPlayer enrollmentId="e1" lessonId={lessonId} />);
+      const crumb = await screen.findByRole("navigation", { name: "Breadcrumb" });
+      const bar = crumb.closest("header") as HTMLElement;
+      // The bar and the lesson's own header both carry it, so one lesson's
+      // string appears once in each.
+      expect(within(bar).getByText(`Lesson ${index + 1} of 3`)).toBeInTheDocument();
+      rendered.unmount();
+    }
+
+    // A course with one lesson still reads honestly rather than dropping the count.
+    const singleRelease = {
+      ...release,
+      modules: [
+        { ...release.modules[0], lessons: [release.modules[0].lessons[0]] },
+      ],
+    };
+    vi.mocked(platformFetch).mockImplementation(async (path: string) => {
+      if (path.split("?")[0] === "/releases/r1") return singleRelease as never;
+      return baseRespond(path) as never;
+    });
+    render(<LessonPlayer enrollmentId="e1" lessonId="l1" />);
+    const crumb = await screen.findByRole("navigation", { name: "Breadcrumb" });
+    expect(
+      within(crumb.closest("header") as HTMLElement).getByText("Lesson 1 of 1"),
+    ).toBeInTheDocument();
+  });
+
+  it("marks not-started lessons Upcoming and never labels a completed or current one that way", async () => {
+    const readerForLesson = (lessonId: string, title: string) => ({
+      ...lessonReader,
+      lesson: { id: lessonId, title, position: 1, blocks: [] },
+    });
+    vi.mocked(platformFetch).mockImplementation(async (path: string) => {
+      const base = path.split("?")[0];
+      if (base === "/enrollments/e1") {
+        return enrollment({ completed: ["l1"], resume: "l2" }) as never;
+      }
+      if (base === "/enrollments/e1/lessons/l2") {
+        return readerForLesson("l2", "State Management") as never;
+      }
+      return baseRespond(path) as never;
+    });
+
+    render(<LessonPlayer enrollmentId="e1" lessonId="l2" />);
+    await screen.findByRole("navigation", { name: "Course outline" });
+
+    const nav = within(outlinePanel() as HTMLElement).getByRole("navigation", {
+      name: "Course outline",
+    });
+    // l1 is done, l2 is where the learner left off, l3 has not been started.
+    expect(within(nav).getByText("Completed").closest("li")).toHaveTextContent(
+      "React Components",
+    );
+    expect(within(nav).getByText("Current lesson").closest("li")).toHaveTextContent(
+      "State Management",
+    );
+    expect(within(nav).getAllByText("Upcoming")).toHaveLength(1);
+    expect(within(nav).getByText("Upcoming").closest("li")).toHaveTextContent("Build a form");
+  });
+
+  it("keeps a re-opened finished lesson marked Completed instead of Upcoming", async () => {
+    vi.mocked(platformFetch).mockImplementation(async (path: string) => {
+      if (path.split("?")[0] === "/enrollments/e1") {
+        return enrollment({ completed: ["l1"], resume: "l1" }) as never;
+      }
+      return baseRespond(path) as never;
+    });
+    await renderPlayer();
+
+    const nav = within(outlinePanel() as HTMLElement).getByRole("navigation", {
+      name: "Course outline",
+    });
+    // Opening a lesson does not erase the fact that it was finished.
+    expect(within(nav).getByText("Completed").closest("li")).toHaveTextContent(
+      "React Components",
+    );
+    expect(within(nav).queryByText("Current lesson")).toBeNull();
+    expect(within(nav).getAllByText("Upcoming")).toHaveLength(2);
   });
 
   it("opens and closes the tutor column without turning it into a dialog", async () => {

@@ -17,6 +17,7 @@ import {
   Field,
   IconChip,
   LessonOutline,
+  LessonOrdinalChip,
   OverlayPanel,
   ProgressBar,
   StatTile,
@@ -413,22 +414,23 @@ export function DesignGalleryPage() {
         <h2 id="design-outline" className="text-lg font-heading text-foreground">
           Lesson outline
         </h2>
-        <Card className="max-w-sm p-4">
+        <Card className="max-w-sm space-y-3 p-4">
+          <LessonOrdinalChip number={2} total={5} />
           <LessonOutline
             modules={[
               {
                 id: "m1",
                 title: "Foundations",
                 lessons: [
-                  { id: "l1", title: "Welcome" },
-                  { id: "l2", title: "Components", assessment: true },
-                  { id: "l3", title: "State" },
+                  { id: "l1", title: "Welcome", state: "completed" },
+                  { id: "l2", title: "Components", assessment: true, state: "current" },
+                  { id: "l3", title: "State", state: "upcoming" },
                 ],
               },
               {
                 id: "m2",
                 title: "Practice",
-                lessons: [{ id: "l4", title: "Build a form" }],
+                lessons: [{ id: "l4", title: "Build a form", state: "upcoming" }],
               },
             ]}
             selectedLessonId={outlineLesson}

@@ -5,7 +5,12 @@ import { initI18n } from "@/i18n/init";
 // Import the modules, not the `@/shared/ui` barrel: the barrel pulls antd and
 // every kit component, which is far more than this spec needs to render a row.
 import { LessonOutline } from "@/shared/ui/LessonOutline";
-import { OutlineProgressMarker, OutlineRow } from "@/shared/ui/OutlineRow";
+import { LessonOrdinalChip } from "@/shared/ui/LessonOrdinalChip";
+import {
+  OutlineLessonStateChip,
+  OutlineProgressMarker,
+  OutlineRow,
+} from "@/shared/ui/OutlineRow";
 
 initI18n("en");
 
@@ -144,5 +149,73 @@ describe("OutlineProgressMarker", () => {
     expect(container.querySelector(".text-success")).not.toBeNull();
     expect(container.querySelector(".bg-brand")).not.toBeNull();
     expect(container.querySelectorAll("svg")).toHaveLength(2);
+  });
+});
+
+describe("OutlineLessonStateChip", () => {
+  it("names each state in words and draws a different icon for each", () => {
+    const { container } = render(
+      <div>
+        <OutlineLessonStateChip state="completed" />
+        <OutlineLessonStateChip state="current" />
+        <OutlineLessonStateChip state="upcoming" />
+      </div>,
+    );
+    expect(screen.getByText("Completed")).toBeInTheDocument();
+    expect(screen.getByText("Current lesson")).toBeInTheDocument();
+    expect(screen.getByText("Upcoming")).toBeInTheDocument();
+    // The word is not the only cue: every state carries its own glyph.
+    expect(container.querySelectorAll("svg")).toHaveLength(3);
+  });
+
+  it("borrows the soft chip pairs, not bare colour, so text keeps its contrast", () => {
+    render(<OutlineLessonStateChip state="upcoming" />);
+    const chip = screen.getByText("Upcoming").closest("span");
+    expect(chip?.className).toContain("bg-muted");
+    expect(chip?.className).toContain("text-muted-foreground");
+  });
+});
+
+describe("a lesson's state in the outline", () => {
+  const stated = [
+    {
+      id: "m1",
+      title: "Module 1",
+      lessons: [
+        { id: "l1", title: "Done", state: "completed" as const },
+        { id: "l2", title: "Here", state: "current" as const },
+        { id: "l3", title: "Later", state: "upcoming" as const },
+      ],
+    },
+  ];
+
+  it("shows the state tag beside a lesson and leaves the link named by its title", () => {
+    render(<LessonOutline modules={stated} selectedLessonId="l2" hrefForLesson={id => `/l/${id}`} />);
+
+    // The tag is a sibling of the link, so the link's accessible name stays the
+    // title: a screen reader hears "Here", then "Current lesson", separately.
+    expect(screen.getByRole("link", { name: "Done" })).toHaveAttribute("href", "/l/l1");
+    expect(screen.getByRole("link", { name: "Here" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Later" })).toHaveAttribute("href", "/l/l3");
+    expect(screen.getByText("Upcoming")).toBeInTheDocument();
+  });
+
+  it("shows no state tag when the caller does not supply one", () => {
+    render(<LessonOutline modules={modules} />);
+    expect(screen.queryByText("Upcoming")).toBeNull();
+    expect(screen.queryByText("Completed")).toBeNull();
+  });
+});
+
+describe("LessonOrdinalChip", () => {
+  it("reads the position against the course total", () => {
+    render(<LessonOrdinalChip number={2} total={5} />);
+    expect(screen.getByText("Lesson 2 of 5")).toBeInTheDocument();
+  });
+
+  it("drops the total when the course size is unknown", () => {
+    render(<LessonOrdinalChip number={4} total={0} />);
+    expect(screen.getByText("Lesson 4")).toBeInTheDocument();
+    expect(screen.queryByText(/of/)).toBeNull();
   });
 });

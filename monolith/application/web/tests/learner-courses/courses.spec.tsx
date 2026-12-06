@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { platformFetch } from "@/shared/api/platform";
@@ -386,6 +386,56 @@ describe("course overview", () => {
     expect(resume).toHaveAttribute("href", "/learn/courses/e1/lessons/l2");
     expect(screen.getByText("38% complete")).toBeInTheDocument();
     expect(screen.getByText("Your enrollment is pinned to release 2.")).toBeInTheDocument();
+  });
+
+  it("gives every lesson its ordinal in the course and marks the not-started one Upcoming", async () => {
+    render(<CourseOverviewPage enrollmentId="e1" />);
+    await screen.findByText("Frontend Engineering");
+
+    // l1 is done, l2 is where the learner left off, l3 has not been opened.
+    expect(screen.getAllByText("Lesson 1 of 3")).toHaveLength(1);
+    // The header names the lesson Resume opens, and its own row carries the same
+    // ordinal, so l2's number appears twice: once in the header, once in the outline.
+    expect(screen.getAllByText("Lesson 2 of 3")).toHaveLength(2);
+    expect(screen.getAllByText("Lesson 3 of 3")).toHaveLength(1);
+
+    const header = screen.getByText("Course overview").closest("header") as HTMLElement;
+    expect(within(header).getByText("Lesson 2 of 3")).toBeInTheDocument();
+
+    // Upcoming is exactly the not-started lesson, and it is still a working link.
+    const upcoming = screen.getByText("Upcoming");
+    expect(upcoming.closest("li")).toHaveTextContent("Routing");
+    const routing = screen.getByRole("link", { name: "Routing" });
+    expect(routing).toHaveAttribute("href", "/learn/courses/e1/lessons/l3");
+    expect(routing).not.toHaveAttribute("aria-disabled");
+
+    // Completed and Current rows are not also called Upcoming.
+    expect(screen.getByText("Completed").closest("li")).toHaveTextContent("React Components");
+    expect(screen.getByText("Current lesson").closest("li")).toHaveTextContent("State Management");
+  });
+
+  it("marks every lesson Upcoming before the learner has started", async () => {
+    vi.mocked(platformFetch).mockImplementation(async (path: string) => {
+      if (path.split("?")[0] === "/enrollments/e1") {
+        return {
+          id: "e1",
+          release_id: "r1",
+          course_id: "c1",
+          learner_id: "u1",
+          status: "active",
+          resume_lesson_id: null,
+          completed_lesson_ids: [],
+          progress_percent: 0,
+        } as never;
+      }
+      return respond(path) as never;
+    });
+    render(<CourseOverviewPage enrollmentId="e1" />);
+    await screen.findByText("Frontend Engineering");
+
+    expect(screen.getAllByText("Upcoming")).toHaveLength(3);
+    expect(screen.queryByText("Completed")).toBeNull();
+    expect(screen.queryByText("Current lesson")).toBeNull();
   });
 
   it("offers Edit course, Learn's edit mode, only for a course the viewer authored", async () => {

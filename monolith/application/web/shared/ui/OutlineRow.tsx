@@ -2,7 +2,9 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Check, Circle, Folder, ListChecks } from "lucide-react";
+import { Check, Circle, CircleDashed, CircleDot, Folder, ListChecks } from "lucide-react";
+
+import { useTranslation } from "react-i18next";
 
 import { cn } from "./styles";
 
@@ -36,6 +38,13 @@ export interface OutlineRowProps {
   detail?: ReactNode;
   /** Trailing controls, visible without hover. */
   actions?: ReactNode;
+  /**
+   * A state label the row cannot borrow from its own colour: the learner outline's
+   * done/current/upcoming tag. It sits beside the interactive row rather than
+   * inside it, so a lesson link is still named by its title alone and a screen
+   * reader hears the state as its own text after the row.
+   */
+  status?: ReactNode;
   /** The selected or open row. */
   current?: boolean;
   density?: OutlineRowDensity;
@@ -53,6 +62,7 @@ export function OutlineRow({
   marker,
   detail,
   actions,
+  status,
   current = false,
   density = "lesson",
   href,
@@ -89,32 +99,37 @@ export function OutlineRow({
     </>
   );
 
-  if (href) {
-    return (
-      <Link href={href} aria-current={ariaCurrent} aria-label={ariaLabel} className={classes}>
-        {body}
-      </Link>
-    );
-  }
-
-  if (onClick) {
-    return (
-      <button
-        type="button"
-        onClick={onClick}
-        aria-current={ariaCurrent}
-        aria-expanded={ariaExpanded}
-        aria-label={ariaLabel}
-        className={classes}
-      >
-        {body}
-      </button>
-    );
-  }
-
-  return (
+  const row = href ? (
+    <Link href={href} aria-current={ariaCurrent} aria-label={ariaLabel} className={classes}>
+      {body}
+    </Link>
+  ) : onClick ? (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={ariaCurrent}
+      aria-expanded={ariaExpanded}
+      aria-label={ariaLabel}
+      className={classes}
+    >
+      {body}
+    </button>
+  ) : (
     <div aria-label={ariaLabel} aria-expanded={ariaExpanded} className={classes}>
       {body}
+    </div>
+  );
+
+  if (!status) return row;
+
+  // The status is a sibling of the interactive row, not a child: a lesson link
+  // stays named by its title alone, and the state is announced as its own text
+  // after the row instead of being read as part of the link. The row keeps the
+  // width, so a long title truncates where it did before.
+  return (
+    <div className="flex items-center gap-1.5">
+      <div className="min-w-0 flex-1">{row}</div>
+      {status}
     </div>
   );
 }
@@ -163,4 +178,49 @@ export function OutlineProgressMarker({ state }: { state: OutlineProgressState }
     return <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-brand" />;
   }
   return <Circle size={10} aria-hidden className="shrink-0" />;
+}
+
+/**
+ * A lesson's completion state in the learner outline. `upcoming` means the
+ * lesson has not been started yet; it is open to the learner, never locked.
+ */
+export type OutlineLessonState = "completed" | "current" | "upcoming";
+
+/**
+ * The text tag a learner outline row carries: Completed, Current lesson, or
+ * Upcoming. Each state has its own icon and its own word, so the state never
+ * rests on colour alone, and the word is real text, so a screen reader reads it
+ * after the row's title. The fills are the soft chip pairs, which clear 4.5:1 in
+ * every theme and mode.
+ */
+export function OutlineLessonStateChip({ state }: { state: OutlineLessonState }) {
+  const { t } = useTranslation();
+  // One pill, three fills. The three branches used to repeat the whole span
+  // (and its class list) once per state; only the glyph, the fill and the word
+  // differ, so they are a lookup and the markup exists once.
+  const look = {
+    completed: {
+      icon: <Check size={12} aria-hidden="true" />,
+      fill: "bg-success-surface text-success-foreground",
+      label: t("Completed"),
+    },
+    current: {
+      icon: <CircleDot size={12} aria-hidden="true" />,
+      fill: "bg-info-surface text-info-foreground",
+      label: t("Current lesson"),
+    },
+    upcoming: {
+      icon: <CircleDashed size={12} aria-hidden="true" />,
+      fill: "bg-muted text-muted-foreground",
+      label: t("Upcoming"),
+    },
+  }[state];
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-label leading-none ${look.fill}`}
+    >
+      {look.icon}
+      {look.label}
+    </span>
+  );
 }

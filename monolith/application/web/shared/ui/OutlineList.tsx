@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 
 import { cn } from "./styles";
 
+import type { OutlineLessonState } from "./OutlineRow";
+
 /**
  * The module/lesson skeleton of a course outline.
  *
@@ -18,6 +20,8 @@ export interface OutlineListLesson {
   title: string;
   /** A lesson whose learner-visible blocks are all quizzes. */
   assessment?: boolean;
+  /** The learner's state for this lesson, when the caller knows it. */
+  state?: OutlineLessonState;
 }
 
 export interface OutlineListModule<TLesson extends OutlineListLesson = OutlineListLesson> {
