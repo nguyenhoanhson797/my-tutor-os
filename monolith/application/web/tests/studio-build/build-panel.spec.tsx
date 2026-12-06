@@ -138,14 +138,15 @@ describe("BuildingCoursePanel", () => {
 
 /** The three-step summary: the landing's promise, told from this build's state and nothing else. */
 describe("BuildingCoursePanel build steps", () => {
-  const steps = () => screen.getByRole("list", { name: "Build steps, each with its status" });
-  const stepItems = () => within(steps()).getAllByRole("listitem");
+  // The summary is a next/dynamic chunk, so it mounts after the panel: each test awaits it.
+  const steps = () => screen.findByRole("list", { name: "Build steps, each with its status" });
+  const stepItems = async () => within(await steps()).getAllByRole("listitem");
 
-  it("shows the outline as done and the lessons step in progress once the plan exists", () => {
+  it("shows the outline as done and the lessons step in progress once the plan exists", async () => {
     const state = reduceCourseBuild([plan]);
     render(<BuildingCoursePanel controller={controller(state)} />);
-    expect(screen.getByRole("heading", { name: "Build steps" })).toBeTruthy();
-    const items = stepItems();
+    expect(await screen.findByRole("heading", { name: "Build steps" })).toBeTruthy();
+    const items = await stepItems();
     // Outline and lessons are reached (lessons in progress); review has not started.
     expect(items).toHaveLength(2);
     expect(within(items[0]).getByText("Outline drafted")).toBeTruthy();
@@ -155,18 +156,18 @@ describe("BuildingCoursePanel build steps", () => {
     expect(screen.queryByText("Review and publish")).toBeNull();
   });
 
-  it("keeps the lessons step in progress while some lessons are still writing", () => {
+  it("keeps the lessons step in progress while some lessons are still writing", async () => {
     const state = reduceCourseBuild([
       plan,
       status(2, "course_build.lesson", { lesson_id: "l-1", module_id: "m-1", state: "done" }),
       status(3, "course_build.lesson", { lesson_id: "l-2", module_id: "m-1", state: "writing" }),
     ]);
     render(<BuildingCoursePanel controller={controller(state)} />);
-    expect(within(stepItems()[1]).getByText("In progress")).toBeTruthy();
+    expect(within((await stepItems())[1]).getByText("In progress")).toBeTruthy();
     expect(screen.queryByText("Review and publish")).toBeNull();
   });
 
-  it("reaches the review step, ready for the author, when every lesson is done", () => {
+  it("reaches the review step, ready for the author, when every lesson is done", async () => {
     const state = reduceCourseBuild([
       plan,
       status(2, "course_build.lesson", { lesson_id: "l-1", module_id: "m-1", state: "done" }),
@@ -174,7 +175,7 @@ describe("BuildingCoursePanel build steps", () => {
       status(4, "course_build.done", { lessons_done: 2, lessons_failed: 0 }),
     ]);
     render(<BuildingCoursePanel controller={controller(state)} />);
-    const items = stepItems();
+    const items = await stepItems();
     expect(items).toHaveLength(3);
     expect(within(items[2]).getByText("Review and publish")).toBeTruthy();
     // Ready for review, never "published": the build never publishes.
@@ -183,7 +184,7 @@ describe("BuildingCoursePanel build steps", () => {
     expect(screen.queryByText(/published/i)).toBeNull();
   });
 
-  it("never completes the lessons step when a lesson failed, and names it", () => {
+  it("never completes the lessons step when a lesson failed, and names it", async () => {
     const state = reduceCourseBuild([
       plan,
       status(2, "course_build.lesson", { lesson_id: "l-1", module_id: "m-1", state: "done" }),
@@ -191,7 +192,7 @@ describe("BuildingCoursePanel build steps", () => {
       status(4, "course_build.done", { lessons_done: 1, lessons_failed: 1 }),
     ]);
     render(<BuildingCoursePanel controller={controller(state)} />);
-    const lessonStep = stepItems()[1];
+    const lessonStep = (await stepItems())[1];
     expect(within(lessonStep).getByText("Stopped")).toBeTruthy();
     expect(within(lessonStep).queryByText("Done")).toBeNull();
     // The failure is named, not hidden.
@@ -200,7 +201,7 @@ describe("BuildingCoursePanel build steps", () => {
     expect(screen.queryByText("Review and publish")).toBeNull();
   });
 
-  it("pluralises the failure count", () => {
+  it("pluralises the failure count", async () => {
     const state = reduceCourseBuild([
       plan,
       status(2, "course_build.lesson", { lesson_id: "l-1", module_id: "m-1", state: "failed", reason: "no_content" }),
@@ -208,10 +209,10 @@ describe("BuildingCoursePanel build steps", () => {
       status(4, "course_build.done", { lessons_done: 0, lessons_failed: 2 }),
     ]);
     render(<BuildingCoursePanel controller={controller(state)} />);
-    expect(screen.getByText("2 lessons failed: Variables, Loops")).toBeTruthy();
+    expect(await screen.findByText("2 lessons failed: Variables, Loops")).toBeTruthy();
   });
 
-  it("names at most three failed lessons and counts the rest", () => {
+  it("names at most three failed lessons and counts the rest", async () => {
     const state = reduceCourseBuild([
       status(1, "course_build.started", {
         course_id: COURSE,
@@ -236,28 +237,29 @@ describe("BuildingCoursePanel build steps", () => {
       status(6, "course_build.done", { lessons_done: 1, lessons_failed: 4 }),
     ]);
     render(<BuildingCoursePanel controller={controller(state)} />);
-    const lessonStep = stepItems()[1];
+    const lessonStep = (await stepItems())[1];
     // Three names, then the rest as a count: the summary stays one line.
     expect(within(lessonStep).getByText("4 lessons failed: One, Two, Three +1 more")).toBeTruthy();
     expect(within(lessonStep).queryByText(/Four/)).toBeNull();
   });
 
-  it("shows only the steps a cancelled build reached", () => {
+  it("shows only the steps a cancelled build reached", async () => {
     const state = reduceCourseBuild([
       plan,
       status(2, "course_build.lesson", { lesson_id: "l-1", module_id: "m-1", state: "done" }),
       status(3, "course_build.cancelled", { lessons_done: 1, lessons_failed: 0 }),
     ]);
     render(<BuildingCoursePanel controller={controller(state)} />);
-    const items = stepItems();
+    const items = await stepItems();
     expect(items).toHaveLength(2);
     expect(within(items[0]).getByText("Done")).toBeTruthy();
     expect(within(items[1]).getByText("Stopped")).toBeTruthy();
     expect(screen.queryByText("Review and publish")).toBeNull();
   });
 
-  it("shows no step summary at all before the plan lands", () => {
+  it("shows no step summary at all before the plan lands", async () => {
     render(<BuildingCoursePanel controller={controller(reduceCourseBuild([]))} />);
+    // The summary is not rendered at all, so the lazy chunk never loads for it.
     expect(screen.queryByRole("heading", { name: "Build steps" })).toBeNull();
     expect(screen.queryByRole("list", { name: "Build steps, each with its status" })).toBeNull();
   });
