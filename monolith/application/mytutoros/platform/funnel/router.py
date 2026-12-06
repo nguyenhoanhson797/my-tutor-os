@@ -29,17 +29,23 @@ class FunnelBatch(BaseModel):
     events: list[FunnelEventInput] = Field(min_length=1, max_length=service.MAX_BATCH)
 
 
-@router.post("/funnel/events", status_code=202)
-def record_events(body: FunnelBatch, request: Request, session=Depends(get_session)):
+def funnel_actor(request: Request, session=Depends(get_session)):
     check_csrf(request, session)
+    return load_session(session, request.cookies.get("mt_session"))
+
+
+@router.post("/funnel/events", status_code=202)
+def record_events(
+    body: FunnelBatch,
+    request: Request,
+    session=Depends(get_session),
+    actor=Depends(funnel_actor),
+):
     limiter = request.app.state.rate_limiter
     if limiter is None:
         raise PlatformError("service_unavailable", "Rate limit store unavailable")
     enforce(limiter, f"funnel-ip:{client_ip(request)}", PER_MINUTE_PER_IP, RATE_WINDOW_SECONDS)
-    record = load_session(session, request.cookies.get("mt_session"))
-    accepted = service.append(
-        session, record.user_id, [event.model_dump() for event in body.events]
-    )
+    accepted = service.append(session, actor.user_id, [event.model_dump() for event in body.events])
     return {"accepted": accepted}
 
 

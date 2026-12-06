@@ -99,3 +99,16 @@ def test_a_bad_batch_is_refused_whole_with_the_standard_envelope(app, pg_factory
             assert response.json()["code"] == "validation_error"
         with pg_factory() as session:
             assert session.scalar(select(func.count()).select_from(FunnelEvent)) == 0
+
+
+def test_a_batch_with_no_session_cookie_is_refused_before_the_body_is_checked(app, pg_factory):
+    # The auth check runs as a dependency, so a caller with no cookie gets the auth refusal even
+    # when the body is invalid, not a 422 about the schema.
+    with TestClient(app) as client:
+        valid = _post(client, ORIGIN, [{"event_type": "page_view", "screen": "/signup"}])
+        assert valid.status_code == 401, valid.text
+        assert valid.json()["code"] == "unauthenticated"
+        invalid = _post(client, ORIGIN, [])
+        assert invalid.status_code == 401, invalid.text
+        with pg_factory() as session:
+            assert session.scalar(select(func.count()).select_from(FunnelEvent)) == 0
