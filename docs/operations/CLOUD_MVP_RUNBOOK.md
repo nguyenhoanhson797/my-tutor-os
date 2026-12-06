@@ -403,7 +403,7 @@ Set any of these in `monolith/deploy/.env`, beside the settings they reuse, so t
 | `WATCHDOG_DISK_PATH_BACKUP` | `BACKUP_LOCAL_DIR` | volume holding the backup sets |
 | `WATCHDOG_SERVICES` | `caddy api worker postgres redis minio clamav` | services that must be up |
 | `WATCHDOG_BACKUP_MAX_AGE_HOURS` | `26` | alert when the newest off-server set is older |
-| `WATCHDOG_RCLONE_REMOTE` | `BACKUP_RCLONE_REMOTE` | where the off-server sets are listed. Left unset it alerts, because there is no copy off this machine: the message names the local copy so the gap is visible instead of looking like a healthy backup. rclone reads a local path too, so a host with no off-server copy can point this at a local directory of `<STAMP>/SHA256SUMS` sets for a true age check; the `db-<STAMP>.dump` layout has no `SHA256SUMS` and is not read this way |
+| `WATCHDOG_RCLONE_REMOTE` | `BACKUP_RCLONE_REMOTE` | where the off-server sets are listed. Left unset it alerts, because there is no copy off this machine: the message names the local copy so the gap is visible instead of looking like a healthy backup |
 | `WATCHDOG_LOCAL_BACKUP_DIR` | `BACKUP_LOCAL_DIR`, then `WATCHDOG_DISK_PATH_BACKUP` | where local sets are found for that message; both `<STAMP>/SHA256SUMS` and `db-<STAMP>.dump` layouts are recognised |
 | `WATCHDOG_ALERT_TO` | `PLATFORM_SMTP_FROM` | where alerts go |
 | `WATCHDOG_STATE_DIR` | `/var/lib/tutor-watchdog` | last-alert hash |
