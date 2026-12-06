@@ -14,7 +14,7 @@ import { ProposalCard } from "@/shared/chat/ProposalCard";
 import { QuizCard } from "@/shared/chat/QuizCard";
 import { applyQuizTurn } from "@/shared/chat/quiz";
 import type { ChatQuiz, QuizAnswer, QuizResult, QuizTurnState } from "@/shared/chat/quiz";
-import { useStoredTaskEventsFor, type StoredTaskEvents } from "@/shared/chat/storedActivity";
+import { useStoredActivity } from "@/shared/chat/storedActivity";
 import { QuestionCard } from "@/shared/ui";
 
 import type { StoredTurn, ThreadItem } from "./thread";
@@ -26,21 +26,19 @@ function storedTurns(items: ThreadItem[]): StoredTurn[] {
   return [...turns].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
-/** The verdicts every stored log carries, by quiz id: the grading turn may be a later turn. */
+/** The verdicts every stored turn carries, by quiz id: the grading turn may be a later turn. */
 function verdictsFor(
-  events: Record<string, StoredTaskEvents>,
   turns: StoredTurn[],
 ): Record<string, { result?: QuizResult; failed?: boolean }> {
   const found: Record<string, { result?: QuizResult; failed?: boolean }> = {};
   for (const turn of turns) {
-    for (const result of events[turn.taskId]?.results ?? []) found[result.quiz_id] = { result };
+    for (const result of turn.quizResults ?? []) found[result.quiz_id] = { result };
   }
   return found;
 }
 
 function TurnView({
   turn,
-  stored,
   quiz,
   quizDisabled,
   running,
@@ -48,8 +46,6 @@ function TurnView({
   onSubmitQuiz,
 }: {
   turn: StoredTurn;
-  /** The turn's stored events, replayed from its own task log. */
-  stored: StoredTaskEvents | undefined;
   /** The card this turn presented, with this session's submit and any verdict applied. */
   quiz: ChatQuiz | undefined;
   /** A later turn followed the card, so the learner has moved on and it cannot be answered. */
@@ -61,7 +57,8 @@ function TurnView({
   const { t } = useTranslation();
   // A stored turn replays its own event log; a view that carried a persisted
   // payload already has its rows.
-  const activity = turn.activity ?? stored?.activity;
+  const stored = useStoredActivity(turn.activity ? null : turn.taskId);
+  const activity = turn.activity ?? stored;
 
   return (
     <>
@@ -101,9 +98,9 @@ function TurnView({
  * stored turns beside the block they were about, then this session's unsaved messages. Questions
  * and other cards answer through the same session store as the lesson page.
  *
- * A quiz card is drawn from the event log of the turn that presented it: the stored thread view
- * carries no quiz key, so the card survives a reload only because `quiz.present` put it on that
- * turn's own log.
+ * A quiz card comes from the stored thread view: the turn that presented it carries the card as
+ * `quiz`, and the turn that graded it carries the verdicts as `quizResults`. A reload reads both
+ * from the thread, not from a turn's event log.
  */
 export function LessonThread({
   items,
@@ -138,8 +135,7 @@ export function LessonThread({
 
   const turns = storedTurns(items);
   const newestTurnId = turns.length ? turns[turns.length - 1].taskId : null;
-  const logs = useStoredTaskEventsFor(turns.map(turn => turn.taskId));
-  const verdicts = verdictsFor(logs, turns);
+  const verdicts = verdictsFor(turns);
 
   return (
     <>
@@ -216,7 +212,7 @@ export function LessonThread({
               </div>
             );
           case "turn": {
-            const card = logs[item.turn.taskId]?.quiz;
+            const card = item.turn.quiz;
             const quiz = card ? applyQuizTurn(card, quizState, verdicts[card.card.quiz_id]) : undefined;
             // Only the newest turn's card can be answered; a later turn means the learner
             // already moved on. A card this session submitted keeps its checking and verdict
@@ -226,7 +222,6 @@ export function LessonThread({
               <TurnView
                 key={item.key}
                 turn={item.turn}
-                stored={logs[item.turn.taskId]}
                 quiz={quiz}
                 quizDisabled={item.turn.taskId !== newestTurnId && !answered}
                 running={running}

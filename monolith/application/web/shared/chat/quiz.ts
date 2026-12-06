@@ -42,8 +42,8 @@ export interface ChatQuiz {
 /**
  * What this session did with the quiz cards it saw, keyed by quiz id rather than by message.
  *
- * The live chat carries this on each message already. A lesson thread replays its stored turns
- * from their own logs, where the card and its verdicts arrive on different turns, and clears
+ * The live chat carries this on each message already. A lesson thread draws its stored turns
+ * from the thread view, where the card and its verdicts sit on different turns, and clears
  * the live messages once a turn is stored; the state by id is what keeps a submitted card's
  * answers and its verdict drawn after that.
  */
@@ -59,8 +59,8 @@ export interface QuizTurnState {
 export const EMPTY_QUIZ_TURN_STATE: QuizTurnState = { submitted: {}, results: {}, failed: {} };
 
 /**
- * One card with this session's submit and verdicts applied. `fallback` is what the stored task
- * logs say about the card, used when no live event has produced a verdict yet.
+ * One card with this session's submit and verdicts applied. `fallback` is what the stored thread
+ * view says about the card, used when no live event has produced a verdict yet.
  */
 export function applyQuizTurn(
   quiz: ChatQuiz,

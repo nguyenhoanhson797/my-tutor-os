@@ -111,10 +111,10 @@ export function useLearnerChat(context: ChatContext = {}) {
   const [activity, setActivity] = useState<ChatActivity | null>(null);
   const [error, setError] = useState("");
   // The quiz cards this transport has seen, by quiz id. A lesson thread draws its cards from
-  // the stored task logs, where the card and its verdicts arrive on different turns, so the
+  // the stored thread view, where the card and its verdicts sit on different turns, so the
   // surface needs this session's submit and verdicts by id rather than off one message.
   // `reset` leaves it alone: the lesson thread clears its live messages once a turn is stored,
-  // and the card, its answers and its verdict are still what the stored logs draw.
+  // and the card, its answers and its verdict are still what the stored thread draws.
   const [quizzes, setQuizzes] = useState<QuizTurnState>(EMPTY_QUIZ_TURN_STATE);
   // The thread the messages belong to. A change is applied during render, so
   // the stored turns replace the old ones without a frame of the previous thread.

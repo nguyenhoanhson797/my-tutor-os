@@ -288,6 +288,10 @@ export interface LessonThreadTurnView {
   created_at: string;
   /** The question the turn asked, so a reload of the lesson thread draws its card. */
   ask_user?: TurnAskUserView;
+  /** The card the turn presented, in its stored wire shape; absent when it presented none. */
+  quiz?: unknown;
+  /** The grades the turn produced, in their stored wire shape; absent when it graded none. */
+  quiz_results?: unknown[];
 }
 
 export interface LessonThreadView {

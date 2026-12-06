@@ -13,6 +13,12 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.dialects.postgresql import distinct_on
 
 from mytutoros.platform.agent.models import AgentConversation, AgentTask
+from mytutoros.platform.agent.quiz_turns import (
+    QUIZ_KEY,
+    RESULTS_KEY,
+    stored_quiz,
+    stored_quiz_results,
+)
 from mytutoros.platform.agent.surfaces import STORED_KEY, a2ui_enabled, read_surface
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity.models import utcnow
@@ -202,6 +208,14 @@ def _turn_extras(output, *, a2ui_enabled=False):
         surface = read_surface(output.get(STORED_KEY))
         if surface is not None:
             extras[STORED_KEY] = surface
+    # The quiz card the turn presented and the verdicts it gave, read back in their stored shape. A
+    # row that does not hold that shape keeps its prose and comes back without the key.
+    card = stored_quiz(output.get(QUIZ_KEY))
+    if card is not None:
+        extras[QUIZ_KEY] = card
+    verdicts = stored_quiz_results(output.get(RESULTS_KEY))
+    if verdicts:
+        extras[RESULTS_KEY] = verdicts
     return extras
 
 
@@ -324,7 +338,9 @@ def lesson_thread(session, actor, enrollment_id, lesson_id):
     """The stored tutor turns of one lesson thread, oldest first.
 
     Only answered lesson chat turns are returned, the newest ``LESSON_THREAD_TURNS`` of them.
-    ``anchor_block_id`` is the block the learner was on, from the stored ``block_ids``.
+    ``anchor_block_id`` is the block the learner was on, from the stored ``block_ids``. A turn that
+    presented a quiz card carries it as ``quiz``; a turn that graded one carries the verdicts as
+    ``quiz_results``. Either key is absent when the turn had none.
     """
     from mytutoros.platform.learning.service import _enrollment, _lesson
 
@@ -366,6 +382,10 @@ def lesson_thread(session, actor, enrollment_id, lesson_id):
         # The validated surface the turn rendered, while A2UI is on; see ``conversation_view``.
         if STORED_KEY in extras:
             turn[STORED_KEY] = extras[STORED_KEY]
+        # The card and the verdicts ride on their own turns, as the stored log had them.
+        for key in (QUIZ_KEY, RESULTS_KEY):
+            if key in extras:
+                turn[key] = extras[key]
         turns.append(turn)
     return {"conversation_id": str(conversation_id), "turns": turns}
 

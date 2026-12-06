@@ -1,5 +1,6 @@
 """Lesson threads: one server-derived conversation per learner and lesson, and its stored turns."""
 
+import copy
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
@@ -26,6 +27,7 @@ from tests.platform.agent.test_limits import (
     _login,
     _route_app,
 )
+from tests.platform.agent.test_quiz_turns import CARD, RESULT
 
 DAY_ONE = datetime(2026, 11, 1, 9, tzinfo=timezone.utc)
 
@@ -299,3 +301,47 @@ def test_the_thread_route_returns_the_callers_turns_and_refuses_strangers(
         assert (
             learner.get(f"/api/v1/agent/lesson-threads/{enrollment}/{uuid4()}").status_code == 404
         )
+
+
+def test_a_turn_stores_its_card_and_the_grading_turn_stores_the_verdict(planner_db):
+    session, actor, _, enrollment, lesson = _setup(planner_db)
+    anchor = str(planner_db[5])
+    presenting = _start(session, actor, enrollment, lesson, "card-present", block_ids=[anchor])
+    _answer(session, presenting, reply="Here is a quick check.", created_at=DAY_ONE, quiz=CARD)
+    grading = _start(
+        session, actor, enrollment, lesson, "card-grade", message="1. 45 and 45", block_ids=[anchor]
+    )
+    _answer(
+        session,
+        grading,
+        reply="Checked.",
+        created_at=DAY_ONE + timedelta(minutes=1),
+        quiz_results=[RESULT],
+    )
+
+    shown, graded = lesson_thread(session, actor, enrollment, lesson)["turns"]
+    assert shown["quiz"] == CARD
+    assert "quiz_results" not in shown
+    assert graded["quiz_results"] == [RESULT]
+    assert "quiz" not in graded
+
+
+def test_a_stored_card_drops_answer_keys_and_a_malformed_card_is_left_out(planner_db):
+    session, actor, _, enrollment, lesson = _setup(planner_db)
+    smuggled = copy.deepcopy(CARD)
+    smuggled["questions"][0]["answer_key"] = {"choice_id": "o1"}
+    kept = _start(session, actor, enrollment, lesson, "card-keys")
+    _answer(session, kept, reply="Quick check.", quiz=smuggled)
+    broken = _start(session, actor, enrollment, lesson, "card-broken")
+    _answer(
+        session,
+        broken,
+        reply="Quick check again.",
+        created_at=DAY_ONE + timedelta(minutes=1),
+        quiz={"type": "quiz"},
+    )
+
+    first, second = lesson_thread(session, actor, enrollment, lesson)["turns"]
+    assert first["quiz"] == CARD
+    assert second["reply"] == "Quick check again."
+    assert "quiz" not in second

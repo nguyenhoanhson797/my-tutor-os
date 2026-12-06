@@ -179,18 +179,13 @@ afterEach(async () => {
 });
 
 describe("a quiz card on a stored lesson turn", () => {
-  it("draws one card from the turn's own event log", async () => {
+  it("draws one card from the turn the thread stores with it", async () => {
     await mount({
       lead: "only_when_asked",
       completed: ["h1", "r1"],
-      turns: [turn()],
-      taskEvents: taskId =>
-        taskId === "task7"
-          ? [
-              { seq: 1, type: "content", payload: { text: "Here is a quick check." } },
-              { seq: 2, type: "quiz", payload: { ...CARD } },
-            ]
-          : undefined,
+      // The card is on the stored turn. The turn's own log carries the answer and no quiz event.
+      turns: [turn({ quiz: CARD })],
+      taskEvents: () => [{ seq: 1, type: "content", payload: { text: "Here is a quick check." } }],
     });
 
     expect(await screen.findByText("Here is a quick check.")).toBeInTheDocument();
@@ -219,38 +214,40 @@ describe("a quiz card on a stored lesson turn", () => {
     expect(screen.queryByText("Quick check: Angles")).not.toBeInTheDocument();
   });
 
-  it("maps the verdicts, feedback and score from the grading turn's log", async () => {
+  it("draws no card from a quiz event in the log that the thread did not store", async () => {
+    await mount({
+      lead: "only_when_asked",
+      completed: ["h1", "r1"],
+      turns: [turn({ task_id: "task8", reply: "Only an answer was stored." })],
+      taskEvents: () => [
+        { seq: 1, type: "content", payload: { text: "Only an answer was stored." } },
+        { seq: 2, type: "quiz", payload: { ...CARD } },
+      ],
+    });
+
+    expect(await screen.findByText("Only an answer was stored.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Quick check: Angles" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Submit" })).not.toBeInTheDocument();
+  });
+
+  it("maps the verdicts, feedback and score from the grading turn the thread stores", async () => {
     await mount({
       lead: "only_when_asked",
       completed: ["h1", "r1"],
       turns: [
-        turn(),
+        turn({ quiz: CARD }),
         turn({
           task_id: "task9",
           message: "1. 45 and 45\n2. 180",
           reply: "Checked.",
           created_at: "2026-12-04T09:05:00Z",
+          quiz_results: [RESULT],
         }),
       ],
-      taskEvents: taskId => {
-        if (taskId === "task7") {
-          return [
-            { seq: 1, type: "content", payload: { text: "Here is a quick check." } },
-            { seq: 2, type: "quiz", payload: { ...CARD } },
-          ];
-        }
-        if (taskId === "task9") {
-          return [
-            { seq: 1, type: "content", payload: { text: "Checked." } },
-            { seq: 2, type: "quiz_result", payload: { ...RESULT } },
-          ];
-        }
-        return undefined;
-      },
     });
 
     const card = await within(thread()).findByRole("region", { name: "Quick check: Angles" });
-    // The verdicts land on the card the earlier turn presented, from the later turn's log.
+    // The verdicts land on the card the earlier turn presented, from the later turn's stored thread.
     expect(await within(card).findByText("Correct")).toBeInTheDocument();
     expect(within(card).getByText("Partly correct")).toBeInTheDocument();
     expect(within(card).getByText("Complementary pairs total 90.")).toBeInTheDocument();
@@ -266,7 +263,7 @@ describe("a quiz card on a stored lesson turn", () => {
       lead: "only_when_asked",
       completed: ["h1", "r1"],
       turns: [
-        turn(),
+        turn({ quiz: CARD }),
         turn({
           task_id: "task9",
           message: "1. 45 and 45\n2. 180",
@@ -274,13 +271,6 @@ describe("a quiz card on a stored lesson turn", () => {
           created_at: "2026-12-04T09:05:00Z",
         }),
       ],
-      taskEvents: taskId =>
-        taskId === "task7"
-          ? [
-              { seq: 1, type: "content", payload: { text: "Here is a quick check." } },
-              { seq: 2, type: "quiz", payload: { ...CARD } },
-            ]
-          : [{ seq: 1, type: "content", payload: { text: "Checked." } }],
     });
 
     const card = await within(thread()).findByRole("region", { name: "Quick check: Angles" });
@@ -317,7 +307,7 @@ describe("a quiz card on the live guided turn", () => {
     expect(within(live).getAllByRole("radio")).toHaveLength(2);
 
     // The turn is stored and the thread re-read, which clears the live message: the card is
-    // redrawn from the stored log, once, and as the newest turn's card it is still answerable.
+    // redrawn from the stored thread, once, and as the newest turn's card it is still answerable.
     await waitFor(() => expect(backend.state.turns).toHaveLength(1));
     await waitFor(() =>
       expect(within(thread()).getAllByRole("region", { name: "Quick check: Angles" })).toHaveLength(1),

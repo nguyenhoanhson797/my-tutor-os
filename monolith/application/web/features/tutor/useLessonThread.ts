@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { readStoredQuestion } from "@/features/learner-home/question";
 import type { LessonThreadView } from "@/features/learner-home/types";
 import { platformFetch } from "@/shared/api/platform";
+import { readQuizCard, readQuizResult } from "@/shared/chat/quiz";
 import { activityFrom } from "@/shared/chat/storedActivity";
 
 import type { StoredTurn } from "./thread";
@@ -21,6 +22,13 @@ export function toStoredTurns(view: LessonThreadView): StoredTurn[] {
     // A question came back with the turn, so a reloaded thread draws its card;
     // the server's `closed` flag closes a card a later turn followed.
     const storedQuestion = readStoredQuestion(turn.ask_user);
+    // The card and its grades come back in their stored wire shape; a malformed one is left out.
+    const quiz = readQuizCard(turn.quiz);
+    const grades = Array.isArray(turn.quiz_results) ? turn.quiz_results : [];
+    const quizResults = grades.flatMap(item => {
+      const result = readQuizResult(item);
+      return result ? [result] : [];
+    });
     return {
       taskId: turn.task_id,
       anchorBlockId: turn.anchor_block_id ?? null,
@@ -31,6 +39,8 @@ export function toStoredTurns(view: LessonThreadView): StoredTurn[] {
       createdAt: turn.created_at,
       // The view does not send this today; when it does, the same rows render.
       activity: activityFrom((turn as { activity?: unknown }).activity),
+      ...(quiz ? { quiz: { card: quiz } } : {}),
+      ...(quizResults.length ? { quizResults } : {}),
       ...(storedQuestion
         ? { question: storedQuestion.question, answered: storedQuestion.answered }
         : {}),
