@@ -272,6 +272,11 @@ class LifecycleCoordinator:
                 session.execute(
                     delete(table).where(table.c.scope == "user", table.c.user_id == subject_id)
                 )
+        # Personal provider profiles go after the settings rows that may name them as the tutor
+        # choice; their models cascade from the profile row. Owner-scoped, like everything here.
+        profiles = inventory.get("platform_provider_profiles")
+        if profiles is not None:
+            session.execute(delete(profiles).where(profiles.c.user_id == subject_id))
         # The member's own user-scope audit rows go with the account. Workspace, tenant and global
         # audit rows stay with the workspace; erase_member_audit_rows is the only sanctioned delete.
         if "platform_agent_settings_audit" in inventory:

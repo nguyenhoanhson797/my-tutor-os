@@ -174,6 +174,22 @@ function fakeApi(overrides: Partial<AgentSettingsApi> = {}) {
       prefs: { enabled: true, display_name: null },
       tutor_backend: null,
     })),
+    loadProviders: vi.fn(async () => []),
+    createProvider: vi.fn(async () => {
+      throw new Error("unexpected createProvider");
+    }),
+    updateProvider: vi.fn(async () => {
+      throw new Error("unexpected updateProvider");
+    }),
+    deleteProvider: vi.fn(async () => {
+      throw new Error("unexpected deleteProvider");
+    }),
+    saveProviderModels: vi.fn(async () => {
+      throw new Error("unexpected saveProviderModels");
+    }),
+    saveProviderKey: vi.fn(async () => {
+      throw new Error("unexpected saveProviderKey");
+    }),
     saveKey: vi.fn(async (): Promise<AgentKeyStatus> => {
       state.settings = settings({
         ...state.settings,

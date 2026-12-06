@@ -32,6 +32,20 @@ OTHER_TENANT = ActorContext(user_id=ME.user_id, tenant_id=uuid4(), session_id=uu
 TS = "I am a TypeScript developer"
 
 
+@pytest.fixture(autouse=True)
+def frozen_clock(monkeypatch):
+    """Freeze the run's wall clock so scheduling cannot spend the time budget.
+
+    The runner reads only ``time.monotonic`` (to compute the run's deadline), so replacing that
+    name in its module is a fake clock that no real elapsed time can advance. Under a full gate
+    (four xdist workers plus web jobs) the same scripted run can take longer than its
+    ``Budget(tool_calls=5, seconds=20, tokens=100000)`` and fail with ``budget_exhausted`` while
+    the run itself is fine (item 134). These tests assert on the profile block, so time must
+    never decide them.
+    """
+    monkeypatch.setattr(deepagents_runner, "time", SimpleNamespace(monotonic=lambda: 0.0))
+
+
 def fact(owner, text, category="profile", source="user"):
     return {
         "tenant_id": owner.tenant_id,
@@ -296,7 +310,9 @@ def test_deepagents_shows_the_profile_in_every_mode(monkeypatch, mode):
     monkeypatch.setattr(deepagents_runner, "authorize_task_scope", lambda *a, **k: None)
     client = fixtures.ScriptedClient([fixtures.reply("done")])
     task = {**TASKS[mode], "inputs": {"message": "hi"}}
-    asyncio.run(
+    # The module's frozen clock keeps the 20s run budget from being spent by scheduling; a real
+    # skip still fails on the outcome assert below and names its code instead of an IndexError.
+    outcome = asyncio.run(
         deepagents_runner.run_deepagents_agent(
             task,
             fixtures.all_tools(),
@@ -307,6 +323,7 @@ def test_deepagents_shows_the_profile_in_every_mode(monkeypatch, mode):
             usage=fixtures.UsageTracker(model="test-model"),
         )
     )
+    assert outcome.status == "ok", outcome
     first = client.requests[0]["messages"]
     assert any(BLOCK in str(message.get("content")) for message in first)
     assert f"{mode} mode" in first[0]["content"]

@@ -1,43 +1,47 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import {
-  Bot,
-  KeyRound,
-} from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { PlatformApiError } from "@/shared/api/platform";
-import { Button, InlineAlert, Skeleton, cn } from "@/shared/ui";
+import { Button, InlineAlert, Skeleton } from "@/shared/ui";
 import {
   agentErrorMessage,
   createAgentSettingsApi,
   type AgentSettings,
   type BackendPrefs,
+  type ProviderProfile,
+  type ProviderProfileInput,
+  type ProviderProfileModelInput,
   type TutorBackend,
 } from "@/lib/agent-settings";
 import type { AgentBackend } from "@/lib/agent-backends";
-import {
-  workspaceCardClass,
-  WorkspaceSplit,
-} from "@/features/settings/components/WorkspaceShell";
-import {
-  BACKEND_GLYPHS,
-  saveErrorMessage,
-} from "./backendStatus";
+import { WorkspaceSplit } from "@/features/settings/components/WorkspaceShell";
+import { saveErrorMessage } from "./backendStatus";
 import EngineDetail from "./EngineDetail";
+import ProviderCreateCard from "./ProviderCreateCard";
+import ProviderProfileDetail from "./ProviderProfileDetail";
+import {
+  EngineRailRow,
+  ProfileRailRow,
+  ProviderRailRow,
+  PROFILE_PREFIX,
+} from "./RailCards";
 
 const PROVIDER_ENGINE_ID = "provider";
 
 type Load =
   | { status: "loading" }
-  | { status: "absent" }
   | { status: "error" }
   | {
       status: "ready";
       backends: AgentBackend[];
       prefs: Record<string, BackendPrefs>;
       providerPrefs: BackendPrefs;
+      /** False when the deployment has the own-account backend surface off. */
+      enginesAvailable: boolean;
+      profiles: ProviderProfile[];
+      profilesError: boolean;
     };
 
 /**
@@ -80,20 +84,40 @@ export default function EnginesWorkspace({
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
-    // The choice lives in the agent settings; the rows come from detection.
-    // A 404 from the backends route means the deployment has it off: render
-    // nothing, exactly as before the section existed.
+    // The choice lives in the agent settings; the rows come from detection and
+    // the owner's personal provider profiles. The profiles route is independent
+    // of the own-account surface: a deployment with that surface off still has
+    // profiles, and a 404 from it reads as "no profiles on this server".
     Promise.allSettled([
       api.loadBackends(controller.signal),
       api.loadBackendPrefs(controller.signal),
-    ]).then(([backendsResult, prefsResult]) => {
+      api.loadProviders(controller.signal),
+    ]).then(([backendsResult, prefsResult, profilesResult]) => {
       if (!active) return;
+      const profiles =
+        profilesResult.status === "fulfilled" ? profilesResult.value : [];
+      const profilesError =
+        profilesResult.status === "rejected" &&
+        !(
+          profilesResult.reason instanceof PlatformApiError &&
+          profilesResult.reason.status === 404
+        );
       if (
         backendsResult.status === "rejected" &&
         backendsResult.reason instanceof PlatformApiError &&
         backendsResult.reason.status === 404
       ) {
-        setLoad({ status: "absent" });
+        // The own-account surface is off: the API provider row and the profiles
+        // still work, only the detected engines are absent.
+        setLoad({
+          status: "ready",
+          backends: [],
+          prefs: {},
+          providerPrefs: { enabled: true, display_name: null },
+          enginesAvailable: false,
+          profiles,
+          profilesError,
+        });
         return;
       }
       if (backendsResult.status === "rejected") {
@@ -112,6 +136,9 @@ export default function EnginesWorkspace({
             backends: backendsResult.value,
             prefs: {},
             providerPrefs: { enabled: true, display_name: null },
+            enginesAvailable: true,
+            profiles,
+            profilesError,
           });
           return;
         }
@@ -123,6 +150,9 @@ export default function EnginesWorkspace({
         backends: backendsResult.value,
         prefs: prefsResult.value.prefs,
         providerPrefs: prefsResult.value.provider_prefs,
+        enginesAvailable: true,
+        profiles,
+        profilesError,
       });
     });
     return () => {
@@ -131,14 +161,14 @@ export default function EnginesWorkspace({
     };
   }, [api, attempt]);
 
-  if (load.status === "absent") return null;
-
   const retry = () => {
     setLoad({ status: "loading" });
     setAttempt((value) => value + 1);
   };
 
   const active: TutorBackend = settings?.tutor_backend ?? { kind: "provider" };
+  const activeProfileId = active.kind === "provider" ? (active.profile_id ?? null) : null;
+  const apiProviderActive = active.kind === "provider" && !activeProfileId;
 
   const applyPrefs = (current: Load, engineId: string, prefs: BackendPrefs): Load => {
     if (current.status !== "ready") return current;
@@ -207,12 +237,31 @@ export default function EnginesWorkspace({
     }
   };
 
-  const chooseProvider = async () => {
+  const chooseApiProvider = async () => {
     setBusyKey("provider");
-    setRowErrors({});
     try {
       const updated = await api.saveSettings({ tutor_backend: { kind: "provider" } });
       onSettingsSaved(updated);
+    } catch (error: unknown) {
+      // The engine pane prints this on its own row; the profile pane catches
+      // the rethrow and shows it in place.
+      const id = active.kind === "cli" ? active.id : "";
+      if (id) {
+        setRowErrors((errors) => ({
+          ...errors,
+          [id]: saveErrorMessage(error, id, t),
+        }));
+      }
+      throw error;
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const chooseProvider = async () => {
+    setRowErrors({});
+    try {
+      await chooseApiProvider();
     } catch (error: unknown) {
       const id = active.kind === "cli" ? active.id : "";
       if (id) {
@@ -221,13 +270,84 @@ export default function EnginesWorkspace({
           [id]: saveErrorMessage(error, id, t),
         }));
       }
-    } finally {
-      setBusyKey(null);
     }
   };
 
+  const replaceProfile = (updated: ProviderProfile) => {
+    setLoad((current) =>
+      current.status === "ready"
+        ? {
+            ...current,
+            profiles: current.profiles.map((profile) =>
+              profile.id === updated.id ? updated : profile,
+            ),
+          }
+        : current,
+    );
+  };
+
+  const createProfile = async (input: ProviderProfileInput) => {
+    const created = await api.createProvider(input);
+    setLoad((current) =>
+      current.status === "ready"
+        ? { ...current, profiles: [created, ...current.profiles] }
+        : current,
+    );
+    setSelected(`${PROFILE_PREFIX}${created.id}`);
+    return created;
+  };
+
+  const saveProfileInfo = async (profileId: string, input: ProviderProfileInput) => {
+    const updated = await api.updateProvider(profileId, input);
+    replaceProfile(updated);
+    return updated;
+  };
+
+  const saveProfileKey = async (profileId: string, apiKey: string) => {
+    const updated = await api.saveProviderKey(profileId, apiKey);
+    replaceProfile(updated);
+    return updated;
+  };
+
+  const saveProfileModels = async (
+    profileId: string,
+    models: ProviderProfileModelInput[],
+  ) => {
+    const updated = await api.saveProviderModels(profileId, models);
+    replaceProfile(updated);
+    return updated;
+  };
+
+  const deleteProfile = async (profileId: string) => {
+    await api.deleteProvider(profileId);
+    setLoad((current) =>
+      current.status === "ready"
+        ? {
+            ...current,
+            profiles: current.profiles.filter((profile) => profile.id !== profileId),
+          }
+        : current,
+    );
+    setSelected(PROVIDER_ENGINE_ID);
+  };
+
+  const chooseProfile = async (profile: ProviderProfile, model: string | null) => {
+    const updated = await api.saveSettings({
+      tutor_backend: { kind: "profile", profile_id: profile.id, model },
+    });
+    onSettingsSaved(updated);
+  };
+
+  const selectedProfile =
+    load.status === "ready" && selected.startsWith(PROFILE_PREFIX)
+      ? (load.profiles.find(
+          (profile) => `${PROFILE_PREFIX}${profile.id}` === selected,
+        ) ?? null)
+      : null;
   const selectedBackend =
-    load.status === "ready" && selected !== PROVIDER_ENGINE_ID
+    load.status === "ready" &&
+    selected !== PROVIDER_ENGINE_ID &&
+    !selected.startsWith(PROFILE_PREFIX)
       ? (load.backends.find((backend) => backend.id === selected) ?? null)
       : null;
   // Read beside selectedBackend so the detail render never reads a pending load.
@@ -271,33 +391,58 @@ export default function EnginesWorkspace({
                   {toggleError}
                 </InlineAlert>
               ) : null}
+              {load.profilesError ? (
+                <InlineAlert tone="warning" appearance="plain">
+                  {t("We couldn't read your saved providers. Reload the page to try again.")}
+                </InlineAlert>
+              ) : null}
               <ul aria-label={t("Engines")} className="grid gap-2">
+                <ProviderCreateCard canEdit={canEdit} onCreate={createProfile} />
+                {load.profiles.map((profile) => (
+                  <ProfileRailRow
+                    key={profile.id}
+                    profile={profile}
+                    selected={selected === `${PROFILE_PREFIX}${profile.id}`}
+                    onSelect={() => setSelected(`${PROFILE_PREFIX}${profile.id}`)}
+                    active={activeProfileId === profile.id}
+                  />
+                ))}
                 <ProviderRailRow
                   selected={selected === PROVIDER_ENGINE_ID}
                   onSelect={() => setSelected(PROVIDER_ENGINE_ID)}
                   prefs={load.providerPrefs}
-                  active={active.kind === "provider"}
+                  active={apiProviderActive}
                   canEdit={canEdit}
+                  canToggle={load.enginesAvailable}
                   busy={toggleBusy}
                   onToggle={(enabled) => void toggleEngine(PROVIDER_ENGINE_ID, enabled)}
                 />
-                {load.backends.map((backend) => (
-                  <EngineRailRow
-                    key={backend.id}
-                    backend={backend}
-                    prefs={load.prefs[backend.id] ?? { enabled: true, display_name: null }}
-                    selected={selected === backend.id}
-                    onSelect={() => setSelected(backend.id)}
-                    active={active.kind === "cli" && active.id === backend.id}
-                    canEdit={canEdit}
-                    busy={toggleBusy}
-                    onToggle={(enabled) => void toggleEngine(backend.id, enabled)}
-                  />
-                ))}
+                {load.enginesAvailable
+                  ? load.backends.map((backend) => (
+                      <EngineRailRow
+                        key={backend.id}
+                        backend={backend}
+                        prefs={load.prefs[backend.id] ?? { enabled: true, display_name: null }}
+                        selected={selected === backend.id}
+                        onSelect={() => setSelected(backend.id)}
+                        active={active.kind === "cli" && active.id === backend.id}
+                        canEdit={canEdit}
+                        busy={toggleBusy}
+                        onToggle={(enabled) => void toggleEngine(backend.id, enabled)}
+                      />
+                    ))
+                  : null}
               </ul>
-              {load.backends.length === 0 ? (
+              {load.enginesAvailable && load.backends.length === 0 ? (
                 <p className="text-size-compact text-muted-foreground">
                   {t("No AI tools were detected on this computer.")}
+                </p>
+              ) : null}
+              {!load.enginesAvailable ? (
+                <p className="text-size-compact text-muted-foreground">
+                  {t(
+                    "Own-account AI tools are off on this deployment. Your saved providers and the API provider still work.",
+                  )}
                 </p>
               ) : null}
             </>
@@ -308,6 +453,24 @@ export default function EnginesWorkspace({
         <div aria-live="polite" className="min-w-0">
           {selected === PROVIDER_ENGINE_ID ? (
             providerDetail
+          ) : selectedProfile ? (
+            <ProviderProfileDetail
+              key={selectedProfile.id}
+              profile={selectedProfile}
+              active={activeProfileId === selectedProfile.id}
+              activeModel={
+                activeProfileId === selectedProfile.id && active.kind === "provider"
+                  ? (active.model ?? null)
+                  : null
+              }
+              canEdit={canEdit}
+              onSaveInfo={(input) => saveProfileInfo(selectedProfile.id, input)}
+              onSaveKey={(apiKey) => saveProfileKey(selectedProfile.id, apiKey)}
+              onSaveModels={(models) => saveProfileModels(selectedProfile.id, models)}
+              onDelete={() => deleteProfile(selectedProfile.id)}
+              onUse={(model) => chooseProfile(selectedProfile, model)}
+              onUseProvider={() => chooseApiProvider()}
+            />
           ) : selectedBackend ? (
             <EngineDetail
               key={`${selectedBackend.id}:${selectedPrefs.display_name ?? ""}`}
@@ -324,213 +487,15 @@ export default function EnginesWorkspace({
               onRetry={retry}
               onSaveName={(engineId, name) => void saveName(engineId, name)}
             />
-          ) : null}
+          ) : (
+            providerDetail
+          )}
         </div>
       }
     />
   );
 }
 
-/** The API provider row: the tutor's default path, configured on the page itself. */
-function ProviderRailRow({
-  selected,
-  onSelect,
-  prefs,
-  active,
-  canEdit,
-  busy,
-  onToggle,
-}: {
-  selected: boolean;
-  onSelect: () => void;
-  prefs: BackendPrefs;
-  active: boolean;
-  canEdit: boolean;
-  busy: boolean;
-  onToggle: (enabled: boolean) => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <li data-engine="provider" data-active={active || undefined}>
-      <RailCard
-        selected={selected}
-        onSelect={onSelect}
-        glyph={<KeyRound size={16} aria-hidden />}
-        title={prefs.display_name ?? t("API provider")}
-        active={active}
-        activeLabel={t("Used by your tutor")}
-        prefs={prefs}
-        canEdit={canEdit}
-        busy={busy}
-        onToggle={onToggle}
-      />
-    </li>
-  );
-}
-
-function EngineRailRow({
-  backend,
-  prefs,
-  selected,
-  onSelect,
-  active,
-  canEdit,
-  busy,
-  onToggle,
-}: {
-  backend: AgentBackend;
-  prefs: BackendPrefs;
-  selected: boolean;
-  onSelect: () => void;
-  active: boolean;
-  canEdit: boolean;
-  busy: boolean;
-  onToggle: (enabled: boolean) => void;
-}) {
-  const { t } = useTranslation();
-  const Glyph = BACKEND_GLYPHS[backend.id] ?? Bot;
-  return (
-    <li data-engine={backend.id} data-backend={backend.id} data-active={active || undefined}>
-      <RailCard
-        selected={selected}
-        onSelect={onSelect}
-        glyph={<Glyph size={16} />}
-        title={prefs.display_name ?? backend.label}
-        active={active}
-        activeLabel={t("Used by your tutor")}
-        prefs={prefs}
-        canEdit={canEdit}
-        busy={busy}
-        onToggle={onToggle}
-      />
-    </li>
-  );
-}
-
-function RailCard({
-  selected,
-  onSelect,
-  glyph,
-  title,
-  active,
-  activeLabel,
-  prefs,
-  canEdit,
-  busy,
-  onToggle,
-}: {
-  selected: boolean;
-  onSelect: () => void;
-  glyph: ReactNode;
-  title: string;
-  active: boolean;
-  activeLabel: string;
-  prefs: BackendPrefs;
-  canEdit: boolean;
-  busy: boolean;
-  onToggle: (enabled: boolean) => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-pressed={selected}
-      onClick={onSelect}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onSelect();
-        }
-      }}
-      className={cn(
-        "w-full cursor-pointer px-3 py-2.5 text-left",
-        workspaceCardClass(selected),
-      )}
-    >
-      <div className="flex items-center gap-2.5">
-        <span
-          aria-hidden
-          className="flex size-7 shrink-0 items-center justify-center rounded-control bg-surface-muted [&_svg]:size-4"
-        >
-          {glyph}
-        </span>
-        <span className="min-w-0 flex-1 truncate text-size-sm font-label text-foreground">
-          {title}
-        </span>
-        {active ? (
-          <span
-            title={activeLabel}
-            className="inline-block size-2 shrink-0 rounded-full bg-success"
-          >
-            <span className="sr-only">{activeLabel}</span>
-          </span>
-        ) : null}
-        <span
-          className="shrink-0"
-          onClick={(event) => event.stopPropagation()}
-          onKeyDown={(event) => event.stopPropagation()}
-        >
-          <EnableToggle
-            checked={prefs.enabled}
-            disabled={!canEdit || busy}
-            onChange={onToggle}
-            label={t("Offer {{engine}} in the tutor backend picker", { engine: title })}
-            offLabel={t("Turned off — not offered")}
-          />
-        </span>
-      </div>
-    </div>
-  );
-}
-
-/**
- * The rail's enable toggle: a switch, so one glance reads which engines the
- * tutor picker offers. `offLabel` sits beside it only while off, wording the
- * state the switch itself cannot.
- */
-function EnableToggle({
-  checked,
-  disabled,
-  onChange,
-  label,
-  offLabel,
-}: {
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (enabled: boolean) => void;
-  label: string;
-  offLabel: string;
-}) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      {checked ? null : (
-        <span className="text-size-caption text-muted-foreground">{offLabel}</span>
-      )}
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label={label}
-        disabled={disabled}
-        onClick={() => onChange(!checked)}
-        className={cn(
-          "relative inline-flex h-4 w-7 shrink-0 items-center rounded-control outline-none transition-[background-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
-          checked ? "bg-success" : "bg-border",
-          disabled && "opacity-50",
-        )}
-      >
-        <span
-          aria-hidden
-          className={cn(
-            "absolute inline-block size-3 rounded-full bg-canvas shadow-control transition-[left] duration-150",
-            checked ? "left-3.5" : "left-0.5",
-          )}
-        />
-      </button>
-    </span>
-  );
-}
 
 function savePrefsErrorMessage(
   error: unknown,

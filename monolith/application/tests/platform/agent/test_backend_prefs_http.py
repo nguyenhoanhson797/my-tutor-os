@@ -19,6 +19,7 @@ from mytutoros.platform.agent.models import (
     AgentModelSettings,
     AgentPolicySettings,
     AgentSettingsAudit,
+    ProviderProfile,
 )
 from mytutoros.platform.app import create_app
 from mytutoros.platform.config import PlatformSettings
@@ -63,6 +64,7 @@ def _seed(pg_factory, tmp_path, *, enabled: bool):
     with pg_factory() as session, session.begin():
         for model in (
             AgentBackendPrefs,
+            ProviderProfile,
             AgentModelSettings,
             AgentPolicySettings,
             AgentSettingsAudit,

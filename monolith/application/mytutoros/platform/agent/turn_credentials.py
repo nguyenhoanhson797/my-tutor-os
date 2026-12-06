@@ -12,10 +12,13 @@ its ``repr`` hides it, and nothing here logs or formats it.
 
 from dataclasses import dataclass, field, replace
 
+from sqlalchemy import select
+
 from mytutoros.platform.errors import PlatformError
 from mytutoros.services.provider_registry import canonical_provider_name, find_by_name
 
-from . import model_settings, settings_service
+from . import keyvault, model_settings, provider_profiles, settings_service
+from .models import ProviderProfile
 from .network_guard import require_safe_endpoint
 
 PLATFORM_DEFAULT_PROVIDER = "openai"
@@ -44,6 +47,34 @@ def key_metadata(session, actor) -> model_settings.ResolvedModel:
     if session is None:
         empty = model_settings.Layer()
         return model_settings.resolve_metadata(empty, empty, allow_platform_key=False)
+    choice = settings_service.saved_profile_choice(session, actor)
+    if choice is not None:
+        # A profile tutor is a member credential: the start gate must admit the run and the
+        # status read must show it, exactly as a stored user key does. This still never
+        # decrypts; a sealed ciphertext counts as the user layer even if it is unreadable.
+        profile = session.scalar(
+            select(ProviderProfile).where(
+                ProviderProfile.id == provider_profiles.own_profile_id(choice["profile_id"]),
+                ProviderProfile.tenant_id == actor.tenant_id,
+                ProviderProfile.user_id == actor.user_id,
+            )
+        )
+        if profile is None:
+            return model_settings.ResolvedModel(
+                provider=None,
+                model=None,
+                base_url=None,
+                key_source=model_settings.NONE,
+                key_last4=None,
+            )
+        return model_settings.ResolvedModel(
+            provider=f"profile:{profile.id}",
+            model=choice.get("model") or provider_profiles.first_model_id(session, profile.id),
+            base_url=profile.base_url,
+            base_url_source=model_settings.USER,
+            key_source=model_settings.USER if profile.key_ciphertext else model_settings.NONE,
+            key_last4=profile.key_last4,
+        )
     user, workspace = model_settings.load_layers(
         session, tenant_id=actor.tenant_id, user_id=actor.user_id
     )
@@ -65,6 +96,52 @@ def key_source(session, actor) -> str:
     return key_metadata(session, actor).key_source
 
 
+def _saved_profile_choice(session, actor) -> ResolvedTurn | None:
+    """The owner's saved provider-profile tutor choice as a turn, or ``None``.
+
+    Reads the same winning settings row the picker and the save path read, scoped to the
+    actor's tenant and user. The profile is looked up under that owner too, so a profile id can
+    never resolve another member's key. A profile with no sealed key refuses the turn: it names
+    a provider the owner has not finished configuring.
+    """
+    choice = settings_service.saved_profile_choice(session, actor)
+    if choice is None:
+        return None
+    profile = session.scalar(
+        select(ProviderProfile).where(
+            ProviderProfile.id == choice["profile_id"],
+            ProviderProfile.tenant_id == actor.tenant_id,
+            ProviderProfile.user_id == actor.user_id,
+        )
+    )
+    if profile is None:
+        raise _fail("not_configured", "The saved provider profile no longer exists")
+    if not profile.key_ciphertext:
+        raise _fail("not_configured", "The saved provider profile has no key yet")
+    try:
+        api_key = keyvault.open_sealed(
+            keyvault.load_kek(),
+            profile.key_ciphertext,
+            aad=keyvault.generation(actor.tenant_id, profile.id, "profile"),
+        )
+    except keyvault.KeyVaultError:
+        # Replaced, never silently swapped for another key: a fallback would bill the wrong owner.
+        raise _fail("key_unreadable", "The saved provider key could not be read") from None
+    model_id = choice.get("model") or provider_profiles.first_model_id(session, profile.id)
+    if not model_id:
+        raise _fail("not_configured", "The saved provider profile lists no model")
+    if profile.base_url:
+        require_safe_endpoint(profile.base_url)
+    return ResolvedTurn(
+        provider=f"profile:{profile.id}",
+        model=model_id,
+        base_url=profile.base_url,
+        api_key=api_key,
+        binding="custom",
+        billing="byok",
+    )
+
+
 def resolve_turn(session, actor) -> ResolvedTurn:
     """Resolve this run's provider/model/base URL/key once. Raises ``provider_unavailable``.
 
@@ -72,9 +149,16 @@ def resolve_turn(session, actor) -> ResolvedTurn:
     turn instead of falling back, because a fallback would bill a different owner (contract 04,
     gate R6). A base URL stored in a row is checked again here, immediately before the client is
     built, so a DNS rebind after the save cannot pass (gate P2).
+
+    A saved tutor choice that names one of the owner's own provider profiles (R1b) resolves
+    through that profile instead: its endpoint, its sealed key and the model the choice starts
+    from. The profile is the owner's own, so it is charged to them like any member key.
     """
     if session is None:
         raise _fail("not_configured", "The AI provider is not configured")
+    profile = _saved_profile_choice(session, actor)
+    if profile is not None:
+        return profile
     user, workspace = model_settings.load_layers(
         session, tenant_id=actor.tenant_id, user_id=actor.user_id
     )

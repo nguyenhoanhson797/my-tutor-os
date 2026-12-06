@@ -2,6 +2,7 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     DateTime,
@@ -14,6 +15,7 @@ from sqlalchemy import (
     UniqueConstraint,
     delete,
     event,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -123,11 +125,16 @@ class AgentModelSettings(Base):
             "(scope = 'user' AND user_id IS NOT NULL) OR (scope = 'workspace' AND user_id IS NULL)",
             name="ck_agent_model_settings_owner",
         ),
-        # A tutor backend choice is all-or-nothing: either the provider default
-        # (all three columns null) or a named CLI backend with at least an id.
+        # A tutor backend choice is all-or-nothing: the provider default (all four
+        # columns null), a named CLI backend with at least an id, or the owner's
+        # own profile provider — a profile and a default model, never a CLI id.
         CheckConstraint(
-            "(tutor_backend_kind IS NULL AND tutor_backend_id IS NULL AND tutor_backend_model IS NULL) "
-            "OR (tutor_backend_kind = 'cli' AND tutor_backend_id IS NOT NULL)",
+            "(tutor_backend_kind IS NULL AND tutor_backend_id IS NULL "
+            "AND tutor_backend_model IS NULL AND tutor_backend_profile_id IS NULL) "
+            "OR (tutor_backend_kind = 'cli' AND tutor_backend_id IS NOT NULL "
+            "AND tutor_backend_profile_id IS NULL) "
+            "OR (tutor_backend_kind = 'profile' AND tutor_backend_profile_id IS NOT NULL "
+            "AND tutor_backend_id IS NULL)",
             name="ck_agent_model_settings_tutor_backend",
         ),
         Index("ix_agent_model_settings_tenant_user", "tenant_id", "user_id", "scope"),
@@ -142,15 +149,22 @@ class AgentModelSettings(Base):
     key_ciphertext: Mapped[str | None] = mapped_column(String(2000), nullable=True)
     key_last4: Mapped[str | None] = mapped_column(String(4), nullable=True)
     key_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    # The tutor's own-account backend choice (0.0.8 slice 2a). All three null means
+    # The tutor's own-account backend choice (0.0.8 slice 2a). All four null means
     # "the API provider path", which stays the default: nothing here changes how a
     # turn resolves its model until turn routing lands. ``kind`` is 'cli' when a
     # detected own-account tool was chosen; ``id`` names it (claude/codex/...)
     # and ``model`` is the model that tool itself reported, or null when the tool
-    # lists none and the turn should use the tool's own model.
+    # lists none and the turn should use the tool's own model. ``kind`` is
+    # 'provider' with a ``profile_id`` when one of the owner's own provider
+    # profiles (0.0.8 slice 2d) was chosen; ``model`` is the profile model the
+    # turn starts from — the picker lists all of the profile's models and the
+    # turn may pick another, so it is a default, not a pin.
     tutor_backend_kind: Mapped[str | None] = mapped_column(String(10), nullable=True)
     tutor_backend_id: Mapped[str | None] = mapped_column(String(20), nullable=True)
     tutor_backend_model: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    tutor_backend_profile_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("platform_provider_profiles.id"), nullable=True
+    )
     updated_by: Mapped[UUID | None] = mapped_column(nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -185,6 +199,71 @@ class AgentBackendPrefs(Base):
     # detection label; an empty save clears it back to that.
     display_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
     updated_by: Mapped[UUID | None] = mapped_column(nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ProviderProfile(Base):
+    """One owner's personal custom provider (0.0.8 slice 2d): a name and an optional URL.
+
+    Rows are personal — keyed ``(tenant_id, user_id)`` — and every read and write is
+    scoped to the verified actor; nothing here is workspace-level or admin-gated.
+    ``base_url`` null keeps the provider default. The name is unique per owner,
+    case-insensitively (functional unique index). The API key never lives here: it is
+    sealed in the keyvault, one sealed key per profile, and only ``last4`` leaves the
+    server. Deleting a profile the owner's saved tutor choice references is refused by
+    the route; the settings foreign key is the backstop.
+    """
+
+    __tablename__ = "platform_provider_profiles"
+    __table_args__ = (
+        Index(
+            "uq_provider_profiles_owner_name",
+            text("lower(name)"),
+            "tenant_id",
+            "user_id",
+            unique=True,
+        ),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(ForeignKey("platform_tenants.id"))
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("platform_users.id"))
+    name: Mapped[str] = mapped_column(String(80))
+    base_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # One sealed API key per profile (keyvault, AAD bound to tenant + profile). Write-only:
+    # a read never decrypts, and only last4 leaves the server, mirroring AgentModelSettings.
+    key_ciphertext: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    key_last4: Mapped[str | None] = mapped_column(String(4), nullable=True)
+    key_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ProviderModel(Base):
+    """One model of one provider profile, with the advanced config the page edits.
+
+    ``model_id`` is the upstream id string, unique per profile. The advanced fields are
+    the editor's contract: ``context_window``, ``max_output_tokens``, ``multimodal``,
+    ``reasoning_effort`` (validated against the values the runtime understands) and
+    ``extra_params`` (a free JSON object, size-capped at save). This slice stores and
+    validates them; applying them to a live model call is the turn-wiring slice.
+    """
+
+    __tablename__ = "platform_provider_models"
+    __table_args__ = (
+        UniqueConstraint("profile_id", "model_id", name="uq_provider_models_profile_model"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    profile_id: Mapped[UUID] = mapped_column(
+        ForeignKey("platform_provider_profiles.id", ondelete="CASCADE")
+    )
+    model_id: Mapped[str] = mapped_column(String(200))
+    display_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    context_window: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    max_output_tokens: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    multimodal: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    reasoning_effort: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    extra_params: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

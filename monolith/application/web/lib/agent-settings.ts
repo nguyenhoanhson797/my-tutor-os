@@ -147,15 +147,30 @@ export type AgentPrices = {
 /** Which layer supplied the resolved `base_url`. */
 export type AgentBaseUrlSource = "user" | "workspace" | "env" | "none";
 
-/**
- * The tutor's own-account backend choice (0.0.8). `provider` is the default: the
- * API provider path exactly as it was before backends existed. `cli` names a
- * detected tool and the model that tool itself reported — `model` is null when
- * the tool lists no models and the turn uses the tool's own model.
- */
-export type TutorBackend =
-  | { kind: "provider" }
-  | { kind: "cli"; id: string; model: string | null };
+import {
+  PROVIDERS_ENDPOINT,
+  providerProfileApi,
+  type ProviderProfile,
+  type ProviderProfileInput,
+  type ProviderProfileModelInput,
+  type TutorBackend,
+  type TutorBackendChoice,
+} from "@/lib/agent-providers";
+
+export {
+  AGENT_PROVIDERS,
+  OPENAI_COMPATIBLE_PROVIDER,
+  PROVIDER_REASONING_EFFORTS,
+  providerKeyHint,
+  providerLabel,
+  providerModels,
+  type ProviderProfile,
+  type ProviderProfileInput,
+  type ProviderProfileModel,
+  type ProviderProfileModelInput,
+  type TutorBackend,
+  type TutorBackendChoice,
+} from "@/lib/agent-providers";
 
 export interface AgentSettings {
   configured: boolean;
@@ -262,11 +277,12 @@ export interface SaveSettingsInput {
   model?: string;
   /**
    * The tutor's own-account backend choice. `null` or `{kind:"provider"}` restores
-   * the provider default; a `cli` choice is validated by the server against what
-   * detection reports right now, so an unknown or unavailable tool is refused
-   * with a field error the screen can show.
+   * the provider default; `{kind:"profile", profile_id}` names one of the caller's
+   * own saved provider profiles (and optionally the model it starts from); a `cli`
+   * choice is validated by the server against what detection reports right now, so
+   * an unknown or unavailable tool is refused with a field error the screen can show.
    */
-  tutor_backend?: TutorBackend | null;
+  tutor_backend?: TutorBackendChoice | null;
   /**
    * Only when the user changed the Base URL field: a string sets the override,
    * `null` clears it, and omitting it leaves the stored value alone. The server
@@ -330,6 +346,18 @@ export interface AgentSettingsApi {
     backendId: string,
     input: SaveBackendPrefsInput,
   ): Promise<SaveBackendPrefsResult>;
+  /** This owner's personal provider profiles, newest first. */
+  loadProviders(signal?: AbortSignal): Promise<ProviderProfile[]>;
+  createProvider(input: ProviderProfileInput): Promise<ProviderProfile>;
+  updateProvider(profileId: string, input: ProviderProfileInput): Promise<ProviderProfile>;
+  deleteProvider(profileId: string): Promise<void>;
+  /** Replaces the whole model list; a refusal leaves the stored list untouched. */
+  saveProviderModels(
+    profileId: string,
+    models: ProviderProfileModelInput[],
+  ): Promise<ProviderProfile>;
+  /** Seals one key for the profile; the answer carries metadata only. */
+  saveProviderKey(profileId: string, apiKey: string): Promise<ProviderProfile>;
 }
 
 /** One engine's stored prefs. A missing row reads as `enabled: true`, unnamed. */
@@ -363,6 +391,7 @@ export const AGENT_SETTINGS_ENDPOINTS = {
   usage: "/agent/usage",
   backends: "/agent/backends",
   backendsPrefs: "/agent/backends/prefs",
+  providers: PROVIDERS_ENDPOINT,
 } as const;
 
 /** The prefs write path for one engine id. */
@@ -438,6 +467,7 @@ export function createAgentSettingsApi(): AgentSettingsApi {
         { method: "PUT", body: input },
       );
     },
+    ...providerProfileApi,
   };
 }
 
@@ -565,75 +595,6 @@ export function redactSecret(text: string, secret?: string): string {
     result = result.split(value.slice(0, length)).join("••••");
   }
   return result;
-}
-
-/** The one catalog provider with no default endpoint: it cannot work without a Base URL. */
-export const OPENAI_COMPATIBLE_PROVIDER = "openai-compatible";
-
-/** Provider choices with model suggestions. Free text stays allowed for new models. */
-export const AGENT_PROVIDERS: {
-  id: string;
-  label: string;
-  keyHint: string;
-  models: string[];
-}[] = [
-  {
-    id: "openai",
-    label: "OpenAI",
-    keyHint: "Starts with sk-",
-    models: ["gpt-4.1-mini", "gpt-4.1", "o4-mini"],
-  },
-  {
-    id: "anthropic",
-    label: "Anthropic",
-    keyHint: "Starts with sk-ant-",
-    models: ["claude-sonnet-4-5", "claude-haiku-4-5", "claude-opus-4-1"],
-  },
-  {
-    id: "google",
-    label: "Google Gemini",
-    keyHint: "Google AI Studio key",
-    models: ["gemini-2.5-flash", "gemini-2.5-pro"],
-  },
-  {
-    id: OPENAI_COMPATIBLE_PROVIDER,
-    label: "OpenAI-compatible endpoint",
-    keyHint: "The key your endpoint expects",
-    models: [],
-  },
-  {
-    id: "openrouter",
-    label: "OpenRouter",
-    keyHint: "Starts with sk-or-",
-    models: ["openrouter/auto", "anthropic/claude-sonnet-4.5"],
-  },
-  {
-    id: "groq",
-    label: "Groq",
-    keyHint: "Groq console key",
-    models: ["llama-3.3-70b-versatile", "openai/gpt-oss-120b"],
-  },
-  {
-    id: "ollama",
-    label: "Ollama (self-hosted)",
-    keyHint: "Often empty for a local server",
-    models: ["llama3.2", "qwen2.5"],
-  },
-];
-
-export function providerLabel(id: string | null | undefined): string {
-  if (!id) return "Not set";
-  return AGENT_PROVIDERS.find(provider => provider.id === id)?.label ?? id;
-}
-
-export function providerModels(id: string | null | undefined): string[] {
-  if (!id) return [];
-  return AGENT_PROVIDERS.find(provider => provider.id === id)?.models ?? [];
-}
-
-export function providerKeyHint(id: string | null | undefined): string {
-  if (!id) return "";
-  return AGENT_PROVIDERS.find(provider => provider.id === id)?.keyHint ?? "";
 }
 
 export function formatUsd(value: number | null | undefined): string {
