@@ -263,8 +263,11 @@ def _seed(pg_factory, tmp_path, email):
 
 
 def _prepare(pg_session):
+    # Commit the DDL: the HTTP app and the second session see the table only once it is
+    # committed, and an open transaction left idle here is killed by the server's timeout.
     for model in (AgentWorkspaceSkill,):
         model.__table__.create(pg_session.connection(), checkfirst=True)
+    pg_session.commit()
 
 
 def test_list_add_and_toggle_over_http(pg_factory, pg_session, tmp_path):

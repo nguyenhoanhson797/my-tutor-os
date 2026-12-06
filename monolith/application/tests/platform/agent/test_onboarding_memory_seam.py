@@ -79,7 +79,7 @@ def test_a_new_learner_onboards_and_the_agent_sees_it(planner_db, pg_factory, tm
             (fact["text"], fact["category"], "user") for fact in FACTS
         }
 
-        context = _home_context(session, actor)
+        context = _home_context(session, actor, "write TypeScript and learn databases")
         assert {item["text"] for item in context["memory"]} == {fact["text"] for fact in FACTS}
         assert {item["source"] for item in context["memory"]} == {"user"}
         assert context["profile"]["tutor_lead"] == "kick_off_each_lesson"

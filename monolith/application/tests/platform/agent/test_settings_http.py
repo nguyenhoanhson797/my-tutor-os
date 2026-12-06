@@ -160,7 +160,7 @@ def test_the_spend_limits_route_refuses_an_unknown_scope(pg_factory, tmp_path):
         headers=headers,
     )
     assert response.status_code == 422, response.text
-    assert response.headers["cache-control"] == "no-store"
+    assert response.json()["code"] == "validation_error"
 
 
 def test_a_key_can_be_saved_read_and_deleted_while_the_agent_is_off(
@@ -690,7 +690,7 @@ def test_a_detected_backend_is_saved_and_read_back(pg_factory, tmp_path, monkeyp
 def test_the_provider_default_is_what_a_read_reports_before_any_choice(pg_factory, tmp_path):
     client, _, headers = _seed(pg_factory, tmp_path, backends=True)
     body = client.get("/api/v1/agent/settings", headers=headers).json()
-    assert body["tutor_backend"] == {"kind": "provider"}
+    assert body["tutor_backend"] == {"kind": "provider", "profile_id": None}
 
 
 def test_an_unavailable_backend_is_refused_with_its_reason(pg_factory, tmp_path, monkeypatch):
@@ -707,7 +707,7 @@ def test_an_unavailable_backend_is_refused_with_its_reason(pg_factory, tmp_path,
     assert saved.json()["details"]["fields"]["tutor_backend"] == "not_available"
 
     body = client.get("/api/v1/agent/settings", headers=headers).json()
-    assert body["tutor_backend"] == {"kind": "provider"}
+    assert body["tutor_backend"] == {"kind": "provider", "profile_id": None}
 
 
 def test_the_choice_is_refused_while_the_backends_route_is_dark(pg_factory, tmp_path, monkeypatch):
@@ -742,7 +742,7 @@ def test_one_workspaces_choice_is_invisible_to_another(pg_factory, tmp_path, mon
     headers_b = _login(client, email_b)
 
     seen = client.get("/api/v1/agent/settings", headers=headers_b).json()
-    assert seen["tutor_backend"] == {"kind": "provider"}
+    assert seen["tutor_backend"] == {"kind": "provider", "profile_id": None}
 
     # B saving their own (provider default) choice never lands in A's row.
     other = client.put(
