@@ -279,6 +279,12 @@ export function useAssistTask({
     [applyPage],
   );
 
+  /**
+   * The poll schedules itself, so it reaches itself through a ref rather than naming the
+   * `useCallback` binding it is still being initialised with.
+   */
+  const tickRef = useRef<((id: string, turn: number) => Promise<void>) | null>(null);
+
   /** One poll: read the log, read the task, then decide whether the turn is over. */
   const tick = useCallback(
     async (id: string, turn: number) => {
@@ -318,7 +324,7 @@ export function useAssistTask({
         if (!live.current || generation.current !== turn) return;
         if (caught instanceof PlatformApiError && caught.status === 404) {
           // A task the worker has not stored yet: the owner will see it on the next poll.
-          timer.current = setTimeout(() => void tick(id, turn), POLL_MS);
+          timer.current = setTimeout(() => void tickRef.current?.(id, turn), POLL_MS);
           return;
         }
         setLimit(limitOfError(caught));
@@ -326,10 +332,14 @@ export function useAssistTask({
         setPhase("failed");
         return;
       }
-      timer.current = setTimeout(() => void tick(id, turn), POLL_MS);
+      timer.current = setTimeout(() => void tickRef.current?.(id, turn), POLL_MS);
     },
     [adopt, readPages],
   );
+
+  useEffect(() => {
+    tickRef.current = tick;
+  }, [tick]);
 
   const start = useCallback(
     async (prompt: string) => {
