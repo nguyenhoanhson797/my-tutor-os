@@ -239,7 +239,18 @@ EOF
 
 docker_available() { command -v docker >/dev/null 2>&1; }
 
-service_container() { dc ps -q "$1" 2>/dev/null | head -n 1; }
+# Container id for one service, in SERVICE_CONTAINER_ID. A compose failure (wrong
+# working directory, an unreadable --env-file, a bad -f path) would otherwise look
+# exactly like "no container", so the first stderr line is kept in
+# SERVICE_CONTAINER_ERROR for check_services to report once.
+service_container() {
+	local out
+	out="$(dc ps -q "$1" 2>/dev/null)"
+	if [ -z "$out" ] && ! dc ps -q "$1" >/dev/null 2>&1; then
+		SERVICE_CONTAINER_ERROR="$(dc ps -q "$1" 2>&1 >/dev/null | sed -n '1p')"
+	fi
+	SERVICE_CONTAINER_ID="$(printf '%s\n' "$out" | head -n 1)"
+}
 
 docker_state() {
 	docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$1"
@@ -301,6 +312,7 @@ check_disk() {
 # healthy. "starting" is reported, not alerted.
 check_services() {
 	local services=() svc id state health bad=() starting=() count=0 up=0 joined
+	SERVICE_CONTAINER_ERROR=""
 	if ! docker_available; then
 		PROBLEMS+=("services: docker is not on PATH")
 		log "services: docker is not on PATH ALERT"
@@ -309,7 +321,9 @@ check_services() {
 	read -r -a services <<<"$WATCHDOG_SERVICES"
 	for svc in "${services[@]}"; do
 		count=$((count + 1))
-		id="$(service_container "$svc")"
+		SERVICE_CONTAINER_ID=""
+		service_container "$svc"
+		id="$SERVICE_CONTAINER_ID"
 		if [ -z "$id" ]; then
 			bad+=("$svc: not running (no container)")
 			continue
@@ -330,6 +344,13 @@ check_services() {
 			;;
 		esac
 	done
+	# One compose error explains every empty answer; report it once instead of
+	# listing each service as missing.
+	if [ -n "$SERVICE_CONTAINER_ERROR" ]; then
+		PROBLEMS+=("services: docker compose failed: $SERVICE_CONTAINER_ERROR")
+		log "services: docker compose failed ($SERVICE_CONTAINER_ERROR) ALERT"
+		return 1
+	fi
 	if [ "${#bad[@]}" -gt 0 ]; then
 		for svc in "${bad[@]}"; do
 			PROBLEMS+=("service $svc")
@@ -371,6 +392,13 @@ check_backup_age() {
 	local remote stamp when_epoch now hours
 	local local_dir local_stamp local_age local_note
 	remote="${WATCHDOG_RCLONE_REMOTE:-${BACKUP_RCLONE_REMOTE:-}}"
+	# A plain local path is not an off-server destination. rclone reads one, so
+	# without this the age check would pass on the only machine the backup is meant
+	# to survive. Treat it as unset and take the honest branch below, which names
+	# the local copy and its age in the journal.
+	case "$remote" in
+		/* | ./* | ../*) remote="" ;;
+	esac
 	if [ -z "$remote" ]; then
 		# Nothing off this machine is configured. Say what is true: a local copy may
 		# exist, and calling it off-server would be the lie this check exists to
