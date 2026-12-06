@@ -101,14 +101,18 @@ def test_a_bad_batch_is_refused_whole_with_the_standard_envelope(app, pg_factory
             assert session.scalar(select(func.count()).select_from(FunnelEvent)) == 0
 
 
-def test_a_batch_with_no_session_cookie_is_refused_before_the_body_is_checked(app, pg_factory):
-    # The auth check runs as a dependency, so a caller with no cookie gets the auth refusal even
-    # when the body is invalid, not a 422 about the schema.
+def test_the_auth_check_runs_before_the_body_is_validated(app, pg_factory):
+    # check_csrf and the session load run as a dependency, before FastAPI validates the body. A
+    # caller with no cookie is refused 401 even with a valid body, and an anonymous session
+    # (a cookie and a CSRF token, no sign-in) is accepted with user_id null.
+    valid_batch = [{"event_type": "page_view", "screen": "/signup"}]
     with TestClient(app) as client:
-        valid = _post(client, ORIGIN, [{"event_type": "page_view", "screen": "/signup"}])
-        assert valid.status_code == 401, valid.text
-        assert valid.json()["code"] == "unauthenticated"
-        invalid = _post(client, ORIGIN, [])
-        assert invalid.status_code == 401, invalid.text
+        refused = _post(client, ORIGIN, valid_batch)
+        assert refused.status_code == 401, refused.text
+        assert refused.json()["code"] == "unauthenticated"
+        accepted = _post(client, _headers(client), valid_batch)
+        assert accepted.status_code == 202, accepted.text
         with pg_factory() as session:
-            assert session.scalar(select(func.count()).select_from(FunnelEvent)) == 0
+            rows = session.scalars(select(FunnelEvent)).all()
+            assert len(rows) == 1
+            assert rows[0].user_id is None
