@@ -202,7 +202,7 @@ def load_policy(session, *, tenant_id, user_id):
         select(AgentPolicySettings).where(
             (AgentPolicySettings.scope == GLOBAL)
             | (
-                (AgentPolicySettings.scope.in_((TENANT, USER)))
+                (AgentPolicySettings.scope.in_((TENANT, USER, run_limits.MEMBER_DEFAULT)))
                 & (AgentPolicySettings.tenant_id == tenant_id)
             )
         )
