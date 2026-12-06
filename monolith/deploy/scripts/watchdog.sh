@@ -392,6 +392,13 @@ check_backup_age() {
 	local remote stamp when_epoch now hours
 	local local_dir local_stamp local_age local_note
 	remote="${WATCHDOG_RCLONE_REMOTE:-${BACKUP_RCLONE_REMOTE:-}}"
+	# A plain local path is not an off-server destination. rclone reads one, so
+	# without this the age check would pass on the only machine the backup is meant
+	# to survive. Treat it as unset and take the honest branch below, which names
+	# the local copy and its age in the journal.
+	case "$remote" in
+		/* | ./* | ../*) remote="" ;;
+	esac
 	if [ -z "$remote" ]; then
 		# Nothing off this machine is configured. Say what is true: a local copy may
 		# exist, and calling it off-server would be the lie this check exists to

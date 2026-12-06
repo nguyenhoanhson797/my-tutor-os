@@ -267,6 +267,22 @@ case "${PROBLEMS[0]}" in
 *) pass "it never claims an off-server copy" ;;
 esac
 
+# A local path in the remote slot is the same trap: rclone reads it, so without
+# the guard the check would report OK on a host whose only copy is on itself.
+PROBLEMS=()
+WATCHDOG_RCLONE_REMOTE="$LOCAL_DIR"
+BACKUP_RCLONE_REMOTE="$LOCAL_DIR"
+WATCHDOG_LOCAL_BACKUP_DIR="$LOCAL_DIR"
+assert_no "a local path in the remote slot still alerts" check_backup_age
+case "${PROBLEMS[0]}" in
+*'no off-server destination configured'*'a local copy exists'*)
+	pass "a local path is reported as no off-server destination"
+	;;
+*) fail_test "local path in the remote slot" "unexpected: ${PROBLEMS[0]}" ;;
+esac
+WATCHDOG_RCLONE_REMOTE=""
+BACKUP_RCLONE_REMOTE=""
+
 # The same state at two different ages must hash the same, or the mail-once rule
 # turns into an hourly mail as the local copy ages.
 rm -f "$LOCAL_DIR"/db-2026*.dump "$LOCAL_DIR"/README
