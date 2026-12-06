@@ -80,10 +80,11 @@ that. A kill is a TIMEOUT row with its elapsed time, never a failed test; a JUni
 before the kill supplies the counts in the note.
 
 .PARAMETER OfflinePytestTimeoutSeconds
-The same for the offline pytest run (default 1200, 20 minutes; 1 to 3600). A measured 1,116-test run
-took 68 s with four workers on this host. Naming the whole tree (-PytestPath
-monolith/application/tests) is hours here, so that run reaches this deadline and is reported as
-TIMEOUT unless the value is raised, up to the 3600 s cap.
+The same for the offline pytest run (default 2700, 45 minutes; 1 to 3600), to match the PostgreSQL
+step. The gate's own offline step measured 12:05 (725 s) on this host with a busy disk, so 20 minutes
+left too little headroom and a healthy PR on a slow day would have been reported INCOMPLETE. Naming
+the whole tree (-PytestPath monolith/application/tests) is hours here, so that run reaches this
+deadline and is reported as TIMEOUT unless the value is raised, up to the 3600 s cap.
 
 .PARAMETER RuffTimeoutSeconds
 The two ruff steps (default 300; 1 to 3600).
@@ -162,7 +163,7 @@ param(
     [int]$PostgresPytestTimeoutSeconds = 2700,
 
     [ValidateRange(1, 3600)]
-    [int]$OfflinePytestTimeoutSeconds = 1200,
+    [int]$OfflinePytestTimeoutSeconds = 2700,
 
     [ValidateRange(1, 3600)]
     [int]$RuffTimeoutSeconds = 300,
