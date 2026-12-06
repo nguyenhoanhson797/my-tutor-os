@@ -75,15 +75,18 @@ had produced a JUnit suite before the kill.
 
 .PARAMETER PostgresPytestTimeoutSeconds
 How long the PostgreSQL pytest command may run before its whole process tree is killed (default
-2700, 45 minutes; 1 to 3600). The containers around it are outside this deadline. Pytest's own clock
-read 586 s, 650 s and 2224 s in three runs of PR #289 (head a13bf743), so the slowest used 82% of
-the default; the time before and after that clock counts against the same deadline. A kill is a
-TIMEOUT row with its elapsed time, never a failed test, unless its JUnit report is complete, holds at
-least one test and names no failure: then the row is INTERRUPTED, with the counts.
+3600, one hour, the maximum; 1 to 3600). The containers around it are outside this deadline. The
+step now selects about 750 database tests: the `postgres` marker is derived from the `pg_factory`
+and `planner_db` fixtures, so the ~600 tests that the old `integration`-only filter deselected run
+here. Pytest's own clock read 586 s, 650 s and 2224 s in three runs of PR #289 (head a13bf743), but
+those runs selected 150 tests, so 2700 s is no headroom for the wider set; the 3600 cap is the
+honest default until a measured 750-test run exists. A kill is a TIMEOUT row with its elapsed
+time, never a failed test, unless its JUnit report is complete, holds at least one test and names
+no failure: then the row is INTERRUPTED, with the counts.
 
 .PARAMETER OfflinePytestTimeoutSeconds
-The same for the offline pytest run (default 2700, 45 minutes; 1 to 3600), to match the PostgreSQL
-step. The gate's own offline step measured 12:05 (725 s) on this host with a busy disk, so 20 minutes
+The same for the offline pytest run (default 2700, 45 minutes; 1 to 3600). The gate's own offline
+step measured 12:05 (725 s) on this host with a busy disk, so 20 minutes
 left too little headroom and a healthy PR on a slow day would have been reported INCOMPLETE. Naming
 the whole tree (-PytestPath monolith/application/tests) is hours here, so that run reaches this
 deadline and is reported as TIMEOUT unless the value is raised, up to the 3600 s cap.
@@ -160,9 +163,10 @@ param(
     # is recorded as TIMEOUT, or as INTERRUPTED when its JUnit report is complete and clean (see
     # Invoke-LoggedBoundedCommand and Resolve-PytestStepStatus). The defaults are set against the runs
     # measured on this host: the slowest PostgreSQL pytest session of PR #289 took 2224 s on pytest's
-    # own clock, and the offline run took 725 s on a loaded host.
+    # own clock for 150 selected tests, and that step now selects about 750 (the derived `postgres`
+    # marker), so its default is the 3600 cap; the offline run took 725 s on a loaded host.
     [ValidateRange(1, 3600)]
-    [int]$PostgresPytestTimeoutSeconds = 2700,
+    [int]$PostgresPytestTimeoutSeconds = 3600,
 
     [ValidateRange(1, 3600)]
     [int]$OfflinePytestTimeoutSeconds = 2700,
@@ -1177,7 +1181,15 @@ try {
             Add-SkippedStep -Group 'Backend' -Name $pgStepName -Reason $pythonSkip
         }
         else {
-            $postgresStep = Invoke-Step -Group 'Backend' -Name $pgStepName -Directory $worktree -LogName 'backend-pytest-postgres.log' -JUnitPath $dbJUnit -PytestJUnit -Environment $backendEnv -Command $postgresCommand -Arguments (New-PytestArguments -PytestPath $PytestPath -JUnitPath $dbJUnit -MarkerExpression 'integration and not redis_integration')
+            # Every test that can use the database, not only the ones marked `integration`. The
+            # `planner_db` and `pg_factory` fixtures skip without a URL (tests/platform/conftest.py)
+            # and those tests were never annotated, so the old `integration`-only filter deselected
+            # them silently: 39 files and about 600 tests, including every lesson-thread test. That
+            # conftest now derives a `postgres` marker from the fixture, so this step selects them
+            # without anyone annotating each test. CI runs them too: it sets
+            # PLATFORM_TEST_DATABASE_URL and uses no marker filter. The offline step keeps its own
+            # filter (no integration, and no database), where those tests skip.
+            $postgresStep = Invoke-Step -Group 'Backend' -Name $pgStepName -Directory $worktree -LogName 'backend-pytest-postgres.log' -JUnitPath $dbJUnit -PytestJUnit -Environment $backendEnv -Command $postgresCommand -Arguments (New-PytestArguments -PytestPath $PytestPath -JUnitPath $dbJUnit -MarkerExpression '(postgres or integration) and not redis_integration')
             if ($postgresStep.Note) { $postgresStep.Note = "$($postgresStep.Note); $($postgresDecision.Reason)" }
             else { $postgresStep.Note = $postgresDecision.Reason }
         }

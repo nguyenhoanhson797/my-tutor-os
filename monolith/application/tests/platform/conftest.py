@@ -413,3 +413,19 @@ def learner_db(pg_session):
     release = courses.publish_course(session, actor, UUID(draft["id"]), 1)
     enrollment = UUID(learning.enroll(session, actor, release.id, "enroll")["id"])
     yield session, actor, outsider, enrollment, lesson, block, utcnow() + timedelta(days=2)
+
+
+def pytest_collection_modifyitems(items):
+    """Mark every test that needs the real PostgreSQL test URL.
+
+    ``pg_factory`` skips when neither PLATFORM_TEST_DATABASE_URL nor TEST_DATABASE_URL is set, and
+    ``planner_db`` is built on it, but those tests carry no ``integration`` marker. The gate's
+    PostgreSQL step used to select ``integration`` only, so it deselected them silently - 39 files
+    and about 600 tests, the lesson-thread suite among them - while CI runs them with the URL set.
+    The marker is derived here so a new database test is covered without anyone remembering to
+    annotate it.
+    """
+    for item in items:
+        names = getattr(item, "fixturenames", ())
+        if "planner_db" in names or "pg_factory" in names:
+            item.add_marker(getattr(pytest.mark, "postgres"))
