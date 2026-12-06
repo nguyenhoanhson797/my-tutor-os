@@ -536,8 +536,7 @@ try {
     }
 
     # --- pytest step classification: counts from the report, the kill, the exit code (item 155) ---
-    # The counts are the suite attributes, the numbers pytest prints. PR #289 showed 149 passed in its
-    # report and 145 in its row, because the row counted the testcase nodes.
+    # The counts are the suite attributes, the numbers pytest prints: 149 tests with 4 skipped is 145 passed.
     $junitRoot = Join-Path $root 'junit'
     New-Item -ItemType Directory -Force -Path $junitRoot | Out-Null
     function New-JUnitFile([string]$Name, [string]$Body) {
@@ -565,6 +564,19 @@ try {
     Check-Equal 'a node with a failure is failed' 1 $nodesOnly.Failures
     Check-Equal 'a skipped node is skipped' 1 $nodesOnly.Skipped
     Check-Equal 'and the rest passed' 1 $nodesOnly.Passed
+    # Reports of the shape the gate reads: a PostgreSQL report of 149 tests with 4 skipped, and an offline one
+    # of 1845 tests with 619 skipped. Their suite attributes and their testcase nodes give the same counts.
+    $pgNodes = -join ((1..145 | ForEach-Object { '<testcase classname="tests.platform.test_pg" name="test_' + $_ + '"/>' }) + (1..4 | ForEach-Object { '<testcase classname="tests.platform.test_pg" name="test_skip_' + $_ + '"><skipped message="s"/></testcase>' }))
+    $pgAttributes = Get-JUnitTotals -Path (New-JUnitFile 'pg-attributes.xml' ('<testsuites><testsuite name="pytest" errors="0" failures="0" skipped="4" tests="149">' + $pgNodes + '</testsuite></testsuites>'))
+    $pgNodesOnly = Get-JUnitTotals -Path (New-JUnitFile 'pg-nodes.xml' ('<testsuites><testsuite name="pytest">' + $pgNodes + '</testsuite></testsuites>'))
+    Check-Equal 'the PostgreSQL report has 145 passed from its suite attributes' 145 $pgAttributes.Passed
+    Check-Equal 'the same report has 145 passed from its testcase nodes' 145 $pgNodesOnly.Passed
+    Check-Equal 'and 149 tests from its testcase nodes, as from its attributes' 149 $pgNodesOnly.Tests
+    $offlineTotals = Get-JUnitTotals -Path (New-JUnitFile 'offline-attributes.xml' '<testsuites><testsuite name="pytest" errors="0" failures="0" skipped="619" tests="1845" time="93.7"/></testsuites>')
+    Check-Equal 'the offline report has 1226 passed from its suite attributes' 1226 $offlineTotals.Passed
+    # A report cut short by a kill: no totals, so no evidence either way.
+    $cutTotals = Get-JUnitTotals -Path (New-JUnitFile 'cut-by-kill.xml' '<?xml version="1.0"?><testsuites><testsuite tests="149" failures="0" errors="0"><testcase name="a"')
+    Check 'a report cut short by a kill gives no totals' ($null -eq $cutTotals)
 
     # Resolve-PytestStepStatus, in the order its comment gives.
     Check-Equal 'a clean report with a non-zero exit is INTERRUPTED' 'INTERRUPTED' (Resolve-PytestStepStatus -ExitCode 1 -Totals $cleanTotals)
@@ -572,25 +584,47 @@ try {
     Check-Equal 'a report that names a failure is FAIL, whatever the exit' 'FAIL' (Resolve-PytestStepStatus -ExitCode 1 -Totals $failedTotals)
     Check-Equal 'a failure in the report is FAIL even after a deadline kill' 'FAIL' (Resolve-PytestStepStatus -TimedOut $true -ExitCode $null -Totals $failedTotals)
     Check-Equal 'an error in the report is FAIL even on exit 0' 'FAIL' (Resolve-PytestStepStatus -ExitCode 0 -Totals $errored)
-    Check-Equal 'a deadline kill with a clean report is TIMEOUT' 'TIMEOUT' (Resolve-PytestStepStatus -TimedOut $true -ExitCode $null -Totals $cleanTotals)
+    Check-Equal 'a deadline kill with a complete clean report is INTERRUPTED, with its counts' 'INTERRUPTED' (Resolve-PytestStepStatus -TimedOut $true -ExitCode $null -Totals $cleanTotals)
+    Check-Equal 'the same kill is INTERRUPTED whatever exit code the killed command leaves' 'INTERRUPTED' (Resolve-PytestStepStatus -TimedOut $true -ExitCode 1 -Totals $cleanTotals)
+    Check-Equal 'an error in the report is FAIL even after a deadline kill' 'FAIL' (Resolve-PytestStepStatus -TimedOut $true -ExitCode $null -Totals $errored)
+    Check-Equal 'a deadline kill with a report cut short by the kill is TIMEOUT' 'TIMEOUT' (Resolve-PytestStepStatus -TimedOut $true -ExitCode 1 -Totals $cutTotals)
+    Check-Equal 'a deadline kill with a report that holds no test is TIMEOUT' 'TIMEOUT' (Resolve-PytestStepStatus -TimedOut $true -ExitCode 1 -Totals $noTests)
     Check-Equal 'a deadline kill with no report is TIMEOUT' 'TIMEOUT' (Resolve-PytestStepStatus -TimedOut $true -ExitCode $null -Totals $null)
     Check-Equal 'a non-zero exit with no report is FAIL' 'FAIL' (Resolve-PytestStepStatus -ExitCode 1 -Totals $null)
     Check-Equal 'a non-zero exit with a report that holds no test is FAIL' 'FAIL' (Resolve-PytestStepStatus -ExitCode 5 -Totals $noTests)
 
     # The notes the summary prints: a pytest row carries its counts; a kill says what it left behind.
     Check-Equal 'the INTERRUPTED note names the counts and the exit' 'JUnit 149 passed, 0 failed, 4 skipped; process exited with code 1 after the tests finished' (Get-PytestStepNote -Status 'INTERRUPTED' -Totals $cleanTotals -ExitCode 1)
+    Check-Equal 'the INTERRUPTED note of a killed step names the counts and the deadline' 'JUnit 149 passed, 0 failed, 4 skipped; killed at the 2700s deadline after the tests finished' (Get-PytestStepNote -Status 'INTERRUPTED' -Totals $cleanTotals -ExitCode 1 -TimeoutSeconds 2700)
     Check-Equal 'a FAIL note is the counts' '148 passed, 1 failed, 4 skipped' (Get-PytestStepNote -Status 'FAIL' -Totals $failedTotals -ExitCode 1)
     Check-Equal 'a PASS note with no tests is empty' '' (Get-PytestStepNote -Status 'PASS' -Totals $noTests -ExitCode 0)
     Check-Equal 'a TIMEOUT note names the deadline and the counts written before the kill' 'bounded timeout: killed at the 2700s deadline and its process tree was killed; JUnit 149 passed, 0 failed, 4 skipped was written before the kill' (Get-PytestStepNote -Status 'TIMEOUT' -Totals $cleanTotals -TimeoutSeconds 2700)
-    Check-Equal 'a TIMEOUT with no readable report says it left no evidence' 'bounded timeout: killed at the 1200s deadline and its process tree was killed; no readable JUnit report was written, so the run left no test evidence' (Get-PytestStepNote -Status 'TIMEOUT' -Totals $null -TimeoutSeconds 1200)
+    Check-Equal 'a TIMEOUT with no readable report says it left no evidence' 'bounded timeout: killed at the 1800s deadline and its process tree was killed; no readable JUnit report was written, so the run left no test evidence' (Get-PytestStepNote -Status 'TIMEOUT' -Totals $null -TimeoutSeconds 1800)
     Check-Equal 'the plain bounded note names the deadline' 'bounded timeout: killed at the 300s deadline and its process tree was killed' (Get-BoundedStepTimeoutNote -TimeoutSeconds 300)
+
+    # The defaults the docs cite, read from check-pr.ps1's parameter block, so a changed default fails here
+    # before a doc is left with the old number (item 155).
+    $gateTokens = $null
+    $gateErrors = $null
+    $gateAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'check-pr.ps1'), [ref]$gateTokens, [ref]$gateErrors)
+    $gateParseErrorCount = @($gateErrors).Count
+    function Get-GateParameter([string]$Name) {
+        return @($gateAst.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq $Name })[0]
+    }
+    $offlineParam = Get-GateParameter 'OfflinePytestTimeoutSeconds'
+    $postgresParam = Get-GateParameter 'PostgresPytestTimeoutSeconds'
+    $offlineRange = @($offlineParam.Attributes | Where-Object { $_.TypeName.Name -eq 'ValidateRange' })[0]
+    Check-Equal 'check-pr.ps1 parses without errors' 0 $gateParseErrorCount
+    Check-Equal 'the offline pytest deadline defaults to 2700 s' '2700' $offlineParam.DefaultValue.SafeGetValue()
+    Check-Equal 'the offline pytest deadline is bounded from 1 to 3600 s' '1..3600' "$($offlineRange.PositionalArguments[0].SafeGetValue())..$($offlineRange.PositionalArguments[1].SafeGetValue())"
+    Check-Equal 'the PostgreSQL pytest deadline stays at 2700 s' '2700' $postgresParam.DefaultValue.SafeGetValue()
 
     # Verdicts: a deadline or an interrupted run is INCOMPLETE, never a pass, and a real FAIL still wins.
     function New-NamedStep([string]$Name, [string]$Status, [string]$Note) {
         return [pscustomobject]@{ Name = $Name; Status = $Status; Note = $Note; Failing = @() }
     }
     $passStep = New-NamedStep 'import check' 'PASS' 'this worktree'
-    $killedStep = New-NamedStep 'pytest, offline' 'TIMEOUT' 'bounded timeout: killed at the 1200s deadline and its process tree was killed; see backend-pytest-offline.log'
+    $killedStep = New-NamedStep 'pytest, offline' 'TIMEOUT' 'bounded timeout: killed at the 1800s deadline and its process tree was killed; see backend-pytest-offline.log'
     $interruptedStep = New-NamedStep 'pytest, postgres' 'INTERRUPTED' 'JUnit 149 passed, 0 failed, 4 skipped; process exited with code 1 after the tests finished; see backend-pytest-postgres.log'
     $failedStep = New-NamedStep 'ruff check' 'FAIL' 'exit 1; see backend-ruff-check.log'
     $scopeStep = New-NamedStep 'web lint' 'SKIP' 'SKIPPED (no changes in web)'

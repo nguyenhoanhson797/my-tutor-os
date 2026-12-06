@@ -181,9 +181,9 @@ function ConvertTo-JUnitCount {
 }
 
 # The counts of a JUnit report, taken from its suite attributes: the numbers pytest itself prints.
-# The testcase nodes are counted only when no suite carries the attributes. PR #289 is the reason:
-# its PostgreSQL run wrote a report of 149 passed, 0 failed and 4 skipped, and the row the gate wrote
-# from the testcase nodes said 145 passed.
+# Passed is tests minus failures, errors and skipped. The testcase nodes are counted only when no
+# suite carries the attributes, which is a report from another writer. pytest writes both, and they
+# agree on every report checked.
 #
 # Returns $null when the file is missing, does not parse (a report a kill cut short) or holds a count
 # that is not a number. Null is "no evidence", never a zero: a zero would read as a clean run.
@@ -239,7 +239,9 @@ function Get-JUnitCountText {
 # In order:
 #   a report that names a failure or an error is FAIL, whatever the process did next: the tests
 #     finished and said so, and a timeout does not hide a real failure;
-#   a run killed at its deadline is TIMEOUT (its counts go in the note, not in the status);
+#   a run killed at its deadline is INTERRUPTED when its report is complete and holds at least one
+#     test: the tests finished and the process hung after them, so the counts are real. Without such a
+#     report it is TIMEOUT (its counts go in the note, not in the status);
 #   exit code 0 is PASS;
 #   a non-zero (or missing) exit after a clean report that holds at least one test is INTERRUPTED:
 #     the tests finished and the process did not end cleanly;
@@ -251,9 +253,14 @@ function Resolve-PytestStepStatus {
         [AllowNull()][object]$Totals = $null
     )
     if ($Totals -and ([int]$Totals.Failures -gt 0 -or [int]$Totals.Errors -gt 0)) { return 'FAIL' }
-    if ($TimedOut) { return 'TIMEOUT' }
+    # A complete report that holds at least one test is the evidence that the tests ran.
+    $cleanReport = [bool]($Totals -and [int]$Totals.Tests -gt 0)
+    if ($TimedOut) {
+        if ($cleanReport) { return 'INTERRUPTED' }
+        return 'TIMEOUT'
+    }
     if ($null -ne $ExitCode -and [int]$ExitCode -eq 0) { return 'PASS' }
-    if ($Totals -and [int]$Totals.Tests -gt 0) { return 'INTERRUPTED' }
+    if ($cleanReport) { return 'INTERRUPTED' }
     return 'FAIL'
 }
 
@@ -274,7 +281,8 @@ function Get-BoundedStepTimeoutNote {
 
 # The status note of a pytest step, before the step's own note and its log pointer are added.
 #   PASS and FAIL: the counts, when the report holds any test (a FAIL without counts points at its log);
-#   INTERRUPTED: the counts, and what the process did after them;
+#   INTERRUPTED: the counts, then what the process did after them: its exit code, or the deadline when
+#     the run was killed after its tests finished;
 #   TIMEOUT: the deadline, and what the report held before the kill.
 function Get-PytestStepNote {
     param(
@@ -285,7 +293,11 @@ function Get-PytestStepNote {
     )
     switch ($Status) {
         'TIMEOUT' { return Get-BoundedStepTimeoutNote -TimeoutSeconds $TimeoutSeconds -WithJUnit -Totals $Totals }
-        'INTERRUPTED' { return "JUnit $(Get-JUnitCountText -Totals $Totals); process exited with code $ExitCode after the tests finished" }
+        'INTERRUPTED' {
+            $counts = Get-JUnitCountText -Totals $Totals
+            if ($TimeoutSeconds -gt 0) { return "JUnit $counts; killed at the $($TimeoutSeconds)s deadline after the tests finished" }
+            return "JUnit $counts; process exited with code $ExitCode after the tests finished"
+        }
         default {
             if ($Totals -and [int]$Totals.Tests -gt 0) { return Get-JUnitCountText -Totals $Totals }
             return ''

@@ -74,10 +74,12 @@ recorded as a bounded timeout - never as a failed test - and the note says how m
 had produced a JUnit suite before the kill.
 
 .PARAMETER PostgresPytestTimeoutSeconds
-How long the PostgreSQL pytest run may take before its whole process tree is killed (default 2700,
-45 minutes; 1 to 3600). The run took 9:14 (554 s) on this host, so the default is about five times
-that. A kill is a TIMEOUT row with its elapsed time, never a failed test; a JUnit report written
-before the kill supplies the counts in the note.
+How long the PostgreSQL pytest command may run before its whole process tree is killed (default
+2700, 45 minutes; 1 to 3600). The containers around it are outside this deadline. Pytest's own clock
+read 586 s, 650 s and 2224 s in three runs of PR #289 (head a13bf743), so the slowest used 82% of
+the default; the time before and after that clock counts against the same deadline. A kill is a
+TIMEOUT row with its elapsed time, never a failed test, unless its JUnit report is complete, holds at
+least one test and names no failure: then the row is INTERRUPTED, with the counts.
 
 .PARAMETER OfflinePytestTimeoutSeconds
 The same for the offline pytest run (default 2700, 45 minutes; 1 to 3600), to match the PostgreSQL
@@ -144,21 +146,21 @@ param(
     # no output and no exit. Nothing bounded it, so it held D:/temp/pr-check-env/check-pr.lock until
     # a person killed it at 10:04 and the gate produced no verdict.
     #
-    # 1800 s is chosen against the slowest real runs seen on this host, with room for a loaded
-    # machine: the web suite at 2 workers has taken 3:32 to 6:15 in recent gates, the full 173-file
-    # suite at 3 workers took 514 s, the whole 1,225-test pytest tree took 2:17 offline, and the
-    # PostgreSQL suite took 9:14. The slowest of those is 6:15 (375 s), so 30 minutes is nearly five
-    # times the slowest observed run; a run past 30 minutes is deadlocked (the incident's own
-    # signature was under 1 CPU-second per minute, not slowness) rather than merely slow, and
-    # killing it then still leaves the JUnit evidence it wrote. Invoke-BoundedCommand caps its own
-    # parameter at 3600, so the range here ends there too.
+    # 1800 s is chosen against the slowest vitest runs seen on this host, with room for a loaded
+    # machine: the web suite at 2 workers has taken 3:32 to 6:15 in recent gates, and the full 173-file
+    # suite at 3 workers took 514 s. The slowest of those is 6:15 (375 s), so 30 minutes is nearly five
+    # times the slowest observed run; a run past 30 minutes is deadlocked (the incident's own signature
+    # was under 1 CPU-second per minute, not slowness) rather than merely slow, and killing it then still
+    # leaves the JUnit evidence it wrote. The pytest steps have deadlines of their own, below.
+    # Invoke-BoundedCommand caps its own parameter at 3600, so the range here ends there too.
     [ValidateRange(1, 3600)]
     [int]$RunTimeoutSeconds = 1800,
 
     # Deadlines for the backend steps. A step past its deadline has its whole process tree killed and
-    # is recorded as TIMEOUT, never as a failed test (see Invoke-LoggedBoundedCommand). The defaults
-    # keep a wide margin over the runs measured on this host: the PostgreSQL run took 9:14 (554 s),
-    # and a 1,116-test offline run took 68 s with four workers.
+    # is recorded as TIMEOUT, or as INTERRUPTED when its JUnit report is complete and clean (see
+    # Invoke-LoggedBoundedCommand and Resolve-PytestStepStatus). The defaults are set against the runs
+    # measured on this host: the slowest PostgreSQL pytest session of PR #289 took 2224 s on pytest's
+    # own clock, and the offline run took 725 s on a loaded host.
     [ValidateRange(1, 3600)]
     [int]$PostgresPytestTimeoutSeconds = 2700,
 
