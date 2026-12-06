@@ -370,22 +370,19 @@ journalctl -u tutor-backup.service --since today
 
 A set without `SHA256SUMS` is an interrupted copy and is ignored, so a half-copied set cannot hide a dead backup. A container that is `starting` is logged but does not alert; Docker flips it to unhealthy when the start period runs out.
 
-Healthy means three `OK` lines and no mail, exit 0. On a problem it sends one mail through the same `PLATFORM_SMTP_*` relay the product uses, addressed to `WATCHDOG_ALERT_TO` (default `PLATFORM_SMTP_FROM`), and exits 1. The hash of the problem set is kept in `/var/lib/tutor-watchdog/last-alert`, so the same fault is mailed once and a healthy run clears it. Nothing from `.env` is ever printed, and the SMTP password reaches curl on stdin, not on its command line.
+Healthy means three `OK` lines and no mail, exit 0. On a problem it sends one mail through the same `PLATFORM_SMTP_*` relay the product uses, addressed to `WATCHDOG_ALERT_TO` (default `PLATFORM_SMTP_FROM`), and exits 1. The hash of the problem set is kept in `/var/lib/mtos-watchdog/last-alert` (the installed unit's `WATCHDOG_STATE_DIR`), so the same fault is mailed once and a healthy run clears it. Nothing from `.env` is ever printed, and the SMTP password reaches curl on stdin, not on its command line.
 
 #### Install
 
-The unit files are in `monolith/deploy/systemd/`:
+`monolith/deploy/scripts/install-watchdog.sh` copies the watchdog script, with the `common.sh` it sources, to `/opt/mtos`, the directory the units run from, and the `tutor-watchdog` service and timer to `/etc/systemd/system`. Each copy is compared byte for byte with the repository file before it replaces the old one, then systemd re-reads its units. The script enables and starts no timer.
 
 ```bash
-sudo install -m 644 \
-  /opt/my-tutor-os/monolith/deploy/systemd/tutor-watchdog.service \
-  /opt/my-tutor-os/monolith/deploy/systemd/tutor-watchdog.timer \
-  /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now tutor-watchdog.timer
-systemctl list-timers tutor-watchdog.timer
-journalctl -u tutor-watchdog.service -n 20 --no-pager
+cd /opt/my-tutor-os
+sudo monolith/deploy/scripts/install-watchdog.sh
+monolith/deploy/scripts/install-watchdog.sh --check     # read only: compare the installed copies
 ```
+
+Only one watchdog timer should stay enabled. `tutor-watchdog.timer` and the hand-written `mtos-watchdog.timer` run the same checks every 15 minutes and share `/var/lib/mtos-watchdog/last-alert`, so after the first mails a fault the second stays quiet for that same set. The owner disables `mtos-watchdog.timer` at cutover; that step is not part of the installer. `systemctl list-timers` shows which timer is running.
 
 The timer runs every 15 minutes (`OnCalendar=*:0/15`, `Persistent=true`). The backup timer still runs at 03:15 UTC; the 26 hour limit is what catches it not running.
 

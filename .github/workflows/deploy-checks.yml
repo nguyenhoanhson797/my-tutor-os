@@ -45,6 +45,12 @@ jobs:
       - name: Watchdog unit tests
         run: bash monolith/deploy/scripts/watchdog_test.sh
 
+      # The installer stages the watchdog script and both units in temp directories and
+      # compares each copy with its repository file byte for byte. systemctl is a logging
+      # stub, so this job makes no sudo, systemd, /opt or /etc change.
+      - name: Watchdog install files match the repository
+        run: bash monolith/deploy/scripts/watchdog_install_test.sh
+
       - name: Compose file resolves
         run: |
           env_file="$RUNNER_TEMP/deploy.env"
