@@ -6,7 +6,9 @@ Checks for check-pr-decisions.ps1, without Pester and without running a gate.
 .DESCRIPTION
 Covers the two decisions the fast gate depends on - which half of the gate a diff needs, and
 whether a node_modules cache may be reused - plus the verdict rule that keeps a deliberate scope
-skip from failing the run, and the Docker check that replaces the raw exit 127.
+skip from failing the run, the Docker check that replaces the raw exit 127, and the bounded backend
+steps: the process-tree kill, the JUnit counts, PASS / FAIL / TIMEOUT / INTERRUPTED, and the
+INCOMPLETE verdict that a TIMEOUT or INTERRUPTED step makes.
 
 Run it from anywhere:
 
@@ -225,9 +227,11 @@ try {
     $needSkip = New-Step 'SKIP' 'skipped: npm ci did not finish'
     Check-Equal 'pass plus scope skip is no failure' 0 (Get-GateFailureCount -Steps @($pass, $scopeSkip))
     Check-Equal 'a FAIL is still a failure' 1 (Get-GateFailureCount -Steps @($pass, $fail))
-    # A run killed at its deadline is not a pass: the gate produced no verdict. It is counted, and
-    # its status is TIMEOUT so the row does not claim a test failed.
-    Check-Equal 'a TIMEOUT is not a pass' 1 (Get-GateFailureCount -Steps @($pass, $timeoutStep))
+    # A run killed at its deadline is not a pass, and it is not a failure either: the gate produced
+    # no verdict, so the run is INCOMPLETE and exits 1 (Get-GateVerdict). Its row says TIMEOUT, so the
+    # row does not claim a test failed.
+    Check-Equal 'a TIMEOUT adds no failure' 0 (Get-GateFailureCount -Steps @($pass, $timeoutStep))
+    Check-Equal 'a TIMEOUT makes the run INCOMPLETE, not PASS' 'INCOMPLETE' (Get-GateVerdict -Steps @($pass, $timeoutStep))
     Check-Equal 'a prerequisite SKIP still fails' 1 (Get-GateFailureCount -Steps @($pass, $needSkip))
     # The classification itself: a killed step is TIMEOUT whatever its JUnit file says, and an
     # ordinary failure keeps FAIL. A deadlock must never be reported as "1 failed".
@@ -483,6 +487,137 @@ try {
     $hungSurvivors = @(Get-CimInstance Win32_Process -Filter "Name='$([IO.Path]::GetFileNameWithoutExtension($self)).exe'" -ErrorAction SilentlyContinue |
             Where-Object { $_.CommandLine -like '*the-run-never-finished*' })
     Check-Equal 'no process from the killed run survives' 0 $hungSurvivors.Count
+
+    # --- bounded backend steps: the whole tree dies, the counts come from the report (item 155) ---
+    # The old kill took only the direct children, so a grandchild kept running. This command is a cmd
+    # that starts a second cmd that starts ping: three levels, and all of them must die at the deadline.
+    $treeCommand = 'cmd.exe /d /c ping -n 62 127.0.0.1 >NUL'
+    $tree = Invoke-BoundedCommand -FilePath 'cmd.exe' -Arguments @('/d', '/c', $treeCommand) -TimeoutSeconds 3
+    Check 'a command with grandchildren is killed at its deadline' $tree.TimedOut
+    Check 'the tree kill returns promptly' ($tree.ElapsedSeconds -lt 20)
+    $treeSurvivors = @()
+    $treeEnd = [DateTime]::UtcNow.AddSeconds(5)
+    do {
+        $treeSurvivors = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like '*-n 62 127.0.0.1*' })
+        if ($treeSurvivors.Count -eq 0) { break }
+        Start-Sleep -Milliseconds 200
+    } while ([DateTime]::UtcNow -lt $treeEnd)
+    Check-Equal 'no grandchild of the killed command survives' 0 $treeSurvivors.Count
+
+    # Get-ProcessTreeIds lists a live tree deepest first, and never its root or this script.
+    # The root also owns a conhost child, so the inner command is the root's child that is cmd.exe, and
+    # the ping is one level further down, the child of that cmd.exe.
+    $treeRoot = Start-Process -FilePath 'cmd.exe' -ArgumentList '/d', '/c', '"cmd.exe /d /c ping -n 61 127.0.0.1 >NUL"' -WindowStyle Hidden -PassThru
+    $innerId = 0
+    $pingId = 0
+    $listEnd = [DateTime]::UtcNow.AddSeconds(15)
+    while ($pingId -eq 0 -and [DateTime]::UtcNow -lt $listEnd) {
+        Start-Sleep -Milliseconds 200
+        $inner = @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($treeRoot.Id)" -ErrorAction SilentlyContinue) |
+            Where-Object { $_.Name -eq 'cmd.exe' } | Select-Object -First 1
+        if ($inner) {
+            $innerId = [int]$inner.ProcessId
+            $ping = @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$innerId" -ErrorAction SilentlyContinue) |
+                Where-Object { $_.Name -eq 'PING.EXE' } | Select-Object -First 1
+            if ($ping) { $pingId = [int]$ping.ProcessId }
+        }
+    }
+    $treeIds = @(Get-ProcessTreeIds -RootId $treeRoot.Id)
+    $pingAt = [Array]::IndexOf($treeIds, $pingId)
+    $innerAt = [Array]::IndexOf($treeIds, $innerId)
+    Check 'the test tree has an inner command and a ping below it' ($innerId -gt 0 -and $pingId -gt 0)
+    Check 'the tree lists the inner command and the ping' (($pingAt -ge 0) -and ($innerAt -ge 0))
+    Check 'the ping comes before its parent, so the deepest dies first' (($pingAt -ge 0) -and ($innerAt -ge 0) -and ($pingAt -lt $innerAt))
+    Check 'the root is not in its own tree' (-not ($treeIds -contains $treeRoot.Id))
+    $scriptParent = [int](Get-CimInstance Win32_Process -Filter "ProcessId=$PID").ParentProcessId
+    Check 'this script is never listed, even under its own parent' (-not (@(Get-ProcessTreeIds -RootId $scriptParent) -contains $PID))
+    foreach ($id in @($pingId, $innerId, $treeRoot.Id)) {
+        if ($id) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
+    }
+
+    # --- pytest step classification: counts from the report, the kill, the exit code (item 155) ---
+    # The counts are the suite attributes, the numbers pytest prints. PR #289 showed 149 passed in its
+    # report and 145 in its row, because the row counted the testcase nodes.
+    $junitRoot = Join-Path $root 'junit'
+    New-Item -ItemType Directory -Force -Path $junitRoot | Out-Null
+    function New-JUnitFile([string]$Name, [string]$Body) {
+        $path = Join-Path $junitRoot $Name
+        Set-Content -LiteralPath $path -Value $Body -NoNewline -Encoding utf8
+        return $path
+    }
+    $suiteClean = '<?xml version="1.0" encoding="utf-8"?><testsuites><testsuite name="pytest" errors="0" failures="0" skipped="4" tests="153" time="9.1"><testcase classname="tests.platform.test_a" name="test_one"/><testcase classname="tests.platform.test_a" name="test_two"/></testsuite></testsuites>'
+    $suiteFailed = $suiteClean -replace 'failures="0"', 'failures="1"'
+    $cleanTotals = Get-JUnitTotals -Path (New-JUnitFile 'clean.xml' $suiteClean)
+    $failedTotals = Get-JUnitTotals -Path (New-JUnitFile 'failed.xml' $suiteFailed)
+    $noTests = [pscustomobject]@{ Tests = 0; Passed = 0; Failures = 0; Errors = 0; Skipped = 0 }
+    $errored = [pscustomobject]@{ Tests = 153; Passed = 148; Failures = 0; Errors = 1; Skipped = 4 }
+    Check-Equal 'the suite attributes give 153 tests, not the 2 testcase nodes' 153 $cleanTotals.Tests
+    Check-Equal 'passed is tests minus failures, errors and skipped: 149' 149 $cleanTotals.Passed
+    Check-Equal 'the skipped count comes from the suite' 4 $cleanTotals.Skipped
+    Check-Equal 'the count phrase of a clean report' '149 passed, 0 failed, 4 skipped' (Get-JUnitCountText -Totals $cleanTotals)
+    Check-Equal 'one failure comes off the passed count: 148' 148 $failedTotals.Passed
+    Check-Equal 'the count phrase of a report with a failure' '148 passed, 1 failed, 4 skipped' (Get-JUnitCountText -Totals $failedTotals)
+    Check 'a missing report gives no counts, not a zero' ($null -eq (Get-JUnitTotals -Path (Join-Path $junitRoot 'absent.xml')))
+    Check 'a report cut short by a kill gives no counts, not a clean zero' ($null -eq (Get-JUnitTotals -Path (New-JUnitFile 'cut.xml' '<?xml version="1.0"?><testsuites><testsuite tests="153" failures="0"><testcase name="a"')))
+    Check 'a count that is not a whole number gives no counts' ($null -eq (Get-JUnitTotals -Path (New-JUnitFile 'garbled.xml' ($suiteClean -replace 'tests="153"', 'tests="15x"'))))
+    $nodesOnly = Get-JUnitTotals -Path (New-JUnitFile 'nodes.xml' '<testsuites><testsuite name="pytest"><testcase name="a"/><testcase name="b"><failure message="x"/></testcase><testcase name="c"><skipped message="s"/></testcase></testsuite></testsuites>')
+    Check-Equal 'with no suite counts, the testcase nodes are counted: 3 tests' 3 $nodesOnly.Tests
+    Check-Equal 'a node with a failure is failed' 1 $nodesOnly.Failures
+    Check-Equal 'a skipped node is skipped' 1 $nodesOnly.Skipped
+    Check-Equal 'and the rest passed' 1 $nodesOnly.Passed
+
+    # Resolve-PytestStepStatus, in the order its comment gives.
+    Check-Equal 'a clean report with a non-zero exit is INTERRUPTED' 'INTERRUPTED' (Resolve-PytestStepStatus -ExitCode 1 -Totals $cleanTotals)
+    Check-Equal 'a clean report with exit 0 is PASS' 'PASS' (Resolve-PytestStepStatus -ExitCode 0 -Totals $cleanTotals)
+    Check-Equal 'a report that names a failure is FAIL, whatever the exit' 'FAIL' (Resolve-PytestStepStatus -ExitCode 1 -Totals $failedTotals)
+    Check-Equal 'a failure in the report is FAIL even after a deadline kill' 'FAIL' (Resolve-PytestStepStatus -TimedOut $true -ExitCode $null -Totals $failedTotals)
+    Check-Equal 'an error in the report is FAIL even on exit 0' 'FAIL' (Resolve-PytestStepStatus -ExitCode 0 -Totals $errored)
+    Check-Equal 'a deadline kill with a clean report is TIMEOUT' 'TIMEOUT' (Resolve-PytestStepStatus -TimedOut $true -ExitCode $null -Totals $cleanTotals)
+    Check-Equal 'a deadline kill with no report is TIMEOUT' 'TIMEOUT' (Resolve-PytestStepStatus -TimedOut $true -ExitCode $null -Totals $null)
+    Check-Equal 'a non-zero exit with no report is FAIL' 'FAIL' (Resolve-PytestStepStatus -ExitCode 1 -Totals $null)
+    Check-Equal 'a non-zero exit with a report that holds no test is FAIL' 'FAIL' (Resolve-PytestStepStatus -ExitCode 5 -Totals $noTests)
+
+    # The notes the summary prints: a pytest row carries its counts; a kill says what it left behind.
+    Check-Equal 'the INTERRUPTED note names the counts and the exit' 'JUnit 149 passed, 0 failed, 4 skipped; process exited with code 1 after the tests finished' (Get-PytestStepNote -Status 'INTERRUPTED' -Totals $cleanTotals -ExitCode 1)
+    Check-Equal 'a FAIL note is the counts' '148 passed, 1 failed, 4 skipped' (Get-PytestStepNote -Status 'FAIL' -Totals $failedTotals -ExitCode 1)
+    Check-Equal 'a PASS note with no tests is empty' '' (Get-PytestStepNote -Status 'PASS' -Totals $noTests -ExitCode 0)
+    Check-Equal 'a TIMEOUT note names the deadline and the counts written before the kill' 'bounded timeout: killed at the 2700s deadline and its process tree was killed; JUnit 149 passed, 0 failed, 4 skipped was written before the kill' (Get-PytestStepNote -Status 'TIMEOUT' -Totals $cleanTotals -TimeoutSeconds 2700)
+    Check-Equal 'a TIMEOUT with no readable report says it left no evidence' 'bounded timeout: killed at the 1200s deadline and its process tree was killed; no readable JUnit report was written, so the run left no test evidence' (Get-PytestStepNote -Status 'TIMEOUT' -Totals $null -TimeoutSeconds 1200)
+    Check-Equal 'the plain bounded note names the deadline' 'bounded timeout: killed at the 300s deadline and its process tree was killed' (Get-BoundedStepTimeoutNote -TimeoutSeconds 300)
+
+    # Verdicts: a deadline or an interrupted run is INCOMPLETE, never a pass, and a real FAIL still wins.
+    function New-NamedStep([string]$Name, [string]$Status, [string]$Note) {
+        return [pscustomobject]@{ Name = $Name; Status = $Status; Note = $Note; Failing = @() }
+    }
+    $passStep = New-NamedStep 'import check' 'PASS' 'this worktree'
+    $killedStep = New-NamedStep 'pytest, offline' 'TIMEOUT' 'bounded timeout: killed at the 1200s deadline and its process tree was killed; see backend-pytest-offline.log'
+    $interruptedStep = New-NamedStep 'pytest, postgres' 'INTERRUPTED' 'JUnit 149 passed, 0 failed, 4 skipped; process exited with code 1 after the tests finished; see backend-pytest-postgres.log'
+    $failedStep = New-NamedStep 'ruff check' 'FAIL' 'exit 1; see backend-ruff-check.log'
+    $scopeStep = New-NamedStep 'web lint' 'SKIP' 'SKIPPED (no changes in web)'
+    $installKilled = New-NamedStep 'Python dependencies' 'TIMEOUT' 'bounded timeout: killed at the 1800s deadline and its process tree was killed; see backend-install.log'
+    $installSkip = New-NamedStep 'alembic heads' 'SKIP' (Get-PythonSkipReason -InstallStatus 'TIMEOUT')
+    $installFailed = New-NamedStep 'Python dependencies' 'FAIL' 'exit 1; see backend-install.log'
+    $installFailedSkip = New-NamedStep 'alembic heads' 'SKIP' (Get-PythonSkipReason -InstallStatus 'FAIL')
+    Check-Equal 'a TIMEOUT alone makes the run INCOMPLETE' 'INCOMPLETE' (Get-GateVerdict -Steps @($passStep, $killedStep))
+    Check-Equal 'an INTERRUPTED step alone makes the run INCOMPLETE' 'INCOMPLETE' (Get-GateVerdict -Steps @($passStep, $interruptedStep))
+    Check-Equal 'a real FAIL beats a TIMEOUT' 'FAIL' (Get-GateVerdict -Steps @($passStep, $killedStep, $failedStep))
+    Check-Equal 'a deliberate scope skip alone still passes' 'PASS' (Get-GateVerdict -Steps @($passStep, $scopeStep))
+    Check-Equal 'a timed-out install is INCOMPLETE, not a FAIL of the PR' 'INCOMPLETE' (Get-GateVerdict -Steps @($installKilled, $installSkip))
+    Check-Equal 'a failed install is still a FAIL' 'FAIL' (Get-GateVerdict -Steps @($installFailed, $installFailedSkip))
+    Check-Equal 'an INTERRUPTED step adds no failure' 0 (Get-GateFailureCount -Steps @($interruptedStep))
+    Check-Equal 'a skip behind a timed-out install adds no failure' 0 (Get-GateFailureCount -Steps @($installKilled, $installSkip))
+    Check-Equal 'a skip behind a failed install still adds a failure' 2 (Get-GateFailureCount -Steps @($installFailed, $installFailedSkip))
+    Check-Equal 'the verdict detail names the steps that did not finish, and the failure' '1 of 5 steps passed, 1 skipped by scope or tier, did not finish: pytest, offline [TIMEOUT]; pytest, postgres [INTERRUPTED], failed: ruff check' (Get-VerdictDetail -Steps @($passStep, $scopeStep, $killedStep, $interruptedStep, $failedStep))
+    Check-Equal 'the install skip note for a timeout says it did not finish' 'skipped: Python dependencies did not finish (TIMEOUT)' (Get-PythonSkipReason -InstallStatus 'TIMEOUT')
+    Check-Equal 'the install skip note for a failure is unchanged' 'skipped: Python dependencies did not install' (Get-PythonSkipReason -InstallStatus 'FAIL')
+    Check 'the unfinished install skip is recognised' (Test-UnfinishedPrerequisiteSkip -Note (Get-PythonSkipReason -InstallStatus 'TIMEOUT'))
+    Check 'a failed-install skip is not an unfinished one' (-not (Test-UnfinishedPrerequisiteSkip -Note (Get-PythonSkipReason -InstallStatus 'FAIL')))
+
+    # The budget a step has left inside the install deadline: whole seconds, never zero.
+    $clock = [DateTime]::new(2026, 12, 6, 12, 0, 0, [DateTimeKind]::Utc)
+    Check-Equal 'the budget left is the whole seconds to the deadline' 90 (Get-RemainingSeconds -Deadline $clock.AddSeconds(90) -Now $clock)
+    Check-Equal 'a fraction of a second left rounds up to one' 1 (Get-RemainingSeconds -Deadline $clock.AddMilliseconds(200) -Now $clock)
+    Check-Equal 'a spent budget is one second, never zero' 1 (Get-RemainingSeconds -Deadline $clock.AddSeconds(-30) -Now $clock)
 
     $selectionFile = Join-Path $root 'selection.json'
     $writer = Join-Path $root 'write-selection.ps1'
