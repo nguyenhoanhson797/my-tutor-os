@@ -15,7 +15,7 @@ import asyncio
 from contextlib import nullcontext
 from dataclasses import dataclass, field
 import json
-from typing import Any
+from typing import Any, Mapping
 from uuid import UUID
 
 from mytutoros.core.tool_protocol import BaseTool, ToolResult
@@ -27,6 +27,7 @@ from mytutoros.runtime.providers.allowlist import Allowlist
 from mytutoros.runtime.registry.scoped_registry import ScopedToolRegistry
 
 from . import modes, run_limits, workspace_skills
+from .agent_params import validate_sampling
 from .creation import NOT_A_CREATOR, can_create_course
 from .narration import NarratingBus, Narrator
 from .policy import LEARNER_TASK_TYPES, WRITE_TASK_TYPES
@@ -680,7 +681,10 @@ def _error_events(error: PlatformError) -> list[dict[str, Any]]:
 
 
 def _production_llm(
-    resolved: ResolvedTurn | None = None, *, limits: run_limits.Limits | None = None
+    resolved: ResolvedTurn | None = None,
+    *,
+    limits: run_limits.Limits | None = None,
+    params: Mapping[str, Any] | None = None,
 ) -> tuple[Any, str, str, dict[str, Any]]:
     """Build the client for one run, from the resolved layer or, without one, from the environment.
 
@@ -689,8 +693,14 @@ def _production_llm(
     ``PLATFORM_LLM_*``; the no-argument form remains for the upstream/turn path and for tests.
     ``limits`` is the run's resolved limits: its ``max_output_tokens`` is the per-call cap sent to
     the provider, so a saved setting is what the model actually gets.
+    ``params`` are the agent's validated sampling parameters (``agent_params.validate_sampling``):
+    ``temperature`` replaces the platform default and, on a BYOK run, is kept only when the user
+    set it explicitly; ``max_output_tokens`` may only lower the run's cap.
     """
     max_tokens = (limits or run_limits.DEFAULTS[run_limits.CHAT]).max_output_tokens
+    sampling = validate_sampling(params)
+    if "max_output_tokens" in sampling:
+        max_tokens = min(max_tokens, sampling["max_output_tokens"])
     # The platform's own provider settings win. Falling back to the upstream resolver
     # only when no platform provider variable is set keeps local/test wiring working;
     # an invalid or partial platform configuration stays an honest provider error.
@@ -752,15 +762,16 @@ def _production_llm(
         )
     )
     completion_kwargs = build_completion_kwargs(
-        temperature=0.2,
+        temperature=sampling.get("temperature", 0.2),
         model=model,
         max_tokens=max_tokens,
         binding=binding,
         reasoning_effort=reasoning_effort,
     )
-    if resolved is not None and resolved.billing == "byok":
+    if resolved is not None and resolved.billing == "byok" and "temperature" not in sampling:
         # A member's own endpoint may reject sampling parameters outright (a bare 400), and a
-        # default is always acceptable. The platform's own provider keeps its tuned value.
+        # default is always acceptable. The platform's own provider keeps its tuned value, and an
+        # explicit user value is kept because the user asked for it.
         completion_kwargs.pop("temperature", None)
     # Any other endpoint that still answers 400 gets one retry without the optional sampling
     # parameters, remembered per endpoint and model so later calls skip the failing shape.
