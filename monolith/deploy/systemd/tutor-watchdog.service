@@ -1,21 +1,37 @@
 [Unit]
-Description=My Tutor OS on-box watchdog (disk, containers, backup age)
-Documentation=file:///opt/my-tutor-os/docs/operations/CLOUD_MVP_RUNBOOK.md
+Description=MyTutorOS on-box watchdog (disk, containers, backup age)
+Documentation=file:///opt/mtos/README-WATCHDOG.txt
 Wants=docker.service
 After=docker.service network-online.target
-# Deliberately no BindsTo/PartOf on the stack: the watchdog has to run when the
-# stack is down and report it.
 
 [Service]
 Type=oneshot
-User=deploy
-WorkingDirectory=/opt/my-tutor-os/monolith/deploy
-# Creates /var/lib/tutor-watchdog (mode 0700) owned by deploy. The script keeps
-# the hash of the last mailed problem set there, so one fault mails once.
-StateDirectory=tutor-watchdog
+User=mtos-oracle-deploy
+Group=mtos-oracle-deploy
+# docker compose reads the current directory for compose-spec.json; without this
+# every `dc ps` fails with "stat .: permission denied" and reports "no container".
+WorkingDirectory=/opt/mtos
+StateDirectory=mtos-watchdog
 StateDirectoryMode=0700
-# rclone may be slow to list a remote; the script itself caps the SMTP call at
-# 30 seconds.
+
+# This host runs compose.market.yaml, not compose.prod.yaml, and has no worker,
+# minio or clamav. These are set here rather than in .env because .env is SOURCED
+# by backup.sh: a space-separated value there runs `api` as a command and breaks
+# the nightly backup. Values here override nothing, they only supply this unit.
+Environment=DEPLOY_DIR=/opt/mtos
+Environment=DEPLOY_ENV_FILE=/opt/mtos/.env
+Environment=WATCHDOG_COMPOSE_FILE=/opt/mtos/compose.market.yaml
+Environment=WATCHDOG_STATE_DIR=/var/lib/mtos-watchdog
+Environment="WATCHDOG_SERVICES=caddy api postgres redis"
+Environment=WATCHDOG_DISK_PATH_BACKUP=/opt/mtos/backup
+Environment=WATCHDOG_BACKUP_MAX_AGE_HOURS=26
+Environment=WATCHDOG_ALERT_TO=support@mytutoros.com
+
 TimeoutStartSec=300
 Nice=10
-ExecStart=/opt/my-tutor-os/monolith/deploy/scripts/watchdog.sh
+# The script exits 1 when it found a problem, by design: the exit code is how a
+# human running it by hand learns there was one. Under a timer that would mark
+# every real alert as a "failed unit" and bury it, so the alert itself is the
+# mail, not the unit state. SuccessExitStatus makes a found problem a normal run.
+SuccessExitStatus=1
+ExecStart=/opt/mtos/watchdog.sh

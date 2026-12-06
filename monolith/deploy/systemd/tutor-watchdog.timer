@@ -1,9 +1,7 @@
 [Unit]
-Description=Run the My Tutor OS on-box watchdog every 15 minutes
+Description=Run the MyTutorOS on-box watchdog every 15 minutes
 
 [Timer]
-# Every quarter hour. Detection within 15 minutes; the script decides what is
-# worth mailing, so this is not an email every 15 minutes.
 OnCalendar=*:0/15
 # A run missed while the host was off happens at the next boot, not silently.
 Persistent=true
