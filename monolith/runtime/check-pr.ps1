@@ -5,7 +5,7 @@ Pre-merge check for one pull request, run on this machine. GitHub Actions stay o
 .DESCRIPTION
 Checks the PR head out, detached, in a throwaway git worktree (default D:/temp/pr-check) and runs
 the commands .github/workflows/ci.yml runs for the backend and the web gate, one step at a time,
-with PASS/FAIL and the duration of each. It writes a markdown summary (no machine paths, no
+with PASS, FAIL, TIMEOUT or INTERRUPTED and the duration of each. It writes a markdown summary (no machine paths, no
 secrets) and prints its path. Nothing is merged, pushed, started or stopped: the owner's checkout,
 the running API/worker/web and their data are not touched. With -Postgres the PostgreSQL-marked
 tests run against throwaway PostgreSQL and Redis containers on random loopback ports, removed
@@ -32,9 +32,12 @@ diff touches migrations, models, repositories or db/session code (see the classi
 check-pr-decisions.ps1), and always in the full tier. The full tier still runs on a train branch,
 on main after each merge, and before a release tag.
 
-Exit codes: 0 = no step failed (a deliberate scope skip is not a failure). 1 = a step failed, or
-was skipped because a step it needs failed. 2 = the check could not run (bad arguments, PR not
-found, head moved, worktree refused, another run holds the lock).
+Exit codes: 0 = every step passed or was a deliberate scope skip (a skip is not a failure). 1 = FAIL
+or INCOMPLETE. FAIL: a step failed, or was skipped because a step it needs failed. INCOMPLETE: no
+step failed, but a step was killed at its deadline (TIMEOUT) or stopped after its tests
+(INTERRUPTED), so the run has no verdict and cannot pass; the summary names the step. 2 = the check
+could not run (bad arguments, PR not found, head moved, worktree refused, another run holds the
+lock).
 
 .PARAMETER Number
 Pull request number. The check fetches refs/pull/<n>/head, so forks work.
@@ -69,6 +72,35 @@ in it with two of three worker processes already dead and 0.3-0.6 CPU-seconds pe
 unbounded call held the gate's lock until a person killed it. Past the deadline the step is
 recorded as a bounded timeout - never as a failed test - and the note says how many spec files
 had produced a JUnit suite before the kill.
+
+.PARAMETER PostgresPytestTimeoutSeconds
+How long the PostgreSQL pytest command may run before its whole process tree is killed (default
+2700, 45 minutes; 1 to 3600). The containers around it are outside this deadline. Pytest's own clock
+read 586 s, 650 s and 2224 s in three runs of PR #289 (head a13bf743), so the slowest used 82% of
+the default; the time before and after that clock counts against the same deadline. A kill is a
+TIMEOUT row with its elapsed time, never a failed test, unless its JUnit report is complete, holds at
+least one test and names no failure: then the row is INTERRUPTED, with the counts.
+
+.PARAMETER OfflinePytestTimeoutSeconds
+The same for the offline pytest run (default 2700, 45 minutes; 1 to 3600), to match the PostgreSQL
+step. The gate's own offline step measured 12:05 (725 s) on this host with a busy disk, so 20 minutes
+left too little headroom and a healthy PR on a slow day would have been reported INCOMPLETE. Naming
+the whole tree (-PytestPath monolith/application/tests) is hours here, so that run reaches this
+deadline and is reported as TIMEOUT unless the value is raised, up to the 3600 s cap.
+
+.PARAMETER RuffTimeoutSeconds
+The two ruff steps (default 300; 1 to 3600).
+
+.PARAMETER AlembicTimeoutSeconds
+The alembic heads step (default 300; 1 to 3600).
+
+.PARAMETER ImportCheckTimeoutSeconds
+The step that confirms mytutoros resolves to this worktree (default 300; 1 to 3600).
+
+.PARAMETER InstallTimeoutSeconds
+The Python install, the venv and the pins together (default 1800; 1 to 3600). An install killed at
+its deadline leaves the Python steps skipped as "did not finish", so the run is INCOMPLETE rather
+than FAIL.
 
 .PARAMETER PytestPath
 Backend test path, under monolith/application/tests. Default: monolith/application/tests/platform,
@@ -114,16 +146,38 @@ param(
     # no output and no exit. Nothing bounded it, so it held D:/temp/pr-check-env/check-pr.lock until
     # a person killed it at 10:04 and the gate produced no verdict.
     #
-    # 1800 s is chosen against the slowest real runs seen on this host, with room for a loaded
-    # machine: the web suite at 2 workers has taken 3:32 to 6:15 in recent gates, the full 173-file
-    # suite at 3 workers took 514 s, the whole 1,225-test pytest tree took 2:17 offline, and the
-    # PostgreSQL suite took 9:14. The slowest of those is 6:15 (375 s), so 30 minutes is nearly five
-    # times the slowest observed run; a run past 30 minutes is deadlocked (the incident's own
-    # signature was under 1 CPU-second per minute, not slowness) rather than merely slow, and
-    # killing it then still leaves the JUnit evidence it wrote. Invoke-BoundedCommand caps its own
-    # parameter at 3600, so the range here ends there too.
+    # 1800 s is chosen against the slowest vitest runs seen on this host, with room for a loaded
+    # machine: the web suite at 2 workers has taken 3:32 to 6:15 in recent gates, and the full 173-file
+    # suite at 3 workers took 514 s. The slowest of those is 6:15 (375 s), so 30 minutes is nearly five
+    # times the slowest observed run; a run past 30 minutes is deadlocked (the incident's own signature
+    # was under 1 CPU-second per minute, not slowness) rather than merely slow, and killing it then still
+    # leaves the JUnit evidence it wrote. The pytest steps have deadlines of their own, below.
+    # Invoke-BoundedCommand caps its own parameter at 3600, so the range here ends there too.
     [ValidateRange(1, 3600)]
     [int]$RunTimeoutSeconds = 1800,
+
+    # Deadlines for the backend steps. A step past its deadline has its whole process tree killed and
+    # is recorded as TIMEOUT, or as INTERRUPTED when its JUnit report is complete and clean (see
+    # Invoke-LoggedBoundedCommand and Resolve-PytestStepStatus). The defaults are set against the runs
+    # measured on this host: the slowest PostgreSQL pytest session of PR #289 took 2224 s on pytest's
+    # own clock, and the offline run took 725 s on a loaded host.
+    [ValidateRange(1, 3600)]
+    [int]$PostgresPytestTimeoutSeconds = 2700,
+
+    [ValidateRange(1, 3600)]
+    [int]$OfflinePytestTimeoutSeconds = 2700,
+
+    [ValidateRange(1, 3600)]
+    [int]$RuffTimeoutSeconds = 300,
+
+    [ValidateRange(1, 3600)]
+    [int]$AlembicTimeoutSeconds = 300,
+
+    [ValidateRange(1, 3600)]
+    [int]$ImportCheckTimeoutSeconds = 300,
+
+    [ValidateRange(1, 3600)]
+    [int]$InstallTimeoutSeconds = 1800,
 
     [Parameter(ParameterSetName = 'Pr')]
     [switch]$Comment,
@@ -172,6 +226,8 @@ $script:StepNote = ''
 # failed test, so the step's status becomes TIMEOUT instead of FAIL: the summary then cannot read
 # as "the PR broke something" when what happened is that the machine ran out of time or memory.
 $script:StepTimedOut = $false
+# The deadline (in seconds) that killed the current step, so that step's note can name it.
+$script:StepTimeoutSeconds = 0
 $script:RunDir = $null
 
 function Format-Seconds([double]$Seconds) {
@@ -473,6 +529,34 @@ function Get-BackendEnvironment([string]$App, [string]$StateDir) {
     return $vars
 }
 
+# A command run under its own deadline and logged the way the steps log: its output goes to LogPath
+# (replacing it, or appended with -Append). A kill at the deadline takes the whole process tree, is
+# noted in the log, and marks the step TIMEOUT through $script:StepTimedOut. It returns the exit code,
+# or $null when the deadline killed the command; -PassThru returns the whole result instead.
+function Invoke-LoggedBoundedCommand {
+    param(
+        [Parameter(Mandatory)][string]$FilePath,
+        [string[]]$Arguments = @(),
+        [Parameter(Mandatory)][string]$LogPath,
+        [Parameter(Mandatory)][ValidateRange(1, 3600)][int]$TimeoutSeconds,
+        [switch]$Append,
+        [switch]$PassThru
+    )
+    $run = Invoke-BoundedCommand -FilePath $FilePath -Arguments $Arguments -TimeoutSeconds $TimeoutSeconds -WorkingDirectory (Get-Location).ProviderPath
+    $lines = [System.Collections.Generic.List[string]]::new()
+    $lines.AddRange([string[]]@($run.Output))
+    if ($run.TimedOut) {
+        $lines.Add("killed at the $($TimeoutSeconds)s deadline after $($run.ElapsedSeconds)s; the process tree was killed")
+        $script:StepTimedOut = $true
+        $script:StepTimeoutSeconds = $TimeoutSeconds
+    }
+    if ($Append) { [IO.File]::AppendAllLines($LogPath, [string[]]$lines.ToArray()) }
+    else { [IO.File]::WriteAllLines($LogPath, [string[]]$lines.ToArray()) }
+    if ($PassThru) { return $run }
+    if ($run.TimedOut) { return $null }
+    return $run.ExitCode
+}
+
 # Runs one step: sets its environment, runs the command with output to a log file, restores the
 # environment and records the result. A command that yields no exit code counts as a failure.
 function Invoke-Step {
@@ -484,16 +568,22 @@ function Invoke-Step {
         [object[]]$Arguments = @(),
         [Parameter(Mandatory)][string]$LogName,
         [hashtable]$Environment = @{},
-        [string]$JUnitPath
+        [string]$JUnitPath,
+        # A pytest step: its status comes from its JUnit report (Resolve-PytestStepStatus), not from the
+        # exit code alone.
+        [switch]$PytestJUnit
     )
     $logPath = Join-Path $script:RunDir $LogName
     $script:StepNote = ''
     $script:StepTimedOut = $false
+    $script:StepTimeoutSeconds = 0
     $saved = @{}
     foreach ($key in $Environment.Keys) {
         $saved[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
         [Environment]::SetEnvironmentVariable($key, $Environment[$key], 'Process')
     }
+    # A report left by an earlier run must never be read as this run's evidence.
+    if ($PytestJUnit -and $JUnitPath) { Remove-Item -LiteralPath $JUnitPath -Force -ErrorAction SilentlyContinue }
     $timer = [Diagnostics.Stopwatch]::StartNew()
     $code = 1
     try {
@@ -514,23 +604,30 @@ function Invoke-Step {
         $timer.Stop()
     }
     $tests = if ($JUnitPath) { Read-JUnit $JUnitPath } else { $null }
-    # A step killed at its deadline is not a failed test. The step still does not pass (Get-
-    # GateFailureCount counts any non-PASS that is not a deliberate skip), but the row says TIMEOUT
-    # so nobody reads "the machine ran out of memory or time" as "the PR broke a test".
-    $failedTests = if ($tests) { [int]$tests.Failed } else { 0 }
-    $status = Resolve-StepStatus -TimedOut $script:StepTimedOut -ExitCode $code -FailedTests $failedTests
-    if ($tests -and $tests.Total -gt 0 -and -not $script:StepTimedOut) {
-        $script:StepNote = (@("$($tests.Passed) passed", "$($tests.Failed) failed", "$($tests.Skipped) skipped") -join ', ') + $(if ($script:StepNote) { "; $($script:StepNote)" } else { '' })
+    if ($PytestJUnit) {
+        # The report's own counts (its suite attributes), judged by the rule in Resolve-PytestStepStatus.
+        $totals = if ($JUnitPath) { Get-JUnitTotals -Path $JUnitPath } else { $null }
+        $status = Resolve-PytestStepStatus -TimedOut $script:StepTimedOut -ExitCode $code -Totals $totals
+        $statusNote = Get-PytestStepNote -Status $status -Totals $totals -ExitCode $code -TimeoutSeconds $script:StepTimeoutSeconds
     }
-    # A timeout has no trustworthy test counts - the kill can interrupt the JUnit write and the
-    # report is then partial or unreadable - so the note is whatever the step said plus the log name,
-    # never a "0 passed, 0 failed" line that would read as a clean report.
-    if ($status -eq 'TIMEOUT') {
-        $script:StepNote = (@($script:StepNote, "see $LogName") | Where-Object { $_ }) -join '; '
+    else {
+        $failedTests = if ($tests) { [int]$tests.Failed } else { 0 }
+        $status = Resolve-StepStatus -TimedOut $script:StepTimedOut -ExitCode $code -FailedTests $failedTests
+        $statusNote = if ($tests -and $tests.Total -gt 0 -and -not $script:StepTimedOut) { (@("$($tests.Passed) passed", "$($tests.Failed) failed", "$($tests.Skipped) skipped") -join ', ') } else { '' }
+        if ($status -eq 'TIMEOUT' -and $script:StepTimeoutSeconds -gt 0) { $statusNote = Get-BoundedStepTimeoutNote -TimeoutSeconds $script:StepTimeoutSeconds }
     }
-    # A failure with no test counts (lint, build, a tool that did not start) points at its log.
-    elseif ($status -eq 'FAIL' -and -not ($script:StepNote -match 'passed, \d+ failed')) {
-        $script:StepNote = (@($script:StepNote, "exit $code; see $LogName") | Where-Object { $_ }) -join '; '
+    # A step that did not finish keeps its note and names its log. A timeout's note is its deadline,
+    # plus what its report held when a readable one was written; it never reads as a clean "0 passed".
+    if ($status -eq 'TIMEOUT' -or $status -eq 'INTERRUPTED') {
+        $script:StepNote = (@($statusNote, $script:StepNote, "see $LogName") | Where-Object { $_ }) -join '; '
+    }
+    elseif ($status -eq 'FAIL') {
+        $script:StepNote = (@($statusNote, $script:StepNote) | Where-Object { $_ }) -join '; '
+        # A failure with no test counts (lint, build, a tool that did not start) points at its log.
+        if ($script:StepNote -notmatch 'passed, \d+ failed') { $script:StepNote = (@($script:StepNote, "exit $code; see $LogName") | Where-Object { $_ }) -join '; ' }
+    }
+    else {
+        $script:StepNote = (@($statusNote, $script:StepNote) | Where-Object { $_ }) -join '; '
     }
     $record = [pscustomobject]@{
         Group   = $Group
@@ -539,10 +636,10 @@ function Invoke-Step {
         Seconds = [math]::Round($timer.Elapsed.TotalSeconds, 1)
         Log     = $LogName
         Note    = $script:StepNote
-        # A timed-out step's partial report is not used to name failing tests: a worker killed mid-
-        # suite can record failures the kill caused, and the summary must not list those as the
-        # PR's fault. The note still reports how many suites finished, as partial evidence.
-        Failing = if ($tests -and -not $script:StepTimedOut) { $tests.Failing } else { @() }
+        # A timed-out step's partial report is not used to name failing tests: a vitest worker killed
+        # mid-suite can record failures the kill caused, and the summary must not list those as the
+        # PR's fault. A pytest report that parses was written when its session ended, so its failures are real.
+        Failing = if ($tests -and $status -ne 'TIMEOUT') { $tests.Failing } else { @() }
     }
     $script:Steps.Add($record)
     Write-StepLine $record
@@ -671,11 +768,7 @@ function Write-StepLine($record) {
 
 function Write-Summary([string]$Path, [string]$Title, [string]$Verdict, [string]$Header, [string]$Mode) {
     $lines = [System.Collections.Generic.List[string]]::new()
-    $passed = @($script:Steps | Where-Object Status -eq 'PASS').Count
-    $total = $script:Steps.Count
-    $deliberateSkipped = @($script:Steps | Where-Object { $_.Status -eq 'SKIP' -and (Test-DeliberateSkip -Note "$($_.Note)") }).Count
-    $timedOut = @($script:Steps | Where-Object Status -eq 'TIMEOUT').Count
-    $verdictDetail = "$passed of $total steps passed" + $(if ($deliberateSkipped) { ", $deliberateSkipped skipped by scope or tier" } else { '' }) + $(if ($timedOut) { ", $timedOut killed at a deadline (TIMEOUT)" } else { '' })
+    $verdictDetail = Get-VerdictDetail -Steps $script:Steps
     $lines.Add("## Pre-merge check: $Title")
     $lines.Add('')
     $lines.Add("**Verdict: $Verdict** ($verdictDetail)")
@@ -687,7 +780,7 @@ function Write-Summary([string]$Path, [string]$Title, [string]$Verdict, [string]
     $lines.Add('|---|---|---|---|---|---|')
     foreach ($step in $script:Steps) {
         $tests = ''
-        if ($step.Note -match '^(\d+ passed, \d+ failed, \d+ skipped)') { $tests = $Matches[1]; $note = ($step.Note -replace '^\d+ passed, \d+ failed, \d+ skipped;?\s*', '') } else { $note = $step.Note }
+        if ($step.Note -match '^(?:JUnit )?(\d+ passed, \d+ failed, \d+ skipped)') { $tests = $Matches[1]; $note = ($step.Note -replace '^(?:JUnit )?\d+ passed, \d+ failed, \d+ skipped;?\s*', '') } else { $note = $step.Note }
         $lines.Add("| $($step.Group) | $($step.Name) | **$($step.Status)** | $(Format-Seconds $step.Seconds) | $tests | $note |")
     }
     $failing = @($script:Steps | ForEach-Object { foreach ($name in $_.Failing) { [pscustomobject]@{ Step = $_.Name; Test = $name } } })
@@ -874,7 +967,10 @@ try {
     Write-Host ''
 
     # --- commands shared by the steps -------------------------------------------------------------
-    $pyCommand = { param($Log, $Arguments) & $venvPy @Arguments *> $Log; $LASTEXITCODE }
+    # Each backend command runs under its own deadline, and a kill takes its whole process tree (see
+    # Invoke-LoggedBoundedCommand). The backend steps below use these two.
+    $ruffCommand = { param($Log, $Arguments) Invoke-LoggedBoundedCommand -FilePath $venvPy -Arguments $Arguments -LogPath $Log -TimeoutSeconds $RuffTimeoutSeconds }
+    $offlinePytestCommand = { param($Log, $Arguments) Invoke-LoggedBoundedCommand -FilePath $venvPy -Arguments $Arguments -LogPath $Log -TimeoutSeconds $OfflinePytestTimeoutSeconds }
     $npmCommand = { param($Log, $Arguments) & $invokeNpm -WorkingDirectory $web -NpmArguments $Arguments *> $Log; $LASTEXITCODE }
     # -Postgres runs against throwaway PostgreSQL and Redis containers on random loopback
     # ports, so the step does not depend on the owner's stack or on platform.env. Both are
@@ -934,8 +1030,7 @@ try {
             $env:PLATFORM_TEST_DATABASE_URL = $dbUrl
             $env:TEST_DATABASE_URL = $dbUrl
             $script:StepNote = 'throwaway PostgreSQL and Redis containers'
-            & $venvPy @Arguments *>> $Log
-            return $LASTEXITCODE
+            return Invoke-LoggedBoundedCommand -FilePath $venvPy -Arguments $Arguments -LogPath $Log -TimeoutSeconds $PostgresPytestTimeoutSeconds -Append
         }
         finally {
             & docker rm -f $redis *>> $Log
@@ -969,10 +1064,12 @@ try {
             Name = 'import check (mytutoros resolves to this worktree)'; Directory = $worktree; LogName = 'backend-import-check.log'
             Command = {
                 param($Log, $Arguments)
-                $where = & $venvPy -c 'import mytutoros; print(mytutoros.__file__)' 2>&1
-                $where | Out-File -LiteralPath $Log -Encoding utf8
-                if ($LASTEXITCODE -ne 0) { return $LASTEXITCODE }
-                $imported = [IO.Path]::GetFullPath((@($where) | Select-Object -Last 1).ToString().Trim())
+                $run = Invoke-LoggedBoundedCommand -FilePath $venvPy -Arguments @('-c', 'import mytutoros; print(mytutoros.__file__)') -LogPath $Log -TimeoutSeconds $ImportCheckTimeoutSeconds -PassThru
+                if ($run.TimedOut) { return $null }
+                if ($run.ExitCode -ne 0) { return $run.ExitCode }
+                $printed = @($run.Output | Where-Object { "$_" -match '\.py\s*$' }) | Select-Object -Last 1
+                if (-not $printed) { $script:StepNote = 'no module path printed'; return 1 }
+                $imported = [IO.Path]::GetFullPath("$printed".Trim())
                 $inWorktree = $imported.StartsWith([IO.Path]::GetFullPath($app), [StringComparison]::OrdinalIgnoreCase)
                 $script:StepNote = if ($inWorktree) { 'this worktree' } else { 'NOT this worktree' }
                 if ($inWorktree) { return 0 }
@@ -982,20 +1079,20 @@ try {
         },
         @{
             Name = 'ruff check (CI lint paths)'; Directory = $worktree; LogName = 'backend-ruff-check.log'
-            Command = $pyCommand; Arguments = @('-m', 'ruff', 'check') + $lintPaths
+            Command = $ruffCommand; Arguments = @('-m', 'ruff', 'check') + $lintPaths
         },
         @{
             Name = 'ruff format --check (same paths; pre-commit runs it)'; Directory = $worktree; LogName = 'backend-ruff-format.log'
-            Command = $pyCommand; Arguments = @('-m', 'ruff', 'format', '--check') + $lintPaths
+            Command = $ruffCommand; Arguments = @('-m', 'ruff', 'format', '--check') + $lintPaths
         },
         @{
             Name = 'alembic heads (exactly one head)'; Directory = $app; LogName = 'backend-alembic-heads.log'
             Command = {
                 param($Log, $Arguments)
-                $out = & $venvPy -m alembic -c alembic.ini heads 2>&1
-                $out | Out-File -LiteralPath $Log -Encoding utf8
-                if ($LASTEXITCODE -ne 0) { return $LASTEXITCODE }
-                $heads = @($out | Where-Object { "$_" -match '\(head\)' })
+                $run = Invoke-LoggedBoundedCommand -FilePath $venvPy -Arguments @('-m', 'alembic', '-c', 'alembic.ini', 'heads') -LogPath $Log -TimeoutSeconds $AlembicTimeoutSeconds -PassThru
+                if ($run.TimedOut) { return $null }
+                if ($run.ExitCode -ne 0) { return $run.ExitCode }
+                $heads = @($run.Output | Where-Object { "$_" -match '\(head\)' })
                 $script:StepNote = "$($heads.Count) head(s)"
                 if ($heads.Count -eq 1) { return 0 }
                 return 1
@@ -1006,7 +1103,8 @@ try {
             Name = "pytest, offline: $PytestPath (no PostgreSQL, no Redis; integration and redis_integration deselected)"
             Directory = $worktree; LogName = 'backend-pytest-offline.log'
             JUnitPath = (Join-Path $script:RunDir 'junit-backend-offline.xml')
-            Command = $pyCommand
+            PytestJUnit = $true
+            Command = $offlinePytestCommand
             Arguments = (New-PytestArguments -PytestPath $PytestPath -JUnitPath (Join-Path $script:RunDir 'junit-backend-offline.xml') -MarkerExpression 'not integration and not redis_integration')
         }
     )
@@ -1021,27 +1119,35 @@ try {
         # uv installs the same pins several times faster than pip on this machine; pip is the fallback.
         # A venv without the ready marker is completed in place, so an earlier failed install is reconciled.
         $uvExe = (Get-Command uv -ErrorAction SilentlyContinue).Source
+        # One budget for the install, the venv and the pins together. Each call gets what is left of it.
+        $installDeadline = [DateTime]::UtcNow.AddSeconds($InstallTimeoutSeconds)
         $install = Invoke-Step -Group 'Backend' -Name 'Python dependencies (venv per requirements hash)' -Directory $req -LogName 'backend-install.log' -Command {
             param($Log, $Arguments)
             if (Test-Path -LiteralPath $venvReady) { $script:StepNote = "cached, key $pyKey"; 'cached' | Set-Content -LiteralPath $Log; return 0 }
             if (-not $basePython) { $script:StepNote = 'Python 3.13 not found (py -3.13, or python on PATH)'; 'no Python 3.13' | Set-Content -LiteralPath $Log; return 1 }
             if (-not (Test-Path -LiteralPath $venvPy)) {
-                & $basePython -m venv $venv *> $Log
-                if ($LASTEXITCODE -ne 0) { return $LASTEXITCODE }
+                $made = Invoke-LoggedBoundedCommand -FilePath $basePython -Arguments @('-m', 'venv', $venv) -LogPath $Log -TimeoutSeconds (Get-RemainingSeconds -Deadline $installDeadline)
+                if ($null -eq $made -or $made -ne 0) { return $made }
             }
-            $pins = Get-VenvPins
-            if ($uvExe) { & $uvExe pip install --python $venvPy @pins *>> $Log }
-            else { & $venvPy -m pip install --disable-pip-version-check @pins *>> $Log }
-            if ($LASTEXITCODE -ne 0) { return $LASTEXITCODE }
+            $pins = @(Get-VenvPins)
+            $pinCode = if ($uvExe) {
+                Invoke-LoggedBoundedCommand -FilePath $uvExe -Arguments (@('pip', 'install', '--python', $venvPy) + $pins) -LogPath $Log -TimeoutSeconds (Get-RemainingSeconds -Deadline $installDeadline) -Append
+            } else {
+                Invoke-LoggedBoundedCommand -FilePath $venvPy -Arguments (@('-m', 'pip', 'install', '--disable-pip-version-check') + $pins) -LogPath $Log -TimeoutSeconds (Get-RemainingSeconds -Deadline $installDeadline) -Append
+            }
+            if ($null -eq $pinCode -or $pinCode -ne 0) { return $pinCode }
             New-Item -ItemType File -Path $venvReady | Out-Null
             $script:StepNote = "installed with $(if ($uvExe) { 'uv' } else { 'pip' }), key $pyKey"
             return 0
         }
         $pythonReady = $install.Status -eq 'PASS'
+        # Why the Python steps did not run: a failed install, or an install killed at its deadline.
+        $pythonSkip = Get-PythonSkipReason -InstallStatus $install.Status
         foreach ($step in $backendSteps) {
-            if (-not $pythonReady) { Add-SkippedStep -Group 'Backend' -Name $step.Name -Reason 'skipped: Python dependencies did not install'; continue }
+            if (-not $pythonReady) { Add-SkippedStep -Group 'Backend' -Name $step.Name -Reason $pythonSkip; continue }
             $params = @{ Group = 'Backend'; Name = $step.Name; Directory = $step.Directory; LogName = $step.LogName; Command = $step.Command; Arguments = $step.Arguments; Environment = $backendEnv }
             if ($step.JUnitPath) { $params.JUnitPath = $step.JUnitPath }
+            if ($step.PytestJUnit) { $params.PytestJUnit = $true }
             Invoke-Step @params | Out-Null
         }
     }
@@ -1053,10 +1159,10 @@ try {
             Add-SkippedStep -Group 'Backend' -Name $pgStepName -Reason (Get-ScopeSkipReason 'backend')
         }
         elseif (-not $pythonReady) {
-            Add-SkippedStep -Group 'Backend' -Name $pgStepName -Reason 'skipped: Python dependencies did not install'
+            Add-SkippedStep -Group 'Backend' -Name $pgStepName -Reason $pythonSkip
         }
         else {
-            $postgresStep = Invoke-Step -Group 'Backend' -Name $pgStepName -Directory $worktree -LogName 'backend-pytest-postgres.log' -JUnitPath $dbJUnit -Environment $backendEnv -Command $postgresCommand -Arguments (New-PytestArguments -PytestPath $PytestPath -JUnitPath $dbJUnit -MarkerExpression 'integration and not redis_integration')
+            $postgresStep = Invoke-Step -Group 'Backend' -Name $pgStepName -Directory $worktree -LogName 'backend-pytest-postgres.log' -JUnitPath $dbJUnit -PytestJUnit -Environment $backendEnv -Command $postgresCommand -Arguments (New-PytestArguments -PytestPath $PytestPath -JUnitPath $dbJUnit -MarkerExpression 'integration and not redis_integration')
             if ($postgresStep.Note) { $postgresStep.Note = "$($postgresStep.Note); $($postgresDecision.Reason)" }
             else { $postgresStep.Note = $postgresDecision.Reason }
         }
@@ -1363,11 +1469,11 @@ console.log("staging helpers found: " + (found.join(", ") || "(none; an older tr
     }
 
     # --- verdict and summary ----------------------------------------------------------------------
-    # Deliberate scope skips are reported as SKIP but do not fail the run; a SKIP caused by a
-    # failed prerequisite still does. Every other status keeps its existing meaning.
-    $failures = Get-GateFailureCount -Steps $script:Steps
-    $verdict = if ($failures) { 'FAIL' } else { 'PASS' }
-    $exitCode = if ($failures) { 1 } else { 0 }
+    # Deliberate scope skips are reported as SKIP but do not fail the run; a SKIP caused by a failed
+    # prerequisite still does. A TIMEOUT or INTERRUPTED step makes the run INCOMPLETE: not a pass, and
+    # exit 1 without a FAIL. See Get-GateVerdict.
+    $verdict = Get-GateVerdict -Steps $script:Steps
+    $exitCode = if ($verdict -eq 'PASS') { 0 } else { 1 }
     $scopeText = "changed $($changedPaths.Count) path(s) vs $baseRef; web $(if ($scope.RunWeb) { 'run' } else { 'skipped (no changes in web)' }); backend $(if ($scope.RunBackend) { 'run' } else { 'skipped (no changes in backend)' }); desktop $(if ($desktopDecision.Run) { 'run' } else { 'skipped (no changes in desktop)' })"
     $postgresText = "PostgreSQL $(if ($postgresDecision.Run) { 'run' } else { 'skipped' }): $($postgresDecision.Reason)"
     $mode = "tier $resolvedTier; $scopeText; pytest scope $PytestPath; $postgresText"
@@ -1375,10 +1481,9 @@ console.log("staging helpers found: " + (found.join(", ") || "(none; an older tr
     $summaryPath = Join-Path $script:RunDir 'summary.md'
     Write-Summary -Path $summaryPath -Title $title -Verdict $verdict -Header $header -Mode $mode
     Write-Host ''
-    $deliberateSkipped = @($script:Steps | Where-Object { $_.Status -eq 'SKIP' -and (Test-DeliberateSkip -Note "$($_.Note)") }).Count
-    $timedOut = @($script:Steps | Where-Object Status -eq 'TIMEOUT').Count
-    $verdictDetail = "$(@($script:Steps | Where-Object Status -eq 'PASS').Count) of $($script:Steps.Count) steps passed" + $(if ($deliberateSkipped) { ", $deliberateSkipped skipped by scope or tier" } else { '' }) + $(if ($timedOut) { ", $timedOut killed at a deadline" } else { '' })
-    Write-Host "Verdict: $verdict ($verdictDetail, $(Format-Seconds $watch.Elapsed.TotalSeconds) total)" -ForegroundColor $(if ($failures) { 'Red' } else { 'Green' })
+    $verdictDetail = Get-VerdictDetail -Steps $script:Steps
+    $verdictColor = switch ($verdict) { 'PASS' { 'Green' } 'INCOMPLETE' { 'Magenta' } default { 'Red' } }
+    Write-Host "Verdict: $verdict ($verdictDetail, $(Format-Seconds $watch.Elapsed.TotalSeconds) total)" -ForegroundColor $verdictColor
     Write-Host "Summary: $summaryPath"
 
     if ($Comment) {

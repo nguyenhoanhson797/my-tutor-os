@@ -9,13 +9,6 @@
 
 # --- bounded child commands -------------------------------------------------------------------
 
-# A command run under a deadline, for the calls that have been seen to hang. `vitest list` walks
-# the module graph to decide what changed and has deadlocked in this environment: alive, no
-# output, no exit, ~3 s CPU with no delta. Waiting forever is what let that hang hold the gate's
-# lock and then become a red row, so the deadline belongs in the interface.
-#
-# The child's own children are killed first: a node process that spawned workers survives a kill
-# of its parent, and those workers would keep holding the worktree and its node_modules.
 function ConvertTo-ChildArgumentLine {
     param([string[]]$Arguments = @())
     # Start-Process joins an array with single spaces and quotes nothing, so an argument that
@@ -23,6 +16,44 @@ function ConvertTo-ChildArgumentLine {
     return (($Arguments | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }) -join ' ')
 }
 
+# Process ids below $RootId in the live process table, deepest first, so each parent is still alive
+# while its own children are being killed. The list is read before anything is killed. The root is
+# not in it, and neither is the process running this script: a gate must never kill itself.
+function Get-ProcessTreeIds {
+    param([Parameter(Mandatory)][int]$RootId)
+    $childrenOf = @{}
+    foreach ($row in @(Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId -ErrorAction SilentlyContinue)) {
+        $parent = [int]$row.ParentProcessId
+        if (-not $childrenOf.ContainsKey($parent)) { $childrenOf[$parent] = [System.Collections.Generic.List[int]]::new() }
+        $childrenOf[$parent].Add([int]$row.ProcessId)
+    }
+    $found = [System.Collections.Generic.List[int]]::new()
+    $seen = @{ $RootId = $true }
+    $queue = [System.Collections.Generic.Queue[int]]::new()
+    $queue.Enqueue($RootId)
+    while ($queue.Count -gt 0) {
+        $current = $queue.Dequeue()
+        if (-not $childrenOf.ContainsKey($current)) { continue }
+        foreach ($child in $childrenOf[$current]) {
+            if ($seen.ContainsKey($child) -or $child -eq $PID) { continue }
+            $seen[$child] = $true
+            $found.Add($child)
+            $queue.Enqueue($child)
+        }
+    }
+    $found.Reverse()
+    return $found.ToArray()
+}
+
+# A command run under a deadline, for the calls that have been seen to hang. `vitest list` walks
+# the module graph to decide what changed and has deadlocked in this environment: alive, no
+# output, no exit, ~3 s CPU with no delta. Waiting forever is what let that hang hold the gate's
+# lock and then become a red row, so the deadline belongs in the interface.
+#
+# On a deadline the child's whole process tree is killed, not only the child. A node process that
+# spawned workers survives a kill of its parent, and so does a venv's python.exe: that is a launcher
+# which runs the base interpreter as its child, and the pytest-xdist workers run under that. Every
+# one of them would keep holding the worktree, its node_modules and the PostgreSQL port.
 function Invoke-BoundedCommand {
     param(
         [Parameter(Mandatory)][string]$FilePath,
@@ -48,8 +79,8 @@ function Invoke-BoundedCommand {
         $process = Start-Process @startArgs
         $timedOut = -not $process.WaitForExit($TimeoutSeconds * 1000)
         if ($timedOut) {
-            foreach ($child in @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($process.Id)" -ErrorAction SilentlyContinue)) {
-                Stop-Process -Id $child.ProcessId -Force -ErrorAction SilentlyContinue
+            foreach ($id in @(Get-ProcessTreeIds -RootId $process.Id)) {
+                Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
             }
             Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
             [void]$process.WaitForExit(5000)
@@ -68,6 +99,16 @@ function Invoke-BoundedCommand {
     finally {
         Remove-Item -LiteralPath $stdout, $stderr -Force -ErrorAction SilentlyContinue
     }
+}
+
+# Whole seconds left before a deadline, never below 1. A step whose budget is spent gets one second
+# and is then killed by the deadline, rather than the zero that Invoke-BoundedCommand refuses.
+function Get-RemainingSeconds {
+    param(
+        [Parameter(Mandatory)][DateTime]$Deadline,
+        [DateTime]$Now = [DateTime]::UtcNow
+    )
+    return [int][Math]::Max(1, [Math]::Ceiling(($Deadline - $Now).TotalSeconds))
 }
 
 # The sentence the step carries when the selection was killed instead of answered. It names the
@@ -113,9 +154,8 @@ function Get-VitestRunTimeoutNote {
 # TIMEOUT is its own status, not FAIL, and the difference is the whole point of item 152: a command
 # killed at its deadline says the machine did not finish in time (on 2026-12-04, vitest lost two
 # worker processes to low free RAM and deadlocked), which is not evidence the PR broke a test. A
-# red row that really means "ran out of memory" has cost hours of wrong debugging. The gate still
-# does not pass - Get-GateFailureCount counts TIMEOUT like any other non-PASS - but the row says
-# what actually happened.
+# red row that really means "ran out of memory" has cost hours of wrong debugging. The gate does
+# not pass either: Get-GateVerdict makes a run with a TIMEOUT INCOMPLETE, and names the step.
 function Resolve-StepStatus {
     param(
         [bool]$TimedOut = $false,
@@ -128,6 +168,141 @@ function Resolve-StepStatus {
     if ($null -eq $ExitCode) { return 'FAIL' }
     if ([int]$ExitCode -ne 0) { return 'FAIL' }
     return 'PASS'
+}
+
+# One integer from a JUnit attribute. An absent attribute is 0 (pytest writes all four counts, so an
+# absent one only comes from another writer); a value that is not a whole number is not a count.
+function ConvertTo-JUnitCount {
+    param([string]$Text = '')
+    if (-not $Text) { return 0 }
+    $value = 0
+    if ([int]::TryParse($Text, [ref]$value) -and $value -ge 0) { return $value }
+    return $null
+}
+
+# The counts of a JUnit report, taken from its suite attributes: the numbers pytest itself prints.
+# Passed is tests minus failures, errors and skipped. The testcase nodes are counted only when no
+# suite carries the attributes, which is a report from another writer. pytest writes both, and they
+# agree on every report checked.
+#
+# Returns $null when the file is missing, does not parse (a report a kill cut short) or holds a count
+# that is not a number. Null is "no evidence", never a zero: a zero would read as a clean run.
+function Get-JUnitTotals {
+    param([Parameter(Mandatory)][string]$Path)
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
+    try { [xml]$report = Get-Content -LiteralPath $Path -Raw -ErrorAction Stop }
+    catch { return $null }
+    $suites = @($report.SelectNodes('//testsuite'))
+    if ($suites.Count -gt 0 -and @($suites | Where-Object { -not $_.HasAttribute('tests') }).Count -eq 0) {
+        $tests = 0
+        $failures = 0
+        $errors = 0
+        $skipped = 0
+        foreach ($suite in $suites) {
+            $t = ConvertTo-JUnitCount $suite.GetAttribute('tests')
+            $f = ConvertTo-JUnitCount $suite.GetAttribute('failures')
+            $e = ConvertTo-JUnitCount $suite.GetAttribute('errors')
+            $s = ConvertTo-JUnitCount $suite.GetAttribute('skipped')
+            if ($null -eq $t -or $null -eq $f -or $null -eq $e -or $null -eq $s) { return $null }
+            $tests += $t
+            $failures += $f
+            $errors += $e
+            $skipped += $s
+        }
+    }
+    else {
+        $cases = @($report.SelectNodes('//testcase'))
+        $tests = $cases.Count
+        $failures = @($cases | Where-Object { $_.SelectSingleNode('failure') }).Count
+        $errors = @($cases | Where-Object { $_.SelectSingleNode('error') }).Count
+        $skipped = @($cases | Where-Object { $_.SelectSingleNode('skipped') -and -not $_.SelectSingleNode('failure|error') }).Count
+    }
+    return [pscustomobject]@{
+        Tests    = [int]$tests
+        Passed   = [int][Math]::Max(0, $tests - $failures - $errors - $skipped)
+        Failures = [int]$failures
+        Errors   = [int]$errors
+        Skipped  = [int]$skipped
+    }
+}
+
+# The count phrase every pytest row carries, in the order the summary's Tests column parses:
+# "149 passed, 0 failed, 4 skipped". An error counts with the failures: a test that errored did not pass.
+function Get-JUnitCountText {
+    param([Parameter(Mandatory)][object]$Totals)
+    $failed = [int]$Totals.Failures + [int]$Totals.Errors
+    return "$($Totals.Passed) passed, $failed failed, $($Totals.Skipped) skipped"
+}
+
+# The status of a pytest step. pytest writes its JUnit report only when the session has finished, so
+# a report that parses shows the tests ran to the end; the question is what the process did after.
+# In order:
+#   a report that names a failure or an error is FAIL, whatever the process did next: the tests
+#     finished and said so, and a timeout does not hide a real failure;
+#   a run killed at its deadline is INTERRUPTED when its report is complete and holds at least one
+#     test: the tests finished and the process hung after them, so the counts are real. Without such a
+#     report it is TIMEOUT (its counts go in the note, not in the status);
+#   exit code 0 is PASS;
+#   a non-zero (or missing) exit after a clean report that holds at least one test is INTERRUPTED:
+#     the tests finished and the process did not end cleanly;
+#   anything else is FAIL, including a report with no tests, which is no evidence the suite ran.
+function Resolve-PytestStepStatus {
+    param(
+        [bool]$TimedOut = $false,
+        [AllowNull()][object]$ExitCode = 0,
+        [AllowNull()][object]$Totals = $null
+    )
+    if ($Totals -and ([int]$Totals.Failures -gt 0 -or [int]$Totals.Errors -gt 0)) { return 'FAIL' }
+    # A complete report that holds at least one test is the evidence that the tests ran.
+    $cleanReport = [bool]($Totals -and [int]$Totals.Tests -gt 0)
+    if ($TimedOut) {
+        if ($cleanReport) { return 'INTERRUPTED' }
+        return 'TIMEOUT'
+    }
+    if ($null -ne $ExitCode -and [int]$ExitCode -eq 0) { return 'PASS' }
+    if ($cleanReport) { return 'INTERRUPTED' }
+    return 'FAIL'
+}
+
+# The sentence a step carries when it was killed at its deadline. It names the deadline, so the
+# number is never a mystery. A pytest step also says what its JUnit report held before the kill: the
+# counts when a readable report was written, and plainly "no readable report" when none was.
+function Get-BoundedStepTimeoutNote {
+    param(
+        [Parameter(Mandatory)][int]$TimeoutSeconds,
+        [switch]$WithJUnit,
+        [AllowNull()][object]$Totals = $null
+    )
+    $note = "bounded timeout: killed at the $($TimeoutSeconds)s deadline and its process tree was killed"
+    if (-not $WithJUnit) { return $note }
+    if ($Totals) { return "$note; JUnit $(Get-JUnitCountText -Totals $Totals) was written before the kill" }
+    return "$note; no readable JUnit report was written, so the run left no test evidence"
+}
+
+# The status note of a pytest step, before the step's own note and its log pointer are added.
+#   PASS and FAIL: the counts, when the report holds any test (a FAIL without counts points at its log);
+#   INTERRUPTED: the counts, then what the process did after them: its exit code, or the deadline when
+#     the run was killed after its tests finished;
+#   TIMEOUT: the deadline, and what the report held before the kill.
+function Get-PytestStepNote {
+    param(
+        [Parameter(Mandatory)][string]$Status,
+        [AllowNull()][object]$Totals = $null,
+        [AllowNull()][object]$ExitCode = 0,
+        [int]$TimeoutSeconds = 0
+    )
+    switch ($Status) {
+        'TIMEOUT' { return Get-BoundedStepTimeoutNote -TimeoutSeconds $TimeoutSeconds -WithJUnit -Totals $Totals }
+        'INTERRUPTED' {
+            $counts = Get-JUnitCountText -Totals $Totals
+            if ($TimeoutSeconds -gt 0) { return "JUnit $counts; killed at the $($TimeoutSeconds)s deadline after the tests finished" }
+            return "JUnit $counts; process exited with code $ExitCode after the tests finished"
+        }
+        default {
+            if ($Totals -and [int]$Totals.Tests -gt 0) { return Get-JUnitCountText -Totals $Totals }
+            return ''
+        }
+    }
 }
 
 # Which backend tests a run uses. CI's backend scope, monolith/application/tests/platform, is the
@@ -631,12 +806,68 @@ function Test-DeliberateSkip {
 }
 
 # Number of steps that make the verdict FAIL. Kept next to Test-DeliberateSkip so the summary and
-# the exit code cannot disagree.
+# the exit code cannot disagree. TIMEOUT and INTERRUPTED are neither a pass nor a failure: they make
+# the run INCOMPLETE (Get-GateVerdict). A prerequisite skip whose prerequisite was killed at its
+# deadline is in the same class, so a timed-out install reads as INCOMPLETE, not as a FAIL of the PR.
 function Get-GateFailureCount {
     param([object[]]$Steps = @())
     return @($Steps | Where-Object {
-            $_.Status -ne 'PASS' -and -not (Test-DeliberateSkip -Note "$($_.Note)")
+            $_.Status -notin @('PASS', 'TIMEOUT', 'INTERRUPTED') -and
+            -not (Test-DeliberateSkip -Note "$($_.Note)") -and
+            -not (Test-UnfinishedPrerequisiteSkip -Note "$($_.Note)")
         }).Count
+}
+
+# The note a step carries when the Python dependencies did not pass. An install killed at its deadline
+# did not finish, and the note says so, which is what lets the verdict read it as INCOMPLETE.
+function Get-PythonSkipReason {
+    param([string]$InstallStatus = 'FAIL')
+    if ($InstallStatus -eq 'TIMEOUT') { return 'skipped: Python dependencies did not finish (TIMEOUT)' }
+    return 'skipped: Python dependencies did not install'
+}
+
+# True for a prerequisite skip whose prerequisite was killed at its deadline (see Get-PythonSkipReason).
+function Test-UnfinishedPrerequisiteSkip {
+    param([string]$Note)
+    return "$Note" -match '^skipped: .+ did not finish \(TIMEOUT\)$'
+}
+
+# The steps that did not finish: killed at a deadline, or interrupted after their tests. These are the
+# rows that make the run INCOMPLETE rather than FAIL.
+function Get-UnfinishedSteps {
+    param([object[]]$Steps = @())
+    return @($Steps | Where-Object { $_.Status -in @('TIMEOUT', 'INTERRUPTED') })
+}
+
+# One verdict for the whole run. FAIL wins: a real failure is reported as one even when another step
+# was cut short. With no failure and at least one unfinished step the answer is INCOMPLETE, which is
+# not a pass and exits 1. Only a run whose steps all pass or are deliberately skipped passes.
+function Get-GateVerdict {
+    param([object[]]$Steps = @())
+    if ((Get-GateFailureCount -Steps $Steps) -gt 0) { return 'FAIL' }
+    if (@(Get-UnfinishedSteps -Steps $Steps).Count -gt 0) { return 'INCOMPLETE' }
+    return 'PASS'
+}
+
+# The text after the verdict in the summary and on the console. An INCOMPLETE run names the steps that
+# did not finish, so the verdict line alone says which step it was.
+function Get-VerdictDetail {
+    param([object[]]$Steps = @())
+    $total = @($Steps).Count
+    $passed = @($Steps | Where-Object Status -eq 'PASS').Count
+    $deliberate = @($Steps | Where-Object { $_.Status -eq 'SKIP' -and (Test-DeliberateSkip -Note "$($_.Note)") }).Count
+    $parts = [System.Collections.Generic.List[string]]::new()
+    $parts.Add("$passed of $total steps passed")
+    if ($deliberate) { $parts.Add("$deliberate skipped by scope or tier") }
+    $unfinished = @(Get-UnfinishedSteps -Steps $Steps)
+    if ($unfinished.Count) {
+        $parts.Add('did not finish: ' + (@($unfinished | ForEach-Object { "$($_.Name) [$($_.Status)]" }) -join '; '))
+    }
+    $failed = @($Steps | Where-Object Status -eq 'FAIL')
+    if ($failed.Count) {
+        $parts.Add('failed: ' + (@($failed | ForEach-Object { $_.Name }) -join '; '))
+    }
+    return ($parts -join ', ')
 }
 
 # --- pytest step arguments ---------------------------------------------------------------------
