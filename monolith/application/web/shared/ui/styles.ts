@@ -12,6 +12,8 @@ const THEME_UTILITIES = {
   // Keep in step with the named keys in padding, margin, gap, height and width.
   spacing: [
     "admin-dialog-height",
+    "activity-detail",
+    "activity-drawer",
     "agent-home-viewport",
     "avatar-2xl",
     "avatar-3xl",

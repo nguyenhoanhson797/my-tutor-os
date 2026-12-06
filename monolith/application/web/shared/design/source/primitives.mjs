@@ -248,6 +248,10 @@ export const dimensions = {
   capabilityGate: "50vh",
   tutorDrawer: "min(420px, 100vw)",
   notificationDrawer: "min(380px, 100vw)",
+  // The agent activity drawer's two-pane layout (item 79, 720 px in the 1440
+  // mock): the tree and one event's detail side by side.
+  activityDrawer: "min(720px, 100vw)",
+  activityDetail: "320px",
   // Tables and media.
   usageTable: "720px",
   usageColumn: "220px",
