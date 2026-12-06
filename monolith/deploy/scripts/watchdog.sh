@@ -10,7 +10,9 @@
 #      alert, because Docker flips to unhealthy once the start period runs out.
 #   3. the newest complete off-server backup set is not older than
 #      WATCHDOG_BACKUP_MAX_AGE_HOURS (default 26; the backup timer runs 03:15 UTC,
-#      so a silently dead backup is caught on the following evening).
+#      so a silently dead backup is caught on the following evening). With no
+#      off-server destination configured it alerts anyway, and says plainly that
+#      a local copy exists and is not off this machine.
 #
 # Healthy: three OK lines in the journal, no mail, exit 0. On a problem: one mail
 # through PLATFORM_SMTP_* (the same relay the product uses), exit 1. The same set
@@ -52,6 +54,8 @@ Environment (all optional; put them in deploy/.env to make them permanent):
                                  (caddy api worker postgres redis minio clamav)
   WATCHDOG_BACKUP_MAX_AGE_HOURS  alert when the newest off-server set is older (26)
   WATCHDOG_RCLONE_REMOTE         off-server destination (BACKUP_RCLONE_REMOTE)
+  WATCHDOG_LOCAL_BACKUP_DIR      where the local sets are, for the message when
+                                 no off-server destination is configured
   WATCHDOG_ALERT_TO              mail recipient (PLATFORM_SMTP_FROM)
   WATCHDOG_STATE_DIR             where the last-alert hash is kept
                                  (/var/lib/tutor-watchdog)
@@ -223,8 +227,8 @@ The on-box watchdog found problems on $(hostname) at $when.
 
 $(printf ' - %s\n' "$@")
 
-Thresholds: disk ${WATCHDOG_DISK_WARN_PERCENT}% used, newest off-server backup
-${WATCHDOG_BACKUP_MAX_AGE_HOURS}h old. Services watched: $WATCHDOG_SERVICES.
+Thresholds: disk ${WATCHDOG_DISK_WARN_PERCENT}% used, backup age limit
+${WATCHDOG_BACKUP_MAX_AGE_HOURS}h, services watched: $WATCHDOG_SERVICES.
 
 This mail is sent once per distinct problem set; a healthy run clears it.
 Runbook: docs/operations/CLOUD_MVP_RUNBOOK.md, section 8.4.
@@ -343,12 +347,46 @@ check_services() {
 	return 0
 }
 
+# Newest local backup set, from entry names that carry a basic-ISO stamp. Both
+# layouts work: backup.sh's <STAMP>/SHA256SUMS directories and the API-only
+# host's db-<STAMP>.dump files. No rclone needed, so this still reports when
+# rclone is missing.
+latest_local_backup_stamp() {
+	local dir="$1" name stamp newest=""
+	[ -d "$dir" ] || return 1
+	while IFS= read -r name; do
+		[ -n "$name" ] || continue
+		stamp="$(printf '%s\n' "$name" | grep -oE '[0-9]{8}T[0-9]{6}Z' | head -n 1)" || continue
+		[ -n "$stamp" ] || continue
+		[ -n "$(stamp_to_epoch "$stamp")" ] || continue
+		if [ -z "$newest" ] || [[ "$stamp" > "$newest" ]]; then
+			newest="$stamp"
+		fi
+	done <<<"$(ls -1A "$dir" 2>/dev/null)"
+	[ -n "$newest" ] || return 1
+	printf '%s' "$newest"
+}
+
 check_backup_age() {
 	local remote stamp when_epoch now hours
+	local local_dir local_stamp local_age local_note
 	remote="${WATCHDOG_RCLONE_REMOTE:-${BACKUP_RCLONE_REMOTE:-}}"
 	if [ -z "$remote" ]; then
-		PROBLEMS+=("backup: neither WATCHDOG_RCLONE_REMOTE nor BACKUP_RCLONE_REMOTE is set")
-		log "backup: no off-server destination configured ALERT"
+		# Nothing off this machine is configured. Say what is true: a local copy may
+		# exist, and calling it off-server would be the lie this check exists to
+		# prevent. The problem text deliberately excludes the age and the stamp, so
+		# the mail-once rule fires on a state change (copy appears or disappears),
+		# not once an hour as the age grows. The journal line carries the detail.
+		local_dir="${WATCHDOG_LOCAL_BACKUP_DIR:-${BACKUP_LOCAL_DIR:-${WATCHDOG_DISK_PATH_BACKUP:-/var/backups/my-tutor-os}}}"
+		if local_stamp="$(latest_local_backup_stamp "$local_dir")"; then
+			local_age="$(age_hours "$(stamp_to_epoch "$local_stamp")" "$(date -u +%s)")"
+			local_note="a local copy exists under $local_dir"
+			log "backup: no off-server destination configured; local copy $local_stamp is ${local_age}h old under $local_dir ALERT"
+		else
+			local_note="no local copy under $local_dir"
+			log "backup: no off-server destination configured; no local copy found under $local_dir ALERT"
+		fi
+		PROBLEMS+=("backup: no off-server destination configured; $local_note")
 		return 1
 	fi
 	if ! command -v rclone >/dev/null 2>&1; then
