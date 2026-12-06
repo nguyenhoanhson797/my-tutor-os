@@ -63,10 +63,32 @@ const NEXT_BIN = path.join(WEB_ROOT, "node_modules", "next", "dist", "bin", "nex
 //   shell 1325 -> 1369      measured 1329KB, against the 1286KB the 1325 budget
 //                           was derived from (1286 x 1.03 = 1325).
 //                           1329 x 1.03 = 1368.87 -> 1369.
+//
+// 2026-12-04: the settings row moved from /settings to /settings/[section]. It
+// replaces the old row; it is not a second one, so the "settings" notes above
+// describe this row's predecessor.
+//   /settings is a "use client" stub that only calls router.replace(
+//   legacySettingsDestination(...)). The page a user reaches is
+//   app/(settings)/settings/[section]/page.tsx. Both sit inside
+//   app/(settings)/settings/layout.tsx, which is where nearly all of the old
+//   106KB lives, so the old row did guard that layout; what it never measured was
+//   the [section] page chunk (10.5KB, against the stub's 2.8KB).
+//   Measured on b2fbdb5a, a production build (BUILD_ID dCioccuKwNixzNjHB0IZm)
+//   with this script: /settings/[section] 114KB, the old /settings row 106KB on
+//   the same build. 114 x 1.03 = 117.42 -> 117. root-app-shell measured 1332KB on
+//   that build and did not move when the row did; its budget is unchanged.
+//   A settings route loads about 1998KB in all: 552KB framework + 1332KB root
+//   shell + 114KB for this row. The first two are excluded from a row by design
+//   (the shell is guarded by root-app-shell); this row guards only what is
+//   settings. Every section (agents, ai-models, general, usage) serves the same
+//   chunk set, because the page renders its loading state on the server, so one
+//   row covers all of them and /settings/agents is only the request path.
+//   Do not add a /settings row back: it would measure the same layout plus a
+//   different 3KB page chunk and read as a second guard for the same thing.
 const ROUTE_TARGETS = [
   { route: "/learn/today", requestPath: "/learn/today", budgetKb: 200 },
   { route: "/learn/courses/[enrollmentId]/lessons/[lessonId]", requestPath: "/learn/courses/perf-budget/lessons/perf-lesson", budgetKb: 306 },
-  { route: "/settings", requestPath: "/settings", budgetKb: 107 },
+  { route: "/settings/[section]", requestPath: "/settings/agents", budgetKb: 117 },
   { route: "/discover", requestPath: "/discover", budgetKb: 45 },
   { route: "/create/courses/[courseId]/[tab]", requestPath: "/create/courses/perf-budget/builder", budgetKb: 1_230 },
   { route: "/learn/courses", requestPath: "/learn/courses", budgetKb: 37 },
