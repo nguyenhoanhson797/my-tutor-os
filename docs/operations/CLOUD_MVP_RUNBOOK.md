@@ -389,7 +389,7 @@ The timer runs every 15 minutes (`OnCalendar=*:0/15`, `Persistent=true`). The ba
 Two settings in the unit are not optional on a host whose layout differs from this repository:
 
 - `WorkingDirectory=` must be the directory that holds the compose file and its `.env`. `docker compose` resolves both relative to it. Get it wrong and every service comes back empty, so the check reports "docker compose failed: …" instead of four or five phantom "no container" alerts.
-- `StateDirectory=tutor-watchdog` (or a writable `WATCHDOG_STATE_DIR`) is what makes the "mail once per problem set" rule work. If the service cannot write `last-alert`, it logs `could not write …; the next run will mail again` and mails on every run — fail-open on purpose, so a broken state file cannot hide an alert, but it is not the intended steady state.
+- `StateDirectory=mtos-watchdog` (or a writable `WATCHDOG_STATE_DIR`) is what makes the "mail once per problem set" rule work. If the service cannot write `last-alert`, it logs `could not write …; the next run will mail again` and mails on every run — fail-open on purpose, so a broken state file cannot hide an alert, but it is not the intended steady state.
 
 #### Thresholds and recipients
 
