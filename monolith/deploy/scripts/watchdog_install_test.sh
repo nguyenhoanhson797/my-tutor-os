@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Tests for the tutor-watchdog units and install-watchdog.sh: the unit directives and
 # the eight Environment lines of the live mtos-watchdog unit, the install paths and
-# modes, the staged copy with its byte compare, --check, and the one systemctl call the
-# installer makes. Nothing is installed on this machine. Every copy goes to a temp root,
+# modes, the staged copy with its byte compare, --check, the one systemctl call the
+# installer makes, and that each deploy script runs the installer after the stack is up.
+# Nothing is installed on this machine. Every copy goes to a temp root,
 # and systemctl is a logging stub on PATH, so there is no sudo, no real systemd and no
 # write under /opt or /etc.
 #
@@ -93,9 +94,12 @@ run_installer() { PATH="$BIN:$PATH" bash "$INSTALL" "$@"; }
 # failed install left behind would show up in the comparison.
 names_in() {
 	local f
-	for f in "$1"/* "$1"/.[!.]*; do
-		[ -e "$f" ] && printf '%s ' "${f##*/}"
-	done
+	(
+		export LC_ALL=C
+		for f in "$1"/* "$1"/.[!.]*; do
+			[ -e "$f" ] && printf '%s ' "${f##*/}"
+		done
+	)
 	return 0
 }
 
@@ -158,9 +162,14 @@ echo '# install plan: where each copy goes, and its mode'
 assert_eq "$(plan_entries)" "$(printf '%s\n' \
 	'scripts/watchdog.sh|/opt/mtos/watchdog.sh|0755' \
 	'scripts/common.sh|/opt/mtos/common.sh|0644' \
+	'scripts/README-WATCHDOG.txt|/opt/mtos/README-WATCHDOG.txt|0644' \
 	'systemd/tutor-watchdog.service|/etc/systemd/system/tutor-watchdog.service|0644' \
 	'systemd/tutor-watchdog.timer|/etc/systemd/system/tutor-watchdog.timer|0644')" \
 	"the default copies go to /opt/mtos and /etc/systemd/system, with these modes"
+assert_yes "the plan ships README-WATCHDOG.txt to /opt/mtos" \
+	grep -qxF 'scripts/README-WATCHDOG.txt|/opt/mtos/README-WATCHDOG.txt|0644' <(plan_entries)
+assert_yes "the plan's README path matches the unit's Documentation= (file:///opt/mtos/README-WATCHDOG.txt)" \
+	grep -qxF "Documentation=file://$DEST_DIR/README-WATCHDOG.txt" "$SERVICE"
 
 echo '# staged install into a temp root, systemctl not called'
 run_installer "${INSTALL_ARGS[@]}" --no-systemctl >"$TMP/install1.out" 2>&1
@@ -169,14 +178,16 @@ assert_yes "watchdog.sh is byte-identical to the repository copy" \
 	cmp -s "$DEPLOY/scripts/watchdog.sh" "$SCRIPT_DST/watchdog.sh"
 assert_yes "common.sh is byte-identical to the repository copy" \
 	cmp -s "$DEPLOY/scripts/common.sh" "$SCRIPT_DST/common.sh"
+assert_yes "README-WATCHDOG.txt is byte-identical to the repository copy" \
+	cmp -s "$DEPLOY/scripts/README-WATCHDOG.txt" "$SCRIPT_DST/README-WATCHDOG.txt"
 assert_yes "the service unit is byte-identical to the repository copy" \
 	cmp -s "$SERVICE" "$UNIT_DST/tutor-watchdog.service"
 assert_yes "the timer unit is byte-identical to the repository copy" \
 	cmp -s "$TIMER" "$UNIT_DST/tutor-watchdog.timer"
 assert_yes "watchdog.sh is executable" test -x "$SCRIPT_DST/watchdog.sh"
 assert_no "the units are not executable" test -x "$UNIT_DST/tutor-watchdog.service"
-assert_eq "$(names_in "$SCRIPT_DST")" "common.sh watchdog.sh " \
-	"the script directory holds the two copies and no staging file"
+assert_eq "$(names_in "$SCRIPT_DST")" "README-WATCHDOG.txt common.sh watchdog.sh " \
+	"the script directory holds the three copies and no staging file"
 assert_eq "$(names_in "$UNIT_DST")" "tutor-watchdog.service tutor-watchdog.timer " \
 	"the unit directory holds the two units and no staging file"
 assert_no "--no-systemctl made no systemctl call" test -e "$CALLS"
@@ -227,6 +238,19 @@ assert_yes "the installed mtos-watchdog.timer is named in a warning" \
 assert_yes "the mtos-watchdog.timer file is left in place" test -f "$UNIT_DST/mtos-watchdog.timer"
 assert_no "and no systemctl call was made for it" test -s "$CALLS"
 rm -f "$UNIT_DST/mtos-watchdog.timer"
+
+echo '# deploy path: each deploy script runs the installer after the stack is up; nothing enables a timer'
+DEPLOY_SH="$HERE/deploy.sh"
+UP_MARKET_SH="$HERE/up-market.sh"
+line_of() { grep -n -- "$2" "$1" | sed -n '1s/:.*//p'; }
+assert_yes "deploy.sh calls install-watchdog.sh" grep -q 'scripts/install-watchdog.sh' "$DEPLOY_SH"
+assert_yes "up-market.sh calls install-watchdog.sh" grep -q 'scripts/install-watchdog.sh' "$UP_MARKET_SH"
+assert_yes "deploy.sh runs the installer after its final up" \
+	test "$(line_of "$DEPLOY_SH" 'scripts/install-watchdog.sh')" -gt "$(line_of "$DEPLOY_SH" 'dc up -d --wait --wait-timeout 600$')"
+assert_yes "up-market.sh runs the installer after its final up" \
+	test "$(line_of "$UP_MARKET_SH" 'scripts/install-watchdog.sh')" -gt "$(line_of "$UP_MARKET_SH" 'up -d --wait --wait-timeout 600$')"
+assert_no "no script enables, starts, restarts, stops or disables a unit (the installer and both deploy scripts)" \
+	grep -qE '^[^#]*systemctl (enable|start|restart|stop|disable)' "$DEPLOY_SH" "$UP_MARKET_SH" "$INSTALL"
 
 echo
 if [ "$FAILURES" -eq 0 ]; then
