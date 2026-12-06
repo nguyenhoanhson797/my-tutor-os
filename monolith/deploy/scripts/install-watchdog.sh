@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Install the on-box watchdog on the production host: the watchdog script and the
-# common.sh it sources, and the tutor-watchdog service and timer. Every file is copied
-# from this checkout, so a redeploy from main installs what main says.
+# common.sh it sources, the README the unit's Documentation= names, and the
+# tutor-watchdog service and timer. Every file is copied from this checkout, so a
+# redeploy from main installs what main says.
 #
 # The service runs /opt/mtos/watchdog.sh with WorkingDirectory=/opt/mtos. The script
 # sources common.sh from its own directory, so common.sh goes to /opt/mtos as well.
@@ -36,7 +37,7 @@ STAGED=()
 
 usage() {
 	cat <<'EOF'
-Install the on-box watchdog (script, common.sh, tutor-watchdog service and timer)
+Install the on-box watchdog (script, common.sh, README, tutor-watchdog service and timer)
 from this checkout into the paths the host's units use.
 
   sudo monolith/deploy/scripts/install-watchdog.sh
@@ -60,11 +61,12 @@ fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 # One line per copy: repository file | destination | mode. The service executes the
 # script, so it is 0755. common.sh is sourced and the units are read by systemd, so
-# those are 0644.
+# those are 0644. The README is the file the service's Documentation= names.
 plan_entries() {
 	printf '%s|%s|%s\n' \
 		"scripts/watchdog.sh" "$DEST_DIR/watchdog.sh" 0755 \
 		"scripts/common.sh" "$DEST_DIR/common.sh" 0644 \
+		"scripts/README-WATCHDOG.txt" "$DEST_DIR/README-WATCHDOG.txt" 0644 \
 		"systemd/$UNIT.service" "$SYSTEMD_DIR/$UNIT.service" 0644 \
 		"systemd/$UNIT.timer" "$SYSTEMD_DIR/$UNIT.timer" 0644
 }

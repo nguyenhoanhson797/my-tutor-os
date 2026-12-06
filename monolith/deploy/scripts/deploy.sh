@@ -154,6 +154,15 @@ dc run --rm --no-deps --entrypoint alembic api -c alembic.ini upgrade head
 log "Start all services"
 dc up -d --wait --wait-timeout 600
 
+log "Install the on-box watchdog units (does not enable a timer)"
+WATCHDOG_INSTALL=()
+if [ "$(id -u)" -ne 0 ]; then
+	WATCHDOG_INSTALL=(sudo -n)
+fi
+if ! ${WATCHDOG_INSTALL[@]+"${WATCHDOG_INSTALL[@]}"} "$DEPLOY_DIR/scripts/install-watchdog.sh"; then
+	log "WARNING: install-watchdog.sh failed; the stack is up. Run it by hand as root (runbook 8.4)."
+fi
+
 log "Smoke check through Caddy"
 CURL_TLS_FLAG=()
 if [ "${CADDY_TLS:-}" = "internal" ]; then

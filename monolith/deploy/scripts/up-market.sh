@@ -40,5 +40,14 @@ for name, raw in [
 echo "== up =="
 "${DC[@]}" up -d --wait --wait-timeout 600
 
+echo "== watchdog units (installs, enables no timer) =="
+WATCHDOG_INSTALL=()
+if [ "$(id -u)" -ne 0 ]; then
+	WATCHDOG_INSTALL=(sudo -n)
+fi
+if ! ${WATCHDOG_INSTALL[@]+"${WATCHDOG_INSTALL[@]}"} scripts/install-watchdog.sh; then
+	echo "WARNING: install-watchdog.sh failed; the stack is up. Run it by hand as root (runbook 8.4)."
+fi
+
 echo "== ps =="
 "${DC[@]}" ps
