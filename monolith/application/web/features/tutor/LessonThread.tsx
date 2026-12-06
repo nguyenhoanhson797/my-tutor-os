@@ -11,7 +11,7 @@ import { BlockView } from "@/shared/blocks/BlockView";
 import { ChatTimeline } from "@/shared/chat/ChatTimeline";
 import { NavigationButtons, RememberedNote } from "@/shared/chat/NavigationButtons";
 import { ProposalCard } from "@/shared/chat/ProposalCard";
-import { QuizCard } from "@/shared/chat/QuizCard";
+import { DeferredQuizCard as QuizCard } from "@/shared/chat/DeferredQuizCard";
 import { applyQuizTurn } from "@/shared/chat/quiz";
 import type { ChatQuiz, QuizAnswer, QuizResult, QuizTurnState } from "@/shared/chat/quiz";
 import { useStoredActivity } from "@/shared/chat/storedActivity";

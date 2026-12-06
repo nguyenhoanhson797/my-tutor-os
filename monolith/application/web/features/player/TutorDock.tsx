@@ -10,7 +10,7 @@ import { Tooltip } from "@/shared/ui/Tooltip";
 import { ChatTimeline } from "@/shared/chat/ChatTimeline";
 import { NavigationButtons, RememberedNote } from "@/shared/chat/NavigationButtons";
 import { ProposalCard } from "@/shared/chat/ProposalCard";
-import { QuizCard } from "@/shared/chat/QuizCard";
+import { DeferredQuizCard as QuizCard } from "@/shared/chat/DeferredQuizCard";
 
 import { useLesson } from "./useLessonSession";
 import { BlockNoteEditor, BlockTitle } from "./NotesPanel";
