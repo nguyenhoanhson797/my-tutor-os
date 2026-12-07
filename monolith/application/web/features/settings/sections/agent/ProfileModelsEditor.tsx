@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button, Field, InlineAlert } from "@/shared/ui";
@@ -18,6 +18,7 @@ import {
   type ProviderProfile,
   type ProviderProfileModelInput,
 } from "@/lib/agent-settings";
+import { formatCompactTokens } from "@/lib/agent-settings";
 import { Toggle } from "../../components/Toggle";
 
 type EditableModel = {
@@ -60,6 +61,12 @@ function optionalCount(value: string): number | null | "invalid" {
   return number;
 }
 
+/** The count a row's meta line shows: a valid positive whole number, or nothing. */
+function numberOrNull(value: string): number | null {
+  const count = optionalCount(value);
+  return typeof count === "number" ? count : null;
+}
+
 function modelErrorText(
   error: unknown,
   t: (key: string, values?: Record<string, unknown>) => string,
@@ -84,9 +91,9 @@ function modelErrorText(
 }
 
 /**
- * The profile's model list: every advanced field the server stores, plus the
- * add/remove controls. The list is saved as a whole, so a refusal keeps the
- * stored list untouched.
+ * The profile's model list. Each model is one compact row (id and its context
+ * and output meta); a row expands for the rest of the fields the server stores.
+ * The list is saved as a whole, so a refusal keeps the stored list untouched.
  */
 export function ProfileModelsEditor({
   profile,
@@ -101,6 +108,7 @@ export function ProfileModelsEditor({
 }) {
   const { t } = useTranslation();
   const [models, setModels] = useState<EditableModel[]>(() => editableModels(profile));
+  const [openKey, setOpenKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -111,10 +119,11 @@ export function ProfileModelsEditor({
   }
 
   function addModel() {
+    const key = `new-${Date.now()}`;
     setModels((current) => [
       ...current,
       {
-        key: `new-${Date.now()}`,
+        key,
         model_id: "",
         display_name: "",
         context_window: "",
@@ -124,10 +133,23 @@ export function ProfileModelsEditor({
         extra_params: "{}",
       },
     ]);
+    setOpenKey(key);
   }
 
   function removeModel(key: string) {
     setModels((current) => current.filter((model) => model.key !== key));
+    setOpenKey((current) => (current === key ? null : current));
+  }
+
+  function moveModel(key: string, delta: -1 | 1) {
+    setModels((current) => {
+      const index = current.findIndex((model) => model.key === key);
+      const target = index + delta;
+      if (index < 0 || target < 0 || target >= current.length) return current;
+      const next = [...current];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
   }
 
   async function saveModels() {
@@ -180,6 +202,7 @@ export function ProfileModelsEditor({
     try {
       const updated = await onSaveModels(prepared);
       setModels(editableModels(updated));
+      setOpenKey(null);
       onSaved();
     } catch (failure) {
       setError(modelErrorText(failure, t));
@@ -206,124 +229,189 @@ export function ProfileModelsEditor({
         "Every model this provider offers. The tutor's picker lists all of them, and the stored one is the default.",
       )}
     >
-      <div className="grid gap-4 py-5">
+      <div className="grid gap-3 py-5">
         {models.length === 0 ? (
           <p className="text-size-compact text-muted-foreground">
             {t("No models yet. Add the ids this provider serves.")}
           </p>
         ) : null}
-        {models.map((model) => (
-          <div key={model.key} className={`${subPanelClass} grid gap-3 p-4`}>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label={t("Model id")}>
-                <input
-                  className={inputClass}
-                  value={model.model_id}
-                  onChange={(event) =>
-                    updateModel(model.key, { model_id: event.target.value })
-                  }
-                  readOnly={!canEdit}
-                  disabled={busy}
-                  maxLength={200}
-                  placeholder={t("e.g. llama3.1:8b")}
-                  autoComplete="off"
-                  spellCheck={false}
-                />
-              </Field>
-              <Field label={t("Display name")} optionalLabel={t("optional")}>
-                <input
-                  className={inputClass}
-                  value={model.display_name}
-                  onChange={(event) =>
-                    updateModel(model.key, { display_name: event.target.value })
-                  }
-                  readOnly={!canEdit}
-                  disabled={busy}
-                  maxLength={200}
-                  autoComplete="off"
-                />
-              </Field>
-              <Field label={t("Context window")} optionalLabel={t("tokens")}>
-                <input
-                  className={inputClass}
-                  type="number"
-                  min={1}
-                  value={model.context_window}
-                  onChange={(event) =>
-                    updateModel(model.key, { context_window: event.target.value })
-                  }
-                  readOnly={!canEdit}
-                  disabled={busy}
-                />
-              </Field>
-              <Field label={t("Max output tokens")} optionalLabel={t("tokens")}>
-                <input
-                  className={inputClass}
-                  type="number"
-                  min={1}
-                  value={model.max_output_tokens}
-                  onChange={(event) =>
-                    updateModel(model.key, { max_output_tokens: event.target.value })
-                  }
-                  readOnly={!canEdit}
-                  disabled={busy}
-                />
-              </Field>
-              <Field label={t("Multimodal")}>
-                <div className="flex h-9 items-center">
-                  <Toggle
-                    checked={model.multimodal}
-                    disabled={!canEdit || busy}
-                    onChange={(next) => updateModel(model.key, { multimodal: next })}
-                    label={t("This model accepts images")}
-                  />
-                </div>
-              </Field>
-              <Field label={t("Reasoning effort")}>
-                <select
-                  className={selectClass}
-                  value={model.reasoning_effort}
-                  onChange={(event) =>
-                    updateModel(model.key, { reasoning_effort: event.target.value })
-                  }
-                  disabled={!canEdit || busy}
-                >
-                  {effortOptions}
-                </select>
-              </Field>
-              <Field
-                label={t("Extra params")}
-                hint={t("A JSON object sent with the model call. Optional.")}
-                className="sm:col-span-2"
-              >
-                <textarea
-                  className={`${inputClass} min-h-24 font-mono text-size-caption`}
-                  value={model.extra_params}
-                  onChange={(event) =>
-                    updateModel(model.key, { extra_params: event.target.value })
-                  }
-                  readOnly={!canEdit}
-                  disabled={busy}
-                  spellCheck={false}
-                  rows={3}
-                />
-              </Field>
-            </div>
-            {canEdit ? (
-              <div>
+        {models.map((model, index) => {
+          const open = openKey === model.key;
+          const context = formatCompactTokens(numberOrNull(model.context_window));
+          const output = formatCompactTokens(numberOrNull(model.max_output_tokens));
+          const meta = [
+            context && `${context} ${t("context")}`,
+            output && `${output} ${t("output")}`,
+          ]
+            .filter(Boolean)
+            .join(" · ");
+          return (
+            <div key={model.key} className={`${subPanelClass} grid gap-3 p-3`}>
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-mono text-size-caption text-foreground">
+                    {model.model_id || t("New model")}
+                  </span>
+                  {meta ? (
+                    <span className="block truncate text-size-caption text-muted-foreground">
+                      {meta}
+                    </span>
+                  ) : null}
+                </span>
+                {canEdit ? (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={t("Move up")}
+                      onClick={() => moveModel(model.key, -1)}
+                      disabled={busy || index === 0}
+                    >
+                      <ChevronUp aria-hidden className="size-4" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={t("Move down")}
+                      onClick={() => moveModel(model.key, 1)}
+                      disabled={busy || index === models.length - 1}
+                    >
+                      <ChevronDown aria-hidden className="size-4" />
+                    </Button>
+                  </>
+                ) : null}
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() => removeModel(model.key)}
-                  disabled={busy}
+                  aria-expanded={open}
+                  onClick={() => setOpenKey(open ? null : model.key)}
                 >
-                  <Trash2 aria-hidden className="size-4" />
-                  {t("Remove model")}
+                  {open ? t("Done") : t("Edit")}
                 </Button>
               </div>
-            ) : null}
-          </div>
-        ))}
+
+              {open ? (
+                <div className="grid gap-3 border-t border-border pt-3 sm:grid-cols-2">
+                  <Field label={t("Model id")}>
+                    <input
+                      className={inputClass}
+                      value={model.model_id}
+                      onChange={(event) =>
+                        updateModel(model.key, { model_id: event.target.value })
+                      }
+                      readOnly={!canEdit}
+                      disabled={busy}
+                      maxLength={200}
+                      placeholder={t("e.g. llama3.1:8b")}
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                  </Field>
+                  <Field label={t("Display name")} optionalLabel={t("optional")}>
+                    <input
+                      className={inputClass}
+                      value={model.display_name}
+                      onChange={(event) =>
+                        updateModel(model.key, { display_name: event.target.value })
+                      }
+                      readOnly={!canEdit}
+                      disabled={busy}
+                      maxLength={200}
+                      autoComplete="off"
+                    />
+                  </Field>
+                  <Field label={t("Context window")} optionalLabel={t("tokens")}>
+                    <input
+                      className={inputClass}
+                      type="number"
+                      min={1}
+                      value={model.context_window}
+                      onChange={(event) =>
+                        updateModel(model.key, { context_window: event.target.value })
+                      }
+                      readOnly={!canEdit}
+                      disabled={busy}
+                    />
+                  </Field>
+                  <Field label={t("Max output tokens")} optionalLabel={t("tokens")}>
+                    <input
+                      className={inputClass}
+                      type="number"
+                      min={1}
+                      value={model.max_output_tokens}
+                      onChange={(event) =>
+                        updateModel(model.key, { max_output_tokens: event.target.value })
+                      }
+                      readOnly={!canEdit}
+                      disabled={busy}
+                    />
+                  </Field>
+                  <Field label={t("Input types")}>
+                    <div className="flex h-9 items-center gap-2">
+                      <Toggle
+                        checked={model.multimodal}
+                        disabled={!canEdit || busy}
+                        onChange={(next) => updateModel(model.key, { multimodal: next })}
+                        label={t("This model accepts images")}
+                      />
+                      <span className="text-size-caption text-muted-foreground">
+                        {model.multimodal ? t("Text and images") : t("Text")}
+                      </span>
+                    </div>
+                  </Field>
+                  <Field label={t("Reasoning effort")}>
+                    <select
+                      className={selectClass}
+                      value={model.reasoning_effort}
+                      onChange={(event) =>
+                        updateModel(model.key, { reasoning_effort: event.target.value })
+                      }
+                      disabled={!canEdit || busy}
+                    >
+                      {effortOptions}
+                    </select>
+                  </Field>
+                  <details className="sm:col-span-2">
+                    <summary className="cursor-pointer text-size-caption text-muted-foreground">
+                      {t("Advanced")}
+                    </summary>
+                    <div className="mt-3">
+                      <Field
+                        label={t("Extra params")}
+                        hint={t("A JSON object sent with the model call. Optional.")}
+                      >
+                        <textarea
+                          className={`${inputClass} min-h-24 font-mono text-size-caption`}
+                          value={model.extra_params}
+                          onChange={(event) =>
+                            updateModel(model.key, { extra_params: event.target.value })
+                          }
+                          readOnly={!canEdit}
+                          disabled={busy}
+                          spellCheck={false}
+                          rows={3}
+                        />
+                      </Field>
+                    </div>
+                  </details>
+                  {canEdit ? (
+                    <div className="sm:col-span-2">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => removeModel(model.key)}
+                        disabled={busy}
+                      >
+                        <Trash2 aria-hidden className="size-4" />
+                        {t("Remove model")}
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
 
         {error ? (
           <InlineAlert tone="danger" appearance="plain">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { KeyRound, Trash2 } from "lucide-react";
+import { ChevronLeft, KeyRound, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button, Field, InlineAlert } from "@/shared/ui";
@@ -32,6 +32,7 @@ export function ProviderProfileDetail({
   onDelete,
   onUse,
   onUseProvider,
+  onBack,
 }: {
   profile: ProviderProfile;
   active: boolean;
@@ -43,6 +44,8 @@ export function ProviderProfileDetail({
   onDelete: () => Promise<void>;
   onUse: (model: string | null) => Promise<void>;
   onUseProvider: () => Promise<void>;
+  /** Shown only under the narrow layout, where the list and the detail are separate screens. */
+  onBack?: () => void;
 }) {
   const { t } = useTranslation();
   const [name, setName] = useState(profile.name);
@@ -69,6 +72,9 @@ export function ProviderProfileDetail({
   const choiceValue = profile.models.some((model) => model.model_id === choiceModel)
     ? choiceModel
     : (profile.models[0]?.model_id ?? "");
+  const modelLabel =
+    profile.models.find((model) => model.model_id === choiceValue)?.display_name ??
+    (choiceValue || null);
 
   async function saveInfo() {
     setInfoBusy(true);
@@ -179,19 +185,17 @@ export function ProviderProfileDetail({
 
   return (
     <div data-profile-detail={profile.id} className="min-w-0">
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="truncate text-size-lg font-strong text-foreground">{profile.name}</h1>
-          <p className="mt-1 text-size-compact text-muted-foreground">
-            {active ? t("Used by your tutor") : t("One of your own provider profiles.")}
-          </p>
-        </div>
-        {active ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-2.5 py-1 text-size-caption font-label text-success">
-            <span aria-hidden className="size-2 rounded-full bg-success" />
-            {t("Used by your tutor")}
-          </span>
-        ) : null}
+      {onBack ? (
+        <Button size="sm" variant="ghost" onClick={onBack} className="mb-3 -ml-2">
+          <ChevronLeft aria-hidden className="size-4" />
+          {t("Back")}
+        </Button>
+      ) : null}
+      <header className="mb-5">
+        <h1 className="truncate text-size-lg font-strong text-foreground">{profile.name}</h1>
+        <p className="mt-1 text-size-compact text-muted-foreground">
+          {active ? t("Used by your tutor") : t("One of your own provider profiles.")}
+        </p>
       </header>
 
       {note ? (
@@ -201,123 +205,125 @@ export function ProviderProfileDetail({
       ) : null}
 
       <SettingSection
-        title={t("Provider info")}
-        description={t("The name, endpoint and key this provider calls.")}
+        title={t("API key")}
+        description={t("The key is write-only. Only its last four characters are shown.")}
       >
         <div className="grid gap-4 py-5">
-          <Field
-            label={t("Name")}
-            error={infoError ?? undefined}
-            hint={canEdit ? t("Shown on this profile's card in the rail.") : undefined}
-          >
+          <div className={`${subPanelClass} flex items-center gap-2 p-3`}>
+            <KeyRound aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+            <p className="text-size-sm font-label text-foreground">
+              {profile.has_key
+                ? t("Key saved ····{{last4}}", { last4: profile.key_last4 ?? "----" })
+                : t("No key saved yet")}
+            </p>
+          </div>
+          <Field label={profile.has_key ? t("Replace the key") : t("API key")} error={keyError ?? undefined}>
             <input
               className={inputClass}
-              value={name}
+              type="password"
+              value={keyInput}
               onChange={(event) => {
-                setName(event.target.value);
-                setInfoError(null);
+                setKeyInput(event.target.value);
+                setKeyError(null);
                 setNote(null);
               }}
               readOnly={!canEdit}
-              disabled={infoBusy}
-              maxLength={80}
-              autoComplete="off"
+              disabled={keyBusy}
+              maxLength={4000}
+              autoComplete="new-password"
+              spellCheck={false}
             />
           </Field>
-          <Field
-            label={t("Base URL")}
-            hint={t("Leave empty to use the provider's default endpoint.")}
-          >
-            <input
-              className={inputClass}
-              type="url"
-              inputMode="url"
-              value={baseUrl}
-              onChange={(event) => {
-                setBaseUrl(event.target.value);
-                setInfoError(null);
-                setNote(null);
-              }}
-              readOnly={!canEdit}
-              disabled={infoBusy}
-              maxLength={500}
-              placeholder={t("https://api.example.com/v1")}
-              autoComplete="off"
-            />
-          </Field>
-          <div className="flex flex-wrap items-center gap-3">
+          <div>
             <Button
               size="sm"
-              onClick={() => void saveInfo()}
-              loading={infoBusy}
-              disabled={!canEdit || !name.trim() || busy}
+              variant="secondary"
+              onClick={() => void saveKey()}
+              loading={keyBusy}
+              disabled={!canEdit || !keyInput.trim() || busy}
             >
-              {t("Save provider details")}
+              {profile.has_key ? t("Replace key") : t("Save key")}
             </Button>
           </div>
 
-          <div className={`${subPanelClass} grid gap-3 p-4`}>
-            <div className="flex items-start gap-2">
-              <KeyRound aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-              <div className="min-w-0">
-                <p className="text-size-sm font-label text-foreground">
-                  {profile.has_key
-                    ? t("Key saved ····{{last4}}", { last4: profile.key_last4 ?? "----" })
-                    : t("No key saved yet")}
-                </p>
-                <p className="mt-0.5 text-size-caption text-muted-foreground">
-                  {t("The key is write-only. Only its last four characters are shown.")}
-                </p>
+          <details>
+            <summary className="cursor-pointer text-size-compact text-muted-foreground">
+              {t("Advanced")}
+            </summary>
+            <div className="mt-4 grid gap-4">
+              <Field
+                label={t("Name")}
+                error={infoError ?? undefined}
+                hint={canEdit ? t("Shown on this profile's card in the rail.") : undefined}
+              >
+                <input
+                  className={inputClass}
+                  value={name}
+                  onChange={(event) => {
+                    setName(event.target.value);
+                    setInfoError(null);
+                    setNote(null);
+                  }}
+                  readOnly={!canEdit}
+                  disabled={infoBusy}
+                  maxLength={80}
+                  autoComplete="off"
+                />
+              </Field>
+              <Field
+                label={t("Base URL")}
+                hint={t("Leave empty to use the provider's default endpoint.")}
+              >
+                <input
+                  className={inputClass}
+                  type="url"
+                  inputMode="url"
+                  value={baseUrl}
+                  onChange={(event) => {
+                    setBaseUrl(event.target.value);
+                    setInfoError(null);
+                    setNote(null);
+                  }}
+                  readOnly={!canEdit}
+                  disabled={infoBusy}
+                  maxLength={500}
+                  placeholder={t("https://api.example.com/v1")}
+                  autoComplete="off"
+                />
+              </Field>
+              <div>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void saveInfo()}
+                  loading={infoBusy}
+                  disabled={!canEdit || !name.trim() || busy}
+                >
+                  {t("Save provider details")}
+                </Button>
               </div>
             </div>
-            <Field
-              label={profile.has_key ? t("Replace the key") : t("API key")}
-              error={keyError ?? undefined}
-            >
-              <input
-                className={inputClass}
-                type="password"
-                value={keyInput}
-                onChange={(event) => {
-                  setKeyInput(event.target.value);
-                  setKeyError(null);
-                  setNote(null);
-                }}
-                readOnly={!canEdit}
-                disabled={keyBusy}
-                maxLength={4000}
-                autoComplete="new-password"
-                spellCheck={false}
-              />
-            </Field>
-            <div>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => void saveKey()}
-                loading={keyBusy}
-                disabled={!canEdit || !keyInput.trim() || busy}
-              >
-                {profile.has_key ? t("Replace key") : t("Save key")}
-              </Button>
-            </div>
-          </div>
+          </details>
         </div>
       </SettingSection>
 
-      <ProfileModelsEditor
-        profile={profile}
-        canEdit={canEdit}
-        onSaveModels={onSaveModels}
-        onSaved={() => setNote(t("Models saved."))}
-      />
+      <div>
+        <ProfileModelsEditor
+          profile={profile}
+          canEdit={canEdit}
+          onSaveModels={onSaveModels}
+          onSaved={() => setNote(t("Models saved."))}
+        />
+      </div>
 
       <SettingSection
         title={t("Tutor choice")}
-        description={t(
-          "Pick the model the tutor starts from. The picker offers every model above.",
-        )}
-      >
+        description={
+          modelLabel
+            ? t("Tutor uses {{name}} · {{model}}", { name: profile.name, model: modelLabel })
+            : t("Pick the model the tutor starts from. The picker offers every model above.")
+        }
+       >
         <div className="grid gap-4 py-5">
           <Field
             label={t("Model for tutoring")}
@@ -377,7 +383,7 @@ export function ProviderProfileDetail({
       <SettingSection
         title={t("Delete this provider")}
         description={t("Its models and saved key go with it. This cannot be undone.")}
-      >
+       >
         <div className="grid gap-3 py-5">
           {deleteError ? (
             <InlineAlert tone="danger" appearance="plain">

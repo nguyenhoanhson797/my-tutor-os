@@ -160,7 +160,7 @@ it("reads the real /agent/backends route and offers Claude with its own model", 
   byRoute(settingsDefault, fixture);
   renderWorkspace();
 
-  await screen.findByText("Claude Code");
+  await waitFor(() => expect(document.querySelector('[data-engine="claude"]')).not.toBeNull());
   selectEngine("claude");
 
   expect(
@@ -186,7 +186,7 @@ it("reads the real /agent/backends route and offers Claude with its own model", 
 it("saves Claude as the tutor's backend and then shows it as the active choice", async () => {
   byRoute(settingsDefault, fixture, { settingsPut: settingsCliClaude });
   renderWorkspace();
-  await screen.findByText("Claude Code");
+  await waitFor(() => expect(document.querySelector('[data-engine="claude"]')).not.toBeNull());
   selectEngine("claude");
 
   await act(async () => {
@@ -195,7 +195,7 @@ it("saves Claude as the tutor's backend and then shows it as the active choice",
     );
   });
 
-  await within(engine("claude")).findByText("Used by your tutor");
+  await within(engine("claude")).findByText("Tutor");
   expect(putBodies("/agent/settings")[0]).toEqual({
     tutor_backend: { kind: "cli", id: "claude", model: null },
   });
@@ -209,8 +209,8 @@ it("saves Claude as the tutor's backend and then shows it as the active choice",
 it("shows a saved choice when the settings already name the backend", async () => {
   byRoute(settingsCliClaude, fixture);
   renderWorkspace(settingsCliClaude);
-  await screen.findByText("Claude Code");
-  await within(engine("claude")).findByText("Used by your tutor");
+  await waitFor(() => expect(document.querySelector('[data-engine="claude"]')).not.toBeNull());
+  await within(engine("claude")).findByText("Tutor");
 
   selectEngine("claude");
   const pane = within(detail("claude"));
@@ -227,8 +227,8 @@ it("shows a saved choice when the settings already name the backend", async () =
 it("switches back to the API provider", async () => {
   byRoute(settingsCliClaude, fixture, { settingsPut: settingsDefault });
   renderWorkspace(settingsCliClaude);
-  await screen.findByText("Claude Code");
-  await within(engine("claude")).findByText("Used by your tutor");
+  await waitFor(() => expect(document.querySelector('[data-engine="claude"]')).not.toBeNull());
+  await within(engine("claude")).findByText("Tutor");
 
   selectEngine("claude");
   await act(async () => {
@@ -240,7 +240,7 @@ it("switches back to the API provider", async () => {
   });
 
   await waitFor(() =>
-    expect(within(engine("claude")).queryByText("Used by your tutor")).toBeNull(),
+    expect(within(engine("claude")).queryByText("Tutor")).toBeNull(),
   );
   expect(putBodies("/agent/settings")[0]).toEqual({ tutor_backend: { kind: "provider" } });
 });
@@ -257,7 +257,7 @@ it("words the server's refusal with the field reason it sent", async () => {
     },
   });
   renderWorkspace();
-  await screen.findByText("Claude Code");
+  await waitFor(() => expect(document.querySelector('[data-engine="claude"]')).not.toBeNull());
   selectEngine("claude");
 
   fireEvent.click(
@@ -270,13 +270,13 @@ it("words the server's refusal with the field reason it sent", async () => {
     ),
   ).toBeTruthy();
   // The refusal is the engine's own; the saved choice is unchanged.
-  expect(within(engine("claude")).queryByText("Used by your tutor")).toBeNull();
+  expect(within(engine("claude")).queryByText("Tutor")).toBeNull();
 });
 
 it("shows a future ACP model list as a real choice: pick a model, then save it", async () => {
   byRoute(settingsDefault, futureAcp, { settingsPut: settingsCliClaude });
   renderWorkspace();
-  await screen.findByText("Claude Code");
+  await waitFor(() => expect(document.querySelector('[data-engine="claude"]')).not.toBeNull());
   selectEngine("claude");
   await within(detail("claude")).findByText(
     "Native models reported by Claude Code.",
@@ -301,7 +301,7 @@ it("shows a future ACP model list as a real choice: pick a model, then save it",
     fireEvent.click(pane.getByRole("button", { name: "Use for tutoring" }));
   });
 
-  await within(engine("claude")).findByText("Used by your tutor");
+  await within(engine("claude")).findByText("Tutor");
   expect(putBodies("/agent/settings")[0]).toEqual({
     tutor_backend: { kind: "cli", id: "claude", model: "claude-opus-4-1" },
   });
@@ -310,7 +310,7 @@ it("shows a future ACP model list as a real choice: pick a model, then save it",
 it("shows Codex as waiting on OpenAI, with native models in a disabled preview", async () => {
   byRoute(settingsDefault, fixture);
   renderWorkspace();
-  await screen.findByText("Claude Code");
+  await waitFor(() => expect(document.querySelector('[data-engine="claude"]')).not.toBeNull());
 
   selectEngine("codex");
   const pane = within(detail("codex"));
@@ -336,7 +336,7 @@ it("shows Codex as waiting on OpenAI, with native models in a disabled preview",
 it("renders Antigravity as the CLI path the app drives, with ACP closed beside it", async () => {
   byRoute(settingsDefault, fixture);
   renderWorkspace();
-  await screen.findByText("Claude Code");
+  await waitFor(() => expect(document.querySelector('[data-engine="claude"]')).not.toBeNull());
 
   // The rail stays compact: the row exists, is offered, and carries no prose.
   const antigravity = within(engine("antigravity"));
@@ -364,7 +364,7 @@ it("renders Antigravity as the CLI path the app drives, with ACP closed beside i
 it("words a signed-out Antigravity CLI as signed out, with the mode note", async () => {
   byRoute(settingsDefault, installStates);
   renderWorkspace();
-  await screen.findByText("Claude Code");
+  await waitFor(() => expect(document.querySelector('[data-engine="claude"]')).not.toBeNull());
 
   selectEngine("antigravity");
   const pane = within(detail("antigravity"));
@@ -380,7 +380,7 @@ it("words a signed-out Antigravity CLI as signed out, with the mode note", async
 it("words a missing Antigravity CLI as not installed, with the mode note", async () => {
   byRoute(settingsDefault, errorFixture);
   renderWorkspace();
-  await screen.findByText("Claude Code");
+  await waitFor(() => expect(document.querySelector('[data-engine="claude"]')).not.toBeNull());
 
   selectEngine("antigravity");
   const pane = within(detail("antigravity"));
@@ -396,7 +396,7 @@ it("words a missing Antigravity CLI as not installed, with the mode note", async
 it("disables opencode with a provider guard and shows none of its models", async () => {
   byRoute(settingsDefault, fixture);
   renderWorkspace();
-  await screen.findByText("Claude Code");
+  await waitFor(() => expect(document.querySelector('[data-engine="claude"]')).not.toBeNull());
 
   selectEngine("opencode");
   const pane = within(detail("opencode"));
@@ -413,7 +413,7 @@ it("disables opencode with a provider guard and shows none of its models", async
 it("says a missing tool is not installed and offers no picker", async () => {
   byRoute(settingsDefault, installStates);
   renderWorkspace();
-  await screen.findByText("Claude Code");
+  await waitFor(() => expect(document.querySelector('[data-engine="claude"]')).not.toBeNull());
 
   selectEngine("claude");
   const pane = within(detail("claude"));
@@ -428,7 +428,7 @@ it("says a missing tool is not installed and offers no picker", async () => {
 it("shows no picker at all when the tool is signed out", async () => {
   byRoute(settingsDefault, installStates);
   renderWorkspace();
-  await screen.findByText("Claude Code");
+  await waitFor(() => expect(document.querySelector('[data-engine="claude"]')).not.toBeNull());
 
   selectEngine("codex");
   const pane = within(detail("codex"));
@@ -443,7 +443,7 @@ it("shows no picker at all when the tool is signed out", async () => {
 it("treats null sign-in as unknown, keeps the server's available answer, and retries", async () => {
   byRoute(settingsDefault, unknownSignIn);
   renderWorkspace();
-  await screen.findByText("Claude Code");
+  await waitFor(() => expect(document.querySelector('[data-engine="claude"]')).not.toBeNull());
 
   selectEngine("claude");
   const pane = within(detail("claude"));
@@ -460,7 +460,7 @@ it("keeps the other rows usable when one backend cannot be read, and retries it"
   let backendLoads = 0;
   byRoute(settingsDefault, () => (backendLoads++ === 0 ? errorFixture : fixture));
   renderWorkspace();
-  await screen.findByText("Claude Code");
+  await waitFor(() => expect(document.querySelector('[data-engine="claude"]')).not.toBeNull());
 
   selectEngine("codex");
   expect(await screen.findByText("Couldn't read Codex.")).toBeTruthy();
@@ -502,7 +502,7 @@ it("keeps the provider row and profiles when the backend route is not mounted", 
   });
   const { view } = renderWorkspace();
 
-  await screen.findByText("Add a provider");
+  await waitFor(() => expect(document.querySelector('[data-create-provider="true"]')).not.toBeNull());
   expect(view.container.querySelector('[data-engine="claude"]')).toBeNull();
   expect(within(engine("provider")).getByRole("switch")).toHaveProperty("disabled", true);
   expect(
@@ -515,7 +515,7 @@ it("keeps the provider row and profiles when the backend route is not mounted", 
 it("has no provider, key or model-id field for these tools", async () => {
   byRoute(settingsDefault, fixture);
   renderWorkspace();
-  await screen.findByText("Claude Code");
+  await waitFor(() => expect(document.querySelector('[data-engine="claude"]')).not.toBeNull());
 
   selectEngine("claude");
   const pane = within(detail("claude"));
@@ -542,7 +542,7 @@ it("the enable toggle offers and withdraws an engine from the tutor backend pick
     },
   });
   renderWorkspace();
-  await screen.findByText("Claude Code");
+  await waitFor(() => expect(document.querySelector('[data-engine="claude"]')).not.toBeNull());
 
   // The provider row carries the toggle too, on by default.
   const provider = within(engine("provider"));
@@ -583,7 +583,7 @@ it("a disable that hits the active engine reports the reset choice", async () =>
       }}
     />,
   );
-  await screen.findByText("Used by your tutor");
+  await screen.findByText("Tutor uses");
 
   await act(async () => {
     fireEvent.click(within(engine("claude")).getByRole("switch"));
@@ -601,7 +601,7 @@ it("saves a display name and shows it as the row title", async () => {
     },
   });
   renderWorkspace();
-  await screen.findByText("Claude Code");
+  await waitFor(() => expect(document.querySelector('[data-engine="claude"]')).not.toBeNull());
 
   selectEngine("claude");
   const pane = within(detail("claude"));
@@ -694,7 +694,7 @@ function postBodies(url: string): Record<string, unknown>[] {
     .map(([, init]) => (init as { body: Record<string, unknown> }).body);
 }
 
-it("puts the create-provider form first and adds a named profile card", async () => {
+it("adds a provider from one row, in a sheet, and selects it", async () => {
   const created = {
     id: "22222222-2222-4222-8222-222222222222",
     name: "Work gateway",
@@ -709,22 +709,26 @@ it("puts the create-provider form first and adds a named profile card", async ()
     providerCreate: created,
   });
   renderWorkspace();
-  const rail = await screen.findByRole("list", { name: "Engines" });
-  expect(within(rail).getAllByRole("listitem")[0].textContent).toContain("Add a provider");
+  await waitFor(() =>
+    expect(document.querySelector('[data-create-provider="true"]')).not.toBeNull(),
+  );
 
-  // The empty rail opens the form in place, so the first card is fillable.
-  const form = document.querySelector(
-    '[data-create-provider="true"] form',
-  ) as HTMLFormElement | null;
-  if (!form) throw new Error("No create-provider form");
-  fireEvent.change(within(form).getByLabelText("Name"), {
+  // The rail holds one Add provider row; the form lives in a sheet, not in the list.
+  const row = document.querySelector('[data-create-provider="true"]') as HTMLElement;
+  expect(row.querySelector("form")).toBeNull();
+  await act(async () => {
+    fireEvent.click(within(row).getByRole("button", { name: "Add provider" }));
+  });
+
+  const sheet = await screen.findByRole("dialog", { name: "Add provider" });
+  fireEvent.change(within(sheet).getByLabelText("Name"), {
     target: { value: "Work gateway" },
   });
-  fireEvent.change(within(form).getByLabelText(/Base URL/), {
+  fireEvent.change(within(sheet).getByLabelText(/Base URL/), {
     target: { value: "https://api.example.test/v1" },
   });
   await act(async () => {
-    fireEvent.click(within(form).getByRole("button", { name: "Create provider" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Create provider" }));
   });
 
   expect(postBodies("/agent/providers")[0]).toEqual({
@@ -733,18 +737,21 @@ it("puts the create-provider form first and adds a named profile card", async ()
   });
   expect(await screen.findByRole("heading", { name: "Work gateway" })).toBeTruthy();
   expect(profileDetail(created.id)).toBeTruthy();
-  expect(within(profileDetail(created.id)).getByText("Provider info")).toBeTruthy();
+  expect(within(profileDetail(created.id)).getAllByText("API key").length).toBeGreaterThan(0);
 });
 
-it("keeps the create form first after a profile exists", async () => {
+it("keeps Add provider as the only add control after a profile exists", async () => {
   byRoute(settingsDefault, fixture, { providers: profilePayload() });
   renderWorkspace();
-  await screen.findByText("Local Ollama");
+  await waitFor(() =>
+    expect(document.querySelector('[data-profile="11111111-1111-4111-8111-111111111111"]')).not.toBeNull(),
+  );
 
-  const rail = screen.getByRole("list", { name: "Engines" });
-  const first = within(rail).getAllByRole("listitem")[0];
-  expect(first.textContent).toContain("Add a provider");
-  expect(first.querySelector("form")).toBeTruthy();
+  const yours = screen.getByRole("list", { name: "Your providers" });
+  const addRow = document.querySelector('[data-create-provider="true"]') as HTMLElement;
+  expect(yours.contains(addRow)).toBe(true);
+  expect(addRow.querySelector("form")).toBeNull();
+  expect(within(addRow).getByRole("button", { name: "Add provider" })).toBeTruthy();
 });
 
 it("saves the whole model list with the advanced fields", async () => {
@@ -754,9 +761,13 @@ it("saves the whole model list with the advanced fields", async () => {
     providerModels: updated,
   });
   renderWorkspace();
-  await screen.findByText("Local Ollama");
+  await waitFor(() => expect(document.querySelector('[data-profile="11111111-1111-4111-8111-111111111111"]')).not.toBeNull());
   selectProfile(PROFILE_ID);
   const pane = within(profileDetail(PROFILE_ID));
+  // Each model is a compact row; its fields open with Edit.
+  await act(async () => {
+    fireEvent.click(pane.getAllByRole("button", { name: "Edit" })[0]);
+  });
 
   fireEvent.change(pane.getAllByLabelText(/Context window/)[0], {
     target: { value: "64000" },
@@ -802,7 +813,7 @@ it("saves a key without ever showing it again", async () => {
     providerKey: updated,
   });
   renderWorkspace();
-  await screen.findByText("Local Ollama");
+  await waitFor(() => expect(document.querySelector('[data-profile="11111111-1111-4111-8111-111111111111"]')).not.toBeNull());
   selectProfile(PROFILE_ID);
   const pane = within(profileDetail(PROFILE_ID));
 
@@ -842,8 +853,8 @@ it("lists every profile model in the tutor picker and saves the choice", async (
     settingsPut: savedSettings,
   });
   renderWorkspace(activeSettings);
-  await screen.findByText("Local Ollama");
-  expect(within(profileRow(PROFILE_ID)).getByText("Used by your tutor")).toBeTruthy();
+  await waitFor(() => expect(document.querySelector('[data-profile="11111111-1111-4111-8111-111111111111"]')).not.toBeNull());
+  expect(within(profileRow(PROFILE_ID)).getByText("Tutor")).toBeTruthy();
   selectProfile(PROFILE_ID);
   const pane = within(profileDetail(PROFILE_ID));
 
@@ -884,7 +895,7 @@ it("refuses to delete a profile the tutor uses and keeps it in the rail", async 
       ),
   });
   renderWorkspace(activeSettings);
-  await screen.findByText("Local Ollama");
+  await waitFor(() => expect(document.querySelector('[data-profile="11111111-1111-4111-8111-111111111111"]')).not.toBeNull());
   selectProfile(PROFILE_ID);
   const pane = within(profileDetail(PROFILE_ID));
 

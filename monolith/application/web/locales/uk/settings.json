@@ -1107,5 +1107,21 @@
   "This provider is now the tutor's backend.": "Тепер цей постачальник є бекендом тьютора.",
   "Tutor choice": "Вибір тьютора",
   "We couldn't read your saved providers. Reload the page to try again.": "Не вдалося прочитати ваші збережені профілі. Перезавантажте сторінку, щоб повторити.",
-  "e.g. llama3.1:8b": "напр. llama3.1:8b"
+  "e.g. llama3.1:8b": "напр. llama3.1:8b",
+  "Tutor uses": "Tutor використовує",
+  "Change": "Змінити",
+  "No provider chosen": "Постачальника не обрано",
+  "Tutor uses {{name}} · {{model}}": "Tutor використовує {{name}} · {{model}}",
+  "Your providers": "Ваші постачальники",
+  "No providers yet. Add one to use your own endpoint.": "Постачальників ще немає. Додайте одного, щоб використовувати власну кінцеву точку.",
+  "Key missing": "Ключ відсутній",
+  "Known provider": "Відомий постачальник",
+  "Custom endpoint": "Власна кінцева точка",
+  "A provider from the directory. Its name fills in for you.": "Постачальник із каталогу. Його назва заповниться автоматично.",
+  "Any OpenAI- or Anthropic-compatible endpoint. Give it a name and its base URL.": "Будь-яка кінцева точка, сумісна з OpenAI або Anthropic. Вкажіть назву та базову URL-адресу.",
+  "context": "контекст",
+  "output": "вихід",
+  "Text and images": "Текст і зображення",
+  "Input types": "Типи вхідних даних",
+  "A saved provider has no provider type yet. Use a custom endpoint.": "Збережений постачальник ще не має типу. Використайте власну кінцеву точку."
 }
