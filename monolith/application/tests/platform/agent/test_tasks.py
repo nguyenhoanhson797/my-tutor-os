@@ -7,7 +7,7 @@ from sqlalchemy.exc import OperationalError
 from mytutoros.platform.agent import tasks
 from mytutoros.platform.agent.adapters import AgentContextAdapter
 from mytutoros.platform.agent.call_guard import MODEL_CALL_EXEMPT
-from mytutoros.platform.agent.events import AgentEvent
+from mytutoros.platform.agent.events import INTERNAL_EVENT_TYPES, AgentEvent
 from mytutoros.platform.agent.gateway import SDKGateway
 from mytutoros.platform.agent.models import AgentTask
 from mytutoros.platform.agent.policy import AgentPolicy
@@ -213,7 +213,8 @@ def test_events_are_stored_when_emitted(planner_db, pg_factory):
     session.expire_all()
     assert tasks.get_task(session, actor, UUID(task["id"]))["state"] == "succeeded"
     stored = session.query(AgentEvent).filter(AgentEvent.task_id == UUID(task["id"])).all()
-    assert [event.type for event in stored] == ["content"]
+    assert [event.type for event in stored if event.type == "content"] == ["content"]
+    assert {"run.started", "run.finished"} <= {event.type for event in stored}
 
 
 class _StreamingTurnHost:
@@ -312,7 +313,8 @@ def _run_streaming_task(planner_db, pg_factory, tmp_path, monkeypatch, key, on_c
     original_store = tasks.AgentTaskHandler._store_event
 
     def logged_store(handler, task_id, event_type, payload, scope=None):
-        state["log"].append(f"write:{event_type}")
+        if event_type not in INTERNAL_EVENT_TYPES:
+            state["log"].append(f"write:{event_type}")
         original_store(handler, task_id, event_type, payload, scope)
         if event_type == "status":
             state["status_written"].set()
@@ -456,7 +458,11 @@ def test_event_emitted_during_a_model_call_is_held_until_the_call_returns(
         .where(AgentEvent.task_id == state["task_id"])
         .order_by(AgentEvent.seq)
     ).all()
-    assert types == ["status", "content", "done"]
+    assert [kind for kind in types if kind not in INTERNAL_EVENT_TYPES] == [
+        "status",
+        "content",
+        "done",
+    ]
 
 
 def test_event_write_failure_is_logged_and_the_job_still_succeeds(planner_db, pg_factory, caplog):

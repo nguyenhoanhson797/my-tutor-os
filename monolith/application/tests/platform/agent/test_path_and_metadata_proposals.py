@@ -30,6 +30,16 @@ from tests.platform.agent._scripted import FINAL_TURN, ScriptedClient, tool_turn
 from tests.platform.agent.test_proposals import ToolGateway
 from tests.platform.agent.test_tasks import _install, prepare
 
+
+@pytest.fixture(autouse=True)
+def _loop_engine(monkeypatch):
+    """These tests script the tool loop's model turns, so they test the loop engine on purpose.
+
+    deepagents is the default engine, and its agent does not follow these scripted turns.
+    """
+    monkeypatch.setenv("PLATFORM_AGENT_ENGINE", "loop")
+
+
 A, B, C = (str(uuid4()) for _ in range(3))
 
 

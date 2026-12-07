@@ -3,6 +3,7 @@
 from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
+import pytest
 from sqlalchemy import select
 
 from mytutoros.platform.agent import tasks
@@ -19,6 +20,16 @@ from mytutoros.platform.identity.service import signup
 from mytutoros.platform.jobs.dispatcher import run_one
 from mytutoros.platform.jobs.service import JobHandler, WorkerScope
 from tests.platform.agent._scripted import FINAL_TURN, ScriptedClient, tool_turn
+
+
+@pytest.fixture(autouse=True)
+def _loop_engine(monkeypatch):
+    """These tests script the tool loop's model turns, so they test the loop engine on purpose.
+
+    deepagents is the default engine, and its agent does not follow these scripted turns.
+    """
+    monkeypatch.setenv("PLATFORM_AGENT_ENGINE", "loop")
+
 
 PASSWORD = "Strong-password-482!"
 ORIGIN = {"Origin": "http://localhost:3000"}

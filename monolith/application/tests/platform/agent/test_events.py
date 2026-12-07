@@ -658,7 +658,7 @@ def test_span_columns_round_trip(planner_db):
         span_id=span,
         parent_span_id=parent,
     )
-    events = list_events(session, actor, task_id)["events"]
+    events = list_events(session, actor, task_id, include_internal=True)["events"]
     assert events[0]["span_id"] == str(span)
     assert events[0]["parent_span_id"] is None
     assert events[1]["parent_span_id"] == str(parent)
@@ -716,8 +716,8 @@ def test_database_check_rejects_an_unknown_type(planner_db):
     with pytest.raises(Exception) as raised:
         session.execute(
             text(
-                "INSERT INTO platform_agent_events (task_id, seq, type, payload) "
-                "VALUES (:task, :seq, :kind, '{}'::jsonb)"
+                "INSERT INTO platform_agent_events (task_id, seq, type, payload, created_at) "
+                "VALUES (:task, :seq, :kind, '{}'::jsonb, now())"
             ),
             {"task": str(task_id), "seq": 999, "kind": "agent.nope"},
         )

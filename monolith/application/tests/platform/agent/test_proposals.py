@@ -30,6 +30,15 @@ from tests.platform.agent._scripted import (
 from tests.platform.agent.test_tasks import _install, prepare
 
 
+@pytest.fixture(autouse=True)
+def _loop_engine(monkeypatch):
+    """These tests script the tool loop's model turns, so they test the loop engine on purpose.
+
+    deepagents is the default engine, and its agent does not follow these scripted turns.
+    """
+    monkeypatch.setenv("PLATFORM_AGENT_ENGINE", "loop")
+
+
 class ToolGateway:
     """Test boundary for the tool loop; never registered by the shipped application."""
 

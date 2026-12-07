@@ -131,9 +131,7 @@ def test_the_context_carries_memory_the_note_and_the_lead_level(planner_db):
     )
     lesson_settings.save_settings(session, actor, lead="only_when_asked")
 
-    context = _build(session, actor, enrollment, lesson)
-
-    assert context["personalization"] is True
+    context = _build(session, actor, enrollment, lesson, message="How do I write TypeScript?")
     assert [(fact["text"], fact["source"]) for fact in context["memory"]] == [
         ("I write TypeScript", "user")
     ]

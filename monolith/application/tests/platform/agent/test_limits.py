@@ -139,7 +139,7 @@ def test_a_usd_cap_refuses_a_start_when_no_price_is_configured(planner_db, monke
 def test_daily_token_cap_returns_429(planner_db, monkeypatch):
     for name, value in PRICES.items():
         monkeypatch.setenv(name, value)
-    monkeypatch.delenv("PLATFORM_AGENT_DAILY_TOKENS", raising=False)
+    monkeypatch.setenv("PLATFORM_AGENT_DAILY_TOKENS", "400000")
     session, actor, enrollment, lesson = _setup_tutor(planner_db)
     _start(session, actor, enrollment, lesson, "first")
     session.execute(update(AgentTask).values(usage={"total_cost_usd": 0.0, "total_tokens": 400000}))
@@ -368,7 +368,7 @@ def _start_in_own_session(factory, registry, actor, enrollment, lesson, key, bar
 def test_two_concurrent_starts_for_the_last_slot_only_one_passes(
     planner_db, pg_factory, monkeypatch
 ):
-    monkeypatch.delenv("PLATFORM_AGENT_DAILY_TOKENS", raising=False)
+    monkeypatch.setenv("PLATFORM_AGENT_DAILY_TOKENS", "400000")
     for name, value in PRICES.items():
         monkeypatch.setenv(name, value)
     session, actor, enrollment, lesson = _setup_tutor(planner_db)
@@ -611,8 +611,8 @@ def test_platform_spend_still_counts_against_the_usd_ceilings(planner_db, monkey
     assert refused.value.code == "rate_limited"
 
 
-def test_byok_tokens_do_not_count_against_the_token_cap(planner_db, monkeypatch):
-    # Owner decision: a member on their own key pays for it, so no platform quota stops them.
+def test_byok_tokens_count_against_the_token_cap_but_not_usd(planner_db, monkeypatch):
+    # Contract 04: a BYOK turn is metered in tokens against the token caps, never in platform USD.
     for name, value in PRICES.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setenv("PLATFORM_AGENT_DAILY_TOKENS", "500")
@@ -620,8 +620,11 @@ def test_byok_tokens_do_not_count_against_the_token_cap(planner_db, monkeypatch)
     _own_key(session, actor)
     _start(session, actor, enrollment, lesson, "first")
     _usage(session, total_cost_usd=0.0, billing="byok")
-    _start(session, actor, enrollment, lesson, "second")
-    assert _task_count(session) == 2
+    with pytest.raises(PlatformError) as refused:
+        _start(session, actor, enrollment, lesson, "second")
+    assert refused.value.code == "rate_limited"
+    assert refused.value.details["field"] == "daily_tokens"
+    assert _task_count(session) == 1
 
 
 def test_a_members_own_daily_allowance_does_not_raise_a_platform_key_run(planner_db):
@@ -674,8 +677,8 @@ def _start_capped(session, actor, enrollment, lesson, key, daily_tasks):
 
 
 def test_twenty_five_byok_tasks_in_a_day_all_start(planner_db, monkeypatch):
-    # The default platform cap is 20 tasks a day; a BYOK member passes it, with every ceiling low.
-    monkeypatch.setenv("PLATFORM_AGENT_DAILY_TOKENS", "500")
+    # The default platform cap is 20 tasks a day; a BYOK member passes it, with the USD ceilings low.
+    # The token cap is left unset: contract 04 counts BYOK tokens against it, so it is not used here.
     monkeypatch.setenv("PLATFORM_AGENT_DAILY_USD", "0.01")
     monkeypatch.setenv("PLATFORM_AGENT_GLOBAL_DAILY_USD", "0.01")
     monkeypatch.setenv("PLATFORM_AGENT_GLOBAL_MONTHLY_USD", "0.01")
@@ -683,7 +686,7 @@ def test_twenty_five_byok_tasks_in_a_day_all_start(planner_db, monkeypatch):
     _own_key(session, actor)
     for index in range(25):
         _start(session, actor, enrollment, lesson, f"byok-{index}")
-        _usage(session, total_cost_usd=1.0, total_tokens=9999, billing="byok")
+        _usage(session, total_cost_usd=1.0, total_tokens=0, billing="byok")
     assert _task_count(session) == 25
 
 
@@ -699,14 +702,13 @@ def test_a_platform_key_user_is_still_refused_at_the_daily_task_cap(planner_db):
 
 def test_byok_tasks_are_not_counted_into_the_platform_sums(planner_db, monkeypatch):
     # The member ran on their own key all day, then removed it. Those turns were not the
-    # platform's: not a task slot, not tokens, not dollars.
-    monkeypatch.setenv("PLATFORM_AGENT_DAILY_TOKENS", "500")
+    # platform's: not a task slot and not platform dollars (contract 04 keeps their tokens metered).
     monkeypatch.setenv("PLATFORM_AGENT_DAILY_USD", "0.50")
     session, actor, enrollment, lesson = _setup_tutor(planner_db)
     _own_key(session, actor)
     _start_capped(session, actor, enrollment, lesson, "first", 1)
     _start_capped(session, actor, enrollment, lesson, "second", 1)
-    _usage(session, total_cost_usd=5.0, total_tokens=9999, billing="byok")
+    _usage(session, total_cost_usd=5.0, total_tokens=0, billing="byok")
     session.execute(delete(AgentModelSettings))
     session.flush()
     _start_capped(session, actor, enrollment, lesson, "on-platform", 1)
