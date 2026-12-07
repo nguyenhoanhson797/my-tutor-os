@@ -9,7 +9,7 @@
 #   - mail goes through the Vietnamese SMTP host, from the Vietnamese sending
 #     domain, and Brevo is gone
 #   - PUBLIC_HOST and LANDING_HOST resolve to the Vietnamese VPS address
-#   - Turnstile is off: no secret, signup challenge off
+#   - sign-up is effectively invite_only with no challenge; Turnstile keys empty
 #
 # Reads the env file for values, never prints them. Prints only hostnames, IPs
 # and peer addresses. Exits 1 when any check fails, 0 when all pass.
@@ -108,11 +108,17 @@ load_allowlist() {
 }
 
 # Every hostname in the env file (*_HOST keys and http(s) URLs), the compose file
-# and the Caddyfile. Userinfo and credentials are never matched.
+# and the Caddyfile. Userinfo and credentials are never matched. Caddyfile CSP
+# lines are skipped: a CSP string names origins it permits, it does not contact
+# them, so a permitted origin there is not a connection.
 collect_hosts() {
 	local f
 	for f in "$ENV_FILE" "$COMPOSE_FILE" "$CADDY_FILE"; do
 		[ -r "$f" ] || continue
+		if [ "$f" = "$CADDY_FILE" ]; then
+			grep -v 'Content-Security-Policy' "$f" | grep -Eo 'https?://[A-Za-z0-9.*-]+' | sed -E 's#^https?://##' || true
+			continue
+		fi
 		grep -Eo 'https?://[A-Za-z0-9.*-]+' "$f" | sed -E 's#^https?://##' || true
 		if [ "$f" = "$ENV_FILE" ]; then
 			grep -E '^[A-Za-z_]*_HOST=' "$f" | sed -E 's/^[^=]*=//' | tr -d "\"'\r" || true
@@ -200,19 +206,37 @@ check_dns() {
 	fi
 }
 
-check_captcha() {
-	local secret challenge
-	secret="$(env_value PLATFORM_TURNSTILE_SECRET_KEY)"
-	if [ -z "$secret" ]; then
-		pass "captcha: PLATFORM_TURNSTILE_SECRET_KEY is empty"
+# Effective sign-up settings. Compose supplies the same defaults when a key is
+# unset (PLATFORM_SIGNUP_MODE=invite_only, PLATFORM_SIGNUP_CHALLENGE=off), so an
+# empty value resolves to those. deploy.sh requires a challenge only for open
+# sign-up; invite_only needs none, and the allowlist is the gate.
+check_signup() {
+	local mode challenge site_key secret
+	mode="$(env_value PLATFORM_SIGNUP_MODE)"
+	mode="${mode:-invite_only}"
+	if [ "$mode" = "invite_only" ]; then
+		pass "signup: PLATFORM_SIGNUP_MODE is invite_only"
 	else
-		fail "captcha: PLATFORM_TURNSTILE_SECRET_KEY is set; Turnstile should be off"
+		fail "signup: PLATFORM_SIGNUP_MODE is '$mode', must be invite_only"
 	fi
 	challenge="$(env_value PLATFORM_SIGNUP_CHALLENGE)"
-	if [ -z "$challenge" ] || [ "$challenge" = "off" ]; then
-		pass "captcha: PLATFORM_SIGNUP_CHALLENGE is off"
+	challenge="${challenge:-off}"
+	if [ "$challenge" != "turnstile" ]; then
+		pass "signup: PLATFORM_SIGNUP_CHALLENGE is not turnstile (effective: $challenge)"
 	else
-		fail "captcha: PLATFORM_SIGNUP_CHALLENGE is not off"
+		fail "signup: PLATFORM_SIGNUP_CHALLENGE is turnstile"
+	fi
+	site_key="$(env_value NEXT_PUBLIC_TURNSTILE_SITE_KEY)"
+	if [ -z "$site_key" ]; then
+		pass "signup: NEXT_PUBLIC_TURNSTILE_SITE_KEY is empty"
+	else
+		fail "signup: NEXT_PUBLIC_TURNSTILE_SITE_KEY is set"
+	fi
+	secret="$(env_value PLATFORM_TURNSTILE_SECRET_KEY)"
+	if [ -z "$secret" ]; then
+		pass "signup: PLATFORM_TURNSTILE_SECRET_KEY is empty"
+	else
+		fail "signup: PLATFORM_TURNSTILE_SECRET_KEY is set"
 	fi
 }
 
@@ -241,7 +265,7 @@ main() {
 	check_hosts
 	check_mail
 	check_dns
-	check_captcha
+	check_signup
 
 	if [ "$FAILS" -gt 0 ]; then
 		printf 'RESULT: %s check(s) failed\n' "$FAILS"
