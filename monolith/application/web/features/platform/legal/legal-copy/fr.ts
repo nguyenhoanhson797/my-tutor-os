@@ -14,7 +14,7 @@ import type { LegalCopy } from "../legal-types";
 const ENTITY = `${LEGAL_ENTITY_NAME}, ${LEGAL_ENTITY_CITY}, ${LEGAL_ENTITY_COUNTRY}`;
 
 const AGE =
-  "Le service est destiné aux utilisateurs âgés de 16 ans et plus. Nous ne collectons pas sciemment de données personnelles auprès de personnes plus jeunes. Si vous pensez qu'un enfant possède un compte, contactez-nous et nous le supprimerons.";
+  "The service is intended for users aged 16 and over. Sign-up asks you to confirm that you are 16 or older, and we do not create an account if you are not. We do not yet offer a way for a parent or guardian to consent for a younger learner, so accounts for under-16s are not created. We do not knowingly collect personal data from anyone younger. If you believe a child has an account, contact us and we will delete it.";
 
 export const fr: LegalCopy = {
   privacy: {
@@ -49,11 +49,18 @@ export const fr: LegalCopy = {
         ],
       },
       {
+        id: "sensitive-data",
+        title: "Sensitive personal data",
+        paragraphs: [
+          "Some of what you write can be sensitive personal data under Vietnamese law, for example information about your health, your beliefs or your private life. Notes, the tutor's memory of you and messages you send to the AI tutor can hold this kind of data. You can delete notes and memory items at any time.",
+        ],
+      },
+      {
         id: "where-it-lives",
         title: "Où se trouvent les données",
         paragraphs: [
           `Les enregistrements de compte, de cours et d'apprentissage se trouvent dans notre base de données PostgreSQL sur notre propre serveur, et les fichiers téléversés et images générées sont stockés sur le disque de ce même serveur. Redis contient des identifiants de courte durée et des compteurs de limitation de débit, pas votre contenu. Le service s'exécute sur ${LEGAL_HOSTING_PROVIDER}, dans la zone ${LEGAL_HOSTING_REGION}.`,
-          `Les e-mails transactionnels sont envoyés via ${LEGAL_EMAIL_PROVIDER} (smtp-relay.brevo.com) sous ${LEGAL_CONTACT_EMAIL}. ${LEGAL_CDN_PROVIDER} fournit le DNS et le routage des e-mails, et ${LEGAL_CHALLENGE_PROVIDER} fournit le défi d'inscription. Lorsqu'un fournisseur traite des données en dehors de votre pays, nous nous appuyons sur les clauses contractuelles types de ce fournisseur. Nous ne nous appuyons sur aucune décision d'adéquation pour aucun fournisseur.`,
+          `Les e-mails transactionnels sont envoyés via ${LEGAL_EMAIL_PROVIDER} (smtp-relay.brevo.com) sous ${LEGAL_CONTACT_EMAIL}. ${LEGAL_CDN_PROVIDER} fournit le DNS et le routage des e-mails, et ${LEGAL_CHALLENGE_PROVIDER} fournit le défi d'inscription. Some of our providers store or process data outside Viet Nam.`,
         ],
       },
       {
@@ -95,7 +102,8 @@ export const fr: LegalCopy = {
         title: "Vos choix et vos droits",
         paragraphs: [
           "Dans Compte et données, vous pouvez télécharger une copie de vos données d'apprentissage personnelles (confirmez avec votre mot de passe actuel), consulter ce que le tuteur mémorise et supprimer votre compte (confirmez avec votre mot de passe et en saisissant DELETE).",
-          `Selon l'endroit où vous vivez, vous pouvez également avoir le droit d'accéder aux données, de les rectifier, de limiter ou de vous opposer au traitement, et de déposer une plainte auprès d'une autorité de contrôle. Écrivez à ${LEGAL_CONTACT_EMAIL} et nous répondrons dans le délai prévu par la loi.`,
+          `You have the right to access, correct, restrict or object to processing, and to withdraw consent for optional purposes. We will acknowledge each request within 2 working days. We will complete access and correction requests within 10 days, erasure requests within 20 days, and restriction, objection and withdrawal-of-consent requests within 15 days, counted from when we receive the request. Write to ${LEGAL_CONTACT_EMAIL} to use these rights.`,
+          "You may also complain to A05, the Department of Cybersecurity and High-Tech Crime Prevention, Ministry of Public Security of Viet Nam.",
         ],
       },
       {
@@ -109,6 +117,14 @@ export const fr: LegalCopy = {
         id: "children",
         title: "Enfants et âge",
         paragraphs: [AGE],
+      },
+      {
+        id: "breach",
+        title: "Breach notice",
+        paragraphs: [
+          `If a breach of personal data could harm you, we will tell you without undue delay. The message will say when and how we found it, what kind of data was affected, what harm it could cause, what we have done and are doing, what you can do, and who to contact: ${LEGAL_CONTACT_EMAIL}.`,
+          "We report a breach that may harm people to the authority, A05, within 72 hours of detection.",
+        ],
       },
       {
         id: "changes",

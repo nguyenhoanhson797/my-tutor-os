@@ -14,7 +14,7 @@ import type { LegalCopy } from "../legal-types";
 const ENTITY = `${LEGAL_ENTITY_NAME}, ${LEGAL_ENTITY_CITY}, ${LEGAL_ENTITY_COUNTRY}`;
 
 const AGE =
-  "本服务面向 16 岁及以上的用户。我们不会在知情的情况下收集更年幼者的个人数据。如果您认为有儿童拥有账户，请联系我们，我们将删除该账户。";
+  "The service is intended for users aged 16 and over. Sign-up asks you to confirm that you are 16 or older, and we do not create an account if you are not. We do not yet offer a way for a parent or guardian to consent for a younger learner, so accounts for under-16s are not created. We do not knowingly collect personal data from anyone younger. If you believe a child has an account, contact us and we will delete it.";
 
 export const zh: LegalCopy = {
   privacy: {
@@ -49,11 +49,18 @@ export const zh: LegalCopy = {
         ],
       },
       {
+        id: "sensitive-data",
+        title: "Sensitive personal data",
+        paragraphs: [
+          "Some of what you write can be sensitive personal data under Vietnamese law, for example information about your health, your beliefs or your private life. Notes, the tutor's memory of you and messages you send to the AI tutor can hold this kind of data. You can delete notes and memory items at any time.",
+        ],
+      },
+      {
         id: "where-it-lives",
         title: "数据存放在哪里",
         paragraphs: [
           `账户、课程和学习记录保存在我们自己服务器上的 PostgreSQL 数据库中，上传的文件和生成的图片保存在同一台服务器的磁盘上。Redis 保存短期标识符和速率限制计数器，不保存您的内容。服务运行在 ${LEGAL_HOSTING_PROVIDER} 的 ${LEGAL_HOSTING_REGION} 可用区。`,
-          `事务性电子邮件通过 ${LEGAL_EMAIL_PROVIDER}（smtp-relay.brevo.com）以 ${LEGAL_CONTACT_EMAIL} 发送。${LEGAL_CDN_PROVIDER} 提供 DNS 和电子邮件路由，${LEGAL_CHALLENGE_PROVIDER} 提供注册验证。如果提供商在您所在国家/地区之外处理数据，我们依赖该提供商的标准合同条款。我们不对任何提供商依赖充分性认定。`,
+          `事务性电子邮件通过 ${LEGAL_EMAIL_PROVIDER}（smtp-relay.brevo.com）以 ${LEGAL_CONTACT_EMAIL} 发送。${LEGAL_CDN_PROVIDER} 提供 DNS 和电子邮件路由，${LEGAL_CHALLENGE_PROVIDER} 提供注册验证。Some of our providers store or process data outside Viet Nam.`,
         ],
       },
       {
@@ -95,7 +102,8 @@ export const zh: LegalCopy = {
         title: "您的选择和权利",
         paragraphs: [
           "在“账户和数据”中，您可以下载个人学习记录的副本（使用当前密码确认）、查看导师记住的内容，并删除账户（使用密码并输入 DELETE 确认）。",
-          `根据您居住的地方，您还可能有权访问、更正、限制或反对处理，并向监管机构投诉。请写信至 ${LEGAL_CONTACT_EMAIL}，我们将在法律规定的期限内回复。`,
+          `You have the right to access, correct, restrict or object to processing, and to withdraw consent for optional purposes. We will acknowledge each request within 2 working days. We will complete access and correction requests within 10 days, erasure requests within 20 days, and restriction, objection and withdrawal-of-consent requests within 15 days, counted from when we receive the request. Write to ${LEGAL_CONTACT_EMAIL} to use these rights.`,
+          "You may also complain to A05, the Department of Cybersecurity and High-Tech Crime Prevention, Ministry of Public Security of Viet Nam.",
         ],
       },
       {
@@ -109,6 +117,14 @@ export const zh: LegalCopy = {
         id: "children",
         title: "儿童与年龄",
         paragraphs: [AGE],
+      },
+      {
+        id: "breach",
+        title: "Breach notice",
+        paragraphs: [
+          `If a breach of personal data could harm you, we will tell you without undue delay. The message will say when and how we found it, what kind of data was affected, what harm it could cause, what we have done and are doing, what you can do, and who to contact: ${LEGAL_CONTACT_EMAIL}.`,
+          "We report a breach that may harm people to the authority, A05, within 72 hours of detection.",
+        ],
       },
       {
         id: "changes",
