@@ -71,6 +71,10 @@ export interface StoredTurnView {
   turn: "chat" | "adapt" | "start";
   created_at: string;
   ask_user?: { question: string; options: string[]; closed?: boolean };
+  /** The card the turn presented, as the thread view returns it. */
+  quiz?: unknown;
+  /** The grades the turn produced, as the thread view returns them. */
+  quiz_results?: unknown[];
 }
 
 export interface BackendOptions {
@@ -204,14 +208,24 @@ export function createBackend(options: BackendOptions = {}) {
       state.tasks += 1;
       const inputs = (init?.body as { inputs: Record<string, unknown> }).inputs;
       const blockIds = (inputs.block_ids as string[] | undefined) ?? [];
+      const taskId = `task${state.tasks}`;
+      // The server keeps a turn's card and grades on the turn itself. The fake copies them from
+      // the events this turn's log carries, so a stored turn reads back the same way.
+      const logged = options.taskEvents?.(taskId) ?? [];
+      const card = logged.find(event => (event as { type?: unknown }).type === "quiz");
+      const grades = logged
+        .filter(event => (event as { type?: unknown }).type === "quiz_result")
+        .map(event => (event as { payload: unknown }).payload);
       state.turns.push({
-        task_id: `task${state.tasks}`,
+        task_id: taskId,
         anchor_block_id: blockIds[0] ?? null,
         message: String(inputs.message),
         reply: "Tutor reply.",
         remembered: [],
         turn: (inputs.turn as "adapt" | "start" | undefined) ?? "chat",
         created_at: `2026-11-07T10:0${state.tasks}:00Z`,
+        ...(card ? { quiz: (card as { payload: unknown }).payload } : {}),
+        ...(grades.length ? { quiz_results: grades } : {}),
       });
       return { id: `task${state.tasks}` };
     }

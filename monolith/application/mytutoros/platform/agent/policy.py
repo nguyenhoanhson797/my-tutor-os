@@ -12,6 +12,7 @@ from mytutoros.platform.errors import PlatformError
 from . import run_limits
 from .navigation import valid_navigations
 from .preview import valid_preview
+from .quiz_turns import QUIZ_KEY, RESULTS_KEY, valid_quiz, valid_quiz_results
 
 TaskType = Literal[
     "tutor",
@@ -299,6 +300,11 @@ def validate_output(
             allowed |= {"ui"}
         if task_type == "home_chat":
             allowed |= {"navigations"}
+        # The quiz card a turn presented and the verdicts it gave. Only the chats that hold the quiz
+        # tools store them; the card is stored on the turn that presented it, the verdicts on the
+        # turn that graded it, so the lesson thread read draws both without replaying the log.
+        if task_type in {"home_chat", "learner_chat"}:
+            allowed |= {QUIZ_KEY, RESULTS_KEY}
         valid = (
             set(output) <= allowed
             and isinstance(text, str)
@@ -312,6 +318,8 @@ def validate_output(
             and ("navigations" not in output or valid_navigations(output["navigations"]))
             and ("ask_user" not in output or _valid_ask_user(output["ask_user"]))
             and ("ui" not in output or _valid_ui(output["ui"]))
+            and (QUIZ_KEY not in output or valid_quiz(output[QUIZ_KEY]))
+            and (RESULTS_KEY not in output or valid_quiz_results(output[RESULTS_KEY]))
         )
         # A write task may return an empty message when it staged a proposal.
         if valid and task_type in WRITE_TASK_TYPES:
@@ -319,7 +327,14 @@ def validate_output(
         elif valid:
             # A turn that asks a question may have no answer text of its own; the card is the
             # turn's content. A surface-only turn is the same: the surface is what it rendered.
-            valid = 0 < len(text) or "ask_user" in output or "ui" in output
+            # A quiz card, or the verdicts a turn gave, is the same.
+            valid = (
+                0 < len(text)
+                or "ask_user" in output
+                or "ui" in output
+                or QUIZ_KEY in output
+                or RESULTS_KEY in output
+            )
     else:
         valid = False
     if not valid:

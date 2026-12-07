@@ -337,6 +337,8 @@ function TutorThread({
               nextLesson={position.next}
               onSubmitted={onSubmitted}
               onAnswer={answer => ask(answer, { blockId: lastBlock?.id ?? null })}
+              onSubmitQuiz={chat.submitQuiz}
+              quizState={chat.quizzes}
             />
           </div>
           {showJump ? (

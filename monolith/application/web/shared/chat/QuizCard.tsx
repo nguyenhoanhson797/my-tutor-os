@@ -29,16 +29,26 @@ function verdictLabel(verdict: QuizVerdict["verdict"], t: TFn): string {
  * for every question; Submit stays off until each one is answered and no turn is running. After
  * Submit the card locks, shows "Checking...", then each question's verdict, feedback and a link
  * to the lesson block it came from, with the score. Text from the model is rendered as plain text.
+ *
+ * One component serves every surface: the home chat, the lesson dock and the guided lesson
+ * thread. `compact` tightens it for the narrow dock; `disabled` closes a card whose turn a later
+ * turn followed, so a reloaded lesson cannot answer it a second time.
  */
 export function QuizCard({
   quiz,
   running,
   onSubmit,
+  compact = false,
+  disabled = false,
 }: {
   quiz: ChatQuiz;
   /** True while a turn is in flight: a submit would be dropped, so it waits. */
   running: boolean;
   onSubmit: (quizId: string, answers: QuizAnswer[], summary: string) => void;
+  /** Tighter padding and a stacked submit row, for a narrow panel. */
+  compact?: boolean;
+  /** The card is closed: a later turn followed it, so nothing can be changed or sent. */
+  disabled?: boolean;
 }) {
   const { t } = useTranslation();
   const { card, answers: submitted, result, failed } = quiz;
@@ -47,13 +57,14 @@ export function QuizCard({
   const titleId = useId();
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [texts, setTexts] = useState<Record<string, string>>({});
-  const locked = Boolean(submitted);
+  const locked = Boolean(submitted) || disabled;
   const complete = card.questions.every(question =>
     question.kind === "choice"
       ? Boolean(choices[question.id])
       : Boolean(texts[question.id]?.trim()),
   );
-  const checking = locked && !result && !failed;
+  // A closed card never says it is checking: no answer of its own is on its way.
+  const checking = locked && !disabled && !result && !failed;
 
   function submit() {
     if (locked || running || !complete) return;
@@ -79,7 +90,10 @@ export function QuizCard({
   return (
     <section
       aria-labelledby={titleId}
-      className="min-w-0 space-y-4 rounded-card border border-border bg-card p-3 text-sm text-foreground sm:p-4"
+      className={cn(
+        "min-w-0 space-y-4 rounded-card border border-border bg-card text-sm text-foreground",
+        compact ? "p-3" : "p-3 sm:p-4",
+      )}
     >
       <h3 id={titleId} className="break-words font-strong text-base">
         {card.title || t("Quiz")}
@@ -179,11 +193,16 @@ export function QuizCard({
           </p>
         ) : null}
         {!locked ? (
-          <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <div
+            className={cn(
+              "flex min-w-0 flex-col gap-2",
+              compact ? "items-stretch" : "sm:flex-row sm:flex-wrap sm:items-center",
+            )}
+          >
             <Button
               type="button"
               size="sm"
-              className="w-full sm:w-auto"
+              className={compact ? "w-full" : "w-full sm:w-auto"}
               disabled={!complete || running}
               aria-describedby={complete ? undefined : `${titleId}-hint`}
               onClick={submit}

@@ -11,13 +11,49 @@ import { BlockView } from "@/shared/blocks/BlockView";
 import { ChatTimeline } from "@/shared/chat/ChatTimeline";
 import { NavigationButtons, RememberedNote } from "@/shared/chat/NavigationButtons";
 import { ProposalCard } from "@/shared/chat/ProposalCard";
+import { DeferredQuizCard as QuizCard } from "@/shared/chat/DeferredQuizCard";
+import { applyQuizTurn } from "@/shared/chat/quiz";
+import type { ChatQuiz, QuizAnswer, QuizResult, QuizTurnState } from "@/shared/chat/quiz";
 import { useStoredActivity } from "@/shared/chat/storedActivity";
 import { QuestionCard } from "@/shared/ui";
 
 import type { StoredTurn, ThreadItem } from "./thread";
 import styles from "./tutor.module.css";
 
-function TurnView({ turn, onAnswer }: { turn: StoredTurn; onAnswer: (answer: string) => void }) {
+/** Every stored turn in the thread, oldest first, so the newest one can be told apart. */
+function storedTurns(items: ThreadItem[]): StoredTurn[] {
+  const turns = items.flatMap(item => (item.kind === "turn" ? [item.turn] : []));
+  return [...turns].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+/** The verdicts every stored turn carries, by quiz id: the grading turn may be a later turn. */
+function verdictsFor(
+  turns: StoredTurn[],
+): Record<string, { result?: QuizResult; failed?: boolean }> {
+  const found: Record<string, { result?: QuizResult; failed?: boolean }> = {};
+  for (const turn of turns) {
+    for (const result of turn.quizResults ?? []) found[result.quiz_id] = { result };
+  }
+  return found;
+}
+
+function TurnView({
+  turn,
+  quiz,
+  quizDisabled,
+  running,
+  onAnswer,
+  onSubmitQuiz,
+}: {
+  turn: StoredTurn;
+  /** The card this turn presented, with this session's submit and any verdict applied. */
+  quiz: ChatQuiz | undefined;
+  /** A later turn followed the card, so the learner has moved on and it cannot be answered. */
+  quizDisabled: boolean;
+  running: boolean;
+  onAnswer: (answer: string) => void;
+  onSubmitQuiz: (quizId: string, answers: QuizAnswer[], summary: string) => void;
+}) {
   const { t } = useTranslation();
   // A stored turn replays its own event log; a view that carried a persisted
   // payload already has its rows.
@@ -29,7 +65,7 @@ function TurnView({ turn, onAnswer }: { turn: StoredTurn; onAnswer: (answer: str
       {turn.turn === "chat" && turn.message ? (
         <div className={`${styles.bubble} ${styles.learner}`}>{turn.message}</div>
       ) : null}
-      <div className={`${styles.bubble} ${styles.tutor}`}>
+      <div className={`${styles.bubble} ${styles.tutor} ${quiz ? styles.cardTurn : ""}`}>
         {turn.question ? (
           <QuestionCard question={turn.question} onAnswer={onAnswer} disabled={turn.answered} />
         ) : activity?.length ? (
@@ -37,6 +73,16 @@ function TurnView({ turn, onAnswer }: { turn: StoredTurn; onAnswer: (answer: str
         ) : (
           turn.reply
         )}
+        {quiz ? (
+          <div className="mt-2">
+            <QuizCard
+              quiz={quiz}
+              running={running}
+              disabled={quizDisabled}
+              onSubmit={onSubmitQuiz}
+            />
+          </div>
+        ) : null}
         {turn.remembered.map(fact => (
           <p key={`${fact.category}:${fact.text}`} className={styles.remembered}>
             {t("Remembered: {{text}}", { text: fact.text })}
@@ -51,6 +97,10 @@ function TurnView({ turn, onAnswer }: { turn: StoredTurn; onAnswer: (answer: str
  * The messages of a lesson thread, in order: the opener, the lesson's blocks as the tutor says them,
  * stored turns beside the block they were about, then this session's unsaved messages. Questions
  * and other cards answer through the same session store as the lesson page.
+ *
+ * A quiz card comes from the stored thread view: the turn that presented it carries the card as
+ * `quiz`, and the turn that graded it carries the verdicts as `quizResults`. A reload reads both
+ * from the thread, not from a turn's event log.
  */
 export function LessonThread({
   items,
@@ -60,6 +110,8 @@ export function LessonThread({
   nextLesson,
   onSubmitted,
   onAnswer,
+  onSubmitQuiz,
+  quizState,
 }: {
   items: ThreadItem[];
   /** The turn in flight, or one that failed; replaced by the stored turn once it is saved. */
@@ -71,11 +123,19 @@ export function LessonThread({
   onSubmitted: (attempt: AttemptView) => void;
   /** Sends a question card's option as the next turn. */
   onAnswer: (answer: string) => void;
+  /** Sends a quiz card's answers as the next turn. */
+  onSubmitQuiz: (quizId: string, answers: QuizAnswer[], summary: string) => void;
+  /** What this session did with the cards it submitted, by quiz id. */
+  quizState: QuizTurnState;
 }) {
   const { t } = useTranslation();
   const session = useLesson();
   const { enrollmentId, assetRefs, responses, practiceState, busy, answer, rate, saveReflection } =
     session;
+
+  const turns = storedTurns(items);
+  const newestTurnId = turns.length ? turns[turns.length - 1].taskId : null;
+  const verdicts = verdictsFor(turns);
 
   return (
     <>
@@ -151,8 +211,25 @@ export function LessonThread({
                 />
               </div>
             );
-          case "turn":
-            return <TurnView key={item.key} turn={item.turn} onAnswer={onAnswer} />;
+          case "turn": {
+            const card = item.turn.quiz;
+            const quiz = card ? applyQuizTurn(card, quizState, verdicts[card.card.quiz_id]) : undefined;
+            // Only the newest turn's card can be answered; a later turn means the learner
+            // already moved on. A card this session submitted keeps its checking and verdict
+            // states, which is how the grading turn's reply reaches it.
+            const answered = Boolean(quiz?.answers || quiz?.result || quiz?.failed);
+            return (
+              <TurnView
+                key={item.key}
+                turn={item.turn}
+                quiz={quiz}
+                quizDisabled={item.turn.taskId !== newestTurnId && !answered}
+                running={running}
+                onAnswer={onAnswer}
+                onSubmitQuiz={onSubmitQuiz}
+              />
+            );
+          }
           case "closing":
             return (
               <section key={item.key} className={styles.blockCard} aria-label={t("Navigate")}>
@@ -182,7 +259,9 @@ export function LessonThread({
       {unsaved.map(message => (
         <div
           key={message.key}
-          className={`${styles.bubble} ${message.role === "user" ? styles.learner : styles.tutor}`}
+          className={`${styles.bubble} ${
+            message.role === "user" ? styles.learner : styles.tutor
+          } ${message.quiz ? styles.cardTurn : ""}`}
         >
           {message.question ? (
             <QuestionCard
@@ -195,6 +274,12 @@ export function LessonThread({
           ) : (
             message.content
           )}
+          {message.quiz ? (
+            <div className="mt-2">
+              {/* A running turn cannot accept a second submit, same as on the home card. */}
+              <QuizCard quiz={message.quiz} running={running} onSubmit={onSubmitQuiz} />
+            </div>
+          ) : null}
           {message.proposal ? (
             <div className="mt-2">
               <ProposalCard proposal={message.proposal} ready={message.proposalReady !== false} />

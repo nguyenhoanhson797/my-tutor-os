@@ -1,6 +1,7 @@
 import type { AskUserQuestion } from "@/features/learner-home/chatTypes";
 import type { TutorLead } from "@/features/learner-home/memory/types";
 import type { ChatActivityItem } from "@/shared/chat/activity";
+import type { ChatQuiz, QuizResult } from "@/shared/chat/quiz";
 import type { LearnerBlock } from "@/shared/contracts/platform";
 
 /**
@@ -24,6 +25,10 @@ export interface StoredTurn {
   createdAt: string;
   /** The turn's activity, when the stored view carried it. Otherwise it is replayed from its task log. */
   activity?: ChatActivityItem[];
+  /** The card this turn presented, from the stored thread view; absent when it presented none. */
+  quiz?: ChatQuiz;
+  /** The grades the turn produced. A card may sit in an earlier turn than the grades for it. */
+  quizResults?: QuizResult[];
   /** The question the turn asked, so a reloaded lesson thread draws its card. */
   question?: AskUserQuestion;
   /** The question's card is closed: the learner answered, or a later turn followed it. */

@@ -39,6 +39,49 @@ export interface ChatQuiz {
   failed?: boolean;
 }
 
+/**
+ * What this session did with the quiz cards it saw, keyed by quiz id rather than by message.
+ *
+ * The live chat carries this on each message already. A lesson thread draws its stored turns
+ * from the thread view, where the card and its verdicts sit on different turns, and clears
+ * the live messages once a turn is stored; the state by id is what keeps a submitted card's
+ * answers and its verdict drawn after that.
+ */
+export interface QuizTurnState {
+  /** The answers a card this session submitted. */
+  submitted: Record<string, QuizAnswer[]>;
+  /** The verdicts that arrived for a card. */
+  results: Record<string, QuizResult>;
+  /** A submitted card whose turn ended with no verdict. */
+  failed: Record<string, true>;
+}
+
+export const EMPTY_QUIZ_TURN_STATE: QuizTurnState = { submitted: {}, results: {}, failed: {} };
+
+/**
+ * One card with this session's submit and verdicts applied. `fallback` is what the stored thread
+ * view says about the card, used when no live event has produced a verdict yet.
+ */
+export function applyQuizTurn(
+  quiz: ChatQuiz,
+  state: QuizTurnState,
+  fallback: { result?: QuizResult; failed?: boolean } = {},
+): ChatQuiz {
+  const quizId = quiz.card.quiz_id;
+  const result = state.results[quizId] ?? quiz.result ?? fallback.result;
+  const submitted = state.submitted[quizId] ?? quiz.answers;
+  // A graded card is locked even when this session did not send the answers, as a reloaded
+  // home card is; an unanswered one stays open.
+  const answers = submitted ?? (result ? [] : undefined);
+  const failed = !result && Boolean(state.failed[quizId] ?? quiz.failed ?? fallback.failed);
+  return {
+    card: quiz.card,
+    ...(answers ? { answers } : {}),
+    ...(result ? { result } : {}),
+    ...(failed ? { failed } : {}),
+  };
+}
+
 const VERDICTS: readonly QuizVerdict["verdict"][] = ["correct", "partial", "incorrect"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {

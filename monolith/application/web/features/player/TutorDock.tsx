@@ -10,6 +10,7 @@ import { Tooltip } from "@/shared/ui/Tooltip";
 import { ChatTimeline } from "@/shared/chat/ChatTimeline";
 import { NavigationButtons, RememberedNote } from "@/shared/chat/NavigationButtons";
 import { ProposalCard } from "@/shared/chat/ProposalCard";
+import { DeferredQuizCard as QuizCard } from "@/shared/chat/DeferredQuizCard";
 
 import { useLesson } from "./useLessonSession";
 import { BlockNoteEditor, BlockTitle } from "./NotesPanel";
@@ -177,6 +178,17 @@ export function TutorDock({
                       ) : (
                         message.content
                       )}
+                      {message.quiz ? (
+                        <div className="mt-2">
+                          {/* The dock is a narrow panel, so the card keeps its padding tight there. */}
+                          <QuizCard
+                            quiz={message.quiz}
+                            running={chat.busy}
+                            compact
+                            onSubmit={chat.submitQuiz}
+                          />
+                        </div>
+                      ) : null}
                       {message.proposal ? (
                         <div className="mt-2">
                           <ProposalCard

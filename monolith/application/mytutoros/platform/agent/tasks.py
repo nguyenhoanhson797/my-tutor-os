@@ -33,6 +33,7 @@ from .models import AgentPolicySettings, AgentTask
 from .modes import mode_for_task_type
 from .narration import DeltaGuard
 from .policy import TOOL_TASK_TYPES, WRITE_TASK_TYPES, TaskInputs, validate_output
+from .quiz_turns import MAX_QUIZ_RESULTS, QUIZ_KEY, RESULTS_KEY, stored_quiz, stored_quiz_result
 from .tracing import build_tracer
 from .turn_credentials import BYOK_SOURCES, key_source, resolve_turn
 
@@ -1003,6 +1004,10 @@ class AgentTaskHandler(PhasedJobHandler):
         # The question a turn asked, kept so a reload can draw the card again. The event is
         # what the client sees live; this copy is what the turn stores.
         asked: dict = {}
+        # The quiz card a turn presented and the verdicts it gave, kept on the turn so the lesson
+        # thread read draws them again. The last valid card stands, as the live transport keeps one.
+        shown: dict = {}
+        verdicts: list = []
 
         # Streamed chunks are checked across event boundaries; see ``DeltaGuard``.
         guard = DeltaGuard(getattr(self.gateway, "secrets", ()))
@@ -1022,6 +1027,14 @@ class AgentTaskHandler(PhasedJobHandler):
                         for option in (payload.get("options") or [])
                         if str(option).strip()
                     ][:5]
+            elif event_type == "quiz" and isinstance(payload, dict):
+                card = stored_quiz(payload)
+                if card is not None:
+                    shown[QUIZ_KEY] = card
+            elif event_type == "quiz_result" and isinstance(payload, dict):
+                verdict = stored_quiz_result(payload)
+                if verdict is not None and len(verdicts) < MAX_QUIZ_RESULTS:
+                    verdicts.append(verdict)
             self._store_event(loaded.task_id, event_type, payload, loaded.scope)
 
         def pulse():
@@ -1284,6 +1297,12 @@ class AgentTaskHandler(PhasedJobHandler):
                 # The history read carries only ``text``; a turn that asked and said nothing
                 # else stores the question so the next turn knows what the answer is for.
                 output["text"] = asked["question"]
+        if QUIZ_KEY in shown:
+            # The card this turn presented, stored with this turn so the thread read can redraw it.
+            output[QUIZ_KEY] = shown[QUIZ_KEY]
+        if verdicts:
+            # The verdicts this turn gave, stored with this turn: the card may sit in an earlier one.
+            output[RESULTS_KEY] = list(verdicts)
         if memory_recorder is not None and memory_recorder.facts:
             # Stored by the write phase, never here.
             output["remembered"] = memory_recorder.staged()
