@@ -55,7 +55,12 @@ def _login(client, headers, email):
 def _signup(client, headers, email):
     response = client.post(
         "/api/v1/auth/signup",
-        json={"email": email, "password": PASSWORD, "display_name": "Sign Up"},
+        json={
+            "email": email,
+            "password": PASSWORD,
+            "display_name": "Sign Up",
+            "age_confirmed": True,
+        },
         headers=headers,
     )
     if response.status_code == 201:

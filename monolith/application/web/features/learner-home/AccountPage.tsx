@@ -159,6 +159,26 @@ export function AccountPage() {
         styles={{ body: { padding: 20 } }}
       >
         <h2 className="flex items-center gap-2 text-base font-strong text-foreground">
+          <ShieldAlert size={18} aria-hidden="true" className="text-brand-text" />
+          {t("Your data requests")}
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {t("Ask for access, correction, deletion or a restriction, and see when each is due.")}
+        </p>
+        <Link
+          href="/account/requests"
+          className="mt-3 inline-block text-sm font-strong text-brand-text underline underline-offset-4 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {t("Open your data requests")}
+        </Link>
+      </Card>
+
+      <Card
+        variant="outlined"
+        className="mt-4 border-border bg-card shadow-card"
+        styles={{ body: { padding: 20 } }}
+      >
+        <h2 className="flex items-center gap-2 text-base font-strong text-foreground">
           <Download size={18} aria-hidden="true" className="text-brand-text" />
           {t("Export your data")}
         </h2>

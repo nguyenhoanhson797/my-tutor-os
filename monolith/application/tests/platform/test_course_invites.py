@@ -75,7 +75,12 @@ def _verified_account(client, mail, email):
     headers = {**ORIGIN, "X-CSRF-Token": csrf}
     created = client.post(
         "/api/v1/auth/signup",
-        json={"email": email, "password": PASSWORD, "display_name": "Tester"},
+        json={
+            "email": email,
+            "password": PASSWORD,
+            "display_name": "Tester",
+            "age_confirmed": True,
+        },
         headers=headers,
     )
     assert created.status_code == 201, created.text
@@ -295,7 +300,12 @@ def test_unverified_creator_cannot_invite(app_factory):
         email = _email()
         created = client.post(
             "/api/v1/auth/signup",
-            json={"email": email, "password": PASSWORD, "display_name": "Tester"},
+            json={
+                "email": email,
+                "password": PASSWORD,
+                "display_name": "Tester",
+                "age_confirmed": True,
+            },
             headers=headers,
         )
         headers["X-CSRF-Token"] = created.json()["csrf_token"]

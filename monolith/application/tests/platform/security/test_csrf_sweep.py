@@ -44,7 +44,7 @@ def _signed_in_client(app, client, mail):
     email = f"{uuid4().hex}@example.test"
     created = client.post(
         "/api/v1/auth/signup",
-        json={"email": email, "password": PASSWORD, "display_name": "Sweep"},
+        json={"email": email, "password": PASSWORD, "display_name": "Sweep", "age_confirmed": True},
         headers={**ORIGIN, "X-CSRF-Token": csrf},
     )
     assert created.status_code == 201, created.text

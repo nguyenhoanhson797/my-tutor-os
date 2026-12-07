@@ -15,7 +15,7 @@ import { rememberSignupEmail, takeSignupEmail } from "./signup-handoff";
 import { safeReturnPath } from "../shell/routes";
 import { LegalFooter } from "../legal/LegalPage";
 import { FeedbackLink } from "../feedback/FeedbackLink";
-import { SignupConsent } from "../legal/SignupConsent";
+import { SignupConsent, EMPTY_CONSENT, type ConsentState } from "../legal/SignupConsent";
 import styles from "./identity.module.css";
 
 function errorText(
@@ -45,6 +45,7 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
   const [checkEmail, setCheckEmail] = useState(false);
   const signup = mode === "signup";
   const [email, setEmail] = useState("");
+  const [consent, setConsent] = useState<ConsentState>(EMPTY_CONSENT);
   const formRef = useRef<HTMLFormElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   // True when this page itself just signed the user in, so the submit handler
@@ -120,6 +121,8 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
               email: data.get("email"),
               password: data.get("password"),
               display_name: data.get("display_name"),
+              age_confirmed: consent.ageConfirmed,
+              optional_consents: [...consent.optional],
               ...(challenge ? { challenge_token: challenge } : {}),
             },
           });
@@ -287,13 +290,24 @@ export function AuthPage({ mode }: { mode: "signin" | "signup" }) {
                 {notice}
               </p>
             ) : null}
-            {signup ? <SignupConsent className={styles.consent} disabled={busy} /> : null}
+            {signup ? (
+              <SignupConsent
+                className={styles.consent}
+                disabled={busy}
+                value={consent}
+                onChange={setConsent}
+              />
+            ) : null}
             <Button
               type="submit"
               variant="primary"
               block
               loading={busy}
-              disabled={busy || (!!session?.user && !(connectIntent && session.user.local_owner === true))}
+              disabled={
+                busy ||
+                (!!session?.user && !(connectIntent && session.user.local_owner === true)) ||
+                (signup && !recovery && !(consent.serviceAccepted && consent.ageConfirmed))
+              }
               aria-describedby={shownError ? "auth-error" : undefined}
             >
               {busy

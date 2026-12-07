@@ -102,6 +102,7 @@ def _signup_payload():
         "email": f"{uuid.uuid4().hex}@example.test",
         "password": PASSWORD,
         "display_name": "Tester",
+        "age_confirmed": True,
     }
 
 

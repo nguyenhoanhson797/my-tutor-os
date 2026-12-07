@@ -90,7 +90,12 @@ def _signup(client):
     email = f"profiles-{uuid4()}@test.invalid"
     response = client.post(
         "/api/v1/auth/signup",
-        json={"email": email, "password": PASSWORD, "display_name": "Profiles"},
+        json={
+            "email": email,
+            "password": PASSWORD,
+            "display_name": "Profiles",
+            "age_confirmed": True,
+        },
         headers={**ORIGIN, "X-CSRF-Token": _csrf(client)},
     )
     assert response.status_code in (200, 201), response.text

@@ -25,6 +25,9 @@ DIRECT = {
     "platform_funnel_events": "user_id",
     # Shell preferences (theme, mode, languages, code blocks) are the account's own choices.
     "platform_ui_preferences": "user_id",
+    # The person's own data-subject requests: the dates and type are the account's record of
+    # what they asked for. Deleted with the account, after the erasure they may have asked for.
+    "platform_rights_requests": "user_id",
 }
 ENROLLMENT_CHILDREN = (
     "platform_learning_notes",
@@ -139,6 +142,14 @@ EXEMPT = {
         "Quarantine marker for a deleted owner's published release. The unresolved subject row is "
         "kept for classify_instruction and guard_release; a terminal row has subject_id replaced "
         "with a random token and reviewer_id nulled on reviewer deletion, and is never removed."
+    ),
+    # Consent evidence (Decree 356/2025 Art. 6(1)-(2)): the operator must be able to show what a
+    # person agreed to and when. The row is never deleted; on account deletion user_id is replaced
+    # with a random token, so purpose, text version and dates remain without the link to the person.
+    "platform_consent_records": (
+        "Consent evidence, one row per consent event. Withdrawal stamps withdrawn_at and never "
+        "deletes. On account deletion user_id is replaced with a random token; the record is kept "
+        "as the operator's evidence of what was agreed, not as a link to the person."
     ),
 }
 # Tables that reference users and await an owner decision before deletion can remove them.

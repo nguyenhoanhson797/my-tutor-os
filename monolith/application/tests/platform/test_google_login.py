@@ -114,7 +114,12 @@ def _signup(client, email):
     headers = {"Origin": "http://localhost:3000", "X-CSRF-Token": csrf}
     created = client.post(
         "/api/v1/auth/signup",
-        json={"email": email, "password": PASSWORD, "display_name": "Password"},
+        json={
+            "email": email,
+            "password": PASSWORD,
+            "display_name": "Password",
+            "age_confirmed": True,
+        },
         headers=headers,
     )
     assert created.status_code == 201, created.text

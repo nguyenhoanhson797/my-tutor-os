@@ -32,6 +32,7 @@ def test_account_http_requires_auth_csrf_password_and_explicit_confirmation(pg_f
                 "email": "synthetic-account@test.invalid",
                 "password": "synthetic-password-123",
                 "display_name": "Synthetic",
+                "age_confirmed": True,
             },
             headers=headers,
         )
