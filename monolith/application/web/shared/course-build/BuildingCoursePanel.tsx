@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useTranslation } from "react-i18next";
 import { Bot, Check, CircleAlert, Loader2, Pencil, Sparkles } from "lucide-react";
 import { Button, Card, CardHeader, InlineAlert, ProgressBar, StatusChip } from "@/shared/ui";
@@ -7,6 +8,7 @@ import type { StatusTone } from "@/shared/ui/StatusChip";
 import {
   BUILD_AGENTS,
   buildProgressPercent,
+  buildSteps,
   isBuildTerminal,
   planGrid,
   type BuildAgent,
@@ -16,6 +18,16 @@ import {
   type LessonStop,
 } from "./buildEvents";
 import type { CourseBuildController } from "./useCourseBuild";
+
+// The step summary is not first paint for the panel: its code and strings load on demand, so the
+// lazy chunk is not part of the routes that render this panel. The placeholder keeps its height.
+const BuildStepsSummary = dynamic(
+  () => import("./BuildStepsSummary").then(module => module.BuildStepsSummary),
+  {
+    ssr: false,
+    loading: () => <div className="min-h-24" aria-busy="true" />,
+  },
+);
 
 const AGENT_LABEL: Record<BuildAgent, string> = {
   orchestrator: "Orchestrator",
@@ -109,6 +121,7 @@ export function BuildingCoursePanel({ controller, variant = "builder", className
             failed: state.failedCount,
           })
         : t("{{finished}} of {{total}} lessons finished", { finished: built, total: state.lessonCount });
+  const steps = buildSteps(state).filter(step => step.reached);
 
   return (
     <Card className={className} aria-label={t("Building your course")}>
@@ -131,6 +144,8 @@ export function BuildingCoursePanel({ controller, variant = "builder", className
             {t("Nothing was written to the course. Try again in a moment.")}
           </InlineAlert>
         ) : null}
+
+        {steps.length > 0 ? <BuildStepsSummary steps={steps} /> : null}
 
         <section aria-label={t("Build progress")} className="flex flex-col gap-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm text-muted-foreground">

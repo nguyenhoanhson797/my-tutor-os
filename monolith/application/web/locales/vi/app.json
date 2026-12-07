@@ -6968,5 +6968,16 @@
   "AI assistance could not be reached. You can still build by hand.": "Không kết nối được trợ lý AI. Bạn vẫn có thể dựng thủ công.",
   "Checking the AI builder…": "Đang kiểm tra trình tạo AI…",
   "Ask the AI builder": "Hỏi trình tạo AI",
-  "The AI builder did not start.": "Trình tạo AI không khởi động."
+  "The AI builder did not start.": "Trình tạo AI không khởi động.",
+  "Build steps": "Các bước tạo khóa học",
+  "Outline drafted": "Đã phác thảo đề cương",
+  "Lessons and quizzes added": "Đã thêm bài học và bài kiểm tra",
+  "Review and publish": "Xem lại và xuất bản",
+  "The draft is ready for you to review.": "Bản nháp đã sẵn sàng để bạn xem lại.",
+  "Build steps, each with its status": "Các bước tạo khóa học kèm trạng thái",
+  "Ready for your review": "Sẵn sàng để bạn xem lại",
+  "{{count}} failed_one": "{{count}} bài học thất bại",
+  "{{count}} failed_other": "{{count}} bài học thất bại",
+  "{{count}} failed_few": "{{count}} bài học thất bại",
+  "{{count}} failed_many": "{{count}} bài học thất bại"
 }

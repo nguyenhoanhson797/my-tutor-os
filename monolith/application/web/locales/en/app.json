@@ -6968,5 +6968,16 @@
   "AI assistance could not be reached. You can still build by hand.": "AI assistance could not be reached. You can still build by hand.",
   "Checking the AI builder…": "Checking the AI builder…",
   "Ask the AI builder": "Ask the AI builder",
-  "The AI builder did not start.": "The AI builder did not start."
+  "The AI builder did not start.": "The AI builder did not start.",
+  "Build steps": "Build steps",
+  "Outline drafted": "Outline drafted",
+  "Lessons and quizzes added": "Lessons and quizzes added",
+  "Review and publish": "Review and publish",
+  "The draft is ready for you to review.": "The draft is ready for you to review.",
+  "Build steps, each with its status": "Build steps, each with its status",
+  "Ready for your review": "Ready for your review",
+  "{{count}} failed_one": "{{count}} lesson failed",
+  "{{count}} failed_other": "{{count}} lessons failed",
+  "{{count}} failed_few": "{{count}} lessons failed",
+  "{{count}} failed_many": "{{count}} lessons failed"
 }

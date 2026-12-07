@@ -6976,5 +6976,16 @@
   "AI assistance could not be reached. You can still build by hand.": "Не вдалося зв'язатися зі ШІ-допомогою. Ви все ще можете будувати вручну.",
   "Checking the AI builder…": "Перевірка ШІ-конструктора…",
   "Ask the AI builder": "Запитати ШІ-конструктор",
-  "The AI builder did not start.": "ШІ-конструктор не запустився."
+  "The AI builder did not start.": "ШІ-конструктор не запустився.",
+  "Build steps": "Етапи створення",
+  "Outline drafted": "Структуру створено",
+  "Lessons and quizzes added": "Уроки й тести додано",
+  "Review and publish": "Перевірте й опублікуйте",
+  "The draft is ready for you to review.": "Чернетка готова до перевірки.",
+  "Build steps, each with its status": "Етапи створення та їхній стан",
+  "Ready for your review": "Готово до перевірки",
+  "{{count}} failed_one": "{{count}} урок не вдався",
+  "{{count}} failed_few": "{{count}} уроки не вдалися",
+  "{{count}} failed_many": "{{count}} уроків не вдалися",
+  "{{count}} failed_other": "{{count}} уроку не вдалися"
 }

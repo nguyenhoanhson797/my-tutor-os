@@ -6968,5 +6968,16 @@
   "AI assistance could not be reached. You can still build by hand.": "Die KI-Unterstützung war nicht erreichbar. Du kannst weiterhin manuell bauen.",
   "Checking the AI builder…": "KI-Builder wird geprüft…",
   "Ask the AI builder": "Frage den KI-Builder",
-  "The AI builder did not start.": "Der KI-Builder wurde nicht gestartet."
+  "The AI builder did not start.": "Der KI-Builder wurde nicht gestartet.",
+  "Build steps": "Erstellungsschritte",
+  "Outline drafted": "Gliederung entworfen",
+  "Lessons and quizzes added": "Lektionen und Quizze hinzugefügt",
+  "Review and publish": "Prüfen und veröffentlichen",
+  "The draft is ready for you to review.": "Der Entwurf ist bereit für deine Prüfung.",
+  "Build steps, each with its status": "Erstellungsschritte mit ihrem Status",
+  "Ready for your review": "Bereit für deine Prüfung",
+  "{{count}} failed_one": "{{count}} Lektion fehlgeschlagen",
+  "{{count}} failed_other": "{{count}} Lektionen fehlgeschlagen",
+  "{{count}} failed_few": "{{count}} Lektionen fehlgeschlagen",
+  "{{count}} failed_many": "{{count}} Lektionen fehlgeschlagen"
 }
