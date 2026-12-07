@@ -1107,5 +1107,21 @@
   "This provider is now the tutor's backend.": "Ten dostawca jest teraz backendem korepetytora.",
   "Tutor choice": "Wybór korepetytora",
   "We couldn't read your saved providers. Reload the page to try again.": "Nie udało się odczytać zapisanych dostawców. Przeładuj stronę, aby spróbować ponownie.",
-  "e.g. llama3.1:8b": "np. llama3.1:8b"
+  "e.g. llama3.1:8b": "np. llama3.1:8b",
+  "Tutor uses": "Tutor używa",
+  "Change": "Zmień",
+  "No provider chosen": "Nie wybrano dostawcy",
+  "Tutor uses {{name}} · {{model}}": "Tutor używa {{name}} · {{model}}",
+  "Your providers": "Twoi dostawcy",
+  "No providers yet. Add one to use your own endpoint.": "Brak dostawców. Dodaj jednego, aby używać własnego punktu końcowego.",
+  "Key missing": "Brak klucza",
+  "Known provider": "Znany dostawca",
+  "Custom endpoint": "Własny punkt końcowy",
+  "A provider from the directory. Its name fills in for you.": "Dostawca z katalogu. Jego nazwa uzupełni się automatycznie.",
+  "Any OpenAI- or Anthropic-compatible endpoint. Give it a name and its base URL.": "Dowolny punkt końcowy zgodny z OpenAI lub Anthropic. Podaj nazwę i adres bazowy.",
+  "context": "kontekst",
+  "output": "wyjście",
+  "Text and images": "Tekst i obrazy",
+  "Input types": "Typy wejścia",
+  "A saved provider has no provider type yet. Use a custom endpoint.": "Zapisany dostawca nie ma jeszcze typu. Użyj własnego punktu końcowego."
 }

@@ -1107,5 +1107,21 @@
   "This provider is now the tutor's backend.": "Nhà cung cấp này giờ là backend của gia sư.",
   "Tutor choice": "Lựa chọn gia sư",
   "We couldn't read your saved providers. Reload the page to try again.": "Không đọc được các nhà cung cấp đã lưu. Tải lại trang để thử lại.",
-  "e.g. llama3.1:8b": "ví dụ llama3.1:8b"
+  "e.g. llama3.1:8b": "ví dụ llama3.1:8b",
+  "Tutor uses": "Gia sư dùng",
+  "Change": "Đổi",
+  "No provider chosen": "Chưa chọn nhà cung cấp",
+  "Tutor uses {{name}} · {{model}}": "Gia sư dùng {{name}} · {{model}}",
+  "Your providers": "Nhà cung cấp của bạn",
+  "No providers yet. Add one to use your own endpoint.": "Chưa có nhà cung cấp nào. Thêm một nhà cung cấp để dùng điểm cuối riêng của bạn.",
+  "Key missing": "Thiếu khóa",
+  "Known provider": "Nhà cung cấp có sẵn",
+  "Custom endpoint": "Điểm cuối tùy chỉnh",
+  "A provider from the directory. Its name fills in for you.": "Một nhà cung cấp trong danh mục. Tên sẽ được điền tự động.",
+  "Any OpenAI- or Anthropic-compatible endpoint. Give it a name and its base URL.": "Bất kỳ điểm cuối tương thích OpenAI hoặc Anthropic. Đặt tên và URL gốc cho nó.",
+  "context": "ngữ cảnh",
+  "output": "đầu ra",
+  "Text and images": "Văn bản và hình ảnh",
+  "Input types": "Loại đầu vào",
+  "A saved provider has no provider type yet. Use a custom endpoint.": "Nhà cung cấp đã lưu chưa có loại. Hãy dùng điểm cuối tùy chỉnh."
 }

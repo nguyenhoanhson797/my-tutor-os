@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button, Field, InlineAlert, NativeSelect } from "@/shared/ui";
@@ -33,6 +34,7 @@ export default function EngineDetail({
   onUseProvider,
   onRetry,
   onSaveName,
+  onBack,
 }: {
   backend: AgentBackend;
   prefs: BackendPrefs;
@@ -46,6 +48,7 @@ export default function EngineDetail({
   onUseProvider: () => void;
   onRetry: () => void;
   onSaveName: (backendId: string, name: string | null) => void;
+  onBack?: () => void;
 }) {
   const { t } = useTranslation();
   const state = rowState(backend);
@@ -62,6 +65,12 @@ export default function EngineDetail({
 
   return (
     <div data-engine-detail={backend.id} className="grid gap-5">
+      {onBack ? (
+        <Button size="sm" variant="ghost" onClick={onBack} className="-ml-2 justify-self-start xl:hidden">
+          <ChevronLeft aria-hidden className="size-4" />
+          {t("Back")}
+        </Button>
+      ) : null}
       <section aria-label={t("Status")} className="grid gap-1.5">
         <h4 className="text-size-xs font-strong tracking-tight">{t("Status")}</h4>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-size-compact text-foreground">

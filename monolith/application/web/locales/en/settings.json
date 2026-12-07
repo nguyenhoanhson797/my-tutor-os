@@ -1106,5 +1106,21 @@
   "This provider is now the tutor's backend.": "This provider is now the tutor's backend.",
   "Tutor choice": "Tutor choice",
   "We couldn't read your saved providers. Reload the page to try again.": "We couldn't read your saved providers. Reload the page to try again.",
-  "e.g. llama3.1:8b": "e.g. llama3.1:8b"
+  "e.g. llama3.1:8b": "e.g. llama3.1:8b",
+  "Tutor uses": "Tutor uses",
+  "Change": "Change",
+  "No provider chosen": "No provider chosen",
+  "Tutor uses {{name}} · {{model}}": "Tutor uses {{name}} · {{model}}",
+  "Your providers": "Your providers",
+  "No providers yet. Add one to use your own endpoint.": "No providers yet. Add one to use your own endpoint.",
+  "Key missing": "Key missing",
+  "Known provider": "Known provider",
+  "Custom endpoint": "Custom endpoint",
+  "A provider from the directory. Its name fills in for you.": "A provider from the directory. Its name fills in for you.",
+  "Any OpenAI- or Anthropic-compatible endpoint. Give it a name and its base URL.": "Any OpenAI- or Anthropic-compatible endpoint. Give it a name and its base URL.",
+  "context": "context",
+  "output": "output",
+  "Text and images": "Text and images",
+  "Input types": "Input types",
+  "A saved provider has no provider type yet. Use a custom endpoint.": "A saved provider has no provider type yet. Use a custom endpoint."
 }

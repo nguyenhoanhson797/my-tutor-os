@@ -16,15 +16,15 @@ import {
   type TutorBackend,
 } from "@/lib/agent-settings";
 import type { AgentBackend } from "@/lib/agent-backends";
-import { WorkspaceSplit } from "@/features/settings/components/WorkspaceShell";
+import { workspaceCardClass } from "@/features/settings/components/WorkspaceShell";
 import { saveErrorMessage } from "./backendStatus";
 import EngineDetail from "./EngineDetail";
 import ProviderCreateCard from "./ProviderCreateCard";
 import ProviderProfileDetail from "./ProviderProfileDetail";
 import {
+  ApiProviderRailRow,
   EngineRailRow,
   ProfileRailRow,
-  ProviderRailRow,
   PROFILE_PREFIX,
 } from "./RailCards";
 
@@ -45,16 +45,15 @@ type Load =
     };
 
 /**
- * The AI & Models master–detail: a rail of engines (the API provider row plus
- * every detected own-account tool), each with a status line and the enable
- * toggle that offers or withdraws it from the tutor backend picker, beside the
- * selected engine's editor.
+ * The AI & Models master–detail. The tutor's current choice is the strip above
+ * everything; "Your providers" lists the owner's saved providers (the list is
+ * for choosing, the editor opens beside it); "Built-in" lists the platform API
+ * provider and the detected CLI tools, each with its own enable switch. Under
+ * the xl breakpoint the list and the detail are two screens with a Back control.
  *
  * Detection and prefs come from `/agent/backends` and `/agent/backends/prefs`.
- * A 404 from the backends route (its flag off) renders nothing, exactly like
- * the section this workspace grew out of — the page then stays a plain column.
- * The tutor choice saves here (the rows carry it) and lands on the page through
- * `onSettingsSaved`; the toggles and display names are the workspace's own.
+ * A 404 from the backends route (its flag off) hides the built-in CLI tools only.
+ * The tutor choice saves here and lands on the page through `onSettingsSaved`.
  */
 export default function EnginesWorkspace({
   settings,
@@ -74,6 +73,8 @@ export default function EnginesWorkspace({
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<string>(PROVIDER_ENGINE_ID);
+  // Under xl the list and the detail are separate screens: `screen` says which one shows.
+  const [screen, setScreen] = useState<"list" | "detail">("list");
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [nameBusy, setNameBusy] = useState(false);
@@ -329,6 +330,7 @@ export default function EnginesWorkspace({
         : current,
     );
     setSelected(PROVIDER_ENGINE_ID);
+    setScreen("list");
   };
 
   const chooseProfile = async (profile: ProviderProfile, model: string | null) => {
@@ -336,6 +338,11 @@ export default function EnginesWorkspace({
       tutor_backend: { kind: "profile", profile_id: profile.id, model },
     });
     onSettingsSaved(updated);
+  };
+
+    const openDetail = (id: string) => {
+    setSelected(id);
+    setScreen("detail");
   };
 
   const selectedProfile =
@@ -356,10 +363,92 @@ export default function EnginesWorkspace({
       ? (load.prefs[selectedBackend.id] ?? { enabled: true, display_name: null })
       : { enabled: true, display_name: null };
 
+  const detail = (
+    <div aria-live="polite" className="min-w-0">
+      {selected === PROVIDER_ENGINE_ID ? (
+        providerDetail
+      ) : selectedProfile ? (
+        <ProviderProfileDetail
+          key={selectedProfile.id}
+          profile={selectedProfile}
+          active={activeProfileId === selectedProfile.id}
+          activeModel={
+            activeProfileId === selectedProfile.id && active.kind === "provider"
+              ? (active.model ?? null)
+              : null
+          }
+          canEdit={canEdit}
+          onSaveInfo={(input) => saveProfileInfo(selectedProfile.id, input)}
+          onSaveKey={(apiKey) => saveProfileKey(selectedProfile.id, apiKey)}
+          onSaveModels={(models) => saveProfileModels(selectedProfile.id, models)}
+          onDelete={() => deleteProfile(selectedProfile.id)}
+          onUse={(model) => chooseProfile(selectedProfile, model)}
+          onUseProvider={() => chooseApiProvider()}
+          onBack={() => setScreen("list")}
+        />
+      ) : selectedBackend ? (
+        <EngineDetail
+          key={`${selectedBackend.id}:${selectedPrefs.display_name ?? ""}`}
+          backend={selectedBackend}
+          prefs={selectedPrefs}
+          activeForTool={active.kind === "cli" && active.id === selectedBackend.id}
+          activeModel={active.kind === "cli" ? active.model : null}
+          busy={busyKey === selectedBackend.id || busyKey === "provider"}
+          rowError={rowErrors[selectedBackend.id] || null}
+          nameBusy={nameBusy}
+          nameError={nameError}
+          onUse={(backend, model) => void chooseBackend(backend, model)}
+          onUseProvider={() => void chooseProvider()}
+          onRetry={retry}
+          onSaveName={(engineId, name) => void saveName(engineId, name)}
+          onBack={() => setScreen("list")}
+        />
+      ) : (
+        providerDetail
+      )}
+    </div>
+  );
+
+  // The tutor strip's name and model. A profile names its own model; the API
+  // provider is named by the page's provider and model, read from the settings.
+  const tutorName =
+    activeProfileId && load.status === "ready"
+      ? (load.profiles.find((profile) => profile.id === activeProfileId)?.name ?? null)
+      : active.kind === "cli"
+        ? (load.status === "ready"
+            ? (load.backends.find((backend) => backend.id === active.id)?.label ?? active.id)
+            : active.id)
+        : (settings?.provider ?? null);
+  const tutorModel =
+    active.kind === "cli" ? active.model : (active.model ?? settings?.model ?? null);
+
   return (
-    <WorkspaceSplit
-      rail={
-        <div className="flex min-w-0 flex-col gap-2.5 xl:sticky xl:top-4">
+    <div className="grid gap-5">
+      <div
+        data-tutor-strip="true"
+        className={`${workspaceCardClass(false)} flex flex-wrap items-center justify-between gap-3 px-4 py-3`}
+      >
+        <p className="min-w-0 text-size-sm text-foreground">
+          <span className="font-label">{t("Tutor uses")}</span>{" "}
+          <span className="font-strong">{tutorName ?? t("No provider chosen")}</span>
+          {tutorModel ? (
+            <>
+              <span aria-hidden className="text-muted-foreground"> · </span>
+              <span className="font-mono text-size-caption">{tutorModel}</span>
+            </>
+          ) : null}
+        </p>
+        {canEdit && screen === "list" ? (
+          <Button size="sm" variant="secondary" onClick={() => openDetail(PROVIDER_ENGINE_ID)}>
+            {t("Change")}
+          </Button>
+        ) : null}
+      </div>
+
+      <div className="grid items-start gap-5 xl:grid-cols-settings-split xl:gap-6">
+        <div
+          className={`flex min-w-0 flex-col gap-2.5 xl:sticky xl:top-4 ${screen === "detail" ? "hidden xl:flex" : ""}`}
+        >
           {load.status === "loading" ? (
             <div
               role="status"
@@ -396,106 +485,84 @@ export default function EnginesWorkspace({
                   {t("We couldn't read your saved providers. Reload the page to try again.")}
                 </InlineAlert>
               ) : null}
-              <ul aria-label={t("Engines")} className="grid gap-2">
-                <ProviderCreateCard canEdit={canEdit} onCreate={createProfile} />
-                {load.profiles.map((profile) => (
-                  <ProfileRailRow
-                    key={profile.id}
-                    profile={profile}
-                    selected={selected === `${PROFILE_PREFIX}${profile.id}`}
-                    onSelect={() => setSelected(`${PROFILE_PREFIX}${profile.id}`)}
-                    active={activeProfileId === profile.id}
+
+              <section aria-labelledby="your-providers-heading" className="grid gap-2">
+                <h3 id="your-providers-heading" className="px-1 text-size-caption font-label uppercase tracking-wide text-muted-foreground">
+                  {t("Your providers")}
+                </h3>
+                <ul aria-label={t("Your providers")} className="grid gap-2">
+                  {load.profiles.map((profile) => (
+                    <ProfileRailRow
+                      key={profile.id}
+                      profile={profile}
+                      selected={selected === `${PROFILE_PREFIX}${profile.id}`}
+                      onSelect={() => openDetail(`${PROFILE_PREFIX}${profile.id}`)}
+                      active={activeProfileId === profile.id}
+                    />
+                  ))}
+                  <ProviderCreateCard canEdit={canEdit} onCreate={createProfile} />
+                </ul>
+                {load.profiles.length === 0 ? (
+                  <p className="px-1 text-size-compact text-muted-foreground">
+                    {t("No providers yet. Add one to use your own endpoint.")}
+                  </p>
+                ) : null}
+              </section>
+
+              <section aria-labelledby="built-in-heading" className="grid gap-2">
+                <h3 id="built-in-heading" className="px-1 text-size-caption font-label uppercase tracking-wide text-muted-foreground">
+                  {t("Built-in")}
+                </h3>
+                <ul aria-label={t("Built-in")} className="grid gap-2">
+                  <ApiProviderRailRow
+                    selected={selected === PROVIDER_ENGINE_ID}
+                    onSelect={() => openDetail(PROVIDER_ENGINE_ID)}
+                    prefs={load.providerPrefs}
+                    configured={settings?.configured ?? false}
+                    active={apiProviderActive}
+                    canEdit={canEdit}
+                    canToggle={load.enginesAvailable}
+                    busy={toggleBusy}
+                    onToggle={(enabled) => void toggleEngine(PROVIDER_ENGINE_ID, enabled)}
                   />
-                ))}
-                <ProviderRailRow
-                  selected={selected === PROVIDER_ENGINE_ID}
-                  onSelect={() => setSelected(PROVIDER_ENGINE_ID)}
-                  prefs={load.providerPrefs}
-                  active={apiProviderActive}
-                  canEdit={canEdit}
-                  canToggle={load.enginesAvailable}
-                  busy={toggleBusy}
-                  onToggle={(enabled) => void toggleEngine(PROVIDER_ENGINE_ID, enabled)}
-                />
-                {load.enginesAvailable
-                  ? load.backends.map((backend) => (
-                      <EngineRailRow
-                        key={backend.id}
-                        backend={backend}
-                        prefs={load.prefs[backend.id] ?? { enabled: true, display_name: null }}
-                        selected={selected === backend.id}
-                        onSelect={() => setSelected(backend.id)}
-                        active={active.kind === "cli" && active.id === backend.id}
-                        canEdit={canEdit}
-                        busy={toggleBusy}
-                        onToggle={(enabled) => void toggleEngine(backend.id, enabled)}
-                      />
-                    ))
-                  : null}
-              </ul>
-              {load.enginesAvailable && load.backends.length === 0 ? (
-                <p className="text-size-compact text-muted-foreground">
-                  {t("No AI tools were detected on this computer.")}
-                </p>
-              ) : null}
-              {!load.enginesAvailable ? (
-                <p className="text-size-compact text-muted-foreground">
-                  {t(
-                    "Own-account AI tools are off on this deployment. Your saved providers and the API provider still work.",
-                  )}
-                </p>
-              ) : null}
+                  {load.enginesAvailable
+                    ? load.backends.map((backend) => (
+                        <EngineRailRow
+                          key={backend.id}
+                          backend={backend}
+                          prefs={load.prefs[backend.id] ?? { enabled: true, display_name: null }}
+                          selected={selected === backend.id}
+                          onSelect={() => openDetail(backend.id)}
+                          active={active.kind === "cli" && active.id === backend.id}
+                          canEdit={canEdit}
+                          busy={toggleBusy}
+                          onToggle={(enabled) => void toggleEngine(backend.id, enabled)}
+                        />
+                      ))
+                    : null}
+                </ul>
+                {load.enginesAvailable && load.backends.length === 0 ? (
+                  <p className="px-1 text-size-compact text-muted-foreground">
+                    {t("No AI tools were detected on this computer.")}
+                  </p>
+                ) : null}
+                {!load.enginesAvailable ? (
+                  <p className="px-1 text-size-compact text-muted-foreground">
+                    {t(
+                      "Own-account AI tools are off on this deployment. Your saved providers and the API provider still work.",
+                    )}
+                  </p>
+                ) : null}
+              </section>
             </>
           ) : null}
         </div>
-      }
-      detail={
-        <div aria-live="polite" className="min-w-0">
-          {selected === PROVIDER_ENGINE_ID ? (
-            providerDetail
-          ) : selectedProfile ? (
-            <ProviderProfileDetail
-              key={selectedProfile.id}
-              profile={selectedProfile}
-              active={activeProfileId === selectedProfile.id}
-              activeModel={
-                activeProfileId === selectedProfile.id && active.kind === "provider"
-                  ? (active.model ?? null)
-                  : null
-              }
-              canEdit={canEdit}
-              onSaveInfo={(input) => saveProfileInfo(selectedProfile.id, input)}
-              onSaveKey={(apiKey) => saveProfileKey(selectedProfile.id, apiKey)}
-              onSaveModels={(models) => saveProfileModels(selectedProfile.id, models)}
-              onDelete={() => deleteProfile(selectedProfile.id)}
-              onUse={(model) => chooseProfile(selectedProfile, model)}
-              onUseProvider={() => chooseApiProvider()}
-            />
-          ) : selectedBackend ? (
-            <EngineDetail
-              key={`${selectedBackend.id}:${selectedPrefs.display_name ?? ""}`}
-              backend={selectedBackend}
-              prefs={selectedPrefs}
-              activeForTool={active.kind === "cli" && active.id === selectedBackend.id}
-              activeModel={active.kind === "cli" ? active.model : null}
-              busy={busyKey === selectedBackend.id || busyKey === "provider"}
-              rowError={rowErrors[selectedBackend.id] || null}
-              nameBusy={nameBusy}
-              nameError={nameError}
-              onUse={(backend, model) => void chooseBackend(backend, model)}
-              onUseProvider={() => void chooseProvider()}
-              onRetry={retry}
-              onSaveName={(engineId, name) => void saveName(engineId, name)}
-            />
-          ) : (
-            providerDetail
-          )}
-        </div>
-      }
-    />
+
+        <div className={screen === "list" ? "hidden xl:block min-w-0" : "min-w-0"}>{detail}</div>
+      </div>
+    </div>
   );
 }
-
 
 function savePrefsErrorMessage(
   error: unknown,

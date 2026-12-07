@@ -1106,5 +1106,21 @@
   "This provider is now the tutor's backend.": "此提供方现在是辅导的后端。",
   "Tutor choice": "辅导选择",
   "We couldn't read your saved providers. Reload the page to try again.": "无法读取你保存的提供方。请重新加载页面重试。",
-  "e.g. llama3.1:8b": "例如 llama3.1:8b"
+  "e.g. llama3.1:8b": "例如 llama3.1:8b",
+  "Tutor uses": "导师使用",
+  "Change": "更改",
+  "No provider chosen": "未选择提供方",
+  "Tutor uses {{name}} · {{model}}": "导师使用 {{name}} · {{model}}",
+  "Your providers": "你的提供方",
+  "No providers yet. Add one to use your own endpoint.": "还没有提供方。添加一个以使用你自己的端点。",
+  "Key missing": "缺少密钥",
+  "Known provider": "已知提供方",
+  "Custom endpoint": "自定义端点",
+  "A provider from the directory. Its name fills in for you.": "目录中的提供方，名称会自动填入。",
+  "Any OpenAI- or Anthropic-compatible endpoint. Give it a name and its base URL.": "任何兼容 OpenAI 或 Anthropic 的端点。请填写名称和基础 URL。",
+  "context": "上下文",
+  "output": "输出",
+  "Text and images": "文本和图片",
+  "Input types": "输入类型",
+  "A saved provider has no provider type yet. Use a custom endpoint.": "已保存的提供方还没有类型。请使用自定义端点。"
 }
