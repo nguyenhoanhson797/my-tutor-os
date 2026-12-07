@@ -617,9 +617,12 @@ try {
     Check-Equal 'check-pr.ps1 parses without errors' 0 $gateParseErrorCount
     Check-Equal 'the offline pytest deadline defaults to 2700 s' '2700' $offlineParam.DefaultValue.SafeGetValue()
     Check-Equal 'the offline pytest deadline is bounded from 1 to 3600 s' '1..3600' "$($offlineRange.PositionalArguments[0].SafeGetValue())..$($offlineRange.PositionalArguments[1].SafeGetValue())"
-    Check-Equal 'the PostgreSQL pytest deadline stays at 2700 s' '2700' $postgresParam.DefaultValue.SafeGetValue()
+    Check-Equal 'the PostgreSQL pytest deadline defaults to the 3600 s cap' '3600' $postgresParam.DefaultValue.SafeGetValue()
     $gateText = Get-Content (Join-Path $PSScriptRoot 'check-pr.ps1') -Raw
     Check 'the throwaway PostgreSQL keeps its data on tmpfs with durability off' (($gateText.Contains('--tmpfs /var/lib/postgresql/data:rw,size=3g')) -and $gateText.Contains('-c max_wal_size=256MB') -and $gateText.Contains('-c idle_in_transaction_session_timeout=60s') -and $gateText.Contains('-c fsync=off -c synchronous_commit=off -c full_page_writes=off'))
+    $runtimeReadme = Get-Content (Join-Path $PSScriptRoot 'README.md') -Raw
+    Check 'the README cites the PostgreSQL deadline default it ships with' ($runtimeReadme.Contains('-PostgresPytestTimeoutSeconds` (3600'))
+    Check 'the README cites the offline deadline default it ships with' ($runtimeReadme.Contains('-OfflinePytestTimeoutSeconds` (2700'))
 
     # Verdicts: a deadline or an interrupted run is INCOMPLETE, never a pass, and a real FAIL still wins.
     function New-NamedStep([string]$Name, [string]$Status, [string]$Note) {

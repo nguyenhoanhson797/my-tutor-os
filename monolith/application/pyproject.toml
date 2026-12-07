@@ -282,6 +282,7 @@ markers = [
     "asyncio: mark async tests that require pytest-asyncio",
     "integration: requires explicitly configured external services",
     "redis_integration: requires MYTUTOROS_TEST_REDIS_URL",
+    "postgres: needs the real PostgreSQL test URL; asserted at collection from the fixture, not written on each test",
     "real_llm_resolver: exercises LLM config resolution itself, so it keeps the real resolver",
     "requires_package(name): skipped locally when the optional engine package is not installed; fails under CI",
 ]
