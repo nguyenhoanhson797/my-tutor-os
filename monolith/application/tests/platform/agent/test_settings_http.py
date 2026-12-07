@@ -140,6 +140,22 @@ def test_the_spend_limits_route_saves_a_workspace_cap_and_reports_it(pg_factory,
     assert body["permissions"]["can_edit_own_caps"] is True
 
 
+def test_the_member_default_daily_allowance_is_read_back_non_null(pg_factory, tmp_path):
+    client, _, headers = _seed(pg_factory, tmp_path)
+    saved = client.patch(
+        "/api/v1/agent/settings/limits",
+        json={"scope": "member_default", "daily_tasks": 35},
+        headers=headers,
+    )
+    assert saved.status_code == 200, saved.text
+    daily = client.get("/api/v1/agent/settings", headers=headers).json()["limits"]["run"][
+        "daily_tasks"
+    ]
+    assert daily["member_default"] == 35
+    assert daily["value"] == 35
+    assert daily["source"] == "member_default"
+
+
 def test_the_spend_limits_route_refuses_zero_with_a_field_error(pg_factory, tmp_path):
     client, _, headers = _seed(pg_factory, tmp_path)
     response = client.patch(
