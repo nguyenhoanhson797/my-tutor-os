@@ -27,13 +27,12 @@ function renderSelected() {
 }
 
 describe("InspectorPanel", () => {
-  it("offers Settings and Style tabs for the selected block", () => {
+  it("offers Settings, Style and AI Assist tabs for the selected block", () => {
     renderSelected();
     const tabs = within(screen.getByRole("tablist", { name: "Inspector sections" })).getAllByRole("tab");
-    expect(tabs.map(tab => tab.textContent)).toEqual(["Settings", "Style"]);
+    expect(tabs.map(tab => tab.textContent)).toEqual(["Settings", "Style", "AI Assist"]);
     expect(tabs[0]).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByRole("tab", { name: "Properties" })).toBeNull();
-    expect(screen.queryByRole("tab", { name: "AI Assist" })).toBeNull();
   });
 
   it("starts on the block's settings and never on its content", () => {
@@ -67,10 +66,11 @@ describe("InspectorPanel", () => {
     expect(screen.queryByRole("toolbar", { name: "Block toolbar" })).toBeNull();
   });
 
-  it("shows lesson settings and no tabs when no block is selected", () => {
+  it("shows lesson settings, an AI Assist tab and no block tabs when no block is selected", () => {
     renderWorkspace(<InspectorPanel />, { content: fixture(), lessonId: "l1" });
     expect(screen.getByRole("heading", { name: "Lesson settings" })).toBeInTheDocument();
-    expect(screen.queryByRole("tablist")).toBeNull();
+    const tabs = within(screen.getByRole("tablist", { name: "Inspector sections" })).getAllByRole("tab");
+    expect(tabs.map(tab => tab.textContent)).toEqual(["AI Assist"]);
   });
 
   it("no longer repeats the Content Blocks palette that the library already offers", () => {

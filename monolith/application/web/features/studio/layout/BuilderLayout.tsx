@@ -34,6 +34,8 @@ export interface BuilderLayoutValue {
   wide: boolean;
   toggleOutline: () => void;
   toggleSettings: () => void;
+  /** Opens the right panel without toggling: a link that targets the inspector asks for it. */
+  openSettings: () => void;
   toggleFocus: () => void;
 }
 
@@ -73,6 +75,7 @@ const FALLBACK: BuilderLayoutValue = {
   wide: true,
   toggleOutline: NOOP,
   toggleSettings: NOOP,
+  openSettings: NOOP,
   toggleFocus: NOOP,
 };
 
@@ -136,6 +139,14 @@ export function BuilderLayoutProvider({
     else setDrawer(current => (current === "settings" ? null : "settings"));
   }, [wide, outlineColumn, settingsColumn, commit]);
 
+  const openSettings = useCallback(() => {
+    if (wide) {
+      if (!settingsColumn) commit({ outline: outlineColumn, settings: true });
+    } else {
+      setDrawer("settings");
+    }
+  }, [wide, outlineColumn, settingsColumn, commit]);
+
   const toggleFocus = useCallback(() => setFocus(value => !value), []);
 
   useEffect(() => {
@@ -163,9 +174,10 @@ export function BuilderLayoutProvider({
       wide,
       toggleOutline,
       toggleSettings,
+      openSettings,
       toggleFocus,
     }),
-    [wide, outlineColumn, settingsColumn, drawer, focus, toggleOutline, toggleSettings, toggleFocus],
+    [wide, outlineColumn, settingsColumn, drawer, focus, toggleOutline, toggleSettings, openSettings, toggleFocus],
   );
 
   return <BuilderLayoutContext.Provider value={value}>{children}</BuilderLayoutContext.Provider>;

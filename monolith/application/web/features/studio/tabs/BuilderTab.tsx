@@ -31,11 +31,13 @@ export function BuilderTab() {
   const searchParams = useSearchParams();
   const { draft, selectLesson, selectBlock, courseId, sync } = useStudio();
   const { context: uiContext } = useUiContext();
-  const { outlineOpen, focus, toggleOutline } = useBuilderLayout();
+  const { outlineOpen, focus, toggleOutline, openSettings } = useBuilderLayout();
   useDraftHistoryShortcuts();
   const [leftTab, setLeftTab] = useState<LibraryTab>("library");
   const requestedLesson = searchParams.get("lesson");
   const requestedBlock = searchParams.get("block");
+  // `?agent=1` is the course dialog's "Create with AI": it opens the inspector on AI Assist.
+  const agentRequested = searchParams.get("agent") === "1";
 
   useEffect(() => {
     if (!draft.content) return;
@@ -47,6 +49,12 @@ export function BuilderTab() {
     }
     if (requestedBlock) selectBlock(requestedBlock);
   }, [draft.content, requestedBlock, requestedLesson, selectBlock, selectLesson]);
+
+  // The flag asks for a panel the layout may have closed (or, below 1440px, never opened).
+  useEffect(() => {
+    if (!agentRequested) return;
+    openSettings();
+  }, [agentRequested, openSettings]);
 
   const leftRail = (
     <div className="flex h-full min-h-0 flex-col">
@@ -98,16 +106,14 @@ export function BuilderTab() {
 
   return (
     <RichTextFormatProvider>
-      {searchParams.get("agent") === "1" ? (
-        <p hidden={focus} className="shrink-0 border-b border-dashed border-border bg-card px-4 py-2 text-xs text-muted-foreground">
-          {t("The agent panel arrives with the AI builder. The query flag is already routed.")}
-        </p>
-      ) : null}
       {/* Kept mounted in focus mode, so the build keeps its open details and its progress stream. */}
       <div hidden={focus}>
         <CourseBuildStrip courseId={courseId} onLessonCommitted={sync} />
       </div>
-      <BlockCanvas leftRail={leftRail} rightRail={<InspectorPanel />} />
+      <BlockCanvas
+        leftRail={leftRail}
+        rightRail={<InspectorPanel initialSection={agentRequested ? "assist" : "settings"} />}
+      />
     </RichTextFormatProvider>
   );
 }
