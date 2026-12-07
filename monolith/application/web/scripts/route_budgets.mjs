@@ -85,9 +85,21 @@ const NEXT_BIN = path.join(WEB_ROOT, "node_modules", "next", "dist", "bin", "nex
 //   row covers all of them and /settings/agents is only the request path.
 //   Do not add a /settings row back: it would measure the same layout plus a
 //   different 3KB page chunk and read as a second guard for the same thing.
+//
+// Re-baselined for PR #308 (quiz card on the lesson surfaces). Source of the
+// measurements: a production build of 5bd07789 (npm run build exit 0, then
+// npm run perf:check), not a measurement of the commit that carries this note,
+// which only edits these two constants and this comment and so cannot move a
+// built size. The growth is the quiz thread glue that #308 adds to the two
+// routes: the quiz readers and types in shared/chat/quiz.ts, which the eager
+// home chat (useLearnerChat) and the eager lesson thread (useLessonThread,
+// LessonThread) parse with, so they cannot be deferred. The card itself
+// (QuizCard) is already behind DeferredQuizCard and is not in these rows.
+//   /learn/today     200 -> 207   measured 201KB. 201 x 1.03 = 207.03 -> 207.
+//   lesson           306 -> 321   measured 312KB. 312 x 1.03 = 321.36 -> 321.
 const ROUTE_TARGETS = [
-  { route: "/learn/today", requestPath: "/learn/today", budgetKb: 200 },
-  { route: "/learn/courses/[enrollmentId]/lessons/[lessonId]", requestPath: "/learn/courses/perf-budget/lessons/perf-lesson", budgetKb: 306 },
+  { route: "/learn/today", requestPath: "/learn/today", budgetKb: 207 }, // 201KB measured on 5bd07789 x 1.03: quiz thread glue in the eager chat
+  { route: "/learn/courses/[enrollmentId]/lessons/[lessonId]", requestPath: "/learn/courses/perf-budget/lessons/perf-lesson", budgetKb: 321 }, // 312KB measured on 5bd07789 x 1.03: quiz thread glue in the eager lesson thread
   { route: "/settings/[section]", requestPath: "/settings/agents", budgetKb: 117 },
   { route: "/discover", requestPath: "/discover", budgetKb: 45 },
   { route: "/create/courses/[courseId]/[tab]", requestPath: "/create/courses/perf-budget/builder", budgetKb: 1_230 },
