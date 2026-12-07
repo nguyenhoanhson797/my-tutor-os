@@ -1,5 +1,7 @@
 """Explicit retained-enrollment exception, never public access by deletion."""
 
+from uuid import uuid4
+
 from sqlalchemy import select
 
 from mytutoros.platform.errors import PlatformError
@@ -49,4 +51,7 @@ def classify_instruction(session, actor, release_id, state):
     row.reason_code = (
         "instruction_no_personal_data" if state == "retained_instruction" else "privacy_takedown"
     )
+    # The quarantine is over once a terminal state is reached: the row keeps the decision but
+    # no longer links the release to the person who owned it.
+    row.subject_id = uuid4()
     return {"release_id": str(release_id), "state": state}

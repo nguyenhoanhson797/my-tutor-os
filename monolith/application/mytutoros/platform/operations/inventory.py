@@ -23,6 +23,8 @@ DIRECT = {
     "platform_notifications": "user_id",
     # The person's own page-level funnel rows are behavioral records of the subject.
     "platform_funnel_events": "user_id",
+    # Shell preferences (theme, mode, languages, code blocks) are the account's own choices.
+    "platform_ui_preferences": "user_id",
 }
 ENROLLMENT_CHILDREN = (
     "platform_learning_notes",
@@ -57,6 +59,12 @@ RECONCILED = frozenset(
         "platform_external_identities",
         "platform_identity_tokens",
         "platform_imported_asset_licenses",
+        # Personal courses are emptied in place and their releases quarantined, never deleted.
+        "platform_courses",
+        "platform_course_releases",
+        # Enrollments are deleted by learner_id; their chat quiz cards cascade from them.
+        "platform_learning_enrollments",
+        "platform_learning_quizzes",
         "platform_jobs",
         # Personal paths are deleted with the subject; organization paths stay as
         # organization content with the tombstoned author and are quarantined for review.
@@ -101,6 +109,36 @@ EXEMPT = {
     "platform_catalog_curation_audit": (
         "Durable operator curation history. actor_id keeps attribution through the user "
         "tombstone; rows are immutable and contain no subject content."
+    ),
+    "platform_course_audit": (
+        "Immutable course removal audit. actor_id keeps attribution through the user tombstone; "
+        "detail holds identifiers and counts only, never titles, prompts or answers."
+    ),
+    "platform_agent_model_prices": (
+        "Platform price list edited by operators. updated_by keeps attribution through the user "
+        "tombstone; rows hold prices and no subject data."
+    ),
+    "platform_release_answers": (
+        "Answer keys of a published release. No person column: the rows ride with their release "
+        "(ON DELETE CASCADE), and releases stay quarantined as instruction."
+    ),
+    # The purge ledger, not subject data. It records only that a subject's deletion reached
+    # 'purged' or 'quarantined_review'; reconcile_subject reads and updates it, and it is never
+    # deleted, so the ledger outlives the account it describes.
+    "platform_lifecycle_state": (
+        "Purge ledger: one row per deleted subject holding the subject UUID and a deletion state. "
+        "It is the record that deletion finished and is never deleted."
+    ),
+    # Quarantine marker for a deleted owner's published release. While unresolved, subject_id
+    # and reviewer_id stay, because classify_instruction and guard_release need the row.
+    # Retention rule: once an operator reaches retained_instruction or takedown, subject_id is
+    # replaced with a random token and reviewer_id is nulled when that reviewer's account is
+    # deleted. The row stays because it is the decision guard_release reads; deleting it would
+    # reopen the release.
+    "platform_instruction_dispositions": (
+        "Quarantine marker for a deleted owner's published release. The unresolved subject row is "
+        "kept for classify_instruction and guard_release; a terminal row has subject_id replaced "
+        "with a random token and reviewer_id nulled on reviewer deletion, and is never removed."
     ),
 }
 # Tables that reference users and await an owner decision before deletion can remove them.

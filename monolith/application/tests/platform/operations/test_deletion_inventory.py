@@ -26,6 +26,7 @@ from mytutoros.platform.identity.models import ExternalIdentity, User, utcnow
 from mytutoros.platform.identity.service import signup
 from mytutoros.platform.jobs.models import Job
 from mytutoros.platform.memory.models import MemoryConsolidation, MemoryNote
+from mytutoros.platform.operations.instruction import classify_instruction
 from mytutoros.platform.operations.inventory import (
     DIRECT,
     ENROLLMENT_CHILDREN,
@@ -35,10 +36,11 @@ from mytutoros.platform.operations.inventory import (
     TASK_CHILDREN,
 )
 from mytutoros.platform.operations.ledger import DeletionLedger
-from mytutoros.platform.operations.models import LifecycleState
+from mytutoros.platform.operations.models import InstructionDisposition, LifecycleState
 from mytutoros.platform.operations.service import LifecycleCoordinator
 from mytutoros.platform.operations.workspace import DisposableCaches, WorkspaceLifecycle
 from mytutoros.platform.sharing.models import CourseInvite
+from mytutoros.platform.ui.models import UiPreference
 
 
 class _Storage:
@@ -434,6 +436,30 @@ def test_deleting_subject_replaces_email_with_placeholder(pg_factory, tmp_path):
         assert session.scalars(select(User).where(User.email == email)).all() == []
 
 
+PERSON_COLUMNS = frozenset(
+    {
+        "user_id",
+        "actor_id",
+        "learner_id",
+        "owner_id",
+        "reviewer_id",
+        "subject_id",
+        "reporter_id",
+        "creator_id",
+        "author_id",
+        "invited_by",
+        "added_by",
+        "created_by",
+        "assigned_by",
+        "updated_by",
+        "archived_by",
+        "accepted_by",
+        "consumed_user_id",
+        "resource_owner_id",
+    }
+)
+
+
 def _platform_metadata():
     for module in pkgutil.walk_packages(platform_package.__path__, "mytutoros.platform."):
         importlib.import_module(module.name)
@@ -446,8 +472,15 @@ def test_every_table_referencing_a_user_is_reconciled_or_listed():
         table.name: {foreign_key.column.table.name for foreign_key in table.foreign_keys}
         for table in metadata.sorted_tables
     }
+    # A person can be referenced by a foreign key or by a plain column that names them. Both count:
+    # a column such as subject_id or reviewer_id has no foreign key, so it was invisible here.
+    named = {
+        table.name
+        for table in metadata.sorted_tables
+        if any(column.name in PERSON_COLUMNS for column in table.columns)
+    }
     # Tables that reference users, directly or through another such table.
-    reached = {"platform_users"}
+    reached = {"platform_users"} | named
     changed = True
     while changed:
         changed = False
@@ -463,8 +496,98 @@ def test_every_table_referencing_a_user_is_reconciled_or_listed():
     assert sorted(stale) == [], "Remove names that no longer reference users"
 
 
+def test_deleted_owner_keeps_unresolved_disposition_and_nulls_reviewer(pg_factory, tmp_path):
+    # An unresolved quarantine must keep its subject link: classify_instruction and guard_release
+    # read the row, and the reviewer of a finished review stops being an identity once deleted.
+    service = _coordinator(tmp_path)
+    owner = _signed_up(pg_factory, "quarantine-owner@test.invalid")
+    reviewer = _signed_up(pg_factory, "quarantine-reviewer@test.invalid")
+    with pg_factory() as session, session.begin():
+        InstructionDisposition.__table__.create(session.connection(), checkfirst=True)
+        pending, retained = uuid4(), uuid4()
+        session.add_all(
+            [
+                InstructionDisposition(release_id=pending, subject_id=owner.user_id),
+                InstructionDisposition(
+                    release_id=retained,
+                    subject_id=owner.user_id,
+                    state="retained_instruction",
+                    reviewer_id=reviewer.user_id,
+                    reason_code="instruction_no_personal_data",
+                ),
+            ]
+        )
+    with pg_factory() as session, session.begin():
+        service.delete(session, reviewer)
+    with pg_factory() as session:
+        kept = session.get(InstructionDisposition, pending)
+        assert kept is not None and kept.subject_id == owner.user_id
+        assert kept.state == "pending_review"
+
+
+def test_deleted_reviewer_identity_is_nulled_on_terminal_disposition(pg_factory, tmp_path):
+    service = _coordinator(tmp_path)
+    reviewer = _signed_up(pg_factory, "reviewer-gone@test.invalid")
+    release_id = uuid4()
+    with pg_factory() as session, session.begin():
+        InstructionDisposition.__table__.create(session.connection(), checkfirst=True)
+        session.add(
+            InstructionDisposition(
+                release_id=release_id,
+                subject_id=uuid4(),
+                state="retained_instruction",
+                reviewer_id=reviewer.user_id,
+                reason_code="instruction_no_personal_data",
+            )
+        )
+    with pg_factory() as session, session.begin():
+        service.delete(session, reviewer)
+    with pg_factory() as session:
+        assert session.get(InstructionDisposition, release_id).reviewer_id is None
+
+
+def test_terminal_disposition_drops_subject_link(pg_factory):
+    # A classified row keeps its decision but must not keep the link to the person who owned it.
+    owner = _signed_up(pg_factory, "terminal-owner@test.invalid")
+    operator = ActorContext(
+        owner.user_id,
+        owner.tenant_id,
+        uuid4(),
+        frozenset(),
+        frozenset({"platform.operator"}),
+    )
+    release_id = uuid4()
+    with pg_factory() as session, session.begin():
+        InstructionDisposition.__table__.create(session.connection(), checkfirst=True)
+        session.add(InstructionDisposition(release_id=release_id, subject_id=owner.user_id))
+    with pg_factory() as session, session.begin():
+        classify_instruction(session, operator, release_id, "takedown")
+    with pg_factory() as session:
+        row = session.get(InstructionDisposition, release_id)
+        assert row.state == "takedown"
+        assert row.subject_id != owner.user_id
+
+
+def test_deleting_member_removes_ui_preferences(pg_factory, tmp_path):
+    service = _coordinator(tmp_path)
+    actor = _signed_up(pg_factory, "ui-prefs@test.invalid")
+    other = _signed_up(pg_factory, "ui-prefs-other@test.invalid")
+    with pg_factory() as session, session.begin():
+        UiPreference.__table__.create(session.connection(), checkfirst=True)
+        session.add_all(
+            [
+                UiPreference(user_id=actor.user_id, theme="dark"),
+                UiPreference(user_id=other.user_id, theme="light"),
+            ]
+        )
+    with pg_factory() as session, session.begin():
+        service.delete(session, actor)
+    with pg_factory() as session:
+        remaining = [row.user_id for row in session.scalars(select(UiPreference))]
+        assert remaining == [other.user_id]
+
+
 def test_only_account_deletion_erases_audit_rows():
-    # The erasure is a narrow hole in the audit table's immutability. Its definition and the one
     # account-deletion call are the only places it may appear.
     root = Path(platform_package.__file__).parent
     referenced = sorted(

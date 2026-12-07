@@ -464,6 +464,15 @@ class LifecycleCoordinator:
                 session.execute(delete(assets).where(assets.c.id == asset["id"]))
         self.workspace.purge_subject(subject_id)
         self.caches.purge_subject(subject_id)
+        # A reviewer identity must not outlive the reviewer's account. The reviewer link is nulled
+        # here; the subject link of an unresolved row stays until an operator classifies it.
+        disposition = inventory.get("platform_instruction_dispositions")
+        if disposition is not None:
+            session.execute(
+                update(disposition)
+                .where(disposition.c.reviewer_id == subject_id)
+                .values(reviewer_id=None)
+            )
         state = session.get(LifecycleState, subject_id)
         if state is None:
             state = LifecycleState(subject_id=subject_id)
@@ -475,7 +484,8 @@ class LifecycleCoordinator:
                 releases is not None
                 and session.scalar(
                     select(InstructionDisposition.release_id).where(
-                        InstructionDisposition.subject_id == subject_id
+                        InstructionDisposition.subject_id == subject_id,
+                        InstructionDisposition.state == "pending_review",
                     )
                 )
             )
