@@ -1006,7 +1006,22 @@ try {
             }
             if (-not $answered) { 'the throwaway Redis did not answer PING' | Add-Content -LiteralPath $Log; return 1 }
 
-            & docker run -d --rm --name $postgres -e "POSTGRES_USER=$pgUser" -e "POSTGRES_PASSWORD=$pgPassword" -e "POSTGRES_DB=$pgDb" -p '127.0.0.1::5432' postgres:16.6-bookworm *> $Log
+            # The throwaway database is discarded after the run, so crash durability buys nothing and
+            # the container's overlay filesystem is the wrong place for its data. The pg_factory
+            # fixture creates the foundation tables anew for each test (about 30 CREATE TABLEs), and
+            # on this host that is seconds per test on the overlay against 170 ms on tmpfs; with fsync
+            # on the step sat at 2 transactions per 30 s. So the data directory lives in RAM and
+            # nothing outlives the container.
+            #
+            # Two measurements shape the flags. A 1 GB tmpfs lost the server twice ("server closed
+            # the connection unexpectedly", then "FATAL: the database system is in recovery mode"):
+            # the default max_wal_size is 1 GB, the same ceiling as that mount, and a full PGDATA
+            # kills PostgreSQL. The mount is 3 GB (sparse; only used pages count) and WAL is bounded
+            # well inside it. Then a connection left idle in transaction by a test held a
+            # ShareRowExclusiveLock on platform_tenants while another connection's INSERT waited,
+            # and nothing timed out: the step froze for 16 minutes. The 60 s timeout turns that
+            # into a named failing test instead of a frozen gate.
+            & docker run -d --rm --name $postgres -e "POSTGRES_USER=$pgUser" -e "POSTGRES_PASSWORD=$pgPassword" -e "POSTGRES_DB=$pgDb" -p '127.0.0.1::5432' --tmpfs /var/lib/postgresql/data:rw,size=3g postgres:16.6-bookworm -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c max_wal_size=256MB -c min_wal_size=64MB -c idle_in_transaction_session_timeout=60s *> $Log
             if ($LASTEXITCODE -ne 0) { 'could not start the throwaway PostgreSQL container' | Add-Content -LiteralPath $Log; return 1 }
             $pgMapping = "$(& docker port $postgres 5432 2>$null | Select-Object -First 1)"
             if ($pgMapping -notmatch ':(\d+)\s*$') { 'could not read the throwaway PostgreSQL port' | Add-Content -LiteralPath $Log; return 1 }
@@ -1022,7 +1037,7 @@ try {
 
             # Container names, image and port are useful evidence; the generated password is not
             # written anywhere.
-            "throwaway PostgreSQL: image postgres:16.6-bookworm, container $postgres, 127.0.0.1:$pgPort, database $pgDb" | Add-Content -LiteralPath $Log
+            "throwaway PostgreSQL: image postgres:16.6-bookworm, container $postgres, 127.0.0.1:$pgPort, database $pgDb, data on tmpfs (3g), durability off (fsync, synchronous_commit, full_page_writes), WAL capped at 256MB, idle transactions killed after 60s" | Add-Content -LiteralPath $Log
             "throwaway Redis: image redis:7.4-alpine, container $redis, 127.0.0.1:$redisPort" | Add-Content -LiteralPath $Log
             $dbUrl = "postgresql+psycopg://${pgUser}:${pgPassword}@127.0.0.1:${pgPort}/${pgDb}"
             $env:PLATFORM_REDIS_URL = "redis://127.0.0.1:$redisPort/0"
