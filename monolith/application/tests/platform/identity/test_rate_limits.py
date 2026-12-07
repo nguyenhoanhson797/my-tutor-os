@@ -38,7 +38,12 @@ def _app(pg_factory, tmp_path, *, rate_store=True, email_adapter=None, trusted_p
 def _signup(client, headers, email):
     return client.post(
         "/api/v1/auth/signup",
-        json={"email": email, "password": PASSWORD, "display_name": "Tester"},
+        json={
+            "email": email,
+            "password": PASSWORD,
+            "display_name": "Tester",
+            "age_confirmed": True,
+        },
         headers=headers,
     )
 

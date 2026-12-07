@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from mytutoros.platform import challenge
 from mytutoros.platform.clientip import client_ip
+from mytutoros.platform.consent import service as consent_service
 from mytutoros.platform.dependencies import check_csrf, get_session, require_actor
 from mytutoros.platform.errors import PlatformError
 from mytutoros.platform.identity import google
@@ -58,6 +59,10 @@ class Credentials(BaseModel):
 class Signup(Credentials):
     display_name: str = Field(min_length=1, max_length=120)
     challenge_token: str | None = Field(default=None, max_length=2048)
+    # One entry per optional purpose the person ticked. Absent means none: no box is pre-ticked.
+    optional_consents: list[str] = Field(default_factory=list, max_length=3)
+    # Self-declared: the person is 16 or older. Required; the server refuses any other value.
+    age_confirmed: bool | None = None
 
 
 class TokenRequest(BaseModel):
@@ -245,7 +250,20 @@ def signup_route(body: Signup, request: Request, response: Response, session=Dep
         )
         if not passed:
             raise PlatformError("challenge_failed", "Sign-up challenge failed", status_code=403)
+    if body.age_confirmed is not True:
+        raise PlatformError(
+            "age_requirement_not_met",
+            consent_service.MINIMUM_AGE_MESSAGE,
+            status_code=403,
+        )
     account, tenant = signup(session, body.email, body.password, body.display_name, settings)
+    if tenant is not None:
+        consent_service.record_signup(
+            session,
+            account.id,
+            optional=set(body.optional_consents),
+            age_confirmed=True,
+        )
     adapter_configured = getattr(request.app.state, "email_adapter", None) is not None
     if tenant is None:
         # The address is taken: tell its owner. The caller gets no account either way.

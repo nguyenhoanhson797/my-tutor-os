@@ -75,7 +75,7 @@ def _seed(pg_factory, tmp_path, *, enabled: bool):
     email = f"backend-prefs-{uuid4()}@test.invalid"
     created = client.post(
         "/api/v1/auth/signup",
-        json={"email": email, "password": PASSWORD, "display_name": "Prefs"},
+        json={"email": email, "password": PASSWORD, "display_name": "Prefs", "age_confirmed": True},
         headers={**ORIGIN, "X-CSRF-Token": _csrf(client)},
     )
     assert created.status_code in (200, 201), created.text

@@ -125,7 +125,7 @@ def _account(client, mail, email):
     headers["X-CSRF-Token"] = client.get("/api/v1/auth/session").json()["csrf_token"]
     signed_up = client.post(
         "/api/v1/auth/signup",
-        json={"email": email, "password": PASSWORD, "display_name": "Local"},
+        json={"email": email, "password": PASSWORD, "display_name": "Local", "age_confirmed": True},
         headers=headers,
     )
     assert signed_up.status_code == 201, signed_up.text

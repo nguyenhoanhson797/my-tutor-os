@@ -44,7 +44,12 @@ def test_operator_routers_mounted(pg_factory, tmp_path):
         email = f"ordinary-{uuid.uuid4().hex}@example.test"
         created = client.post(
             "/api/v1/auth/signup",
-            json={"email": email, "password": PASSWORD, "display_name": "Ordinary"},
+            json={
+                "email": email,
+                "password": PASSWORD,
+                "display_name": "Ordinary",
+                "age_confirmed": True,
+            },
             headers=headers,
         )
         assert created.status_code == 201, created.text

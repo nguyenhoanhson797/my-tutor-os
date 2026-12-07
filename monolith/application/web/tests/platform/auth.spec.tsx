@@ -44,7 +44,8 @@ function fillSignIn() {
 
 function fillSignUp() {
   fireEvent.change(screen.getByLabelText("Display name"), { target: { value: "Ada" } });
-  fireEvent.click(screen.getByRole("checkbox", { name: /agree to our/ }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /I agree to the/ }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /I am 16 years old or older/ }));
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ada@example.com" } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse battery" } });
 }

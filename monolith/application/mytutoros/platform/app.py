@@ -297,6 +297,9 @@ def create_app(
     from mytutoros.platform.ui import register as ui
 
     ui(app.state.registry)
+    from mytutoros.platform.consent import register as consent
+
+    consent(app.state.registry)
     for router in app.state.registry.domains.values():
         app.include_router(router, prefix="/api/v1")
     app.add_middleware(

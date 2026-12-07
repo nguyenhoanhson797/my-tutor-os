@@ -35,6 +35,12 @@ def pg_factory():
 
         with Operations.context(MigrationContext.configure(connection)):
             import_module("platform_migrations.versions.0008_operations").upgrade()
+    # Signup writes consent evidence, so every schema that can sign up carries its table.
+    from mytutoros.platform.consent.models import ConsentRecord, RightsRequest
+
+    with engine.begin() as connection:
+        ConsentRecord.__table__.create(connection, checkfirst=True)
+        RightsRequest.__table__.create(connection, checkfirst=True)
     yield make_session_factory(engine)
     engine.dispose()
     with admin.begin() as connection:
@@ -228,7 +234,12 @@ class LearnerHttp:
         headers = {**self.ORIGIN, "X-CSRF-Token": csrf}
         created = client.post(
             "/api/v1/auth/signup",
-            json={"email": email, "password": self.PASSWORD, "display_name": "Tester"},
+            json={
+                "email": email,
+                "password": self.PASSWORD,
+                "display_name": "Tester",
+                "age_confirmed": True,
+            },
             headers=headers,
         )
         assert created.status_code == 201, created.text

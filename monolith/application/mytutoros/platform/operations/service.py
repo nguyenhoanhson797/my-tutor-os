@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import MetaData, Table, case, delete, inspect, select, update
 
@@ -473,6 +473,15 @@ class LifecycleCoordinator:
                 .where(disposition.c.reviewer_id == subject_id)
                 .values(reviewer_id=None)
             )
+        # Consent evidence stays; each row's link to the person is replaced with its own random token.
+        consent = inventory.get("platform_consent_records")
+        if consent is not None:
+            for row_id in session.scalars(
+                select(consent.c.id).where(consent.c.user_id == subject_id)
+            ).all():
+                session.execute(
+                    update(consent).where(consent.c.id == row_id).values(user_id=uuid4())
+                )
         state = session.get(LifecycleState, subject_id)
         if state is None:
             state = LifecycleState(subject_id=subject_id)

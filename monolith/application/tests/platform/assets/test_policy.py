@@ -162,6 +162,7 @@ def test_scan_job_is_unavailable_without_scanner_then_approves_trusted_fixture(
                 "email": "scan@example.test",
                 "password": "a valid long password",
                 "display_name": "Scanner",
+                "age_confirmed": True,
             },
             headers=headers,
         ).json()

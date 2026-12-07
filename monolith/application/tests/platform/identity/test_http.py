@@ -25,6 +25,7 @@ def test_cookie_csrf_rotation_logout_and_workspace(pg_factory, tmp_path):
                     "email": "test@example.test",
                     "password": "a valid long password",
                     "display_name": "Test",
+                    "age_confirmed": True,
                 },
             ).status_code
             == 403
@@ -36,6 +37,7 @@ def test_cookie_csrf_rotation_logout_and_workspace(pg_factory, tmp_path):
                 "email": "test@example.test",
                 "password": "a valid long password",
                 "display_name": "Test",
+                "age_confirmed": True,
             },
             headers=headers,
         )

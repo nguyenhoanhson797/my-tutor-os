@@ -62,7 +62,12 @@ def _signed_up(client):
     email = f"{uuid.uuid4().hex}@example.test"
     created = client.post(
         "/api/v1/auth/signup",
-        json={"email": email, "password": PASSWORD, "display_name": "Tester"},
+        json={
+            "email": email,
+            "password": PASSWORD,
+            "display_name": "Tester",
+            "age_confirmed": True,
+        },
         headers=headers,
     )
     assert created.status_code == 201, created.text
@@ -144,7 +149,12 @@ def test_mailpit_receives_one_verification_email_with_no_logged_token(pg_factory
         headers = {**ORIGIN, "X-CSRF-Token": csrf}
         created = client.post(
             "/api/v1/auth/signup",
-            json={"email": email, "password": PASSWORD, "display_name": "Mailpit"},
+            json={
+                "email": email,
+                "password": PASSWORD,
+                "display_name": "Mailpit",
+                "age_confirmed": True,
+            },
             headers=headers,
         )
         assert created.status_code == 201, created.text
