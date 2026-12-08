@@ -1553,7 +1553,11 @@ class AgentTaskHandler(PhasedJobHandler):
         if supports_resolved:
             try:
                 with self._agent_session() as current:
-                    resolved = resolve_turn(current, lease.actor)
+                    resolved = resolve_turn(
+                        current,
+                        lease.actor,
+                        (getattr(loaded, "inputs", None) or {}).get("conversation_model"),
+                    )
             except PlatformError as error:
                 payload = {"code": error.code}
                 reason = (getattr(error, "details", {}) or {}).get("reason")

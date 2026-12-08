@@ -36,6 +36,8 @@ class ResolvedTurn:
     binding: str
     #: ``"byok"`` for a user or workspace key; ``None`` for the platform key (the default).
     billing: str | None = None
+    #: The conversation's reasoning effort override, or ``None`` for the model's own default.
+    reasoning_effort: str | None = None
 
 
 def _fail(reason: str, message: str) -> PlatformError:
@@ -142,7 +144,59 @@ def _saved_profile_choice(session, actor) -> ResolvedTurn | None:
     )
 
 
-def resolve_turn(session, actor) -> ResolvedTurn:
+def _conversation_profile_choice(session, actor, conversation_model) -> ResolvedTurn | None:
+    """The conversation's own model choice as a turn, or ``None`` when it is absent or not the caller's.
+
+    The profile and model are read under the caller's own tenant and user, exactly like the saved
+    choice, so a profile id that is someone else's or a model the profile does not list is refused
+    the same way as an absent one: the caller falls back to the saved default.
+    """
+    if not conversation_model:
+        return None
+    profile_id = provider_profiles.own_profile_id(conversation_model.get("profile_id"))
+    if profile_id is None:
+        return None
+    listed = provider_profiles.profile_model_ids(session, actor, profile_id)
+    model_id = str(conversation_model.get("model_id") or "").strip()
+    if listed is None or model_id not in listed:
+        return None
+    profile = session.scalar(
+        select(ProviderProfile).where(
+            ProviderProfile.id == profile_id,
+            ProviderProfile.tenant_id == actor.tenant_id,
+            ProviderProfile.user_id == actor.user_id,
+        )
+    )
+    if profile is None or not profile.key_ciphertext:
+        return None
+    try:
+        api_key = keyvault.open_sealed(
+            keyvault.load_kek(),
+            profile.key_ciphertext,
+            aad=keyvault.generation(actor.tenant_id, profile.id, "profile"),
+        )
+    except keyvault.KeyVaultError:
+        return None
+    if profile.base_url:
+        require_safe_endpoint(profile.base_url)
+    return ResolvedTurn(
+        provider=f"profile:{profile.id}",
+        model=model_id,
+        base_url=profile.base_url,
+        api_key=api_key,
+        binding="custom",
+        billing="byok",
+        reasoning_effort=_clean_reasoning_effort(conversation_model.get("reasoning_effort")),
+    )
+
+
+def _clean_reasoning_effort(raw) -> str | None:
+    """The reasoning effort the runtime understands, or ``None`` for an absent or unknown value."""
+    value = str(raw or "").strip().lower()
+    return value if value in provider_profiles.REASONING_EFFORTS else None
+
+
+def resolve_turn(session, actor, conversation_model: dict | None = None) -> ResolvedTurn:
     """Resolve this run's provider/model/base URL/key once. Raises ``provider_unavailable``.
 
     The layer that wins is the layer that is charged: a key that cannot be opened refuses the
@@ -153,9 +207,16 @@ def resolve_turn(session, actor) -> ResolvedTurn:
     A saved tutor choice that names one of the owner's own provider profiles (R1b) resolves
     through that profile instead: its endpoint, its sealed key and the model the choice starts
     from. The profile is the owner's own, so it is charged to them like any member key.
+
+    ``conversation_model`` is the conversation's own choice (profile and model, optional reasoning
+    effort). It is checked against the caller's own profiles; an absent or invalid choice falls back
+    to the saved default, never to another owner's profile.
     """
     if session is None:
         raise _fail("not_configured", "The AI provider is not configured")
+    conversation = _conversation_profile_choice(session, actor, conversation_model)
+    if conversation is not None:
+        return conversation
     profile = _saved_profile_choice(session, actor)
     if profile is not None:
         return profile

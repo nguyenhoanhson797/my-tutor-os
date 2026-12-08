@@ -81,7 +81,7 @@ def _fresh_memory():
 
 def _run(monkeypatch, client, billing):
     _stub_identity_and_course(monkeypatch)
-    monkeypatch.setattr(agent_loop, "resolve_turn", lambda session, actor: _resolved(billing))
+    monkeypatch.setattr(agent_loop, "resolve_turn", lambda session, actor, *_: _resolved(billing))
     monkeypatch.setattr("mytutoros.runtime.agentic.client.build_openai_client", lambda c: client)
     monkeypatch.setattr(
         "mytutoros.runtime.agentic.client.can_use_native_tool_calling", lambda **kwargs: True
