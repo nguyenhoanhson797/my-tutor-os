@@ -22,9 +22,15 @@ def _actor(user=MEMBER):
     return ActorContext(user_id=user, tenant_id=TENANT, session_id=uuid4())
 
 
-def _profile(name, owner=MEMBER, enabled=True):
+def _profile(name, owner=MEMBER, enabled=True, keyed=True):
     return SimpleNamespace(
-        id=uuid4(), tenant_id=TENANT, user_id=owner, name=name, created_at=0, enabled=enabled
+        id=uuid4(),
+        tenant_id=TENANT,
+        user_id=owner,
+        name=name,
+        created_at=0,
+        enabled=enabled,
+        key_ciphertext="v1.key" if keyed else None,
     )
 
 
@@ -45,8 +51,8 @@ class _Session:
         self.models_by_profile = models_by_profile
 
     def scalars(self, statement):  # noqa: ARG002
-        # The list asks for enabled profiles only; the stub applies that filter as the query does.
-        return iter([p for p in self.profiles if p.enabled])
+        # The list asks for enabled, keyed profiles only; the stub applies that filter as the query does.
+        return iter([p for p in self.profiles if p.enabled and p.key_ciphertext])
 
     def scalar(self, statement):  # noqa: ARG002
         return None
@@ -142,6 +148,19 @@ def test_a_disabled_profile_is_left_out_of_the_list(monkeypatch):
     answer = provider_profiles.list_chat_models(_Session([on, off], models), _actor())
 
     assert [o["model_id"] for o in answer["options"]] == ["m-on"]
+
+
+def test_a_profile_without_a_key_is_not_chat_usable(monkeypatch):
+    on = _profile("On")
+    keyless = _profile("Placeholder", keyed=False)
+    models = {on.id: [_model("m-on")], keyless.id: [_model("m-empty")]}
+    _patch(monkeypatch, models, {"profile_id": str(keyless.id), "model": "m-empty"})
+
+    answer = provider_profiles.list_chat_models(_Session([on, keyless], models), _actor())
+
+    assert [o["model_id"] for o in answer["options"]] == ["m-on"]
+    assert answer["default"] is None
+    assert answer["default_source"] == "platform"
 
 
 def test_a_saved_default_on_a_disabled_profile_falls_back_to_the_platform(monkeypatch):

@@ -191,6 +191,7 @@ def list_chat_models(session, actor) -> dict:
             ProviderProfile.tenant_id == actor.tenant_id,
             ProviderProfile.user_id == actor.user_id,
             ProviderProfile.enabled.is_(True),
+            ProviderProfile.key_ciphertext.is_not(None),
         )
     ):
         for row in _profile_models(session, profile.id):
