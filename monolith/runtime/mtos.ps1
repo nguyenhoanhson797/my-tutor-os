@@ -404,6 +404,12 @@ function Get-LocalDataVolumes {
     @('postgres_data', 'redis_data', 'minio_data', 'mail_data', 'clamav_signatures') | ForEach-Object { "${project}_$_" }
 }
 
+# Records in one lifecycle authority file (one JSON object per line). A missing file holds none.
+function Get-AuthorityRecordCount([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path)) { return 0 }
+    @([IO.File]::ReadAllLines($Path) | Where-Object { $_.Trim() }).Count
+}
+
 # `reset -DeleteLocalData` is the one supported way to start from empty local data, and it deletes
 # that data. Without the switch it names the volumes it would remove and exits 2 with nothing deleted.
 # With it: Docker must be running; this repo's web, API and worker stop; `compose down` runs WITHOUT -v
@@ -424,6 +430,11 @@ function Invoke-MtosReset {
     Write-Host 'Reset: removing this stack''s local data...'
     docker info *> $null
     if ($LASTEXITCODE -ne 0) { Stop-MtosFailure 'reset' 'Docker is not running. Nothing was deleted; start Docker Desktop, then run reset again.' }
+    # The lifecycle authorities are never edited here. Their record counts go on screen, so an operator
+    # sees when records may name objects that the reset removes.
+    $stagedRecords = Get-AuthorityRecordCount (Join-Path $state 'staged-objects.jsonl')
+    $ledgerRecords = Get-AuthorityRecordCount (Join-Path $state 'deletion-ledger.jsonl')
+    Write-Host "  note: state/staged-objects.jsonl holds $stagedRecords record(s), state/deletion-ledger.jsonl holds $ledgerRecords. Both files are left unchanged; their records may name objects the reset removes." -ForegroundColor Yellow
     Stop-RepoServices
     # The wrapper throws when Compose is not set up (no .env). The throw must end the reset as a named
     # failure, and it must not be read as success.

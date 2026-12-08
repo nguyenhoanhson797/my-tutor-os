@@ -34,7 +34,7 @@ $parseErrors = $null
 $mtosAst = [System.Management.Automation.Language.Parser]::ParseFile($mtosPath, [ref]$parseTokens, [ref]$parseErrors)
 if ($parseErrors.Count -gt 0) { throw "mtos.ps1 does not parse: $($parseErrors[0].Message)" }
 
-$neededFunctions = @('Invoke-MtosStart', 'Invoke-MtosMigrate', 'Stop-MtosFailure', 'Invoke-MtosReset', 'Stop-RepoServices', 'Get-LocalDataVolumes', 'Get-ComposeProjectName')
+$neededFunctions = @('Invoke-MtosStart', 'Invoke-MtosMigrate', 'Stop-MtosFailure', 'Invoke-MtosReset', 'Stop-RepoServices', 'Get-LocalDataVolumes', 'Get-ComposeProjectName', 'Get-AuthorityRecordCount')
 $functionText = @{}
 $statusFunction = $null
 foreach ($node in $mtosAst.FindAll({ param($candidate) $candidate -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
@@ -65,6 +65,10 @@ $web = 2
 # Reset scenarios: docker, the compose wrapper and the process probes are fakes that log what they
 # were asked. platform.env carries a sentinel that no reset may change.
 Set-Content -LiteralPath (Join-Path $rt 'platform.env') -Value 'PLATFORM_SENTINEL=unchanged' -NoNewline
+$state = Join-Path $rt 'state'
+New-Item -ItemType Directory -Force -Path $state | Out-Null
+Set-Content -LiteralPath (Join-Path $state 'staged-objects.jsonl') -Value @('{"id":"a"}', '{"id":"b"}')
+Set-Content -LiteralPath (Join-Path $state 'deletion-ledger.jsonl') -Value @('{"id":"x"}', '{"id":"y"}', '{"id":"z"}')
 $composeLog = Join-Path $root "compose-$Scenario.log"
 $dockerLog = Join-Path $root "docker-$Scenario.log"
 Remove-Item -LiteralPath $composeLog, $dockerLog -ErrorAction SilentlyContinue
@@ -276,6 +280,16 @@ Describe 'mtos reset' {
         $output | Should Match 'FAILED at reset'
         $output | Should Match 'No volume was removed'
         @(Get-Content -LiteralPath (Join-Path $root 'docker-reset-no-env.log') | Where-Object { $_ -match '^volume' }).Count | Should Be 0
+    }
+
+    It 'reset prints the record count of each lifecycle authority and leaves both files unchanged' {
+        $output = & $pwsh -NoProfile -File $driverPath -Scenario reset-success 2>&1 | Out-String
+        $LASTEXITCODE | Should Be 0
+        $output | Should Match 'staged-objects.jsonl holds 2 record\(s\), state/deletion-ledger.jsonl holds 3\.'
+        $staged = @(Get-Content -LiteralPath (Join-Path $root 'runtime/state/staged-objects.jsonl'))
+        (Compare-Object $staged @('{"id":"a"}', '{"id":"b"}')).Count | Should Be 0
+        $ledger = @(Get-Content -LiteralPath (Join-Path $root 'runtime/state/deletion-ledger.jsonl'))
+        (Compare-Object $ledger @('{"id":"x"}', '{"id":"y"}', '{"id":"z"}')).Count | Should Be 0
     }
 
     It 'an already-absent volume is skipped and the reset still finishes' {
