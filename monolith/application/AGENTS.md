@@ -81,7 +81,7 @@ Multi-stage pipelines that own the turn:
 | `video_lesson`   | code_generation → render_check → render_output (Remotion lesson played live in the browser, with TTS narration) |
 
 All capabilities converge on `emit_capability_result()` in
-`mytutoros/capabilities/_shared.py` so every turn emits the same envelope
+`mytutoros/agents/_shared/capability_result.py` so every turn emits the same envelope
 (response payload + `cost_summary` from `UsageTracker`). Status copy and
 prompts are i18n'd via `capabilities/prompts/{en,zh}/<name>.yaml`.
 
@@ -123,26 +123,6 @@ registered capabilities and tools. Source Web startup also needs Node.js 22 LTS
 and `npm ci --legacy-peer-deps` in `web/`. CLI-only source users can skip frontend
 setup, but still need the full Python dependencies. Follow
 [Agent Setup](docs-for-user/AGENT_SETUP.md) for credentials and verification.
-
-## Key Files
-
-| Path                                       | Purpose                              |
-| ------------------------------------------ | ------------------------------------ |
-| `mytutoros/runtime/orchestrator.py`        | `ChatOrchestrator` — unified entry   |
-| `mytutoros/runtime/launcher.py`            | Backend + frontend lifecycle / port discovery |
-| `mytutoros/runtime/registry/`              | Tool + Capability registries         |
-| `mytutoros/runtime/bootstrap/builtin_capabilities.py` | Built-in capability class paths |
-| `mytutoros/services/config/runtime_settings.py` | JSON settings + process-env overrides |
-| `mytutoros/services/subagent/`             | Local/remote agent connectors; register each backend in `registry.py` and its model options in `models.py` (Grok CLI uses native `streaming-json`) |
-| `mytutoros/core/stream.py`, `mytutoros/runtime/stream_bus.py` | StreamEvent protocol + async fan-out |
-| `mytutoros/core/tool_protocol.py`          | `BaseTool` + `ToolDefinition`         |
-| `mytutoros/core/capability_protocol.py`    | `TurnCapability` + `CapabilityManifest` |
-| `mytutoros/core/context.py`                | `UnifiedContext` dataclass            |
-| `mytutoros/tools/builtin/__init__.py`      | All built-in tool wrappers           |
-| `mytutoros/capabilities/`                  | Built-in capability implementations  |
-| `mytutoros/app.py`                         | `MyTutorOSApp` — Python SDK facade    |
-| `mytutoros_cli/main.py`                    | Typer CLI entry point                |
-| `mytutoros/api/routers/unified_ws.py`      | Unified WebSocket endpoint           |
 
 ## Dependency Layers
 
