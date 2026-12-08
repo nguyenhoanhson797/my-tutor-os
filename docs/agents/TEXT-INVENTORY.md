@@ -2,7 +2,7 @@
 
 Byte sizes are UTF-8 section sizes at the start of this audit. Class: RESTATES-CODE (repeats code or a path), ENFORCEABLE (a check can prove it), JUDGMENT (a decision or workflow a test cannot prove). Action: delete, check, or keep.
 
-## Root `AGENTS.md` (6689 B at HEAD; 1195 B after this PR)
+## Root `AGENTS.md` (6643 B at origin/main; 1195 B after this PR)
 
 | Section | Bytes | Claim | Class | Action |
 | --- | ---: | --- | --- | --- |
