@@ -1406,6 +1406,35 @@ def test_start_gate_refuses_a_missing_claude_code_with_its_reason(monkeypatch):
     assert refused.value.details == {"reason": "not_installed"}
 
 
+def test_a_selectable_claude_code_choice_carries_the_start_with_no_platform_price(monkeypatch):
+    from mytutoros.platform.agent import cli_backend, tasks
+    from mytutoros.platform.agent import gateway as gateway_module
+
+    clock = FakeClock()
+    gateway = _no_platform_provider(monkeypatch, clock=clock)
+    _saved_claude(monkeypatch)
+    session = _SettingsSession([])
+
+    priced = []
+    monkeypatch.setattr(gateway_module, "require_price_when_capped", lambda: priced.append(True))
+
+    monkeypatch.setattr("mytutoros.platform.agent.gateway._run_cli_probe", lambda: [_cli_health()])
+    tasks._price_gate(session, None, gateway, byok=False)
+    assert priced == [], "a selectable CLI choice is paid by its own account: no platform price"
+
+    monkeypatch.setattr(
+        "mytutoros.platform.agent.gateway._run_cli_probe",
+        lambda: [_cli_health(installed=False, available=False, signed_in=None)],
+    )
+    clock.now += 61
+    tasks._price_gate(session, None, gateway, byok=False)
+    assert priced == [True], "a refused choice falls through to the price gate and refuses closed"
+
+    monkeypatch.setattr(cli_backend, "saved_choice", lambda session, actor: None)
+    tasks._price_gate(session, None, gateway, byok=False)
+    assert priced == [True, True], "with no saved choice the platform price still applies"
+
+
 def test_status_with_backends_switched_off_reports_disabled_not_ready(monkeypatch):
     gateway = _no_platform_provider(monkeypatch)
     _saved_claude(monkeypatch)
