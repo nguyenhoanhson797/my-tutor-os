@@ -10,6 +10,13 @@ export interface AskUserQuestion {
   options: string[];
 }
 
+/** A conversation's own model choice. Absent means the conversation follows the saved default. */
+export interface ConversationModelChoice {
+  profile_id: string;
+  model_id: string;
+  reasoning_effort?: string | null;
+}
+
 /**
  * One turn in the learner's thread. This is a leaf module: the hook, the
  * question parser and the quiz turns all need this shape, and keeping it here

@@ -307,22 +307,31 @@ export function ModelEditor({
         </p>}
         <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
 
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={applying || !savedModel || Boolean(active)}
-            onClick={() =>
-              void stageRegistry({
-                kind: "default",
-                service,
-                profile_id: profile.id,
-                model_id: model?.id,
-              })
-            }
-          >
-            {active && <Check size={13} />}
-            {t(active ? (service === "search" ? "settings.serviceConfig.defaultSearch" : "Default model") : "Set as default")}
-          </Button>
+          {active ? (
+            <p
+              data-testid="model-default-status"
+              className="inline-flex items-center gap-1.5 text-size-compact font-label text-brand-text"
+            >
+              <Check size={13} aria-hidden />
+              {t(service === "search" ? "settings.serviceConfig.defaultSearch" : "Default model")}
+            </p>
+          ) : (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={applying || !savedModel}
+              onClick={() =>
+                void stageRegistry({
+                  kind: "default",
+                  service,
+                  profile_id: profile.id,
+                  model_id: model?.id,
+                })
+              }
+            >
+              {t("Set as default")}
+            </Button>
+          )}
           <Tooltip label={assignedToTask ? t("Choose another background task model before removing this model.") : t(service === "search" ? "settings.serviceConfig.removeSearch" : "Remove model")} side="top">
             <Button
               type="button"

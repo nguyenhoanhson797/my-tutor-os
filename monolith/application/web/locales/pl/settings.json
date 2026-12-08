@@ -1123,5 +1123,6 @@
   "output": "wyjście",
   "Text and images": "Tekst i obrazy",
   "Input types": "Typy wejścia",
-  "A saved provider has no provider type yet. Use a custom endpoint.": "Zapisany dostawca nie ma jeszcze typu. Użyj własnego punktu końcowego."
+  "A saved provider has no provider type yet. Use a custom endpoint.": "Zapisany dostawca nie ma jeszcze typu. Użyj własnego punktu końcowego.",
+  "This default is what course builds, search, embeddings and summaries use when no chat is open.": "Ten model domyślny jest używany do budowy kursów, wyszukiwania, embeddingów i podsumowań, gdy nie jest otwarty żaden czat."
 }

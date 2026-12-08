@@ -1122,5 +1122,6 @@
   "output": "输出",
   "Text and images": "文本和图片",
   "Input types": "输入类型",
-  "A saved provider has no provider type yet. Use a custom endpoint.": "已保存的提供方还没有类型。请使用自定义端点。"
+  "A saved provider has no provider type yet. Use a custom endpoint.": "已保存的提供方还没有类型。请使用自定义端点。",
+  "This default is what course builds, search, embeddings and summaries use when no chat is open.": "没有打开聊天时，课程生成、搜索、嵌入和摘要使用此默认模型。"
 }

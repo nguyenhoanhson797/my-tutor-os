@@ -42,6 +42,11 @@ export default function ModelSettingsPage(config: ModelSettingsPageConfig) {
       {config.workspace === "models" ? (
         <>
           {config.voicePrefs ? <VoicePlaybackPrefs /> : null}
+          <p className="mb-3 text-size-compact text-muted-foreground">
+            {t(
+              "This default is what course builds, search, embeddings and summaries use when no chat is open.",
+            )}
+          </p>
           <ModelsWorkspace
             page={config.page}
             initialService={config.initialService}
