@@ -12,6 +12,7 @@ COMPLETION_DAYS = {
     "withdraw_consent": 15,
 }
 REQUEST_TYPES = tuple(COMPLETION_DAYS)
+OUTCOMES = ("completed", "refused", "partially_completed", "withdrawn_by_person")
 
 
 def acknowledge_due(received_at: datetime) -> datetime:
