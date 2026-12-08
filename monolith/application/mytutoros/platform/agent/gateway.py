@@ -41,6 +41,26 @@ PROBE_MESSAGES = {
     "probe_failed": "The AI provider is not available right now.",
     "provider_key_rejected": "The AI provider rejected the configured key.",
 }
+_WITHOUT_AI = "Reading, practice and planning work without it."
+STATUS_MESSAGES = {
+    None: "AI assistance is available.",
+    "disabled": f"AI assistance is not configured. {_WITHOUT_AI}",
+    "not_configured": f"AI assistance is not configured. {_WITHOUT_AI}",
+    "invalid_configuration": f"AI assistance is not configured. {_WITHOUT_AI}",
+    "runtime_not_ready": f"AI assistance is not available yet. {_WITHOUT_AI}",
+    "probe_pending": f"Checking the AI provider. {_WITHOUT_AI}",
+    "probe_failed": f"The AI provider is not available right now. {_WITHOUT_AI}",
+    "provider_key_rejected": f"The AI provider rejected the saved key. {_WITHOUT_AI}",
+    "not_installed": f"The chosen AI tool is not installed here. Install it on PATH or in one of the known install folders, then try again. {_WITHOUT_AI}",
+    "signed_out": f"The chosen AI tool is signed out on this computer. Sign in to it, then try again. {_WITHOUT_AI}",
+    "sign_in_unknown": f"The chosen AI tool's sign-in could not be confirmed. {_WITHOUT_AI}",
+    "policy_pending": f"This backend is waiting on its provider's approval. {_WITHOUT_AI}",
+    "policy_blocked": f"This backend is not allowed for automated tutor sessions. {_WITHOUT_AI}",
+    "provider_guard": f"Connect an approved provider for this backend first. {_WITHOUT_AI}",
+    "not_available": f"The chosen AI tool is not available right now. {_WITHOUT_AI}",
+    "unknown_backend": f"The chosen AI tool is not recognised on this computer. {_WITHOUT_AI}",
+}
+
 #: How many member/workspace key results the status path may remember at once.
 KEY_PROBE_CACHE_MAX = 256
 # The system prompt of the restricted capability is a shared preamble plus one instruction
@@ -295,6 +315,20 @@ def _spawn_thread(target):
     return thread
 
 
+def _run_cli_probe():
+    """Detect the own-account CLIs. The one seam status tests replace with a fake probe."""
+    from mytutoros.services.subagent.backend_probe import probe_backends
+
+    return asyncio.run(probe_backends())
+
+
+def _searched_paths(backend_id):
+    """The folders the CLI probe checks beyond PATH, for a 'not installed' answer."""
+    from mytutoros.services.subagent.backend_probe import _known_install_dirs
+
+    return {"install_dirs": _known_install_dirs(), "backend": backend_id}
+
+
 def _stuck_probe_workers_alive():
     return any(
         thread.name.startswith(PROBE_THREAD_PREFIX) and thread.is_alive()
@@ -410,6 +444,9 @@ class SDKGateway:
         self._key_probe_lock = threading.Lock()
         self._key_probe_cache = {}
         self._key_probe_running = set()
+        # The saved CLI choice's detection, shared by every status read for 60 s.
+        self._cli_probe_lock = threading.Lock()
+        self._cli_probe_cache = None
 
     @property
     def secrets(self):
@@ -529,6 +566,16 @@ class SDKGateway:
         unmet = self._readiness(require_provider=False)
         if unmet:
             raise PlatformError("provider_unavailable", unmet[1], details={"reason": unmet[0]})
+        saved = self._saved_cli_choice(session, actor)
+        if saved is not None:
+            status = self._cli_status(saved)
+            if status["available"]:
+                return
+            raise PlatformError(
+                "provider_unavailable",
+                STATUS_MESSAGES.get(status["reason"], STATUS_MESSAGES["not_configured"]),
+                details={"reason": status["reason"]},
+            )
         if not self.supports_resolved_turn:
             return self.require_available()
         from .turn_credentials import key_source
@@ -567,6 +614,47 @@ class SDKGateway:
         if unmet:
             raise PlatformError("provider_unavailable", unmet[1], details={"reason": unmet[0]})
 
+    def _saved_cli_choice(self, session, actor):
+        """The actor's saved CLI choice, or ``None`` when there is none or it cannot be read.
+
+        A settings row from an older schema or a stub row has no tutor columns; the provider
+        path then answers, exactly as the turn start does.
+        """
+        if session is None:
+            return None
+        from . import cli_backend
+
+        try:
+            return cli_backend.saved_choice(session, actor)
+        except AttributeError:
+            return None
+
+    def _cli_status(self, saved):
+        """Status of the saved CLI choice from the selection rule the turn uses, cached 60 s."""
+        from mytutoros.platform.config import PlatformSettings
+        from mytutoros.services.subagent.backend_probe import selectable_for_tutor
+
+        if not PlatformSettings().agent_backends_enabled:
+            return {"available": False, "reason": "disabled", "model": saved.get("model")}
+        now = self._clock()
+        with self._cli_probe_lock:
+            cached = self._cli_probe_cache
+            if cached is None or now - cached[0] >= PROBE_TTL_SECONDS:
+                cached = (now, _run_cli_probe())
+                self._cli_probe_cache = cached
+        health = next((item for item in cached[1] if item.id == saved["id"]), None)
+        if health is None:
+            return {"available": False, "reason": "unknown_backend", "model": saved.get("model")}
+        allowed, reason = selectable_for_tutor(health)
+        if not allowed and not health.installed:
+            reason = "not_installed"
+        return {
+            "available": allowed,
+            "reason": None if allowed else (reason or "not_available"),
+            "model": saved.get("model") or None,
+            "searched": _searched_paths(saved["id"]) if reason == "not_installed" else None,
+        }
+
     def status(self):
         unmet = self.availability()
         reason = unmet[0] if unmet else None
@@ -575,6 +663,9 @@ class SDKGateway:
     def status_for(self, session, actor):
         """``status`` for one actor, using the same rule as ``require_startable``.
 
+        A saved own-account CLI choice is the layer that pays, so it answers first: available
+        only when that backend is selectable, otherwise the named reason it is not.
+
         A member or workspace key admits a run without the platform provider, so it must not
         report the agent offline. It must not report it online on the strength of a stored key
         either: the key is probed against its own endpoint, exactly like the platform key, and
@@ -582,6 +673,10 @@ class SDKGateway:
         probe and answers ``probe_pending``; only a probe that actually passed says available.
         Reads the key to build the probe, and never logs or returns it.
         """
+        if self.policy.enabled and self._readiness(require_provider=False) is None:
+            saved = self._saved_cli_choice(session, actor)
+            if saved is not None:
+                return self._cli_status(saved)
         if (
             self.policy.enabled
             and self.supports_resolved_turn

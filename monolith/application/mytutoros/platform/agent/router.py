@@ -18,7 +18,7 @@ from . import consolidation_job, course_build, tasks
 from . import proposals as proposal_service
 from .conversations import get_conversation, lesson_thread, list_home_conversations
 from .events import list_events, run_summary, stream_frames
-from .gateway import SDKGateway
+from .gateway import STATUS_MESSAGES, SDKGateway
 from .policy import TaskInputs, TaskType
 
 router = APIRouter(tags=["agent"])
@@ -78,19 +78,6 @@ def _resume_cursor(after_seq, last_event_id):
         # after_seq is harmless because the client drops seqs it has already seen.
         return after_seq
     return max(resumed, 0)
-
-
-_WITHOUT_AI = "Reading, practice and planning work without it."
-STATUS_MESSAGES = {
-    None: "AI assistance is available.",
-    "disabled": f"AI assistance is not configured. {_WITHOUT_AI}",
-    "not_configured": f"AI assistance is not configured. {_WITHOUT_AI}",
-    "invalid_configuration": f"AI assistance is not configured. {_WITHOUT_AI}",
-    "runtime_not_ready": f"AI assistance is not available yet. {_WITHOUT_AI}",
-    "probe_pending": f"Checking the AI provider. {_WITHOUT_AI}",
-    "probe_failed": f"The AI provider is not available right now. {_WITHOUT_AI}",
-    "provider_key_rejected": f"The AI provider rejected the saved key. {_WITHOUT_AI}",
-}
 
 
 class StartTask(BaseModel):
