@@ -3,6 +3,8 @@ import type { TFunction } from "i18next";
 import { activityFrom } from "@/shared/chat/storedActivity";
 import { readNavigations, readRemembered } from "@/shared/chat/navigation";
 import { readProposal } from "@/shared/chat/proposal";
+import { readQuizCard, readQuizResult } from "@/shared/chat/quiz";
+import type { QuizResult } from "@/shared/chat/quiz";
 
 import { newId } from "./ids";
 import { readStoredQuestion } from "./question";
@@ -41,8 +43,21 @@ export function pickTodayConversation(
   return best;
 }
 
+/** The verdicts a stored home thread carries, by quiz id: the grading turn may be a later turn. */
+function verdictsByQuiz(messages: ConversationView["messages"]): Record<string, QuizResult> {
+  const found: Record<string, QuizResult> = {};
+  for (const message of messages) {
+    for (const raw of message.quiz_results ?? []) {
+      const result = readQuizResult(raw);
+      if (result) found[result.quiz_id] = result;
+    }
+  }
+  return found;
+}
+
 /** A stored thread as chat bubbles. The assistant is the only non-user role. */
 export function toChatMessages(view: ConversationView): ChatMessage[] {
+  const verdicts = verdictsByQuiz(view.messages);
   return view.messages.map((message, index) => {
     // A conversation view that only carries text keeps rendering its answer;
     // a persisted activity payload, when one is present, renders its rows.
@@ -54,6 +69,10 @@ export function toChatMessages(view: ConversationView): ChatMessage[] {
     // A question came back with the turn, so the reloaded thread draws its card;
     // the server's `closed` flag closes a card a later turn followed.
     const storedQuestion = readStoredQuestion(message.ask_user);
+    // A quiz card comes back in its stored shape. A graded card reads as locked, as it did before
+    // the reload; an ungraded one stays open to be answered.
+    const card = readQuizCard(message.quiz);
+    const result = card ? verdicts[card.quiz_id] : undefined;
     return {
       key: `${view.id}:${index}`,
       role: message.role === "user" ? "user" : "ai",
@@ -65,6 +84,7 @@ export function toChatMessages(view: ConversationView): ChatMessage[] {
       ...(storedQuestion
         ? { question: storedQuestion.question, answered: storedQuestion.answered }
         : {}),
+      ...(card ? { quiz: { card, ...(result ? { answers: [], result } : {}) } } : {}),
     };
   });
 }
