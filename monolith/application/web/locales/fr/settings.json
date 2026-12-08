@@ -1020,6 +1020,7 @@
   "Whether the chat may use this provider.": "Indique si le chat peut utiliser ce fournisseur.",
   "Key saved. The chat can use this provider.": "Clé enregistrée. Le chat peut utiliser ce fournisseur.",
   "Key missing. Save a key before the chat can use this provider.": "Clé manquante. Enregistrez une clé avant que le chat puisse utiliser ce fournisseur.",
+  "Add a model before the chat can use this provider.": "Ajoutez un modèle avant que le chat puisse utiliser ce fournisseur.",
   "Switched off. Its models and key stay saved; the chat does not use it.": "Désactivé. Ses modèles et sa clé restent enregistrés ; le chat ne l'utilise pas.",
   "Step {{step}} of {{total}}": "Étape {{step}} sur {{total}}",
   "Config": "Configuration",

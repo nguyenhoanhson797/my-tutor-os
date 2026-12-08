@@ -1020,6 +1020,7 @@
   "Whether the chat may use this provider.": "聊天是否可以使用此提供商。",
   "Key saved. The chat can use this provider.": "密钥已保存。聊天可以使用此提供商。",
   "Key missing. Save a key before the chat can use this provider.": "缺少密钥。请先保存密钥，聊天才能使用此提供商。",
+  "Add a model before the chat can use this provider.": "请先添加模型，聊天才能使用此提供商。",
   "Switched off. Its models and key stay saved; the chat does not use it.": "已关闭。模型和密钥仍保留；聊天不会使用它。",
   "Step {{step}} of {{total}}": "第 {{step}} 步，共 {{total}} 步",
   "Config": "配置",

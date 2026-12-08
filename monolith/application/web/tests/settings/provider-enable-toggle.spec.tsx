@@ -46,12 +46,32 @@ function row(p: ProviderProfile, onToggle = vi.fn()) {
   );
 }
 
-it("shows Ready for an enabled profile with its key", () => {
-  row(profile());
+it("shows Ready for an enabled profile with its key and a model", () => {
+  row(
+    profile({
+      models: [
+        {
+          model_id: "llama3",
+          display_name: null,
+          context_window: null,
+          max_output_tokens: null,
+          multimodal: false,
+          reasoning_effort: null,
+          extra_params: {},
+        },
+      ],
+    }),
+  );
   expect(screen.getByRole("img", { name: "Ready" })).toBeTruthy();
   expect(screen.getByRole("switch", { name: "Enable Local Ollama" }).getAttribute("aria-checked")).toBe(
     "true",
   );
+});
+
+it("does not call a profile Ready without a model, and names the missing piece", () => {
+  row(profile({ models: [] }));
+  expect(screen.queryByRole("img", { name: "Ready" })).toBeNull();
+  expect(screen.getByRole("img", { name: "No models yet" })).toBeTruthy();
 });
 
 it("shows Disabled, and the switch off, for a disabled profile", () => {

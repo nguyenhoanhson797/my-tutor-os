@@ -15,6 +15,19 @@ export const PROFILE_PREFIX = "profile:";
 
 type Dot = { tone: "ok" | "bad" | "idle"; label: string };
 
+/**
+ * Whether the chat can use a saved provider, and if not, the piece that is missing.
+ * Ready needs the switch on, a key, and at least one model; anything else names the gap.
+ */
+export type ProfileReadiness = "disabled" | "no_key" | "no_models" | "ready";
+
+export function profileReadiness(profile: ProviderProfile): ProfileReadiness {
+  if (!profile.enabled) return "disabled";
+  if (!profile.has_key) return "no_key";
+  if (profile.models.length === 0) return "no_models";
+  return "ready";
+}
+
 const DOT_CLASS: Record<Dot["tone"], string> = {
   ok: "bg-success",
   bad: "bg-destructive",
@@ -42,19 +55,14 @@ function RailRow({
   const { t } = useTranslation();
   return (
     <div
-      role="button"
-      tabIndex={0}
-      aria-pressed={selected}
-      onClick={onSelect}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onSelect();
-        }
-      }}
-      className={cn("w-full cursor-pointer px-3 py-2.5 text-left", workspaceCardClass(selected))}
+      className={cn("flex w-full min-w-0 items-center gap-2 px-3 py-2.5", workspaceCardClass(selected))}
     >
-      <div className="flex min-w-0 items-center gap-2.5">
+      <button
+        type="button"
+        aria-pressed={selected}
+        onClick={onSelect}
+        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+      >
         <span
           aria-hidden
           className="flex size-7 shrink-0 items-center justify-center rounded-control bg-surface-muted [&_svg]:size-4"
@@ -75,13 +83,13 @@ function RailRow({
           title={dot.label}
           className={cn("inline-block size-2 shrink-0 rounded-full", DOT_CLASS[dot.tone])}
         />
-        {trailing}
-      </div>
+      </button>
+      {trailing}
     </div>
   );
 }
 
-/** One of the owner's saved providers: a named row with its key status, the tutor chip and the enable switch. */
+/** One of the owner's saved providers: a named row with its readiness, the tutor chip and the enable switch. */
 export function ProfileRailRow({
   profile,
   selected,
@@ -100,11 +108,15 @@ export function ProfileRailRow({
   onToggle: (enabled: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const status = !profile.enabled
-    ? { tone: "idle" as const, label: t("Disabled") }
-    : profile.has_key
-      ? { tone: "ok" as const, label: t("Ready") }
-      : { tone: "bad" as const, label: t("Key missing") };
+  const readiness = profileReadiness(profile);
+  const status: Dot =
+    readiness === "ready"
+      ? { tone: "ok", label: t("Ready") }
+      : readiness === "disabled"
+        ? { tone: "idle", label: t("Disabled") }
+        : readiness === "no_key"
+          ? { tone: "bad", label: t("Key missing") }
+          : { tone: "bad", label: t("No models yet") };
   return (
     <li
       data-profile={profile.id}

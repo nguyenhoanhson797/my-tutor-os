@@ -1020,6 +1020,7 @@
   "Whether the chat may use this provider.": "Trò chuyện có được dùng nhà cung cấp này hay không.",
   "Key saved. The chat can use this provider.": "Đã lưu khóa. Trò chuyện có thể dùng nhà cung cấp này.",
   "Key missing. Save a key before the chat can use this provider.": "Thiếu khóa. Hãy lưu khóa trước khi trò chuyện có thể dùng nhà cung cấp này.",
+  "Add a model before the chat can use this provider.": "Hãy thêm một mô hình trước khi trò chuyện có thể dùng nhà cung cấp này.",
   "Switched off. Its models and key stay saved; the chat does not use it.": "Đã tắt. Các mô hình và khóa vẫn được lưu; trò chuyện không dùng nhà cung cấp này.",
   "Step {{step}} of {{total}}": "Bước {{step}} / {{total}}",
   "Config": "Cấu hình",

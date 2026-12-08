@@ -20,6 +20,7 @@ import {
 } from "@/lib/agent-settings";
 import { PlatformApiError } from "@/shared/api/platform";
 import ProfileModelsEditor from "./ProfileModelsEditor";
+import { profileReadiness } from "./RailCards";
 
 export function ProviderProfileDetail({
   profile,
@@ -66,6 +67,7 @@ export function ProviderProfileDetail({
   // keys by profile id). A save returns the stored profile, and each handler
   // below applies that answer to the fields it owns, so no effect is needed.
   const busy = infoBusy || keyBusy || deleteBusy || tutorBusy;
+  const readiness = profileReadiness(profile);
   // A saved default can name a model that was since removed from the list. The
   // select and the save both fall back to the first listed model, never a
   // stale id the picker no longer shows.
@@ -128,6 +130,8 @@ export function ProviderProfileDetail({
           : t("Key saved."),
       );
     } catch (error) {
+      // A refused key is not kept in the field: the owner re-enters it, never retries a stale copy.
+      setKeyInput("");
       const fields = agentFieldErrors(error);
       if (fields.api_key === "too_short") {
         setKeyError(t("The key is too short to identify."));
@@ -223,14 +227,22 @@ export function ProviderProfileDetail({
       <SettingSection title={t("Status")} description={t("Whether the chat may use this provider.")}>
         <div className="grid gap-2 py-5">
           <p className="text-size-sm font-label text-foreground">
-            {profile.enabled ? t("Ready") : t("Disabled")}
+            {readiness === "ready"
+              ? t("Ready")
+              : readiness === "disabled"
+                ? t("Disabled")
+                : readiness === "no_key"
+                  ? t("Key missing")
+                  : t("No models yet")}
           </p>
           <p className="text-size-compact text-muted-foreground">
-            {profile.enabled
-              ? profile.has_key
-                ? t("Key saved. The chat can use this provider.")
-                : t("Key missing. Save a key before the chat can use this provider.")
-              : t("Switched off. Its models and key stay saved; the chat does not use it.")}
+            {readiness === "ready"
+              ? t("Key saved. The chat can use this provider.")
+              : readiness === "disabled"
+                ? t("Switched off. Its models and key stay saved; the chat does not use it.")
+                : readiness === "no_key"
+                  ? t("Key missing. Save a key before the chat can use this provider.")
+                  : t("Add a model before the chat can use this provider.")}
           </p>
         </div>
       </SettingSection>

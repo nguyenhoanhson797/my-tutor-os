@@ -1020,6 +1020,7 @@
   "Whether the chat may use this provider.": "Чи може чат використовувати цього постачальника.",
   "Key saved. The chat can use this provider.": "Ключ збережено. Чат може використовувати цього постачальника.",
   "Key missing. Save a key before the chat can use this provider.": "Немає ключа. Збережіть ключ, перш ніж чат зможе використовувати цього постачальника.",
+  "Add a model before the chat can use this provider.": "Додайте модель, перш ніж чат зможе використовувати цього постачальника.",
   "Switched off. Its models and key stay saved; the chat does not use it.": "Вимкнено. Моделі та ключ лишаються збереженими; чат його не використовує.",
   "Step {{step}} of {{total}}": "Крок {{step}} з {{total}}",
   "Config": "Налаштування",
