@@ -81,19 +81,30 @@ function RailRow({
   );
 }
 
-/** One of the owner's saved providers: a named row with its key status and the tutor chip. */
+/** One of the owner's saved providers: a named row with its key status, the tutor chip and the enable switch. */
 export function ProfileRailRow({
   profile,
   selected,
   onSelect,
   active,
+  canEdit,
+  busy,
+  onToggle,
 }: {
   profile: ProviderProfile;
   selected: boolean;
   onSelect: () => void;
   active: boolean;
+  canEdit: boolean;
+  busy: boolean;
+  onToggle: (enabled: boolean) => void;
 }) {
   const { t } = useTranslation();
+  const status = !profile.enabled
+    ? { tone: "idle" as const, label: t("Disabled") }
+    : profile.has_key
+      ? { tone: "ok" as const, label: t("Ready") }
+      : { tone: "bad" as const, label: t("Key missing") };
   return (
     <li
       data-profile={profile.id}
@@ -105,12 +116,17 @@ export function ProfileRailRow({
         onSelect={onSelect}
         glyph={<Server size={16} aria-hidden />}
         title={profile.name}
-        dot={
-          profile.has_key
-            ? { tone: "ok", label: t("Key saved") }
-            : { tone: "bad", label: t("Key missing") }
-        }
+        dot={status}
         tutor={active}
+        trailing={
+          <ToggleSlot
+            checked={profile.enabled}
+            disabled={!canEdit || busy}
+            onChange={onToggle}
+            label={t("Enable {{provider}}", { provider: profile.name })}
+            offLabel={t("Disabled")}
+          />
+        }
       />
     </li>
   );

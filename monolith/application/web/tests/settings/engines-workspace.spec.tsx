@@ -638,6 +638,7 @@ function profilePayload(overrides: Record<string, unknown> = {}) {
         id: PROFILE_ID,
         name: "Local Ollama",
         base_url: "http://127.0.0.1:11434/v1",
+        enabled: true,
         has_key: true,
         key_last4: "1234",
         key_updated_at: "2026-12-03T00:00:00Z",
@@ -694,6 +695,45 @@ function postBodies(url: string): Record<string, unknown>[] {
     .map(([, init]) => (init as { body: Record<string, unknown> }).body);
 }
 
+function patchBodies(url: string): Record<string, unknown>[] {
+  return mocks.platformFetch.mock.calls
+    .filter(
+      ([called, init]) =>
+        called === url &&
+        String((init as { method?: string } | undefined)?.method ?? "").toUpperCase() ===
+          "PATCH",
+    )
+    .map(([, init]) => (init as { body: Record<string, unknown> }).body);
+}
+
+it("switches a provider off from its row and sends only the enabled flag", async () => {
+  byRoute(settingsDefault, fixture, {
+    providers: profilePayload(),
+    providerUpdate: { ...profilePayload().providers[0], enabled: false },
+  });
+  renderWorkspace();
+
+  await waitFor(() => expect(document.querySelector(`[data-profile="${PROFILE_ID}"]`)).not.toBeNull());
+  const toggle = within(profileRow(PROFILE_ID)).getByRole("switch", {
+    name: "Enable Local Ollama",
+  });
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
+
+  await act(async () => {
+    fireEvent.click(toggle);
+  });
+
+  await waitFor(() =>
+    expect(
+      within(profileRow(PROFILE_ID)).getByRole("switch", { name: "Enable Local Ollama" }).getAttribute(
+        "aria-checked",
+      ),
+    ).toBe("false"),
+  );
+  expect(patchBodies(`/agent/providers/${PROFILE_ID}`)).toEqual([{ enabled: false }]);
+  expect(within(profileRow(PROFILE_ID)).getByRole("img", { name: "Disabled" })).toBeTruthy();
+});
+
 it("adds a provider from one row, in a sheet, and selects it", async () => {
   const created = {
     id: "22222222-2222-4222-8222-222222222222",
@@ -721,14 +761,20 @@ it("adds a provider from one row, in a sheet, and selects it", async () => {
   });
 
   const sheet = await screen.findByRole("dialog", { name: "Add provider" });
+  await act(async () => {
+    fireEvent.click(within(sheet).getByRole("button", { name: "Next" }));
+  });
   fireEvent.change(within(sheet).getByLabelText("Name"), {
     target: { value: "Work gateway" },
+  });
+  await act(async () => {
+    fireEvent.click(within(sheet).getByRole("button", { name: "Next" }));
   });
   fireEvent.change(within(sheet).getByLabelText(/Base URL/), {
     target: { value: "https://api.example.test/v1" },
   });
   await act(async () => {
-    fireEvent.click(within(sheet).getByRole("button", { name: "Create provider" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Add instance" }));
   });
 
   expect(postBodies("/agent/providers")[0]).toEqual({

@@ -98,6 +98,8 @@ export interface ProviderProfile {
   id: string;
   name: string;
   base_url: string | null;
+  /** Off keeps the profile's models and key, but the chat never uses it (migration 0044). */
+  enabled: boolean;
   has_key: boolean;
   key_last4: string | null;
   key_updated_at: string | null;
@@ -105,9 +107,11 @@ export interface ProviderProfile {
 }
 
 export interface ProviderProfileInput {
-  name: string;
+  name?: string;
   /** `null` clears the override; absent leaves it (PATCH). */
   base_url?: string | null;
+  /** Absent leaves the switch alone (PATCH). */
+  enabled?: boolean;
 }
 
 export interface ProviderProfileModelInput {

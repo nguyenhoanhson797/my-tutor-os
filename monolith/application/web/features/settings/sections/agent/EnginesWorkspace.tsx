@@ -197,6 +197,19 @@ export default function EnginesWorkspace({
     }
   };
 
+  const toggleProfile = async (profileId: string, enabled: boolean) => {
+    setToggleBusy(true);
+    setToggleError(null);
+    try {
+      const updated = await api.updateProvider(profileId, { enabled });
+      replaceProfile(updated);
+    } catch (error) {
+      setToggleError(savePrefsErrorMessage(error, t));
+    } finally {
+      setToggleBusy(false);
+    }
+  };
+
   const saveName = async (engineId: string, displayName: string | null) => {
     setNameBusy(true);
     setNameError(null);
@@ -498,6 +511,9 @@ export default function EnginesWorkspace({
                       selected={selected === `${PROFILE_PREFIX}${profile.id}`}
                       onSelect={() => openDetail(`${PROFILE_PREFIX}${profile.id}`)}
                       active={activeProfileId === profile.id}
+                      canEdit={canEdit}
+                      busy={toggleBusy}
+                      onToggle={(enabled) => void toggleProfile(profile.id, enabled)}
                     />
                   ))}
                   <ProviderCreateCard canEdit={canEdit} onCreate={createProfile} />

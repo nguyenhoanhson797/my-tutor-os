@@ -76,6 +76,15 @@ export function ProviderProfileDetail({
     profile.models.find((model) => model.model_id === choiceValue)?.display_name ??
     (choiceValue || null);
 
+  function resetFields() {
+    setName(profile.name);
+    setBaseUrl(profile.base_url ?? "");
+    setKeyInput("");
+    setInfoError(null);
+    setKeyError(null);
+    setNote(null);
+  }
+
   async function saveInfo() {
     setInfoBusy(true);
     setInfoError(null);
@@ -191,11 +200,18 @@ export function ProviderProfileDetail({
           {t("Back")}
         </Button>
       ) : null}
-      <header className="mb-5">
-        <h1 className="truncate text-size-lg font-strong text-foreground">{profile.name}</h1>
-        <p className="mt-1 text-size-compact text-muted-foreground">
-          {active ? t("Used by your tutor") : t("One of your own provider profiles.")}
-        </p>
+      <header className="mb-5 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="truncate text-size-lg font-strong text-foreground">{profile.name}</h1>
+          <p className="mt-1 text-size-compact text-muted-foreground">
+            {active ? t("Used by your tutor") : t("One of your own provider profiles.")}
+          </p>
+        </div>
+        {canEdit ? (
+          <Button size="sm" variant="ghost" onClick={resetFields} disabled={busy}>
+            {t("Reset")}
+          </Button>
+        ) : null}
       </header>
 
       {note ? (
@@ -204,6 +220,20 @@ export function ProviderProfileDetail({
         </InlineAlert>
       ) : null}
 
+      <SettingSection title={t("Status")} description={t("Whether the chat may use this provider.")}>
+        <div className="grid gap-2 py-5">
+          <p className="text-size-sm font-label text-foreground">
+            {profile.enabled ? t("Ready") : t("Disabled")}
+          </p>
+          <p className="text-size-compact text-muted-foreground">
+            {profile.enabled
+              ? profile.has_key
+                ? t("Key saved. The chat can use this provider.")
+                : t("Key missing. Save a key before the chat can use this provider.")
+              : t("Switched off. Its models and key stay saved; the chat does not use it.")}
+          </p>
+        </div>
+      </SettingSection>
       <SettingSection
         title={t("API key")}
         description={t("The key is write-only. Only its last four characters are shown.")}

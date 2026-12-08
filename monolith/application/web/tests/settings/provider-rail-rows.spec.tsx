@@ -26,6 +26,7 @@ const profile: ProviderProfile = {
   id: "11111111-1111-4111-8111-111111111111",
   name: "Local Ollama",
   base_url: "http://127.0.0.1:11434/v1",
+  enabled: true,
   has_key: true,
   key_last4: "1234",
   key_updated_at: null,
