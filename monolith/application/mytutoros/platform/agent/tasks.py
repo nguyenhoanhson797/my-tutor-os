@@ -473,6 +473,37 @@ def _pays_with_own_key(session, actor, gateway):
     return key_source(session, actor) in BYOK_SOURCES
 
 
+def _cli_choice_carries_start(session, actor, gateway):
+    """Whether a selectable saved CLI choice carries this start, so no platform price applies.
+
+    A subscription turn is paid by the tool's own account, not the platform key: it records zero
+    platform cost (see ``_run_cli_backend_task``), so a USD cap has no bill to enforce there, the
+    same way a BYOK run is exempt. Only a choice the selection rule accepts counts. A refused
+    choice returns False, so the start falls through to the price gate and the turn refuses closed
+    rather than running on a provider.
+    """
+    if session is None or not hasattr(gateway, "_cli_status"):
+        return False
+    saved = gateway._saved_cli_choice(session, actor)
+    if saved is None:
+        return False
+    return gateway._cli_status(saved)["available"] is True
+
+
+def _price_gate(session, actor, gateway, byok):
+    """Refuse a start a USD cap cannot price; the one decision both start and its test use.
+
+    A USD cap that cannot see a price would be a false guarantee, so refuse before the lock and
+    before any row. Uncapped deployments may still run on the documented fallback estimate. A BYOK
+    run and a selectable own-account CLI choice are exempt: neither is billed to the platform.
+    """
+    if byok or _cli_choice_carries_start(session, actor, gateway):
+        return
+    from mytutoros.platform.agent.gateway import require_price_when_capped
+
+    require_price_when_capped()
+
+
 def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
     inputs = TaskInputs.model_validate(inputs).model_dump(mode="json")
     if task_type == "learner_chat":
@@ -524,11 +555,9 @@ def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
     # before any row. Uncapped deployments may still run on the documented fallback estimate.
     # A BYOK run is exempt from the USD ceilings, so it has no use for the platform price: a
     # BYOK-only workspace with no PLATFORM_LLM_PRICE_* must still be able to start. Decided once,
-    # above, from stored settings: nothing the client sends can claim to be BYOK.
-    if not byok:
-        from mytutoros.platform.agent.gateway import require_price_when_capped
-
-        require_price_when_capped()
+    # above, from stored settings: nothing the client sends can claim to be BYOK. A selectable
+    # own-account CLI choice is exempt the same way: its subscription, not the platform, pays.
+    _price_gate(session, actor, gateway, byok)
     if not idempotency_key or len(idempotency_key) > 128:
         raise PlatformError("validation_error", "Idempotency-Key is required")
     session.execute(
