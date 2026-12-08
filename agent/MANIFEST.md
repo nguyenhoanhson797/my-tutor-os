@@ -9,15 +9,15 @@ Scope rule: a tracked path under `monolith/application` whose name contains one 
 ## Contents
 
 1. This folder: entry point for the exam (4)
-2. Engine and loop (10)
+2. Engine and loop (12)
 3. Retrieval: keyword search over course text (no embeddings) (1)
-4. Tools (11)
-5. Modes, prompts and context (2)
+4. Tools (14)
+5. Modes, prompts and context (3)
 6. Memory and learner profile (3)
 7. Multi-agent and course build (5)
-8. Safety, limits and BYOK (12)
+8. Safety, limits and BYOK (16)
 9. Tracing and evals (25)
-10. API and SSE (4)
+10. API and SSE (7)
 11. Composition root and deploy (3)
 12. Migrations (one Alembic chain: listed, cannot move) (13)
 13. Tests (170)
@@ -42,6 +42,7 @@ Touch points: 7 non-agent backend modules import the platform agent (section 17)
 |---|---|
 | `monolith/application/mytutoros/platform/agent/__init__.py` | Optional, worker-private AI assistance. Never an authorization boundary. |
 | `monolith/application/mytutoros/platform/agent/adapters.py` | Adapters that give the agent scoped storage, course content and learning progress. |
+| `monolith/application/mytutoros/platform/agent/cli_backend.py` | Route one tutor turn through the saved own-account CLI backend (0.0.8 slice 2b). |
 | `monolith/application/mytutoros/platform/agent/conversations.py` | Builder conversations, stored on ``platform_agent_conversations``. |
 | `monolith/application/mytutoros/platform/agent/deepagents_runner.py` | deepagents adapter for one read-only platform agent surface (a third, opt-in engine). |
 | `monolith/application/mytutoros/platform/agent/gateway.py` | Single-host SDK adapter with an executable empty tool surface. |
@@ -49,6 +50,7 @@ Touch points: 7 non-agent backend modules import the platform agent (section 17)
 | `monolith/application/mytutoros/platform/agent/loop.py` | Tool-enabled platform agent loop: allowlist, binding, course check and budgets. |
 | `monolith/application/mytutoros/platform/agent/models.py` | SQLAlchemy models: tasks, conversations, draft proposals, model settings and prices, policy settings. |
 | `monolith/application/mytutoros/platform/agent/navigation.py` | Where the agent can send a person: a course they edit, or a learning path they own. |
+| `monolith/application/mytutoros/platform/agent/quiz_turns.py` | The quiz card a turn presented and the verdicts it gave, as the turn stores them. |
 | `monolith/application/mytutoros/platform/agent/tasks.py` | Task runner: leases, write gates and locks, usage merge, and the dispatch of one task to an engine. |
 
 ## 3. Retrieval: keyword search over course text (no embeddings)
@@ -61,6 +63,9 @@ Touch points: 7 non-agent backend modules import the platform agent (section 17)
 
 | Path | What it is |
 |---|---|
+| `monolith/application/mytutoros/platform/agent/a2ui-standard-catalog.json` | Data file (JSON) |
+| `monolith/application/mytutoros/platform/agent/a2ui.py` | A2UI 1.0 surfaces, validated against the catalog the renderer ships. |
+| `monolith/application/mytutoros/platform/agent/surfaces.py` | One validated A2UI surface stored on its turn, and the read that replays it. |
 | `monolith/application/mytutoros/platform/agent/tool_names.py` | Provider-safe function names for the tools we send to a model. |
 | `monolith/application/mytutoros/platform/agent/tools/__init__.py` | Platform agent tools. Only allowlisted tools are built for a task type. |
 | `monolith/application/mytutoros/platform/agent/tools/a2ui_tools.py` | The ``ui.render`` tool: one validated A2UI surface, built from the shipped catalog. |
@@ -79,6 +84,7 @@ Touch points: 7 non-agent backend modules import the platform agent (section 17)
 |---|---|
 | `monolith/application/mytutoros/platform/agent/modes.py` | The three agent modes: what each one may do, and what it can teach itself. |
 | `monolith/application/mytutoros/platform/agent/prompt_cache.py` | Prompt-cache breakpoints for the platform agent on an OpenAI-compatible route. |
+| `monolith/application/mytutoros/platform/agent/workspace_skills.py` | Workspace skills: the skill cards a workspace adds to its tutor, and the on/off switch. |
 
 ## 6. Memory and learner profile
 
@@ -102,6 +108,8 @@ Touch points: 7 non-agent backend modules import the platform agent (section 17)
 
 | Path | What it is |
 |---|---|
+| `monolith/application/mytutoros/platform/agent/agent_params.py` | Sampling parameters an agent may set, validated once before the client is built. |
+| `monolith/application/mytutoros/platform/agent/backend_prefs.py` | Per-engine preferences for the AI & Models page: read, save, and the picker rule. |
 | `monolith/application/mytutoros/platform/agent/call_guard.py` | Keeps a job's database transactions out of its model call. |
 | `monolith/application/mytutoros/platform/agent/keyvault.py` | Sealed storage for provider keys (BYOK review gate S1-S4). |
 | `monolith/application/mytutoros/platform/agent/model_settings.py` | Resolve the provider, model, key and price a turn may use (BYOK contract 04). |
@@ -109,9 +117,11 @@ Touch points: 7 non-agent backend modules import the platform agent (section 17)
 | `monolith/application/mytutoros/platform/agent/policy.py` | AgentPolicy (who may run the agent), task input shapes, and validation of model output. |
 | `monolith/application/mytutoros/platform/agent/provider.py` | Environment-only provider settings and the OpenAI-compatible completion adapter. |
 | `monolith/application/mytutoros/platform/agent/provider_catalog.py` | The providers the settings screen may offer, and their default endpoints. |
+| `monolith/application/mytutoros/platform/agent/provider_profiles.py` | Personal provider profiles with per-model advanced config (0.0.8 slice 2d). |
 | `monolith/application/mytutoros/platform/agent/run_limits.py` | Every limit one agent run works under: defaults, rails, layers, and the resolved object. |
 | `monolith/application/mytutoros/platform/agent/sampling.py` | Optional request features an OpenAI-compatible endpoint may refuse. |
 | `monolith/application/mytutoros/platform/agent/settings_service.py` | Settings, keys, limits and audit for the agent (contract 04). |
+| `monolith/application/mytutoros/platform/agent/spend_limits.py` | Layered spend caps: self, member default, workspace, operator ceiling (contract 04). |
 | `monolith/application/mytutoros/platform/agent/turn_credentials.py` | Resolve the provider credential for one platform-agent run (BYOK contract 04). |
 | `monolith/application/mytutoros/platform/agent/usage_service.py` | Spend and token usage for the settings screen (contract 04, ``GET /agent/usage``). |
 
@@ -149,10 +159,13 @@ Touch points: 7 non-agent backend modules import the platform agent (section 17)
 
 | Path | What it is |
 |---|---|
+| `monolith/application/mytutoros/platform/agent/backends_router.py` | Read-only detection of the own-account agent backends (0.0.8 slice 1), plus |
 | `monolith/application/mytutoros/platform/agent/events.py` | Agent task event log: append-only, ordered by seq, read through a cursor. |
 | `monolith/application/mytutoros/platform/agent/narration.py` | Live narration of one agent run: what the model is thinking, calling and writing. |
+| `monolith/application/mytutoros/platform/agent/providers_router.py` | HTTP routes for the owner's personal provider profiles (0.0.8 slice 2d, R1b). |
 | `monolith/application/mytutoros/platform/agent/router.py` | HTTP and SSE routes: status, start and read tasks, stream events, cancel, accept a proposal, build a course. |
 | `monolith/application/mytutoros/platform/agent/settings_router.py` | HTTP routes for agent settings, keys, limits and usage (contract 04). |
+| `monolith/application/mytutoros/platform/agent/skills_router.py` | HTTP routes for the workspace's agent skills (list, add, enable/disable). |
 
 ## 11. Composition root and deploy
 
@@ -594,19 +607,3 @@ These are not agent code, but they call into it. Listed so the seams are visible
 - `.agents/`, `AGENTS.md` at the repo root, `context-rail/`, `archive/`, `docs/portfolio/`, `docs/superpowers/`: coding-agent tooling and project history, not the product agent.
 - `desktop/` and the legacy `deploy/` tree: installer and self-host files for the old three-service split.
 - `mytutoros-agent/` (legacy child repo, not tracked here): included by `agent/tools/export.py` as `legacy/`.
-
-## Unassigned (a bug: add a group rule)
-
-- `monolith/application/mytutoros/platform/agent/a2ui-standard-catalog.json`
-- `monolith/application/mytutoros/platform/agent/a2ui.py`
-- `monolith/application/mytutoros/platform/agent/agent_params.py`
-- `monolith/application/mytutoros/platform/agent/backend_prefs.py`
-- `monolith/application/mytutoros/platform/agent/backends_router.py`
-- `monolith/application/mytutoros/platform/agent/cli_backend.py`
-- `monolith/application/mytutoros/platform/agent/provider_profiles.py`
-- `monolith/application/mytutoros/platform/agent/providers_router.py`
-- `monolith/application/mytutoros/platform/agent/quiz_turns.py`
-- `monolith/application/mytutoros/platform/agent/skills_router.py`
-- `monolith/application/mytutoros/platform/agent/spend_limits.py`
-- `monolith/application/mytutoros/platform/agent/surfaces.py`
-- `monolith/application/mytutoros/platform/agent/workspace_skills.py`
