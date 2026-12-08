@@ -142,6 +142,22 @@ def test_a_saved_profile_choice_resolves_its_endpoint_key_and_model(planner_db):
     assert metadata.key_last4 == SECRET[-4:]
 
 
+def test_a_disabled_saved_profile_reports_the_fallback_key_not_the_members(planner_db):
+    session, actor, *_ = planner_db
+    _ensure_tables(session)
+    profile = _profile(session, actor)
+    _select(session, actor, profile)
+    profile.enabled = False
+    session.flush()
+
+    # The start gate and the run limits read this: a switched-off profile must not count as the
+    # member's own credential, because the turn falls back and does not use it.
+    metadata = turn_credentials.key_metadata(session, actor)
+    assert metadata.provider != f"profile:{profile.id}"
+    assert metadata.key_source != "user"
+    assert turn_credentials.key_source(session, actor) != "user"
+
+
 def test_the_stored_model_is_a_default_and_falls_back_to_the_first_listed(planner_db):
     session, actor, *_ = planner_db
     _ensure_tables(session)

@@ -50,6 +50,7 @@ def key_metadata(session, actor) -> model_settings.ResolvedModel:
         empty = model_settings.Layer()
         return model_settings.resolve_metadata(empty, empty, allow_platform_key=False)
     choice = settings_service.saved_profile_choice(session, actor)
+    profile = None
     if choice is not None:
         # A profile tutor is a member credential: the start gate must admit the run and the
         # status read must show it, exactly as a stored user key does. This still never
@@ -69,6 +70,7 @@ def key_metadata(session, actor) -> model_settings.ResolvedModel:
                 key_source=model_settings.NONE,
                 key_last4=None,
             )
+    if profile is not None and profile.enabled:
         return model_settings.ResolvedModel(
             provider=f"profile:{profile.id}",
             model=choice.get("model") or provider_profiles.first_model_id(session, profile.id),
