@@ -16,8 +16,8 @@ pytestmark = pytest.mark.integration
 ORIGIN = {"Origin": "http://localhost:3000"}
 PASSWORD = "a valid long password"
 PUBLIC_URL = "https://app.example.test"
-MAILPIT_API = "http://127.0.0.1:58025"
-MAILPIT_SMTP_PORT = 51025
+MAILPIT_SMTP_PORT = int(os.environ.get("MAILPIT_SMTP_PORT", "51025"))
+MAILPIT_API = os.environ.get("MAILPIT_API_URL", "http://127.0.0.1:58025")
 
 
 def _mailpit_running():
