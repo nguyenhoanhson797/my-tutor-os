@@ -18,6 +18,7 @@ from mytutoros.platform.agent.conversations import (
     lesson_thread,
     list_home_conversations,
 )
+from mytutoros.platform.agent.events import append_event
 from mytutoros.platform.agent.models import AgentConversation, AgentTask
 from mytutoros.platform.errors import PlatformError
 from tests.platform.agent.test_home_conversations import _foreign_turn, _Gateway, _setup
@@ -340,6 +341,44 @@ def test_a_stored_card_drops_answer_keys_and_a_malformed_card_is_left_out(planne
         created_at=DAY_ONE + timedelta(minutes=1),
         quiz={"type": "quiz"},
     )
+
+    first, second = lesson_thread(session, actor, enrollment, lesson)["turns"]
+    assert first["quiz"] == CARD
+    assert second["reply"] == "Quick check again."
+    assert "quiz" not in second
+
+
+def test_a_turn_stored_before_it_kept_its_card_draws_it_from_its_event_log(planner_db):
+    # A turn stored before the turn kept its card has no ``quiz`` or ``quiz_results`` on its output;
+    # the card and the grade are only in its event log, and the thread read draws them from there.
+    session, actor, _, enrollment, lesson = _setup(planner_db)
+    anchor = str(planner_db[5])
+    presenting = _start(session, actor, enrollment, lesson, "log-card", block_ids=[anchor])
+    _answer(session, presenting, reply="Here is a quick check.", created_at=DAY_ONE)
+    append_event(session, UUID(presenting["id"]), "quiz", CARD)
+    grading = _start(
+        session, actor, enrollment, lesson, "log-grade", message="1. 45 and 45", block_ids=[anchor]
+    )
+    _answer(session, grading, reply="Checked.", created_at=DAY_ONE + timedelta(minutes=1))
+    append_event(session, UUID(grading["id"]), "quiz_result", RESULT)
+
+    shown, graded = lesson_thread(session, actor, enrollment, lesson)["turns"]
+    assert shown["quiz"] == CARD
+    assert "quiz_results" not in shown
+    assert graded["quiz_results"] == [RESULT]
+    assert "quiz" not in graded
+
+
+def test_a_stored_card_wins_over_its_log_and_a_malformed_logged_card_is_left_out(planner_db):
+    session, actor, _, enrollment, lesson = _setup(planner_db)
+    kept = _start(session, actor, enrollment, lesson, "log-kept")
+    _answer(session, kept, reply="Quick check.", quiz=CARD)
+    other = copy.deepcopy(CARD)
+    other["title"] = "A card the log carries"
+    append_event(session, UUID(kept["id"]), "quiz", other)
+    broken = _start(session, actor, enrollment, lesson, "log-broken")
+    _answer(session, broken, reply="Quick check again.", created_at=DAY_ONE + timedelta(minutes=1))
+    append_event(session, UUID(broken["id"]), "quiz", {"type": "quiz"})
 
     first, second = lesson_thread(session, actor, enrollment, lesson)["turns"]
     assert first["quiz"] == CARD

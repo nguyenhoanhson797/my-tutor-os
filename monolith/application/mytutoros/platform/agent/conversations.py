@@ -16,6 +16,7 @@ from mytutoros.platform.agent.models import AgentConversation, AgentTask
 from mytutoros.platform.agent.quiz_turns import (
     QUIZ_KEY,
     RESULTS_KEY,
+    stored_from_log,
     stored_quiz,
     stored_quiz_results,
 )
@@ -353,13 +354,36 @@ def bind_lesson_thread(actor, inputs):
     return bound
 
 
+def _logged_quiz(session, task_ids):
+    """The card and verdicts each of these turns' event logs carries, by task id.
+
+    One read for the whole thread: only the ``quiz`` and ``quiz_result`` rows of the listed turns.
+    The events module imports the task module, which imports this one, so the import is local.
+    """
+    if not task_ids:
+        return {}
+    from mytutoros.platform.agent.events import AgentEvent
+
+    rows = session.execute(
+        select(AgentEvent.task_id, AgentEvent.type, AgentEvent.payload)
+        .where(AgentEvent.task_id.in_(task_ids), AgentEvent.type.in_(("quiz", "quiz_result")))
+        .order_by(AgentEvent.task_id, AgentEvent.seq)
+    ).all()
+    logs: dict = {}
+    for task_id, event_type, payload in rows:
+        logs.setdefault(task_id, []).append((event_type, payload))
+    return {task_id: stored_from_log(events) for task_id, events in logs.items()}
+
+
 def lesson_thread(session, actor, enrollment_id, lesson_id):
     """The stored tutor turns of one lesson thread, oldest first.
 
     Only answered lesson chat turns are returned, the newest ``LESSON_THREAD_TURNS`` of them.
     ``anchor_block_id`` is the block the learner was on, from the stored ``block_ids``. A turn that
     presented a quiz card carries it as ``quiz``; a turn that graded one carries the verdicts as
-    ``quiz_results``. Either key is absent when the turn had none.
+    ``quiz_results``. Either key is absent when the turn had none. A turn stored before it kept its
+    card on its own output gets the card and verdicts from its event log, read in one query for the
+    whole thread.
     """
     from mytutoros.platform.learning.service import _enrollment, _lesson
 
@@ -378,6 +402,7 @@ def lesson_thread(session, actor, enrollment_id, lesson_id):
     ).all()
     turns = []
     ordered = list(reversed(rows))
+    logged = _logged_quiz(session, [task.id for task in ordered])
     surface_enabled = a2ui_enabled()
     for position, task in enumerate(ordered):
         inputs, output = task.inputs or {}, task.output or {}
@@ -392,6 +417,10 @@ def lesson_thread(session, actor, enrollment_id, lesson_id):
             "created_at": task.created_at.isoformat(),
         }
         extras = _turn_extras(output, a2ui_enabled=surface_enabled)
+        # A turn stored before it kept its card or grades on its output has them only in its log.
+        # What the output stored wins; the log fills in the rest.
+        for key, value in logged.get(task.id, {}).items():
+            extras.setdefault(key, value)
         # The question the turn asked, if any, so a reload of the lesson thread still shows the
         # card. Only the newest turn's question is open; see ``conversation_view``.
         question = extras.get("ask_user")
