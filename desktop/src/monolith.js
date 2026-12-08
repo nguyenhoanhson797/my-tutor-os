@@ -262,6 +262,7 @@ class MonolithRuntime {
     this.trace = typeof trace === "function" ? trace : () => {};
     this.env = platformEnv(this.home, this.secrets, {
       googleClientId: String(this.paths.manifest?.google_client_id || "").trim(),
+      postgresPort: this.ports.postgres,
     });
     const saved = warmstack.read(this.home);
     // After a reboot the saved pids may belong to unrelated processes; never health-check or kill

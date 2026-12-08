@@ -27,6 +27,15 @@ test("the desktop database is its own, never the product database", () => {
   assert.ok(!url.includes(":55432/"), "the developer PostgreSQL port is never used");
 });
 
+test("a home's own PostgreSQL port is the one its database URL and environment use", () => {
+  const url = config.databaseUrl(SECRETS.postgresPassword, 51234);
+  assert.ok(url.includes(":51234/"), "the database URL names the home's port");
+  assert.ok(!url.includes(`:${config.PORTS.postgres}/`), "not the fixed default");
+  const env = config.platformEnv(HOME, SECRETS, { postgresPort: 51234 });
+  assert.ok(env.PLATFORM_DATABASE_URL.includes(":51234/"), "the API reads the home's port");
+  assert.equal(config.databaseUrl(SECRETS.postgresPassword).includes(`:${config.PORTS.postgres}/`), true, "without one, the default is unchanged");
+});
+
 test("platform environment points only into the desktop home and never at the developer stack", () => {
   const env = config.platformEnv(HOME, SECRETS);
   assert.equal(env.MYTUTOROS_HOME, HOME, "Python children resolve runtime data from the desktop home");
