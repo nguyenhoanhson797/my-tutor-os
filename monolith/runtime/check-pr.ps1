@@ -1007,12 +1007,27 @@ try {
         $previousDbUrl = $env:PLATFORM_DATABASE_URL
         $previousTestDbUrl = $env:PLATFORM_TEST_DATABASE_URL
         $previousPlainTestDbUrl = $env:TEST_DATABASE_URL
+        $previousMailpitRequired = $env:MAILPIT_REQUIRED
+        $previousMailpitSmtpPort = $env:MAILPIT_SMTP_PORT
+        $previousMailpitApiUrl = $env:MAILPIT_API_URL
+        $mailpit = "mtos-pr-check-mailpit-$suffix"
         try {
             & docker run -d --rm --name $redis -p '127.0.0.1::6379' redis:7.4-alpine *> $Log
             if ($LASTEXITCODE -ne 0) { return $LASTEXITCODE }
             $mapping = "$(& docker port $redis 6379 2>$null | Select-Object -First 1)"
             if ($mapping -notmatch ':(\d+)\s*$') { 'could not read the throwaway Redis port' | Add-Content -LiteralPath $Log; return 1 }
             $redisPort = $Matches[1]
+            # A throwaway Mailpit on random loopback ports: the mail tests read these and fail,
+            # never skip, when the sink is missing (MAILPIT_REQUIRED). The fixed 51025/58025 ports
+            # are not used, since a forwarder left on them answered the probe and refused the send.
+            & docker run -d --rm --name $mailpit -p '127.0.0.1::1025' -p '127.0.0.1::8025' axllent/mailpit:v1.22.3 *>> $Log
+            if ($LASTEXITCODE -ne 0) { 'could not start the throwaway Mailpit container' | Add-Content -LiteralPath $Log; return 1 }
+            $smtpMapping = "$(& docker port $mailpit 1025 2>$null | Select-Object -First 1)"
+            $apiMapping = "$(& docker port $mailpit 8025 2>$null | Select-Object -First 1)"
+            if ($smtpMapping -notmatch ':(\d+)\s*$') { 'could not read the throwaway Mailpit SMTP port' | Add-Content -LiteralPath $Log; return 1 }
+            $mailSmtpPort = $Matches[1]
+            if ($apiMapping -notmatch ':(\d+)\s*$') { 'could not read the throwaway Mailpit API port' | Add-Content -LiteralPath $Log; return 1 }
+            $mailApiUrl = "http://127.0.0.1:$($Matches[1])"
             $answered = $false
             for ($attempt = 0; $attempt -lt 30 -and -not $answered; $attempt++) {
                 if ("$(& docker exec $redis redis-cli ping 2>$null | Select-Object -Last 1)".Trim() -eq 'PONG') { $answered = $true } else { Start-Sleep -Seconds 1 }
@@ -1052,7 +1067,11 @@ try {
             # written anywhere.
             "throwaway PostgreSQL: image postgres:16.6-bookworm, container $postgres, 127.0.0.1:$pgPort, database $pgDb, data on tmpfs (3g), durability off (fsync, synchronous_commit, full_page_writes), WAL capped at 256MB, idle transactions killed after 60s" | Add-Content -LiteralPath $Log
             "throwaway Redis: image redis:7.4-alpine, container $redis, 127.0.0.1:$redisPort" | Add-Content -LiteralPath $Log
+            "throwaway Mailpit: image axllent/mailpit:v1.22.3, container $mailpit, SMTP 127.0.0.1:$mailSmtpPort, API $mailApiUrl" | Add-Content -LiteralPath $Log
             $dbUrl = "postgresql+psycopg://${pgUser}:${pgPassword}@127.0.0.1:${pgPort}/${pgDb}"
+            $env:MAILPIT_REQUIRED = '1'
+            $env:MAILPIT_SMTP_PORT = $mailSmtpPort
+            $env:MAILPIT_API_URL = $mailApiUrl
             $env:PLATFORM_REDIS_URL = "redis://127.0.0.1:$redisPort/0"
             $env:PLATFORM_DATABASE_URL = $dbUrl
             $env:PLATFORM_TEST_DATABASE_URL = $dbUrl
@@ -1061,7 +1080,11 @@ try {
             return Invoke-LoggedBoundedCommand -FilePath $venvPy -Arguments $Arguments -LogPath $Log -TimeoutSeconds $PostgresPytestTimeoutSeconds -Append
         }
         finally {
+            & docker rm -f $mailpit *>> $Log
             & docker rm -f $redis *>> $Log
+            $env:MAILPIT_REQUIRED = $previousMailpitRequired
+            $env:MAILPIT_SMTP_PORT = $previousMailpitSmtpPort
+            $env:MAILPIT_API_URL = $previousMailpitApiUrl
             & docker rm -f $postgres *>> $Log
             $env:PLATFORM_REDIS_URL = $previousRedisUrl
             $env:PLATFORM_DATABASE_URL = $previousDbUrl
