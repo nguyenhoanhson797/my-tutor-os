@@ -601,6 +601,40 @@ try {
     Check-Equal 'a TIMEOUT note names the deadline and the counts written before the kill' 'bounded timeout: killed at the 2700s deadline and its process tree was killed; JUnit 149 passed, 0 failed, 4 skipped was written before the kill' (Get-PytestStepNote -Status 'TIMEOUT' -Totals $cleanTotals -TimeoutSeconds 2700)
     Check-Equal 'a TIMEOUT with no readable report says it left no evidence' 'bounded timeout: killed at the 1800s deadline and its process tree was killed; no readable JUnit report was written, so the run left no test evidence' (Get-PytestStepNote -Status 'TIMEOUT' -Totals $null -TimeoutSeconds 1800)
     Check-Equal 'the plain bounded note names the deadline' 'bounded timeout: killed at the 300s deadline and its process tree was killed' (Get-BoundedStepTimeoutNote -TimeoutSeconds 300)
+    Check-Equal 'an exit-window kill names the observed shape, not a deadline' 'JUnit 149 passed, 0 failed, 4 skipped; the report was complete and clean, the process was still alive 60s later, so its process tree was killed' (Get-PytestStepNote -Status 'INTERRUPTED' -Totals $cleanTotals -ExitCode $null -ExitAfterReport -ExitGraceSeconds 60)
+
+    # --- exit window after a complete JUnit (item 160): a hang at exit is cut at the grace, not the deadline ---
+    # The stub writes a clean report (one test, no failure) and then sleeps far past both bounds. With a
+    # 2-second grace and a 120-second deadline, the kill must come from the grace: the report is clean, the
+    # process is alive, so it is ExitAfterReport and not a deadline kill.
+    $reportPath = Join-Path $junitRoot 'exit-window.xml'
+    Remove-Item -LiteralPath $reportPath -Force -ErrorAction SilentlyContinue
+    $writeAndHang = "Set-Content -LiteralPath '$reportPath' -Value '<testsuites><testsuite name=""pytest"" errors=""0"" failures=""0"" skipped=""0"" tests=""1""><testcase classname=""t"" name=""a""/></testsuite></testsuites>' -NoNewline; Start-Sleep -Seconds 120"
+    $exitWindowStart = [DateTime]::UtcNow
+    $window = Invoke-BoundedCommand -FilePath $self `
+        -Arguments @('-NoProfile', '-NonInteractive', '-Command', $writeAndHang) `
+        -TimeoutSeconds 120 -ReportPath $reportPath -ExitGraceSeconds 2
+    $windowElapsed = ([DateTime]::UtcNow - $exitWindowStart).TotalSeconds
+    Check 'a clean report then a hang is killed by the exit window' $window.ExitAfterReport
+    Check 'the exit window kill is also a tree kill, not a clean exit' $window.TimedOut
+    Check 'the exit-window kill happens well before the 120 s deadline' ($windowElapsed -lt 60)
+    Check-Equal 'the exit-window result classifies as INTERRUPTED with its counts' 'INTERRUPTED' (Resolve-PytestStepStatus -TimedOut $window.TimedOut -ExitCode $null -Totals (Get-JUnitTotals -Path $reportPath))
+    $windowSurvivors = @(Get-CimInstance Win32_Process -Filter "Name='$([IO.Path]::GetFileNameWithoutExtension($self)).exe'" -ErrorAction SilentlyContinue |
+            Where-Object { $_.CommandLine -like '*exit-window.xml*' })
+    Check-Equal 'no process from the exit-window kill survives' 0 $windowSurvivors.Count
+    # A hang with no report is still bounded by the deadline alone, and is not an exit-window kill.
+    $noReport = Invoke-BoundedCommand -FilePath $self `
+        -Arguments @('-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Seconds 60') `
+        -TimeoutSeconds 2 -ReportPath (Join-Path $junitRoot 'never-written.xml') -ExitGraceSeconds 1
+    Check 'a hang with no report is a deadline kill, not an exit-window kill' ($noReport.TimedOut -and -not $noReport.ExitAfterReport)
+    # A report still being written (empty, then cut short) must not throw out of the wait or skip the kill.
+    $emptyReport = Join-Path $junitRoot 'empty-while-writing.xml'
+    Set-Content -LiteralPath $emptyReport -Value '' -NoNewline
+    Check 'an empty report gives no totals, not an exception' ($null -eq (Get-JUnitTotals -Path $emptyReport))
+    $writing = Invoke-BoundedCommand -FilePath $self `
+        -Arguments @('-NoProfile', '-NonInteractive', '-Command', "Start-Sleep -Seconds 60") `
+        -TimeoutSeconds 3 -ReportPath $emptyReport -ExitGraceSeconds 1
+    Check 'an empty report while the command runs is a deadline kill, not an error' ($writing.TimedOut -and -not $writing.ExitAfterReport)
 
     # The defaults the docs cite, read from check-pr.ps1's parameter block, so a changed default fails here
     # before a doc is left with the old number (item 155).
