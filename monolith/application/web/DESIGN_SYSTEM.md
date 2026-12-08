@@ -545,6 +545,24 @@ Retired: `WorkspaceShell`/`MarketShell`/`MarketFrame`/`StudioListShell`
 
 Every shell scrolls its own `main`; `html`/`body` are `overflow: hidden`.
 
+## Working rules for UI changes
+
+1. **Shells own scrolling.** `html`/`body` are `overflow: hidden`. Every page
+   lives in the one `AppShell`, whose `main` is `h-dvh` / `overflow-y-auto`.
+   Add no second page-level scroll container.
+2. **One navigation model, compiled.** The rail renders `railFromContext()`
+   from `GET /api/v1/ui/context`, never a hard-coded list or a client-side
+   role map. Absent modes are absent, not disabled. Route prefixes per mode
+   live in `features/app-shell/nav.ts`.
+3. **Real data only.** No invented courses, prices, ratings or counts, and no
+   dead controls. Omit what the data lacks, show an honest empty state, and
+   hide unsupported actions instead of stubbing them.
+4. **Presentational migration only.** Restyling does not change fetch, draft,
+   autosave, CSRF, enrollment or DnD behaviour. If a surface needs new
+   behaviour, stop at the shell/kit boundary and report it.
+5. **Accessibility.** Every control keeps its accessible name, icon-only
+   buttons get a label, focus stays visible, and contrast comes from token pairs.
+
 ## Checks
 
 ```bash
@@ -557,5 +575,3 @@ npm run architecture:check  # dependency-cruiser layering
 npm run i18n:check          # locale parity + literal-text audit
 npm run test:unit
 ```
-
-See `AGENTS.md` for workflow rules and the visual-fidelity contract.
