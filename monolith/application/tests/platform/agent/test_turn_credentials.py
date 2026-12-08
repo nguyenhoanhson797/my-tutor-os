@@ -236,7 +236,7 @@ def test_a_legacy_task_hands_its_resolved_credential_to_the_gateway(monkeypatch)
     handler = tasks.AgentTaskHandler(_Gateway(), None, None, None, None, None)
     monkeypatch.setattr(handler, "_agent_session", lambda: nullcontext(object()))
     monkeypatch.setattr(
-        "mytutoros.platform.agent.tasks.resolve_turn", lambda session, actor: sentinel
+        "mytutoros.platform.agent.tasks.resolve_turn", lambda session, actor, *_: sentinel
     )
     loaded = SimpleNamespace(
         task_id=uuid4(),
@@ -275,7 +275,7 @@ def test_a_legacy_resolution_refusal_is_published_before_it_fails(monkeypatch):
     )
     monkeypatch.setattr(
         "mytutoros.platform.agent.tasks.resolve_turn",
-        lambda session, actor: (_ for _ in ()).throw(
+        lambda session, actor, *_: (_ for _ in ()).throw(
             PlatformError(
                 "provider_unavailable", "not configured", details={"reason": "not_configured"}
             )
@@ -317,7 +317,7 @@ def test_the_quiz_tool_uses_the_resolved_byok_key_not_the_environment(monkeypatc
 
     monkeypatch.setattr("mytutoros.platform.agent.provider.make_completion", fake_make_completion)
     monkeypatch.setattr(
-        "mytutoros.platform.agent.tasks.resolve_turn", lambda session, actor: _resolved()
+        "mytutoros.platform.agent.tasks.resolve_turn", lambda session, actor, *_: _resolved()
     )
 
     class _Gateway:

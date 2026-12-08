@@ -72,6 +72,16 @@ def list_providers(
     return {"providers": provider_profiles.list_profiles(session, actor)}
 
 
+@router.get("/agent/models")
+def list_chat_models(
+    response: Response,
+    session=Depends(get_session),
+    actor=Depends(require_verified_actor),
+):
+    _no_store(response)
+    return provider_profiles.list_chat_models(session, actor)
+
+
 @router.post("/agent/providers", status_code=201)
 def create_provider(
     body: ProfileInput,

@@ -5,8 +5,10 @@ import { useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
 import { usePlatformSession } from "@/features/platform/identity/SessionProvider";
+import { platformFetch } from "@/shared/api/platform";
 import { Button, Skeleton } from "@/shared/ui";
 
+import type { ChatModelsView, ConversationModelChoice } from "./chatTypes";
 import {
   fetchConversation,
   fetchHomeConversations,
@@ -70,6 +72,10 @@ export function AgentHomePage() {
   // New chat unmounts the button that had focus; this asks for focus on the next thread.
   const focusNewThread = useRef(false);
 
+  // The conversation's own model choice. null follows the saved default; it resets with the thread.
+  const [conversationModel, setConversationModel] = useState<ConversationModelChoice | null>(null);
+  const [modelOptions, setModelOptions] = useState<ChatModelsView | null>(null);
+
   // `initialMessages` must keep its identity for the thread: the chat resets
   // its turns whenever the reference changes, so a parent re-render must not
   // create a new array.
@@ -77,6 +83,7 @@ export function AgentHomePage() {
     taskType: "home_chat",
     conversationId: thread?.id,
     initialMessages: thread?.initial,
+    conversationModel: conversationModel,
   });
   const { busy, activity, messages, error } = chat;
 
@@ -95,16 +102,21 @@ export function AgentHomePage() {
       const load = ++threadLoads.current;
       setSwitching(id !== null);
       let next: ActiveThread | null = null;
+      let storedModel: ConversationModelChoice | null = null;
       if (id !== null) {
         const stored = await settle(fetchConversation(id));
         if (load !== threadLoads.current) return;
         try {
-          if (stored.ok) next = { id, initial: toChatMessages(stored.value) };
+          if (stored.ok) {
+            next = { id, initial: toChatMessages(stored.value) };
+            storedModel = stored.value.conversation_model ?? null;
+          }
         } catch {
           // A body that is not a thread is as unreadable as a failed request: fall back below.
         }
       }
       setThread(next ?? { id: newConversationId() });
+      setConversationModel(storedModel);
       setSwitching(false);
       if (id !== null && next === null) await refreshHistory();
     },
@@ -129,6 +141,21 @@ export function AgentHomePage() {
       await loadThread(today?.id ?? null);
     })();
   }, [loadThread]);
+
+  // The model list is the caller's own profile models. A failed load leaves the composer without a picker.
+  useEffect(() => {
+    let live = true;
+    platformFetch<ChatModelsView>("/agent/models")
+      .then(result => {
+        if (live) setModelOptions(result);
+      })
+      .catch(() => {
+        if (live) setModelOptions(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   // Focus moves to the composer once a New chat thread renders; with no
   // composer (agent offline) it moves to the greeting, so it never falls to the body.
@@ -230,6 +257,22 @@ export function AgentHomePage() {
       enrollments={enrollments}
       continueHref={continueHref}
       senderRef={composerRef}
+      modelOptions={
+        modelOptions
+          ? {
+              options: modelOptions.options,
+              defaultOption:
+                modelOptions.options.find(
+                  option =>
+                    modelOptions.default !== null &&
+                    option.profile_id === modelOptions.default.profile_id &&
+                    option.model_id === modelOptions.default.model_id,
+                ) ?? null,
+              choice: conversationModel,
+              onChange: setConversationModel,
+            }
+          : undefined
+      }
     />
   );
   const showFlow = !hasThread && canOnboard && (flowOpen || autoStart);

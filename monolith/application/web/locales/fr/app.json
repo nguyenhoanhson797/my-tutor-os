@@ -7017,5 +7017,7 @@
   "Withdraw an optional consent": "Withdraw an optional consent",
   "Your data requests": "Your data requests",
   "Your requests": "Your requests",
-  "Open a request about your personal data and see when it is due. Export and account deletion are on the Account and data page.": "Open a request about your personal data and see when it is due. Export and account deletion are on the Account and data page."
+  "Open a request about your personal data and see when it is due. Export and account deletion are on the Account and data page.": "Open a request about your personal data and see when it is due. Export and account deletion are on the Account and data page.",
+  "Model for this conversation": "Modèle pour cette conversation",
+  "Default ({{model}})": "Par défaut ({{model}})"
 }

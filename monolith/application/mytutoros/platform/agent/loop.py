@@ -723,7 +723,7 @@ def _production_llm(
         base_url = resolved.base_url
         api_version = None
         extra_headers = None
-        reasoning_effort = None
+        reasoning_effort = resolved.reasoning_effort
     else:
         configured = any(
             os.environ.get(name, "").strip()
@@ -968,7 +968,7 @@ async def run_platform_agent(
             # that wins is the layer that is charged; a stored key that fails to open refuses the
             # turn instead of falling back to another owner (contract 04, R6).
             with auth_session() as current:
-                resolved = resolve_turn(current, actor)
+                resolved = resolve_turn(current, actor, inputs.get("conversation_model"))
             client, model, binding, completion_kwargs = _production_llm(resolved, limits=limits)
             billing = resolved.billing
         else:

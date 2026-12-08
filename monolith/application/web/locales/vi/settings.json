@@ -1123,5 +1123,6 @@
   "output": "đầu ra",
   "Text and images": "Văn bản và hình ảnh",
   "Input types": "Loại đầu vào",
-  "A saved provider has no provider type yet. Use a custom endpoint.": "Nhà cung cấp đã lưu chưa có loại. Hãy dùng điểm cuối tùy chỉnh."
+  "A saved provider has no provider type yet. Use a custom endpoint.": "Nhà cung cấp đã lưu chưa có loại. Hãy dùng điểm cuối tùy chỉnh.",
+  "This default is what course builds, search, embeddings and summaries use when no chat is open.": "Mô hình mặc định này được dùng cho việc tạo khóa học, tìm kiếm, embeddings và tóm tắt khi không có cuộc trò chuyện nào đang mở."
 }

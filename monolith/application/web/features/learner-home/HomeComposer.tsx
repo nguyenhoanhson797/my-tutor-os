@@ -6,9 +6,12 @@ import { useTranslation } from "react-i18next";
 
 import { Skeleton } from "@/shared/ui";
 import { Sender } from "@/shared/ui/x";
+import type { ChatModelOption } from "./chatTypes";
 
 import { OfflineSearch } from "./OfflineSearch";
+import { ChatModelPicker } from "./ChatModelPicker";
 import { slashCommands, type SlashCommand } from "./home/slashCommands";
+import type { ConversationModelChoice } from "./chatTypes";
 import type { EnrollmentSummaryView } from "./types";
 import type { ChatActivity } from "./useLearnerChat";
 
@@ -44,6 +47,7 @@ export function HomeComposer({
   enrollments,
   continueHref,
   senderRef,
+  modelOptions,
 }: {
   /** null while the agent status is loading. */
   available: boolean | null;
@@ -60,6 +64,13 @@ export function HomeComposer({
   /** The lesson to resume; its slash command appears only when there is one. */
   continueHref?: string;
   senderRef?: RefObject<HomeSenderRef | null>;
+  /** The conversation's model control. Left out where the model choice is not offered. */
+  modelOptions?: {
+    options: ChatModelOption[];
+    defaultOption: ChatModelOption | null;
+    choice: ConversationModelChoice | null;
+    onChange: (choice: ConversationModelChoice | null) => void;
+  };
 }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -203,9 +214,20 @@ export function HomeComposer({
           aria-label={t("Ask your learning agent…")}
         />
       </div>
-      <p className="px-1 text-micro text-muted-foreground">
-        {t("Enter to send")} · {t("Type / for actions")}
-      </p>
+      <div className="flex items-center justify-between gap-2 px-1">
+        {modelOptions ? (
+          <ChatModelPicker
+            options={modelOptions.options}
+            defaultOption={modelOptions.defaultOption}
+            choice={modelOptions.choice}
+            onChange={modelOptions.onChange}
+            disabled={busy || disabled}
+          />
+        ) : null}
+        <p className="min-w-0 truncate text-micro text-muted-foreground">
+          {t("Enter to send")} · {t("Type / for actions")}
+        </p>
+      </div>
     </div>
   );
 }

@@ -1144,7 +1144,7 @@ def _patch_member_key(monkeypatch, resolved, *, source="user"):
         "key_metadata",
         lambda session, actor: SimpleNamespace(key_source=source, model=resolved.model),
     )
-    monkeypatch.setattr(turn_credentials, "resolve_turn", lambda session, actor: resolved)
+    monkeypatch.setattr(turn_credentials, "resolve_turn", lambda session, actor, *_: resolved)
 
 
 def test_status_probes_a_member_key_instead_of_trusting_it(monkeypatch):
@@ -1246,7 +1246,7 @@ def test_member_key_probes_are_cached_per_credential(monkeypatch):
         lambda session, actor: SimpleNamespace(key_source="user", model="gpt-4o-mini"),
     )
     monkeypatch.setattr(
-        turn_credentials, "resolve_turn", lambda session, actor: resolved[actor.user_id]
+        turn_credentials, "resolve_turn", lambda session, actor, *_: resolved[actor.user_id]
     )
 
     left = _status_client(gateway, session=left_session, actor=left_actor)

@@ -17,7 +17,7 @@ import { newId } from "./ids";
 import { closeQuestions, readQuestion } from "./question";
 import { withQuizAnswers, withQuizResult, withUngradedQuizzesFailed } from "./quizTurns";
 import { readTaskEventStream } from "./taskEventStream";
-import type { AskUserQuestion, ChatMessage } from "./chatTypes";
+import type { ConversationModelChoice, ChatMessage, AskUserQuestion } from "./chatTypes";
 
 export type { AskUserQuestion, ChatMessage } from "./chatTypes";
 
@@ -50,6 +50,11 @@ export interface ChatContext {
   taskType?: "learner_chat" | "home_chat";
   /** The thread a turn belongs to; sent with each turn when set. */
   conversationId?: string;
+  /**
+   * The conversation's own model choice (profile, model, reasoning effort). Sent with each turn
+   * when set; absent means the turn follows the saved default.
+   */
+  conversationModel?: ConversationModelChoice | null;
   /**
    * The stored turns of the thread. A new reference replaces the messages, so
    * callers pass a memoized array.
@@ -631,6 +636,7 @@ export function useLearnerChat(context: ChatContext = {}) {
       lessonId,
       taskType = "learner_chat",
       conversationId: thread,
+      conversationModel,
     } = contextRef.current;
     const blockId = "blockId" in options ? options.blockId : contextRef.current.blockId;
     const turnGeneration = generation.current;
@@ -655,6 +661,7 @@ export function useLearnerChat(context: ChatContext = {}) {
     if (options.turn) inputs.turn = options.turn;
     if (options.quizAnswers) inputs.user_turn = options.quizAnswers;
     if (thread) inputs.conversation_id = thread;
+    if (conversationModel) inputs.conversation_model = conversationModel;
     try {
       const task = await platformFetch<{ id: string }>("/agent/tasks", {
         method: "POST",

@@ -309,9 +309,9 @@ export function ModelsWorkspace({
                     </span>
                     {isDefault && (
                       <span
-                        className="inline-flex shrink-0 items-center gap-0.5 text-size-micro text-brand-text"
+                        data-testid="model-default-marker"
+                        className="inline-flex shrink-0 items-center rounded-control border border-border px-1.5 py-0.5 text-size-micro font-label text-brand-text"
                       >
-                        <Check size={13} />
                         {t(row.service === "search" ? "settings.serviceConfig.defaultSearch" : "Default model")}
                       </span>
                     )}

@@ -50,6 +50,20 @@ LEARNER_TASK_TYPES = frozenset({"learner_chat", "recommend", "home_chat"})
 PROPOSAL_STATUSES = ("pending", "accepted", "partially_accepted", "discarded", "stale")
 
 
+class ConversationModel(BaseModel):
+    """A per-conversation model choice: one of the caller's own profiles and one of its models.
+
+    Validated against the caller's own registry when the run resolves its credential; an absent or
+    unowned choice falls back to the saved default rather than failing the turn.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    profile_id: str = Field(min_length=1, max_length=64)
+    model_id: str = Field(min_length=1, max_length=200)
+    reasoning_effort: str | None = Field(default=None, max_length=20)
+
+
 class TaskInputs(BaseModel):
     model_config = ConfigDict(extra="forbid")
     # The size caps here are the safety rails; the smaller, configurable limit is enforced in
@@ -72,6 +86,8 @@ class TaskInputs(BaseModel):
     action: Literal["improve", "simplify", "expand"] | None = None
     count: int | None = Field(default=None, ge=1, le=run_limits.SPECS["max_quiz_blocks"].ceiling)
     types: list[str] = Field(default_factory=list, max_length=10)
+    # The conversation's own model choice (see ``ConversationModel``); absent means the saved default.
+    conversation_model: ConversationModel | None = None
 
 
 @dataclass(frozen=True)

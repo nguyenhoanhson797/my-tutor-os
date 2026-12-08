@@ -691,7 +691,7 @@ async def run_deepagents_agent(
     try:
         if client is None:
             with auth_session() as current:
-                resolved = resolve_turn(current, actor)
+                resolved = resolve_turn(current, actor, inputs.get("conversation_model"))
             client, model, binding, completion_kwargs = _production_llm(resolved, limits=limits)
             billing = resolved.billing
         else:

@@ -1,3 +1,4 @@
+import type { ConversationModelChoice } from "./chatTypes";
 import type {
   AssessmentFeedback,
   AssessmentResponse,
@@ -242,6 +243,8 @@ export interface TurnAskUserView {
 export interface ConversationView {
   id: string;
   course_id: string | null;
+  /** The model choice the newest turn ran with; null follows the saved default. */
+  conversation_model?: ConversationModelChoice | null;
   messages: {
     role: string;
     content: string;

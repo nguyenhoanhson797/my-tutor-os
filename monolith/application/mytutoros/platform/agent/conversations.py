@@ -233,10 +233,29 @@ def get_conversation(session, actor, conversation_id):
     if conversation is None and first is None:
         raise PlatformError("not_found")
     messages = conversation_view(session, actor.user_id, actor.tenant_id, conversation_id)
+    newest = session.scalars(
+        select(AgentTask)
+        .where(_turns_filter(actor.user_id, actor.tenant_id, conversation_id))
+        .order_by(AgentTask.created_at.desc())
+        .limit(1)
+    ).first()
     return {
         "id": str(conversation_id),
         "course_id": (first.inputs or {}).get("course_id") if first is not None else None,
+        "conversation_model": _conversation_model_view(newest),
         "messages": messages,
+    }
+
+
+def _conversation_model_view(row) -> dict | None:
+    """The model choice the newest turn ran with: ids and effort only, never a key, or ``None``."""
+    choice = (row.inputs or {}).get("conversation_model") if row is not None else None
+    if not isinstance(choice, dict) or not choice.get("profile_id") or not choice.get("model_id"):
+        return None
+    return {
+        "profile_id": str(choice["profile_id"]),
+        "model_id": str(choice["model_id"]),
+        "reasoning_effort": choice.get("reasoning_effort") or None,
     }
 
 

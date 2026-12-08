@@ -10,6 +10,32 @@ export interface AskUserQuestion {
   options: string[];
 }
 
+/** A conversation's own model choice. Absent means the conversation follows the saved default. */
+export interface ConversationModelChoice {
+  profile_id: string;
+  model_id: string;
+  reasoning_effort?: string | null;
+}
+
+/** One model the caller may use in the chat, from `GET /agent/models`. */
+export interface ChatModelOption {
+  profile_id: string;
+  profile_name: string;
+  model_id: string;
+  model_name: string;
+  model: string;
+  provider: string;
+  provider_label: string;
+  supported_reasoning_efforts: string[];
+}
+
+/** The caller's chat models and the default a new conversation follows, from `GET /agent/models`. */
+export interface ChatModelsView {
+  options: ChatModelOption[];
+  default: { profile_id: string; model_id: string } | null;
+  default_source: "saved" | "platform";
+}
+
 /**
  * One turn in the learner's thread. This is a leaf module: the hook, the
  * question parser and the quiz turns all need this shape, and keeping it here

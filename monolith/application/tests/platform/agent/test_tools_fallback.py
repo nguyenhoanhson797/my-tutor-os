@@ -61,7 +61,7 @@ def _run(monkeypatch, client, events):
         binding="custom",
         billing="byok",
     )
-    monkeypatch.setattr(agent_loop, "resolve_turn", lambda session, actor: resolved)
+    monkeypatch.setattr(agent_loop, "resolve_turn", lambda session, actor, *_: resolved)
     monkeypatch.setattr("mytutoros.runtime.agentic.client.build_openai_client", lambda c: client)
     monkeypatch.setattr(
         "mytutoros.runtime.agentic.client.can_use_native_tool_calling", lambda **kwargs: True
