@@ -1125,6 +1125,11 @@ try {
             PytestJUnit = $true
             Command = $offlinePytestCommand
             Arguments = (New-PytestArguments -PytestPath $PytestPath -JUnitPath (Join-Path $script:RunDir 'junit-backend-offline.xml') -MarkerExpression 'not integration and not redis_integration')
+        },
+        @{
+            Name = 'agent manifest (generated file matches git ls-files)'; Directory = $worktree; LogName = 'backend-agent-manifest.log'
+            Command = $offlinePytestCommand
+            Arguments = @('-m', 'pytest', '-q', 'agent/tests/test_manifest.py')
         }
     )
     $pythonReady = $false
