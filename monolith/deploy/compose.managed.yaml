@@ -59,7 +59,8 @@ x-app-environment: &app-environment
   PLATFORM_DELETION_LEDGER_PATH: /var/lib/tutor/ledger/deletion-ledger.jsonl
   PLATFORM_STAGED_OBJECTS_PATH: /var/lib/tutor/staged/staged-objects.jsonl
   PLATFORM_AGENT_STATE_ROOT: /var/lib/tutor/home/agent
-  PLATFORM_AGENT_ENABLED: ${PLATFORM_AGENT_ENABLED:-true}
+  # The pilot keeps the agent off so no tutor content leaves for a model provider. Set PLATFORM_AGENT_ENABLED=true to turn it on.
+  PLATFORM_AGENT_ENABLED: ${PLATFORM_AGENT_ENABLED:-false}
   PLATFORM_AGENT_ENGINE: ${PLATFORM_AGENT_ENGINE:-tool_loop}
   PLATFORM_AGENT_LANGGRAPH_TASKS: ${PLATFORM_AGENT_LANGGRAPH_TASKS:-home_chat}
   # LangSmith tracing is opt-in and off: prompts contain learner data.
