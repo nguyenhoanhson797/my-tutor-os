@@ -47,6 +47,7 @@ AUDIT_FIELDS = frozenset(
     {
         "provider_profile.name",
         "provider_profile.base_url",
+        "provider_profile.enabled",
         "provider_profile.api_key",
         "provider_profile.models",
         "provider_profile.deleted",
