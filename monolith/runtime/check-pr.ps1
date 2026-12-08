@@ -546,10 +546,15 @@ function Invoke-LoggedBoundedCommand {
         [switch]$Append,
         [switch]$PassThru
     )
-    $run = Invoke-BoundedCommand -FilePath $FilePath -Arguments $Arguments -TimeoutSeconds $TimeoutSeconds -WorkingDirectory (Get-Location).ProviderPath
+    $run = Invoke-BoundedCommand -FilePath $FilePath -Arguments $Arguments -TimeoutSeconds $TimeoutSeconds -WorkingDirectory (Get-Location).ProviderPath -ReportPath ([string]$script:StepJUnitPath)
     $lines = [System.Collections.Generic.List[string]]::new()
     $lines.AddRange([string[]]@($run.Output))
-    if ($run.TimedOut) {
+    if ($run.ExitAfterReport) {
+        $lines.Add("the JUnit report was complete and clean, and the process was still alive $($script:StepExitGraceSeconds)s later after $($run.ElapsedSeconds)s; the process tree was killed")
+        $script:StepTimedOut = $true
+        $script:StepExitAfterReport = $true
+    }
+    elseif ($run.TimedOut) {
         $lines.Add("killed at the $($TimeoutSeconds)s deadline after $($run.ElapsedSeconds)s; the process tree was killed")
         $script:StepTimedOut = $true
         $script:StepTimeoutSeconds = $TimeoutSeconds
@@ -581,6 +586,9 @@ function Invoke-Step {
     $script:StepNote = ''
     $script:StepTimedOut = $false
     $script:StepTimeoutSeconds = 0
+    $script:StepExitAfterReport = $false
+    $script:StepExitGraceSeconds = 60
+    $script:StepJUnitPath = if ($PytestJUnit -and $JUnitPath) { $JUnitPath } else { '' }
     $saved = @{}
     foreach ($key in $Environment.Keys) {
         $saved[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
@@ -606,13 +614,14 @@ function Invoke-Step {
     finally {
         foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key, $saved[$key], 'Process') }
         $timer.Stop()
+        $script:StepJUnitPath = ''
     }
     $tests = if ($JUnitPath) { Read-JUnit $JUnitPath } else { $null }
     if ($PytestJUnit) {
         # The report's own counts (its suite attributes), judged by the rule in Resolve-PytestStepStatus.
         $totals = if ($JUnitPath) { Get-JUnitTotals -Path $JUnitPath } else { $null }
         $status = Resolve-PytestStepStatus -TimedOut $script:StepTimedOut -ExitCode $code -Totals $totals
-        $statusNote = Get-PytestStepNote -Status $status -Totals $totals -ExitCode $code -TimeoutSeconds $script:StepTimeoutSeconds
+        $statusNote = Get-PytestStepNote -Status $status -Totals $totals -ExitCode $code -TimeoutSeconds $script:StepTimeoutSeconds -ExitAfterReport:$script:StepExitAfterReport -ExitGraceSeconds $script:StepExitGraceSeconds
     }
     else {
         $failedTests = if ($tests) { [int]$tests.Failed } else { 0 }

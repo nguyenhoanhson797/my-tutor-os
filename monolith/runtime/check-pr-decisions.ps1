@@ -59,7 +59,13 @@ function Invoke-BoundedCommand {
         [Parameter(Mandatory)][string]$FilePath,
         [string[]]$Arguments = @(),
         [ValidateRange(1, 3600)][int]$TimeoutSeconds = 120,
-        [string]$WorkingDirectory
+        [string]$WorkingDirectory,
+        # A pytest JUnit report. Once it parses as complete and clean (at least one test, no failure or
+        # error), the command gets ExitGraceSeconds to exit. Still alive then, its tree is killed and the
+        # result says so (ExitAfterReport), so a hang at interpreter exit cannot hold the gate for the
+        # whole deadline. Without a report the deadline alone decides, as before.
+        [string]$ReportPath = '',
+        [ValidateRange(1, 3600)][int]$ExitGraceSeconds = 60
     )
     # Output goes to files, never to pipes: a child that fills a pipe nobody is draining would
     # block just as dead as the command this function exists to bound.
@@ -77,7 +83,26 @@ function Invoke-BoundedCommand {
         if ($Arguments.Count -gt 0) { $startArgs.ArgumentList = ConvertTo-ChildArgumentLine $Arguments }
         if ($WorkingDirectory) { $startArgs.WorkingDirectory = $WorkingDirectory }
         $process = Start-Process @startArgs
-        $timedOut = -not $process.WaitForExit($TimeoutSeconds * 1000)
+        $exitAfterReport = $false
+        if ($ReportPath) {
+            $deadline = $started.AddSeconds($TimeoutSeconds)
+            $reportDoneAt = $null
+            $timedOut = $false
+            while (-not $process.WaitForExit(500)) {
+                $now = [DateTime]::UtcNow
+                if ($null -eq $reportDoneAt) {
+                    $report = Get-JUnitTotals -Path $ReportPath
+                    if ($report -and [int]$report.Tests -gt 0 -and [int]$report.Failures -eq 0 -and [int]$report.Errors -eq 0) { $reportDoneAt = $now }
+                }
+                if ($now -ge $deadline) { $timedOut = $true; break }
+                if ($reportDoneAt -and $now -ge $reportDoneAt.AddSeconds($ExitGraceSeconds)) {
+                    $timedOut = $true
+                    $exitAfterReport = $true
+                    break
+                }
+            }
+        }
+        else { $timedOut = -not $process.WaitForExit($TimeoutSeconds * 1000) }
         if ($timedOut) {
             foreach ($id in @(Get-ProcessTreeIds -RootId $process.Id)) {
                 Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
@@ -91,6 +116,7 @@ function Invoke-BoundedCommand {
         }
         return [pscustomobject]@{
             TimedOut       = [bool]$timedOut
+            ExitAfterReport = [bool]$exitAfterReport
             ExitCode       = if ($timedOut) { $null } else { $process.ExitCode }
             Output         = [string[]]$output
             ElapsedSeconds = [Math]::Round(([DateTime]::UtcNow - $started).TotalSeconds, 1)
@@ -289,12 +315,15 @@ function Get-PytestStepNote {
         [Parameter(Mandatory)][string]$Status,
         [AllowNull()][object]$Totals = $null,
         [AllowNull()][object]$ExitCode = 0,
-        [int]$TimeoutSeconds = 0
+        [int]$TimeoutSeconds = 0,
+        [switch]$ExitAfterReport,
+        [int]$ExitGraceSeconds = 60
     )
     switch ($Status) {
         'TIMEOUT' { return Get-BoundedStepTimeoutNote -TimeoutSeconds $TimeoutSeconds -WithJUnit -Totals $Totals }
         'INTERRUPTED' {
             $counts = Get-JUnitCountText -Totals $Totals
+            if ($ExitAfterReport) { return "JUnit $counts; the report was complete and clean, the process was still alive $($ExitGraceSeconds)s later, so its process tree was killed" }
             if ($TimeoutSeconds -gt 0) { return "JUnit $counts; killed at the $($TimeoutSeconds)s deadline after the tests finished" }
             return "JUnit $counts; process exited with code $ExitCode after the tests finished"
         }
