@@ -134,6 +134,7 @@ def profile_view(profile, models) -> dict:
         "id": str(profile.id),
         "name": profile.name,
         "base_url": profile.base_url,
+        "enabled": bool(profile.enabled),
         "has_key": bool(profile.key_ciphertext),
         "key_last4": profile.key_last4,
         "key_updated_at": profile.key_updated_at.isoformat() if profile.key_updated_at else None,
@@ -188,6 +189,7 @@ def list_chat_models(session, actor) -> dict:
         select(ProviderProfile).where(
             ProviderProfile.tenant_id == actor.tenant_id,
             ProviderProfile.user_id == actor.user_id,
+            ProviderProfile.enabled.is_(True),
         )
     ):
         for row in _profile_models(session, profile.id):
@@ -237,17 +239,28 @@ def _claim_free_name(session, actor, name) -> None:
         )
 
 
+def _clean_enabled(raw):
+    if not isinstance(raw, bool):
+        raise PlatformError(
+            "validation_error",
+            details={"fields": {"enabled": "must_be_boolean"}},
+        )
+    return raw
+
+
 def create_profile(session, actor, body, *, environ=None) -> dict:
     """Create one personal profile. The name is unique per owner, case-insensitively."""
     actor = _actor(actor)
     name = _clean_name(body.get("name"))
     base_url = _clean_profile_base_url(body.get("base_url"))
+    enabled = _clean_enabled(body["enabled"]) if "enabled" in body else True
     _claim_free_name(session, actor, name)
     profile = ProviderProfile(
         tenant_id=actor.tenant_id,
         user_id=actor.user_id,
         name=name,
         base_url=base_url,
+        enabled=enabled,
     )
     session.add(profile)
     try:
@@ -281,6 +294,11 @@ def update_profile(session, actor, profile_id, body, *, environ=None) -> dict:
         if profile.base_url != base_url:
             profile.base_url = base_url
             changed.append("provider_profile.base_url")
+    if "enabled" in body:
+        enabled = _clean_enabled(body.get("enabled"))
+        if profile.enabled != enabled:
+            profile.enabled = enabled
+            changed.append("provider_profile.enabled")
     if changed:
         profile.updated_at = utcnow()
         _audit(session, actor, action="profile_updated", changed=changed)

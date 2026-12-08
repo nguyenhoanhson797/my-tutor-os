@@ -27,6 +27,7 @@ class ProfileInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str | None = Field(default=None, max_length=80)
     base_url: str | None = Field(default=None, max_length=500)
+    enabled: bool | None = None
 
 
 class ModelEntry(BaseModel):

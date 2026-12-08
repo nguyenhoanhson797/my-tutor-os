@@ -22,8 +22,10 @@ def _actor(user=MEMBER):
     return ActorContext(user_id=user, tenant_id=TENANT, session_id=uuid4())
 
 
-def _profile(name, owner=MEMBER):
-    return SimpleNamespace(id=uuid4(), tenant_id=TENANT, user_id=owner, name=name, created_at=0)
+def _profile(name, owner=MEMBER, enabled=True):
+    return SimpleNamespace(
+        id=uuid4(), tenant_id=TENANT, user_id=owner, name=name, created_at=0, enabled=enabled
+    )
 
 
 def _model(model_id, effort=None):
@@ -43,7 +45,8 @@ class _Session:
         self.models_by_profile = models_by_profile
 
     def scalars(self, statement):  # noqa: ARG002
-        return iter(self.profiles)
+        # The list asks for enabled profiles only; the stub applies that filter as the query does.
+        return iter([p for p in self.profiles if p.enabled])
 
     def scalar(self, statement):  # noqa: ARG002
         return None
@@ -125,6 +128,29 @@ def test_no_saved_choice_is_the_platform_default(monkeypatch):
     _patch(monkeypatch, models, None)
 
     answer = provider_profiles.list_chat_models(_Session([mine], models), _actor())
+
+    assert answer["default"] is None
+    assert answer["default_source"] == "platform"
+
+
+def test_a_disabled_profile_is_left_out_of_the_list(monkeypatch):
+    on = _profile("On")
+    off = _profile("Off", enabled=False)
+    models = {on.id: [_model("m-on")], off.id: [_model("m-off")]}
+    _patch(monkeypatch, models, None)
+
+    answer = provider_profiles.list_chat_models(_Session([on, off], models), _actor())
+
+    assert [o["model_id"] for o in answer["options"]] == ["m-on"]
+
+
+def test_a_saved_default_on_a_disabled_profile_falls_back_to_the_platform(monkeypatch):
+    off = _profile("Off", enabled=False)
+    other = _profile("Other")
+    models = {off.id: [_model("m-off")], other.id: [_model("m-other")]}
+    _patch(monkeypatch, models, {"profile_id": str(off.id), "model": "m-off"})
+
+    answer = provider_profiles.list_chat_models(_Session([off, other], models), _actor())
 
     assert answer["default"] is None
     assert answer["default_source"] == "platform"

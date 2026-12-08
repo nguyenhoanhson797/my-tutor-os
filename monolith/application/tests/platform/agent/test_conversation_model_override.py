@@ -48,6 +48,7 @@ def _profile(owner=MEMBER, key=SECRET):
         tenant_id=TENANT,
         user_id=owner,
         base_url=ENDPOINT,
+        enabled=True,
         key_ciphertext=keyvault.seal(
             keyvault.load_kek(),
             key,
@@ -155,3 +156,34 @@ def test_an_invalid_override_falls_back_to_the_saved_default(monkeypatch):
     monkeypatch.setattr(turn_credentials, "_conversation_profile_choice", lambda s, a, c: None)
 
     assert turn_credentials.resolve_turn(_Session(None), _actor(), {"profile_id": "x"}) is saved
+
+
+def test_a_conversation_naming_a_disabled_profile_falls_back(monkeypatch):
+    """A switched-off profile is not used: the caller falls back to the saved default."""
+    profile = _profile()
+    profile.enabled = False
+    monkeypatch.setattr(provider_profiles, "profile_model_ids", _listed(["model-a"]))
+
+    assert (
+        turn_credentials._conversation_profile_choice(
+            _Session(profile),
+            _actor(),
+            {"profile_id": str(profile.id), "model_id": "model-a"},
+        )
+        is None
+    )
+
+
+def test_a_saved_tutor_profile_switched_off_resolves_to_the_platform_not_another_profile(
+    monkeypatch,
+):
+    """The saved choice on a disabled profile yields no profile turn, so the platform path runs."""
+    profile = _profile()
+    profile.enabled = False
+    monkeypatch.setattr(
+        turn_credentials.settings_service,
+        "saved_profile_choice",
+        lambda s, a: {"profile_id": str(profile.id), "model": "model-a"},
+    )
+
+    assert turn_credentials._saved_profile_choice(_Session(profile), _actor()) is None

@@ -118,6 +118,9 @@ def _saved_profile_choice(session, actor) -> ResolvedTurn | None:
     )
     if profile is None:
         raise _fail("not_configured", "The saved provider profile no longer exists")
+    if not profile.enabled:
+        # Switched off on purpose: the turn falls back to the platform path, never to another profile.
+        return None
     if not profile.key_ciphertext:
         raise _fail("not_configured", "The saved provider profile has no key yet")
     try:
@@ -167,7 +170,7 @@ def _conversation_profile_choice(session, actor, conversation_model) -> Resolved
             ProviderProfile.user_id == actor.user_id,
         )
     )
-    if profile is None or not profile.key_ciphertext:
+    if profile is None or not profile.key_ciphertext or not profile.enabled:
         return None
     try:
         api_key = keyvault.open_sealed(
