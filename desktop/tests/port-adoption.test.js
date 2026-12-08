@@ -34,8 +34,12 @@ test("a foreign listener on this home's PostgreSQL port is not adopted as this h
       runner: async () => ({ code: 0 }),
       sleep: async () => {},
     });
-    await runtime.adoptWarm({ pids: { postgres: 0 } }, true);
-    assert.equal(runtime.adopted.has("postgres"), false, "a listener this home does not own is not adopted");
+    await assert.rejects(
+      runtime.adoptWarm({ pids: {} }, true),
+      error => /not this home/.test(error.message),
+      "a listener this home does not own is a named refusal",
+    );
+    assert.equal(runtime.adopted.has("postgres"), false, "and it is not adopted");
   } finally {
     foreign.close();
     fs.rmSync(home, { recursive: true, force: true });

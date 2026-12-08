@@ -382,7 +382,12 @@ class MonolithRuntime {
     // as reliable as `pg_ctl status` and avoid a process spawn on the startup path.
     const postgresPid = Number(pids.postgres);
     if (await portOpen(this.ports.postgres)) {
-      this.adopted.set("postgres", postgresPid || 0);
+      if (!this.ownsPostgres()) {
+        throw new RuntimeFailure(
+          `Port ${this.ports.postgres} (PostgreSQL) is used by a database that is not this home's. Close it and start MyTutorOS again.`,
+        );
+      }
+      this.adopted.set("postgres", postgresPid || this.postgresPid());
       this.adoptedPorts.add(this.ports.postgres);
       this.postgresStarted = true;
       this.postgresStartAttempted = true;
@@ -423,6 +428,22 @@ class MonolithRuntime {
       });
     } catch (error) {
       this.onLine(`could not save the warm stack state: ${error.message}`);
+    }
+  }
+
+  /**
+   * Whether the listener on this home's PostgreSQL port is this home's own postmaster: the pid file
+   * under this home's pgdata names a live process, and its data directory is this home's. A port
+   * answered by anything else (another home, another program) is not this home's database.
+   */
+  ownsPostgres() {
+    try {
+      const lines = fs.readFileSync(path.join(this.home, "pgdata", "postmaster.pid"), "utf8").split(/\r?\n/);
+      const pid = Number.parseInt(lines[0], 10);
+      const dataDir = path.resolve(lines[1] || "");
+      return Number.isInteger(pid) && pid > 0 && warmstack.alive(pid) && dataDir === path.resolve(path.join(this.home, "pgdata"));
+    } catch {
+      return false;
     }
   }
 
