@@ -8,7 +8,8 @@ import { usePlatformSession } from "@/features/platform/identity/SessionProvider
 import { platformFetch } from "@/shared/api/platform";
 import { Button, Skeleton } from "@/shared/ui";
 
-import type { ChatModelsView, ConversationModelChoice } from "./chatTypes";import {
+import type { ChatModelsView, ConversationModelChoice } from "./chatTypes";
+import {
   fetchConversation,
   fetchHomeConversations,
   fetchLearningProfile,
