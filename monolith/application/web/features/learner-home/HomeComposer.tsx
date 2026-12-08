@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { Skeleton } from "@/shared/ui";
 import { Sender } from "@/shared/ui/x";
-import type { LLMOption } from "@/lib/llm-options";
+import type { ChatModelOption } from "./chatTypes";
 
 import { OfflineSearch } from "./OfflineSearch";
 import { ChatModelPicker } from "./ChatModelPicker";
@@ -66,8 +66,8 @@ export function HomeComposer({
   senderRef?: RefObject<HomeSenderRef | null>;
   /** The conversation's model control. Left out where the model choice is not offered. */
   modelOptions?: {
-    options: LLMOption[];
-    defaultOption: LLMOption | null;
+    options: ChatModelOption[];
+    defaultOption: ChatModelOption | null;
     choice: ConversationModelChoice | null;
     onChange: (choice: ConversationModelChoice | null) => void;
   };

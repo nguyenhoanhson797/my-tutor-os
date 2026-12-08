@@ -5,7 +5,7 @@ import { platformFetch } from "@/shared/api/platform";
 import type { PlatformFetchOptions } from "@/shared/api/platform";
 import { ChatModelPicker } from "@/features/learner-home/ChatModelPicker";
 import { useLearnerChat } from "@/features/learner-home/useLearnerChat";
-import type { LLMOption } from "@/lib/llm-options";
+import type { ChatModelOption } from "@/features/learner-home/chatTypes";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -24,7 +24,7 @@ vi.mock("@/shared/api/platform", async () => {
 
 const fetchMock = vi.mocked(platformFetch);
 
-function option(profile: string, model: string, provider = "Acme"): LLMOption {
+function option(profile: string, model: string, provider = "Acme"): ChatModelOption {
   return {
     profile_id: profile,
     model_id: model,
@@ -33,8 +33,8 @@ function option(profile: string, model: string, provider = "Acme"): LLMOption {
     model,
     provider,
     provider_label: provider,
-    is_active_default: false,
-  } as LLMOption;
+    supported_reasoning_efforts: [],
+  };
 }
 
 const SAVED = option("p-saved", "m-saved", "Saved Co");
@@ -55,6 +55,18 @@ describe("ChatModelPicker", () => {
     const select = screen.getByRole("combobox", { name: "Model for this conversation" });
     expect((select as HTMLSelectElement).value).toBe("default");
     expect(screen.getByRole("option", { name: "Default (Saved Co · m-saved)" })).toBeTruthy();
+  });
+
+  it("shows the platform default when no saved choice resolves", () => {
+    render(
+      <ChatModelPicker
+        options={[SAVED, OTHER]}
+        defaultOption={null}
+        choice={null}
+        onChange={() => {}}
+      />,
+    );
+    expect(screen.getByRole("option", { name: "Platform default" })).toBeTruthy();
   });
 
   it("reports a model picked for this conversation and a return to the default", () => {
@@ -79,7 +91,7 @@ describe("ChatModelPicker", () => {
   });
 
   it("offers the effort list only for a model that supports one", () => {
-    const reasoning = option("p-r", "m-r", "Reason Co") as LLMOption;
+    const reasoning = option("p-r", "m-r", "Reason Co") ;
     reasoning.supported_reasoning_efforts = ["low", "high"];
     const { unmount } = render(
       <ChatModelPicker
@@ -109,7 +121,7 @@ describe("ChatModelPicker", () => {
   });
 
   it("sends the picked effort with the same profile and model", () => {
-    const reasoning = option("p-r", "m-r", "Reason Co") as LLMOption;
+    const reasoning = option("p-r", "m-r", "Reason Co") ;
     reasoning.supported_reasoning_efforts = ["low", "high"];
     const onChange = vi.fn();
     render(
@@ -131,7 +143,7 @@ describe("ChatModelPicker", () => {
   });
 
   it("turns an effort picked on Default into an explicit choice of the default model", () => {
-    const reasoning = option("p-r", "m-r", "Reason Co") as LLMOption;
+    const reasoning = option("p-r", "m-r", "Reason Co") ;
     reasoning.supported_reasoning_efforts = ["low", "high"];
     const onChange = vi.fn();
     render(
@@ -165,7 +177,7 @@ describe("ChatModelPicker", () => {
   });
 
   it("drops the effort override when the person returns to Default", () => {
-    const reasoning = option("p-r", "m-r", "Reason Co") as LLMOption;
+    const reasoning = option("p-r", "m-r", "Reason Co") ;
     reasoning.supported_reasoning_efforts = ["low", "high"];
     const onChange = vi.fn();
     render(

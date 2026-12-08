@@ -3,11 +3,10 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { LLMOption } from "@/lib/llm-options";
 import { NativeSelect } from "@/shared/ui";
 import type { NativeSelectOption } from "@/shared/ui";
 
-import type { ConversationModelChoice } from "./chatTypes";
+import type { ChatModelOption, ConversationModelChoice } from "./chatTypes";
 
 const DEFAULT_VALUE = "default";
 
@@ -21,7 +20,7 @@ const EFFORT_LABELS: Record<string, string> = {
   max: "Maximum",
 };
 
-function optionValue(option: LLMOption): string {
+function optionValue(option: ChatModelOption): string {
   return `${option.profile_id}:${option.model_id}`;
 }
 
@@ -37,10 +36,10 @@ export function ChatModelPicker({
   onChange,
   disabled,
 }: {
-  /** The models the caller may use, from `listLLMOptions`. */
-  options: LLMOption[];
+  /** The models the caller may use, from `GET /agent/models`. */
+  options: ChatModelOption[];
   /** The saved default the conversation follows, or `null` when none resolves. */
-  defaultOption: LLMOption | null;
+  defaultOption: ChatModelOption | null;
   choice: ConversationModelChoice | null;
   onChange: (choice: ConversationModelChoice | null) => void;
   disabled?: boolean;
@@ -59,7 +58,7 @@ export function ChatModelPicker({
   // The model the effort applies to: the explicit choice, or the resolved default when on Default.
   const resolved = selected ?? defaultOption;
   const efforts = resolved?.supported_reasoning_efforts ?? [];
-  const label = (option: LLMOption) =>
+  const label = (option: ChatModelOption) =>
     `${option.provider_label || option.provider} · ${option.model_name || option.model}`;
 
   const items: NativeSelectOption<string>[] = [
@@ -67,7 +66,7 @@ export function ChatModelPicker({
       value: DEFAULT_VALUE,
       label: defaultOption
         ? t("Default ({{model}})", { model: label(defaultOption) })
-        : t("Default"),
+        : t("Platform default"),
     },
     ...options.map(option => ({ value: optionValue(option), label: label(option) })),
   ];

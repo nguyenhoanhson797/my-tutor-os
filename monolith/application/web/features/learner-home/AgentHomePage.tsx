@@ -5,11 +5,10 @@ import { useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
 import { usePlatformSession } from "@/features/platform/identity/SessionProvider";
-import { listLLMOptions, type LLMOptionsResponse } from "@/lib/llm-options";
+import { platformFetch } from "@/shared/api/platform";
 import { Button, Skeleton } from "@/shared/ui";
 
-import type { ConversationModelChoice } from "./chatTypes";
-import {
+import type { ChatModelsView, ConversationModelChoice } from "./chatTypes";import {
   fetchConversation,
   fetchHomeConversations,
   fetchLearningProfile,
@@ -74,7 +73,7 @@ export function AgentHomePage() {
 
   // The conversation's own model choice. null follows the saved default; it resets with the thread.
   const [conversationModel, setConversationModel] = useState<ConversationModelChoice | null>(null);
-  const [modelOptions, setModelOptions] = useState<LLMOptionsResponse | null>(null);
+  const [modelOptions, setModelOptions] = useState<ChatModelsView | null>(null);
 
   // `initialMessages` must keep its identity for the thread: the chat resets
   // its turns whenever the reference changes, so a parent re-render must not
@@ -142,10 +141,10 @@ export function AgentHomePage() {
     })();
   }, [loadThread]);
 
-  // The model list is the caller's own. A failed load leaves the composer without a picker.
+  // The model list is the caller's own profile models. A failed load leaves the composer without a picker.
   useEffect(() => {
     let live = true;
-    listLLMOptions()
+    platformFetch<ChatModelsView>("/agent/models")
       .then(result => {
         if (live) setModelOptions(result);
       })
@@ -264,9 +263,9 @@ export function AgentHomePage() {
               defaultOption:
                 modelOptions.options.find(
                   option =>
-                    modelOptions.active !== null &&
-                    option.profile_id === modelOptions.active.profile_id &&
-                    option.model_id === modelOptions.active.model_id,
+                    modelOptions.default !== null &&
+                    option.profile_id === modelOptions.default.profile_id &&
+                    option.model_id === modelOptions.default.model_id,
                 ) ?? null,
               choice: conversationModel,
               onChange: setConversationModel,

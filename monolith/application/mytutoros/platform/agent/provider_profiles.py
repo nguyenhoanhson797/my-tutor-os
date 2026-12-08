@@ -170,6 +170,57 @@ def list_profiles(session, actor) -> list[dict]:
     return answer
 
 
+def list_chat_models(session, actor) -> dict:
+    """The models the chat may use, for the composer's picker, and the default a new chat follows.
+
+    Each option is one of the actor's own profile models with the reasoning efforts that model
+    supports. ``default`` is the saved tutor profile choice when it names a profile of the
+    actor's, which is what ``resolve_turn`` uses first; otherwise it is the platform default, so
+    the composer never names a setting the chat does not use.
+    """
+    from mytutoros.services.model_selection.reasoning import supported_reasoning_efforts
+
+    from .settings_service import saved_profile_choice
+
+    actor = _actor(actor)
+    options = []
+    for profile in session.scalars(
+        select(ProviderProfile).where(
+            ProviderProfile.tenant_id == actor.tenant_id,
+            ProviderProfile.user_id == actor.user_id,
+        )
+    ):
+        for row in _profile_models(session, profile.id):
+            options.append(
+                {
+                    "profile_id": str(profile.id),
+                    "profile_name": profile.name,
+                    "model_id": row.model_id,
+                    "model_name": row.display_name or row.model_id,
+                    "model": row.model_id,
+                    "provider": "custom",
+                    "provider_label": profile.name,
+                    "supported_reasoning_efforts": supported_reasoning_efforts(
+                        "custom", row.model_id
+                    ),
+                }
+            )
+    saved = saved_profile_choice(session, actor)
+    default = None
+    if saved:
+        profile_options = [o for o in options if o["profile_id"] == str(saved.get("profile_id"))]
+        if profile_options:
+            model_id = saved.get("model")
+            picked = next((o for o in profile_options if o["model_id"] == model_id), None)
+            picked = picked or profile_options[0]
+            default = {"profile_id": picked["profile_id"], "model_id": picked["model_id"]}
+    return {
+        "options": options,
+        "default": default,
+        "default_source": "saved" if default else "platform",
+    }
+
+
 def _claim_free_name(session, actor, name) -> None:
     taken = session.scalar(
         select(ProviderProfile.id).where(
