@@ -62,8 +62,8 @@ function cleanBaseEnv(source = process.env) {
   return env;
 }
 
-function databaseUrl(password) {
-  return `postgresql+psycopg://${DATABASE.user}:${password}@127.0.0.1:${PORTS.postgres}/${DATABASE.name}`;
+function databaseUrl(password, port = PORTS.postgres) {
+  return `postgresql+psycopg://${DATABASE.user}:${password}@127.0.0.1:${port}/${DATABASE.name}`;
 }
 
 const MAIL_RELAY_CONFIG = path.join(__dirname, "..", "config", "mail-relay.json");
@@ -95,7 +95,7 @@ function mailRelayUrl(configPath = MAIL_RELAY_CONFIG) {
 function platformEnv(
   home,
   secrets,
-  { googleClientId = "", mailRelayUrl: relayUrl } = {}
+  { googleClientId = "", mailRelayUrl: relayUrl, postgresPort = PORTS.postgres } = {}
 ) {
   const state = path.join(home, "state");
   const relay = relayUrl !== undefined ? relayUrl : mailRelayUrl();
@@ -108,7 +108,7 @@ function platformEnv(
     // A fresh install opens as the machine's local owner, with no sign-in wall. The API refuses
     // this outside PLATFORM_PROFILE=local and loopback-only frontend origins, both set below.
     MYTUTOROS_DESKTOP_LOCAL_AUTH: "1",
-    PLATFORM_DATABASE_URL: databaseUrl(secrets.postgresPassword),
+    PLATFORM_DATABASE_URL: databaseUrl(secrets.postgresPassword, postgresPort),
     PLATFORM_FRONTEND_ORIGINS: `${WEB_URL},http://localhost:${PORTS.web}`,
     PLATFORM_INSECURE_LOOPBACK_COOKIES: "true",
     PLATFORM_PUBLIC_BASE_URL: WEB_URL,

@@ -92,3 +92,17 @@ test("stopping a recorded stack with no live processes removes the state and sta
   assert.equal(warmstack.read(home), null, "the clean stop forgets the stack");
   assert.equal(await MonolithRuntime.stopFromState({ home }), false, "a second stop is a no-op");
 });
+
+test("a home with a running cluster but no warm state is named, not silently left running", async () => {
+  // A launch that started PostgreSQL and failed before the state file was written leaves the cluster
+  // running with nothing recorded, and without the state there is no recorded pg_ctl to stop it with.
+  // The stop must say so by name, not report "nothing to stop".
+  const { home } = tempHome();
+  const pgdata = path.join(home, "pgdata");
+  fs.mkdirSync(pgdata, { recursive: true });
+  fs.writeFileSync(path.join(pgdata, "postmaster.pid"), `${process.pid}\n${pgdata}\n0\n47432\n`);
+  const lines = [];
+  const stopped = await MonolithRuntime.stopFromState({ home, onLine: line => lines.push(line) });
+  assert.equal(stopped, false, "nothing is recorded to stop it with");
+  assert.ok(lines.some(line => /PostgreSQL.*running.*not recorded/.test(line)), "the running cluster is named");
+});

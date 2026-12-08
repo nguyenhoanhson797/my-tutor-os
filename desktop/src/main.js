@@ -371,10 +371,12 @@ function stopRuntime() {
 async function startMonolith() {
   stackBusy = true;
   setServiceMenuEnabled();
+  const postgresPort = await homeModule.assignPostgresPort(homePath, { preferred: config.PORTS.postgres });
   runtime = new MonolithRuntime({
     home: homePath,
     secrets,
     paths,
+    ports: { ...config.PORTS, postgres: postgresPort },
     version: app.getVersion(),
     onLine: line => {
       appendLog(line);
