@@ -15,8 +15,9 @@ test("a new home records its own PostgreSQL port, and a second home gets a diffe
   const first = tempDir("mtos-port-a-");
   const second = tempDir("mtos-port-b-");
   try {
-    const a = await homeModule.assignPostgresPort(first, { preferred: 47432 });
     homeModule.initHome(first, { appVersion: "test" });
+    const a = await homeModule.assignPostgresPort(first, { preferred: 47432 });
+    homeModule.initHome(second, { appVersion: "test" });
     const b = await homeModule.assignPostgresPort(second, { preferred: 47432 });
     assert.equal(Number.isInteger(a) && a > 0, true, "the port is a number");
     assert.notEqual(a, b, "two homes do not share a PostgreSQL port by default");

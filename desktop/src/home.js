@@ -14,6 +14,7 @@
  */
 
 const fs = require("node:fs");
+const net = require("node:net");
 const path = require("node:path");
 
 const KIND = "mytutoros-monolith-desktop-home";
@@ -64,6 +65,63 @@ function initHome(home, { appVersion } = {}) {
   return manifest;
 }
 
+/** The PostgreSQL port this home was given, or null when it has none yet. */
+function readPostgresPort(home) {
+  try {
+    const port = Number(readManifest(path.resolve(home)).postgres_port);
+    return Number.isInteger(port) && port > 0 ? port : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Record the port inside home.json, so the home carries it wherever its data is. */
+function recordPostgresPort(home, port) {
+  const root = path.resolve(home);
+  const manifest = readManifest(root);
+  manifest.postgres_port = port;
+  fs.writeFileSync(manifestPath(root), `${JSON.stringify(manifest, null, 2)}\n`, { encoding: "utf8" });
+}
+
+/** A port this machine can bind now, picked by the OS from its free range. */
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+}
+
+function bindable(port) {
+  return new Promise(resolve => {
+    const probe = net.createServer();
+    probe.once("error", () => resolve(false));
+    probe.listen(port, "127.0.0.1", () => probe.close(() => resolve(true)));
+  });
+}
+
+/**
+ * The PostgreSQL port for this home. A home that already has one keeps it, and a recorded port that
+ * another program holds is refused by name, never reused. A new home takes the preferred port when it
+ * is free, otherwise a free port from the OS, and records it.
+ */
+async function assignPostgresPort(home, { preferred } = {}) {
+  const root = path.resolve(home);
+  const recorded = readPostgresPort(root);
+  if (recorded) {
+    if (!(await bindable(recorded))) {
+      throw new HomeError(`PostgreSQL port ${recorded} is already in use by another program. Close it and start MyTutorOS again.`);
+    }
+    return recorded;
+  }
+  const port = preferred && (await bindable(preferred)) ? preferred : await freePort();
+  recordPostgresPort(root, port);
+  return port;
+}
+
 /** Human-readable reasons the home is unusable; an empty list means it is ready. */
 function problems(home) {
   const root = path.resolve(home);
@@ -80,4 +138,4 @@ function problems(home) {
   return found;
 }
 
-module.exports = { HomeError, KIND, LAYOUT, LIFECYCLE_FILES, SCHEMA, initHome, manifestPath, problems, readManifest };
+module.exports = { HomeError, KIND, LAYOUT, LIFECYCLE_FILES, SCHEMA, assignPostgresPort, initHome, manifestPath, problems, readManifest, readPostgresPort, recordPostgresPort };
