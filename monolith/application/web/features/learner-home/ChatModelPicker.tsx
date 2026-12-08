@@ -8,7 +8,18 @@ import { NativeSelect } from "@/shared/ui";
 import type { NativeSelectOption } from "@/shared/ui";
 
 import type { ConversationModelChoice } from "./chatTypes";
+
 const DEFAULT_VALUE = "default";
+
+const EFFORT_LABELS: Record<string, string> = {
+  none: "None",
+  minimal: "Minimal",
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  xhigh: "Extra high",
+  max: "Maximum",
+};
 
 function optionValue(option: LLMOption): string {
   return `${option.profile_id}:${option.model_id}`;
@@ -45,6 +56,9 @@ export function ChatModelPicker({
         : null,
     [choice, options],
   );
+  // The model the effort applies to: the explicit choice, or the resolved default when on Default.
+  const resolved = selected ?? defaultOption;
+  const efforts = resolved?.supported_reasoning_efforts ?? [];
   const label = (option: LLMOption) =>
     `${option.provider_label || option.provider} · ${option.model_name || option.model}`;
 
@@ -58,26 +72,50 @@ export function ChatModelPicker({
     ...options.map(option => ({ value: optionValue(option), label: label(option) })),
   ];
 
+  const effortItems: NativeSelectOption<string>[] = [
+    { value: "", label: t("Model default") },
+    ...efforts.map(effort => ({ value: effort, label: t(EFFORT_LABELS[effort] ?? effort) })),
+  ];
+
   return (
-    <NativeSelect
-      aria-label={t("Model for this conversation")}
-      disabled={disabled}
-      value={selected ? optionValue(selected) : DEFAULT_VALUE}
-      options={items}
-      onChange={value => {
-        if (value === DEFAULT_VALUE) {
-          onChange(null);
-          return;
-        }
-        const next = options.find(option => optionValue(option) === value);
-        if (!next) return;
-        onChange({
-          profile_id: next.profile_id,
-          model_id: next.model_id,
-          reasoning_effort: null,
-        });
-      }}
-      className="max-w-72 text-size-micro"
-    />
+    <div className="flex min-w-0 items-center gap-1.5">
+      <NativeSelect
+        aria-label={t("Model for this conversation")}
+        disabled={disabled}
+        value={selected ? optionValue(selected) : DEFAULT_VALUE}
+        options={items}
+        onChange={value => {
+          if (value === DEFAULT_VALUE) {
+            onChange(null);
+            return;
+          }
+          const next = options.find(option => optionValue(option) === value);
+          if (!next) return;
+          onChange({
+            profile_id: next.profile_id,
+            model_id: next.model_id,
+            reasoning_effort: null,
+          });
+        }}
+        className="max-w-72 text-size-micro"
+      />
+      {resolved && efforts.length > 0 ? (
+        <NativeSelect
+          aria-label={t("Reasoning effort")}
+          disabled={disabled}
+          value={choice?.reasoning_effort ?? ""}
+          options={effortItems}
+          onChange={value => {
+            // On Default, an effort is an explicit choice of the resolved default model.
+            onChange({
+              profile_id: resolved.profile_id,
+              model_id: resolved.model_id,
+              reasoning_effort: value || null,
+            });
+          }}
+          className="max-w-40 text-size-micro"
+        />
+      ) : null}
+    </div>
   );
 }

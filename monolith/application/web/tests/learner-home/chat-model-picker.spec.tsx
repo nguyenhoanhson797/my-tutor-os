@@ -77,6 +77,111 @@ describe("ChatModelPicker", () => {
     fireEvent.change(select, { target: { value: "default" } });
     expect(onChange).toHaveBeenLastCalledWith(null);
   });
+
+  it("offers the effort list only for a model that supports one", () => {
+    const reasoning = option("p-r", "m-r", "Reason Co") as LLMOption;
+    reasoning.supported_reasoning_efforts = ["low", "high"];
+    const { unmount } = render(
+      <ChatModelPicker
+        options={[reasoning, OTHER]}
+        defaultOption={SAVED}
+        choice={{ profile_id: "p-r", model_id: "m-r", reasoning_effort: null }}
+        onChange={() => {}}
+      />,
+    );
+    const effort = screen.getByRole("combobox", { name: "Reasoning effort" });
+    expect(screen.getByRole("option", { name: "Model default" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Low" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "High" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "Medium" })).toBeNull();
+    expect((effort as HTMLSelectElement).value).toBe("");
+    unmount();
+
+    render(
+      <ChatModelPicker
+        options={[reasoning, OTHER]}
+        defaultOption={SAVED}
+        choice={{ profile_id: "p-other", model_id: "m-other", reasoning_effort: null }}
+        onChange={() => {}}
+      />,
+    );
+    expect(screen.queryByRole("combobox", { name: "Reasoning effort" })).toBeNull();
+  });
+
+  it("sends the picked effort with the same profile and model", () => {
+    const reasoning = option("p-r", "m-r", "Reason Co") as LLMOption;
+    reasoning.supported_reasoning_efforts = ["low", "high"];
+    const onChange = vi.fn();
+    render(
+      <ChatModelPicker
+        options={[reasoning, OTHER]}
+        defaultOption={SAVED}
+        choice={{ profile_id: "p-r", model_id: "m-r", reasoning_effort: null }}
+        onChange={onChange}
+      />,
+    );
+    fireEvent.change(screen.getByRole("combobox", { name: "Reasoning effort" }), {
+      target: { value: "high" },
+    });
+    expect(onChange).toHaveBeenLastCalledWith({
+      profile_id: "p-r",
+      model_id: "m-r",
+      reasoning_effort: "high",
+    });
+  });
+
+  it("turns an effort picked on Default into an explicit choice of the default model", () => {
+    const reasoning = option("p-r", "m-r", "Reason Co") as LLMOption;
+    reasoning.supported_reasoning_efforts = ["low", "high"];
+    const onChange = vi.fn();
+    render(
+      <ChatModelPicker
+        options={[reasoning, OTHER]}
+        defaultOption={reasoning}
+        choice={null}
+        onChange={onChange}
+      />,
+    );
+    fireEvent.change(screen.getByRole("combobox", { name: "Reasoning effort" }), {
+      target: { value: "low" },
+    });
+    expect(onChange).toHaveBeenLastCalledWith({
+      profile_id: "p-r",
+      model_id: "m-r",
+      reasoning_effort: "low",
+    });
+  });
+
+  it("hides the effort control on Default when the default model lists no effort", () => {
+    render(
+      <ChatModelPicker
+        options={[SAVED, OTHER]}
+        defaultOption={SAVED}
+        choice={null}
+        onChange={() => {}}
+      />,
+    );
+    expect(screen.queryByRole("combobox", { name: "Reasoning effort" })).toBeNull();
+  });
+
+  it("drops the effort override when the person returns to Default", () => {
+    const reasoning = option("p-r", "m-r", "Reason Co") as LLMOption;
+    reasoning.supported_reasoning_efforts = ["low", "high"];
+    const onChange = vi.fn();
+    render(
+      <ChatModelPicker
+        options={[reasoning, OTHER]}
+        defaultOption={SAVED}
+        choice={{ profile_id: "p-r", model_id: "m-r", reasoning_effort: "high" }}
+        onChange={onChange}
+      />,
+    );
+    expect((screen.getByRole("combobox", { name: "Reasoning effort" }) as HTMLSelectElement).value).toBe("high");
+    fireEvent.change(screen.getByRole("combobox", { name: "Model for this conversation" }), {
+      target: { value: "default" },
+    });
+    expect(onChange).toHaveBeenLastCalledWith(null);
+  });
 });
 
 describe("conversation model on the run request", () => {
