@@ -33,6 +33,7 @@ from .models import AgentPolicySettings, AgentTask
 from .modes import mode_for_task_type
 from .narration import DeltaGuard
 from .policy import TOOL_TASK_TYPES, WRITE_TASK_TYPES, TaskInputs, validate_output
+from .provider import PROBE_KEY_REJECTED
 from .quiz_turns import MAX_QUIZ_RESULTS, QUIZ_KEY, RESULTS_KEY, stored_quiz, stored_quiz_result
 from .tracing import build_tracer
 from .turn_credentials import BYOK_SOURCES, key_source, resolve_turn
@@ -58,6 +59,7 @@ _NO_RETRY_CODES = frozenset(
         "rate_limited",
         "backend_refused",
         "cli_backend_failed",
+        PROBE_KEY_REJECTED,
     }
 )
 

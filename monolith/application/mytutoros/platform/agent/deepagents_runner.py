@@ -80,6 +80,8 @@ from .loop import (
 )
 from .narration import Narrator
 from .policy import WRITE_TASK_TYPES
+from .provider import PROBE_KEY_REJECTED
+from .sampling import status_class
 from .tool_names import ToolNames
 from .tools.modes_tools import ReadSkillTool, SwitchModeTool
 from .tracing.openai import traced_chat_client
@@ -876,6 +878,14 @@ async def run_deepagents_agent(
         return AgentOutcome(status="error", code=error.code, usage=usage_summary())
     except Exception as error:
         logger.warning("deepagents agent failed: %s", type(error).__name__)
+        if billing == "byok" and status_class(error) == "401":
+            # The member's own key was refused: retrying the same key cannot succeed.
+            return AgentOutcome(
+                status="error",
+                code=PROBE_KEY_REJECTED,
+                events=[{"type": "error", "code": PROBE_KEY_REJECTED}],
+                usage=usage_summary(),
+            )
         return AgentOutcome(status="error", code="provider_unavailable", usage=usage_summary())
     finally:
         narrator.flush()
