@@ -11,6 +11,7 @@ from mytutoros.platform.agent.gateway import (
     SDKGateway,
 )
 from mytutoros.platform.agent.provider import ProviderSettings
+from mytutoros.platform.agent.router import STATUS_MESSAGES
 from mytutoros.platform.errors import PlatformError
 
 BASE_URL = "https://api.ai-box.vn/v1"
@@ -1304,5 +1305,112 @@ def test_status_disabled_policy_ignores_member_key(monkeypatch):
     gateway = _no_platform_provider(monkeypatch, enabled="false")
     actor, session = _byok_actor_and_session()
     body = _status_client(gateway, session=session, actor=actor).get("/api/v1/agent/status").json()
+    assert body["available"] is False
+    assert body["reason"] == "disabled"
+
+
+def _cli_health(*, installed=True, available=True, signed_in=True, policy="conditions"):
+    from mytutoros.services.subagent.backend_probe import BackendHealth
+
+    return BackendHealth(
+        id="claude",
+        label="Claude Code",
+        installed=installed,
+        signed_in=signed_in,
+        policy=policy,
+        available=available,
+    )
+
+
+def _saved_claude(monkeypatch):
+    from mytutoros.platform.agent import cli_backend
+
+    monkeypatch.setenv("PLATFORM_AGENT_BACKENDS_ENABLED", "true")
+    monkeypatch.setattr(
+        cli_backend, "saved_choice", lambda session, actor: {"id": "claude", "model": None}
+    )
+
+
+def test_status_with_claude_code_selected_and_cli_available_is_ready(monkeypatch):
+    gateway = _no_platform_provider(monkeypatch)
+    _saved_claude(monkeypatch)
+    monkeypatch.setattr("mytutoros.platform.agent.gateway._run_cli_probe", lambda: [_cli_health()])
+    body = _status_client(gateway, session=_SettingsSession([])).get("/api/v1/agent/status").json()
+    assert body["available"] is True
+    assert body["reason"] is None
+
+
+@pytest.mark.parametrize(
+    ("health", "reason"),
+    (
+        (_cli_health(installed=False, available=False, signed_in=None), "not_installed"),
+        (_cli_health(available=False, signed_in=False), "not_available"),
+        (_cli_health(signed_in=None), "sign_in_unknown"),
+    ),
+)
+def test_status_with_claude_code_selected_names_the_reason_never_bare_offline(
+    monkeypatch, health, reason
+):
+    gateway = _no_platform_provider(monkeypatch)
+    _saved_claude(monkeypatch)
+    monkeypatch.setattr("mytutoros.platform.agent.gateway._run_cli_probe", lambda: [health])
+    body = _status_client(gateway, session=_SettingsSession([])).get("/api/v1/agent/status").json()
+    assert body["available"] is False
+    assert body["reason"] == reason
+    assert body["reason"] != "not_configured"
+    assert body["message"] != STATUS_MESSAGES["not_configured"]
+
+
+def test_status_without_saved_choice_keeps_the_provider_default(monkeypatch):
+    from mytutoros.platform.agent import cli_backend
+
+    gateway = _no_platform_provider(monkeypatch)
+    monkeypatch.setattr(cli_backend, "saved_choice", lambda session, actor: None)
+
+    def probe_must_not_run():
+        raise AssertionError("no saved CLI choice: the CLI probe must not run")
+
+    monkeypatch.setattr("mytutoros.platform.agent.gateway._run_cli_probe", probe_must_not_run)
+    body = _status_client(gateway, session=_SettingsSession([])).get("/api/v1/agent/status").json()
+    assert body["reason"] == "not_configured"
+
+
+def test_status_not_installed_names_the_folders_searched(monkeypatch):
+    gateway = _no_platform_provider(monkeypatch)
+    _saved_claude(monkeypatch)
+    monkeypatch.setattr(
+        "mytutoros.platform.agent.gateway._run_cli_probe",
+        lambda: [_cli_health(installed=False, available=False, signed_in=None)],
+    )
+    body = _status_client(gateway, session=_SettingsSession([])).get("/api/v1/agent/status").json()
+    assert body["reason"] == "not_installed"
+    assert body["searched"]["install_dirs"], "the reason must name where the CLI was looked for"
+
+
+def test_start_gate_admits_a_selectable_claude_code_choice(monkeypatch):
+    gateway = _no_platform_provider(monkeypatch)
+    _saved_claude(monkeypatch)
+    monkeypatch.setattr("mytutoros.platform.agent.gateway._run_cli_probe", lambda: [_cli_health()])
+    gateway.require_startable(None, _SettingsSession([]))
+
+
+def test_start_gate_refuses_a_missing_claude_code_with_its_reason(monkeypatch):
+    gateway = _no_platform_provider(monkeypatch)
+    _saved_claude(monkeypatch)
+    monkeypatch.setattr(
+        "mytutoros.platform.agent.gateway._run_cli_probe",
+        lambda: [_cli_health(installed=False, available=False, signed_in=None)],
+    )
+    with pytest.raises(PlatformError) as refused:
+        gateway.require_startable(None, _SettingsSession([]))
+    assert refused.value.details == {"reason": "not_installed"}
+
+
+def test_status_with_backends_switched_off_reports_disabled_not_ready(monkeypatch):
+    gateway = _no_platform_provider(monkeypatch)
+    _saved_claude(monkeypatch)
+    monkeypatch.setenv("PLATFORM_AGENT_BACKENDS_ENABLED", "false")
+    monkeypatch.setattr("mytutoros.platform.agent.gateway._run_cli_probe", lambda: [_cli_health()])
+    body = _status_client(gateway, session=_SettingsSession([])).get("/api/v1/agent/status").json()
     assert body["available"] is False
     assert body["reason"] == "disabled"
