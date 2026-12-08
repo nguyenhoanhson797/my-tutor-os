@@ -203,6 +203,167 @@ def test_an_unknown_task_type_is_refused_by_the_runner():
 
 
 @pytest.mark.requires_package("deepagents")
+def test_a_rejected_member_key_fails_once_as_provider_key_rejected(monkeypatch):
+    """Item 198: a 401 on a saved key is terminal, not a retryable provider outage.
+
+    The SDK's AuthenticationError is raised from the model call on the member's own key. The run
+    must stop after that one call and name the rejected key, and the key itself must not appear
+    in the outcome.
+    """
+    import httpx
+    import openai
+
+    from mytutoros.platform.agent.turn_credentials import ResolvedTurn
+
+    secret = "sk-member-item198-fixture"
+    attempts = []
+
+    class RejectingClient:
+        def __init__(self):
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+        async def _create(self, **kwargs):
+            attempts.append(kwargs)
+            request = httpx.Request("POST", "https://member.example.test/v1/chat/completions")
+            response = httpx.Response(401, request=request, json={"error": {"message": "bad"}})
+            raise openai.AuthenticationError(
+                "bad key", response=response, body={"error": {"message": "bad"}}
+            )
+
+    resolved = ResolvedTurn(
+        provider="profile:1",
+        model="gpt-4o-mini",
+        base_url="https://member.example.test/v1",
+        api_key=secret,
+        binding="custom",
+        billing="byok",
+    )
+    monkeypatch.setattr(deepagents_runner, "resolve_turn", lambda *args, **kwargs: resolved)
+    monkeypatch.setattr(
+        deepagents_runner,
+        "_production_llm",
+        lambda resolved, *, limits=None, params=None: (
+            RejectingClient(),
+            resolved.model,
+            resolved.binding,
+            {"max_tokens": 16},
+        ),
+    )
+
+    outcome = asyncio.run(
+        run_deepagents_agent(
+            task(),
+            all_tools(),
+            Budget(tool_calls=5, seconds=20, tokens=100000),
+            session_factory=fake_session_factory,
+            context={"message": "What should I study next?"},
+            usage=UsageTracker(model="gpt-4o-mini"),
+        )
+    )
+
+    assert outcome.status == "error"
+    assert outcome.code == "provider_key_rejected"
+    assert outcome.events == [{"type": "error", "code": "provider_key_rejected"}]
+    assert len(attempts) == 1, "a rejected key is never retried"
+    assert secret not in repr(outcome)
+
+
+@pytest.mark.requires_package("deepagents")
+def test_a_platform_key_401_keeps_the_provider_unavailable_code(monkeypatch):
+    """The 401 rule is for a member's own key only; the platform key keeps its own code."""
+    import httpx
+    import openai
+
+    attempts = []
+
+    class RejectingClient:
+        def __init__(self):
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+        async def _create(self, **kwargs):
+            attempts.append(kwargs)
+            request = httpx.Request("POST", "https://platform.example.test/v1/chat/completions")
+            response = httpx.Response(401, request=request, json={"error": {"message": "bad"}})
+            raise openai.AuthenticationError(
+                "bad key", response=response, body={"error": {"message": "bad"}}
+            )
+
+    outcome = asyncio.run(
+        run_deepagents_agent(
+            task(),
+            all_tools(),
+            Budget(tool_calls=5, seconds=20, tokens=100000),
+            client=RejectingClient(),
+            session_factory=fake_session_factory,
+            context={"message": "What should I study next?"},
+            usage=UsageTracker(model="test-model"),
+        )
+    )
+
+    assert outcome.code == "provider_unavailable"
+    assert len(attempts) == 1
+
+
+@pytest.mark.requires_package("deepagents")
+def test_a_member_key_refusal_that_is_not_a_401_stays_provider_unavailable(monkeypatch):
+    import httpx
+    import openai
+
+    from mytutoros.platform.agent.turn_credentials import ResolvedTurn
+
+    class ServerErrorClient:
+        def __init__(self):
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+        async def _create(self, **kwargs):
+            request = httpx.Request("POST", "https://member.example.test/v1/chat/completions")
+            response = httpx.Response(503, request=request, json={"error": {"message": "down"}})
+            raise openai.InternalServerError(
+                "down", response=response, body={"error": {"message": "down"}}
+            )
+
+    resolved = ResolvedTurn(
+        provider="profile:1",
+        model="gpt-4o-mini",
+        base_url="https://member.example.test/v1",
+        api_key="sk-member-503",
+        binding="custom",
+        billing="byok",
+    )
+    monkeypatch.setattr(deepagents_runner, "resolve_turn", lambda *args, **kwargs: resolved)
+    monkeypatch.setattr(
+        deepagents_runner,
+        "_production_llm",
+        lambda resolved, *, limits=None, params=None: (
+            ServerErrorClient(),
+            resolved.model,
+            resolved.binding,
+            {"max_tokens": 16},
+        ),
+    )
+
+    outcome = asyncio.run(
+        run_deepagents_agent(
+            task(),
+            all_tools(),
+            Budget(tool_calls=5, seconds=20, tokens=100000),
+            session_factory=fake_session_factory,
+            context={"message": "What should I study next?"},
+            usage=UsageTracker(model="gpt-4o-mini"),
+        )
+    )
+
+    assert outcome.code == "provider_unavailable"
+
+
+def test_a_rejected_member_key_is_a_terminal_failure_and_an_outage_is_not():
+    from mytutoros.platform.agent import tasks
+
+    assert "provider_key_rejected" in tasks._NO_RETRY_CODES
+    assert "provider_unavailable" not in tasks._NO_RETRY_CODES
+
+
+@pytest.mark.requires_package("deepagents")
 @pytest.mark.parametrize("task_type", sorted(PLATFORM_TOOL_ALLOWLIST))
 def test_every_task_type_runs_and_answers(task_type):
     client = ScriptedClient([reply("An answer.")])
