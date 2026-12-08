@@ -927,6 +927,13 @@ class MonolithRuntime {
    * `MyTutorOS --stop-services` (the measurement script's cleanup, and the menu's clean stop).
    */
   static async stopFromState({ home, state = warmstack.read(home), onLine = () => {} }) {
+    const pgdata = path.join(path.resolve(home), "pgdata");
+    const unrecorded = !state && fs.existsSync(path.join(pgdata, "postmaster.pid"));
+    if (unrecorded) {
+      const pid = Number.parseInt(fs.readFileSync(path.join(pgdata, "postmaster.pid"), "utf8").split(/\r?\n/)[0], 10);
+      if (warmstack.alive(pid)) onLine(`PostgreSQL is running (pid ${pid}) but its start is not recorded, so it cannot be stopped here`);
+      return false;
+    }
     if (!state) return false;
     const pids = state.pids || {};
     const expected = {
@@ -942,7 +949,6 @@ class MonolithRuntime {
       }
     }
     const postgresBin = String(state.postgresBin || "").trim();
-    const pgdata = path.join(path.resolve(home), "pgdata");
     if (postgresBin && fs.existsSync(pgdata) && warmstack.alive(pids.postgres)) {
       onLine("stopping PostgreSQL");
       spawnSync(path.join(postgresBin, "pg_ctl.exe"), ["-D", pgdata, "-m", "fast", "-w", "-t", "15", "stop"], {
