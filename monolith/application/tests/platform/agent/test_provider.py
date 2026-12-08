@@ -1407,7 +1407,8 @@ def test_start_gate_refuses_a_missing_claude_code_with_its_reason(monkeypatch):
 
 
 def test_a_selectable_claude_code_choice_carries_the_start_with_no_platform_price(monkeypatch):
-    from mytutoros.platform.agent import cli_backend, gateway as gateway_module, tasks
+    from mytutoros.platform.agent import cli_backend, tasks
+    from mytutoros.platform.agent import gateway as gateway_module
 
     clock = FakeClock()
     gateway = _no_platform_provider(monkeypatch, clock=clock)
