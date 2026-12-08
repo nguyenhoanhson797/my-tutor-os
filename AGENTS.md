@@ -5,7 +5,7 @@
 Ask the rail rather than parsing its files: `rail overview`, `rail next`, `rail read show <slug>`, `rail why <slug>`, `rail gate`. The CLI's own `--help` and the rail skill cover the rest. Never parse `pack.yaml`, `rail.yaml` or the charter.
 
 ## Local product
-- `pwsh monolith/runtime/mtos.ps1 start|status|stop`; restart after backend changes. Details: `monolith/application/AGENTS.md`.
+- `pwsh monolith/runtime/mtos.ps1 start|status|stop`; restart after backend changes.
 
 ## Merging
 - GitHub Actions stay off (billing cannot be fixed). The pre-merge gate is local: `pwsh monolith/runtime/mtos.ps1 check-pr <number>`, which the CTO bot runs on every PR.

@@ -67,3 +67,5 @@ Why the web checks are not deleted from prose in this PR: the web install never 
 | `web/scripts/i18n_parity.mjs` (extended) | `npm run i18n:check` / gate i18n row | app.json keys match English in all six non-en locales (CLDR plural suffixes allowed only where the stem exists in en) |
 
 Already enforced, not duplicated: `platform_ui_preferences` in the deletion inventory (`test_deletion_inventory.py`); single alembic head (gate row `alembic heads (exactly one head)` in `monolith/runtime/check-pr.ps1`).
+
+- 2026-12-08 (item 179, owner decision "Keep root, delete nested"): `monolith/application/AGENTS.md` and `monolith/application/web/AGENTS.md` are deleted. OpenCode v2.4.5 loads `AGENTS.md` only from the session root (`D:\temp\eval-leak-probe.md`), so neither nested file ever reached a worker. The web rules still true as judgment moved to `monolith/application/web/DESIGN_SYSTEM.md` under "Working rules for UI changes".
