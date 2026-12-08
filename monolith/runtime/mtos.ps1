@@ -3,18 +3,20 @@
 #   pwsh monolith/runtime/mtos.ps1 restart  reload ONLY the API and worker on current code (Docker and web untouched)
 #   pwsh monolith/runtime/mtos.ps1 status   show what is up and which platform.env names are missing (reads ports only)
 #   pwsh monolith/runtime/mtos.ps1 stop     stop this repo's web/API/worker and its Compose project
+#   pwsh monolith/runtime/mtos.ps1 reset -DeleteLocalData   delete this stack's local data volumes, then start empty
 #   pwsh monolith/runtime/mtos.ps1 check-pr <number> [-Tier fast|full] [-ExpectSha <sha>] [-PytestPath <path>] [-Postgres] [-Comment]
 #                                           pre-merge check of one PR in a throwaway worktree (check-pr.ps1)
 # Never prints values from platform.env, only variable names.
 param(
-    [Parameter(Position = 0)][ValidateSet('start', 'restart', 'status', 'stop', 'check-pr')][string]$Action = 'start',
+    [Parameter(Position = 0)][ValidateSet('start', 'restart', 'status', 'stop', 'reset', 'check-pr')][string]$Action = 'start',
     [Parameter()][switch]$NoBrowser,
     [Parameter(Position = 1)][int]$Number,
     [Parameter()][string]$ExpectSha,
     [Parameter()][string]$PytestPath,
     [Parameter()][ValidateSet('auto', 'fast', 'full')][string]$Tier = 'auto',
     [Parameter()][switch]$Postgres,
-    [Parameter()][switch]$Comment
+    [Parameter()][switch]$Comment,
+    [Parameter()][switch]$DeleteLocalData
 )
 
 $ErrorActionPreference = 'Continue'
@@ -375,6 +377,72 @@ function Restore-NextGeneratedFiles {
     }
 }
 
+# Stops this repo's web dev server, API and worker. Only the process shapes this script starts are
+# stopped; anything else under the repo (tests, one-off scripts, another bot's dev server) is left alone.
+function Stop-RepoServices {
+    Write-Host 'Stopping this repo''s web, API and worker...'
+    $targets = @(
+        @('API', (Get-Api)),
+        @('Worker', (Get-Worker)),
+        @('Web', (Get-RepoProcess 'node.exe' "*$web*"))
+    )
+    foreach ($target in $targets) {
+        $procs = @($target[1] | Where-Object { $_ })
+        foreach ($p in $procs) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
+        if ($procs.Count) { Write-Host "  $($target[0]): stopped $($procs.Count)" }
+        else { Write-Host "  $($target[0]): not running" -ForegroundColor DarkGray }
+    }
+    Restore-NextGeneratedFiles
+}
+
+# The named volumes that hold this stack's local data. Compose names them <project>_<key>. The list
+# must match the volumes compose.yaml declares; the Pester checks in mtos.tests.ps1 fail when it does not.
+# The ClamAV signature volume is a download cache rather than user data. It is in the list so a reset
+# starts from nothing; the scanner downloads its signatures again on its next start.
+function Get-LocalDataVolumes {
+    $project = Get-ComposeProjectName
+    @('postgres_data', 'redis_data', 'minio_data', 'mail_data', 'clamav_signatures') | ForEach-Object { "${project}_$_" }
+}
+
+# `reset -DeleteLocalData` is the one supported way to start from empty local data, and it deletes
+# that data. Without the switch it names the volumes it would remove and exits 2 with nothing deleted.
+# With it: Docker must be running; this repo's web, API and worker stop; `compose down` runs WITHOUT -v
+# (containers and network only); then each volume is removed by its exact name. An absent volume is
+# skipped; any other failure stops the reset at that volume and the rest are not touched. The caller
+# runs the normal start afterwards, so the migrations build the schema on the empty database.
+# Images, platform.env, the checkout, state/ and backups/ are never touched.
+function Invoke-MtosReset {
+    param([switch]$DeleteLocalData)
+    $volumes = @(Get-LocalDataVolumes)
+    if (-not $DeleteLocalData) {
+        Write-Host '  reset deletes these Docker volumes, which hold all local data of this stack:' -ForegroundColor Yellow
+        foreach ($volume in $volumes) { Write-Host "    $volume" }
+        Write-Host '  Kept: Docker images, platform.env, the checkout, monolith/runtime/state and backups.' -ForegroundColor DarkGray
+        Write-Host '  Nothing was deleted. Run reset with -DeleteLocalData to delete them.' -ForegroundColor Yellow
+        exit 2
+    }
+    Write-Host 'Reset: removing this stack''s local data...'
+    docker info *> $null
+    if ($LASTEXITCODE -ne 0) { Stop-MtosFailure 'reset' 'Docker is not running. Nothing was deleted; start Docker Desktop, then run reset again.' }
+    Stop-RepoServices
+    # The wrapper throws when Compose is not set up (no .env). The throw must end the reset as a named
+    # failure, and it must not be read as success.
+    $composeExit = 1
+    try {
+        & (Join-Path $rt 'Invoke-Compose.ps1') down
+        $composeExit = $LASTEXITCODE
+    }
+    catch { Write-Host "  ! $($_.Exception.Message)" -ForegroundColor Red }
+    if ($composeExit -ne 0) { Stop-MtosFailure 'reset' "docker compose down failed (exit $composeExit). No volume was removed." }
+    foreach ($volume in $volumes) {
+        $output = (@(docker volume rm $volume 2>&1) -join ' ').Trim()
+        if ($LASTEXITCODE -eq 0) { Write-Host "  removed $volume"; continue }
+        if ($output -match 'no such volume') { Write-Host "  $volume was already absent"; continue }
+        Stop-MtosFailure 'reset' "could not remove $volume ($output). The volumes before it are gone; the ones after it were not touched. Fix the cause, then run reset again."
+    }
+    Write-Host '  Local data removed. Starting on an empty database...'
+}
+
 # Step 3 of start: run Alembic against the configured database. A non-zero alembic exit is
 # thrown so the caller can end the command with that step named and a non-zero exit code;
 # $python is the venv interpreter (a test points it at a stub command).
@@ -533,26 +601,12 @@ $minioConsole = $script:portChoices.minioConsole.Port
 # compose reads these before its .env, the children inherit them, and the environment loader
 # rewrites the database/redis URL port with them. Nothing is written back to platform.env.
 Set-PortEnvironment $script:portChoices
-if ($Action -eq 'start' -or $Action -eq 'restart') { Save-PortState $script:portChoices }
+if ($Action -eq 'start' -or $Action -eq 'restart' -or $Action -eq 'reset') { Save-PortState $script:portChoices }
 
 if ($Action -eq 'status') { Show-Status; return }
 
 if ($Action -eq 'stop') {
-    Write-Host 'Stopping this repo''s web, API and worker...'
-    # Only the three process shapes this script starts. Anything else under the
-    # repo (tests, one-off scripts, another bot's dev server) is left alone.
-    $targets = @(
-        @('API', (Get-Api)),
-        @('Worker', (Get-Worker)),
-        @('Web', (Get-RepoProcess 'node.exe' "*$web*"))
-    )
-    foreach ($target in $targets) {
-        $procs = @($target[1] | Where-Object { $_ })
-        foreach ($p in $procs) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
-        if ($procs.Count) { Write-Host "  $($target[0]): stopped $($procs.Count)" }
-        else { Write-Host "  $($target[0]): not running" -ForegroundColor DarkGray }
-    }
-    Restore-NextGeneratedFiles
+    Stop-RepoServices
     Write-Host 'Stopping this repo''s Compose project (data volumes are kept)...'
     & (Join-Path $rt 'Invoke-Compose.ps1') stop
     Write-Host 'Done. Docker Desktop and WSL are left running.'
@@ -629,5 +683,6 @@ if ($commitEpoch) {
 
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
 
+if ($Action -eq 'reset') { Invoke-MtosReset -DeleteLocalData:$DeleteLocalData }
 Invoke-MtosStart
 if (-not $NoBrowser) { Start-Process "http://127.0.0.1:$web" }

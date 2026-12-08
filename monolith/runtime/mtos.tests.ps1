@@ -34,7 +34,7 @@ $parseErrors = $null
 $mtosAst = [System.Management.Automation.Language.Parser]::ParseFile($mtosPath, [ref]$parseTokens, [ref]$parseErrors)
 if ($parseErrors.Count -gt 0) { throw "mtos.ps1 does not parse: $($parseErrors[0].Message)" }
 
-$neededFunctions = @('Invoke-MtosStart', 'Invoke-MtosMigrate', 'Stop-MtosFailure')
+$neededFunctions = @('Invoke-MtosStart', 'Invoke-MtosMigrate', 'Stop-MtosFailure', 'Invoke-MtosReset', 'Stop-RepoServices', 'Get-LocalDataVolumes', 'Get-ComposeProjectName')
 $functionText = @{}
 $statusFunction = $null
 foreach ($node in $mtosAst.FindAll({ param($candidate) $candidate -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
@@ -61,6 +61,39 @@ Set-Content -LiteralPath (Join-Path $rt 'Import-PlatformEnvironment.ps1') -Value
 $logs = Join-Path $root 'logs'
 $api = 1
 $web = 2
+
+# Reset scenarios: docker, the compose wrapper and the process probes are fakes that log what they
+# were asked. platform.env carries a sentinel that no reset may change.
+Set-Content -LiteralPath (Join-Path $rt 'platform.env') -Value 'PLATFORM_SENTINEL=unchanged' -NoNewline
+$composeLog = Join-Path $root "compose-$Scenario.log"
+$dockerLog = Join-Path $root "docker-$Scenario.log"
+Remove-Item -LiteralPath $composeLog, $dockerLog -ErrorAction SilentlyContinue
+function Get-Api { $null }
+function Get-Worker { $null }
+function Get-RepoProcess { $null }
+function Restore-NextGeneratedFiles { }
+function New-FakeCompose([int]$Code) {
+    $body = "Add-Content -LiteralPath '$composeLog' -Value ('compose ' + (`$args -join ' '))`nexit $Code"
+    Set-Content -LiteralPath (Join-Path $rt 'Invoke-Compose.ps1') -Value $body -NoNewline
+}
+function New-ThrowingCompose {
+    Set-Content -LiteralPath (Join-Path $rt 'Invoke-Compose.ps1') -Value "throw 'Run Initialize-LocalEnvironment.ps1 first.'" -NoNewline
+}
+function docker {
+    Add-Content -LiteralPath $dockerLog -Value ($args -join ' ')
+    $global:LASTEXITCODE = 0
+    if ($args[0] -eq 'info' -and $Scenario -eq 'reset-docker-down') { $global:LASTEXITCODE = 1 }
+    if ($args[0] -eq 'volume' -and $args[1] -eq 'rm') {
+        if ($Scenario -eq 'reset-volume-absent' -and $args[2] -like '*_redis_data') {
+            $global:LASTEXITCODE = 1
+            'Error response from daemon: get my-tutor-os-local_redis_data: no such volume'
+        }
+        if ($Scenario -eq 'reset-volume-error' -and $args[2] -like '*_minio_data') {
+            $global:LASTEXITCODE = 1
+            'Error response from daemon: remove my-tutor-os-local_minio_data: volume is in use'
+        }
+    }
+}
 
 function New-FakePython([int]$Code) {
     $path = Join-Path $root "fake-python-$Code.cmd"
@@ -135,6 +168,13 @@ switch ($Scenario) {
         . (Join-Path $root 'status-function.ps1')
         Show-Status
     }
+    'reset-no-switch' { Invoke-MtosReset }
+    'reset-docker-down' { New-FakeCompose 0; Invoke-MtosReset -DeleteLocalData }
+    'reset-down-fails' { New-FakeCompose 1; Invoke-MtosReset -DeleteLocalData }
+    'reset-success' { New-FakeCompose 0; Invoke-MtosReset -DeleteLocalData }
+    'reset-no-env' { New-ThrowingCompose; Invoke-MtosReset -DeleteLocalData }
+    'reset-volume-absent' { New-FakeCompose 0; Invoke-MtosReset -DeleteLocalData }
+    'reset-volume-error' { New-FakeCompose 0; Invoke-MtosReset -DeleteLocalData }
     default { throw "unknown scenario: $Scenario" }
 }
 '@
@@ -190,6 +230,83 @@ Describe 'mtos start exit codes' {
         $rows['Redis'] | Should Be 56379
         $rows['Mailpit (emails)'] | Should Be 58025
         $rows['MinIO (uploads)'] | Should Be 59575
+    }
+}
+
+Describe 'mtos reset' {
+    It 'without -DeleteLocalData it names the volumes, deletes nothing and exits 2' {
+        $output = & $pwsh -NoProfile -File $driverPath -Scenario reset-no-switch 2>&1 | Out-String
+        $LASTEXITCODE | Should Be 2
+        $output | Should Match 'Nothing was deleted'
+        $output | Should Match 'my-tutor-os-local_postgres_data'
+        Test-Path -LiteralPath (Join-Path $root 'docker-reset-no-switch.log') | Should Be $false
+    }
+
+    It 'with Docker down it deletes nothing and exits 1' {
+        $output = & $pwsh -NoProfile -File $driverPath -Scenario reset-docker-down 2>&1 | Out-String
+        $LASTEXITCODE | Should Be 1
+        $output | Should Match 'Nothing was deleted'
+        @(Get-Content -LiteralPath (Join-Path $root 'docker-reset-docker-down.log') | Where-Object { $_ -match '^volume' }).Count | Should Be 0
+    }
+
+    It 'when compose down fails no volume is removed' {
+        $output = & $pwsh -NoProfile -File $driverPath -Scenario reset-down-fails 2>&1 | Out-String
+        $LASTEXITCODE | Should Be 1
+        $output | Should Match 'No volume was removed'
+        Get-Content -LiteralPath (Join-Path $root 'compose-reset-down-fails.log') | Should Be 'compose down'
+        @(Get-Content -LiteralPath (Join-Path $root 'docker-reset-down-fails.log') | Where-Object { $_ -match '^volume' }).Count | Should Be 0
+    }
+
+    It 'removes exactly the five data volumes with a plain down, never prunes or removes images, and leaves platform.env alone' {
+        $output = & $pwsh -NoProfile -File $driverPath -Scenario reset-success 2>&1 | Out-String
+        $LASTEXITCODE | Should Be 0
+        Get-Content -LiteralPath (Join-Path $root 'compose-reset-success.log') | Should Be 'compose down'
+        $docker = @(Get-Content -LiteralPath (Join-Path $root 'docker-reset-success.log'))
+        $removed = @($docker | Where-Object { $_ -match '^volume rm ' } | ForEach-Object { $_ -replace '^volume rm ', '' })
+        $removed.Count | Should Be 5
+        $expected = @('my-tutor-os-local_postgres_data', 'my-tutor-os-local_redis_data', 'my-tutor-os-local_minio_data', 'my-tutor-os-local_mail_data', 'my-tutor-os-local_clamav_signatures')
+        (Compare-Object $removed $expected).Count | Should Be 0
+        @($docker | Where-Object { $_ -match 'prune|rmi|system' }).Count | Should Be 0
+        Get-Content -LiteralPath (Join-Path $root 'runtime/platform.env') -Raw | Should Be 'PLATFORM_SENTINEL=unchanged'
+    }
+
+    It 'when the Compose wrapper cannot run, the reset fails by name before any volume is removed' {
+        $output = & $pwsh -NoProfile -File $driverPath -Scenario reset-no-env 2>&1 | Out-String
+        $LASTEXITCODE | Should Be 1
+        $output | Should Match 'FAILED at reset'
+        $output | Should Match 'No volume was removed'
+        @(Get-Content -LiteralPath (Join-Path $root 'docker-reset-no-env.log') | Where-Object { $_ -match '^volume' }).Count | Should Be 0
+    }
+
+    It 'an already-absent volume is skipped and the reset still finishes' {
+        $output = & $pwsh -NoProfile -File $driverPath -Scenario reset-volume-absent 2>&1 | Out-String
+        $LASTEXITCODE | Should Be 0
+        $output | Should Match 'my-tutor-os-local_redis_data was already absent'
+        @(Get-Content -LiteralPath (Join-Path $root 'docker-reset-volume-absent.log') | Where-Object { $_ -match '^volume rm ' }).Count | Should Be 5
+    }
+
+    It 'a volume that cannot be removed stops the reset, is named, and the later volumes are not touched' {
+        $output = & $pwsh -NoProfile -File $driverPath -Scenario reset-volume-error 2>&1 | Out-String
+        $LASTEXITCODE | Should Be 1
+        $output | Should Match 'could not remove my-tutor-os-local_minio_data'
+        $removed = @(Get-Content -LiteralPath (Join-Path $root 'docker-reset-volume-error.log') | Where-Object { $_ -match '^volume rm ' })
+        $removed.Count | Should Be 3
+        @($removed | Where-Object { $_ -match 'mail_data|clamav_signatures' }).Count | Should Be 0
+    }
+
+    It 'the volumes reset removes are exactly the ones compose.yaml declares' {
+        & $pwsh -NoProfile -File $driverPath -Scenario reset-success 2>&1 | Out-Null
+        $lines = [IO.File]::ReadAllLines((Join-Path (Split-Path -Parent $mtosPath) 'compose.yaml'))
+        $declared = @()
+        $inVolumes = $false
+        foreach ($line in $lines) {
+            if ($line -match '^volumes:\s*$') { $inVolumes = $true; continue }
+            if ($inVolumes -and $line -match '^\S') { break }
+            if ($inVolumes -and $line -match '^  (\w+):\s*$') { $declared += $Matches[1] }
+        }
+        $declared.Count | Should Be 5
+        $removed = @(Get-Content -LiteralPath (Join-Path $root 'docker-reset-success.log') | Where-Object { $_ -match '^volume rm ' } | ForEach-Object { $_ -replace '^volume rm my-tutor-os-local_', '' })
+        (Compare-Object ($removed | Sort-Object) ($declared | Sort-Object)).Count | Should Be 0
     }
 }
 

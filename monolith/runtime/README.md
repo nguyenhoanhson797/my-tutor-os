@@ -11,6 +11,7 @@ pwsh monolith/runtime/mtos.ps1 start    # add -NoBrowser to skip opening the bro
 pwsh monolith/runtime/mtos.ps1 restart  # reload only the API and worker on current code
 pwsh monolith/runtime/mtos.ps1 status   # read-only: checks ports and platform.env variable names
 pwsh monolith/runtime/mtos.ps1 stop
+pwsh monolith/runtime/mtos.ps1 reset -DeleteLocalData   # deletes this stack's local data, then starts empty (see "Reset local data")
 ```
 
 `start` is idempotent: anything already listening or running is left alone. That is
@@ -46,7 +47,7 @@ Open `http://127.0.0.1:53000/settings/ai-models` (Settings -> AI & Models) and s
 
 Why not start the pieces by hand: the worker must run with the agent gateway (`Run-PlatformWorker.py`), otherwise agent jobs are queued and never executed; the web dev server must run with `--webpack`, because the default Turbopack dev server crashes under Next 16. `Start-PlatformWeb.ps1` now passes it.
 
-`stop` ends only the node and python processes whose command line or executable is under this checkout, then runs Compose `stop` for this Compose project. Volumes, Docker Desktop and WSL are left alone.
+`stop` ends only the node and python processes whose command line or executable is under this checkout, then runs Compose `stop` for this Compose project. Volumes, Docker Desktop and WSL are left alone; `reset -DeleteLocalData` is the one command that removes the local data volumes.
 
 ## Pre-merge check (`check-pr`)
 
@@ -193,4 +194,26 @@ Compose version tags pin PostgreSQL 16.6, Redis 7.4.2 and Mailpit 1.22.3. This i
 & 'C:/Users/LENOVO/Desktop/my-tutor-os/monolith/runtime/Invoke-Compose.ps1' stop
 ```
 
-Named volumes retain state. Do not run `down -v`, prune volumes or delete backups without explicit authorization. Infrastructure smoke checks are not platform acceptance, backup/restore rehearsal, authorization tests or production readiness.
+Named volumes retain state. Do not run `down -v` or prune volumes by hand, and do not delete backups without explicit authorization. To delete the local data on purpose, use `mtos.ps1 reset -DeleteLocalData` (see "Reset local data"). Infrastructure smoke checks are not platform acceptance, backup/restore rehearsal, authorization tests or production readiness.
+
+## Reset local data
+
+```powershell
+pwsh monolith/runtime/mtos.ps1 reset                    # lists the volumes it would delete; deletes nothing (exit 2)
+pwsh monolith/runtime/mtos.ps1 reset -DeleteLocalData   # deletes them, then starts an empty stack
+```
+
+`reset -DeleteLocalData` deletes all local data of this stack: the database (accounts, courses and saved Settings, including provider keys), Redis, uploads in MinIO, the Mailpit inbox and the ClamAV signature cache. The migrations build a new database on the next start. Run it only when that data is no longer needed.
+
+With the switch it runs these steps in order and stops at the first failure:
+
+1. checks `platform.env` as `start` does, so a missing file stops it before anything is removed;
+2. checks that Docker is running;
+3. stops this repo's web, API and worker;
+4. runs `Invoke-Compose.ps1 down`, which removes containers and the network but not volumes;
+5. removes the five volumes by their exact names: `my-tutor-os-local_postgres_data`, `_redis_data`, `_minio_data`, `_mail_data` and `_clamav_signatures`. A volume that is already absent is skipped; any other failure stops the reset and names the volume, and the volumes after it are not touched;
+6. runs `start`, which waits for PostgreSQL, applies the migrations to the empty database, and waits for the API, worker and web.
+
+It never touches `platform.env`, Docker images, the checkout, `monolith/runtime/state/` or `monolith/runtime/backups/`. It does not edit the lifecycle authorities `state/staged-objects.jsonl` and `state/deletion-ledger.jsonl`, so after a MinIO reset they can name objects that no longer exist; reset does not reconcile them. The ClamAV volume holds only FreshClam signatures, so the scanner downloads them again on its next start.
+
+The stubbed Pester checks in `mtos.tests.ps1` cover the refusal without the switch, the stops before deletion, the exact volume list against `compose.yaml`, an absent volume, and a failed removal. They need no Docker.
