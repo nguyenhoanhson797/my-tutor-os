@@ -84,5 +84,28 @@ for (const rel of enFiles) {
   }
 }
 
+// Every locale's app.json must carry every en key. A locale may add a CLDR plural
+// category (_zero/_one/_two/_few/_many/_other) only where en has the same stem.
+const PLURAL = /_(zero|one|two|few|many|other)$/;
+const appEn = new Set(flattenKeys(loadJson(path.join(enRoot, "app.json"))));
+const isPluralOfEn = (key) => {
+  const match = key.match(PLURAL);
+  if (!match) return false;
+  const stem = key.slice(0, -match[0].length);
+  return appEn.has(`${stem}_one`) || appEn.has(`${stem}_other`);
+};
+for (const locale of ["zh", "de", "fr", "pl", "uk", "vi"]) {
+  const appPath = path.join(localesRoot, locale, "app.json");
+  const localeKeys = new Set(flattenKeys(loadJson(appPath)));
+  const missingKeys = [...appEn].filter((k) => !localeKeys.has(k)).sort();
+  const extraKeys = [...localeKeys].filter((k) => !appEn.has(k) && !isPluralOfEn(k)).sort();
+  if (missingKeys.length || extraKeys.length) {
+    ok = false;
+    console.error(`[i18n:parity] app.json key mismatch in ${locale}`);
+    for (const k of missingKeys) console.error(`  - missing: ${k}`);
+    for (const k of extraKeys) console.error(`  - extra: ${k}`);
+  }
+}
+
 if (!ok) process.exit(1);
 console.log("[i18n:parity] OK");
