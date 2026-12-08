@@ -91,7 +91,7 @@ function Invoke-BoundedCommand {
             while (-not $process.WaitForExit(500)) {
                 $now = [DateTime]::UtcNow
                 if ($null -eq $reportDoneAt) {
-                    $report = Get-JUnitTotals -Path $ReportPath
+                    try { $report = Get-JUnitTotals -Path $ReportPath } catch { $report = $null }
                     if ($report -and [int]$report.Tests -gt 0 -and [int]$report.Failures -eq 0 -and [int]$report.Errors -eq 0) { $reportDoneAt = $now }
                 }
                 if ($now -ge $deadline) { $timedOut = $true; break }
@@ -218,6 +218,7 @@ function Get-JUnitTotals {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
     try { [xml]$report = Get-Content -LiteralPath $Path -Raw -ErrorAction Stop }
     catch { return $null }
+    if ($null -eq $report) { return $null }
     $suites = @($report.SelectNodes('//testsuite'))
     if ($suites.Count -gt 0 -and @($suites | Where-Object { -not $_.HasAttribute('tests') }).Count -eq 0) {
         $tests = 0

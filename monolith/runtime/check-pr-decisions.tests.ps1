@@ -627,6 +627,14 @@ try {
         -Arguments @('-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Seconds 60') `
         -TimeoutSeconds 2 -ReportPath (Join-Path $junitRoot 'never-written.xml') -ExitGraceSeconds 1
     Check 'a hang with no report is a deadline kill, not an exit-window kill' ($noReport.TimedOut -and -not $noReport.ExitAfterReport)
+    # A report still being written (empty, then cut short) must not throw out of the wait or skip the kill.
+    $emptyReport = Join-Path $junitRoot 'empty-while-writing.xml'
+    Set-Content -LiteralPath $emptyReport -Value '' -NoNewline
+    Check 'an empty report gives no totals, not an exception' ($null -eq (Get-JUnitTotals -Path $emptyReport))
+    $writing = Invoke-BoundedCommand -FilePath $self `
+        -Arguments @('-NoProfile', '-NonInteractive', '-Command', "Start-Sleep -Seconds 60") `
+        -TimeoutSeconds 3 -ReportPath $emptyReport -ExitGraceSeconds 1
+    Check 'an empty report while the command runs is a deadline kill, not an error' ($writing.TimedOut -and -not $writing.ExitAfterReport)
 
     # The defaults the docs cite, read from check-pr.ps1's parameter block, so a changed default fails here
     # before a doc is left with the old number (item 155).
