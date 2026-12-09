@@ -216,6 +216,29 @@ def test_an_azure_endpoint_set_by_a_member_never_follows_a_redirect(hosts):
     assert len(private.requests) == 1
 
 
+def test_the_azure_provider_never_follows_a_redirect_and_its_api_key_stays_put(hosts):
+    """``api-key`` is a default header the SDK cannot strip, so the 302 must not be followed."""
+    from mytutoros.services.llm.provider_core import AzureOpenAIProvider
+
+    provider, private = hosts
+    azure = AzureOpenAIProvider(
+        api_key="sk-member-secret", api_base=provider.url, default_model="gpt-4o-mini"
+    )
+
+    async def call():
+        return await azure._client.chat.completions.create(
+            model="gpt-4o-mini", messages=[{"role": "user", "content": "hi"}]
+        )
+
+    with pytest.raises(Exception) as failed:
+        asyncio.run(call())
+    assert status_class(failed.value) == "3xx"
+    # The provider endpoint did get the key (it is who the key is for) and answered 302 once.
+    assert len(provider.requests) == 1 and "api-key" in provider.requests[0][1]
+    assert private.requests == [], f"the key was sent to the redirect target: {private.requests}"
+    assert _http_client(azure._client).follow_redirects is False
+
+
 def test_a_completion_for_a_member_endpoint_never_follows_a_redirect(hosts, monkeypatch):
     """The completion path (quiz, LangGraph, every resolved run) together with the turn clients."""
     from mytutoros.platform.agent import provider as provider_module

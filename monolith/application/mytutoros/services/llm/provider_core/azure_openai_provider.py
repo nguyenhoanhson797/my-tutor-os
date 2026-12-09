@@ -9,7 +9,7 @@ from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 import uuid
 
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI, DefaultAsyncHttpxClient
 
 from mytutoros.services.llm.openai_http_client import openai_client_kwargs
 from mytutoros.services.llm.provider_core.base import LLMProvider, LLMResponse
@@ -102,13 +102,21 @@ class AzureOpenAIProvider(LLMProvider):
             {"api-version": "preview"} if (api_version or "").strip().lower() == "preview" else None
         )
 
+        # The endpoint is always one the operator or a member typed, and this client sends
+        # ``api-key`` on a header the SDK has no hook to strip. The SDK's own client follows
+        # redirects, so a 302 from that endpoint would carry the request to a host the
+        # endpoint check never saw: never follow one. Limits and timeout stay the SDK's.
+        http_kwargs = openai_client_kwargs(follow_redirects=False)
+        if "http_client" not in http_kwargs:
+            http_kwargs["http_client"] = DefaultAsyncHttpxClient(follow_redirects=False)
+
         self._client = AsyncOpenAI(
             api_key=api_key,
             base_url=base_url,
             default_headers=headers,
             default_query=default_query,
             max_retries=0,
-            **openai_client_kwargs(),
+            **http_kwargs,
         )
 
     @staticmethod
