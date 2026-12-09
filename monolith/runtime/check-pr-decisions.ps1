@@ -977,8 +977,8 @@ function Get-NodeModulesCacheTarget {
     return (Join-Path $CacheRoot 'node_modules')
 }
 
-# The one-run lock. It is one fixed path, not under -EnvRoot: gate-run.ps1, gate-launch.ps1 and
-# gate-run-precheck.ps1 read it there, so a gate started with a different -EnvRoot still excludes
+# The one-run lock. It is one fixed path, not under -EnvRoot: the local gate runners read it there,
+# so a gate started with a different -EnvRoot still excludes
 # every other gate. Moving it under the private root would let two gates run at once.
 function Get-GateLockFile {
     return 'D:/temp/pr-check-env/check-pr.lock'

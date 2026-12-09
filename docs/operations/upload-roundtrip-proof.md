@@ -43,7 +43,7 @@ The row is `platform_assets`: `id`, `tenant_id`, `owner_id`, `object_key`, `file
 ## What was observed
 
 Date: 2026-11-29. Developer stack: `pwsh monolith/runtime/mtos.ps1 start` from
-`C:\Users\LENOVO\Desktop\my-tutor-os`, API on 127.0.0.1:58000, web on 127.0.0.1:53000.
+`<repo>`, API on 127.0.0.1:58000, web on 127.0.0.1:53000.
 
 Uploaded a 67-byte PNG with `X-Filename: s1-proof.png` as a verified personal account:
 
@@ -110,7 +110,7 @@ If you want the scan to approve the upload on this stack, ClamAV has to be runni
 (approximately 4 GiB of RAM):
 
 ```powershell
-& 'C:\Users\LENOVO\Desktop\my-tutor-os\monolith\runtime\Invoke-Compose.ps1' up -d --wait --wait-timeout 420 clamav
+& '<repo>\monolith\runtime\Invoke-Compose.ps1' up -d --wait --wait-timeout 420 clamav
 ```
 
 Without it, the upload, the object and the row are still real, but the asset stays `quarantined`

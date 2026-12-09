@@ -197,7 +197,7 @@ instead. That is not a bypass: the `scale` profile refuses startup unless the
 agent is enabled and the provider is HTTPS, and the USD cap warns until both
 prices are set.
 
-The key in `C:\Users\LENOVO\.my-tutor-os-secrets\llm.env` was used for local
+The key in `%USERPROFILE%\.my-tutor-os-secrets\llm.env` was used for local
 testing. If it was ever exposed, rotate it before public launch.
 
 ### Agent verification

@@ -66,8 +66,9 @@ services:
       - /certs/server.key
     volumes:
       - mail_data:/data
-      - ${MAIL_TLS_CERT:-C:/Users/LENOVO/AppData/Local/dt-rehearsal-mail/server.crt}:/certs/server.crt:ro
-      - ${MAIL_TLS_KEY:-C:/Users/LENOVO/AppData/Local/dt-rehearsal-mail/server.key}:/certs/server.key:ro
+      # MAIL_TLS_CERT and MAIL_TLS_KEY name the rehearsal certificate and key, kept outside the repository.
+      - ${MAIL_TLS_CERT:-./rehearsal-tls/server.crt}:/certs/server.crt:ro
+      - ${MAIL_TLS_KEY:-./rehearsal-tls/server.key}:/certs/server.key:ro
   clamav:
     # Official patch release and immutable manifest digest.
     image: clamav/clamav:1.4.3@sha256:75fb5fd95fcbe1d7e6d240c369c1572b686ee2c95949d1042b5148de8eddebb4

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Pre-merge check for one pull request, run on this machine. GitHub Actions stay off.
+Pre-merge check for one pull request, run on this machine.
 
 .DESCRIPTION
 Checks the PR head out, detached, in a throwaway git worktree (default D:/temp/pr-check) and runs
@@ -22,9 +22,8 @@ Markdown file, or the top-level landing/ site) skips the backend steps; every sk
 the Electron Node suite and an import check of desktop/scripts/prepare-runtime.mjs. A deliberate
 scope skip does not fail the run. The Python venv and the web node_modules live under -EnvRoot,
 keyed by their requirements/package-lock hashes, and the pre-run clean never removes them.
--EnvRoot defaults to D:/temp/gate-env (item 225): a gate-only root on the worktree's drive, kept
-apart from the agent-shared D:/temp/pr-check-env (item 154). The one-run lock is always check-pr.lock under
-D:/temp/pr-check-env, where the lane scripts look for it.
+-EnvRoot defaults to D:/temp/gate-env: a gate-only root on the worktree's drive, kept apart from the agent-shared D:/temp/pr-check-env. The one-run lock is always check-pr.lock under
+D:/temp/pr-check-env, where the local gate runner looks for it.
 
 -Tier fast|full selects how much of the gate runs. -Tier auto (the default) is fast for -Number
 and full for -Ref, so a pull request gets the quick gate and a train branch or main gets the whole
@@ -230,7 +229,6 @@ $PytestPath = Resolve-PytestPath -PytestPath $PytestPath -Explicit $PSBoundParam
 
 # Workflow steps this check does not run, and why. Printed in every summary.
 $NotRun = @(
-    'ci.yml `rail` (Context Rail gate): not run by check-pr; the rail gate is not wired into this script.',
     'ci.yml `images` (release images): not run. Docker image builds run on manual dispatch or on tags, not per PR.',
     'ci.yml backend `pip install -e monolith/application --no-deps`: replaced by PYTHONPATH on the checked-out worktree, so the console entry point is not installed. The tests import the package directly.',
     'deploy-checks.yml (shellcheck, Compose config, Caddyfile validation): not run. shellcheck is not installed on this Windows host, and the Caddy step pulls an image.',
@@ -853,7 +851,7 @@ try {
     # --- one run at a time -----------------------------------------------------------------------
     New-Item -ItemType Directory -Force -Path $EnvRoot | Out-Null
     Write-Host "EnvRoot $EnvRoot (console and local log only; summary.md does not print it)" -ForegroundColor DarkGray
-    # The lock stays at the fixed path gate-run.ps1 and gate-launch.ps1 read, whatever -EnvRoot is.
+    # The lock stays at the fixed path the local gate runners read, whatever -EnvRoot is.
     $lockFile = Get-GateLockFile
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $lockFile) | Out-Null
     if (Test-Path -LiteralPath $lockFile) {

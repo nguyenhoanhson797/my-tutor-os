@@ -8,7 +8,7 @@ Updated: 2026-10-31. This ledger records delivered evidence, not estimated compl
 
 - Human chose DeepTutor foundation and requested extensive subagent execution.
 - Human approved design and staged plan with "approve and start". Ordinary tasks do not need renewed human approval.
-- Application directory: `C:\Users\LENOVO\Desktop\my-tutor-os\application`. Preserve the existing blueprint. No root Git initialization or commits.
+- Application directory: `<repo>\application`. Preserve the existing blueprint. No root Git initialization or commits.
 - Baseline agent owns upstream clone/source audit, `CONTRACTS.md`, `FILE_OWNERSHIP.md` and ADRs. Runtime agent owns tooling/scripts/Compose and isolated Node 22 outside the app while clone is in progress. Planning agent owns this ledger, planning documents and root HANDOFF.
 - Coordinator must rule on Gate A contracts/ownership/readiness before dispatching feature-owned writes. Independent integration/security review remains mandatory before completion.
 - Product PostgreSQL stays separate from upstream SQLite/JSON/files. No product SQLite fallback. Single-worker upstream capability host; SDK/TurnApplicationService and UsageTracker, not direct orchestrator calls.
@@ -116,4 +116,4 @@ Still open before any public URL:
 
 ## Shared context
 
-Publication attempted with `droid space doc write` using the approved ledger as input. Installed `C:\Users\LENOVO\bin\droid.exe` v0.185.0 treated the arguments as an interactive prompt and timed out, rather than returning a space publication result. Shared publication is unconfirmed and blocked by this CLI limitation. Coordinator acknowledged the limitation and instructed no retry. Do not write the read-only space copy or bypass it with another store. Local planning/ledger files and coordinator `SendMessage` updates are authoritative coordination until supported publication is available.
+Publication attempted with `droid space doc write` using the approved ledger as input. Installed `%USERPROFILE%\bin\droid.exe` v0.185.0 treated the arguments as an interactive prompt and timed out, rather than returning a space publication result. Shared publication is unconfirmed and blocked by this CLI limitation. Coordinator acknowledged the limitation and instructed no retry. Do not write the read-only space copy or bypass it with another store. Local planning/ledger files and coordinator `SendMessage` updates are authoritative coordination until supported publication is available.

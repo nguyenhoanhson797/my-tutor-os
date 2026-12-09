@@ -15,7 +15,7 @@ Audited 2026-10-31. This is source/setup evidence, not a production-readiness cl
 Installed isolated source `.venv` with uv, CPython3.11.15. Exact source setup (PowerShell with repository explicit):
 
 ```powershell
-cd C:/Users/LENOVO/Desktop/my-tutor-os/application
+cd <repo>/application
 uv venv --python 3.11 --seed .venv
 uv pip install --python .venv/Scripts/python.exe -r requirements/full.txt
 uv pip install --python .venv/Scripts/python.exe -e . --no-deps
@@ -39,7 +39,7 @@ uv pip install --python .venv/Scripts/python.exe pytest pytest-asyncio
 | Live LLM/RAG/provider probe | Not run, no credentials/paid provider use authorized |
 | Full upstream tests | Not run; focused baseline first, no exhaustive baseline gate |
 
-Runtime owner supplied official checksum-verified portable Node22.23.4, npm10.9.9 at `C:/Users/LENOVO/Desktop/my-tutor-os/runtime/tools/node-v22.23.4-win-x64`. Command prepends that directory to process PATH, enters `application/web`, invokes exact `node.exe` with `node_modules/npm/bin/npm-cli.js ci --legacy-peer-deps`. Node26 system installation remains untouched. Docker Linux daemon initially unavailable; coordinator later verified successful Docker Desktop startup. Product service integration/migrations still need real PostgreSQL/Redis/MinIO checks by owning agents.
+Runtime owner supplied official checksum-verified portable Node22.23.4, npm10.9.9 at `<repo>/runtime/tools/node-v22.23.4-win-x64`. Command prepends that directory to process PATH, enters `application/web`, invokes exact `node.exe` with `node_modules/npm/bin/npm-cli.js ci --legacy-peer-deps`. Node26 system installation remains untouched. Docker Linux daemon initially unavailable; coordinator later verified successful Docker Desktop startup. Product service integration/migrations still need real PostgreSQL/Redis/MinIO checks by owning agents.
 
 Upstream setup is source modular: use requirements/full.txt then editable no-deps, never same-version feature wheels over source. Source Python requires >=3.11,<3.15; web package Next^16.2.3/React^19, Node22 source recommendation. Full requirements are minimum/range bounds, not an immutable lock; runtime owner must retain resolved versions in product lock. Optional Manim/LaTeX/extras are not installed. Arbitrary code execution remains disabled.
 
