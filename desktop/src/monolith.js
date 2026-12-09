@@ -564,7 +564,7 @@ class MonolithRuntime {
       if (this.adoptedPorts.has(port)) continue;
       if (await portOpen(port)) {
         throw new RuntimeFailure(
-          `Port ${port} (${label}) is already in use by another program. Close it and start MyTutorOS again.`,
+          `Port ${port} (${label}) is already in use by another MyTutorOS profile or another program. Close that one and start MyTutorOS again.`,
         );
       }
     }

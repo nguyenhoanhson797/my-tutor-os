@@ -1365,6 +1365,13 @@ if (process.argv.includes("--smoke-test")) {
 } else {
   const gotLock = app.requestSingleInstanceLock();
   if (!gotLock) {
+    // The lock is keyed on the app's userData folder, so this copy is a second launch of the same
+    // profile. It used to quit without a word; say why first. The running copy brings its window
+    // forward in its second-instance handler.
+    dialog.showErrorBox(
+      "MyTutorOS is already open",
+      "This MyTutorOS profile is already running, so this copy has stopped. Use the window that is already open.",
+    );
     app.quit();
   } else {
     app.on("second-instance", () => {

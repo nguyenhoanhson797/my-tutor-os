@@ -214,6 +214,67 @@ test("the runtime refuses to start over a port another program holds", async () 
   }
 });
 
+// A new runtime over the given ports, with paths that never start anything: checkPorts only reads ports.
+function portCheckRuntime(ports, root) {
+  const home = path.join(root, "home");
+  fs.mkdirSync(home, { recursive: true });
+  return new MonolithRuntime({
+    home,
+    ports,
+    secrets: { postgresPassword: "e".repeat(48), agentKeyEncryptionKey: "f".repeat(43) },
+    paths: { python: "x", appSrc: root, postgresBin: root, mailpit: "x", webServer: "x", webDir: root },
+  });
+}
+
+test("a held web, API or mail port refuses start by name, and the refusal says another profile or program may hold it", async () => {
+  const net = require("node:net");
+  const ports = portsFrom(await freePorts(5));
+  const root = tempDir("mtos-port-named-");
+  const runtime = portCheckRuntime(ports, root);
+  const held = [
+    ["the web app", ports.web],
+    ["the API", ports.api],
+    ["the mail inbox", ports.mailSmtp],
+    ["the mail inbox page", ports.mailHttp],
+  ];
+  try {
+    for (const [label, port] of held) {
+      const server = net.createServer();
+      await new Promise(resolve => server.listen(port, "127.0.0.1", resolve));
+      try {
+        await assert.rejects(
+          runtime.checkPorts(),
+          error =>
+            error instanceof RuntimeFailure &&
+            error.message.includes(`(${label})`) &&
+            /another MyTutorOS profile or another program/.test(error.message),
+          `${label} is named when its port is held`,
+        );
+      } finally {
+        await new Promise(resolve => server.close(resolve));
+      }
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a port this home's own warm stack already holds is adopted, not refused", async () => {
+  const net = require("node:net");
+  const ports = portsFrom(await freePorts(5));
+  const root = tempDir("mtos-port-adopt-");
+  const server = net.createServer();
+  await new Promise(resolve => server.listen(ports.web, "127.0.0.1", resolve));
+  try {
+    const runtime = portCheckRuntime(ports, root);
+    runtime.adoptedPorts.add(ports.web);
+    await runtime.checkPorts();
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("waitFor returns true once a check passes and false when the deadline ends", async () => {
   let calls = 0;
   assert.equal(await waitFor(() => ++calls >= 2, { timeoutMs: 3000, intervalMs: 10 }), true);
