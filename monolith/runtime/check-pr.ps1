@@ -22,7 +22,8 @@ Markdown file, or the top-level landing/ site) skips the backend steps; every sk
 the Electron Node suite and an import check of desktop/scripts/prepare-runtime.mjs. A deliberate
 scope skip does not fail the run. The Python venv and the web node_modules live under -EnvRoot,
 keyed by their requirements/package-lock hashes, and the pre-run clean never removes them.
--EnvRoot defaults to C:/gate-wt/env (item 154); the one-run lock is always check-pr.lock under
+-EnvRoot defaults to D:/temp/gate-env (item 225): a gate-only root on the worktree's drive, kept
+apart from the agent-shared D:/temp/pr-check-env (item 154). The one-run lock is always check-pr.lock under
 D:/temp/pr-check-env, where the lane scripts look for it.
 
 -Tier fast|full selects how much of the gate runs. -Tier auto (the default) is fast for -Number
@@ -198,8 +199,10 @@ param(
     [string]$WorktreePath = 'D:/temp/pr-check',
     [string]$ReportRoot = 'D:/temp/pr-check-reports',
     # A private root no agent workspace links into. The shared D: cache that they junction their
-    # node_modules to is what made the holder check refuse the gate (item 154).
-    [string]$EnvRoot = 'C:/gate-wt/env'
+    # node_modules to is what made the holder check refuse the gate (item 154). It must sit on the
+    # worktree's drive: a junction across drives makes webpack emit './C:/...' requests that cannot
+    # resolve (item 225, the #345 regression). The startup check below refuses a cross-drive pair.
+    [string]$EnvRoot = 'D:/temp/gate-env'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -209,6 +212,14 @@ if ($PytestPath -match '(^|/)\.\.(/|$)') { Write-Host "check-pr could not run: -
 # Scope, cache-key, Docker and verdict decisions live in their own file so they can be tested
 # without running a check: see check-pr-decisions.tests.ps1.
 . (Join-Path $PSScriptRoot 'check-pr-decisions.ps1')
+
+# item 225: the gate's node_modules junction and webpack's relative requests need the worktree and
+# the cache root on one drive. A cross-drive pair fails the web build with './C:/...' requests, so
+# refuse before anything is created or linked.
+if (-not (Test-GateRootsOnOneDrive -EnvRoot $EnvRoot -WorktreePath $WorktreePath)) {
+    Write-Host ("check-pr could not run: -EnvRoot {0} and -WorktreePath {1} are on different drives. Put -EnvRoot on the worktree's drive; the default D:/temp/gate-env matches the default D:/temp/pr-check." -f $EnvRoot, $WorktreePath) -ForegroundColor Red
+    exit 2
+}
 
 # The parameter set is known here, so auto resolves once and every later decision uses the
 # resolved value. -Ref is the full gate unless -Tier fast is explicit.
