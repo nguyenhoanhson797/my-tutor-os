@@ -416,14 +416,16 @@ function Get-AuthorityRecordCount([string]$Path) {
 # (containers and network only); then each volume is removed by its exact name. An absent volume is
 # skipped; any other failure stops the reset at that volume and the rest are not touched. The caller
 # runs the normal start afterwards, so the migrations build the schema on the empty database.
-# Images, platform.env, the checkout, state/ and backups/ are never touched.
+# Images, platform.env, the checkout and backups/ are never touched, and neither are the lifecycle
+# authority files state/staged-objects.jsonl or state/deletion-ledger.jsonl. state/ports.json is
+# rewritten, as start does: Save-PortState runs for reset before the dispatch, with or without the switch.
 function Invoke-MtosReset {
     param([switch]$DeleteLocalData)
     $volumes = @(Get-LocalDataVolumes)
     if (-not $DeleteLocalData) {
         Write-Host '  reset deletes these Docker volumes, which hold all local data of this stack:' -ForegroundColor Yellow
         foreach ($volume in $volumes) { Write-Host "    $volume" }
-        Write-Host '  Kept: Docker images, platform.env, the checkout, monolith/runtime/state and backups.' -ForegroundColor DarkGray
+        Write-Host '  Kept: Docker images, platform.env, the checkout, backups and the lifecycle files in state/. state/ports.json is rewritten, as start does.' -ForegroundColor DarkGray
         Write-Host '  Nothing was deleted. Run reset with -DeleteLocalData to delete them.' -ForegroundColor Yellow
         exit 2
     }
