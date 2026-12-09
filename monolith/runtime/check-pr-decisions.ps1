@@ -945,6 +945,16 @@ function Get-NodeModulesKey {
     return -join ($hash[0..5] | ForEach-Object { $_.ToString('x2') })
 }
 
+# item 225: the worktree and the cache root must share a drive. A junction into a cache on the
+# other drive makes webpack emit './C:/...' requests that cannot resolve. Only the drive roots are
+# compared: two folders on one drive are fine.
+function Test-GateRootsOnOneDrive {
+    param([Parameter(Mandatory)][string]$EnvRoot, [Parameter(Mandatory)][string]$WorktreePath)
+    $envDrive = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($EnvRoot))
+    $wtDrive = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($WorktreePath))
+    return [bool]($envDrive -and $wtDrive -and ($envDrive -ieq $wtDrive))
+}
+
 # Cache layout: <EnvRoot>/web-<key>/node_modules. The inner directory MUST be named
 # node_modules: Node resolves a junction to its real path, and its walk-up looks for
 # directories literally named node_modules. The first layout

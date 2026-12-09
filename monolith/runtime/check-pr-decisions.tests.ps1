@@ -769,17 +769,23 @@ Set-Content -LiteralPath $Path -Value '[{"file":"D:/w/tests/a.spec.ts"},{"file":
     Check-Equal 'a sibling path like pr-check-other does not match' '' (Get-ProcessHolderMatch -CommandLine 'node D:\temp\pr-check-other\x.js' -Roots @($wt))
     Check-Equal 'unrelated node process does not match' '' (Get-ProcessHolderMatch -CommandLine 'node C:\other\app.js' -ModulePaths @('C:\other\x.node') -Roots @($wt, $cacheRoot))
     # --- private gate cache root and the fixed lock (item 154) ------------------------------------
-    # The gate's roots now come from C:/gate-wt/env. A workspace that junctions into the shared
-    # D: cache must not be a holder of the gate, while a module of the gate's own cache must be.
-    $gateRoots = @($wt, (Get-NodeModulesCacheRoot -EnvRoot 'C:/gate-wt/env' -Key 'k1'))
+    # The gate's roots now come from D:/temp/gate-env (item 225). A workspace that junctions into the
+    # shared D: cache must not be a holder of the gate, while a module of the gate's own cache must be.
+    $gateRoots = @($wt, (Get-NodeModulesCacheRoot -EnvRoot 'D:/temp/gate-env' -Key 'k1'))
     $sharedDModule = 'D:\temp\pr-check-env\web-adea7887be42\node_modules\vitest\dist\index.js'
     Check 'a workspace vitest module under the shared D: cache is not a gate holder' (-not (Get-ProcessHolderMatch -CommandLine 'node worker.js' -ModulePaths @($sharedDModule) -Roots $gateRoots))
     Check 'a workspace command line under the shared D: cache is not a gate holder' (-not (Get-ProcessHolderMatch -CommandLine "node $sharedDModule" -Roots $gateRoots))
-    Check 'a module of the gate private cache is still a holder (positive control)' ((Get-ProcessHolderMatch -CommandLine 'node worker.js' -ModulePaths @('C:\gate-wt\env\web-k1\node_modules\x\x.node') -Roots $gateRoots) -like 'loaded module *')
+    Check 'a module of the gate private cache is still a holder (positive control)' ((Get-ProcessHolderMatch -CommandLine 'node worker.js' -ModulePaths @('D:\temp\gate-env\web-k1\node_modules\x\x.node') -Roots $gateRoots) -like 'loaded module *')
     Check 'the one-run lock is one fixed path whatever -EnvRoot is' ((Get-GateLockFile) -ceq 'D:/temp/pr-check-env/check-pr.lock')
     $checkPrAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'check-pr.ps1'), [ref]$null, [ref]$null)
     $envRootParam = @($checkPrAst.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'EnvRoot' })
-    Check 'the default -EnvRoot is the private C: root, not the shared D: cache' (($envRootParam.Count -eq 1) -and ($envRootParam[0].DefaultValue.Value -ceq 'C:/gate-wt/env'))
+    Check 'the default -EnvRoot is the gate-only D: root, not the shared D: cache' (($envRootParam.Count -eq 1) -and ($envRootParam[0].DefaultValue.Value -ceq 'D:/temp/gate-env'))
+    # item 225: the default -EnvRoot and -WorktreePath must share a drive; the #345 regression broke that.
+    $wtParam = @($checkPrAst.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'WorktreePath' })
+    Check 'the default -WorktreePath is on the drive of the default -EnvRoot' (($wtParam.Count -eq 1) -and (Test-GateRootsOnOneDrive -EnvRoot $envRootParam[0].DefaultValue.Value -WorktreePath $wtParam[0].DefaultValue.Value))
+    Check 'an -EnvRoot on another drive than -WorktreePath is refused' (-not (Test-GateRootsOnOneDrive -EnvRoot 'C:/gate-wt/env' -WorktreePath 'D:/temp/pr-check'))
+    Check 'an -EnvRoot on the worktree drive is accepted' (Test-GateRootsOnOneDrive -EnvRoot 'D:/temp/gate-env' -WorktreePath 'D:/temp/pr-check-349')
+    Check 'the drive comparison ignores case' (Test-GateRootsOnOneDrive -EnvRoot 'd:/temp/gate-env' -WorktreePath 'D:/TEMP/pr-check')
     $holder = [pscustomobject]@{ Id = 1234; MatchedPath = 'D:\temp\pr-check\x.node'; CommandLine = 'node worker.js' }
     $holderText = Format-NodeModulesHolder -Holders @($holder)
     Check 'holder message names the pid' ($holderText -like 'pid 1234 *')
