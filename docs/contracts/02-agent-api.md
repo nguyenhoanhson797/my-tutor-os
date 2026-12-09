@@ -2,7 +2,7 @@
 
 Contract between `mytutoros-api` (BE), `mytutoros-agent` (Agent), and `mytutoros-web` (FE),
 written before Agent implementation begins (P1). Authoritative sources:
-`docs/superpowers/specs/2026-11-14-three-repo-split-design.md` (cited as "spec") and
+private work record: `docs/superpowers/specs/2026-11-14-three-repo-split-design.md` (cited as "spec") and
 `docs/contracts/01-be-foundation.md` (cited as "01"). Items marked "assumption" are not pinned
 by the spec or 01 and are collected for owner review in section 15.
 

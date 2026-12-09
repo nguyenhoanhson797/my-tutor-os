@@ -1,8 +1,8 @@
 # BE foundation contracts (mytutoros-api, Plan 1)
 
 Reference for every later task and for the Agent plan. Values come from
-`docs/superpowers/plans/2026-11-14-be-foundation.md` (Decisions, Global
-Constraints, Tasks 5-15) and `docs/superpowers/specs/2026-11-14-three-repo-split-design.md`
+private work record: `docs/superpowers/plans/2026-11-14-be-foundation.md` (Decisions, Global
+Constraints, Tasks 5-15) and private work record: `docs/superpowers/specs/2026-11-14-three-repo-split-design.md`
 (sections 8.1-8.3 and 10). Rulings R7, R8, R13, R14, R23, R33 and R35-R40 from the build ledger
 are applied (they changed what the code does after review). Paths are under `/api/v1`
 unless noted. Owner review is the P1 exit gate. Items marked "assumption" are not pinned by the

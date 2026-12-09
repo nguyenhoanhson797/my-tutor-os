@@ -66,13 +66,13 @@ These files describe RSA designs. None of them is backed by code in this reposit
 | `docs/contracts/01-be-foundation.md:28,84,137,142,376-377` | All tokens are RS256; 2048+ bit keys; JWKS shape | Describes the legacy `mytutoros-api` |
 | `docs/contracts/02-agent-api.md:45,62` | RS256 pinned, `kid` in `BE_SERVICE_PUBLIC_KEYS` | Describes the legacy Agent |
 | `docs/contracts/03-be-courses-learning.md:13` | RS256 user token | Describes the legacy API |
-| `docs/superpowers/plans/2026-11-14-be-foundation.md` | Build plan for RS256/JWKS | Plan for the absent repository |
-| `docs/superpowers/plans/2026-11-14-agent-foundation.md` | Build plan for RS256 service tokens | Plan for the absent repository |
-| `docs/superpowers/specs/2026-11-14-three-repo-split-design.md` | Design rationale for RS256 | Design for the absent repositories |
+| private work record: `docs/superpowers/plans/2026-11-14-be-foundation.md` | Build plan for RS256/JWKS | Plan for the absent repository |
+| private work record: `docs/superpowers/plans/2026-11-14-agent-foundation.md` | Build plan for RS256 service tokens | Plan for the absent repository |
+| private work record: `docs/superpowers/specs/2026-11-14-three-repo-split-design.md` | Design rationale for RS256 | Design for the absent repositories |
 | `docs/blueprint/22_RUNTIME_MODES_AND_ADAPTERS.md:5,180-181` | Device home "generates the signing key"; scoped to the three repositories | Design for the absent stack |
 | `docs/blueprint/23_MARKETPLACE_CLOUD_AND_IMPORT.md:36,52,133-141` | `entitlement.json` signed RSA-PSS/SHA-256, verified against `MARKETPLACE_PUBLIC_KEY` | No signing or verification code in this repository |
-| `docs/portfolio/records/contract-tokens.md:10` | RS256 token contract | Record of the legacy design |
-| `docs/portfolio/evidence/2026-11-21-marketplace-selfhost-installer-verification.json:46-47,58` | RSA-PSS entitlement evidence | Evidence record |
+| private work record: `docs/portfolio/records/contract-tokens.md:10` | RS256 token contract | Record of the legacy design |
+| private work record: `docs/portfolio/evidence/2026-11-21-marketplace-selfhost-installer-verification.json:46-47,58` | RSA-PSS entitlement evidence | Evidence record |
 | `deploy/selfhost/README.md:30-31,41-46` | Tells an operator to generate RSA keys and set `MARKETPLACE_PUBLIC_KEY` | Instructions for the absent stack |
 
 One config template belongs with these: `deploy/selfhost/.env.example:7-8` ships empty

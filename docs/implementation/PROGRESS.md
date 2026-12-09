@@ -1,4 +1,4 @@
-Plan identity: `docs/superpowers/plans/2026-10-31-deeptutor-platform-plan.md`, approved 2026-10-31.
+Plan identity: private work record: `docs/superpowers/plans/2026-10-31-deeptutor-platform-plan.md`, approved 2026-10-31.
 
 # Execution ledger
 
@@ -80,7 +80,7 @@ Verified by the validation agent, with logs under `runtime\logs\` and a dated se
 - Python ruff: check exit 1 (100 errors), format check exit 1 (63 files). Ran on ruff 0.15.7; CI pins 0.16.0.
 - Not run: lint-imports, `scripts/check_architecture.py`, web and Python tests, production build.
 
-Cloud MVP design: `docs/superpowers/specs/2026-10-31-cloud-mvp-hosting-design.md`. Status: draft, builder check complete, awaiting owner approval. No implementation plan or product build has started under it.
+Cloud MVP design: private work record: `docs/superpowers/specs/2026-10-31-cloud-mvp-hosting-design.md`. Status: draft, builder check complete, awaiting owner approval. No implementation plan or product build has started under it.
 
 Open owner decisions: seven go-live blockers (domain, SMTP provider, Google OAuth client, server size, MinIO license, backup destination, SSH holder), approval of the design, lint gate before deploy, and rotation of the exposed provider key.
 
