@@ -1,10 +1,14 @@
 # Root .gitignore for the my-tutor-os hub.
 # Layout: monolith/application is the product (FastAPI API, agent, worker, Next web), run
-# with monolith/runtime/mtos.ps1; docs/ and archive/ hold documents and history.
+# with monolith/runtime/mtos.ps1; docs/ holds documents and history.
 # mytutoros-api/, mytutoros-agent/ and mytutoros-web/ were the LEGACY three-service child
 # repositories: separate git repos, deleted from this checkout while their GitHub repos remain.
 # They stay ignored so a stray copy from an old clone can never be committed here.
-# context-rail/ is an archived store (see AGENTS.md).
+
+# The work record (Context Rail store and archive) lives in a private repository, not here.
+# A local clone of it may sit in these folders; they are ignored so it is never committed.
+/context-rail/
+/archive/
 
 # Secrets: env files stay out, example files stay in
 .env
