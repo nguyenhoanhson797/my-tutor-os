@@ -906,6 +906,16 @@ Set-Content -LiteralPath $Path -Value '[{"file":"D:/w/tests/a.spec.ts"},{"file":
         Check-Equal 'non-zero install is reported as failed' 'failed' $failedInstall
         $emptyInstall = Enable-NodeModulesCache -WebDir $webDir -CacheRoot (Join-Path $root 'web-empty') -Install { return 0 }
         Check-Equal 'install with no node_modules is reported' 'no-node-modules' $emptyInstall
+        # A cache root that is a file blocks the move after a good install. It must come back as a
+        # cache-move failure, not as a failed npm ci (the skip note used to say "npm ci did not finish").
+        $blockerFile = Join-Path $root 'web-blocker'
+        Set-Content -LiteralPath $blockerFile -Value 'not a directory' -Encoding utf8
+        $blockedRoot = Join-Path $blockerFile 'web-blocked'
+        $blockedMove = Enable-NodeModulesCache -WebDir $webDir -CacheRoot $blockedRoot -Install { New-FakeTree -Directory (Join-Path $webDir 'node_modules') | Out-Null; return 0 }
+        Check-Equal 'a failed move after a good install is named as the cache step' 'cache-move-failed' $blockedMove
+        $blockedNm = Join-Path $webDir 'node_modules'
+        [void](Remove-DirectoryLink -Path $blockedNm)
+        if (Test-Path -LiteralPath $blockedNm) { Remove-Item -LiteralPath $blockedNm -Recurse -Force }
 
         # Enable must actually hand the requirements to the test. Without this case a regression
         # that dropped the parameter from its Test-NodeModulesCache call would keep every other

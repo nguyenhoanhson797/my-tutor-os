@@ -1131,10 +1131,18 @@ function Enable-NodeModulesCache {
     if ($null -ne $code -and [int]$code -ne 0) { return 'failed' }
     if (-not (Test-Path -LiteralPath $link)) { return 'no-node-modules' }
 
-    New-Item -ItemType Directory -Force -Path $CacheRoot | Out-Null
-    Move-Item -LiteralPath $link -Destination (Get-NodeModulesCacheTarget -CacheRoot $CacheRoot)
-    New-Item -ItemType File -Path (Join-Path $CacheRoot '.check-pr-ready') | Out-Null
-    Connect-NodeModulesLink -WebDir $WebDir -CacheRoot $CacheRoot
+    # The install itself succeeded. Only the move into the cache, or linking it back, can fail
+    # here, so a failure is returned as its own result and never reads as a failed npm ci.
+    try {
+        New-Item -ItemType Directory -Force -Path $CacheRoot -ErrorAction Stop | Out-Null
+        Move-Item -LiteralPath $link -Destination (Get-NodeModulesCacheTarget -CacheRoot $CacheRoot) -ErrorAction Stop
+        New-Item -ItemType File -Path (Join-Path $CacheRoot '.check-pr-ready') -ErrorAction Stop | Out-Null
+        Connect-NodeModulesLink -WebDir $WebDir -CacheRoot $CacheRoot
+    }
+    catch {
+        $script:CacheMoveError = $_.Exception.Message
+        return 'cache-move-failed'
+    }
     return 'installed'
 }
 
