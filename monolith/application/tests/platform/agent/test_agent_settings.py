@@ -450,6 +450,28 @@ def test_the_audit_vocabulary_refuses_an_invented_field_name():
     assert session.added == []
 
 
+def test_the_audit_vocabulary_accepts_the_profile_enable_switch():
+    """A profile's enable switch is an audited change: the guard admits it, and still refuses an invention."""
+    session = FakeSession(scalars_rows=[])
+    settings_service._audit(
+        session,
+        member("admin"),
+        action="settings_saved",
+        scope="user",
+        changed=["provider_profile.enabled"],
+    )
+    with pytest.raises(ValueError, match="outside the vocabulary"):
+        settings_service._audit(
+            session,
+            member("admin"),
+            action="settings_saved",
+            scope="user",
+            changed=["provider_profile.switched"],
+        )
+    assert len(session.added) == 1
+    assert session.added[0].changed_fields == ["provider_profile.enabled"]
+
+
 def test_a_workspace_with_audit_history_refuses_a_hard_delete():
     # No cascade means an FK violation; a user-reachable path must answer a sentence, not a 500.
     with pytest.raises(PlatformError) as refused:

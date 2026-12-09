@@ -27,6 +27,9 @@ class ProfileInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str | None = Field(default=None, max_length=80)
     base_url: str | None = Field(default=None, max_length=500)
+    # Not typed as bool: Pydantic would coerce "false" to False before provider_profiles checks
+    # the value, so a non-boolean would be saved instead of refused with must_be_boolean.
+    enabled: object = None
 
 
 class ModelEntry(BaseModel):

@@ -254,6 +254,35 @@ def test_create_rename_delete(pg_factory, tmp_path):
     assert client.get("/api/v1/agent/providers", headers=headers).json() == {"providers": []}
 
 
+def test_the_enabled_flag_round_trips_and_leaves_a_disabled_profile_out_of_the_model_list(
+    pg_factory, tmp_path
+):
+    client, _, headers = _seed(pg_factory, tmp_path)
+    created = _create(client, headers)
+    assert created["enabled"] is True
+
+    off = client.patch(
+        f"/api/v1/agent/providers/{created['id']}", json={"enabled": False}, headers=headers
+    )
+    assert off.status_code == 200, off.text
+    assert off.json()["enabled"] is False
+
+    listed = client.get("/api/v1/agent/providers", headers=headers).json()["providers"]
+    assert [item["enabled"] for item in listed] == [False]
+
+    not_a_bool = client.patch(
+        f"/api/v1/agent/providers/{created['id']}", json={"enabled": "false"}, headers=headers
+    )
+    assert not_a_bool.status_code == 422, not_a_bool.text
+    assert not_a_bool.json()["details"]["fields"] == {"enabled": "must_be_boolean"}
+
+    on = client.patch(
+        f"/api/v1/agent/providers/{created['id']}", json={"enabled": True}, headers=headers
+    )
+    assert on.status_code == 200, on.text
+    assert on.json()["enabled"] is True
+
+
 def test_models_replace_and_validation_leave_the_previous_list_intact(pg_factory, tmp_path):
     client, _, headers = _seed(pg_factory, tmp_path)
     profile = _create(client, headers)

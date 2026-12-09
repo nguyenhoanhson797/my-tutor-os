@@ -3,8 +3,15 @@
 The settings screen can store a member key, a workspace key and a platform key. Until this module
 existed the tool loop ignored all of it and built its client from ``PLATFORM_LLM_*``. Here the
 turn resolves the same precedence the read path reports - user key, then workspace key, then the
-platform key only when a platform admin allowed it - and fails closed instead of silently falling
-back to another owner's credential.
+platform key only when a platform admin allowed it.
+
+A provider profile the owner has switched off is refused, never skipped: the turn fails with
+``not_configured``, and no other layer (the member's other key, the workspace key or the platform
+key) pays in its place. A conversation's own choice on one of the owner's profiles refuses in the
+same way when that profile is switched off, whatever model is named, or cannot pay: keyless
+(``not_configured``), or a sealed key that cannot be opened (``key_unreadable``). An absent choice,
+another owner's profile, a profile that no longer exists, or a model an enabled profile does not list
+falls back to the saved default, and that default can still resolve to the workspace or platform layer.
 
 The returned value carries the secret so the caller can hand it straight to the client factory;
 its ``repr`` hides it, and nothing here logs or formats it.
@@ -50,6 +57,7 @@ def key_metadata(session, actor) -> model_settings.ResolvedModel:
         empty = model_settings.Layer()
         return model_settings.resolve_metadata(empty, empty, allow_platform_key=False)
     choice = settings_service.saved_profile_choice(session, actor)
+    profile = None
     if choice is not None:
         # A profile tutor is a member credential: the start gate must admit the run and the
         # status read must show it, exactly as a stored user key does. This still never
@@ -61,7 +69,9 @@ def key_metadata(session, actor) -> model_settings.ResolvedModel:
                 ProviderProfile.user_id == actor.user_id,
             )
         )
-        if profile is None:
+        if profile is None or not profile.enabled:
+            # No profile, or one switched off: no layer pays for this tutor. The start gate sees
+            # no key here, so it refuses the run; it never reports a fallback layer as the payer.
             return model_settings.ResolvedModel(
                 provider=None,
                 model=None,
@@ -69,6 +79,7 @@ def key_metadata(session, actor) -> model_settings.ResolvedModel:
                 key_source=model_settings.NONE,
                 key_last4=None,
             )
+    if profile is not None and profile.enabled:
         return model_settings.ResolvedModel(
             provider=f"profile:{profile.id}",
             model=choice.get("model") or provider_profiles.first_model_id(session, profile.id),
@@ -104,7 +115,7 @@ def _saved_profile_choice(session, actor) -> ResolvedTurn | None:
     Reads the same winning settings row the picker and the save path read, scoped to the
     actor's tenant and user. The profile is looked up under that owner too, so a profile id can
     never resolve another member's key. A profile with no sealed key refuses the turn: it names
-    a provider the owner has not finished configuring.
+    a provider the owner has not finished configuring. A profile switched off refuses it too.
     """
     choice = settings_service.saved_profile_choice(session, actor)
     if choice is None:
@@ -118,6 +129,10 @@ def _saved_profile_choice(session, actor) -> ResolvedTurn | None:
     )
     if profile is None:
         raise _fail("not_configured", "The saved provider profile no longer exists")
+    if not profile.enabled:
+        # Switched off on purpose: refuse. No other profile, the workspace key or the platform key
+        # pays in its place.
+        raise _fail("not_configured", "The saved provider profile is switched off")
     if not profile.key_ciphertext:
         raise _fail("not_configured", "The saved provider profile has no key yet")
     try:
@@ -147,18 +162,19 @@ def _saved_profile_choice(session, actor) -> ResolvedTurn | None:
 def _conversation_profile_choice(session, actor, conversation_model) -> ResolvedTurn | None:
     """The conversation's own model choice as a turn, or ``None`` when it is absent or not the caller's.
 
-    The profile and model are read under the caller's own tenant and user, exactly like the saved
-    choice, so a profile id that is someone else's or a model the profile does not list is refused
-    the same way as an absent one: the caller falls back to the saved default.
+    The profile is read under the caller's own tenant and user first, exactly like the saved choice.
+    An absent choice, and a profile id that is someone else's or not found, return ``None`` without
+    reading anything else of that profile: the caller falls back to the saved default. Once the
+    caller's own profile is found, a switched-off profile raises ``not_configured`` before the model is
+    checked, so no fallback layer pays for it whatever model is named. An enabled profile that does not
+    list the model falls back to the saved default. A listed model must be payable: no key yet raises
+    ``not_configured``, and a sealed key that cannot be opened raises ``key_unreadable``. Neither falls
+    back, and the saved default is not consulted.
     """
     if not conversation_model:
         return None
     profile_id = provider_profiles.own_profile_id(conversation_model.get("profile_id"))
     if profile_id is None:
-        return None
-    listed = provider_profiles.profile_model_ids(session, actor, profile_id)
-    model_id = str(conversation_model.get("model_id") or "").strip()
-    if listed is None or model_id not in listed:
         return None
     profile = session.scalar(
         select(ProviderProfile).where(
@@ -167,8 +183,16 @@ def _conversation_profile_choice(session, actor, conversation_model) -> Resolved
             ProviderProfile.user_id == actor.user_id,
         )
     )
-    if profile is None or not profile.key_ciphertext:
+    if profile is None:
         return None
+    if not profile.enabled:
+        raise _fail("not_configured", "The selected provider profile is switched off")
+    model_id = str(conversation_model.get("model_id") or "").strip()
+    listed = provider_profiles.profile_model_ids(session, actor, profile_id)
+    if listed is None or model_id not in listed:
+        return None
+    if not profile.key_ciphertext:
+        raise _fail("not_configured", "The selected provider profile has no key yet")
     try:
         api_key = keyvault.open_sealed(
             keyvault.load_kek(),
@@ -176,7 +200,8 @@ def _conversation_profile_choice(session, actor, conversation_model) -> Resolved
             aad=keyvault.generation(actor.tenant_id, profile.id, "profile"),
         )
     except keyvault.KeyVaultError:
-        return None
+        # Refused, not a fallback: a fallback would bill a different owner than the one chosen.
+        raise _fail("key_unreadable", "The selected provider key could not be read") from None
     if profile.base_url:
         require_safe_endpoint(profile.base_url)
     return ResolvedTurn(

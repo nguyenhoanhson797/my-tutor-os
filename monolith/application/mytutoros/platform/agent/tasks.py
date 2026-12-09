@@ -874,7 +874,7 @@ class AgentTaskHandler(PhasedJobHandler):
 
         return call
 
-    def _auxiliary_completion(self, lease, emit, limits):
+    def _auxiliary_completion(self, lease, emit, limits, conversation_model=None):
         """The completion for model calls outside the tool loop (quiz, LangGraph), for this run.
 
         A deployment gateway builds its completion from ``PLATFORM_LLM_*`` once; handing that to a
@@ -883,6 +883,9 @@ class AgentTaskHandler(PhasedJobHandler):
         completion from it. A layer that cannot produce one yields ``None`` (the quiz tool and
         LangGraph then decline); it never falls back to the environment key. The key is never
         logged or returned.
+
+        The conversation's own pin resolves first, exactly as the turn does: a pinned profile that
+        cannot pay refuses here, so no quiz or LangGraph model call is paid by another layer.
         """
         if not getattr(self.gateway, "resolved_turns_enabled", False):
             return getattr(self.gateway, "completion", None)
@@ -891,7 +894,7 @@ class AgentTaskHandler(PhasedJobHandler):
 
         try:
             with self._agent_session() as current:
-                resolved = resolve_turn(current, lease.actor)
+                resolved = resolve_turn(current, lease.actor, conversation_model)
         except PlatformError as error:
             payload = {"code": error.code}
             reason = (getattr(error, "details", {}) or {}).get("reason")
@@ -1144,7 +1147,9 @@ class AgentTaskHandler(PhasedJobHandler):
             "inputs": loaded.inputs,
             "prompt": loaded.prompt,
         }
-        complete = self._auxiliary_completion(lease, emit, limits)
+        complete = self._auxiliary_completion(
+            lease, emit, limits, (loaded.inputs or {}).get("conversation_model")
+        )
         a2ui_enabled = PlatformSettings().agent_a2ui_enabled
         if a2ui_enabled:
             # V5: the surface id is the server's, minted from this task row, never the model's.

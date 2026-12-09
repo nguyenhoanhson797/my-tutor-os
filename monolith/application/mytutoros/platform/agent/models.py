@@ -230,6 +230,11 @@ class ProviderProfile(Base):
     user_id: Mapped[UUID] = mapped_column(ForeignKey("platform_users.id"))
     name: Mapped[str] = mapped_column(String(80))
     base_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # The owner's switch for this provider. A disabled profile keeps its models and key, but no
+    # chat model list and no turn resolves through it (migration 0044).
+    enabled: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=text("true"), nullable=False
+    )
     # One sealed API key per profile (keyvault, AAD bound to tenant + profile). Write-only:
     # a read never decrypts, and only last4 leaves the server, mirroring AgentModelSettings.
     key_ciphertext: Mapped[str | None] = mapped_column(String(2000), nullable=True)
