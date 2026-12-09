@@ -1006,7 +1006,14 @@ class AgentTaskHandler(PhasedJobHandler):
 
         try:
             with self._agent_session() as current:
-                byok = key_source(current, lease.actor) in BYOK_SOURCES
+                # The conversation's pin decides which layer pays, so it decides the limits too. It
+                # counts only where the run resolves its own credential, as the run does.
+                pin = (
+                    (getattr(loaded, "inputs", None) or {}).get("conversation_model")
+                    if getattr(self.gateway, "resolved_turns_enabled", False)
+                    else None
+                )
+                byok = key_source(current, lease.actor, pin) in BYOK_SOURCES
                 return run_limits.resolve(
                     current,
                     tenant_id=loaded.tenant_id,

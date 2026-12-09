@@ -65,6 +65,7 @@ def _profile(owner=MEMBER, key=SECRET):
         user_id=owner,
         base_url=ENDPOINT,
         enabled=True,
+        key_last4=None if key is None else SECRET[-4:],
         key_ciphertext=(
             None
             if key is None
@@ -649,7 +650,6 @@ def _pinned_profile_in(state, monkeypatch):
     """A profile the conversation pins, in one state: switched off, keyless, unreadable or payable."""
     profile = _profile(key=None if state == "keyless" else SECRET)
     profile.enabled = state != "off"
-    profile.key_last4 = "0123"
     if state == "unreadable":
 
         def unreadable(*args, **kwargs):  # noqa: ARG001
@@ -767,3 +767,35 @@ def test_the_status_route_answers_for_the_conversation_it_names(monkeypatch):
 
     assert body["available"] is False
     assert body["reason"] == "not_configured"
+
+
+@pytest.mark.parametrize(
+    ("pinned", "expected"),
+    [(True, [True]), (False, [False])],
+    ids=["pinned_profile_pays", "no_pin_platform_key"],
+)
+def test_run_limits_follow_the_layer_the_pin_or_the_saved_default_pays(
+    monkeypatch, pinned, expected
+):
+    """A pinned enabled keyed profile pays, so the member's own limits apply; without a pin the
+    saved layer (here the platform key) pays, so the workspace limits apply, as before."""
+    from mytutoros.platform.agent import run_limits
+
+    profile = _profile()
+    pin = _pinned_to(monkeypatch, profile)
+    _fallback_layers(monkeypatch, workspace_key=False, platform_allowed=True)
+    byok_seen = []
+
+    def resolve(session, *, tenant_id, user_id, task_type, byok):  # noqa: ARG001
+        byok_seen.append(byok)
+        return "limits"
+
+    monkeypatch.setattr(run_limits, "resolve", resolve)
+    handler = _task_handler(profile)
+    inputs = {"conversation_model": pin} if pinned else {}
+    loaded = SimpleNamespace(
+        tenant_id=TENANT, user_id=MEMBER, task_type="learner_chat", inputs=inputs
+    )
+
+    assert handler._run_limits(loaded, SimpleNamespace(actor=_actor())) == "limits"
+    assert byok_seen == expected
