@@ -25,9 +25,9 @@ Values in angle brackets (`<VPS_IP>`, `<GCP_IP>`, `<APP_TAG>`) are placeholders.
 
 ## 1. What moves
 
-Services (from `compose.market.yaml`): `caddy`, `api`, `assets-init` (one-shot), `postgres`, `redis`. No `web`, `worker`, `minio` or `clamav`.
+Services (from `compose.market.yaml`): `caddy`, `api`, `assets-init` (one-shot), `postgres`. No `web`, `worker`, `minio`, `clamav` or `redis` (rate limits live in the `platform_rate_limits` table).
 
-Images (pinned): `caddy:2.10.2-alpine`, `postgres:16.6-bookworm`, `redis:7.4.2-bookworm`, and the app image `my-tutor-os-prod/app:<APP_TAG>` (`pull_policy: never`).
+Images (pinned): `caddy:2.10.2-alpine`, `postgres:16.6-bookworm`, and the app image `my-tutor-os-prod/app:<APP_TAG>` (`pull_policy: never`).
 
 Named volumes (Docker prefixes them with the compose project name `my-tutor-os-prod`, so the full name is `my-tutor-os-prod_<volume>`):
 
@@ -36,13 +36,12 @@ Named volumes (Docker prefixes them with the compose project name `my-tutor-os-p
 | `caddy_data` | caddy `/data` | ACME account and certificates | Yes, so the existing certificate is reused |
 | `caddy_config` | caddy `/config` | Caddy runtime config | Optional |
 | `postgres_data` | postgres | Database | Yes, as a dump and restore, not a raw copy |
-| `redis_data` | redis `/data` | Redis AOF | Open question (section 6) |
 | `deeptutor_state` | api `/var/lib/tutor/home` | App home and agent state | Yes |
 | `deletion_ledger` | api `/var/lib/tutor/ledger` | Deletion ledger (`deletion-ledger.jsonl`) | Yes, must not be lost |
 | `staged_objects` | api `/var/lib/tutor/staged` | Staged objects (`staged-objects.jsonl`) | Yes, must not be lost |
 | `assets` | api and assets-init `/var/lib/tutor/assets` | Local asset store (up to 200 MiB per user) | Yes, plus a final delta |
 
-Networks: `edge` (172.28.10.0/24, Caddy fixed at 172.28.10.2, which the API trusts as proxy) and `core` (internal, for postgres and redis). Keep the same subnet and the fixed Caddy address on the VPS, because `PLATFORM_TRUSTED_PROXY` is 172.28.10.2.
+Networks: `edge` (172.28.10.0/24, Caddy fixed at 172.28.10.2, which the API trusts as proxy) and `core` (internal, for postgres). Keep the same subnet and the fixed Caddy address on the VPS, because `PLATFORM_TRUSTED_PROXY` is 172.28.10.2.
 
 Published host ports: only 80 and 443, from `caddy`.
 
@@ -135,7 +134,7 @@ Commands:
 
 1. **[owner]** On the PC (pwsh), build the app image with the existing build flow for the commit you intend to ship (the build command is not in the five files; open question). Then save all four images to one tar:
    ```powershell
-   docker save -o D:\temp\opencode\mtos-images-<APP_TAG>.tar my-tutor-os-prod/app:<APP_TAG> caddy:2.10.2-alpine postgres:16.6-bookworm redis:7.4.2-bookworm
+   docker save -o D:\temp\opencode\mtos-images-<APP_TAG>.tar my-tutor-os-prod/app:<APP_TAG> caddy:2.10.2-alpine postgres:16.6-bookworm
    Get-FileHash -Algorithm SHA256 D:\temp\opencode\mtos-images-<APP_TAG>.tar
    ```
 2. **[owner]** Copy the tar and the compose tree to the VPS. The tree comes from git at the same commit as the image:
@@ -174,7 +173,7 @@ Commands:
 1. **[owner]** On the VPS, start only the data services. This creates the volumes under the project name:
    ```sh
    cd /opt/mtos/monolith/deploy
-   docker compose -f compose.market.yaml up -d postgres redis
+   docker compose -f compose.market.yaml up -d postgres
    ```
 2. **[owner]** On GCP, take a Postgres dump from the live container (read only). Use the container's own `POSTGRES_USER` and `POSTGRES_DB`:
    ```sh
@@ -289,7 +288,7 @@ Commands:
    ```
 4. **[owner]** Delete the data volumes, then the VM. This is irreversible:
    ```sh
-   docker volume rm my-tutor-os-prod_postgres_data my-tutor-os-prod_redis_data my-tutor-os-prod_deeptutor_state my-tutor-os-prod_deletion_ledger my-tutor-os-prod_staged_objects my-tutor-os-prod_assets my-tutor-os-prod_caddy_data my-tutor-os-prod_caddy_config
+   docker volume rm my-tutor-os-prod_postgres_data my-tutor-os-prod_deeptutor_state my-tutor-os-prod_deletion_ledger my-tutor-os-prod_staged_objects my-tutor-os-prod_assets my-tutor-os-prod_caddy_data my-tutor-os-prod_caddy_config
    gcloud compute instances delete <GCP_INSTANCE> --zone us-central1-c
    ```
 5. **[owner]** Delete the Brevo account and the sealed Brevo values. Delete any GCP service account keys left for this stack.
@@ -305,7 +304,7 @@ Rollback: none after step 4. That is why the Vietnam-held backup in step 2 must 
 1. **Script paths corrected.** The earlier pass looked for `monolith/deploy/up.sh`, `backup.sh` and `deploy.sh`, which returned "File not found". There is no `up.sh`. The real scripts are `monolith/deploy/scripts/deploy.sh`, `monolith/deploy/scripts/backup.sh` and `monolith/deploy/scripts/install-watchdog.sh`, and the references above now use those paths. The backup and deploy steps still need checking against those scripts.
 2. **App image build.** Which command builds `my-tutor-os-prod/app:<APP_TAG>` on the PC, and what is the tag scheme? Not in the five files.
 3. **GCP deploy path and volume prefix.** Confirm the GCP deploy path and that the volumes are named `my-tutor-os-prod_<volume>`.
-4. **Redis.** Copy `redis_data` at cutover or drop it? If sessions live in Redis, dropping it logs users out. Confirm what Redis holds.
+4. **Redis.** Removed from this stack: sessions live in PostgreSQL and rate limits in `platform_rate_limits`, so there is nothing to copy at cutover.
 5. **Vietnamese SMTP provider.** Which provider, which sending domain, and SPF, DKIM and DMARC records. The provider is needed before phase 3 step 4.
 6. **Turnstile in the CSP: not a finding.** The Caddyfile CSP still names `challenges.cloudflare.com`. A CSP string only permits an origin; it does not contact it, and with the widget keyed off nothing loads from it. `deploy.sh` requires a challenge only for `open` sign-up, and the cloud runs `invite_only`, so Turnstile does not have to stay for the deploy to pass. `verify-no-foreign.sh` checks the effective settings (sign-up mode, challenge and both Turnstile keys), not the CSP text. Removing the origin from the CSP is optional cleanup, and `smoke-check.sh` must then match it.
 7. **Maintenance mode.** Would `PLATFORM_MAINTENANCE: "true"` give a cleaner read-only freeze than stopping `api` in phase 5? Its behavior is not confirmed from the five files.

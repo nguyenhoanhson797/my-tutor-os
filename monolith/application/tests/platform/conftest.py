@@ -37,10 +37,14 @@ def pg_factory():
             import_module("platform_migrations.versions.0008_operations").upgrade()
     # Signup writes consent evidence, so every schema that can sign up carries its table.
     from mytutoros.platform.consent.models import ConsentRecord, RightsRequest
+    from mytutoros.platform.ratelimit_store import RateLimitWindow
 
     with engine.begin() as connection:
         ConsentRecord.__table__.create(connection, checkfirst=True)
         RightsRequest.__table__.create(connection, checkfirst=True)
+        # The free profile keeps rate limits in PostgreSQL, so a schema that serves requests
+        # carries that table too.
+        RateLimitWindow.__table__.create(connection, checkfirst=True)
     yield make_session_factory(engine)
     engine.dispose()
     with admin.begin() as connection:

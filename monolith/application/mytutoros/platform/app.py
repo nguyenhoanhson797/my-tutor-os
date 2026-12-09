@@ -151,6 +151,13 @@ def create_app(
     app.state.integration_report = evaluate_profile(settings, provided=provided)
     app.state.integration_report.require_ready()
     app.state.registry = registry or PlatformRegistry()
+    app.state.session_factory = session_factory or make_session_factory(
+        make_engine(settings.database_url)
+    )
+    if session_factory is None:
+        # This engine is ours, so this is the one place that may prove it answers. An injected
+        # factory belongs to the caller and is never probed.
+        require_database_ready(app.state.session_factory)
     if rate_limiter is None and settings.redis_url:
         import redis
 
@@ -165,14 +172,15 @@ def create_app(
             # Without it a dead Redis leaves a container that looks healthy while every
             # rate-limited route answers 503.
             rate_limiter.require_ready()
+    elif rate_limiter is None and settings.profile == PROFILE_FREE:
+        from mytutoros.platform.ratelimit_store import PostgresRateLimiter
+
+        # The free profile keeps its counters in PostgreSQL unless a Redis URL says
+        # otherwise, so a pilot runs no extra container. The same startup rule applies:
+        # a table that does not answer fails the boot instead of every sign-in.
+        rate_limiter = PostgresRateLimiter(app.state.session_factory)
+        rate_limiter.require_ready()
     app.state.rate_limiter = rate_limiter
-    app.state.session_factory = session_factory or make_session_factory(
-        make_engine(settings.database_url)
-    )
-    if session_factory is None:
-        # This engine is ours, so this is the one place that may prove it answers. An injected
-        # factory belongs to the caller and is never probed.
-        require_database_ready(app.state.session_factory)
     if storage is None and settings.asset_storage == "local":
         from mytutoros.platform.assets.storage import LocalStorage
 

@@ -13,7 +13,7 @@ echo "== stop the api writer =="
 "${DC[@]}" stop api || true
 
 echo "== data services =="
-"${DC[@]}" up -d --wait --wait-timeout 300 postgres redis
+"${DC[@]}" up -d --wait --wait-timeout 300 postgres
 
 echo "== migrate =="
 "${DC[@]}" run --rm --no-deps --entrypoint alembic api -c alembic.ini upgrade head

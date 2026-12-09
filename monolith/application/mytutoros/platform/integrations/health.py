@@ -39,10 +39,14 @@ def _database(app):
     return ("ok", "reachable") if ok else ("failed", detail)
 
 
-def _cache(settings):
+def _cache(settings, app=None):
     if not getattr(settings, "redis_url", None):
-        # An injected limiter may not be Redis-backed. Configuration already
-        # satisfied the seam; there is nothing safe to probe here.
+        # The PostgreSQL limiter can prove its table answers. An injected limiter of another
+        # kind has nothing safe to probe: configuration already satisfied the seam.
+        check = getattr(getattr(app.state, "rate_limiter", None), "check", None) if app else None
+        if callable(check):
+            check()
+            return "ok", "reachable"
         return "ok", "configured"
     import redis
 
@@ -105,7 +109,7 @@ def _probes(app):
     settings = app.state.settings
     return {
         "database": lambda: _database(app),
-        "cache": lambda: _cache(settings),
+        "cache": lambda: _cache(settings, app),
         "object_storage": lambda: _storage(app),
         "email": lambda: _email(settings),
         "scanner": lambda: _scanner(settings),
