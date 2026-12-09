@@ -51,11 +51,39 @@ def _fail(reason: str, message: str) -> PlatformError:
     return PlatformError("provider_unavailable", message, details={"reason": reason})
 
 
-def key_metadata(session, actor) -> model_settings.ResolvedModel:
-    """The winning layer's provider/model and key source, without decrypting anything."""
+def _no_layer() -> model_settings.ResolvedModel:
+    """What a run with no paying layer reports: no provider, no model, no key."""
+    return model_settings.ResolvedModel(
+        provider=None,
+        model=None,
+        base_url=None,
+        key_source=model_settings.NONE,
+        key_last4=None,
+    )
+
+
+def key_metadata(session, actor, conversation_model=None) -> model_settings.ResolvedModel:
+    """The winning layer's provider/model and key source, without decrypting anything.
+
+    A conversation that pins one of the caller's profiles is decided by that profile, as the turn
+    is. Switched off or keyless, it reports no layer; keyed, it reports the user layer. Whether the
+    key opens is not read here: the status read and the start gate resolve the turn to find out.
+    """
     if session is None:
         empty = model_settings.Layer()
         return model_settings.resolve_metadata(empty, empty, allow_platform_key=False)
+    pinned = pinned_profile(session, actor, conversation_model)
+    if pinned is not None:
+        if not pinned.enabled or not pinned.key_ciphertext:
+            return _no_layer()
+        return model_settings.ResolvedModel(
+            provider=f"profile:{pinned.id}",
+            model=str(conversation_model.get("model_id") or "").strip(),
+            base_url=pinned.base_url,
+            base_url_source=model_settings.USER,
+            key_source=model_settings.USER,
+            key_last4=pinned.key_last4,
+        )
     choice = settings_service.saved_profile_choice(session, actor)
     profile = None
     if choice is not None:
@@ -98,7 +126,7 @@ def key_metadata(session, actor) -> model_settings.ResolvedModel:
     )
 
 
-def key_source(session, actor) -> str:
+def key_source(session, actor, conversation_model=None) -> str:
     """Which layer would pay for this actor's run, without decrypting anything.
 
     A stored ciphertext counts as its layer even if it turns out to be unreadable; the turn then
@@ -106,7 +134,7 @@ def key_source(session, actor) -> str:
     """
     if session is None:
         return model_settings.NONE
-    return key_metadata(session, actor).key_source
+    return key_metadata(session, actor, conversation_model).key_source
 
 
 def _saved_profile_choice(session, actor) -> ResolvedTurn | None:
@@ -159,19 +187,15 @@ def _saved_profile_choice(session, actor) -> ResolvedTurn | None:
     )
 
 
-def _conversation_profile_choice(session, actor, conversation_model) -> ResolvedTurn | None:
-    """The conversation's own model choice as a turn, or ``None`` when it is absent or not the caller's.
+def pinned_profile(session, actor, conversation_model):
+    """The caller's own profile that a conversation pin decides, or ``None``.
 
-    The profile is read under the caller's own tenant and user first, exactly like the saved choice.
-    An absent choice, and a profile id that is someone else's or not found, return ``None`` without
-    reading anything else of that profile: the caller falls back to the saved default. Once the
-    caller's own profile is found, a switched-off profile raises ``not_configured`` before the model is
-    checked, so no fallback layer pays for it whatever model is named. An enabled profile that does not
-    list the model falls back to the saved default. A listed model must be payable: no key yet raises
-    ``not_configured``, and a sealed key that cannot be opened raises ``key_unreadable``. Neither falls
-    back, and the saved default is not consulted.
+    Reads without decrypting. The pin decides when the profile is the caller's and either it is
+    switched off (refused whatever model is named) or it is enabled and lists the model. An absent
+    choice, a profile that is not the caller's or not found, and an enabled profile that does not
+    list the model do not decide: the saved layers answer, exactly as they did before the pin.
     """
-    if not conversation_model:
+    if session is None or not conversation_model:
         return None
     profile_id = provider_profiles.own_profile_id(conversation_model.get("profile_id"))
     if profile_id is None:
@@ -185,12 +209,32 @@ def _conversation_profile_choice(session, actor, conversation_model) -> Resolved
     )
     if profile is None:
         return None
+    if profile.enabled:
+        model_id = str(conversation_model.get("model_id") or "").strip()
+        listed = provider_profiles.profile_model_ids(session, actor, profile_id)
+        if listed is None or model_id not in listed:
+            return None
+    return profile
+
+
+def _conversation_profile_choice(session, actor, conversation_model) -> ResolvedTurn | None:
+    """The conversation's own model choice as a turn, or ``None`` when it is absent or not the caller's.
+
+    The profile is read under the caller's own tenant and user first, exactly like the saved choice.
+    An absent choice, and a profile id that is someone else's or not found, return ``None`` without
+    reading anything else of that profile: the caller falls back to the saved default. Once the
+    caller's own profile is found, a switched-off profile raises ``not_configured`` before the model is
+    checked, so no fallback layer pays for it whatever model is named. An enabled profile that does not
+    list the model falls back to the saved default. A listed model must be payable: no key yet raises
+    ``not_configured``, and a sealed key that cannot be opened raises ``key_unreadable``. Neither falls
+    back, and the saved default is not consulted.
+    """
+    profile = pinned_profile(session, actor, conversation_model)
+    if profile is None:
+        return None
     if not profile.enabled:
         raise _fail("not_configured", "The selected provider profile is switched off")
     model_id = str(conversation_model.get("model_id") or "").strip()
-    listed = provider_profiles.profile_model_ids(session, actor, profile_id)
-    if listed is None or model_id not in listed:
-        return None
     if not profile.key_ciphertext:
         raise _fail("not_configured", "The selected provider profile has no key yet")
     try:
@@ -279,4 +323,11 @@ def resolve_turn(session, actor, conversation_model: dict | None = None) -> Reso
     )
 
 
-__all__ = ["BYOK_SOURCES", "ResolvedTurn", "key_metadata", "key_source", "resolve_turn"]
+__all__ = [
+    "BYOK_SOURCES",
+    "ResolvedTurn",
+    "key_metadata",
+    "key_source",
+    "pinned_profile",
+    "resolve_turn",
+]

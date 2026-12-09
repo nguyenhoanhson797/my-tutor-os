@@ -1143,7 +1143,7 @@ def _patch_member_key(monkeypatch, resolved, *, source="user"):
     monkeypatch.setattr(
         turn_credentials,
         "key_metadata",
-        lambda session, actor: SimpleNamespace(key_source=source, model=resolved.model),
+        lambda session, actor, *_: SimpleNamespace(key_source=source, model=resolved.model),
     )
     monkeypatch.setattr(turn_credentials, "resolve_turn", lambda session, actor, *_: resolved)
 
@@ -1244,7 +1244,7 @@ def test_member_key_probes_are_cached_per_credential(monkeypatch):
     monkeypatch.setattr(
         turn_credentials,
         "key_metadata",
-        lambda session, actor: SimpleNamespace(key_source="user", model="gpt-4o-mini"),
+        lambda session, actor, *_: SimpleNamespace(key_source="user", model="gpt-4o-mini"),
     )
     monkeypatch.setattr(
         turn_credentials, "resolve_turn", lambda session, actor, *_: resolved[actor.user_id]
@@ -1274,7 +1274,7 @@ def test_status_reports_a_member_key_that_cannot_be_opened(monkeypatch):
     gateway = _no_platform_provider(monkeypatch, spawn=spawner)
     actor, session = _byok_actor_and_session()
 
-    def unreadable(session, actor):  # noqa: ARG001
+    def unreadable(session, actor, *_):  # noqa: ARG001
         raise PlatformError(
             "provider_unavailable",
             "The saved provider key could not be read",
@@ -1284,7 +1284,7 @@ def test_status_reports_a_member_key_that_cannot_be_opened(monkeypatch):
     monkeypatch.setattr(
         turn_credentials,
         "key_metadata",
-        lambda session, actor: SimpleNamespace(key_source="user", model="gpt-4o-mini"),
+        lambda session, actor, *_: SimpleNamespace(key_source="user", model="gpt-4o-mini"),
     )
     monkeypatch.setattr(turn_credentials, "resolve_turn", unreadable)
 

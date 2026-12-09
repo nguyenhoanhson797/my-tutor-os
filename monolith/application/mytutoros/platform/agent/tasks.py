@@ -462,17 +462,19 @@ def view(session, actor, row):
     return result
 
 
-def _pays_with_own_key(session, actor, gateway):
+def _pays_with_own_key(session, actor, gateway, conversation_model=None):
     """Whether this actor's run will be charged to their own or their workspace's key.
 
     Read without decrypting. A test gateway that does not resolve per-run credentials always
-    runs on the platform key.
+    runs on the platform key. A conversation pin counts only where the run resolves its own
+    credential, as the run does.
     """
     if not getattr(gateway, "supports_resolved_turn", False):
         return False
     from .turn_credentials import BYOK_SOURCES, key_source
 
-    return key_source(session, actor) in BYOK_SOURCES
+    pin = conversation_model if getattr(gateway, "resolved_turns_enabled", False) else None
+    return key_source(session, actor, pin) in BYOK_SOURCES
 
 
 def _cli_choice_carries_start(session, actor, gateway):
@@ -521,7 +523,7 @@ def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
                 f"agent-conversation:{actor.tenant_id}:{actor.user_id}:{idempotency_key}",
             )
         )
-    byok = _pays_with_own_key(session, actor, gateway)
+    byok = _pays_with_own_key(session, actor, gateway, inputs.get("conversation_model"))
     # One resolution for the start path: the input caps the caller is held to, the context budget
     # the adapter fits into, and the daily allowance checked below. The worker resolves again for
     # the run itself, because a setting can change while the task waits in the queue.
@@ -550,7 +552,7 @@ def start_task(session, actor, task_type, inputs, idempotency_key, gateway):
     # to start while the platform key is absent or unhealthy. Test gateways keep the old gate.
     startable = getattr(gateway, "require_startable", None)
     if startable is not None:
-        startable(actor, session)
+        startable(actor, session, inputs.get("conversation_model"))
     else:
         gateway.require_available()
     # A USD cap that cannot see a price would be a false guarantee, so refuse before the lock and
