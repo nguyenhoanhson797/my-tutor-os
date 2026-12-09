@@ -365,6 +365,45 @@ describe("the lesson thread", () => {
       expect(backend.tasks()).toHaveLength(2);
       expect(backend.state.turns).toHaveLength(1);
     });
+
+    // Opening a lesson reads the thread once and no turn's event log, however many turns it holds.
+    it("makes the same requests for 0, 1, 5 and 10 stored turns, with no event read", async () => {
+      const row = {
+        type: "tool" as const,
+        key: "c1",
+        call_id: "c1",
+        name: "lesson.read",
+        label: "Reading lesson 'Angles'",
+        kind: "read",
+        args: "lesson_id=l1",
+        status: "ok" as const,
+        summary: "6 blocks",
+        duration_ms: 300,
+      };
+      const totals: number[] = [];
+      for (const count of [0, 1, 5, 10]) {
+        const turns = Array.from({ length: count }, (_, index) =>
+          storedTurn({
+            task_id: `old${index + 1}`,
+            message: `Question ${index + 1}`,
+            reply: `Answer ${index + 1}`,
+            created_at: `2026-11-06T09:${String(index).padStart(2, "0")}:00Z`,
+            activity: [{ ...row, key: `c${index + 1}`, call_id: `c${index + 1}` }],
+          }),
+        );
+        const backend = await open({ lead: "only_when_asked", turns });
+        if (count) await inThread().findByText(`Answer ${count}`);
+        await act(async () => {
+          await new Promise(resolve => setTimeout(resolve, 50));
+        });
+
+        expect(backend.callsTo("/agent/lesson-threads/e1/l1")).toHaveLength(1);
+        expect(backend.calls.filter(call => call.path.includes("/events"))).toHaveLength(0);
+        totals.push(backend.calls.length);
+        cleanup();
+      }
+      expect(new Set(totals).size).toBe(1);
+    });
   });
 
   describe("without the tutor", () => {
