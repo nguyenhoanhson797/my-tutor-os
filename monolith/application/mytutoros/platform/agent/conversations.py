@@ -12,6 +12,7 @@ from uuid import UUID, uuid5
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.dialects.postgresql import distinct_on
 
+from mytutoros.platform.agent.activity_rows import ACTIVITY_TYPES, activity_rows
 from mytutoros.platform.agent.models import AgentConversation, AgentTask
 from mytutoros.platform.agent.quiz_turns import (
     QUIZ_KEY,
@@ -354,25 +355,32 @@ def bind_lesson_thread(actor, inputs):
     return bound
 
 
-def _logged_quiz(session, task_ids):
-    """The card and verdicts each of these turns' event logs carries, by task id.
+#: The event types a lesson thread read takes from a turn's log: the card and grades a turn stored
+#: before it kept them, and the rows its timeline is drawn from.
+_THREAD_LOG_TYPES = ("quiz", "quiz_result", *ACTIVITY_TYPES)
+_QUIZ_LOG_TYPES = ("quiz", "quiz_result")
 
-    One read for the whole thread: only the ``quiz`` and ``quiz_result`` rows of the listed turns.
-    The events module imports the task module, which imports this one, so the import is local.
+
+def _logged(session, task_ids):
+    """Each of these turns' logged rows of the types a thread read draws, by task id, in seq order.
+
+    One read for the whole thread, on the event table's ``(task_id, seq)`` key, however many turns
+    the thread holds. The events module imports the task module, which imports this one, so the
+    import is local.
     """
     if not task_ids:
         return {}
     from mytutoros.platform.agent.events import AgentEvent
 
     rows = session.execute(
-        select(AgentEvent.task_id, AgentEvent.type, AgentEvent.payload)
-        .where(AgentEvent.task_id.in_(task_ids), AgentEvent.type.in_(("quiz", "quiz_result")))
+        select(AgentEvent.task_id, AgentEvent.seq, AgentEvent.type, AgentEvent.payload)
+        .where(AgentEvent.task_id.in_(task_ids), AgentEvent.type.in_(_THREAD_LOG_TYPES))
         .order_by(AgentEvent.task_id, AgentEvent.seq)
     ).all()
     logs: dict = {}
-    for task_id, event_type, payload in rows:
-        logs.setdefault(task_id, []).append((event_type, payload))
-    return {task_id: stored_from_log(events) for task_id, events in logs.items()}
+    for task_id, seq, event_type, payload in rows:
+        logs.setdefault(task_id, []).append((seq, event_type, payload))
+    return logs
 
 
 def lesson_thread(session, actor, enrollment_id, lesson_id):
@@ -382,8 +390,9 @@ def lesson_thread(session, actor, enrollment_id, lesson_id):
     ``anchor_block_id`` is the block the learner was on, from the stored ``block_ids``. A turn that
     presented a quiz card carries it as ``quiz``; a turn that graded one carries the verdicts as
     ``quiz_results``. Either key is absent when the turn had none. A turn stored before it kept its
-    card on its own output gets the card and verdicts from its event log, read in one query for the
-    whole thread.
+    card on its own output gets the card and verdicts from its event log. A turn's timeline rows are
+    reduced from its log into ``activity``, absent when it has none. The whole thread's log is read
+    in one query, so the read costs the same number of event reads however many turns it holds.
     """
     from mytutoros.platform.learning.service import _enrollment, _lesson
 
@@ -402,7 +411,7 @@ def lesson_thread(session, actor, enrollment_id, lesson_id):
     ).all()
     turns = []
     ordered = list(reversed(rows))
-    logged = _logged_quiz(session, [task.id for task in ordered])
+    logged = _logged(session, [task.id for task in ordered])
     surface_enabled = a2ui_enabled()
     for position, task in enumerate(ordered):
         inputs, output = task.inputs or {}, task.output or {}
@@ -417,10 +426,16 @@ def lesson_thread(session, actor, enrollment_id, lesson_id):
             "created_at": task.created_at.isoformat(),
         }
         extras = _turn_extras(output, a2ui_enabled=surface_enabled)
+        events = logged.get(task.id, [])
         # A turn stored before it kept its card or grades on its output has them only in its log.
         # What the output stored wins; the log fills in the rest.
-        for key, value in logged.get(task.id, {}).items():
+        for key, value in stored_from_log(
+            [(kind, payload) for _, kind, payload in events if kind in _QUIZ_LOG_TYPES]
+        ).items():
             extras.setdefault(key, value)
+        rows = activity_rows(events)
+        if rows:
+            turn["activity"] = rows
         # The question the turn asked, if any, so a reload of the lesson thread still shows the
         # card. Only the newest turn's question is open; see ``conversation_view``.
         question = extras.get("ask_user")
