@@ -22,6 +22,8 @@ Markdown file, or the top-level landing/ site) skips the backend steps; every sk
 the Electron Node suite and an import check of desktop/scripts/prepare-runtime.mjs. A deliberate
 scope skip does not fail the run. The Python venv and the web node_modules live under -EnvRoot,
 keyed by their requirements/package-lock hashes, and the pre-run clean never removes them.
+-EnvRoot defaults to C:/gate-wt/env (item 154); the one-run lock is always check-pr.lock under
+D:/temp/pr-check-env, where the lane scripts look for it.
 
 -Tier fast|full selects how much of the gate runs. -Tier auto (the default) is fast for -Number
 and full for -Ref, so a pull request gets the quick gate and a train branch or main gets the whole
@@ -195,7 +197,9 @@ param(
 
     [string]$WorktreePath = 'D:/temp/pr-check',
     [string]$ReportRoot = 'D:/temp/pr-check-reports',
-    [string]$EnvRoot = 'D:/temp/pr-check-env'
+    # A private root no agent workspace links into. The shared D: cache that they junction their
+    # node_modules to is what made the holder check refuse the gate (item 154).
+    [string]$EnvRoot = 'C:/gate-wt/env'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -837,7 +841,10 @@ try {
 
     # --- one run at a time -----------------------------------------------------------------------
     New-Item -ItemType Directory -Force -Path $EnvRoot | Out-Null
-    $lockFile = Join-Path $EnvRoot 'check-pr.lock'
+    Write-Host "EnvRoot $EnvRoot (console and local log only; summary.md does not print it)" -ForegroundColor DarkGray
+    # The lock stays at the fixed path gate-run.ps1 and gate-launch.ps1 read, whatever -EnvRoot is.
+    $lockFile = Get-GateLockFile
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $lockFile) | Out-Null
     if (Test-Path -LiteralPath $lockFile) {
         $held = Get-Content -LiteralPath $lockFile -Raw | ConvertFrom-Json
         if ($held.pid -and (Get-Process -Id $held.pid -ErrorAction SilentlyContinue)) {
@@ -1368,13 +1375,15 @@ try {
                 'migrated' { $script:StepNote = "migrated the old cache layout, key $nodeModulesKey"; "migrated web-node_modules-$nodeModulesKey into web-$nodeModulesKey/node_modules" | Set-Content -LiteralPath $Log; return 0 }
                 'installed' { $script:StepNote = "installed and cached, key $nodeModulesKey"; return 0 }
                 'failed' { return 1 }
+                'cache-move-failed' { $script:CacheMoveFailed = $true; $script:StepNote = "npm ci exit 0; moving node_modules into the cache failed: $script:CacheMoveError"; "npm ci finished (exit 0); moving node_modules into the cache failed: $script:CacheMoveError" | Add-Content -LiteralPath $Log; return 1 }
                 default { $script:StepNote = 'npm ci passed but produced no node_modules'; 'npm ci produced no node_modules' | Add-Content -LiteralPath $Log; return 1 }
             }
         } -Arguments @('ci', '--legacy-peer-deps')
         $webReady = $npmInstall.Status -eq 'PASS'
         $buildOk = $false
         if (-not $webReady) {
-            foreach ($step in $webSteps) { Add-SkippedStep -Group 'Web' -Name $step.Name -Reason 'skipped: npm ci did not finish' }
+            $webUnfinished = if ($script:CacheMoveFailed) { 'skipped: npm ci exit 0, the node_modules cache move failed' } else { 'skipped: npm ci did not finish' }
+            foreach ($step in $webSteps) { Add-SkippedStep -Group 'Web' -Name $step.Name -Reason $webUnfinished }
         }
         elseif ($resolvedTier -eq 'full') {
             foreach ($step in $webSteps) {
@@ -1463,13 +1472,15 @@ try {
                 'cached' { $script:StepNote = "cached, key $desktopKey"; "cached desktop/node_modules (key $desktopKey)" | Set-Content -LiteralPath $Log; return 0 }
                 'installed' { $script:StepNote = "installed and cached, key $desktopKey"; return 0 }
                 'failed' { return 1 }
+                'cache-move-failed' { $script:CacheMoveFailed = $true; $script:StepNote = "npm ci exit 0; moving desktop/node_modules into the cache failed: $script:CacheMoveError"; "npm ci finished (exit 0); moving desktop/node_modules into the cache failed: $script:CacheMoveError" | Add-Content -LiteralPath $Log; return 1 }
                 default { $script:StepNote = 'npm ci passed but produced no node_modules'; 'npm ci produced no desktop/node_modules' | Add-Content -LiteralPath $Log; return 1 }
             }
         } -Arguments @('ci', '--legacy-peer-deps', '--ignore-scripts')
 
         if ($desktopInstall.Status -ne 'PASS') {
-            Add-SkippedStep -Group 'Desktop' -Name $desktopPrepareName -Reason 'skipped: npm ci did not finish'
-            Add-SkippedStep -Group 'Desktop' -Name $desktopSuiteName -Reason 'skipped: npm ci did not finish'
+            $desktopUnfinished = if ($script:CacheMoveFailed) { 'skipped: npm ci exit 0, the desktop/node_modules cache move failed' } else { 'skipped: npm ci did not finish' }
+            Add-SkippedStep -Group 'Desktop' -Name $desktopPrepareName -Reason $desktopUnfinished
+            Add-SkippedStep -Group 'Desktop' -Name $desktopSuiteName -Reason $desktopUnfinished
         }
         else {
             # Import the script in a child whose own entry point is not this file, with a runtime
