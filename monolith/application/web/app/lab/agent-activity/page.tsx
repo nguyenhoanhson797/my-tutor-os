@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * The item 79 drawer's design-review surface, beside `/lab/generative-ui` and
+ * The drawer's design-review surface, beside `/lab/generative-ui` and
  * under the same rule: no product navigation links here, and a production build
  * that did not set MYTUTOROS_UI_LAB has the proxy 404 `/lab/*` before this page
  * runs. The `notFound()` is the second line of defence, not the status.

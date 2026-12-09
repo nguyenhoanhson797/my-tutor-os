@@ -1,5 +1,5 @@
 /**
- * The call surface the agent activity drawer codes to (item 79, memo §5).
+ * The call surface the agent activity drawer codes to (memo §5).
  *
  * Agreed with the agent backend in the backend memo (`docs/design/79-agent-activity-drawer.md`,
  * the agent backend PR at 358d6ab), restated in the UI memo's §5:

@@ -1,6 +1,6 @@
 # Agent activity drawer — PR A result (shell, fixture adapter, rows, perf)
 
-Item 79, PR A of the A/B/C plan in `docs/design/79-agent-activity-drawer-ui.md` (§9). Branch
+PR A of the A/B/C plan in `docs/design/79-agent-activity-drawer-ui.md` (§9). Branch
 `nguyenhoanhson797/item79-drawer-pr-a`, fresh from `main` at `1208b71a`. PR A only: the shell, the
 fixture adapter, the seven row kinds, sub-agent span indentation and the 5,000-event perf test. No
 product surface mounts the drawer; PR B and PR C are untouched.

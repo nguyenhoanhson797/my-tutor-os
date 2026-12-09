@@ -463,7 +463,7 @@ try {
             Where-Object { $_.CommandLine -like '*the-slow-command-survived*' })
     Check-Equal 'no process from the killed command survives' 0 $survivors.Count
 
-    # --- bounded RUN: the deadline fires and the result is a timeout, not a failure (item 152) ---
+    # --- bounded RUN: the deadline fires and the result is a timeout, not a failure ---
     # The vitest RUN is the call that actually runs the suite; on 2026-12-04 it deadlocked after two
     # of three worker processes died, and with no deadline it held the gate's lock until a person
     # killed it. Drive the same helper the run uses with a stub that never exits, at the smallest
@@ -488,7 +488,7 @@ try {
             Where-Object { $_.CommandLine -like '*the-run-never-finished*' })
     Check-Equal 'no process from the killed run survives' 0 $hungSurvivors.Count
 
-    # --- bounded backend steps: the whole tree dies, the counts come from the report (item 155) ---
+    # --- bounded backend steps: the whole tree dies, the counts come from the report ---
     # The old kill took only the direct children, so a grandchild kept running. This command is a cmd
     # that starts a second cmd that starts ping: three levels, and all of them must die at the deadline.
     $treeCommand = 'cmd.exe /d /c ping -n 62 127.0.0.1 >NUL'
@@ -535,7 +535,7 @@ try {
         if ($id) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
     }
 
-    # --- pytest step classification: counts from the report, the kill, the exit code (item 155) ---
+    # --- pytest step classification: counts from the report, the kill, the exit code ---
     # The counts are the suite attributes, the numbers pytest prints: 149 tests with 4 skipped is 145 passed.
     $junitRoot = Join-Path $root 'junit'
     New-Item -ItemType Directory -Force -Path $junitRoot | Out-Null
@@ -603,7 +603,7 @@ try {
     Check-Equal 'the plain bounded note names the deadline' 'bounded timeout: killed at the 300s deadline and its process tree was killed' (Get-BoundedStepTimeoutNote -TimeoutSeconds 300)
     Check-Equal 'an exit-window kill names the observed shape, not a deadline' 'JUnit 149 passed, 0 failed, 4 skipped; the report was complete and clean, the process was still alive 60s later, so its process tree was killed' (Get-PytestStepNote -Status 'INTERRUPTED' -Totals $cleanTotals -ExitCode $null -ExitAfterReport -ExitGraceSeconds 60)
 
-    # --- exit window after a complete JUnit (item 160): a hang at exit is cut at the grace, not the deadline ---
+    # --- exit window after a complete JUnit: a hang at exit is cut at the grace, not the deadline ---
     # The stub writes a clean report (one test, no failure) and then sleeps far past both bounds. With a
     # 2-second grace and a 120-second deadline, the kill must come from the grace: the report is clean, the
     # process is alive, so it is ExitAfterReport and not a deadline kill.
@@ -637,7 +637,7 @@ try {
     Check 'an empty report while the command runs is a deadline kill, not an error' ($writing.TimedOut -and -not $writing.ExitAfterReport)
 
     # The defaults the docs cite, read from check-pr.ps1's parameter block, so a changed default fails here
-    # before a doc is left with the old number (item 155).
+    # before a doc is left with the old number.
     $gateTokens = $null
     $gateErrors = $null
     $gateAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'check-pr.ps1'), [ref]$gateTokens, [ref]$gateErrors)
@@ -708,7 +708,7 @@ Set-Content -LiteralPath $Path -Value '[{"file":"D:/w/tests/a.spec.ts"},{"file":
     Check-Equal 'the timeout note names the deadline' 'vitest list exceeded 120s and was killed' (Get-VitestTimeoutNote -TimeoutSeconds 120)
     Check-Equal 'the timeout note counts the fallback specs' 'vitest list exceeded 120s and was killed; ran the 2 spec file(s) the diff names instead' (Get-VitestTimeoutNote -TimeoutSeconds 120 -FallbackCount 2)
 
-    # --- bounded RUN: a killed run is a timeout, not a failed test (item 152) -------------------
+    # --- bounded RUN: a killed run is a timeout, not a failed test -------------------
     # The run is the expensive call and it deadlocked too. Its note must lead with the fact that the
     # row is a deadline, not a verdict, and must state any JUnit evidence as partial.
     $runTimeoutNote = Get-VitestRunTimeoutNote -TimeoutSeconds 1800 -RanSpecs 0 -SelectedSpecs 0
@@ -768,8 +768,8 @@ Set-Content -LiteralPath $Path -Value '[{"file":"D:/w/tests/a.spec.ts"},{"file":
     Check-Equal 'command line match is case-insensitive' "command line names $wt" (Get-ProcessHolderMatch -CommandLine 'NODE D:\TEMP\PR-CHECK\X.JS' -Roots @($wt))
     Check-Equal 'a sibling path like pr-check-other does not match' '' (Get-ProcessHolderMatch -CommandLine 'node D:\temp\pr-check-other\x.js' -Roots @($wt))
     Check-Equal 'unrelated node process does not match' '' (Get-ProcessHolderMatch -CommandLine 'node C:\other\app.js' -ModulePaths @('C:\other\x.node') -Roots @($wt, $cacheRoot))
-    # --- private gate cache root and the fixed lock (item 154) ------------------------------------
-    # The gate's roots now come from D:/temp/gate-env (item 225). A workspace that junctions into the
+    # --- private gate cache root and the fixed lock ------------------------------------
+    # The gate's roots now come from D:/temp/gate-env. A workspace that junctions into the
     # shared D: cache must not be a holder of the gate, while a module of the gate's own cache must be.
     $gateRoots = @($wt, (Get-NodeModulesCacheRoot -EnvRoot 'D:/temp/gate-env' -Key 'k1'))
     $sharedDModule = 'D:\temp\pr-check-env\web-adea7887be42\node_modules\vitest\dist\index.js'
@@ -780,7 +780,7 @@ Set-Content -LiteralPath $Path -Value '[{"file":"D:/w/tests/a.spec.ts"},{"file":
     $checkPrAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'check-pr.ps1'), [ref]$null, [ref]$null)
     $envRootParam = @($checkPrAst.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'EnvRoot' })
     Check 'the default -EnvRoot is the gate-only D: root, not the shared D: cache' (($envRootParam.Count -eq 1) -and ($envRootParam[0].DefaultValue.Value -ceq 'D:/temp/gate-env'))
-    # item 225: the default -EnvRoot and -WorktreePath must share a drive; the #345 regression broke that.
+    # The default -EnvRoot and -WorktreePath must share a drive; the #345 regression broke that.
     $wtParam = @($checkPrAst.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'WorktreePath' })
     Check 'the default -WorktreePath is on the drive of the default -EnvRoot' (($wtParam.Count -eq 1) -and (Test-GateRootsOnOneDrive -EnvRoot $envRootParam[0].DefaultValue.Value -WorktreePath $wtParam[0].DefaultValue.Value))
     Check 'an -EnvRoot on another drive than -WorktreePath is refused' (-not (Test-GateRootsOnOneDrive -EnvRoot 'C:/gate-wt/env' -WorktreePath 'D:/temp/pr-check'))

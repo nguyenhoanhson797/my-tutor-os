@@ -198,9 +198,9 @@ param(
     [string]$WorktreePath = 'D:/temp/pr-check',
     [string]$ReportRoot = 'D:/temp/pr-check-reports',
     # A private root no agent workspace links into. The shared D: cache that they junction their
-    # node_modules to is what made the holder check refuse the gate (item 154). It must sit on the
+    # node_modules to is what made the holder check refuse the gate. It must sit on the
     # worktree's drive: a junction across drives makes webpack emit './C:/...' requests that cannot
-    # resolve (item 225, the #345 regression). The startup check below refuses a cross-drive pair.
+    # resolve (the #345 regression). The startup check below refuses a cross-drive pair.
     [string]$EnvRoot = 'D:/temp/gate-env'
 )
 
@@ -212,7 +212,7 @@ if ($PytestPath -match '(^|/)\.\.(/|$)') { Write-Host "check-pr could not run: -
 # without running a check: see check-pr-decisions.tests.ps1.
 . (Join-Path $PSScriptRoot 'check-pr-decisions.ps1')
 
-# item 225: the gate's node_modules junction and webpack's relative requests need the worktree and
+# The gate's node_modules junction and webpack's relative requests need the worktree and
 # the cache root on one drive. A cross-drive pair fails the web build with './C:/...' requests, so
 # refuse before anything is created or linked.
 if (-not (Test-GateRootsOnOneDrive -EnvRoot $EnvRoot -WorktreePath $WorktreePath)) {
@@ -330,7 +330,7 @@ function Get-JUnitSuiteNames([string]$Path) {
 # The selection call itself is bounded by -SelectionTimeoutSeconds: a hung `vitest list` is killed
 # and the diff-named specs are run instead, so a hang can never become the step's verdict.
 # The RUN and its retry are bounded by -RunTimeoutSeconds. They are the expensive calls and the
-# ones that deadlocked on 2026-12-04 (item 152): PR #288's gate lost two worker processes to low
+# ones that deadlocked on 2026-12-04: PR #288's gate lost two worker processes to low
 # free RAM, the surviving parent went to 0.3-0.6 CPU-seconds per minute, and with no deadline the
 # step held the gate's lock until a person killed it. A run killed at that deadline is recorded as
 # a bounded timeout (the caller's step status is TIMEOUT), never as a test failure: the machine
@@ -430,7 +430,7 @@ function Invoke-VitestGate {
     "`$ vitest $($runArgs -join ' ')" | Add-Content -LiteralPath $Log
     # Bounded on purpose, and for the same reason as the selection call above: this is the call
     # that actually runs the suite, and on 2026-12-04 it deadlocked here after two of three worker
-    # processes died (item 152). A killed run is classified as a timeout below, never as a failed
+    # processes died. A killed run is classified as a timeout below, never as a failed
     # test; the output file is what it wrote before the deadline, so the JUnit suites it did produce
     # are still counted as partial evidence.
     $run = Invoke-BoundedCommand -FilePath $Node -Arguments (@($VitestBin) + $runArgs) -TimeoutSeconds $RunTimeoutSeconds -WorkingDirectory (Get-Location).ProviderPath

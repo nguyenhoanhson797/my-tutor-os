@@ -27,7 +27,7 @@ function Openers() {
   const open = (mode: ActivityMode, id: string, preset?: string) =>
     openActivity({ scope: mode === "build" ? "task" : "session", id, mode, preset });
 
-  // The catalog is lazy (item 79, PR A): `t()` in this namespace would echo raw
+  // The catalog is lazy (PR A): `t()` in this namespace would echo raw
   // keys before it lands, so the openers wait for it.
   if (!catalogReady) return <Card className="p-card" aria-busy="true" />;
 

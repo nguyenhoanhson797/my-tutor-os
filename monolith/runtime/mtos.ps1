@@ -512,6 +512,8 @@ function Invoke-MtosStart {
                 if ($wantsObjectStore) { $services += 'minio' }
                 $serviceLabel = if ($wantsObjectStore) { 'Database, Redis, Mailpit, MinIO...' } else { 'Database, Redis, Mailpit...' }
                 Write-Host "2/6 $serviceLabel"
+                # Mailpit mounts the rehearsal pair: create it first so Docker never makes a folder at that path.
+                & (Join-Path $rt 'Initialize-RehearsalTls.ps1')
                 & (Join-Path $rt 'Invoke-Compose.ps1') up -d --wait --wait-timeout 300 @services 2>&1 | Select-Object -Last 3
                 if ($LASTEXITCODE -ne 0) {
                     $hint = if ($wantsObjectStore) { " MinIO is a local image: build it once with $(Join-Path $rt 'Invoke-Compose.ps1') build minio." } else { '' }

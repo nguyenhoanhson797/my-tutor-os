@@ -118,7 +118,7 @@ if ($env:MTOS_FAKE_TEST_FAILURE -eq '1') {
     exit 1
 }
 
-# The item 152 shape: the run starts, writes the suites that finished before the hang, then never
+# The hang shape: the run starts, writes the suites that finished before the hang, then never
 # exits. The gate must kill it at the deadline and call the step a timeout, not a test failure.
 if ($env:MTOS_FAKE_RUN_HANG -eq '1') {
     Write-Report @($specs | Select-Object -First 1)
@@ -204,7 +204,7 @@ try {
     $testsFailed = Invoke-Scenario -Name 'tests-fail' -TestFailure
     Check-Equal 'a run with failing tests exits 1' 1 $testsFailed.Code
 
-    # --- a run that never exits is killed at its deadline (item 152) ---------------------------
+    # --- a run that never exits is killed at its deadline ---------------------------
     # PR #288's fast-tier gate entered the vitest RUN, lost two of three worker processes to low
     # free RAM, and then sat at 0.3-0.6 CPU-seconds per minute with no output and no exit. The
     # run call had no deadline, so it held the gate's lock until a person killed it and the gate

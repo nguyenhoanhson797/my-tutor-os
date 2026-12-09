@@ -27,6 +27,7 @@
 /monolith/runtime/backups/
 /monolith/runtime/logs/
 /monolith/runtime/baseline-upstream/
+/monolith/runtime/rehearsal-tls/
 
 # Monolith deploy output: rehearsal backups, restore scratch, build logs
 /monolith/deploy/rehearsal/

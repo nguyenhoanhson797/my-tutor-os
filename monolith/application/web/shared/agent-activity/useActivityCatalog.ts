@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The drawer's strings are lazy (item 79, PR A): the `activity` namespace is a
+ * The drawer's strings are lazy (PR A): the `activity` namespace is a
  * dynamic import, English included, so the catalog stays out of the
  * root-app-shell chunk every route downloads.
  *

@@ -1,6 +1,6 @@
 # 79 — Agent activity drawer (UI memo)
 
-Status: design only, no code. Item 79. Owner: the web UI. Backend counterpart: the agent backend, who owns the
+Status: design only, no code. Owner: the web UI. Backend counterpart: the agent backend, who owns the
 event model, nesting, scope keys and API. Their answers (memo `docs/design/79-agent-activity-drawer.md`, PR #167)
 are folded in and §5 is now the agreed contract; anything still unverified is marked **ask**.
 
@@ -223,7 +223,7 @@ It is a button, `aria-label` "Open build activity", `aria-expanded` false.
   `getRunSummary` gives the same numbers to a cold pill. One source: the pill's percent and the drawer's tree
   cannot disagree.
 - Opener: `openActivity({ scope: "task", id: taskId, mode: "build", preset: "build" })`.
-- Retry-failed-lessons (item 54) starts a **new** task: the tree shows the new run with its own percent from 0,
+- Retry-failed-lessons starts a **new** task: the tree shows the new run with its own percent from 0,
   and the pill follows the newest task. The old run stays readable in history, which is the whole point of
   having the drawer; nothing is rewritten in place.
 

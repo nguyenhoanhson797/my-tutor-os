@@ -40,7 +40,7 @@ export interface FeaturedCarouselProps {
  * The marketplace hero (mockup 03): a real top-reviewed course with its cover
  * art, real metadata and an enroll action, cycling through up to three courses.
  * No editorial copy is invented; the description is the listing's own. When an
- * operator has curated featured listings, this is their order (item 2).
+ * operator has curated featured listings, this is their order.
  */
 export function FeaturedCarousel({
   featured,

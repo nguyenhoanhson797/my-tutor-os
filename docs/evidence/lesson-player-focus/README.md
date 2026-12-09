@@ -1,6 +1,6 @@
 # Lesson player focus layout — evidence
 
-Before/after captures for the learner lesson player (item 49, second half).
+Before/after captures for the learner lesson player (second half).
 The read face is opened with `?mode=lesson` in both sets, because the player
 otherwise opens on the saved Guided face. Both sets render the same fixture
 course and lesson, so the before/after comparison is like for like.

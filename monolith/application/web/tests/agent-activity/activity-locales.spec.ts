@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * The activity catalog (item 79, memo §1): a new namespace, all seven locales,
+ * The activity catalog (memo §1): a new namespace, all seven locales,
  * no `app.json` edit. `i18n:parity` compares en and zh only (the repo's own
  * catalogs drift elsewhere), so this spec is what holds the drawer's own file to
  * all seven, key for key and placeholder for placeholder.

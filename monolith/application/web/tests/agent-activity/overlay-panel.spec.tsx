@@ -5,7 +5,7 @@ import { initI18n } from "@/i18n/init";
 import { OverlayPanel } from "@/shared/ui/OverlayPanel";
 
 /**
- * The two additions item 79 made to `OverlayPanel` (memo §1): a `wide` size for
+ * The two additions the drawer made to `OverlayPanel` (memo §1): a `wide` size for
  * the two-pane drawer and a caller-owned header, plus the `onEscape` override the
  * drawer uses to close its detail before the panel. Every other caller's shape —
  * title bar, `aria-labelledby`, Escape closes — must stay exactly as it was.

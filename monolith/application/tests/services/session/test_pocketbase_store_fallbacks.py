@@ -1,7 +1,7 @@
 """Failure-branch tests for the PocketBase session store (audit gap #13).
 
 Covers the three arms of the coverage card in
-``evidence/coverage-2026-10-02/top15-gaps.md`` (item 13):
+``evidence/coverage-2026-10-02/top15-gaps.md``:
 
 1. write/upsert degradation — every failing backend write must return the
    documented sentinel (``False`` / ``0`` / ``[]`` / ``None``) instead of

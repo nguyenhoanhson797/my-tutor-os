@@ -23,7 +23,7 @@ export function initI18n(language?: unknown) {
     // included: its catalog is a lazy import in `ensureLanguage`, and the drawer
     // itself awaits `ensureActivityCatalog` before it renders. A static import
     // would put the drawer's strings in the root-app-shell chunk every route
-    // downloads, which is what pushed the shell over its budget (item 79, PR A).
+    // downloads, which is what pushed the shell over its budget (PR A).
     en: { app: { ...enApp, ...enSettings } },
   };
 
@@ -122,7 +122,7 @@ export async function ensureLanguage(language: AppLanguage) {
  * The drawer's own gate: load the `activity` namespace for a locale, English
  * included. The drawer awaits this before it renders any `t()` in that
  * namespace; the app shell never calls it, so the catalog stays out of the
- * root-app-shell chunk every route downloads (item 79, PR A).
+ * root-app-shell chunk every route downloads (PR A).
  */
 export async function ensureActivityCatalog(language: AppLanguage) {
   if (i18n.hasResourceBundle(language, "activity")) return;

@@ -1,6 +1,6 @@
 # R1b evidence plan — provider profiles on AI & Models
 
-Scope: the owner's R1b done-means (item 116). This file fixes the exact states, viewports and
+Scope: the owner's R1b done-means. This file fixes the exact states, viewports and
 file names **before** the capture, so the screenshots can be checked against the requirement
 instead of against whatever the screen happened to show.
 

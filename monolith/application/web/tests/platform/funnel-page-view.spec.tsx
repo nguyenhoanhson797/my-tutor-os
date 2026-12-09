@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FunnelPageView } from "@/features/platform/funnel/FunnelPageView";
 import { platformFetch } from "@/shared/api/platform";
 
-// Item 5 phase 2: a route reports that a visit reached it with one `page_view` of the
+// Phase 2: a route reports that a visit reached it with one `page_view` of the
 // route path — the name and shape `mytutoros/platform/funnel` accepts — through the
 // product client, which carries the session cookie and the CSRF header the endpoint
 // checks. The view is reported on mount, once.

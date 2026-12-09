@@ -1,4 +1,4 @@
-# Builder route budget: what the 594 KB chunk is (item 56)
+# Builder route budget: what the 594 KB chunk is
 
 Status: analysis only. No code changes ride with this document.
 

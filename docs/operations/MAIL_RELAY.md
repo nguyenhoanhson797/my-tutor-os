@@ -1,6 +1,6 @@
 # Identity mail relay
 
-Item 58. The desktop app and the monolith send verification, recovery and
+The desktop app and the monolith send verification, recovery and
 "account already exists" mail. Asking each learner to configure Gmail SMTP puts
 a mail credential in the installer and in every profile, so the product now has
 one small relay service in `monolith/relay`:

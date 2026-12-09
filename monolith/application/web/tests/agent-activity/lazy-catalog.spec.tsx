@@ -5,7 +5,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { ensureActivityCatalog, initI18n } from "@/i18n/init";
 
 /**
- * The `activity` namespace is a lazy import (item 79, PR A): English included,
+ * The `activity` namespace is a lazy import (PR A): English included,
  * so it stays out of the root-app-shell chunk every route downloads. This spec
  * is the guard the engineering lead asked for: init must not carry the catalog, and the
  * loader must fill it on demand for any locale.
