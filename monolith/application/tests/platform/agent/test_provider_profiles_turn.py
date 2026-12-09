@@ -15,6 +15,7 @@ from sqlalchemy import select
 
 from mytutoros.platform.agent import (
     keyvault,
+    model_settings,
     network_guard,
     provider_profiles,
     settings_service,
@@ -142,20 +143,28 @@ def test_a_saved_profile_choice_resolves_its_endpoint_key_and_model(planner_db):
     assert metadata.key_last4 == SECRET[-4:]
 
 
-def test_a_disabled_saved_profile_reports_the_fallback_key_not_the_members(planner_db):
+def test_a_switched_off_saved_profile_refuses_and_no_fallback_layer_pays(planner_db, monkeypatch):
     session, actor, *_ = planner_db
     _ensure_tables(session)
     profile = _profile(session, actor)
     _select(session, actor, profile)
     profile.enabled = False
     session.flush()
+    # Every fallback is on: a platform key the flag allows. Without the refusal the turn would
+    # resolve that platform credential, so the refusal proves nothing fell through.
+    monkeypatch.setenv("PLATFORM_LLM_API_KEY", "sk-platform-fallback-0000")
+    monkeypatch.setenv("PLATFORM_LLM_BASE_URL", "https://platform.example.test/v1")
+    monkeypatch.setenv("PLATFORM_LLM_MODEL", "platform-model")
+    monkeypatch.setattr(settings_service, "allow_platform_key", lambda s: True)
 
-    # The start gate and the run limits read this: a switched-off profile must not count as the
-    # member's own credential, because the turn falls back and does not use it.
+    with pytest.raises(PlatformError) as refused:
+        turn_credentials.resolve_turn(session, actor)
+    assert refused.value.details["reason"] == "not_configured"
+
+    # The start gate and the run limits read this: a switched-off profile is no credential at all.
     metadata = turn_credentials.key_metadata(session, actor)
-    assert metadata.provider != f"profile:{profile.id}"
-    assert metadata.key_source != "user"
-    assert turn_credentials.key_source(session, actor) != "user"
+    assert metadata.provider is None
+    assert metadata.key_source == model_settings.NONE
 
 
 def test_the_stored_model_is_a_default_and_falls_back_to_the_first_listed(planner_db):

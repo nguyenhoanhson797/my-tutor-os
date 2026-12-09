@@ -235,6 +235,7 @@ class ProviderProfile(Base):
     enabled: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default=text("true"), nullable=False
     )
+    # One sealed API key per profile (keyvault, AAD bound to tenant + profile). Write-only:
     # a read never decrypts, and only last4 leaves the server, mirroring AgentModelSettings.
     key_ciphertext: Mapped[str | None] = mapped_column(String(2000), nullable=True)
     key_last4: Mapped[str | None] = mapped_column(String(4), nullable=True)

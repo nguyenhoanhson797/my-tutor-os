@@ -3,8 +3,14 @@
 The settings screen can store a member key, a workspace key and a platform key. Until this module
 existed the tool loop ignored all of it and built its client from ``PLATFORM_LLM_*``. Here the
 turn resolves the same precedence the read path reports - user key, then workspace key, then the
-platform key only when a platform admin allowed it - and fails closed instead of silently falling
-back to another owner's credential.
+platform key only when a platform admin allowed it.
+
+A provider profile the owner has switched off is refused, never skipped: the turn fails with
+``not_configured``, and no other layer (the member's other key, the workspace key or the platform
+key) pays in its place. A conversation's own choice that is absent, not the owner's or keyless falls
+back to the saved default, and that default can still resolve to the workspace or platform layer.
+A conversation's choice whose sealed key cannot be opened also falls back today (see
+``_conversation_profile_choice``); that is a known gap, not the intended design.
 
 The returned value carries the secret so the caller can hand it straight to the client factory;
 its ``repr`` hides it, and nothing here logs or formats it.
@@ -62,7 +68,9 @@ def key_metadata(session, actor) -> model_settings.ResolvedModel:
                 ProviderProfile.user_id == actor.user_id,
             )
         )
-        if profile is None:
+        if profile is None or not profile.enabled:
+            # No profile, or one switched off: no layer pays for this tutor. The start gate sees
+            # no key here, so it refuses the run; it never reports a fallback layer as the payer.
             return model_settings.ResolvedModel(
                 provider=None,
                 model=None,
@@ -106,7 +114,7 @@ def _saved_profile_choice(session, actor) -> ResolvedTurn | None:
     Reads the same winning settings row the picker and the save path read, scoped to the
     actor's tenant and user. The profile is looked up under that owner too, so a profile id can
     never resolve another member's key. A profile with no sealed key refuses the turn: it names
-    a provider the owner has not finished configuring.
+    a provider the owner has not finished configuring. A profile switched off refuses it too.
     """
     choice = settings_service.saved_profile_choice(session, actor)
     if choice is None:
@@ -121,8 +129,9 @@ def _saved_profile_choice(session, actor) -> ResolvedTurn | None:
     if profile is None:
         raise _fail("not_configured", "The saved provider profile no longer exists")
     if not profile.enabled:
-        # Switched off on purpose: the turn falls back to the platform path, never to another profile.
-        return None
+        # Switched off on purpose: refuse. No other profile, the workspace key or the platform key
+        # pays in its place.
+        raise _fail("not_configured", "The saved provider profile is switched off")
     if not profile.key_ciphertext:
         raise _fail("not_configured", "The saved provider profile has no key yet")
     try:
@@ -154,7 +163,9 @@ def _conversation_profile_choice(session, actor, conversation_model) -> Resolved
 
     The profile and model are read under the caller's own tenant and user, exactly like the saved
     choice, so a profile id that is someone else's or a model the profile does not list is refused
-    the same way as an absent one: the caller falls back to the saved default.
+    the same way as an absent one: the caller falls back to the saved default. A profile the caller
+    owns but has switched off is not a fallback case: it raises ``not_configured``, and the saved
+    default is not consulted.
     """
     if not conversation_model:
         return None
@@ -172,7 +183,11 @@ def _conversation_profile_choice(session, actor, conversation_model) -> Resolved
             ProviderProfile.user_id == actor.user_id,
         )
     )
-    if profile is None or not profile.key_ciphertext or not profile.enabled:
+    if profile is None:
+        return None
+    if not profile.enabled:
+        raise _fail("not_configured", "The selected provider profile is switched off")
+    if not profile.key_ciphertext:
         return None
     try:
         api_key = keyvault.open_sealed(

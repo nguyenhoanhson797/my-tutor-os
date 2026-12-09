@@ -447,6 +447,7 @@ def test_the_audit_vocabulary_refuses_an_invented_field_name():
             scope="workspace",
             changed=["password"],
         )
+    assert session.added == []
 
 
 def test_the_audit_vocabulary_accepts_the_profile_enable_switch():

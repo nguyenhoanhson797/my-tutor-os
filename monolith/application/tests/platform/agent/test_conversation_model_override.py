@@ -2,6 +2,7 @@
 
 Stub session, no database. The override is the caller's own profile and one model it lists. An absent,
 unowned, unlisted or unreadable choice returns no override, so the caller falls back to the saved default.
+A profile the caller owns but has switched off is refused instead: no fallback layer pays for it.
 """
 
 from __future__ import annotations
@@ -12,8 +13,15 @@ from uuid import uuid4
 
 import pytest
 
-from mytutoros.platform.agent import keyvault, network_guard, provider_profiles, turn_credentials
+from mytutoros.platform.agent import (
+    keyvault,
+    model_settings,
+    network_guard,
+    provider_profiles,
+    turn_credentials,
+)
 from mytutoros.platform.context import ActorContext
+from mytutoros.platform.errors import PlatformError
 
 KEK = bytes([7]) * 32
 SECRET = "sk-live-0123456789abcdef"
@@ -158,27 +166,8 @@ def test_an_invalid_override_falls_back_to_the_saved_default(monkeypatch):
     assert turn_credentials.resolve_turn(_Session(None), _actor(), {"profile_id": "x"}) is saved
 
 
-def test_a_conversation_naming_a_disabled_profile_falls_back(monkeypatch):
-    """A switched-off profile is not used: the caller falls back to the saved default."""
-    profile = _profile()
-    profile.enabled = False
-    monkeypatch.setattr(provider_profiles, "profile_model_ids", _listed(["model-a"]))
-
-    assert (
-        turn_credentials._conversation_profile_choice(
-            _Session(profile),
-            _actor(),
-            {"profile_id": str(profile.id), "model_id": "model-a"},
-        )
-        is None
-    )
-
-
-def test_a_saved_tutor_profile_switched_off_resolves_to_the_platform_not_another_profile(
-    monkeypatch,
-):
-    """The saved choice on a disabled profile yields no profile turn, so the platform path runs."""
-    profile = _profile()
+def _switched_off(monkeypatch, profile):
+    """The saved tutor choice names this profile, and the profile is switched off."""
     profile.enabled = False
     monkeypatch.setattr(
         turn_credentials.settings_service,
@@ -186,4 +175,93 @@ def test_a_saved_tutor_profile_switched_off_resolves_to_the_platform_not_another
         lambda s, a: {"profile_id": str(profile.id), "model": "model-a"},
     )
 
-    assert turn_credentials._saved_profile_choice(_Session(profile), _actor()) is None
+
+def _fallback_layers(monkeypatch, *, workspace_key, platform_allowed):
+    """Fakes for every layer a turn could fall back to, with the chosen ones present.
+
+    ``reached`` records each call into the credential or metadata chain. A fall-through shows there.
+    """
+    reached = []
+    configured = workspace_key or platform_allowed
+
+    def load_layers(session, *, tenant_id, user_id):  # noqa: ARG001
+        return ("user-layer", "workspace-layer" if workspace_key else None)
+
+    def resolve_credential(user, workspace, **kwargs):  # noqa: ARG001
+        reached.append("resolve_credential")
+        return SimpleNamespace(
+            provider="openai",
+            model="gpt-fallback",
+            base_url=None,
+            api_key="sk-fallback" if configured else None,
+            key_source="workspace" if workspace_key else "platform",
+            configured=configured,
+        )
+
+    def resolve_metadata(user, workspace, **kwargs):  # noqa: ARG001
+        reached.append("resolve_metadata")
+        return SimpleNamespace(key_source="workspace" if workspace_key else "platform")
+
+    monkeypatch.setattr(turn_credentials.model_settings, "load_layers", load_layers)
+    monkeypatch.setattr(turn_credentials.model_settings, "resolve_credential", resolve_credential)
+    monkeypatch.setattr(turn_credentials.model_settings, "resolve_metadata", resolve_metadata)
+    monkeypatch.setattr(
+        turn_credentials.settings_service, "allow_platform_key", lambda s: platform_allowed
+    )
+    return reached
+
+
+@pytest.mark.parametrize(
+    ("workspace_key", "platform_allowed"),
+    [(True, False), (False, True), (True, True)],
+    ids=["workspace_key_present", "platform_key_allowed", "both_present"],
+)
+def test_a_switched_off_saved_profile_refuses_and_no_fallback_layer_pays(
+    monkeypatch, workspace_key, platform_allowed
+):
+    profile = _profile()
+    _switched_off(monkeypatch, profile)
+    reached = _fallback_layers(
+        monkeypatch, workspace_key=workspace_key, platform_allowed=platform_allowed
+    )
+
+    with pytest.raises(PlatformError) as refused:
+        turn_credentials.resolve_turn(_Session(profile), _actor())
+
+    assert refused.value.details["reason"] == "not_configured"
+    assert reached == []
+
+
+def test_the_start_gate_sees_no_layer_for_a_switched_off_saved_profile(monkeypatch):
+    profile = _profile()
+    _switched_off(monkeypatch, profile)
+    reached = _fallback_layers(monkeypatch, workspace_key=True, platform_allowed=True)
+
+    metadata = turn_credentials.key_metadata(_Session(profile), _actor())
+
+    assert metadata.provider is None
+    assert metadata.key_source == model_settings.NONE
+    assert turn_credentials.key_source(_Session(profile), _actor()) == model_settings.NONE
+    assert reached == []
+
+
+def test_a_conversation_pinned_to_a_switched_off_profile_refuses_and_skips_the_saved_default(
+    monkeypatch,
+):
+    profile = _profile()
+    profile.enabled = False
+    monkeypatch.setattr(provider_profiles, "profile_model_ids", _listed(["model-a"]))
+    monkeypatch.setattr(
+        turn_credentials.settings_service, "saved_profile_choice", lambda s, a: None
+    )
+    reached = _fallback_layers(monkeypatch, workspace_key=True, platform_allowed=True)
+
+    with pytest.raises(PlatformError) as refused:
+        turn_credentials.resolve_turn(
+            _Session(profile),
+            _actor(),
+            {"profile_id": str(profile.id), "model_id": "model-a"},
+        )
+
+    assert refused.value.details["reason"] == "not_configured"
+    assert reached == []
