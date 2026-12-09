@@ -12,7 +12,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
-from mytutoros.platform.agent import backends_router
+from mytutoros.platform.agent import backends_router, settings_service
 from mytutoros.platform.agent.models import (
     AgentBackendPrefs,
     AgentModelPrice,
@@ -154,7 +154,10 @@ def test_an_empty_or_unknown_prefs_save_is_refused(pg_factory, tmp_path):
     assert unknown.json()["details"]["fields"] == {"backend_id": "unknown_backend"}
 
 
-def test_disabling_an_engine_hides_it_from_the_picker(pg_factory, tmp_path):
+def test_disabling_an_engine_hides_it_from_the_picker(pg_factory, tmp_path, monkeypatch):
+    # The save checks the choice against live detection. Script it, so the result does not
+    # depend on which CLIs the machine has installed (CI has none).
+    monkeypatch.setattr(settings_service, "probe_backends", lambda: _signed_in_claude())
     client, headers = _seed(pg_factory, tmp_path, enabled=True)
 
     saved = _save_tutor_backend(client, headers, "claude")
@@ -219,6 +222,7 @@ def test_disabling_an_engine_the_tutor_does_not_use_leaves_the_choice_alone(
         ]
 
     monkeypatch.setattr(backends_router, "probe_backends", fake_probe)
+    monkeypatch.setattr(settings_service, "probe_backends", lambda: _signed_in_claude())
     client, headers = _seed(pg_factory, tmp_path, enabled=True)
 
     saved = _save_tutor_backend(client, headers, "claude")

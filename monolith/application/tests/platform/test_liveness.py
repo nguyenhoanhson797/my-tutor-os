@@ -134,6 +134,9 @@ def test_one_answer_is_reused_for_the_whole_cache_window():
 def _app(factory, tmp_path, *, rate_limiter=None, **settings_overrides):
     ledger = tmp_path / "deletion-ledger.jsonl"
     ledger.write_text("", encoding="utf-8")
+    # CI exports PLATFORM_REDIS_URL for the whole backend suite. These tests describe a
+    # deployment without Redis unless they name one, so the answer must not depend on the shell.
+    settings_overrides.setdefault("redis_url", None)
     settings = PlatformSettings(
         insecure_loopback_cookies=True,
         deletion_ledger_path=str(ledger),
