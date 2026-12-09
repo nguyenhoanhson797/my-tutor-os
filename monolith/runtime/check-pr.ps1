@@ -22,6 +22,8 @@ Markdown file, or the top-level landing/ site) skips the backend steps; every sk
 the Electron Node suite and an import check of desktop/scripts/prepare-runtime.mjs. A deliberate
 scope skip does not fail the run. The Python venv and the web node_modules live under -EnvRoot,
 keyed by their requirements/package-lock hashes, and the pre-run clean never removes them.
+-EnvRoot defaults to C:/gate-wt/env (item 154); the one-run lock is always check-pr.lock under
+D:/temp/pr-check-env, where the lane scripts look for it.
 
 -Tier fast|full selects how much of the gate runs. -Tier auto (the default) is fast for -Number
 and full for -Ref, so a pull request gets the quick gate and a train branch or main gets the whole
@@ -195,7 +197,9 @@ param(
 
     [string]$WorktreePath = 'D:/temp/pr-check',
     [string]$ReportRoot = 'D:/temp/pr-check-reports',
-    [string]$EnvRoot = 'D:/temp/pr-check-env'
+    # A private root no agent workspace links into. The shared D: cache that they junction their
+    # node_modules to is what made the holder check refuse the gate (item 154).
+    [string]$EnvRoot = 'C:/gate-wt/env'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -837,7 +841,9 @@ try {
 
     # --- one run at a time -----------------------------------------------------------------------
     New-Item -ItemType Directory -Force -Path $EnvRoot | Out-Null
-    $lockFile = Join-Path $EnvRoot 'check-pr.lock'
+    # The lock stays at the fixed path gate-run.ps1 and gate-launch.ps1 read, whatever -EnvRoot is.
+    $lockFile = Get-GateLockFile
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $lockFile) | Out-Null
     if (Test-Path -LiteralPath $lockFile) {
         $held = Get-Content -LiteralPath $lockFile -Raw | ConvertFrom-Json
         if ($held.pid -and (Get-Process -Id $held.pid -ErrorAction SilentlyContinue)) {
@@ -1541,7 +1547,7 @@ console.log("staging helpers found: " + (found.join(", ") || "(none; an older tr
     $scopeText = "changed $($changedPaths.Count) path(s) vs $baseRef; web $(if ($scope.RunWeb) { 'run' } else { 'skipped (no changes in web)' }); backend $(if ($scope.RunBackend) { 'run' } else { 'skipped (no changes in backend)' }); desktop $(if ($desktopDecision.Run) { 'run' } else { 'skipped (no changes in desktop)' })"
     $postgresText = "PostgreSQL $(if ($postgresDecision.Run) { 'run' } else { 'skipped' }): $($postgresDecision.Reason)"
     $mode = "tier $resolvedTier; $scopeText; pytest scope $PytestPath; $postgresText"
-    $header = "$header`nNode $("$nodeVersion".Trim()); Python 3.13 venv (key $pyKey); $freeMemoryMB MB free at start, vitest $vitestWorkers worker(s), parallel width $parallelWidth; $(Format-Seconds $watch.Elapsed.TotalSeconds) total"
+    $header = "$header`nNode $("$nodeVersion".Trim()); EnvRoot $EnvRoot; Python 3.13 venv (key $pyKey); $freeMemoryMB MB free at start, vitest $vitestWorkers worker(s), parallel width $parallelWidth; $(Format-Seconds $watch.Elapsed.TotalSeconds) total"
     $summaryPath = Join-Path $script:RunDir 'summary.md'
     Write-Summary -Path $summaryPath -Title $title -Verdict $verdict -Header $header -Mode $mode
     Write-Host ''

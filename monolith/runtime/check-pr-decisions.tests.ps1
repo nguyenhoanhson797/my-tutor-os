@@ -768,6 +768,18 @@ Set-Content -LiteralPath $Path -Value '[{"file":"D:/w/tests/a.spec.ts"},{"file":
     Check-Equal 'command line match is case-insensitive' "command line names $wt" (Get-ProcessHolderMatch -CommandLine 'NODE D:\TEMP\PR-CHECK\X.JS' -Roots @($wt))
     Check-Equal 'a sibling path like pr-check-other does not match' '' (Get-ProcessHolderMatch -CommandLine 'node D:\temp\pr-check-other\x.js' -Roots @($wt))
     Check-Equal 'unrelated node process does not match' '' (Get-ProcessHolderMatch -CommandLine 'node C:\other\app.js' -ModulePaths @('C:\other\x.node') -Roots @($wt, $cacheRoot))
+    # --- private gate cache root and the fixed lock (item 154) ------------------------------------
+    # The gate's roots now come from C:/gate-wt/env. A workspace that junctions into the shared
+    # D: cache must not be a holder of the gate, while a module of the gate's own cache must be.
+    $gateRoots = @($wt, (Get-NodeModulesCacheRoot -EnvRoot 'C:/gate-wt/env' -Key 'k1'))
+    $sharedDModule = 'D:\temp\pr-check-env\web-adea7887be42\node_modules\vitest\dist\index.js'
+    Check 'a workspace vitest module under the shared D: cache is not a gate holder' (-not (Get-ProcessHolderMatch -CommandLine 'node worker.js' -ModulePaths @($sharedDModule) -Roots $gateRoots))
+    Check 'a workspace command line under the shared D: cache is not a gate holder' (-not (Get-ProcessHolderMatch -CommandLine "node $sharedDModule" -Roots $gateRoots))
+    Check 'a module of the gate private cache is still a holder (positive control)' ((Get-ProcessHolderMatch -CommandLine 'node worker.js' -ModulePaths @('C:\gate-wt\env\web-k1\node_modules\x\x.node') -Roots $gateRoots) -like 'loaded module *')
+    Check 'the one-run lock is one fixed path whatever -EnvRoot is' ((Get-GateLockFile) -ceq 'D:/temp/pr-check-env/check-pr.lock')
+    $checkPrAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'check-pr.ps1'), [ref]$null, [ref]$null)
+    $envRootParam = @($checkPrAst.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'EnvRoot' })
+    Check 'the default -EnvRoot is the private C: root, not the shared D: cache' (($envRootParam.Count -eq 1) -and ($envRootParam[0].DefaultValue.Value -ceq 'C:/gate-wt/env'))
     $holder = [pscustomobject]@{ Id = 1234; MatchedPath = 'D:\temp\pr-check\x.node'; CommandLine = 'node worker.js' }
     $holderText = Format-NodeModulesHolder -Holders @($holder)
     Check 'holder message names the pid' ($holderText -like 'pid 1234 *')
