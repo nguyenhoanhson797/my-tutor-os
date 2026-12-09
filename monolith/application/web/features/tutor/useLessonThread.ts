@@ -6,7 +6,7 @@ import { readStoredQuestion } from "@/features/learner-home/question";
 import type { LessonThreadView } from "@/features/learner-home/types";
 import { platformFetch } from "@/shared/api/platform";
 import { readQuizCard, readQuizResult } from "@/shared/chat/quiz";
-import { activityFrom } from "@/shared/chat/storedActivity";
+import { activityRows } from "@/shared/chat/storedActivity";
 
 import type { StoredTurn } from "./thread";
 
@@ -29,6 +29,8 @@ export function toStoredTurns(view: LessonThreadView): StoredTurn[] {
       const result = readQuizResult(item);
       return result ? [result] : [];
     });
+    // The timeline rows the server reduced from the turn's log; a turn with none has no rows.
+    const activity = activityRows(turn.activity);
     return {
       taskId: turn.task_id,
       anchorBlockId: turn.anchor_block_id ?? null,
@@ -37,8 +39,7 @@ export function toStoredTurns(view: LessonThreadView): StoredTurn[] {
       remembered: Array.isArray(turn.remembered) ? turn.remembered : [],
       turn: turn.turn === "adapt" || turn.turn === "start" ? turn.turn : "chat",
       createdAt: turn.created_at,
-      // The view does not send this today; when it does, the same rows render.
-      activity: activityFrom((turn as { activity?: unknown }).activity),
+      ...(activity.length ? { activity } : {}),
       ...(quiz ? { quiz: { card: quiz } } : {}),
       ...(quizResults.length ? { quizResults } : {}),
       ...(storedQuestion

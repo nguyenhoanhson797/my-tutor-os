@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { platformFetch } from "@/shared/api/platform";
-import { resetStoredActivityCache } from "@/shared/chat/storedActivity";
 import { LessonExperience } from "@/features/tutor/LessonExperience";
 
 import { createBackend, type BackendOptions, type Init, type StoredTurnView } from "./fixtures";
@@ -45,39 +44,35 @@ function mount(options: BackendOptions) {
 
 afterEach(() => {
   cleanup();
-  resetStoredActivityCache();
 });
 
 describe("the lesson thread on a reload", () => {
-  // The failure this pins: a stored turn showed only its text, so reopening a
-  // lesson lost the work that produced the answer.
-  it("rebuilds a stored turn's timeline from its own task log", async () => {
-    mount({
+  // The failure this pins: a stored turn showed only its text, so reopening a lesson lost the work
+  // that produced the answer. The server sends the turn's timeline rows with the thread, so a reload
+  // draws them without reading the turn's event log.
+  it("draws a stored turn's timeline from the rows the thread carries, with no event read", async () => {
+    const backend = mount({
       lead: "only_when_asked",
       completed: ["h1", "r1"],
-      turns: [storedTurn],
-      taskEvents: taskId =>
-        taskId === "task9"
-          ? [
-              {
-                seq: 1,
-                type: "tool_call",
-                payload: {
-                  call_id: "c1",
-                  name: "lesson.read",
-                  label: "Reading lesson 'Angles'",
-                  kind: "read",
-                  args: "lesson_id=l1",
-                },
-              },
-              {
-                seq: 2,
-                type: "tool_result",
-                payload: { call_id: "c1", ok: true, summary: "6 blocks", duration_ms: 300 },
-              },
-              { seq: 3, type: "content", payload: { text: "Angles add to 90 degrees." } },
-            ]
-          : undefined,
+      turns: [
+        {
+          ...storedTurn,
+          activity: [
+            {
+              type: "tool",
+              key: "c1",
+              call_id: "c1",
+              name: "lesson.read",
+              label: "Reading lesson 'Angles'",
+              kind: "read",
+              args: "lesson_id=l1",
+              status: "ok",
+              summary: "6 blocks",
+              duration_ms: 300,
+            },
+          ],
+        },
+      ],
     });
 
     expect(await screen.findByText("Angles add to 90 degrees.")).toBeInTheDocument();
@@ -88,6 +83,7 @@ describe("the lesson thread on a reload", () => {
     fireEvent.click(summary);
     expect(screen.getByText("Reading lesson 'Angles'")).toBeInTheDocument();
     expect(screen.getByText(/6 blocks · 300 ms/)).toBeInTheDocument();
+    expect(backend.calls.filter(call => call.path.includes("/events"))).toHaveLength(0);
   });
 
   // A thread view that only carries text must render that text, not an error

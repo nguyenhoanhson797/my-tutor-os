@@ -3,6 +3,8 @@
  * questions, the settings and thread endpoints, and a tutor that answers every turn.
  */
 
+import type { LessonActivityRowView } from "@/features/learner-home/types";
+
 export type Init = { method?: string; body?: unknown };
 export type Call = { path: string; init?: Init };
 
@@ -75,6 +77,8 @@ export interface StoredTurnView {
   quiz?: unknown;
   /** The grades the turn produced, as the thread view returns them. */
   quiz_results?: unknown[];
+  /** The timeline rows the server reduced from the turn's log, as the thread view returns them. */
+  activity?: LessonActivityRowView[];
 }
 
 export interface BackendOptions {

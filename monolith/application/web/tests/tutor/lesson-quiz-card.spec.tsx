@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { QuizCard as QuizCardData, QuizResult } from "@/contracts/generated/quiz-card";
 import { platformFetch } from "@/shared/api/platform";
-import { resetStoredActivityCache } from "@/shared/chat/storedActivity";
 import { LessonSessionProvider } from "@/features/player/useLessonSession";
 import { TutorDock } from "@/features/player/TutorDock";
 import { LessonExperience } from "@/features/tutor/LessonExperience";
@@ -163,10 +162,6 @@ function renderDock(events: unknown[]) {
   return posts;
 }
 
-beforeEach(() => {
-  resetStoredActivityCache();
-});
-
 afterEach(async () => {
   // The session's own reads resettle state after a test's last assertion; flushing them here
   // keeps React from reporting an update made outside act as a test failure.
@@ -174,7 +169,6 @@ afterEach(async () => {
     await Promise.resolve();
   });
   cleanup();
-  resetStoredActivityCache();
   window.history.replaceState(null, "", "/");
 });
 
