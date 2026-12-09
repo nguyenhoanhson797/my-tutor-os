@@ -8,6 +8,7 @@ profile as the tutor on their own row, but every other endpoint write still need
 """
 
 import base64
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
@@ -521,3 +522,74 @@ def test_profile_routes_require_a_signed_in_account(pg_factory, tmp_path):
     # CSRF is checked before a session is resolved, so an anonymous write is 401 or 403;
     # the settings routes accept either for the same reason.
     assert {response.status_code for response in writes} <= {401, 403}
+
+
+def _saved_order(client, headers, profile_id):
+    listed = client.get("/api/v1/agent/providers", headers=headers).json()["providers"]
+    (row,) = [item for item in listed if item["id"] == profile_id]
+    return [model["model_id"] for model in row["models"]]
+
+
+def test_the_saved_model_order_is_the_order_the_member_set_and_survives_a_reload(
+    pg_factory, tmp_path
+):
+    client, _, headers = _seed(pg_factory, tmp_path)
+    profile = _create(client, headers)
+    path = f"/api/v1/agent/providers/{profile['id']}/models"
+    # Neither list is alphabetical, so an order that fell back to model_id would show here.
+    zeta, alpha, mid = _wire("zeta-model"), _wire("alpha-model"), _wire("mid-model")
+
+    saved = client.put(path, json=_models(zeta, alpha, mid), headers=headers)
+    assert saved.status_code == 200, saved.text
+    assert [m["model_id"] for m in saved.json()["models"]] == [
+        "zeta-model",
+        "alpha-model",
+        "mid-model",
+    ]
+    assert _saved_order(client, headers, profile["id"]) == [
+        "zeta-model",
+        "alpha-model",
+        "mid-model",
+    ]
+
+    # Move the last model to the top, save, and read it back: the new order is what comes back.
+    moved = client.put(path, json=_models(mid, zeta, alpha), headers=headers)
+    assert moved.status_code == 200, moved.text
+    assert _saved_order(client, headers, profile["id"]) == [
+        "mid-model",
+        "zeta-model",
+        "alpha-model",
+    ]
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason=(
+        "The saved order rests on created_at: models saved with the same created_at fall back "
+        "to model_id. A position column is the fix; it waits for its migration number (item 114 "
+        "piece 2 takes 0046)."
+    ),
+)
+def test_the_saved_order_holds_when_every_model_has_the_same_created_at(pg_factory, tmp_path):
+    client, _, headers = _seed(pg_factory, tmp_path)
+    profile = _create(client, headers)
+    path = f"/api/v1/agent/providers/{profile['id']}/models"
+    saved = client.put(
+        path,
+        json=_models(_wire("zeta-model"), _wire("alpha-model"), _wire("mid-model")),
+        headers=headers,
+    )
+    assert saved.status_code == 200, saved.text
+    saved_order = [m["model_id"] for m in saved.json()["models"]]
+
+    # Two saves in one clock tick give the same created_at; force that outcome directly.
+    with pg_factory() as session:
+        session.execute(
+            update(ProviderModel)
+            .where(ProviderModel.profile_id == UUID(profile["id"]))
+            .values(created_at=datetime(2026, 12, 9, 12, 0, tzinfo=UTC))
+        )
+        session.commit()
+
+    assert _saved_order(client, headers, profile["id"]) == saved_order
