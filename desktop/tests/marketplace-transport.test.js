@@ -393,6 +393,37 @@ test("a closed marketplace refuses activation with the named reason, and never t
   assert.deepEqual(setup({}).transport.status(), { problem: null, reason: null });
 });
 
+/** A vault that counts every call: a closed marketplace must make none of them. */
+function countingVault() {
+  const calls = { available: 0, load: 0, save: 0, clear: 0 };
+  return {
+    calls,
+    available: async () => { calls.available += 1; return true; },
+    load: async () => { calls.load += 1; return null; },
+    save: async () => { calls.save += 1; return true; },
+    clear: async () => { calls.clear += 1; return true; },
+  };
+}
+
+test("a closed marketplace never reads the vault: the refusal comes before any vault call", async () => {
+  for (const problem of ["unset", "invalid", "insecure"]) {
+    const vault = countingVault();
+    const keeper = createSessionKeeper({ vault, log: () => {} });
+    const transport = createMarketplaceTransport({
+      base: { url: "", problem },
+      keeper,
+      fetchImpl: async () => { throw new Error("no network when closed"); },
+      log: () => {},
+    });
+    for (const auth of ["none", "session", "refresh"]) {
+      const path = auth === "refresh" ? "/auth/refresh" : "/auth/device/code";
+      const answer = await transport.send({ path, method: "POST", body: {}, auth });
+      assert.equal(answer.error.code, `marketplace_host_${problem === "unset" ? "not_configured" : problem}`, `${problem} ${auth}`);
+    }
+    assert.deepEqual(vault.calls, { available: 0, load: 0, save: 0, clear: 0 }, `${problem}: no vault call of any kind`);
+  }
+});
+
 test("every transport channel serves the product origin and refuses any other sender without acting", async () => {
   const { transport, calls, logs } = await signedIn({ "GET /auth/me": () => json(200, { id: "acc_0004" }) });
   const registered = {};
