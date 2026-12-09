@@ -129,6 +129,9 @@ class LLMConfig:
     max_concurrency: int = 20
     requests_per_minute: int = 600
     traffic_controller: TrafficController | None = None
+    #: ``True`` for a member-set endpoint pinned by the platform: its provider never follows a
+    #: redirect, so the request cannot be carried to a host the endpoint check never saw.
+    no_redirect: bool = False
 
     def __post_init__(self) -> None:
         if self.effective_url is None:

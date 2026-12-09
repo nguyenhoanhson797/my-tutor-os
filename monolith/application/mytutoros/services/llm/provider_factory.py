@@ -50,6 +50,7 @@ def _provider_cache_key(config: LLMConfig, loop: asyncio.AbstractEventLoop) -> t
         config.temperature,
         config.max_tokens,
         config.reasoning_effort,
+        config.no_redirect,
         config.max_concurrency,
         config.requests_per_minute,
         owner_identity,
@@ -144,6 +145,7 @@ def _build_runtime_provider(
             provider_name=provider_name,
             wire_api=llm_config.wire_api,
             configure_env=configure_env,
+            follow_redirects=False if llm_config.no_redirect else None,
         )
 
     provider.generation = GenerationSettings(

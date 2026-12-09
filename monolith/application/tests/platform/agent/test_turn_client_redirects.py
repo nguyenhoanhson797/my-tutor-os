@@ -1,8 +1,11 @@
-"""A member-set (BYOK) endpoint can never redirect the turn client, and so the key, elsewhere.
+"""A member-set (BYOK) endpoint can never redirect the turn client to another host.
 
 The endpoint check judges the URL the member typed. The openai and anthropic SDKs follow
-redirects by default, so a public endpoint that answers 302 to a private host used to carry the
-request and the Authorization header there with no DNS trick at all. These tests run two real local
+redirects by default, so a public endpoint that answers 302 to a private host used to make the
+server send the request (the conversation) there with no DNS trick at all. In the installed HTTP
+library the credential headers were stripped on that cross-origin hop (observed, authorization,
+x-api-key and api-key all absent at the target); the request itself still arrived. The target
+records every header name, so a credential header would show up. These tests run two real local
 servers: the "provider" always answers 302 to a "private" server, and the private server records
 every request it receives. A BYOK turn must end as an ordinary failure with the private server
 untouched. The platform key's client keeps the SDK default.
@@ -17,6 +20,7 @@ import pytest
 from mytutoros.platform.agent import loop as agent_loop
 from mytutoros.platform.agent.sampling import provider_refusal_event, status_class
 from mytutoros.platform.agent.turn_credentials import ResolvedTurn
+from mytutoros.platform.errors import PlatformError
 from mytutoros.runtime.agentic.client import LLMClientConfig, _client_cache_key
 from mytutoros.services.llm.openai_http_client import openai_sdk_client_kwargs
 
@@ -31,7 +35,9 @@ class _Server:
                 pass
 
             def _record(self):
-                outer.requests.append((self.path, self.headers.get("Authorization", "")))
+                # Every header name is kept, so a credential in any of them (authorization,
+                # x-api-key, api-key) shows up and cannot hide behind a count.
+                outer.requests.append((self.path, sorted(k.lower() for k in self.headers.keys())))
 
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.port = self.httpd.server_address[1]
@@ -177,6 +183,74 @@ def test_an_anthropic_endpoint_set_by_a_member_never_follows_a_redirect(hosts):
             )
         )
     assert len(private.requests) == 1
+
+
+def test_an_azure_endpoint_set_by_a_member_never_follows_a_redirect(hosts):
+    from mytutoros.runtime.agentic.client import build_openai_client
+
+    provider, private = hosts
+
+    def call(no_redirect):
+        client = build_openai_client(
+            LLMClientConfig(
+                binding="azure_openai",
+                model="gpt-4o-mini",
+                api_key="sk-member-secret",
+                base_url=provider.url,
+                api_version="2024-02-01",
+                no_redirect=no_redirect,
+            )
+        )
+
+        async def go():
+            return await client.chat.completions.create(
+                model="gpt-4o-mini", messages=[{"role": "user", "content": "hi"}]
+            )
+
+        with pytest.raises(Exception):
+            asyncio.run(go())
+
+    call(True)
+    assert private.requests == []
+    call(False)
+    assert len(private.requests) == 1
+
+
+def test_a_completion_for_a_member_endpoint_never_follows_a_redirect(hosts, monkeypatch):
+    """The completion path (quiz, LangGraph, every resolved run) together with the turn clients."""
+    from mytutoros.platform.agent import provider as provider_module
+
+    provider, private = hosts
+    # The local server is plain http; the https rule has its own tests.
+    monkeypatch.setattr(provider_module, "_require_https", lambda settings: None)
+    complete = provider_module.make_completion(
+        provider_module.ProviderSettings(provider.url + "/v1", "gpt-4o-mini", "sk-member-secret")
+    )
+    with pytest.raises(PlatformError) as failed:
+        asyncio.run(complete("prompt", "system"))
+    assert failed.value.code == "provider_unavailable"
+    assert len(provider.requests) == 1
+    assert private.requests == [], f"the key was sent to the redirect target: {private.requests}"
+
+
+def test_the_pinned_platform_config_of_a_member_run_builds_a_no_redirect_provider(hosts):
+    """``provider_factory`` is reachable with a member base URL only through this pin."""
+    from mytutoros.platform.agent.provider import ProviderSettings, platform_llm_config
+    from mytutoros.services.llm.provider_factory import build_isolated_provider
+
+    provider, private = hosts
+    settings = ProviderSettings(provider.url + "/v1", "gpt-4o-mini", "sk-member-secret")
+    for member, follows in ((True, False), (False, True)):
+        built = build_isolated_provider(platform_llm_config(settings, member=member))
+        assert _http_client(built._client).follow_redirects is follows
+        if member:
+            with pytest.raises(Exception):
+                asyncio.run(
+                    built._client.chat.completions.create(
+                        model="gpt-4o-mini", messages=[{"role": "user", "content": "hi"}]
+                    )
+                )
+            assert private.requests == []
 
 
 @pytest.mark.parametrize("wire_api", ["chat_completions", "responses"])

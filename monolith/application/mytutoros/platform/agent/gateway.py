@@ -932,7 +932,9 @@ class SDKGateway:
                 else ProviderSettings.from_environment()
             )
             complete = make_completion(settings) if resolved is not None else self._complete
-            pin_token = set_platform_llm_config(platform_llm_config(settings))
+            pin_token = set_platform_llm_config(
+                platform_llm_config(settings, member=resolved is not None)
+            )
             store = get_sqlite_session_store_for(get_current_path_service())
             boundary = _ModelCallBoundary(complete, emit or _discard, guard=guard)
             registry = RestrictedRegistry(restricted_capability(boundary, policy))

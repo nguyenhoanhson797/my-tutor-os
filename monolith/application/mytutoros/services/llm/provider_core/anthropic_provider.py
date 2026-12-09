@@ -74,7 +74,7 @@ class AnthropicProvider(LLMProvider):
         if extra_headers:
             client_kw["default_headers"] = extra_headers
         if follow_redirects is False:
-            # A member-set endpoint never redirects the request (and the key) to another host.
+            # A member-set endpoint never redirects the request to another host.
             # The SDK's own default client follows redirects, so build its class with them off.
             from anthropic import DefaultAsyncHttpxClient
 

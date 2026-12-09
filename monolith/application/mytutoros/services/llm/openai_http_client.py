@@ -134,8 +134,7 @@ def openai_sdk_client_kwargs(
     setting; callers that already hold the flag pass it through.
 
     ``follow_redirects=False`` is for a member-set endpoint: the SDK's own client follows
-    redirects, and a redirect would carry the member's key to a host the endpoint check never
-    saw. It is applied through the SDK's own client class, so limits and timeout are unchanged.
+    redirects, and a redirect would carry the request to a host the endpoint check never saw. It is applied through the SDK's own client class, so limits and timeout are unchanged.
     ``None`` leaves the SDK default (the platform's own endpoint).
     """
     sanitize_invalid_ssl_env()

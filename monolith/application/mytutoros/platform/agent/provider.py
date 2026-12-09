@@ -39,8 +39,9 @@ def _invalid():
 def _no_redirect_client(transport=None, **kwargs):
     """The completion client: what the SDK would build, except it never follows a redirect.
 
-    The endpoint was judged safe by name and address before the call, and the credential rides
-    in the request. A redirect would carry both to a host that check never saw. httpx does not
+    The endpoint was judged safe by name and address before the call. A redirect would carry the
+    request (the conversation, and whatever headers the HTTP library keeps) to a host that check
+    never saw, a request the server makes on the member's behalf. httpx does not
     follow by default, but the openai SDK's default client does (``follow_redirects=True`` in
     ``_DefaultAsyncHttpxClient``), so the client is built here with the choice made explicit.
     In production (no injected transport) the SDK's own ``DefaultAsyncHttpxClient`` is used, so
@@ -101,8 +102,12 @@ class ProviderSettings:
         return settings
 
 
-def platform_llm_config(settings):
-    """The platform model as the LLM service's config, used to pin a platform turn."""
+def platform_llm_config(settings, *, member=False):
+    """The platform model as the LLM service's config, used to pin a platform turn.
+
+    ``member=True`` marks a member-set endpoint: the provider built from it never follows a
+    redirect.
+    """
     from mytutoros.services.llm.config import LLMConfig
 
     return LLMConfig(
@@ -113,6 +118,7 @@ def platform_llm_config(settings):
         binding="openai",
         provider_name="custom",
         wire_api="chat_completions",
+        no_redirect=member,
     )
 
 
