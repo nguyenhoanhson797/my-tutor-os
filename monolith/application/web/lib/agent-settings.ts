@@ -5,7 +5,7 @@ import { parseAgentBackends, type AgentBackend } from "./agent-backends";
 /**
  * Typed client for the tutor agent's BYOK settings.
  *
- * Contract: `docs/contracts/04-agent-settings-byok.md` on tutor-ai-agent's PR
+ * Contract: `docs/contracts/04-agent-settings-byok.md` on the agent backend's PR
  * (the platform's `/agent/*` routes; CSRF and the platform error envelope are
  * handled by `platformFetch`). Everything the screen knows about the shapes
  * lives here, so a contract change is a one-file edit.

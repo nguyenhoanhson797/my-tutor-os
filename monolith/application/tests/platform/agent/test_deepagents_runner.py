@@ -97,8 +97,8 @@ def frozen_clock(monkeypatch):
     The runner reads only ``time.monotonic`` (to compute the run's deadline), so replacing that
     name in its module is a fake clock that no real elapsed time can advance. Under a full gate
     (four xdist workers plus web jobs) the same scripted run can take longer than its
-    ``Budget(seconds=20)`` and fail with ``budget_exhausted`` while the run itself is fine
-    (item 134). These tests assert on tool calls and tokens, so time must never decide them.
+    ``Budget(seconds=20)`` and fail with ``budget_exhausted`` while the run itself is fine.
+    These tests assert on tool calls and tokens, so time must never decide them.
     """
     monkeypatch.setattr(deepagents_runner, "time", SimpleNamespace(monotonic=lambda: 0.0))
 
@@ -204,7 +204,7 @@ def test_an_unknown_task_type_is_refused_by_the_runner():
 
 @pytest.mark.requires_package("deepagents")
 def test_a_rejected_member_key_fails_once_as_provider_key_rejected(monkeypatch):
-    """Item 198: a 401 on a saved key is terminal, not a retryable provider outage.
+    """A 401 on a saved key is terminal, not a retryable provider outage.
 
     The SDK's AuthenticationError is raised from the model call on the member's own key. The run
     must stop after that one call and name the rejected key, and the key itself must not appear

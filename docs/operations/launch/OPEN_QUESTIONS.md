@@ -17,7 +17,7 @@ Each item needs an answer from the owner. The "default if unanswered" column is 
 | 11 | Is there a phone or chat escalation for P1 outside 09:00-17:00? | Incident response at night and weekends | Email only; the infra on-call checks the pager |
 | 12 | Is the pilot free with no SLA, and is that acceptable to say in writing? | Invite and welcome copy | Free, no SLA, said plainly in the invite |
 | 13 | Should the "AI tutor is off" be stated in the invite, or only answered when asked? | Expectation setting; refund or disappointment risk | Stated in the invite, in one line |
-| 14 | Who may see the metrics log? | Reporting lines and privacy | Launch lead, CTO and owner only |
+| 14 | Who may see the metrics log? | Reporting lines and privacy | Launch lead, engineering lead and owner only |
 | 15 | What happens to a user's data when the pilot ends? | Retention promise, deletion procedure | Keep accounts for 30 days after the pilot, then delete on request and announce a date |
 
 ## Notes on the two that matter most

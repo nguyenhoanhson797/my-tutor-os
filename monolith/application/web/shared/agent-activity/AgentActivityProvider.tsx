@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The agent activity provider (item 79, memo §1): `useAgentActivity().openActivity({ scope, id,
+ * The agent activity provider (memo §1): `useAgentActivity().openActivity({ scope, id,
  * mode?, preset? })`, mounted once next to the other providers.
  *
  * The drawer is `next/dynamic` with `ssr: false` and is imported only from the opener's render

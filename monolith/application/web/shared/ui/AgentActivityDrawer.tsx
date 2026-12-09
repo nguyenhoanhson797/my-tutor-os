@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The agent activity drawer (item 79, memo §2–§4).
+ * The agent activity drawer (memo §2–§4).
  *
  * Renders on the existing `OverlayPanel` with `size="wide"`: a right-hand panel
  * at `lg` and up (tree + detail, two panes), the whole screen as a bottom sheet
@@ -93,7 +93,7 @@ export function AgentActivityDrawer({
   // strings must come from the shell's own `app` namespace.
   const { t: tApp } = useTranslation();
   const locale = i18n.language || "en";
-  // The `activity` catalog is a lazy import (item 79, PR A): render its strings
+  // The `activity` catalog is a lazy import (PR A): render its strings
   // only once they are in, or every label would silently echo its key.
   const catalogReady = useActivityCatalog();
 

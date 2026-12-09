@@ -6,13 +6,13 @@
        down. Installer is a staged COPY (hash-verified); the release worktree is
        never touched.
        Machine-specific absolute host paths (edit for another machine):
-         - installer dir: C:\Users\LENOVO\Desktop\mtos-s1-008\0.0.8  (staged copy)
+         - installer dir: C:\path\to\staged\installer  (staged copy; replace this placeholder)
          - scripts dir:   D:\temp\wt-sandbox-harness\desktop\sandbox (read-only)
          - results dir:   D:\temp\sandbox-walk-results               (writable) -->
 
   <MappedFolders>
     <MappedFolder>
-      <HostFolder>C:\Users\LENOVO\Desktop\mtos-s1-008\0.0.8</HostFolder>
+      <HostFolder>C:\path\to\staged\installer</HostFolder>
       <ReadOnly>true</ReadOnly>
     </MappedFolder>
     <MappedFolder>

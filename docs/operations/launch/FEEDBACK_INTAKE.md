@@ -10,7 +10,7 @@ The goal of week one is not a feature list. It is to learn which parts of the pr
 | Support address `{{support_email}}` | Bugs, access problems, questions | On-call operator | Ticket log, same day |
 | Week-one form (six questions) | Structured answers, one per user | Launch lead | Private sheet, within 24 hours |
 | 15-minute calls, 5 users | The "why", and the workarounds people invented | Launch lead | Notes in the sheet, no recording unless the user asks |
-| In-product contact link | Not available today; it needs a code change | - | Raised to the CTO as a gap |
+| In-product contact link | Not available today; it needs a code change | - | Raised to the engineering lead as a gap |
 | Passive signals | Where people stop: funnel and error logs | Launch lead | `WEEK_ONE_METRICS.md` |
 
 There is no in-app feedback button in this build. Do not promise one. Email and the form are enough for 50 people if the operator answers.
@@ -54,7 +54,7 @@ Daily, in 15 minutes:
 
 1. Read everything new.
 2. Classify and de-duplicate. Three people hitting the same wall is one item with a count.
-3. Anything that is data loss, cross-tenant visibility, or blocks sign-in for more than one person goes to the CTO immediately and pauses the wave.
+3. Anything that is data loss, cross-tenant visibility, or blocks sign-in for more than one person goes to the engineering lead immediately and pauses the wave.
 4. Answer the user the same day with what we know, even if the answer is "we saw it, it is on the list".
 5. Write the top three of the day down. A list of thirty items is not a list.
 
@@ -63,7 +63,7 @@ Weekly, before the review:
 - Count items by area and by type.
 - Name the single biggest blocker and the single most common confusion.
 - Propose one fix, one doc or copy change, and one thing to stop doing.
-- Anything that needs code goes to the CTO as a written change request with the ticket count behind it; nothing is implemented from this plan.
+- Anything that needs code goes to the engineering lead as a written change request with the ticket count behind it; nothing is implemented from this plan.
 
 ## 5. Storage and consent
 

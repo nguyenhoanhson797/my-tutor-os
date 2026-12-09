@@ -33,7 +33,7 @@ Read `../CLOUD_MVP_RUNBOOK.md` first for the server, deploy and go-live checks. 
 | 2 | Fix the top blocker, answer every Wave 1 reply, send day-2 nudges | At least half of Wave 1 activated |
 | 3 | Wave 2: 20 users | Same gates as Wave 1 |
 | 5 | Wave 3: 20 users | Same gates |
-| 7 | Week-one review: funnel, top five issues, one decision to keep, pause or change | Written review to the CTO |
+| 7 | Week-one review: funnel, top five issues, one decision to keep, pause or change | Written review to the engineering lead |
 
 Waves only move forward on the gates. If a gate fails, the wave waits; the cohort is small enough that a delay costs nothing and a broken first impression costs the cohort.
 
@@ -41,9 +41,9 @@ Waves only move forward on the gates. If a gate fails, the wave waits; the cohor
 
 | Role | Who | Owns |
 | --- | --- | --- |
-| Launch lead | this bot (launch ops) | This plan, the invite list, the wave gates, the week-one review |
+| Launch lead | this assistant (launch ops) | This plan, the invite list, the wave gates, the week-one review |
 | On-call operator | owner or a named person, one per wave | Support inbox, triage, nudges, daily metric read |
-| CTO | CTO bot | Product and data questions, blocking bugs, any change to scope |
+| Engineering lead | Engineering lead | Product and data questions, blocking bugs, any change to scope |
 | Owner | the owner | Accounts, domain, SMTP, budget, legal pages, and every item in `OPEN_QUESTIONS.md` |
 | Infra on-call | owner or the person with SSH | Server alarms, restores, deploys |
 
@@ -53,4 +53,4 @@ Waves only move forward on the gates. If a gate fails, the wave waits; the cohor
 - Never ask a user for their password or for a screenshot that shows one.
 - Aggregate numbers only when reporting. A single user's story is shared only with their consent and without their email address.
 - Do not promise dates, features or uptime beyond what is written here.
-- Anything that needs a code change is raised with the CTO, not done on the side.
+- Anything that needs a code change is raised with the engineering lead, not done on the side.

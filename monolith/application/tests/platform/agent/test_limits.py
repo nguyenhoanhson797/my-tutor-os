@@ -122,7 +122,7 @@ def test_daily_cost_cap_returns_429(planner_db, monkeypatch):
 
 
 def test_a_usd_cap_refuses_a_start_when_no_price_is_configured(planner_db, monkeypatch):
-    # QA's rule, now the CTO decision: a fallback price can undercount a real bill, so a USD cap
+    # QA's rule, now the team's decision: a fallback price can undercount a real bill, so a USD cap
     # is not allowed to run on one. The start is refused before a task row or job exists.
     for name in PRICES:
         monkeypatch.delenv(name, raising=False)

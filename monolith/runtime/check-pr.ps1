@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Pre-merge check for one pull request, run on this machine. GitHub Actions stay off.
+Pre-merge check for one pull request, run on this machine.
 
 .DESCRIPTION
 Checks the PR head out, detached, in a throwaway git worktree (default D:/temp/pr-check) and runs
@@ -22,9 +22,8 @@ Markdown file, or the top-level landing/ site) skips the backend steps; every sk
 the Electron Node suite and an import check of desktop/scripts/prepare-runtime.mjs. A deliberate
 scope skip does not fail the run. The Python venv and the web node_modules live under -EnvRoot,
 keyed by their requirements/package-lock hashes, and the pre-run clean never removes them.
--EnvRoot defaults to D:/temp/gate-env (item 225): a gate-only root on the worktree's drive, kept
-apart from the agent-shared D:/temp/pr-check-env (item 154). The one-run lock is always check-pr.lock under
-D:/temp/pr-check-env, where the lane scripts look for it.
+-EnvRoot defaults to D:/temp/gate-env: a gate-only root on the worktree's drive, kept apart from the agent-shared D:/temp/pr-check-env. The one-run lock is always check-pr.lock under
+D:/temp/pr-check-env, where the local gate runner looks for it.
 
 -Tier fast|full selects how much of the gate runs. -Tier auto (the default) is fast for -Number
 and full for -Ref, so a pull request gets the quick gate and a train branch or main gets the whole
@@ -199,9 +198,9 @@ param(
     [string]$WorktreePath = 'D:/temp/pr-check',
     [string]$ReportRoot = 'D:/temp/pr-check-reports',
     # A private root no agent workspace links into. The shared D: cache that they junction their
-    # node_modules to is what made the holder check refuse the gate (item 154). It must sit on the
+    # node_modules to is what made the holder check refuse the gate. It must sit on the
     # worktree's drive: a junction across drives makes webpack emit './C:/...' requests that cannot
-    # resolve (item 225, the #345 regression). The startup check below refuses a cross-drive pair.
+    # resolve (the #345 regression). The startup check below refuses a cross-drive pair.
     [string]$EnvRoot = 'D:/temp/gate-env'
 )
 
@@ -213,7 +212,7 @@ if ($PytestPath -match '(^|/)\.\.(/|$)') { Write-Host "check-pr could not run: -
 # without running a check: see check-pr-decisions.tests.ps1.
 . (Join-Path $PSScriptRoot 'check-pr-decisions.ps1')
 
-# item 225: the gate's node_modules junction and webpack's relative requests need the worktree and
+# The gate's node_modules junction and webpack's relative requests need the worktree and
 # the cache root on one drive. A cross-drive pair fails the web build with './C:/...' requests, so
 # refuse before anything is created or linked.
 if (-not (Test-GateRootsOnOneDrive -EnvRoot $EnvRoot -WorktreePath $WorktreePath)) {
@@ -230,7 +229,6 @@ $PytestPath = Resolve-PytestPath -PytestPath $PytestPath -Explicit $PSBoundParam
 
 # Workflow steps this check does not run, and why. Printed in every summary.
 $NotRun = @(
-    'ci.yml `rail` (Context Rail gate): not run by check-pr; the rail gate is not wired into this script.',
     'ci.yml `images` (release images): not run. Docker image builds run on manual dispatch or on tags, not per PR.',
     'ci.yml backend `pip install -e monolith/application --no-deps`: replaced by PYTHONPATH on the checked-out worktree, so the console entry point is not installed. The tests import the package directly.',
     'deploy-checks.yml (shellcheck, Compose config, Caddyfile validation): not run. shellcheck is not installed on this Windows host, and the Caddy step pulls an image.',
@@ -332,7 +330,7 @@ function Get-JUnitSuiteNames([string]$Path) {
 # The selection call itself is bounded by -SelectionTimeoutSeconds: a hung `vitest list` is killed
 # and the diff-named specs are run instead, so a hang can never become the step's verdict.
 # The RUN and its retry are bounded by -RunTimeoutSeconds. They are the expensive calls and the
-# ones that deadlocked on 2026-12-04 (item 152): PR #288's gate lost two worker processes to low
+# ones that deadlocked on 2026-12-04: PR #288's gate lost two worker processes to low
 # free RAM, the surviving parent went to 0.3-0.6 CPU-seconds per minute, and with no deadline the
 # step held the gate's lock until a person killed it. A run killed at that deadline is recorded as
 # a bounded timeout (the caller's step status is TIMEOUT), never as a test failure: the machine
@@ -432,7 +430,7 @@ function Invoke-VitestGate {
     "`$ vitest $($runArgs -join ' ')" | Add-Content -LiteralPath $Log
     # Bounded on purpose, and for the same reason as the selection call above: this is the call
     # that actually runs the suite, and on 2026-12-04 it deadlocked here after two of three worker
-    # processes died (item 152). A killed run is classified as a timeout below, never as a failed
+    # processes died. A killed run is classified as a timeout below, never as a failed
     # test; the output file is what it wrote before the deadline, so the JUnit suites it did produce
     # are still counted as partial evidence.
     $run = Invoke-BoundedCommand -FilePath $Node -Arguments (@($VitestBin) + $runArgs) -TimeoutSeconds $RunTimeoutSeconds -WorkingDirectory (Get-Location).ProviderPath
@@ -853,7 +851,7 @@ try {
     # --- one run at a time -----------------------------------------------------------------------
     New-Item -ItemType Directory -Force -Path $EnvRoot | Out-Null
     Write-Host "EnvRoot $EnvRoot (console and local log only; summary.md does not print it)" -ForegroundColor DarkGray
-    # The lock stays at the fixed path gate-run.ps1 and gate-launch.ps1 read, whatever -EnvRoot is.
+    # The lock stays at the fixed path the local gate runners read, whatever -EnvRoot is.
     $lockFile = Get-GateLockFile
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $lockFile) | Out-Null
     if (Test-Path -LiteralPath $lockFile) {

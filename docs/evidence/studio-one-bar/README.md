@@ -1,6 +1,6 @@
 # Studio one bar — evidence
 
-Screenshots for item 55: every studio course surface draws exactly one bar.
+Screenshots: every studio course surface draws exactly one bar.
 Every shot is the course **One bar review course → Getting started → Why one bar
 matters**, in the same signed-in local browser.
 

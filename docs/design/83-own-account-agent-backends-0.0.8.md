@@ -38,7 +38,7 @@ ACP, signed in with the user's own account.
 
 After 0.0.7 ships. Discovery and design may run in parallel with 0.0.7 hardening.
 Slice 1 below is detection only (no turn routing, no runtime change), so it runs in
-parallel with the 0.0.7 gate lane.
+parallel with the 0.0.7 gate run.
 
 ## Slice 1 — detection, health and the native model list
 

@@ -1,13 +1,13 @@
 # Agent activity drawer — PR A result (shell, fixture adapter, rows, perf)
 
-Item 79, PR A of the A/B/C plan in `docs/design/79-agent-activity-drawer-ui.md` (§9). Branch
+PR A of the A/B/C plan in `docs/design/79-agent-activity-drawer-ui.md` (§9). Branch
 `nguyenhoanhson797/item79-drawer-pr-a`, fresh from `main` at `1208b71a`. PR A only: the shell, the
 fixture adapter, the seven row kinds, sub-agent span indentation and the 5,000-event perf test. No
 product surface mounts the drawer; PR B and PR C are untouched.
 
 ## What is in this PR
 
-- `shared/agent-activity/adapter.ts` — the contract agreed with tutor-ai-agent (spans, opaque
+- `shared/agent-activity/adapter.ts` — the contract agreed with the agent backend (spans, opaque
   cursor, server-side `kinds`/`q` with a `total`), coded to unchanged from memo §5.
 - `shared/agent-activity/model.ts` — the seven row kinds (`row`, `message`, `input`, `tool`,
   `proposal`, `build.lesson`, `subagent`), the span walk (`parentSpanId`), the page-boundary guard
@@ -50,7 +50,7 @@ product surface mounts the drawer; PR B and PR C are untouched.
 
 ## Checks I ran, and their results
 
-Run on this machine, 2026-12-03, against the branch head. No screenshots and no dev server: the CTO
+Run on this machine, 2026-12-03, against the branch head. No screenshots and no dev server: the engineering lead
 schedules the heavy slots, so the capture/browser step was left out on purpose (see "not verified").
 
 | Check | Result |
@@ -76,7 +76,7 @@ loaded theirs through a dynamic import.
 The fix is not a budget raise. English's catalog is now a dynamic import like the other six, loaded
 by `ensureActivityCatalog` and gated in the drawer by `useActivityCatalog`. A production build
 after the change measures `root-app-shell` at **1329 KB**, exactly main's baseline: this branch now
-adds no bytes to the shell. The 1329 → 1325 gap is pre-existing on main and is the CTO's to decide
+adds no bytes to the shell. The 1329 → 1325 gap is pre-existing on main and is the engineering lead's to decide
 on (a budget change or a separate shell trim); this branch does not widen it.
 
 Checked directly as well as by the script: the built `activity` string

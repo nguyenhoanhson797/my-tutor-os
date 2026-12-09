@@ -51,7 +51,7 @@ Why not start the pieces by hand: the worker must run with the agent gateway (`R
 
 ## Pre-merge check (`check-pr`)
 
-GitHub Actions stay off (billing). The pre-merge gate is this local check. The CTO bot runs it on every PR. **PRs merge only after `check-pr` passes on the PR's current head.** Run it from the main checkout so the gate script itself is the trusted main copy:
+The pre-merge gate is this local check. `ci.yml` runs the backend, web and desktop jobs on every pull request as well. **PRs merge only after `check-pr` passes on the PR's current head.** Run it from the main checkout so the gate script itself is the trusted main copy:
 
 ```powershell
 pwsh monolith/runtime/mtos.ps1 check-pr 107                              # fast gate for PR #107 (~10 min)
@@ -75,7 +75,7 @@ pwsh monolith/runtime/check-pr.ps1 -Ref main -PytestPath monolith/application/te
 - **Output.** A run folder `D:/temp/pr-check-reports/<pr-or-ref>-<sha12>-<time>/` holds `summary.md`, one log per step and the JUnit files. The console prints the summary path. `-Comment` posts `summary.md` with `gh pr comment --body-file`. The summary holds no machine paths and no secret values.
 - **Exit codes.** `0` every step passed or was a deliberate scope skip (a skip is not a failure). `1` FAIL: a step failed, or was skipped because a prerequisite failed. Or INCOMPLETE: no step failed, but a step was killed at its deadline (`TIMEOUT`) or stopped after its tests (`INTERRUPTED`), so the run has no verdict and cannot pass; the verdict line names the step. `2` the check could not run (bad arguments, unknown PR, head moved, worktree refused, another run holds `D:/temp/pr-check-env/check-pr.lock`).
 - **Venv cache.** The Python venv is `D:/temp/gate-env/py313-<hash>`, where the hash covers every file under `requirements/`. Identical requirements reuse it, and a changed pin gets a new venv. The requirements are installed with `uv pip install` when `uv` is on PATH (several times faster on a loaded disk), otherwise with pip. A venv whose install did not finish has no ready marker, so the next run completes it in place.
-- **node_modules cache.** `-EnvRoot` defaults to `D:/temp/gate-env` (item 154; on the worktree's drive since item 225, and the gate refuses a cross-drive pair at startup): agent workspaces junction their own node_modules into the shared `D:/temp/pr-check-env`, so the gate no longer uses that cache. The web tree is `D:/temp/gate-env/web-<hash>/node_modules`, where the hash covers `monolith/application/web/package-lock.json`. The desktop suite's tree is `D:/temp/gate-env/desktop-<hash>/node_modules`, keyed the same way by `desktop/package-lock.json` and installed with `--ignore-scripts`. The inner directory must literally be named `node_modules`: Node resolves a junction to its real path, and its walk-up only finds hoisted siblings there. A hit links it into the worktree as `node_modules` and the step reports `cached, key <hash>`; a miss runs `npm ci` exactly as before, then moves the fresh tree into the cache (a same-volume rename on `D:/temp`) and links it back. An existing cache from the first, flat layout (`web-node_modules-<hash>`) is migrated by renaming every entry into the inner `node_modules` (seconds, no reinstall). A changed lockfile gets a new cache; old caches are kept, like the venv caches.
+- **node_modules cache.** `-EnvRoot` defaults to `D:/temp/gate-env` (on the worktree's drive; the gate refuses a cross-drive pair at startup): agent workspaces junction their own node_modules into the shared `D:/temp/pr-check-env`, so the gate no longer uses that cache. The web tree is `D:/temp/gate-env/web-<hash>/node_modules`, where the hash covers `monolith/application/web/package-lock.json`. The desktop suite's tree is `D:/temp/gate-env/desktop-<hash>/node_modules`, keyed the same way by `desktop/package-lock.json` and installed with `--ignore-scripts`. The inner directory must literally be named `node_modules`: Node resolves a junction to its real path, and its walk-up only finds hoisted siblings there. A hit links it into the worktree as `node_modules` and the step reports `cached, key <hash>`; a miss runs `npm ci` exactly as before, then moves the fresh tree into the cache (a same-volume rename on `D:/temp`) and links it back. An existing cache from the first, flat layout (`web-node_modules-<hash>`) is migrated by renaming every entry into the inner `node_modules` (seconds, no reinstall). A changed lockfile gets a new cache; old caches are kept, like the venv caches.
 - **Held node_modules.** Before the clean and again before `npm ci`, the check looks for `node.exe` processes whose command line or loaded `.node` modules are under the worktree or the cache, and fails with the pid, path and command line instead of letting the unlink fail later with EPERM. It never kills a process.
 - **Typecheck cache (fast tier).** `scripts/typecheck.mjs` normally disables `tsc --incremental` because its tsconfig is per-process. The fast tier sets `MYTUTOROS_TYPECHECK_CACHE` to `D:/temp/gate-env/typecheck-<lockfile key>-<tsconfig key>/tsconfig.tsbuildinfo`; the script then runs `tsc` with `--incremental --tsBuildInfoFile` at that path. A re-run of the same PR reuses the graph, while the lockfile key covers TypeScript/Next and the tsconfig key covers the include list. The full tier keeps the uncached typecheck.
 - **ESLint cache (fast tier).** The changed-file lint runs with `--cache --cache-strategy content` and `--cache-location D:/temp/gate-env/eslint-<lockfile key>/<changed-set key>/eslint.cache`. The lockfile key covers ESLint and its plugins; the set key is a SHA-256 of the sorted changed files, so a repeat run of the same head lints nothing again and a different diff starts clean. Content hashing, not metadata: the checkout moves every file's mtime on every run. Cold, the step spent 2:46 on two changed files (PR #230); the second run of that head is 0:00.
@@ -87,7 +87,6 @@ pwsh monolith/runtime/check-pr.ps1 -Ref main -PytestPath monolith/application/te
 
 | Workflow step | Why it is not run here |
 | --- | --- |
-| `ci.yml` `rail` (Context Rail gate) | Not wired into `check-pr`; the rail gate is a separate step. |
 | `ci.yml` `images` (release images) | Docker image builds run on manual dispatch or on tags, not per PR. |
 | `ci.yml` backend `pip install -e monolith/application --no-deps` | Replaced by `PYTHONPATH`. The console entry point is not installed; no test invokes it. |
 | `deploy-checks.yml` (shellcheck, Compose config, Caddyfile) | shellcheck is not installed on this Windows host, and the Caddy step pulls an image. |
@@ -99,17 +98,17 @@ pwsh monolith/runtime/check-pr.ps1 -Ref main -PytestPath monolith/application/te
 
 ## Windows setup
 
-Run PowerShell 7 commands from any directory using the absolute workspace path:
+Run PowerShell 7 commands from any directory using the absolute workspace path for `<repo>`:
 
 ```powershell
-& 'C:/Users/LENOVO/Desktop/my-tutor-os/monolith/runtime/Install-Node.ps1'
-& 'C:/Users/LENOVO/Desktop/my-tutor-os/monolith/runtime/Invoke-Npm.ps1' ci --legacy-peer-deps
-& 'C:/Users/LENOVO/Desktop/my-tutor-os/monolith/runtime/Initialize-LocalEnvironment.ps1'
-& 'C:/Users/LENOVO/Desktop/my-tutor-os/monolith/runtime/Invoke-Compose.ps1' config --quiet
-& 'C:/Users/LENOVO/Desktop/my-tutor-os/monolith/runtime/Invoke-Compose.ps1' build minio
-& 'C:/Users/LENOVO/Desktop/my-tutor-os/monolith/runtime/Invoke-Compose.ps1' up -d --wait --wait-timeout 120
-& 'C:/Users/LENOVO/Desktop/my-tutor-os/monolith/runtime/Invoke-Compose.ps1' exec -T postgres createdb -U tutor my_tutor_os_test
-& 'C:/Users/LENOVO/Desktop/my-tutor-os/monolith/runtime/Initialize-PlatformEnvironment.ps1'
+& '<repo>/monolith/runtime/Install-Node.ps1'
+& '<repo>/monolith/runtime/Invoke-Npm.ps1' ci --legacy-peer-deps
+& '<repo>/monolith/runtime/Initialize-LocalEnvironment.ps1'
+& '<repo>/monolith/runtime/Invoke-Compose.ps1' config --quiet
+& '<repo>/monolith/runtime/Invoke-Compose.ps1' build minio
+& '<repo>/monolith/runtime/Invoke-Compose.ps1' up -d --wait --wait-timeout 120
+& '<repo>/monolith/runtime/Invoke-Compose.ps1' exec -T postgres createdb -U tutor my_tutor_os_test
+& '<repo>/monolith/runtime/Initialize-PlatformEnvironment.ps1'
 ```
 
 Initialization scripts refuse to overwrite existing credentials. On an already configured machine, skip initialization and database creation. Node 22.23.4 is portable, verified against the official archive SHA256, and uses bundled npm 10.9.9. `Invoke-Npm.ps1` changes PATH only for its process and restores it. Optional `-WorkingDirectory` is named, not positional.
@@ -117,7 +116,7 @@ Initialization scripts refuse to overwrite existing credentials. On an already c
 For commands containing nested flags or test runner options, pass an explicit array to avoid PowerShell option binding:
 
 ```powershell
-& 'C:/Users/LENOVO/Desktop/my-tutor-os/monolith/runtime/Invoke-Npm.ps1' -NpmArguments @('run', 'test', '--', '--maxWorkers=2')
+& '<repo>/monolith/runtime/Invoke-Npm.ps1' -NpmArguments @('run', 'test', '--', '--maxWorkers=2')
 ```
 
 The explicit-array invocation was verified with a local argument probe. Use the direct portable `node.exe` for runners whose arguments conflict with PowerShell common parameters.
@@ -138,10 +137,10 @@ All published ports bind explicitly to `127.0.0.1`. PostgreSQL and Redis require
 Credentials stay in ignored `monolith/runtime/.env` and `monolith/runtime/platform.env`. Do not print environment variables, run interpolated `docker compose config` without `--quiet`, commit credentials or copy them into documentation. Product commands must explicitly import process variables; upstream intentionally does not consume project-root `.env` files.
 
 ```powershell
-. 'C:/Users/LENOVO/Desktop/my-tutor-os/monolith/runtime/Import-PlatformEnvironment.ps1'
+. '<repo>/monolith/runtime/Import-PlatformEnvironment.ps1'
 # For tests only:
-. 'C:/Users/LENOVO/Desktop/my-tutor-os/monolith/runtime/Import-PlatformEnvironment.ps1' -TestDatabase
-& 'C:/Users/LENOVO/Desktop/my-tutor-os/monolith/application/.venv/Scripts/python.exe' 'C:/Users/LENOVO/Desktop/my-tutor-os/monolith/runtime/Verify-Services.py'
+. '<repo>/monolith/runtime/Import-PlatformEnvironment.ps1' -TestDatabase
+& '<repo>/monolith/application/.venv/Scripts/python.exe' '<repo>/monolith/runtime/Verify-Services.py'
 ```
 
 The dedicated `my_tutor_os_test` database must not be used for development data. Tests may erase its product tables. Tests must not target `my_tutor_os`.
@@ -149,19 +148,21 @@ The dedicated `my_tutor_os_test` database must not be used for development data.
 Install the compatible product addendum after upstream source dependencies:
 
 ```powershell
-uv pip install --python 'C:/Users/LENOVO/Desktop/my-tutor-os/monolith/application/.venv/Scripts/python.exe' -r 'C:/Users/LENOVO/Desktop/my-tutor-os/monolith/application/requirements/platform.txt'
-& 'C:/Users/LENOVO/Desktop/my-tutor-os/monolith/application/.venv/Scripts/python.exe' -m pip check
+uv pip install --python '<repo>/monolith/application/.venv/Scripts/python.exe' -r '<repo>/monolith/application/requirements/platform.txt'
+& '<repo>/monolith/application/.venv/Scripts/python.exe' -m pip check
 ```
 
 Scoped lint tooling is in `monolith/application/requirements/platform-dev.txt` (Ruff 0.16.0), installed in the same project virtual environment only.
+
+Mail rehearsal TLS: `mtos.ps1` creates a self-signed `localhost` pair in `monolith/runtime/rehearsal-tls/` (through `Initialize-RehearsalTls.ps1`) when it is missing, before Mailpit starts. An existing pair is never overwritten, and the folder is gitignored. Production supplies real files through `MAIL_TLS_CERT` and `MAIL_TLS_KEY`. Never commit either file.
 
 ## Product development entry points
 
 `mtos.ps1 start` runs these for you. To run them yourself, in two separate terminals, after product migrations have been applied by their owner:
 
 ```powershell
-& 'C:/Users/LENOVO/Desktop/my-tutor-os/monolith/runtime/Start-PlatformApi.ps1'
-& 'C:/Users/LENOVO/Desktop/my-tutor-os/monolith/runtime/Start-PlatformWeb.ps1'
+& '<repo>/monolith/runtime/Start-PlatformApi.ps1'
+& '<repo>/monolith/runtime/Start-PlatformWeb.ps1'
 ```
 
 The API binds `127.0.0.1:58000`. Web binds `127.0.0.1:53000`, uses an isolated `.next-platform-dev` cache and upstream same-origin API rewrites. Product API authorization stays enabled; upstream's unrelated cookie gate is not the product identity gate. Insecure cookies are allowed only for the explicitly configured loopback development origins. These scripts are prepared, not claimed as live application acceptance. Uploads must remain quarantined/fail-closed unless the product scanner adapter is wired and an actual local scan succeeds.
@@ -171,7 +172,7 @@ The API binds `127.0.0.1:58000`. Web binds `127.0.0.1:53000`, uses an isolated `
 The approved self-hosted scanner is official `clamav/clamav:1.4.3` pinned to manifest digest `sha256:75fb5fd95fcbe1d7e6d240c369c1572b686ee2c95949d1042b5148de8eddebb4`. It binds only `127.0.0.1:53310`. The only volume contains signatures at `/var/lib/clamav`; no uploaded data, user folders or application files are mounted. Local byte streams use clamd INSTREAM. FreshClam signature downloads are its only configured outbound application activity; no external scanning/upload service exists. This is not an OS-level egress firewall guarantee.
 
 ```powershell
-& 'C:/Users/LENOVO/Desktop/my-tutor-os/monolith/runtime/Invoke-Compose.ps1' up -d --wait --wait-timeout 420 clamav
+& '<repo>/monolith/runtime/Invoke-Compose.ps1' up -d --wait --wait-timeout 420 clamav
 ```
 
 Compose uses clamd PING/PONG readiness. Allow roughly 4 GiB RAM for signature loading and updates. A failed pull or health check is not a clean scan; do not substitute another image or bypass quarantine.
@@ -191,7 +192,7 @@ Compose version tags pin PostgreSQL 16.6, Redis 7.4.2 and Mailpit 1.22.3. This i
 ## Safe shutdown
 
 ```powershell
-& 'C:/Users/LENOVO/Desktop/my-tutor-os/monolith/runtime/Invoke-Compose.ps1' stop
+& '<repo>/monolith/runtime/Invoke-Compose.ps1' stop
 ```
 
 Named volumes retain state. Do not run `down -v` or prune volumes by hand, and do not delete backups without explicit authorization. To delete the local data on purpose, use `mtos.ps1 reset -DeleteLocalData` (see "Reset local data"). Infrastructure smoke checks are not platform acceptance, backup/restore rehearsal, authorization tests or production readiness.

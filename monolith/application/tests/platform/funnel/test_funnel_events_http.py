@@ -1,6 +1,6 @@
 """The funnel endpoint over HTTP, on a real schema.
 
-The web phase (item 5, phase 2) codes against these shapes: 202 and a count for a good
+The web phase (phase 2) codes against these shapes: 202 and a count for a good
 batch, the same 422 envelope for a bad one, user binding only when the request has a
 session, and rows the week-one SQL can read.
 """

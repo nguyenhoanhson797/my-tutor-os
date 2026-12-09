@@ -1,6 +1,6 @@
 # Week-one metrics
 
-The purpose is to answer three questions every day: are people getting in, are they getting to something useful, and are they coming back. Everything below can be read from the existing schema, read-only, with no new instrumentation. Anything that would need code is listed at the end as a gap for the CTO.
+The purpose is to answer three questions every day: are people getting in, are they getting to something useful, and are they coming back. Everything below can be read from the existing schema, read-only, with no new instrumentation. Anything that would need code is listed at the end as a gap for the engineering lead.
 
 ## 1. Rules for reading numbers
 
@@ -165,14 +165,14 @@ Ten minutes, in this order:
 4. Open P1 and P2 counts, and the age of the oldest.
 5. One sentence: what is the single biggest thing stopping people today?
 
-That sentence is what goes to the CTO. Not the dashboard.
+That sentence is what goes to the engineering lead. Not the dashboard.
 
 ## 6. Decision rules
 
 | Signal | Decision |
 | --- | --- |
 | Verification below 50% in a wave | Pause the next wave, fix mail deliverability, and consider manual verification for the rest of the wave |
-| Any cross-tenant or data-loss report | Pause immediately, P1 to the CTO and owner |
+| Any cross-tenant or data-loss report | Pause immediately, P1 to the engineering lead and owner |
 | Activation below 40% after wave 1 | Do not send wave 2 on schedule; run five 15-minute calls first and change onboarding copy, not the product |
 | Open P1 older than 4 hours | Escalate to the owner; the wave waits |
 | Disk above 85% or a failed backup | Infra on-call before anything else |
@@ -180,7 +180,7 @@ That sentence is what goes to the CTO. Not the dashboard.
 
 ## 7. Metrics we cannot see yet
 
-These need code, so they are raised with the CTO and not built here:
+These need code, so they are raised with the engineering lead and not built here:
 
 - A first-party event table for page-level drop-off (which screen people leave from).
 - An invite or allowlist gate, so "invited" is a product fact rather than a private list.

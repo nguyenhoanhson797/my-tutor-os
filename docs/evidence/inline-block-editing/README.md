@@ -1,6 +1,6 @@
 # Inline block editing - evidence
 
-Item 53: every lesson block's content is edited on the canvas, where the content
+Every lesson block's content is edited on the canvas, where the content
 is shown, and the inspector keeps settings. Based on `ac67817` (#119 preview
 outline, #127, #129; originally branched from `6537e5e`, the one studio bar and
 floating text bar, and rebased with no content change). Screenshots are for the

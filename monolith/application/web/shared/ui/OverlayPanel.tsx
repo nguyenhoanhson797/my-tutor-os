@@ -24,7 +24,7 @@ export interface OverlayPanelProps {
   /** `bottom` is the touch context sheet; `right` is the desktop companion rail. */
   placement?: "bottom" | "right";
   /**
-   * `wide` is the two-pane desktop layout (the agent activity drawer, item 79):
+   * `wide` is the two-pane desktop layout (the agent activity drawer):
    * the `right` panel widens to `w-activity-drawer` so a tree and one row's
    * detail fit side by side. Below `lg` it is the same bottom sheet as `md`.
    */
@@ -41,8 +41,7 @@ export interface OverlayPanelProps {
   "aria-label"?: string;
   /**
    * Replaces the default Escape-to-close behaviour. The agent activity drawer
-   * uses it to close its detail pane first and the drawer second (item 79,
-   * memo §4); every other caller leaves it out and Escape closes the panel.
+   * uses it to close its detail pane first and the drawer second (memo §4); every other caller leaves it out and Escape closes the panel.
    */
   onEscape?: () => void;
   className?: string;

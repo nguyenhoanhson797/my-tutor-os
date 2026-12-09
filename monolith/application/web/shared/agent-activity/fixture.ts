@@ -1,5 +1,5 @@
 /**
- * The fixture agent activity adapter (item 79, PR A).
+ * The fixture agent activity adapter (PR A).
  *
  * PR A mounts the drawer on no product surface and makes no backend call: the
  * provider is given this adapter instead of the HTTP one, so the lab page and

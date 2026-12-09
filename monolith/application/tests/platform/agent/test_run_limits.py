@@ -314,7 +314,7 @@ def test_the_daily_allowance_has_a_default_a_workspace_value_and_a_user_value():
 
 
 def test_a_members_own_daily_value_does_not_raise_the_platform_allowance():
-    """The rail tutor-qa-security found: the user layer is BYOK-only, like the billable numbers."""
+    """The gap QA found: the user layer is BYOK-only, like the billable numbers."""
     rows = {
         run_limits.TENANT: _row(daily_tasks=30),
         run_limits.USER: _row(run_limits.USER, daily_tasks=200),

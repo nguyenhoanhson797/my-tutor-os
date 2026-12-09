@@ -1,7 +1,12 @@
 name: CI
 
-# Manual-only: run from the Actions tab or `gh workflow run ci.yml --ref <branch>`.
+# Runs on every pull request, on v* tag pushes (release images) and on manual dispatch.
 on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    tags:
+      - "v*"
   workflow_dispatch:
 
 concurrency:
@@ -65,6 +70,23 @@ jobs:
       - name: Lint product code
         run: ruff check monolith/application/mytutoros monolith/application/mytutoros_cli monolith/application/tests/platform
 
+      - name: Format check (same paths as check-pr)
+        run: ruff format --check monolith/application/mytutoros monolith/application/mytutoros_cli monolith/application/tests/platform
+
+      - name: Alembic heads (exactly one head)
+        working-directory: monolith/application
+        env:
+          # alembic's env.py reads this at import; `heads` does not connect to it.
+          PLATFORM_DATABASE_URL: postgresql+psycopg://tutor:test@127.0.0.1:5432/mytutoros_test
+        run: |
+          heads="$(python -m alembic -c alembic.ini heads)"
+          echo "$heads"
+          count="$(printf '%s\n' "$heads" | grep -c '(head)' || true)"
+          test "$count" -eq 1
+
+      - name: Agent manifest matches git ls-files
+        run: python -m pytest -q agent/tests/test_manifest.py
+
       - name: Create runtime state files
         run: |
           mkdir -p "$RUNNER_TEMP/tutor" "$RUNNER_TEMP/agent-state"
@@ -90,24 +112,6 @@ jobs:
           PYTHONPATH: monolith/application
         run: pytest -q monolith/application/tests/platform
 
-  rail:
-    name: Context Rail gate
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-
-      - name: Install Context Rail
-        run: pip install context-rail==4.2.0
-
-      - name: Gate the store
-        run: rail gate
-
   web:
     name: Web checks
     runs-on: ubuntu-24.04
@@ -129,6 +133,38 @@ jobs:
       - name: Run the full web gate
         working-directory: monolith/application/web
         run: npm run check
+
+  desktop:
+    name: Desktop tests (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install desktop dependencies
+        run: npm ci --legacy-peer-deps --ignore-scripts
+
+      - name: Node suite
+        run: node --test tests/*.test.js
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Python suite
+        run: python -m unittest discover -s python/tests -t python
 
   images:
     name: Build release images

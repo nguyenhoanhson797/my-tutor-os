@@ -4,8 +4,8 @@ import { browserStorage } from "@/shared/storage";
 import { randomUuid } from "./random-uuid";
 
 /**
- * The browser half of the page-level funnel (item 5, phase 2). The server half is
- * `mytutoros/platform/funnel` (item 5, phase 1): one closed vocabulary — `page_view` —
+ * The browser half of the page-level funnel (phase 2). The server half is
+ * `mytutoros/platform/funnel` (phase 1): one closed vocabulary — `page_view` —
  * one batch per request, and a `{accepted}` answer.
  *
  * A screen is the route path the client serves. `visit_id` is one opaque key per tab,

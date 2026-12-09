@@ -264,7 +264,7 @@ Commands and actions:
 1. **[owner]** Update the privacy notice: hosting in Vietnam; processors (Vietnamese SMTP provider; Google for sign-in, with the disclosure that Google processes sign-in data outside Vietnam; Let's Encrypt, which sees only hostnames). Remove Brevo and Turnstile.
 2. **[owner]** Legal review of the Vietnamese personal data protection rules (Decree 13/2023/ND-CP is the expected basis; legal confirms which filings apply, including any transfer record for Google sign-in data).
 3. **[owner]** Backups: confirm the backup destination is in Vietnam (`monolith/deploy/scripts/backup.sh`, not read; open question). Run one backup on the VPS and restore it into a scratch container to prove it.
-4. Record the migration in the project's rail record (`rail` store), not only in chat.
+4. Record the migration in the project's change record, not only in chat.
 
 Check (one): the privacy notice URL returns 200 and lists the Vietnamese SMTP provider and the Google disclosure, and a VPS backup restores into a scratch Postgres container.
 

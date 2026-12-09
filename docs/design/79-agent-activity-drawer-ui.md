@@ -1,6 +1,6 @@
 # 79 — Agent activity drawer (UI memo)
 
-Status: design only, no code. Item 79. Owner: tutor-ui. Backend counterpart: tutor-ai-agent, who owns the
+Status: design only, no code. Owner: the web UI. Backend counterpart: the agent backend, who owns the
 event model, nesting, scope keys and API. Their answers (memo `docs/design/79-agent-activity-drawer.md`, PR #167)
 are folded in and §5 is now the agreed contract; anything still unverified is marked **ask**.
 
@@ -109,7 +109,7 @@ States: skeleton rows (3) on load; empty ("nothing recorded for this task yet");
 
 ## 5. Data contract
 
-**Answered by tutor-ai-agent (memo `docs/design/79-agent-activity-drawer.md`, backend PR #167) on 2026-11-26.**
+**Answered by the agent backend (memo `docs/design/79-agent-activity-drawer.md`, backend PR #167) on 2026-11-26.**
 What was asked as *ask* is now settled; the six points below are their answers, restated in UI terms, and the
 adapter is written against them.
 
@@ -178,7 +178,7 @@ Three consequences for the UI code, recorded here so they are not rediscovered i
 The mode is a filter, a group key and a badge in the session picker. A build run and a teach run open the
 same tree as a chat run; only their row kinds differ.
 
-| Run | Writes events (per tutor-ai-agent) | UI reads it here today | What the drawer adds |
+| Run | Writes events (per the agent backend) | UI reads it here today | What the drawer adds |
 |---|---|---|---|
 | Chat turn | `platform_agent_events`, type `home_chat` / `builder_chat` / `learner_chat`, session key = the conversation | `shared/chat/activity.ts` from the conversation transcript | the same envelope plus cursor paging and `q` |
 | Build run | type `course_build`, codes `course_build.started/.lesson/.agent/.usage/.done/.cancelled`, session key = the build **task** | `shared/course-build/buildEvents.ts` → `useCourseBuild` | the same rows as chat; task id as the session; retry as a new task |
@@ -223,7 +223,7 @@ It is a button, `aria-label` "Open build activity", `aria-expanded` false.
   `getRunSummary` gives the same numbers to a cold pill. One source: the pill's percent and the drawer's tree
   cannot disagree.
 - Opener: `openActivity({ scope: "task", id: taskId, mode: "build", preset: "build" })`.
-- Retry-failed-lessons (item 54) starts a **new** task: the tree shows the new run with its own percent from 0,
+- Retry-failed-lessons starts a **new** task: the tree shows the new run with its own percent from 0,
   and the pill follows the newest task. The old run stays readable in history, which is the whole point of
   having the drawer; nothing is rewritten in place.
 
@@ -257,4 +257,4 @@ It is a button, `aria-label` "Open build activity", `aria-expanded` false.
 | B | One real opener: Home chat's turn view, replacing nothing yet (a "Trace" action), against the adapter in §5 | the events/sessions calls land behind the contract in §5 |
 | C | The build pill + opener, then the removal of the bar and expansion in the PR after that | one real build run traced in the drawer, including a retry as a new task |
 
-Nothing merges without the CTO. No surface changes in this memo.
+Nothing merges without the engineering lead. No surface changes in this memo.

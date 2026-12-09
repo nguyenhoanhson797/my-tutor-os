@@ -40,7 +40,7 @@ def frozen_clock(monkeypatch):
     name in its module is a fake clock that no real elapsed time can advance. Under a full gate
     (four xdist workers plus web jobs) the same scripted run can take longer than its
     ``Budget(tool_calls=5, seconds=20, tokens=100000)`` and fail with ``budget_exhausted`` while
-    the run itself is fine (item 134). These tests assert on the profile block, so time must
+    the run itself is fine. These tests assert on the profile block, so time must
     never decide them.
     """
     monkeypatch.setattr(deepagents_runner, "time", SimpleNamespace(monotonic=lambda: 0.0))

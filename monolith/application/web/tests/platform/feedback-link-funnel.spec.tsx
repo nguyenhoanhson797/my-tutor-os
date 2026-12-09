@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FeedbackLink } from "@/features/platform/feedback/FeedbackLink";
 import { platformFetch } from "@/shared/api/platform";
 
-// Item 5 phase 2: the browser reports a click on the feedback link as one `page_view` of
+// Phase 2: the browser reports a click on the feedback link as one `page_view` of
 // the screen it happened on — the name `mytutoros/platform/funnel` accepts — through the
 // product client, which carries the session cookie and the CSRF header the endpoint
 // checks. The link itself is configuration and must keep working regardless.

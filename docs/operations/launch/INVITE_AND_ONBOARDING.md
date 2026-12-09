@@ -36,7 +36,7 @@ Important gap: there is no sign-up allowlist or invite-code gate in the product.
 2. Watching `users.created_at` daily for addresses that are not on the list.
 3. Disabling unexpected accounts through the operator surface if the owner asks.
 
-An allowlist is a code change and is listed for the CTO, not done in this plan. The owner chooses between "unlisted URL, accept the residual risk" and "wait for an allowlist before wave 1" in `OPEN_QUESTIONS.md`.
+An allowlist is a code change and is listed for the engineering lead, not done in this plan. The owner chooses between "unlisted URL, accept the residual risk" and "wait for an allowlist before wave 1" in `OPEN_QUESTIONS.md`.
 
 ## 3. Waves
 
@@ -95,7 +95,7 @@ Definitions map to tables in `WEEK_ONE_METRICS.md`.
 
 | Dead end | What the user sees | What the operator says |
 | --- | --- | --- |
-| Some navigation links still return 404 | A blank or error page from a menu item | "That area is not part of the pilot; use Today, Courses and Create." Report it to the CTO as a known issue |
+| Some navigation links still return 404 | A blank or error page from a menu item | "That area is not part of the pilot; use Today, Courses and Create." Report it to the engineering lead as a known issue |
 | Agent and tutor surfaces are off | Missing or disabled buttons | "The AI tutor is off during the pilot on purpose. The pilot is about courses, lessons and quizzes." |
 | Verification email in spam | Nothing in the inbox | Check spam, add the from-domain to contacts, reply if it is still missing after 10 minutes |
 | Single API worker | Slowness under load | Nothing to say to the user; log it as a performance ticket. Do not promise a fix date |
@@ -124,7 +124,7 @@ After the wave:
 
 - [ ] Write the funnel numbers for the wave.
 - [ ] Send day-2 nudges to the stuck.
-- [ ] Send the wave summary to the CTO: invitations sent, verified, activated, top three issues, gate result.
+- [ ] Send the wave summary to the engineering lead: invitations sent, verified, activated, top three issues, gate result.
 - [ ] Decide: next wave, delay, or pause.
 
 ## 8. Pausing and undoing
@@ -137,6 +137,6 @@ Pause the cohort when any of these is true:
 - The server is down, or disk is above 85%.
 - The owner asks.
 
-Pausing means: stop sending invites, tell the current wave in one short email that we are looking at it, keep the support inbox open, and hand the issue to the CTO and infra on-call. Do not delete accounts to "clean up" during an incident; disabling is reversible and deletion is not.
+Pausing means: stop sending invites, tell the current wave in one short email that we are looking at it, keep the support inbox open, and hand the issue to the engineering lead and infra on-call. Do not delete accounts to "clean up" during an incident; disabling is reversible and deletion is not.
 
 Removing a user at their request: disable the account, confirm in writing, and follow the deletion procedure the owner approves once the privacy policy exists. Until then, record the request and tell the user when it will be done.

@@ -82,7 +82,7 @@ Headless Chromium then asserted the client behavior: no Google link and no Turns
 widget or script on sign-in/sign-up; sign-in succeeds; the account screen shows the BYOK
 card, saves a key, shows only its hint, never renders the value, and removes it; the
 portability screen shows both package cards. Screenshots and the exact capability body are
-in `docs/portfolio/evidence/2026-11-21-selfhost-browser-verification.json`.
+in private work record: `docs/portfolio/evidence/2026-11-21-selfhost-browser-verification.json`.
 
 Two limits found by doing it, not by reading the code:
 
@@ -136,7 +136,7 @@ Verified on a fresh home: init and status clean, all seven services healthy, the
 Agent and web answering, 72 MB of Postgres state under `data/postgres`, and the same user
 sub after a full `down`/`up`. A headless browser signed in through the home-backed stack and
 rendered both model cards. Evidence:
-`docs/portfolio/evidence/2026-11-21-local-data-home-verification.json`.
+private work record: `docs/portfolio/evidence/2026-11-21-local-data-home-verification.json`.
 
 This is the first slice of the recommended desktop-shell path, not the end of it. Still
 missing at that point: a packaged shell/installer, the device adapter that makes
@@ -186,7 +186,7 @@ the folder store, settings refusals, and a full sign-up → publish → enroll �
 search → outbox flow), and the live launcher on a fresh home answered capabilities and
 readiness with `database: ok`, `redis: ok`, then served the same flow over HTTP while the
 outbox tick published both rows. Evidence:
-`docs/portfolio/evidence/2026-11-21-device-runtime-verification.json`.
+private work record: `docs/portfolio/evidence/2026-11-21-device-runtime-verification.json`.
 
 ### Device runtime for the Agent (2026-11-21)
 
@@ -272,7 +272,7 @@ the Agent reported `postgres: ok`, `redis: ok`, `be_mcp: ok`, and the web served
 A fresh packaged device home also completes first run without a mailbox: the API sets
 `AUTO_VERIFY_SIGNUPS=true`, the sign-up returns `verified`, and the web signs the new local
 user in directly. Evidence:
-`docs/portfolio/evidence/2026-11-21-marketplace-selfhost-installer-verification.json`.
+private work record: `docs/portfolio/evidence/2026-11-21-marketplace-selfhost-installer-verification.json`.
 
 Still open for the desktop: the build is unsigned, updates are check-only, the app icon is
 the Electron default, and ports are fixed at 3010/8011/8002. The device database records
@@ -293,7 +293,7 @@ browser checks were repeated headlessly against the containerized web (port 3010
 host because 3000 was occupied): no Google link, no Turnstile widget or script, sign-in
 works, the BYOK card saves and removes a key without rendering it back, and both package
 cards render. Evidence and screenshots are in
-`docs/portfolio/evidence/2026-11-21-selfhost-container-verification.json`.
+private work record: `docs/portfolio/evidence/2026-11-21-selfhost-container-verification.json`.
 
 The worker needed one packaging fix found by running it: it inherits the Agent image's
 `/agent/health` check but runs no HTTP server, so the compose service disables that check
@@ -370,7 +370,7 @@ my-course/
 ```
 
 Copying the folder moves the project. `project.json` is the source of truth; SQLite is a
-cache, exactly like the rail's own store/index split.
+cache, rebuildable from it.
 
 ### The rest
 

@@ -1,7 +1,7 @@
 # Agent settings, BYOK and limits — HTTP contract (v1, proposed)
 
 Contract between the agent backend (`monolith/application`, branch base `main`) and the
-settings screen owned by `tutor-ui`. Written before implementation so the screen can be built
+settings screen owned by the web UI. Written before implementation so the screen can be built
 against fixed shapes. Numbers marked **assumption** are for the owner to confirm.
 
 Rules that hold for every endpoint here:

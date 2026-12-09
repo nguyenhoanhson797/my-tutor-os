@@ -244,7 +244,7 @@ Every task also follows the Definition of Done in §9.
 - Accessibility checked for changed components.
 - Runbook/ADR updated when behavior or operations change.
 - Evidence file recorded in `docs/implementation/VALIDATION.md` or the
-  Context Rail run.
+  private work record run.
 
 ## 10. Immediate next actions
 
@@ -263,28 +263,21 @@ Every task also follows the Definition of Done in §9.
 
 ## 11. Tracking
 
-The Context Rail store is seeded with one task per backlog row, filed under the
+The private work record is seeded with one task per backlog row, filed under the
 matching scope and tagged `phase-0` … `phase-3`, plus `launch-blocker` or
 `public-launch`. Four milestones (`m0-release-baseline` …
 `m3-public-launch-ready`) record the phase gates.
 
 The dependency graph is explicit: the beta tag depends on CI and the docs
 reconciliation; P1 depends on the tagged baseline; P2 depends on the last P1
-gate; P3 depends on the beta cohort. Use:
-
-```powershell
-rail read status     # the blocker-aware view; only unblocked work is executable
-rail next            # the candidate queue, including blocked items
-rail why <slug>      # the proof a task still needs
-```
+gate; P3 depends on the beta cohort. The task queue is kept in the private work record, not in this repository.
 
 At seeding time the only executable tasks are **P0.2 (root CI)** and
 **P0.3 (reconcile status docs)**. Everything else is intentionally blocked
 until the phase before it closes.
 
-The 2026-11-09 CTO review added the post-beta scale tasks and re-sequenced P2
-around the host and environment. The live operational record is the Context
-Rail note `cto-review-2026-11-09-release-sequence-and-scale-gates`; see §13.
+The 2026-11-09 engineering review added the post-beta scale tasks and re-sequenced P2
+around the host and environment. The live operational record is the 2026-11-09 review note in the private work record; see §13.
 
 ## 12. Sources
 
@@ -302,11 +295,11 @@ Rail note `cto-review-2026-11-09-release-sequence-and-scale-gates`; see §13.
   earlier product roadmap and backlog; superseded for release sequencing by
   this document.
 
-## 13. CTO review - 2026-11-09
+## 13. Engineering review - 2026-11-09
 
 **Verdict:** the product core is usable and the agent/adapters are real, but
 the release is blocked by release discipline, not missing features. The working
-tree and the Context Rail store are uncommitted, and the two
+tree and the private work record are uncommitted, and the two
 implementation-complete tasks cannot pass the done gate without a candidate
 commit. Freeze feature work, commit the reviewed baseline, make CI and docs
 true, tag `v0.1.0-beta.1`, and close the active tasks against that commit.
@@ -332,9 +325,9 @@ true, tag `v0.1.0-beta.1`, and close the active tasks against that commit.
 | Retention | Jobs, tasks, events and conversations grow unbounded | `add-job-and-agent-table-retention` |
 | Capacity | No load test or measured baseline | `add-remaining-rate-limits-and-load-evidence` |
 
-**Recorded in Context Rail**
+**Recorded in the private work record**
 
-- CTO note: `cto-review-2026-11-09-release-sequence-and-scale-gates`
+- Engineering note: kept in the private work record
 - Decisions: `keep-the-python-core-and-react-frontend`,
   `free-profile-first-then-scale`,
   `langgraph-is-opt-in-and-the-tool-loop-stays-the-default`,

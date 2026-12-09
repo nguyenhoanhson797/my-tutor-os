@@ -18,12 +18,12 @@ my-tutor-os/
 │  │  └─ platform_migrations/  # Alembic migrations (PostgreSQL)
 │  ├─ runtime/           # local run tooling: mtos.ps1 and the Start-*.ps1 helpers
 │  └─ deploy/            # Compose stack, Caddy and deploy scripts
-├─ docs/                 # blueprint, contracts, portfolio, operations, design
+├─ agent/                # the product agent's manifest, export tooling and tests (see agent/README.md)
+├─ docs/                 # blueprint, contracts, operations, design, reference
 ├─ desktop/              # Windows desktop app for the monolith (self-updating; see desktop/README.md)
 ├─ deploy/               # LEGACY: self-host and device-runtime files for the three child repos that left this checkout; nothing here is used by the monolith
-├─ context-rail/         # Context Rail work store: items, checks, candidates, results (see AGENTS.md)
-├─ archive/              # history: old stores, handoffs and design records
-└─ .agents/ .github/     # project skills and CI
+├─ landing/              # static HTML site
+└─ .github/              # CI workflows
 ```
 
 ## Run it
@@ -41,6 +41,13 @@ needs the agent gateway and the web needs `--webpack`; `mtos` does both. First-t
 ports, `platform.env` and logs are in [`monolith/runtime/README.md`](monolith/runtime/README.md).
 The app is at `http://127.0.0.1:53000`; the provider key for the agent is saved in
 Settings -> AI agent, not in `platform.env`.
+
+## Contributing
+
+Branch from `main`, keep one concern per commit, and open a pull request. The checks in
+`.github/workflows/ci.yml` run on every pull request and must pass before a change merges.
+[`AGENTS.md`](AGENTS.md) has the details: what each check runs, conventions, and what never
+goes into the repository.
 
 ## Where the agent lives
 
@@ -62,9 +69,6 @@ the LangGraph and (opt-in) deepagents runners. The API and the worker are compos
 - `desktop/` is the Windows desktop app for the monolith (see [`desktop/README.md`](desktop/README.md)):
   it runs the monolith on this machine with its own ports and database, and updates itself from
   the public releases feed. The old Electron build that bundled the legacy child repos was replaced.
-- `context-rail/` is the work store: items, checks, candidates and result records go through
-  `rail`; GitHub carries the code. See [`AGENTS.md`](AGENTS.md).
-- `archive/` holds historical stores, handoffs and retired design records. Read-only.
 
 ## Licence and upstream
 
@@ -111,9 +115,8 @@ build.
 
 - Release path: [`docs/blueprint/18_ROADMAP_TO_REAL_USERS.md`](docs/blueprint/18_ROADMAP_TO_REAL_USERS.md)
 - Product thesis: [`docs/blueprint/PROJECT_CHARTER.md`](docs/blueprint/PROJECT_CHARTER.md)
-- Portfolio records (written during the three-service split): [`docs/portfolio/README.md`](docs/portfolio/README.md)
-- Tagging, merging, pushing and deploying remain human-controlled. CI is manual-only
-  (`workflow_dispatch`).
+- CI runs on every pull request and on manual dispatch. Merging, tagging and deploying
+  remain human decisions.
 
 This section records the licence facts in this repository and is not legal
 advice. Before distributing a build, read

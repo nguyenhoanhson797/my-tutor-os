@@ -39,7 +39,7 @@ environment.
   name. Renaming them would make existing memory data, volumes and backups
   invisible to the new code. Migrate them deliberately, with a copy step, if
   you want them renamed.
-- **Records:** `docs/superpowers/**`, `deploy/rehearsal/**`, logs, and
+- **Records:** private work record: `docs/superpowers/**`, `deploy/rehearsal/**`, logs, and
   `tests/fixtures/**`.
 
 ## One-time effects

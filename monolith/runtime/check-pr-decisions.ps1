@@ -177,7 +177,7 @@ function Get-VitestRunTimeoutNote {
 # What a finished - or killed - child command means for its step's row. Kept pure and here, beside
 # Get-GateFailureCount, so the harness can prove the classification without running a gate.
 #
-# TIMEOUT is its own status, not FAIL, and the difference is the whole point of item 152: a command
+# TIMEOUT is its own status, not FAIL, and the difference is the whole point of the bounded run: a command
 # killed at its deadline says the machine did not finish in time (on 2026-12-04, vitest lost two
 # worker processes to low free RAM and deadlocked), which is not evidence the PR broke a test. A
 # red row that really means "ran out of memory" has cost hours of wrong debugging. The gate does
@@ -945,7 +945,7 @@ function Get-NodeModulesKey {
     return -join ($hash[0..5] | ForEach-Object { $_.ToString('x2') })
 }
 
-# item 225: the worktree and the cache root must share a drive. A junction into a cache on the
+# The worktree and the cache root must share a drive. A junction into a cache on the
 # other drive makes webpack emit './C:/...' requests that cannot resolve. Only the drive roots are
 # compared: two folders on one drive are fine.
 function Test-GateRootsOnOneDrive {
@@ -977,8 +977,8 @@ function Get-NodeModulesCacheTarget {
     return (Join-Path $CacheRoot 'node_modules')
 }
 
-# The one-run lock. It is one fixed path, not under -EnvRoot: gate-run.ps1, gate-launch.ps1 and
-# gate-run-precheck.ps1 read it there, so a gate started with a different -EnvRoot still excludes
+# The one-run lock. It is one fixed path, not under -EnvRoot: the local gate runners read it there,
+# so a gate started with a different -EnvRoot still excludes
 # every other gate. Moving it under the private root would let two gates run at once.
 function Get-GateLockFile {
     return 'D:/temp/pr-check-env/check-pr.lock'

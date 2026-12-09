@@ -409,7 +409,7 @@ describe("Discover hero: operator curation", () => {
 
   it("uses GET /catalog/featured for the hero, in the operator's order", async () => {
     // The catalog's own best-reviewed course is "Most Reviewed"; curation picks "Operator Pick".
-    // The hero must be the operator's choice, not the browser's ranking (item 2).
+    // The hero must be the operator's choice, not the browser's ranking.
     serve({ items: [betterRated], next_cursor: null }, { featured: [curated] });
     render(<MarketDiscover />);
     const hero = await screen.findByRole("region", { name: "Featured course" });

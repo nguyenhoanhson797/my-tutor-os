@@ -2,7 +2,7 @@
 
 Contract between `mytutoros-api` (BE), `mytutoros-agent` (Agent), and `mytutoros-web` (FE),
 written before Agent implementation begins (P1). Authoritative sources:
-`docs/superpowers/specs/2026-11-14-three-repo-split-design.md` (cited as "spec") and
+private work record: `docs/superpowers/specs/2026-11-14-three-repo-split-design.md` (cited as "spec") and
 `docs/contracts/01-be-foundation.md` (cited as "01"). Items marked "assumption" are not pinned
 by the spec or 01 and are collected for owner review in section 15.
 
@@ -817,7 +817,7 @@ Every assumption not pinned by the spec or `01-be-foundation.md`, with recommend
 17. **Encrypted delegated JWT in `agent_jobs` (6.4):** Encrypt the delegated JWT at rest in `agent_jobs` with `AGENT_JOB_SECRET_KEY` (AES-GCM) rather than storing plaintext JWTs in Postgres. *Default:* encrypt at rest.
 18. **Global spend breaker & BE usage push (7.1, 7.2):** `GLOBAL_DAILY_USD_CAP` and `GLOBAL_HOURLY_USD_CAP` checked in Redis; Agent reports settled usage asynchronously to `POST /api/v1/internal/usage` for BE's admin view. *Default:* push settled usage to BE.
 19. **Export/delete `workspace_id` filter (3.3, 8):** `POST /agent/internal/users/{id}/export` and `.../delete` take optional `workspace_id` (`null` = all workspaces); delete is synchronous so no BE `purge-ack` route is needed. *Default:* synchronous delete, optional `workspace_id`.
-20. **`generate_quiz` execution split (9.1, 9.3 — decided by CTO ruling):** `generate_quiz` is an Agent-local model-visible tool; BE exposes `validate_quiz_blocks` over MCP (read-only, no staging) so BE remains the schema authority without making LLM calls. *Default:* decided; no further change unless schema changes.
+20. **`generate_quiz` execution split (9.1, 9.3 — decided in engineering review):** `generate_quiz` is an Agent-local model-visible tool; BE exposes `validate_quiz_blocks` over MCP (read-only, no staging) so BE remains the schema authority without making LLM calls. *Default:* decided; no further change unless schema changes.
 21. **Tool argument binding & MCP rate limits (9.1):** `read_outline`, `read_lesson`, `propose_*` accept server-bound `course_id`/`enrollment_id`/`proposal_id` omitted from model schemas and overwritten from Agent `Context`. Separate MCP rate limits: 120 req/min read, 60 req/min write per user. *Default:* 120 / 60 req/min.
 22. **Local-tool lock file (9.3):** Pin Agent-local tools (`ask_user`, `generate_quiz`, `search_kb`, `tavily_search`, `tavily_extract`, `fetch_url`) in `local-tools.lock.json` using the same `{description_sha256, schema_sha256}` format as `mcp-tools.lock.json`, verified in unit tests and startup. *Default:* separate `local-tools.lock.json`.
 23. **Job queue allowance for delegation lifetime (6.1, 6.3, 10.3):** BE `agent_abilities.max_minutes >= ceil(wall_seconds / 60) + 5` (5-minute queue allowance; `research` `max_minutes = 15`, run cap `wall_seconds = 600`); worker refuses to claim if `< wall_seconds` remains. *Default:* 5-minute queue allowance.

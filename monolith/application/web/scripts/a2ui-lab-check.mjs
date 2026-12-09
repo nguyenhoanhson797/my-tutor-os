@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Item 69 console check for the A2UI lab.
+ * Console check for the A2UI lab.
  *
  * Opens /lab/generative-ui in a real Chromium, collects every console message
  * and page error, blocks every non-loopback request (so a stray vendor call
