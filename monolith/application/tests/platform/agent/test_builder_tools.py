@@ -111,6 +111,58 @@ def test_add_lesson_and_block_are_staged_in_order():
     assert rec.ops[1]["op"] == "add_block"
 
 
+def test_a_second_add_lesson_with_the_same_title_is_refused_and_not_staged():
+    # The live add-lesson case staged one lesson twice, so accepting the proposal would have
+    # added it twice. The recorder refuses the repeat and names why.
+    rec = recorder()
+    first = run(
+        AddLessonTool(rec),
+        course_id=rec.course_id,
+        module_id=MODULE,
+        lesson={"title": "Mitochondria"},
+    )
+    assert first.success is True
+    again = run(
+        AddLessonTool(rec),
+        course_id=rec.course_id,
+        module_id=MODULE,
+        lesson={"title": "  mitochondria "},
+    )
+    assert again.success is False
+    assert "duplicate_lesson" in again.content
+    assert [op["op"] for op in rec.ops] == ["add_lesson"]
+    assert rec.snapshot()["summary"] == "Add lesson Mitochondria"
+
+
+def test_add_lesson_is_refused_when_the_module_already_has_that_title():
+    rec = recorder()
+    result = run(
+        AddLessonTool(rec),
+        course_id=rec.course_id,
+        module_id=MODULE,
+        lesson={"title": "Lesson"},
+    )
+    assert result.success is False
+    assert "duplicate_lesson" in result.content
+    assert rec.ops == []
+
+
+def test_the_same_lesson_title_is_allowed_in_another_module():
+    rec = recorder()
+    other = str(uuid4())
+    assert run(
+        AddModuleTool(rec), course_id=rec.course_id, module={"id": other, "title": "Other"}
+    ).success
+    result = run(
+        AddLessonTool(rec),
+        course_id=rec.course_id,
+        module_id=other,
+        lesson={"title": "Lesson"},
+    )
+    assert result.success is True
+    assert [op["op"] for op in rec.ops] == ["add_module", "add_lesson"]
+
+
 def test_invalid_block_is_rejected_with_a_readable_error_and_not_staged():
     rec = recorder()
     result = run(

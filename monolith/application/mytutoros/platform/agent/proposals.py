@@ -106,6 +106,30 @@ def _describe(op):
     return kind.replace("_", " ").capitalize()
 
 
+def _title_key(value):
+    return " ".join(str(value or "").split()).casefold()
+
+
+def _duplicate_lesson(content, op):
+    """Whether ``op`` adds a lesson its module already has, by title.
+
+    ``content`` is the base plus every earlier op of this proposal, so a lesson staged a moment
+    ago counts the same as one the course already holds. Staging it again would add it twice
+    when the person accepts.
+    """
+    if op.get("op") != "add_lesson":
+        return False
+    wanted = _title_key((op.get("lesson") or {}).get("title"))
+    if not wanted:
+        return False
+    for module in content.get("modules") or []:
+        if str(module.get("id")) == str(op.get("module_id")):
+            return any(
+                _title_key(lesson.get("title")) == wanted for lesson in module.get("lessons") or []
+            )
+    return False
+
+
 _UPDATE_SCOPE = {"update_course": "course", "update_module": "module", "update_lesson": "lesson"}
 
 
@@ -175,6 +199,9 @@ class ProposalRecorder:
         """
         if self.slot is not None and not self.slot.allows("ops"):
             raise ProposalRejected("another_proposal_open")
+        if _duplicate_lesson(self._working, op):
+            # The reason code is what the model reads back, so it names the cause.
+            raise ProposalRejected("duplicate_lesson")
         # Read the values an update replaces before the op changes them.
         change = _field_changes(self._working, op)
         try:
