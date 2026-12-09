@@ -46,6 +46,8 @@ import { findMissingImports, formatReport } from "./check-runtime-imports.mjs";
 import { stageMailpitPayload, stageMsvcNotice } from "./stage-notices.mjs";
 
 const require = createRequire(import.meta.url);
+// The marketplace origin rule, shared with the desktop transport (plain CommonJS, no side effects).
+const { resolveMarketplaceBase } = require("../src/marketplace-origin.js");
 
 /**
  * 7zip-bin is a packaged binary from devDependencies. It is loaded on first use, not at import,
@@ -143,14 +145,49 @@ function requireFile(file, hint) {
 }
 
 /* ---------------------------------------------------------------- web */
-function stageWeb() {
+// The build's marketplace address, from NEXT_PUBLIC_MARKETPLACE_URL, judged by the same rule the
+// desktop applies (src/marketplace-origin.js). Unset is a build with the marketplace off, recorded
+// as "". A set value that is not https (or loopback http) throws: the build stops rather than
+// shipping a different host or silently dropping the one that was asked for.
+function buildMarketplace(env = process.env) {
+  const raw = String(env.NEXT_PUBLIC_MARKETPLACE_URL || "").trim();
+  if (!raw) return "";
+  const base = resolveMarketplaceBase(raw);
+  if (base.problem) {
+    throw new Error(
+      `NEXT_PUBLIC_MARKETPLACE_URL is ${base.problem}: use an https origin, or http only for localhost, 127.0.0.1 or [::1]`,
+    );
+  }
+  return base.url;
+}
+
+// --skip-web keeps the web build as it was made, so the address it carries is the one already in the
+// manifest. A different address asked for now would ship a marketplace the web build does not use.
+function reusedMarketplace(env = process.env) {
+  let recorded = "";
+  try {
+    recorded = String(JSON.parse(readFileSync(path.join(runtimeRoot, "manifest.json"), "utf8")).marketplace_url || "");
+  } catch {
+    recorded = "";
+  }
+  const wanted = buildMarketplace(env);
+  if (wanted !== recorded) {
+    throw new Error(
+      `--skip-web keeps the web build as it was made (marketplace ${recorded || "off"}), but ` +
+        `NEXT_PUBLIC_MARKETPLACE_URL asks for ${wanted || "off"}: rerun without --skip-web`,
+    );
+  }
+  return recorded;
+}
+
+function stageWeb(marketplaceUrl = "") {
   const webDir = path.join(appRoot, "web");
   requireFile(path.join(webDir, "package.json"), "The monolith web app is not checked out.");
   if (!existsSync(path.join(webDir, "node_modules"))) {
     log("installing the web app dependencies (npm ci, first build only)");
     run("npm", ["ci", "--legacy-peer-deps"], { cwd: webDir, shell: true });
   }
-  log("building the web app for production (standalone)");
+  log(`building the web app for production (standalone), marketplace ${marketplaceUrl || "off"}`);
   run("npm", ["run", "build"], {
     cwd: webDir,
     shell: true,
@@ -160,6 +197,8 @@ function stageWeb() {
       MYTUTOROS_PRODUCT_ONLY: "1",
       NEXT_PUBLIC_AUTH_ENABLED: "false",
       NEXT_PUBLIC_API_BASE: "",
+      // Set from the checked address, never passed through from the shell: the build inlines exactly this.
+      NEXT_PUBLIC_MARKETPLACE_URL: marketplaceUrl,
       NEXT_TELEMETRY_DISABLED: "1",
     },
   });
@@ -553,7 +592,9 @@ async function main() {
   stagePostgres();
   await stageMailpit();
   const webTarget = path.join(runtimeRoot, "web");
-  if (!(args.has("--skip-web") && existsSync(path.join(webTarget, "server.js")))) stageWeb();
+  const reuseWeb = args.has("--skip-web") && existsSync(path.join(webTarget, "server.js"));
+  const marketplaceUrl = reuseWeb ? reusedMarketplace() : buildMarketplace();
+  if (!reuseWeb) stageWeb(marketplaceUrl);
   else {
     pruneWeb(webTarget);
     log(`web reused and pruned -> ${webTarget}`);
@@ -571,6 +612,9 @@ async function main() {
     mailpit: MAILPIT.version,
     mailpit_sha256: MAILPIT.sha256,
     web_dist: WEB_DIST,
+    // The origin the web build inlined (empty: a build with the marketplace off). The desktop reads it
+    // as its last source, so the packaged transport and the packaged web page agree on one address.
+    marketplace_url: marketplaceUrl,
     migration_head: migrationHeadValue,
     google_client_id: googleClientId(),
     archive,
@@ -593,6 +637,8 @@ export {
   stageArchive,
   migrationHead,
   googleClientId,
+  buildMarketplace,
+  reusedMarketplace,
 };
 
 const invokedDirectly = (() => {
