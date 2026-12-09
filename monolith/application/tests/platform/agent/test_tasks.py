@@ -284,6 +284,7 @@ def _run_streaming_task(planner_db, pg_factory, tmp_path, monkeypatch, key, on_c
     import inspect
     import json
     import threading
+    import traceback
 
     from sqlalchemy import event
     from sqlalchemy.orm import Session
@@ -291,6 +292,7 @@ def _run_streaming_task(planner_db, pg_factory, tmp_path, monkeypatch, key, on_c
     from mytutoros.platform.agent import gateway as gateway_module
     from mytutoros.platform.agent.adapters import StorageAdapter
     from mytutoros.platform.agent.policy import AgentPolicy
+    from mytutoros.platform.jobs import dispatcher as dispatcher_module
     from mytutoros.platform.jobs.dispatcher import run_one
 
     session, actor, _, inputs, _ = prepare(planner_db)
@@ -308,7 +310,33 @@ def _run_streaming_task(planner_db, pg_factory, tmp_path, monkeypatch, key, on_c
         "queue": None,
         "log": [],
         "status_written": threading.Event(),
+        # The dispatcher records a failed run through the same logger; keep it so a run that
+        # never reaches the model call is reported with that failure, not a bare None.
+        "worker_failures": [],
     }
+
+    original_failure = dispatcher_module._log_worker_failure
+
+    def recording_failure(lease, failure):
+        state["worker_failures"].append(
+            "".join(traceback.format_exception_only(type(failure), failure)).strip()
+        )
+        original_failure(lease, failure)
+
+    monkeypatch.setattr(dispatcher_module, "_log_worker_failure", recording_failure)
+
+    # The claim's 60-second lease starts at run_one and is renewed by the run's own heartbeat.
+    # A loaded machine can spend that long in the run's preamble (the extra session here, the
+    # run's credential and envelope writes, the sqlite store), so the first pulse finds a
+    # stale lease and the job dies before the model call. The claim lease is harness timing,
+    # not the behaviour under test: give the claim room to reach that first heartbeat; the
+    # run still renews with its own lease from then on.
+    original_claim = dispatcher_module.claim_job
+
+    def claim_with_room(transaction, worker_scope, job_id=None):
+        return original_claim(transaction, worker_scope, job_id=job_id, lease_seconds=900)
+
+    monkeypatch.setattr(dispatcher_module, "claim_job", claim_with_room)
 
     original_store = tasks.AgentTaskHandler._store_event
 
@@ -381,6 +409,20 @@ def _run_streaming_task(planner_db, pg_factory, tmp_path, monkeypatch, key, on_c
     scope = WorkerScope("test", frozenset({tasks.JOB_KIND}))
     assert run_one(recording_factory, registry, scope, deletion_ledger=ledger)
     session.expire_all()
+    # A run that failed in its worker never reaches the model call, so the recording
+    # completion leaves state["open_at_start"] as None and the caller's assertion would
+    # report that bare None. Name the failure instead: the cause a reader must see is the
+    # worker failure ("Stale job lease" on a loaded machine), not the missing value it
+    # leaves behind.
+    if "call_start" not in state["log"]:
+        cause = "; ".join(state["worker_failures"]) or f"recorded log was {state['log']}"
+        raise AssertionError(
+            f"the model call never started, so the recording completion never ran: {cause}"
+        )
+    if state["worker_failures"]:
+        raise AssertionError(
+            "the run failed after the model call: " + "; ".join(state["worker_failures"])
+        )
     return session, state
 
 
