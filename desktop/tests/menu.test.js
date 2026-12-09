@@ -6,15 +6,24 @@ const os = require("node:os");
 const MAIN = require.resolve("../src/main");
 
 /**
+ * What the refused-lock branch did during the last loadMain: its error box and quit, in order.
+ */
+const lockBranch = { events: [], title: "" };
+
+/**
  * Load main.js against a fake Electron that never opens a window or runs bootstrap. The app's
  * single-instance lock is refused, which is the branch that quits immediately.
  */
 function loadMain({ isPackaged }) {
+  lockBranch.events.length = 0;
+  lockBranch.title = "";
   const electron = {
     app: {
       isPackaged,
       requestSingleInstanceLock: () => false,
-      quit: () => {},
+      quit: () => {
+        lockBranch.events.push("quit");
+      },
       whenReady: () => new Promise(() => {}),
       on: () => {},
       getVersion: () => "0.0.0",
@@ -22,7 +31,12 @@ function loadMain({ isPackaged }) {
       setAppUserModelId: () => {},
     },
     BrowserWindow: class {},
-    dialog: {},
+    dialog: {
+      showErrorBox: title => {
+        lockBranch.events.push("errorBox");
+        lockBranch.title = title;
+      },
+    },
     ipcMain: { handle: () => {}, on: () => {} },
     Menu: { buildFromTemplate: template => ({ template }) },
     safeStorage: {},
@@ -58,6 +72,12 @@ function withDevTools(value, work) {
     else process.env.MYTUTOROS_DEV_TOOLS = previous;
   }
 }
+
+test("a second launch of the same profile says it is already open before it quits", () => {
+  loadMain({ isPackaged: true });
+  assert.deepEqual(lockBranch.events, ["errorBox", "quit"], "the second copy names itself before it quits");
+  assert.equal(lockBranch.title, "MyTutorOS is already open");
+});
 
 test("a packaged build has no developer tools in its menu", () => {
   withDevTools(undefined, () => {
