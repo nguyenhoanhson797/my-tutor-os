@@ -8,7 +8,6 @@ profile as the tutor on their own row, but every other endpoint write still need
 """
 
 import base64
-from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
@@ -25,6 +24,7 @@ from mytutoros.platform.agent.models import (
     ProviderModel,
     ProviderProfile,
 )
+from mytutoros.platform.agent.provider_profiles import first_model_id
 from mytutoros.platform.app import create_app
 from mytutoros.platform.config import PlatformSettings
 from mytutoros.platform.identity.models import Membership, User
@@ -562,34 +562,40 @@ def test_the_saved_model_order_is_the_order_the_member_set_and_survives_a_reload
     ]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "The saved order rests on created_at: models saved with the same created_at fall back "
-        "to model_id. A position column is the fix; it waits for its migration number (item 114 "
-        "piece 2 takes 0046)."
-    ),
-)
-def test_the_saved_order_holds_when_every_model_has_the_same_created_at(pg_factory, tmp_path):
+def _stamps(pg_factory, profile_id):
+    """Each stored model's created_at, keyed by model id: the value every read sorts on."""
+    with pg_factory() as session:
+        rows = session.execute(
+            select(ProviderModel.model_id, ProviderModel.created_at).where(
+                ProviderModel.profile_id == UUID(profile_id)
+            )
+        ).all()
+    return dict(rows)
+
+
+def test_each_save_stamps_the_models_strictly_in_the_saved_order(pg_factory, tmp_path):
     client, _, headers = _seed(pg_factory, tmp_path)
     profile = _create(client, headers)
     path = f"/api/v1/agent/providers/{profile['id']}/models"
-    saved = client.put(
-        path,
-        json=_models(_wire("zeta-model"), _wire("alpha-model"), _wire("mid-model")),
-        headers=headers,
-    )
+    zeta, alpha, mid = _wire("zeta-model"), _wire("alpha-model"), _wire("mid-model")
+
+    # The three models are written from one clock read, so the order must come from the position
+    # in the list, not from the clock: the stored created_at values rise in the saved order.
+    saved = client.put(path, json=_models(zeta, alpha, mid), headers=headers)
     assert saved.status_code == 200, saved.text
-    saved_order = [m["model_id"] for m in saved.json()["models"]]
+    order = [m["model_id"] for m in saved.json()["models"]]
+    stamps = _stamps(pg_factory, profile["id"])
+    in_order = [stamps[model_id] for model_id in order]
+    assert all(earlier < later for earlier, later in zip(in_order, in_order[1:]))
 
-    # Two saves in one clock tick give the same created_at; force that outcome directly.
+    # Move the last model to the top. The second save is strictly ordered again, and the default
+    # model a turn starts from is the one now at the top of the saved order.
+    moved = client.put(path, json=_models(mid, zeta, alpha), headers=headers)
+    assert moved.status_code == 200, moved.text
+    order = [m["model_id"] for m in moved.json()["models"]]
+    assert order[0] == "mid-model"
+    stamps = _stamps(pg_factory, profile["id"])
+    in_order = [stamps[model_id] for model_id in order]
+    assert all(earlier < later for earlier, later in zip(in_order, in_order[1:]))
     with pg_factory() as session:
-        session.execute(
-            update(ProviderModel)
-            .where(ProviderModel.profile_id == UUID(profile["id"]))
-            .values(created_at=datetime(2026, 12, 9, 12, 0, tzinfo=UTC))
-        )
-        session.commit()
-
-    assert _saved_order(client, headers, profile["id"]) == saved_order
+        assert first_model_id(session, UUID(profile["id"])) == "mid-model"
