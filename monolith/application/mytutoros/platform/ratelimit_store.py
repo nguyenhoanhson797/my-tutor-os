@@ -9,9 +9,14 @@ same counters in one small table and answers the same questions as ``RateLimiter
 
 Design, in the order a reviewer will ask:
 
-* **One row per counter or lock**, keyed by the SHA-256 of ``KEY_PREFIX + key``. The keys
-  carry client IPs and e-mail addresses; the table never stores either, so a database dump or
-  a read-only grant does not reveal who tried to sign in.
+* **One row per counter or lock**, keyed by an HMAC-SHA-256 of ``KEY_PREFIX + key``. The keys
+  carry client IPs and e-mail addresses; the table never stores either. The HMAC key is
+  derived (HKDF) from ``PLATFORM_SIGNING_KEY``, which the database never holds, so a dump or a
+  read-only grant cannot be run against a list of known addresses to learn who tried to sign
+  in. A plain hash would not give that: e-mail addresses and IPv4 addresses are guessable.
+  Rotating the secret only resets the counters (rows live at most 900 s), so nothing needs
+  migrating. Without the secret the limiter refuses to start; it never falls back to a plain
+  hash or to no limit.
 * **One atomic statement per decision.** ``hit`` and ``count_failure`` are a single
   ``INSERT .. ON CONFLICT DO UPDATE .. RETURNING``: the row lock taken by the upsert makes
   concurrent requests count one after another, so two simultaneous failures cannot both read
@@ -26,14 +31,20 @@ Design, in the order a reviewer will ask:
   or blocks a request), once every ``PRUNE_EVERY`` writes and once at startup. An expired row
   already behaves as absent, so the pruning is housekeeping and never changes a decision; a
   failed prune is ignored.
-* **Fail closed.** Any database error is the same refusal the Redis limiter gives: ``hit``
-  returns ``unavailable`` and every other call raises ``service_unavailable``.
+* **Fail closed, and bounded.** Any database error is the same refusal the Redis limiter
+  gives: ``hit`` returns ``unavailable`` and every other call raises ``service_unavailable``.
+  Each transaction sets ``statement_timeout`` (``STATEMENT_TIMEOUT_MS``), so a database that
+  hangs instead of failing refuses after 2 s rather than holding a request thread; a timeout
+  is the same error as any other. A route that fails open by design (the public integrations
+  health route) says so itself.
 """
 
 from __future__ import annotations
 
 from datetime import datetime
-from hashlib import sha256
+import hashlib
+import hmac
+import logging
 import threading
 import time
 
@@ -50,10 +61,14 @@ from mytutoros.platform.ratelimit import RateDecision
 TABLE = "platform_rate_limits"
 PRUNE_EVERY = 64
 PRUNE_BATCH = 200
+STATEMENT_TIMEOUT_MS = 2000
+HKDF_INFO = b"mt:ratelimit:v1"
+
+logger = logging.getLogger(__name__)
 
 
 class RateLimitWindow(Base):
-    """One fixed window or lock. ``key_hash`` is a SHA-256 hex digest, never the raw key."""
+    """One fixed window or lock. ``key_hash`` is an HMAC-SHA-256 hex digest, never the raw key."""
 
     __tablename__ = TABLE
     key_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -103,22 +118,64 @@ _PRUNE = text(
     """
 )
 _PROBE = text(f"SELECT 1 FROM {TABLE} LIMIT 1")
+# SET LOCAL lasts for this transaction only, so it never leaks to the next user of a pooled
+# connection. The value is a constant of this module, never input.
+_TIMEOUT = text(f"SET LOCAL statement_timeout = {int(STATEMENT_TIMEOUT_MS)}")
 
 
-def key_hash(key):
-    return sha256((ratelimit.KEY_PREFIX + key).encode("utf-8")).hexdigest()
+class _Bounded:
+    """Context manager: open a session and cap its first transaction's statement time."""
+
+    def __init__(self, session):
+        self._session = session
+
+    def __enter__(self):
+        session = self._session.__enter__()
+        try:
+            session.execute(_TIMEOUT)
+        except BaseException:
+            self._session.__exit__(None, None, None)
+            raise
+        return session
+
+    def __exit__(self, *exc):
+        return self._session.__exit__(*exc)
+
+
+def derive_key(secret):
+    """HKDF-SHA-256 (RFC 5869, one block) of the signing secret for rate-limit key hashes."""
+    if not secret:
+        raise ConfigError(
+            "PLATFORM_SIGNING_KEY is required for the PostgreSQL rate limiter; refusing to start"
+        )
+    extracted = hmac.new(bytes(32), secret.encode("utf-8"), hashlib.sha256).digest()
+    return hmac.new(extracted, HKDF_INFO + bytes([1]), hashlib.sha256).digest()
 
 
 class PostgresRateLimiter:
-    def __init__(self, session_factory, *, fail_closed=True):
+    def __init__(self, session_factory, secret, *, fail_closed=True):
         self._factory = session_factory
+        self._hmac_key = derive_key(secret)
         self.fail_closed = fail_closed
+        self.prune_failures = 0
         self._writes = 0
         self._writes_lock = threading.Lock()
 
+    def key_hash(self, key):
+        message = (ratelimit.KEY_PREFIX + key).encode("utf-8")
+        return hmac.new(self._hmac_key, message, hashlib.sha256).hexdigest()
+
+    def _session(self):
+        """A session whose transaction gives up after ``STATEMENT_TIMEOUT_MS``."""
+        session = self._factory()
+        return _Bounded(session)
+
     def check(self):
-        """Raise a database error unless the table answers. Used by startup and health."""
-        with self._factory() as session:
+        """Raise a database error unless the table answers within the timeout.
+
+        Used by startup and the health probe.
+        """
+        with self._session() as session:
             session.execute(_PROBE)
 
     def require_ready(self, *, attempts=3, delay_seconds=1.0):
@@ -148,10 +205,16 @@ class PostgresRateLimiter:
     def prune(self, batch=PRUNE_BATCH):
         """Delete up to ``batch`` expired rows. Best effort: a failure changes no decision."""
         try:
-            with self._factory() as session:
+            with self._session() as session:
                 deleted = session.execute(_PRUNE, {"batch": batch}).rowcount
                 session.commit()
         except SQLAlchemyError:
+            # Never a decision, but a table that cannot be pruned grows: say so, with no key.
+            self.prune_failures += 1
+            logger.warning(
+                "rate-limit prune failed (%d so far); expired rows are not being deleted",
+                self.prune_failures,
+            )
             return 0
         return max(int(deleted or 0), 0)
 
@@ -178,8 +241,8 @@ class PostgresRateLimiter:
 
     def lock_remaining(self, name):
         try:
-            with self._factory() as session:
-                remaining = session.execute(_REMAINING, {"key_hash": key_hash(name)}).scalar()
+            with self._session() as session:
+                remaining = session.execute(_REMAINING, {"key_hash": self.key_hash(name)}).scalar()
         except SQLAlchemyError:
             self._store_error()
             return 0
@@ -187,8 +250,8 @@ class PostgresRateLimiter:
 
     def start_lock(self, name, seconds):
         try:
-            with self._factory() as session:
-                session.execute(_LOCK, {"key_hash": key_hash(name), "seconds": seconds})
+            with self._session() as session:
+                session.execute(_LOCK, {"key_hash": self.key_hash(name), "seconds": seconds})
                 session.commit()
         except SQLAlchemyError:
             self._store_error()
@@ -199,16 +262,16 @@ class PostgresRateLimiter:
         if not names:
             return
         try:
-            with self._factory() as session:
-                session.execute(_CLEAR, {"hashes": [key_hash(name) for name in names]})
+            with self._session() as session:
+                session.execute(_CLEAR, {"hashes": [self.key_hash(name) for name in names]})
                 session.commit()
         except SQLAlchemyError:
             self._store_error()
 
     def _bump(self, key, window_seconds):
-        with self._factory() as session:
+        with self._session() as session:
             row = session.execute(
-                _BUMP, {"key_hash": key_hash(key), "window": window_seconds}
+                _BUMP, {"key_hash": self.key_hash(key), "window": window_seconds}
             ).one()
             session.commit()
         self._after_write()

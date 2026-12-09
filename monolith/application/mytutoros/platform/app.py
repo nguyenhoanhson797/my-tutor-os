@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError, InterfaceError, OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from starlette.datastructures import Headers
 
+from mytutoros.platform.clientip import client_ip
 from mytutoros.platform.config import ConfigError, PlatformSettings
 from mytutoros.platform.database import make_engine, make_session_factory, require_database_ready
 from mytutoros.platform.errors import PlatformError
@@ -178,7 +179,9 @@ def create_app(
         # The free profile keeps its counters in PostgreSQL unless a Redis URL says
         # otherwise, so a pilot runs no extra container. The same startup rule applies:
         # a table that does not answer fails the boot instead of every sign-in.
-        rate_limiter = PostgresRateLimiter(app.state.session_factory)
+        # The key hashes are HMACs under a secret derived from the signing key; without it
+        # the limiter refuses to start rather than store plain hashes.
+        rate_limiter = PostgresRateLimiter(app.state.session_factory, settings.signing_key)
         rate_limiter.require_ready()
     app.state.rate_limiter = rate_limiter
     if storage is None and settings.asset_storage == "local":
@@ -408,11 +411,13 @@ def create_app(
     def integrations_health(request: Request):
         # Public by design: the deploy smoke check and uptime monitors call it without a
         # session. Bound the amplification instead of requiring auth: probes are cached for
-        # 10s in integration_health(), and one caller may ask 60 times a minute.
+        # 10s in integration_health(), and one caller may ask 60 times a minute. The caller
+        # is the client address behind the trusted proxy: keyed on the peer, every monitor
+        # behind Caddy would share one bucket. This route fails OPEN when the store is down
+        # (``unavailable`` is not refused below) so a monitor can still see the outage.
         limiter = getattr(app.state, "rate_limiter", None)
         if limiter is not None:
-            caller = request.client.host if request.client else "unknown"
-            decision = limiter.hit(f"integrations-health:{caller}", 60, 60)
+            decision = limiter.hit(f"integrations-health:{client_ip(request)}", 60, 60)
             if not decision.allowed and not decision.unavailable:
                 raise PlatformError(
                     "rate_limited",
