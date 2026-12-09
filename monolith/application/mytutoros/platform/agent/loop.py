@@ -759,6 +759,8 @@ def _production_llm(
             api_version=api_version,
             extra_headers=extra_headers,
             reasoning_effort=reasoning_effort,
+            # A member's own endpoint never gets to redirect the request (and the key) elsewhere.
+            no_redirect=resolved is not None and resolved.billing == "byok",
         )
     )
     completion_kwargs = build_completion_kwargs(

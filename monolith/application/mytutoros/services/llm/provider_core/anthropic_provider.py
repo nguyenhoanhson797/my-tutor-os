@@ -46,6 +46,7 @@ class AnthropicProvider(LLMProvider):
         extra_headers: dict[str, str] | None = None,
         supports_prompt_caching: bool = True,
         binding: str = "anthropic",
+        follow_redirects: bool | None = None,
     ):
         super().__init__(api_key, api_base)
         self.default_model = default_model
@@ -72,6 +73,12 @@ class AnthropicProvider(LLMProvider):
             client_kw["base_url"] = base
         if extra_headers:
             client_kw["default_headers"] = extra_headers
+        if follow_redirects is False:
+            # A member-set endpoint never redirects the request (and the key) to another host.
+            # The SDK's own default client follows redirects, so build its class with them off.
+            from anthropic import DefaultAsyncHttpxClient
+
+            client_kw["http_client"] = DefaultAsyncHttpxClient(follow_redirects=False)
         self._client = AsyncAnthropic(**client_kw)
 
     @classmethod

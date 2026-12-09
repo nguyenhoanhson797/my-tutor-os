@@ -69,7 +69,8 @@ def status_class(exc: BaseException) -> str | None:
     """The HTTP status class of a provider refusal, or ``None`` if it was not an HTTP status.
 
     Exact for the codes an operator acts on (400/401/403/404/429), ``5xx`` for server faults,
-    ``4xx`` for the rest. Nothing from the response body.
+    ``4xx`` for the rest. ``3xx`` is a provider that redirected: a member-set endpoint is never
+    followed, so a redirect arrives here as a refusal. Nothing from the response body.
     """
     code = getattr(exc, "status_code", None)
     if not isinstance(code, int) or isinstance(code, bool):
@@ -80,6 +81,8 @@ def status_class(exc: BaseException) -> str | None:
         return "5xx"
     if 400 <= code <= 499:
         return "4xx"
+    if 300 <= code <= 399:
+        return "3xx"
     return None
 
 
