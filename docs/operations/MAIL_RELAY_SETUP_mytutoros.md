@@ -337,7 +337,7 @@ Every number is an env setting; the full table is in PR #131's
 
 ---
 
-## 6. Desktop wiring (note to tutor-devops, not an owner step)
+## 6. Desktop wiring (engineering step, not an owner step)
 
 Set `PLATFORM_MAIL_RELAY_URL=https://relay.mytutoros.com` and ship **no** token
 in the installer. With `PLATFORM_MAIL_RELAY_TOKEN` unset, the app registers

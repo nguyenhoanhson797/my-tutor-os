@@ -150,7 +150,7 @@ export function GenerativeUILab() {
           The catalog exported for the agent lives in{" "}
           <code>docs/contracts/a2ui-standard-catalog.json</code> (regenerate with{" "}
           <code>npm run a2ui:catalog</code>). A real chat turn would arrive from
-          tutor-ai-agent&apos;s AG-UI endpoint; this page does not call it.
+          the agent backend&apos;s AG-UI endpoint; this page does not call it.
         </p>
       </main>
     </div>

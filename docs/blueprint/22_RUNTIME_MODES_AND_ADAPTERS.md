@@ -370,7 +370,7 @@ my-course/
 ```
 
 Copying the folder moves the project. `project.json` is the source of truth; SQLite is a
-cache, exactly like the rail's own store/index split.
+cache, rebuildable from it.
 
 ### The rest
 

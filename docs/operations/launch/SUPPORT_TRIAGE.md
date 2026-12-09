@@ -18,7 +18,7 @@ Response target means a human reply with what we know and what happens next, not
 
 | Severity | Definition | Response target | Examples |
 | --- | --- | --- | --- |
-| P1 | The product is unusable for more than one user, or data is at risk | 1 hour during support hours, and a message to the CTO at once | Sign-in or sign-up fails for everyone; a user sees another user's course, note or name; a course or its content disappears; uploads fail for all; the site is down; suspected account takeover |
+| P1 | The product is unusable for more than one user, or data is at risk | 1 hour during support hours, and a message to the engineering lead at once | Sign-in or sign-up fails for everyone; a user sees another user's course, note or name; a course or its content disappears; uploads fail for all; the site is down; suspected account takeover |
 | P2 | One user is blocked, or a core action is broken with a workaround | Same business day | Verification email never arrives; a quiz will not submit; a course will not publish; an invite link is rejected; a lesson will not open on one browser |
 | P3 | Confusing, cosmetic, or a request | 2 business days | A menu item leads to a 404; wording is unclear; a feature is missing; "can you add X" |
 
@@ -34,7 +34,7 @@ For each new message:
 4. **Check the known issues** below before you dig. If it is listed, say so, give the workaround, and add a count.
 5. **Reply** with what we know, the workaround if any, and when they will hear next. Never promise a fix date.
 6. **Record** the ticket in one row, same day.
-7. **Escalate**: P1 to the CTO and the owner immediately; anything needing code to the CTO; anything needing a server action to the infra on-call.
+7. **Escalate**: P1 to the engineering lead and the owner immediately; anything needing code to the engineering lead; anything needing a server action to the infra on-call.
 
 Do not debug on the production database with a user's data in view. If a query is needed, use a read-only role, select aggregate columns only, and never paste rows into a ticket.
 
@@ -44,8 +44,8 @@ Seeded from the readiness assessment. Update this table as things change; it is 
 
 | Issue | User impact | Workaround | Owner | Status |
 | --- | --- | --- | --- | --- |
-| Several navigation links return 404 (`/discover`, `/planner` and others) | Dead ends from the menu | Use Today, Courses and Create; do not link to them in emails | CTO | Open |
-| AI tutor and agent are off by design | Surfaces are missing or disabled; "where is the AI?" | Explain the pilot scope; it is a decision, not a bug | Owner and CTO | By design |
+| Several navigation links return 404 (`/discover`, `/planner` and others) | Dead ends from the menu | Use Today, Courses and Create; do not link to them in emails | Engineering lead | Open |
+| AI tutor and agent are off by design | Surfaces are missing or disabled; "where is the AI?" | Explain the pilot scope; it is a decision, not a bug | Owner and engineering lead | By design |
 | Single API worker and shared upstream state | Slowness under load | Nothing user-facing; log and watch latency | Infra on-call | Accepted risk |
 | Verification mail can land in spam on a new domain | Users cannot confirm | Ask them to check spam, then verify by hand if the owner allows | Owner and on-call | Open until SMTP reputation is warm |
 | Google sign-in only if verified on the live host | A failed sign-in via Google | Use email and password; report it | Infra on-call | Verify before wave 1 |
@@ -118,8 +118,8 @@ Keep them short, plain, and free of internal names. Replace the bracketed parts.
 
 | Situation | Go to | How fast |
 | --- | --- | --- |
-| Cross-tenant visibility, data loss, account takeover | CTO and owner | Immediately, then pause the wave |
-| Sign-in, sign-up or email broken for several users | CTO, infra on-call | Within the hour |
+| Cross-tenant visibility, data loss, account takeover | Engineering lead and owner | Immediately, then pause the wave |
+| Sign-in, sign-up or email broken for several users | Engineering lead, infra on-call | Within the hour |
 | Server down, disk above 85%, backup failure | Infra on-call | Immediately |
 | Legal, privacy, refund or press question | Owner | Same day; the on-call does not answer for the company |
 | A user asks to speak to a human about the product | Launch lead | Same day |

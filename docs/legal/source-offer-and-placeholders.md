@@ -164,7 +164,7 @@ auth cards and the new footer can reach has a page: `/learn/today`,
 `/privacy`, `/terms`, `/licenses`.
 
 **Reported 404s are not reproducible.** On trunk, `/discover` and
-`/learn/planner` both return 200, matching what tutor-ui reported. The
+`/learn/planner` both return 200, matching what the web UI reported. The
 `/learn/planner` route exists at `app/(product)/learn/planner/page.tsx`; it is
 not in the rail because Today's alias marks it, not because it is missing.
 

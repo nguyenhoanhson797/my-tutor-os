@@ -4,7 +4,7 @@ Marked integration because sign-up, assets and jobs need PostgreSQL; the storage
 scanner themselves are covered offline in test_local_storage.py and test_local_scanner.py.
 
 Both tests below are written and waiting for a free PostgreSQL slot. They must not be run
-while the CTO gate train owns the PC (see the PR): the module's integration marker keeps
+while a gate run owns the PC (see the PR): the module's integration marker keeps
 them out of the offline gate, and pg_factory skips them without PLATFORM_TEST_DATABASE_URL.
 """
 

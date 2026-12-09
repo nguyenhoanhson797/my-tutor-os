@@ -64,7 +64,7 @@ node docs/evidence/lesson-guided-fix/capture.mjs after http://127.0.0.1:3317
 | `before-outline-closed-390.png` | The sheet closed, from the header trigger. |
 
 No owner data was touched. None of this reaches the owner's running product
-until the CTO gates and deploys the branch.
+until the engineering lead gates and deploys the branch.
 
 ## Notes rail — the in-view block's note
 

@@ -3,7 +3,7 @@
 - **PR:** https://github.com/nguyenhoanhson797/my-tutor-os/pull/121 (rebased onto the #117 head `c5aa564`; merge #117 first)
 - **Branch:** `nguyenhoanhson797/lesson-focus`
 - **Screenshots:** [`README.md`](./README.md), 11 images in this folder
-- **Not merged.** Owner approves the screenshots before the CTO merges.
+- **Not merged.** Owner approves the screenshots before the engineering lead merges.
 
 ## What changed, per piece
 
