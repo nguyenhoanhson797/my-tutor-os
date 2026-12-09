@@ -18,9 +18,11 @@ import pytest
 
 from mytutoros.platform.agent import (
     course_build,
+    gateway,
     keyvault,
     model_settings,
     network_guard,
+    provider,
     provider_profiles,
     tasks,
     turn_credentials,
@@ -441,3 +443,129 @@ def test_a_task_run_refuses_a_switched_off_saved_profile(monkeypatch):
     assert refused.value.details["reason"] == "not_configured"
     assert emitted == [("error", {"code": "provider_unavailable", "reason": "not_configured"})]
     assert reached == []
+
+
+LIMITS = SimpleNamespace(completion_max_tokens=1, completion_timeout_seconds=1.0)
+
+
+def _task_handler(profile, *, completion=None):
+    """A task handler whose gateway resolves each run's layer, with the session the run reads."""
+    session = _Session(profile)
+
+    @contextmanager
+    def agent_session():
+        yield session
+
+    handler = tasks.AgentTaskHandler(
+        SimpleNamespace(resolved_turns_enabled=True, completion=completion),
+        factory=None,
+        registry=None,
+        storage=None,
+        scanner=None,
+        deletion_ledger=None,
+    )
+    handler._agent_session = agent_session
+    return handler
+
+
+def _capture_completion(monkeypatch):
+    """Records the resolved credential the auxiliary completion is built from, and the build call."""
+    built, made = [], []
+    monkeypatch.setattr(
+        gateway, "provider_settings_for", lambda resolved: built.append(resolved) or resolved
+    )
+    monkeypatch.setattr(
+        provider, "make_completion", lambda settings, **kwargs: made.append(kwargs) or "done"
+    )
+    return built, made
+
+
+def test_a_run_pinned_to_a_switched_off_profile_builds_no_auxiliary_completion(monkeypatch):
+    profile = _profile()
+    profile.enabled = False
+    monkeypatch.setattr(provider_profiles, "profile_model_ids", _listed(["model-a"]))
+    monkeypatch.setattr(
+        turn_credentials.settings_service, "saved_profile_choice", lambda s, a: None
+    )
+    reached = _fallback_layers(monkeypatch, workspace_key=True, platform_allowed=True)
+    built, made = _capture_completion(monkeypatch)
+    emitted = []
+
+    with pytest.raises(PlatformError) as refused:
+        _task_handler(profile)._auxiliary_completion(
+            SimpleNamespace(actor=_actor()),
+            lambda *args: emitted.append(args),
+            LIMITS,
+            {"profile_id": str(profile.id), "model_id": "model-a"},
+        )
+
+    assert refused.value.details["reason"] == "not_configured"
+    assert emitted == [("error", {"code": "provider_unavailable", "reason": "not_configured"})]
+    assert reached == [] and built == [] and made == []
+
+
+def test_a_langgraph_run_pinned_to_a_switched_off_profile_never_reaches_the_graph(monkeypatch):
+    monkeypatch.setenv("PLATFORM_AGENT_ENGINE", "langgraph")
+    profile = _profile()
+    profile.enabled = False
+    monkeypatch.setattr(provider_profiles, "profile_model_ids", _listed(["model-a"]))
+    monkeypatch.setattr(
+        turn_credentials.settings_service, "saved_profile_choice", lambda s, a: None
+    )
+    reached = _fallback_layers(monkeypatch, workspace_key=True, platform_allowed=True)
+    built, made = _capture_completion(monkeypatch)
+
+    # A gateway with its own completion: LangGraph runs only when the run has one, and it has none.
+    with pytest.raises(PlatformError) as refused:
+        _task_handler(profile, completion=lambda *args, **kwargs: "gateway")._auxiliary_completion(
+            SimpleNamespace(actor=_actor()),
+            lambda *args: None,
+            LIMITS,
+            {"profile_id": str(profile.id), "model_id": "model-a"},
+        )
+
+    assert refused.value.details["reason"] == "not_configured"
+    assert reached == [] and built == [] and made == []
+
+
+def test_a_pinned_enabled_profile_builds_the_auxiliary_completion_from_that_profile(monkeypatch):
+    profile = _profile()
+    monkeypatch.setattr(provider_profiles, "profile_model_ids", _listed(["model-a"]))
+    monkeypatch.setattr(
+        turn_credentials.settings_service, "saved_profile_choice", lambda s, a: None
+    )
+    # The workspace key would pay if the pin were ignored: it must not be the one used.
+    _fallback_layers(monkeypatch, workspace_key=True, platform_allowed=True)
+    built, made = _capture_completion(monkeypatch)
+
+    complete = _task_handler(profile)._auxiliary_completion(
+        SimpleNamespace(actor=_actor()),
+        lambda *args: None,
+        LIMITS,
+        {"profile_id": str(profile.id), "model_id": "model-a"},
+    )
+
+    assert complete == "done"
+    (resolved,) = built
+    assert resolved.provider == f"profile:{profile.id}"
+    assert resolved.model == "model-a"
+    assert resolved.api_key == SECRET
+    assert made == [{"max_tokens": 1, "timeout": 1.0}]
+
+
+def test_a_run_without_a_pin_builds_its_auxiliary_completion_from_the_saved_default(monkeypatch):
+    profile = _profile()
+    monkeypatch.setattr(
+        turn_credentials.settings_service,
+        "saved_profile_choice",
+        lambda s, a: {"profile_id": str(profile.id), "model": "model-b"},
+    )
+    built, _made = _capture_completion(monkeypatch)
+
+    _task_handler(profile)._auxiliary_completion(
+        SimpleNamespace(actor=_actor()), lambda *a: None, LIMITS
+    )
+
+    (resolved,) = built
+    assert resolved.provider == f"profile:{profile.id}"
+    assert resolved.model == "model-b"
