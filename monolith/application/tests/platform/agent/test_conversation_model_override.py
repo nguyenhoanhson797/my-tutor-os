@@ -1,23 +1,28 @@
 """A conversation's own model choice changes the run's resolved profile and model, within the owner's registry.
 
 Stub session, no database. The override is the caller's own profile and one model it lists. An absent,
-unowned, unlisted or unreadable choice returns no override, so the caller falls back to the saved default.
-A profile the caller owns but has switched off is refused instead: no fallback layer pays for it.
+unowned, not-found or unlisted choice returns no override, so the caller falls back to the saved default.
+A profile the caller owns but has switched off is refused instead, whatever model is named: no fallback
+layer pays for it. So is one the caller owns, that lists the model, and cannot pay (no key, or a sealed
+key that cannot be opened).
 """
 
 from __future__ import annotations
 
 import base64
+from contextlib import contextmanager
 from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 
 from mytutoros.platform.agent import (
+    course_build,
     keyvault,
     model_settings,
     network_guard,
     provider_profiles,
+    tasks,
     turn_credentials,
 )
 from mytutoros.platform.context import ActorContext
@@ -57,10 +62,14 @@ def _profile(owner=MEMBER, key=SECRET):
         user_id=owner,
         base_url=ENDPOINT,
         enabled=True,
-        key_ciphertext=keyvault.seal(
-            keyvault.load_kek(),
-            key,
-            aad=keyvault.generation(TENANT, profile_id, "profile"),
+        key_ciphertext=(
+            None
+            if key is None
+            else keyvault.seal(
+                keyvault.load_kek(),
+                key,
+                aad=keyvault.generation(TENANT, profile_id, "profile"),
+            )
         ),
     )
 
@@ -115,18 +124,65 @@ def test_an_unknown_reasoning_effort_is_dropped(monkeypatch):
     assert resolved.reasoning_effort is None
 
 
-def test_a_profile_the_caller_does_not_own_is_refused(monkeypatch):
+def test_a_profile_that_is_not_the_callers_falls_back_and_reads_nothing_of_it(monkeypatch):
     foreign = _profile(owner=OUTSIDER)
-    # The ownership-scoped list returns None for a profile the caller does not own.
-    monkeypatch.setattr(provider_profiles, "profile_model_ids", lambda s, a, p: None)
 
+    def unexpected(*args):  # noqa: ARG001
+        raise AssertionError("another owner's profile must not be read")
+
+    monkeypatch.setattr(provider_profiles, "profile_model_ids", unexpected)
+
+    # The owner-scoped read finds no row for a profile the caller does not own.
     assert (
         turn_credentials._conversation_profile_choice(
-            _Session(foreign),
+            _Session(None),
             _actor(),
             {"profile_id": str(foreign.id), "model_id": "model-a"},
         )
         is None
+    )
+
+
+def test_a_switched_off_owned_profile_refuses_for_a_model_it_does_not_list(monkeypatch):
+    profile = _profile()
+    profile.enabled = False
+    monkeypatch.setattr(provider_profiles, "profile_model_ids", _listed(["model-a"]))
+    consulted = []
+
+    def saved(session, actor):  # noqa: ARG001
+        consulted.append(actor)
+        return None
+
+    monkeypatch.setattr(turn_credentials.settings_service, "saved_profile_choice", saved)
+    reached = _fallback_layers(monkeypatch, workspace_key=True, platform_allowed=True)
+
+    with pytest.raises(PlatformError) as refused:
+        turn_credentials.resolve_turn(
+            _Session(profile),
+            _actor(),
+            {"profile_id": str(profile.id), "model_id": "not-listed"},
+        )
+
+    assert refused.value.details["reason"] == "not_configured"
+    assert consulted == []
+    assert reached == []
+
+
+def test_an_enabled_profile_that_does_not_list_the_model_falls_back_to_the_saved_default(
+    monkeypatch,
+):
+    profile = _profile()
+    saved = SimpleNamespace(model="saved-model", provider="profile:saved")
+    monkeypatch.setattr(provider_profiles, "profile_model_ids", _listed(["model-a"]))
+    monkeypatch.setattr(turn_credentials, "_saved_profile_choice", lambda s, a: saved)
+
+    assert (
+        turn_credentials.resolve_turn(
+            _Session(profile),
+            _actor(),
+            {"profile_id": str(profile.id), "model_id": "not-listed"},
+        )
+        is saved
     )
 
 
@@ -264,4 +320,124 @@ def test_a_conversation_pinned_to_a_switched_off_profile_refuses_and_skips_the_s
         )
 
     assert refused.value.details["reason"] == "not_configured"
+    assert reached == []
+
+
+def _pinned_to(monkeypatch, profile, models=("model-a",)):
+    """The conversation pins this profile and model; the saved default is not set."""
+    monkeypatch.setattr(provider_profiles, "profile_model_ids", _listed(models))
+    monkeypatch.setattr(
+        turn_credentials.settings_service, "saved_profile_choice", lambda s, a: None
+    )
+    return {"profile_id": str(profile.id), "model_id": models[0]}
+
+
+def test_a_pinned_profile_with_no_key_refuses_and_skips_every_fallback(monkeypatch):
+    profile = _profile(key=None)
+    pin = _pinned_to(monkeypatch, profile)
+    reached = _fallback_layers(monkeypatch, workspace_key=True, platform_allowed=True)
+
+    with pytest.raises(PlatformError) as refused:
+        turn_credentials.resolve_turn(_Session(profile), _actor(), pin)
+
+    assert refused.value.details["reason"] == "not_configured"
+    assert reached == []
+
+
+def test_a_pinned_profile_whose_key_cannot_be_opened_refuses_and_skips_every_fallback(monkeypatch):
+    profile = _profile()
+    pin = _pinned_to(monkeypatch, profile)
+    reached = _fallback_layers(monkeypatch, workspace_key=True, platform_allowed=True)
+
+    def unreadable(*args, **kwargs):  # noqa: ARG001
+        raise keyvault.KeyVaultError("the sealed value does not open")
+
+    monkeypatch.setattr(keyvault, "open_sealed", unreadable)
+
+    with pytest.raises(PlatformError) as refused:
+        turn_credentials.resolve_turn(_Session(profile), _actor(), pin)
+
+    assert refused.value.details["reason"] == "key_unreadable"
+    assert reached == []
+
+
+def test_a_pinned_profile_that_no_longer_exists_falls_back(monkeypatch):
+    monkeypatch.setattr(provider_profiles, "profile_model_ids", _listed(["model-a"]))
+
+    assert (
+        turn_credentials._conversation_profile_choice(
+            _Session(None),
+            _actor(),
+            {"profile_id": str(uuid4()), "model_id": "model-a"},
+        )
+        is None
+    )
+
+
+def test_a_course_build_refuses_a_switched_off_saved_profile(monkeypatch):
+    """The build resolves its creator's own layer with no conversation choice: the same refusal."""
+    profile = _profile()
+    _switched_off(monkeypatch, profile)
+    reached = _fallback_layers(monkeypatch, workspace_key=True, platform_allowed=True)
+    session = _Session(profile)
+
+    @contextmanager
+    def scope(factory):  # noqa: ARG001
+        yield session
+
+    monkeypatch.setattr(course_build, "session_scope", scope)
+    monkeypatch.setattr(course_build, "tag", lambda *args: None)
+    monkeypatch.setattr(course_build, "_actor", lambda s, user_id, tenant_id: _actor())
+    handler = course_build.CourseBuildHandler(
+        SimpleNamespace(tool_client=None, model=None),
+        factory=None,
+        registry=None,
+        storage=None,
+        scanner=None,
+        deletion_ledger=None,
+    )
+    handler._bind = lambda session: None
+    emitted = []
+    loaded = SimpleNamespace(user_id=MEMBER, tenant_id=TENANT, limits=None)
+
+    with pytest.raises(PlatformError) as refused:
+        handler._model(loaded, None, lambda *args: emitted.append(args))
+
+    assert refused.value.details["reason"] == "not_configured"
+    assert emitted == [
+        ("error", "The build cannot reach a model", {"code": "provider_unavailable"})
+    ]
+    assert reached == []
+
+
+def test_a_task_run_refuses_a_switched_off_saved_profile(monkeypatch):
+    """A task's own completion resolves the run's layer with no conversation choice: the same refusal."""
+    profile = _profile()
+    _switched_off(monkeypatch, profile)
+    reached = _fallback_layers(monkeypatch, workspace_key=True, platform_allowed=True)
+    session = _Session(profile)
+
+    @contextmanager
+    def agent_session():
+        yield session
+
+    handler = tasks.AgentTaskHandler(
+        SimpleNamespace(resolved_turns_enabled=True),
+        factory=None,
+        registry=None,
+        storage=None,
+        scanner=None,
+        deletion_ledger=None,
+    )
+    handler._agent_session = agent_session
+    emitted = []
+    lease = SimpleNamespace(actor=_actor())
+
+    with pytest.raises(PlatformError) as refused:
+        handler._auxiliary_completion(
+            lease, lambda *args: emitted.append(args), SimpleNamespace(completion_max_tokens=1)
+        )
+
+    assert refused.value.details["reason"] == "not_configured"
+    assert emitted == [("error", {"code": "provider_unavailable", "reason": "not_configured"})]
     assert reached == []

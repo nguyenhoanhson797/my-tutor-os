@@ -7,10 +7,11 @@ platform key only when a platform admin allowed it.
 
 A provider profile the owner has switched off is refused, never skipped: the turn fails with
 ``not_configured``, and no other layer (the member's other key, the workspace key or the platform
-key) pays in its place. A conversation's own choice that is absent, not the owner's or keyless falls
-back to the saved default, and that default can still resolve to the workspace or platform layer.
-A conversation's choice whose sealed key cannot be opened also falls back today (see
-``_conversation_profile_choice``); that is a known gap, not the intended design.
+key) pays in its place. A conversation's own choice on one of the owner's profiles refuses in the
+same way when that profile is switched off, whatever model is named, or cannot pay: keyless
+(``not_configured``), or a sealed key that cannot be opened (``key_unreadable``). An absent choice,
+another owner's profile, a profile that no longer exists, or a model an enabled profile does not list
+falls back to the saved default, and that default can still resolve to the workspace or platform layer.
 
 The returned value carries the secret so the caller can hand it straight to the client factory;
 its ``repr`` hides it, and nothing here logs or formats it.
@@ -161,20 +162,19 @@ def _saved_profile_choice(session, actor) -> ResolvedTurn | None:
 def _conversation_profile_choice(session, actor, conversation_model) -> ResolvedTurn | None:
     """The conversation's own model choice as a turn, or ``None`` when it is absent or not the caller's.
 
-    The profile and model are read under the caller's own tenant and user, exactly like the saved
-    choice, so a profile id that is someone else's or a model the profile does not list is refused
-    the same way as an absent one: the caller falls back to the saved default. A profile the caller
-    owns but has switched off is not a fallback case: it raises ``not_configured``, and the saved
-    default is not consulted.
+    The profile is read under the caller's own tenant and user first, exactly like the saved choice.
+    An absent choice, and a profile id that is someone else's or not found, return ``None`` without
+    reading anything else of that profile: the caller falls back to the saved default. Once the
+    caller's own profile is found, a switched-off profile raises ``not_configured`` before the model is
+    checked, so no fallback layer pays for it whatever model is named. An enabled profile that does not
+    list the model falls back to the saved default. A listed model must be payable: no key yet raises
+    ``not_configured``, and a sealed key that cannot be opened raises ``key_unreadable``. Neither falls
+    back, and the saved default is not consulted.
     """
     if not conversation_model:
         return None
     profile_id = provider_profiles.own_profile_id(conversation_model.get("profile_id"))
     if profile_id is None:
-        return None
-    listed = provider_profiles.profile_model_ids(session, actor, profile_id)
-    model_id = str(conversation_model.get("model_id") or "").strip()
-    if listed is None or model_id not in listed:
         return None
     profile = session.scalar(
         select(ProviderProfile).where(
@@ -187,8 +187,12 @@ def _conversation_profile_choice(session, actor, conversation_model) -> Resolved
         return None
     if not profile.enabled:
         raise _fail("not_configured", "The selected provider profile is switched off")
-    if not profile.key_ciphertext:
+    model_id = str(conversation_model.get("model_id") or "").strip()
+    listed = provider_profiles.profile_model_ids(session, actor, profile_id)
+    if listed is None or model_id not in listed:
         return None
+    if not profile.key_ciphertext:
+        raise _fail("not_configured", "The selected provider profile has no key yet")
     try:
         api_key = keyvault.open_sealed(
             keyvault.load_kek(),
@@ -196,7 +200,8 @@ def _conversation_profile_choice(session, actor, conversation_model) -> Resolved
             aad=keyvault.generation(actor.tenant_id, profile.id, "profile"),
         )
     except keyvault.KeyVaultError:
-        return None
+        # Refused, not a fallback: a fallback would bill a different owner than the one chosen.
+        raise _fail("key_unreadable", "The selected provider key could not be read") from None
     if profile.base_url:
         require_safe_endpoint(profile.base_url)
     return ResolvedTurn(
