@@ -74,11 +74,15 @@ class AnthropicProvider(LLMProvider):
         if extra_headers:
             client_kw["default_headers"] = extra_headers
         if follow_redirects is False:
-            # A member-set endpoint never redirects the request to another host.
-            # The SDK's own default client follows redirects, so build its class with them off.
+            # A member-set endpoint never redirects the request (and the key) to another host and
+            # connects only to an address it checked. The SDK's default client does neither.
             from anthropic import DefaultAsyncHttpxClient
 
-            client_kw["http_client"] = DefaultAsyncHttpxClient(follow_redirects=False)
+            from mytutoros.services.llm.pinned_transport import pinned_transport
+
+            client_kw["http_client"] = DefaultAsyncHttpxClient(
+                follow_redirects=False, transport=pinned_transport(DefaultAsyncHttpxClient)
+            )
         self._client = AsyncAnthropic(**client_kw)
 
     @classmethod

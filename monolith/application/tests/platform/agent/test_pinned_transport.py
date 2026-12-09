@@ -1,0 +1,137 @@
+"""A member-set endpoint is connected to the address that was checked, never to a second answer.
+
+The endpoint check resolves a hostname once; the HTTP client used to resolve it again to connect,
+so a DNS answer that flipped from a public address to a private one in between reached the private
+host (rebinding). ``pinned_transport`` resolves once per request, requires every address in the
+answer to be public, and connects to that address with the original Host and TLS server name. These
+tests use a fake resolver and a fake inner transport, so nothing leaves the process.
+"""
+
+import asyncio
+
+import httpx2
+from openai import DefaultAsyncHttpxClient
+import pytest
+
+from mytutoros.platform.agent import network_guard
+from mytutoros.services.llm.pinned_transport import pinned_transport
+
+PUBLIC = "104.18.7.192"
+OTHER_PUBLIC = "104.18.7.193"
+PRIVATE = "10.1.2.3"
+URL = "https://api.example.com/v1/models"
+
+
+class Dns:
+    """A resolver that answers from a script, one answer per lookup, and counts the lookups."""
+
+    def __init__(self, *answers):
+        self.answers = list(answers)
+        self.lookups = []
+
+    def __call__(self, host, port):
+        self.lookups.append((host, port))
+        answer = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+        if isinstance(answer, Exception):
+            raise answer
+        return [(2, 1, 6, "", (address, port)) for address in answer]
+
+
+class Connections:
+    """The inner transport: records where each request was really sent."""
+
+    def __init__(self, fail_first=()):
+        self.sent = []
+        self.fail = set(fail_first)
+
+    async def handle_async_request(self, request):
+        self.sent.append(
+            (request.url.host, request.headers["host"], request.extensions.get("sni_hostname"))
+        )
+        if request.url.host in self.fail:
+            raise httpx2.ConnectError("connection refused")
+        return httpx2.Response(200, json={"data": []}, request=request)
+
+    async def aclose(self):
+        pass
+
+
+def _get(dns, connections, url=URL):
+    async def call():
+        transport = pinned_transport(DefaultAsyncHttpxClient, resolver=dns, inner=connections)
+        async with httpx2.AsyncClient(transport=transport) as client:
+            return await client.get(url)
+
+    return asyncio.run(call())
+
+
+def test_the_connection_goes_to_the_checked_address_with_the_original_name():
+    dns, connections = Dns([PUBLIC]), Connections()
+    assert _get(dns, connections).status_code == 200
+    assert connections.sent == [(PUBLIC, "api.example.com", "api.example.com")]
+    assert dns.lookups == [("api.example.com", 443)]
+
+
+def test_a_second_dns_answer_that_is_private_never_gets_a_connection():
+    # The check saw a public address; the next lookup says private. The old client would connect
+    # to the second answer. Now each request is resolved once and judged on that answer.
+    dns, connections = Dns([PUBLIC], [PRIVATE]), Connections()
+    _get(dns, connections)
+    with pytest.raises(httpx2.ConnectError):
+        _get(dns, connections)
+    assert [host for host, *_ in connections.sent] == [PUBLIC], connections.sent
+    assert len(dns.lookups) == 2
+
+
+def test_one_private_address_among_public_ones_refuses_the_whole_request():
+    connections = Connections()
+    with pytest.raises(httpx2.ConnectError):
+        _get(Dns([PUBLIC, PRIVATE]), connections)
+    assert connections.sent == []
+
+
+@pytest.mark.parametrize("address", ["127.0.0.1", "169.254.169.254", "::1", "::ffff:10.0.0.1"])
+def test_a_blocked_address_is_refused_literal_or_resolved(address):
+    literal = f"[{address}]" if ":" in address else address
+    for dns, url in (
+        (Dns([address]), URL),
+        (Dns(AssertionError("a literal is never looked up")), f"https://{literal}/v1/models"),
+    ):
+        connections = Connections()
+        with pytest.raises(httpx2.ConnectError):
+            _get(dns, connections, url)
+        assert connections.sent == []
+
+
+def test_an_unresolvable_name_is_a_connection_failure_not_a_pass_through():
+    connections = Connections()
+    with pytest.raises(httpx2.ConnectError):
+        _get(Dns(OSError("no such host")), connections)
+    assert connections.sent == []
+
+
+def test_the_next_checked_address_is_tried_when_the_first_does_not_connect():
+    connections = Connections(fail_first={PUBLIC})
+    assert _get(Dns([PUBLIC, OTHER_PUBLIC]), connections).status_code == 200
+    assert [host for host, *_ in connections.sent] == [PUBLIC, OTHER_PUBLIC]
+
+
+def test_the_member_clients_are_built_on_the_pinned_transport():
+    from mytutoros.services.llm.openai_http_client import openai_sdk_client_kwargs
+    from mytutoros.services.llm.provider_core import AnthropicProvider
+
+    pinned = openai_sdk_client_kwargs(
+        api_key="k", base_url=None, disable_ssl_verify=False, follow_redirects=False
+    )["http_client"]
+    assert type(pinned._transport).__name__ == "PinnedTransport"
+    anthropic = AnthropicProvider(
+        api_key="k", api_base="https://api.example.com", follow_redirects=False
+    )
+    assert type(anthropic._client._client._transport).__name__ == "PinnedTransport"
+    platform = openai_sdk_client_kwargs(api_key="k", base_url=None, disable_ssl_verify=False)
+    assert "http_client" not in platform
+
+
+def test_the_address_policy_is_the_one_the_endpoint_check_uses():
+    assert network_guard.is_blocked(network_guard.addresses_from(["10.0.0.1"])[0])
+    assert not network_guard.is_blocked(network_guard.addresses_from([PUBLIC])[0])
