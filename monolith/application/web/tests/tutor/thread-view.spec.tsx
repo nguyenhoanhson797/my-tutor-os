@@ -366,7 +366,20 @@ describe("the lesson thread", () => {
       expect(backend.state.turns).toHaveLength(1);
     });
 
-    // Opening a lesson reads the thread once and no turn's event log, however many turns it holds.
+    // The requests a lesson opens with, whatever the number of stored turns. Two quiz blocks make the two
+    // attempts reads: one per quiz block, not one per turn. A turn's event log is never read.
+    const LESSON_OPEN_REQUESTS = [
+      "GET /agent/lesson-threads/e1/l1",
+      "GET /agent/status",
+      "GET /enrollments/e1",
+      "GET /enrollments/e1/attempts?lesson_id=l1&block_id=q1&limit=100",
+      "GET /enrollments/e1/attempts?lesson_id=l1&block_id=q2&limit=100",
+      "GET /enrollments/e1/lessons/l1",
+      "GET /enrollments/e1/notes/h1",
+      "GET /lesson-settings",
+      "GET /releases/rel1",
+    ].sort();
+
     it("makes the same requests for 0, 1, 5 and 10 stored turns, with no event read", async () => {
       const row = {
         type: "tool" as const,
@@ -380,7 +393,6 @@ describe("the lesson thread", () => {
         summary: "6 blocks",
         duration_ms: 300,
       };
-      const totals: number[] = [];
       for (const count of [0, 1, 5, 10]) {
         const turns = Array.from({ length: count }, (_, index) =>
           storedTurn({
@@ -397,12 +409,12 @@ describe("the lesson thread", () => {
           await new Promise(resolve => setTimeout(resolve, 50));
         });
 
-        expect(backend.callsTo("/agent/lesson-threads/e1/l1")).toHaveLength(1);
+        // Compared request by request, so a request that appears only at some count cannot hide.
+        const requests = backend.calls.map(call => `${call.init?.method ?? "GET"} ${call.path}`).sort();
+        expect(requests, `requests with ${count} stored turns`).toEqual(LESSON_OPEN_REQUESTS);
         expect(backend.calls.filter(call => call.path.includes("/events"))).toHaveLength(0);
-        totals.push(backend.calls.length);
         cleanup();
       }
-      expect(new Set(totals).size).toBe(1);
     });
   });
 
