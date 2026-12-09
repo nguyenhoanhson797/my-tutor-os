@@ -256,6 +256,10 @@ export interface ConversationView {
     navigations?: { kind: string; id: string; title: string }[];
     /** The question the turn asked, so a reload draws its card instead of an empty answer. */
     ask_user?: TurnAskUserView;
+    /** The card the turn presented, in its stored wire shape; absent when it presented none. */
+    quiz?: unknown;
+    /** The grades the turn produced, in their stored wire shape; absent when it graded none. */
+    quiz_results?: unknown[];
   }[];
 }
 

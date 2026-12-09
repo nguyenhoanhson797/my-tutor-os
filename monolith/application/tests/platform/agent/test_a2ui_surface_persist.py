@@ -16,6 +16,7 @@ import pytest
 from mytutoros.platform.agent import tasks
 from mytutoros.platform.agent.a2ui import SurfacePayload, load_catalog, validate_surface
 from mytutoros.platform.agent.conversations import conversation_view
+from mytutoros.platform.agent.events import AgentEvent
 from mytutoros.platform.agent.models import AgentTask
 from mytutoros.platform.agent.policy import AgentPolicy, validate_output
 from mytutoros.platform.agent.router import register
@@ -442,6 +443,7 @@ def test_the_lesson_thread_returns_the_same_surface(planner_db, monkeypatch):
     monkeypatch.setenv("PLATFORM_AGENT_A2UI_ENABLED", "true")
     session, actor, _, enrollment, lesson, *_ = planner_db
     AgentTask.__table__.create(session.connection())
+    AgentEvent.__table__.create(session.connection(), checkfirst=True)
     register(session.info["platform_registry"])
     started = tasks.start_task(
         session,

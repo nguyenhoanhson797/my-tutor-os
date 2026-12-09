@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
 from mytutoros.platform.agent import adapters
+from mytutoros.platform.agent.events import AgentEvent
 from mytutoros.platform.agent.models import AgentConversation, AgentTask
 from mytutoros.platform.agent.policy import AgentPolicy
 from mytutoros.platform.learning.models import Attempt
@@ -73,6 +74,10 @@ def _app(planner_db, pg_factory, tmp_path):
 def test_a_lesson_thread_carries_the_learner_and_never_a_key(planner_db, pg_factory, tmp_path):
     session, actor, _, enrollment, lesson, block, _ = planner_db
     app, email, *_ = _app(planner_db, pg_factory, tmp_path)
+    # The thread read queries each turn's event log, which the planner schema leaves out. It is made
+    # and committed before the app's own sessions read it.
+    AgentEvent.__table__.create(session.connection(), checkfirst=True)
+    session.commit()
     with TestClient(app) as learner:
         _login(learner, email)
         headers = _headers(learner)

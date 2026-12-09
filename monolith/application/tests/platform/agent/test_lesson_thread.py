@@ -18,6 +18,7 @@ from mytutoros.platform.agent.conversations import (
     lesson_thread,
     list_home_conversations,
 )
+from mytutoros.platform.agent.events import AgentEvent, append_event
 from mytutoros.platform.agent.models import AgentConversation, AgentTask
 from mytutoros.platform.errors import PlatformError
 from tests.platform.agent.test_home_conversations import _foreign_turn, _Gateway, _setup
@@ -30,6 +31,15 @@ from tests.platform.agent.test_limits import (
 from tests.platform.agent.test_quiz_turns import CARD, RESULT
 
 DAY_ONE = datetime(2026, 11, 1, 9, tzinfo=timezone.utc)
+
+
+def _thread_setup(planner_db):
+    """The usual setup, plus the event log the thread read now reads. The planner schema leaves
+    that table out, and it references the task table ``_setup`` creates, so it is made here.
+    """
+    session, actor, outsider, enrollment, lesson = _setup(planner_db)
+    AgentEvent.__table__.create(session.connection(), checkfirst=True)
+    return session, actor, outsider, enrollment, lesson
 
 
 def _start(session, actor, enrollment, lesson, key, **extra):
@@ -68,7 +78,7 @@ def test_the_derived_id_is_stable_and_differs_by_learner_enrollment_and_lesson(p
 
 
 def test_a_lesson_turn_joins_the_derived_thread_under_the_lesson_kind(planner_db):
-    session, actor, _, enrollment, lesson = _setup(planner_db)
+    session, actor, _, enrollment, lesson = _thread_setup(planner_db)
     derived = lesson_conversation_id(actor, enrollment, lesson)
     view = _start(session, actor, enrollment, lesson, "joins-1")
     row = session.get(AgentTask, UUID(view["id"]))
@@ -87,7 +97,7 @@ def test_a_lesson_turn_joins_the_derived_thread_under_the_lesson_kind(planner_db
 
 
 def test_a_conversation_id_that_is_not_the_derived_one_is_refused(planner_db):
-    session, actor, _, enrollment, lesson = _setup(planner_db)
+    session, actor, _, enrollment, lesson = _thread_setup(planner_db)
     home = uuid4()
     ensure_conversation(session, actor, home, kind="home")
     for index, extra in enumerate(
@@ -128,7 +138,7 @@ def test_bind_leaves_other_inputs_alone_and_does_not_mutate_its_argument(planner
 
 
 def test_replaying_a_start_with_the_same_key_returns_the_same_task(planner_db):
-    session, actor, _, enrollment, lesson = _setup(planner_db)
+    session, actor, _, enrollment, lesson = _thread_setup(planner_db)
     first = _start(session, actor, enrollment, lesson, "replay")
     again = _start(session, actor, enrollment, lesson, "replay")
     assert again["id"] == first["id"]
@@ -136,13 +146,13 @@ def test_replaying_a_start_with_the_same_key_returns_the_same_task(planner_db):
 
 
 def test_lesson_turns_are_not_listed_as_home_conversations(planner_db):
-    session, actor, _, enrollment, lesson = _setup(planner_db)
+    session, actor, _, enrollment, lesson = _thread_setup(planner_db)
     _start(session, actor, enrollment, lesson, "not-home")
     assert list_home_conversations(session, actor)["items"] == []
 
 
 def test_the_thread_is_oldest_first_with_anchor_reply_turn_and_remembered(planner_db):
-    session, actor, _, enrollment, lesson = _setup(planner_db)
+    session, actor, _, enrollment, lesson = _thread_setup(planner_db)
     # The lesson's only block: a task's block ids must exist in the lesson.
     anchor = quiz = str(planner_db[5])
     first = _start(session, actor, enrollment, lesson, "t-1", message="q1", block_ids=[anchor])
@@ -176,7 +186,7 @@ def test_the_thread_is_oldest_first_with_anchor_reply_turn_and_remembered(planne
 
 
 def test_a_question_turn_is_open_until_the_next_turn_closes_it(planner_db):
-    session, actor, _, enrollment, lesson = _setup(planner_db)
+    session, actor, _, enrollment, lesson = _thread_setup(planner_db)
     asked = _start(session, actor, enrollment, lesson, "ask-card")
     _answer(
         session,
@@ -206,7 +216,7 @@ def test_a_question_turn_is_open_until_the_next_turn_closes_it(planner_db):
 
 
 def test_an_opening_turn_is_marked_start_and_no_other_turn_value_is_accepted(planner_db):
-    session, actor, _, enrollment, lesson = _setup(planner_db)
+    session, actor, _, enrollment, lesson = _thread_setup(planner_db)
     anchor = str(planner_db[5])
     view = _start(
         session,
@@ -231,7 +241,7 @@ def test_an_opening_turn_is_marked_start_and_no_other_turn_value_is_accepted(pla
 
 
 def test_a_turn_with_no_block_has_no_anchor(planner_db):
-    session, actor, _, enrollment, lesson = _setup(planner_db)
+    session, actor, _, enrollment, lesson = _thread_setup(planner_db)
     view = _start(session, actor, enrollment, lesson, "no-anchor")
     _answer(session, view)
     [turn] = lesson_thread(session, actor, enrollment, lesson)["turns"]
@@ -239,7 +249,7 @@ def test_a_turn_with_no_block_has_no_anchor(planner_db):
 
 
 def test_the_thread_returns_the_newest_200_turns_oldest_first(planner_db):
-    session, actor, _, enrollment, lesson = _setup(planner_db)
+    session, actor, _, enrollment, lesson = _thread_setup(planner_db)
     derived = lesson_conversation_id(actor, enrollment, lesson)
     ensure_conversation(session, actor, derived, kind=LESSON_KIND)
     for index in range(LESSON_THREAD_TURNS + 5):
@@ -258,7 +268,7 @@ def test_the_thread_returns_the_newest_200_turns_oldest_first(planner_db):
 
 
 def test_a_learner_cannot_read_a_thread_for_an_enrollment_or_lesson_they_do_not_own(planner_db):
-    session, actor, outsider, enrollment, lesson = _setup(planner_db)
+    session, actor, outsider, enrollment, lesson = _thread_setup(planner_db)
     with pytest.raises(PlatformError) as other_learner:
         lesson_thread(session, outsider, enrollment, lesson)
     assert other_learner.value.code == "not_found"
@@ -273,6 +283,8 @@ def test_the_thread_route_returns_the_callers_turns_and_refuses_strangers(
     app, email, enrollment, lesson = _route_app(
         planner_db, pg_factory, tmp_path, verified=True, limiter=_CountingLimiter()
     )
+    AgentEvent.__table__.create(planner_db[0].connection(), checkfirst=True)
+    planner_db[0].commit()
     url = f"/api/v1/agent/lesson-threads/{enrollment}/{lesson}"
     with TestClient(app) as anonymous:
         assert anonymous.get(url).status_code == 401
@@ -304,7 +316,7 @@ def test_the_thread_route_returns_the_callers_turns_and_refuses_strangers(
 
 
 def test_a_turn_stores_its_card_and_the_grading_turn_stores_the_verdict(planner_db):
-    session, actor, _, enrollment, lesson = _setup(planner_db)
+    session, actor, _, enrollment, lesson = _thread_setup(planner_db)
     anchor = str(planner_db[5])
     presenting = _start(session, actor, enrollment, lesson, "card-present", block_ids=[anchor])
     _answer(session, presenting, reply="Here is a quick check.", created_at=DAY_ONE, quiz=CARD)
@@ -327,7 +339,7 @@ def test_a_turn_stores_its_card_and_the_grading_turn_stores_the_verdict(planner_
 
 
 def test_a_stored_card_drops_answer_keys_and_a_malformed_card_is_left_out(planner_db):
-    session, actor, _, enrollment, lesson = _setup(planner_db)
+    session, actor, _, enrollment, lesson = _thread_setup(planner_db)
     smuggled = copy.deepcopy(CARD)
     smuggled["questions"][0]["answer_key"] = {"choice_id": "o1"}
     kept = _start(session, actor, enrollment, lesson, "card-keys")
@@ -340,6 +352,44 @@ def test_a_stored_card_drops_answer_keys_and_a_malformed_card_is_left_out(planne
         created_at=DAY_ONE + timedelta(minutes=1),
         quiz={"type": "quiz"},
     )
+
+    first, second = lesson_thread(session, actor, enrollment, lesson)["turns"]
+    assert first["quiz"] == CARD
+    assert second["reply"] == "Quick check again."
+    assert "quiz" not in second
+
+
+def test_a_turn_stored_before_it_kept_its_card_draws_it_from_its_event_log(planner_db):
+    # A turn stored before the turn kept its card has no ``quiz`` or ``quiz_results`` on its output;
+    # the card and the grade are only in its event log, and the thread read draws them from there.
+    session, actor, _, enrollment, lesson = _thread_setup(planner_db)
+    anchor = str(planner_db[5])
+    presenting = _start(session, actor, enrollment, lesson, "log-card", block_ids=[anchor])
+    _answer(session, presenting, reply="Here is a quick check.", created_at=DAY_ONE)
+    append_event(session, UUID(presenting["id"]), "quiz", CARD)
+    grading = _start(
+        session, actor, enrollment, lesson, "log-grade", message="1. 45 and 45", block_ids=[anchor]
+    )
+    _answer(session, grading, reply="Checked.", created_at=DAY_ONE + timedelta(minutes=1))
+    append_event(session, UUID(grading["id"]), "quiz_result", RESULT)
+
+    shown, graded = lesson_thread(session, actor, enrollment, lesson)["turns"]
+    assert shown["quiz"] == CARD
+    assert "quiz_results" not in shown
+    assert graded["quiz_results"] == [RESULT]
+    assert "quiz" not in graded
+
+
+def test_a_stored_card_wins_over_its_log_and_a_malformed_logged_card_is_left_out(planner_db):
+    session, actor, _, enrollment, lesson = _thread_setup(planner_db)
+    kept = _start(session, actor, enrollment, lesson, "log-kept")
+    _answer(session, kept, reply="Quick check.", quiz=CARD)
+    other = copy.deepcopy(CARD)
+    other["title"] = "A card the log carries"
+    append_event(session, UUID(kept["id"]), "quiz", other)
+    broken = _start(session, actor, enrollment, lesson, "log-broken")
+    _answer(session, broken, reply="Quick check again.", created_at=DAY_ONE + timedelta(minutes=1))
+    append_event(session, UUID(broken["id"]), "quiz", {"type": "quiz"})
 
     first, second = lesson_thread(session, actor, enrollment, lesson)["turns"]
     assert first["quiz"] == CARD

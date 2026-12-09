@@ -137,6 +137,71 @@ describe("toChatMessages", () => {
     expect(message.question).toEqual({ text: "Which level?", options: ["Beginner"] });
     expect(message.answered).toBe(true);
   });
+
+  // The card the turn presented comes back in its stored shape; a reload used to drop it, so the
+  // home chat drew no card where the lesson thread did.
+  const card = {
+    type: "quiz",
+    quiz_id: "quiz-1",
+    title: "Quick check",
+    lesson_ref: { enrollment_id: "e1", lesson_id: "l1" },
+    questions: [{ id: "qa", kind: "short", prompt: "What is 2 + 2?", source_block_id: "b1" }],
+  };
+  const verdict = {
+    type: "quiz_result",
+    quiz_id: "quiz-1",
+    title: "Quick check",
+    results: [
+      {
+        question_id: "qa",
+        verdict: "correct",
+        feedback: "Four.",
+        recorded: true,
+        pointer: { lesson_id: "l1", block_id: "b1", quote: "Two plus two is four." },
+      },
+    ],
+    summary: { total: 1, correct: 1, partial: 0, incorrect: 0, score: 1 },
+  };
+
+  it("draws a stored home quiz card that no verdict has graded yet, open to answer", () => {
+    const [message] = toChatMessages({
+      id: "c3",
+      course_id: null,
+      messages: [{ role: "assistant", content: "Quick check.", quiz: card }],
+    });
+
+    expect(message.quiz?.card.quiz_id).toBe("quiz-1");
+    expect(message.quiz?.answers).toBeUndefined();
+    expect(message.quiz?.result).toBeUndefined();
+  });
+
+  it("locks a stored card whose verdict arrives on a later turn", () => {
+    const [presented, , graded] = toChatMessages({
+      id: "c4",
+      course_id: null,
+      messages: [
+        { role: "assistant", content: "Quick check.", quiz: card },
+        { role: "user", content: "4" },
+        { role: "assistant", content: "Checked.", quiz_results: [verdict] },
+      ],
+    });
+
+    expect(presented.quiz?.card.quiz_id).toBe("quiz-1");
+    expect(presented.quiz?.answers).toEqual([]);
+    expect(presented.quiz?.result?.summary.correct).toBe(1);
+    expect(graded.quiz).toBeUndefined();
+  });
+
+  it("leaves out a stored card that is not of the wire shape", () => {
+    const [message] = toChatMessages({
+      id: "c5",
+      course_id: null,
+      messages: [{ role: "assistant", content: "Quick check.", quiz: { type: "quiz" } }],
+    });
+
+    expect(message.quiz).toBeUndefined();
+    expect(message.content).toBe("Quick check.");
+  });
 });
 
 describe("toStoredTurns", () => {

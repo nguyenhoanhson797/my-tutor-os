@@ -160,6 +160,33 @@ def stored_quiz_results(items: Any) -> list[dict[str, Any]]:
     return [result for result in stored if result is not None]
 
 
+def stored_from_log(events: list[tuple[str, Any]]) -> dict[str, Any]:
+    """The card and verdicts a turn's event log carries, in the shape the turn would have stored.
+
+    A turn stored before it kept its card on its own output has the card only in its log: the
+    ``quiz`` event, and one ``quiz_result`` event per grade. This folds the log the way the write
+    path does while the turn runs: the last valid card stands, and verdicts are kept in order up to
+    ``MAX_QUIZ_RESULTS``. A payload that is not of the wire shape is dropped, as it is on write.
+    """
+    card = None
+    verdicts: list[dict[str, Any]] = []
+    for event_type, payload in events:
+        if event_type == "quiz":
+            kept = stored_quiz(payload)
+            if kept is not None:
+                card = kept
+        elif event_type == "quiz_result" and len(verdicts) < MAX_QUIZ_RESULTS:
+            verdict = stored_quiz_result(payload)
+            if verdict is not None:
+                verdicts.append(verdict)
+    stored: dict[str, Any] = {}
+    if card is not None:
+        stored[QUIZ_KEY] = card
+    if verdicts:
+        stored[RESULTS_KEY] = verdicts
+    return stored
+
+
 def valid_quiz(value: Any) -> bool:
     """True when a stored card is exactly what :func:`stored_quiz` keeps: no extra key, no gap."""
     return stored_quiz(value) == value
@@ -179,6 +206,7 @@ __all__ = [
     "MAX_QUIZ_RESULTS",
     "QUIZ_KEY",
     "RESULTS_KEY",
+    "stored_from_log",
     "stored_quiz",
     "stored_quiz_result",
     "stored_quiz_results",
