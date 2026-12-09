@@ -36,6 +36,31 @@ def _invalid():
     )
 
 
+def _no_redirect_client(transport=None, **kwargs):
+    """The completion client: what the SDK would build, except it never follows a redirect.
+
+    The endpoint was judged safe by name and address before the call, and the credential rides
+    in the request. A redirect would carry both to a host that check never saw. httpx does not
+    follow by default, but the openai SDK's default client does (``follow_redirects=True`` in
+    ``_DefaultAsyncHttpxClient``), so the client is built here with the choice made explicit.
+    In production (no injected transport) the SDK's own ``DefaultAsyncHttpxClient`` is used, so
+    its connection limits and default timeout stay; only the redirect choice changes. A test
+    transport is an httpx transport and gets a plain httpx client, as before. A 3xx answer is an
+    ordinary failure: a provider that redirects its API is reached at its final address.
+    """
+    from mytutoros.services.llm.openai_http_client import sanitize_invalid_ssl_env
+
+    # The SDK does this before it builds its own client; here the client is built first.
+    sanitize_invalid_ssl_env()
+    if transport is None:
+        from openai import DefaultAsyncHttpxClient
+
+        return DefaultAsyncHttpxClient(follow_redirects=False, **kwargs)
+    import httpx
+
+    return httpx.AsyncClient(transport=transport, follow_redirects=False, **kwargs)
+
+
 def _require_https(settings):
     parts = urlsplit(settings.base_url)
     if (
@@ -93,7 +118,6 @@ def platform_llm_config(settings):
 
 def build_provider(settings, *, transport=None, timeout=COMPLETION_TIMEOUT_SECONDS):
     """OpenAI-compatible provider that always verifies TLS and bounds every request."""
-    import httpx
 
     from mytutoros.services.llm.provider_core import OpenAICompatProvider
 
@@ -105,7 +129,7 @@ def build_provider(settings, *, transport=None, timeout=COMPLETION_TIMEOUT_SECON
         provider_name="custom",
         wire_api="chat_completions",
         configure_env=False,
-        http_client=httpx.AsyncClient(transport=transport) if transport is not None else None,
+        http_client=_no_redirect_client(transport),
         timeout=timeout,
         disable_ssl_verify=False,
     )
@@ -185,7 +209,9 @@ def make_probe(settings, *, transport=None, timeout=PROBE_TIMEOUT_SECONDS) -> Pr
         body = bytearray()
         try:
             async with (
-                httpx.AsyncClient(transport=transport, timeout=timeout) as client,
+                httpx.AsyncClient(
+                    transport=transport, timeout=timeout, follow_redirects=False
+                ) as client,
                 client.stream(
                     "GET",
                     f"{settings.base_url}/models",

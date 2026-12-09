@@ -11,10 +11,13 @@ before a connection is opened (so a DNS record that changed after the save, a re
 
 from dataclasses import dataclass
 import ipaddress
+import logging
 import socket
 from urllib.parse import urlsplit
 
 from mytutoros.platform.errors import PlatformError
+
+logger = logging.getLogger(__name__)
 
 ALLOWED_SCHEMES = frozenset({"https"})
 BLOCKED_V4 = (
@@ -65,11 +68,36 @@ class UnsafeUrl(ValueError):
         super().__init__(reason)
 
 
+#: Refusals that depend on what DNS answered or on the network's address plan. They are one
+#: reason to a member: telling "resolves into a blocked range" from "does not resolve" would let
+#: any member map the server's network by submitting hostnames. Every other reason is a fact
+#: about the text the member typed (scheme, credentials, port, length) and stays specific so the
+#: form can say what to fix.
+NETWORK_REASONS = frozenset(
+    {"private_address", "unresolvable", "too_many_addresses", "metadata_host"}
+)
+GENERIC_REASON = "not_allowed"
+
+
+def member_reason(reason):
+    """The reason a member may see for an internal one."""
+    return GENERIC_REASON if reason in NETWORK_REASONS else reason
+
+
+def _log_refusal(reason, url):
+    """Keep the specific reason for the operator. Host only: never the path, query or userinfo."""
+    try:
+        host = urlsplit(str(url or "")).hostname or ""
+    except ValueError:
+        host = ""
+    logger.warning("provider endpoint refused: reason=%s host=%.100r", reason, host)
+
+
 def _invalid(reason, *, field="base_url"):
     raise PlatformError(
         "validation_error",
         "This base URL is not allowed",
-        details={"fields": {field: "invalid"}, "reason": reason},
+        details={"fields": {field: "invalid"}, "reason": member_reason(reason)},
     )
 
 
@@ -152,6 +180,7 @@ def validate_base_url(url, *, resolver=None, policy=None):
     try:
         return check_url(url, resolver=resolver, policy=policy)
     except UnsafeUrl as exc:
+        _log_refusal(exc.reason, url)
         _invalid(exc.reason)
 
 
@@ -160,8 +189,9 @@ def require_safe_endpoint(url, *, resolver=None):
     try:
         return check_url(url, resolver=resolver)
     except UnsafeUrl as exc:
+        _log_refusal(exc.reason, url)
         raise PlatformError(
             "provider_unavailable",
             "The configured provider endpoint is not allowed",
-            details={"reason": "unsafe_endpoint", "why": exc.reason},
+            details={"reason": "unsafe_endpoint"},
         ) from None
