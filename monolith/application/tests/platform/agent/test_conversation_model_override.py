@@ -569,3 +569,65 @@ def test_a_run_without_a_pin_builds_its_auxiliary_completion_from_the_saved_defa
     (resolved,) = built
     assert resolved.provider == f"profile:{profile.id}"
     assert resolved.model == "model-b"
+
+
+def test_a_pinned_run_refuses_at_the_completion_call_site(monkeypatch):
+    """Drives the run's own path, ``_run_tool_task``, to the auxiliary-completion call site.
+
+    A call site that drops the conversation's pin resolves the workspace or platform layer instead,
+    builds a completion and reaches the loop. Both fallback layers are available here, and the
+    loop is patched to fail if the run gets past the refusal.
+    """
+    from mytutoros.platform.agent import loop, run_limits
+
+    profile = _profile()
+    profile.enabled = False
+    pin = _pinned_to(monkeypatch, profile)
+    reached = _fallback_layers(monkeypatch, workspace_key=True, platform_allowed=True)
+    monkeypatch.setattr(
+        turn_credentials.model_settings,
+        "load_layers",
+        lambda session, **kwargs: (SimpleNamespace(base_url=None), SimpleNamespace(base_url=None)),
+    )
+    built, made = _capture_completion(monkeypatch)
+
+    def unreached(*args, **kwargs):  # noqa: ARG001
+        raise AssertionError("the run must refuse before the loop")
+
+    monkeypatch.setattr(loop, "run_platform_agent", unreached)
+    handler = _task_handler(profile)
+    handler.gateway.require_available = lambda: None
+    limits = run_limits.defaults_for("learner_chat")
+    handler._run_limits = lambda loaded, lease: limits
+    handler._saved_tutor_backend = lambda loaded: None
+    real_auxiliary = handler._auxiliary_completion
+
+    def auxiliary_at_the_call_site(lease, emit, limits, conversation_model=None):
+        # The run's call site must hand the conversation's pin to the auxiliary completion.
+        assert conversation_model == pin, "the call site must pass the conversation's pin"
+        return real_auxiliary(lease, emit, limits, conversation_model)
+
+    handler._auxiliary_completion = auxiliary_at_the_call_site
+    stored = []
+    handler._store_event = lambda task_id, event_type, payload, scope: stored.append(
+        (event_type, payload)
+    )
+    loaded = SimpleNamespace(
+        task_id="task-pinned",
+        task_type="learner_chat",
+        scope=None,
+        user_id=MEMBER,
+        tenant_id=TENANT,
+        inputs={"message": "hello", "conversation_model": pin},
+        context={},
+        prompt=None,
+    )
+
+    with pytest.raises(PlatformError) as refused:
+        handler._run_tool_task(loaded, SimpleNamespace(actor=_actor()), envelope={"started": False})
+
+    assert refused.value.details["reason"] == "not_configured"
+    assert ("error", {"code": "provider_unavailable", "reason": "not_configured"}) in stored
+    assert reached == []
+    assert built == []
+    assert made == []
