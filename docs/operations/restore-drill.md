@@ -192,7 +192,7 @@ Named deliberately; each one is a real hole in a restore, not a footnote.
    an old database must never resurrect a deleted account, and the ledger is the authority
    that suppresses it. The drill used an empty ledger, so it did not exercise that
    suppression (the production `restore-rehearsal.sh` does, with a real deleted subject).
-3. **Redis.** It holds rate-limit counters, not learner data. After a restore the counters
+3. **Redis** (`compose.prod.yaml`; `compose.market.yaml` keeps these counters in the `platform_rate_limits` table, which is inside the database backup and needs nothing started). It holds rate-limit counters, not learner data. After a restore the counters
    start empty, so a burst can briefly exceed the intended limits until the windows refill.
    It must still be started: without a reachable Redis, `/api/v1/health` is green while
    sign-up, sign-in and every rate-limited route return 503. A restored stack that has not
@@ -238,7 +238,7 @@ Named deliberately; each one is a real hole in a restore, not a footnote.
   ready, or stop the writers first.
 - **A green health check that cannot sign anyone in.** The health endpoint checks the
   database only. With the database restored and no Redis, it returns 200 while auth routes
-  return 503. A restore runbook must start Redis (or accept that auth is down) before it
+  return 503. A restore runbook must start Redis where it is the store (or accept that auth is down) before it
   calls the stack healthy.
 - **Deleted accounts coming back.** Without the live ledger mounted read-only, a restored
   database re-activates accounts that were deleted after the backup.

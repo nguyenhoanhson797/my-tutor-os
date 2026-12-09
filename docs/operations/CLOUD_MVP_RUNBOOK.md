@@ -8,11 +8,11 @@ Placeholders in this document (`tutor.example.com`, `<repo-url>`, `<tag>`) stand
 
 ## 1. Architecture in one paragraph
 
-Caddy is the only service with host ports (80 and 443). It sends `/api/v1/*` to the product API and everything else to the Next.js web app. Upstream DeepTutor paths and WebSocket paths are refused at Caddy. The API and the worker are one image: the API runs uvicorn with one worker process, and the worker runs `python -m mytutoros.app.platform_agent`. PostgreSQL, Redis, MinIO, and ClamAV have no host ports. Redis, PostgreSQL, and MinIO sit on an internal-only network with no route out. The deletion ledger and the staged-object registry live on their own volumes and are not part of backups.
+Caddy is the only service with host ports (80 and 443). It sends `/api/v1/*` to the product API and everything else to the Next.js web app. Upstream DeepTutor paths and WebSocket paths are refused at Caddy. The API and the worker are one image: the API runs uvicorn with one worker process, and the worker runs `python -m mytutoros.app.platform_agent`. PostgreSQL, Redis, MinIO, and ClamAV have no host ports (`compose.market.yaml` runs only PostgreSQL of these). Redis, PostgreSQL, and MinIO sit on an internal-only network with no route out. The deletion ledger and the staged-object registry live on their own volumes and are not part of backups.
 
 Caddy has a fixed address, `172.28.10.2`, on the `edge` network (subnet `172.28.10.0/24`). Docker hands out dynamic addresses only from `172.28.10.128/25`, so the fixed address is never given to another container. The API sets `PLATFORM_TRUSTED_PROXY=172.28.10.2` and reads `X-Forwarded-For` only from that one address. Rate limits then count the real client. Do not change the value to a range. If Caddy's address changes, change both the Caddy `ipv4_address` and `PLATFORM_TRUSTED_PROXY` in `monolith/deploy/compose.prod.yaml`, and redeploy.
 
-The API needs a rate-limit store, and it says so at boot. With `PLATFORM_PROFILE=free` and no `PLATFORM_REDIS_URL`, the store is PostgreSQL (table `platform_rate_limits`, created by the migrations): no Redis container is needed, and `compose.market.yaml` runs none. At startup the API checks that the table answers; a missing table (migrations not applied) fails the boot with one clear line instead of leaving a container that reports healthy. With `PLATFORM_REDIS_URL` set (required by `scale`, optional on `free`), the store is Redis and the API pings it once at startup: a Redis that does not answer within about five seconds fails the boot. Compose then restart-loops the API until the store is back, and Caddy answers 502 for `/api/v1/*`. If the store fails *after* a successful boot, the API keeps running and the identity, catalog and sharing routes answer 503 (`service_unavailable`). A sign-in lock is a database row, so it survives an API restart. Read `docker compose logs api` for the boot refusal, and `docker compose ps` for a restart loop, before you debug sign-in.
+The API needs a rate-limit store, and it says so at boot. With `PLATFORM_PROFILE=free` and no `PLATFORM_REDIS_URL`, the store is PostgreSQL (table `platform_rate_limits`, created by the migrations): no Redis container is needed, and `compose.market.yaml` runs none. At startup the API checks that the table answers; a missing table (migrations not applied) fails the boot with one clear line instead of leaving a container that reports healthy. With `PLATFORM_REDIS_URL` set (required by `scale`, optional on `free`), the store is Redis and the API pings it once at startup: a Redis that does not answer within about five seconds fails the boot. Compose then restart-loops the API until the store is back, and Caddy answers 502 for `/api/v1/*`. If the store fails *after* a successful boot, the API keeps running and the identity, catalog and sharing routes answer 503 (`service_unavailable`). A sign-in lock is a database row, so it survives an API restart. The PostgreSQL store hashes each key with an HMAC under a key derived from `PLATFORM_SIGNING_KEY`, refuses to start without that secret, and caps each statement at 2 s; rotating the secret only resets the counters (rows live at most 15 minutes). On the live host, drop the `redis` container and update `WATCHDOG_SERVICES` in the same step (item 157), or the watchdog alerts on a service that no longer exists. Read `docker compose logs api` for the boot refusal, and `docker compose ps` for a restart loop, before you debug sign-in.
 
 ## 2. Owner items (blocking go-live)
 
@@ -143,7 +143,7 @@ cd /opt/my-tutor-os/monolith/deploy
 docker compose -f compose.prod.yaml ps
 docker compose -f compose.prod.yaml logs --tail 200 api worker
 curl -fsS https://tutor.example.com/api/v1/health   # liveness: the process answers
-curl -fsS https://tutor.example.com/api/v1/ready    # readiness: PostgreSQL, Redis only when `PLATFORM_REDIS_URL` is set
+curl -fsS https://tutor.example.com/api/v1/ready    # readiness: PostgreSQL, Redis only when `PLATFORM_REDIS_URL` is set (it does not check the `platform_rate_limits` table; a missing table fails the boot and shows as a failed `cache` check on `/api/v1/health/integrations`)
 df -h /
 docker system df
 ```
@@ -163,7 +163,7 @@ chmod 600 .env
 ./scripts/generate-secrets.sh
 ```
 
-`generate-secrets.sh` fills only these keys, with random values. `POSTGRES_PASSWORD` and `REDIS_PASSWORD` are empty in the template; the others hold placeholders:
+`generate-secrets.sh` fills only these keys, with random values. `POSTGRES_PASSWORD` and `REDIS_PASSWORD` are empty in the template (`compose.market.yaml` ignores `REDIS_PASSWORD`); the others hold placeholders:
 
 - `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `MINIO_ROOT_PASSWORD`
 - `MINIO_ROOT_USER`
@@ -219,7 +219,7 @@ What the script does, in order:
 1. Checks the env file (mode 600 and no placeholder values; the three `PLATFORM_LLM_` provider keys are exempt while `PLATFORM_AGENT_ENABLED` is not `"true"` in `compose.prod.yaml`), refuses `CADDY_TLS` values other than empty or `internal`, and in production (`CADDY_TLS` empty) refuses a sign-up challenge other than `turnstile` and the tag `local`. Then it validates the compose file.
 2. Checks out the tag in detached state. It refuses a dirty tree.
 3. Builds the API, web, and MinIO images on the server.
-4. Starts PostgreSQL, Redis, MinIO, and ClamAV, and waits for their health checks. ClamAV can take several minutes on first start while it loads signatures.
+4. Starts PostgreSQL, Redis, MinIO, and ClamAV, and waits for their health checks (`up-market.sh` starts `postgres` only). ClamAV can take several minutes on first start while it loads signatures.
 5. Creates the deletion ledger and staged-object registry, once. Existing files are never overwritten.
 6. Creates the object bucket if it does not exist.
 7. Stops the API, worker, and web containers.
@@ -401,7 +401,7 @@ Set any of these in `monolith/deploy/.env`, beside the settings they reuse, so t
 | `WATCHDOG_DISK_PATH_COMPOSE` | Docker root directory | volume holding the compose stack |
 | `WATCHDOG_COMPOSE_FILE` | `compose.prod.yaml` | compose file whose services are checked (an API-only host can point this at `compose.market.yaml`) |
 | `WATCHDOG_DISK_PATH_BACKUP` | `BACKUP_LOCAL_DIR` | volume holding the backup sets |
-| `WATCHDOG_SERVICES` | `caddy api worker postgres redis minio clamav` | services that must be up |
+| `WATCHDOG_SERVICES` | `caddy api worker postgres redis minio clamav` | services that must be up (the live market unit sets `caddy api postgres`) |
 | `WATCHDOG_BACKUP_MAX_AGE_HOURS` | `26` | alert when the newest off-server set is older |
 | `WATCHDOG_RCLONE_REMOTE` | `BACKUP_RCLONE_REMOTE` | where the off-server sets are listed. Left unset it alerts, because there is no copy off this machine: the message names the local copy so the gap is visible instead of looking like a healthy backup |
 | `WATCHDOG_LOCAL_BACKUP_DIR` | `BACKUP_LOCAL_DIR`, then `WATCHDOG_DISK_PATH_BACKUP` | where local sets are found for that message; both `<STAMP>/SHA256SUMS` and `db-<STAMP>.dump` layouts are recognised |

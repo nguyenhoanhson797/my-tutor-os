@@ -126,7 +126,7 @@ Environment=DEPLOY_DIR=/opt/mtos
 Environment=DEPLOY_ENV_FILE=/opt/mtos/.env
 Environment=WATCHDOG_COMPOSE_FILE=/opt/mtos/compose.market.yaml
 Environment=WATCHDOG_STATE_DIR=/var/lib/mtos-watchdog
-Environment="WATCHDOG_SERVICES=caddy api postgres redis"
+Environment="WATCHDOG_SERVICES=caddy api postgres"
 Environment=WATCHDOG_DISK_PATH_BACKUP=/opt/mtos/backup
 Environment=WATCHDOG_BACKUP_MAX_AGE_HOURS=26
 Environment=WATCHDOG_ALERT_TO=support@mytutoros.com
