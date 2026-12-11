@@ -1,0 +1,67 @@
+Phase 1: name the alembic failure from the mtos.ps1 start attempt on PR #358's branch.
+Worktree: D:\orca\workspaces\my-tutor-os\item114-piece2
+Branch head: 7897f00e test(migrations): import 0046 by its module name, not its revision string
+
+Original failing command (mtos.ps1 start, step 3/6 Invoke-MtosMigrate):
+  pwsh -NoProfile -File monolith/runtime/mtos.ps1 start -NoBrowser
+mtos runs: <worktree venv python> -m alembic -c alembic.ini upgrade head  (cwd: monolith/application)
+with monolith/runtime/Import-PlatformEnvironment.ps1 dot-sourced first (loads platform.env).
+Observed mtos output (verbatim, inner alembic lines were piped through Select-Object -Last 2
+inside mtos and then through the caller's pipe, so only the banner survived):
+  ! Database migrations failed (alembic exit 1). The API and web were NOT started, because they would run against an old schema. Fix the migration, then run start again. The data volumes are untouched.
+  ! FAILED at database migrations. Exit code 1.
+API, worker and web were NOT started. Nothing was pushed from this attempt.
+
+--- Harness checks (names only, no secret values) ---
+platform.env names present include: PLATFORM_DATABASE_URL, PLATFORM_TEST_DATABASE_URL,
+PLATFORM_REDIS_URL, PLATFORM_AGENT_ENABLED, PLATFORM_AGENT_KEY_ENCRYPTION_KEY,
+PLATFORM_AGENT_BACKENDS_ENABLED, NEXT_PUBLIC_AGENT_BACKENDS_SETTINGS.
+Postgres TCP reachability: 127.0.0.1:55432 connectable (True).
+Alembic chain on this branch: single head 0046_provider_model_flags on 0045_rate_limit_windows
+(verified with alembic heads during the PR work; re-verified in Phase 1 below).
+
+--- Reproduction attempt 1: platform.env credentials against the running local postgres ---
+Script: D:\temp\opencode\phase1_repro.py (reads platform.env itself; prints no values)
+It tried to open an admin connection to the local postgres using the PLATFORM_DATABASE_URL
+credentials from this worktree's platform.env. Verbatim failure:
+  psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 55432 failed: FATAL:  password authentication failed for user "tutor"
+Reading: this worktree's Initialize-PlatformEnvironment.ps1 generated fresh credentials into
+monolith/runtime/platform.env, but the already-running my-tutor-os-local postgres container
+keeps the password from when its data volume was first initialized (owner stack). Postgres
+ignores a changed POSTGRES_PASSWORD on an existing volume, so the mtos migration step gets
+the same authentication failure. Harness cause, not a migration defect - to be confirmed by
+the isolated reproduction below (full upgrade head on a throwaway postgres).
+
+--- Reproduction attempt 2: isolated throwaway postgres, full upgrade head ---
+(appended by the repro script run; see below)
+throwaway container: mtos-114p2-scratch-postgres on 127.0.0.1:55499 (postgres:16.6-bookworm), ready=True
+command: <worktree venv python> -m alembic -c alembic.ini upgrade head  (cwd: monolith/application)
+env vars set for the subprocess (names only): PLATFORM_DATABASE_URL (throwaway container database; value not printed)
+alembic exit code: 0
+--- stdout (verbatim) ---
+
+--- stderr (verbatim) ---
+
+throwaway container removed
+throwaway container: mtos-114p2-scratch-postgres on 127.0.0.1:55499 (postgres:16.6-bookworm), ready=True
+command: <worktree venv python> -m alembic -c alembic.ini upgrade head  (cwd: monolith/application)
+env vars set for the subprocess (names only): PLATFORM_DATABASE_URL (throwaway container database; value not printed)
+alembic exit code: 0
+--- stdout (verbatim) ---
+
+--- stderr (verbatim) ---
+
+alembic current exit code: 0
+--- current stdout (verbatim) ---
+0046_provider_model_flags (head)
+
+--- current stderr (verbatim) ---
+
+alembic heads exit code: 0
+--- heads stdout (verbatim) ---
+0046_provider_model_flags (head)
+
+
+throwaway container removed
+
+Conclusion: HARNESS cause, not a product/migration defect. The mtos migration step failed because this worktree's generated platform.env credentials do not match the pre-existing my-tutor-os-local postgres volume password (password authentication failed for user tutor). On an isolated throwaway postgres initialized with the platform.env credentials, alembic upgrade head exits 0 and alembic current reports 0046_provider_model_flags (head). Fix for a later capture window: provision the stack database from this worktree's platform.env credentials (fresh throwaway database/container) or align platform.env with the running volume's credentials by the stack owner; do not change product code or migrations for this.
