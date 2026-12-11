@@ -356,10 +356,14 @@ try {
 
     # --- the gate venv installer ------------------------------------------------------------------
     # The pytest step runs -n 4 (#246) and pytest-xdist is not in full/platform/platform-dev, so a
-    # venv built here without it answered "unrecognized arguments: -n" and exited 4. The pin list is
-    # the installer's contract with the steps, and these two checks keep both ends named.
-    Check 'the gate venv pins the test tools its steps run' ((Get-VenvPins) -contains 'pytest-xdist')
-    Check 'the gate venv still installs the app requirement trees' (((Get-VenvPins) -join ' ') -match '-r full\.txt -r platform\.txt -r platform-dev\.txt')
+    # venv built here without it answered "unrecognized arguments: -n" and exited 4. The pin lists
+    # are the installer's contract with the steps: the product lock installs hash-checked (the
+    # Windows compile, since the manylinux lock cannot install on this host), and the test tools
+    # install from the exact-pinned files, so these checks keep both ends named (item 215).
+    Check 'the gate venv installs the hashed lock' (((Get-VenvPins) -contains '--require-hashes') -and (((Get-VenvPins) -join ' ') -match 'windows-x64\.lock\.txt'))
+    Check 'the gate venv installs the exact-pinned test tools' (((Get-TestToolPins) -join ' ') -match '-r platform-dev\.txt -r test-tools\.txt')
+    $testTools = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\application\requirements\test-tools.txt') -Raw
+    Check 'the test tools are exact-pinned, pytest-xdist included' (($testTools -match 'pytest==') -and ($testTools -match 'pytest-asyncio==') -and ($testTools -match 'pytest-xdist=='))
 
     # --- the changed-file ESLint cache --------------------------------------------------------
     # The step lints only the changed files, so the cache is keyed by the lockfile (ESLint and its
