@@ -241,6 +241,39 @@ def test_a_stored_profile_endpoint_is_checked_again_before_the_turn(planner_db):
     assert _refusal(session, actor)["reason"] == "unsafe_endpoint"
 
 
+def test_a_conversation_pinned_to_a_hidden_model_still_resolves(planner_db):
+    # Hide (migration 0046) removes a model from the chat picker for new picks only. A
+    # conversation already pinned to that model keeps running through its profile, billed
+    # to the owner's own key exactly as before; neither flag touches resolution.
+    session, actor, *_ = planner_db
+    _ensure_tables(session)
+    profile = _profile(session, actor)
+    _select(session, actor, profile, model="model-a")
+    row = session.scalar(
+        select(ProviderModel).where(
+            ProviderModel.profile_id == profile.id, ProviderModel.model_id == "model-b"
+        )
+    )
+    row.hidden = True
+    session.flush()
+
+    resolved = turn_credentials.resolve_turn(
+        session,
+        actor,
+        {"profile_id": str(profile.id), "model_id": "model-b"},
+    )
+    assert resolved.provider == f"profile:{profile.id}"
+    assert resolved.model == "model-b"
+    assert resolved.api_key == SECRET
+    assert resolved.billing == "byok"
+
+    # The saved default naming a hidden model resolves the same way, with no pin at all.
+    saved_row = _row(session, actor)
+    saved_row.tutor_backend_model = "model-b"
+    session.flush()
+    assert turn_credentials.resolve_turn(session, actor).model == "model-b"
+
+
 def test_a_non_profile_choice_still_uses_the_key_path(planner_db):
     session, actor, *_ = planner_db
     _ensure_tables(session)

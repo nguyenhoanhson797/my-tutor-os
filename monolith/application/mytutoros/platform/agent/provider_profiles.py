@@ -50,6 +50,8 @@ AUDIT_FIELDS = frozenset(
         "provider_profile.enabled",
         "provider_profile.api_key",
         "provider_profile.models",
+        "provider_profile.models.favourite",
+        "provider_profile.models.hidden",
         "provider_profile.deleted",
     }
 )
@@ -124,6 +126,8 @@ def _model_view(row) -> dict:
         "context_window": row.context_window,
         "max_output_tokens": row.max_output_tokens,
         "multimodal": bool(row.multimodal),
+        "favourite": bool(getattr(row, "favourite", False)),
+        "hidden": bool(getattr(row, "hidden", False)),
         "reasoning_effort": row.reasoning_effort,
         "extra_params": dict(row.extra_params or {}),
     }
@@ -179,12 +183,25 @@ def list_chat_models(session, actor) -> dict:
     supports. ``default`` is the saved tutor profile choice when it names a profile of the
     actor's, which is what ``resolve_turn`` uses first; otherwise it is the platform default, so
     the composer never names a setting the chat does not use.
+
+    Picker flags (migration 0046): a hidden model is left out for new picks, and a favourite
+    sorts first within its profile. The one exception is the model the saved default resolves
+    to — the choice's model, or the profile's first listed model when the choice names none,
+    which is what ``resolve_turn`` uses. That model stays listed (flagged ``hidden`` so the
+    picker can label it) and stays the default, so the composer never names a setting the
+    chat does not use. Neither flag touches credential resolution: a conversation pinned to
+    a hidden model still resolves through its profile.
     """
     from mytutoros.services.model_selection.reasoning import supported_reasoning_efforts
 
     from .settings_service import saved_profile_choice
 
     actor = _actor(actor)
+    saved = saved_profile_choice(session, actor)
+    saved_profile_id = str(saved.get("profile_id")) if saved else None
+    # The (profile_id, model_id) the saved default resolves to, decided per profile below:
+    # the named model when the profile lists it, else its first listed model.
+    default_target: tuple[str, str] | None = None
     options = []
     for profile in session.scalars(
         select(ProviderProfile).where(
@@ -194,8 +211,18 @@ def list_chat_models(session, actor) -> dict:
             ProviderProfile.key_ciphertext.is_not(None),
         )
     ):
-        for row in _profile_models(session, profile.id):
-            options.append(
+        rows = _profile_models(session, profile.id)
+        if saved_profile_id is not None and str(profile.id) == saved_profile_id and rows:
+            named = saved.get("model")
+            target = named if any(row.model_id == named for row in rows) else rows[0].model_id
+            default_target = (str(profile.id), target)
+        kept = []
+        for row in rows:
+            favourite = bool(getattr(row, "favourite", False))
+            hidden = bool(getattr(row, "hidden", False))
+            if hidden and (str(profile.id), row.model_id) != default_target:
+                continue
+            kept.append(
                 {
                     "profile_id": str(profile.id),
                     "profile_name": profile.name,
@@ -204,19 +231,29 @@ def list_chat_models(session, actor) -> dict:
                     "model": row.model_id,
                     "provider": "custom",
                     "provider_label": profile.name,
+                    "favourite": favourite,
+                    "hidden": hidden,
                     "supported_reasoning_efforts": supported_reasoning_efforts(
                         "custom", row.model_id
                     ),
                 }
             )
-    saved = saved_profile_choice(session, actor)
+        # Favourites first within this profile; the sort is stable, so the saved order
+        # holds inside each group. The resolved default above is picked by identity, never
+        # by position, so this order cannot rename the setting a turn starts from.
+        kept.sort(key=lambda option: not option["favourite"])
+        options.extend(kept)
     default = None
-    if saved:
-        profile_options = [o for o in options if o["profile_id"] == str(saved.get("profile_id"))]
-        if profile_options:
-            model_id = saved.get("model")
-            picked = next((o for o in profile_options if o["model_id"] == model_id), None)
-            picked = picked or profile_options[0]
+    if default_target is not None:
+        picked = next(
+            (
+                o
+                for o in options
+                if (o["profile_id"], o["model_id"]) == default_target
+            ),
+            None,
+        )
+        if picked is not None:
             default = {"profile_id": picked["profile_id"], "model_id": picked["model_id"]}
     return {
         "options": options,
@@ -399,6 +436,8 @@ def _clean_model_entry(entry, seen_ids) -> dict:
         "context_window": caps["context_window"],
         "max_output_tokens": caps["max_output_tokens"],
         "multimodal": bool(entry.get("multimodal", False)),
+        "favourite": bool(entry.get("favourite", False)),
+        "hidden": bool(entry.get("hidden", False)),
         "reasoning_effort": effort,
         "extra_params": extra,
     }
@@ -431,7 +470,12 @@ def save_models(session, actor, profile_id, models) -> dict:
             ProviderModel(profile_id=profile.id, created_at=stamp, updated_at=stamp, **entry)
         )
     profile.updated_at = utcnow()
-    _audit(session, actor, action="profile_updated", changed=("provider_profile.models",))
+    changed = ["provider_profile.models"]
+    if any(entry["favourite"] for entry in cleaned):
+        changed.append("provider_profile.models.favourite")
+    if any(entry["hidden"] for entry in cleaned):
+        changed.append("provider_profile.models.hidden")
+    _audit(session, actor, action="profile_updated", changed=tuple(changed))
     return profile_view(profile, _profile_models(session, profile.id))
 
 

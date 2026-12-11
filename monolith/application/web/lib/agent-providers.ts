@@ -89,6 +89,10 @@ export interface ProviderProfileModel {
   context_window: number | null;
   max_output_tokens: number | null;
   multimodal: boolean;
+  /** Pins the model to the top of the chat picker, within its profile. */
+  favourite: boolean;
+  /** Removes the model from the chat picker for new picks (a saved default still shows, labelled). */
+  hidden: boolean;
   reasoning_effort: string | null;
   extra_params: Record<string, unknown>;
 }
@@ -120,6 +124,8 @@ export interface ProviderProfileModelInput {
   context_window?: number | null;
   max_output_tokens?: number | null;
   multimodal?: boolean;
+  favourite?: boolean;
+  hidden?: boolean;
   reasoning_effort?: string | null;
   extra_params?: Record<string, unknown>;
 }

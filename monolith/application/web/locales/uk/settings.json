@@ -1134,5 +1134,13 @@
   "Text and images": "Текст і зображення",
   "Input types": "Типи вхідних даних",
   "A saved provider has no provider type yet. Use a custom endpoint.": "Збережений постачальник ще не має типу. Використайте власну кінцеву точку.",
-  "This default is what course builds, search, embeddings and summaries use when no chat is open.": "Ця типова модель використовується для створення курсів, пошуку, embeddings і підсумків, коли жоден чат не відкрито."
+  "This default is what course builds, search, embeddings and summaries use when no chat is open.": "Ця типова модель використовується для створення курсів, пошуку, embeddings і підсумків, коли жоден чат не відкрито.",
+  "Favourite": "Обране",
+  "Unfavourite": "Прибрати з обраного",
+  "Not favourite": "Не обране",
+  "Chat picker": "Вибір моделі чату",
+  "Hidden": "Приховано",
+  "Shown": "Показано",
+  "Hide": "Приховати",
+  "Show": "Показати"
 }

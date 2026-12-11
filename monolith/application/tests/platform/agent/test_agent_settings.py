@@ -472,6 +472,31 @@ def test_the_audit_vocabulary_accepts_the_profile_enable_switch():
     assert session.added[0].changed_fields == ["provider_profile.enabled"]
 
 
+def test_the_audit_vocabulary_accepts_the_profile_model_picker_switches():
+    """A model save that pins or hides a model is an audited change: the guard admits both names."""
+    session = FakeSession(scalars_rows=[])
+    settings_service._audit(
+        session,
+        member("admin"),
+        action="settings_saved",
+        scope="user",
+        changed=["provider_profile.models.favourite", "provider_profile.models.hidden"],
+    )
+    with pytest.raises(ValueError, match="outside the vocabulary"):
+        settings_service._audit(
+            session,
+            member("admin"),
+            action="settings_saved",
+            scope="user",
+            changed=["provider_profile.models.pinned"],
+        )
+    assert len(session.added) == 1
+    assert session.added[0].changed_fields == [
+        "provider_profile.models.favourite",
+        "provider_profile.models.hidden",
+    ]
+
+
 def test_a_workspace_with_audit_history_refuses_a_hard_delete():
     # No cascade means an FK violation; a user-reachable path must answer a sentence, not a 500.
     with pytest.raises(PlatformError) as refused:

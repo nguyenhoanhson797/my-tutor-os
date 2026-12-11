@@ -28,6 +28,8 @@ type EditableModel = {
   context_window: string;
   max_output_tokens: string;
   multimodal: boolean;
+  favourite: boolean;
+  hidden: boolean;
   reasoning_effort: string;
   extra_params: string;
 };
@@ -43,6 +45,8 @@ function editableModel(model: ProviderProfile["models"][number]): EditableModel 
     context_window: model.context_window == null ? "" : String(model.context_window),
     max_output_tokens: model.max_output_tokens == null ? "" : String(model.max_output_tokens),
     multimodal: model.multimodal,
+    favourite: model.favourite ?? false,
+    hidden: model.hidden ?? false,
     reasoning_effort: model.reasoning_effort ?? "",
     extra_params: JSON.stringify(model.extra_params ?? {}, null, 2),
   };
@@ -129,6 +133,8 @@ export function ProfileModelsEditor({
         context_window: "",
         max_output_tokens: "",
         multimodal: false,
+        favourite: false,
+        hidden: false,
         reasoning_effort: "",
         extra_params: "{}",
       },
@@ -194,6 +200,8 @@ export function ProfileModelsEditor({
         context_window: context,
         max_output_tokens: maxOutput,
         multimodal: model.multimodal,
+        favourite: model.favourite,
+        hidden: model.hidden,
         reasoning_effort: model.reasoning_effort || null,
         extra_params: extraParams,
       });
@@ -242,6 +250,8 @@ export function ProfileModelsEditor({
           const meta = [
             context && `${context} ${t("context")}`,
             output && `${output} ${t("output")}`,
+            model.favourite && t("Favourite"),
+            model.hidden && t("Hidden"),
           ]
             .filter(Boolean)
             .join(" · ");
@@ -356,6 +366,32 @@ export function ProfileModelsEditor({
                       />
                       <span className="text-size-caption text-muted-foreground">
                         {model.multimodal ? t("Text and images") : t("Text")}
+                      </span>
+                    </div>
+                  </Field>
+                  <Field label={t("Favourite")}>
+                    <div className="flex h-9 items-center gap-2">
+                      <Toggle
+                        checked={model.favourite}
+                        disabled={!canEdit || busy}
+                        onChange={(next) => updateModel(model.key, { favourite: next })}
+                        label={model.favourite ? t("Unfavourite") : t("Favourite")}
+                      />
+                      <span className="text-size-caption text-muted-foreground">
+                        {model.favourite ? t("Favourite") : t("Not favourite")}
+                      </span>
+                    </div>
+                  </Field>
+                  <Field label={t("Chat picker")}>
+                    <div className="flex h-9 items-center gap-2">
+                      <Toggle
+                        checked={model.hidden}
+                        disabled={!canEdit || busy}
+                        onChange={(next) => updateModel(model.key, { hidden: next })}
+                        label={model.hidden ? t("Show") : t("Hide")}
+                      />
+                      <span className="text-size-caption text-muted-foreground">
+                        {model.hidden ? t("Hidden") : t("Shown")}
                       </span>
                     </div>
                   </Field>

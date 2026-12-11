@@ -34,11 +34,13 @@ def _profile(name, owner=MEMBER, enabled=True, keyed=True):
     )
 
 
-def _model(model_id, effort=None):
+def _model(model_id, effort=None, *, favourite=False, hidden=False):
     return SimpleNamespace(
         model_id=model_id,
         display_name=None,
         reasoning_effort=effort,
+        favourite=favourite,
+        hidden=hidden,
         created_at=0,
     )
 
@@ -161,6 +163,77 @@ def test_a_profile_without_a_key_is_not_chat_usable(monkeypatch):
     assert [o["model_id"] for o in answer["options"]] == ["m-on"]
     assert answer["default"] is None
     assert answer["default_source"] == "platform"
+
+
+def test_a_hidden_model_is_left_out_of_the_picker(monkeypatch):
+    mine = _profile("Mine")
+    models = {mine.id: [_model("m-shown"), _model("m-secret", hidden=True)]}
+    _patch(monkeypatch, models, None)
+
+    answer = provider_profiles.list_chat_models(_Session([mine], models), _actor())
+
+    assert [o["model_id"] for o in answer["options"]] == ["m-shown"]
+    assert answer["options"][0]["hidden"] is False
+    assert answer["options"][0]["favourite"] is False
+
+
+def test_a_favourite_sorts_first_within_its_profile_keeping_the_saved_order(monkeypatch):
+    mine = _profile("Mine")
+    other = _profile("Other")
+    models = {
+        mine.id: [
+            _model("m-plain"),
+            _model("m-star", favourite=True),
+            _model("m-second-star", favourite=True),
+            _model("m-tail"),
+        ],
+        other.id: [_model("x-plain"), _model("x-star", favourite=True)],
+    }
+    _patch(monkeypatch, models, None)
+
+    answer = provider_profiles.list_chat_models(_Session([mine, other], models), _actor())
+
+    assert [o["model_id"] for o in answer["options"]] == [
+        "m-star",
+        "m-second-star",
+        "m-plain",
+        "m-tail",
+        "x-star",
+        "x-plain",
+    ]
+    assert [o["favourite"] for o in answer["options"]] == [True, True, False, False, True, False]
+
+
+def test_a_hidden_saved_default_stays_listed_labelled_and_named_as_the_default(monkeypatch):
+    # The CTO ruling: hide applies to new picks only. The model the saved tutor choice
+    # names keeps resolving and stays in the picker, flagged hidden so it can be labelled.
+    mine = _profile("Mine")
+    models = {mine.id: [_model("m-shown"), _model("m-saved", hidden=True)]}
+    saved = {"profile_id": str(mine.id), "model": "m-saved"}
+    _patch(monkeypatch, models, saved)
+
+    answer = provider_profiles.list_chat_models(_Session([mine], models), _actor())
+
+    assert [o["model_id"] for o in answer["options"]] == ["m-shown", "m-saved"]
+    kept = answer["options"][1]
+    assert kept["hidden"] is True
+    assert answer["default"] == {"profile_id": str(mine.id), "model_id": "m-saved"}
+    assert answer["default_source"] == "saved"
+
+
+def test_a_saved_choice_without_a_model_keeps_the_first_listed_as_its_default(monkeypatch):
+    # resolve_turn starts from the first listed model when the choice names none, so the
+    # picker default must name that model even when a favourite sorts ahead of it — and
+    # even when that first model is hidden (it then stays, labelled, like a named one).
+    mine = _profile("Mine")
+    models = {mine.id: [_model("m-first", hidden=True), _model("m-star", favourite=True)]}
+    _patch(monkeypatch, models, {"profile_id": str(mine.id), "model": None})
+
+    answer = provider_profiles.list_chat_models(_Session([mine], models), _actor())
+
+    assert [o["model_id"] for o in answer["options"]] == ["m-star", "m-first"]
+    assert answer["options"][1]["hidden"] is True
+    assert answer["default"] == {"profile_id": str(mine.id), "model_id": "m-first"}
 
 
 def test_a_saved_default_on_a_disabled_profile_falls_back_to_the_platform(monkeypatch):
