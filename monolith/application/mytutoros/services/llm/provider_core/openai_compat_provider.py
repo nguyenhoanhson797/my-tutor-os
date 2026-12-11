@@ -182,6 +182,7 @@ class OpenAICompatProvider(LLMProvider):
         http_client: Any = None,
         timeout: float | None = None,
         disable_ssl_verify: bool | None = None,
+        follow_redirects: bool | None = None,
     ):
         keys = api_key if isinstance(api_key, list) else [api_key]
         keys = [str(key).strip() for key in keys if str(key or "").strip()]
@@ -219,6 +220,7 @@ class OpenAICompatProvider(LLMProvider):
             spec=spec,
             disable_ssl_verify=disable_ssl_verify,
             sdk_max_retries=0,
+            follow_redirects=follow_redirects,
         )
         if http_client is not None:
             client_kwargs["http_client"] = http_client

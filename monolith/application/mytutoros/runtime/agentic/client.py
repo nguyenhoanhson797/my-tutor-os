@@ -77,6 +77,10 @@ class LLMClientConfig:
     reasoning_effort: str | None = None
     wire_api: str = "auto"
     api_format: str = "auto"
+    #: ``True`` for a member-set (BYOK) endpoint: the client never follows a redirect, so the key
+    #: cannot be carried to a host the endpoint check did not see. The platform's own key keeps
+    #: the SDK default.
+    no_redirect: bool = False
 
     def __post_init__(self) -> None:
         # Same rule as LLMConfig: an explicit ``api_format`` decides
@@ -94,6 +98,11 @@ class LLMClientConfig:
                 "wire_api",
                 wire_api_for_provider(wire_api_from_api_format(api_format), spec),
             )
+
+
+def _redirects(config: LLMClientConfig) -> bool | None:
+    """``False`` for a member-set endpoint, ``None`` (SDK default) otherwise."""
+    return False if config.no_redirect else None
 
 
 def _client_cache_key(
@@ -115,6 +124,7 @@ def _client_cache_key(
         config.wire_api,
         config.api_format,
         disable_ssl_verify,
+        config.no_redirect,
     )
 
 
@@ -166,6 +176,7 @@ def _build_openai_client(
             spec=spec,
             provider_name=config.binding,
             wire_api="responses",
+            follow_redirects=_redirects(config),
         )
         return _ProviderOpenAIAdapter(responses_provider)
     if spec and wire_api != "chat_completions":
@@ -182,6 +193,7 @@ def _build_openai_client(
         spec=spec,
         disable_ssl_verify=disable_ssl_verify,
         sdk_max_retries=sdk_max_retries,
+        follow_redirects=_redirects(config),
     )
     if config.binding == "azure_openai" or (config.binding == "openai" and config.api_version):
         sdk_kwargs.pop("base_url", None)
@@ -320,6 +332,7 @@ def _build_anthropic_adapter(config: LLMClientConfig, spec: Any) -> Any:
         extra_headers=config.extra_headers,
         supports_prompt_caching=spec.supports_prompt_caching,
         binding=spec.name,
+        follow_redirects=_redirects(config),
     )
     return _ProviderOpenAIAdapter(anthropic_provider)
 
@@ -366,6 +379,7 @@ def _build_direct_openai_adapter(config: LLMClientConfig, spec: Any) -> Any:
         spec=spec,
         provider_name=config.binding,
         wire_api=config.wire_api,
+        follow_redirects=_redirects(config),
     )
     return _ProviderOpenAIAdapter(provider)
 

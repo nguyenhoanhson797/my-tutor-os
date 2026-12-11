@@ -123,6 +123,7 @@ def openai_sdk_client_kwargs(
     disable_ssl_verify: bool | None = None,
     sdk_max_retries: int | None = None,
     session_affinity: bool = True,
+    follow_redirects: bool | None = None,
 ) -> dict[str, Any]:
     """Constructor kwargs for ``AsyncOpenAI`` / ``AsyncAzureOpenAI``.
 
@@ -131,6 +132,10 @@ def openai_sdk_client_kwargs(
     attribution, the profile's extra headers), the SDK retry budget, and the
     TLS-verification bypass. ``disable_ssl_verify=None`` reads the system
     setting; callers that already hold the flag pass it through.
+
+    ``follow_redirects=False`` is for a member-set endpoint: the SDK's own client follows
+    redirects, and a redirect would carry the request to a host the endpoint check never saw. It is applied through the SDK's own client class, so limits and timeout are unchanged.
+    ``None`` leaves the SDK default (the platform's own endpoint).
     """
     sanitize_invalid_ssl_env()
     headers: dict[str, str] = {}
@@ -153,6 +158,10 @@ def openai_sdk_client_kwargs(
         http_client = httpx.AsyncClient(verify=False)  # nosec B501
     else:
         http_client = None
+    if http_client is None and follow_redirects is False:
+        from openai import DefaultAsyncHttpxClient
+
+        http_client = DefaultAsyncHttpxClient(follow_redirects=False)
     if http_client is not None:
         kwargs["http_client"] = http_client
     return kwargs
