@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button, Dialog, Field, SearchInput, Tooltip } from "@/shared/ui";
@@ -121,7 +122,18 @@ export function AddProviderWizard({
       onClose={close}
       busy={busy}
       size="md"
-      title={t("Add provider")}
+      title={
+        <span className="flex items-center gap-2.5">
+          <span
+            aria-hidden
+            className="flex size-8 shrink-0 items-center justify-center rounded-control bg-violet-surface text-violet-foreground"
+          >
+            <Plus size={16} />
+          </span>
+          {t("Add provider")}
+        </span>
+      }
+      description={t("Connect your own provider to use with myTutorOS")}
       footer={
         <>
           {step > 0 ? (
@@ -200,7 +212,11 @@ export function AddProviderWizard({
         ) : null}
 
         {step === 1 ? (
-          <Field label={t("Name")} error={error ?? undefined}>
+          <Field
+            label={t("Name")}
+            hint={t("A friendly name to identify this provider")}
+            error={error ?? undefined}
+          >
             <input
               className={inputClass}
               value={name}

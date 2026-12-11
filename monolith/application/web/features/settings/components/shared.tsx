@@ -206,6 +206,7 @@ export function SettingsPageHeader({
   title,
   description,
   actions,
+  icon,
 }: {
   title: string;
   description?: string;
@@ -213,8 +214,16 @@ export function SettingsPageHeader({
   // repeat a second description line just to have somewhere to hang the button,
   // which left a dead band between the heading and the content.
   actions?: React.ReactNode;
+  /** Optional mark rendered before the title (the AI & Models sparkle). */
+  icon?: React.ReactNode;
 }) {
   return (
-    <PageHeader title={title} description={description} actions={actions} tour="tour-page-heading" />
+    <PageHeader
+      title={title}
+      description={description}
+      actions={actions}
+      icon={icon}
+      tour="tour-page-heading"
+    />
   );
 }

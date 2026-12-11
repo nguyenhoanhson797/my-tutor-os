@@ -1,10 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronLeft, KeyRound, Trash2 } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronLeft,
+  CircleSlash,
+  KeyRound,
+  Lock,
+  Server,
+  Trash2,
+  TriangleAlert,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { Button, Field, InlineAlert } from "@/shared/ui";
+import { Badge, Button, Field, InlineAlert } from "@/shared/ui";
 import {
   SettingSection,
   inputClass,
@@ -20,7 +30,13 @@ import {
 } from "@/lib/agent-settings";
 import { PlatformApiError } from "@/shared/api/platform";
 import ProfileModelsEditor from "./ProfileModelsEditor";
-import { profileReadiness } from "./RailCards";
+import {
+  ProfileEnableToggle,
+  ProfileStatusPill,
+  customProviderModelLabel,
+  profileReadiness,
+  profileReadinessLabel,
+} from "./RailCards";
 
 export function ProviderProfileDetail({
   profile,
@@ -34,6 +50,8 @@ export function ProviderProfileDetail({
   onUse,
   onUseProvider,
   onBack,
+  onToggleEnabled,
+  toggleBusy = false,
 }: {
   profile: ProviderProfile;
   active: boolean;
@@ -47,6 +65,9 @@ export function ProviderProfileDetail({
   onUseProvider: () => Promise<void>;
   /** Shown only under the narrow layout, where the list and the detail are separate screens. */
   onBack?: () => void;
+  /** The header enable switch: the same handler the rail row switch calls. */
+  onToggleEnabled?: (enabled: boolean) => void;
+  toggleBusy?: boolean;
 }) {
   const { t } = useTranslation();
   const [name, setName] = useState(profile.name);
@@ -77,6 +98,40 @@ export function ProviderProfileDetail({
   const modelLabel =
     profile.models.find((model) => model.model_id === choiceValue)?.display_name ??
     (choiceValue || null);
+  // The banner and the checklist read only the stored profile: Enabled is its
+  // switch, Configured is a saved key plus at least one model. Nothing here
+  // claims the provider answered a live check.
+  const configured = profile.has_key && profile.models.length > 0;
+  const bannerTitle = profileReadinessLabel(readiness, t);
+  const bannerText =
+    readiness === "ready"
+      ? t("Key saved. The chat can use this provider.")
+      : readiness === "disabled"
+        ? t("Switched off. Its models and key stay saved; the chat does not use it.")
+        : readiness === "no_key"
+          ? t("Key missing. Save a key before the chat can use this provider.")
+          : t("Add a model before the chat can use this provider.");
+  const BannerIcon =
+    readiness === "ready"
+      ? CheckCircle2
+      : readiness === "disabled"
+        ? CircleSlash
+        : readiness === "no_key"
+          ? TriangleAlert
+          : AlertCircle;
+  const bannerClass =
+    readiness === "ready"
+      ? "border-success/20 bg-success-surface text-success-foreground"
+      : readiness === "disabled"
+        ? "border-border bg-muted text-foreground"
+        : "border-warning/20 bg-warning-surface text-warning-foreground";
+  const configuredText = configured
+    ? profile.models.length === 1
+      ? t("1 model")
+      : t("{{count}} models", { count: profile.models.length })
+    : !profile.has_key
+      ? t("No key saved yet")
+      : t("No models yet");
 
   function resetFields() {
     setName(profile.name);
@@ -199,23 +254,51 @@ export function ProviderProfileDetail({
   return (
     <div data-profile-detail={profile.id} className="min-w-0">
       {onBack ? (
-        <Button size="sm" variant="ghost" onClick={onBack} className="mb-3 -ml-2">
+        <Button size="sm" variant="ghost" onClick={onBack} className="mb-3 -ml-2 xl:hidden">
           <ChevronLeft aria-hidden className="size-4" />
           {t("Back")}
         </Button>
       ) : null}
-      <header className="mb-5 flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="truncate text-size-lg font-strong text-foreground">{profile.name}</h1>
+      <header className="mb-5 flex flex-wrap items-start gap-3">
+        <span
+          aria-hidden
+          className="flex size-12 shrink-0 items-center justify-center rounded-card bg-surface-muted [&_svg]:size-6"
+        >
+          <Server size={24} aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h1 className="min-w-0 max-w-full truncate text-size-lg font-strong text-foreground">
+              {profile.name}
+            </h1>
+            {active ? (
+              <span className="shrink-0 rounded-control bg-surface-muted px-1.5 py-0.5 text-size-caption text-foreground">
+                {t("Tutor")}
+              </span>
+            ) : null}
+          </div>
           <p className="mt-1 text-size-compact text-muted-foreground">
-            {active ? t("Used by your tutor") : t("One of your own provider profiles.")}
+            {customProviderModelLabel(profile.models.length, t)}
           </p>
+          <div className="mt-2">
+            <ProfileStatusPill profile={profile} />
+          </div>
         </div>
-        {canEdit ? (
-          <Button size="sm" variant="ghost" onClick={resetFields} disabled={busy}>
-            {t("Reset")}
-          </Button>
-        ) : null}
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          {onToggleEnabled ? (
+            <ProfileEnableToggle
+              checked={profile.enabled}
+              disabled={!canEdit || toggleBusy || busy}
+              onChange={onToggleEnabled}
+              label={t("Enable {{provider}}", { provider: profile.name })}
+            />
+          ) : null}
+          {canEdit ? (
+            <Button size="sm" variant="ghost" onClick={resetFields} disabled={busy}>
+              {t("Reset")}
+            </Button>
+          ) : null}
+        </div>
       </header>
 
       {note ? (
@@ -224,40 +307,64 @@ export function ProviderProfileDetail({
         </InlineAlert>
       ) : null}
 
-      <SettingSection title={t("Status")} description={t("Whether the chat may use this provider.")}>
-        <div className="grid gap-2 py-5">
-          <p className="text-size-sm font-label text-foreground">
-            {readiness === "ready"
-              ? t("Ready")
-              : readiness === "disabled"
-                ? t("Disabled")
-                : readiness === "no_key"
-                  ? t("Key missing")
-                  : t("No models yet")}
-          </p>
-          <p className="text-size-compact text-muted-foreground">
-            {readiness === "ready"
-              ? t("Key saved. The chat can use this provider.")
-              : readiness === "disabled"
-                ? t("Switched off. Its models and key stay saved; the chat does not use it.")
-                : readiness === "no_key"
-                  ? t("Key missing. Save a key before the chat can use this provider.")
-                  : t("Add a model before the chat can use this provider.")}
-          </p>
+      <div className={`mb-5 flex items-start gap-3 rounded-card border px-4 py-3 ${bannerClass}`}>
+        <BannerIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+        <div className="min-w-0">
+          <p className="text-size-sm font-label">{bannerTitle}</p>
+          <p className="mt-0.5 text-size-compact">{bannerText}</p>
         </div>
+      </div>
+
+      <SettingSection title={t("Status")} description={t("Whether the chat may use this provider.")}>
+        <ul className="grid gap-2.5 py-5">
+          <li className="flex items-center gap-2.5">
+            {profile.enabled ? (
+              <CheckCircle2 aria-hidden className="size-4 shrink-0 text-success" />
+            ) : (
+              <AlertCircle aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+            )}
+            <span className="min-w-0 flex-1 text-size-sm font-label text-foreground">
+              {t("Enabled")}
+            </span>
+            <span className="text-size-sm text-muted-foreground">
+              {profile.enabled ? t("On") : t("Off")}
+            </span>
+          </li>
+          <li className="flex items-center gap-2.5">
+            {configured ? (
+              <CheckCircle2 aria-hidden className="size-4 shrink-0 text-success" />
+            ) : (
+              <TriangleAlert aria-hidden className="size-4 shrink-0 text-warning" />
+            )}
+            <span className="min-w-0 flex-1 text-size-sm font-label text-foreground">
+              {t("Configured")}
+            </span>
+            <span className="text-size-sm text-muted-foreground">{configuredText}</span>
+          </li>
+        </ul>
       </SettingSection>
-      <SettingSection
-        title={t("API key")}
-        description={t("The key is write-only. Only its last four characters are shown.")}
-      >
+      <SettingSection title={t("API key")}>
         <div className="grid gap-4 py-5">
-          <div className={`${subPanelClass} flex items-center gap-2 p-3`}>
+          <p className="flex items-start gap-2 text-size-compact text-muted-foreground">
+            <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
+            {t("The key is write-only. Only its last four characters are shown.")}
+          </p>
+          <div className={`${subPanelClass} flex flex-wrap items-center gap-2 p-3`}>
             <KeyRound aria-hidden className="size-4 shrink-0 text-muted-foreground" />
             <p className="text-size-sm font-label text-foreground">
               {profile.has_key
                 ? t("Key saved ····{{last4}}", { last4: profile.key_last4 ?? "----" })
                 : t("No key saved yet")}
             </p>
+            {profile.has_key ? (
+              <Badge
+                tone="success"
+                icon={<CheckCircle2 aria-hidden className="size-3.5" />}
+                className="ml-auto"
+              >
+                {t("Saved")}
+              </Badge>
+            ) : null}
           </div>
           <Field label={profile.has_key ? t("Replace the key") : t("API key")} error={keyError ?? undefined}>
             <input
@@ -279,7 +386,6 @@ export function ProviderProfileDetail({
           <div>
             <Button
               size="sm"
-              variant="secondary"
               onClick={() => void saveKey()}
               loading={keyBusy}
               disabled={!canEdit || !keyInput.trim() || busy}

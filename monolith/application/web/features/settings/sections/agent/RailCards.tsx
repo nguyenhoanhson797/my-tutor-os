@@ -1,7 +1,15 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Bot, KeyRound, Server } from "lucide-react";
+import {
+  AlertCircle,
+  Bot,
+  CheckCircle2,
+  CircleSlash,
+  KeyRound,
+  Server,
+  TriangleAlert,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/ui";
@@ -28,18 +36,99 @@ export function profileReadiness(profile: ProviderProfile): ProfileReadiness {
   return "ready";
 }
 
+/** The pill wording for a readiness state, shared by the rail row and the detail header. */
+export function profileReadinessLabel(
+  readiness: ProfileReadiness,
+  t: (key: string, values?: Record<string, unknown>) => string,
+): string {
+  return readiness === "ready"
+    ? t("Ready")
+    : readiness === "disabled"
+      ? t("Disabled")
+      : readiness === "no_key"
+        ? t("Needs setup")
+        : t("Incomplete");
+}
+
+/** The rail-row subtitle: the provider kind plus how many models it carries. */
+export function customModelCountLabel(
+  count: number,
+  t: (key: string, values?: Record<string, unknown>) => string,
+): string {
+  return count === 1
+    ? t("Custom · 1 model")
+    : t("Custom · {{count}} models", { count });
+}
+
+/** The detail-header subtitle, with the singular form for exactly one model. */
+export function customProviderModelLabel(
+  count: number,
+  t: (key: string, values?: Record<string, unknown>) => string,
+): string {
+  return count === 1
+    ? t("Custom provider with 1 model")
+    : t("Custom provider with {{count}} models", { count });
+}
+
+/**
+ * The icon-plus-text status pill for a saved provider. It keeps the row's
+ * `role="img"` label contract (the label is the pill text), so the harness
+ * readout and assistive tech read the same state the eye sees.
+ */
+export function ProfileStatusPill({ profile }: { profile: ProviderProfile }) {
+  const { t } = useTranslation();
+  const readiness = profileReadiness(profile);
+  const label = profileReadinessLabel(readiness, t);
+  const tone =
+    readiness === "ready"
+      ? "border-success/20 bg-success-surface text-success-foreground"
+      : readiness === "disabled"
+        ? "border-border bg-muted text-muted-foreground"
+        : "border-warning/20 bg-warning-surface text-warning-foreground";
+  const Icon =
+    readiness === "ready"
+      ? CheckCircle2
+      : readiness === "disabled"
+        ? CircleSlash
+        : readiness === "no_key"
+          ? TriangleAlert
+          : AlertCircle;
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      className={cn(
+        "inline-flex w-fit items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-size-micro font-label",
+        tone,
+      )}
+    >
+      <Icon aria-hidden className="size-3.5 shrink-0" />
+      {label}
+    </span>
+  );
+}
+
 const DOT_CLASS: Record<Dot["tone"], string> = {
   ok: "bg-success",
   bad: "bg-destructive",
   idle: "bg-border",
 };
 
-/** One row of the rail: a glyph, a name, a status dot, and the tutor chip when it is active. */
+const tutorChipClass =
+  "shrink-0 rounded-control bg-surface-muted px-1.5 py-0.5 text-size-caption text-foreground";
+
+/**
+ * One row of the rail: a glyph tile, a name, and the tutor chip when active.
+ * Built-in rows keep the compact one-line form with a status dot; a saved
+ * provider row stacks its subtitle and status pill under a bold name.
+ */
 function RailRow({
   selected,
   onSelect,
   glyph,
   title,
+  subtitle,
+  statusPill,
   dot,
   tutor,
   trailing,
@@ -48,11 +137,14 @@ function RailRow({
   onSelect: () => void;
   glyph: ReactNode;
   title: string;
-  dot: Dot;
+  subtitle?: string;
+  statusPill?: ReactNode;
+  dot?: Dot;
   tutor: boolean;
   trailing?: ReactNode;
 }) {
   const { t } = useTranslation();
+  const stacked = subtitle !== undefined || statusPill !== undefined;
   return (
     <div
       className={cn("flex w-full min-w-0 items-center gap-2 px-3 py-2.5", workspaceCardClass(selected))}
@@ -65,24 +157,42 @@ function RailRow({
       >
         <span
           aria-hidden
-          className="flex size-7 shrink-0 items-center justify-center rounded-control bg-surface-muted [&_svg]:size-4"
+          className={cn(
+            "flex shrink-0 items-center justify-center rounded-control bg-surface-muted",
+            stacked ? "size-9 [&_svg]:size-5" : "size-7 [&_svg]:size-4",
+          )}
         >
           {glyph}
         </span>
-        <span className="min-w-0 flex-1 truncate text-size-sm font-label text-foreground">
-          {title}
-        </span>
-        {tutor ? (
-          <span className="shrink-0 rounded-control bg-surface-muted px-1.5 py-0.5 text-size-caption text-foreground">
-            {t("Tutor")}
+        {stacked ? (
+          <span className="grid min-w-0 flex-1 gap-1">
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="min-w-0 flex-1 truncate text-size-sm font-strong text-foreground">
+                {title}
+              </span>
+              {tutor ? <span className={cn(tutorChipClass, "shrink-0")}>{t("Tutor")}</span> : null}
+            </span>
+            {subtitle ? (
+              <span className="truncate text-size-caption text-muted-foreground">{subtitle}</span>
+            ) : null}
+            {statusPill}
           </span>
-        ) : null}
-        <span
-          role="img"
-          aria-label={dot.label}
-          title={dot.label}
-          className={cn("inline-block size-2 shrink-0 rounded-full", DOT_CLASS[dot.tone])}
-        />
+        ) : (
+          <>
+            <span className="min-w-0 flex-1 truncate text-size-sm font-label text-foreground">
+              {title}
+            </span>
+            {tutor ? <span className={tutorChipClass}>{t("Tutor")}</span> : null}
+            {dot ? (
+              <span
+                role="img"
+                aria-label={dot.label}
+                title={dot.label}
+                className={cn("inline-block size-2 shrink-0 rounded-full", DOT_CLASS[dot.tone])}
+              />
+            ) : null}
+          </>
+        )}
       </button>
       {trailing}
     </div>
@@ -108,15 +218,6 @@ export function ProfileRailRow({
   onToggle: (enabled: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const readiness = profileReadiness(profile);
-  const status: Dot =
-    readiness === "ready"
-      ? { tone: "ok", label: t("Ready") }
-      : readiness === "disabled"
-        ? { tone: "idle", label: t("Disabled") }
-        : readiness === "no_key"
-          ? { tone: "bad", label: t("Key missing") }
-          : { tone: "bad", label: t("No models yet") };
   return (
     <li
       data-profile={profile.id}
@@ -128,7 +229,8 @@ export function ProfileRailRow({
         onSelect={onSelect}
         glyph={<Server size={16} aria-hidden />}
         title={profile.name}
-        dot={status}
+        subtitle={customModelCountLabel(profile.models.length, t)}
+        statusPill={<ProfileStatusPill profile={profile} />}
         tutor={active}
         trailing={
           <ToggleSlot
@@ -136,7 +238,7 @@ export function ProfileRailRow({
             disabled={!canEdit || busy}
             onChange={onToggle}
             label={t("Enable {{provider}}", { provider: profile.name })}
-            offLabel={t("Disabled")}
+            size="lg"
           />
         }
       />
@@ -250,8 +352,10 @@ export function EngineRailRow({
 }
 
 /**
- * The built-in enable switch. It stops the row's click so flipping it does not
- * open the row; `offLabel` words the off state the switch alone cannot.
+ * The enable switch in a rail row. It stops the row's click so flipping it does
+ * not open the row; `offLabel`, when given, words the off state the switch
+ * alone cannot. Saved-provider rows pass the larger size and no off label:
+ * their status pill already says Disabled.
  */
 function ToggleSlot({
   checked,
@@ -259,12 +363,14 @@ function ToggleSlot({
   onChange,
   label,
   offLabel,
+  size = "sm",
 }: {
   checked: boolean;
   disabled?: boolean;
   onChange: (enabled: boolean) => void;
   label: string;
-  offLabel: string;
+  offLabel?: string;
+  size?: "sm" | "lg";
 }) {
   return (
     <span
@@ -272,11 +378,32 @@ function ToggleSlot({
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
     >
-      {checked ? null : (
+      {!checked && offLabel ? (
         <span className="text-size-caption text-muted-foreground">{offLabel}</span>
-      )}
-      <EnableToggle checked={checked} disabled={disabled} onChange={onChange} label={label} />
+      ) : null}
+      <EnableToggle checked={checked} disabled={disabled} onChange={onChange} label={label} size={size} />
     </span>
+  );
+}
+
+/**
+ * The larger (44x24) switch scoped to the saved-provider rows and their detail
+ * header. The built-in rows keep the compact switch, so no other switch in the
+ * app changes size with this work.
+ */
+export function ProfileEnableToggle({
+  checked,
+  disabled,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (enabled: boolean) => void;
+  label: string;
+}) {
+  return (
+    <EnableToggle checked={checked} disabled={disabled} onChange={onChange} label={label} size="lg" />
   );
 }
 
@@ -285,12 +412,15 @@ function EnableToggle({
   disabled,
   onChange,
   label,
+  size = "sm",
 }: {
   checked: boolean;
   disabled?: boolean;
   onChange: (enabled: boolean) => void;
   label: string;
+  size?: "sm" | "lg";
 }) {
+  const large = size === "lg";
   return (
     <button
       type="button"
@@ -300,7 +430,8 @@ function EnableToggle({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        "relative inline-flex h-4 w-7 shrink-0 items-center rounded-control outline-none transition-[background-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
+        "relative inline-flex shrink-0 items-center outline-none transition-[background-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
+        large ? "h-6 w-11 rounded-full" : "h-4 w-7 rounded-control",
         checked ? "bg-success" : "bg-border",
         disabled && "opacity-50",
       )}
@@ -308,8 +439,9 @@ function EnableToggle({
       <span
         aria-hidden
         className={cn(
-          "absolute inline-block size-3 rounded-full bg-canvas shadow-control transition-[left] duration-150",
-          checked ? "left-3.5" : "left-0.5",
+          "absolute inline-block rounded-full bg-canvas shadow-control transition-[left] duration-150",
+          large ? "size-5" : "size-3",
+          checked ? (large ? "left-1/2" : "left-3.5") : "left-0.5",
         )}
       />
     </button>

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Bot, Lock } from "lucide-react";
+import { Bot, Lock, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button, Callout, Field, InlineAlert, Skeleton } from "@/shared/ui";
@@ -242,7 +242,10 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
   if (loadError || !settings) {
     return (
       <div className="grid gap-4">
-        <SettingsPageHeader title={t("AI & Models")} />
+        <SettingsPageHeader
+          title={t("AI & Models")}
+          icon={<Sparkles aria-hidden className="mt-1 size-6 shrink-0 text-violet" />}
+        />
         <InlineAlert
           tone="danger"
           title={t("Could not load the agent settings")}
@@ -488,6 +491,7 @@ export default function AgentSettingsSection({ api: injected }: AgentSettingsSec
     <div>
       <SettingsPageHeader
         title={t("AI & Models")}
+        icon={<Sparkles aria-hidden className="mt-1 size-6 shrink-0 text-violet" />}
         description={t(
           "Choose the model the tutor uses, connect your own provider key, and watch what it spends.",
         )}
