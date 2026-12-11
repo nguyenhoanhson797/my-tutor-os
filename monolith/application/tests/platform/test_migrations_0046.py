@@ -16,6 +16,9 @@ from tests.platform.test_migrations_0041 import _downgrade, _owner, _profile, _u
 
 MODELS = "platform_provider_models"
 REVISION = "0046_provider_model_flags"
+# The module name is longer than the revision string, which must fit alembic_version's
+# varchar(32); the upgrade helpers import by module, the chain assertions read the revision.
+MODULE = "0046_provider_model_picker_flags"
 
 
 def _scripts():
@@ -50,7 +53,7 @@ def test_0046_adds_picker_flags_that_default_false_and_downgrades_cleanly(pg_ses
         {"id": model_id, "profile": profile_id},
     )
 
-    _upgrade(connection, REVISION)
+    _upgrade(connection, MODULE)
 
     columns = {column["name"]: column for column in sa.inspect(connection).get_columns(MODELS)}
     assert "favourite" in columns
@@ -63,7 +66,7 @@ def test_0046_adds_picker_flags_that_default_false_and_downgrades_cleanly(pg_ses
     ).one()
     assert (flags[0], flags[1]) == (False, False)
 
-    _downgrade(connection, REVISION)
+    _downgrade(connection, MODULE)
     remaining = {column["name"] for column in sa.inspect(connection).get_columns(MODELS)}
     assert "favourite" not in remaining
     assert "hidden" not in remaining
