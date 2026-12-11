@@ -326,7 +326,9 @@ function Get-JUnitSuiteNames([string]$Path) {
 
 # Runs vitest with a selection count around it: what was selected, what actually produced a JUnit
 # suite, and why anything is missing. A selected spec with no suite, or any unhandled error, fails
-# the step; a worker start-up timeout retries once with only the files that did not start.
+# the step; a worker start-up timeout retries once with only the files that did not start, and
+# files the forks retry still leaves unstarted get one last attempt under the threads pool. The
+# row note names the pool the files ran under.
 # The selection call itself is bounded by -SelectionTimeoutSeconds: a hung `vitest list` is killed
 # and the diff-named specs are run instead, so a hang can never become the step's verdict.
 # The RUN and its retry are bounded by -RunTimeoutSeconds. They are the expensive calls and the
@@ -350,6 +352,7 @@ function Invoke-VitestGate {
     )
     $listJson = Join-Path $script:RunDir 'vitest-selected.json'
     $retryJUnit = Join-Path $script:RunDir 'junit-web-vitest-retry.xml'
+    $fallbackJUnit = Join-Path $script:RunDir 'junit-web-vitest-threads.xml'
     $workerArg = "--maxWorkers=$Workers"
     $selected = @()
     $fallback = $false
@@ -492,31 +495,79 @@ function Invoke-VitestGate {
         $code = $retryCode
     }
 
+    # Last attempt, under a different pool: when the forks retry still left files unstarted, the
+    # threads pool runs just those files. Forks workers are child processes and are what fails to
+    # start when free RAM is short; threads workers are lighter to bring up. The decision is pure
+    # and tested in check-pr-decisions.tests.ps1; this block only runs the command and counts
+    # suites, bounded by the same deadline as the runs above.
+    $poolFallbackRan = $false
+    $missingAfterForksRetry = 0
+    $poolFallbackSignals = [pscustomobject]@{ UnhandledErrors = $false; WorkerStartTimeout = $false }
+    $poolDecision = Get-VitestPoolFallbackDecision -Retried:$retried -MissingCount $missing.Count
+    if ($poolDecision.Run) {
+        $poolFallbackRan = $true
+        $missingAfterForksRetry = $missing.Count
+        "threads-pool fallback; retrying $($missing.Count) file(s) the forks retry left unstarted" | Add-Content -LiteralPath $Log
+        Remove-Item -LiteralPath $fallbackJUnit -Force -ErrorAction SilentlyContinue
+        $fallbackArgs = @('run', '--pool=threads', $workerArg, '--reporter=default', '--reporter=junit', "--outputFile.junit=$fallbackJUnit") + $missing
+        "`$ vitest $($fallbackArgs -join ' ')" | Add-Content -LiteralPath $Log
+        $fallbackRun = Invoke-BoundedCommand -FilePath $Node -Arguments (@($VitestBin) + $fallbackArgs) -TimeoutSeconds $RunTimeoutSeconds -WorkingDirectory (Get-Location).ProviderPath
+        $fallbackOutput = @($fallbackRun.Output)
+        $fallbackOutput | Add-Content -LiteralPath $Log
+        if ($fallbackRun.TimedOut) {
+            $script:StepTimedOut = $true
+            "the threads-pool fallback exceeded $($RunTimeoutSeconds)s and was killed; classifying it as a bounded timeout, not a test result" | Add-Content -LiteralPath $Log
+            $fallbackRanPartial = @(Get-JUnitSuiteNames -Path $fallbackJUnit)
+            $script:StepNote = Get-VitestRunTimeoutNote -TimeoutSeconds $RunTimeoutSeconds `
+                -RanSpecs $fallbackRanPartial.Count -SelectedSpecs $missing.Count -Attempt 'the threads-pool fallback'
+            if ($fallbackNote) { $script:StepNote += "; $fallbackNote" }
+            return 1
+        }
+        $fallbackRan = @(Get-JUnitSuiteNames -Path $fallbackJUnit)
+        $fallbackComparison = Compare-SpecSelection -Selected $missing -Ran $fallbackRan
+        $missing = @($fallbackComparison.Missing)
+        "threads-pool fallback ran $($fallbackComparison.RanCount) of $($fallbackComparison.SelectedCount) file(s) the forks retry left unstarted" | Add-Content -LiteralPath $Log
+        $poolFallbackSignals = Get-VitestFailureSignals -Text (($fallbackOutput | Out-String))
+        # The fallback is the last word on the files it covers, the same rule as the retry above.
+        $code = $fallbackRun.ExitCode
+    }
+
     $problems = [System.Collections.Generic.List[string]]::new()
     if ($missing.Count -gt 0) {
         $shown = ($missing | Select-Object -First 8) -join ', '
         if ($missing.Count -gt 8) { $shown += ", and $($missing.Count - 8) more" }
         $problems.Add("selected $($comparison.SelectedCount) spec file(s), ran $($comparison.RanCount); missing $($missing.Count): $shown")
     }
-    # An unhandled error from the timed-out worker is forgiven only when the retry covered every
-    # missing file and logged none. Anything else is a real unhandled error.
-    if ($signals.UnhandledErrors -and -not ($retried -and $missing.Count -eq 0 -and -not $retrySignals.UnhandledErrors)) {
+    # An unhandled error from the timed-out worker is forgiven only when a later attempt covered
+    # every missing file and neither that attempt nor the forks retry logged one. Anything else
+    # is a real unhandled error.
+    $unhandledForgiven = ($retried -or $poolFallbackRan) -and $missing.Count -eq 0 -and -not $retrySignals.UnhandledErrors -and -not $poolFallbackSignals.UnhandledErrors
+    if ($signals.UnhandledErrors -and -not $unhandledForgiven) {
         $problems.Add('vitest reported Unhandled Errors')
     }
     if ($signals.WorkerStartTimeout -and -not $retried) {
         $problems.Add('vitest printed a worker start-up timeout')
     }
-    elseif ($retrySignals.WorkerStartTimeout) {
+    elseif ($poolFallbackRan -and $poolFallbackSignals.WorkerStartTimeout) {
+        $problems.Add('the threads-pool fallback also hit a worker start-up timeout')
+    }
+    elseif ($retried -and -not $poolFallbackRan -and $retrySignals.WorkerStartTimeout) {
         $problems.Add('the retry also hit a worker start-up timeout')
     }
     if ($problems.Count -gt 0) {
         $script:StepNote = "ran $($comparison.RanCount) of $($comparison.SelectedCount) selected spec file(s); " + (@($problems) -join '; ')
         if ($fallbackNote) { $script:StepNote += "; $fallbackNote" }
+        if ($poolFallbackRan) { $script:StepNote += "; threads-pool fallback (pool threads) ran $missingAfterForksRetry file(s) the forks retry left unstarted" }
         return 1
     }
     $script:StepNote = "ran $($comparison.RanCount) of $($comparison.SelectedCount) selected spec file(s)"
     if ($fallbackNote) { $script:StepNote += "; $fallbackNote" }
-    if ($retried) { $script:StepNote += "; worker start-up timeout; retried $missingAtFirst file(s) that did not start, all ran" }
+    if ($retried) { $script:StepNote += "; worker start-up timeout; retried $missingAtFirst file(s) that did not start" }
+    if ($poolFallbackRan) {
+        $script:StepNote += "; threads-pool fallback (pool threads) ran the $missingAfterForksRetry file(s) the forks retry left unstarted, all ran"
+    }
+    elseif ($retried) { $script:StepNote += ", all ran under pool forks" }
+    else { $script:StepNote += "; pool forks" }
     return $code
 }
 

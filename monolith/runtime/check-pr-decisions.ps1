@@ -438,6 +438,27 @@ function Get-VitestFailureSignals {
     }
 }
 
+# Whether vitest makes its last attempt with the threads pool. The default pool is forks
+# (vitest.config.mts sets no pool), and a forks worker that cannot start on a RAM-starved
+# host is retried once under forks first (check-pr.ps1); only when that retry still leaves
+# files unstarted does the threads pool get its attempt, on those files only. A retry that
+# ran every missing file never reaches the fallback, and a first run with nothing missing
+# has nothing to fall back for. The pool is carried either way so the step's row note names
+# the pool it ran under.
+function Get-VitestPoolFallbackDecision {
+    param(
+        [bool]$Retried,
+        [int]$MissingCount
+    )
+    if (-not $Retried) {
+        return [pscustomobject]@{ Run = $false; Pool = 'forks'; Reason = 'the forks retry has not run' }
+    }
+    if ($MissingCount -gt 0) {
+        return [pscustomobject]@{ Run = $true; Pool = 'threads'; Reason = "the forks retry left $MissingCount file(s) unstarted" }
+    }
+    return [pscustomobject]@{ Run = $false; Pool = 'forks'; Reason = 'the forks retry ran every file that did not start' }
+}
+
 # Every spec file under the tests tree, as `tests/...` keys. Used by the decision tests and as a
 # cross-check to the list output; the gate itself trusts `vitest list`.
 function Get-SpecFiles {
