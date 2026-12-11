@@ -700,7 +700,11 @@ class SDKGateway:
             if metadata.key_source in {"user", "workspace"}:
                 try:
                     resolved = resolve_turn(session, actor, pin)
-                    probe = make_probe(provider_settings_for(resolved), transport=self._transport)
+                    probe = make_probe(
+                        provider_settings_for(resolved),
+                        transport=self._transport,
+                        member=resolved.billing == "byok",
+                    )
                 except PlatformError as error:
                     # An unreadable key or an invalid endpoint is a configuration answer, not a
                     # probe; it carries its own reason and must not be dressed up as "checking".
@@ -948,7 +952,11 @@ class SDKGateway:
                 if resolved is not None
                 else ProviderSettings.from_environment()
             )
-            complete = make_completion(settings) if resolved is not None else self._complete
+            complete = (
+                make_completion(settings, member=resolved.billing == "byok")
+                if resolved is not None
+                else self._complete
+            )
             pin_token = set_platform_llm_config(
                 platform_llm_config(settings, member=resolved is not None)
             )

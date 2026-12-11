@@ -909,6 +909,7 @@ class AgentTaskHandler(PhasedJobHandler):
                 provider_settings_for(resolved),
                 max_tokens=int(limits.completion_max_tokens),
                 timeout=float(limits.completion_timeout_seconds),
+                member=resolved.billing == "byok",
             )
         except Exception:
             # The class of failure is not interesting and its text may echo a URL; the tools that

@@ -106,12 +106,9 @@ def _system_resolver(host):
     return socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
 
 
-def _addresses(host, *, resolver, policy):
-    """Every address the host resolves to, capped so a hostile DNS answer cannot stall us."""
-    try:
-        infos = resolver(host)
-    except (OSError, UnicodeError):
-        raise UnsafeUrl("unresolvable") from None
+def addresses_from(infos, *, policy=None):
+    """Parse a resolver answer into addresses, capped so a hostile answer cannot stall us."""
+    policy = policy or UrlPolicy()
     addresses = []
     for info in infos:
         value = info[4][0] if isinstance(info, tuple) else info
@@ -126,6 +123,15 @@ def _addresses(host, *, resolver, policy):
     return addresses
 
 
+def _addresses(host, *, resolver, policy):
+    """Every address the host resolves to."""
+    try:
+        infos = resolver(host)
+    except (OSError, UnicodeError):
+        raise UnsafeUrl("unresolvable") from None
+    return addresses_from(infos, policy=policy)
+
+
 def _blocked(address):
     if isinstance(address, ipaddress.IPv6Address):
         mapped = address.ipv4_mapped
@@ -133,6 +139,9 @@ def _blocked(address):
             return any(mapped in network for network in BLOCKED_V4)
         return any(address in network for network in BLOCKED_V6)
     return any(address in network for network in BLOCKED_V4)
+
+
+is_blocked = _blocked
 
 
 def check_url(url, *, resolver=None, policy=None):

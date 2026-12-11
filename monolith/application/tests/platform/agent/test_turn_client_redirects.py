@@ -67,6 +67,18 @@ class _Private(BaseHTTPRequestHandler):
     do_GET = do_POST = _answer
 
 
+@pytest.fixture(autouse=True)
+def loopback_is_reachable(monkeypatch):
+    """The local servers are on 127.0.0.1, which the pinned transport (rightly) refuses.
+
+    These tests are about redirects, so the address policy is lifted here; the pinning has its
+    own tests in ``test_pinned_transport.py``.
+    """
+    from mytutoros.platform.agent import network_guard
+
+    monkeypatch.setattr(network_guard, "is_blocked", lambda address: False)
+
+
 @pytest.fixture
 def hosts():
     private = _Server(_Private)

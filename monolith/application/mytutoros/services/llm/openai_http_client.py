@@ -133,9 +133,12 @@ def openai_sdk_client_kwargs(
     TLS-verification bypass. ``disable_ssl_verify=None`` reads the system
     setting; callers that already hold the flag pass it through.
 
-    ``follow_redirects=False`` is for a member-set endpoint: the SDK's own client follows
-    redirects, and a redirect would carry the request to a host the endpoint check never saw. It is applied through the SDK's own client class, so limits and timeout are unchanged.
-    ``None`` leaves the SDK default (the platform's own endpoint).
+    ``follow_redirects=False`` marks a member-set endpoint. Its client never follows a redirect
+    (the SDK's own client does, and would carry the member's key to a host the endpoint check never
+    saw) and connects only to an address it has itself checked (``pinned_transport``), so a DNS
+    answer that changes after the check cannot reach a blocked range. It is built from the SDK's
+    own client class, so the timeout is unchanged. ``None`` leaves the SDK default (the platform's
+    own endpoint).
     """
     sanitize_invalid_ssl_env()
     headers: dict[str, str] = {}
@@ -161,7 +164,11 @@ def openai_sdk_client_kwargs(
     if http_client is None and follow_redirects is False:
         from openai import DefaultAsyncHttpxClient
 
-        http_client = DefaultAsyncHttpxClient(follow_redirects=False)
+        from mytutoros.services.llm.pinned_transport import pinned_transport
+
+        http_client = DefaultAsyncHttpxClient(
+            follow_redirects=False, transport=pinned_transport(DefaultAsyncHttpxClient)
+        )
     if http_client is not None:
         kwargs["http_client"] = http_client
     return kwargs

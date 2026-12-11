@@ -552,7 +552,9 @@ def test_a_pinned_enabled_profile_builds_the_auxiliary_completion_from_that_prof
     assert resolved.provider == f"profile:{profile.id}"
     assert resolved.model == "model-a"
     assert resolved.api_key == SECRET
-    assert made == [{"max_tokens": 1, "timeout": 1.0}]
+    # member=True: a pinned profile is a member layer, so its auxiliary completion
+    # client is address-pinned like the turn clients (item 214 2b QA fix).
+    assert made == [{"max_tokens": 1, "timeout": 1.0, "member": True}]
 
 
 def test_a_run_without_a_pin_builds_its_auxiliary_completion_from_the_saved_default(monkeypatch):
